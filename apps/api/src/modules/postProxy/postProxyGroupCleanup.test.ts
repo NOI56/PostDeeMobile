@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { ExtraAccountSetSubscription } from '../billing/extraAccountSetStore.js';
 import type { NotifySocialAccountSetCleanup } from '../notifications/postProxyGroupCleanupNotifier.js';
 import { createInMemoryPlatformPublishStore } from '../platformPublishes/platformPublishStore.js';
 import { createPendingPlatformPostCanceller, type CancelPendingPlatformPosts } from '../posts/pendingPlatformPostCanceller.js';
@@ -60,6 +61,9 @@ const createHarness = async ({
   const postStore = { list: vi.fn(async (filter?: { userId?: string }) => posts.filter((post) => post.userId === filter?.userId)) };
   const plans = new Map<string, SubscriptionPlan>();
   const paidEnds = new Map<string, number>();
+  // Bought extra account sets per member: every plan includes one set since
+  // 2026-11-24, so a second usable set is a bought one.
+  const extraSets = new Map<string, ExtraAccountSetSubscription>();
   const notify = vi.fn<NotifySocialAccountSetCleanup>(async () => undefined);
   const cancel = vi.fn<CancelPendingPlatformPosts>(async () => ({ removedPosts: 0, trimmedPosts: 0 }));
   const log = vi.fn();
@@ -73,6 +77,7 @@ const createHarness = async ({
       cancelPendingPlatformPosts: cancel,
       notify,
       readOwnerPlan: async (userId) => plans.get(userId) ?? plan,
+      readExtraAccountSets: async (userId) => extraSets.get(userId),
       readPaidAccessEnd: async (userId) => {
         const ended = paidEnds.get(userId) ?? paidAccessEnd;
         return ended === undefined ? undefined : new Date(ended).toISOString();
@@ -122,6 +127,18 @@ const createHarness = async ({
     remoteGroupExists, at, state, createSweeper, now,
     setTime: (offsetMs: number) => { current = startedAt + offsetMs; },
     setPlan: (userId: string, next: SubscriptionPlan) => plans.set(userId, next),
+    setBoughtSets: (userId: string, boughtSets: number) => {
+      if (boughtSets === 0) {
+        extraSets.delete(userId);
+        return;
+      }
+      extraSets.set(userId, {
+        userId, productId: `postdee_extra_sets_${boughtSets}_monthly`, boughtSets, status: 'ACTIVE',
+        periodEnd: new Date(startedAt + 365 * day).toISOString(), willRenew: true, billingIssue: false,
+        continuingSets: 0, store: 'TEST_STORE', environment: 'SANDBOX', lapsedFromSets: null, lapsedAt: null,
+        updatedAt: new Date(startedAt).toISOString()
+      });
+    },
     setPaidAccessEnd: (userId: string, endedAt: number) => paidEnds.set(userId, endedAt)
   };
 };
@@ -180,7 +197,7 @@ describe('PostProxy group cleanup, rule 2 (set locked by the plan)', () => {
     ]);
   });
 
-  it('withdraws the warning when the plan is renewed, and starts over if it ends again', async () => {
+  it('withdraws the warning when the set is usable again, and starts over if it ends again', async () => {
     const harness = await createHarness();
     await harness.connect('TIKTOK', 1);
     await harness.connect('INSTAGRAM_REELS', 2);
@@ -189,7 +206,9 @@ describe('PostProxy group cleanup, rule 2 (set locked by the plan)', () => {
     await harness.at(4 * day);
     expect(harness.notify).toHaveBeenCalledTimes(1);
 
+    // A paid plan with one bought set makes set 2 usable again.
     harness.setPlan('seller', 'PRO');
+    harness.setBoughtSets('seller', 1);
     await harness.at(5 * day);
     expect((await harness.groupsOf()).find((group) => group.setNumber === 2)).toEqual(expect.not.objectContaining({
       lockedSince: expect.anything(), cleanupWarnedAt: expect.anything()
@@ -198,6 +217,7 @@ describe('PostProxy group cleanup, rule 2 (set locked by the plan)', () => {
     expect(await harness.groupsOf()).toHaveLength(2);
 
     harness.setPlan('seller', 'BASIC');
+    harness.setBoughtSets('seller', 0);
     await harness.at(9 * day);
     await harness.at(12 * day);
     expect(harness.notify).toHaveBeenCalledTimes(1);
@@ -205,6 +225,27 @@ describe('PostProxy group cleanup, rule 2 (set locked by the plan)', () => {
     expect(harness.notify).toHaveBeenCalledTimes(2);
     await harness.at(16 * day);
     expect((await harness.groupsOf()).map((group) => group.setNumber)).toEqual([1]);
+  });
+
+  it('locks a Pro member\'s set 2 without a bought set, now that every plan includes one set', async () => {
+    const harness = await createHarness({ plan: 'PRO' });
+    await harness.connect('TIKTOK', 1);
+    await harness.connect('TIKTOK', 2);
+    await harness.at(0);
+    expect((await harness.groupsOf()).find((group) => group.setNumber === 2)!.lockedSince)
+      .toBe(new Date(startedAt).toISOString());
+    expect((await harness.groupsOf()).find((group) => group.setNumber === 1)!.lockedSince).toBeUndefined();
+    await harness.at(4 * day);
+    expect(harness.notify).toHaveBeenCalledWith(expect.objectContaining({ stage: 'warning', reason: 'SET_LOCKED', setNumber: 2 }));
+    // A bought set keeps it.
+    const kept = await createHarness({ plan: 'PRO' });
+    kept.setBoughtSets('seller', 1);
+    await kept.connect('TIKTOK', 1);
+    await kept.connect('TIKTOK', 2);
+    await kept.at(0);
+    await kept.at(8 * day);
+    expect((await kept.groupsOf()).every((group) => group.lockedSince === undefined)).toBe(true);
+    expect(kept.notify).not.toHaveBeenCalled();
   });
 
   it('never deletes without a warning that is at least 48 hours old, even after downtime', async () => {
@@ -528,6 +569,8 @@ describe('PostProxy group cleanup, rule 5 (no working connection)', () => {
 describe('PostProxy group cleanup modes and failures', () => {
   it('dry_run keeps the condition times and logs what it would do, without pushes or deletes', async () => {
     const harness = await createHarness({ mode: 'dry_run' });
+    // Set 2 is a usable (bought) set, so only its emptiness counts.
+    harness.setBoughtSets('seller', 1);
     const profile = await harness.connect('TIKTOK', 1);
     harness.fake.setProfileStatus(profile.id, 'expired');
     const emptyGroup = await harness.ensureGroup(2);

@@ -50,20 +50,22 @@ const fixture = (tiersEnabled = false, legacyEnabled = true) => {
 };
 
 describe('multi-SKU add-on catalog and fulfillment', () => {
-  it('keeps legacy catalog fields while new tier sales default off', async () => {
+  // Add-on sales are retired (2026-11-24): the catalog keeps its fields for
+  // older apps, but nothing is offered whatever the sales switches say.
+  it('keeps legacy catalog fields and offers nothing', async () => {
     const s = fixture(); await s.bootstrap(); await s.paid();
     const { body } = await s.catalog().expect(200);
     expect(body).toMatchObject({ catalogVersion: 3, productId: 'postdee_post100_caption50',
-      postUnits: 100, aiCaptions: 50, priceThb: 49, enabled: true, eligible: true,
+      postUnits: 100, aiCaptions: 50, priceThb: 49, enabled: false, eligible: false,
       policyVersion: 2, creditsExpire: false, expiresAt: null, purchasedPacks: 0 });
     expect(body.products).toEqual(tiers.map(tier => ({ ...tier, enabled: false, eligible: false })));
   });
 
-  it('lists exactly the approved tiers and requires effective Starter/Pro eligibility', async () => {
+  it('lists exactly the approved tiers, none for sale even with the tier switch on and a paid plan', async () => {
     const s = fixture(true); await s.bootstrap();
-    expect((await s.catalog()).body.products).toEqual(tiers.map(tier => ({ ...tier, enabled: true, eligible: false })));
+    expect((await s.catalog()).body.products).toEqual(tiers.map(tier => ({ ...tier, enabled: false, eligible: false })));
     await s.paid();
-    expect((await s.catalog()).body.products).toEqual(tiers.map(tier => ({ ...tier, enabled: true, eligible: true })));
+    expect((await s.catalog()).body.products).toEqual(tiers.map(tier => ({ ...tier, enabled: false, eligible: false })));
   });
 
   it('the original sales gate also disables new tier checkout but never hides owned balances', async () => {

@@ -18,8 +18,10 @@ describe('post routes with account sets', () => {
   const now = () => new Date('2026-11-14T00:00:00.000Z');
   const videoS3Key = `uploads/${userId}/clip/video.mp4`;
 
-  const createFixture = async ({ plan = 'PRO', multiAccountEnabled = true }: {
-    plan?: SubscriptionPlan; multiAccountEnabled?: boolean;
+  // `setLimit`: the member's sets (every plan includes one since 2026-11-24;
+  // 2 = one bought set). Missing: the plan's limit.
+  const createFixture = async ({ plan = 'PRO', multiAccountEnabled = true, setLimit = 2 }: {
+    plan?: SubscriptionPlan; multiAccountEnabled?: boolean; setLimit?: number | null;
   } = {}) => {
     let clock = Date.parse('2026-11-13T00:00:00.000Z');
     const socialStore = createInMemorySocialConnectionStore({ now: () => new Date((clock += 60_000)).toISOString() });
@@ -43,6 +45,7 @@ describe('post routes with account sets', () => {
         now,
         allowSubscriptionPlanOverride: false,
         socialMultiAccountEnabled: multiAccountEnabled,
+        ...(setLimit !== null && multiAccountEnabled ? { readSocialAccountSetLimit: async () => setLimit } : {}),
         resolvePlatformTarget: createSocialAccountTargetResolver(socialStore)
       }
     );
@@ -89,10 +92,20 @@ describe('post routes with account sets', () => {
   });
 
   it('refuses a set that is over the plan', async () => {
-    const { app, store } = await createFixture({ plan: 'STARTER' });
+    const { app, store } = await createFixture({ plan: 'STARTER', setLimit: null });
     const response = await request(app).post('/posts').send(postBody({ accountSet: 2 })).expect(409);
     expect(response.body.code).toBe('SOCIAL_ACCOUNT_LOCKED');
     await expect(store.list({ userId })).resolves.toEqual([]);
+  });
+
+  it('refuses a former Pro or Business set 2 without a bought set: every plan includes one set', async () => {
+    for (const plan of ['PRO', 'BUSINESS'] as const) {
+      const { app, store } = await createFixture({ plan, setLimit: null });
+      const response = await request(app).post('/posts').send(postBody({ accountSet: 2 })).expect(409);
+      expect(response.body.code).toBe('SOCIAL_ACCOUNT_LOCKED');
+      await expect(store.list({ userId })).resolves.toEqual([]);
+      await request(app).post('/posts').send(postBody({ accountSet: 1 })).expect(201);
+    }
   });
 
   it('treats every set but the primary as locked while the switch is off', async () => {

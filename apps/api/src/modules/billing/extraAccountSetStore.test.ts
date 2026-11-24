@@ -51,24 +51,25 @@ describe('extra account set catalog', () => {
 describe('extra account set limit formula', () => {
   const paid = { boughtSets: 2, status: 'ACTIVE' as const, periodEnd: iso(t0 + day) };
 
-  it('is the plan limit of before while extra sets are off', () => {
+  it('is the plan limit, one set on every plan, while extra sets are off', () => {
     for (const plan of ['BASIC', 'STARTER', 'PRO', 'BUSINESS'] as const) {
       const allowance = readSocialAccountSetAllowance({ plan, multiAccountEnabled: true, extraSetsEnabled: false,
         subscription: paid, nowMs: t0 });
-      expect(allowance).toEqual({ included: { BASIC: 1, STARTER: 1, PRO: 2, BUSINESS: 3 }[plan], paid: 0, bought: 0,
-        limit: { BASIC: 1, STARTER: 1, PRO: 2, BUSINESS: 3 }[plan], max: 3, extraSetsEnabled: false });
+      expect(allowance).toEqual({ included: 1, paid: 0, bought: 0, limit: 1, max: 1, extraSetsEnabled: false });
     }
     expect(readSocialAccountSetAllowance({ plan: 'BUSINESS', multiAccountEnabled: false, extraSetsEnabled: true,
-      subscription: paid, nowMs: t0 })).toMatchObject({ included: 1, bought: 0, limit: 1, max: 3, extraSetsEnabled: false });
+      subscription: paid, nowMs: t0 })).toMatchObject({ included: 1, bought: 0, limit: 1, max: 1, extraSetsEnabled: false });
   });
 
   it('adds counted bought sets for paid plans and caps the total at 10', () => {
     const read = (plan: 'BASIC' | 'STARTER' | 'PRO' | 'BUSINESS' | undefined, boughtSets: number) =>
       readSocialAccountSetAllowance({ plan, multiAccountEnabled: true, extraSetsEnabled: true,
         subscription: { ...paid, boughtSets }, nowMs: t0 });
-    expect(read('PRO', 2)).toEqual({ included: 2, paid: 2, bought: 2, limit: 4, max: 10, extraSetsEnabled: true });
+    expect(read('PRO', 2)).toEqual({ included: 1, paid: 2, bought: 2, limit: 3, max: 10, extraSetsEnabled: true });
     expect(read('STARTER', 9)).toMatchObject({ bought: 9, limit: 10 });
-    expect(read('BUSINESS', 9)).toMatchObject({ paid: 9, bought: 7, limit: 10 });
+    // Every paid plan buys up to 9 sets (1 included + 9 = 10).
+    expect(read('BUSINESS', 9)).toMatchObject({ included: 1, paid: 9, bought: 9, limit: 10 });
+    expect(read('PRO', 9)).toMatchObject({ included: 1, bought: 9, limit: 10 });
     expect(read('BASIC', 2)).toMatchObject({ paid: 2, bought: 0, limit: 1, max: 10 });
     expect(read(undefined, 2)).toMatchObject({ bought: 0, limit: 1 });
   });
@@ -84,10 +85,10 @@ describe('extra account set limit formula', () => {
   it('reads nothing while extra sets are off', async () => {
     const readSubscription = vi.fn(async () => undefined);
     const off = createSocialAccountSetAllowanceReader({ multiAccountEnabled: true, extraSetsEnabled: false, readSubscription });
-    expect(await off.readLimit('seller', 'PRO')).toBe(2);
+    expect(await off.readLimit('seller', 'PRO')).toBe(1);
     expect(readSubscription).not.toHaveBeenCalled();
     const on = createSocialAccountSetAllowanceReader({ multiAccountEnabled: true, extraSetsEnabled: true, readSubscription });
-    expect(await on.readLimit('seller', 'PRO')).toBe(2);
+    expect(await on.readLimit('seller', 'PRO')).toBe(1);
     expect(readSubscription).toHaveBeenCalledWith('seller');
   });
 

@@ -23,6 +23,12 @@ import {
   readSocialAccountSetLimit
 } from '../subscriptions/subscriptionEntitlements.js';
 import {
+  findPlatformDailyLimitBreach,
+  platformDailyLimitReachedResponse,
+  readPlatformDailyLimitRange,
+  type PlannedPlatformPost
+} from './platformDailyPostLimits.js';
+import {
   SocialAccountLockedError,
   SocialAccountReconnectRequiredError,
   isSocialAccountSetNumber
@@ -492,6 +498,10 @@ export const postCoverUploadPolicy = {
   maxSizeBytes: 2 * 1024 * 1024
 };
 
+// The most posts one daily-limit check reads (a clip group or the channels
+// of one upload).
+const maxDailyLimitCheckPosts = 50;
+
 // The app's still is a 288x512 JPEG of about 20-40 KB.
 export const postThumbnailUploadPolicy = {
   acceptedContentTypes: ['image/jpeg'] as const,
@@ -535,6 +545,9 @@ export const registerPostRoutes = (
     // reschedules, publish now and cancels. Posts without publishProvider
     // never use it.
     postProxyPostSync?: PostProxyPostSync;
+    // The account set that holds a connected account, for the daily
+    // per-platform limit answer. Missing: the requested set, else null.
+    readAccountSetNumber?: (input: { userId: string; platform: Platform; accountId: string }) => Promise<number | undefined>;
     now?: () => Date;
   } = {}
 ) => {
@@ -580,6 +593,46 @@ export const registerPostRoutes = (
       console.error('Publish queue follow-up failed for a PostProxy post:', error);
     }
   };
+
+  // The daily per-platform limit (platformDailyPostLimits.ts): the 409 body
+  // when the planned posts would make a rolling 24 hours hold more than a
+  // platform's limit for one connected account, else undefined. Called under
+  // the owner lock, before anything is stored, queued or charged.
+  const readPlatformDailyLimitRefusal = async (
+    userId: string,
+    planned: PlannedPlatformPost[],
+    { excludePostId, accountSets }: { excludePostId?: string; accountSets?: Array<number | undefined> } = {}
+  ) => {
+    if (planned.length === 0) return undefined;
+    const nowMs = now().getTime();
+    const { from, to } = readPlatformDailyLimitRange(planned, nowMs);
+    const existing = store.listForPlatformDailyLimit
+      ? await store.listForPlatformDailyLimit({ userId, from, to })
+      : (await store.list({ userId })).filter((post) => post.userId === userId);
+    const breach = findPlatformDailyLimitBreach({
+      existing, planned, nowMs, ...(excludePostId ? { excludePostIds: [excludePostId] } : {})
+    });
+    if (!breach) return undefined;
+    let accountSet = accountSets?.[breach.plannedIndex];
+    const accountId = planned[breach.plannedIndex]?.platformTargets?.[breach.platform]?.accountId;
+    if (accountSet === undefined && accountId && options.readAccountSetNumber) {
+      try {
+        accountSet = await options.readAccountSetNumber({ userId, platform: breach.platform, accountId });
+      } catch {
+        // The set number is only shown; the refusal stands without it.
+      }
+    }
+    return platformDailyLimitReachedResponse(breach, accountSet ?? null);
+  };
+
+  // A stored post moved to a new time (undefined: publish now). Platforms
+  // that never reached the platform are not sent again.
+  const plannedFromStoredPost = (post: QueuedPost, scheduledAt: string | undefined): PlannedPlatformPost => ({
+    platforms: post.platforms.filter((platform) => !post.refundedPlatforms?.includes(platform)),
+    ...(scheduledAt !== undefined ? { scheduledAt } : {}),
+    ...(post.platformSettings ? { platformSettings: post.platformSettings } : {}),
+    ...(post.platformTargets ? { platformTargets: post.platformTargets } : {})
+  });
 
   const ensureProviderRows = async (post: QueuedPost) => {
     if (post.publishProvider !== 'POSTPROXY' || post.status !== 'QUEUED') return;
@@ -940,6 +993,110 @@ export const registerPostRoutes = (
       }
       response.json({ status: 'ok', post: await toAnsweredPost(outcome.post), idempotentReplay: true, recovered: true });
     } catch (error) { sendError(error); }
+  });
+
+  // Read-only check before the app sends several posts one by one (a clip
+  // group, or one post per channel with separate times): 409
+  // PLATFORM_DAILY_LIMIT_REACHED when the posts together would go over a
+  // daily per-platform limit, so the app can stop before uploading or
+  // creating any of them. POST /posts checks every post again.
+  router.post('/posts/daily-limit-check', authMiddleware, async (request, response) => {
+    response.setHeader('Cache-Control', 'private, no-store');
+    // Nothing here creates a social post, so an error never keeps the
+    // owner's operation ticket.
+    response.locals.ownerOperationNoRemoteCreate = true;
+    const authUser = readAuthUser(response.locals);
+    if (!authUser) {
+      response.status(401).json({ status: 'error', message: 'Authenticated user is required' });
+      return;
+    }
+    if (!socialPublishingEnabled) {
+      response.status(503).json(socialPublishingUnavailableResponse);
+      return;
+    }
+    const rawPosts: unknown = request.body?.posts;
+    const sendInvalid = () => response.status(400).json({
+      status: 'error',
+      code: 'INVALID_DAILY_LIMIT_CHECK',
+      message: `posts must list 1-${maxDailyLimitCheckPosts} posts, each with valid platforms and an optional scheduledAt and accountSet`
+    });
+    if (!Array.isArray(rawPosts) || rawPosts.length < 1 || rawPosts.length > maxDailyLimitCheckPosts) {
+      sendInvalid();
+      return;
+    }
+    const items: Array<{ platforms: Platform[]; scheduledAt?: string; accountSet?: number; inboxDraft: boolean }> = [];
+    for (const raw of rawPosts) {
+      const item = raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+        ? raw as Record<string, unknown> : undefined;
+      const platforms = readPlatforms(item?.platforms);
+      const scheduledAt = readOptionalIsoDate(item?.scheduledAt);
+      const accountSet = readOptionalAccountSet(item?.accountSet, options.socialAccountSetMax);
+      if (!item || !platforms.ok || platforms.hadDuplicates || !scheduledAt.ok || !accountSet.ok) {
+        sendInvalid();
+        return;
+      }
+      // Only the TikTok inbox-draft choice matters here; the full settings
+      // are checked when each post is created.
+      const settings = item.platformSettings;
+      const tikTok = settings !== null && typeof settings === 'object' && !Array.isArray(settings)
+        ? (settings as Record<string, unknown>).TIKTOK : undefined;
+      items.push({
+        platforms: platforms.value,
+        ...(scheduledAt.value ? { scheduledAt: scheduledAt.value } : {}),
+        ...(accountSet.value !== undefined ? { accountSet: accountSet.value } : {}),
+        inboxDraft: platforms.value.includes('TIKTOK') && tikTok !== null && typeof tikTok === 'object' &&
+          (tikTok as Record<string, unknown>).publishMode === 'INBOX_DRAFT'
+      });
+    }
+
+    const plan = await subscriptionStore.getPlan(authUser);
+    const accountLimit = options.readSocialAccountSetLimit
+      ? await options.readSocialAccountSetLimit(authUser.id, plan)
+      : readSocialAccountSetLimit(plan, options.socialMultiAccountEnabled);
+    const planned: PlannedPlatformPost[] = [];
+    for (const item of items) {
+      let platformTargets: PlatformTargets | undefined;
+      if (options.resolvePlatformTarget) {
+        try {
+          platformTargets = await resolvePlatformTargets(authUser.id, item.platforms, item.accountSet, accountLimit);
+        } catch (error) {
+          if (error instanceof SocialAccountLockedError) {
+            response.status(409).json(socialAccountLockedResponse);
+            return;
+          }
+          if (error instanceof SocialAccountReconnectRequiredError) {
+            response.status(409).json(socialAccountReconnectRequiredResponse);
+            return;
+          }
+          console.error('Platform target lookup failed:', error);
+          response.status(503).json({
+            status: 'error',
+            code: 'PLATFORM_TARGET_LOOKUP_FAILED',
+            message: 'Connected accounts could not be checked. Please try again.'
+          });
+          return;
+        }
+        if (!platformTargets) {
+          response.status(409).json(platformTargetUnavailableResponse);
+          return;
+        }
+      }
+      planned.push({
+        platforms: item.platforms,
+        ...(item.scheduledAt ? { scheduledAt: item.scheduledAt } : {}),
+        ...(item.inboxDraft ? { platformSettings: { TIKTOK: { publishMode: 'INBOX_DRAFT' as const } } } : {}),
+        ...(platformTargets ? { platformTargets } : {})
+      });
+    }
+
+    const refusal = await readPlatformDailyLimitRefusal(authUser.id, planned, {
+      accountSets: items.map((item) => item.accountSet)
+    });
+    if (refusal) {
+      response.status(409).json(refusal);
+      return;
+    }
+    response.json({ status: 'ok' });
   });
 
   router.post('/posts', authMiddleware, async (request, response) => {
@@ -1386,6 +1543,7 @@ export const registerPostRoutes = (
       }
     }
 
+    // Null: unlimited (Business), which never takes add-on units.
     let monthlyPostLimit = monthlyPostUnitLimits[subscriptionPlan];
     const idempotentInput: CreatePostWithinMonthlyLimitInput = {
       userId: authUser.id,
@@ -1403,7 +1561,7 @@ export const registerPostRoutes = (
       scheduledAt,
       ...(options.publishProvider ? { publishProvider: options.publishProvider } : {}),
       monthlyPostUnitLimit: monthlyPostLimit,
-      ...(subscriptionPlan !== 'BASIC'
+      ...(subscriptionPlan !== 'BASIC' && monthlyPostLimit !== null
         ? { includeMonthlyAddons: true } : {}),
       now: requestNow.toISOString()
     };
@@ -1548,7 +1706,8 @@ export const registerPostRoutes = (
             }
             monthlyPostLimit = monthlyPostUnitLimits[subscriptionPlan];
             idempotentInput.monthlyPostUnitLimit = monthlyPostLimit;
-            idempotentInput.includeMonthlyAddons = true;
+            if (monthlyPostLimit !== null) idempotentInput.includeMonthlyAddons = true;
+            else delete idempotentInput.includeMonthlyAddons;
           }
         }
 
@@ -1559,6 +1718,23 @@ export const registerPostRoutes = (
             message: 'scheduledAt must be in the future'
           });
           return;
+        }
+
+        // New intents only: a replay of an accepted post answers with it.
+        const alreadyAccepted = clientRequestId
+          ? await store.findIdempotent({ userId: authUser.id, clientRequestId })
+          : undefined;
+        if (!alreadyAccepted) {
+          const refusal = await readPlatformDailyLimitRefusal(authUser.id, [{
+            platforms,
+            ...(scheduledAt ? { scheduledAt } : {}),
+            platformSettings,
+            ...(platformTargets ? { platformTargets } : {})
+          }], { accountSets: [accountSet] });
+          if (refusal) {
+            response.status(409).json(refusal);
+            return;
+          }
         }
 
         const user = await userStore.ensure(authUser);
@@ -1897,6 +2073,13 @@ export const registerPostRoutes = (
         return;
       }
 
+      const scheduleRefusal = await readPlatformDailyLimitRefusal(
+        authUser.id, [plannedFromStoredPost(existingPost, scheduledAt)], { excludePostId: existingPost.id });
+      if (scheduleRefusal) {
+        response.status(409).json(scheduleRefusal);
+        return;
+      }
+
       const originalScheduledAt = existingPost.scheduledAt;
       const commitSchedule = () => store.reschedule({
         postId,
@@ -2031,6 +2214,16 @@ export const registerPostRoutes = (
           response.json({ status: 'ok', post: await toAnsweredPost(existingPost) });
           return;
         }
+      }
+
+      const publishNowRefusal = await readPlatformDailyLimitRefusal(
+        authUser.id, [plannedFromStoredPost(existingPost, undefined)], { excludePostId: existingPost.id });
+      if (publishNowRefusal) {
+        response.status(409).json(publishNowRefusal);
+        return;
+      }
+
+      if (postProxySync) {
         let post: QueuedPost | undefined;
         try {
           post = await postProxySync.publishNow({ post: structuredClone(existingPost), commit: commitPublishNow });

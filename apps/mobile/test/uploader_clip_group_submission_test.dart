@@ -78,6 +78,9 @@ class _Fixture extends VideoEnglishFixture {
   bool recoverFound = true;
   bool corruptCreateResponse = false;
   bool corruptRecoveryResponse = false;
+  bool refuseSecondByDailyLimit = false;
+  final dailyChecks = <List<PlatformDailyLimitCheckPost>>[];
+  Future<bool> Function(List<PlatformDailyLimitCheckPost> posts)? onDailyCheck;
   DateTime currentTime = _now;
   // Destinations saved in the drafts and the set. Only Instagram is connected.
   Set<String> platforms = const {_platform};
@@ -235,6 +238,11 @@ class _Fixture extends VideoEnglishFixture {
               connectionRevision: 'instagram-revision'),
         ],
         checkPublishingReadiness: () async {},
+        checkPlatformDailyLimits: (posts) async {
+          dailyChecks.add(posts);
+          store.events.add('daily-check:${posts.length}');
+          return onDailyCheck?.call(posts) ?? true;
+        },
         createUpload: (request) async {
           uploadRequests.add(request);
           store.events.add('upload:${request.fileName}');
@@ -254,6 +262,9 @@ class _Fixture extends VideoEnglishFixture {
               (draft) => draft.submissionRequestId == request.clientRequestId);
           expect(draft.uploadedMedia?.videoS3Key, request.videoS3Key);
           store.events.add('post:${draft.id}');
+          if (refuseSecondByDailyLimit && draft.id == _partIds[1]) {
+            throw _instagramDailyLimit;
+          }
           final post = QueuedPostResult(
               id: 'accepted-${draft.id}',
               videoS3Key: corruptCreateResponse
@@ -299,6 +310,15 @@ class _Fixture extends VideoEnglishFixture {
 }
 
 Finder _key(String value) => find.byKey(ValueKey(value));
+
+const _instagramDailyLimit = ApiException('Instagram daily limit',
+    statusCode: 409,
+    code: platformDailyLimitReachedCode,
+    platformDailyLimit: PlatformDailyLimitDetails(
+        platform: 'INSTAGRAM_REELS', limit: 50, accountSet: 1));
+const _instagramDailyLimitText =
+    'Instagram Reels allows up to 50 posts per account each day. '
+    'Choose another time.';
 
 Future<void> _settle(WidgetTester tester) async {
   // Media fingerprinting uses real temporary files; let those OS futures run.
@@ -640,6 +660,8 @@ void main() {
     expect(fixture.uploadedKeys, hasLength(2));
     expect(
         fixture.store.events.where((event) => !event.startsWith('upload:')), [
+      // Both parts' daily limits are checked before the first one is sent.
+      'daily-check:2',
       'post:${_partIds[0]}',
       'checkpoint:${_partIds[0]}',
       'delete:${_partIds[0]}',
@@ -695,6 +717,85 @@ void main() {
         'accepted-${_partIds.last}');
     expect(fixture.acceptedNotifications,
         ['accepted-${_partIds.first}', 'accepted-${_partIds.last}']);
+    expect(tester.takeException(), isNull);
+  });
+
+  // Package rules 2026-11-24: the parts of a set are separate posts, so
+  // their platforms' daily limits are checked together before any upload.
+  testWidgets('every part of the set is checked together before the upload',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await fixture.seed();
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+    expect(fixture.dailyChecks, hasLength(1));
+    final checked = fixture.dailyChecks.single;
+    expect(checked, hasLength(_partIds.length));
+    for (var i = 0; i < _partIds.length; i++) {
+      expect(checked[i].platforms, [_platform]);
+      expect(checked[i].scheduledAt,
+          _now.add(Duration(days: 1 + i, hours: i)).toUtc());
+      expect(checked[i].tikTokInboxDraft, isFalse);
+    }
+    final events = fixture.store.events;
+    expect(events.indexOf('daily-check:${_partIds.length}'),
+        lessThan(events.indexWhere((event) => event.startsWith('upload:'))));
+    expect(fixture.postRequests, hasLength(_partIds.length));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a daily-limit refusal before the set creates no part',
+      (tester) async {
+    final fixture = _Fixture()
+      ..onDailyCheck = (_) async => throw _instagramDailyLimit;
+    addTearDown(fixture.dispose);
+    await fixture.seed();
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+    expect(fixture.uploadRequests, isEmpty);
+    expect(fixture.postRequests, isEmpty);
+    expect(fixture.store.groups[_groupId]!.items.any((item) => item.isAccepted),
+        isFalse);
+    expect(fixture.store.drafts.keys.toSet(), {'reviewed-source', ..._partIds});
+    expect(find.textContaining(_instagramDailyLimitText, skipOffstage: false),
+        findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a server without the daily-limit check still sends the set',
+      (tester) async {
+    final fixture = _Fixture()..onDailyCheck = (_) async => false;
+    addTearDown(fixture.dispose);
+    await fixture.seed();
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+    expect(fixture.dailyChecks, hasLength(1));
+    expect(fixture.postRequests, hasLength(_partIds.length));
+    expect(fixture.store.groups[_groupId]!.isComplete, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a part refused later by its daily limit keeps the accepted part',
+      (tester) async {
+    final fixture = _Fixture()..refuseSecondByDailyLimit = true;
+    addTearDown(fixture.dispose);
+    await fixture.seed();
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+    expect(fixture.postRequests, hasLength(2));
+    final group = fixture.store.groups[_groupId]!;
+    expect(group.items.first.isAccepted, isTrue);
+    expect(group.items.last.isAccepted, isFalse);
+    expect(fixture.store.deletionCheckpoints.keys, [_partIds.first]);
+    expect(fixture.store.drafts.keys.toSet(),
+        {'reviewed-source', _partIds.last});
+    expect(find.textContaining(_instagramDailyLimitText, skipOffstage: false),
+        findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

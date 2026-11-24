@@ -28,9 +28,11 @@ export const isPublishableSocialPlatform = (
 ): platform is SocialConnectionPlatform => isSocialConnectionPlatform(platform);
 
 // Account sets (owner decision 2026-11-14): "account 1", "account 2", ... each
-// hold at most one account per platform. A post goes to one set. Without paid
-// extra account sets nobody holds more than 3; with them up to 10 (the
-// member's `max`, socialAccountSetLimit.ts).
+// hold at most one account per platform. A post goes to one set. Every plan
+// includes one set and more are bought, up to 10 (2026-11-24, the member's
+// `max`, socialAccountSetLimit.ts). Set numbers 1..3 always stay valid: Pro
+// and Business included 2 and 3 sets before, and those sets may still hold
+// accounts (locked over the limit, never deleted).
 export const maxSocialAccountSets = 3;
 export const defaultSocialAccountSet = 1;
 
@@ -265,17 +267,19 @@ export type ReconcileExistingSocialConnectionInput = {
 
 // Rank of a member's set numbers: sets the member chose as active first
 // (newest choice first, then in the chosen order), then by set number. Every
-// set number 1..max(3, limit) is ranked even when empty, plus any higher
-// number that still holds an account or was chosen as active. The first is
-// the primary set; a set whose rank reaches the limit is locked. Without a
-// limit above 3 (no bought extra sets) this is the ranking of before.
+// set number 1..limit (at least set 1) is ranked even when empty, plus any
+// higher number that still holds an account or was chosen as active. The
+// first is the primary set; a set whose rank reaches the limit is locked, and
+// so is a set that is not ranked. Leaving out empty sets above the limit
+// (ranked 1..3 before 2026-11-24) changes no set's lock or the primary set:
+// they ranked after every set 1..limit.
 export const rankSocialAccountSets = (
   sets: SocialAccountSet[],
   connections: Array<Pick<SocialConnection, 'setNumber'>> = [],
   accountSetLimit = 0
 ): number[] => {
   const numbers = new Set<number>();
-  const listedThrough = Math.max(maxSocialAccountSets, Math.floor(accountSetLimit));
+  const listedThrough = Math.max(defaultSocialAccountSet, Math.floor(accountSetLimit));
   for (let number = 1; number <= listedThrough; number += 1) numbers.add(number);
   for (const connection of connections) numbers.add(readConnectionSetNumber(connection));
   for (const set of sets) if (set.activeSelectedAt && Number.isFinite(Date.parse(set.activeSelectedAt))) numbers.add(set.setNumber);
@@ -298,6 +302,29 @@ export const isSocialAccountSetLocked = (rankedSets: number[], setNumber: number
 };
 
 export const primarySocialAccountSet = (rankedSets: number[]) => rankedSets[0] ?? defaultSocialAccountSet;
+
+// The sets a member sees, in set order (2026-11-24: no empty locked sets).
+// With multiple accounts on: the sets the member can use now (ranked below
+// the limit; 1..limit unless other sets were chosen as active) plus every set
+// that still holds an account, locked when over the limit. With it off: set 1
+// plus any other set that still holds an account.
+export const listSocialAccountSetNumbers = ({
+  ranked,
+  connections,
+  accountSetLimit,
+  multiAccountEnabled
+}: {
+  ranked: number[];
+  connections: Array<Pick<SocialConnection, 'setNumber'>>;
+  accountSetLimit: number;
+  multiAccountEnabled: boolean;
+}): number[] => {
+  const numbers = new Set<number>(multiAccountEnabled
+    ? ranked.slice(0, Math.max(1, Math.floor(accountSetLimit)))
+    : [defaultSocialAccountSet]);
+  for (const connection of connections) numbers.add(readConnectionSetNumber(connection));
+  return [...numbers].sort((left, right) => left - right);
+};
 
 // Timestamps for an active-set choice: the first set gets `now`, each next one
 // a millisecond earlier, so the rank keeps the given order.

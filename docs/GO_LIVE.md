@@ -424,14 +424,15 @@ owner's approval. Order:
    and `20261114170000_social_account_sets` (switch still off) and confirm
    nothing changed for existing members. (Done on Staging; the switch is on
    there since 2026-11-14.)
-2. On Staging only, with disposable accounts: use a Pro test member, connect a
+2. On Staging only, with disposable accounts: use a paid test member with one
+   bought extra set (since 2026-11-24 every plan includes only 1 set), connect a
    TikTok account in account 1 and another TikTok account in account 2 (then
    the other platforms), and confirm PostPeer keeps both integrations in the
    one profile (`GET /social-connections` shows both sets, a refresh keeps
    both). If PostPeer replaces the first account instead, switch off again: the
    design then needs one PostPeer profile per account set.
 3. A controlled post to account 2 (`postdee-publish-e2e`, owner approval), then
-   a downgrade check: account 2 shows as locked and a scheduled post on it
+   a check after the bought set ends: account 2 shows as locked and a scheduled post on it
    fails with `SOCIAL_ACCOUNT_LOCKED` without sending.
 4. Only then plan the Production switch and move the account-set wording in
    `docs/PLAY_STORE_LISTING.md` from its "not yet for store copy" table into

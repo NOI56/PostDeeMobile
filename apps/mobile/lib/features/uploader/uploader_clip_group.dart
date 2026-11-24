@@ -563,6 +563,29 @@ extension _UploaderClipGroups on _UploaderScreenState {
             onActivity: (value) => activity(item, value));
       }
       guard();
+      // Every part still to be created, checked together before the first
+      // one is sent. Parts with a saved upload may already exist on the
+      // server, so they are left to their own replay.
+      final freshPosts = <PlatformDailyLimitCheckPost>[];
+      for (final item in pending) {
+        final draft = await store.loadDraft(item.draftId);
+        guard();
+        if (draft == null || draft.uploadedMedia != null) continue;
+        final platforms = group.effectivePlatformApiValues(item).toList();
+        final settings = runtimeReviews[draft.id]?.settings ??
+            draft.platformSettings;
+        freshPosts.add(PlatformDailyLimitCheckPost(
+          platforms: platforms,
+          scheduledAt: group.deliveryMode == ClipGroupDeliveryMode.scheduled
+              ? item.scheduledAt
+              : null,
+          accountSet: _accountSetForRequest,
+          tikTokInboxDraft: platforms.contains(SocialPlatform.tiktok.apiValue) &&
+              settings.tiktokPublishMode == TikTokPublishMode.inboxDraft,
+        ));
+      }
+      await _checkPlatformDailyLimits(freshPosts);
+      guard();
       return await ClipGroupSubmission(
         groupStore: groupStore,
         draftStore: store,
@@ -741,6 +764,11 @@ extension _UploaderClipGroups on _UploaderScreenState {
                 authHeaders: PostDeeApiAuthHeaders(sessionBinding: session))
             .loadCurrentSubscription)();
     _guardClipGroup(session, session.userId!);
+    if (value.userId != session.userId) {
+      throw const ClipGroupDraftException('ตรวจโควตาไม่สำเร็จ กรุณาลองใหม่');
+    }
+    // Business has no monthly post limit, so nothing to check.
+    if (value.unlimitedPosts) return;
     final available = value.availablePostUnits ??
         (value.remainingPostsThisMonth == null
             ? null

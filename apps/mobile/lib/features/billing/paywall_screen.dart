@@ -34,6 +34,7 @@ class _PlanOption {
     required this.price,
     required this.features,
     this.priceDetail,
+    this.footnote,
     this.subscribeLabel = '',
     this.isCurrent = false,
     this.isRecommended = false,
@@ -48,6 +49,9 @@ class _PlanOption {
   /// Smaller secondary line under a yearly price (per-month average and
   /// saving), never more prominent than [price].
   final String? priceDetail;
+
+  /// A quiet note under the plan's features, or null.
+  final String? footnote;
   final String subscribeLabel;
   final List<_PlanFeature> features;
   final bool isCurrent;
@@ -152,15 +156,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
   var _currentProductGeneration = 0;
   var _period = SubscriptionBillingPeriod.monthly;
   var _periodChosenByMember = false;
+  // Credit packs are retired from sale (2026-11-24). The catalog is still
+  // read so a purchase that was already charged can be confirmed, and so
+  // leftover purchased credits stay visible.
   AddonCatalogResult? _addonCatalog;
-  StoreProductInfo? _addonProduct;
-  final _addonProducts = <String, StoreProductInfo>{};
-  final _addonProductsLoading = <String>{};
-  final _addonProductFailures = <String>{};
-  var _addonLoading = true;
-  var _addonLoadFailed = false;
   var _addonLoadGeneration = 0;
-  var _showAddons = false;
 
   @override
   void initState() {
@@ -174,86 +174,34 @@ class _PaywallScreenState extends State<PaywallScreen> {
     _loadAddon();
   }
 
+  /// Reads the credit pack catalog. Loading it also restores an unfinished
+  /// purchase from this phone, which [_recheckAddon] can then confirm.
   Future<void> _loadAddon() async {
     if (!_canUpdateScreen) return;
     final generation = ++_addonLoadGeneration;
-    setState(() {
-      _addonLoading = true;
-      _addonLoadFailed = false;
-      _addonProduct = null;
-      _addonProducts.clear();
-      _addonProductsLoading.clear();
-      _addonProductFailures.clear();
-    });
     try {
       final catalog = await _addonService.loadCatalog();
       if (!_canUpdateScreen || generation != _addonLoadGeneration) return;
-      final tiers = catalog.products;
-      if (tiers != null) {
-        final available = tiers.where((tier) =>
-            _addonService.supportsPlatform && tier.enabled && tier.eligible).toList();
-        setState(() {
-          _addonCatalog = catalog;
-          _addonLoading = false;
-          _addonProductsLoading.addAll(available.map((tier) => tier.productId));
-        });
-        await Future.wait(available.map((tier) async {
-          StoreProductInfo? product;
-          try {
-            product = await _addonService.loadProductFor(catalog, tier);
-          } catch (_) {
-            // One unavailable store item must not hide the other packs.
-          }
-          if (!_canUpdateScreen || generation != _addonLoadGeneration) return;
-          final loadedProduct = product;
-          setState(() {
-            _addonProductsLoading.remove(tier.productId);
-            if (loadedProduct != null && loadedProduct.id == tier.productId &&
-                loadedProduct.price.trim().isNotEmpty) {
-              _addonProducts[tier.productId] = loadedProduct;
-            } else {
-              _addonProductFailures.add(tier.productId);
-            }
-          });
-        }));
-        return;
-      }
-      final product = _addonService.supportsPlatform && catalog.enabled && catalog.eligible
-          ? await _addonService.loadProduct(catalog) : null;
-      if (!_canUpdateScreen || generation != _addonLoadGeneration) return;
-      setState(() { _addonCatalog = catalog; _addonProduct = product; _addonLoading = false; });
+      setState(() => _addonCatalog = catalog);
     } catch (_) {
+      // Leftover credits then come from the subscription; a pending purchase
+      // that could not be read still shows its recovery.
       if (!_canUpdateScreen || generation != _addonLoadGeneration) return;
-      setState(() { _addonLoading = false; _addonLoadFailed = true; });
+      setState(() {});
     }
   }
 
-  bool _canBuyAddonTier(AddonCatalogProduct tier) =>
-      _addonService.supportsPlatform && _canUpdateScreen &&
-      !_addonLoading && !_addonLoadFailed && !_isBillingInProgress &&
-      !_service.hasPendingConfirmation && !_addonService.hasPendingPurchase &&
-      !_isSubscriptionLoading && _subscriptionLoadError == null &&
-      _subscription != null && tier.enabled && tier.eligible &&
-      !_addonProductsLoading.contains(tier.productId) &&
-      _addonProducts.containsKey(tier.productId);
-
-  Future<void> _buyAddon({bool retry = false, String? productId}) async {
-    final tier = _addonCatalog?.products
-        ?.where((item) => item.productId == productId).firstOrNull;
-    final canStart = productId == null
-        ? _addonCatalog?.products == null && _addonProduct != null &&
-            _addonCatalog?.enabled == true && _addonCatalog?.eligible == true
-        : tier != null && _canBuyAddonTier(tier);
-    if (!_canUpdateScreen || !_addonService.supportsPlatform || _isBillingInProgress || _service.hasPendingConfirmation ||
-        (!retry && (_addonService.hasPendingPurchase || !canStart))) {
+  /// Confirms a credit pack purchase that was already charged. Starting a
+  /// new purchase is no longer possible.
+  Future<void> _recheckAddon() async {
+    if (!_canUpdateScreen || !_addonService.supportsPlatform ||
+        _isBillingInProgress || _service.hasPendingConfirmation) {
       return;
     }
     setState(() => _isBillingInProgress = true);
-    final progress = _showProgress(retry ? 'กำลังตรวจสอบการซื้อ...' : 'กำลังซื้อแพ็กเติม...');
+    final progress = _showProgress('กำลังตรวจสอบการซื้อ...');
     try {
-      final result = retry ? await _addonService.retryPendingPurchase()
-          : productId == null ? await _addonService.purchase()
-          : await _addonService.purchaseProduct(productId);
+      final result = await _addonService.retryPendingPurchase();
       if (!_canUpdateScreen || !result.confirmed) return;
       await _loadSubscription();
       if (!_canUpdateScreen) return;
@@ -278,11 +226,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
     } on StoreAddonException catch (error) {
       _showBillingError(error.message);
     } on StoreSubscriptionException catch (error) {
-      // Includes StoreBusinessPurchaseReconciliationException, whose message
-      // names the action that needs a restore first.
       _showBillingError(error.message);
     } catch (_) {
-      _showBillingError('ซื้อแพ็กเติมไม่สำเร็จ กรุณาลองใหม่');
+      _showBillingError('ตรวจสอบการซื้อไม่สำเร็จ ลองใหม่อีกครั้ง');
     } finally {
       _closeOwnedDialog(progress);
       if (_canUpdateScreen) setState(() => _isBillingInProgress = false);
@@ -756,11 +702,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
       _periodChosenByMember = false;
       _isBillingInProgress = false;
       _addonCatalog = null;
-      _addonProduct = null;
-      _addonProducts.clear();
-      _addonProductsLoading.clear();
-      _addonProductFailures.clear();
-      _addonLoading = false;
     });
   }
 
@@ -853,22 +794,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 
-  /// "Connect N account sets" for [plan], only when the server lists account
-  /// sets for every plan (account sets switched on).
-  _PlanFeature? _accountSetsFeature(String plan) {
-    final count = _subscription?.socialAccountSetsByPlan?[plan];
-    if (count == null) return null;
-    return _PlanFeature(count == 1
-        ? _paywallText(
-            context,
-            'เชื่อมได้ 1 ชุดบัญชี (TikTok, YouTube, Instagram, Facebook)',
-            'Connect 1 account set (TikTok, YouTube, Instagram and Facebook)')
-        : _paywallText(
-            context,
-            'เชื่อมได้ $count ชุดบัญชี (แต่ละชุดมี TikTok, YouTube, Instagram, Facebook)',
-            'Connect $count account sets (each with TikTok, YouTube, Instagram and Facebook)'));
-  }
-
   List<_PlanOption> get _plans {
     final period = _effectivePeriod;
     final yearly = period == SubscriptionBillingPeriod.yearly;
@@ -878,6 +803,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
       String monthlyProductId, {
       required List<_PlanFeature> features,
       bool isRecommended = false,
+      String? footnote,
     }) =>
         _PlanOption(
           id: id,
@@ -888,6 +814,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           isCurrent: _isCurrentOffer(id, period),
           isRecommended: isRecommended,
           features: features,
+          footnote: footnote,
         );
 
     return [
@@ -899,7 +826,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
         features: [
           const _PlanFeature('โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์'),
           const _PlanFeature('ลิงก์ร้านสูงสุด 2 ลิงก์'),
-          if (_accountSetsFeature('BASIC') case final feature?) feature,
           const _PlanFeature('ต้องยืนยันเบอร์ก่อนโพสต์', included: false),
           const _PlanFeature('ไม่มี AI แคปชั่นและการตั้งเวลา', included: false),
         ],
@@ -911,7 +837,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
         features: [
           const _PlanFeature('โพสต์หลายช่องทาง 120 เครดิต/เดือน'),
           const _PlanFeature('ลิงก์ร้านสูงสุด 7 ลิงก์'),
-          if (_accountSetsFeature('STARTER') case final feature?) feature,
           const _PlanFeature('ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน'),
           const _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 50 เครดิต/เดือน'),
           const _PlanFeature('ลายน้ำอัตโนมัติ'),
@@ -925,7 +850,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
         features: [
           const _PlanFeature('โพสต์หลายช่องทาง 250 เครดิต/เดือน'),
           const _PlanFeature('ลิงก์ร้านสูงสุด 20 ลิงก์'),
-          if (_accountSetsFeature('PRO') case final feature?) feature,
           const _PlanFeature('รวมฟีเจอร์ใน Starter'),
           const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
           const _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 120 เครดิต/เดือน'),
@@ -936,10 +860,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
           'business',
           'Business',
           _service.businessProductId,
+          // Business has no monthly post limit (2026-11-24); each platform
+          // still caps posts per connected account per day.
+          footnote: 'แต่ละแพลตฟอร์มกำหนดจำนวนโพสต์ต่อวันเอง',
           features: [
-            const _PlanFeature('โพสต์หลายช่องทาง 400 เครดิต/เดือน'),
+            const _PlanFeature('โพสต์หลายช่องทางไม่จำกัด'),
             const _PlanFeature('ลิงก์ร้านสูงสุด 50 ลิงก์'),
-            if (_accountSetsFeature('BUSINESS') case final feature?) feature,
             const _PlanFeature('รวมฟีเจอร์ใน Pro'),
             const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
             const _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 220 เครดิต/เดือน'),
@@ -1153,60 +1079,29 @@ class _PaywallScreenState extends State<PaywallScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppTheme.spaceLg,
-                  AppTheme.spaceMd,
-                  AppTheme.spaceLg,
-                  AppTheme.spaceXs,
-                ),
-                child: Wrap(
-                  spacing: AppTheme.spaceSm,
-                  runSpacing: AppTheme.spaceXs,
-                  children: [
-                    PostDeePressFeedback(child: ChoiceChip(
-                      key: const ValueKey('paywall-main-plans-category'),
-                      label: const _PaywallText('แพ็กเกจหลัก'),
-                      selected: !_showAddons,
-                      showCheckmark: false,
-                      onSelected: (_) => setState(() => _showAddons = false),
-                    )),
-                    PostDeePressFeedback(child: ChoiceChip(
-                      key: const ValueKey('paywall-addons-category'),
-                      label: const _PaywallText('แพ็กเกจเสริม'),
-                      selected: _showAddons,
-                      showCheckmark: false,
-                      onSelected: (_) => setState(() => _showAddons = true),
-                    )),
-                  ],
-                ),
-              ),
               Expanded(
                 child: ListView(
-                  key: ValueKey(_showAddons),
                   padding: AppTheme.screenPadding,
                   children: [
-                    if (!_showAddons) ...[
-                      _PaywallText(
-                        const {'starter', 'pro', 'business'}
-                                .contains(_settledCurrentPlanId)
-                            ? 'เลือกแพ็กเกจที่เหมาะกับการใช้งานของคุณ'
-                            : 'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น',
-                        style: TextStyle(
-                          fontSize: AppTheme.fontLabel,
-                          fontWeight: FontWeight.w600,
-                          height: 1.45,
-                          color: AppTheme.textSecondary,
-                        ),
+                    _PaywallText(
+                      const {'starter', 'pro', 'business'}
+                              .contains(_settledCurrentPlanId)
+                          ? 'เลือกแพ็กเกจที่เหมาะกับการใช้งานของคุณ'
+                          : 'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น',
+                      style: TextStyle(
+                        fontSize: AppTheme.fontLabel,
+                        fontWeight: FontWeight.w600,
+                        height: 1.45,
+                        color: AppTheme.textSecondary,
                       ),
-                      const SizedBox(height: AppTheme.spaceXs),
-                      _PaywallText(
-                        '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต',
-                        key: const ValueKey('paywall-unit-explainer'),
-                        style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
+                    ),
+                    const SizedBox(height: AppTheme.spaceXs),
+                    _PaywallText(
+                      '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต',
+                      key: const ValueKey('paywall-unit-explainer'),
+                      style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
+                    ),
+                    const SizedBox(height: 16),
                     if (_isSubscriptionLoading)
                       const _PaywallSubscriptionStatus(
                         key: ValueKey('paywall-subscription-loading'),
@@ -1245,19 +1140,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       ),
                       const SizedBox(height: 13),
                     ],
-                    if (!_showAddons && _screenBinding.isCurrent &&
+                    // A credit pack bought before packs were retired, still
+                    // waiting for confirmation: credit it without a new sale.
+                    if (_screenBinding.isCurrent &&
                         _addonService.hasPendingPurchase) ...[
-                      _PaywallSubscriptionStatus(
-                        key: const ValueKey('paywall-addon-pending-main'),
-                        message: const StoreAddonPendingException().message,
-                        onRetry: () => setState(() => _showAddons = true),
-                        retryKey: const ValueKey('paywall-open-pending-addon'),
-                        retryLabel: 'ดูแพ็กเกจเสริม',
-                      ),
+                      _buildAddonRecovery(),
                       const SizedBox(height: AppTheme.spaceMd),
                     ],
-                    if (!_showAddons &&
-                        _hasActivePurchasedBusiness &&
+                    if (                        _hasActivePurchasedBusiness &&
                         !_service.supportsInAppDowngrade)
                       Padding(
                         padding:
@@ -1271,12 +1161,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           color: AppTheme.textSecondary,
                         ),
                       ),
-                    if (!_showAddons && showsPeriodSwitch) ...[
+                    if (showsPeriodSwitch) ...[
                       _buildPeriodSwitch(),
                       const SizedBox(height: AppTheme.spaceMd),
                     ],
-                    if (!_showAddons)
-                      for (
+                    for (
                         var index = 0;
                         index < plans.length;
                         index += 1
@@ -1294,8 +1183,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         if (index < plans.length - 1)
                           const SizedBox(height: 13),
                       ],
-                    if (!_showAddons &&
-                        plans.isNotEmpty &&
+                    if (                        plans.isNotEmpty &&
                         _effectivePeriod ==
                             SubscriptionBillingPeriod.monthly) ...[
                       const SizedBox(height: AppTheme.spaceMd),
@@ -1306,8 +1194,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         style: footerNoteStyle,
                       ),
                     ],
-                    if (!_showAddons &&
-                        showsPeriodSwitch &&
+                    if (                        showsPeriodSwitch &&
                         _effectivePeriod ==
                             SubscriptionBillingPeriod.yearly) ...[
                       const SizedBox(height: AppTheme.spaceMd),
@@ -1318,8 +1205,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         style: footerNoteStyle,
                       ),
                     ],
-                    if (!_showAddons &&
-                        showsPeriodSwitch &&
+                    if (                        showsPeriodSwitch &&
                         _billedPlanId != null) ...[
                       const SizedBox(height: AppTheme.spaceSm),
                       _PaywallText(
@@ -1329,16 +1215,15 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         style: footerNoteStyle,
                       ),
                     ],
-                    if (_showAddons && _showsAddonCard)
-                      _addonCatalog?.products != null
-                          ? _buildAddonTiers() : _buildAddonCard(),
-                    if (_showAddons && !_showsAddonCard)
-                      PostDeeNotice(
-                        key: const ValueKey('paywall-addons-empty'),
-                        message: _paywallMessage(context, 'ยังไม่มีแพ็กเกจเสริมเปิดขาย'),
-                        icon: Icons.inventory_2_outlined,
-                        color: AppTheme.textSecondary,
+                    if (_leftoverCreditsLine() case final line?) ...[
+                      const SizedBox(height: AppTheme.spaceSm),
+                      Text(
+                        line,
+                        key: const ValueKey('paywall-addon-balance'),
+                        textAlign: TextAlign.center,
+                        style: footerNoteStyle,
                       ),
+                    ],
                     const SizedBox(height: 16),
                     if (_priceLoadFailed)
                       TextButton(
@@ -1480,195 +1365,38 @@ class _PaywallScreenState extends State<PaywallScreen> {
     ));
   }
 
-  // A new catalog owns its sale offers; the scalar flags belong to the legacy
-  // pack. Loading, recovery, and owned credits remain visible in either format.
-  bool get _showsAddonCard {
+  /// Leftover purchased credits, shown while any remain. Business posts
+  /// never use them, so Business shows none.
+  String? _leftoverCreditsLine() {
+    final subscription = _subscription;
+    if (subscription == null || subscription.isBusiness ||
+        subscription.unlimitedPosts) {
+      return null;
+    }
     final catalog = _addonCatalog;
-    if (_addonLoading || _addonLoadFailed || catalog == null) return true;
-    final hasSaleOffer = catalog.products?.any((tier) => tier.enabled)
-        ?? catalog.enabled;
-    return hasSaleOffer || _addonService.hasPendingPurchase ||
-        catalog.addonPostUnits > 0 ||
-        catalog.addonAiCaptions > 0;
+    final posts = catalog?.addonPostUnits ?? subscription.addonPostUnits;
+    final captions = catalog?.addonAiCaptions ?? subscription.addonAiCaptions;
+    if (posts <= 0 && captions <= 0) return null;
+    return _paywallText(context,
+        'เครดิตคงเหลือ: โพสต์ $posts เครดิต · AI $captions เครดิต',
+        'Credits remaining: $posts post units · $captions AI caption credits');
   }
 
-  String get _addonMembershipRequired => _showsBusinessPlan
-      ? 'สำหรับสมาชิก Starter, Pro หรือ Business · เลือกสมัครในหมวดแพ็กเกจหลักก่อน'
-      : 'สำหรับสมาชิก Starter หรือ Pro · เลือกสมัครในหมวดแพ็กเกจหลักก่อน';
-
-  String get _addonMembershipPolicy => _showsBusinessPlan
-      ? '1 ช่องทางใช้ 1 เครดิต · ใช้เครดิตได้เมื่อเป็นสมาชิก Starter, Pro หรือ Business หากสมาชิกหมดอายุ เครดิตยังคงอยู่'
-      : '1 ช่องทางใช้ 1 เครดิต · ใช้เครดิตได้เมื่อเป็นสมาชิก Starter หรือ Pro หากสมาชิกหมดอายุ เครดิตยังคงอยู่';
-
-  Widget _buildAddonTiers() {
-    final catalog = _addonCatalog!;
-    final tiers = catalog.products!;
-    final allUnavailable = tiers.isEmpty || tiers.every((tier) => !tier.enabled);
-    final pending = _addonService.hasPendingPurchase;
-    return Container(
-      key: const ValueKey('paywall-addon-tiers'),
-      padding: const EdgeInsets.all(AppTheme.spaceLg),
-      decoration: BoxDecoration(
-        color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        border: Border.all(color: AppTheme.border),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const _PaywallText('แพ็กเติม ซื้อครั้งเดียว',
-            style: TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700)),
-        if (pending) _buildAddonRecovery(),
-        if (_addonLoading || _addonLoadFailed || allUnavailable) ...[
-          const SizedBox(height: AppTheme.spaceSm),
-          KeyedSubtree(
-            key: allUnavailable && !_addonLoading && !_addonLoadFailed
-                ? const ValueKey('paywall-addon-unavailable') : null,
-            child: _PaywallText(
-              _addonLoading ? 'กำลังตรวจสอบแพ็กเติม...'
-                  : _addonLoadFailed ? 'ตรวจสอบแพ็กเติมไม่สำเร็จ กรุณาลองใหม่'
-                  : 'แพ็กเติมยังไม่เปิดขาย',
-              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
-            ),
-          ),
-        ],
-        for (var index = 0; index < tiers.length; index++) ...[
-          if (index > 0) const Divider(height: AppTheme.spaceXl),
-          _buildAddonTier(tiers[index], showUnavailable: !allUnavailable),
-        ],
-        if (catalog.addonPostUnits > 0 || catalog.addonAiCaptions > 0) ...[
-          const SizedBox(height: AppTheme.spaceMd),
-          Text(_paywallText(context,
-            'เครดิตคงเหลือ: โพสต์ ${catalog.addonPostUnits} เครดิต · AI ${catalog.addonAiCaptions} เครดิต',
-            'Credits remaining: ${catalog.addonPostUnits} post units · ${catalog.addonAiCaptions} AI caption credits'),
-            style: TextStyle(fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600,
-                color: AppTheme.textSecondary)),
-        ],
-        const SizedBox(height: AppTheme.spaceMd),
-        _PaywallText('เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้โควตารายเดือนก่อน · ไม่ต่ออายุอัตโนมัติ',
-            style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
-        const SizedBox(height: AppTheme.spaceXs),
-        _PaywallText(_addonMembershipPolicy,
-            style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
-        if (_addonService.supportsPlatform && !_addonLoading &&
-            (_addonLoadFailed || _addonProductFailures.isNotEmpty))
-          TextButton(
-            key: const ValueKey('paywall-reload-addons'),
-            onPressed: _canUpdateScreen && !_isBillingInProgress ? _loadAddon : null,
-            child: const _PaywallText('โหลดแพ็กเติมอีกครั้ง'),
-          ),
-      ]),
-    );
-  }
-
-  Widget _buildAddonTier(AddonCatalogProduct tier, {required bool showUnavailable}) {
-    final product = _addonProducts[tier.productId];
-    final name = switch (tier.id) {
-      'small' => _paywallText(context, 'เล็ก', 'Small'),
-      'medium' => _paywallText(context, 'กลาง', 'Medium'),
-      'large' => _paywallText(context, 'ใหญ่', 'Large'),
-      _ => _paywallText(context, 'แพ็กเติม', 'Credit pack'),
-    };
-    final message = !_addonService.supportsPlatform
-        ? _addonService.platformUnavailableMessage
-        : _addonLoading || _addonProductsLoading.contains(tier.productId)
-        ? 'กำลังตรวจสอบแพ็กเติม...'
-        : _addonLoadFailed ? 'ตรวจสอบแพ็กเติมไม่สำเร็จ กรุณาลองใหม่'
-        : !tier.enabled ? 'แพ็กเติมยังไม่เปิดขาย'
-        : !tier.eligible ? _addonMembershipRequired
-        : product == null ? 'ยังโหลดแพ็กเติมจากร้านค้าไม่ได้'
-        : 'ซื้อเพิ่มได้หลายครั้ง';
-    return Padding(
-      key: ValueKey('paywall-addon-card-${tier.productId}'),
-      padding: const EdgeInsets.only(top: AppTheme.spaceMd),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(name, style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700)),
-        const SizedBox(height: AppTheme.spaceXs),
-        Text(_paywallText(context,
-          'โพสต์เพิ่ม ${tier.postUnits} เครดิต + AI แคปชั่น ${tier.aiCaptions} เครดิต',
-          '${tier.postUnits} post units + ${tier.aiCaptions} AI caption credits'),
-          style: const TextStyle(fontWeight: FontWeight.w600)),
-        if (showUnavailable || !tier.enabled && !_addonService.supportsPlatform) ...[
-          const SizedBox(height: AppTheme.spaceXs),
-          _PaywallText(message,
-              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
-        ],
-        const SizedBox(height: AppTheme.spaceSm),
-        PostDeePressFeedback(child: FilledButton(
-          key: ValueKey('paywall-buy-addon-${tier.productId}'),
-          onPressed: _canBuyAddonTier(tier)
-              ? () => _buyAddon(productId: tier.productId) : null,
-          child: product == null ? const _PaywallText('ซื้อแพ็กเติม')
-              : Text(_paywallText(context, 'ซื้อครั้งเดียว ${product.price}',
-                  'One-time purchase ${product.price}')),
-        )),
-      ]),
-    );
-  }
-
-  Widget _buildAddonRecovery() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const SizedBox(height: AppTheme.spaceMd),
-      _PaywallText(const StoreAddonPendingException().message,
-          style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
-      TextButton(key: const ValueKey('paywall-retry-addon'),
-          onPressed: _addonService.supportsPlatform && _canUpdateScreen && !_isBillingInProgress
-              ? () => _buyAddon(retry: true) : null,
-          child: const _PaywallText('ตรวจสอบการซื้อแพ็กเติมอีกครั้ง')),
-      TextButton.icon(key: const ValueKey('paywall-addon-help'),
-          onPressed: _canUpdateScreen ? _showAddonHelp : null,
-          icon: const Icon(Icons.support_agent, size: 18),
-          label: const _PaywallText('ขอความช่วยเหลือเรื่องการซื้อ')),
-    ],
-  );
-
-  Widget _buildAddonCard() {
-    final catalog = _addonCatalog;
-    final pending = _addonService.hasPendingPurchase;
-    final canBuy = _addonService.supportsPlatform && _canUpdateScreen && !_addonLoading && !_isBillingInProgress &&
-        !_service.hasPendingConfirmation && !pending && !_isSubscriptionLoading &&
-        _subscriptionLoadError == null && _subscription != null &&
-        catalog?.enabled == true && catalog?.eligible == true && _addonProduct != null;
-    final message = !_addonService.supportsPlatform ? _addonService.platformUnavailableMessage
-        : _addonLoading ? 'กำลังตรวจสอบแพ็กเติม...'
-        : _addonLoadFailed ? 'ตรวจสอบแพ็กเติมไม่สำเร็จ กรุณาลองใหม่'
-        : catalog?.enabled != true ? 'แพ็กเติมยังไม่เปิดขาย'
-        : catalog?.eligible == false ? _addonMembershipRequired
-        : _addonProduct == null ? 'ยังโหลดแพ็กเติมจากร้านค้าไม่ได้'
-        : 'ซื้อเพิ่มได้หลายครั้ง';
-    return Container(
-      key: const ValueKey('paywall-addon-card'), padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppTheme.glass, borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        border: Border.all(color: AppTheme.border)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const _PaywallText('แพ็กเติม ซื้อครั้งเดียว', style: TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        const _PaywallText('โพสต์เพิ่ม 100 เครดิต + AI แคปชั่น 50 เครดิต', style: TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        _PaywallText('ชำระตามราคาที่ร้านค้าแสดง', style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
-        const SizedBox(height: 8),
-        _PaywallText(message, style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
-        if (catalog != null && (catalog.addonPostUnits > 0 || catalog.addonAiCaptions > 0)) ...[
-          const SizedBox(height: 6),
-          Text(_paywallText(context, 'เครดิตคงเหลือ: โพสต์ ${catalog.addonPostUnits} เครดิต · AI ${catalog.addonAiCaptions} เครดิต', 'Credits remaining: ${catalog.addonPostUnits} post units · ${catalog.addonAiCaptions} AI caption credits'),
-            style: TextStyle(fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
-        ],
-        const SizedBox(height: 6),
-        _PaywallText('เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้โควตารายเดือนก่อน · ไม่ต่ออายุอัตโนมัติ',
-          style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
-        const SizedBox(height: 6),
-        _PaywallText(_addonMembershipPolicy,
-          style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
-        if (pending) _buildAddonRecovery(),
-        const SizedBox(height: 12),
-        SizedBox(width: double.infinity, child: PostDeePressFeedback(child: FilledButton(
-          key: const ValueKey('paywall-buy-addon'), onPressed: canBuy ? () => _buyAddon() : null,
-          child: _addonProduct == null ? const _PaywallText('ซื้อแพ็กเติม') : Text(_paywallText(context, 'ซื้อครั้งเดียว ${_addonProduct!.price}', 'One-time purchase ${_addonProduct!.price}')),
-        ))),
-        if (_addonService.supportsPlatform && !_addonLoading && (_addonLoadFailed || catalog?.enabled == true && _addonProduct == null && catalog?.eligible == true))
-          TextButton(onPressed: _canUpdateScreen && !_isBillingInProgress ? _loadAddon : null, child: const _PaywallText('โหลดแพ็กเติมอีกครั้ง')),
-      ]),
-    );
-  }
+  Widget _buildAddonRecovery() => _PaywallSubscriptionStatus(
+        key: const ValueKey('paywall-addon-pending-main'),
+        message: const StoreAddonPendingException().message,
+        onRetry: _addonService.supportsPlatform && _canUpdateScreen &&
+                !_isBillingInProgress
+            ? _recheckAddon
+            : null,
+        retryKey: const ValueKey('paywall-retry-addon'),
+        retryLabel: 'ตรวจสอบการซื้อแพ็กเติมอีกครั้ง',
+        trailing: TextButton.icon(
+            key: const ValueKey('paywall-addon-help'),
+            onPressed: _canUpdateScreen ? _showAddonHelp : null,
+            icon: const Icon(Icons.support_agent, size: 18),
+            label: const _PaywallText('ขอความช่วยเหลือเรื่องการซื้อ')),
+      );
 }
 
 class _PaywallSubscriptionStatus extends StatelessWidget {
@@ -1679,6 +1407,7 @@ class _PaywallSubscriptionStatus extends StatelessWidget {
     this.onRetry,
     this.retryKey = const ValueKey('paywall-retry-subscription'),
     this.retryLabel = 'ลองใหม่',
+    this.trailing,
   });
 
   final String message;
@@ -1686,6 +1415,7 @@ class _PaywallSubscriptionStatus extends StatelessWidget {
   final VoidCallback? onRetry;
   final Key retryKey;
   final String retryLabel;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -1732,6 +1462,7 @@ class _PaywallSubscriptionStatus extends StatelessWidget {
               onPressed: onRetry,
               child: _PaywallText(retryLabel),
             ),
+          if (trailing case final trailing?) trailing,
         ],
       ),
     );
@@ -1858,6 +1589,19 @@ class _PlanCard extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          if (plan.footnote case final footnote?)
+            Padding(
+              padding: const EdgeInsets.only(left: 26, bottom: 8),
+              child: _PaywallText(
+                footnote,
+                key: ValueKey('paywall-plan-footnote-${plan.id}'),
+                style: TextStyle(
+                  fontSize: AppTheme.fontMicro,
+                  height: 1.4,
+                  color: AppTheme.textMuted,
+                ),
               ),
             ),
           if (!plan.isCurrent && plan.id != 'basic') ...[
@@ -2041,16 +1785,14 @@ const _englishPaywallMessages = <String, String>{
   'จัดการสมาชิกเดิมในร้านค้าก่อนเปลี่ยนเป็นแพ็กเกจที่เล็กลง':
       'Manage your current subscription in the store before moving to a lower plan.',
   'โหลดราคา Business อีกครั้ง': 'Reload Business price',
-  'โพสต์หลายช่องทาง 400 เครดิต/เดือน': '400 multi-channel post units/month',
+  'โพสต์หลายช่องทางไม่จำกัด': 'Unlimited multi-channel posts',
+  'แต่ละแพลตฟอร์มกำหนดจำนวนโพสต์ต่อวันเอง':
+      'Each platform sets its own daily post limit',
   'ลิงก์ร้านสูงสุด 50 ลิงก์': 'Up to 50 store links',
   'รวมฟีเจอร์ใน Pro': 'Includes Pro features',
   'AI แคปชั่นจากเสียง + ภาพ 220 เครดิต/เดือน':
       'AI captions from audio + images: 220 credits/month',
   'เลือกแพ็กเกจ': 'Choose a plan',
-  'แพ็กเกจหลัก': 'Main plans',
-  'แพ็กเกจเสริม': 'Add-ons',
-  'ดูแพ็กเกจเสริม': 'View add-ons',
-  'ยังไม่มีแพ็กเกจเสริมเปิดขาย': 'No add-ons are on sale right now',
   'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น':
       'Upgrade to unlock scheduling and AI captions',
   'เลือกแพ็กเกจที่เหมาะกับการใช้งานของคุณ':
@@ -2111,7 +1853,6 @@ const _englishPaywallMessages = <String, String>{
   'กำลังดำเนินการสั่งซื้อ...': 'Processing your purchase...',
   'กำลังตรวจสอบการซื้อ...': 'Checking your purchase...',
   'กำลังกู้คืนการซื้อ...': 'Restoring purchases...',
-  'กำลังซื้อแพ็กเติม...': 'Buying credit pack...',
   'ยืนยันการซื้อสำเร็จ': 'Purchase confirmed',
   'กู้คืนการซื้อสำเร็จ': 'Purchases restored',
   'ปลดล็อกฟีเจอร์ของแพ็กเกจเรียบร้อยแล้ว':
@@ -2122,38 +1863,13 @@ const _englishPaywallMessages = <String, String>{
       'Could not check your purchase. Please try again.',
   'กู้คืนการซื้อไม่สำเร็จ ลองใหม่อีกครั้ง':
       'Could not restore purchases. Please try again.',
-  'ซื้อแพ็กเติมไม่สำเร็จ กรุณาลองใหม่':
-      'Could not buy the credit pack. Please try again.',
   'เติมเครดิตสำเร็จ': 'Credits added',
   'เพิ่มโพสต์ 100 เครดิต และ AI แคปชั่น 50 เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และใช้โควตารายเดือนก่อน':
       'Added 100 post units and 50 AI caption credits. Purchased credits do not expire. Your monthly quota is used first.',
-  'แพ็กเติม ซื้อครั้งเดียว': 'One-time credit pack',
-  'โพสต์เพิ่ม 100 เครดิต + AI แคปชั่น 50 เครดิต':
-      '100 post units + 50 AI caption credits',
-  'ชำระตามราคาที่ร้านค้าแสดง': 'You pay the price shown by your store',
-  'กำลังตรวจสอบแพ็กเติม...': 'Loading credit pack...',
-  'ตรวจสอบแพ็กเติมไม่สำเร็จ กรุณาลองใหม่':
-      'Could not load credit pack. Please try again.',
-  'แพ็กเติมยังไม่เปิดขาย': 'Credit packs are not on sale yet',
   '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต':
       '1 unit = 1 post to 1 channel. Posting one video to 3 channels uses 3 units.',
-  'สำหรับสมาชิก Starter หรือ Pro · เลือกสมัครในหมวดแพ็กเกจหลักก่อน':
-      'For Starter or Pro members · Subscribe in Main plans first',
-  'สำหรับสมาชิก Starter, Pro หรือ Business · เลือกสมัครในหมวดแพ็กเกจหลักก่อน':
-      'For Starter, Pro or Business members · Subscribe in Main plans first',
-  'ยังโหลดแพ็กเติมจากร้านค้าไม่ได้':
-      'Could not load the credit pack from your store.',
-  'ซื้อเพิ่มได้หลายครั้ง': 'Available for repeat purchases',
-  'เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้โควตารายเดือนก่อน · ไม่ต่ออายุอัตโนมัติ':
-      'Purchased credits do not expire · Monthly quota is used first · No automatic renewal',
-  '1 ช่องทางใช้ 1 เครดิต · ใช้เครดิตได้เมื่อเป็นสมาชิก Starter หรือ Pro หากสมาชิกหมดอายุ เครดิตยังคงอยู่':
-      '1 channel uses 1 post unit · Credits are usable with Starter or Pro. Your credits are retained if your subscription expires.',
-  '1 ช่องทางใช้ 1 เครดิต · ใช้เครดิตได้เมื่อเป็นสมาชิก Starter, Pro หรือ Business หากสมาชิกหมดอายุ เครดิตยังคงอยู่':
-      '1 channel uses 1 post unit · Credits are usable with Starter, Pro or Business. Your credits are retained if your subscription expires.',
   'ตรวจสอบการซื้อแพ็กเติมอีกครั้ง': 'Check credit pack purchase again',
   'ขอความช่วยเหลือเรื่องการซื้อ': 'Get purchase help',
-  'ซื้อแพ็กเติม': 'Buy credit pack',
-  'โหลดแพ็กเติมอีกครั้ง': 'Reload credit pack',
   'ช่วยตรวจสอบการซื้อ': 'Purchase help',
   'รับทราบ': 'Got it',
   'อย่าซื้อซ้ำระหว่างที่รายการเดิมยังรอยืนยัน '

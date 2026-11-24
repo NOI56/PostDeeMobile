@@ -647,4 +647,57 @@ describe('createPrismaPostRepository', () => {
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
     expect(transactionPost.create).not.toHaveBeenCalled();
   });
+
+  it('creates an unlimited (Business) post without counting monthly units or taking an add-on unit', async () => {
+    const createdPost = { id: 'post-unlimited', userId: 'seller-business', caption: 'Unlimited', videoS3Key: 'uploads/b.mp4',
+      selectedPlatforms: ['TIKTOK'] as const, scheduledAt: null, status: 'QUEUED' as const, publishedAt: null,
+      createdAt: new Date('2026-06-15T10:00:00.000Z') };
+    const transactionPost = { findFirst: vi.fn().mockResolvedValue(null), findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn().mockResolvedValue(createdPost) };
+    const prisma = { post: transactionPost,
+      $transaction: vi.fn(async (operation: (client: unknown) => Promise<unknown>) => operation({ post: transactionPost })) };
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture(prisma) });
+    await expect(repository.createWithinMonthlyLimit({ userId: 'seller-business', caption: 'Unlimited',
+      videoS3Key: 'uploads/b.mp4', platforms: ['TIKTOK'], monthlyPostUnitLimit: null, now: '2026-06-15T10:00:00.000Z' }))
+      .resolves.toMatchObject({ ok: true, created: true });
+    expect(transactionPost.findMany).not.toHaveBeenCalled();
+    expect(transactionPost.create.mock.calls[0][0].data).not.toHaveProperty('addonPostUnits');
+  });
+
+  it('reads the posts of one owner for the daily per-platform limit by every time column, without a full post read', async () => {
+    const rows = [
+      { id: 'scheduled', selectedPlatforms: ['TIKTOK'], platformSettings: { TIKTOK: { publishMode: 'INBOX_DRAFT' } },
+        platformTargets: { TIKTOK: { accountId: 'acct', connectedAt: '2026-06-01T00:00:00.000Z' } },
+        scheduledAt: new Date('2026-06-15T12:00:00.000Z'), status: 'QUEUED', publishedAt: null,
+        createdAt: new Date('2026-06-10T00:00:00.000Z'), updatedAt: new Date('2026-06-10T00:00:00.000Z'),
+        publishProvider: 'POSTPROXY', refundedPlatforms: ['TIKTOK'] },
+      { id: 'unreadable', selectedPlatforms: ['TIKTOK'], platformSettings: { TIKTOK: { publishMode: 'NOPE' } },
+        platformTargets: { other: true }, scheduledAt: null, status: 'DRAFT', publishedAt: null,
+        createdAt: new Date('2026-06-15T00:00:00.000Z'), updatedAt: new Date('2026-06-15T00:00:00.000Z'),
+        publishProvider: null, refundedPlatforms: [] }
+    ];
+    const findMany = vi.fn().mockResolvedValue(rows);
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture({ post: { findMany } }) });
+    const from = '2026-06-14T00:00:00.000Z';
+    const to = '2026-06-16T00:00:00.000Z';
+    expect(await repository.listForPlatformDailyLimit!({ userId: 'owner', from, to })).toEqual([
+      { id: 'scheduled', platforms: ['TIKTOK'], status: 'QUEUED', createdAt: '2026-06-10T00:00:00.000Z',
+        platformSettings: { TIKTOK: { publishMode: 'INBOX_DRAFT' } },
+        platformTargets: { TIKTOK: { accountId: 'acct', connectedAt: '2026-06-01T00:00:00.000Z' } },
+        scheduledAt: '2026-06-15T12:00:00.000Z', updatedAt: '2026-06-10T00:00:00.000Z',
+        publishProvider: 'POSTPROXY', refundedPlatforms: ['TIKTOK'] },
+      // A stored value the check cannot read is left out, never thrown.
+      { id: 'unreadable', platforms: ['TIKTOK'], status: 'QUEUED', createdAt: '2026-06-15T00:00:00.000Z',
+        updatedAt: '2026-06-15T00:00:00.000Z' }
+    ]);
+    const range = { gte: new Date(from), lte: new Date(to) };
+    expect(findMany).toHaveBeenCalledWith({
+      where: { userId: 'owner', AND: [{ OR: [
+        { scheduledAt: range }, { publishedAt: range }, { updatedAt: range }, { createdAt: range },
+        { scheduledAt: null, status: { in: ['DRAFT', 'QUEUED', 'PUBLISHING'] } }
+      ] }] },
+      select: { id: true, selectedPlatforms: true, platformSettings: true, platformTargets: true, scheduledAt: true,
+        status: true, publishedAt: true, createdAt: true, updatedAt: true, publishProvider: true, refundedPlatforms: true }
+    });
+  });
 });

@@ -21,8 +21,63 @@ class PostQuotaStrip extends StatelessWidget {
         _ => subscription.plan,
       };
 
+  Widget _planBadge(TextStyle? secondaryStyle) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppTheme.mint,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Text(
+            _planLabel,
+            style: secondaryStyle?.copyWith(
+              color: AppTheme.accentCyanInk,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      );
+
+  Widget _card(Widget child) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppTheme.glass,
+          border: Border.all(color: AppTheme.border),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: child,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final secondaryStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: AppTheme.textSecondary,
+          fontSize: AppTheme.fontMicro,
+          fontWeight: FontWeight.w500,
+        );
+    if (subscription.unlimitedPosts) {
+      // Business has no monthly post limit: no count, no per-channel cost.
+      return _card(Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Text(
+              uploaderText(context, 'โพสต์ไม่จำกัด', 'Unlimited posts'),
+              key: const ValueKey('uploader-post-quota-total'),
+              style: secondaryStyle?.copyWith(
+                color: AppTheme.textPrimary,
+                fontSize: AppTheme.fontLabel,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppTheme.spaceSm),
+          _planBadge(secondaryStyle),
+        ],
+      ));
+    }
     final limit = subscription.monthlyPostLimit;
     final used = subscription.usedPostsThisMonth;
     final remaining = subscription.remainingPostsThisMonth;
@@ -35,11 +90,6 @@ class PostQuotaStrip extends StatelessWidget {
         remaining > limit) {
       return const SizedBox.shrink();
     }
-    final secondaryStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: AppTheme.textSecondary,
-          fontSize: AppTheme.fontMicro,
-          fontWeight: FontWeight.w500,
-        );
     // One number the seller can act on, computed exactly like the pre-post
     // credit check: the server total, else this month's quota plus purchased
     // credits a paid plan can spend. Account shows the split.
@@ -78,64 +128,39 @@ class PostQuotaStrip extends StatelessWidget {
           fontSize: AppTheme.fontLabel,
           fontWeight: FontWeight.w600,
         ));
-    final planBadge = DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppTheme.mint,
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Text(
-          _planLabel,
-          style: secondaryStyle?.copyWith(
-            color: AppTheme.accentCyanInk,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ),
-    );
+    final planBadge = _planBadge(secondaryStyle);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppTheme.glass,
-        border: Border.all(color: AppTheme.border),
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
+    return _card(Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // One line like Home's plan line; it wraps only on narrow,
+        // large-text screens.
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // One line like Home's plan line; it wraps only on narrow,
-            // large-text screens.
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppTheme.spaceXs,
-                    runSpacing: 2,
-                    children: [
-                      // Until the phone is verified the numbers say nothing,
-                      // so the free-allowance prompt takes their place.
-                      hideNumbers ? phoneGateText : total,
-                      unitHint,
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppTheme.spaceSm),
-                planBadge,
-              ],
+            Expanded(
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppTheme.spaceXs,
+                runSpacing: 2,
+                children: [
+                  // Until the phone is verified the numbers say nothing,
+                  // so the free-allowance prompt takes their place.
+                  hideNumbers ? phoneGateText : total,
+                  unitHint,
+                ],
+              ),
             ),
-            if (phoneGate && !hideNumbers) ...[
-              const SizedBox(height: 4),
-              phoneGateText,
-            ],
+            const SizedBox(width: AppTheme.spaceSm),
+            planBadge,
           ],
         ),
-      ),
-    );
+        if (phoneGate && !hideNumbers) ...[
+          const SizedBox(height: 4),
+          phoneGateText,
+        ],
+      ],
+    ));
   }
 }

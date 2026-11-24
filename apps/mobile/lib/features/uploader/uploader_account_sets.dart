@@ -218,9 +218,11 @@ extension _UploaderAccountSets on _UploaderScreenState {
   }
 }
 
-/// Chooses the account set one post goes to: a flat card with a label, one
-/// chip per usable set (the same chips as the set tabs on the connections
-/// screen, and at most three, so no menu is needed) and one quiet line.
+/// Chooses the account set one post goes to: a flat card with a label, the
+/// shared account selector (the same one as Connect channels) and one quiet
+/// line. A member may hold up to ten accounts, so the selector opens the
+/// "เลือกบัญชี" sheet instead of listing them. A set with no channel connected
+/// cannot be picked for a post.
 class UploaderAccountSetSelector extends StatelessWidget {
   const UploaderAccountSetSelector({
     super.key,
@@ -235,9 +237,37 @@ class UploaderAccountSetSelector extends StatelessWidget {
   /// Null disables the control.
   final ValueChanged<int>? onChanged;
 
+  SocialAccountSet? get _selected {
+    for (final set in sets) {
+      if (set.setNumber == value) return set;
+    }
+    return sets.firstOrNull;
+  }
+
+  bool _canChoose(SocialAccountSet set) =>
+      set.hasAccounts || set.setNumber == value;
+
+  Future<void> _open(BuildContext context, ValueChanged<int> onChanged) async {
+    final choice = await showAccountSetPickerSheet(
+      context: context,
+      sets: sets,
+      selectedSetNumber: _selected?.setNumber,
+      keyPrefix: 'uploader-account-set-option',
+      canChoose: _canChoose,
+      subtitle: sets.every(_canChoose)
+          ? null
+          : uploaderText(context, 'เลือกได้เฉพาะบัญชีที่เชื่อมช่องทางแล้ว',
+              'Only accounts with a connected channel can be chosen.'),
+    );
+    final setNumber = choice?.setNumber;
+    if (setNumber == null || setNumber == value || !context.mounted) return;
+    onChanged(setNumber);
+  }
+
   @override
   Widget build(BuildContext context) {
     final onChanged = this.onChanged;
+    final selected = _selected;
     return PostDeeCard(
       key: const ValueKey('uploader-account-set-card'),
       padding: const EdgeInsets.all(AppTheme.spaceMd),
@@ -246,33 +276,15 @@ class UploaderAccountSetSelector extends StatelessWidget {
         children: [
           Text(uploaderText(context, 'โพสต์ลงบัญชีไหน', 'Post to which account'),
               style: AppTheme.bodyStrong),
-          const SizedBox(height: AppTheme.spaceSm),
-          Wrap(
-            key: ValueKey('uploader-account-set-selector-$value'),
-            spacing: AppTheme.spaceSm,
-            runSpacing: AppTheme.spaceXs,
-            children: [
-              for (final set in sets)
-                PostDeePressFeedback(
-                  child: ChoiceChip(
-                    key: ValueKey(
-                        'uploader-account-set-option-${set.setNumber}'),
-                    label: Text(socialAccountSetLabel(context, set),
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
-                    selected: set.setNumber == value,
-                    showCheckmark: false,
-                    onSelected: onChanged == null
-                        ? null
-                        : (_) {
-                            if (set.setNumber != value) {
-                              onChanged(set.setNumber);
-                            }
-                          },
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppTheme.spaceSm),
+          const SizedBox(height: AppTheme.spaceXs),
+          if (selected != null)
+            AccountSetSelectorTile(
+              key: ValueKey('uploader-account-set-selector-$value'),
+              set: selected,
+              padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceSm),
+              onTap: onChanged == null ? null : () => _open(context, onChanged),
+            ),
+          const SizedBox(height: AppTheme.spaceXs),
           Text(
               uploaderText(context, 'โพสต์หนึ่งลงได้บัญชีเดียว',
                   'Each post goes to one account.'),

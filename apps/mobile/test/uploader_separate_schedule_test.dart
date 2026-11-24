@@ -143,6 +143,8 @@ class _Harness {
   final scheduledPosts = <String>[];
   Future<QueuedPostResult> Function(CreatePostRequest request)? onPost;
   Future<QueuedPostResult?> Function(CreatePostRequest request)? onRecover;
+  final dailyChecks = <List<PlatformDailyLimitCheckPost>>[];
+  Future<bool> Function(List<PlatformDailyLimitCheckPost> posts)? onDailyCheck;
 
   String get baseRequestId => store.drafts[_draftId]!.submissionRequestId;
 
@@ -331,6 +333,11 @@ class _Harness {
               posts.add(request);
               events.add('post:${request.platforms.join(',')}');
               return (onPost ?? _accept)(request);
+            },
+            checkPlatformDailyLimits: (posts) async {
+              dailyChecks.add(posts);
+              events.add('daily-check:${posts.length}');
+              return onDailyCheck?.call(posts) ?? true;
             },
             recoverPostSubmission: (request) async {
               recoveries.add(request);
@@ -773,6 +780,103 @@ void main() {
     expect(harness.store.drafts, isEmpty);
     expect(find.byKey(const ValueKey('publish-flow-separate-rows')),
         findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  // Package rules 2026-11-24: per-channel posts are separate requests, so
+  // their platforms' daily limits are checked together before any upload.
+  testWidgets('the daily-limit check lists every channel before the upload',
+      (tester) async {
+    final harness = await _harness(tester);
+    await harness.seed(plan: _threeTimes());
+    await harness.mount(tester);
+    await _openReview(tester);
+    await _confirm(tester);
+    expect(harness.dailyChecks, hasLength(1));
+    final checked = harness.dailyChecks.single;
+    expect(checked.map((post) => post.platforms), [
+      ['TIKTOK'],
+      ['INSTAGRAM_REELS'],
+      ['FACEBOOK_REELS'],
+    ]);
+    expect(checked.map((post) => post.scheduledAt),
+        [null, _noon.toUtc(), _evening.toUtc()]);
+    expect(harness.events.indexOf('daily-check:3'),
+        lessThan(harness.events.indexOf('upload')));
+    expect(harness.posts, hasLength(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a daily-limit refusal creates nothing and names the platform',
+      (tester) async {
+    final harness = await _harness(tester);
+    await harness.seed(plan: _threeTimes());
+    harness.onDailyCheck = (_) async => throw const ApiException(
+        'TikTok allows 15 posts per account in 24 hours',
+        statusCode: 409,
+        code: platformDailyLimitReachedCode,
+        platformDailyLimit: PlatformDailyLimitDetails(
+            platform: 'TIKTOK', limit: 15, accountSet: 1));
+    await harness.mount(tester);
+    await _openReview(tester);
+    await _confirm(tester);
+    expect(harness.uploads, isEmpty);
+    expect(harness.posts, isEmpty);
+    final status = await _leaveFlowAndReadStatus(tester);
+    expect(
+        status,
+        contains('TikTok โพสต์ได้วันละไม่เกิน 15 โพสต์ต่อบัญชี '
+            'ตามที่ TikTok กำหนด ลองเลือกเวลาอื่น'));
+    expect(status, isNot(contains('รับรายการแล้ว')));
+    final stored = harness.store.drafts[_draftId]!.platformSchedulePlan!;
+    expect(stored.submissionStarted, isFalse);
+    expect(stored.acceptedPostIds, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a server without the daily-limit check still posts',
+      (tester) async {
+    final harness = await _harness(tester);
+    await harness.seed(plan: _threeTimes());
+    harness.onDailyCheck = (_) async => false;
+    await harness.mount(tester);
+    await _openReview(tester);
+    await _confirm(tester);
+    expect(harness.dailyChecks, hasLength(1));
+    expect(harness.posts, hasLength(3));
+    expect(harness.store.drafts, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'a later channel refused by its daily limit keeps the accepted ones',
+      (tester) async {
+    final harness = await _harness(tester);
+    final base = await harness.seed(plan: _threeTimes());
+    harness.onPost = (request) async {
+      if (request.platforms.single == 'INSTAGRAM_REELS') {
+        throw const ApiException('Instagram daily limit',
+            statusCode: 409,
+            code: platformDailyLimitReachedCode,
+            platformDailyLimit: PlatformDailyLimitDetails(
+                platform: 'INSTAGRAM_REELS', limit: 50, accountSet: 1));
+      }
+      return _accept(request);
+    };
+    await harness.mount(tester);
+    await _openReview(tester);
+    await _confirm(tester);
+    expect(harness.posts.map((request) => request.clientRequestId),
+        ['$base:TIKTOK', '$base:INSTAGRAM_REELS']);
+    expect(harness.acceptedPosts, ['post-TIKTOK']);
+    final stored = harness.store.drafts[_draftId]!.platformSchedulePlan!;
+    expect(stored.acceptedPostIds, {_tiktok: 'post-TIKTOK'});
+    final status = await _leaveFlowAndReadStatus(tester);
+    expect(
+        status,
+        contains('รับรายการแล้ว 1 จาก 3 ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · '
+            'Instagram Reels โพสต์ได้วันละไม่เกิน 50 โพสต์ต่อบัญชี '
+            'ตามที่ Instagram กำหนด ลองเลือกเวลาอื่น'));
     expect(tester.takeException(), isNull);
   });
 

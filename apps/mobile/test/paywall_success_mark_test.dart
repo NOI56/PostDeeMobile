@@ -154,16 +154,16 @@ void main() {
         body: 'คืนสิทธิ์แพ็กเกจ PRO เรียบร้อยแล้ว');
   });
 
-  testWidgets('a confirmed top-up lands the success mark', (tester) async {
+  testWidgets('a confirmed pending top-up lands the success mark',
+      (tester) async {
     await tester.pumpWidget(_app(PaywallScreen(
         service:
             StoreSubscriptionService(gateway: _Store(), useRevenueCat: false),
         addonService: _Addon(),
         loadSubscription: () async => _subscription(plan: 'PRO'))));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('paywall-addons-category')));
-    await tester.pumpAndSettle();
-    final buy = find.byKey(const ValueKey('paywall-buy-addon'));
+    // Packs are no longer sold; a purchase already charged is confirmed.
+    final buy = find.byKey(const ValueKey('paywall-retry-addon'));
     await tester.scrollUntilVisible(buy, 400);
     await tester.ensureVisible(buy);
     await tester.pumpAndSettle();
@@ -276,8 +276,16 @@ class _DeferredBillingService extends StoreSubscriptionService {
 }
 
 class _Addon extends StoreAddonService {
+  var _pending = true;
   @override
-  bool get hasPendingPurchase => false;
+  bool get supportsPlatform => true;
+  @override
+  bool get hasPendingPurchase => _pending;
+  @override
+  Future<AddonConfirmationResult> retryPendingPurchase() async {
+    _pending = false;
+    return purchase();
+  }
   @override
   Future<AddonCatalogResult> loadCatalog() async => const AddonCatalogResult(
       enabled: true,

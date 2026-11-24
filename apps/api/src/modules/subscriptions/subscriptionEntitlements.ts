@@ -1,12 +1,18 @@
 import type { AuthUser } from '../auth/authTypes.js';
 import type { SubscriptionPlan, SubscriptionStore } from './subscriptionStore.js';
 
-export const monthlyPostUnitLimits: Record<SubscriptionPlan, number> = {
+// Post units per calendar month; null means unlimited. Business has
+// unlimited posts (owner decision, 2026-11-24; it had 400 before). Its posts
+// are still counted and still follow the daily per-platform limit
+// (platformDailyPostLimits.ts).
+export const monthlyPostUnitLimits: Record<SubscriptionPlan, number | null> = {
   BASIC: 3,
   STARTER: 120,
   PRO: 250,
-  BUSINESS: 400
+  BUSINESS: null
 };
+
+export const hasUnlimitedPosts = (plan: SubscriptionPlan) => monthlyPostUnitLimits[plan] === null;
 
 export const monthlyAiCaptionGenerationLimits: Record<SubscriptionPlan, number> = {
   BASIC: 0,
@@ -30,13 +36,17 @@ export const maxProfileLinksByPlan: Record<SubscriptionPlan, number> = {
 };
 
 // Account sets ("account 1", "account 2", ...), each with up to one account
-// per platform (owner decision, 2026-11-14). Applies only while
-// SOCIAL_MULTI_ACCOUNT_ENABLED is on; otherwise every plan gets one set.
+// per platform (owner decision, 2026-11-14). Every plan includes exactly one
+// set; more sets are only bought (paid extra account sets, up to 10 in total;
+// owner decision 2026-11-24, before that Pro had 2 and Business 3). Sets a
+// member already holds beyond the limit stay connected but locked. Applies
+// only while SOCIAL_MULTI_ACCOUNT_ENABLED is on; otherwise every plan gets
+// one set.
 export const maxSocialAccountSetsByPlan: Record<SubscriptionPlan, number> = {
   BASIC: 1,
   STARTER: 1,
-  PRO: 2,
-  BUSINESS: 3
+  PRO: 1,
+  BUSINESS: 1
 };
 
 export const readSocialAccountSetLimit = (

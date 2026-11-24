@@ -5,6 +5,13 @@ Step 5 of `docs/superpowers/plans/2026-11-22-postproxy-switch.md`.
 
 ## Owner decisions
 
+> Update 2026-11-24 (owner): every plan now includes exactly 1 set (BASIC,
+> STARTER, PRO and BUSINESS 1), so buying is the only way to get more sets;
+> the 10-set cap and the prices below are unchanged. The connections body lists
+> sets 1..limit plus any set that still holds an account (no empty locked
+> placeholders). Members over the new limit keep their sets connected but
+> locked.
+
 - A member on a paid plan can buy extra account sets as a monthly add-on: the first bought set 99 THB, the second 89 THB, each later set 79 THB. At most 10 sets in total (sets included in the plan plus bought sets). Plans keep their included sets (BASIC 1, STARTER 1, PRO 2, BUSINESS 3). BASIC cannot buy.
 - Store side: one auto-renewing subscription group with 9 monthly products, one per bought quantity: 1 set 99, 2 sets 188, 3 sets 267, 4 sets 346, 5 sets 425, 6 sets 504, 7 sets 583, 8 sets 662, 9 sets 741 THB. The member moves up and down inside the group.
 - Cleanup rule 4 ("bought set not renewed: delete its PostProxy group at period end", with a warning 3 days before) applies to bought sets.

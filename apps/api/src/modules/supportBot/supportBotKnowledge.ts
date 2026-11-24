@@ -1,6 +1,7 @@
 import {
   maxProfileLinksByPlan, maxScheduleAheadDaysByPlan, monthlyAiCaptionGenerationLimits, monthlyPostUnitLimits
 } from '../subscriptions/subscriptionEntitlements.js';
+import { platformDailyDraftLimits, platformDailyPostLimits } from '../posts/platformDailyPostLimits.js';
 import type { SupportSender } from '../supportChat/supportChat.js';
 import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
 
@@ -25,8 +26,9 @@ export const scrubSupportText = (text: string) => text
   .replace(/(?:\+?66[\s-]?|\b0)(?:\d[\s-]?){8,9}\b/g, '[เบอร์โทร]')
   .replace(/\b(?:\d[\s-]?){11,}\d\b/g, '[ตัวเลข]');
 
-const limits = (values: Record<SubscriptionPlan, number>) =>
-  `Basic ${values.BASIC}, Starter ${values.STARTER}, Pro ${values.PRO}, Business ${values.BUSINESS}`;
+// Null means unlimited.
+const limits = (values: Record<SubscriptionPlan, number | null>) => (['BASIC', 'STARTER', 'PRO', 'BUSINESS'] as const)
+  .map((plan) => `${plan[0]}${plan.slice(1).toLowerCase()} ${values[plan] ?? 'unlimited'}`).join(', ');
 
 // Product facts Dot may state. Built from the entitlement constants so the
 // numbers always match what the API enforces. Prices are store-specific, so
@@ -34,6 +36,7 @@ const limits = (values: Record<SubscriptionPlan, number>) =>
 export const supportBotFaq = [
   'PostDee posts one video to TikTok, YouTube Shorts, Instagram Reels and Facebook Page Reels, now or on a schedule. Any orientation works: vertical, square or landscape. For a landscape video, Facebook and YouTube get black bars above and below automatically, and Facebook also gets them for any other video that is not 9:16; the full picture is kept, nothing is cropped.',
   `Monthly post units: ${limits(monthlyPostUnitLimits)}. One clip sent to one channel uses one unit, so one clip to 3 channels uses 3 units. Basic units need a verified phone number.`,
+  `On every plan, each connected account can receive at most ${platformDailyPostLimits.TIKTOK} posts per platform in any 24 hours (TikTok, YouTube Shorts, Instagram Reels and Facebook Reels), and TikTok accepts at most ${platformDailyDraftLimits.TIKTOK} inbox drafts per account in 24 hours. A post over the limit is refused before it is sent; choose another time.`,
   `Scheduling ahead: Basic cannot schedule; Starter up to ${maxScheduleAheadDaysByPlan.STARTER} days; Pro up to ${maxScheduleAheadDaysByPlan.PRO} days; Business up to ${maxScheduleAheadDaysByPlan.BUSINESS} days.`,
   `AI captions per month: ${limits(monthlyAiCaptionGenerationLimits)}. One generation costs one caption credit in Standard mode or two in Smart mode, regardless of how many channels are selected. Smart mode, where the app offers it, also watches a preview of the clip. Every paid plan sends the clip audio plus still frames. If AI is busy or cannot read the clip, no credits are used. Cancelling a caption after tapping Create uses the credits of the chosen mode at any point, and the app warns before it does. Closing the create-post screen or picking another clip while the AI is still working counts as cancelling and shows the same warning.`,
   `Shop link (link in bio) links: ${limits(maxProfileLinksByPlan)}.`,

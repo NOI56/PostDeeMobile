@@ -196,6 +196,28 @@ void main() {
     expect(find.byType(PostQuotaStrip), findsNothing);
   });
 
+  // Business has no monthly post limit since 2026-11-24: its null counts are
+  // a valid answer, not a failed read.
+  testWidgets('Business null counts show unlimited posts instead of a retry',
+      (tester) async {
+    await pump(tester,
+        load: () async => const SubscriptionStatusResult(
+              userId: 'post-quota-a',
+              plan: 'BUSINESS',
+              status: 'ACTIVE',
+              unlimitedPosts: true,
+              usedPostsThisMonth: 4321,
+              canSchedule: true,
+              canUseAiCaptions: true,
+              canUseAnalytics: false,
+            ));
+    await show(tester, find.byType(PostQuotaStrip));
+    expect(find.text('โพสต์ไม่จำกัด'), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-post-quota-retry')),
+        findsNothing);
+    expect(find.textContaining('4321'), findsNothing);
+  });
+
   testWidgets('resume refresh wins over an older in-flight read',
       (tester) async {
     final older = Completer<SubscriptionStatusResult>();

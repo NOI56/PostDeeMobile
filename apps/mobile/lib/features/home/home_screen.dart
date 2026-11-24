@@ -1226,7 +1226,6 @@ class _PlanSummaryCard extends StatelessWidget {
     final effectiveLimit = subscription?.monthlyPostLimit;
     if (effectiveLimit != null) return effectiveLimit;
     return switch (subscription?.plan.toUpperCase()) {
-      'BUSINESS' => 400,
       'PRO' => 250,
       'STARTER' => 120,
       _ => 3,
@@ -1244,6 +1243,10 @@ class _PlanSummaryCard extends StatelessWidget {
       return errorMessage!;
     }
 
+    // Business has no monthly post limit, so there is no count to show.
+    if (subscription?.unlimitedPosts == true) {
+      return localizeText('โพสต์ไม่จำกัด', 'Unlimited posts');
+    }
     final remainingPosts = subscription?.remainingPostsThisMonth;
     if (remainingPosts == null) {
       return localizeText('ยังไม่ทราบเครดิตคงเหลือ', 'Remaining units unavailable');
@@ -1259,6 +1262,7 @@ class _PlanSummaryCard extends StatelessWidget {
   /// (not while loading, on an error, an unknown balance or the phone gate).
   int? _planBalance() {
     if (isLoading || errorMessage != null) return null;
+    if (subscription?.unlimitedPosts == true) return null;
     final remainingPosts = subscription?.remainingPostsThisMonth;
     if (remainingPosts == null ||
         subscription?.requiresPhoneVerification == true) {

@@ -300,6 +300,44 @@ void main() {
     });
   }
 
+  // Package rules 2026-11-24: a post over the platform's daily limit is
+  // refused before anything is queued; the composer names the platform.
+  for (final language in ['th', 'en', 'vi', 'tl']) {
+    testWidgets(
+        '$language: a platform daily-limit refusal names the platform and '
+        'its limit', (tester) async {
+      usePhoneSize(tester);
+      pageDraftEnabled = true;
+      await tester.pumpWidget(app(
+          language: language,
+          post: (request) async {
+            requests.add(request);
+            throw const ApiException('raw provider text',
+                statusCode: 409,
+                code: platformDailyLimitReachedCode,
+                platformDailyLimit: PlatformDailyLimitDetails(
+                    platform: 'FACEBOOK_REELS', limit: 30, accountSet: 1));
+          }));
+      await selectFacebook(tester);
+      await openSettings(tester);
+      await tapKey(tester, _publishKey);
+      await tapKey(tester, const ValueKey('uploader-facebook-ai-no'));
+      await tapKey(tester, _saveKey);
+      await submit(tester);
+      expect(requests, hasLength(1));
+      expect(find.byKey(const ValueKey('postdee-system-status-sheet')),
+          findsOneWidget);
+      expect(
+          find.text(_copy(
+              language,
+              'Facebook Reels โพสต์ได้วันละไม่เกิน 30 โพสต์ต่อบัญชี ตามที่ Facebook กำหนด ลองเลือกเวลาอื่น',
+              'Facebook Reels allows up to 30 posts per account each day. Choose another time.')),
+          findsWidgets);
+      expect(find.textContaining('raw provider text'), findsNothing);
+      expect(find.textContaining('PLATFORM_DAILY_LIMIT_REACHED'), findsNothing);
+    });
+  }
+
   for (final language in ['th', 'en', 'vi', 'tl']) {
     testWidgets(
         '$language: a refused Page-draft submission explains itself and '

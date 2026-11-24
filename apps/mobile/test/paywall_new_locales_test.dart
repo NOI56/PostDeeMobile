@@ -113,7 +113,7 @@ void main() {
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.light));
   for (final code in ['vi', 'tl']) {
     for (final dark in [false, true]) {
-      testWidgets('$code real plans and top-up tabs fit 320px 2x (dark=$dark)',
+      testWidgets('$code real plans and leftover credits fit 320px 2x (dark=$dark)',
           (tester) async {
         tester.view.physicalSize = const Size(320, 760);
         tester.view.devicePixelRatio = 1;
@@ -165,49 +165,33 @@ void main() {
           expect(tester.takeException(), isNull,
               reason: 'monthly store price $price');
         }
-        await tester.tap(find.byKey(const ValueKey('paywall-addons-category')));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: 'top-up initial layout');
-        for (var i = 0;
-            i < AddonCatalogProduct.approvedDefinitions.length;
-            i++) {
-          final definition = AddonCatalogProduct.approvedDefinitions[i];
-          final button =
-              find.byKey(ValueKey('paywall-buy-addon-${definition.productId}'));
-          await _reveal(tester, button);
+        // Credit packs are retired from sale: no pack to buy, but the
+        // leftover purchased credits stay visible.
+        expect(find.byType(ChoiceChip), findsNothing);
+        for (final definition in AddonCatalogProduct.approvedDefinitions) {
           expect(
-              find.descendant(
-                  of: button, matching: find.textContaining(_Addons.prices[i])),
-              findsOneWidget);
-          expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
-          expect(tester.takeException(), isNull,
-              reason: 'top-up ${definition.id} layout');
+              find.byKey(ValueKey('paywall-buy-addon-${definition.productId}')),
+              findsNothing);
         }
-        final policy = find.textContaining(code == 'vi'
-            ? 'Ưu tiên dùng hạn mức hằng tháng'
-            : 'Unang ginagamit ang buwanang quota');
-        await _reveal(tester, policy);
-        final paragraph = tester.renderObject<RenderParagraph>(policy);
+        final balance = find.byKey(const ValueKey('paywall-addon-balance'));
+        await _reveal(tester, balance);
+        final paragraph = tester.renderObject<RenderParagraph>(balance);
         expect(paragraph.didExceedMaxLines, isFalse);
         expect(
             paragraph.size.height,
             greaterThanOrEqualTo(
                 paragraph.getMinIntrinsicHeight(paragraph.size.width) - .5));
-        final policyText = tester.widget<Text>(policy).data!;
-        expect(policyText,
-            contains(code == 'vi' ? 'không hết hạn' : 'Hindi nag-e-expire'));
-        expect(
-            policyText,
-            contains(code == 'vi'
-                ? 'Không tự động gia hạn'
-                : 'Walang awtomatikong renewal'));
+        final balanceText = tester.widget<Text>(balance).data!;
+        expect(balanceText, contains('70'));
+        expect(balanceText, contains('25'));
+        expect(balanceText, isNot(contains('Credits remaining')));
         expect(gateway.queries, 1);
         expect(addons.catalogReads, 1);
-        expect(addons.productReads, 3);
+        expect(addons.productReads, 0);
         expect(gateway.purchaseCalls, 0);
         expect(addons.purchaseCalls, 0);
         expect(tester.takeException(), isNull,
-            reason: 'nonexpiry and monthly-first policy');
+            reason: 'leftover credits layout');
         await tester.pumpWidget(const SizedBox.shrink());
       });
     }

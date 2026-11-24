@@ -2,6 +2,16 @@
 
 > Status: planning source of truth for package positioning. Do not treat this as fully implemented behavior until the matching backend and mobile gates are updated.
 
+> Package rules change (2026-11-24, owner decisions; details in `API.md`,
+> "Package rules (2026-11-24)"): every plan includes 1 account set and more
+> sets are bought monthly (2nd 99 THB, 3rd 89 THB, 4th-10th 79 THB each, up to
+> 10 in total; Basic and trial-only members cannot buy). Monthly post units are
+> Basic 3 / Starter 120 / Pro 250 / Business unlimited; AI captions stay
+> 0 / 50 / 120 / 220. Add-on packs (the Top-up section below) are retired from
+> sale; already-bought credits stay usable by Starter/Pro and never expire.
+> Every plan may post at most 15 posts per connected account per platform in
+> any rolling 24 hours, and at most 5 TikTok inbox drafts within those.
+
 > Analytics retirement (2026-11-01): social post statistics are removed from all
 > plans, onboarding, post details and publish results. The compatibility field
 > `canUseAnalytics` is always `false`; authenticated `GET /analytics/summary`
@@ -185,6 +195,9 @@ Pro should be the plan for serious sellers, creators, and shops that want to gro
 ## Top-up
 
 - AI editing-minute top-ups are no longer offered in the current mobile product.
+- Post/caption add-on packs are retired from sale since 2026-11-24 (see
+  Retired Features in `AGENTS.md`); the rest of this section is history and
+  still describes how leftover credits are spent.
 - Post/caption add-on (2026-10-21): a repeatable, one-time 49 THB purchase adds
   100 post units and 50 real-clip AI caption credits for effective Starter
   and Pro members. It does not change the subscription or unlock another tier.

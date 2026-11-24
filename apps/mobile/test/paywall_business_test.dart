@@ -296,7 +296,7 @@ void main() {
     await tester.pumpAndSettle();
     await _reveal(tester, find.text('Business'));
     expect(find.text('Unlimited multi-channel posts'), findsOneWidget);
-    expect(find.text('Each platform sets its own daily post limit'),
+    expect(find.text('Each account can post up to 15 times a day per platform'),
         findsOneWidget);
     expect(find.text('400 multi-channel post units/month'), findsNothing);
     expect(find.text('Up to 50 store links'), findsOneWidget);
@@ -525,14 +525,14 @@ void main() {
             ? [
                 'Business',
                 'โพสต์หลายช่องทางไม่จำกัด',
-                'แต่ละแพลตฟอร์มกำหนดจำนวนโพสต์ต่อวันเอง',
+                'แต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์ต่อช่องทาง',
                 'ลิงก์ร้านสูงสุด 50 ลิงก์',
                 'AI แคปชั่นจากเสียง + ภาพ 220 เครดิต/เดือน'
               ]
             : [
                 'Business',
                 'Unlimited multi-channel posts',
-                'Each platform sets its own daily post limit',
+                'Each account can post up to 15 times a day per platform',
                 'Up to 50 store links',
                 'AI captions from audio + images: 220 credits/month'
               ]) {

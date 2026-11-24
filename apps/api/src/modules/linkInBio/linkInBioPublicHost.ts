@@ -18,6 +18,10 @@ const publicStoreLinkAssetPattern =
 
 export const isPublicStoreLinkAssetPath = (path: string) => publicStoreLinkAssetPattern.test(path);
 
+// The public account deletion request page, the address given to the stores
+// (Google Play's Data safety form). Its name is a reserved store slug.
+const accountDeletionPagePattern = /^\/account-deletion\/?$/;
+
 const readRequestHost = (request: Request) => {
   // The raw Host header, not X-Forwarded-Host: this only picks which routes
   // answer on which name. It is not an access control, because every route
@@ -28,9 +32,10 @@ const readRequestHost = (request: Request) => {
 
 /**
  * Routes requests that arrive on the short-link host. `/<slug>` is served as
- * the store page `/p/<slug>`; the store page assets, `/health` and the public
- * legal pages (`/privacy`, `/terms` and their `/en` versions; both names are
- * reserved store slugs) pass through unchanged; every other path answers 404
+ * the store page `/p/<slug>`; the store page assets, `/health`, the public
+ * legal pages (`/privacy`, `/terms` and their `/en` versions) and the account
+ * deletion request page (`/account-deletion`) pass through unchanged (their
+ * names are reserved store slugs); every other path answers 404
  * there, so API routes and the admin console never appear under the
  * customers' short-link name and a store name can never shadow one of them.
  */
@@ -40,7 +45,12 @@ export const createPublicStoreLinkHostRouter = (baseUrl: string) => {
     if (readRequestHost(request) !== publicHost) { next(); return; }
     if (request.method !== 'GET' && request.method !== 'HEAD') { response.status(404).end(); return; }
     const path = request.path;
-    if (path === '/health' || isPublicStoreLinkAssetPath(path) || isLegalPagePath(path)) { next(); return; }
+    if (
+      path === '/health' ||
+      isPublicStoreLinkAssetPath(path) ||
+      isLegalPagePath(path) ||
+      accountDeletionPagePattern.test(path)
+    ) { next(); return; }
     const slug = /^\/([^/]+)\/?$/.exec(path)?.[1];
     if (slug && slugPattern.test(slug)) {
       // Social apps append tracking parameters; keep them so the page

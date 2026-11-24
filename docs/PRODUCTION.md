@@ -4,11 +4,24 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## เพิ่มโดเมนที่ล็อกอินได้ใน Firebase ของ Production — 24 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของอนุมัติ ("Yes, add it") คอนโซลผู้ดูแลบน `https://postdee-api.onrender.com` ล็อกอินด้วย Google ผ่าน Firebase Auth ซึ่งรับเฉพาะโดเมนที่อนุญาต
+- **ทำแล้ว:** Firebase console โปรเจกต์ `postdee-3c163` > Authentication > Settings > Authorized domains เพิ่ม `postdee-api.onrender.com` (ประเภท Custom) รายการตอนนี้: `localhost`, `postdee-3c163.firebaseapp.com`, `postdee-3c163.web.app`, `postdee-api.onrender.com`
+- **ยังไม่ได้พิสูจน์:** ยังไม่ได้ล็อกอินคอนโซลผู้ดูแลบน Production จริง (เซิร์ฟเวอร์ยังถูกหยุดไว้ และยังไม่มี `ADMIN_FIREBASE_WEB_CONFIG`)
+
+## ปิดระบบโพสต์บน Production ระหว่างการทดสอบแบบปิด — 24 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของยังไม่มีงบซื้อแพ็กเกจ PostProxy จึงเลือกปิดระบบโพสต์ไว้ก่อนเพื่อให้ผ่านการทดสอบแบบปิดบน Google Play ผู้ทดสอบส่วนใหญ่รู้จักเจ้าของ และเจ้าของจะอธิบายเอง ซื้อ PostProxy ภายหลัง
+- **ทำแล้ว:** เปลี่ยน `SOCIAL_PUBLISHER` บนบริการ `postdee-api` จาก `postproxy` เป็น `disabled` ใน Render Dashboard (Save) ตรวจก่อนบันทึกว่าเปลี่ยนแค่ค่านี้ บริการยังถูกหยุดไว้และไม่มี deploy ใหม่
+- **ผลในแอป (จากโค้ด):** `GET /publishing/readiness` และคำขอสร้าง/แก้โพสต์ตอบ `503 SOCIAL_PUBLISHING_UNAVAILABLE`; แอปขึ้น "ระบบรับงานโพสต์ยังไม่เปิดใช้งานในขณะนี้" ก่อนอัปโหลดวิดีโอ จึงไม่มีโพสต์ค้างในคิว ส่วนอื่น (ล็อกอิน, AI แคปชั่น, ลิงก์ร้าน, ลบบัญชี) ใช้ได้ตามปกติ
+- **`render.yaml`:** แก้ตามใน PR เดียวกับหัวข้อด้านล่าง (`SOCIAL_PUBLISHER=disabled`) ค่าของ PostProxy ประกาศไว้รอการเปลี่ยนภายหลัง
+
 ## แก้ `render.yaml` ให้ตรงกับ Production — 24 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของอนุมัติ ("Yes, update it") เพื่อไม่ให้การกด sync Blueprint `postdee-production` เอาค่าเก่า (PostPeer, ปิดการลบบัญชี) กลับมาทับค่าที่ตั้งบนบริการ
-- **สิ่งที่แก้:** `SOCIAL_PUBLISHER=postproxy`, `FIREBASE_AUTH_DELETE_ENABLED="true"`, เพิ่ม `PUBLIC_API_BASE_URL`, `SOCIAL_GROUP_CLEANUP="off"` (บนบริการไม่ได้ตั้ง ซึ่งมีผลเท่ากับ `off`), `DATABASE_CONNECTION_LIMIT="20"`, คอนโซลผู้ดูแล 4 ค่า และประกาศ `POSTPROXY_API_KEY`, `POSTPROXY_WEBHOOK_SECRET`, `ADMIN_OWNER_UIDS`, `ADMIN_FIREBASE_WEB_CONFIG` เป็น `sync: false` (ไม่ commit ค่า) เก็บ `POSTPEER_API_KEY` ไว้สำหรับลบโปรไฟล์ PostPeer เดิมตอนลบบัญชี `PUSH_SENDER` ยังเป็น `mock`
-- **ตรวจ:** `renderConfig.test.ts` เพิ่มเทสต์ก่อน (ไม่ผ่าน 3 ข้อ) แล้วผ่าน; ชุด `src/config` ผ่าน 170 ข้อ, `tsc --noEmit` ผ่าน; ป้อนค่าจาก `render.yaml` พร้อมค่าลับปลอมเข้า `readServerConfig` แล้วผ่านการตรวจตอนเริ่มทำงานของ production (PostProxy, คอนโซลผู้ดูแล, connection limit 20)
+- **สิ่งที่แก้:** `SOCIAL_PUBLISHER` (ตอนแรก `postproxy` แล้วเปลี่ยนเป็น `disabled` ตามหัวข้อด้านบนก่อน merge), `FIREBASE_AUTH_DELETE_ENABLED="true"`, เพิ่ม `PUBLIC_API_BASE_URL`, `SOCIAL_GROUP_CLEANUP="off"` (บนบริการไม่ได้ตั้ง ซึ่งมีผลเท่ากับ `off`), `DATABASE_CONNECTION_LIMIT="20"`, คอนโซลผู้ดูแล 4 ค่า และประกาศ `POSTPROXY_API_KEY`, `POSTPROXY_WEBHOOK_SECRET`, `ADMIN_OWNER_UIDS`, `ADMIN_FIREBASE_WEB_CONFIG` เป็น `sync: false` (ไม่ commit ค่า) เก็บ `POSTPEER_API_KEY` ไว้สำหรับลบโปรไฟล์ PostPeer เดิมตอนลบบัญชี `PUSH_SENDER` ยังเป็น `mock`
+- **ตรวจ:** `renderConfig.test.ts` เพิ่มเทสต์ก่อน (ไม่ผ่าน 3 ข้อ) แล้วผ่าน; ชุด `src/config` ผ่าน 170 ข้อ, `tsc --noEmit` ผ่าน; ป้อนค่าจาก `render.yaml` พร้อมค่าลับปลอมเข้า `readServerConfig` แล้วผ่านการตรวจตอนเริ่มทำงานของ production (ทั้งแบบ `postproxy` และ `disabled` โดยไม่มีคีย์ PostProxy, คอนโซลผู้ดูแล, connection limit 20)
 - **ไม่ได้ทำ:** ไม่ได้กด sync Blueprint ไม่ได้ deploy บริการยังถูกหยุดไว้
 
 ## ตั้งค่า environment variable ที่ไม่ลับบน Production — 24 พฤศจิกายน 2026

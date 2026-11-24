@@ -100,13 +100,15 @@ services:
       # after measuring it with the comparison script.
       - key: ELEVENLABS_TRANSCRIPTION_KEYTERMS
         value: ""
-      # --- Social posting: PostProxy (owner decision 2026-11-24) ---
-      # Members connect their own accounts; PostProxy holds the schedule and
-      # reports results by signed webhook. Startup fails without the key, the
-      # webhook secret or PUBLIC_API_BASE_URL (where PostProxy sends the browser
-      # back after a connect), and with any shared POSTPEER_*_ACCOUNT_ID.
+      # --- Social posting: off for the Google Play closed test ---
+      # Owner decision 2026-11-24: no PostProxy plan yet, so posting stays
+      # off; the app says publishing is not open yet before any upload.
+      # To switch to PostProxy later (owner approval): enter POSTPROXY_API_KEY
+      # and POSTPROXY_WEBHOOK_SECRET, then set this to postproxy. Startup then
+      # fails without them or PUBLIC_API_BASE_URL (where PostProxy sends the
+      # browser back after a connect), and with any POSTPEER_*_ACCOUNT_ID.
       - key: SOCIAL_PUBLISHER
-        value: postproxy
+        value: disabled
       - key: POSTPROXY_API_KEY
         sync: false
       - key: POSTPROXY_WEBHOOK_SECRET

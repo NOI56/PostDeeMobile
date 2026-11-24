@@ -407,9 +407,10 @@ user-owned PostPeer connections.
   for TikTok, Instagram, Facebook, scheduling, and failure recovery. Direct
   authenticated post-rollback readiness/header evidence remains open.
 
-Configuration risk: `render.yaml` commits `SOCIAL_PUBLISHER=postproxy` for
-Production since 2026-11-24 (owner decision; it was `postpeer` before), while
-no real-account PostProxy post has passed yet. The repository cannot confirm the currently deployed Render
+Configuration: `render.yaml` commits `SOCIAL_PUBLISHER=disabled` for Production
+since 2026-11-24 (owner decision for the Google Play closed test: no PostProxy
+budget yet; it was `postpeer` before). PostProxy comes later, and no
+real-account PostProxy post has passed yet. The repository cannot confirm the currently deployed Render
 value or secret. This publishing-safety change does not alter that Blueprint;
 resolve the Production fail-closed policy and verify the Dashboard before any
 public rollout. Do not treat `acceptingPosts: true` as launch approval.

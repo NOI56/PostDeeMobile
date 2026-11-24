@@ -72,7 +72,7 @@ These are present in `render.yaml` with fixed values or a Render-managed source.
 | `TIKTOK_DIRECT_POST_ENABLED` | Blueprint value | `false` | Hides and refuses member-chosen TikTok Direct Post in Production until the publishing provider's TikTok audit evidence is recorded and the owner approves. Code default is also `false`. Inbox drafts and the legacy default are unaffected. |
 | `TRANSCRIPTION_PROVIDER` | Blueprint value | `elevenlabs` | Requires `ELEVENLABS_API_KEY`. Used only as the AI-caption fallback when the Gemini clip-caption provider is not configured. |
 | `EDIT_PLAN_PROVIDER` | Blueprint value | `gemini` | Retired AI editing only; unused unless the rollback switch `AI_EDITING_ENABLED=true` is set. |
-| `SOCIAL_PUBLISHER` | Blueprint value | `postproxy` | `postpeer` until 2026-11-24, when the owner chose PostProxy for the Google Play closed test. Requires `POSTPROXY_API_KEY`, `POSTPROXY_WEBHOOK_SECRET` and `PUBLIC_API_BASE_URL`. |
+| `SOCIAL_PUBLISHER` | Blueprint value | `disabled` | `postpeer` until 2026-11-24. The owner turned posting off for the Google Play closed test (no PostProxy budget yet); the app says publishing is not open yet before any upload. The later switch to `postproxy` needs `POSTPROXY_API_KEY`, `POSTPROXY_WEBHOOK_SECRET` and `PUBLIC_API_BASE_URL` (already set). |
 | `PUBLIC_API_BASE_URL` | Blueprint value | `https://postdee-api.onrender.com` | Added 2026-11-24. Where PostProxy returns the browser after a connect. |
 | `SOCIAL_GROUP_CLEANUP` | Blueprint value | `off` | Added 2026-11-24, pinned off at the switch. Move to `dry_run`, then `on`, only with the owner's approval. |
 | `AUTH_PROVIDER` | Blueprint value | `firebase` | Requires `FIREBASE_PROJECT_ID`. |
@@ -103,8 +103,8 @@ Render Dashboard.
 | `CLOUDFLARE_R2_ENDPOINT` | R2 video storage | Usually optional | Override endpoint when needed. If blank, backend can use the default account endpoint. |
 | `GEMINI_API_KEY` | AI caption from the real clip | Yes | Required because `CAPTION_PROVIDER=gemini`. Edit planning uses it only under the retired-feature rollback switch. |
 | `ELEVENLABS_API_KEY` | Scribe v2 transcription | Yes | Server-only. Required because `TRANSCRIPTION_PROVIDER=elevenlabs`; serves as the AI-caption fallback. |
-| `POSTPROXY_API_KEY` | Social publishing | Yes | Required because `SOCIAL_PUBLISHER=postproxy` (since 2026-11-24). The owner enters it after buying the plan. |
-| `POSTPROXY_WEBHOOK_SECRET` | PostProxy result webhooks | Yes | Production startup fails without it in postproxy mode. Returned once when the Production webhook is registered. |
+| `POSTPROXY_API_KEY` | Social publishing | When switching to `postproxy` | Production posting is off since 2026-11-24. The owner enters it after buying the plan. |
+| `POSTPROXY_WEBHOOK_SECRET` | PostProxy result webhooks | When switching to `postproxy` | Production startup fails without it in postproxy mode. Returned once when the Production webhook is registered. |
 | `POSTPEER_API_KEY` | Cleanup of PostPeer profiles from before the switch | Keep while Production has PostPeer connections | No longer the publisher; account deletion still removes old PostPeer profiles with it. |
 | `ADMIN_OWNER_UIDS` | Admin console owner rights | Yes (console on) | Firebase UIDs of the Production project; not committed. |
 | `ADMIN_FIREBASE_WEB_CONFIG` | Admin console sign-in | Yes (console on) | JSON `apiKey`, `authDomain`, `projectId`, `appId` of the "PostDee Web" app in `postdee-3c163`; `projectId` must equal `FIREBASE_PROJECT_ID`. |
@@ -231,7 +231,7 @@ These values either fail startup in production or are intentionally not in
 | `BILLING_PROVIDER=mock` | Production startup rejects mock billing. |
 | `VIDEO_STORAGE=mock` | Production startup rejects mock storage. |
 | `SOCIAL_PUBLISHER=mock` | Production startup rejects mock publishing. |
-| `SOCIAL_PUBLISHER=disabled` | Explicit fail-closed mode for initial Staging or maintenance; it never reports fake publish success. Production uses `postproxy` since 2026-11-24. |
+| `SOCIAL_PUBLISHER=disabled` | Explicit fail-closed mode for initial Staging or maintenance; it never reports fake publish success. Production uses it since 2026-11-24 for the Google Play closed test (owner decision); `postproxy` comes later. |
 | `SOCIAL_PUBLISHER=postproxy` | Added 2026-11-22. Connects accounts and publishes through PostProxy (PostProxy holds the schedule). Requires `POSTPROXY_API_KEY`, `PUBLIC_API_BASE_URL` and `PUBLISH_QUEUE=memory` in every environment, and `POSTPROXY_WEBHOOK_SECRET` in production. Staging or Production use needs the owner's approval. |
 | `POSTPEER_TIKTOK_ACCOUNT_ID` | Shared operator account ids are forbidden in production. |
 | `POSTPEER_YOUTUBE_ACCOUNT_ID` | Shared operator account ids are forbidden in production. |

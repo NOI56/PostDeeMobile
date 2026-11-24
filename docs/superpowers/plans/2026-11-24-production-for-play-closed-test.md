@@ -37,7 +37,10 @@ works.
 
 **Decided 2026-11-24** (the owner accepted every recommendation below):
 
-1. PostProxy on Production.
+1. Posting stays off on Production for the closed test (`SOCIAL_PUBLISHER=disabled`).
+   Changed later the same day, because there is no budget for PostProxy yet.
+   The owner will explain this to the testers, who mostly know them. Switch
+   to PostProxy when the plan is bought; PostPeer stays unused.
 2. A billing-enabled Gemini key.
 3. Keep the Production database and migrate it forward.
 4. Move `postdee.link` to Production when it goes up.
@@ -49,8 +52,9 @@ in Phase A still needs its own OK.
 
 Owner tasks that can start now, before Production is up:
 
-- Buy the PostProxy plan and keep its API key ready. The webhook secret comes
-  later, when the Production webhook is registered.
+- Later, when there is budget: buy the PostProxy plan. The switch then needs
+  `POSTPROXY_API_KEY`, the webhook secret from registering the Production
+  webhook, and `SOCIAL_PUBLISHER=postproxy` (owner approval).
 - Turn on billing for the Gemini key that Production will use, or create a
   new key in a billing-enabled Google Cloud project.
 - Create the Google Cloud service account for RevenueCat and invite it in
@@ -91,8 +95,9 @@ Dashboard. Assistants never print secret values.
    - R2: the Production bucket and keys, never the Staging bucket.
    - Firebase: `FIREBASE_SERVICE_ACCOUNT_JSON` for `postdee-3c163`, with the
      Firebase Authentication Admin role, as done for Staging on 2026-11-23.
-   - The publisher keys for decision 1. PostProxy also needs
-     `PUBLIC_API_BASE_URL` and `POSTPROXY_WEBHOOK_SECRET`.
+   - No publisher keys for now (decision 1: posting off). For the later
+     PostProxy switch: `POSTPROXY_API_KEY` and `POSTPROXY_WEBHOOK_SECRET`
+     (`PUBLIC_API_BASE_URL` is already set).
    - The Gemini key for decision 2.
    - RevenueCat: `REVENUECAT_REST_API_V1_KEY` and `REVENUECAT_WEBHOOK_AUTH_TOKEN`.
    - `ADMIN_OWNER_UIDS`: the owner's UID in the Production Firebase project.
@@ -111,8 +116,8 @@ Dashboard. Assistants never print secret values.
    `FIREBASE_AUTH_DELETE_ENABLED=true`, the chosen `SOCIAL_PUBLISHER`, and the
    chosen `PUSH_SENDER`. Keep `[skip render]`; auto-deploy stays off.
    **Done 2026-11-24:** `render.yaml` matches the values set on the service
-   (PostProxy, deletion on, admin console, connection limit 20, group cleanup
-   off; push stays `mock`). Secrets are declared `sync: false`. A Blueprint
+   (posting off, PostProxy settings ready for the later switch, deletion on,
+   admin console, connection limit 20, group cleanup off; push stays `mock`). Secrets are declared `sync: false`. A Blueprint
    sync is no longer harmful, but it is still not needed.
 4. Resume `postdee-api` and deploy the exact `origin/main` SHA.
    `preDeployCommand` applies the migrations. Startup must pass the Production

@@ -68,10 +68,11 @@ describe('render.yaml production config', () => {
     expectEnvSecret(source, 'ELEVENLABS_API_KEY');
     expectEnvValue(source, 'ELEVENLABS_TRANSCRIPTION_MODEL', 'scribe_v2');
     expectEnvValue(source, 'ELEVENLABS_TRANSCRIPTION_KEYTERMS', '""');
-    // PostProxy publishes on Production since 2026-11-24 (owner decision for
-    // the Google Play closed test). Startup needs the key, the webhook secret
-    // and this API's public origin; group cleanup stays off at the switch.
-    expectEnvValue(source, 'SOCIAL_PUBLISHER', 'postproxy');
+    // Posting stays off on Production for the Google Play closed test (owner
+    // decision 2026-11-24: no PostProxy budget yet). The app says publishing
+    // is not open yet before any upload. The PostProxy settings are declared
+    // now so the later switch only needs the two secrets and this value.
+    expectEnvValue(source, 'SOCIAL_PUBLISHER', 'disabled');
     expectEnvSecret(source, 'POSTPROXY_API_KEY');
     expectEnvSecret(source, 'POSTPROXY_WEBHOOK_SECRET');
     expectEnvValue(source, 'PUBLIC_API_BASE_URL', 'https://postdee-api.onrender.com');

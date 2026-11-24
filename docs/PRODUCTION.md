@@ -4,6 +4,13 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## แก้ `render.yaml` ให้ตรงกับ Production — 24 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของอนุมัติ ("Yes, update it") เพื่อไม่ให้การกด sync Blueprint `postdee-production` เอาค่าเก่า (PostPeer, ปิดการลบบัญชี) กลับมาทับค่าที่ตั้งบนบริการ
+- **สิ่งที่แก้:** `SOCIAL_PUBLISHER=postproxy`, `FIREBASE_AUTH_DELETE_ENABLED="true"`, เพิ่ม `PUBLIC_API_BASE_URL`, `SOCIAL_GROUP_CLEANUP="off"` (บนบริการไม่ได้ตั้ง ซึ่งมีผลเท่ากับ `off`), `DATABASE_CONNECTION_LIMIT="20"`, คอนโซลผู้ดูแล 4 ค่า และประกาศ `POSTPROXY_API_KEY`, `POSTPROXY_WEBHOOK_SECRET`, `ADMIN_OWNER_UIDS`, `ADMIN_FIREBASE_WEB_CONFIG` เป็น `sync: false` (ไม่ commit ค่า) เก็บ `POSTPEER_API_KEY` ไว้สำหรับลบโปรไฟล์ PostPeer เดิมตอนลบบัญชี `PUSH_SENDER` ยังเป็น `mock`
+- **ตรวจ:** `renderConfig.test.ts` เพิ่มเทสต์ก่อน (ไม่ผ่าน 3 ข้อ) แล้วผ่าน; ชุด `src/config` ผ่าน 170 ข้อ, `tsc --noEmit` ผ่าน; ป้อนค่าจาก `render.yaml` พร้อมค่าลับปลอมเข้า `readServerConfig` แล้วผ่านการตรวจตอนเริ่มทำงานของ production (PostProxy, คอนโซลผู้ดูแล, connection limit 20)
+- **ไม่ได้ทำ:** ไม่ได้กด sync Blueprint ไม่ได้ deploy บริการยังถูกหยุดไว้
+
 ## ตั้งค่า environment variable ที่ไม่ลับบน Production — 24 พฤศจิกายน 2026
 
 - **ที่มา:** แผน Phase A ขั้น 2 เจ้าของอนุมัติ ("Yes, set them") ตั้งค่าระหว่างที่ `postdee-api` ยังถูกหยุดไว้
@@ -12,7 +19,8 @@
 - **เปลี่ยน:** `SOCIAL_PUBLISHER` จาก `postpeer` เป็น `postproxy`, `FIREBASE_AUTH_DELETE_ENABLED` จาก `false` เป็น `true` (ทั้งสองค่าตรวจในหน้าแก้ไขก่อนบันทึกแล้ว)
 - **ลบ:** `GROQ_API_KEY` ทั้งบน Production และ Staging บน Staging ใช้ "Save only" และไม่มี deploy ใหม่ (Live ยังเป็น `dep-dc2f4oc0916s739u5jog`) ค่านี้หายจากโปรเซสที่ทำงานอยู่ใน deploy ครั้งถัดไป
 - **Production เปิดยังไม่ได้จนกว่าเจ้าของจะใส่ค่าเหล่านี้เอง:** `POSTPROXY_API_KEY` และ `POSTPROXY_WEBHOOK_SECRET` (การตรวจตอนเริ่มทำงานบังคับเมื่อใช้ `postproxy`), `ADMIN_FIREBASE_WEB_CONFIG` (JSON `apiKey`/`authDomain`/`projectId`/`appId` ของเว็บแอป "PostDee Web" ใน `postdee-3c163` มี API key จึงให้เจ้าของวางเอง), `ELEVENLABS_API_KEY`, `REVENUECAT_REST_API_V1_KEY` และยืนยัน `GEMINI_API_KEY`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `CLOUDFLARE_R2_*`
-- **ยังไม่ได้ทำ:** ยังไม่ได้แก้ `render.yaml` ให้ตรงกับค่าใหม่ (Blueprint ไม่ซิงก์อัตโนมัติ ห้ามกด sync จนกว่า `render.yaml` จะตรงกัน ไม่อย่างนั้นค่าเดิมจะกลับมา); ยังไม่ได้ตรวจว่า Firebase Auth อนุญาตโดเมน `postdee-api.onrender.com` สำหรับหน้าเข้าสู่ระบบของคอนโซลผู้ดูแล
+- **`render.yaml`:** แก้ให้ตรงกับค่าเหล่านี้แล้วในวันเดียวกัน (ดูหัวข้อ "แก้ `render.yaml` ให้ตรงกับ Production" ด้านบน)
+- **ยังไม่ได้ทำ:** ยังไม่ได้ตรวจว่า Firebase Auth อนุญาตโดเมน `postdee-api.onrender.com` สำหรับหน้าเข้าสู่ระบบของคอนโซลผู้ดูแล
 
 ## ตรวจชื่อ environment variable ของ Production (อ่านอย่างเดียว) — 24 พฤศจิกายน 2026
 

@@ -110,6 +110,10 @@ Dashboard. Assistants never print secret values.
 3. Update `render.yaml` in a pull request so the Blueprint matches:
    `FIREBASE_AUTH_DELETE_ENABLED=true`, the chosen `SOCIAL_PUBLISHER`, and the
    chosen `PUSH_SENDER`. Keep `[skip render]`; auto-deploy stays off.
+   **Done 2026-11-24:** `render.yaml` matches the values set on the service
+   (PostProxy, deletion on, admin console, connection limit 20, group cleanup
+   off; push stays `mock`). Secrets are declared `sync: false`. A Blueprint
+   sync is no longer harmful, but it is still not needed.
 4. Resume `postdee-api` and deploy the exact `origin/main` SHA.
    `preDeployCommand` applies the migrations. Startup must pass the Production
    guards, which refuse mock auth, billing, publisher and storage.

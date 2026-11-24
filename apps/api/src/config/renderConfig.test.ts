@@ -68,17 +68,47 @@ describe('render.yaml production config', () => {
     expectEnvSecret(source, 'ELEVENLABS_API_KEY');
     expectEnvValue(source, 'ELEVENLABS_TRANSCRIPTION_MODEL', 'scribe_v2');
     expectEnvValue(source, 'ELEVENLABS_TRANSCRIPTION_KEYTERMS', '""');
-    expectEnvValue(source, 'SOCIAL_PUBLISHER', 'postpeer');
+    // PostProxy publishes on Production since 2026-11-24 (owner decision for
+    // the Google Play closed test). Startup needs the key, the webhook secret
+    // and this API's public origin; group cleanup stays off at the switch.
+    expectEnvValue(source, 'SOCIAL_PUBLISHER', 'postproxy');
+    expectEnvSecret(source, 'POSTPROXY_API_KEY');
+    expectEnvSecret(source, 'POSTPROXY_WEBHOOK_SECRET');
+    expectEnvValue(source, 'PUBLIC_API_BASE_URL', 'https://postdee-api.onrender.com');
+    // Quoted: a bare off is a YAML 1.1 boolean.
+    expectEnvValue(source, 'SOCIAL_GROUP_CLEANUP', '"off"');
     expect(source).not.toContain('SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG');
+    // Kept for cleaning up PostPeer profiles of members from before the switch.
     expectEnvSecret(source, 'POSTPEER_API_KEY');
     expectEnvSecret(source, 'GOOGLE_PLAY_NOTIFICATION_AUTH_TOKEN');
     expectEnvSecret(source, 'FIREBASE_SERVICE_ACCOUNT_JSON');
     expectEnvSecret(source, 'REVENUECAT_REST_API_V1_KEY');
-    expectEnvValue(source, 'FIREBASE_AUTH_DELETE_ENABLED', '"false"');
+    // Google Play and the Privacy Policy 1.0 require in-app account deletion.
+    expectEnvValue(source, 'FIREBASE_AUTH_DELETE_ENABLED', '"true"');
     expect(source).not.toContain('POSTPEER_TIKTOK_ACCOUNT_ID');
     expect(source).not.toContain('POSTPEER_YOUTUBE_ACCOUNT_ID');
     expect(source).not.toContain('POSTPEER_INSTAGRAM_ACCOUNT_ID');
     expect(source).not.toContain('POSTPEER_FACEBOOK_ACCOUNT_ID');
+  });
+
+  it('serves the owner admin console on the Production API host', async () => {
+    const source = await readRenderConfig();
+
+    // Owners grant the Google reviewer's Pro trial and handle emailed
+    // deletion requests here. Owner UIDs and the Firebase web config stay
+    // out of git.
+    expectEnvValue(source, 'ADMIN_CONSOLE_ENABLED', '"true"');
+    expectEnvValue(source, 'TRIAL_ACCESS_ENABLED', '"true"');
+    expectEnvValue(source, 'ADMIN_CONSOLE_ORIGIN', 'https://postdee-api.onrender.com');
+    expectEnvValue(source, 'ADMIN_ENVIRONMENT', 'PRODUCTION');
+    expectEnvSecret(source, 'ADMIN_OWNER_UIDS');
+    expectEnvSecret(source, 'ADMIN_FIREBASE_WEB_CONFIG');
+  });
+
+  it('caps the Prisma connection pool of the single API instance', async () => {
+    const source = await readRenderConfig();
+
+    expectEnvValue(source, 'DATABASE_CONNECTION_LIMIT', '"20"');
   });
 
   it('limits production R2 signed upload URLs to five minutes', async () => {

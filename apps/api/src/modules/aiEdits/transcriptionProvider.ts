@@ -601,6 +601,14 @@ export const createMockTranscriptionProvider = (): TranscriptionProvider => ({
   })
 });
 
+// Used when TRANSCRIPTION_PROVIDER=disabled: no key, no audio download, and an
+// honest failure instead of the mock's sample transcript.
+export const createDisabledTranscriptionProvider = (): TranscriptionProvider => ({
+  transcribe: async () => {
+    throw new Error('Transcription is turned off (TRANSCRIPTION_PROVIDER=disabled)');
+  }
+});
+
 const createOpenAiCompatibleTranscriptionProvider = ({
   apiKey,
   model,
@@ -750,6 +758,10 @@ export const createTranscriptionProviderFromConfig = ({
   >;
   fetchAudio?: FetchAudio;
 }): TranscriptionProvider => {
+  if (config.transcriptionProvider === 'disabled') {
+    return createDisabledTranscriptionProvider();
+  }
+
   if (config.transcriptionProvider === 'openai') {
     if (!config.openAiApiKey) {
       throw new Error('OPENAI_API_KEY is required when TRANSCRIPTION_PROVIDER is openai');

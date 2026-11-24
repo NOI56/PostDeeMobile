@@ -453,7 +453,7 @@ describe('readServerConfig', () => {
   it('rejects Groq as a runtime transcription or edit planning provider', () => {
     expect(() =>
       readServerConfig({ TRANSCRIPTION_PROVIDER: 'groq' })
-    ).toThrow('TRANSCRIPTION_PROVIDER must be mock, openai, or elevenlabs');
+    ).toThrow('TRANSCRIPTION_PROVIDER must be mock, openai, elevenlabs, or disabled');
     expect(() =>
       readServerConfig({ EDIT_PLAN_PROVIDER: 'groq' })
     ).toThrow('EDIT_PLAN_PROVIDER must be mock, openai, or gemini');
@@ -572,6 +572,23 @@ describe('readServerConfig', () => {
         // VIDEO_STORAGE left at its mock default.
       })
     ).toThrow('VIDEO_STORAGE=mock is not allowed when NODE_ENV=production');
+  });
+
+  it('lets production turn transcription off without an ElevenLabs key', () => {
+    const config = readServerConfig({
+      NODE_ENV: 'production',
+      AUTH_PROVIDER: 'firebase',
+      FIREBASE_PROJECT_ID: 'postdee-prod',
+      BILLING_PROVIDER: 'revenuecat',
+      REVENUECAT_WEBHOOK_AUTH_TOKEN: 'revenuecat-webhook-token',
+      SOCIAL_PUBLISHER: 'disabled',
+      VIDEO_STORAGE: 'r2',
+      CLOUDFLARE_R2_BUCKET: 'postdee-r2-temp',
+      TRANSCRIPTION_PROVIDER: 'disabled'
+    });
+
+    expect(config.transcriptionProvider).toBe('disabled');
+    expect(config.elevenLabsApiKey).toBeUndefined();
   });
 
   it('keeps the support bot off by default and validates its provider', () => {
@@ -863,7 +880,7 @@ describe('readServerConfig', () => {
 
   it('rejects invalid TRANSCRIPTION_PROVIDER values', () => {
     expect(() => readServerConfig({ TRANSCRIPTION_PROVIDER: 'local' })).toThrow(
-      'TRANSCRIPTION_PROVIDER must be mock, openai, or elevenlabs'
+      'TRANSCRIPTION_PROVIDER must be mock, openai, elevenlabs, or disabled'
     );
   });
 

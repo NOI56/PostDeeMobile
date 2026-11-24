@@ -582,7 +582,9 @@ removed on 2026-10-05 and every `/ai-edits/*` request answers
 set. `EDIT_PLAN_PROVIDER` and `GEMINI_EDIT_PLAN_MODEL` are unused without that
 switch. `TRANSCRIPTION_PROVIDER` and `ELEVENLABS_API_KEY` remain only as the
 fallback transcription path for AI captions when the Gemini clip-caption provider
-is not configured. Everything below in this section is the historical record.
+is not configured. Production sets `TRANSCRIPTION_PROVIDER=disabled` since
+2026-11-24 (owner decision), so it needs no ElevenLabs key; Staging keeps
+`elevenlabs`. Everything below in this section is the historical record.
 
 Backend transcription is ready (`POST /ai-edits/transcribe`, Pro-gated), and the
 UI-facing recipe endpoint is ready (`POST /ai-edits/prepare`, Pro-gated with

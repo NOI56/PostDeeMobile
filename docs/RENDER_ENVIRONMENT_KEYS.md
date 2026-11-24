@@ -70,7 +70,7 @@ These are present in `render.yaml` with fixed values or a Render-managed source.
 | `CAPTION_PROVIDER` | Blueprint value | `gemini` | Requires `GEMINI_API_KEY`. |
 | `AI_CAPTION_SMART_ENABLED` | Blueprint value | `false` | Hides the Smart AI-caption tier in Production. Code default is also `false`; Smart is offered only when this is `true` and `GEMINI_CAPTION_SMART_MODEL` names a model. |
 | `TIKTOK_DIRECT_POST_ENABLED` | Blueprint value | `false` | Hides and refuses member-chosen TikTok Direct Post in Production until the publishing provider's TikTok audit evidence is recorded and the owner approves. Code default is also `false`. Inbox drafts and the legacy default are unaffected. |
-| `TRANSCRIPTION_PROVIDER` | Blueprint value | `elevenlabs` | Requires `ELEVENLABS_API_KEY`. Used only as the AI-caption fallback when the Gemini clip-caption provider is not configured. |
+| `TRANSCRIPTION_PROVIDER` | Blueprint value | `disabled` | Owner decision 2026-11-24: AI captions send the clip to Gemini directly, so Production builds no speech client and needs no `ELEVENLABS_API_KEY`. The value `elevenlabs` would only serve as the AI-caption fallback when Gemini is not configured, and needs that key. |
 | `EDIT_PLAN_PROVIDER` | Blueprint value | `gemini` | Retired AI editing only; unused unless the rollback switch `AI_EDITING_ENABLED=true` is set. |
 | `SOCIAL_PUBLISHER` | Blueprint value | `disabled` | `postpeer` until 2026-11-24. The owner turned posting off for the Google Play closed test (no PostProxy budget yet); the app says publishing is not open yet before any upload. The later switch to `postproxy` needs `POSTPROXY_API_KEY`, `POSTPROXY_WEBHOOK_SECRET` and `PUBLIC_API_BASE_URL` (already set). |
 | `PUBLIC_API_BASE_URL` | Blueprint value | `https://postdee-api.onrender.com` | Added 2026-11-24. Where PostProxy returns the browser after a connect. |
@@ -102,7 +102,7 @@ Render Dashboard.
 | `CLOUDFLARE_R2_SECRET_ACCESS_KEY` | R2 video storage | Yes | Secret key. |
 | `CLOUDFLARE_R2_ENDPOINT` | R2 video storage | Usually optional | Override endpoint when needed. If blank, backend can use the default account endpoint. |
 | `GEMINI_API_KEY` | AI caption from the real clip | Yes | Required because `CAPTION_PROVIDER=gemini`. Edit planning uses it only under the retired-feature rollback switch. |
-| `ELEVENLABS_API_KEY` | Scribe v2 transcription | Yes | Server-only. Required because `TRANSCRIPTION_PROVIDER=elevenlabs`; serves as the AI-caption fallback. |
+| `ELEVENLABS_API_KEY` | Scribe v2 transcription | No | Removed from the Production Blueprint on 2026-11-24 with `TRANSCRIPTION_PROVIDER=disabled`. Needed again only if Production transcription is switched back to `elevenlabs`. Staging still uses it. |
 | `POSTPROXY_API_KEY` | Social publishing | When switching to `postproxy` | Production posting is off since 2026-11-24. The owner enters it after buying the plan. |
 | `POSTPROXY_WEBHOOK_SECRET` | PostProxy result webhooks | When switching to `postproxy` | Production startup fails without it in postproxy mode. Returned once when the Production webhook is registered. |
 | `POSTPEER_API_KEY` | Cleanup of PostPeer profiles from before the switch | Keep while Production has PostPeer connections | No longer the publisher; account deletion still removes old PostPeer profiles with it. |

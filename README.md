@@ -455,7 +455,9 @@ state changes; production generation remains unverified.
   production should use `CAPTION_USAGE_STORE=prisma` after the Prisma migration
   is applied.
 - In local mode, `TRANSCRIPTION_PROVIDER=mock` returns a safe Thai transcript.
-  In production, `TRANSCRIPTION_PROVIDER=elevenlabs` or legacy `openai` downloads the stored
+  Production sets `TRANSCRIPTION_PROVIDER=disabled` (since 2026-11-24), which
+  builds no speech client and needs no key because Gemini captions read the clip
+  directly. With `elevenlabs` (Staging) or legacy `openai`, the server downloads the stored
   clip through signed storage access and sends it to the speech provider.
 - The backend does not sample frames; Pro's mobile flow extracts them.
 

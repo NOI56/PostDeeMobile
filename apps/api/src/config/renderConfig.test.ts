@@ -61,13 +61,13 @@ describe('render.yaml production config', () => {
     // evidence is recorded and the owner approves.
     expectEnvValue(source, 'TIKTOK_DIRECT_POST_ENABLED', '"false"');
     expectEnvSecret(source, 'GEMINI_API_KEY');
-    expectEnvValue(source, 'TRANSCRIPTION_PROVIDER', 'elevenlabs');
+    // Transcription is off on Production (owner decision 2026-11-24): AI
+    // captions go to Gemini directly, so no ElevenLabs key is required to boot.
+    expectEnvValue(source, 'TRANSCRIPTION_PROVIDER', 'disabled');
+    expect(source).not.toContain('key: ELEVENLABS_');
     expectEnvValue(source, 'EDIT_PLAN_PROVIDER', 'gemini');
     expectEnvValue(source, 'GEMINI_EDIT_PLAN_MODEL', 'gemini-3.5-flash-lite');
     expect(source).not.toContain('GROQ_');
-    expectEnvSecret(source, 'ELEVENLABS_API_KEY');
-    expectEnvValue(source, 'ELEVENLABS_TRANSCRIPTION_MODEL', 'scribe_v2');
-    expectEnvValue(source, 'ELEVENLABS_TRANSCRIPTION_KEYTERMS', '""');
     // Posting stays off on Production for the Google Play closed test (owner
     // decision 2026-11-24: no PostProxy budget yet). The app says publishing
     // is not open yet before any upload. The PostProxy settings are declared

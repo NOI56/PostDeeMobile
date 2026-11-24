@@ -126,6 +126,14 @@ Dashboard. Assistants never print secret values.
    no-store`). Check that `/posts` without a token answers 401. Read the
    startup log lines for publishing, cleanup and the scheduler, and the proxy
    chain shape.
+   **Done 2026-11-24 (steps 4 and 5):**
+   - "Resume service" deployed main `497e4225` as `dep-dc2mijcs728c73b1tqsg`.
+   - 40 migrations applied.
+   - `/health` and `/ready` return ok, and `/posts` without a token returns 401.
+   - Publishing starts `disabled`, and there are no error or warn logs.
+   - Before that, transcription was switched off (PR #306), so Production needs no ElevenLabs key.
+   - Details are in `docs/PRODUCTION.md`.
+
 6. If decision 4 is yes, move `postdee.link`:
    - Detach it from Staging and attach it to Production.
    - Point the Cloudflare CNAMEs at the Production `onrender.com` name.

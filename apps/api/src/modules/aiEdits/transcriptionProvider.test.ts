@@ -89,6 +89,27 @@ describe('transcription provider', () => {
     ).toThrow(/ELEVENLABS_API_KEY is required/);
   });
 
+  it('needs no key and refuses every transcription when disabled', async () => {
+    const config = readServerConfig({ TRANSCRIPTION_PROVIDER: 'disabled' });
+    let audioFetches = 0;
+    const provider = createTranscriptionProviderFromConfig({
+      config,
+      fetchAudio: async () => {
+        audioFetches += 1;
+        return {
+          data: new Uint8Array([1]),
+          filename: 'clip.m4a',
+          contentType: 'audio/mp4'
+        };
+      }
+    });
+
+    await expect(
+      provider.transcribe(legacyVideoInput('uploads/clip.mp4'))
+    ).rejects.toThrow(/TRANSCRIPTION_PROVIDER=disabled/);
+    expect(audioFetches).toBe(0);
+  });
+
   it('requires an audio fetcher when ElevenLabs is selected', () => {
     const config = readServerConfig({
       TRANSCRIPTION_PROVIDER: 'elevenlabs',

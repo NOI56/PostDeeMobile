@@ -6486,7 +6486,7 @@ separately as `purchasedPlan` (see that route and
 | `OPENAI_CAPTION_MODEL` | `gpt-4o-mini` | Legacy OpenAI caption model |
 | `SUPPORT_BOT_PROVIDER` | `off` (default), `mock`, `openai` | Dot, the support-chat helper; `mock` is refused in production and `openai` requires `OPENAI_API_KEY`. Dot also needs an owner's switch in the admin console |
 | `OPENAI_SUPPORT_BOT_MODEL` | `gpt-4o-mini` | OpenAI model used by Dot |
-| `TRANSCRIPTION_PROVIDER` | `mock`, `openai`, `elevenlabs` | AI caption language detection and AI edit transcription provider |
+| `TRANSCRIPTION_PROVIDER` | `mock`, `openai`, `elevenlabs`, `disabled` | AI caption fallback and AI edit transcription provider. `disabled` builds no speech client, needs no key, and fails each transcription without downloading audio; Production uses it since 2026-11-24 because Gemini captions read the clip directly |
 | `ELEVENLABS_API_KEY` | `...` | Server-only ElevenLabs Speech-to-Text API key |
 | `ELEVENLABS_TRANSCRIPTION_MODEL` | `scribe_v2` | ElevenLabs batch transcription model |
 | `ELEVENLABS_TRANSCRIPTION_KEYTERMS` | empty | Optional comma/newline-separated brand terms; blank avoids the provider keyterm surcharge |

@@ -4,6 +4,18 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## ปิดการถอดเสียงบน Production (ไม่ใช้ ElevenLabs) — 24 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของถามว่าทำไมต้องใส่ `ELEVENLABS_API_KEY` แล้วเลือก "ไม่ใช้ ElevenLabs"
+  - AI แคปชั่นที่ `CAPTION_PROVIDER=gemini` ส่งเสียงและภาพของคลิปให้ Gemini โดยตรง
+  - การถอดเสียงใช้แค่กับทางสำรองของแคปชั่นเมื่อไม่ได้ตั้ง Gemini และกับ AI ตัดต่อที่ยกเลิกไปแล้ว
+  - แต่ถ้าตั้ง `TRANSCRIPTION_PROVIDER=elevenlabs` แล้วไม่มีคีย์ เซิร์ฟเวอร์จะหยุดตอนเริ่มทำงาน
+- **โค้ด:** เพิ่มค่า `TRANSCRIPTION_PROVIDER=disabled` ที่ไม่สร้างตัวเชื่อมต่อถอดเสียง ไม่ต้องใช้คีย์ และตอบว่าใช้ไม่ได้ทุกครั้งโดยไม่ดาวน์โหลดเสียง
+  - ไม่ใช้ `mock` เพราะ `mock` ตอบเป็นบทพูดตัวอย่างที่ไม่ใช่ของจริง
+- **`render.yaml`:** ตั้ง `TRANSCRIPTION_PROVIDER: disabled` และเอา `ELEVENLABS_API_KEY`, `ELEVENLABS_TRANSCRIPTION_MODEL`, `ELEVENLABS_TRANSCRIPTION_KEYTERMS` ออกจาก Production Blueprint ส่วน Staging ยังใช้ `elevenlabs`
+- **บนบริการ:** ต้องเปลี่ยน `TRANSCRIPTION_PROVIDER` บน `postdee-api` เป็น `disabled` หลังโค้ดนี้อยู่บน main ส่วนผลของการเปลี่ยนให้ดูในบันทึกถัดไป
+  - โค้ดรุ่นที่ deploy ไว้เดิม (`a43ce6aa`) ไม่รู้จักค่านี้ ตอนเปิด Production จึงต้อง deploy จาก main ล่าสุดเท่านั้น ห้ามกด Resume อย่างเดียว
+
 ## เพิ่มโดเมนที่ล็อกอินได้ใน Firebase ของ Production — 24 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของอนุมัติ ("Yes, add it") คอนโซลผู้ดูแลบน `https://postdee-api.onrender.com` ล็อกอินด้วย Google ผ่าน Firebase Auth ซึ่งรับเฉพาะโดเมนที่อนุญาต
@@ -31,7 +43,7 @@
 - **เพิ่ม:** `PUBLIC_API_BASE_URL=https://postdee-api.onrender.com`, `REVENUECAT_SUBSCRIPTION_ENVIRONMENT=PRODUCTION`, `AI_CAPTION_SMART_ENABLED=false`, `TIKTOK_DIRECT_POST_ENABLED=false`, `DATABASE_CONNECTION_LIMIT=20`, `ADMIN_CONSOLE_ENABLED=true`, `TRIAL_ACCESS_ENABLED=true`, `ADMIN_CONSOLE_ORIGIN=https://postdee-api.onrender.com`, `ADMIN_ENVIRONMENT=PRODUCTION`, `ADMIN_OWNER_UIDS` (UID ของบัญชี Google ของเจ้าของในโปรเจกต์ `postdee-3c163`)
 - **เปลี่ยน:** `SOCIAL_PUBLISHER` จาก `postpeer` เป็น `postproxy`, `FIREBASE_AUTH_DELETE_ENABLED` จาก `false` เป็น `true` (ทั้งสองค่าตรวจในหน้าแก้ไขก่อนบันทึกแล้ว)
 - **ลบ:** `GROQ_API_KEY` ทั้งบน Production และ Staging บน Staging ใช้ "Save only" และไม่มี deploy ใหม่ (Live ยังเป็น `dep-dc2f4oc0916s739u5jog`) ค่านี้หายจากโปรเซสที่ทำงานอยู่ใน deploy ครั้งถัดไป
-- **Production เปิดยังไม่ได้จนกว่าเจ้าของจะใส่ค่าเหล่านี้เอง:** `POSTPROXY_API_KEY` และ `POSTPROXY_WEBHOOK_SECRET` (การตรวจตอนเริ่มทำงานบังคับเมื่อใช้ `postproxy`), `ADMIN_FIREBASE_WEB_CONFIG` (JSON `apiKey`/`authDomain`/`projectId`/`appId` ของเว็บแอป "PostDee Web" ใน `postdee-3c163` มี API key จึงให้เจ้าของวางเอง), `ELEVENLABS_API_KEY`, `REVENUECAT_REST_API_V1_KEY` และยืนยัน `GEMINI_API_KEY`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `CLOUDFLARE_R2_*`
+- **Production เปิดยังไม่ได้จนกว่าเจ้าของจะใส่ค่าเหล่านี้เอง:** `POSTPROXY_API_KEY` และ `POSTPROXY_WEBHOOK_SECRET` (การตรวจตอนเริ่มทำงานบังคับเมื่อใช้ `postproxy`), `ADMIN_FIREBASE_WEB_CONFIG` (JSON `apiKey`/`authDomain`/`projectId`/`appId` ของเว็บแอป "PostDee Web" ใน `postdee-3c163` มี API key จึงให้เจ้าของวางเอง), ~~`ELEVENLABS_API_KEY`~~ (ไม่ต้องใช้แล้ว ดูหัวข้อ "ปิดการถอดเสียงบน Production"), `REVENUECAT_REST_API_V1_KEY` และยืนยัน `GEMINI_API_KEY`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `CLOUDFLARE_R2_*`
 - **`render.yaml`:** แก้ให้ตรงกับค่าเหล่านี้แล้วในวันเดียวกัน (ดูหัวข้อ "แก้ `render.yaml` ให้ตรงกับ Production" ด้านบน)
 - **ยังไม่ได้ทำ:** ยังไม่ได้ตรวจว่า Firebase Auth อนุญาตโดเมน `postdee-api.onrender.com` สำหรับหน้าเข้าสู่ระบบของคอนโซลผู้ดูแล
 
@@ -41,7 +53,7 @@
 - **`postdee-api` มี 41 คีย์:** `AI_EDIT_USAGE_STORE`, `ANALYTICS_STORE`, `AUTH_PROVIDER`, `BILLING_PROVIDER`, `CAPTION_PROVIDER`, `CAPTION_USAGE_STORE`, `CLOUDFLARE_R2_*` (6 ตัว), `DATABASE_URL`, `EDIT_PLAN_PROVIDER`, `ELEVENLABS_TRANSCRIPTION_KEYTERMS`, `ELEVENLABS_TRANSCRIPTION_MODEL`, `FIREBASE_AUTH_DELETE_ENABLED`, `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `GEMINI_API_KEY`, `GEMINI_CAPTION_MODEL`, `GEMINI_EDIT_PLAN_MODEL`, `GROQ_API_KEY`, `MULTIPART_UPLOAD_*` (2 ตัว), `NODE_ENV`, `POSTPEER_API_KEY`, `POST_STORE`, `PUBLISH_QUEUE`, `PUSH_SENDER`, `REVENUECAT_PRO_*`, `REVENUECAT_STARTER_*` (4 ตัว), `REVENUECAT_WEBHOOK_AUTH_TOKEN`, `SOCIAL_PUBLISHER`, `SUBSCRIPTION_STORE`, `TEMPLATE_STORE`, `TRANSCRIPTION_PROVIDER`, `UPLOAD_PROTOCOL_MODE`, `VIDEO_STORAGE` ไม่มี secret file และไม่มี environment group
 - **Blueprint:** `postdee-production` ซิงก์ล่าสุดราว 3 เดือนก่อน (หน้า Blueprints ขึ้น "Synced") การแก้ `render.yaml` จึงไม่ไปถึง Production จนกว่าจะกด sync เอง ค่าที่ประกาศใน `render.yaml` แต่ยังไม่มีบน Production: `AI_CAPTION_SMART_ENABLED`, `ELEVENLABS_API_KEY`, `GEMINI_CAPTION_FALLBACK_MODEL`, `GEMINI_CAPTION_SMART_MODEL`, `GOOGLE_PLAY_NOTIFICATION_AUTH_TOKEN`, `REVENUECAT_REST_API_V1_KEY`, `REVENUECAT_SUBSCRIPTION_ENVIRONMENT`, `TIKTOK_DIRECT_POST_ENABLED`
 - **ต้องใส่ก่อนเปิด (เจ้าของพิมพ์ค่าลับเอง):**
-  - `ELEVENLABS_API_KEY`: ไม่มี และ `TRANSCRIPTION_PROVIDER=elevenlabs` ต้องใช้
+  - ~~`ELEVENLABS_API_KEY`~~: ไม่ต้องใส่แล้ว ปิดการถอดเสียงด้วย `TRANSCRIPTION_PROVIDER=disabled` แทน (ดูหัวข้อ "ปิดการถอดเสียงบน Production")
   - `REVENUECAT_REST_API_V1_KEY`: ไม่มี ต้องใช้กับการกู้คืนการซื้อและการคืนเงิน
   - `POSTPROXY_API_KEY` (หลังซื้อแพ็กเกจ) และ `POSTPROXY_WEBHOOK_SECRET` (ได้ตอนลงทะเบียน webhook)
 - **มีชื่อแล้ว แต่ต้องยืนยันว่าเป็นค่าที่ถูกต้อง:**

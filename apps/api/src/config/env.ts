@@ -27,10 +27,13 @@ export type PushSenderKind = 'mock' | 'firebase';
 export type SocialPublisherKind = 'mock' | 'disabled' | 'postpeer' | 'postproxy';
 // Automatic PostProxy group cleanup: off, log what would happen, or act.
 export type SocialGroupCleanupMode = 'off' | 'dry_run' | 'on';
+// 'disabled' builds no transcription client and needs no key. AI captions
+// with CAPTION_PROVIDER=gemini send the clip to Gemini directly and never use it.
 export type TranscriptionProviderKind =
   | 'mock'
   | 'openai'
-  | 'elevenlabs';
+  | 'elevenlabs'
+  | 'disabled';
 export type EditPlanProviderKind = 'mock' | 'openai' | 'gemini';
 export type AppleAppStoreEnvironmentKind = 'sandbox' | 'production';
 
@@ -525,10 +528,11 @@ const readTranscriptionProvider = (env: EnvSource): TranscriptionProviderKind =>
   if (
     value !== 'mock' &&
     value !== 'openai' &&
-    value !== 'elevenlabs'
+    value !== 'elevenlabs' &&
+    value !== 'disabled'
   ) {
     throw new Error(
-      'TRANSCRIPTION_PROVIDER must be mock, openai, or elevenlabs'
+      'TRANSCRIPTION_PROVIDER must be mock, openai, elevenlabs, or disabled'
     );
   }
 

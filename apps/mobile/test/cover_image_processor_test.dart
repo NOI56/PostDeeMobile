@@ -40,9 +40,11 @@ void main() {
     expect(result.coverFrameTimeMs, 1250);
     expect(executedArguments, isNotNull);
     expect(executedArguments,
-        containsAllInOrder(['-i', video.path, '-ss', '1.250']));
+        containsAllInOrder(['-ss', '1.250', '-i', video.path]));
     final filter = executedArguments![executedArguments!.indexOf('-vf') + 1];
-    expect(filter, 'scale=1080:1920:force_original_aspect_ratio=increase,'
+    expect(
+        filter,
+        'scale=1080:1920:force_original_aspect_ratio=increase,'
         'crop=1080:1920');
     expect(
       resultDirectory
@@ -122,15 +124,35 @@ void main() {
     );
     final filter = arguments[arguments.indexOf('-vf') + 1];
 
-    expect(arguments, containsAllInOrder(['-i', 'clip.mp4', '-ss', '2.500']));
+    expect(arguments, containsAllInOrder(['-ss', '2.500', '-i', 'clip.mp4']));
     expect(filter, contains('crop=1080:1920'));
     expect(filter, isNot(contains('drawtext=')));
     expect(arguments, containsAllInOrder(['-q:v', '3']));
     expect(arguments.last, 'cover.jpg');
   });
 
-  test('a full-frame still keeps the whole frame instead of the 9:16 crop',
+  test('seeks on the input so a late frame does not decode the whole prefix',
       () {
+    // As an output option, -ss decodes and drops every frame before the
+    // chosen time: on a phone, a frame near the end of a long 1080p60 clip
+    // took tens of seconds. As an input option FFmpeg jumps to the nearest
+    // earlier keyframe and its default accurate seek drops only the frames
+    // up to the chosen time, so the picture is the same.
+    final arguments = buildCoverImageArguments(
+      inputPath: 'clip.mp4',
+      outputPath: 'cover.jpg',
+      design: const CoverDesign(coverFrameTimeMs: 137900),
+      durationMs: 138082,
+    );
+
+    expect(arguments.where((argument) => argument == '-ss'), hasLength(1));
+    expect(arguments.where((argument) => argument == '-i'), hasLength(1));
+    expect(arguments.indexOf('-ss'), lessThan(arguments.indexOf('-i')));
+    expect(arguments[arguments.indexOf('-ss') + 1], '137.900');
+    expect(arguments, isNot(contains('-noaccurate_seek')));
+  });
+
+  test('a full-frame still keeps the whole frame instead of the 9:16 crop', () {
     final arguments = buildCoverImageArguments(
       inputPath: 'clip.mp4',
       outputPath: 'poster.jpg',
@@ -171,8 +193,7 @@ void main() {
     final missingImage = File(
       '${root.path}${Platform.pathSeparator}missing-cover.png',
     );
-    final processor = FfmpegCoverImageProcessor(
-    );
+    final processor = FfmpegCoverImageProcessor();
 
     await expectLater(
       processor(
@@ -205,6 +226,217 @@ void main() {
     expect(arguments, containsAllInOrder(['-ss', '11.900']));
     expect(clampCoverFrameTimeMs(20000, durationMs: 20000), 19900);
     expect(clampCoverFrameTimeMs(1, durationMs: 1), 0);
+  });
+
+  group('a frame chosen past the last video frame', () {
+    // A phone clip's player duration can end after its last video frame:
+    // a slower final frame in variable-frame-rate video, or audio that runs
+    // longer than the picture. The end of the slider then has no frame at or
+    // after it, so FFmpeg writes nothing with either seek mode.
+    late Directory root;
+    late File video;
+    late Directory resultDirectory;
+
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('postdee-cover-last-frame-');
+      video = File('${root.path}${Platform.pathSeparator}clip.mp4')
+        ..writeAsBytesSync(List<int>.filled(16, 1));
+      resultDirectory =
+          Directory('${root.path}${Platform.pathSeparator}last-frame-result');
+    });
+
+    tearDown(() {
+      if (root.existsSync()) root.deleteSync(recursive: true);
+    });
+
+    String seekOf(List<String> arguments) =>
+        arguments[arguments.indexOf('-ss') + 1];
+
+    test('renders the last frame instead when nothing was written', () async {
+      final seeks = <String>[];
+      final probes = <int>[];
+      final processor = FfmpegCoverImageProcessor(
+        createWorkingDirectory: () async =>
+            resultDirectory..createSync(recursive: true),
+        runCommand: (arguments) async {
+          seeks.add(seekOf(arguments));
+          // Only a seek at or before the last frame (137.9828 s) has a frame.
+          if (seekOf(arguments) == '137.982') {
+            File(arguments.last).writeAsBytesSync(const [255, 216, 255]);
+          }
+          return true;
+        },
+        probeLastFrame: (file, beforeMs) async {
+          expect(file.path, video.path);
+          probes.add(beforeMs);
+          return 137982;
+        },
+      );
+
+      final result = await processor(
+        CoverImageRequest(
+          videoFile: video,
+          fileName: 'clip.mp4',
+          design: const CoverDesign(coverFrameTimeMs: 137987),
+          durationMs: 138087,
+        ),
+      );
+
+      expect(seeks, ['137.987', '137.982']);
+      expect(probes, [137987]);
+      expect(result.coverFrameTimeMs, 137982);
+      expect(result.imageBytes, const [255, 216, 255]);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('does not probe when the chosen frame renders', () async {
+      var probed = false;
+      final processor = FfmpegCoverImageProcessor(
+        createWorkingDirectory: () async =>
+            resultDirectory..createSync(recursive: true),
+        runCommand: (arguments) async {
+          File(arguments.last).writeAsBytesSync(const [255, 216, 255]);
+          return true;
+        },
+        probeLastFrame: (_, __) async {
+          probed = true;
+          return 0;
+        },
+      );
+
+      final result = await processor(
+        CoverImageRequest(
+          videoFile: video,
+          fileName: 'clip.mp4',
+          design: const CoverDesign(coverFrameTimeMs: 61000),
+          durationMs: 138087,
+        ),
+      );
+
+      expect(probed, isFalse);
+      expect(result.coverFrameTimeMs, 61000);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('still fails, and cleans up, when no earlier frame is found',
+        () async {
+      var runs = 0;
+      final processor = FfmpegCoverImageProcessor(
+        createWorkingDirectory: () async =>
+            resultDirectory..createSync(recursive: true),
+        runCommand: (_) async {
+          runs += 1;
+          return true;
+        },
+        probeLastFrame: (_, __) async => null,
+      );
+
+      await expectLater(
+        processor(
+          CoverImageRequest(
+            videoFile: video,
+            fileName: 'clip.mp4',
+            design: const CoverDesign(coverFrameTimeMs: 137987),
+            durationMs: 138087,
+          ),
+        ),
+        throwsA(isA<CoverImageException>()),
+      );
+      expect(runs, 1);
+      expect(resultDirectory.existsSync(), isFalse);
+    });
+
+    test('never retries the first frame or a time at or after the request',
+        () async {
+      final probes = <int>[];
+      var runs = 0;
+      FfmpegCoverImageProcessor processorReturning(int? lastFrameMs) =>
+          FfmpegCoverImageProcessor(
+            createWorkingDirectory: () async =>
+                resultDirectory..createSync(recursive: true),
+            runCommand: (_) async {
+              runs += 1;
+              return false;
+            },
+            probeLastFrame: (_, beforeMs) async {
+              probes.add(beforeMs);
+              return lastFrameMs;
+            },
+          );
+
+      Future<void> expectFailure(
+        FfmpegCoverImageProcessor processor,
+        int frameMs,
+      ) =>
+          expectLater(
+            processor(
+              CoverImageRequest(
+                videoFile: video,
+                fileName: 'clip.mp4',
+                design: CoverDesign(coverFrameTimeMs: frameMs),
+                durationMs: 138087,
+              ),
+            ),
+            throwsA(isA<CoverImageException>()),
+          );
+
+      await expectFailure(processorReturning(10), 0);
+      expect(probes, isEmpty);
+      expect(runs, 1);
+
+      await expectFailure(processorReturning(5000), 5000);
+      expect(probes, [5000]);
+      expect(runs, 2);
+    });
+  });
+
+  group('lastCoverFrameMsFromProbe', () {
+    Map<String, Object?> probe(List<String> ptsTimes, {String? startTime}) => {
+          'packets': [
+            for (final pts in ptsTimes) {'pts_time': pts},
+          ],
+          'format': {if (startTime != null) 'start_time': startTime},
+        };
+
+    test('takes the latest packet at or before the requested time', () {
+      expect(
+        lastCoverFrameMsFromProbe(
+          probe(['137.816122', '137.982756', '137.882778', '137.832789'],
+              startTime: '0.000000'),
+          beforeMs: 137987,
+        ),
+        137982,
+      );
+    });
+
+    test('ignores packets after the requested time', () {
+      expect(
+        lastCoverFrameMsFromProbe(
+          probe(['10.000000', '10.400000', '10.900000']),
+          beforeMs: 10500,
+        ),
+        10400,
+      );
+    });
+
+    test('measures from the file start time FFmpeg seeks from', () {
+      expect(
+        lastCoverFrameMsFromProbe(
+          probe(['11.500000', '11.900000'], startTime: '1.400000'),
+          beforeMs: 10600,
+        ),
+        10500,
+      );
+    });
+
+    test('returns null when nothing usable was read', () {
+      expect(lastCoverFrameMsFromProbe(null, beforeMs: 1000), isNull);
+      expect(lastCoverFrameMsFromProbe(probe([]), beforeMs: 1000), isNull);
+      expect(
+        lastCoverFrameMsFromProbe(probe(['N/A', '2.000000']), beforeMs: 1000),
+        isNull,
+      );
+    });
   });
 
   test('deletes owned temp files on render failure', () async {

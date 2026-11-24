@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit_config.dart';
+import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:flutter/services.dart';
 
@@ -191,6 +195,13 @@ typedef CoverImageProcessor = Future<CoverEditorResult> Function(
   CoverImageRequest request,
 );
 typedef CoverCommandRunner = Future<bool> Function(List<String> arguments);
+
+/// Finds when the last video frame at or before [beforeMs] starts, in
+/// milliseconds on the timeline `-ss` uses. Null when it cannot tell.
+typedef CoverLastFrameProbe = Future<int?> Function(
+  File videoFile,
+  int beforeMs,
+);
 typedef CoverWorkingDirectoryCreator = Future<Directory> Function();
 typedef CoverWorkingDirectoryDeleter = Future<void> Function(
   Directory directory,
@@ -216,6 +227,70 @@ int maxSelectableCoverFrameTimeMs(int durationMs) {
 int clampCoverFrameTimeMs(int requestedMs, {required int durationMs}) =>
     requestedMs.clamp(0, maxSelectableCoverFrameTimeMs(durationMs));
 
+/// How far before the chosen time [probeCoverLastFrameMs] reads packets.
+/// The gap between a clip's player duration and its last frame is normally
+/// well under a second; reading only packet headers keeps this cheap.
+const coverLastFrameSearchWindowMs = 5000;
+
+/// Reads the FFprobe JSON written by [probeCoverLastFrameMs]: the latest video
+/// packet at or before [beforeMs], measured from the file start time because
+/// an input `-ss` counts from there. Null when no usable packet was read.
+int? lastCoverFrameMsFromProbe(Object? decoded, {required int beforeMs}) {
+  if (decoded is! Map) return null;
+  final format = decoded['format'];
+  final startSeconds =
+      format is Map ? double.tryParse('${format['start_time']}') ?? 0.0 : 0.0;
+  final packets = decoded['packets'];
+  if (packets is! List) return null;
+  int? latestMs;
+  for (final packet in packets) {
+    if (packet is! Map) continue;
+    final ptsSeconds = double.tryParse('${packet['pts_time']}');
+    if (ptsSeconds == null || !ptsSeconds.isFinite) continue;
+    final frameMs = ((ptsSeconds - startSeconds) * 1000).floor();
+    if (frameMs < 0 || frameMs > beforeMs) continue;
+    if (latestMs == null || frameMs > latestMs) latestMs = frameMs;
+  }
+  return latestMs;
+}
+
+/// Default [CoverLastFrameProbe]: reads only the video packet timestamps of
+/// the last few seconds before [beforeMs] (no decoding).
+Future<int?> probeCoverLastFrameMs(File videoFile, int beforeMs) async {
+  int? sessionId;
+  try {
+    final windowStartMs = beforeMs - coverLastFrameSearchWindowMs;
+    final session = await FFprobeSession.create([
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-read_intervals',
+      '${((windowStartMs < 0 ? 0 : windowStartMs) / 1000).toStringAsFixed(3)}%',
+      '-show_entries',
+      'packet=pts_time:format=start_time',
+      '-print_format',
+      'json',
+      '-i',
+      videoFile.path,
+    ]);
+    sessionId = session.getSessionId();
+    await FFmpegKitConfig.ffprobeExecute(session)
+        .timeout(const Duration(seconds: 10));
+    if (!ReturnCode.isSuccess(await session.getReturnCode())) return null;
+    final output = await session.getOutput();
+    if (output == null || output.length > 1048576) return null;
+    return lastCoverFrameMsFromProbe(jsonDecode(output), beforeMs: beforeMs);
+  } catch (_) {
+    final id = sessionId;
+    if (id != null) {
+      // Best effort: stop a probe that outlived its timeout.
+      unawaited(FFmpegKit.cancel(id).catchError((Object _) {}));
+    }
+    return null;
+  }
+}
+
 /// Renders one 1080x1920 JPEG: the chosen video frame, or a legacy imported
 /// image, cropped to 9:16. Nothing is drawn on top of it. With [fullFrame]
 /// the whole frame is kept instead, scaled to fit within 1080x1920.
@@ -240,11 +315,13 @@ List<String> buildCoverImageArguments({
 
   return [
     '-y',
-    '-i',
-    inputPath,
     if (sourceKind == CoverSourceKind.videoFrame) ...[
-      // Output-side seek is slower than input-side seek, but selects the frame
-      // accurately instead of landing only on the nearest keyframe.
+      // Seek on the input. As an output option, -ss decoded and dropped every
+      // frame before the chosen time, so a frame near the end of a long
+      // 1080p60 phone clip took tens of seconds. As an input option FFmpeg
+      // jumps to the nearest earlier keyframe, and its default accurate seek
+      // (we decode, so it stays on) drops only the frames up to the chosen
+      // time: the picture is the same frame, found in well under a second.
       '-ss',
       ((durationMs == null
                   ? design.coverFrameTimeMs.clamp(0, 86400000)
@@ -255,6 +332,8 @@ List<String> buildCoverImageArguments({
               1000)
           .toStringAsFixed(3),
     ],
+    '-i',
+    inputPath,
     '-frames:v',
     '1',
     '-vf',
@@ -269,15 +348,18 @@ List<String> buildCoverImageArguments({
 class FfmpegCoverImageProcessor {
   FfmpegCoverImageProcessor({
     CoverCommandRunner? runCommand,
+    CoverLastFrameProbe? probeLastFrame,
     CoverWorkingDirectoryCreator? createWorkingDirectory,
     CoverWorkingDirectoryDeleter? deleteWorkingDirectory,
   })  : _runCommand = runCommand ?? _runFfmpegCommand,
+        _probeLastFrame = probeLastFrame ?? probeCoverLastFrameMs,
         _createWorkingDirectory = createWorkingDirectory ??
             (() => Directory.systemTemp.createTemp('postdee-cover-')),
         _deleteWorkingDirectory =
             deleteWorkingDirectory ?? _deleteDirectoryBestEffort;
 
   final CoverCommandRunner _runCommand;
+  final CoverLastFrameProbe _probeLastFrame;
   final CoverWorkingDirectoryCreator _createWorkingDirectory;
   final CoverWorkingDirectoryDeleter _deleteWorkingDirectory;
 
@@ -336,31 +418,44 @@ class FfmpegCoverImageProcessor {
       final outputFile = File(
         '${workingDirectory.path}${separator}postdee_cover.jpg',
       );
-      var succeeded = await _runCommand(
-        buildCoverImageArguments(
-          inputPath: renderInputFile.path,
-          outputPath: outputFile.path,
-          design: design,
-          durationMs: durationMs,
-          sourceKind: request.sourceKind,
-          fullFrame: request.fullFrame,
-        ),
-      );
+      var renderedDesign = design;
+      Future<bool> render({int jpegQuality = 3}) => _runCommand(
+            buildCoverImageArguments(
+              inputPath: renderInputFile.path,
+              outputPath: outputFile.path,
+              design: renderedDesign,
+              durationMs: durationMs,
+              jpegQuality: jpegQuality,
+              sourceKind: request.sourceKind,
+              fullFrame: request.fullFrame,
+            ),
+          );
+      var succeeded = await render();
+
+      final requestedMs = design.coverFrameTimeMs;
+      if (request.sourceKind == CoverSourceKind.videoFrame &&
+          requestedMs > 0 &&
+          !(succeeded &&
+              await outputFile.exists() &&
+              await outputFile.length() > 0)) {
+        // The player's duration can run past the last video frame (a slower
+        // final frame in variable-frame-rate video, or audio longer than the
+        // picture), so the end of the slider may have no frame at or after
+        // it and FFmpeg writes nothing. The picture shown there is the last
+        // frame: render that one.
+        final lastFrameMs = await _probeLastFrame(renderInputFile, requestedMs);
+        if (lastFrameMs != null &&
+            lastFrameMs >= 0 &&
+            lastFrameMs < requestedMs) {
+          renderedDesign = CoverDesign(coverFrameTimeMs: lastFrameMs);
+          succeeded = await render();
+        }
+      }
 
       if (succeeded &&
           await outputFile.exists() &&
           await outputFile.length() > maxCoverImageBytes) {
-        succeeded = await _runCommand(
-          buildCoverImageArguments(
-            inputPath: renderInputFile.path,
-            outputPath: outputFile.path,
-            design: design,
-            durationMs: durationMs,
-            jpegQuality: 6,
-            sourceKind: request.sourceKind,
-            fullFrame: request.fullFrame,
-          ),
-        );
+        succeeded = await render(jpegQuality: 6);
       }
 
       if (!succeeded ||
@@ -376,7 +471,7 @@ class FfmpegCoverImageProcessor {
       return CoverEditorResult._temporary(
         localImagePath: outputFile.path,
         sizeBytes: imageBytes.length,
-        design: design,
+        design: renderedDesign,
         durationMs: durationMs,
         imageBytes: imageBytes,
         temporaryDirectory: workingDirectory,

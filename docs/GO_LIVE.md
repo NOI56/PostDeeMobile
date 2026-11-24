@@ -215,7 +215,7 @@ user-owned PostPeer connections.
 | Social publishing (PostPeer) | earlier controlled YouTube Private E2E passed; Phase 2 release blocked | Apply the settings/outcome migration and API first, verify readiness version 1, inspect legacy backlog, then test TikTok inbox draft, YouTube compliance/visibility, Instagram, Facebook Page publish/draft, target revalidation, scheduling/recovery, and Production. TikTok Direct Post stays off in Production through `TIKTOK_DIRECT_POST_ENABLED=false` |
 | Video upload (Cloudflare R2) | ⚙️ ready | `VIDEO_STORAGE=r2` + R2 creds |
 | Auth (Firebase) | ⚙️ recorded Android Debug Staging Google pass; rerun current candidate; Production/iOS/Phone/physical-device tests remain | `AUTH_PROVIDER=firebase` + environment-specific project |
-| Account deletion | Staging real-service acceptance passed 2026-10-26 (in-app and admin paths) and 2026-11-14 (in-app UI on an emulator, recent-login guard, a real R2 object under the owner prefix removed); PostPeer cleanup with a connected social account not exercised; Staging switched on to stay on 2026-11-23 after a third in-app run passed (store page and logo gone, success only after identity removal; social provider cleanup still not exercised); Production still disabled | The cleanup saga, deletion authorization proof and durable PostgreSQL owner-operation drain (`ManagedOwnerOperation`/`ManagedOwnerDeletionRun`, migration 18) are Live on Staging since 2026-10-14. Since 2026-10-25 the saga also deletes the emptied PostPeer profile after disconnecting its integrations. Production and Staging keep `FIREBASE_AUTH_DELETE_ENABLED=false` until a disposable-account Staging run passes real Firebase/R2/PostPeer cleanup, and the Production service account is confirmed. The public `GET /account-deletion` page (contact `postdee.support@gmail.com`) and the owner-only admin console deletion action for verified email requests (`POST /admin/api/account-deletions`, migration `20261026010000_admin_account_deletions`) were added on 2026-10-26 and share the same flag and saga. Late legacy signed-PUT uploads are closed in the Production Blueprint by strict `UPLOAD_PROTOCOL_MODE=multipart` (2026-10-25) |
+| Account deletion | Staging real-service acceptance passed 2026-10-26 (in-app and admin paths) and 2026-11-14 (in-app UI on an emulator, recent-login guard, a real R2 object under the owner prefix removed); PostPeer cleanup with a connected social account not exercised; Staging switched on to stay on 2026-11-23 after a third in-app run passed (store page and logo gone, success only after identity removal; social provider cleanup still not exercised); Production switched on 2026-11-24 with the owner's approval (Blueprint and service; not yet proven on Production) | The cleanup saga, deletion authorization proof and durable PostgreSQL owner-operation drain (`ManagedOwnerOperation`/`ManagedOwnerDeletionRun`, migration 18) are Live on Staging since 2026-10-14. Since 2026-10-25 the saga also deletes the emptied PostPeer profile after disconnecting its integrations. Both services have `FIREBASE_AUTH_DELETE_ENABLED=true` (Staging 2026-11-23, Production 2026-11-24); a Production run with a throwaway account is Phase B of `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`. The public `GET /account-deletion` page (contact `postdee.support@gmail.com`) and the owner-only admin console deletion action for verified email requests (`POST /admin/api/account-deletions`, migration `20261026010000_admin_account_deletions`) were added on 2026-10-26 and share the same flag and saga. Late legacy signed-PUT uploads are closed in the Production Blueprint by strict `UPLOAD_PROTOCOL_MODE=multipart` (2026-10-25) |
 | Subscriptions (RevenueCat / App Store / Play) | ⚙️ recorded Test Store purchase + Restore/resync pass and prepared Play configuration/AAB; recheck provider/build state and rerun current candidate; real-store/device tests pending; yearly products (2026-11-14) exist in code and in the RevenueCat Test Store (USD 9.90 test price, entitlements attached, no offering), while Play Console and App Store Connect products and real-store sandbox tests are pending (section 5); the Play developer account still has three setup steps open (trader status, physical Android device verification, phone number), so no Play app or subscription can be created yet | `BILLING_PROVIDER=revenuecat` + environment-specific webhook token + server REST key |
 | Durable queue / publish concurrency | current single-process path only; multi-instance/separate real worker blocked | BullMQ exists, but production scale also requires a database/Redis owner lease or transactional outbox/claim-and-drain boundary across API mutation, worker provider call, and account deletion |
 
@@ -407,9 +407,10 @@ user-owned PostPeer connections.
   for TikTok, Instagram, Facebook, scheduling, and failure recovery. Direct
   authenticated post-rollback readiness/header evidence remains open.
 
-Configuration risk: `render.yaml` currently commits
-`SOCIAL_PUBLISHER=postpeer` for Production while only the controlled Staging
-YouTube Private path has passed. The repository cannot confirm the currently deployed Render
+Configuration: `render.yaml` commits `SOCIAL_PUBLISHER=disabled` for Production
+since 2026-11-24 (owner decision for the Google Play closed test: no PostProxy
+budget yet; it was `postpeer` before). PostProxy comes later, and no
+real-account PostProxy post has passed yet. The repository cannot confirm the currently deployed Render
 value or secret. This publishing-safety change does not alter that Blueprint;
 resolve the Production fail-closed policy and verify the Dashboard before any
 public rollout. Do not treat `acceptingPosts: true` as launch approval.
@@ -465,9 +466,10 @@ physical-device readiness.
   SMS to other countries and the cost of SMS-pumping fraud.
 - `AUTH_PROVIDER=firebase`
 - `FIREBASE_PROJECT_ID=...`
-- Production keeps `FIREBASE_AUTH_DELETE_ENABLED=false` until its own
-  service account and the remaining cleanup gates are confirmed; turning it on
-  needs the owner's approval. Staging has `true` since 2026-11-23 (owner
+- Production has `FIREBASE_AUTH_DELETE_ENABLED=true` since 2026-11-24 (owner
+  approval for the Google Play closed test; Blueprint and service), so its
+  `FIREBASE_SERVICE_ACCOUNT_JSON` must hold the Firebase Authentication Admin
+  role before the API starts. Staging has `true` since 2026-11-23 (owner
   request, in-app deletion test passed; social provider cleanup not exercised).
 - Staging declares the service-account secret as a Dashboard secret.
 - `FIREBASE_AUTH_DELETE_ENABLED=true` enables Firebase UID deletion and Admin
@@ -800,9 +802,9 @@ Prove same-process, separate-process, and crash/restart behavior.
 5. **Firebase production/device completion** — test Google, Apple, Phone Auth,
    and FCM/APNs on supported devices. Account deletion's durable owner drain is
    implemented and passed Staging real-service acceptance on 2026-10-26
-   (PostPeer/R2 object cleanup not exercised); keep it disabled in Production
-   until a disposable-account run proves Firebase/R2/PostPeer cleanup and the
-   Production service account is confirmed, then run worker, slow-network, and
+   (PostPeer/R2 object cleanup not exercised). Production has it on since
+   2026-11-24 (owner approval); prove it there with a throwaway account and a
+   confirmed service account, then run worker, slow-network, and
    physical-device deletion races.
 6. **R2 isolation and cleanup** — verify environment-specific buckets, temporary
    object cleanup, and safe lifecycle prefixes.

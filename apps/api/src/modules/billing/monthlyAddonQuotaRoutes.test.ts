@@ -50,6 +50,19 @@ const fixture = async (initialPlan: SubscriptionPlan = 'STARTER', enabled = true
     setNow: (value: string) => { instant = value; } };
 };
 
+// Earlier posts of the month went out on its first days, so the daily
+// per-platform limit (15 per account in 24 hours) never refuses the post
+// under test.
+const publishedEarlierThisMonth = async (
+  posts: ReturnType<typeof createPostStore>,
+  result: Awaited<ReturnType<ReturnType<typeof createPostStore>['createWithinMonthlyLimit']>>,
+  index: number
+) => {
+  if (!result.ok) throw new Error('seed post refused');
+  await posts.updateStatus({ postId: result.post.id, status: 'PUBLISHED',
+    publishedAt: new Date(Date.parse('2026-10-01T00:00:00.000Z') + (index % 20) * 24 * 60 * 60 * 1000).toISOString() });
+};
+
 describe('nonexpiring addon quota integration', () => {
   it('reports monthly included quota separately from the bank across a plan upgrade', async () => {
     const { app, setPlan } = await fixture();
@@ -72,9 +85,10 @@ describe('nonexpiring addon quota integration', () => {
     const response = await request(disabled.app).get('/billing/subscription').expect(200);
     expect(response.body.subscription.monthlyPostLimit).toBe(120);
     expect(response.body.subscription).toMatchObject({ addonPostUnits: 100, addonAiCaptions: 50 });
-    for (let index = 0; index < 120; index++) await disabled.posts.createWithinMonthlyLimit({
-      userId: disabled.userId, caption: 'Base', videoS3Key: 'uploads/base.mp4', platforms: ['TIKTOK'],
-      monthlyPostUnitLimit: 120, now: '2026-10-31T23:59:59.000Z' });
+    for (let index = 0; index < 120; index++) await publishedEarlierThisMonth(disabled.posts,
+      await disabled.posts.createWithinMonthlyLimit({
+        userId: disabled.userId, caption: 'Base', videoS3Key: 'uploads/base.mp4', platforms: ['TIKTOK'],
+        monthlyPostUnitLimit: 120, now: '2026-10-31T23:59:59.000Z' }), index);
     await request(disabled.app).post('/posts').send({ caption: 'Spend retained bank',
       videoS3Key: `uploads/${disabled.userId}/clip/bank.mp4`, platforms: ['TIKTOK'] }).expect(201);
     expect((await request(disabled.app).get('/billing/subscription')).body.subscription)
@@ -93,8 +107,9 @@ describe('nonexpiring addon quota integration', () => {
   it('counts selected platforms and reserves the final addon post unit once', async () => {
     const { app, posts, userId } = await fixture();
     for (let index = 0; index < 219; index += 1) {
-      await posts.createWithinMonthlyLimit({ userId, caption: 'Existing', videoS3Key: `uploads/${userId}/clip/${index}.mp4`,
-        platforms: ['TIKTOK'], monthlyPostUnitLimit: 120, includeMonthlyAddons: true, now: '2026-10-31T23:59:59.000Z' });
+      await publishedEarlierThisMonth(posts, await posts.createWithinMonthlyLimit({ userId, caption: 'Existing',
+        videoS3Key: `uploads/${userId}/clip/${index}.mp4`, platforms: ['TIKTOK'], monthlyPostUnitLimit: 120,
+        includeMonthlyAddons: true, now: '2026-10-31T23:59:59.000Z' }), index);
     }
     const submit = (clientRequestId: string, platforms = ['TIKTOK']) => request(app).post('/posts').send({
       clientRequestId, caption: 'Addon post', videoS3Key: `uploads/${userId}/clip/video.mp4`, platforms });

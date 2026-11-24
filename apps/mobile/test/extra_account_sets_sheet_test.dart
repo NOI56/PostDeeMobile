@@ -54,6 +54,9 @@ class _Gateway
     implements RevenueCatBillingGateway, RevenueCatExtraAccountSetsGateway {
   /// Store price strings by quantity; a missing quantity has no price.
   Map<int, String> prices = {for (var n = 1; n <= 9; n++) n: 'PRICE-$n'};
+
+  /// Store numbers by quantity, for the per-account lines; none by default.
+  Map<int, double> amounts = {};
   SubscriptionChangeTiming timing = SubscriptionChangeTiming.immediate;
   final bought = <String>[];
 
@@ -64,7 +67,13 @@ class _Gateway
   Future<List<StoreProductInfo>> queryProducts(Set<String> ids) async => [
         for (final id in ids)
           if (prices[int.parse(id.split('_')[3])] case final price?)
-            StoreProductInfo(id: id, title: '', description: '', price: price),
+            StoreProductInfo(
+                id: id,
+                title: '',
+                description: '',
+                price: price,
+                amount: amounts[int.parse(id.split('_')[3])],
+                currencyCode: 'THB'),
       ];
 
   @override
@@ -172,47 +181,68 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+FilledButton _buyButton(WidgetTester tester) =>
+    tester.widget<FilledButton>(_key('extra-account-sets-buy'));
+
+IconButton _stepButton(WidgetTester tester, String which) =>
+    tester.widget<IconButton>(_key('extra-account-sets-$which'));
+
+Future<void> _stepTo(WidgetTester tester, int target) async {
+  for (var guard = 0; guard < 12; guard++) {
+    final now = int.parse(_textIn(tester, _key('extra-account-sets-quantity')));
+    if (now == target) return;
+    await _tap(tester,
+        _key(now < target ? 'extra-account-sets-increase' : 'extra-account-sets-decrease'));
+  }
+  fail('could not step to $target');
+}
+
 void main() {
   setUp(() => PostDeeAuthSessionStore.instance
       .signIn(const AuthSession(userId: 'sheet-owner', idToken: 'token')));
   tearDown(() => PostDeeAuthSessionStore.instance.clear());
 
-  testWidgets('options come from the server and prices only from the store',
+  testWidgets('the stepper walks what is on sale; prices only from the store',
       (tester) async {
     final h = _Harness(_status(paid: 2, maxBought: 3))
       ..gateway.prices = {1: 'THB 99.00', 2: 'THB 188.00'};
     await h.open(tester);
 
-    expect(find.text('เพิ่มชุดบัญชี'), findsOneWidget);
-    for (final n in [1, 2, 3]) {
-      expect(_key('extra-account-sets-option-$n'), findsOneWidget);
-    }
-    expect(_key('extra-account-sets-option-4'), findsNothing);
-    expect(_textIn(tester, _key('extra-account-sets-option-1')),
-        allOf(contains('ซื้อเพิ่ม 1 ชุด'), contains('รวม 3 ชุด'),
-            contains('THB 99.00/เดือน'), contains('เริ่มในรอบบิลถัดไป')));
-    // The current quantity is marked and cannot be bought again.
-    expect(_textIn(tester, _key('extra-account-sets-option-2')),
-        allOf(contains('ใช้อยู่'), contains('THB 188.00/เดือน')));
-    // No store price: shown as such and not selectable.
-    expect(_textIn(tester, _key('extra-account-sets-option-3')),
+    expect(find.text('ซื้อบัญชีเพิ่ม'), findsOneWidget);
+    expect(_key('extra-account-sets-summary'), findsOneWidget);
+    expect(findDisplayText('4 บัญชี: มากับแพ็กเกจ 2 + ซื้อเพิ่ม 2'),
+        findsOneWidget);
+    // Nothing above the current quantity has a price, so the current one
+    // shows, marked, and cannot be bought again.
+    expect(_textIn(tester, _key('extra-account-sets-quantity')), '2');
+    expect(_key('extra-account-sets-current'), findsOneWidget);
+    expect(_textIn(tester, _key('extra-account-sets-breakdown-included')),
+        'บัญชีที่ 1–2 (มากับแพ็กเกจ) 0');
+    expect(_textIn(tester, _key('extra-account-sets-breakdown-3')),
+        'บัญชีที่ 3 THB 99.00');
+    // Without the store's numbers a line shows no amount of its own.
+    expect(_textIn(tester, _key('extra-account-sets-breakdown-4')), 'บัญชีที่ 4');
+    expect(_textIn(tester, _key('extra-account-sets-total')),
+        'รวม 4 บัญชี THB 188.00/เดือน');
+    expect(_buyButton(tester).onPressed, isNull);
+
+    // No store price: shown as such and not buyable; the top is reached.
+    await _tap(tester, _key('extra-account-sets-increase'));
+    expect(_textIn(tester, _key('extra-account-sets-total')),
         contains('ยังไม่มีราคาในร้านค้า'));
+    expect(_buyButton(tester).onPressed, isNull);
+    expect(_stepButton(tester, 'increase').onPressed, isNull);
     // No amount is written by the app itself.
     expect(find.textContaining('฿'), findsNothing);
-    expect(_key('extra-account-sets-summary'), findsOneWidget);
-    expect(findDisplayText('4 ชุด: ในแพ็กเกจ 2 + ซื้อเพิ่ม 2'), findsOneWidget);
 
-    final buy = _key('extra-account-sets-buy');
-    expect(tester.widget<FilledButton>(buy).onPressed, isNull);
-    await _tap(tester, _key('extra-account-sets-option-3'));
-    expect(tester.widget<FilledButton>(buy).onPressed, isNull);
-    await _tap(tester, _key('extra-account-sets-option-2'));
-    expect(tester.widget<FilledButton>(buy).onPressed, isNull);
-
-    await _tap(tester, _key('extra-account-sets-option-1'));
-    expect(find.text('เปลี่ยนจำนวนชุด'), findsOneWidget);
+    await _stepTo(tester, 1);
+    expect(_stepButton(tester, 'decrease').onPressed, isNull);
+    expect(_key('extra-account-sets-next-renewal'), findsOneWidget);
+    expect(_textIn(tester, _key('extra-account-sets-total')),
+        'รวม 3 บัญชี THB 99.00/เดือน');
+    expect(find.text('เปลี่ยนจำนวนบัญชี'), findsOneWidget);
     h.gateway.timing = SubscriptionChangeTiming.nextRenewal;
-    await _tap(tester, buy);
+    await _tap(tester, _key('extra-account-sets-buy'));
     expect(h.gateway.bought, [_id(1)]);
     expect(h.closed, isTrue);
     expect(h.result?.timing, SubscriptionChangeTiming.nextRenewal);
@@ -220,22 +250,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a first purchase picks one set and closes when it counts',
+  testWidgets('the breakdown uses each quantity\'s store price',
+      (tester) async {
+    const totals = [99.0, 188.0, 267.0, 346.0, 425.0, 504.0, 583.0, 662.0, 741.0];
+    final h = _Harness(_status(included: 1))
+      ..gateway.prices = {
+        for (var n = 1; n <= 9; n++) n: '฿${totals[n - 1].toStringAsFixed(2)}'
+      }
+      ..gateway.amounts = {for (var n = 1; n <= 9; n++) n: totals[n - 1]};
+    await h.open(tester);
+    expect(_textIn(tester, _key('extra-account-sets-quantity')), '1');
+    expect(_textIn(tester, _key('extra-account-sets-breakdown-included')),
+        'บัญชีที่ 1 (มากับแพ็กเกจ) 0');
+    expect(_textIn(tester, _key('extra-account-sets-breakdown-2')),
+        'บัญชีที่ 2 ฿99.00');
+    expect(_textIn(tester, _key('extra-account-sets-total')),
+        'รวม 2 บัญชี ฿99.00/เดือน');
+
+    await _stepTo(tester, 3);
+    expect(_textIn(tester, _key('extra-account-sets-breakdown-3')),
+        'บัญชีที่ 3 ฿89.00');
+    expect(_textIn(tester, _key('extra-account-sets-breakdown-4')),
+        'บัญชีที่ 4 ฿79.00');
+
+    await _stepTo(tester, 9);
+    expect(_textIn(tester, _key('extra-account-sets-breakdown-4')),
+        'บัญชีที่ 4–10 (7 × ฿79.00) ฿553.00');
+    expect(_textIn(tester, _key('extra-account-sets-total')),
+        'รวม 10 บัญชี ฿741.00/เดือน');
+    // At ten accounts "+" stops and says so.
+    expect(_stepButton(tester, 'increase').onPressed, isNull);
+    expect(_textIn(tester, _key('extra-account-sets-at-max')),
+        'ครบสูงสุด 10 บัญชีแล้ว');
+    expect(_buyButton(tester).onPressed, isNotNull);
+    await _tap(tester, _key('extra-account-sets-buy'));
+    expect(h.gateway.bought, [_id(9)]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a first purchase picks one account and closes when it counts',
       (tester) async {
     final h = _Harness(_status())..afterRefresh = _status(paid: 1);
     await h.open(tester);
     expect(_key('extra-account-sets-summary'), findsNothing);
-    // The fewest sets with a price is chosen already.
-    expect(
-        tester
-            .widget<Semantics>(find
-                .descendant(
-                    of: _key('extra-account-sets-option-1'),
-                    matching: find.byType(Semantics))
-                .first)
-            .properties
-            .selected,
-        isTrue);
+    // The fewest accounts with a price is chosen already.
+    expect(_textIn(tester, _key('extra-account-sets-quantity')), '1');
+    expect(_stepButton(tester, 'decrease').onPressed, isNull);
     expect(find.text('สมัคร'), findsOneWidget);
     expect(_textIn(tester, _key('extra-account-sets-terms')),
         contains('ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก'));
@@ -254,13 +314,9 @@ void main() {
     expect(_key('extra-account-sets-pending'), findsOneWidget);
     // One notice for one situation.
     expect(_key('extra-account-sets-message'), findsNothing);
-    expect(tester.widget<FilledButton>(_key('extra-account-sets-buy')).onPressed,
-        isNull);
-    expect(tester
-        .widget<InkWell>(find.descendant(
-            of: _key('extra-account-sets-option-2'),
-            matching: find.byType(InkWell)))
-        .onTap, isNull);
+    expect(_buyButton(tester).onPressed, isNull);
+    expect(_stepButton(tester, 'increase').onPressed, isNull);
+    expect(_stepButton(tester, 'decrease').onPressed, isNull);
 
     // Closing and opening again still shows the unfinished purchase.
     await _tap(tester, _key('extra-account-sets-close'));
@@ -290,9 +346,9 @@ void main() {
   });
 
   for (final (reason, thai) in [
-    ('BASIC_PLAN', 'แพ็กเกจ Basic ซื้อชุดเพิ่มไม่ได้'),
-    ('TRIAL_ONLY', 'ช่วงทดลองใช้ยังซื้อชุดเพิ่มไม่ได้'),
-    ('AT_MAXIMUM', 'คุณมีครบ 10 ชุดแล้ว'),
+    ('BASIC_PLAN', 'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้'),
+    ('TRIAL_ONLY', 'ช่วงทดลองใช้ยังซื้อบัญชีเพิ่มไม่ได้'),
+    ('AT_MAXIMUM', 'คุณมีครบ 10 บัญชีแล้ว'),
   ]) {
     testWidgets('$reason explains why nothing is on sale', (tester) async {
       final h = _Harness(_status(eligible: false, reason: reason));
@@ -300,45 +356,69 @@ void main() {
       expect(_textIn(tester, _key('extra-account-sets-ineligible')),
           contains(thai));
       expect(_key('extra-account-sets-buy'), findsNothing);
-      expect(_key('extra-account-sets-option-1'), findsNothing);
+      expect(_key('extra-account-sets-stepper'), findsNothing);
       expect(_key('extra-account-sets-manage'), findsOneWidget);
     });
   }
 
   for (final (code, title, perMonth, subscribe) in [
-    ('en', 'Add account sets', 'PRICE-1/month', 'Subscribe'),
-    ('vi', 'Thêm bộ tài khoản', 'PRICE-1/tháng', 'Đăng ký'),
-    ('tl', 'Magdagdag ng account set', 'PRICE-1/buwan', 'Mag-subscribe'),
+    ('en', 'Buy more accounts', 'PRICE-1/month', 'Subscribe'),
+    ('vi', 'Mua thêm tài khoản', 'PRICE-1/tháng', 'Đăng ký'),
+    ('tl', 'Bumili ng dagdag na account', 'PRICE-1/buwan', 'Mag-subscribe'),
   ]) {
     testWidgets('$code copy', (tester) async {
       final h = _Harness(_status());
       await h.open(tester, locale: Locale(code));
       expect(find.text(title), findsOneWidget);
-      expect(_textIn(tester, _key('extra-account-sets-option-1')),
+      expect(_textIn(tester, _key('extra-account-sets-total')),
           contains(perMonth));
       expect(find.text(subscribe), findsOneWidget);
       final all = _textIn(tester, _key('extra-account-sets-sheet'));
       expect(all, isNot(matches(RegExp(
           r'postproxy|postpeer|revenuecat|google play|app store',
           caseSensitive: false))));
+      expect(all, isNot(matches(RegExp(r'\bsets?\b'))));
       if (code != 'en') {
         expect(all, isNot(contains('Renews every month')));
-        expect(all, isNot(contains('extra set')));
+        expect(all, isNot(contains('extra account')));
+        expect(all, isNot(contains('Total ')));
       }
     });
   }
 
-  testWidgets('nine options fit a small phone at 2x text', (tester) async {
-    final h = _Harness(_status(included: 1, paid: 4));
-    await h.open(tester, textScale: 2, size: const Size(360, 780));
-    expect(tester.takeException(), isNull);
-    await tester.ensureVisible(_key('extra-account-sets-option-9'));
-    await tester.pumpAndSettle();
-    await _tap(tester, _key('extra-account-sets-option-9'));
-    await tester.ensureVisible(_key('extra-account-sets-buy'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(_key('extra-account-sets-buy')).onPressed,
-        isNotNull);
-    expect(tester.takeException(), isNull);
+  for (final (size, scale) in [
+    (const Size(360, 780), 2.0),
+    (const Size(320, 640), 2.0),
+  ]) {
+    testWidgets('nine accounts fit ${size.width.round()} dp at ${scale}x text',
+        (tester) async {
+      final h = _Harness(_status(included: 1, paid: 4));
+      await h.open(tester, textScale: scale, size: size);
+      expect(tester.takeException(), isNull);
+      await _stepTo(tester, 9);
+      expect(_key('extra-account-sets-at-max'), findsOneWidget);
+      await tester.ensureVisible(_key('extra-account-sets-buy'));
+      await tester.pumpAndSettle();
+      expect(_buyButton(tester).onPressed, isNotNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  group('formatStorePriceLike', () {
+    test('keeps the store\'s symbol, separators and decimals', () {
+      expect(formatStorePriceLike('฿99.00', 89), '฿89.00');
+      expect(formatStorePriceLike('THB 99.00', 553), 'THB 553.00');
+      expect(formatStorePriceLike('Rp 15.000', 13500), 'Rp 13.500');
+      expect(formatStorePriceLike('99,00 €', 89), '89,00 €');
+      expect(formatStorePriceLike('US\$1.99', 1.5), 'US\$1.50');
+      expect(formatStorePriceLike('₫1,234', 2345), '₫2,345');
+      expect(formatStorePriceLike('฿1,234.50', 1000), '฿1,000.00');
+    });
+
+    test('gives nothing without a number or a positive amount', () {
+      expect(formatStorePriceLike('Free', 1), isNull);
+      expect(formatStorePriceLike('฿99.00', 0), isNull);
+      expect(formatStorePriceLike('฿99.00', -5), isNull);
+    });
   });
 }

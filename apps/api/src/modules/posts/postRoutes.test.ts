@@ -2588,44 +2588,35 @@ describe('post routes', () => {
     });
   });
 
-  it('blocks Starter posts when selected platforms would exceed 120 monthly units', async () => {
-    const app = createApp();
-    const userId = 'seller-starter-units';
-
-    for (let index = 0; index < 29; index += 1) {
-      await request(app)
-        .post('/posts')
-        .set('x-postdee-user-id', userId)
-        .set('x-postdee-subscription-plan', 'STARTER')
-        .send({
-          caption: `Starter four-unit post ${index + 1}`,
-          videoS3Key: ownedUploadKey(userId, `starter-four-unit-${index + 1}.mp4`),
-          platforms: allPlatforms
-        })
-        .expect(201);
+  // Posts made on earlier days this month that already went out: they use
+  // monthly units, and the daily per-platform limit (15 per account in 24
+  // hours) never counts them for a post made on the 20th.
+  const midMonthNow = () => new Date('2026-06-20T00:00:00.000Z');
+  const seedEarlierPosts = async (
+    store: ReturnType<typeof createPostStore>,
+    userId: string,
+    count: number,
+    platforms: string[],
+    monthlyPostUnitLimit: number | null
+  ) => {
+    for (let index = 0; index < count; index += 1) {
+      const sentAt = new Date(Date.parse('2026-06-01T00:00:00.000Z') + (index % 15) * 24 * 60 * 60 * 1000).toISOString();
+      const result = await store.createWithinMonthlyLimit({ userId, caption: 'earlier post',
+        videoS3Key: ownedUploadKey(userId, `seed-${platforms.length}-${index}.mp4`), platforms: platforms as Platform[],
+        monthlyPostUnitLimit, now: sentAt });
+      if (!result.ok) throw new Error('seed post refused');
+      await store.updateStatus({ postId: result.post.id, status: 'PUBLISHED', publishedAt: sentAt });
     }
+  };
 
-    await request(app)
-      .post('/posts')
-      .set('x-postdee-user-id', userId)
-      .set('x-postdee-subscription-plan', 'STARTER')
-      .send({
-        caption: 'Starter three-unit post',
-        videoS3Key: ownedUploadKey(userId, 'starter-three-unit.mp4'),
-        platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS']
-      })
-      .expect(201);
-
-    const response = await request(app)
-      .post('/posts')
-      .set('x-postdee-user-id', userId)
-      .set('x-postdee-subscription-plan', 'STARTER')
-      .send({
-        caption: 'Starter would exceed units',
-        videoS3Key: ownedUploadKey(userId, 'starter-over-unit.mp4'),
-        platforms: ['TIKTOK', 'YOUTUBE_SHORTS']
-      })
-      .expect(402);
+  it('blocks Starter posts when selected platforms would exceed 120 monthly units', async () => {
+    const { app, userId, store } = createPlanScheduleApp('STARTER', midMonthNow);
+    await seedEarlierPosts(store, userId, 29, allPlatforms, 120);
+    const post = (platforms: string[], file: string) => request(app).post('/posts').send({
+      caption: 'Starter units', videoS3Key: ownedUploadKey(userId, file), platforms
+    });
+    await post(['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'], 'starter-three-unit.mp4').expect(201);
+    const response = await post(['TIKTOK', 'YOUTUBE_SHORTS'], 'starter-over-unit.mp4').expect(402);
 
     expect(response.body).toEqual({
       status: 'error',
@@ -2634,23 +2625,17 @@ describe('post routes', () => {
     });
   });
 
-  it('enforces the 400 Business post-unit boundary per channel and keeps the Pro scheduling window', async () => {
-    const { app, userId, store } = createPlanScheduleApp('BUSINESS');
-    for (let index = 0; index < 99; index++) {
-      await store.createWithinMonthlyLimit({ userId, caption: 'four-unit fixture',
-        videoS3Key: ownedUploadKey(userId, `seed-${index}.mp4`), platforms: allPlatforms as Platform[],
-        monthlyPostUnitLimit: 400, now: futureNow().toISOString() });
-    }
-    await store.createWithinMonthlyLimit({ userId, caption: 'three-unit fixture',
-      videoS3Key: ownedUploadKey(userId, 'seed-three.mp4'), platforms: allPlatforms.slice(0, 3) as Platform[],
-      monthlyPostUnitLimit: 400, now: futureNow().toISOString() });
+  it('never refuses a Business post for the monthly quota (unlimited) and still counts its units', async () => {
+    const { app, userId, store } = createPlanScheduleApp('BUSINESS', midMonthNow);
+    await seedEarlierPosts(store, userId, 125, allPlatforms, null);
     const post = (platforms: string[], file: string) => request(app).post('/posts').send({
-      caption: 'Business boundary', videoS3Key: ownedUploadKey(userId, file), platforms
+      caption: 'Business unlimited', videoS3Key: ownedUploadKey(userId, file), platforms
     });
-    await post(allPlatforms.slice(0, 2), 'two-over.mp4').expect(402);
-    await post(['TIKTOK'], 'exactly-400.mp4').expect(201);
-    await post(['TIKTOK'], 'over-400.mp4').expect(402);
-    expect(await store.countMonthlyPostUnits({ userId, now: futureNow().toISOString() })).toBe(400);
+    const created = await post(allPlatforms, 'past-500.mp4').expect(201);
+    await post(['TIKTOK'], 'past-504.mp4').expect(201);
+    expect(await store.countMonthlyPostUnits({ userId, now: midMonthNow().toISOString() })).toBe(505);
+    // No add-on unit is ever taken.
+    expect((await store.findOwned({ postId: created.body.post.id, userId }))?.addonPostUnits).toBeUndefined();
   });
 
   it('accepts Business in the existing local-only post plan override', async () => {
@@ -2663,32 +2648,14 @@ describe('post routes', () => {
   });
 
   it('blocks Pro posts when selected platforms would exceed 250 monthly units', async () => {
-    const app = createApp();
-    const userId = 'seller-pro-units';
+    const { app, userId, store } = createPlanScheduleApp('PRO', midMonthNow);
+    await seedEarlierPosts(store, userId, 62, allPlatforms, 250);
 
-    for (let index = 0; index < 62; index += 1) {
-      await request(app)
-        .post('/posts')
-        .set('x-postdee-user-id', userId)
-        .set('x-postdee-subscription-plan', 'PRO')
-        .send({
-          caption: `Pro four-unit post ${index + 1}`,
-          videoS3Key: ownedUploadKey(userId, `pro-four-unit-${index + 1}.mp4`),
-          platforms: allPlatforms
-        })
-        .expect(201);
-    }
-
-    const response = await request(app)
-      .post('/posts')
-      .set('x-postdee-user-id', userId)
-      .set('x-postdee-subscription-plan', 'PRO')
-      .send({
-        caption: 'Pro would exceed units',
-        videoS3Key: ownedUploadKey(userId, 'pro-over-unit.mp4'),
-        platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS']
-      })
-      .expect(402);
+    const response = await request(app).post('/posts').send({
+      caption: 'Pro would exceed units',
+      videoS3Key: ownedUploadKey(userId, 'pro-over-unit.mp4'),
+      platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS']
+    }).expect(402);
 
     expect(response.body).toEqual({
       status: 'error',

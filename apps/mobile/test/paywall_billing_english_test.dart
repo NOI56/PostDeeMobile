@@ -200,12 +200,7 @@ class _Fixture {
   }
 }
 
-Future<void> _start(WidgetTester tester, Finder action,
-    {bool addon = false}) async {
-  if (addon) {
-    await tester.tap(find.byKey(const ValueKey('paywall-addons-category')));
-    await tester.pumpAndSettle();
-  }
+Future<void> _start(WidgetTester tester, Finder action) async {
   if (action.evaluate().isEmpty) {
     await tester.scrollUntilVisible(action, 300,
         scrollable: find.byType(Scrollable).last);
@@ -225,13 +220,9 @@ void main() {
   });
 
   for (final plan in ['Starter', 'Pro']) {
-    testWidgets('switching categories keeps the $plan checkout action',
+    testWidgets('the $plan checkout action starts one purchase',
         (tester) async {
       await tester.pumpWidget(fixture.app());
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('paywall-addons-category')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('paywall-main-plans-category')));
       await tester.pumpAndSettle();
       await _start(tester, find.text('Subscribe $plan'));
       await tester.pumpAndSettle();
@@ -244,40 +235,36 @@ void main() {
     });
   }
 
+
   for (final language in ['en', 'th']) {
     testWidgets(
-        'pending add-on is discoverable from Main plans before switching ($language)',
+        'a pending credit pack shows its recovery on the plans page ($language)',
         (tester) async {
       fixture.addon.pending = true;
       await tester.pumpWidget(fixture.app(languageCode: language));
       await tester.pumpAndSettle();
       final notice = find.byKey(const ValueKey('paywall-addon-pending-main'));
-      final openAddons =
-          find.byKey(const ValueKey('paywall-open-pending-addon'));
-      expect(
-          tester
-              .widget<ChoiceChip>(
-                  find.byKey(const ValueKey('paywall-main-plans-category')))
-              .selected,
-          isTrue);
       expect(notice, findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNothing);
       expect(
           find.descendant(
               of: notice,
-              matching: find.text(
-                  language == 'en' ? 'View add-ons' : 'ดูแพ็กเกจเสริม')),
+              matching: find.byKey(const ValueKey('paywall-retry-addon'))),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: notice,
+              matching: find.text(language == 'en'
+                  ? 'Check credit pack purchase again'
+                  : 'ตรวจสอบการซื้อแพ็กเติมอีกครั้ง')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: notice,
+              matching: find.byKey(const ValueKey('paywall-addon-help'))),
           findsOneWidget);
       expect(find.byKey(const ValueKey('paywall-addon-card')), findsNothing);
-      await _start(tester, openAddons);
-      await tester.pumpAndSettle();
-      expect(
-          tester
-              .widget<ChoiceChip>(
-                  find.byKey(const ValueKey('paywall-addons-category')))
-              .selected,
-          isTrue);
-      expect(find.byKey(const ValueKey('paywall-retry-addon')), findsOneWidget);
-      expect(find.byKey(const ValueKey('paywall-addon-help')), findsOneWidget);
+      expect(find.byKey(const ValueKey('paywall-buy-addon')), findsNothing);
       expect(fixture.service.calls, isEmpty);
       expect(fixture.addon.purchases, 0);
       expect(fixture.addon.retries, 0);
@@ -285,17 +272,12 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-
-  testWidgets('pending add-on keeps main plan payments locked across categories',
+  testWidgets('a pending credit pack keeps plan payments locked',
       (tester) async {
     fixture.addon.pending = true;
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('paywall-addons-category')));
-    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('paywall-retry-addon')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('paywall-main-plans-category')));
-    await tester.pumpAndSettle();
     for (final plan in ['Starter', 'Pro']) {
       // Basic member: Pro stays the filled action, Starter is outlined.
       final button = find.widgetWithText(
@@ -303,9 +285,6 @@ void main() {
       await tester.scrollUntilVisible(button, 250);
       expect(tester.widget<ButtonStyleButton>(button).onPressed, isNull);
     }
-    await tester.tap(find.byKey(const ValueKey('paywall-addons-category')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('paywall-retry-addon')), findsOneWidget);
     expect(fixture.service.calls, isEmpty);
     expect(fixture.addon.purchases, 0);
     expect(fixture.addon.retries, 0);
@@ -594,19 +573,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('English add-on progress and verified success call back once',
+
+  testWidgets('English credit pack recovery progress and success call back once',
       (tester) async {
     fixture.plan = 'PRO';
+    fixture.addon.pending = true;
     final confirmation = Completer<AddonConfirmationResult>();
-    fixture.addon.buy = () => confirmation.future;
+    fixture.addon.retry = () {
+      fixture.addon.pending = false;
+      return confirmation.future;
+    };
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
-    expect(fixture.addon.purchases, 0);
-    await _start(tester, find.byKey(const ValueKey('paywall-buy-addon')),
-        addon: true);
-    expect(find.text('Buying credit pack...'), findsOneWidget);
+    await _start(tester, find.byKey(const ValueKey('paywall-retry-addon')));
+    expect(find.text('Checking your purchase...'), findsOneWidget);
     expect(fixture.addonCallbacks, 0);
-    expect(fixture.addon.purchases, 1);
+    expect(fixture.addon.retries, 1);
     confirmation.complete(_addonResult);
     await tester.pumpAndSettle();
     expect(find.text('Credits added'), findsOneWidget);
@@ -615,36 +597,24 @@ void main() {
             'credits do not expire. Your monthly quota is used first.'),
         findsOneWidget);
     expect(fixture.addonCallbacks, 1);
-    expect(fixture.addon.purchases, 1);
+    expect(fixture.addon.purchases, 0);
+    expect(fixture.addon.retries, 1);
     expect(fixture.service.calls, isEmpty);
   });
 
-  testWidgets('pending add-on help and retry never start another payment',
+  testWidgets('pending credit pack help and retry never start another payment',
       (tester) async {
     fixture.plan = 'PRO';
-    fixture.addon.buy = () async {
-      fixture.addon.pending = true;
-      throw const StoreAddonPendingException();
-    };
+    fixture.addon.pending = true;
     fixture.addon.retry = () async {
       fixture.addon.pending = false;
       return _addonResult;
     };
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
-    await _start(tester, find.byKey(const ValueKey('paywall-buy-addon')),
-        addon: true);
-    await tester.pumpAndSettle();
     expect(find.text('Credits added'), findsNothing);
     expect(fixture.addonCallbacks, 0);
-    expect(
-        tester
-            .widget<FilledButton>(
-                find.byKey(const ValueKey('paywall-buy-addon')))
-            .onPressed,
-        isNull);
-    await _start(tester, find.byKey(const ValueKey('paywall-addon-help')),
-        addon: true);
+    await _start(tester, find.byKey(const ValueKey('paywall-addon-help')));
     await tester.pumpAndSettle();
     expect(find.text('Purchase help'), findsOneWidget);
     expect(find.textContaining('postdee.support@gmail.com'), findsOneWidget);
@@ -652,7 +622,6 @@ void main() {
         tester.widget<SelectableText>(find.byType(SelectableText)).data!;
     expect(content, isNot(matches(RegExp(r'[\u0E00-\u0E7F]'))));
     expect(content, contains('password'));
-    expect(fixture.addon.purchases, 1);
     expect(fixture.addon.retries, 0);
     await tester.pumpWidget(fixture.app(languageCode: 'th'));
     await tester.pumpAndSettle();
@@ -660,56 +629,53 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     expect(find.text('Purchase help'), findsOneWidget);
-    expect(fixture.addon.purchases, 1);
     expect(fixture.addon.retries, 0);
     await tester.tap(find.text('Got it'));
     await tester.pumpAndSettle();
-    await _start(tester, find.byKey(const ValueKey('paywall-retry-addon')),
-        addon: true);
+    await _start(tester, find.byKey(const ValueKey('paywall-retry-addon')));
     await tester.pumpAndSettle();
     expect(find.text('Credits added'), findsOneWidget);
-    expect(fixture.addon.purchases, 1);
+    expect(fixture.addon.purchases, 0);
     expect(fixture.addon.retries, 1);
     expect(fixture.addonCallbacks, 1);
     expect(fixture.service.calls, isEmpty);
   });
 
-  testWidgets('English add-on generic failure preserves no-success state',
+  testWidgets('English credit pack recovery failure preserves no-success state',
       (tester) async {
     fixture.plan = 'PRO';
-    fixture.addon.buy = () async => throw StateError('opaque-addon-error');
+    fixture.addon.pending = true;
+    fixture.addon.retry = () async => throw StateError('opaque-addon-error');
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
-    await _start(tester, find.byKey(const ValueKey('paywall-buy-addon')),
-        addon: true);
+    await _start(tester, find.byKey(const ValueKey('paywall-retry-addon')));
     await tester.pumpAndSettle();
-    expect(find.text('Could not buy the credit pack. Please try again.'),
+    expect(find.text('Could not check your purchase. Please try again.'),
         findsOneWidget);
     expect(find.textContaining('opaque-addon-error'), findsNothing);
     expect(fixture.addonCallbacks, 0);
-    expect(fixture.addon.purchases, 1);
+    expect(fixture.addon.purchases, 0);
     expect(find.text('Credits added'), findsNothing);
   });
 
-  testWidgets('known refunded add-on service error adds no credits',
+  testWidgets('known refunded credit pack recovery adds no credits',
       (tester) async {
     fixture.plan = 'PRO';
-    fixture.addon.buy = () async => throw const StoreAddonException(
+    fixture.addon.pending = true;
+    fixture.addon.retry = () async => throw const StoreAddonException(
         'รายการนี้ได้รับการคืนเงินหรือยกเลิกแล้ว จึงไม่เพิ่มเครดิต');
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
-    await _start(tester, find.byKey(const ValueKey('paywall-buy-addon')),
-        addon: true);
+    await _start(tester, find.byKey(const ValueKey('paywall-retry-addon')));
     await tester.pumpAndSettle();
     expect(
         find.text(
             'This purchase was refunded or canceled, so no credits were added.'),
         findsOneWidget);
     expect(fixture.addonCallbacks, 0);
-    expect(fixture.addon.purchases, 1);
+    expect(fixture.addon.purchases, 0);
     expect(fixture.service.calls, isEmpty);
   });
-
   for (final operation in ['subscribe', 'restore', 'retry', 'addon']) {
     testWidgets('English $operation rejects a previous owner late result',
         (tester) async {
@@ -719,7 +685,8 @@ void main() {
       fixture.service.restore = () => subscription.future;
       fixture.service.retry = () => subscription.future;
       fixture.service.pending = operation == 'retry';
-      fixture.addon.buy = () => addon.future;
+      fixture.addon.retry = () => addon.future;
+      fixture.addon.pending = operation == 'addon';
       if (operation == 'addon') fixture.plan = 'PRO';
       await tester.pumpWidget(fixture.app());
       await tester.pumpAndSettle();
@@ -729,8 +696,8 @@ void main() {
             'subscribe' => find.text('Subscribe Pro'),
             'restore' => find.text('Restore purchases'),
             'retry' => find.byKey(const ValueKey('paywall-retry-purchase')),
-            _ => find.byKey(const ValueKey('paywall-buy-addon')),
-          }, addon: operation == 'addon');
+            _ => find.byKey(const ValueKey('paywall-retry-addon')),
+          });
       fixture.sessions.signIn(const AuthSession(
           userId: 'replacement-owner', idToken: 'replacement'));
       await tester.pump();
@@ -769,7 +736,11 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         fixture.plan = kind == 'progress' ? 'BASIC' : 'PRO';
-        fixture.addon.pending = kind == 'help';
+        fixture.addon.pending = kind != 'progress';
+        fixture.addon.retry = () async {
+          fixture.addon.pending = false;
+          return _addonResult;
+        };
         final completion = Completer<StoreSubscriptionVerificationResult>();
         fixture.service.buy = () => completion.future;
         await tester.pumpWidget(fixture.app(dark: dark, scale: 2));
@@ -783,13 +754,12 @@ void main() {
           expect(find.text('Subscribed to Pro'), findsOneWidget);
         } else if (kind == 'help') {
           await _start(
-              tester, find.byKey(const ValueKey('paywall-addon-help')),
-              addon: true);
+              tester, find.byKey(const ValueKey('paywall-addon-help')));
           await tester.pumpAndSettle();
           expect(find.text('Purchase help'), findsOneWidget);
         } else {
-          await _start(tester, find.byKey(const ValueKey('paywall-buy-addon')),
-              addon: true);
+          await _start(
+              tester, find.byKey(const ValueKey('paywall-retry-addon')));
           await tester.pumpAndSettle();
           expect(find.text('Credits added'), findsOneWidget);
         }
@@ -804,4 +774,5 @@ void main() {
       });
     }
   }
+
 }

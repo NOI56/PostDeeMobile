@@ -6,6 +6,10 @@ import '../../core/theme/app_theme.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 
+// The account selector and its "เลือกบัญชี" sheet, shared by Connect channels
+// and Create post; exported here so the composer's existing import has it.
+export 'account_set_picker.dart';
+
 /// The name a seller sees for an account set: the member's own name, else
 /// the localized default "Account N". The member's name is never translated.
 String socialAccountSetLabel(BuildContext context, SocialAccountSet set) =>

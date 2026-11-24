@@ -80,10 +80,9 @@ const postUiTranslations = <String, (String, String)>{
     'Đăng lại lên các kênh chưa gửi được',
     'I-post muli sa mga channel na hindi napadalhan'
   ),
-  'Keeps your caption. Choose the video again; each channel sent uses a posting unit.':
-      (
-    'Giữ nguyên chú thích. Chọn lại video; mỗi kênh được gửi sẽ dùng một tín dụng đăng bài.',
-    'Mananatili ang caption mo. Piliin muli ang video; bawat channel na papadalhan ay gagamit ng isang post credit.'
+  'Keeps your caption. Choose the video again.': (
+    'Giữ nguyên chú thích. Chọn lại video.',
+    'Mananatili ang caption mo. Piliin muli ang video.'
   ),
   'Your paid plan expired before the scheduled time, so this post was not sent. Renew Starter or Pro and create a new post.':
       (

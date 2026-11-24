@@ -8,13 +8,15 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/billing/store_extra_account_sets_service.dart';
 import 'package:postdee_mobile/features/billing/store_subscription_service.dart';
+import 'package:postdee_mobile/features/platforms/account_set_picker.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 
 import 'support/line_break_expectations.dart';
 
-// Paid extra account sets on Connect channels: the "Add a set" chip, the
-// summary line, the locked-set offer, the billing notices and the cleanup
-// reason. With the new fields absent the screen stays exactly as before.
+// Accounts ("บัญชี") on Connect channels: the selector and its "เลือกบัญชี"
+// sheet with its last row (buy, manage at the maximum, plans for Basic), the
+// usage line, the locked-account offer, the billing notices and the cleanup
+// reason. With the extra-account fields absent nothing about buying shows.
 
 const _owner = 'extra-sets-screen-owner';
 const _platforms = [
@@ -212,6 +214,7 @@ Future<List<Uri>> _show(
   double textScale = 1,
   Size size = const Size(393, 1600),
   StoreExtraAccountSetsService? service,
+  VoidCallback? openPlans,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -236,7 +239,7 @@ Future<List<Uri>> _show(
     home: ConnectionsScreen(
       apiClient: api,
       launchConnectUrl: (_) async => true,
-      openPlans: (_) async {},
+      openPlans: (_) async => openPlans?.call(),
       extraAccountSetsService: service,
       launchStoreManagement: (uri) async {
         launched.add(uri);
@@ -248,6 +251,15 @@ Future<List<Uri>> _show(
   return launched;
 }
 
+Future<void> _openPicker(WidgetTester tester) =>
+    _tap(tester, _key('profile-account-set-selector'));
+
+/// Opens the account sheet and picks set [number].
+Future<void> _chooseSet(WidgetTester tester, int number) async {
+  await _openPicker(tester);
+  await _tap(tester, _key('profile-account-set-$number'));
+}
+
 void main() {
   setUp(() => PostDeeAuthSessionStore.instance
       .signIn(const AuthSession(userId: _owner, idToken: 'token')));
@@ -257,26 +269,74 @@ void main() {
       (tester) async {
     final api = _Api(_sets(3, limit: 2), extraSets: _status());
     await _show(tester, api);
-    expect(_key('profile-account-set-3'), findsOneWidget);
-    expect(_key('profile-account-set-add'), findsNothing);
-    expect(_key('connections-extra-sets-summary'), findsNothing);
+    expect(_key('profile-account-set-selector'), findsOneWidget);
+    expect(findDisplayText('ใช้อยู่ 1 จาก 2 บัญชี'), findsOneWidget);
     expect(find.textContaining('ซื้อเพิ่ม'), findsNothing);
-    // Nothing about bought sets is even asked for.
+    // Nothing about bought accounts is even asked for.
     expect(api.extraSetsCalls, 0);
 
+    await _openPicker(tester);
+    expect(_key('profile-account-set-3'), findsOneWidget);
+    expect(_key('profile-account-set-locked-3'), findsOneWidget);
+    // Nothing to buy, manage or subscribe to.
+    for (final footer in ['add', 'manage', 'subscribe']) {
+      expect(_key('profile-account-set-$footer'), findsNothing);
+    }
     await _tap(tester, _key('profile-account-set-3'));
-    expect(find.text('ใช้ได้ในแพ็กเกจ Business'), findsOneWidget);
-    expect(
-        find.text(
-            'อัปเกรดเพื่อเชื่อมอีกชุด ทั้ง TikTok, YouTube, Instagram และ Facebook'),
-        findsOneWidget);
+    // Plans no longer include more accounts, so no plan is named.
+    expect(find.textContaining('ใช้ได้ในแพ็กเกจ'), findsNothing);
+    expect(findDisplayText('บัญชีนี้ยังใช้ไม่ได้'), findsOneWidget);
     expect(tester.widget(_key('profile-account-set-plans')),
         isA<OutlinedButton>());
     expect(_key('profile-account-set-locked-add'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('bought sets are summed up and another can be added',
+  testWidgets('one account that cannot buy shows no selector',
+      (tester) async {
+    final api = _Api(
+        _sets(1, limit: 1, max: 10, included: 1, bought: 0),
+        extraSets: _status(included: 1, eligible: false));
+    await _show(tester, api);
+    expect(_key('profile-account-set-selector'), findsNothing);
+    expect(_key('profile-account-set-rename'), findsNothing);
+    expect(_key('profile-account-set-usage'), findsNothing);
+    expect(find.text('@shop_1'), findsOneWidget);
+  });
+
+  testWidgets('one account that can buy shows the selector and the buy row',
+      (tester) async {
+    final api = _Api(
+        _sets(1, limit: 1, max: 10, included: 1, bought: 0, purchasable: true),
+        extraSets: _status(included: 1));
+    await _show(tester, api);
+    expect(_key('profile-account-set-selector'), findsOneWidget);
+    expect(_key('profile-account-set-rename'), findsOneWidget);
+    expect(findDisplayText('ใช้อยู่ 1 จาก 1 บัญชี'), findsOneWidget);
+    // The summary card is the only connection count; the selector shows
+    // which channels are connected as logos instead.
+    expect(findDisplayText('เชื่อมแล้ว 1 จาก 4 ช่องทาง'), findsNothing);
+    expect(findDisplayText('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
+    expect(_key('profile-account-set-selector-channel-on-TIKTOK'),
+        findsOneWidget);
+    expect(_key('profile-account-set-selector-channel-off-INSTAGRAM_REELS'),
+        findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    expect(
+        tester.getSemantics(_key('profile-account-set-selector')).label,
+        contains('เชื่อมแล้ว TikTok'));
+    semantics.dispose();
+    await _openPicker(tester);
+    expect(find.text('เลือกบัญชี'), findsOneWidget);
+    expect(findDisplayText('ซื้อบัญชีเพิ่ม'), findsOneWidget);
+    // The chosen account's row is tinted and the channels show which are on.
+    expect(_key('account-set-1-channel-on-TIKTOK'), findsOneWidget);
+    expect(_key('account-set-1-channel-off-YOUTUBE_SHORTS'), findsOneWidget);
+    await _tap(tester, _key('profile-account-set-sheet-close'));
+    expect(_key('profile-account-set-sheet'), findsNothing);
+  });
+
+  testWidgets('bought accounts are counted and another can be bought',
       (tester) async {
     final api = _Api(
         _sets(4, limit: 4, max: 10, included: 2, bought: 2, purchasable: true),
@@ -292,42 +352,63 @@ void main() {
       wait: (_) async {},
     );
     await _show(tester, api, service: service);
-    expect(findDisplayText('4 ชุด: ในแพ็กเกจ 2 + ซื้อเพิ่ม 2'), findsOneWidget);
-    for (var n = 1; n <= 4; n++) {
-      expect(_key('profile-account-set-locked-$n'), findsNothing);
-    }
+    expect(findDisplayText('ใช้อยู่ 1 จาก 4 บัญชี'), findsOneWidget);
     expect(api.extraSetsCalls, 1);
     // Nothing to warn about while the add-on renews normally.
     expect(find.byKey(const ValueKey('connections-extra-sets-ending')),
         findsNothing);
 
+    await _openPicker(tester);
+    for (var n = 1; n <= 4; n++) {
+      expect(_key('profile-account-set-locked-$n'), findsNothing);
+    }
     await _tap(tester, _key('profile-account-set-add'));
+    expect(_key('profile-account-set-sheet'), findsNothing);
     expect(_key('extra-account-sets-sheet'), findsOneWidget);
-    expect(_textIn(tester, _key('extra-account-sets-option-2')),
-        contains('ใช้อยู่'));
+    // The next quantity up is shown.
+    expect(_textIn(tester, _key('extra-account-sets-quantity')), '3');
     api.connections =
         _sets(5, limit: 5, max: 10, included: 2, bought: 3, purchasable: true);
     final calls = api.listCalls;
     await _tap(tester, _key('extra-account-sets-buy'));
     expect(gateway.bought, [_id(3)]);
     expect(_key('extra-account-sets-sheet'), findsNothing);
-    expect(find.text('ตอนนี้มี 5 ชุดแล้ว'), findsOneWidget);
+    expect(find.text('ตอนนี้มี 5 บัญชีแล้ว'), findsOneWidget);
     expect(api.listCalls, calls + 1);
+    expect(findDisplayText('ใช้อยู่ 1 จาก 5 บัญชี'), findsOneWidget);
+    await _openPicker(tester);
     expect(_key('profile-account-set-5'), findsOneWidget);
-    expect(findDisplayText('5 ชุด: ในแพ็กเกจ 2 + ซื้อเพิ่ม 3'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('no summary while no bought set counts', (tester) async {
+  testWidgets('a set chosen in the sheet shows its channels', (tester) async {
     final api = _Api(
-        _sets(3, limit: 2, max: 10, included: 2, bought: 0, purchasable: true),
-        extraSets: _status());
+        _sets(3,
+            limit: 3,
+            max: 10,
+            included: 1,
+            bought: 2,
+            purchasable: true,
+            withAccounts: {1, 2}),
+        extraSets: _status(included: 1, paid: 2));
     await _show(tester, api);
-    expect(_key('connections-extra-sets-summary'), findsNothing);
-    expect(_key('profile-account-set-add'), findsOneWidget);
+    expect(find.text('@shop_1'), findsOneWidget);
+    await _chooseSet(tester, 2);
+    expect(_key('profile-account-set-sheet'), findsNothing);
+    expect(find.text('@shop_2'), findsOneWidget);
+    expect(find.text('@shop_1'), findsNothing);
+    expect(
+        find.descendant(
+            of: _key('profile-account-set-selector'),
+            matching: find.text('บัญชี 2')),
+        findsOneWidget);
+    // Closing the sheet keeps the chosen set.
+    await _openPicker(tester);
+    await _tap(tester, _key('profile-account-set-sheet-close'));
+    expect(find.text('@shop_2'), findsOneWidget);
   });
 
-  testWidgets('a locked set offers to add a set', (tester) async {
+  testWidgets('a locked set offers to buy an account', (tester) async {
     final api = _Api(
         _sets(4,
             limit: 2,
@@ -342,23 +423,24 @@ void main() {
       loadStatus: () async => api.extraSets!,
     ));
 
-    // An empty set: adding a set is the card's button, plans the quiet one.
-    await _tap(tester, _key('profile-account-set-3'));
-    expect(find.text('ใช้ได้ในแพ็กเกจ Business'), findsOneWidget);
+    // An empty set: buying is the card's button, plans the quiet one.
+    await _chooseSet(tester, 3);
+    expect(_key('profile-account-set-selected-locked'), findsOneWidget);
+    expect(findDisplayText('ซื้อบัญชีเพิ่มเพื่อใช้บัญชีนี้'), findsOneWidget);
     expect(
-        find.text(
-            'เพิ่มชุดหรืออัปเกรดเพื่อเชื่อมอีกชุด ทั้ง TikTok, YouTube, Instagram และ Facebook'),
+        findDisplayText(
+            'ซื้อบัญชีเพิ่มเพื่อเชื่อม TikTok, YouTube, Instagram และ Facebook อีกบัญชี'),
         findsOneWidget);
     expect(tester.widget(_key('profile-account-set-locked-add')),
         isA<OutlinedButton>());
     expect(tester.widget(_key('profile-account-set-plans')), isA<TextButton>());
 
-    // A set holding accounts keeps "use this set instead" first.
-    await _tap(tester, _key('profile-account-set-4'));
-    expect(find.text('ชุดนี้เกินแพ็กเกจ'), findsOneWidget);
+    // A set holding accounts keeps "use this account instead" first.
+    await _chooseSet(tester, 4);
+    expect(findDisplayText('บัญชีนี้เกินแพ็กเกจ'), findsOneWidget);
     expect(
-        find.text(
-            'บัญชีในชุดนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะเพิ่มชุด อัปเกรด หรือเลือกใช้ชุดนี้แทนชุดอื่น'),
+        findDisplayText(
+            'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะซื้อบัญชีเพิ่ม หรือเลือกใช้บัญชีนี้แทนบัญชีอื่น'),
         findsOneWidget);
     expect(tester.widget(_key('profile-account-set-use')), isA<OutlinedButton>());
     expect(tester.widget(_key('profile-account-set-locked-add')),
@@ -372,7 +454,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ten sets fit a small phone at 2x text', (tester) async {
+  testWidgets('ten sets fit a small phone at 2x text; the last row manages',
+      (tester) async {
     final api = _Api(
         _sets(10,
             limit: 10,
@@ -381,32 +464,77 @@ void main() {
             bought: 7,
             withAccounts: {1, 10}),
         extraSets: _status(included: 3, paid: 7, eligible: false, reason: 'AT_MAXIMUM'));
-    await _show(tester, api, textScale: 2, size: const Size(360, 780));
+    final launched =
+        await _show(tester, api, textScale: 2, size: const Size(360, 780));
+    expect(tester.takeException(), isNull);
+    await _openPicker(tester);
     expect(tester.takeException(), isNull);
     for (var n = 1; n <= 10; n++) {
       expect(_key('profile-account-set-$n'), findsOneWidget);
     }
-    // At the most sets there is nothing to add.
+    // At the most accounts there is nothing to buy.
     expect(_key('profile-account-set-add'), findsNothing);
-    expect(_key('connections-extra-sets-summary'), findsOneWidget);
+    expect(findDisplayText('ครบ 10 บัญชีแล้ว · จัดการการซื้อ'), findsOneWidget);
     await _tap(tester, _key('profile-account-set-10'));
     expect(find.text('@shop_10'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await _openPicker(tester);
+    await _tap(tester, _key('profile-account-set-manage'));
+    expect(launched.single.host, 'play.google.com');
   });
 
-  testWidgets('nine sets and the add chip fit at 2x text in English',
-      (tester) async {
+  testWidgets('Basic is offered the plans as the last row', (tester) async {
     final api = _Api(
-        _sets(9, limit: 9, max: 10, included: 3, bought: 6, purchasable: true),
-        extraSets: _status(included: 3, paid: 6));
-    await _show(tester, api,
-        locale: const Locale('en'),
-        textScale: 2,
-        size: const Size(360, 780));
-    expect(find.text('Add a set'), findsOneWidget);
-    expect(findDisplayText('9 sets: 3 in plan + 6 extra'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+        _sets(2,
+            limit: 1, max: 10, included: 1, bought: 0, withAccounts: {1, 2}),
+        extraSets: _status(included: 1, eligible: false));
+    var plans = 0;
+    await _show(tester, api, openPlans: () => plans++);
+    await _openPicker(tester);
+    expect(_key('profile-account-set-add'), findsNothing);
+    expect(findDisplayText('สมัครแพ็กเกจเพื่อซื้อบัญชีเพิ่ม'), findsOneWidget);
+    await _tap(tester, _key('profile-account-set-subscribe'));
+    expect(plans, 1);
   });
+
+  testWidgets('a busy screen keeps the selector closed', (tester) async {
+    final api = _Api(_sets(3, limit: 3, max: 10, included: 1, bought: 2),
+        extraSets: _status(included: 1, paid: 2));
+    await _show(tester, api);
+    // The rename sheet marks the screen busy while it is open.
+    await _tap(tester, _key('profile-account-set-rename'));
+    expect(_key('account-set-rename-sheet'), findsOneWidget);
+    final tile = tester.widget<AccountSetSelectorTile>(
+        _key('profile-account-set-selector'));
+    expect(tile.onTap, isNull);
+  });
+
+  for (final (code, size, scale) in [
+    ('en', const Size(360, 780), 2.0),
+    ('th', const Size(320, 700), 2.0),
+    ('vi', const Size(320, 700), 1.5),
+  ]) {
+    testWidgets('nine sets and the buy row fit in $code at ${scale}x',
+        (tester) async {
+      final api = _Api(
+          _sets(9,
+              limit: 9, max: 10, included: 3, bought: 6, purchasable: true),
+          extraSets: _status(included: 3, paid: 6));
+      await _show(tester, api,
+          locale: Locale(code), textScale: scale, size: size);
+      expect(tester.takeException(), isNull);
+      await _openPicker(tester);
+      expect(tester.takeException(), isNull);
+      if (code == 'en') {
+        expect(findDisplayText('Buy more accounts'), findsOneWidget);
+        expect(find.text('Choose account'), findsOneWidget);
+      }
+      await tester.ensureVisible(_key('profile-account-set-add'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   group('billing notices', () {
     testWidgets('a failed payment points to the store', (tester) async {
@@ -416,7 +544,7 @@ void main() {
       final launched = await _show(tester, api);
       final notice = _key('connections-extra-sets-billing-issue');
       expect(_textIn(tester, notice),
-          contains('ร้านค้าเก็บเงินค่าชุดที่ซื้อเพิ่มไม่สำเร็จ'));
+          contains('ร้านค้าเก็บเงินค่าบัญชีที่ซื้อเพิ่มไม่สำเร็จ'));
       await _tap(tester,
           find.descendant(of: notice, matching: find.byType(TextButton)));
       expect(launched.single.host, 'play.google.com');
@@ -429,7 +557,7 @@ void main() {
           extraSets: _status(paid: 2, willRenew: false, periodEnd: end));
       await _show(tester, api);
       expect(_textIn(tester, _key('connections-extra-sets-ending')),
-          contains('ชุดที่ซื้อเพิ่มจะไม่ต่ออายุ ใช้ได้ถึง'));
+          contains('บัญชีที่ซื้อเพิ่มจะไม่ต่ออายุ ใช้ได้ถึง'));
 
       // The cleanup warning already says it; one notice per situation.
       api.connections = _sets(4,
@@ -447,10 +575,10 @@ void main() {
       await _show(tester, api);
       expect(_key('connections-extra-sets-ending'), findsNothing);
       expect(_textIn(tester, _key('connections-cleanup-warning-0')),
-          contains('เพราะชุดที่ซื้อเพิ่มสิ้นสุดแล้ว'));
+          contains('เพราะบัญชีที่ซื้อเพิ่มสิ้นสุดแล้ว'));
     });
 
-    testWidgets('paying on Basic says the sets cannot be used',
+    testWidgets('paying on Basic says the accounts cannot be used',
         (tester) async {
       final api = _Api(
           _sets(3, limit: 1, max: 10, included: 1, bought: 0),
@@ -458,11 +586,11 @@ void main() {
               included: 1, paid: 2, counted: 0, eligible: false));
       await _show(tester, api);
       expect(_textIn(tester, _key('connections-extra-sets-paid-on-basic')),
-          contains('คุณยังจ่ายค่าชุดที่ซื้อเพิ่ม 2 ชุด แต่แพ็กเกจ Basic'));
+          contains('คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม 2 บัญชี แต่แพ็กเกจ Basic'));
       expect(_key('connections-extra-sets-above-max'), findsNothing);
     });
 
-    testWidgets('paying above the most sets says how many count',
+    testWidgets('paying above the most accounts says how many count',
         (tester) async {
       final api = _Api(
           _sets(10, limit: 10, max: 10, included: 3, bought: 7),
@@ -473,8 +601,10 @@ void main() {
               eligible: false,
               reason: 'AT_MAXIMUM'));
       await _show(tester, api);
-      expect(_textIn(tester, _key('connections-extra-sets-above-max')),
-          contains('คุณจ่ายค่าชุดที่ซื้อเพิ่ม 9 ชุด แต่ใช้ได้ 7 ชุด เพราะมีได้สูงสุด 10 ชุด'));
+      expect(
+          _textIn(tester, _key('connections-extra-sets-above-max')),
+          contains(
+              'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม 9 บัญชี แต่ใช้ได้ 7 บัญชี เพราะมีได้สูงสุด 10 บัญชี'));
       expect(_key('connections-extra-sets-paid-on-basic'), findsNothing);
     });
 
@@ -487,20 +617,19 @@ void main() {
           widget.key is ValueKey<String> &&
           (widget.key as ValueKey<String>)
               .value
-              .startsWith('connections-extra-sets-') &&
-          (widget.key as ValueKey<String>).value != 'connections-extra-sets-summary'),
+              .startsWith('connections-extra-sets-')),
           findsNothing);
-      expect(_key('connections-extra-sets-summary'), findsOneWidget);
+      expect(_key('profile-account-set-usage'), findsOneWidget);
     });
   });
 
   for (final (code, words) in [
-    ('th', 'เพราะชุดที่ซื้อเพิ่มสิ้นสุดแล้ว'),
-    ('en', 'because the extra set you bought has ended'),
-    ('vi', 'vì bộ bạn mua thêm đã kết thúc'),
-    ('tl', 'dahil natapos na ang binili mong dagdag na set'),
+    ('th', 'เพราะบัญชีที่ซื้อเพิ่มสิ้นสุดแล้ว'),
+    ('en', 'because the extra account you bought has ended'),
+    ('vi', 'vì tài khoản bạn mua thêm đã kết thúc'),
+    ('tl', 'dahil natapos na ang binili mong dagdag na account'),
   ]) {
-    testWidgets('the ended extra set warning in $code', (tester) async {
+    testWidgets('the ended extra account warning in $code', (tester) async {
       final api = _Api(_sets(3,
           limit: 2,
           warnings: [
@@ -522,60 +651,116 @@ void main() {
 
   group('copy', () {
     const phrases = <(String, String)>[
-      ('เพิ่มชุด', 'Add a set'),
-      ('เพิ่มชุดเพื่อใช้บัญชีนี้', 'Add a set to use this account'),
+      ('เลือกบัญชี', 'Choose account'),
+      ('เชื่อมแล้ว 2 จาก 4 ช่องทาง', 'Connected 2 of 4 channels'),
+      ('เปลี่ยน', 'Change'),
+      ('เชื่อมแล้ว TikTok, YouTube Shorts', 'Channels connected: TikTok, YouTube Shorts'),
+      ('ยังไม่ได้เชื่อมช่องทาง', 'No channels connected yet'),
       (
-        'บัญชีในชุดนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะเพิ่มชุด อัปเกรด หรือเลือกใช้ชุดนี้แทนชุดอื่น',
-        'Its accounts stay connected but cannot post until you add a set, upgrade or use this set instead of another.'
+        'เลือกได้เฉพาะบัญชีที่เชื่อมช่องทางแล้ว',
+        'Only accounts with a connected channel can be chosen.'
+      ),
+      ('ใช้อยู่ 2 จาก 3 บัญชี', 'Using 2 of 3 accounts'),
+      ('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
+      ('ครบ 10 บัญชีแล้ว · จัดการการซื้อ', 'All 10 accounts · Manage purchase'),
+      (
+        'สมัครแพ็กเกจเพื่อซื้อบัญชีเพิ่ม',
+        'Subscribe to a plan to buy more accounts'
+      ),
+      ('บัญชีนี้เกินแพ็กเกจ', 'This account is over your plan'),
+      ('ซื้อบัญชีเพิ่มเพื่อใช้บัญชีนี้', 'Buy another account to use this one'),
+      ('บัญชีนี้ยังใช้ไม่ได้', 'This account cannot be used yet'),
+      (
+        'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะซื้อบัญชีเพิ่ม หรือเลือกใช้บัญชีนี้แทนบัญชีอื่น',
+        'Its channels stay connected but cannot post until you buy another account or use this account instead of another.'
       ),
       (
-        'เพิ่มชุดหรืออัปเกรดเพื่อเชื่อมอีกชุด ทั้ง TikTok, YouTube, Instagram และ Facebook',
-        'Add a set or upgrade to connect another set of TikTok, YouTube, Instagram and Facebook.'
+        'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะเลือกใช้บัญชีนี้แทนบัญชีอื่น',
+        'Its channels stay connected but cannot post until you use this account instead of another.'
       ),
       (
-        'ช่องทางใน บัญชี 4 จะถูกยกเลิกการเชื่อมต่อตั้งแต่ 26 พ.ย. 2026 เพราะชุดที่ซื้อเพิ่มสิ้นสุดแล้ว ซื้อชุดเพิ่มอีกครั้งเพื่อเก็บไว้',
-        'Channels in Account 4 will be disconnected from 26 Nov 2026 because the extra set you bought has ended. Add the set again to keep them.'
+        'ซื้อบัญชีเพิ่มเพื่อเชื่อม TikTok, YouTube, Instagram และ Facebook อีกบัญชี',
+        'Buy another account to connect another TikTok, YouTube, Instagram and Facebook.'
       ),
       (
-        'จำนวนชุดใหม่จะเริ่มในรอบบิลถัดไป',
-        'The new number of sets starts at your next renewal.'
+        'บัญชีเพิ่มซื้อได้ในแพ็กเกจที่ชำระเงิน แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram และ Facebook',
+        'More accounts can be bought on a paid plan. Each account connects TikTok, YouTube, Instagram and Facebook.'
       ),
-      ('ตอนนี้มี 5 ชุดแล้ว', 'You now have 5 sets.'),
+      ('ใช้บัญชีนี้แทน', 'Use this account instead'),
       (
-        'ร้านค้าเก็บเงินค่าชุดที่ซื้อเพิ่มไม่สำเร็จ กรุณาอัปเดตวิธีชำระเงินในร้านค้า เพื่อให้ชุดเหล่านี้ใช้ต่อได้',
-        'The store could not take the payment for your extra sets. Update your payment method in the store to keep them.'
-      ),
-      (
-        'คุณยังจ่ายค่าชุดที่ซื้อเพิ่ม 2 ชุด แต่แพ็กเกจ Basic ใช้ชุดเพิ่มไม่ได้ สมัครแพ็กเกจเพื่อใช้ต่อ หรือยกเลิกในร้านค้า',
-        'You still pay for 2 extra sets, but the Basic plan cannot use them. Subscribe to a plan to use them, or cancel in the store.'
+        'บัญชีนี้เกินแพ็กเกจ จึงเชื่อมช่องทางเพิ่มไม่ได้ เลือกใช้บัญชีนี้แทนบัญชีอื่นก่อน',
+        'This account is over your plan, so you cannot connect channels to it. Use this account instead of another first.'
       ),
       (
-        'คุณจ่ายค่าชุดที่ซื้อเพิ่ม 9 ชุด แต่ใช้ได้ 7 ชุด เพราะมีได้สูงสุด 10 ชุด ลดจำนวนได้ในร้านค้า',
-        'You pay for 9 extra sets but can use 7, because the most is 10 sets. You can lower the number in the store.'
+        'ข้อมูลบัญชีเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วลองอีกครั้ง',
+        'Your accounts have changed. Refresh and try again.'
+      ),
+      ('เลือกบัญชีที่จะสลับออก', 'Choose which account to swap out'),
+      (
+        'บัญชีที่สลับออกยังเชื่อมอยู่ แต่จะโพสต์ไม่ได้จนกว่าจะเลือกกลับมาใช้',
+        'The swapped-out account stays connected but cannot post until you choose it again.'
       ),
       (
-        'ชุดที่ซื้อเพิ่มจะไม่ต่ออายุ ใช้ได้ถึง 12 ธ.ค. 2026',
-        'Your extra sets will not renew. They stay available until 12 Dec 2026.'
+        'เปลี่ยนบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
+        'Could not change the account. Please try again.'
       ),
-      ('4 ชุด: ในแพ็กเกจ 2 + ซื้อเพิ่ม 2', '4 sets: 2 in plan + 2 extra'),
+      (
+        'ช่องทางใน บัญชี 4 จะถูกยกเลิกการเชื่อมต่อตั้งแต่ 26 พ.ย. 2026 เพราะเกินจำนวนที่แพ็กเกจปัจจุบันใช้ได้ ต่ออายุแพ็กเกจเพื่อเก็บไว้',
+        'Channels in Account 4 will be disconnected from 26 Nov 2026 because the account is beyond what your plan includes. Renew your plan to keep them.'
+      ),
+      (
+        'ช่องทางใน บัญชี 4 หลุดการเชื่อมต่อ และจะถูกนำออกตั้งแต่ 26 พ.ย. 2026 เชื่อมต่อใหม่เพื่อเก็บไว้',
+        'Channels in Account 4 lost their connection and will be removed from 26 Nov 2026. Reconnect them to keep this account.'
+      ),
+      (
+        'ช่องทางใน บัญชี 4 จะถูกยกเลิกการเชื่อมต่อตั้งแต่ 26 พ.ย. 2026 เพราะบัญชีที่ซื้อเพิ่มสิ้นสุดแล้ว ซื้อบัญชีเพิ่มอีกครั้งเพื่อเก็บไว้',
+        'Channels in Account 4 will be disconnected from 26 Nov 2026 because the extra account you bought has ended. Buy it again to keep them.'
+      ),
+      (
+        'จำนวนบัญชีใหม่จะเริ่มในรอบบิลถัดไป',
+        'The new number of accounts starts at your next renewal.'
+      ),
+      ('ตอนนี้มี 5 บัญชีแล้ว', 'You now have 5 accounts.'),
+      (
+        'ร้านค้าเก็บเงินค่าบัญชีที่ซื้อเพิ่มไม่สำเร็จ กรุณาอัปเดตวิธีชำระเงินในร้านค้า เพื่อให้บัญชีเหล่านี้ใช้ต่อได้',
+        'The store could not take the payment for your extra accounts. Update your payment method in the store to keep them.'
+      ),
+      (
+        'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม 2 บัญชี แต่แพ็กเกจ Basic ใช้บัญชีที่ซื้อเพิ่มไม่ได้ สมัครแพ็กเกจเพื่อใช้ต่อ หรือยกเลิกในร้านค้า',
+        'You still pay for 2 extra accounts, but the Basic plan cannot use them. Subscribe to a plan to use them, or cancel in the store.'
+      ),
+      (
+        'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม 9 บัญชี แต่ใช้ได้ 7 บัญชี เพราะมีได้สูงสุด 10 บัญชี ลดจำนวนได้ในร้านค้า',
+        'You pay for 9 extra accounts but can use 7, because the most is 10 accounts. You can lower the number in the store.'
+      ),
+      (
+        'บัญชีที่ซื้อเพิ่มจะไม่ต่ออายุ ใช้ได้ถึง 12 ธ.ค. 2026',
+        'Your extra accounts will not renew. They stay available until 12 Dec 2026.'
+      ),
+      (
+        '4 บัญชี: มากับแพ็กเกจ 1 + ซื้อเพิ่ม 3',
+        '4 accounts: 1 with your plan + 3 extra'
+      ),
       (
         'เปิดหน้าจัดการการสมัครไม่ได้ กรุณาเปิดจากการตั้งค่าร้านค้า',
         'Could not open subscription management. Open it from your store settings.'
       ),
-      ('เพิ่มชุดบัญชี', 'Add account sets'),
       (
-        'แต่ละชุดเชื่อม TikTok, YouTube, Instagram และ Facebook ได้อย่างละ 1 บัญชี',
-        'Each set connects one TikTok, YouTube, Instagram and Facebook account.'
+        'แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram และ Facebook ได้อย่างละ 1 ช่อง',
+        'Each account connects one TikTok, one YouTube, one Instagram and one Facebook.'
       ),
       (
-        'โหลดชุดบัญชีไม่สำเร็จ กรุณาลองใหม่',
-        'Could not load account sets. Please try again.'
+        'โหลดข้อมูลบัญชีไม่สำเร็จ กรุณาลองใหม่',
+        'Could not load accounts. Please try again.'
       ),
       (
         'ตัวเลือกนี้ซื้อไม่ได้แล้ว กรุณาเลือกใหม่',
         'This option is no longer available. Please choose again.'
       ),
-      ('คุณใช้จำนวนชุดนี้อยู่แล้ว', 'You already have this number of sets.'),
+      (
+        'คุณใช้จำนวนบัญชีนี้อยู่แล้ว',
+        'You already have this number of accounts.'
+      ),
       (
         'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
         'Store purchases are unavailable on this device. Check your store settings.'
@@ -589,8 +774,8 @@ void main() {
         'The store and PostDee do not match yet. Check again before buying.'
       ),
       (
-        'มีการสมัครชุดบัญชีเพิ่มมากกว่า 1 รายการในร้านค้า กรุณายกเลิกรายการที่ไม่ใช้ในร้านค้าก่อน',
-        'More than one extra set subscription is active in the store. Cancel the one you do not use in the store first.'
+        'มีการสมัครบัญชีเพิ่มมากกว่า 1 รายการในร้านค้า กรุณายกเลิกรายการที่ไม่ใช้ในร้านค้าก่อน',
+        'More than one extra account subscription is active in the store. Cancel the one you do not use in the store first.'
       ),
       ('กำลังเริ่มการซื้อ กรุณารอสักครู่', 'A purchase is starting. Please wait.'),
       (
@@ -598,26 +783,34 @@ void main() {
         'The store received your purchase, but PostDee has not confirmed it yet. Check again without buying again.'
       ),
       (
-        'ยังซื้อชุดเพิ่มไม่ได้ตอนนี้ กรุณาลองใหม่ภายหลัง',
-        'Extra sets cannot be bought right now. Please try again later.'
+        'ยังซื้อบัญชีเพิ่มไม่ได้ตอนนี้ กรุณาลองใหม่ภายหลัง',
+        'More accounts cannot be bought right now. Please try again later.'
       ),
       (
         'บัญชีนี้กำลังถูกลบ จึงซื้อเพิ่มไม่ได้',
         'This account is being deleted, so nothing can be bought.'
       ),
       (
-        'แพ็กเกจ Basic ซื้อชุดเพิ่มไม่ได้ สมัครแพ็กเกจก่อนแล้วกลับมาเพิ่มชุด',
-        'The Basic plan cannot add sets. Subscribe to a plan first, then add sets.'
+        'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้ สมัครแพ็กเกจก่อนแล้วกลับมาซื้อบัญชีเพิ่ม',
+        'The Basic plan cannot buy more accounts. Subscribe to a plan first, then buy more.'
       ),
       (
-        'ช่วงทดลองใช้ยังซื้อชุดเพิ่มไม่ได้ สมัครแพ็กเกจก่อนแล้วกลับมาเพิ่มชุด',
-        'Sets cannot be added during a trial. Subscribe to a plan first, then add sets.'
+        'ช่วงทดลองใช้ยังซื้อบัญชีเพิ่มไม่ได้ สมัครแพ็กเกจก่อนแล้วกลับมาซื้อบัญชีเพิ่ม',
+        'More accounts cannot be bought during a trial. Subscribe to a plan first, then buy more.'
       ),
-      ('คุณมีครบ 10 ชุดแล้ว', 'You already have the most sets: 10.'),
-      ('ซื้อเพิ่ม 1 ชุด', '1 extra set'),
-      ('ซื้อเพิ่ม 3 ชุด', '3 extra sets'),
-      ('กำลังโหลดชุดบัญชี', 'Loading account sets'),
-      ('รวม 4 ชุด', 'Total 4 sets'),
+      ('คุณมีครบ 10 บัญชีแล้ว', 'You already have the most accounts: 10.'),
+      ('กำลังโหลดข้อมูลบัญชี', 'Loading accounts'),
+      ('จำนวนที่ซื้อเพิ่ม', 'Extra accounts to buy'),
+      ('ลดจำนวน', 'Fewer accounts'),
+      ('เพิ่มจำนวน', 'More accounts'),
+      ('ซื้อเพิ่ม 3 บัญชี', '3 extra accounts'),
+      ('ครบสูงสุด 10 บัญชีแล้ว', 'That is the most: 10 accounts.'),
+      ('บัญชีที่ 1 (มากับแพ็กเกจ)', 'Account 1 (with your plan)'),
+      ('บัญชีที่ 1–2 (มากับแพ็กเกจ)', 'Accounts 1–2 (with your plan)'),
+      ('บัญชีที่ 2', 'Account 2'),
+      ('บัญชีที่ 4–10 (7 × ฿79.00)', 'Accounts 4–10 (7 × ฿79.00)'),
+      ('บัญชีที่ 4–10', 'Accounts 4–10'),
+      ('รวม 4 บัญชี', 'Total 4 accounts'),
       ('฿99/เดือน', '฿99/month'),
       ('ยังไม่มีราคาในร้านค้า', 'No store price yet'),
       ('ใช้อยู่', 'Current'),
@@ -629,12 +822,13 @@ void main() {
       ),
       ('จัดการ', 'Manage'),
       ('สมัคร', 'Subscribe'),
-      ('เปลี่ยนจำนวนชุด', 'Change number of sets'),
+      ('เปลี่ยนจำนวนบัญชี', 'Change number of accounts'),
       (
         'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก ยกเลิกได้ทุกเมื่อในร้านค้า เพิ่มจำนวนมีผลทันทีและร้านค้าคิดเฉพาะส่วนต่าง ลดจำนวนจะเริ่มในรอบบิลถัดไป',
-        'Renews every month until you cancel. Cancel any time in the store. More sets start now and the store charges only the difference; fewer sets start at your next renewal.'
+        'Renews every month until you cancel. Cancel any time in the store. More accounts start now and the store charges only the difference; fewer accounts start at your next renewal.'
       ),
       ('จัดการการสมัครในร้านค้า', 'Manage subscription in the store'),
+      ('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
     ];
     final providers = RegExp(r'postproxy|postpeer|revenuecat|gemini|openai',
         caseSensitive: false);
@@ -644,24 +838,38 @@ void main() {
         expect(postDeeTextForLocale('th', thai, english), thai);
         expect(postDeeTextForLocale('en', thai, english), english);
         expect('$thai $english', isNot(matches(providers)));
+        // Customer text says "account", never "set".
+        expect(thai, isNot(contains('ชุด')));
+        expect(english, isNot(matches(RegExp(r'\bsets?\b'))));
         for (final code in ['vi', 'tl', 'fil']) {
           final translated = postDeeTextForLocale(code, thai, english);
-          expect(translated, isNot(english), reason: '$code: $english');
+          if (english != 'Account 2' &&
+              !english.startsWith('Account 1 ') &&
+              !english.startsWith('Accounts ')) {
+            // Filipino keeps the English word "account" in these labels.
+            expect(translated, isNot(english), reason: '$code: $english');
+          }
           expect(translated, isNot(matches(providers)));
           expect(translated, isNotEmpty);
+          if (code == 'vi') {
+            expect(translated, isNot(english), reason: 'vi: $english');
+          }
         }
       }
     });
 
     test('numbers, dates and prices are kept verbatim', () {
-      expect(postDeeTextForLocale('vi', '', '4 sets: 2 in plan + 2 extra'),
-          '4 bộ: 2 trong gói + 2 mua thêm');
-      expect(postDeeTextForLocale('tl', '', 'You now have 7 sets.'),
-          contains('7 set'));
+      expect(
+          postDeeTextForLocale('vi', '', '4 accounts: 1 with your plan + 3 extra'),
+          '4 tài khoản: 1 kèm gói + 3 mua thêm');
+      expect(postDeeTextForLocale('tl', '', 'You now have 7 accounts.'),
+          contains('7 account'));
       expect(
           postDeeTextForLocale('vi', '',
-              'You pay for 9 extra sets but can use 7, because the most is 10 sets. You can lower the number in the store.'),
+              'You pay for 9 extra accounts but can use 7, because the most is 10 accounts. You can lower the number in the store.'),
           allOf(contains('9'), contains('7'), contains('10')));
+      expect(postDeeTextForLocale('vi', '', 'Accounts 4–10 (7 × ฿79.00)'),
+          'Tài khoản 4–10 (7 × ฿79.00)');
       expect(postDeeTextForLocale('tl', '', 'US\$1.99/month'), 'US\$1.99/buwan');
     });
   });

@@ -311,7 +311,7 @@ Global readiness principles (PostDee targets many countries):
 
 - Keep visible copy in localization helpers. Thai/English/Vietnamese/Filipino startup loads the saved device-local choice, then the first supported phone preference, then English; the constructor's pre-bootstrap fallback remains Thai. The selectable registry uses `th`, `en`, `vi`, `tl` and normalizes `fil` to `tl`. Explicit app-owned copy catalogs provide Vietnamese/Filipino static and dynamic messages while preserving placeholder values and leaving customer content untouched. Other legacy app-wide locale labels remain unselectable.
 - Store schedules in UTC and send UTC ISO-8601 from Mobile; display/edit in the user's local time zone. Monthly post-unit and caption-credit windows remain UTC calendar months.
-- Keep plan ids provider-neutral (Basic, Starter, Pro, Business) and read checkout prices from store metadata. Scheduling and top-up copy no longer hard-code THB amounts.
+- Keep plan ids provider-neutral (Basic, Starter, Pro, Business) and read checkout prices from store metadata. Scheduling copy no longer hard-codes THB amounts; add-on packs (top-ups) are retired from sale since 2026-11-24.
 - Phone verification offers a country picker limited to the launch countries (Thailand and the other ASEAN member states, `features/auth/phone_verification_countries.dart`). It accepts each country's local mobile format (one trunk `0` dropped) or a `+` number from one of those countries, sends E.164, and names a `+` code from any other country as not open yet. The starting country follows the device region, then the interface language (Vietnamese -> Vietnam, Filipino -> Philippines), then Thailand. Firebase's SMS region policy must allow the same list (`FIREBASE_SETUP.md`); the app check alone does not stop SMS to other countries.
 - Public store pages negotiate Thai/English/Vietnamese/Filipino from `Accept-Language` (`fil` aliases `tl`), default to English, and preserve owner-written content, `Vary`, `no-store` and CSP/nonce. Fonts and artwork remain unchanged. Private pushes group devices by the same four interface languages; older devices with no language retain Thai. Caption output remains separate: explicit output and clip evidence keep priority over the final UI-language fallback, with UI `tl` mapped to the caption catalog's `fil`. No schema/data migration is needed; deploy API before Mobile.
 - Keep country-specific legal, tax, platform-policy, and privacy requirements behind explicit launch checklists before opening each market.
@@ -614,8 +614,9 @@ fails, publish-time target revalidation still stops the holder's old posts. For
 
 Account sets (2026-11-14, behind `SOCIAL_MULTI_ACCOUNT_ENABLED`, default
 off): a member's accounts are grouped in numbered sets, each with at most one
-account per platform; `maxSocialAccountSetsByPlan` gives Basic and Starter 1,
-Pro 2 and Business 3, and with the switch off every plan gets 1.
+account per platform; `maxSocialAccountSetsByPlan` gives every plan 1 since
+2026-11-24 (it was Basic and Starter 1, Pro 2 and Business 3), and with the
+switch off every plan gets 1. More sets come only from paid extra sets below.
 `rankSocialAccountSets` ranks set numbers 1..3 (chosen active sets first, then
 by number); the first is the primary set, which backs the legacy single-account
 fields and `getConnection`. Locks are computed, never stored: a set whose rank
@@ -644,8 +645,9 @@ which app.ts builds once (through `createExtraAccountSetMemberReader` in
 TikTok options, publishing readiness, `POST /posts`, PostProxy publishing, the
 schedule guard and the PostPeer publisher; the BullMQ worker builds its own
 from Prisma. With the switch off it reads nothing and every limit is the plan's.
-`rankSocialAccountSets` ranks 1..max(3, limit) plus sets holding an account or
-chosen as active, so without bought sets the ranking is unchanged. The member's
+Since 2026-11-24 `rankSocialAccountSets` lists 1..limit plus sets that still
+hold an account (locked above the limit), so empty locked placeholder sets are
+no longer listed (it used to rank 1..max(3, limit) plus chosen sets). The member's
 row lives in `ExtraAccountSetSubscription` (`billing/extraAccountSetStore.ts`
 memory store and `prismaExtraAccountSetRepository.ts`; one row per member,
 cascades from `User`, kept after the add-on ends, its own event marker). It is
@@ -1106,6 +1108,14 @@ Rules:
   past, timezone-free, or malformed values for create and reschedule requests.
 - Starter is limited to 120 post units per month.
 - Pro is limited to 250 post units per month.
+- Business posting is unlimited since 2026-11-24 (billing status
+  `unlimitedPosts: true`, monthly limit/remaining fields `null`; it never uses
+  add-on credits). AI captions stay Basic 0 / Starter 50 / Pro 120 / Business 220.
+- Every plan is limited to 15 posts per connected account (user, account set,
+  platform) per platform in any rolling 24 hours, and 5 TikTok inbox drafts
+  within those, from one table in `modules/posts/platformDailyPostLimits.ts`;
+  create, reschedule, publish-now and clip-group create refuse with
+  `409 PLATFORM_DAILY_LIMIT_REACHED` before anything is queued or charged.
 - Post units count unique selected platforms, not post rows. Duplicate platform
   values are collapsed, and the monthly-unit check plus post insert is atomic
   (a serializable Prisma transaction in the persistent store).
@@ -1369,7 +1379,9 @@ transaction fence. Cross-user application is not atomic; retries repair partial
 delivery without overriding newer state. See
 `docs/superpowers/plans/2026-10-23-billing-security-batch1.md` for rollout limits.
 
-The 49 THB post/caption add-on is a distinct consumable, never a perpetual
+Add-on packs are retired from sale since 2026-11-24 (`GET /billing/addons`
+reports sales off; confirm and the webhook still credit purchases already
+charged; leftover credits remain usable). History: the 49 THB post/caption add-on is a distinct consumable, never a perpetual
 Starter/Pro entitlement. Its server-owned grant is 100 post units plus 50 caption
 credits, usable only with an effective paid tier. Purchased credits never
 expire and share the same policy on native Android and iPhone. Included UTC

@@ -843,6 +843,44 @@ void main() {
     expect(find.text('ตรวจรายการเดิมและส่งส่วนที่เหลือ'), findsOneWidget);
     expect(find.text('ยืนยันส่ง 1 รายการ'), findsNothing);
   });
+  // Business has no monthly post limit since 2026-11-24: null counts never
+  // block the set, and the review names unlimited posts.
+  testWidgets('Business with unlimited posts sends the set without a count',
+      (tester) async {
+    await mount(tester,
+        quota: () async => const SubscriptionStatusResult(
+            userId: _owner,
+            plan: 'BUSINESS',
+            status: 'ACTIVE',
+            unlimitedPosts: true,
+            usedPostsThisMonth: 900,
+            canSchedule: true,
+            canUseAiCaptions: true,
+            canUseAnalytics: false));
+    await tap(tester, 'clip-group-next');
+    await tap(tester, 'clip-group-next');
+    expect(find.text('โพสต์ไม่จำกัด', skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('เครดิตโพสต์ไม่พอ', skipOffstage: false),
+        findsNothing);
+    expect(find.textContaining('ส่งใหม่ใช้', skipOffstage: false),
+        findsNothing);
+    await tap(tester, 'clip-group-confirm');
+    expect(submitted, 1);
+  });
+  testWidgets('a platform daily-limit refusal names the platform and limit',
+      (tester) async {
+    await mount(tester, english: true);
+    final context = tester.element(find.byType(ClipGroupReviewScreen));
+    expect(
+        clipGroupErrorText(
+            context,
+            const ApiException('Daily limit',
+                statusCode: 409,
+                code: platformDailyLimitReachedCode,
+                platformDailyLimit: PlatformDailyLimitDetails(
+                    platform: 'INSTAGRAM_REELS', limit: 50, accountSet: 1))),
+        'Instagram Reels allows up to 50 posts per account each day. Choose another time.');
+  });
   testWidgets(
       'save retries use the committed revision after a member save fails',
       (tester) async {

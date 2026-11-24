@@ -311,9 +311,15 @@ String? _accountName(WidgetTester tester, String platform) =>
     tester.widget<Text>(_key('uploader-platform-account-$platform')).data;
 
 /// Picks another account set in the "post to which account" control.
+/// The control opens the account sheet; [label] is the account's name there.
 Future<void> _chooseSet(WidgetTester tester, int current, String label) async {
   expect(_key('uploader-account-set-selector-$current'), findsOneWidget);
-  await _tap(tester, find.widgetWithText(ChoiceChip, label));
+  await _tap(tester, _key('uploader-account-set-selector-$current'));
+  await _tap(
+      tester,
+      find.descendant(
+          of: _key('uploader-account-set-option-sheet'),
+          matching: find.text(label)));
 }
 
 ChannelPresetChannel _channel(String platform, Map<String, Object?> settings,

@@ -3,6 +3,7 @@ import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
 import type { MonthlyAddonStore } from '../billing/monthlyAddonStore.js';
 
 import { countCurrentMonthPostUnits } from './postUsage.js';
+import type { PlatformDailyLimitPost } from './platformDailyPostLimits.js';
 import type { PostPageCursor } from './postPageCursor.js';
 import {
   arePlatformSettingsEqual,
@@ -195,7 +196,9 @@ export type CreatePostInput = {
 
 export type CreatePostWithinMonthlyLimitInput = CreatePostInput & {
   clientRequestId?: string;
-  monthlyPostUnitLimit: number;
+  // Null: unlimited (Business). The post is still counted, and never takes
+  // an add-on unit.
+  monthlyPostUnitLimit: number | null;
   includeMonthlyAddons?: boolean;
   now: string;
 };
@@ -449,6 +452,12 @@ export type PostStore = {
   refundProviderPlatform?: (input: { postId: string; userId: string; platform: Platform }) => Promise<boolean>;
   // One owner's posts with these ids (the PostProxy schedule guard), in any order.
   findManyOwned?: (input: { userId: string; postIds: string[] }) => Promise<QueuedPost[]>;
+  // The daily per-platform limit (platformDailyPostLimits.ts): one owner's
+  // posts whose schedule, publish, creation or last-change time is within
+  // [from, to], plus every waiting or sending post without a schedule (it
+  // goes out now). A superset; the check reads each post's own time. Without
+  // it the routes read the owner's whole list.
+  listForPlatformDailyLimit?: (input: { userId: string; from: string; to: string }) => Promise<PlatformDailyLimitPost[]>;
 };
 
 export const isValidPlatform = (value: unknown): value is Platform =>
@@ -629,7 +638,8 @@ export const createPostStore = ({
 
       const addonUsed = posts.filter(post => post.userId === input.userId)
         .reduce((total, post) => total + (post.addonPostUnits ?? 0), 0);
-      const neededAddonUnits = Math.max(0, input.platforms.length - Math.max(0, input.monthlyPostUnitLimit - usedPostUnits));
+      const neededAddonUnits = input.monthlyPostUnitLimit === null ? 0
+        : Math.max(0, input.platforms.length - Math.max(0, input.monthlyPostUnitLimit - usedPostUnits));
       if (neededAddonUnits > Math.max(0, addonPostUnits - addonUsed)) {
         return { ok: false };
       }
@@ -899,6 +909,15 @@ export const createPostStore = ({
     findManyOwned: async ({ userId, postIds }) => {
       const wanted = new Set(postIds);
       return posts.filter((post) => post.userId === userId && wanted.has(post.id));
+    },
+    listForPlatformDailyLimit: async ({ userId, from, to }) => {
+      const fromMs = Date.parse(from);
+      const toMs = Date.parse(to);
+      const within = (time: string | undefined) =>
+        time !== undefined && Date.parse(time) >= fromMs && Date.parse(time) <= toMs;
+      return posts.filter((post) => post.userId === userId && (
+        within(post.scheduledAt) || within(post.publishedAt) || within(post.updatedAt) || within(post.createdAt) ||
+        (post.scheduledAt === undefined && (post.status === 'QUEUED' || post.status === 'PUBLISHING'))));
     }
   };
 };

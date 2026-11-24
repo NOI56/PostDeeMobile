@@ -527,10 +527,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                   'Post again to failed channels')),
             )),
             const SizedBox(height: AppTheme.spaceXs),
+            // No credit cost here: Business has no monthly post limit, and
+            // the composer shows the cost for the other plans before sending.
             Text(
-              _text(
-                  'ใช้แคปชั่นเดิม เลือกคลิปอีกครั้ง และใช้เครดิตโพสต์ตามจำนวนช่องทางที่ส่ง',
-                  'Keeps your caption. Choose the video again; each channel sent uses a posting unit.'),
+              _text('ใช้แคปชั่นเดิม และเลือกคลิปอีกครั้ง',
+                  'Keeps your caption. Choose the video again.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                   fontSize: AppTheme.fontCaption,

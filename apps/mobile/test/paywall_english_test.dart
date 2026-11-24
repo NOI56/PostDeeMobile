@@ -214,12 +214,7 @@ class _Fixture {
 
 Finder _key(String value) => find.byKey(ValueKey(value));
 
-Future<void> _reveal(WidgetTester tester, Finder target,
-    {bool addon = false}) async {
-  if (addon) {
-    await tester.tap(_key('paywall-addons-category'));
-    await tester.pumpAndSettle();
-  }
+Future<void> _reveal(WidgetTester tester, Finder target) async {
   if (target.evaluate().isEmpty) {
     tester
         .state<ScrollableState>(find.byType(Scrollable).first)
@@ -275,8 +270,9 @@ const _features = {
 void main() {
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.light));
 
+
   for (final language in ['th', 'en']) {
-    testWidgets('unit explanation stays in Main plans after switching ($language)',
+    testWidgets('only the plans remain, with the unit explanation ($language)',
         (tester) async {
       final fixture = _Fixture(locale: Locale(language));
       addTearDown(fixture.dispose);
@@ -285,101 +281,38 @@ void main() {
       final message = language == 'th'
           ? '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
           : '1 unit = 1 post to 1 channel. Posting one video to 3 channels uses 3 units.';
-      for (var round = 0; round < 3; round++) {
-        expect(_key('paywall-unit-explainer'), findsOneWidget);
-        expect(find.text(message), findsOneWidget);
-        await tester.tap(_key('paywall-addons-category'));
-        await tester.pumpAndSettle();
-        expect(_key('paywall-unit-explainer'), findsNothing);
-        expect(_key('paywall-addon-card'), findsOneWidget);
-        await tester.tap(_key('paywall-main-plans-category'));
-        await tester.pumpAndSettle();
-      }
       expect(_key('paywall-unit-explainer'), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+      // Credit packs are retired from sale: no category switch, no pack.
+      expect(_key('paywall-main-plans-category'), findsNothing);
+      expect(_key('paywall-addons-category'), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
+      for (final name in _features.keys) {
+        await _reveal(tester, find.text(name));
+        expect(find.text(name), findsOneWidget);
+      }
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -4000));
+      await tester.pumpAndSettle();
+      expect(_key('paywall-addon-card'), findsNothing);
+      expect(_key('paywall-buy-addon'), findsNothing);
+      expect(find.text(language == 'th' ? 'ซื้อแพ็กเติม' : 'Buy credit pack'),
+          findsNothing);
       expect(fixture.subscriptionReads, 1);
       expect(fixture.gateway.queries, hasLength(1));
+      // The catalog is still read so a charged purchase can be confirmed,
+      // but no pack is quoted from the store.
       expect(fixture.addons.catalogReads, 1);
-      expect(fixture.addons.productReads, 1);
+      expect(fixture.addons.productReads, 0);
       expect(fixture.gateway.purchaseCalls, 0);
       expect(fixture.addons.purchaseCalls, 0);
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('package categories separate main plans and add-ons without reloading',
-      (tester) async {
+  testWidgets('back returns to the previous route', (tester) async {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
     await tester.pumpWidget(fixture.app());
-    await tester.pumpAndSettle();
-    final state = tester.state(find.byType(PaywallScreen));
-    final main = _key('paywall-main-plans-category');
-    final addons = _key('paywall-addons-category');
-    expect(find.text('Main plans'), findsOneWidget);
-    expect(find.text('Add-ons'), findsOneWidget);
-    expect(tester.widget<ChoiceChip>(main).selected, isTrue);
-    expect(find.text('Basic'), findsOneWidget);
-    expect(_key('paywall-addon-card'), findsNothing);
-
-    for (var round = 0; round < 3; round++) {
-      await tester.tap(addons);
-      await tester.pumpAndSettle();
-      expect(tester.widget<ChoiceChip>(addons).selected, isTrue);
-      expect(_key('paywall-addon-card'), findsOneWidget);
-      for (final name in _features.keys) {
-        expect(find.text(name), findsNothing);
-      }
-      expect(main.hitTestable(), findsOneWidget);
-      await tester.tap(main);
-      await tester.pumpAndSettle();
-      expect(tester.widget<ChoiceChip>(main).selected, isTrue);
-      expect(_key('paywall-addon-card'), findsNothing);
-      for (final name in _features.keys) {
-        await _reveal(tester, find.text(name));
-        expect(find.text(name), findsOneWidget);
-      }
-      expect(addons.hitTestable(), findsOneWidget);
-    }
-    expect(tester.state(find.byType(PaywallScreen)), same(state));
-    expect(fixture.subscriptionReads, 1);
-    expect(fixture.gateway.queries, hasLength(1));
-    expect(fixture.addons.catalogReads, 1);
-    expect(fixture.addons.productReads, 1);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Thai categories and the active add-on survive locale changes',
-      (tester) async {
-    final fixture = _Fixture(locale: const Locale('th'));
-    addTearDown(fixture.dispose);
-    await tester.pumpWidget(fixture.app());
-    await tester.pumpAndSettle();
-    expect(find.text('แพ็กเกจหลัก'), findsOneWidget);
-    expect(find.text('แพ็กเกจเสริม'), findsOneWidget);
-    final addons = _key('paywall-addons-category');
-    await tester.tap(addons);
-    await tester.pumpAndSettle();
-    expect(find.text('ซื้อครั้งเดียว CHF 1.25'), findsOneWidget);
-    fixture.language.value = const Locale('en');
-    await tester.pumpAndSettle();
-    expect(find.text('Main plans'), findsOneWidget);
-    expect(find.text('Add-ons'), findsOneWidget);
-    expect(tester.widget<ChoiceChip>(addons).selected, isTrue);
-    expect(find.text('One-time purchase CHF 1.25'), findsOneWidget);
-    expect(find.text('Basic'), findsNothing);
-    expect(fixture.subscriptionReads, 1);
-    expect(fixture.gateway.queries, hasLength(1));
-    expect(fixture.addons.catalogReads, 1);
-    expect(fixture.addons.productReads, 1);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('back from add-ons returns to the previous route', (tester) async {
-    final fixture = _Fixture();
-    addTearDown(fixture.dispose);
-    await tester.pumpWidget(fixture.app());
-    await tester.pumpAndSettle();
-    await tester.tap(_key('paywall-addons-category'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
@@ -389,7 +322,6 @@ void main() {
     expect(fixture.addons.catalogReads, 1);
     expect(tester.takeException(), isNull);
   });
-
   testWidgets('English paywall explains the paid plan benefits',
       (tester) async {
     final fixture = _Fixture();
@@ -546,7 +478,7 @@ void main() {
     expect(fixture.subscriptionReads, 1);
     expect(fixture.gateway.queries, hasLength(1));
     expect(fixture.addons.catalogReads, 1);
-    expect(fixture.addons.productReads, 1);
+    expect(fixture.addons.productReads, 0);
     expect(tester.takeException(), isNull);
   });
 
@@ -578,277 +510,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'one-time pack keeps its exact units and raw store checkout price',
-      (tester) async {
-    final fixture = _Fixture()..subscription = _subscription('PRO');
-    addTearDown(fixture.dispose);
-    await tester.pumpWidget(fixture.app());
-    await tester.pumpAndSettle();
-    await _reveal(tester, _key('paywall-addon-card'), addon: true);
-
-    expect(find.text('One-time credit pack'), findsOneWidget);
-    expect(find.text('100 post units + 50 AI caption credits'), findsOneWidget);
-    expect(find.text('You pay the price shown by your store'), findsOneWidget);
-    expect(find.text('Available for repeat purchases'), findsOneWidget);
-    expect(find.text('One-time purchase CHF 1.25'), findsOneWidget);
-    expect(tester.widget<FilledButton>(_key('paywall-buy-addon')).onPressed,
-        isNotNull);
-    expect(fixture.addons.productReads, 1);
-    expect(tester.takeException(), isNull);
-  });
-
-  for (final languageCode in ['th', 'en']) {
-    testWidgets(
-        '$languageCode top-up card uses store pricing without Thai price assumptions',
-        (tester) async {
-      final fixture = _Fixture(locale: Locale(languageCode));
-      addTearDown(fixture.dispose);
-      await tester.pumpWidget(fixture.app());
-      await tester.pumpAndSettle();
-      final card = _key('paywall-addon-card');
-      await _reveal(tester, card, addon: true);
-      final copy = tester
-          .widgetList<Text>(
-              find.descendant(of: card, matching: find.byType(Text)))
-          .map((text) => text.data ?? text.textSpan?.toPlainText() ?? '')
-          .join('\n');
-      for (final priceText in ['THB', 'บาท', '199', '299', '49']) {
-        expect(copy, isNot(contains(priceText)));
-      }
-      expect(
-          find.text(languageCode == 'th'
-              ? 'ชำระตามราคาที่ร้านค้าแสดง'
-              : 'You pay the price shown by your store'),
-          findsOneWidget);
-      expect(
-          find.text(languageCode == 'th'
-              ? 'ซื้อครั้งเดียว CHF 1.25'
-              : 'One-time purchase CHF 1.25'),
-          findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  testWidgets(
-      'credit policy preserves nonexpiry monthly-first and retained bank',
-      (tester) async {
-    final fixture = _Fixture();
-    addTearDown(fixture.dispose);
-    await tester.pumpWidget(fixture.app());
-    await tester.pumpAndSettle();
-    await _reveal(tester, _key('paywall-addon-card'), addon: true);
-    expect(
-        find.text(
-            'Purchased credits do not expire · Monthly quota is used first · No automatic renewal'),
-        findsOneWidget);
-    expect(
-        find.text(
-            '1 channel uses 1 post unit · Credits are usable with Starter or Pro. Your credits are retained if your subscription expires.'),
-        findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('English checkout retains localized add-on price text exactly',
-      (tester) async {
-    final fixture = _Fixture();
-    fixture.addons.price = '  ๑๒,๙๐ บาท  ';
-    addTearDown(fixture.dispose);
-    await tester.pumpWidget(fixture.app());
-    await tester.pumpAndSettle();
-    await _reveal(tester, _key('paywall-addon-card'), addon: true);
-    expect(find.text('One-time purchase   ๑๒,๙๐ บาท  '), findsOneWidget);
-    expect(find.text('You pay the price shown by your store'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
 
   for (final credits in [(138, 0), (0, 47)]) {
     testWidgets(
-        'remaining bank keeps post and caption units distinct ($credits)',
+        'leftover purchased credits keep post and caption units distinct ($credits)',
         (tester) async {
-      final fixture = _Fixture();
-      fixture.addons.postCredits = credits.$1;
-      fixture.addons.aiCredits = credits.$2;
-      addTearDown(fixture.dispose);
-      await tester.pumpWidget(fixture.app());
-      await tester.pumpAndSettle();
-      await _reveal(tester, _key('paywall-addon-card'), addon: true);
-      expect(
-          find.text(
-              'Credits remaining: ${credits.$1} post units · ${credits.$2} AI caption credits'),
-          findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  for (final credits in [(70, 0), (0, 25)]) {
-    testWidgets('an unsold pack preserves a single owned balance ($credits)',
-        (tester) async {
-      final fixture = _Fixture();
+      final fixture = _Fixture()..subscription = _subscription('PRO');
       fixture.addons.enabled = false;
       fixture.addons.postCredits = credits.$1;
       fixture.addons.aiCredits = credits.$2;
       addTearDown(fixture.dispose);
       await tester.pumpWidget(fixture.app());
       await tester.pumpAndSettle();
-      await _reveal(tester, _key('paywall-addon-card'), addon: true);
-      expect(_key('paywall-addons-empty'), findsNothing);
+      await _reveal(tester, _key('paywall-addon-balance'));
       expect(
-          find.text('Credits remaining: ${credits.$1} post units · ${credits.$2} AI caption credits'),
+          find.text(
+              'Credits remaining: ${credits.$1} post units · ${credits.$2} AI caption credits'),
           findsOneWidget);
-      expect(tester.widget<FilledButton>(_key('paywall-buy-addon')).onPressed,
-          isNull);
-      await tester.tap(_key('paywall-main-plans-category'));
-      await tester.pumpAndSettle();
-      await tester.tap(_key('paywall-addons-category'));
-      await tester.pumpAndSettle();
-      expect(_key('paywall-addon-card'), findsOneWidget);
-      expect(_key('paywall-addons-empty'), findsNothing);
-      expect(fixture.subscriptionReads, 1);
-      expect(fixture.addons.catalogReads, 1);
-      expect(fixture.addons.productReads, 0);
+      expect(_key('paywall-buy-addon'), findsNothing);
       expect(fixture.addons.purchaseCalls, 0);
-      expect(fixture.gateway.purchaseCalls, 0);
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('an unsold credit pack is hidden', (tester) async {
-    final fixture = _Fixture();
-    fixture.addons.enabled = false;
-    addTearDown(fixture.dispose);
-    await tester.pumpWidget(fixture.app());
-    await tester.pumpAndSettle();
-    await tester.tap(_key('paywall-addons-category'));
-    await tester.pumpAndSettle();
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -4000));
-    await tester.pumpAndSettle();
-    expect(_key('paywall-addon-card'), findsNothing);
-    expect(_key('paywall-addons-empty'), findsOneWidget);
-    expect(find.text('No add-ons are on sale right now'), findsOneWidget);
-    expect(find.text('Credit packs are not on sale yet'), findsNothing);
-    expect(tester.widget<ChoiceChip>(_key('paywall-addons-category')).selected,
-        isTrue);
-    await tester.tap(_key('paywall-main-plans-category'));
-    await tester.pumpAndSettle();
-    expect(_key('paywall-addons-empty'), findsNothing);
-    await tester.tap(_key('paywall-addons-category'));
-    await tester.pumpAndSettle();
-    expect(_key('paywall-addons-empty'), findsOneWidget);
-    expect(fixture.subscriptionReads, 1);
-    expect(fixture.addons.catalogReads, 1);
-    expect(fixture.addons.productReads, 0);
-    expect(fixture.addons.purchaseCalls, 0);
-    expect(fixture.gateway.purchaseCalls, 0);
-    expect(tester.takeException(), isNull);
-  });
-
-  for (final state in ['ineligible', 'missing', 'error', 'unsupported']) {
-    testWidgets('credit pack $state remains unavailable with an English reason',
+  for (final plan in ['PRO', 'BUSINESS']) {
+    testWidgets('no leftover credits line without a balance or on Business ($plan)',
         (tester) async {
-      final fixture = _Fixture();
-      fixture.addons.eligible = state != 'ineligible';
-      fixture.addons.supported = state != 'unsupported';
-      fixture.addons.missingProduct = state == 'missing';
-      if (state == 'error') {
-        fixture.addons.error = StateError('Catalog unavailable');
-      }
+      final fixture = _Fixture()..subscription = _subscription(plan);
+      fixture.addons.postCredits = plan == 'BUSINESS' ? 30 : 0;
+      fixture.addons.aiCredits = 0;
       addTearDown(fixture.dispose);
       await tester.pumpWidget(fixture.app());
       await tester.pumpAndSettle();
-      await _reveal(tester, _key('paywall-addon-card'), addon: true);
-      final message = switch (state) {
-        'ineligible' =>
-          'For Starter or Pro members · Subscribe in Main plans first',
-        'missing' => 'Could not load the credit pack from your store.',
-        'unsupported' => 'Credit packs are supported on Android and iPhone only.',
-        _ => 'Could not load credit pack. Please try again.',
-      };
-      expect(find.text(message), findsOneWidget);
-      expect(find.text('Buy credit pack'), findsOneWidget);
-      expect(tester.widget<FilledButton>(_key('paywall-buy-addon')).onPressed,
-          isNull);
-      expect(fixture.addons.productReads, state == 'missing' ? 1 : 0);
-      expect(_key('paywall-addons-empty'), findsNothing);
-      await tester.tap(_key('paywall-main-plans-category'));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -4000));
       await tester.pumpAndSettle();
-      await tester.tap(_key('paywall-addons-category'));
-      await tester.pumpAndSettle();
-      expect(find.text(message), findsOneWidget);
-      expect(tester.widget<FilledButton>(_key('paywall-buy-addon')).onPressed,
-          isNull);
-      expect(fixture.addons.catalogReads, 1);
-      expect(fixture.addons.productReads, state == 'missing' ? 1 : 0);
-      expect(fixture.addons.purchaseCalls, 0);
-      expect(fixture.gateway.purchaseCalls, 0);
+      expect(_key('paywall-addon-balance'), findsNothing);
+      expect(find.textContaining('Credits remaining'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
-
-  testWidgets('add-on catalog retry preserves the category and subscription reads',
-      (tester) async {
-    final fixture = _Fixture();
-    fixture.addons.error = StateError('Catalog unavailable');
-    addTearDown(fixture.dispose);
-    await tester.pumpWidget(fixture.app());
-    await tester.pumpAndSettle();
-    await _reveal(tester, _key('paywall-addon-card'), addon: true);
-    expect(_key('paywall-addons-empty'), findsNothing);
-    expect(find.text('Could not load credit pack. Please try again.'),
-        findsOneWidget);
-    fixture.addons.error = null;
-    final retry = find.widgetWithText(TextButton, 'Reload credit pack');
-    await _reveal(tester, retry);
-    await tester.tap(retry);
-    await tester.pumpAndSettle();
-    expect(tester.widget<ChoiceChip>(_key('paywall-addons-category')).selected,
-        isTrue);
-    expect(find.text('One-time purchase CHF 1.25'), findsOneWidget);
-    expect(tester.widget<FilledButton>(_key('paywall-buy-addon')).onPressed,
-        isNotNull);
-    expect(fixture.addons.catalogReads, 2);
-    expect(fixture.addons.productReads, 1);
-    expect(fixture.subscriptionReads, 1);
-    expect(fixture.gateway.queries, hasLength(1));
-    expect(fixture.addons.purchaseCalls, 0);
-    expect(fixture.gateway.purchaseCalls, 0);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets(
-      'credit pack loading cannot show a buyable or invented store price',
-      (tester) async {
-    final fixture = _Fixture();
-    final catalog = Completer<AddonCatalogResult>();
-    fixture.addons.gate = catalog.future;
-    addTearDown(fixture.dispose);
-    addTearDown(() {
-      if (!catalog.isCompleted) {
-        catalog.complete(const AddonCatalogResult(
-            enabled: false,
-            eligible: false,
-            productId: 'postdee_post100_caption50',
-            postUnits: 100,
-            aiCaptions: 50,
-            priceThb: 49,
-            policyVersion: 2,
-            creditsExpire: false,
-            purchasedPacks: 0));
-      }
-    });
-    await tester.pumpWidget(fixture.app());
-    await tester.pumpAndSettle();
-    await _reveal(tester, _key('paywall-addon-card'), addon: true);
-    expect(find.text('Loading credit pack...'), findsOneWidget);
-    expect(_key('paywall-addons-empty'), findsNothing);
-    expect(find.text('Buy credit pack'), findsOneWidget);
-    expect(find.text('One-time purchase CHF 1.25'), findsNothing);
-    expect(tester.widget<FilledButton>(_key('paywall-buy-addon')).onPressed,
-        isNull);
-    expect(fixture.addons.productReads, 0);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets(
       'credit-bank counts translate without another catalog or product read',
       (tester) async {
@@ -858,7 +558,7 @@ void main() {
     addTearDown(fixture.dispose);
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
-    await _reveal(tester, _key('paywall-addon-card'), addon: true);
+    await _reveal(tester, _key('paywall-addon-balance'));
     expect(find.text('เครดิตคงเหลือ: โพสต์ 138 เครดิต · AI 47 เครดิต'),
         findsOneWidget);
     fixture.language.value = const Locale('en');
@@ -866,9 +566,8 @@ void main() {
     expect(
         find.text('Credits remaining: 138 post units · 47 AI caption credits'),
         findsOneWidget);
-    expect(find.text('One-time purchase CHF 1.25'), findsOneWidget);
     expect(fixture.addons.catalogReads, 1);
-    expect(fixture.addons.productReads, 1);
+    expect(fixture.addons.productReads, 0);
     expect(fixture.gateway.queries, hasLength(1));
     expect(fixture.subscriptionReads, 1);
     expect(tester.takeException(), isNull);
@@ -890,13 +589,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Checking current plan...'), findsOneWidget);
     expect(find.text('Current plan'), findsNothing);
-    await tester.tap(_key('paywall-addons-category'));
-    await tester.pump(const Duration(milliseconds: 200));
     expect(_key('paywall-subscription-loading'), findsOneWidget);
-    expect(tester.widget<FilledButton>(_key('paywall-buy-addon')).onPressed,
-        isNull);
-    await tester.tap(_key('paywall-main-plans-category'));
-    await tester.pump(const Duration(milliseconds: 200));
     await tester.scrollUntilVisible(find.text('Subscribe Starter'), 250,
         scrollable: find.byType(Scrollable).first);
     await tester.pump();
@@ -937,16 +630,10 @@ void main() {
     expect(fixture.subscriptionReads, 1);
     expect(fixture.gateway.queries, hasLength(1));
     expect(fixture.addons.catalogReads, 1);
-    expect(fixture.addons.productReads, 1);
-    await tester.tap(_key('paywall-addons-category'));
-    await tester.pumpAndSettle();
+    expect(fixture.addons.productReads, 0);
     expect(_key('paywall-subscription-error'), findsOneWidget);
-    expect(tester.widget<FilledButton>(_key('paywall-buy-addon')).onPressed,
-        isNull);
     await _reveal(tester, _key('paywall-retry-subscription'));
     expect(_key('paywall-retry-subscription').hitTestable(), findsOneWidget);
-    await tester.tap(_key('paywall-main-plans-category'));
-    await tester.pumpAndSettle();
     await _reveal(tester, find.text('Subscribe Starter'));
     expect(
         tester
@@ -1060,7 +747,7 @@ void main() {
   for (final language in ['th', 'en']) {
     for (final dark in [false, true]) {
       testWidgets(
-          'main and empty add-on categories fit 320dp 2x ($language dark=$dark)',
+          'main plans fit 320dp 2x ($language dark=$dark)',
           (tester) async {
         tester.view.physicalSize = const Size(320, 740);
         tester.view.devicePixelRatio = 1;
@@ -1071,11 +758,6 @@ void main() {
         addTearDown(fixture.dispose);
         await tester.pumpWidget(fixture.app());
         await tester.pumpAndSettle();
-        for (final label in language == 'th'
-            ? ['แพ็กเกจหลัก', 'แพ็กเกจเสริม']
-            : ['Main plans', 'Add-ons']) {
-          _readable(tester, find.text(label));
-        }
         final explanation = language == 'th'
             ? '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
             : '1 unit = 1 post to 1 channel. Posting one video to 3 channels uses 3 units.';
@@ -1086,20 +768,11 @@ void main() {
           _readable(tester, find.text(name));
           expect(tester.takeException(), isNull);
         }
-        expect(_key('paywall-addons-category').hitTestable(), findsOneWidget);
-        await tester.tap(_key('paywall-addons-category'));
-        await tester.pumpAndSettle();
-        expect(_key('paywall-unit-explainer'), findsNothing);
-        expect(_key('paywall-addon-card'), findsNothing);
-        expect(_key('paywall-addons-empty'), findsOneWidget);
-        _readable(tester, find.text(language == 'th'
-            ? 'ยังไม่มีแพ็กเกจเสริมเปิดขาย'
-            : 'No add-ons are on sale right now'));
-        expect(_key('paywall-main-plans-category').hitTestable(), findsOneWidget);
         expect(fixture.subscriptionReads, 1);
         expect(fixture.gateway.queries, hasLength(1));
         expect(fixture.addons.catalogReads, 1);
         expect(fixture.addons.productReads, 0);
+        expect(find.byType(ChoiceChip), findsNothing);
         expect(fixture.addons.purchaseCalls, 0);
         expect(fixture.gateway.purchaseCalls, 0);
         expect(tester.takeException(), isNull);
@@ -1121,8 +794,6 @@ void main() {
 
       expect(find.byType(BackButton), findsOneWidget);
       _readable(tester, find.text('Choose a plan'));
-      _readable(tester, find.text('Main plans'));
-      _readable(tester, find.text('Add-ons'));
       _readable(
           tester,
           find.text(
@@ -1149,13 +820,7 @@ void main() {
         }
         expect(tester.takeException(), isNull);
       }
-      await _reveal(tester, _key('paywall-addon-card'), addon: true);
       for (final label in [
-        'One-time credit pack',
-        '100 post units + 50 AI caption credits',
-        'Purchased credits do not expire · Monthly quota is used first · No automatic renewal',
-        '1 channel uses 1 post unit · Credits are usable with Starter or Pro. Your credits are retained if your subscription expires.',
-        'One-time purchase CHF 1.25',
         'Restore purchases',
         'Prices vary by store and country · Cancel renewal at any time in the App Store or Google Play',
       ]) {
@@ -1165,4 +830,5 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
 }

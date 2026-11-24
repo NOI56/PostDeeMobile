@@ -29,6 +29,7 @@ import {
 } from './postStore.js';
 import { normalizePersistedPlatformSettings } from './platformSettings.js';
 import { normalizePersistedPlatformTargets } from './platformTargets.js';
+import type { PlatformDailyLimitPost } from './platformDailyPostLimits.js';
 import { lockActiveOwner, runActiveOwnerTransaction, type PrismaOwnerLifecycleTransaction } from '../account/ownerLifecycle.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
 import { readPrismaMonthlyAddonCredits, type PrismaMonthlyAddonReadTransaction } from '../billing/prismaMonthlyAddonRepository.js';
@@ -73,6 +74,21 @@ const duePostSelect = {
   platformTargets: true, scheduledAt: true, status: true, publishedAt: true, createdAt: true
 } as const;
 
+// The daily per-platform limit reads only these fields.
+const platformDailyLimitSelect = {
+  id: true, selectedPlatforms: true, platformSettings: true, platformTargets: true, scheduledAt: true,
+  status: true, publishedAt: true, createdAt: true, updatedAt: true, publishProvider: true, refundedPlatforms: true
+} as const;
+
+type PlatformDailyLimitRange = { gte: Date; lte: Date };
+type PlatformDailyLimitConditions = [
+  { scheduledAt: PlatformDailyLimitRange },
+  { publishedAt: PlatformDailyLimitRange },
+  { updatedAt: PlatformDailyLimitRange },
+  { createdAt: PlatformDailyLimitRange },
+  { scheduledAt: null; status: { in: PrismaPostStatus[] } }
+];
+
 type PostDelegate = {
   aggregate?: (args: { where: { userId: string }; _sum: { addonPostUnits: true } }) =>
     Promise<{ _sum: { addonPostUnits: number | null } }>;
@@ -92,7 +108,8 @@ type PostDelegate = {
         | [{ scheduledAt: { gt: Date } }, { id: { gt: string } }]
         | [{ createdAt: { lt: Date } }, { createdAt: Date; id: { lt: string } }];
       AND?: [{
-        OR: [{ createdAt: { gte: Date } }, { scheduledAt: { gte: Date } }, { publishedAt: { gte: Date } }];
+        OR: [{ createdAt: { gte: Date } }, { scheduledAt: { gte: Date } }, { publishedAt: { gte: Date } }]
+          | PlatformDailyLimitConditions;
       }];
     };
     orderBy?:
@@ -105,7 +122,8 @@ type PostDelegate = {
     select?:
       | { createdAt: true; selectedPlatforms: true; addonPostUnits?: true; refundedPlatforms?: true }
       | { id: true; selectedPlatforms: true }
-      | typeof duePostSelect;
+      | typeof duePostSelect
+      | typeof platformDailyLimitSelect;
   }) => Promise<PrismaPost[]>;
   create: (args: {
     data: {
@@ -209,6 +227,37 @@ const mapPost = (post: PrismaPost): QueuedPost => {
     ...(post.updatedAt ? { updatedAt: post.updatedAt.toISOString() } : {}),
     ...(post.addonPostUnits ? { addonPostUnits: post.addonPostUnits } : {}),
     ...(post.mediaDeletedAt ? { mediaDeletedAt: post.mediaDeletedAt.toISOString() } : {}),
+    ...(post.publishProvider === 'POSTPROXY' ? { publishProvider: 'POSTPROXY' as const } : {}),
+    ...(post.refundedPlatforms?.length ? { refundedPlatforms: [...post.refundedPlatforms] } : {})
+  };
+};
+
+// A stored value the check cannot read leaves it out: the post then counts
+// for the platform without an account snapshot, or as a published post.
+const readOptionalPersisted = <T>(read: () => T): T | undefined => {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+};
+
+const mapPlatformDailyLimitPost = (post: PrismaPost): PlatformDailyLimitPost => {
+  const platformTargets = readOptionalPersisted(() =>
+    normalizePersistedPlatformTargets(post.platformTargets, post.selectedPlatforms));
+  const platformSettings = post.platformSettings != null
+    ? readOptionalPersisted(() => normalizePersistedPlatformSettings(post.platformSettings, post.selectedPlatforms))
+    : undefined;
+  return {
+    id: post.id,
+    platforms: [...post.selectedPlatforms],
+    status: toPostStatus(post.status),
+    createdAt: post.createdAt.toISOString(),
+    ...(platformSettings ? { platformSettings } : {}),
+    ...(platformTargets ? { platformTargets } : {}),
+    ...(post.scheduledAt ? { scheduledAt: post.scheduledAt.toISOString() } : {}),
+    ...(post.publishedAt ? { publishedAt: post.publishedAt.toISOString() } : {}),
+    ...(post.updatedAt ? { updatedAt: post.updatedAt.toISOString() } : {}),
     ...(post.publishProvider === 'POSTPROXY' ? { publishProvider: 'POSTPROXY' as const } : {}),
     ...(post.refundedPlatforms?.length ? { refundedPlatforms: [...post.refundedPlatforms] } : {})
   };
@@ -428,9 +477,12 @@ const createWithinMonthlyLimit = async (
               { monthlyAddonPurchase: transaction.monthlyAddonPurchase }, input.userId, input.now
             )).postUnits;
           }
-          const usedPostUnits = await countMonthlyUnits(transaction.post, input);
+          // Unlimited (Business): nothing to count, and no add-on unit is taken.
+          const monthlyLimit = input.monthlyPostUnitLimit;
+          const usedPostUnits = monthlyLimit === null ? 0 : await countMonthlyUnits(transaction.post, input);
           const usedAddonUnits = input.includeMonthlyAddons ? await countAddonUnits(transaction.post, input.userId) : 0;
-          const neededAddonUnits = Math.max(0, input.platforms.length - Math.max(0, input.monthlyPostUnitLimit - usedPostUnits));
+          const neededAddonUnits = monthlyLimit === null ? 0
+            : Math.max(0, input.platforms.length - Math.max(0, monthlyLimit - usedPostUnits));
           if (neededAddonUnits > Math.max(0, addonPostUnits - usedAddonUnits)) {
             return { ok: false as const };
           }
@@ -979,5 +1031,27 @@ export const createPrismaPostRepository = ({
     if (postIds.length === 0) return [];
     const posts = await prisma.post.findMany({ where: { userId, id: { in: [...new Set(postIds)] } } });
     return posts.map(mapPost);
+  },
+  // One owner's rows through the (userId, createdAt) index prefix, filtered
+  // on the time columns: a post can be rescheduled any number of times, so
+  // its time is not bounded by its creation time. No new index.
+  listForPlatformDailyLimit: async ({ userId, from, to }) => {
+    const range = { gte: new Date(from), lte: new Date(to) };
+    const rows = await prisma.post.findMany({
+      where: {
+        userId,
+        AND: [{
+          OR: [
+            { scheduledAt: range },
+            { publishedAt: range },
+            { updatedAt: range },
+            { createdAt: range },
+            { scheduledAt: null, status: { in: ['DRAFT', 'QUEUED', 'PUBLISHING'] } }
+          ]
+        }]
+      },
+      select: platformDailyLimitSelect
+    });
+    return rows.map(mapPlatformDailyLimitPost);
   }
 });

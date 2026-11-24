@@ -230,8 +230,7 @@ void main() {
         locale: const Locale('en'));
     expect(find.text('Post again to failed channels'), findsOneWidget);
     expect(
-        find.text('Keeps your caption. Choose the video again; '
-            'each channel sent uses a posting unit.'),
+        find.text('Keeps your caption. Choose the video again.'),
         findsOneWidget);
   });
 }

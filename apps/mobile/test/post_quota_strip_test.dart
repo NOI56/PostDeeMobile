@@ -46,7 +46,6 @@ void main() {
     (plan: 'BASIC', label: 'Basic', limit: 3, used: 1, remaining: 2),
     (plan: 'STARTER', label: 'Starter', limit: 120, used: 13, remaining: 107),
     (plan: 'PRO', label: 'Pro', limit: 250, used: 8, remaining: 242),
-    (plan: 'BUSINESS', label: 'Business', limit: 400, used: 8, remaining: 392),
   ]) {
     testWidgets('${sample.label} shows supplied monthly posting units',
         (tester) async {
@@ -71,6 +70,38 @@ void main() {
               .getSize(find.byKey(const ValueKey('uploader-post-quota-strip')))
               .height,
           lessThanOrEqualTo(56));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // Business has no monthly post limit (2026-11-24): its counts are null.
+  for (final (code, text) in const [
+    ('th', 'โพสต์ไม่จำกัด'),
+    ('en', 'Unlimited posts'),
+    ('vi', 'Đăng bài không giới hạn'),
+    ('tl', 'Walang limitasyong post'),
+  ]) {
+    testWidgets('$code Business shows unlimited posts without a count',
+        (tester) async {
+      await tester.pumpWidget(_host(
+        _subscription(
+            plan: 'BUSINESS',
+            limit: null,
+            used: 42,
+            remaining: null,
+            unlimited: true),
+        locale: Locale(code),
+        width: 280,
+        textScaler: const TextScaler.linear(2),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('uploader-post-quota-strip')),
+          findsOneWidget);
+      expect(find.text(text), findsOneWidget);
+      expect(find.text('Business'), findsOneWidget);
+      expect(find.byKey(const ValueKey('uploader-post-quota-unit-hint')),
+          findsNothing);
+      expect(find.textContaining('42'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
@@ -226,6 +257,7 @@ SubscriptionStatusResult _subscription({
   int addon = 0,
   int? available,
   bool requiresPhoneVerification = false,
+  bool unlimited = false,
 }) =>
     SubscriptionStatusResult(
       userId: 'owner-a',
@@ -240,6 +272,7 @@ SubscriptionStatusResult _subscription({
       canUseAiCaptions: plan != 'BASIC',
       canUseAnalytics: plan == 'PRO',
       requiresPhoneVerification: requiresPhoneVerification,
+      unlimitedPosts: unlimited,
     );
 
 Widget _host(

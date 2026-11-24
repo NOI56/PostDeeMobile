@@ -8,8 +8,8 @@ import { PostProxyApiError, type PostProxyClient, type PostProxyProfile } from '
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import type { PostPeerConnectClient } from './postPeerConnectClient.js';
 import {
-  defaultSocialAccountSet,
   isSocialAccountSetLocked,
+  listSocialAccountSetNumbers,
   primarySocialAccountSet,
   rankSocialAccountSets,
   readConnectionProvider,
@@ -161,12 +161,11 @@ export const registerPublishingReadinessRoutes = (
           });
           const accountSetLimit = multiAccountEnabled && readAccountLimit ? Math.max(1, await readAccountLimit(user)) : 1;
           const ranked = rankSocialAccountSets(sets, connections, accountSetLimit);
-          // The same sets as GET /social-connections: every ranked set while
-          // multiple accounts are on (1..3 without bought extra sets).
-          const setNumbers = new Set<number>(multiAccountEnabled ? ranked : [defaultSocialAccountSet]);
-          for (const connection of connections) setNumbers.add(readConnectionSetNumber(connection));
-          const accountSets: AccountSetPublishingReadiness[] = [...setNumbers].sort((left, right) => left - right)
-            .map((setNumber) => ({
+          // The same sets as GET /social-connections: the sets the member can
+          // use plus sets that still hold an account.
+          const accountSets: AccountSetPublishingReadiness[] = listSocialAccountSetNumbers({
+            ranked, connections, accountSetLimit, multiAccountEnabled: multiAccountEnabled === true
+          }).map((setNumber) => ({
               setNumber,
               locked: isSocialAccountSetLocked(ranked, setNumber, accountSetLimit),
               connections: readinessOf(setNumber)

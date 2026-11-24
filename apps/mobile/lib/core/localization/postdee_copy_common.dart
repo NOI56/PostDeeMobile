@@ -1088,4 +1088,39 @@ const commonUiTranslations = <String, (String, String)>{
     'Chú thích sẽ không được gửi kèm bản nháp. Hãy viết chú thích trong ứng dụng TikTok khi đăng.',
     'Hindi kasama ang caption sa draft. Isulat ito sa TikTok app kapag nag-post ka.'
   ),
+  // Package rules 2026-11-24: Business has no monthly post limit, and each
+  // platform caps posts per connected account per day.
+  'Unlimited posts': ('Đăng bài không giới hạn', 'Walang limitasyong post'),
+  'Unlimited multi-channel posts': (
+    'Đăng đa kênh không giới hạn',
+    'Walang limitasyong multi-channel na post'
+  ),
+  'Each platform sets its own daily post limit': (
+    'Mỗi nền tảng tự đặt giới hạn bài đăng mỗi ngày',
+    'Ang bawat platform ang nagtatakda ng sariling limitasyon ng post kada araw'
+  ),
+  '{platform} allows up to {limit} posts per account each day. Choose another time.':
+      (
+    '{platform} cho phép tối đa {limit} bài đăng mỗi ngày cho mỗi tài khoản. Hãy chọn thời gian khác.',
+    'Hanggang {limit} post lang kada araw bawat account ang pinapayagan ng {platform}. Pumili ng ibang oras.'
+  ),
+  '{platform} accepts up to {limit} drafts per account each day. Choose another time.':
+      (
+    '{platform} chỉ nhận tối đa {limit} bản nháp mỗi ngày cho mỗi tài khoản. Hãy chọn thời gian khác.',
+    'Hanggang {limit} draft lang kada araw bawat account ang tinatanggap ng {platform}. Pumili ng ibang oras.'
+  ),
+  '{platform} has reached its daily post limit for this account. Choose another time.':
+      (
+    '{platform} đã đạt giới hạn bài đăng mỗi ngày cho tài khoản này. Hãy chọn thời gian khác.',
+    'Naabot na ng account na ito ang limitasyon ng post kada araw sa {platform}. Pumili ng ibang oras.'
+  ),
+  '{platform} has reached its daily draft limit for this account. Choose another time.':
+      (
+    '{platform} đã đạt giới hạn bản nháp mỗi ngày cho tài khoản này. Hãy chọn thời gian khác.',
+    'Naabot na ng account na ito ang limitasyon ng draft kada araw sa {platform}. Pumili ng ibang oras.'
+  ),
+  'A selected channel has reached its daily post limit. Choose another time.': (
+    'Một kênh đã chọn đã đạt giới hạn bài đăng mỗi ngày. Hãy chọn thời gian khác.',
+    'Naabot na ng isang napiling channel ang limitasyon ng post kada araw. Pumili ng ibang oras.'
+  ),
 };

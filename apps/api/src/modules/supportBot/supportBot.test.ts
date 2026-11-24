@@ -35,7 +35,10 @@ describe('Dot data protection', () => {
   it('states plan facts from the enforced limits and never the retired editor', () => {
     const faq = supportBotFaq.join('\n');
     expect(faq).toContain('Basic 3, Starter 120, Pro 250');
-    expect(faq).toContain('Business 400');
+    expect(faq).toContain('Business unlimited');
+    expect(faq).toContain('at most 15 posts per platform in any 24 hours');
+    expect(faq).toContain('at most 5 inbox drafts');
+    expect(faq).not.toMatch(/add-on|top-up|แพ็กเติม|แพ็กเกจเสริม/i);
     expect(faq).toContain('Business 220');
     expect(faq).toContain('Business 50');
     expect(faq).toContain('Business up to 30 days');

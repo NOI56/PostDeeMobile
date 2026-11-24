@@ -166,6 +166,11 @@ typedef UploaderPostCreator = Future<QueuedPostResult> Function(
     CreatePostRequest request);
 typedef UploaderPostRecovery = Future<QueuedPostResult?> Function(
     CreatePostRequest request);
+
+/// The read-only daily-limit preflight for several posts made from one
+/// action (see [PostDeeApiClient.checkPlatformDailyLimits]).
+typedef UploaderDailyLimitCheck = Future<bool> Function(
+    List<PlatformDailyLimitCheckPost> posts);
 typedef UploaderPublishingReadinessChecker = Future<void> Function();
 typedef UploaderAudioExtractor = Future<AiEditAudioArtifact> Function(
     File source);
@@ -623,6 +628,7 @@ class UploaderScreen extends StatefulWidget {
     this.uploadVideoFile,
     this.createPost,
     this.recoverPostSubmission,
+    this.checkPlatformDailyLimits,
     this.checkPublishingReadiness,
     this.loadSocialConnections,
     this.loadSocialPublishingReadiness,
@@ -709,6 +715,11 @@ class UploaderScreen extends StatefulWidget {
   final UploaderVideoUploader? uploadVideoFile;
   final UploaderPostCreator? createPost;
   final UploaderPostRecovery? recoverPostSubmission;
+
+  /// Checks the platforms' daily limits before a clip set or per-channel
+  /// posts are created. Null uses the API client, except when [createPost]
+  /// is injected (tests), where the check is skipped.
+  final UploaderDailyLimitCheck? checkPlatformDailyLimits;
   final UploaderPublishingReadinessChecker? checkPublishingReadiness;
   final UploaderConnectionsLoader? loadSocialConnections;
   final UploaderSocialReadinessLoader? loadSocialPublishingReadiness;
@@ -2880,6 +2891,23 @@ class _UploaderScreenState extends State<UploaderScreen>
     unawaited(_loadPostQuota());
   }
 
+  /// Several posts from one action (a clip set, or one post per channel)
+  /// are separate requests the server cannot refuse as a whole, so their
+  /// platforms' daily limits are checked together first. A refusal or an
+  /// error propagates to the caller's error handling and nothing is created;
+  /// a server without the check (older API) lets the posts go ahead, and
+  /// each post is still checked when it is created.
+  Future<void> _checkPlatformDailyLimits(
+      List<PlatformDailyLimitCheckPost> posts) async {
+    if (posts.length < 2) return;
+    final check = widget.checkPlatformDailyLimits ??
+        (widget.createPost == null
+            ? _apiClient.checkPlatformDailyLimits
+            : null);
+    if (check == null) return;
+    await check(posts);
+  }
+
   Future<void> _loadPostQuota() async {
     if (!mounted || !PostDeeAuthSessionStore.instance.session.isSignedIn) {
       return;
@@ -2905,13 +2933,16 @@ class _UploaderScreenState extends State<UploaderScreen>
       final limit = result.monthlyPostLimit;
       final used = result.usedPostsThisMonth;
       final remaining = result.remainingPostsThisMonth;
-      if (limit == null ||
-          used == null ||
-          remaining == null ||
-          limit < 0 ||
-          used < 0 ||
-          remaining < 0 ||
-          remaining > limit ||
+      // Business has no monthly post limit, so its counts are null.
+      final unlimited = result.unlimitedPosts;
+      if ((!unlimited &&
+              (limit == null ||
+                  used == null ||
+                  remaining == null ||
+                  limit < 0 ||
+                  used < 0 ||
+                  remaining < 0 ||
+                  remaining > limit)) ||
           result.addonPostUnits < 0 ||
           (session.userId != null && result.userId != session.userId)) {
         throw const ApiException('Post quota response is unavailable');
@@ -5290,7 +5321,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           'AI_CAPTION_QUOTA_REACHED' =>
             requiredCredits > 1
                 ? _insufficientCaptionCreditsMessage(requiredCredits, tier)
-                : 'ใช้โควตา AI แคปชั่นของเดือนนี้ครบแล้ว สมาชิก Starter หรือ Pro ดูแพ็กเติมได้ในหน้าเลือกแพ็กเกจ หรือรอรอบเดือนถัดไป',
+                : 'ใช้โควตา AI แคปชั่นของเดือนนี้ครบแล้ว อัปเกรดแพ็กเกจได้ในหน้าเลือกแพ็กเกจ หรือรอรอบเดือนถัดไป',
           'AI_CAPTION_COST_CONFIRMATION_REQUIRED' =>
             'กรุณาอัปเดตแอปหรือตรวจสอบช่องทางที่เลือก แล้วลองสร้างแคปชั่นใหม่',
           // The server refunds a timed-out request and a client that left.
@@ -6967,7 +6998,9 @@ class _UploaderScreenState extends State<UploaderScreen>
       // account clearly cannot cover the selection. Skip this once upload keys
       // are saved: a lost response may already have been accepted and charged,
       // and the server must answer that retry from the original request.
-      if (submittedDraft.uploadedMedia == null &&
+      // Business has no monthly post limit, so it is never stopped here.
+      if (!subscription.unlimitedPosts &&
+          submittedDraft.uploadedMedia == null &&
           _activeDraftUploadedMedia == null) {
         final available = subscription.availablePostUnits ??
             (subscription.remainingPostsThisMonth == null
@@ -6979,6 +7012,23 @@ class _UploaderScreenState extends State<UploaderScreen>
           setState(() => _errorMessage = postCreditShortageMessage);
           return null;
         }
+      }
+
+      // One post per channel: check every channel still to be sent before
+      // anything is uploaded or created (see _checkPlatformDailyLimits).
+      if (separatePlan != null) {
+        await _checkPlatformDailyLimits([
+          for (final part in separatePlan.pendingParts(_selectedPlatforms))
+            PlatformDailyLimitCheckPost(
+              platforms: [part.platform.apiValue],
+              scheduledAt: part.scheduledAt,
+              accountSet: _accountSetForRequest,
+              tikTokInboxDraft: part.platform == SocialPlatform.tiktok &&
+                  requestSettings.tiktokPublishMode ==
+                      TikTokPublishMode.inboxDraft,
+            ),
+        ]);
+        ensureSubmissionStillOwned();
       }
 
       var uploadVideoFileForRequest = localVideoFile;

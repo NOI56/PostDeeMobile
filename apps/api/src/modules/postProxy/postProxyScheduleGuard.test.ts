@@ -163,7 +163,11 @@ describe('PostProxy schedule guard', () => {
   });
 
   it('fails platforms whose account set is locked by the plan limit as SOCIAL_ACCOUNT_LOCKED', async () => {
-    const harness = await createHarness({ plan: 'PRO', multiAccountEnabled: true });
+    // Two usable sets (one included, one bought), then one: every plan
+    // includes one set since 2026-11-24.
+    const limit = { value: 2 };
+    const harness = await createHarness({ plan: 'PRO', multiAccountEnabled: true,
+      readAccountSetLimit: async () => limit.value });
     await harness.connect('TIKTOK', 1);
     await harness.connect('INSTAGRAM_REELS', 2);
     harness.postSets.set('INSTAGRAM_REELS', 2);
@@ -176,6 +180,7 @@ describe('PostProxy schedule guard', () => {
 
     // A downgrade reported by RevenueCat checks the owner at once.
     harness.owner.plan = 'STARTER';
+    limit.value = 1;
     await harness.guard.checkOwner(seller);
 
     await expect(harness.fake.getPost(instagramId!)).rejects.toMatchObject({ kind: 'not_found' });
@@ -187,9 +192,9 @@ describe('PostProxy schedule guard', () => {
   });
 
   it('counts bought extra sets and locks their posts once the bought sets drop', async () => {
-    const bought = { value: 2 };
+    const bought = { value: 3 };
     const harness = await createHarness({ plan: 'PRO', multiAccountEnabled: true,
-      readAccountSetLimit: async () => 2 + bought.value });
+      readAccountSetLimit: async () => 1 + bought.value });
     await harness.connect('TIKTOK', 1);
     await harness.connect('INSTAGRAM_REELS', 4);
     harness.postSets.set('INSTAGRAM_REELS', 4);

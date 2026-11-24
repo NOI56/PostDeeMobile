@@ -23,7 +23,9 @@ Core items:
   Redis/BullMQ and a separate worker remain an optional scaling path.
 - Firebase Auth (Google Sign-In, Phone Auth) and Firebase Cloud Messaging (FCM) for Push Notifications.
 - RevenueCat for cross-platform subscription management (Apple App Store / Google Play).
-- Post/caption consumable add-on: target 49 THB once for 100 post units and 50
+- Post/caption consumable add-on (retired from sale 2026-11-24; see Retired
+  Features in `AGENTS.md`; already-bought credits stay usable and never
+  expire). History: target 49 THB once for 100 post units and 50
   caption credits, Starter/Pro only, with non-expiring purchased balances
   and included monthly quota consumed first. This is separate from retired editing-minute top-ups. The
   server gate starts disabled; migration, store/RevenueCat configuration and
@@ -591,15 +593,23 @@ removed so this package plan does not compete with a separate review feature.
 
 THB amounts below are Thailand reference prices; checkout uses localized store
 metadata, so the store shows the real price per country (Apple price points can
-differ slightly). Business/replacement top-ups are enabled for Staging Test
-Store only; their code defaults and Production settings remain unchanged.
+differ slightly). Business is enabled for Staging Test Store only; its code
+default and Production settings remain unchanged. Replacement top-ups and all
+other add-on packs are retired from sale since 2026-11-24.
+
+Package rules change 2026-11-24 (owner decisions): every plan includes 1
+account set (more are bought, up to 10); Business posting is unlimited (AI
+captions stay 220); add-on packs are no longer sold (leftover credits stay
+usable and never expire); every plan may post at most 15 posts per connected
+account per platform in any rolling 24 hours, and at most 5 TikTok inbox
+drafts within those. API details: "Package rules (2026-11-24)" in `API.md`.
 
 | Tier | Monthly | Yearly (owner decision 2026-11-14) | Main Value | Intended Limits |
 | --- | ---: | ---: | --- | --- |
 | Basic | Free | — | Try posting and publish a profile page | Phone verification required for 3 real-time test posts per month; one profile page with up to 2 links |
 | Starter | 199 THB/month | 1,990 THB/year | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, scheduling up to 14 days ahead, calendar, auto watermark, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
 | Pro | 299 THB/month | 2,990 THB/year | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, scheduling up to 30 days ahead, calendar, auto watermark, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
-| Business | 399 THB/month reference | 3,990 THB/year reference | Higher posting and caption capacity | 400 post units/month, scheduling up to 30 days ahead, audio plus selected-frame AI captions (220 credits/month), and one profile page with up to 50 links; real-store sales require their separate release gate |
+| Business | 399 THB/month reference | 3,990 THB/year reference | Unlimited posting and higher caption capacity | Unlimited post units (since 2026-11-24; 400/month before), scheduling up to 30 days ahead, audio plus selected-frame AI captions (220 credits/month), and one profile page with up to 50 links; real-store sales require their separate release gate |
 
 Package rules:
 
@@ -608,7 +618,8 @@ Package rules:
   product). The yearly reference price is 10 × monthly, about 17% off ("two
   months free"); the app computes the saving from the two store prices and
   never from hard-coded amounts. Quotas are unchanged and still reset every
-  UTC calendar month for yearly members; add-on credits never expire. A higher
+  UTC calendar month for yearly members; already-bought add-on credits never
+  expire (add-on packs are not sold since 2026-11-24). A higher
   plan starts immediately (the store charges the prorated difference); a
   monthly ↔ yearly switch within a plan or a lower plan starts when the paid
   period ends, on Android and iPhone alike. The plans page opens on the
@@ -627,9 +638,19 @@ Package rules:
 - Basic must verify a phone number before using the 3-post free test quota.
 - Post units count by platform: posting one video to four platforms uses four
   units.
+- Daily posting limit (owner decision 2026-11-24, every plan including
+  unlimited Business): each connected account may post at most 15 posts per
+  platform (TikTok, YouTube Shorts, Instagram Reels, Facebook Reels) in any
+  rolling 24 hours, and at most 5 TikTok inbox drafts within those. One code
+  table (`apps/api/src/modules/posts/platformDailyPostLimits.ts`) holds the
+  numbers. The platforms' own published limits (researched 2026-11-24): TikTok
+  about 15 posts per creator per day with at most 5 pending inbox shares,
+  Instagram 50 to 100, Facebook 30 per Page, YouTube a per-channel limit with
+  no published number (15 is commonly quoted, unconfirmed).
 - Account sets (owner decision 2026-11-14): accounts are grouped in numbered
   sets ("account 1/2/3", renamable), each with at most one account per
-  platform. Basic and Starter 1 set, Pro 2, Business 3. One post goes to one
+  platform. Since 2026-11-24 every plan includes 1 set and more are bought
+  (it was Basic and Starter 1, Pro 2, Business 3). One post goes to one
   set and never mixes sets; there is no check that a later post reuses a clip.
   After a downgrade the sets over the limit stay connected but locked (the
   member picks which set stays active, otherwise set 1), and a scheduled post
@@ -641,9 +662,10 @@ Package rules:
   mentions it: prove on Staging that one PostPeer profile keeps two accounts of
   the same platform. With PostProxy each set is its own profile group, so two
   accounts of one platform live in two groups.
-- Paid extra account sets (owner decision 2026-11-22, planned with the
-  PostProxy switch, not built): after the sets a plan includes, a member can
-  buy more as a monthly add-on. The first bought set costs 99 THB, the second
+- Paid extra account sets (owner decision 2026-11-22; built 2026-11-24 behind
+  `SOCIAL_EXTRA_SETS_ENABLED`, see `docs/superpowers/plans/2026-11-23-paid-extra-account-sets.md`;
+  since 2026-11-24 the only way to get more than 1 set): after the set every
+  plan includes, a paid-plan member can buy more as a monthly add-on. The first bought set costs 99 THB, the second
   89 THB, and each later set 79 THB (the floor), up to 10 sets in total. Basic
   cannot buy sets. Needs 9 store subscription products in one group (1–9 sets:
   99, 188, 267, 346, 425, 504, 583, 662, 741 THB) created by the owner first;

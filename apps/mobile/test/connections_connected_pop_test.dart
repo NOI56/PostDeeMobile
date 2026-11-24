@@ -310,12 +310,17 @@ void main() {
     await _refreshToFirstFrame(tester);
     expect(_checkScale(tester, 'TIKTOK'), lessThan(1));
 
+    // Sets are chosen in the account sheet.
+    await tester.tap(_key('profile-account-set-selector'));
+    await tester.pumpAndSettle();
     await tester.tap(_key('profile-account-set-2'));
     await tester.pump();
     expect(find.text('@shop_2'), findsOneWidget);
     expect(_checkScale(tester, 'TIKTOK'), 1);
     await tester.pumpAndSettle();
 
+    await tester.tap(_key('profile-account-set-selector'));
+    await tester.pumpAndSettle();
     await tester.tap(_key('profile-account-set-1'));
     await tester.pump();
     expect(find.text('@shop_1'), findsOneWidget);

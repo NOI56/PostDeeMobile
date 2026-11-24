@@ -32,6 +32,7 @@ import {
   isSocialAccountSetNumber,
   isSocialConnectReturnTarget,
   isSocialConnectionPlatform,
+  listSocialAccountSetNumbers,
   maxSocialAccountSets,
   primarySocialAccountSet,
   rankSocialAccountSets,
@@ -44,7 +45,7 @@ import {
   type SocialConnectionStore
 } from './socialConnectionStore.js';
 import { socialConnectionErrorTrace, startSocialConnectionTrace } from './socialConnectionTrace.js';
-import type { SocialAccountSetAllowance } from '../subscriptions/socialAccountSetLimit.js';
+import { socialAccountSetMaxWithoutExtras, type SocialAccountSetAllowance } from '../subscriptions/socialAccountSetLimit.js';
 
 // The member's account sets for these routes; `purchasable` is true when the
 // member can buy (more) extra sets now.
@@ -309,8 +310,8 @@ export const registerSocialConnectionRoutes = (
       return { ...allowance, limit: Math.max(1, allowance.limit) };
     }
     const limit = multiAccountEnabled && readAccountLimit ? Math.max(1, await readAccountLimit(authUser)) : 1;
-    return { included: limit, paid: 0, bought: 0, limit, max: maxSocialAccountSets, extraSetsEnabled: false,
-      purchasable: false };
+    return { included: limit, paid: 0, bought: 0, limit, max: Math.max(socialAccountSetMaxWithoutExtras, limit),
+      extraSetsEnabled: false, purchasable: false };
   };
   const accountLimitFor = async (authUser: AuthUser) => (await allowanceFor(authUser)).limit;
 
@@ -380,12 +381,11 @@ export const registerSocialConnectionRoutes = (
         movedAway: { movedAt: notice.movedAt, ...(notice.displayName ? { displayName: notice.displayName } : {}) }
       } : status;
     });
-    // With the switch on every ranked set is listed: 1..max(3, limit), plus
-    // any set that still holds an account or was chosen as active (without
-    // bought extra sets exactly 1..3 plus sets holding an account). With it
-    // off only set 1 and any other set that still holds an account.
-    const setNumbers = new Set<number>(multiAccountEnabled ? ranked : [defaultSocialAccountSet]);
-    for (const connection of connections) setNumbers.add(readConnectionSetNumber(connection));
+    // With the switch on: the sets the member can use now (1..limit unless
+    // other sets were chosen as active) plus any set that still holds an
+    // account, locked when over the limit; no empty locked sets (2026-11-24).
+    // With it off only set 1 and any other set that still holds an account.
+    const setNumbers = listSocialAccountSetNumbers({ ranked, connections, accountSetLimit, multiAccountEnabled });
     // Automatic group cleanup warnings that still stand, so Connect channels
     // shows them even when the warning push never arrived. Present only while
     // there is one.
@@ -411,7 +411,7 @@ export const registerSocialConnectionRoutes = (
         extraSetsPurchasable: allowance.purchasable
       } : {}),
       connections: legacy,
-      accountSets: [...setNumbers].sort((left, right) => left - right).map((setNumber) => ({
+      accountSets: setNumbers.map((setNumber) => ({
         setNumber,
         name: sets.find((set) => set.setNumber === setNumber)?.name ?? null,
         locked: isSocialAccountSetLocked(ranked, setNumber, accountSetLimit),
@@ -1333,8 +1333,8 @@ export const registerSocialConnectionRoutes = (
       ? request.body as Record<string, unknown> : {};
     const setNumbers = payload.setNumbers;
     const accountSetLimit = await accountLimitFor(authUser);
-    // Only listed sets (1..max(3, limit) and sets holding an account or chosen
-    // before); without bought extra sets that is 1..3 as before.
+    // Only ranked sets: 1..limit and sets holding an account or chosen
+    // before; an empty set above the limit that was never chosen is not.
     const readListedSets = async () => {
       const [sets, connections] = await Promise.all([
         store.listAccountSets(authUser.id), store.listConnections({ userId: authUser.id })

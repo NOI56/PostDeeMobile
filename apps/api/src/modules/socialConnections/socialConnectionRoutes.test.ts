@@ -143,7 +143,7 @@ describe('social connection routes', () => {
       connectedAt: '2026-06-26T09:00:00.000Z',
       directPostEnabled: false
     });
-    expect(response.body).toMatchObject({ accountSetLimit: 1, accountSetMax: 3, multiAccountEnabled: false });
+    expect(response.body).toMatchObject({ accountSetLimit: 1, accountSetMax: 1, multiAccountEnabled: false });
     expect(response.body.accountSets).toEqual([expect.objectContaining({ setNumber: 1, primary: true, locked: false })]);
     expect(JSON.stringify(response.body)).not.toContain('acct-tiktok-private');
   });

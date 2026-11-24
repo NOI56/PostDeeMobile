@@ -783,11 +783,19 @@ void main() {
             style: CaptionWritingStyle(examples: ['สไตล์ร้านสอง']));
     await _showAiPanel(tester, fixture);
     await openCaptionSettings(tester);
-    final option =
-        find.byKey(const ValueKey('uploader-account-set-option-2'));
-    await _show(tester, option);
+    final selector = find.descendant(
+        of: find.byKey(const ValueKey('uploader-ai-account-set-selector')),
+        matching: find.byKey(const ValueKey('uploader-account-set-selector-1')));
+    await _show(tester, selector);
     expect(find.byKey(const ValueKey('uploader-ai-account-set-selector')),
         findsOneWidget);
+    // The selector opens the account sheet; set 2 is picked there.
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    final option =
+        find.byKey(const ValueKey('uploader-account-set-option-2'));
+    await tester.ensureVisible(option);
+    await tester.pumpAndSettle();
     await tester.tap(option);
     await tester.pumpAndSettle();
     final style = find.byKey(const ValueKey('uploader-ai-style-button'));

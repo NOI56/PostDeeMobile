@@ -290,6 +290,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Business has no monthly post limit since 2026-11-24: the server sends
+  // null counts, and the plan line names unlimited posts instead.
+  for (final (code, text) in const [
+    ('th', 'โพสต์ไม่จำกัด'),
+    ('en', 'Unlimited posts'),
+  ]) {
+    testWidgets('Business plan line shows unlimited posts ($code)',
+        (tester) async {
+      await tester.pumpWidget(_homeTestApp(
+        HomeScreen(
+          loadSubscription: () async => const SubscriptionStatusResult(
+            userId: 'seller-business',
+            plan: 'BUSINESS',
+            status: 'ACTIVE',
+            unlimitedPosts: true,
+            usedPostsThisMonth: 37,
+            addonPostUnits: 12,
+            canSchedule: true,
+            canUseAiCaptions: true,
+            canUseAnalytics: false,
+          ),
+          loadRecentPosts: () async => const [],
+        ),
+        locale: Locale(code),
+      ));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('home-plan-subtitle')))
+              .data,
+          text);
+      expect(find.textContaining('37'), findsNothing);
+      expect(find.byKey(const ValueKey('home-addon-balance')), findsNothing);
+      expect(find.text(code == 'th' ? 'อัปเกรด' : 'Upgrade'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('refreshes a paid plan when returning to the app',
       (tester) async {
     var loads = 0;

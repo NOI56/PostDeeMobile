@@ -14,6 +14,7 @@ import 'package:postdee_mobile/features/posts/post_detail_screen.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/line_break_expectations.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart'
@@ -317,9 +318,22 @@ Future<void> _openChannels(WidgetTester tester, _ComposerFixture fixture) async 
   await goToUploaderStep(tester, 2);
 }
 
+/// Opens the composer's account sheet from the selector showing [current]
+/// and picks the account named [label].
 Future<void> _chooseSet(WidgetTester tester, int current, String label) async {
   expect(_key('uploader-account-set-selector-$current'), findsOneWidget);
-  await _tap(tester, find.widgetWithText(ChoiceChip, label));
+  await _tap(tester, _key('uploader-account-set-selector-$current'));
+  await _tap(
+      tester,
+      find.descendant(
+          of: _key('uploader-account-set-option-sheet'),
+          matching: find.text(label)));
+}
+
+/// Opens the Connect channels account sheet and picks set [number].
+Future<void> _pickConnectionsSet(WidgetTester tester, int number) async {
+  await _tap(tester, _key('profile-account-set-selector'));
+  await _tap(tester, _key('profile-account-set-$number'));
 }
 
 Future<void> _postNow(WidgetTester tester, String platform) async {
@@ -372,12 +386,15 @@ void main() {
       await _showConnections(tester, api);
 
       expect(find.text('Shop A'), findsOneWidget);
+      expect(find.text('@shop_a'), findsOneWidget);
+      expect(find.text('Channel A'), findsOneWidget);
+
+      // Every set is listed in the account sheet, a locked one with a lock.
+      await _tap(tester, _key('profile-account-set-selector'));
       expect(find.text('บัญชี 2'), findsOneWidget);
       expect(find.text('บัญชี 3'), findsOneWidget);
       expect(_key('profile-account-set-locked-3'), findsOneWidget);
       expect(_key('profile-account-set-locked-2'), findsNothing);
-      expect(find.text('@shop_a'), findsOneWidget);
-      expect(find.text('Channel A'), findsOneWidget);
 
       await _tap(tester, _key('profile-account-set-2'));
       expect(find.text('@shop_a'), findsNothing);
@@ -407,9 +424,9 @@ void main() {
         _set(3, [_shopC]),
       ]);
       await _showConnections(tester, api);
-      await _tap(tester, _key('profile-account-set-3'));
+      await _pickConnectionsSet(tester, 3);
 
-      expect(find.text('ชุดนี้เกินแพ็กเกจ'), findsOneWidget);
+      expect(findDisplayText('บัญชีนี้เกินแพ็กเกจ'), findsOneWidget);
       expect(find.text('@shop_c'), findsOneWidget);
       // A locked set that still holds accounts can still be told apart.
       expect(_key('profile-account-set-rename'), findsOneWidget);
@@ -420,7 +437,7 @@ void main() {
       expect(_key('profile-platform-disconnect-TIKTOK'), findsOneWidget);
 
       await _tap(tester, _key('profile-account-set-use'));
-      expect(find.text('เลือกชุดที่จะสลับออก'), findsOneWidget);
+      expect(find.text('เลือกบัญชีที่จะสลับออก'), findsOneWidget);
       expect(_key('profile-account-set-swap-option-1'), findsOneWidget);
       expect(_key('profile-account-set-swap-option-2'), findsOneWidget);
       expect(_key('profile-account-set-swap-option-3'), findsNothing);
@@ -429,6 +446,7 @@ void main() {
         [2, 3]
       ]);
       expect(find.text('ตอนนี้ บัญชี 3 โพสต์ได้แล้ว'), findsOneWidget);
+      await _tap(tester, _key('profile-account-set-selector'));
       expect(_key('profile-account-set-locked-3'), findsNothing);
       expect(_key('profile-account-set-locked-1'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -441,7 +459,7 @@ void main() {
         _set(2, [_shopB], locked: true),
       ], limit: 1));
       await _showConnections(tester, api);
-      await _tap(tester, _key('profile-account-set-2'));
+      await _pickConnectionsSet(tester, 2);
       await _tap(tester, _key('profile-account-set-use'));
       expect(api.activeCalls, [
         [2]
@@ -454,25 +472,24 @@ void main() {
       ]));
       await tester.pumpWidget(const SizedBox.shrink());
       await _showConnections(tester, full);
-      await _tap(tester, _key('profile-account-set-3'));
+      await _pickConnectionsSet(tester, 3);
       await _tap(tester, _key('profile-account-set-use'));
       await _tap(tester, _key('profile-account-set-swap-close'));
       expect(full.activeCalls, isEmpty);
       expect(_key('profile-account-set-use'), findsOneWidget);
     });
 
-    testWidgets('an empty set beyond the plan names the plan that opens it',
+    testWidgets('an empty set beyond the plan names no plan, only the plans',
         (tester) async {
+      // Plans no longer include more than one account, so even with the
+      // plan list the notice names no plan.
       final api = _ConnectionsApi(_sets(_twoActiveSets()))
-        ..setsByPlan = const {'BASIC': 1, 'STARTER': 1, 'PRO': 2, 'BUSINESS': 3};
+        ..setsByPlan = const {'BASIC': 1, 'STARTER': 1, 'PRO': 1, 'BUSINESS': 1};
       var plansOpened = 0;
       await _showConnections(tester, api, openPlans: (_) async => plansOpened++);
-      await _tap(tester, _key('profile-account-set-3'));
-      expect(find.text('ใช้ได้ในแพ็กเกจ Business'), findsOneWidget);
-      expect(
-          find.text(
-              'อัปเกรดเพื่อเชื่อมอีกชุด ทั้ง TikTok, YouTube, Instagram และ Facebook'),
-          findsOneWidget);
+      await _pickConnectionsSet(tester, 3);
+      expect(find.textContaining('ใช้ได้ในแพ็กเกจ'), findsNothing);
+      expect(findDisplayText('บัญชีนี้ยังใช้ไม่ได้'), findsOneWidget);
       expect(_key('profile-account-set-use'), findsNothing);
       // Nothing can be connected or posted here, so there is nothing to name.
       expect(_key('profile-account-set-rename'), findsNothing);
@@ -484,12 +501,6 @@ void main() {
       }
       await _tap(tester, _key('profile-account-set-plans'));
       expect(plansOpened, 1);
-
-      // Without the plan list the hint stays generic.
-      await tester.pumpWidget(const SizedBox.shrink());
-      await _showConnections(tester, _ConnectionsApi(_sets(_twoActiveSets())));
-      await _tap(tester, _key('profile-account-set-3'));
-      expect(find.text('อัปเกรดแพ็กเกจเพื่อใช้บัญชีนี้'), findsOneWidget);
     });
 
     testWidgets('a set is renamed, and a renamed set returns to its default',
@@ -501,7 +512,7 @@ void main() {
         _set(3, [], locked: true),
       ]);
       await _showConnections(tester, api);
-      await _tap(tester, _key('profile-account-set-2'));
+      await _pickConnectionsSet(tester, 2);
       await _tap(tester, _key('profile-account-set-rename'));
       expect(find.text('เปลี่ยนชื่อบัญชี'), findsWidgets);
       // A default name has nothing to reset.
@@ -511,7 +522,7 @@ void main() {
       expect(api.renameCalls, [(2, 'ร้าน B')]);
       expect(find.text('ร้าน B'), findsOneWidget);
 
-      await _tap(tester, _key('profile-account-set-1'));
+      await _pickConnectionsSet(tester, 1);
       await _tap(tester, _key('profile-account-set-rename'));
       await _tap(tester, _key('account-set-rename-reset'));
       expect(api.renameCalls.last, (1, null));
@@ -526,7 +537,7 @@ void main() {
       await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
       expect(
           find.text(
-              'ชุดนี้เกินแพ็กเกจ จึงเชื่อมบัญชีเพิ่มไม่ได้ ใช้ชุดนี้แทน หรืออัปเกรดแพ็กเกจก่อน'),
+              'บัญชีนี้เกินแพ็กเกจ จึงเชื่อมช่องทางเพิ่มไม่ได้ เลือกใช้บัญชีนี้แทนบัญชีอื่นก่อน'),
           findsOneWidget);
     });
 
@@ -536,10 +547,12 @@ void main() {
         _set(2, [_shopB], locked: true),
       ], limit: 1));
       await _showConnections(tester, api, locale: const Locale('en'));
+      await _tap(tester, _key('profile-account-set-selector'));
+      expect(find.text('Choose account'), findsOneWidget);
       expect(find.text('Account 2'), findsOneWidget);
       await _tap(tester, _key('profile-account-set-2'));
-      expect(find.text('This set is over your plan'), findsOneWidget);
-      expect(find.text('Use this set instead'), findsOneWidget);
+      expect(findDisplayText('This account is over your plan'), findsOneWidget);
+      expect(find.text('Use this account instead'), findsOneWidget);
       expect(find.text('See plans'), findsOneWidget);
     });
   });
@@ -612,33 +625,50 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the picker shows every usable set as a chip, not a menu',
+    testWidgets('the picker is a selector card that opens the account sheet',
         (tester) async {
       final sets = _twoActiveSets();
       final fixture = _ComposerFixture(_sets(sets), _readiness(sets));
       await _openChannels(tester, fixture);
 
       expect(find.byType(DropdownButtonFormField<int>), findsNothing);
-      ChoiceChip chip(String label) =>
-          tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label));
-      expect(chip('Shop A').selected, isTrue);
-      expect(chip('Account 2').selected, isFalse);
-      // A locked set is not offered.
-      expect(find.widgetWithText(ChoiceChip, 'Account 3'), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
+      // The card names the chosen set and how many channels it has.
+      final card = _key('uploader-account-set-selector-1');
+      expect(find.descendant(of: card, matching: find.text('Shop A')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: card, matching: findDisplayText('Connected 2 of 4 channels')),
+          findsOneWidget);
 
-      // Tapping the chosen set again changes nothing.
-      await _tap(tester, find.widgetWithText(ChoiceChip, 'Shop A'));
-      expect(chip('Shop A').selected, isTrue);
+      await _tap(tester, card);
+      final sheet = _key('uploader-account-set-option-sheet');
+      expect(find.descendant(of: sheet, matching: find.text('Choose account')),
+          findsOneWidget);
+      expect(_key('uploader-account-set-option-1'), findsOneWidget);
+      expect(_key('uploader-account-set-option-2'), findsOneWidget);
+      // A locked set is not offered, and nothing can be bought here.
+      expect(_key('uploader-account-set-option-3'), findsNothing);
+      expect(tester.getSemantics(_key('uploader-account-set-option-1')),
+          isSemantics(isSelected: true));
+
+      // Choosing the chosen set again changes nothing.
+      await _tap(tester, _key('uploader-account-set-option-1'));
+      expect(sheet, findsNothing);
       expect(_key('uploader-account-set-selector-1'), findsOneWidget);
 
       await _chooseSet(tester, 1, 'Account 2');
-      expect(chip('Account 2').selected, isTrue);
-      expect(chip('Shop A').selected, isFalse);
       expect(_key('uploader-account-set-selector-2'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('uploader-account-set-selector-2'),
+              matching: find.text('Account 2')),
+          findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a set with no channels is named once, in the status card',
+    testWidgets('a set with no channels cannot be picked for a post',
         (tester) async {
       final sets = [
         _set(1, [_shopA, _youtubeA], name: 'Shop A', primary: true),
@@ -647,11 +677,42 @@ void main() {
       ];
       final fixture = _ComposerFixture(_sets(sets), _readiness(sets));
       await _openChannels(tester, fixture);
-      await _chooseSet(tester, 1, 'Account 2');
+      await _tap(tester, _key('uploader-account-set-selector-1'));
+      expect(
+          findDisplayText(
+              'Only accounts with a connected channel can be chosen.'),
+          findsOneWidget);
+      final row = _key('uploader-account-set-option-2');
+      expect(
+          tester
+              .widget<InkWell>(
+                  find.descendant(of: row, matching: find.byType(InkWell)))
+              .onTap,
+          isNull);
+      await tester.tap(row, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      // The sheet stays open and the post keeps its set.
+      expect(_key('uploader-account-set-option-sheet'), findsOneWidget);
+      await _tap(tester, _key('uploader-account-set-option-sheet-close'));
+      expect(_key('uploader-account-set-selector-1'), findsOneWidget);
+      expect(fixture.accountTikTokReads, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an account with no channels is named once, in the status card',
+        (tester) async {
+      // The primary account has no channel yet, so the post starts there.
+      final sets = [
+        _set(1, [], primary: true),
+        _set(2, [_shopB, _instagramB], name: 'Shop B'),
+        _set(3, [], locked: true),
+      ];
+      final fixture = _ComposerFixture(_sets(sets), _readiness(sets));
+      await _openChannels(tester, fixture);
 
       expect(find.text('No channels connected'), findsOneWidget);
       expect(
-          find.text('Account 2 has no channels connected yet. Tap to connect.'),
+          find.text('Account 1 has no channels connected yet. Tap to connect.'),
           findsOneWidget);
       // Not again per channel, nor in the general "supports" paragraph.
       expect(find.textContaining('is not connected to'), findsNothing);
@@ -659,11 +720,11 @@ void main() {
       expect(find.text('Connect your social accounts before posting.'),
           findsNothing);
 
-      // Back on a set with channels, the card reads as before.
-      await _chooseSet(tester, 2, 'Shop A');
-      expect(find.text('Account 2 has no channels connected yet. Tap to connect.'),
+      // On an account with channels, the card reads as before.
+      await _chooseSet(tester, 1, 'Shop B');
+      expect(find.text('Account 1 has no channels connected yet. Tap to connect.'),
           findsNothing);
-      expect(find.text('Shop A is not connected to Instagram Reels'),
+      expect(find.text('Shop B is not connected to YouTube Shorts'),
           findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -764,18 +825,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('lists account sets per plan only when the server sends them',
+    // Every plan includes one account since 2026-11-24 and more are bought
+    // separately, so the plan cards no longer list account sets.
+    testWidgets('plan cards never list account sets per plan',
         (tester) async {
       await show(
-          tester, const {'BASIC': 1, 'STARTER': 1, 'PRO': 2, 'BUSINESS': 3});
-      expect(
-          find.text(
-              'เชื่อมได้ 1 ชุดบัญชี (TikTok, YouTube, Instagram, Facebook)'),
-          findsNWidgets(2));
-      expect(
-          find.text(
-              'เชื่อมได้ 2 ชุดบัญชี (แต่ละชุดมี TikTok, YouTube, Instagram, Facebook)'),
-          findsOneWidget);
+          tester, const {'BASIC': 1, 'STARTER': 1, 'PRO': 1, 'BUSINESS': 1});
+      expect(find.textContaining('ชุดบัญชี'), findsNothing);
+      expect(find.textContaining('เชื่อมได้'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await show(tester, null);

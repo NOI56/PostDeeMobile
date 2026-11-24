@@ -1378,8 +1378,11 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
     final limit = subscription.monthlyPostLimit;
     final monthlyKnown = remaining != null && limit != null;
     final phoneGate = monthlyKnown && subscription.requiresPhoneVerification;
-    final hasAddon =
-        subscription.addonPostUnits > 0 || subscription.addonAiCaptions > 0;
+    // Business has no monthly post limit; its posts never use purchased
+    // credits, so the purchased balance is shown for the other plans only.
+    final unlimitedPosts = subscription.unlimitedPosts;
+    final hasAddon = !unlimitedPosts &&
+        (subscription.addonPostUnits > 0 || subscription.addonAiCaptions > 0);
     final reset = subscription.monthlyQuotaResetsAt;
     // Only a paid plan can spend purchased credits, so only it adds them in.
     final headlineUnits = isPaid && subscription.availablePostUnits != null
@@ -1506,6 +1509,17 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                         'Verify your phone to get $limit free post units per month'),
                     key: const ValueKey('profile-plan-credits-headline'),
                     style: secondaryStyle,
+                  ),
+                ] else if (unlimitedPosts) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _profileText(context, 'โพสต์ไม่จำกัด', 'Unlimited posts'),
+                    key: const ValueKey('profile-plan-credits-headline'),
+                    style: TextStyle(
+                      fontSize: AppTheme.fontBody,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
+                    ),
                   ),
                 ] else if (headlineUnits != null) ...[
                   const SizedBox(height: 8),

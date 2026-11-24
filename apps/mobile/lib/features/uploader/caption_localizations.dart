@@ -350,8 +350,8 @@ const _englishMessages = <String, String>{
       'This clip set changed. Your text is kept. Reopen the clip set.',
   'ระบบ AI ยังส่งแคปชั่นไม่ครบช่องทางที่เลือก กรุณาลองใหม่ภายหลัง':
       'AI did not return captions for all selected channels. Please try again later.',
-  'ใช้โควตา AI แคปชั่นของเดือนนี้ครบแล้ว สมาชิก Starter หรือ Pro ดูแพ็กเติมได้ในหน้าเลือกแพ็กเกจ หรือรอรอบเดือนถัดไป':
-      'Your AI caption quota for this month has been used. Starter or Pro members can view add-ons on the Plans page or wait for the next monthly period.',
+  'ใช้โควตา AI แคปชั่นของเดือนนี้ครบแล้ว อัปเกรดแพ็กเกจได้ในหน้าเลือกแพ็กเกจ หรือรอรอบเดือนถัดไป':
+      'Your AI caption quota for this month has been used. Upgrade your plan on the Plans page or wait for the next monthly period.',
   'กรุณาอัปเดตแอปหรือตรวจสอบช่องทางที่เลือก แล้วลองสร้างแคปชั่นใหม่':
       'Update the app or check your selected channels, then try generating captions again.',
   'อัปโหลดคลิปให้ AI ไม่สำเร็จ กรุณาเลือกไฟล์ MP4 ที่มีขนาดไม่เกินกำหนด':

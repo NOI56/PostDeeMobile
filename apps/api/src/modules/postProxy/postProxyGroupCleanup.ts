@@ -6,6 +6,7 @@ import type { CancelPendingPlatformPosts } from '../posts/pendingPlatformPostCan
 import type { PostStore } from '../posts/postStore.js';
 import {
   isSocialAccountSetLocked,
+  maxSocialAccountSets,
   rankSocialAccountSets,
   readConnectionProvider,
   readConnectionSetNumber,
@@ -584,7 +585,10 @@ export const createPostProxyGroupCleanupSweeper = ({
     const paidAccessEndMs = plan !== 'BASIC' ? undefined
       : Number.isFinite(extraSetsEndMs) ? Math.max(planAccessEndMs ?? extraSetsEndMs, extraSetsEndMs) : planAccessEndMs;
     const keptSets = readKeptSets(plan, paidAccessEndMs, keptBought);
-    const ranked = rankSocialAccountSets(sets, connections, keptSets ?? 0);
+    // Ranked through set 3 at least, as before 2026-11-24 (when every plan
+    // came to include one set): an empty group of a set that is now over the
+    // limit keeps its rank, so its rule 4 ending is still found.
+    const ranked = rankSocialAccountSets(sets, connections, Math.max(maxSocialAccountSets, keptSets ?? 0));
     const extraSetEndings = keptSets !== undefined ? readExtraSetEndings(extraSets, includedSets, keptSets, currentMs) : [];
     // Rule 3 leaves a member who still pays for sets alone.
     const lastActivityMs = plan === 'BASIC' && keptBought === 0 ? await readLastActivityMs(userId) : undefined;

@@ -339,4 +339,32 @@ describe('createPostStore', () => {
     expect(readyPost).toMatchObject({ id: post.id });
     expect(readyPost?.scheduledAt).toBeUndefined();
   });
+
+  it('never refuses or takes an add-on unit for an unlimited (Business) post, and still counts it', async () => {
+    const store = createPostStore({ monthlyAddonStore: { readCredits: async () => ({ postUnits: 100, aiCaptions: 50 }) } });
+    const now = '2026-06-15T10:00:00.000Z';
+    for (let index = 0; index < 3; index += 1) {
+      const result = await store.createWithinMonthlyLimit({ userId: 'business', caption: 'Unlimited',
+        videoS3Key: `uploads/business/${index}.mp4`, platforms: ['TIKTOK', 'YOUTUBE_SHORTS'],
+        monthlyPostUnitLimit: null, includeMonthlyAddons: true, now });
+      expect(result).toMatchObject({ ok: true, created: true });
+      if (result.ok) expect(result.post.addonPostUnits).toBeUndefined();
+    }
+    expect(await store.countMonthlyPostUnits({ userId: 'business', now })).toBe(6);
+    expect(await store.countAddonPostUnits({ userId: 'business' })).toBe(0);
+  });
+
+  it('lists the posts of one owner near a time range, plus every waiting post without a schedule, for the daily limit', async () => {
+    const store = createPostStore();
+    const create = (userId: string, createdAt: string, scheduledAt?: string) => store.createWithinMonthlyLimit({
+      userId, caption: 'x', videoS3Key: `uploads/${userId}/${createdAt}.mp4`, platforms: ['TIKTOK'],
+      monthlyPostUnitLimit: 100, now: createdAt, ...(scheduledAt ? { scheduledAt } : {}) });
+    await create('owner', '2026-06-01T00:00:00.000Z', '2026-06-15T12:00:00.000Z');
+    await create('owner', '2026-06-01T00:00:00.000Z', '2026-06-25T12:00:00.000Z');
+    await create('owner', '2026-06-02T00:00:00.000Z');
+    await create('other', '2026-06-15T00:00:00.000Z');
+    const listed = await store.listForPlatformDailyLimit!({ userId: 'owner',
+      from: '2026-06-14T00:00:00.000Z', to: '2026-06-16T00:00:00.000Z' });
+    expect(listed.map((post) => post.scheduledAt ?? 'post now')).toEqual(['2026-06-15T12:00:00.000Z', 'post now']);
+  });
 });

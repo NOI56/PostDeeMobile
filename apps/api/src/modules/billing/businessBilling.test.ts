@@ -84,8 +84,10 @@ describe('Business subscription billing', () => {
       ? { platform, productId: business.productId, purchaseToken: 'business-token' }
       : { platform, productId: business.productId, transactionId: 'business-tx' });
     const status = await request(app).get('/billing/subscription').set('x-postdee-user-id', user.id).expect(200);
-    expect(status.body.subscription).toMatchObject({ plan: 'BUSINESS', monthlyPostLimit: 400,
-      baseMonthlyPostLimit: 400, monthlyAiCaptionLimit: 220, maxProfileLinks: 50,
+    // Unlimited posts (2026-11-24): the four counts are null, use is still counted.
+    expect(status.body.subscription).toMatchObject({ plan: 'BUSINESS', unlimitedPosts: true, monthlyPostLimit: null,
+      baseMonthlyPostLimit: null, remainingPostsThisMonth: null, availablePostUnits: null, usedPostsThisMonth: 0,
+      monthlyAiCaptionLimit: 220, maxProfileLinks: 50,
       canSchedule: true, canUseAiCaptions: true, canUseAnalytics: false, businessPlanAvailable: false });
   });
 

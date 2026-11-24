@@ -82,6 +82,9 @@ Dashboard. Assistants never print secret values.
 
 1. Resume `postdee-postgres`. Take a logical backup before any migration and
    record where it is kept (the policy allows at most 30 days).
+   **Done 2026-11-24:** resumed with the owner's OK. A Render export was made
+   at 09:22 Thai time, and Render keeps it for at least 7 days. Details are in
+   `docs/PRODUCTION.md`.
 2. Compare the Production Dashboard keys (names only) with
    `docs/RENDER_ENVIRONMENT_KEYS.md`, "Production Dashboard Secrets To Confirm
    In Render". Then add or fix:

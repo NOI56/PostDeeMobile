@@ -240,11 +240,13 @@ List<String> buildCoverImageArguments({
 
   return [
     '-y',
-    '-i',
-    inputPath,
     if (sourceKind == CoverSourceKind.videoFrame) ...[
-      // Output-side seek is slower than input-side seek, but selects the frame
-      // accurately instead of landing only on the nearest keyframe.
+      // Seek on the input. As an output option, -ss decoded and dropped every
+      // frame before the chosen time, so a frame near the end of a long
+      // 1080p60 phone clip took tens of seconds. As an input option FFmpeg
+      // jumps to the nearest earlier keyframe, and its default accurate seek
+      // (we decode, so it stays on) drops only the frames up to the chosen
+      // time: the picture is the same frame, found in well under a second.
       '-ss',
       ((durationMs == null
                   ? design.coverFrameTimeMs.clamp(0, 86400000)
@@ -255,6 +257,8 @@ List<String> buildCoverImageArguments({
               1000)
           .toStringAsFixed(3),
     ],
+    '-i',
+    inputPath,
     '-frames:v',
     '1',
     '-vf',

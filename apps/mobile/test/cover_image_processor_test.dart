@@ -40,9 +40,11 @@ void main() {
     expect(result.coverFrameTimeMs, 1250);
     expect(executedArguments, isNotNull);
     expect(executedArguments,
-        containsAllInOrder(['-i', video.path, '-ss', '1.250']));
+        containsAllInOrder(['-ss', '1.250', '-i', video.path]));
     final filter = executedArguments![executedArguments!.indexOf('-vf') + 1];
-    expect(filter, 'scale=1080:1920:force_original_aspect_ratio=increase,'
+    expect(
+        filter,
+        'scale=1080:1920:force_original_aspect_ratio=increase,'
         'crop=1080:1920');
     expect(
       resultDirectory
@@ -122,15 +124,35 @@ void main() {
     );
     final filter = arguments[arguments.indexOf('-vf') + 1];
 
-    expect(arguments, containsAllInOrder(['-i', 'clip.mp4', '-ss', '2.500']));
+    expect(arguments, containsAllInOrder(['-ss', '2.500', '-i', 'clip.mp4']));
     expect(filter, contains('crop=1080:1920'));
     expect(filter, isNot(contains('drawtext=')));
     expect(arguments, containsAllInOrder(['-q:v', '3']));
     expect(arguments.last, 'cover.jpg');
   });
 
-  test('a full-frame still keeps the whole frame instead of the 9:16 crop',
+  test('seeks on the input so a late frame does not decode the whole prefix',
       () {
+    // As an output option, -ss decodes and drops every frame before the
+    // chosen time: on a phone, a frame near the end of a long 1080p60 clip
+    // took tens of seconds. As an input option FFmpeg jumps to the nearest
+    // earlier keyframe and its default accurate seek drops only the frames
+    // up to the chosen time, so the picture is the same.
+    final arguments = buildCoverImageArguments(
+      inputPath: 'clip.mp4',
+      outputPath: 'cover.jpg',
+      design: const CoverDesign(coverFrameTimeMs: 137900),
+      durationMs: 138082,
+    );
+
+    expect(arguments.where((argument) => argument == '-ss'), hasLength(1));
+    expect(arguments.where((argument) => argument == '-i'), hasLength(1));
+    expect(arguments.indexOf('-ss'), lessThan(arguments.indexOf('-i')));
+    expect(arguments[arguments.indexOf('-ss') + 1], '137.900');
+    expect(arguments, isNot(contains('-noaccurate_seek')));
+  });
+
+  test('a full-frame still keeps the whole frame instead of the 9:16 crop', () {
     final arguments = buildCoverImageArguments(
       inputPath: 'clip.mp4',
       outputPath: 'poster.jpg',
@@ -171,8 +193,7 @@ void main() {
     final missingImage = File(
       '${root.path}${Platform.pathSeparator}missing-cover.png',
     );
-    final processor = FfmpegCoverImageProcessor(
-    );
+    final processor = FfmpegCoverImageProcessor();
 
     await expectLater(
       processor(

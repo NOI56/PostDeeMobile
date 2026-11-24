@@ -18,7 +18,7 @@
   - Debug และ Profile ไม่ shrink จึงไม่เคยเจอ ไฟล์ AAB ที่จะส่งขึ้น Play ก็จะปิดตัวแบบเดียวกัน
 - **แก้:** `android/app/src/main/res/raw/keep.xml` ใส่ `tools:keep="@bool/com_crashlytics_RequireBuildId"` และเพิ่มเทสต์ใน `test/release_config_hardening_test.dart`
   - ต้องเขียนชื่อแบบ R ที่ใช้ขีดล่าง เพราะชื่อที่มีจุดไม่ match ลองแล้วใน versionCode 2002
-- **ผล:** versionCode 2003 (sha256 `0c5702f7…9c0b`, สำเนาและ symbol อยู่ที่ `E:\PostDeeBuildpk-prod-2003`)
+- **ผล:** versionCode 2003 (sha256 `0c5702f7…9c0b`, สำเนาและ symbol อยู่ที่ `E:\PostDeeBuild\apk-prod-2003`)
   - `resources.txt` ขึ้น "reachable from keep xml file"
   - ติดตั้งเป็น update บน POCO และ hash บนเครื่องตรงกัน
   - เปิดแล้วถึงหน้าล็อกอิน ไม่มีแถบ STAGING และไม่มี crash

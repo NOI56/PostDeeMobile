@@ -1251,6 +1251,10 @@ class _UploaderScreenState extends State<UploaderScreen>
   int _draftLoadGeneration = 0;
   PostDeeStatusSheetData? _pendingStatusSheet;
   bool _pickVideoAfterStatus = false;
+  // True from the picker opening until the picked clip has been copied into
+  // the app and read. A long clip can take seconds with nothing on screen, so
+  // members tap again; a second picker request then fails as "already active".
+  bool _isPickingVideo = false;
   String? _pendingInlineError;
   String? _submissionInlineError;
   int _currentStep = 0;
@@ -5529,6 +5533,16 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   Future<void> _pickVideoFile() async {
     if (widget.clipGroupEditor || _clipCaptionComposer != null) return;
+    if (_isPickingVideo) return;
+    _isPickingVideo = true;
+    try {
+      await _pickVideoFileOnce();
+    } finally {
+      _isPickingVideo = false;
+    }
+  }
+
+  Future<void> _pickVideoFileOnce() async {
     if (!await _confirmDiscardRunningCaption() || !mounted) return;
     final picker = widget.pickVideo ?? GalleryVideoPicker().pickVideo;
 

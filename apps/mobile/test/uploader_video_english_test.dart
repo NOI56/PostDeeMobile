@@ -577,6 +577,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'tapping the picker again while a clip is still being prepared does '
+      'nothing', (tester) async {
+    // A clip is copied into the app before the picker returns. Seconds pass
+    // with nothing on screen, so people tap again; the second request used to
+    // fail with "already active" and showed "could not select the video" even
+    // though the first clip arrived a moment later.
+    final pending = Completer<PickedVideoFile?>();
+    final fixture = VideoEnglishFixture(locale: const Locale('th'))
+      ..pickerGate = pending.future;
+    final video = fixture.makeVideo('คลิปยาว.mp4');
+    addTearDown(fixture.dispose);
+    await fixture.mount(tester);
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+
+    expect(fixture.picks, 1);
+    expect(find.text('เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง'), findsNothing);
+
+    pending.complete(video);
+    await tester.pumpAndSettle();
+    expect(find.text('คลิปยาว.mp4'), findsOneWidget);
+    expect(find.text('เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง'), findsNothing);
+
+    // Once the first pick is done, the picker opens again as usual.
+    fixture.pickerGate = null;
+    fixture.picked = fixture.makeVideo('คลิปใหม่.mp4');
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+    expect(fixture.picks, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('picker result arriving after closing the route stays ignored',
       (tester) async {
     final pending = Completer<PickedVideoFile?>();

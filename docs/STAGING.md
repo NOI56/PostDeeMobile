@@ -1,5 +1,17 @@
 # PostDee Staging
 
+## ทดลอง App Check โหมดบล็อกจริง (`enforce`) แล้วกลับเป็นโหมดเฝ้าดู — 25 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของอนุมัติขั้นถัดไปของแผน App Check (ข้อ 3 "Staging enforce" ใน `docs/superpowers/plans/2026-11-23-app-check.md`) หลังเปิดโหมดเฝ้าดูบน Staging
+- **Environment variable (เจ้าของอนุมัติ):** `APP_CHECK_MODE=enforce` ชั่วคราว แล้วกลับเป็น `monitor`; `APP_CHECK_ALLOWED_APP_IDS` ไม่เปลี่ยน ไม่มีการเปลี่ยนโค้ด ไม่มี migration
+- **Source:** main **`28eb57e64d0e849cd9408f9cbc4829dac3b28b50`** (ต่างจาก `9ee16498` เฉพาะ `docs/STAGING.md`)
+- **Deploy enforce:** [`dep-dc3gbheq1p3s738pksug`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc3gbheq1p3s738pksug) Live 23:00:27 น. / 16:00:27 UTC แทน `dep-dc3g3f7lot8c73a2ahl0`; "No pending migrations to apply."; log เริ่มทำงานปกติ ไม่พบ log error
+- **Deploy กลับเป็น monitor:** [`dep-dc3gdclg1s2s73ddb0gg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc3gdclg1s2s73ddb0gg) Live 23:04:24 น. / 16:04:24 UTC; หลังเปิดแอปใหม่ log ขึ้น `App Check trace {"mode":"monitor","outcome":"valid",...}`; `GET /ready` 200, `GET /posts` ที่ไม่มี token ได้ 401
+- **ผลช่วง enforce (Pixel_8, APK 12217 SHA-256 `ff5e6724…`, ไม่ได้ติดตั้งใหม่):** เปิดแอปใหม่แล้วหน้าหลัก ปฏิทิน ลิงก์ร้าน บัญชี เชื่อมต่อช่องทาง และหน้าสร้างโพสต์โหลดข้อมูลครบ ไม่มีข้อความผิดพลาด; log ของ API ขึ้น `{"mode":"enforce","outcome":"valid","appId":"1:948899042298:android:945921b397cb7f261a4a43",...}` 20 บรรทัด (เพดานตัวอย่างต่อชั่วโมง) และไม่มี `missing`, `invalid` หรือ `unavailable`; hash ที่ติดตั้งยังตรงหลังตรวจ ข้อมูลและล็อกอินเหมือนเดิม
+- **เส้นทางที่ต้องไม่ถาม App Check (ช่วง enforce):** `GET /health` 200; `GET /ready` 200; หน้าแอดมิน `GET /admin` 200; หน้าร้านสาธารณะ `https://postdee.link/cartoon-test-0311` 200; `https://postdee.link/privacy` 200; `POST /billing/revenuecat/webhooks` ที่ไม่มีรหัสได้ 401 `REVENUECAT_WEBHOOK_UNAUTHORIZED` (ไม่ใช่ `APP_NOT_VERIFIED`); `DELETE /account` และ `GET /posts` ที่ไม่มี token ได้ 401 จากการตรวจล็อกอิน ซึ่งทำงานก่อน App Check
+- **ยังไม่ได้พิสูจน์บนเครื่องจริง:** คำขอที่ล็อกอินแล้วแต่ไม่มีบัตร App Check ได้ 403 `APP_NOT_VERIFIED` และแอปแสดงข้อความใหม่แทนการออกจากระบบ ตรวจด้วยเทสต์ของ PR #318 เท่านั้น เพราะช่วงทดลองไม่มีเครื่องที่ไม่มีบัตร: มือถือ POCO (Staging 10214 ซึ่งยังไม่มีโค้ด App Check) ไม่ได้ต่ออยู่ และ Pixel_8 ล้างบัตรเฉพาะส่วนไม่ได้โดยไม่เสียข้อมูล; Render `list_logs` ไม่คืน request log จึงดูรหัสตอบกลับจาก log ไม่ได้
+- **ผลต่อคนอื่น:** แจ้งอีกสองเซสชันก่อนและหลังทดลอง ทั้งสองไม่ได้ใช้ Pixel_8 หรือ Staging ในช่วงนั้น; Production ไม่ถูกแตะ
+
 ## Deploy main `9ee16498` และเปิด App Check โหมดเฝ้าดู (PR #318) — 25 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของให้เริ่มทำ Play Integrity จากหน้า "ได้รับการปกป้องด้วย Google Play" และอนุมัติ "ตั้งค่าได้" ทั้งการตั้งค่า Firebase และการเปิดโหมดเฝ้าดูบน Staging

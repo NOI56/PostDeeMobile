@@ -4,6 +4,38 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## ตั้งระบบรับเงินบน Google Play (ยังไม่เปิดขาย) — 26 พฤศจิกายน 2026
+
+- **ที่มา:** รายงานความพร้อมวันที่ 26 พ.ย. พบว่าระบบรับเงินยังใช้ไม่ได้ เจ้าของสั่งให้เริ่มตั้งระหว่างรอการทดสอบแบบปิดครบ 14 วัน ("เริ่มเลย")
+- **บัญชีผู้ขาย (เจ้าของเลือกและอนุมัติ):** ใน Play Console ยังไม่มีบัญชีผู้ขาย จึงสร้างหน้าการสมัครใช้บริการไม่ได้
+  - ผูกโปรไฟล์การชำระเงินบุคคลธรรมดา `…7497` ซึ่งใช้ชื่อและที่อยู่เดียวกับที่ประกาศสถานะผู้ค้า
+  - ข้อมูลผู้ขายสาธารณะ: ชื่อธุรกิจ PostDee, เว็บไซต์ `https://postdee.link`, ประเภท "ซอฟต์แวร์คอมพิวเตอร์", อีเมล `postdee.support@gmail.com`, ชื่อบนใบแจ้งยอดบัตร `POSTDEE`
+  - ยังไม่มีบัญชีธนาคารรับเงิน เจ้าของต้องเพิ่มเอง
+- **ค่าธรรมเนียม 15%:** สร้างกลุ่มบัญชี "Engkarat" (มีบัญชีนักพัฒนานี้บัญชีเดียว) แล้ว แต่ปุ่มยอมรับข้อกำหนดยังไม่ขึ้นบนหน้าบัญชีนักพัฒนาแอปที่เชื่อมโยงไว้ ต้องกลับไปดูอีกครั้ง
+- **สินค้า 6 ตัว (เจ้าของเลือก "6 ตัว รวม Business" และ "ไทย + อาเซียน"):**
+
+  | Product ID | Base plan | ราคาไทย |
+  | --- | --- | ---: |
+  | `postdee_starter_monthly` | `monthly` | 199 บาท |
+  | `postdee_pro_monthly` | `monthly` | 299 บาท |
+  | `postdee_business_monthly` | `monthly` | 399 บาท |
+  | `postdee_starter_yearly` | `yearly` | 1,990 บาท |
+  | `postdee_pro_yearly` | `yearly` | 2,990 บาท |
+  | `postdee_business_yearly` | `yearly` | 3,990 บาท |
+
+  - ทุกตัวต่ออายุอัตโนมัติ ระยะผ่อนผัน 7 วัน ระงับบัญชีอัตโนมัติ ไม่มีช่วงทดลองฟรี
+  - ขายได้ใน 8 ประเทศ คือไทย เวียดนาม ฟิลิปปินส์ อินโดนีเซีย มาเลเซีย สิงคโปร์ กัมพูชา และเมียนมา ลาว บรูไน และติมอร์-เลสเตไม่อยู่ในรายการที่ Google ให้ขาย
+  - ราคาประเทศอื่น Google แปลงจากบาท เช่น Starter รายเดือน VND 151,000, PHP 415, SGD 7.99 ส่วนราคาไทยที่ Google ปัดขึ้น (200, 300, 400, 2,000, 3,000, 4,000) แก้กลับเป็นราคาที่ตั้งไว้แล้ว
+  - **ทุก base plan ยังไม่เปิดใช้** หน้ารายการขึ้น "0" แพ็กเกจที่ใช้งานอยู่ ผู้ทดสอบจึงยังซื้อไม่ได้
+- **RevenueCat:** เพิ่มสินค้า Play `postdee_business_monthly:monthly`, `postdee_starter_yearly:yearly`, `postdee_pro_yearly:yearly`, `postdee_business_yearly:yearly` แล้วผูกกับ entitlement `business`, `starter`, `pro`, `business` (`postdee_starter_monthly:monthly` และ `postdee_pro_monthly:monthly` มีอยู่แล้ว) ไม่ได้แก้ offering เพราะแอปโหลดสินค้าด้วย product id
+- **ยังขาด ก่อนเปิดใช้ base plan:**
+  1. เจ้าของสร้าง service account ใน Google Cloud โปรเจกต์ PostDee แล้วเชิญใน Play Console และอัปโหลดไฟล์กุญแจ JSON เข้า RevenueCat แอป `appeb4bfab255` เอง (ขั้นตอนใน `output/play-store/owner-steps.md` ซึ่งไม่ได้อยู่ใน git) ตอนนี้ RevenueCat ยังไม่มี credentials ของ Google Play
+  2. webhook ของ RevenueCat ไป `https://postdee-api.onrender.com/billing/revenuecat/webhooks` สภาพแวดล้อม Production ใช้ `Bearer <REVENUECAT_WEBHOOK_AUTH_TOKEN>` (ตอนนี้มีแค่ webhook ของ Staging)
+  3. Real-time developer notifications (Pub/Sub) หลัง credentials ใช้ได้
+  4. ทดสอบการซื้อจริงบนมือถือ: Production ตั้ง `REVENUECAT_SUBSCRIPTION_ENVIRONMENT=PRODUCTION` จึงไม่นับการซื้อแบบ sandbox ของ license tester ต้องเลือกระหว่างซื้อจริงแล้วขอคืนเงิน หรือเปลี่ยนเป็น `SANDBOX` ชั่วคราว (เปลี่ยน env บน Production ต้องให้เจ้าของอนุมัติ)
+  5. Business ขายได้เมื่อ `BILLING_BUSINESS_ENABLED=true` บน Production เท่านั้น ตอนนี้ปิดตามที่เจ้าของตัดสินใจ 24 พ.ย.
+- **ไม่ได้แตะ:** เซิร์ฟเวอร์และ environment ของ Production, แอป, การซื้อบัญชีเพิ่ม (`postdee_extra_sets_*` ยังไม่สร้างใน Play)
+
 ## ส่งรุ่น 2006 (เลือกคลิปเร็วขึ้น) ให้ผู้ทดสอบ — 25 พฤศจิกายน 2026
 
 - **ที่มา:** เพื่อนของเจ้าของเลือกหรือเปลี่ยนคลิปแล้วรอราว 20 วินาที และเจอข้อความ "เลือกวิดีโอไม่ได้" เจ้าของเลือกแบบ "แสดงคลิปทันที แล้วคัดลอกเบื้องหลัง" และอนุมัติให้ส่งขึ้นผู้ทดสอบ ("เอาขึ้นอัปเดตให้คนทดสอบเลย")

@@ -10,6 +10,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/uploader/android_clip_picker.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
@@ -82,6 +83,9 @@ class VideoEnglishFixture {
   Future<PickedVideoFile?>? pickerGate;
   Object? pickerError;
   int picks = 0;
+
+  /// The Android picker: answers at once and copies the clip afterwards.
+  Future<PendingPickedClip?> Function()? pickClip;
   int quotaReads = 0;
   int captionQuotaReads = 0;
   int connectionReads = 0;
@@ -144,6 +148,12 @@ class VideoEnglishFixture {
         if (pickerError != null) throw pickerError!;
         return pickerGate == null ? picked : await pickerGate!;
       },
+      pickClip: pickClip == null
+          ? null
+          : () async {
+              picks++;
+              return pickClip!();
+            },
       readVideoMetadata: (path) async {
         metadataReads.add(path);
         if (metadataError != null) throw metadataError!;
@@ -229,6 +239,37 @@ class VideoEnglishFixture {
     expect(apiWrites, 0);
     language.dispose();
   }
+}
+
+/// Scrolls the composer back to the clip card at the top.
+Future<void> scrollToVideoEnglishClipCard(WidgetTester tester) async {
+  await tester.fling(videoEnglishMainScroll, const Offset(0, 3000), 4000);
+  await tester.pumpAndSettle();
+}
+
+/// A clip the Android picker answered with, still copying into the app.
+class PreparingClipFake {
+  PreparingClipFake(this.name, {this.sizeBytes = 119248807});
+
+  final String name;
+  final int sizeBytes;
+  final progress = ValueNotifier<double?>(0);
+  final ready = Completer<PickedVideoFile>();
+  int cancels = 0;
+
+  late final PendingPickedClip clip = PendingPickedClip(
+    name: name,
+    sizeBytes: sizeBytes,
+    durationSeconds: 60,
+    progress: progress,
+    ready: ready.future,
+    onCancel: () {
+      cancels++;
+      if (!ready.isCompleted) {
+        ready.completeError(const ClipPreparationCancelled());
+      }
+    },
+  );
 }
 
 Future<void> tapVideoEnglishControl(WidgetTester tester, String key) async {
@@ -575,6 +616,216 @@ void main() {
     expect(fixture.picks, 1);
     expect(fixture.store.savedRequests, isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'tapping the picker again while a clip is still being prepared does '
+      'nothing', (tester) async {
+    // A clip is copied into the app before the picker returns. Seconds pass
+    // with nothing on screen, so people tap again; the second request used to
+    // fail with "already active" and showed "could not select the video" even
+    // though the first clip arrived a moment later.
+    final pending = Completer<PickedVideoFile?>();
+    final fixture = VideoEnglishFixture(locale: const Locale('th'))
+      ..pickerGate = pending.future;
+    final video = fixture.makeVideo('คลิปยาว.mp4');
+    addTearDown(fixture.dispose);
+    await fixture.mount(tester);
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+
+    expect(fixture.picks, 1);
+    expect(find.text('เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง'), findsNothing);
+
+    pending.complete(video);
+    await tester.pumpAndSettle();
+    expect(find.text('คลิปยาว.mp4'), findsOneWidget);
+    expect(find.text('เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง'), findsNothing);
+
+    // Once the first pick is done, the picker opens again as usual.
+    fixture.pickerGate = null;
+    fixture.picked = fixture.makeVideo('คลิปใหม่.mp4');
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+    expect(fixture.picks, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('Android clip picker shows the clip while it copies', () {
+    testWidgets('the picked clip and its progress show at once',
+        (tester) async {
+      final preparing = PreparingClipFake('คลิปยาว.mp4');
+      final fixture = VideoEnglishFixture(locale: const Locale('th'))
+        ..pickClip = () async => preparing.clip;
+      addTearDown(fixture.dispose);
+      await fixture.mount(tester);
+
+      await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+
+      expect(find.byKey(const ValueKey('uploader-clip-preparing')),
+          findsOneWidget);
+      expect(find.text('คลิปยาว.mp4'), findsOneWidget);
+      expect(find.text('0%'), findsOneWidget);
+      expect(find.text('กำลังเตรียมคลิป...'), findsOneWidget);
+      expect(find.byKey(const ValueKey('uploader-video-metadata')),
+          findsNothing);
+
+      preparing.progress.value = 0.4;
+      await tester.pump();
+      expect(find.text('40%'), findsOneWidget);
+
+      preparing.ready.complete(fixture.makeVideo('คลิปยาว.mp4'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('uploader-clip-preparing')),
+          findsNothing);
+      expect(find.text('คลิปยาว.mp4'), findsOneWidget);
+      expect(find.byKey(const ValueKey('uploader-video-metadata')),
+          findsOneWidget);
+      expect(find.text('เลือกคลิปแล้ว'), findsOneWidget);
+      expect(fixture.picks, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'the caption can be written while the clip copies, but channels wait '
+        'for the clip', (tester) async {
+      final preparing = PreparingClipFake('คลิปแคปชั่น.mp4');
+      final fixture = VideoEnglishFixture(locale: const Locale('th'))
+        ..pickClip = () async => preparing.clip;
+      addTearDown(fixture.dispose);
+      await fixture.mount(tester);
+      await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+
+      await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+      expect(find.byKey(const ValueKey('uploader-step-caption')),
+          findsOneWidget);
+      await tester.enterText(
+          find.byKey(const ValueKey('uploader-caption-field')), 'ขายของดี');
+      await tester.pumpAndSettle();
+
+      await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+      expect(find.byKey(const ValueKey('uploader-step-caption')),
+          findsOneWidget);
+      expect(find.text('รอเตรียมคลิปให้เสร็จก่อน แล้วกดถัดไปอีกครั้ง'),
+          findsOneWidget);
+
+      preparing.ready.complete(fixture.makeVideo('คลิปแคปชั่น.mp4'));
+      await tester.pumpAndSettle();
+      expect(find.text('ขายของดี'), findsOneWidget);
+      await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+      expect(find.byKey(const ValueKey('uploader-step-platforms')),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('choosing another clip stops copying the first one',
+        (tester) async {
+      final first = PreparingClipFake('คลิปแรก.mp4');
+      final second = PreparingClipFake('คลิปที่สอง.mp4');
+      final answers = [first, second];
+      final fixture = VideoEnglishFixture(locale: const Locale('th'))
+        ..pickClip = () async => answers.removeAt(0).clip;
+      addTearDown(fixture.dispose);
+      await fixture.mount(tester);
+
+      await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+      await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+
+      await scrollToVideoEnglishClipCard(tester);
+      expect(fixture.picks, 2);
+      expect(first.cancels, 1);
+      expect(find.text('คลิปแรก.mp4'), findsNothing);
+      expect(find.text('คลิปที่สอง.mp4'), findsOneWidget);
+
+      second.ready.complete(fixture.makeVideo('คลิปที่สอง.mp4'));
+      await tester.pumpAndSettle();
+      await scrollToVideoEnglishClipCard(tester);
+      expect(find.text('คลิปที่สอง.mp4'), findsOneWidget);
+      expect(find.text('เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a failed copy says so and keeps the clip chosen before',
+        (tester) async {
+      final failing = PreparingClipFake('คลิปเสีย.mp4');
+      final fixture = VideoEnglishFixture(locale: const Locale('th'));
+      final kept = fixture.makeVideo('คลิปเดิม.mp4');
+      fixture.pickClip = () async => PendingPickedClip.ready(kept);
+      addTearDown(fixture.dispose);
+      await fixture.mount(tester);
+      await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+      expect(find.text('คลิปเดิม.mp4'), findsOneWidget);
+
+      fixture.pickClip = () async => failing.clip;
+      await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+      await scrollToVideoEnglishClipCard(tester);
+      expect(find.text('คลิปเสีย.mp4'), findsOneWidget);
+      failing.ready.completeError(PlatformException(code: 'copy_failed'));
+      await tester.pumpAndSettle();
+      await scrollToVideoEnglishClipCard(tester);
+
+      expect(find.text('เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง'), findsOneWidget);
+      expect(find.text('คลิปเดิม.mp4'), findsOneWidget);
+      expect(find.text('คลิปเสีย.mp4'), findsNothing);
+      expect(find.byKey(const ValueKey('uploader-clip-preparing')),
+          findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('saving a draft waits for the clip', (tester) async {
+      final preparing = PreparingClipFake('คลิปร่าง.mp4');
+      final fixture = VideoEnglishFixture(locale: const Locale('th'))
+        ..pickClip = () async => preparing.clip;
+      addTearDown(fixture.dispose);
+      await fixture.mount(tester);
+      await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+
+      await tapVideoEnglishControl(tester, 'uploader-save-draft-button');
+
+      expect(find.text('รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยบันทึกร่าง'),
+          findsOneWidget);
+      expect(fixture.store.savedRequests, isEmpty);
+      preparing.clip.cancel();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('closing the composer stops the copy', (tester) async {
+      final preparing = PreparingClipFake('คลิปปิด.mp4');
+      final fixture = VideoEnglishFixture(locale: const Locale('th'))
+        ..pickClip = () async => preparing.clip;
+      addTearDown(fixture.dispose);
+      await fixture.mount(tester);
+      await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+
+      await tapVideoEnglishControl(tester, 'uploader-close');
+      final discard = find.byKey(const ValueKey('uploader-leave-discard'));
+      if (discard.evaluate().isNotEmpty) {
+        await tester.tap(discard);
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.byType(UploaderScreen), findsNothing);
+      expect(preparing.cancels, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('English shows the same preparing state', (tester) async {
+      final preparing = PreparingClipFake('clip.mp4');
+      final fixture = VideoEnglishFixture()
+        ..pickClip = () async => preparing.clip;
+      addTearDown(fixture.dispose);
+      await fixture.mount(tester);
+      await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+
+      expect(find.text('Preparing clip...'), findsOneWidget);
+      await tapVideoEnglishControl(tester, 'uploader-save-draft-button');
+      expect(
+          find.text(
+              'Wait for the clip to finish preparing, then save the draft.'),
+          findsOneWidget);
+      preparing.clip.cancel();
+      await tester.pumpAndSettle();
+    });
   });
 
   testWidgets('picker result arriving after closing the route stays ignored',

@@ -207,6 +207,10 @@ const _recoveryStatuses = <String, String>{
 };
 
 const _englishMessages = <String, String>{
+  'รอเตรียมคลิปให้เสร็จก่อน แล้วกดถัดไปอีกครั้ง':
+      'Wait for the clip to finish preparing, then tap Next again.',
+  'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยบันทึกร่าง':
+      'Wait for the clip to finish preparing, then save the draft.',
   'เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง':
       'Could not select the video. Please try again.',
   'อ่านขนาดวิดีโอไม่ได้ กรุณาเลือกวิดีโออื่น':
@@ -250,6 +254,7 @@ const _englishMessages = <String, String>{
   'ดูคลิป': 'Watch',
   'เลือกคลิปก่อน': 'Choose a video first',
   'เลือกคลิปแล้ว': 'Video selected',
+  'กำลังเตรียมคลิป...': 'Preparing clip...',
   'กำลังดำเนินการ...': 'Please wait...',
   'แคปชั่นแก้ไขได้': 'Caption can be edited',
   'กำลังตรวจบัญชี...': 'Checking accounts...',

@@ -289,7 +289,11 @@ class GalleryVideoPicker {
       return null;
     }
 
-    final dimensions = await _readMetadataWithRetry(video.path);
+    final dimensions = await readVideoMetadataWithRetry(
+      video.path,
+      readVideoDimensions: _readVideoDimensions,
+      retryDelay: _metadataRetryDelay,
+    );
 
     return PickedVideoFile(
       name: video.name,
@@ -300,27 +304,32 @@ class GalleryVideoPicker {
       durationSeconds: dimensions?.durationSeconds,
     );
   }
+}
 
-  Future<VideoDimensions?> _readMetadataWithRetry(String videoPath) async {
-    VideoDimensions? partialDimensions;
-    for (var attempt = 1; attempt <= _videoMetadataReadAttempts; attempt += 1) {
-      try {
-        final dimensions = await _readVideoDimensions(videoPath);
-        if (dimensions != null &&
-            _hasUsableDuration(dimensions.durationSeconds)) {
-          return dimensions;
-        }
-        partialDimensions ??= dimensions;
-      } on VideoMetadataException {
-        // A native FFprobe session can fail briefly after gallery selection.
+/// Reads a picked clip's size and length, trying once more when the length is
+/// missing or the read fails. Returns what it could read, or null.
+Future<VideoDimensions?> readVideoMetadataWithRetry(
+  String videoPath, {
+  required VideoMetadataReader readVideoDimensions,
+  Duration retryDelay = _defaultVideoMetadataRetryDelay,
+}) async {
+  VideoDimensions? partialDimensions;
+  for (var attempt = 1; attempt <= _videoMetadataReadAttempts; attempt += 1) {
+    try {
+      final dimensions = await readVideoDimensions(videoPath);
+      if (dimensions != null &&
+          _hasUsableDuration(dimensions.durationSeconds)) {
+        return dimensions;
       }
-      if (attempt < _videoMetadataReadAttempts &&
-          _metadataRetryDelay != Duration.zero) {
-        await Future<void>.delayed(_metadataRetryDelay);
-      }
+      partialDimensions ??= dimensions;
+    } on VideoMetadataException {
+      // A native FFprobe session can fail briefly after gallery selection.
     }
-    return partialDimensions;
+    if (attempt < _videoMetadataReadAttempts && retryDelay != Duration.zero) {
+      await Future<void>.delayed(retryDelay);
+    }
   }
+  return partialDimensions;
 }
 
 bool _hasUsableDuration(double? durationSeconds) =>

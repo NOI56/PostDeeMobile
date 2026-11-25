@@ -99,6 +99,7 @@ import 'post_video_preview_screen.dart';
 import 'tiktok_video_preparer.dart';
 import 'tiktok_publishing_settings_sheet.dart';
 import 'uploader_localizations.dart';
+import 'android_clip_picker.dart';
 import 'video_picker_service.dart';
 import 'video_duration_guide.dart';
 import 'video_trim_choice_sheet.dart';
@@ -625,6 +626,7 @@ class UploaderScreen extends StatefulWidget {
     this.generateRealClipCaption,
     this.cancelRealClipCaption,
     this.pickVideo,
+    this.pickClip,
     this.createUpload,
     this.uploadVideoFile,
     this.createPost,
@@ -712,6 +714,11 @@ class UploaderScreen extends StatefulWidget {
   /// Asks the server to stop a running AI caption. Null uses the API client.
   final UploaderRealClipCaptionCanceller? cancelRealClipCaption;
   final UploaderVideoPicker? pickVideo;
+
+  /// Picks a clip that shows at once and copies into the app afterwards.
+  /// Null uses the Android clip picker on Android when [pickVideo] is
+  /// also null, else [pickVideo].
+  final UploaderClipPicker? pickClip;
   final UploaderUploadCreator? createUpload;
   final UploaderVideoUploader? uploadVideoFile;
   final UploaderPostCreator? createPost;
@@ -1252,6 +1259,17 @@ class _UploaderScreenState extends State<UploaderScreen>
   int _draftLoadGeneration = 0;
   PostDeeStatusSheetData? _pendingStatusSheet;
   bool _pickVideoAfterStatus = false;
+  // True while a picker is open. image_picker (iOS) also copies the clip into
+  // the app before it answers, which can take seconds with nothing on screen,
+  // so members tap again; a second picker request fails as "already active".
+  // The Android clip picker answers at once and copies afterwards.
+  bool _isPickingVideo = false;
+  // A clip the member just picked, shown while it copies into the app.
+  // The form keeps the previous clip, if any, until the copy is done.
+  PendingPickedClip? _preparingClip;
+  String? _preparingThumbnailPath;
+  // The picker's still of a picked clip, shown until FFmpeg's poster.
+  ({String videoPath, String imagePath})? _pickedThumbnail;
   String? _pendingInlineError;
   String? _submissionInlineError;
   int _currentStep = 0;
@@ -2191,8 +2209,13 @@ class _UploaderScreenState extends State<UploaderScreen>
     SocialPlatform? invalidSettings;
     var draftUnavailable = false;
     var connectionsFailed = false;
-    if (_currentStep == 0 && _localFilePathController.text.trim().isEmpty) {
+    if (_currentStep == 0 && _preparingClip != null) {
+      // The caption can be written while the clip copies.
+    } else if (_currentStep == 0 &&
+        _localFilePathController.text.trim().isEmpty) {
       error = 'เลือกวิดีโอจากเครื่องก่อน';
+    } else if (_currentStep >= 1 && _preparingClip != null) {
+      error = 'รอเตรียมคลิปให้เสร็จก่อน แล้วกดถัดไปอีกครั้ง';
     } else if (_currentStep == 1 &&
         !_hasAnyCaption &&
         !_connectedPlatforms.contains(SocialPlatform.youtubeShorts)) {
@@ -4061,6 +4084,8 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   @override
   void dispose() {
+    _preparingClip?.cancel();
+    _preparingClip = null;
     _clipSplitGeneration++;
     _captionSettingsChanges.dispose();
     _replaceCaptionPreparation(null);
@@ -5092,6 +5117,14 @@ class _UploaderScreenState extends State<UploaderScreen>
         owner == PostDeeAuthSessionStore.instance.session.stableUserId;
     final selectedVideoName = (_selectedVideoName ?? '').trim();
 
+    if (_preparingClip != null) {
+      setState(() {
+        _aiCaptionErrorMessage =
+            'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยให้ AI คิดแคปชั่น';
+      });
+      return;
+    }
+
     if (selectedVideoName.isEmpty) {
       setState(() {
         _aiCaptionErrorMessage =
@@ -5538,16 +5571,108 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   Future<void> _pickVideoFile() async {
     if (widget.clipGroupEditor || _clipCaptionComposer != null) return;
-    if (!await _confirmDiscardRunningCaption() || !mounted) return;
-    final picker = widget.pickVideo ?? GalleryVideoPicker().pickVideo;
-
+    if (_isPickingVideo) return;
+    _isPickingVideo = true;
+    Future<PickedVideoFile?>? chosen;
+    PendingPickedClip? pending;
     try {
-      final video = await picker();
+      if (!await _confirmDiscardRunningCaption() || !mounted) return;
+      final clipPicker = widget.pickClip ??
+          (widget.pickVideo == null && Platform.isAndroid
+              ? const AndroidClipPicker().pick
+              : null);
+      if (clipPicker == null) {
+        final picker = widget.pickVideo ?? GalleryVideoPicker().pickVideo;
+        chosen = Future<PickedVideoFile?>.value(await picker());
+      } else {
+        pending = await clipPicker();
+        if (pending == null) return;
+        if (!mounted) {
+          pending.cancel();
+          return;
+        }
+        _startPreparingClip(pending);
+        chosen = pending.ready;
+      }
+    } catch (error) {
+      if (mounted) _showVideoPickError(error);
+      return;
+    } finally {
+      _isPickingVideo = false;
+    }
+    await _useChosenVideo(chosen, pending);
+  }
 
-      if (!mounted || video == null) {
+  String? get _pickedThumbnailForSelectedClip {
+    final thumbnail = _pickedThumbnail;
+    if (thumbnail == null ||
+        thumbnail.videoPath != _localFilePathController.text) {
+      return null;
+    }
+    return thumbnail.imagePath;
+  }
+
+  void _startPreparingClip(PendingPickedClip pending) {
+    _preparingClip?.cancel();
+    setState(() {
+      _preparingClip = pending;
+      _preparingThumbnailPath = null;
+      _errorMessage = null;
+      _successMessage = null;
+    });
+    unawaited(pending.thumbnailPath?.then((path) {
+      if (!mounted || path == null || !identical(_preparingClip, pending)) {
         return;
       }
+      setState(() => _preparingThumbnailPath = path);
+    }));
+  }
 
+  // Ends the preparing state for [pending] without choosing it.
+  void _stopPreparingClip(PendingPickedClip pending) {
+    if (!identical(_preparingClip, pending)) return;
+    setState(() {
+      _preparingClip = null;
+      _preparingThumbnailPath = null;
+    });
+  }
+
+  Future<void> _useChosenVideo(
+    Future<PickedVideoFile?> chosen,
+    PendingPickedClip? pending,
+  ) async {
+    PickedVideoFile? video;
+    try {
+      video = await chosen;
+    } on ClipPreparationCancelled {
+      if (mounted && pending != null) _stopPreparingClip(pending);
+      return;
+    } catch (error) {
+      if (!mounted) return;
+      if (pending != null) {
+        // Another clip replaced this one; its failure no longer matters.
+        if (!identical(_preparingClip, pending)) return;
+        _stopPreparingClip(pending);
+      }
+      _showVideoPickError(error);
+      return;
+    }
+    if (!mounted) return;
+    String? thumbnailPath;
+    if (pending != null) {
+      if (!identical(_preparingClip, pending) || pending.isCancelled) return;
+      thumbnailPath = _preparingThumbnailPath;
+      _stopPreparingClip(pending);
+    }
+    if (video == null) return;
+    _pickedThumbnail = thumbnailPath == null
+        ? null
+        : (videoPath: video.path, imagePath: thumbnailPath);
+    await _applyPickedVideo(video);
+  }
+
+  Future<void> _applyPickedVideo(PickedVideoFile video) async {
+    try {
       final fileName = video.name.trim().isNotEmpty
           ? video.name.trim()
           : _readFileNameFromPath(video.path);
@@ -5639,19 +5764,27 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!mounted) {
         return;
       }
-      setState(() {
-        _errorMessage = switch (error) {
-          VideoMetadataException() => 'อ่านขนาดวิดีโอไม่ได้ กรุณาเลือกวิดีโออื่น',
-          PlatformException(code: 'photo_access_denied' ||
-              'photo_access_restricted' || 'photo_access_limited') =>
-            'กรุณาอนุญาตให้ PostDee เข้าถึงรูปภาพและวิดีโอในการตั้งค่า แล้วลองใหม่',
-          _ => 'เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง',
-        };
-        _successMessage = null;
-      });
-      // The notice sits above the form; the picker can be further down.
-      _revealFormError();
+      _showVideoPickError(error);
     }
+  }
+
+  void _showVideoPickError(Object error) {
+    setState(() {
+      _errorMessage = switch (error) {
+        VideoMetadataException() => 'อ่านขนาดวิดีโอไม่ได้ กรุณาเลือกวิดีโออื่น',
+        PlatformException(code: 'photo_access_denied' ||
+            'photo_access_restricted' || 'photo_access_limited') =>
+          'กรุณาอนุญาตให้ PostDee เข้าถึงรูปภาพและวิดีโอในการตั้งค่า แล้วลองใหม่',
+        _ => 'เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง',
+      };
+      _successMessage = null;
+      // A failed copy may surface after Next took the member to the caption.
+      if (_currentStep != 0 && _localFilePathController.text.trim().isEmpty) {
+        _currentStep = 0;
+      }
+    });
+    // The notice sits above the form; the picker can be further down.
+    _revealFormError();
   }
 
   Future<void> _saveDraft() async {
@@ -5760,6 +5893,17 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
     if (_isClipGroupSharedCaption) return null;
     if (_isSavingDraft || _isSubmitting || _isGeneratingCaption) return null;
+    if (_preparingClip != null) {
+      // The draft would keep the previous clip, or none, without this one.
+      if (showSavedMessage && mounted) {
+        setState(() {
+          _errorMessage = 'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยบันทึกร่าง';
+          _successMessage = null;
+        });
+        _revealFormError();
+      }
+      return null;
+    }
     _isSavingDraft = true;
     if (mounted) {
       setState(() {
@@ -6448,6 +6592,15 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() {
         _currentStep = 2;
         _errorMessage = '${problem.message} กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่';
+      });
+      return;
+    }
+
+    if (_preparingClip != null) {
+      setState(() {
+        _currentStep = 0;
+        _errorMessage = 'รอเตรียมคลิปให้เสร็จก่อน แล้วกดถัดไปอีกครั้ง';
+        _successMessage = null;
       });
       return;
     }
@@ -8447,7 +8600,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     videoName: _selectedVideoName,
                                     coverImagePath:
                                         _coverResult?.localImagePath ??
-                                            _videoPoster?.localImagePath,
+                                            _videoPoster?.localImagePath ??
+                                            _pickedThumbnailForSelectedClip,
                                     coverImageBytes: _coverResult?.imageBytes ??
                                         _videoPoster?.imageBytes,
                                     videoWidth:
@@ -8458,9 +8612,26 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     isSubmitting: _formBusy,
                                     onPickVideo: _pickVideoFile,
                                     onPreview: _openVideoPreview,
+                                    preparing: _preparingClip,
+                                    preparingImagePath: _preparingThumbnailPath,
                                   ),
                                   enabled: !_formBusy),
-                              if (_selectedVideoName != null) ...[
+                              if (_preparingClip != null) ...[
+                                const SizedBox(height: 12),
+                                Center(
+                                  child: TextButton.icon(
+                                      key: const ValueKey(
+                                          'uploader-video-preview-picker'),
+                                      onPressed: _formBusy
+                                          ? null
+                                          : _pickVideoFile,
+                                      icon: const Icon(
+                                          Icons.swap_horiz_rounded,
+                                          size: 18),
+                                      label:
+                                          const UploaderText('เปลี่ยนคลิป')),
+                                ),
+                              ] else if (_selectedVideoName != null) ...[
                                 const SizedBox(height: 12),
                                 _buildVideoMetadata(
                                     textAlign: TextAlign.center),
@@ -9300,9 +9471,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                         : _formBusy
                         ? 'กำลังดำเนินการ...'
                         : _currentStep == 0
-                            ? (_selectedVideoName == null
-                                ? 'เลือกคลิปก่อน'
-                                : 'เลือกคลิปแล้ว')
+                            ? (_preparingClip != null
+                                ? 'กำลังเตรียมคลิป...'
+                                : _selectedVideoName == null
+                                    ? 'เลือกคลิปก่อน'
+                                    : 'เลือกคลิปแล้ว')
                             : _currentStep == 1
                                 ? (_isGeneratingCaption
                                     // Same message as the AI button,
@@ -9550,9 +9723,15 @@ class _VideoPreviewCard extends StatelessWidget {
     required this.isSubmitting,
     required this.onPickVideo,
     required this.onPreview,
+    this.preparing,
+    this.preparingImagePath,
   });
 
   final String? videoName;
+
+  /// A clip still copying into the app: shown at once with its progress.
+  final PendingPickedClip? preparing;
+  final String? preparingImagePath;
   final String? coverImagePath;
   final Uint8List? coverImageBytes;
 
@@ -9569,6 +9748,16 @@ class _VideoPreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final preparing = this.preparing;
+    if (preparing != null) {
+      return Center(
+        child: SizedBox(
+          width: 174,
+          height: 260,
+          child: _buildPreparing(context, preparing),
+        ),
+      );
+    }
     final hasVideo = videoName != null;
 
     return Center(
@@ -9591,6 +9780,103 @@ class _VideoPreviewCard extends StatelessWidget {
                   : onPickVideo,
           child: hasVideo ? _buildSelected(context) : _buildEmpty(context),
         )),
+      ),
+    );
+  }
+
+  Widget _buildPreparing(BuildContext context, PendingPickedClip clip) {
+    final imagePath = preparingImagePath;
+    final hasImage = imagePath != null && File(imagePath).existsSync();
+    return Container(
+      key: const ValueKey('uploader-clip-preparing'),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1F3A2C), Color(0xFF0E9F6E)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          if (hasImage)
+            Positioned.fill(
+              child: Image.file(
+                File(imagePath),
+                key: const ValueKey('uploader-clip-preparing-image'),
+                fit: BoxFit.cover,
+              ),
+            ),
+          Positioned.fill(
+            child: ColoredBox(color: Colors.black.withValues(alpha: 0.45)),
+          ),
+          Center(
+            child: ValueListenableBuilder<double?>(
+              valueListenable: clip.progress,
+              builder: (context, progress, _) {
+                final percent =
+                    progress == null ? null : (progress * 100).floor();
+                return Semantics(
+                  label: uploaderText(
+                    context,
+                    percent == null
+                        ? 'กำลังเตรียมคลิป'
+                        : 'กำลังเตรียมคลิป $percent%',
+                    percent == null
+                        ? 'Preparing clip'
+                        : 'Preparing clip $percent%',
+                  ),
+                  child: SizedBox(
+                    width: 64,
+                    height: 64,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned.fill(
+                          child: CircularProgressIndicator(
+                            value: progress,
+                            strokeWidth: 4,
+                            color: Colors.white,
+                            backgroundColor:
+                                Colors.white.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        if (percent != null)
+                          ExcludeSemantics(
+                            child: Text(
+                              '$percent%',
+                              style: const TextStyle(
+                                fontSize: AppTheme.fontMicro,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          Positioned(
+            top: AppTheme.spaceSm,
+            left: AppTheme.spaceSm,
+            right: AppTheme.spaceSm,
+            child: Text(
+              clip.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: AppTheme.fontMicro,
+                fontWeight: FontWeight.w700,
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

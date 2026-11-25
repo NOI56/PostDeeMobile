@@ -338,6 +338,8 @@ const _englishMessages = <String, String>{
       'Caption ready. Review the text before using it.',
   'ปรับสไตล์และคำแนะนำ': 'Customize style and instructions',
   'เลือกช่องทางให้ AI เขียนก่อน': 'Choose channels for AI to write for first.',
+  'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยให้ AI คิดแคปชั่น':
+      'Wait for the clip to finish preparing, then ask AI for a caption.',
   'เลือกคลิปก่อน แล้ว AI จะคิดแคปชั่นจากเสียงในคลิปนั้น':
       'Choose a video first. AI will write a caption from its audio.',
   'ตรวจสอบสิทธิ์แพ็กเกจไม่สำเร็จ กรุณาลองใหม่':

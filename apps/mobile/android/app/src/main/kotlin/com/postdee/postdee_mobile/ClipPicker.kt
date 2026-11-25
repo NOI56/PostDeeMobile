@@ -1,0 +1,295 @@
+package com.postdee.postdee_mobile
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.ext.SdkExtensions
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.util.Log
+import android.util.Size
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Picks one clip with the system photo picker and hands it to Flutter at once.
+ *
+ * The image_picker plugin copied the whole clip into the app, 4 KB at a time,
+ * before the composer could show anything. Here the picker result returns
+ * straight away with the clip's name, size and length, so the composer shows
+ * the clip immediately, and the copy runs in the background with progress
+ * reports, 1 MB at a time. A clip kept only online downloads during that copy.
+ */
+class ClipPicker(
+    private val activity: Activity,
+    private val channel: MethodChannel,
+) {
+    companion object {
+        const val CHANNEL = "com.postdee.postdee_mobile/clip_picker"
+        private const val REQUEST_CODE = 0x7044
+        private const val COPY_BUFFER_BYTES = 1 shl 20
+        private const val PROGRESS_INTERVAL_MS = 120L
+        private const val THUMBNAIL_EDGE = 480
+        private const val TAG = "PostDeeClipPicker"
+        private const val PICK_IMAGES_ACTION = "android.provider.action.PICK_IMAGES"
+        private const val PLAY_SERVICES_PICK_IMAGES_ACTION =
+            "androidx.activity.result.contract.action.PICK_IMAGES"
+    }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val executor = Executors.newSingleThreadExecutor()
+    private val cancelledCopies = ConcurrentHashMap<String, AtomicBoolean>()
+    private var pendingPick: MethodChannel.Result? = null
+
+    fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "pickVideo" -> pickVideo(result)
+            "copyClip" -> copyClip(
+                call.argument<String>("uri"),
+                call.argument<String>("id"),
+                call.argument<String>("name"),
+                result,
+            )
+            "cancelCopy" -> {
+                call.argument<String>("id")?.let { cancelledCopies[it]?.set(true) }
+                result.success(null)
+            }
+            "thumbnail" -> thumbnail(call.argument<String>("uri"), result)
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun pickVideo(result: MethodChannel.Result) {
+        if (pendingPick != null) {
+            result.error("already_active", "The clip picker is already open", null)
+            return
+        }
+        pendingPick = result
+        try {
+            activity.startActivityForResult(pickerIntent(), REQUEST_CODE)
+        } catch (error: ActivityNotFoundException) {
+            pendingPick = null
+            result.error("no_picker", "No app on this phone can pick a video", null)
+        }
+    }
+
+    private fun pickerIntent(): Intent {
+        if (systemPhotoPickerAvailable()) {
+            return Intent(PICK_IMAGES_ACTION).setType("video/*")
+        }
+        // Android 10 and older: Google Play services supplies the same picker
+        // (ModuleDependencies in AndroidManifest.xml).
+        val playServicesPicker = Intent(PLAY_SERVICES_PICK_IMAGES_ACTION).setType("video/*")
+        if (playServicesPicker.resolveActivity(activity.packageManager) != null) {
+            return playServicesPicker
+        }
+        return Intent(Intent.ACTION_GET_CONTENT)
+            .setType("video/*")
+            .addCategory(Intent.CATEGORY_OPENABLE)
+    }
+
+    private fun systemPhotoPickerAvailable(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2)
+
+    /** Returns true when the activity result belonged to the clip picker. */
+    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode != REQUEST_CODE) return false
+        val result = pendingPick ?: return true
+        pendingPick = null
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null) {
+            result.success(null)
+            return true
+        }
+        try {
+            result.success(describeClip(uri))
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not read the picked clip", error)
+            result.error("read_failed", "Could not read the picked clip", null)
+        }
+        return true
+    }
+
+    private fun describeClip(uri: Uri): Map<String, Any?> {
+        var name: String? = null
+        var size: Long? = null
+        activity.contentResolver
+            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameIndex >= 0 && !cursor.isNull(nameIndex)) name = cursor.getString(nameIndex)
+                    if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex)
+                }
+            }
+        // Photo picker results answer "duration_millis"; other pickers may
+        // answer MediaStore's "duration".
+        val durationMs = readOptionalLong(uri, "duration_millis")
+            ?: readOptionalLong(uri, MediaStore.Video.VideoColumns.DURATION)
+        return mapOf(
+            "uri" to uri.toString(),
+            "name" to safeFileName(name, activity.contentResolver.getType(uri)),
+            "size" to size?.takeIf { it > 0 },
+            "durationMs" to durationMs?.takeIf { it > 0 },
+        )
+    }
+
+    // Optional columns: without them Flutter reads the length after the copy.
+    private fun readOptionalLong(uri: Uri, column: String): Long? = try {
+        activity.contentResolver.query(uri, arrayOf(column), null, null, null)?.use { cursor ->
+            val index = cursor.getColumnIndex(column)
+            if (cursor.moveToFirst() && index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else null
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun safeFileName(rawName: String?, mimeType: String?): String {
+        val cleaned = rawName
+            ?.substringAfterLast('/')
+            ?.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_")
+            ?.trim()
+            ?.take(120)
+            .orEmpty()
+        if (cleaned.isNotEmpty() && cleaned.contains('.')) return cleaned
+        val extension = when (mimeType) {
+            "video/quicktime" -> "mov"
+            "video/webm" -> "webm"
+            "video/3gpp" -> "3gp"
+            else -> "mp4"
+        }
+        val base = cleaned.ifEmpty { "clip_${System.currentTimeMillis()}" }
+        return "$base.$extension"
+    }
+
+    private fun copyClip(
+        rawUri: String?,
+        id: String?,
+        name: String?,
+        result: MethodChannel.Result,
+    ) {
+        if (rawUri.isNullOrBlank() || id.isNullOrBlank()) {
+            result.error("bad_request", "A clip and a copy id are required", null)
+            return
+        }
+        val uri = Uri.parse(rawUri)
+        val cancelled = AtomicBoolean(false)
+        cancelledCopies[id] = cancelled
+        executor.execute {
+            val directory = File(activity.cacheDir, "picked_clips/${UUID.randomUUID()}")
+            val target = File(directory, safeFileName(name, null))
+            val startedAt = SystemClock.elapsedRealtime()
+            try {
+                if (cancelled.get()) throw CopyCancelledException()
+                directory.mkdirs()
+                val total = sizeOf(uri)
+                val input = activity.contentResolver.openInputStream(uri)
+                    ?: throw IOException("The picked clip could not be opened")
+                var copied = 0L
+                var lastReport = 0L
+                input.use { source ->
+                    FileOutputStream(target).use { sink ->
+                        val buffer = ByteArray(COPY_BUFFER_BYTES)
+                        while (true) {
+                            if (cancelled.get()) throw CopyCancelledException()
+                            val read = source.read(buffer)
+                            if (read < 0) break
+                            sink.write(buffer, 0, read)
+                            copied += read
+                            val now = SystemClock.elapsedRealtime()
+                            if (now - lastReport >= PROGRESS_INTERVAL_MS) {
+                                lastReport = now
+                                reportProgress(id, copied, total)
+                            }
+                        }
+                    }
+                }
+                if (copied <= 0L) throw IOException("The picked clip is empty")
+                reportProgress(id, copied, total ?: copied)
+                Log.i(
+                    TAG,
+                    "Copied ${copied / 1024} KB in ${SystemClock.elapsedRealtime() - startedAt} ms",
+                )
+                mainHandler.post {
+                    result.success(mapOf("path" to target.path, "size" to copied))
+                }
+            } catch (error: Exception) {
+                directory.deleteRecursively()
+                val wasCancelled = error is CopyCancelledException || cancelled.get()
+                if (!wasCancelled) Log.w(TAG, "Copying the picked clip failed", error)
+                mainHandler.post {
+                    if (wasCancelled) {
+                        result.error("cancelled", "The copy was cancelled", null)
+                    } else {
+                        result.error("copy_failed", "The picked clip could not be copied", null)
+                    }
+                }
+            } finally {
+                cancelledCopies.remove(id)
+            }
+        }
+    }
+
+    private fun sizeOf(uri: Uri): Long? = try {
+        activity.contentResolver
+            .query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor ->
+                val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (cursor.moveToFirst() && index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else null
+            }
+            ?.takeIf { it > 0 }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun reportProgress(id: String, copied: Long, total: Long?) {
+        mainHandler.post {
+            channel.invokeMethod(
+                "copyProgress",
+                mapOf("id" to id, "copied" to copied, "total" to total),
+            )
+        }
+    }
+
+    private fun thumbnail(rawUri: String?, result: MethodChannel.Result) {
+        if (rawUri.isNullOrBlank() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            result.success(null)
+            return
+        }
+        val uri = Uri.parse(rawUri)
+        // Separate from the copy queue, so the still shows while the clip copies.
+        Thread {
+            val path = try {
+                val bitmap = activity.contentResolver
+                    .loadThumbnail(uri, Size(THUMBNAIL_EDGE, THUMBNAIL_EDGE), null)
+                val directory = File(activity.cacheDir, "picked_clip_thumbnails").apply { mkdirs() }
+                val file = File(directory, "${UUID.randomUUID()}.jpg")
+                FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                bitmap.recycle()
+                file.path
+            } catch (error: Exception) {
+                Log.w(TAG, "No still for the picked clip", error)
+                null
+            }
+            mainHandler.post { result.success(path) }
+        }.start()
+    }
+
+    private class CopyCancelledException : Exception()
+}

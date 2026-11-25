@@ -11,6 +11,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var clipPicker: ClipPicker? = null
+
     companion object {
         private const val SECURE_CUSTOM_TABS_CHANNEL =
             "com.postdee.postdee_mobile/secure_custom_tabs"
@@ -18,8 +20,22 @@ class MainActivity : FlutterActivity() {
             "com.postdee.postdee_mobile/screen_awake"
     }
 
+    @Deprecated("FlutterActivity still delivers picker results here.")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (clipPicker?.onActivityResult(requestCode, resultCode, data) == true) return
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val clipPickerChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ClipPicker.CHANNEL,
+        )
+        val picker = ClipPicker(this, clipPickerChannel)
+        clipPicker = picker
+        clipPickerChannel.setMethodCallHandler(picker::onMethodCall)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             SECURE_CUSTOM_TABS_CHANNEL,

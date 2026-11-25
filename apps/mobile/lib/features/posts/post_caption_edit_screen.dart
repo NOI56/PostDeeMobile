@@ -10,6 +10,7 @@ import '../shared/postdee_card.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
+import '../uploader/instagram_hashtag_limit.dart';
 import '../uploader/platform_caption_fields.dart';
 import '../uploader/platform_publish_preflight.dart';
 import '../uploader/platform_publish_settings.dart';
@@ -397,6 +398,12 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                                     ? Text(postCaptionValidationText(
                                         context, _validationError!))
                                     : null))),
+                  if (!_separate &&
+                      _platforms.contains(SocialPlatform.instagramReels))
+                    InstagramHashtagWarning(
+                        key: const ValueKey(
+                            'post-caption-instagram-hashtag-warning'),
+                        caption: _shared.text),
                   if (_youtube) ...[
                     const SizedBox(height: AppTheme.spaceLg),
                     PostDeeCard(

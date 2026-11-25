@@ -13,6 +13,8 @@ import 'package:postdee_mobile/features/calendar/calendar_screen.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 
+import 'support/line_break_expectations.dart';
+
 final captionTestNow = DateTime.utc(2030, 11, 3, 10);
 
 /// The newer publishing path once a platform is held by the publishing
@@ -579,6 +581,38 @@ void runCaptionEditorTests({String language = 'th'}) {
     expect(client.sentCaption, 'แก้ใหม่');
     expect(client.sentPlatforms, isNull);
     expect(client.sentUpdatedAt, captionTestNow);
+  });
+
+  testWidgets('Instagram shared caption warns above 5 hashtags but still saves',
+      (tester) async {
+    const sixTags = 'ของดี #a #b #c #d #e #f';
+    final client = CaptionTestClient(captionTestPost(
+        caption: 'ของดี #a', platforms: ['TIKTOK', 'INSTAGRAM_REELS']));
+    await open(tester, client);
+    const warning = ValueKey('post-caption-instagram-hashtag-warning');
+    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+    await tester.enterText(
+        find.byKey(const ValueKey('post-caption-shared')), sixTags);
+    await tester.pump();
+    expect(
+        find.descendant(
+            of: find.byKey(warning),
+            matching: findDisplayText(text(
+                'Instagram ใส่แฮชแท็กได้ไม่เกิน 5 อันต่อโพสต์ '
+                    'แคปชั่นนี้มี 6 อัน ควรลบให้เหลือ 5 อัน',
+                'Instagram allows up to 5 hashtags per post. '
+                    'This caption has 6. Keep 5 or fewer.'))),
+        findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('post-caption-save')));
+    await tester.pumpAndSettle();
+    expect(client.writes, 1);
+    expect(client.sentCaption, sixTags);
+
+    await tester.pumpWidget(const SizedBox());
+    final tiktokOnly =
+        CaptionTestClient(captionTestPost(caption: sixTags, platforms: ['TIKTOK']));
+    await open(tester, tiktokOnly);
+    expect(find.byKey(warning), findsNothing);
   });
 
   testWidgets(

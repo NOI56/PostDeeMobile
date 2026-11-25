@@ -9,6 +9,7 @@ import '../shared/postdee_card.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import 'caption_localizations.dart';
+import 'instagram_hashtag_limit.dart';
 
 const captionPlatforms = [
   SocialPlatform.tiktok,
@@ -271,6 +272,11 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
                           fontSize: AppTheme.fontCaption,
                           color: AppTheme.textSecondary),
                     ),
+                    if (platform == SocialPlatform.instagramReels)
+                      InstagramHashtagWarning(
+                          key: ValueKey(
+                              '${widget.fieldKeyPrefix}-instagram-hashtag-warning'),
+                          caption: _controllers[platform]!.text),
                   ],
                 ),
               ),

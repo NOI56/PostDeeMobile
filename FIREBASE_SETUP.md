@@ -80,6 +80,29 @@ and the local Android config includes the generated Release OAuth client
 package `com.postdee.postdee_mobile` and certificate hash
 `421e228a13035cd15f5483076976bbbd25446807`.
 
+5b. Play App Signing re-signs every store install, so Firebase must also know
+each certificate on Play Console → App integrity → App signing, including the
+"previous" key and the post-quantum key, not only the active classic one.
+On 2026-11-25 Play sent Android 12–16 phones APKs signed with the previous key
+while the page showed a newer quantum-ready key, and Google sign-in failed with
+`[16] Account reauth failed` right after the account picker. Registered now:
+
+```text
+Previous app signing key   SHA-1   2A:28:FD:18:FE:B6:A1:05:3E:13:31:45:BA:82:72:22:C3:E0:5E:86
+                           SHA-256 1C:1F:9C:49:B8:AF:09:44:62:FB:40:92:AA:49:68:4A:F0:C7:1B:8A:9D:E4:BE:00:65:7C:56:89:47:35:07:C6
+Active key, classic        SHA-1   A0:75:CA:72:F7:72:03:92:35:1D:DE:0F:47:CF:42:A1:3D:98:D5:E5
+                           SHA-256 BD:3A:11:40:18:B7:69:47:1D:A9:5D:DB:62:06:6D:8A:B5:44:2A:02:69:4A:1C:82:C9:17:F8:84:A3:4A:A9:AC
+Active key, post-quantum   SHA-1   3D:B9:A0:F2:E8:3A:3A:E2:22:7D:98:76:9F:34:D3:E0:DB:1D:E9:23
+                           SHA-256 61:01:B0:E0:38:61:F6:64:50:EE:CF:79:32:28:BD:45:FF:16:D0:73:9C:40:08:2D:74:CF:42:BB:D3:F7:FD:CA
+```
+
+To see which certificate a store install really uses, pull `base.apk` from the
+phone (`adb shell pm path com.postdee.postdee_mobile`) and run
+`apksigner verify --print-certs --max-sdk-version 36 base.apk`. Without the SDK
+limit, apksigner 37 stops on the ML-DSA post-quantum signer. Adding a
+fingerprint takes effect without a new build; `test/production_config_files_test.dart`
+checks that `google-services.json` keeps all of these certificates.
+
 6. Download Android config to:
 
 ```text

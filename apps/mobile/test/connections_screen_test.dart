@@ -273,7 +273,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('profile-platforms-refresh')));
       await tester.pumpAndSettle();
       expect(find.textContaining('private-provider-details'), findsNothing);
-      expect(findDisplayText('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
+      // Only the attempt failed: the channels stay and need no retry.
+      expect(findDisplayText('ตรวจสอบช่องทางไม่ได้'), findsNothing);
+      expect(findDisplayText('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
+      expect(find.byKey(const ValueKey('profile-platforms-retry')),
+          findsNothing);
+      expect(
+          find.byKey(const ValueKey('profile-platform-status-unknown-TIKTOK')),
+          findsNothing);
       expect(
           find.textContaining(code == 'SOCIAL_ACCOUNT_ALREADY_LINKED'
               ? 'บัญชีช่องทางนี้เชื่อมกับบัญชี PostDee อื่นแล้ว'
@@ -281,14 +288,105 @@ void main() {
                   ? 'พบหลายบัญชีที่เพิ่งเชื่อมต่อ'
                   : 'คำขอเชื่อมต่อหมดอายุหรือใช้ไปแล้ว'),
           findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('profile-platforms-retry')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('profile-platforms-refresh')));
       await tester.pumpAndSettle();
       expect(attemptRefreshes, 1);
       expect(ordinaryRefreshes, 1);
+      // The next refresh clears the note.
+      expect(find.byKey(const ValueKey('profile-platforms-attempt-notice')),
+          findsNothing);
     });
   }
+
+  testWidgets(
+      'a failed connect attempt keeps the connected channels on screen',
+      (tester) async {
+    _signIn('owner-a');
+    await tester.pumpWidget(MaterialApp(
+        home: ConnectionsScreen(
+      apiClient: _StatusApiClient(
+        list: () async => const [
+          SocialConnectionResult(
+              platform: 'YOUTUBE_SHORTS',
+              connected: true,
+              displayName: 'Seller Channel'),
+        ],
+        attemptRefresh: (_) async => throw ApiException('Request failed',
+            statusCode: 409,
+            code: 'SOCIAL_ACCOUNT_ALREADY_LINKED',
+            alreadyLinkedPlace:
+                SocialAccountLinkedPlace.fromJson({'linkedTo': 'ELSEWHERE'})),
+      ),
+      launchConnectUrl: (_) async => true,
+    )));
+    await tester.pumpAndSettle();
+    await _tapConnect(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('profile-platforms-refresh')));
+    await tester.pumpAndSettle();
+
+    expect(findDisplayText('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('Seller Channel'), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('profile-platform-disconnect-YOUTUBE_SHORTS')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-platform-connect-TIKTOK')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-platforms-retry')), findsNothing);
+    expect(
+        find.text(
+            'บัญชีช่องทางนี้ยังเชื่อมอยู่ที่อื่น เช่น ชุดบัญชีอื่นของคุณหรือบัญชี PostDee อื่น ตัดการเชื่อมต่อจากที่นั่นก่อน หรือเลือกบัญชีช่องทางอื่น ถ้าไม่ได้เชื่อมไว้ที่ไหนเลย กรุณาติดต่อทีมงาน'),
+        findsOneWidget);
+    expect(find.textContaining('PostDee อื่นแล้ว'), findsNothing);
+  });
+
+  testWidgets('names the own account set that already holds the account',
+      (tester) async {
+    _signIn('owner-a');
+    await tester.pumpWidget(MaterialApp(
+        home: ConnectionsScreen(
+      apiClient: _StatusApiClient(
+        list: () async => const [],
+        attemptRefresh: (_) async => throw ApiException('Request failed',
+            statusCode: 409,
+            code: 'SOCIAL_ACCOUNT_ALREADY_LINKED',
+            alreadyLinkedPlace: SocialAccountLinkedPlace.fromJson(
+                {'linkedTo': 'OWN_SET', 'setNumber': 2})),
+      ),
+      launchConnectUrl: (_) async => true,
+    )));
+    await tester.pumpAndSettle();
+    await _tapConnect(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('profile-platforms-refresh')));
+    await tester.pumpAndSettle();
+
+    expect(
+        find.text(
+            'บัญชีช่องทางนี้เชื่อมอยู่ใน บัญชี 2 ของคุณแล้ว บัญชีหนึ่งอยู่ได้ทีละชุดเท่านั้น ตัดการเชื่อมต่อจาก บัญชี 2 ก่อน หรือเลือกบัญชีช่องทางอื่น'),
+        findsOneWidget);
+  });
+
+  test('reads where an already-linked account is', () {
+    expect(
+        SocialAccountLinkedPlace.fromJson(
+                {'linkedTo': 'OWN_SET', 'setNumber': 3})
+            ?.setNumber,
+        3);
+    final elsewhere =
+        SocialAccountLinkedPlace.fromJson({'linkedTo': 'ELSEWHERE'});
+    expect(elsewhere, isNotNull);
+    expect(elsewhere!.ownSet, isFalse);
+    // A set number that cannot be one stays an unnamed place.
+    expect(
+        SocialAccountLinkedPlace.fromJson(
+                {'linkedTo': 'OWN_SET', 'setNumber': '2'})
+            ?.ownSet,
+        isFalse);
+    expect(SocialAccountLinkedPlace.fromJson(const {}), isNull);
+    expect(SocialAccountLinkedPlace.fromJson({'linkedTo': 'SOMEWHERE_NEW'}),
+        isNull);
+  });
 
   testWidgets('owner change discards the nonce after a launched OAuth attempt',
       (tester) async {

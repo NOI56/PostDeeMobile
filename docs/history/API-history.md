@@ -15,6 +15,24 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Where a refused PostProxy account already is (2026-11-25, local candidate)
+
+On the 2026-11-24 Staging test, PostProxy refused a TikTok account that sat in
+another PostProxy group (`account_is_already_connected`), and the app said it
+was linked to another PostDee account, which was not the cause. With the
+PostProxy publisher that refresh answer (`409 SOCIAL_ACCOUNT_ALREADY_LINKED`,
+`transferAvailable: false`) now adds `linkedTo`: `OWN_SET` with `setNumber`
+when the return URL's `platform_id` matches one of the caller's own PostProxy
+accounts on that platform, else `ELSEWHERE`. The id is compared only with the
+caller's own accounts, so a forged id changes only the caller's own wording,
+and no transfer is offered as before. Answers without `linkedTo` keep their
+old meaning. Mobile names the set ("already in your Account 2") or says the
+account is still connected somewhere else, with support as the last resort,
+and after any failed connect attempt it now keeps the channels on screen with
+the reason above them instead of hiding them until "Try again". The Account
+tab also reads the plan again when Connect channels closes. No migration;
+older apps keep the old message.
+
 ## Old PostPeer accounts show as needing a reconnect (2026-11-24, local candidate)
 
 After Staging switched to `SOCIAL_PUBLISHER=postproxy`, Connect channels still

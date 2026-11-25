@@ -28,7 +28,8 @@ class ApiException implements Exception {
       this.transferAvailable = false,
       this.facebookPages = const [],
       this.retryAfterSeconds,
-      this.platformDailyLimit});
+      this.platformDailyLimit,
+      this.alreadyLinkedPlace});
 
   final String message;
   final int? statusCode;
@@ -51,8 +52,40 @@ class ApiException implements Exception {
   /// other answer.
   final PlatformDailyLimitDetails? platformDailyLimit;
 
+  /// Where a `SOCIAL_ACCOUNT_ALREADY_LINKED` answer says the account already
+  /// is (API 2026-11-25+); null for every other answer and for older APIs,
+  /// which meant another PostDee account.
+  final SocialAccountLinkedPlace? alreadyLinkedPlace;
+
   @override
   String toString() => 'ApiException($statusCode): $message';
+}
+
+/// Where the connect service keeps an account it refused to connect again.
+/// [setNumber] is set only when it is one of the member's own account sets;
+/// otherwise PostDee cannot say where it is.
+class SocialAccountLinkedPlace {
+  const SocialAccountLinkedPlace._(this.setNumber);
+
+  final int? setNumber;
+
+  bool get ownSet => setNumber != null;
+
+  /// Reads `linkedTo` / `setNumber`. Null when the answer names no place
+  /// (older APIs) or names one this app does not know.
+  static SocialAccountLinkedPlace? fromJson(Map<String, Object?> json) {
+    switch (json['linkedTo']) {
+      case 'OWN_SET':
+        final setNumber = json['setNumber'];
+        return setNumber is int && setNumber > 0
+            ? SocialAccountLinkedPlace._(setNumber)
+            : const SocialAccountLinkedPlace._(null);
+      case 'ELSEWHERE':
+        return const SocialAccountLinkedPlace._(null);
+      default:
+        return null;
+    }
+  }
 }
 
 /// The API answers `409 PLATFORM_DAILY_LIMIT_REACHED` when a post would put
@@ -6844,6 +6877,9 @@ class PostDeeApiClient {
             : null,
         platformDailyLimit: decoded['code'] == platformDailyLimitReachedCode
             ? PlatformDailyLimitDetails.fromJson(decoded)
+            : null,
+        alreadyLinkedPlace: decoded['code'] == 'SOCIAL_ACCOUNT_ALREADY_LINKED'
+            ? SocialAccountLinkedPlace.fromJson(decoded)
             : null,
       );
     }

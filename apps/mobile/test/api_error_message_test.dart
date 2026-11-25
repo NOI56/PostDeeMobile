@@ -74,6 +74,53 @@ void main() {
     expect(uploadMediaExpiredMessage, isNot(contains('เชื่อมต่อ')));
   });
 
+  test('an unverified app copy asks for the store version, not a new sign-in',
+      () {
+    const error = ApiException('App could not be verified',
+        statusCode: 403, code: 'APP_NOT_VERIFIED');
+    const thai =
+        'ยืนยันแอป PostDee นี้ไม่ได้ กรุณาติดตั้งจาก Google Play หรือ App Store';
+    const english =
+        "This copy of PostDee can't be verified. Install it from Google Play or the App Store.";
+
+    expect(appNotVerifiedCode, 'APP_NOT_VERIFIED');
+    expect(
+        apiErrorMessage(error,
+            languageCode: 'th', fallbackMessage: 'โหลดข้อมูลไม่สำเร็จ'),
+        thai);
+    expect(
+        apiErrorMessage(error,
+            languageCode: 'en',
+            fallbackMessage: 'Could not load your plan. Please try again.'),
+        english);
+    expect(appNotVerifiedMessage, thai);
+    expect(appNotVerifiedEnglishMessage, english);
+    expect(localizeApiErrorMessage(thai, 'en'), english);
+    expect(localizeApiErrorMessage(english, 'th'), thai);
+    expect(apiErrorMessage(error, languageCode: 'vi'),
+        'Không thể xác minh bản PostDee này. Hãy cài đặt từ Google Play hoặc App Store.');
+    expect(apiErrorMessage(error, languageCode: 'tl'),
+        'Hindi ma-verify ang kopyang ito ng PostDee. I-install ito mula sa Google Play o sa App Store.');
+
+    for (final language in ['th', 'en', 'vi', 'tl']) {
+      final message = apiErrorMessage(error, languageCode: language);
+      expect(message, isNot(contains('Firebase')));
+      expect(message, isNot(contains('Integrity')));
+      expect(message, isNot(contains('App Check')));
+      expect(message, isNot(contains('เข้าสู่ระบบ')));
+      expect(message.toLowerCase(), isNot(contains('sign in')));
+    }
+  });
+
+  test('a 403 without the verification code keeps the screen fallback', () {
+    expect(
+      apiErrorMessage(const ApiException('Forbidden', statusCode: 403),
+          languageCode: 'en',
+          fallbackMessage: 'Could not load your plan. Please try again.'),
+      'Could not load your plan. Please try again.',
+    );
+  });
+
   test('English gateway and deadline copy hides provider details', () {
     expect(
       apiErrorMessage(

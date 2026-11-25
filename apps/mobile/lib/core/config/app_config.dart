@@ -108,6 +108,14 @@ class AppConfig {
     defaultValue: false,
   );
 
+  /// App Check debug token for Staging (debug and profile) builds, kept in
+  /// the ignored `staging.local.json`. Empty lets the SDK generate one.
+  /// Release builds never use the debug provider, so they ignore it.
+  static const appCheckDebugToken = String.fromEnvironment(
+    'APP_CHECK_DEBUG_TOKEN',
+    defaultValue: '',
+  );
+
   static const googleClientId = String.fromEnvironment(
     'GOOGLE_CLIENT_ID',
     defaultValue: '',

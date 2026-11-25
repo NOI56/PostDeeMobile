@@ -23,6 +23,7 @@ Start by fixing the candidate: one exact commit SHA on `main`, and the targets (
 - The trusted proxy hop count (`trust proxy = 2` in `apps/api/src/app.ts`) has not been measured on Production, which is suspended. After its first deploy, the `Proxy chain shape` log must show `resolved` equal to the `cf-connecting-ip` position; otherwise address-keyed rate limits are shared or forgeable (see `API.md`, "Rate Limits").
 - Production runs one instance because `PUBLISH_QUEUE=memory` uses an in-process scheduler. More instances would publish the same post twice.
 - Hidden values (`sync: false`) live only in the Render Dashboard. Confirm they are set for the right environment without printing them.
+- Report `APP_CHECK_MODE` (`off`, `monitor` or `enforce`) and whether `APP_CHECK_ALLOWED_APP_IDS` is set, for Staging and Production. `enforce` refuses requests without a valid App Check token, so it needs store-installed builds: sideloaded Release APKs fail Play Integrity. Moving Production to `enforce` needs the owner's approval and monitor numbers showing valid tokens on nearly all signed-in requests.
 - Read the Status table in `docs/GO_LIVE.md` for switches that must stay off until their own acceptance (for example account-deletion Firebase cleanup). A release does not flip them.
 
 ### 3. Database and compatibility

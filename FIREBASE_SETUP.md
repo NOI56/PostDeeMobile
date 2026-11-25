@@ -186,6 +186,52 @@ Then test:
 - `POST /posts` with the same token after phone verification. Basic should be blocked until the token includes `phone_number`.
 - `POST /captions/generate` with the same token and Starter or Pro entitlement.
 
+## App Check (only the genuine app may call the API)
+
+Since 2026-11-25 the app sends an App Check token with signed-in API requests
+and the API can check it (`APP_CHECK_MODE`, see API.md "Firebase App Check").
+The code ships with the API in `off`; the console steps below and each mode
+change need the owner's approval. Plan and rollout order:
+`docs/superpowers/plans/2026-11-23-app-check.md`.
+
+Providers used by the app:
+
+| Build | Provider |
+| --- | --- |
+| Android Release (`com.postdee.postdee_mobile`) | Play Integrity |
+| Android Debug and Profile (Staging, `.staging`) | Debug provider |
+| iOS Release | DeviceCheck (App Attest later: it needs the App Attest capability in the provisioning profile used by CI) |
+| iOS Debug | Debug provider |
+
+Production `postdee-3c163`:
+
+1. Play Console → App integrity → Play Integrity API: link the app to the
+   Google Cloud project of `postdee-3c163`.
+2. Firebase console → App Check → Apps → Android app
+   `1:121898224944:android:c0d6b95e19db2a60a6ccf5`: register Play Integrity.
+   Its SHA-256 list must contain every Play app signing certificate (the
+   previous key `1C:1F:9C:49:…:07:C6` and the active key `BD:3A:11:40:…:A9:AC`,
+   see 5b above), which are already registered.
+3. iOS app: register DeviceCheck (needs a DeviceCheck key from the Apple
+   developer account).
+4. Do not turn on console enforcement for Firebase Authentication or other
+   Firebase products; the API decides through `APP_CHECK_MODE`.
+
+Staging project:
+
+1. Firebase console → App Check → the Android Staging app: register the debug
+   provider.
+2. Each test device prints a debug token in logcat the first time the Staging
+   app asks for one, or uses the one in `APP_CHECK_DEBUG_TOKEN`
+   (an optional key in the ignored `staging.local.json`, passed as a build
+   define by `tool/postdee-staging.ps1`). Register each token under
+   "Manage debug tokens". Never register debug tokens in Production.
+
+API environment per service: `APP_CHECK_ALLOWED_APP_IDS` = that project's
+PostDee Android and iOS Firebase app ids; `APP_CHECK_MODE` starts at
+`monitor`, and moves to `enforce` only after the monitor numbers show valid
+tokens on nearly all signed-in requests.
+
 ## Staging Firebase Project
 
 Added 2026-11-01. Staging uses its own Firebase project, separate from

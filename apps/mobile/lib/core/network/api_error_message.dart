@@ -55,6 +55,16 @@ const uploadMediaExpiredMessage =
 const uploadMediaExpiredEnglishMessage =
     'This clip\'s file was deleted because its earlier post finished more than 7 days ago. Choose the clip and upload it again.';
 
+/// The API answers `403 APP_NOT_VERIFIED` when it checks app verification and
+/// the request carried no valid token, for example from a modified copy or one
+/// installed outside the stores. The account is fine, so this never signs the
+/// customer out; installing the store version fixes it.
+const appNotVerifiedCode = 'APP_NOT_VERIFIED';
+const appNotVerifiedMessage =
+    'ยืนยันแอป PostDee นี้ไม่ได้ กรุณาติดตั้งจาก Google Play หรือ App Store';
+const appNotVerifiedEnglishMessage =
+    "This copy of PostDee can't be verified. Install it from Google Play or the App Store.";
+
 /// The API answers `409 PLATFORM_DAILY_LIMIT_REACHED` when a post would put
 /// more posts on one connected account inside a rolling 24 hours than the
 /// platform allows (see [PlatformDailyLimitDetails]). Nothing was queued or
@@ -179,6 +189,7 @@ const _apiErrorTranslations = <String, String>{
   uploadMediaExpiredMessage: uploadMediaExpiredEnglishMessage,
   socialAccountReconnectRequiredMessage:
       socialAccountReconnectRequiredEnglishMessage,
+  appNotVerifiedMessage: appNotVerifiedEnglishMessage,
 };
 
 /// Shared app-owned API copy. Unknown text is left intact so this translator
@@ -242,6 +253,9 @@ String _apiErrorMessage(
         : 'Cannot connect to PostDee. Check your internet connection and try again.';
   }
   if (error is! ApiException) return fallback;
+  if (error.code == appNotVerifiedCode) {
+    return isThai ? appNotVerifiedMessage : appNotVerifiedEnglishMessage;
+  }
   if (error.code == postLimitReachedCode) {
     return isThai
         ? postCreditShortageMessage

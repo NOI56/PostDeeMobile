@@ -66,7 +66,8 @@ foreach ($blockedKey in @(
     'GEMINI_API_KEY',
     'GROQ_API_KEY',
     'ELEVENLABS_API_KEY',
-    'REVENUECAT_WEBHOOK_AUTH_TOKEN'
+    'REVENUECAT_WEBHOOK_AUTH_TOKEN',
+    'APP_CHECK_DEBUG_TOKEN'
   )) {
   if ($merged.Contains($blockedKey)) {
     throw "$blockedKey must not be passed to the mobile app."

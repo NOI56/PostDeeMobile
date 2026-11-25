@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../config/app_config.dart';
 import 'firebase_web_options.dart';
+import 'postdee_app_check.dart';
 
 typedef FirebaseInitializedAppsChecker = bool Function();
 typedef FirebaseAppInitializer = Future<void> Function();
@@ -68,10 +69,18 @@ String? describeFirebaseAuthSetup({
   return null;
 }
 
+/// The longest app start waits for App Check to switch on.
+const appCheckActivationTimeout = Duration(seconds: 3);
+
 Future<FirebaseBootstrapResult> initializeFirebaseForPostDee({
   bool enableFirebaseAuth = AppConfig.enableFirebaseAuth,
   FirebaseInitializedAppsChecker? hasInitializedApps,
   FirebaseAppInitializer? initializeApp,
+  PostDeeAppCheckActivator? activateAppCheck,
+  TargetPlatform? targetPlatform,
+  bool isWeb = kIsWeb,
+  bool isReleaseBuild = AppConfig.isReleaseBuild,
+  Duration appCheckTimeout = appCheckActivationTimeout,
 }) async {
   if (!enableFirebaseAuth) {
     return FirebaseBootstrapResult.disabled;
@@ -85,7 +94,6 @@ Future<FirebaseBootstrapResult> initializeFirebaseForPostDee({
 
   try {
     await (initializeApp ?? _initializeFirebaseApp)();
-    return FirebaseBootstrapResult.initialized;
   } catch (error) {
     if (kDebugMode) {
       debugPrint('Firebase initialization failed: $error');
@@ -93,6 +101,34 @@ Future<FirebaseBootstrapResult> initializeFirebaseForPostDee({
     return const FirebaseBootstrapResult.setupError(
       'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
     );
+  }
+
+  await _activateAppCheck(
+    provider: selectPostDeeAppCheckProvider(
+      platform: targetPlatform ?? defaultTargetPlatform,
+      isWeb: isWeb,
+      isReleaseBuild: isReleaseBuild,
+    ),
+    activate: activateAppCheck ?? activatePostDeeAppCheck,
+    timeout: appCheckTimeout,
+  );
+  return FirebaseBootstrapResult.initialized;
+}
+
+// App Check never blocks app start: a failed or slow activation only means
+// requests go out without a token, and the server decides what to do.
+Future<void> _activateAppCheck({
+  required PostDeeAppCheckProvider? provider,
+  required PostDeeAppCheckActivator activate,
+  required Duration timeout,
+}) async {
+  if (provider == null) return;
+  try {
+    await Future<void>.sync(() => activate(provider)).timeout(timeout);
+  } catch (error) {
+    if (kDebugMode) {
+      debugPrint('App Check activation failed: $error');
+    }
   }
 }
 

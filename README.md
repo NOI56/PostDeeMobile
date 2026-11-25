@@ -1428,6 +1428,14 @@ Queue/storage scaffold switches:
   when no service account is configured. With `FIREBASE_SERVICE_ACCOUNT_JSON`,
   it uses Firebase Admin revocation/user-existence checks even when account
   deletion is disabled; the service account must match `FIREBASE_PROJECT_ID`.
+- `APP_CHECK_MODE=off|monitor|enforce` (default `off`) checks the mobile app's
+  `X-Firebase-AppCheck` token on signed-in routes (not on account deletion or
+  public routes); `APP_CHECK_ALLOWED_APP_IDS` lists the Firebase app ids whose
+  tokens count. `monitor` only records results; `enforce` answers missing or
+  invalid tokens with `403 APP_NOT_VERIFIED`. Both need Firebase Admin
+  credentials and the id list or the API refuses to boot. Staging and
+  Production stay unset until the rollout steps in
+  `docs/superpowers/plans/2026-11-23-app-check.md` (owner approval each).
 - The mobile app has an auth session store, Google Sign-In UI, and
   Firebase/Google auth gateway. In the production Firebase path, each API header
   refresh reads the live UID and ID token as one credential snapshot and checks

@@ -2176,6 +2176,14 @@ Firebase path:
   fails closed and stops the remaining upload/create-post flow.
 - Backend verifies Firebase token issuer, audience, expiry, subject, and signature.
 - Backend reads `phone_number` from the verified Firebase ID token and treats that as phone verification.
+- App Check (since 2026-11-25, `APP_CHECK_MODE` off by default): the app adds
+  `X-Firebase-AppCheck` (Play Integrity on Android Release, DeviceCheck on iOS
+  Release, the debug provider on Staging builds) when the SDK returns a token
+  within about 3 s. `authMiddleware` runs sign-in, then App Check, then the
+  per-account rate limit and activity tracking; account deletion and public
+  routes skip App Check. `monitor` only records results; `enforce` refuses
+  missing or invalid tokens with `403 APP_NOT_VERIFIED` but lets requests
+  through when Google's verifier is unreachable.
 
 ## Security Notes
 

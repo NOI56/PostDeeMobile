@@ -1,5 +1,26 @@
 # PostDee Mobile
 
+## App Check token on API requests (2026-11-25)
+
+- `lib/core/auth/postdee_app_check.dart` switches Firebase App Check on right
+  after `Firebase.initializeApp` (Android and iOS only, and only when Firebase
+  auth is enabled). Android Release uses Play Integrity, iOS Release uses
+  DeviceCheck (App Attest is a later step), and Debug/Profile builds use the
+  debug provider. A failed activation never blocks start.
+- `PostDeeApiAuthHeaders.load()` adds `X-Firebase-AppCheck` when a token arrives
+  within 3 s; signed storage upload URLs never get it. Requests made together
+  share one lookup. After a failed lookup the app stops asking for 1 minute,
+  doubling per failure in a row up to 30 minutes, because each Android lookup
+  costs a Play Integrity request from a daily quota.
+- `403 APP_NOT_VERIFIED` shows "This copy of PostDee can't be verified…" (Thai,
+  English, Vietnamese, Filipino) and does not sign the member out.
+- Staging debug token: optional key `APP_CHECK_DEBUG_TOKEN` in the ignored
+  `staging.local.json` (the Staging helper passes it as a define); without it
+  the SDK prints a new token in logcat. Register it only in the Staging
+  Firebase project. `tool/postdee-production.ps1` refuses the key.
+- The API ignores the header until `APP_CHECK_MODE` is set (see `API.md`,
+  "Firebase App Check", and `FIREBASE_SETUP.md`, "App Check").
+
 ## Simpler "แบ่งคลิปเป็นตอน" screen (2026-11-23)
 
 Branch `claude/clip-split-redesign`, from main `e0f05df8`. The owner found the

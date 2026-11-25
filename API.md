@@ -703,6 +703,40 @@ In-process rate limiters sweep expired entries at most once per window and
 remember at most 10,000 keys (accounts or client addresses) each, evicting the
 oldest first. See Rate Limits.
 
+### Firebase App Check (since 2026-11-25, off by default)
+
+Signed-in requests from the mobile app may also carry a short-lived App Check
+token that Google (Android, Play Integrity) or Apple (iOS, DeviceCheck for now)
+issued to the genuine store app:
+
+```http
+X-Firebase-AppCheck: <app-check-token>
+```
+
+The app adds the header only when the SDK returns a token within about 3
+seconds; otherwise the request goes out without it. Signed storage upload URLs
+never get the header.
+
+The API checks it right after the sign-in check and before the per-account
+rate limit, on every signed-in route except account deletion. Public routes
+(`/health`, store pages and the short-link host, `/account-deletion`,
+`/support/status`, billing and PostProxy webhooks, the admin console) never ask
+for it.
+
+| `APP_CHECK_MODE` | Behaviour |
+| --- | --- |
+| `off` (default, unset) | The header is ignored. |
+| `monitor` | Verifies the header when present and records valid, missing, invalid or unavailable (counter plus a sampled log line without the token). Requests always continue. |
+| `enforce` | A missing or invalid token gets `403 APP_NOT_VERIFIED`. If Google's verifier cannot be reached, the request continues and the error is reported. |
+
+`APP_CHECK_ALLOWED_APP_IDS` lists the Firebase app ids (comma-separated) whose
+tokens count as valid; a valid token from any other app counts as invalid.
+`monitor` and `enforce` refuse to boot without Firebase Admin credentials or
+without this list. The mobile app shows "This copy of PostDee can't be
+verified. Install it from Google Play or the App Store." for
+`APP_NOT_VERIFIED` and does not sign the member out. Rollout plan:
+`docs/superpowers/plans/2026-11-23-app-check.md`.
+
 ## Plans And Entitlements
 
 This table records the intended package contract, not a claim that every listed

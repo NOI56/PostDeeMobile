@@ -72,6 +72,8 @@ void main() {
     expect(defines.containsKey('GROQ_API_KEY'), isFalse);
     expect(defines.containsKey('ELEVENLABS_API_KEY'), isFalse);
     expect(defines.containsKey('REVENUECAT_WEBHOOK_AUTH_TOKEN'), isFalse);
+    // The App Check debug token is registered for Staging only.
+    expect(defines.containsKey('APP_CHECK_DEBUG_TOKEN'), isFalse);
   });
   test('production helper blocks non-production RevenueCat SDK keys', () async {
     final helper = File('tool/postdee-production.ps1');
@@ -132,6 +134,7 @@ void main() {
       ),
     );
     expect(contents, contains(r'Merge-DartDefines $productionDefines'));
+    expect(contents, contains("'APP_CHECK_DEBUG_TOKEN'"));
     expect(contents, isNot(contains(r'$revenueCatDefines')));
     expect(contents, isNot(contains('revenuecat.local.json')));
     expect(

@@ -36,6 +36,9 @@ export type TranscriptionProviderKind =
   | 'disabled';
 export type EditPlanProviderKind = 'mock' | 'openai' | 'gemini';
 export type AppleAppStoreEnvironmentKind = 'sandbox' | 'production';
+// Firebase App Check on signed-in routes: off, verify and record without
+// refusing (monitor), or refuse a missing or invalid token (enforce).
+export type AppCheckMode = 'off' | 'monitor' | 'enforce';
 
 export type ServerConfig = {
   sentry?: SentryMonitoringConfig;
@@ -125,6 +128,18 @@ export type ServerConfig = {
   pushSender: PushSenderKind;
   firebaseServiceAccountJson?: string;
   firebaseAuthDeleteEnabled: boolean;
+  /**
+   * Firebase App Check on signed-in routes (APP_CHECK_MODE, default off).
+   * monitor and enforce need FIREBASE_SERVICE_ACCOUNT_JSON and
+   * APP_CHECK_ALLOWED_APP_IDS. Missing means off.
+   */
+  appCheckMode?: AppCheckMode;
+  /**
+   * Firebase app ids whose App Check tokens are accepted
+   * (APP_CHECK_ALLOWED_APP_IDS, comma-separated). A genuine token from any
+   * other app counts as invalid.
+   */
+  appCheckAllowedAppIds?: string[];
   templateStore: TemplateStoreKind;
   templateStoreUserId: string;
   postStore: PostStoreKind;
@@ -579,6 +594,53 @@ const readAppleAppStoreEnvironment = (env: EnvSource): AppleAppStoreEnvironmentK
   return value;
 };
 
+const readAppCheckMode = (env: EnvSource): AppCheckMode => {
+  const value = readOptional(env, 'APP_CHECK_MODE') ?? 'off';
+
+  if (value !== 'off' && value !== 'monitor' && value !== 'enforce') {
+    throw new Error('APP_CHECK_MODE must be off, monitor, or enforce');
+  }
+
+  return value;
+};
+
+// Firebase app ids have the shape 1:<project number>:<android|ios|web>:<hex>.
+// Checking it catches a package name or bundle id pasted by mistake.
+const firebaseAppIdPattern = /^\d+:\d+:(?:android|ios|web):[0-9a-f]+$/i;
+
+const readAppCheckAllowedAppIds = (env: EnvSource) => {
+  const rawValue = readOptional(env, 'APP_CHECK_ALLOWED_APP_IDS');
+  if (!rawValue) return [];
+
+  const appIds = [...new Set(rawValue.split(',').map((value) => value.trim()).filter((value) => value.length > 0))];
+
+  if (appIds.some((appId) => !firebaseAppIdPattern.test(appId))) {
+    throw new Error(
+      'APP_CHECK_ALLOWED_APP_IDS must be comma-separated Firebase app ids, such as 1:123456789012:android:0123456789abcdef'
+    );
+  }
+
+  return appIds;
+};
+
+// Verification uses the Firebase Admin key, and without allowed app ids every
+// token would count as invalid, so enforce would refuse every request.
+const assertAppCheckConfig = (config: ServerConfig) => {
+  const mode = config.appCheckMode ?? 'off';
+
+  if (mode === 'off') {
+    return;
+  }
+
+  if (!config.firebaseServiceAccountJson) {
+    throw new Error(`FIREBASE_SERVICE_ACCOUNT_JSON is required when APP_CHECK_MODE=${mode}`);
+  }
+
+  if (!config.appCheckAllowedAppIds?.length) {
+    throw new Error(`APP_CHECK_ALLOWED_APP_IDS is required when APP_CHECK_MODE=${mode}`);
+  }
+};
+
 const assertProductionSafeConfig = (config: ServerConfig) => {
   if (config.nodeEnv !== 'production') {
     return;
@@ -854,6 +916,8 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     pushSender: readPushSender(env),
     firebaseServiceAccountJson: readOptional(env, 'FIREBASE_SERVICE_ACCOUNT_JSON'),
     firebaseAuthDeleteEnabled: readBoolean(env, 'FIREBASE_AUTH_DELETE_ENABLED', false),
+    appCheckMode: readAppCheckMode(env),
+    appCheckAllowedAppIds: readAppCheckAllowedAppIds(env),
     templateStore: readTemplateStore(env),
     templateStoreUserId: readOptional(env, 'TEMPLATE_STORE_USER_ID') ?? 'local-dev-user',
     postStore: readPostStore(env),
@@ -989,6 +1053,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
   assertCaptionTimingConfig(config);
   assertRuntimeStoreConfig(config);
   assertPostPeerLegacyRecoveryConfig(config);
+  assertAppCheckConfig(config);
   assertProductionSafeConfig(config);
   assertPostProxyConfig(config);
   return config;

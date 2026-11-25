@@ -1,5 +1,18 @@
 # PostDee Staging
 
+## Deploy main `9ee16498` และเปิด App Check โหมดเฝ้าดู (PR #318) — 25 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของให้เริ่มทำ Play Integrity จากหน้า "ได้รับการปกป้องด้วย Google Play" และอนุมัติ "ตั้งค่าได้" ทั้งการตั้งค่า Firebase และการเปิดโหมดเฝ้าดูบน Staging
+- **สิ่งที่เปลี่ยน:** PR #318 (App Check บน API และแอป ค่าเริ่มต้นปิด) รวมถึง PR #313 และ #316 ที่เป็นงานฝั่งแอป ไม่มี migration
+- **Environment variable (เจ้าของอนุมัติ):** `APP_CHECK_MODE=monitor`, `APP_CHECK_ALLOWED_APP_IDS=1:948899042298:android:945921b397cb7f261a4a43` (แอป Android Staging) ใช้ `FIREBASE_SERVICE_ACCOUNT_JSON` ที่มีอยู่แล้ว
+- **Source/CI:** main **`9ee1649804def964264a5a82e07fd0a5263307da`** (tree ตรงกับ PR #318 head `264dad21`) CI ผ่าน Backend API และ Flutter Mobile
+- **Deploy:** [`dep-dc3g3f7lot8c73a2ahl0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc3g3f7lot8c73a2ahl0) Live 22:43:15 น. / 15:43:15 UTC แทน `dep-dc36nnh5efls73b0eu80` (`417ca171`) เกิดจากการเปลี่ยน environment variable
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` ที่ไม่มี token ได้ 401
+- **Firebase Staging:** เริ่ม App Check แล้ว และลงทะเบียน debug token ของ Pixel_8 ชื่อ "Pixel_8 emulator (Staging)" (เจ้าของวางค่าเอง) แอป Android Staging ยังไม่ได้ลงทะเบียน attestation provider ตัวอื่น
+- **เครื่องทดสอบ:** Pixel_8 ติดตั้ง APK 12217 (profile x86_64, `--build-number=8217 --split-per-abi`, SHA-256 `ff5e67242516d8a7ac665e1f66487a469ccd6733cc7b57ae469345f9bbca3b13`, source `264dad21`) ด้วยตัวอัปเดตแบบปลอดภัย 12216 → 12217 UID 10197 ข้อมูลแอปเหมือนเดิม (`files` 2,489,888 KB, `app_flutter` 109,012 KB, 129 ไฟล์ใน `publish-drafts`)
+- **ผล:** หลังเปิดแอปใหม่ log ของ API ขึ้น `App Check trace {"mode":"monitor","outcome":"valid","appId":"1:948899042298:android:945921b397cb7f261a4a43","platform":"android",...}` 8 บรรทัดที่ 22:46:15 น. ไม่มี token ใน log ก่อนลงทะเบียน token แอปได้ 403 "App attestation failed" จาก Firebase ตามคาด
+- **ยังไม่ได้ทำ:** โหมด `enforce`; App Check บน Production (ต้องมีรุ่น 2007 ขึ้นไปที่มีโค้ดนี้ และต้องให้เจ้าของอนุมัติ); iOS DeviceCheck (ต้องใช้กุญแจจากบัญชี Apple) Production ไม่ถูกแตะ
+
 ## Deploy main `417ca171` (บอกว่าบัญชีที่เชื่อมไม่ได้อยู่ที่ไหน และรายการช่องทางไม่หายเมื่อเชื่อมไม่สำเร็จ, PR #314) และผลโพสต์จริงผ่าน PostProxy — 25 พฤศจิกายน 2026
 
 - **ที่มา:** จุดเล็ก 3 จุดจากการทดสอบ PostProxy วันที่ 24 พ.ย. เจ้าของสั่งให้แก้ก่อนแล้วทดสอบตั้งเวลาโพสต์ต่อ: (1) PostProxy ไม่ยอมเชื่อมบัญชีที่ค้างอยู่ในกลุ่มอื่น (`account_is_already_connected`) แต่แอปบอกว่า "เชื่อมกับบัญชี PostDee อื่นแล้ว" (2) หลังการเชื่อมครั้งนั้นล้มเหลว ทุกแถวช่องทางขึ้น "รอสถานะ" จนกว่าจะกดลองใหม่ (3) หน้าบัญชียังแสดง Pro หลังแพ็กเกจหมดระหว่างเปิดหน้าเชื่อมต่อช่องทาง (เดิมรายงานว่าเป็นหน้าสร้างโพสต์ ภาพหน้าจอยืนยันว่าหน้าสร้างโพสต์แสดงถูกแล้ว)

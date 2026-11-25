@@ -472,7 +472,39 @@ describe('PostProxy refresh', () => {
     expect(response.status).toBe(409);
     expect(response.body).toMatchObject({ code: 'SOCIAL_ACCOUNT_ALREADY_LINKED', transferAvailable: false });
     expect(response.body).not.toHaveProperty('platform');
+    // Another member's account is never named as the caller's own set.
+    expect(response.body).toMatchObject({ linkedTo: 'ELSEWHERE' });
+    expect(response.body).not.toHaveProperty('setNumber');
     expect(await connectionsOf('victim')).toHaveLength(1);
+  });
+
+  it('names the caller\'s own set that already holds the refused account', async () => {
+    const { connect, connectAccount, refresh, visitReturn, lastReturnToken, connectionsOf } = createFixture();
+    await connectAccount('TIKTOK', 'tt-1', { setNumber: 1 });
+    const second = await connect('TIKTOK', { body: { setNumber: 2 } });
+    await visitReturn(`attempt=${lastReturnToken()}&failure=true&error_code=account_is_already_connected&platform_id=tt-1`);
+    const response = await refresh(second.body.nonce);
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      status: 'error', code: 'SOCIAL_ACCOUNT_ALREADY_LINKED',
+      message: 'This social account is already linked to another user.',
+      transferAvailable: false, linkedTo: 'OWN_SET', setNumber: 1
+    });
+    expect(await connectionsOf()).toEqual([expect.objectContaining({ platform: 'TIKTOK', externalAccountId: 'tt-1' })]);
+  });
+
+  it('answers ELSEWHERE when the refused account is not one of the caller\'s or no id came back', async () => {
+    const { connect, connectAccount, refresh, visitReturn, lastReturnToken } = createFixture();
+    await connectAccount('YOUTUBE_SHORTS', 'tt-1', { setNumber: 1 });
+    // Same id on another platform is a different account.
+    const tiktok = await connect('TIKTOK', { body: { setNumber: 2 } });
+    await visitReturn(`attempt=${lastReturnToken()}&failure=true&error_code=account_is_already_connected&platform_id=tt-1`);
+    expect((await refresh(tiktok.body.nonce)).body).toMatchObject({ transferAvailable: false, linkedTo: 'ELSEWHERE' });
+    const noId = await connect('TIKTOK', { body: { setNumber: 2 } });
+    await visitReturn(`attempt=${lastReturnToken()}&failure=true&error_code=account_is_already_connected`);
+    const response = await refresh(noId.body.nonce);
+    expect(response.body).toMatchObject({ code: 'SOCIAL_ACCOUNT_ALREADY_LINKED', linkedTo: 'ELSEWHERE' });
+    expect(response.body).not.toHaveProperty('setNumber');
   });
 
   it('reports a failed re-authorization of the set\'s own account instead of a silent success', async () => {

@@ -300,6 +300,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   bool _isSetSheetOpen = false;
   bool _loading = true;
   Object? _statusFailure;
+  // Why the seller's last connect attempt did not finish. The channels it
+  // left unchanged stay on screen below it; the next connect or refresh
+  // clears it.
+  String? _attemptNotice;
   String? _busyPlatform;
   bool _isDisconnectConfirmationOpen = false;
   bool _isTransferConfirmationOpen = false;
@@ -410,6 +414,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _isSetSheetOpen = false;
       _loading = false;
       _statusFailure = _ConnectionStatusFailure.ownerChanged;
+      _attemptNotice = null;
     });
     if (owner != null) unawaited(_loadConnections());
   }
@@ -655,9 +660,30 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     _finishingConnection = false;
   }
 
+  /// The name of account set [setNumber] as its chip shows it.
+  String _setLabel(int setNumber) {
+    final set = _accountSets?.setNumbered(setNumber);
+    return set != null
+        ? socialAccountSetLabel(context, set)
+        : socialAccountSetDefaultLabel(context, setNumber);
+  }
+
   String? _connectAttemptErrorMessage(ApiException error) {
     switch (error.code) {
       case 'SOCIAL_ACCOUNT_ALREADY_LINKED':
+        final place = error.alreadyLinkedPlace;
+        final ownSet = place?.setNumber;
+        if (ownSet != null) {
+          final label = _setLabel(ownSet);
+          return _text(
+              'บัญชีช่องทางนี้เชื่อมอยู่ใน $label ของคุณแล้ว บัญชีหนึ่งอยู่ได้ทีละชุดเท่านั้น ตัดการเชื่อมต่อจาก $label ก่อน หรือเลือกบัญชีช่องทางอื่น',
+              'This social account is already connected in your $label. It can be in one account set at a time. Disconnect it from $label first, or choose a different social account.');
+        }
+        if (place != null) {
+          return _text(
+              'บัญชีช่องทางนี้ยังเชื่อมอยู่ที่อื่น เช่น ชุดบัญชีอื่นของคุณหรือบัญชี PostDee อื่น ตัดการเชื่อมต่อจากที่นั่นก่อน หรือเลือกบัญชีช่องทางอื่น ถ้าไม่ได้เชื่อมไว้ที่ไหนเลย กรุณาติดต่อทีมงาน',
+              'This social account is still connected somewhere else, such as another of your account sets or another PostDee account. Disconnect it there first, or choose a different social account. If it is not connected anywhere, please contact support.');
+        }
         return _text(
             'บัญชีช่องทางนี้เชื่อมกับบัญชี PostDee อื่นแล้ว กรุณาตัดการเชื่อมต่อจากบัญชีเดิมก่อน หรือเลือกบัญชีช่องทางอื่น',
             'This social account is linked to another PostDee account. Disconnect it from the original account first, or choose a different social account.');
@@ -705,7 +731,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     final generation = ++_operationGeneration;
     final owner = _ownerUserId;
     _clearConnectAttempt();
-    setState(() => _busyPlatform = platform.apiValue);
+    setState(() {
+      _busyPlatform = platform.apiValue;
+      _attemptNotice = null;
+    });
     try {
       final returnTarget = socialConnectReturnTarget();
       // The new account joins the selected set; without sets the request
@@ -806,6 +835,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     final attemptPlatform = _pendingConnectPlatform;
     final attemptWasConnected =
         attemptPlatform != null && (_statusFor(attemptPlatform)?.usable ?? false);
+    // A failed attempt changes no channel, so the channels on screen now can
+    // stay on screen after it.
+    final hadStatuses = _statusKnown;
+    String? sentNonce;
     _justConnected = null;
     _pendingRetryTimer?.cancel();
     _pendingRetryTimer = null;
@@ -813,6 +846,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     setState(() {
       _loading = true;
       _statusFailure = null;
+      _attemptNotice = null;
       // An automatic check keeps saying the connection is being finished.
       _finishingConnection = automatic;
     });
@@ -825,6 +859,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             'This connection request has expired. Connect the channel again.'));
       }
       final nonce = _pendingConnectNonce;
+      sentNonce = nonce;
       final List<SocialConnectionResult> results;
       if (nonce == null) {
         results = await _apiClient.refreshSocialConnections();
@@ -862,8 +897,26 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         unawaited(_offerTransfer(transferPlatform));
         return;
       }
-      if (_connectAttemptErrorMessage(error) != null) {
+      final attemptMessage = _connectAttemptErrorMessage(error);
+      if (attemptMessage != null) {
         _clearConnectAttempt();
+      }
+      if (attemptMessage != null && sentNonce != null && hadStatuses) {
+        // Only the attempt failed: say why above the channels it left as
+        // they were, instead of hiding every channel until "Try again".
+        setState(() {
+          _loading = false;
+          _attemptNotice = attemptMessage;
+        });
+        if (const {
+          'SOCIAL_ACCOUNT_SET_LOCKED',
+          'SOCIAL_ACCOUNT_SET_INVALID',
+          'SOCIAL_ACCOUNT_SETS_INVALID'
+        }.contains(error.code)) {
+          // The sets changed on the server; show them as they are now.
+          unawaited(_loadConnections());
+        }
+        return;
       }
       _setStatusUnavailable(error);
     } catch (error) {
@@ -2021,6 +2074,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                       if (_statusError != null) ...[
                         const SizedBox(height: 2),
                         Text(_statusError!, style: AppTheme.labelText),
+                      ] else if (_attemptNotice != null && !_loading) ...[
+                        const SizedBox(height: 2),
+                        Text(_attemptNotice!,
+                            key: const ValueKey('profile-platforms-attempt-notice'),
+                            style: AppTheme.labelText),
                       ],
                     ],
                   ),

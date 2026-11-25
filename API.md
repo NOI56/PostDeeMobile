@@ -2677,7 +2677,14 @@ Route shapes stay as documented above; only these behaviours differ:
   cancels the attempt and answers like "nothing new" (`connectAttemptConsumed:
   false`); `update_failed` or an unknown code answers `502
   SOCIAL_CONNECTION_FAILED`; `account_is_already_connected` answers `409
-  SOCIAL_ACCOUNT_ALREADY_LINKED` with `transferAvailable: false`; a reported
+  SOCIAL_ACCOUNT_ALREADY_LINKED` with `transferAvailable: false` and, since
+  2026-11-25, where PostProxy keeps the account: `"linkedTo": "OWN_SET",
+  "setNumber": N` when the reported `platform_id` matches one of the caller's
+  own PostProxy accounts on that platform (set N, possibly the same set), else
+  `"linkedTo": "ELSEWHERE"` (another member, or a group no PostDee account
+  uses). The id is compared only with the caller's own accounts and only picks
+  the app's wording. Without `linkedTo` (every other source of this code) the
+  answer keeps its old meaning, another member; a reported
   connect not listed yet answers `409 SOCIAL_CONNECTION_PENDING`. A transfer is
   offered (`transferAvailable: true`, as today) only when the caller's own
   group holds the account and another active member's saved connection claims

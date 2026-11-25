@@ -473,7 +473,9 @@ class _ProfileScreenState extends State<ProfileScreen>
         ),
       ),
     );
-    if (mounted) await _loadConnectedCount();
+    // Connect channels can open the plans and sell account sets, and a plan
+    // may change or end while it is open, so read the plan again too.
+    if (mounted) await Future.wait([_loadConnectedCount(), _loadSubscription()]);
   }
 
   Future<void> _openEditProfile() async {

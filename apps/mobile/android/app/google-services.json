@@ -38,6 +38,30 @@
           }
         },
         {
+          "client_id": "121898224944-dm2cths48dt4j7vjcn2teek6qgkl2jv9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.postdee.postdee_mobile",
+            "certificate_hash": "2a28fd18feb6a1053e133145ba827222c3e05e86"
+          }
+        },
+        {
+          "client_id": "121898224944-trsr5nuo2ccgci8qd0dsciq6mlpndss5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.postdee.postdee_mobile",
+            "certificate_hash": "a075ca72f7720392351dde0f47cf42a13d98d5e5"
+          }
+        },
+        {
+          "client_id": "121898224944-r94rl15k9186g5fn2om0ogfoc77lo18k.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.postdee.postdee_mobile",
+            "certificate_hash": "3db9a0f2e83a3ae2227d98769f34d3e0db1de923"
+          }
+        },
+        {
           "client_id": "121898224944-1hkh1mrfb5lc1ltraapu10lj1ib465vj.apps.googleusercontent.com",
           "client_type": 3
         }

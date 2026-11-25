@@ -327,6 +327,43 @@ void main() {
       'com.postdee.postdee_mobile',
     );
   });
+  test('Android Firebase config knows every Play App Signing certificate',
+      () async {
+    final config =
+        jsonDecode(await File('android/app/google-services.json').readAsString())
+            as Map<String, Object?>;
+    final firstClient =
+        (config['client'] as List<dynamic>).first as Map<String, Object?>;
+    final registeredHashes = (firstClient['oauth_client'] as List<dynamic>)
+        .whereType<Map<String, Object?>>()
+        .where((client) => client['client_type'] == 1)
+        .map((client) => client['android_info'])
+        .whereType<Map<String, Object?>>()
+        .where(
+          (androidInfo) =>
+              androidInfo['package_name'] == 'com.postdee.postdee_mobile',
+        )
+        .map((androidInfo) => androidInfo['certificate_hash'])
+        .toSet();
+
+    // Play re-signs store installs. On 2026-11-25 Android 12-16 phones got
+    // the previous app signing key, while the active quantum-ready key only
+    // signs for Android 17+. A missing certificate makes Google sign-in fail
+    // with "[16] Account reauth failed" after the account picker.
+    expect(
+      registeredHashes,
+      containsAll(<String>[
+        // Previous Play app signing key (v3.0 signer for Android 12-16).
+        '2a28fd18feb6a1053e133145ba827222c3e05e86',
+        // Active Play app signing key, classic certificate.
+        'a075ca72f7720392351dde0f47cf42a13d98d5e5',
+        // Active Play app signing key, post-quantum certificate.
+        '3db9a0f2e83a3ae2227d98769f34d3e0db1de923',
+        // Upload key, used by sideloaded release builds.
+        '421e228a13035cd15f5483076976bbbd25446807',
+      ]),
+    );
+  });
   test('Android debug builds use the isolated Firebase Staging app', () async {
     final appGradle = File('android/app/build.gradle.kts');
     final stagingGoogleServicesFile =

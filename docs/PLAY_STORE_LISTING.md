@@ -156,15 +156,17 @@ Play Console / App Store Connect และแอปอ่านจากร้�
 
 | สินค้า | Product ID | รอบบิล | RevenueCat entitlement | ราคาอ้างอิงไทย | สถานะ |
 | --- | --- | --- | --- | ---: | --- |
-| Starter รายเดือน | `postdee_starter_monthly` | 1 เดือน | `starter` | 199 บาท | ฝั่ง RevenueCat (Play) เตรียมแล้วตามบันทึก; Play Console / App Store Connect ยังไม่สร้าง |
-| Pro รายเดือน | `postdee_pro_monthly` | 1 เดือน | `pro` | 299 บาท | เหมือน Starter รายเดือน |
-| Business รายเดือน | `postdee_business_monthly` | 1 เดือน | `business` | 399 บาท | ยังไม่สร้างในร้านค้า; ขายเมื่อ `BILLING_BUSINESS_ENABLED=true` |
-| Starter รายปี | `postdee_starter_yearly` | 1 ปี | `starter` | 1,990 บาท | เพิ่มในโค้ด 14 พ.ย. 2026; มีใน RevenueCat Test Store แล้ว (14 พ.ย. 2026 ราคาทดสอบ 9.90 USD = 10 × ราคาทดสอบรายเดือน ผูก entitlement แล้ว ไม่อยู่ใน offering เพราะแอปโหลดด้วย product id) สำหรับทดสอบบน Staging; Play Console / App Store Connect ยังไม่สร้าง เพราะบัญชีนักพัฒนา Play ยังตั้งค่าไม่ครบ (ประกาศสถานะผู้ค้า, ยืนยันมือถือ Android จริง, ยืนยันเบอร์โทร) |
-| Pro รายปี | `postdee_pro_yearly` | 1 ปี | `pro` | 2,990 บาท | เหมือน Starter รายปี |
-| Business รายปี | `postdee_business_yearly` | 1 ปี | `business` | 3,990 บาท | เหมือน Starter รายปี; ขายเมื่อ `BILLING_BUSINESS_ENABLED=true` |
+| Starter รายเดือน | `postdee_starter_monthly` | 1 เดือน | `starter` | 199 บาท | Google Play: สร้างแล้ว 26 พ.ย. 2026 base plan `monthly` ราคาไทย 199 บาท 8 ประเทศ **ยังไม่เปิดใช้ (activate)**; RevenueCat (Play) `postdee_starter_monthly:monthly` ผูก `starter` แล้ว; App Store Connect ยังไม่สร้าง |
+| Pro รายเดือน | `postdee_pro_monthly` | 1 เดือน | `pro` | 299 บาท | Google Play: สร้างแล้ว 26 พ.ย. 2026 base plan `monthly` ราคาไทย 299 บาท 8 ประเทศ **ยังไม่เปิดใช้ (activate)**; RevenueCat (Play) `postdee_pro_monthly:monthly` ผูก `pro` แล้ว; App Store Connect ยังไม่สร้าง |
+| Business รายเดือน | `postdee_business_monthly` | 1 เดือน | `business` | 399 บาท | Google Play: สร้างแล้ว 26 พ.ย. 2026 base plan `monthly` ราคาไทย 399 บาท 8 ประเทศ **ยังไม่เปิดใช้ (activate)**; RevenueCat (Play) `postdee_business_monthly:monthly` ผูก `business` แล้ว; App Store Connect ยังไม่สร้าง; ขายเมื่อ `BILLING_BUSINESS_ENABLED=true` |
+| Starter รายปี | `postdee_starter_yearly` | 1 ปี | `starter` | 1,990 บาท | Google Play: สร้างแล้ว 26 พ.ย. 2026 base plan `yearly` ราคาไทย 1,990 บาท 8 ประเทศ **ยังไม่เปิดใช้ (activate)**; RevenueCat (Play) `postdee_starter_yearly:yearly` ผูก `starter` แล้ว; App Store Connect ยังไม่สร้าง; RevenueCat Test Store มีตั้งแต่ 14 พ.ย. 2026 (ราคาทดสอบ 9.90 USD) สำหรับ Staging |
+| Pro รายปี | `postdee_pro_yearly` | 1 ปี | `pro` | 2,990 บาท | Google Play: สร้างแล้ว 26 พ.ย. 2026 base plan `yearly` ราคาไทย 2,990 บาท 8 ประเทศ **ยังไม่เปิดใช้ (activate)**; RevenueCat (Play) `postdee_pro_yearly:yearly` ผูก `pro` แล้ว; App Store Connect ยังไม่สร้าง; RevenueCat Test Store มีตั้งแต่ 14 พ.ย. 2026 |
+| Business รายปี | `postdee_business_yearly` | 1 ปี | `business` | 3,990 บาท | Google Play: สร้างแล้ว 26 พ.ย. 2026 base plan `yearly` ราคาไทย 3,990 บาท 8 ประเทศ **ยังไม่เปิดใช้ (activate)**; RevenueCat (Play) `postdee_business_yearly:yearly` ผูก `business` แล้ว; App Store Connect ยังไม่สร้าง; RevenueCat Test Store มีตั้งแต่ 14 พ.ย. 2026; ขายเมื่อ `BILLING_BUSINESS_ENABLED=true` |
 
 ทุกตัวเป็น auto-renewing subscription ไม่มี free trial หรือ introductory offer
 แบบทดลองฟรี (ข้อกำหนด หัวข้อ 8)
+
+**สถานะ Google Play (26 พ.ย. 2026):** บัญชีผู้ขาย (merchant) ผูกกับโปรไฟล์การชำระเงินของเจ้าของแล้ว ทั้ง 6 ตัวขายได้เฉพาะไทย เวียดนาม ฟิลิปปินส์ อินโดนีเซีย มาเลเซีย สิงคโปร์ กัมพูชา และเมียนมา (Google Play ไม่เปิดขายในลาว บรูไน และติมอร์-เลสเต) ราคาประเทศอื่นเป็นราคาที่ Google แปลงจากบาท ห้ามเปิดใช้ base plan จนกว่า RevenueCat จะมี service account ของ Google Play ที่ใช้ได้ และมี webhook ไปยัง Production ดูขั้นตอนใน `docs/PRODUCTION.md` หัวข้อ 26 พ.ย. 2026
 
 ## 5. Data safety working draft
 
@@ -372,6 +374,7 @@ Privacy policy ต้องมี URL ทั้งใน Play Console และ�
 - [x] เพิ่ม Firebase release SHA-1/SHA-256, ดาวน์โหลด `google-services.json` ใหม่ และยืนยัน SHA-1 ตรงกับ release APK ที่เซ็นจริง
 - [ ] เปลี่ยน RevenueCat Test Store key เป็น Android production SDK key
 - [ ] สร้างและ activate `postdee_starter_monthly` / `postdee_pro_monthly`
+      (สร้างใน Play Console แล้ว 26 พ.ย. 2026 รอ activate หลัง RevenueCat ตรวจการซื้อได้)
 - [ ] หากจะขาย Business: สร้างและ activate `postdee_business_monthly` (และ
       `postdee_business_yearly` ตามขั้นตอนรายปีด้านล่าง), ผูก entitlement
       `business` ใน RevenueCat, ทดสอบซื้อ/restore ผ่าน Internal testing แล้วจึงตั้ง

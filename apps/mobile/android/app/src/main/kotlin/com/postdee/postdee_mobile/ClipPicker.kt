@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -268,7 +269,7 @@ class ClipPicker(
     }
 
     private fun thumbnail(rawUri: String?, result: MethodChannel.Result) {
-        if (rawUri.isNullOrBlank() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        if (rawUri.isNullOrBlank()) {
             result.success(null)
             return
         }
@@ -276,19 +277,59 @@ class ClipPicker(
         // Separate from the copy queue, so the still shows while the clip copies.
         Thread {
             val path = try {
-                val bitmap = activity.contentResolver
-                    .loadThumbnail(uri, Size(THUMBNAIL_EDGE, THUMBNAIL_EDGE), null)
-                val directory = File(activity.cacheDir, "picked_clip_thumbnails").apply { mkdirs() }
-                val file = File(directory, "${UUID.randomUUID()}.jpg")
-                FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
-                bitmap.recycle()
-                file.path
+                val bitmap = systemThumbnail(uri) ?: firstFrame(uri)
+                if (bitmap == null) {
+                    null
+                } else {
+                    val directory = File(activity.cacheDir, "picked_clip_thumbnails").apply { mkdirs() }
+                    val file = File(directory, "${UUID.randomUUID()}.jpg")
+                    FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                    bitmap.recycle()
+                    file.path
+                }
             } catch (error: Exception) {
                 Log.w(TAG, "No still for the picked clip", error)
                 null
             }
             mainHandler.post { result.success(path) }
         }.start()
+    }
+
+    // The phone's own thumbnail. Some photo picker versions cannot decode one
+    // for a video and answer "unimplemented".
+    private fun systemThumbnail(uri: Uri): Bitmap? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            activity.contentResolver.loadThumbnail(uri, Size(THUMBNAIL_EDGE, THUMBNAIL_EDGE), null)
+        } else {
+            null
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    // The clip's first key frame, read from the start of the file only.
+    private fun firstFrame(uri: Uri): Bitmap? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(activity, uri)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                retriever.getScaledFrameAtTime(
+                    0,
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                    THUMBNAIL_EDGE,
+                    THUMBNAIL_EDGE,
+                )
+            } else {
+                retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private class CopyCancelledException : Exception()

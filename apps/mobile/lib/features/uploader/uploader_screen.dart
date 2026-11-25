@@ -1258,9 +1258,10 @@ class _UploaderScreenState extends State<UploaderScreen>
   int _draftLoadGeneration = 0;
   PostDeeStatusSheetData? _pendingStatusSheet;
   bool _pickVideoAfterStatus = false;
-  // True from the picker opening until the picked clip has been copied into
-  // the app and read. A long clip can take seconds with nothing on screen, so
-  // members tap again; a second picker request then fails as "already active".
+  // True while a picker is open. image_picker (iOS) also copies the clip into
+  // the app before it answers, which can take seconds with nothing on screen,
+  // so members tap again; a second picker request fails as "already active".
+  // The Android clip picker answers at once and copies afterwards.
   bool _isPickingVideo = false;
   // A clip the member just picked, shown while it copies into the app.
   // The form keeps the previous clip, if any, until the copy is done.

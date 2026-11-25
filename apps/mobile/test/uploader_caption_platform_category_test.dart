@@ -8,6 +8,7 @@ import 'package:postdee_mobile/features/uploader/platform_caption_fields.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/caption_test_navigation.dart';
+import 'support/line_break_expectations.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_caption_english_test.dart';
 
@@ -114,6 +115,61 @@ void main() {
     expect(_control('uploader-step-body-2'), findsOneWidget);
     expect(fixture.requests, isEmpty);
     expect(fixture.uploadRequests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Instagram shared caption warns above 5 hashtags without blocking Next',
+      (tester) async {
+    await _mount(tester, instagramConnected: true);
+    final main = _control('uploader-caption-field');
+    const warning = ValueKey('uploader-instagram-hashtag-warning');
+    await goToUploaderStep(tester, 1);
+    await revealCaptionControl(tester, main);
+    await tester.enterText(main, 'Fresh stock #a #b #c #d #e #f');
+    await tester.pumpAndSettle();
+    expect(_control('uploader-instagram-hashtag-warning'), findsNothing,
+        reason: 'No warning until Instagram is one of the chosen channels');
+
+    await goToUploaderStep(tester, 2);
+    await tapCaptionEnglishControl(tester, 'uploader-platform-INSTAGRAM_REELS');
+    await goToUploaderStep(tester, 1);
+    await revealCaptionControl(tester, main);
+    expect(
+        find.descendant(
+            of: find.byKey(warning),
+            matching: findDisplayText(
+                'Instagram allows up to 5 hashtags per post. '
+                    'This caption has 6. Keep 5 or fewer.')),
+        findsOneWidget);
+    expect(tester.widget<TextField>(main).decoration!.error, isNull,
+        reason: 'A warning is not a caption error');
+    await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
+    expect(_control('uploader-step-body-2'), findsOneWidget);
+    // Review repeats it with a way back to the caption, since Instagram may
+    // have been chosen after the caption step.
+    await goToUploaderStep(tester, 3);
+    final review = _control('uploader-review-instagram-hashtag-warning');
+    await tester.scrollUntilVisible(review, 200, scrollable: uploaderMainScroll);
+    expect(
+        find.descendant(
+            of: review,
+            matching: findDisplayText(
+                'Instagram allows up to 5 hashtags per post. '
+                    'This caption has 6. Keep 5 or fewer.')),
+        findsOneWidget);
+    await tester.tap(find.descendant(of: review, matching: find.byType(TextButton)));
+    await tester.pumpAndSettle();
+    expect(_control('uploader-step-body-1'), findsOneWidget);
+
+    await revealCaptionControl(tester, main);
+    await tester.enterText(main, 'Fresh stock #a #b #c #d #e');
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byKey(warning),
+            matching: find.byIcon(Icons.warning_amber_rounded)),
+        findsNothing);
     expect(tester.takeException(), isNull);
   });
 

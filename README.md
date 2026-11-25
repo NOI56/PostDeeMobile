@@ -478,6 +478,15 @@ the result. Gemini hashtags and SEO keywords are normalized and deduplicated,
 with at most five each; missing or invalid metadata stays empty instead of receiving
 unrelated generic defaults. Hooks remain a separate response field.
 
+Instagram has allowed five hashtags per post since December 2025. When
+Instagram Reels is a chosen channel and its caption holds more than five
+hashtags (repeats count; digit-only tags, `page#part` and `&#35;` do not),
+Mobile shows a non-blocking warning under the shared caption or Instagram's own
+caption, repeats it on the review step with a way back to the caption, and shows
+it in the caption editor of an existing post. Posting is not blocked, because
+the publishing API documents no outcome above the cap; no API field or server
+check changes.
+
 Mobile inserts the caption and only hashtags not already present; it does not
 append a literal `SEO:` paragraph. Suggested search keywords stay in the collapsed
 `คำค้นที่ AI แนะนำ` area for the current screen. Replacing a clip retains existing

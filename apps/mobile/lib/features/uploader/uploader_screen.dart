@@ -65,6 +65,7 @@ import 'clip_split_screen.dart';
 import 'caption_quota_strip.dart';
 import 'caption_settings_guide_layer.dart';
 import 'caption_localizations.dart';
+import 'instagram_hashtag_limit.dart';
 import 'caption_language_picker.dart';
 import 'channel_localizations.dart';
 import 'channel_trim.dart';
@@ -1316,6 +1317,14 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   String _effectiveCaption(SocialPlatform platform) => _platformSettings
       .effectiveCaption(platform, _captionController.text).trim();
+
+  /// Warns, never blocks: Instagram's API documents no outcome for a caption
+  /// above its five-hashtag cap.
+  String? get _instagramHashtagWarning =>
+      _selectedPlatforms.contains(SocialPlatform.instagramReels)
+          ? instagramHashtagWarningText(
+              context, _effectiveCaption(SocialPlatform.instagramReels))
+          : null;
 
   bool get _hasAnyCaption => _platformSettings.usePlatformCaptions
       ? captionPlatforms.any((p) => _effectiveCaption(p).isNotEmpty)
@@ -8631,6 +8640,15 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   actionLabel: localizeReviewMessage(context, 'แก้แคปชั่น'),
                                   onAction: () => _goToStep(1),
                                 ),
+                              if (_instagramHashtagWarning case final message?)
+                                PostDeeNotice(
+                                  key: const ValueKey('uploader-review-instagram-hashtag-warning'),
+                                  icon: Icons.warning_amber_rounded,
+                                  color: AppTheme.warning,
+                                  message: keepWordsTogether(message),
+                                  actionLabel: localizeReviewMessage(context, 'แก้แคปชั่น'),
+                                  onAction: () => _goToStep(1),
+                                ),
                               if (_selectedDurationProblem case final problem?)
                                 PostDeeNotice(
                                   key: const ValueKey('uploader-selected-duration-error'),
@@ -9062,6 +9080,11 @@ class _UploaderScreenState extends State<UploaderScreen>
               ),
             ),
           ),
+          if (!_platformSettings.usePlatformCaptions &&
+              _selectedPlatforms.contains(SocialPlatform.instagramReels))
+            InstagramHashtagWarning(
+                key: const ValueKey('uploader-instagram-hashtag-warning'),
+                caption: _captionController.text),
           if (!_platformSettings.usePlatformCaptions && _sharedCaptionBeforeAi != null)
             PostDeePressFeedback(child: OutlinedButton.icon(
               key: const ValueKey('uploader-shared-ai-undo'),

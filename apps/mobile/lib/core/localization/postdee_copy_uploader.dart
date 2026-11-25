@@ -1499,6 +1499,11 @@ const _channelCopy = <String, (String, String)>{
     'Toàn bộ chú thích và hashtag sẽ được dùng làm mô tả.',
     'Gagamitin ang buong caption at hashtag bilang paglalarawan.'
   ),
+  'Instagram allows up to 5 hashtags per post. This caption has {count}. Keep 5 or fewer.':
+      (
+    'Instagram cho phép tối đa 5 hashtag mỗi bài đăng. Chú thích này có {count} hashtag. Hãy giữ tối đa 5.',
+    'Hanggang 5 hashtag lang ang pinapayagan ng Instagram sa bawat post. May {count} hashtag ang caption na ito. Panatilihin sa 5 o mas kaunti.'
+  ),
   'Customize YouTube title': (
     'Tùy chỉnh tiêu đề YouTube',
     'I-customize ang pamagat sa YouTube'

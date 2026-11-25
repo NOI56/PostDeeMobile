@@ -208,6 +208,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('reads the plan again after Connect channels closes',
+      (tester) async {
+    final apiClient = _FakeSocialApiClient(
+      connections: const [],
+      subscription: const SubscriptionStatusResult(
+        userId: 'seller',
+        plan: 'PRO',
+        status: 'ACTIVE',
+        remainingPostsThisMonth: 250,
+        canSchedule: true,
+        canUseAiCaptions: true,
+        canUseAnalytics: true,
+      ),
+    );
+    await tester.pumpWidget(_hostProfile(apiClient: apiClient));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('profile-plan-pro')), findsOneWidget);
+    final loadsBefore = apiClient.subscriptionLoadCalls;
+
+    final row = find.byKey(const ValueKey('profile-connections-row'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byType(ConnectionsScreen), findsOneWidget);
+    // The plan ends (or is bought) while Connect channels is open.
+    apiClient.subscription = _basicSubscription();
+    Navigator.of(tester.element(find.byType(ConnectionsScreen))).pop();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ConnectionsScreen), findsNothing);
+    expect(apiClient.subscriptionLoadCalls, loadsBefore + 1);
+    expect(find.byKey(const ValueKey('profile-plan-free')), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-plan-pro')), findsNothing);
+  });
+
   testWidgets('tab refresh ignores an older Pro response and hidden resume',
       (tester) async {
     final initialLoad = Completer<SubscriptionStatusResult>();

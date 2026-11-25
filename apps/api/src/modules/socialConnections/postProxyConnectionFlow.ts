@@ -211,12 +211,23 @@ const connectionPending = (trace: SocialConnectionTraceFields) => errorOutcome(4
   message: 'The social account is still being set up. Please wait a moment.'
 }, { outcome: 'pending', ...trace });
 
-const alreadyLinked = (platform: SocialConnectionPlatform, transferAvailable: boolean, trace: SocialConnectionTraceFields) =>
+// Where PostProxy keeps an account it refused to connect again: one of the
+// member's own sets, or a place PostDee cannot name (another member, or a
+// group no PostDee account uses). Without it the answer means another member.
+type AlreadyConnectedPlace = { linkedTo: 'OWN_SET'; setNumber: number } | { linkedTo: 'ELSEWHERE' };
+
+const alreadyLinked = (
+  platform: SocialConnectionPlatform,
+  transferAvailable: boolean,
+  trace: SocialConnectionTraceFields,
+  place?: AlreadyConnectedPlace
+) =>
   errorOutcome(409, {
     code: 'SOCIAL_ACCOUNT_ALREADY_LINKED',
     message: 'This social account is already linked to another user.',
     transferAvailable,
-    ...(transferAvailable ? { platform } : {})
+    ...(transferAvailable ? { platform } : {}),
+    ...(place ?? {})
   }, trace);
 
 export const createPostProxyConnectionFlow = ({
@@ -575,7 +586,9 @@ export const createPostProxyConnectionFlow = ({
   const failureOutcome = async (
     attempt: SocialConnectAttempt,
     nonceHash: string,
-    errorCode: PostProxyConnectErrorCode
+    errorCode: PostProxyConnectErrorCode,
+    platformId: string | undefined,
+    connections: SocialConnection[]
   ): Promise<PostProxyFlowOutcome> => {
     const trace = { providerError: errorCode };
     if (errorCode === 'user_abandoned') {
@@ -587,7 +600,14 @@ export const createPostProxyConnectionFlow = ({
       // transfer is offered here: that would let a forged platform_id remove
       // another member's connection. A transfer needs the account in the
       // caller's own group (see complete()).
-      return alreadyLinked(attempt.platform, false, { outcome: 'already_linked', ...trace });
+      // PostProxy keeps one account in one group, so the account may sit in
+      // another of the caller's own sets. The reported id is matched only
+      // against the caller's own accounts and only picks the wording.
+      const ownSet = platformId ? connections.find((connection) =>
+        connection.platform === attempt.platform && readConnectionProvider(connection) === 'POSTPROXY' &&
+        connection.externalAccountId === platformId) : undefined;
+      return alreadyLinked(attempt.platform, false, { outcome: 'already_linked', ...trace },
+        ownSet ? { linkedTo: 'OWN_SET', setNumber: readConnectionSetNumber(ownSet) } : { linkedTo: 'ELSEWHERE' });
     }
     return connectionFailed(trace);
   };
@@ -611,7 +631,9 @@ export const createPostProxyConnectionFlow = ({
         ? completeFacebook(attempt, nonceHash, profile)
         : complete(attempt, nonceHash, profile);
     }
-    if (result?.status === 'failed') return failureOutcome(attempt, nonceHash, result.errorCode);
+    if (result?.status === 'failed') {
+      return failureOutcome(attempt, nonceHash, result.errorCode, result.platformId, connections);
+    }
     if (result?.status === 'connected') {
       // An inactive profile with a reason (for example an Instagram account
       // its group cannot take) will not become usable by waiting.

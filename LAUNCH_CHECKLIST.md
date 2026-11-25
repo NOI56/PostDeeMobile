@@ -234,6 +234,14 @@
       Firebase Authentication Admin; ทดสอบลบบัญชีในแอปผ่านวันเดียวกัน (ดู `docs/STAGING.md`)
       ส่วนการลบกลุ่มบัญชีโซเชียลที่ผู้ให้บริการยังไม่ได้ทดสอบกับบริการจริง
 
+- [x] โค้ด App Check (มีแค่แอปของแท้ที่เรียก API ได้) อยู่ใน main แล้วตั้งแต่ 25 พ.ย. 2026
+      ทั้งแอปและ API แต่ API ยังเป็น `APP_CHECK_MODE` off
+- [ ] ตั้ง App Check ใน Firebase console (Production: Play Integrity + DeviceCheck,
+      Staging: debug provider + debug token ของเครื่องทดสอบ) ดู `FIREBASE_SETUP.md`
+- [ ] Staging `APP_CHECK_MODE=monitor` แล้วตามด้วย `enforce` หลังตรวจผลบน Pixel_8
+- [ ] Production `APP_CHECK_MODE=monitor` ตั้งแต่ช่วงทดสอบแบบปิด แล้วเปลี่ยนเป็น
+      `enforce` เมื่อคำขอที่ล็อกอินแล้วเกือบทั้งหมดมี token ถูกต้อง (เจ้าของอนุมัติทุกขั้น)
+
 ---
 
 ## 8) ทดสอบบนเครื่องจริง (smoke test ปลายทาง)

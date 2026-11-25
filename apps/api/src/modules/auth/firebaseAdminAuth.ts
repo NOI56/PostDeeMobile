@@ -1,4 +1,4 @@
-import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { type App, cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 
 const firebaseAdminAppName = 'postdee-backend';
@@ -24,21 +24,28 @@ export const parseFirebaseServiceAccountJson = (serviceAccountJson: string) => {
 
 export type FirebaseAdminAuth = Pick<Auth, 'deleteUser' | 'verifyIdToken'>;
 
-export const createFirebaseAdminAuth = ({
+// The one named Admin app of this process. Sign-in checks and App Check
+// verification share it, so the key is loaded once.
+export const getFirebaseAdminApp = ({
   serviceAccountJson
 }: {
   serviceAccountJson: string;
-}): FirebaseAdminAuth => {
+}): App => {
   const serviceAccount = parseFirebaseServiceAccountJson(serviceAccountJson);
-  const existingApp = getApps().find((app) => app.name === firebaseAdminAppName);
-  const app =
-    existingApp ??
+
+  return (
+    getApps().find((app) => app.name === firebaseAdminAppName) ??
     initializeApp(
       {
         credential: cert(serviceAccount)
       },
       firebaseAdminAppName
-    );
-
-  return getAuth(existingApp ? getApp(firebaseAdminAppName) : app);
+    )
+  );
 };
+
+export const createFirebaseAdminAuth = ({
+  serviceAccountJson
+}: {
+  serviceAccountJson: string;
+}): FirebaseAdminAuth => getAuth(getFirebaseAdminApp({ serviceAccountJson }));

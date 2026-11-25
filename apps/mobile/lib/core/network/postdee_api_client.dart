@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../auth/auth_session.dart';
+import '../auth/postdee_app_check.dart';
 import '../config/app_config.dart';
 import '../localization/language_controller.dart';
 import '../models/caption_writing_style.dart';
@@ -125,6 +126,18 @@ class PlatformDailyLimitDetails {
 }
 
 typedef AuthTokenProvider = Future<String?> Function();
+
+/// Returns the current App Check token, or null when there is none.
+typedef AppCheckTokenProvider = Future<String?> Function();
+
+/// The header the PostDee API reads the App Check token from. Only requests
+/// to the PostDee API carry it, never signed storage upload URLs.
+const appCheckTokenHeader = 'X-Firebase-AppCheck';
+
+/// The longest a request waits for an App Check token before it goes out
+/// without one; the server decides whether to accept it.
+const appCheckTokenWait = Duration(seconds: 3);
+
 typedef ApiServerErrorReporter = Future<void> Function({
   required String operation,
   required int statusCode,
@@ -1571,11 +1584,17 @@ class PostDeeApiAuthHeaders {
     this.mockSubscriptionPlan = AppConfig.mockSubscriptionPlan,
     this.enableFirebaseAuth = AppConfig.enableFirebaseAuth,
     this.allowLocalMockAuth = AppConfig.allowLocalMockAuth,
+    this.appCheckTokenProvider,
+    this.appCheckTokenTimeout = appCheckTokenWait,
   }) : authTokenProvider = authTokenProvider ?? sessionBinding?.currentIdToken ??
             (sessionStore ?? PostDeeAuthSessionStore.instance).currentIdToken,
        _sessionStore = sessionStore ?? PostDeeAuthSessionStore.instance;
 
   final AuthTokenProvider authTokenProvider;
+
+  /// Null uses the app's App Check token once App Check is switched on.
+  final AppCheckTokenProvider? appCheckTokenProvider;
+  final Duration appCheckTokenTimeout;
   final AuthSessionBinding? sessionBinding;
   final String mockUserId;
   final String mockSubscriptionPlan;
@@ -1585,6 +1604,8 @@ class PostDeeApiAuthHeaders {
 
   Future<Map<String, String>> load() async {
     sessionBinding?.ensureCurrent();
+    // Started first so it overlaps the ID token lookup; it never throws.
+    final appCheckToken = _loadAppCheckToken();
     final headers = <String, String>{
       'Accept': 'application/json',
     };
@@ -1599,6 +1620,10 @@ class PostDeeApiAuthHeaders {
 
     final token = (await authTokenProvider())?.trim();
     sessionBinding?.ensureCurrent();
+
+    final appCheck = await appCheckToken;
+    sessionBinding?.ensureCurrent();
+    if (appCheck != null) headers[appCheckTokenHeader] = appCheck;
 
     if (token != null && token.isNotEmpty) {
       if (!enableFirebaseAuth && allowLocalMockAuth && token == 'local-mock-id-token') {
@@ -1619,6 +1644,22 @@ class PostDeeApiAuthHeaders {
     }
 
     return headers;
+  }
+
+  // The SDK caches the token, so this is normally instant. A slow, failed or
+  // empty answer sends the request without the header instead of holding it.
+  Future<String?> _loadAppCheckToken() async {
+    final provider = appCheckTokenProvider ??
+        (PostDeeAppCheck.isActive ? PostDeeAppCheck.currentToken : null);
+    if (provider == null) return null;
+    try {
+      final token =
+          await Future<String?>.sync(provider).timeout(appCheckTokenTimeout);
+      final trimmed = token?.trim();
+      return trimmed == null || trimmed.isEmpty ? null : trimmed;
+    } catch (_) {
+      return null;
+    }
   }
 }
 

@@ -8,7 +8,7 @@ const operations = new Set([
   'scheduler.poll', 'scheduler.process', 'scheduler.uploadSweep', 'scheduler.providerRefusal',
   'worker.failure', 'worker.connection',
   'server.shutdown', 'server.startup', 'captions.provider', 'ai.transcription', 'ai.planning',
-  'notifications.delivery'
+  'notifications.delivery', 'appcheck.unavailable'
 ]);
 const errorNames = new Set([
   'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError',

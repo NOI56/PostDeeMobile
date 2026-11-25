@@ -242,6 +242,8 @@ describe('readServerConfig', () => {
       pushSender: 'mock',
       firebaseServiceAccountJson: undefined,
       firebaseAuthDeleteEnabled: false,
+      appCheckMode: 'off',
+      appCheckAllowedAppIds: [],
       templateStore: 'memory',
       templateStoreUserId: 'local-dev-user',
       postStore: 'memory',
@@ -572,6 +574,64 @@ describe('readServerConfig', () => {
         // VIDEO_STORAGE left at its mock default.
       })
     ).toThrow('VIDEO_STORAGE=mock is not allowed when NODE_ENV=production');
+  });
+
+  describe('Firebase App Check', () => {
+    const serviceAccountJson = '{"project_id":"postdee-test"}';
+    const androidAppId = '1:123456789012:android:0123456789abcdef';
+    const iosAppId = '1:123456789012:ios:fedcba9876543210';
+
+    it('stays off by default and needs nothing', () => {
+      expect(readServerConfig({})).toMatchObject({ appCheckMode: 'off', appCheckAllowedAppIds: [] });
+      expect(readServerConfig({ APP_CHECK_MODE: 'off' }).appCheckMode).toBe('off');
+    });
+
+    it('rejects an unknown mode', () => {
+      for (const value of ['on', 'true', 'Enforce', 'strict']) {
+        expect(() => readServerConfig({ APP_CHECK_MODE: value }))
+          .toThrow('APP_CHECK_MODE must be off, monitor, or enforce');
+      }
+    });
+
+    it('reads a comma-separated, trimmed and de-duplicated list of Firebase app ids', () => {
+      expect(readServerConfig({
+        APP_CHECK_ALLOWED_APP_IDS: ` ${androidAppId}, ${iosAppId},,${androidAppId} `
+      }).appCheckAllowedAppIds).toEqual([androidAppId, iosAppId]);
+    });
+
+    it.each(['com.postdee.postdee_mobile', 'postdee-3c163', '1:123:android', '1:123456789012:windows:abc'])(
+      'rejects %s as an allowed app id', (value) => {
+        expect(() => readServerConfig({ APP_CHECK_ALLOWED_APP_IDS: `${androidAppId},${value}` }))
+          .toThrow('APP_CHECK_ALLOWED_APP_IDS must be comma-separated Firebase app ids');
+      });
+
+    it.each(['monitor', 'enforce'])('refuses to boot in %s mode without the Firebase Admin key or app ids', (mode) => {
+      expect(() => readServerConfig({ APP_CHECK_MODE: mode, APP_CHECK_ALLOWED_APP_IDS: androidAppId }))
+        .toThrow(`FIREBASE_SERVICE_ACCOUNT_JSON is required when APP_CHECK_MODE=${mode}`);
+      expect(() => readServerConfig({ APP_CHECK_MODE: mode, FIREBASE_SERVICE_ACCOUNT_JSON: serviceAccountJson }))
+        .toThrow(`APP_CHECK_ALLOWED_APP_IDS is required when APP_CHECK_MODE=${mode}`);
+      expect(() => readServerConfig({
+        APP_CHECK_MODE: mode, FIREBASE_SERVICE_ACCOUNT_JSON: serviceAccountJson, APP_CHECK_ALLOWED_APP_IDS: ' , '
+      })).toThrow(`APP_CHECK_ALLOWED_APP_IDS is required when APP_CHECK_MODE=${mode}`);
+      expect(readServerConfig({
+        APP_CHECK_MODE: mode, FIREBASE_SERVICE_ACCOUNT_JSON: serviceAccountJson, APP_CHECK_ALLOWED_APP_IDS: androidAppId
+      })).toMatchObject({ appCheckMode: mode, appCheckAllowedAppIds: [androidAppId] });
+    });
+
+    it('does not require App Check in production yet', () => {
+      const config = readServerConfig({
+        NODE_ENV: 'production',
+        AUTH_PROVIDER: 'firebase',
+        FIREBASE_PROJECT_ID: 'postdee-prod',
+        BILLING_PROVIDER: 'revenuecat',
+        REVENUECAT_WEBHOOK_AUTH_TOKEN: 'revenuecat-webhook-token',
+        SOCIAL_PUBLISHER: 'disabled',
+        VIDEO_STORAGE: 'r2',
+        CLOUDFLARE_R2_BUCKET: 'postdee-r2-temp'
+      });
+
+      expect(config.appCheckMode).toBe('off');
+    });
   });
 
   it('lets production turn transcription off without an ElevenLabs key', () => {

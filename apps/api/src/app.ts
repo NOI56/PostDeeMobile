@@ -31,6 +31,12 @@ import {
   createFirebaseIdentityDeleterFromConfig
 } from './modules/account/firebaseIdentityDeleter.js';
 import { registerAnalyticsRoutes } from './modules/analytics/analyticsRoutes.js';
+import {
+  createAppCheckMiddleware,
+  createAppCheckOutcomeRecorder,
+  type AppCheckOutcomeRecorder
+} from './modules/appCheck/appCheckMiddleware.js';
+import { createFirebaseAppCheckVerifier, type AppCheckVerifier } from './modules/appCheck/appCheckVerifier.js';
 import { registerLinkInBioRoutes } from './modules/linkInBio/linkInBioRoutes.js';
 import { createLinkInBioStoreFromConfig } from './modules/linkInBio/linkInBioStoreFactory.js';
 import type { LinkInBioStore } from './modules/linkInBio/linkInBioStore.js';
@@ -299,6 +305,10 @@ type AppOptions = {
   firebaseVerifier?: FirebaseTokenVerifier;
   accountDeletionFirebaseVerifier?: FirebaseTokenVerifier;
   firebaseCertsFetch?: FirebaseCertificatesFetch;
+  // Firebase App Check (APP_CHECK_MODE). Tests inject the verifier so no
+  // request reaches Google, and the recorder to read the outcomes.
+  appCheckVerifier?: AppCheckVerifier;
+  appCheckOutcomes?: AppCheckOutcomeRecorder;
   analyticsStore?: AnalyticsStore;
   linkInBioStore?: LinkInBioStore;
   linkInBioImageStore?: LinkInBioImageStore;
@@ -739,12 +749,34 @@ export const createApp = (options: AppOptions = {}) => {
     isOwnerActive: (ownerId) => ownerMutationLock.isActive(ownerId),
     now: options.now
   });
+  // Firebase App Check runs right after the sign-in check and before the
+  // account limit, so only signed-in routes get it: never account deletion
+  // (its own middleware below), webhooks, public pages or the admin console.
+  // Off (the default) adds nothing to the chain.
+  const appCheckMode = config.appCheckMode ?? 'off';
+  let appCheckMiddleware: RequestHandler | undefined;
+  if (appCheckMode !== 'off') {
+    if (!options.appCheckVerifier && !config.firebaseServiceAccountJson) {
+      throw new Error(`FIREBASE_SERVICE_ACCOUNT_JSON is required when APP_CHECK_MODE=${appCheckMode}`);
+    }
+    const appCheckOutcomes = options.appCheckOutcomes ?? createAppCheckOutcomeRecorder();
+    // Outcome totals since start, for a later admin view.
+    app.locals.appCheckOutcomes = appCheckOutcomes;
+    appCheckMiddleware = createAppCheckMiddleware({
+      mode: appCheckMode,
+      verifier: options.appCheckVerifier ?? createFirebaseAppCheckVerifier({
+        serviceAccountJson: config.firebaseServiceAccountJson!,
+        allowedAppIds: config.appCheckAllowedAppIds ?? []
+      }),
+      recorder: appCheckOutcomes
+    });
+  }
   // Every signed-in request also counts against its own account, so customers
   // who share an address no longer share one limit.
   const authMiddleware = runInOrder(createAuthMiddlewareFromConfig({
     config,
     firebaseVerifier
-  }), accountRateLimit, userActivityTracker.middleware);
+  }), ...(appCheckMiddleware ? [appCheckMiddleware] : []), accountRateLimit, userActivityTracker.middleware);
   const accountDeletionFirebaseVerifier =
     options.accountDeletionFirebaseVerifier ??
     (firebaseAdminAuth

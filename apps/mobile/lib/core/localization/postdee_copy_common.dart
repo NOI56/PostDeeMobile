@@ -1023,6 +1023,12 @@ const commonUiTranslations = <String, (String, String)>{
     'Hindi naipadala: kailangang ikonekta muli ang account na ito. Ikonekta itong muli sa Ikonekta ang mga channel, saka mag-post muli.'
   ),
   'Reconnect account': ('Kết nối lại tài khoản', 'Ikonekta muli ang account'),
+  // The API refused an app copy it could not verify (403 APP_NOT_VERIFIED).
+  "This copy of PostDee can't be verified. Install it from Google Play or the App Store.":
+      (
+    'Không thể xác minh bản PostDee này. Hãy cài đặt từ Google Play hoặc App Store.',
+    'Hindi ma-verify ang kopyang ito ng PostDee. I-install ito mula sa Google Play o sa App Store.'
+  ),
   'TikTok did not accept this post. Check the TikTok account and the video before trying again.':
       (
     'TikTok không chấp nhận bài đăng này. Hãy kiểm tra tài khoản TikTok và video trước khi thử lại.',

@@ -1,9 +1,15 @@
 import { Prisma } from '@prisma/client';
 
 import {
+  buildPrismaTikTokCredentialRow,
+  type PrismaTikTokCredentialDelegate,
+  type SealedTikTokCredential
+} from '../tikTok/tikTokCredentialStore.js';
+import {
   PostPeerProfileOwnershipConflictError,
   SocialAccountAlreadyLinkedError,
   activeSelectionTimestamps,
+  assertCredentialMatchesProvider,
   buildSocialConnectionStatus,
   defaultSocialAccountSet,
   findPrimarySetConnection,
@@ -258,6 +264,8 @@ export type PrismaSocialConnectionTransaction = PrismaOwnerLifecycleTransaction 
   socialAccountSet?: SocialAccountSetDelegate;
   // Optional so older test doubles fit; PostProxy connections need it.
   postProxyProfileGroup?: PostProxyProfileGroupDelegate;
+  // Optional so older test doubles fit; direct TikTok connections need it.
+  tikTokCredential?: PrismaTikTokCredentialDelegate;
 };
 
 export type PrismaSocialConnectionClient = PrismaSocialConnectionTransaction & {
@@ -315,7 +323,7 @@ const mapConnection = (
     platform: record.platform,
     setNumber: record.setNumber ?? defaultSocialAccountSet,
     // POSTPEER (the default) is left out, like setNumber's older rows.
-    ...(record.provider === 'POSTPROXY' ? { provider: 'POSTPROXY' as const } : {}),
+    ...(record.provider === 'POSTPROXY' || record.provider === 'TIKTOK' ? { provider: record.provider } : {}),
     postPeerAccountId: record.postPeerAccountId,
     ...(displayName ? { displayName } : {}),
     ...(externalAccountId ? { externalAccountId } : {}),
@@ -383,6 +391,10 @@ const mapProviderResult = (value: unknown): SocialConnectProviderResult | undefi
     const errorCode = postProxyConnectErrorCodes.has(record.errorCode as PostProxyConnectErrorCode)
       ? record.errorCode as PostProxyConnectErrorCode : 'unknown';
     return { status: 'failed', errorCode, ...extra };
+  }
+  if (record.status === 'authorized') {
+    const codeSealed = readOptionalString(record.codeSealed);
+    return codeSealed ? { status: 'authorized', codeSealed } : undefined;
   }
   return undefined;
 };
@@ -472,8 +484,15 @@ const readPrimaryConnection = async (
 );
 
 // Saves into one set and replaces that set's previous account of the
-// platform. Other sets are untouched.
-const upsertConnection = async (transaction: PrismaSocialConnectionTransaction, input: UpsertSocialConnectionInput) => {
+// platform. Other sets are untouched. A slot updated in place keeps its row
+// id, so its direct TikTok credential is handled here (no cascade): it goes
+// unless the slot still holds the same TikTok account, and a completed
+// direct TikTok connect writes the new one in the same transaction.
+const upsertConnection = async (
+  transaction: PrismaSocialConnectionTransaction,
+  input: UpsertSocialConnectionInput,
+  tikTokCredential?: SealedTikTokCredential
+) => {
   const data = writeData(input);
   const setNumber = input.setNumber ?? defaultSocialAccountSet;
   const record = await transaction.socialConnection.upsert({
@@ -484,6 +503,16 @@ const upsertConnection = async (transaction: PrismaSocialConnectionTransaction, 
   });
   const connection = mapConnection(record);
   if (!connection) throw new Error('Unsupported social connection platform returned from Prisma');
+  if (tikTokCredential) {
+    if (!transaction.tikTokCredential || !connection.id) throw new Error('Direct TikTok credentials need the TikTokCredential table');
+    const row = buildPrismaTikTokCredentialRow({ connectionId: connection.id, userId: input.userId, credential: tikTokCredential });
+    const { connectionId: _connectionId, ...update } = row;
+    await transaction.tikTokCredential.upsert({ where: { connectionId: connection.id }, create: row, update });
+  } else if (transaction.tikTokCredential && connection.id && input.platform === 'TIKTOK') {
+    await transaction.tikTokCredential.deleteMany({ where: data.provider === 'TIKTOK' && data.externalAccountId
+      ? { connectionId: connection.id, openId: { not: data.externalAccountId } }
+      : { connectionId: connection.id } });
+  }
   return connection;
 };
 
@@ -621,6 +650,7 @@ export const createPrismaSocialConnectionRepository = ({
     return attempt?.userId === userId ? attempt : undefined;
   },
   completeConnectAttempt: async (input) => {
+    assertCredentialMatchesProvider(input);
     try {
       return await runActiveOwnerTransaction(prisma, input.userId, async (transaction) => {
         const attempt = mapAttempt(await transaction.socialConnectAttempt.findUnique({ where: { nonceHash: input.nonceHash } }));
@@ -630,11 +660,12 @@ export const createPrismaSocialConnectionRepository = ({
           nonceHash: input.nonceHash, expiresAt: { gt: new Date(input.now) }
         } });
         if (consumed.count !== 1) return undefined;
-        // A uniqueness conflict rolls back the conditional nonce consumption.
+        // A uniqueness conflict rolls back the conditional nonce consumption
+        // (and the credential write).
         return upsertConnection(transaction, {
           userId: input.userId, platform: input.platform,
           setNumber: attempt?.setNumber ?? defaultSocialAccountSet, ...input.integration
-        });
+        }, input.tikTokCredential);
       });
     } catch (error) { return mapAccountConflict(error); }
   },

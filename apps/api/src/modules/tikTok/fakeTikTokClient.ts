@@ -60,7 +60,7 @@ const refreshLifetimeMs = 180 * 24 * 60 * 60 * 1000;
 
 export const createFakeTikTokClient = ({
   now = () => new Date('2026-11-26T00:00:00.000Z'),
-  redirectUri = 'https://postdee.link/tiktok/callback'
+  redirectUri = 'https://postdee.link/social-connections/tiktok/callback'
 }: { now?: () => Date; redirectUri?: string } = {}): FakeTikTokClient => {
   type Grant = { openId: string; displayName: string; scopes: string[] };
   const codes = new Map<string, Grant>();
@@ -179,7 +179,7 @@ export const createFakeTikTokClient = ({
     },
     isRevoked: (accessToken) => revoked.has(accessToken),
     buildAuthorizeUrl: ({ state, scopes }) => {
-      const url = new URL('https://www.tiktok.test/v2/auth/authorize/');
+      const url = new URL('https://www.tiktok.com/v2/auth/authorize/');
       url.searchParams.set('client_key', 'fake-client-key');
       url.searchParams.set('scope', scopes.join(','));
       url.searchParams.set('response_type', 'code');

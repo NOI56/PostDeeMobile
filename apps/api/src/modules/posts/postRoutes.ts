@@ -1068,6 +1068,11 @@ export const registerPostRoutes = (
             response.status(409).json(socialAccountReconnectRequiredResponse);
             return;
           }
+          // Direct TikTok posting is not open yet (socialAccountTargets.ts).
+          if (error instanceof TikTokPublishingError) {
+            response.status(error.statusCode).json({ status: 'error', code: error.code, message: error.message });
+            return;
+          }
           console.error('Platform target lookup failed:', error);
           response.status(503).json({
             status: 'error',
@@ -1529,6 +1534,11 @@ export const registerPostRoutes = (
           response.status(409).json(socialAccountReconnectRequiredResponse);
           return;
         }
+        // Direct TikTok posting is not open yet (socialAccountTargets.ts).
+        if (error instanceof TikTokPublishingError) {
+          response.status(error.statusCode).json({ status: 'error', code: error.code, message: error.message });
+          return;
+        }
         console.error('Platform target lookup failed:', error);
         response.status(503).json({
           status: 'error',
@@ -1617,6 +1627,11 @@ export const registerPostRoutes = (
             }
             if (error instanceof SocialAccountReconnectRequiredError) {
               response.status(409).json(socialAccountReconnectRequiredResponse);
+              return;
+            }
+            // Direct TikTok posting is not open yet (socialAccountTargets.ts).
+            if (error instanceof TikTokPublishingError) {
+              response.status(error.statusCode).json({ status: 'error', code: error.code, message: error.message });
               return;
             }
             console.error('Platform target revalidation failed:', error);

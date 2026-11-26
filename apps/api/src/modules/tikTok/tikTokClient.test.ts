@@ -10,7 +10,7 @@ import {
 
 const clientKey = 'sbaw_CLIENT_KEY';
 const clientSecret = 'SECRET_client_value_123';
-const redirectUri = 'https://postdee.link/tiktok/callback';
+const redirectUri = 'https://postdee.link/social-connections/tiktok/callback';
 const accessToken = 'act.ACCESS_TOKEN_SECRET';
 const refreshToken = 'rft.REFRESH_TOKEN_SECRET';
 const now = Date.parse('2026-11-26T05:00:00.000Z');

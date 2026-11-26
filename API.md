@@ -942,7 +942,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `TIKTOK_DIRECT_POST_DISABLED` | 403 | Both routes: `TIKTOK_DIRECT_POST_ENABLED` is not `true`. Fixed message: `TikTok Direct Post is not available. Send the video to TikTok as a draft instead.` Nothing is read from the provider, stored, charged or queued |
 | `TIKTOK_CONNECTION_UNAVAILABLE` | 409 | Publishing options: the user has no TikTok connection |
 | `TIKTOK_CONNECTION_CHANGED` | 409 | Both routes: the connected TikTok account changed during the request, or `creatorInfoRevision` no longer matches it |
-| `TIKTOK_PUBLISHING_UNAVAILABLE` | 503 | Both routes: no PostPeer key or no TikTok target/resolver is configured |
+| `TIKTOK_PUBLISHING_UNAVAILABLE` | 503 | Both routes: no PostPeer key or no TikTok target/resolver is configured. With `TIKTOK_PUBLISHER=direct`, also `POST /posts` and `POST /posts/daily-limit-check` for a direct TikTok account until direct publishing ships (nothing is stored or charged) |
 | `TIKTOK_CREATOR_INFO_UNAVAILABLE` | 503 | Both routes: the PostPeer creator-info lookup failed; also the fallback for any unexpected error |
 | `TIKTOK_CREATOR_INFO_INVALID` | 502 | Both routes: PostPeer returned a malformed, oversized or unusable creator-info payload |
 | `TIKTOK_DIRECT_SETTINGS_INVALID` | 409 | `POST /posts`: the chosen privacy, interaction, duration, music or branded-content settings no longer fit the creator info (with `SOCIAL_PUBLISHER=postproxy`, the fixed public-only options) |
@@ -2809,6 +2809,92 @@ Route shapes stay as documented above; only these behaviours differ:
   API (with its migration) before a Mobile build that handles the new codes;
   older builds show their generic error for them.
 
+### Direct TikTok connections (`TIKTOK_PUBLISHER=direct`, 2026-11-26, local candidate)
+
+Step 2 of `docs/superpowers/plans/2026-11-26-direct-tiktok-publishing.md`.
+With `TIKTOK_PUBLISHER=direct` (always with `SOCIAL_PUBLISHER=postproxy`)
+TikTok connects through PostDee's own TikTok app; YouTube, Instagram and
+Facebook keep everything described under "PostProxy connections". With the
+default `postproxy` nothing below exists and every answer is unchanged.
+
+- **Which rows can post.** A TikTok connection is usable only when it was
+  saved through the direct flow (`provider` `TIKTOK`) and its sealed tokens
+  are stored. A TikTok connection saved through PostProxy, or one whose tokens
+  were dropped (TikTok refused the refresh token), carries
+  `reconnectRequired: true` in the connections list, reads
+  `reconnect_required` / `PROVIDER_RECONNECT_REQUIRED` in publishing
+  readiness (a usable one reads `ready`), and `POST /posts` answers `409
+  SOCIAL_ACCOUNT_RECONNECT_REQUIRED` for it. Every `TIKTOK` entry (legacy list
+  and every account set) carries `directPostPublicOnly: false` and
+  `inboxDraftCaptionIncluded: true` instead of the PostProxy values.
+- **Connect** (`POST /social-connections/TIKTOK/connect`) keeps its request,
+  set checks and response shape. `connectUrl` is TikTok's Login Kit page
+  (`https://www.tiktok.com/v2/auth/authorize/`, scopes
+  `user.info.basic,video.publish,video.upload`, the configured
+  `TIKTOK_REDIRECT_URI`, and a random 43-character `state`; only its SHA-256 is
+  stored). The other platforms keep the PostProxy connect.
+- **`GET /social-connections/tiktok/callback`** (only in this mode) is TikTok's
+  redirect target: public, with the same address-keyed limit as the PostProxy
+  return route (300 per 10 minutes, shared). It never exchanges the code or
+  completes anything: for the live TikTok attempt with that `state` it seals
+  the one-time `code` (AES-256-GCM, bound to the attempt) into the attempt, or
+  records `error=access_denied` as declined (any other `error` as unknown),
+  then answers like the PostProxy return route (`302` to the app's return URI
+  for an Android `returnTarget`, else the Thai/English page; `no-store`,
+  `no-referrer`, `default-src 'none'`). An unknown or malformed `state` gets
+  the page without detail. The path is fixed: `TIKTOK_REDIRECT_URI` must use
+  `/social-connections/tiktok/callback`, on the API host or the short-link
+  host (which lets this one path through).
+- **Refresh with the nonce** of a TikTok attempt is the only place that
+  completes it. Concurrent refreshes of one nonce share one answer inside an
+  API instance. Nothing from TikTok yet answers like "nothing new"
+  (`connectAttemptConsumed: false`); a declined login cancels the attempt and
+  answers the same; another TikTok error answers `502
+  SOCIAL_CONNECTION_FAILED`. Otherwise the code is exchanged, and the answer is:
+  `409 SOCIAL_CONNECTION_ATTEMPT_EXPIRED` when TikTok refuses the code;
+  `409 SOCIAL_TIKTOK_PERMISSIONS_MISSING` (message `Allow every permission
+  TikTok asks for, then connect again.`) when the member did not grant all
+  three scopes (the attempt ends and the grant is revoked); `409
+  SOCIAL_ACCOUNT_ALREADY_LINKED` with `transferAvailable: false` and `linkedTo`
+  (`OWN_SET` + `setNumber` when another of the caller's own sets holds the
+  account, else `ELSEWHERE`) when the TikTok account is already saved (the
+  attempt ends and the fresh grant is revoked); else the usual success body
+  with `connectAttemptConsumed: true`. The connection is saved with
+  `postPeerAccountId` `tiktok:<open_id>`, `externalAccountId` the open_id and
+  `displayName` TikTok's display name, and its sealed tokens in the same
+  write. When a different account replaces the slot, its TikTok grant is
+  revoked and its waiting posts are cancelled. A plain refresh (no nonce)
+  never touches direct TikTok rows.
+- **Tokens** are never returned or logged. Access tokens refresh when they
+  expire within 5 minutes (one refresh per connection at a time; the rotated
+  refresh token is saved with a compare-and-swap). TikTok refusing the refresh
+  token drops the stored tokens (the row then needs a reconnect). A sweeper
+  every 12 hours refreshes credentials whose refresh token expires within 30
+  days.
+- **Transfer** is not offered for direct TikTok accounts: `POST
+  /social-connections/transfer` with a TikTok attempt's nonce answers `409
+  SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE`.
+- **Disconnect** revokes the grant at TikTok (best effort; a TikTok failure
+  never keeps the row), then removes the row and its tokens. **Account
+  deletion** (member and operator) revokes every direct TikTok grant of the
+  member best effort before local data is removed; TikTok never blocks it.
+- **`GET /social-connections/TIKTOK/publishing-options`** keeps its checks and
+  success shape and reads TikTok's own `creator_info` with a fresh access
+  token. While `TIKTOK_APP_AUDITED` is not `true`, `privacyLevelOptions` is
+  reduced to `["SELF_ONLY"]` (TikTok accepts only private posts from an
+  unaudited app); when TikTok does not offer `SELF_ONLY` the answer is `503
+  TIKTOK_CREATOR_INFO_UNAVAILABLE`. Refused tokens or missing permissions
+  answer `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`; a malformed TikTok answer
+  `502 TIKTOK_CREATOR_INFO_INVALID`; other TikTok failures `503
+  TIKTOK_CREATOR_INFO_UNAVAILABLE`. A TikTok account saved through PostProxy
+  answers `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`.
+- **Posting stays closed** until step 3: `POST /posts` (and the daily-limit
+  check) for a direct TikTok account answers `503
+  TIKTOK_PUBLISHING_UNAVAILABLE` before anything is stored, charged or queued.
+  The PostProxy outbox never takes a direct TikTok row.
+- **Schema.** No migration: the `TikTokCredential` table and the string
+  `provider` columns from step 1 hold everything.
+
 ### PostProxy publishing (`SOCIAL_PUBLISHER=postproxy`, 2026-11-22, local candidate)
 
 PostProxy holds the schedule: a new post is handed to PostProxy right away and
@@ -3325,6 +3411,7 @@ or remove a newer completed link or cancel its pending attempt.
 | 409 `SOCIAL_CONNECTION_ATTEMPT_EXPIRED` | Unknown, wrong-owner/profile, expired, replaced or consumed attempt; restart after checking current status. |
 | 409 `SOCIAL_CONNECTION_COMPLETION_AMBIGUOUS` | More than one new integration matches; reconnect one account at a time. |
 | 409 `SOCIAL_ACCOUNT_ALREADY_LINKED` | `(platform, externalAccountId)` or global `postPeerAccountId` is already claimed by another connection; no owner identifiers are exposed. Since 2026-11-12 the body may add `transferAvailable: true` and `platform`; then `POST /social-connections/transfer` with the same nonce can move the account (see that route). |
+| 409 `SOCIAL_TIKTOK_PERMISSIONS_MISSING` | `TIKTOK_PUBLISHER=direct` only: the member did not allow every TikTok permission PostDee asks for; the attempt ended, connect again (see "Direct TikTok connections"). |
 
 Mobile holds the nonce only in the initiating screen's memory, clears it on
 completion/owner switch/disconnect/terminal attempt errors, and retains it for
@@ -6596,11 +6683,12 @@ separately as `purchasedPlan` (see that route and
 | `POSTPROXY_API_KEY` | `...` | Optional, not set yet; server-only PostProxy key for the planned switch from PostPeer. Nothing uses it while `SOCIAL_PUBLISHER` has no PostProxy value |
 | `POSTPROXY_API_BASE_URL` | `https://api.postproxy.dev` (default) | Optional PostProxy API origin override; must be a bare origin, https in production |
 | `POSTPROXY_WEBHOOK_SECRET` | `...` | Optional, not set yet; secret PostProxy returns when the webhook is registered. Without it `POST /webhooks/postproxy` answers `503 POSTPROXY_WEBHOOK_NOT_CONFIGURED` |
-| `TIKTOK_PUBLISHER` | `postproxy` (default), `direct` | Who handles TikTok. `direct` = PostDee's own TikTok app (Login Kit + Content Posting API) while YouTube, Instagram and Facebook stay on PostProxy; needs `SOCIAL_PUBLISHER=postproxy` and the four values below, or startup fails. Step 1 of the direct plan (2026-11-26) only validates it: nothing connects or posts through it yet |
+| `TIKTOK_PUBLISHER` | `postproxy` (default), `direct` | Who handles TikTok. `direct` = PostDee's own TikTok app (Login Kit + Content Posting API) while YouTube, Instagram and Facebook stay on PostProxy; needs `SOCIAL_PUBLISHER=postproxy` and the four values below, or startup fails. Since step 2 (2026-11-26) TikTok connects through it (see "Direct TikTok connections"); posting to a direct TikTok account is refused with `503 TIKTOK_PUBLISHING_UNAVAILABLE` until step 3 |
+| `TIKTOK_APP_AUDITED` | `false` (default), `true` | Set `true` only after TikTok approved PostDee's app audit. While `false`, publishing options for direct TikTok accounts offer only `SELF_ONLY` (TikTok refuses other privacy levels from an unaudited app). Read only with `TIKTOK_PUBLISHER=direct` |
 | `TIKTOK_CLIENT_KEY` | `...` | Client key of PostDee's TikTok app (Sandbox key on Staging). Required when `TIKTOK_PUBLISHER=direct` |
 | `TIKTOK_CLIENT_SECRET` | `...` | Server-only client secret of that TikTok app (secret). Required when `TIKTOK_PUBLISHER=direct` |
 | `TIKTOK_TOKEN_KEY` | base64 of 32 bytes | Secret AES-256-GCM key that seals stored TikTok tokens (`TikTokCredential`); startup fails unless it decodes to exactly 32 bytes. Losing or changing it means every member reconnects TikTok. Required when `TIKTOK_PUBLISHER=direct` |
-| `TIKTOK_REDIRECT_URI` | `https://.../tiktok/callback` | Login Kit redirect URI exactly as registered in the TikTok portal: absolute https (http only outside production), no query or fragment, under 512 characters. Required when `TIKTOK_PUBLISHER=direct` |
+| `TIKTOK_REDIRECT_URI` | `https://postdee.link/social-connections/tiktok/callback` | Login Kit redirect URI exactly as registered in the TikTok portal: absolute https (http only outside production), no query or fragment, under 512 characters, and the path must be `/social-connections/tiktok/callback` (the public callback route; the API host or the short-link host). Required when `TIKTOK_PUBLISHER=direct` |
 | `TRIAL_ACCESS_ENABLED` | `false`, `true` | Lets active admin trials raise the effective plan; required by the admin console |
 | `ADMIN_CONSOLE_ENABLED` | `false`, `true` | Registers `/admin`; requires `AUTH_PROVIDER=firebase` and `TRIAL_ACCESS_ENABLED=true` |
 | `ADMIN_CONSOLE_ORIGIN` | `https://...` | Exact HTTPS origin every `/admin/api/*` POST must send (localhost HTTP outside production) |

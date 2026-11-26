@@ -610,8 +610,9 @@ model SocialConnection {
 
 // OAuth tokens of a TikTok connection made through PostDee's own TikTok app
 // (TIKTOK_PUBLISHER=direct). Both tokens are sealed with AES-256-GCM
-// (tikTokTokenBox.ts, key TIKTOK_TOKEN_KEY) and bound to the connection id,
-// so they are useless without the key and cannot be moved between rows.
+// (tikTokTokenBox.ts, key TIKTOK_TOKEN_KEY) and bound to the member and the
+// TikTok account, so they are useless without the key and cannot be moved
+// to another member or account.
 // Never returned by any route and never logged. Removed with the connection.
 model TikTokCredential {
   connectionId       String           @id

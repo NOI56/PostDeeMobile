@@ -7,6 +7,7 @@ import { buildTikTokConnectionRevision } from '../posts/tikTokDirectSettings.js'
 import { PostProxyApiError, type PostProxyClient, type PostProxyProfile } from '../postProxy/postProxyClient.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import type { PostPeerConnectClient } from './postPeerConnectClient.js';
+import { connectionKey, type SocialProviderRules } from './socialConnectionProviders.js';
 import {
   isSocialAccountSetLocked,
   listSocialAccountSetNumbers,
@@ -71,11 +72,16 @@ const readPostProxyState = (
 export const registerPublishingReadinessRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
-  { store, client, postProxyClient, assertOwnerActive, runWithOwnerLifetime, now = () => new Date(), multiAccountEnabled = false, readAccountLimit }: {
+  { store, client, postProxyClient, providerRules, assertOwnerActive, runWithOwnerLifetime, now = () => new Date(), multiAccountEnabled = false, readAccountLimit }: {
     store: SocialConnectionStore;
     client: PostPeerConnectClient;
     /** SOCIAL_PUBLISHER=postproxy: readiness comes from PostProxy profiles. */
     postProxyClient?: PostProxyClient;
+    /**
+     * With postProxyClient and TIKTOK_PUBLISHER=direct: TikTok rows are ready
+     * only as direct TikTok rows with stored tokens (no PostProxy lookup).
+     */
+    providerRules?: SocialProviderRules;
     assertOwnerActive: (userId: string) => Promise<void>;
     runWithOwnerLifetime: RunWithActiveOwner;
     now?: () => Date;
@@ -138,11 +144,23 @@ export const registerPublishingReadinessRoutes = (
             )) {
             return { changed: true as const };
           }
+          // Direct TikTok rows the provider rules accept (postproxy mode only).
+          const directTikTok = postProxyClient && providerRules?.tikTokDirect ? new Set<string>() : undefined;
+          if (directTikTok) {
+            for (const connection of connections) {
+              if (connection.platform === 'TIKTOK' && await providerRules!.isActive(connection)) directTikTok.add(connectionKey(connection));
+            }
+          }
           const readinessOf = (setNumber: number): PublishingReadiness[] => supportedSocialConnectionPlatforms.map((platform) => {
             const connection = connections.find((candidate) =>
               candidate.platform === platform && readConnectionSetNumber(candidate) === setNumber);
             if (!connection) return { platform, state: 'not_connected', reasonCode: 'NOT_CONNECTED' };
             const identity = { platform, ...(connection.id ? { connectionId: connection.id } : {}), connectionRevision: revision(user.id, connection) };
+            if (directTikTok && platform === 'TIKTOK') {
+              return directTikTok.has(connectionKey(connection))
+                ? { ...identity, state: 'ready' }
+                : { ...identity, state: 'reconnect_required', reasonCode: 'PROVIDER_RECONNECT_REQUIRED' };
+            }
             if (postProxyClient) return { ...identity, ...readPostProxyState(connection, groups, profilesByGroup) };
             // PostPeer mode (a rollback): PostPeer cannot post with a row
             // saved through PostProxy, and its id is never matched there.

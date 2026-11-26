@@ -8,6 +8,11 @@ import type { NotifySocialConnectionMoved } from '../notifications/socialConnect
 import { PostProxyApiError, PostProxyRequestError, type PostProxyClient } from '../postProxy/postProxyClient.js';
 import type { CancelPendingPlatformPosts } from '../posts/pendingPlatformPostCanceller.js';
 import type { UserStore } from '../users/userStore.js';
+import { TikTokApiError, TikTokRequestError, type TikTokClient } from '../tikTok/tikTokClient.js';
+import { createTikTokConnectionFlow, tikTokCallbackPath } from '../tikTok/tikTokConnectionFlow.js';
+import type { TikTokCredentialStore } from '../tikTok/tikTokCredentialStore.js';
+import type { TikTokTokenBox } from '../tikTok/tikTokTokenBox.js';
+import type { TikTokTokenService } from '../tikTok/tikTokTokenService.js';
 import {
   PostPeerConnectProviderError,
   PostPeerConnectUnavailableError,
@@ -44,6 +49,12 @@ import {
   type SocialConnectionPlatform,
   type SocialConnectionStore
 } from './socialConnectionStore.js';
+import {
+  connectionKey,
+  createSocialProviderRules,
+  readReconnectRequiredKeys,
+  type SocialProviderRules
+} from './socialConnectionProviders.js';
 import { socialConnectionErrorTrace, startSocialConnectionTrace } from './socialConnectionTrace.js';
 import { socialAccountSetMaxWithoutExtras, type SocialAccountSetAllowance } from '../subscriptions/socialAccountSetLimit.js';
 
@@ -87,6 +98,19 @@ export type SocialConnectionRouteDependencies = {
   // disconnecting a PostProxy row also deletes its PostProxy profile. Never
   // used in postproxy mode (the flow owns PostProxy calls there).
   legacyPostProxyClient?: Pick<PostProxyClient, 'deleteProfile'>;
+  // TIKTOK_PUBLISHER=direct (with postProxy): TikTok connects through
+  // PostDee's own TikTok app, the public TikTok callback route exists, and
+  // `rules` decide which TikTok rows can post. Missing means TikTok stays on
+  // the active publisher (today's behaviour).
+  tikTokDirect?: {
+    client: Pick<TikTokClient, 'buildAuthorizeUrl' | 'exchangeCode' | 'getUserInfo'>;
+    tokenBox: TikTokTokenBox;
+    tokens: TikTokTokenService;
+    credentials: Pick<TikTokCredentialStore, 'getByConnection'>;
+    rules: SocialProviderRules;
+    // Address-keyed limit in front of the public callback route.
+    callbackRateLimit?: RequestHandler;
+  };
 };
 
 // PostPeer connect URLs are single-use and expire after 10 minutes.
@@ -216,8 +240,18 @@ const sendConnectError = (response: Response, error: unknown): boolean => {
     return true;
   }
 
+  // TikTok refused PostDee's app credentials or redirect URI: configuration.
+  if (error instanceof TikTokApiError && error.kind === 'client') {
+    response.status(503).json({
+      status: 'error',
+      code: 'SOCIAL_CONNECTION_UNAVAILABLE',
+      message: 'Social account linking is not available. Please try again later.'
+    });
+    return true;
+  }
+
   if (error instanceof PostPeerConnectProviderError || error instanceof PostProxyApiError ||
-      error instanceof PostProxyRequestError) {
+      error instanceof PostProxyRequestError || error instanceof TikTokApiError || error instanceof TikTokRequestError) {
     response.status(502).json({
       status: 'error',
       code: 'SOCIAL_CONNECTION_FAILED',
@@ -301,9 +335,14 @@ export const registerSocialConnectionRoutes = (
     accountSetMax = maxSocialAccountSets,
     postProxy,
     groupCleanupWarningsEnabled = false,
-    legacyPostProxyClient
+    legacyPostProxyClient,
+    tikTokDirect: tikTokDirectSettings
   }: SocialConnectionRouteDependencies
 ) => {
+  // Direct TikTok needs the PostProxy publisher for the other platforms.
+  const tikTokDirect = postProxy ? tikTokDirectSettings : undefined;
+  // Which provider can post for each platform (postproxy mode only).
+  const providerRules = tikTokDirect?.rules ?? createSocialProviderRules();
   const allowanceFor = async (authUser: AuthUser): Promise<SocialAccountSetRouteAllowance> => {
     if (multiAccountEnabled && readAccountSetAllowance) {
       const allowance = await readAccountSetAllowance(authUser);
@@ -352,24 +391,32 @@ export const registerSocialConnectionRoutes = (
     // draft, so it is false with the PostProxy publisher. With the PostProxy
     // publisher TIKTOK entries also say how its TikTok accounts post: Direct
     // Post videos are always public, and an inbox draft goes without the
-    // caption. PostPeer mode keeps today's shape.
+    // caption. With direct TikTok (PostDee's own TikTok app) the creator's
+    // own privacy choices apply and inbox drafts keep the caption. PostPeer
+    // mode keeps today's shape.
     const withDirectPost = (status: SocialConnectionStatus) =>
       status.platform === 'TIKTOK'
         ? {
             ...status, directPostEnabled: tikTokDirectPostEnabled,
-            ...(postProxy ? { directPostPublicOnly: true, inboxDraftCaptionIncluded: false } : {})
+            ...(postProxy
+              ? tikTokDirect
+                ? { directPostPublicOnly: false, inboxDraftCaptionIncluded: true }
+                : { directPostPublicOnly: true, inboxDraftCaptionIncluded: false }
+              : {})
           }
         : status.platform === 'FACEBOOK_REELS' ? { ...status, pageDraftEnabled: !postProxy }
           : status;
-    // With the PostProxy publisher an account saved through PostPeer cannot
-    // post: it carries `reconnectRequired` until the member connects it again
-    // (the PostProxy connect replaces it in the same slot). Other modes and
-    // PostProxy accounts keep today's shape.
+    // With the PostProxy publisher an account the provider rules do not
+    // accept cannot post: one saved through PostPeer, or with direct TikTok a
+    // TikTok account saved through PostProxy or without stored tokens. It
+    // carries `reconnectRequired` until the member connects it again (the
+    // connect replaces it in the same slot). Other modes keep today's shape.
+    const reconnectKeys = postProxy ? await readReconnectRequiredKeys(providerRules, connections) : new Set<string>();
     const withReconnect = (setNumber: number) => (status: SocialConnectionStatus) => {
       if (!postProxy || !status.connected) return status;
       const saved = connections.find((connection) =>
         connection.platform === status.platform && readConnectionSetNumber(connection) === setNumber);
-      return saved && readConnectionProvider(saved) !== 'POSTPROXY' ? { ...status, reconnectRequired: true } : status;
+      return saved && reconnectKeys.has(connectionKey(saved)) ? { ...status, reconnectRequired: true } : status;
     };
     const since = new Date(now().getTime() - movedAwayNoticeLifetimeMs).toISOString();
     // Newest first, so find() picks the latest move for each platform.
@@ -449,8 +496,9 @@ export const registerSocialConnectionRoutes = (
     const externalAccountId = integration.platformUserId?.trim();
     if (!transferSupported() || !externalAccountId) return undefined;
     const holder = await store.findExternalAccountHolder!({ platform, externalAccountId });
+    // A direct TikTok account is never moved between members (a follow-up).
     if (!holder || holder.userId === userId || holder.externalAccountId !== externalAccountId ||
-        holder.postPeerAccountId === integration.id) {
+        holder.postPeerAccountId === integration.id || readConnectionProvider(holder) === 'TIKTOK') {
       return undefined;
     }
     try {
@@ -461,22 +509,42 @@ export const registerSocialConnectionRoutes = (
     return { ...holder, externalAccountId };
   };
 
+  const accountLeftHook = cancelPendingPlatformPosts ? {
+    onAccountLeft: async (previous: SocialConnection) => {
+      await cancelPendingPlatformPosts({
+        userId: previous.userId, platform: previous.platform, accountId: previous.postPeerAccountId,
+        ...(previous.externalAccountId ? { externalAccountId: previous.externalAccountId } : {}),
+        mode: 'fail'
+      });
+    }
+  } : {};
+
   const postProxyFlow = postProxy ? createPostProxyConnectionFlow({
     settings: postProxy,
     store,
     userStore,
     now,
     findTransferableHolder: (userId, platform, claim) => findTransferableHolder(userId, platform, claim),
-    ...(cancelPendingPlatformPosts ? {
-      onAccountLeft: async (previous: SocialConnection) => {
-        await cancelPendingPlatformPosts({
-          userId: previous.userId, platform: previous.platform, accountId: previous.postPeerAccountId,
-          ...(previous.externalAccountId ? { externalAccountId: previous.externalAccountId } : {}),
-          mode: 'fail'
-        });
-      }
-    } : {})
+    ...accountLeftHook
   }) : undefined;
+
+  const tikTokFlow = tikTokDirect ? createTikTokConnectionFlow({
+    client: tikTokDirect.client,
+    tokenBox: tikTokDirect.tokenBox,
+    tokens: tikTokDirect.tokens,
+    credentials: tikTokDirect.credentials,
+    store,
+    userStore,
+    now,
+    ...accountLeftHook
+  }) : undefined;
+
+  // A direct TikTok attempt of the caller, read from a nonce hash.
+  const readTikTokAttempt = async (userId: string, nonceHash: string) => {
+    if (!tikTokFlow) return undefined;
+    const attempt = await store.getConnectAttempt({ userId, nonceHash });
+    return attempt?.provider === 'TIKTOK' ? attempt : undefined;
+  };
 
   // Answers a PostProxy refresh or Page choice: errors carry their own body;
   // success is the usual connections payload.
@@ -522,6 +590,41 @@ export const registerSocialConnectionRoutes = (
           outcome: attempt ? 'return_recorded' : 'return_unknown',
           ...(attempt ? { platform: attempt.platform } : {}),
           ...(result?.status === 'failed' ? { providerError: result.errorCode } : {})
+        });
+        response.set('Cache-Control', 'no-store');
+        response.set('Referrer-Policy', 'no-referrer');
+        if (attempt?.returnTarget) {
+          trace.set({ returnTarget: attempt.returnTarget });
+          response.redirect(302, postPeerReturnUriByTarget[attempt.returnTarget]);
+          return;
+        }
+        const nonce = randomBytes(16).toString('base64');
+        response.set('Content-Security-Policy',
+          `default-src 'none'; script-src 'none'; style-src 'nonce-${nonce}'; img-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`);
+        response.type('html').send(renderPostProxyReturnPage(nonce));
+      });
+  }
+
+  // TikTok sends the browser here after Login Kit (TIKTOK_PUBLISHER=direct).
+  // Public (no sign-in): it seals the one-time code into the attempt, or
+  // notes that the member declined, then sends the browser back to the app.
+  // It never exchanges the code, completes anything or reveals details.
+  if (tikTokFlow) {
+    router.get(tikTokCallbackPath, ...(tikTokDirect?.callbackRateLimit ? [tikTokDirect.callbackRateLimit] : []),
+      async (request, response) => {
+        const trace = startSocialConnectionTrace(response, 'return');
+        let recorded: Awaited<ReturnType<typeof tikTokFlow.recordCallback>> = { state: false };
+        try {
+          recorded = await tikTokFlow.recordCallback(request.originalUrl);
+        } catch {
+          recorded = { state: recorded.state };
+        }
+        const { attempt } = recorded;
+        trace.set({
+          attempt: recorded.state,
+          outcome: attempt ? 'return_recorded' : 'return_unknown',
+          ...(attempt ? { platform: attempt.platform } : {}),
+          ...(recorded.providerError ? { providerError: recorded.providerError } : {})
         });
         response.set('Cache-Control', 'no-store');
         response.set('Referrer-Policy', 'no-referrer');
@@ -621,6 +724,18 @@ export const registerSocialConnectionRoutes = (
         if (connectSet.locked) {
           trace.set({ outcome: 'account_set_locked' });
           sendAccountSetLocked(response, connectSet.accountSetLimit);
+          return;
+        }
+
+        if (tikTokFlow && platform === 'TIKTOK') {
+          const issued = await tikTokFlow.connect({
+            authUser,
+            setNumber: connectSet.setNumber,
+            ...(isSocialConnectReturnTarget(returnTarget) ? { returnTarget } : {})
+          });
+          trace.set({ outcome: 'connect_url_issued' });
+          response.set('Cache-Control', 'private, no-store');
+          response.json({ status: 'ok', connectUrl: issued.connectUrl, nonce: issued.nonce, expiresAt: issued.expiresAt });
           return;
         }
 
@@ -745,6 +860,16 @@ export const registerSocialConnectionRoutes = (
 
     try {
       const nonceHash = typeof nonce === 'string' ? hashNonce(nonce) : undefined;
+      // A direct TikTok attempt completes only here. A plain refresh (no
+      // nonce) never touches direct TikTok rows: PostProxy upkeep skips
+      // every row that is not a PostProxy one.
+      const tikTokAttempt = nonceHash === undefined ? undefined : await readTikTokAttempt(authUser.id, nonceHash);
+      if (tikTokFlow && tikTokAttempt && nonceHash !== undefined) {
+        trace.set({ platform: tikTokAttempt.platform });
+        const outcome = await tikTokFlow.refresh({ userId: authUser.id, nonceHash });
+        await sendPostProxyOutcome(response, trace, authUser, outcome);
+        return;
+      }
       if (postProxyFlow) {
         const outcome = await postProxyFlow.refresh({
           userId: authUser.id, ...(nonceHash === undefined ? {} : { nonceHash })
@@ -987,6 +1112,13 @@ export const registerSocialConnectionRoutes = (
 
     try {
       const nonceHash = hashNonce(nonce);
+      // Moving a direct TikTok account between members is not offered yet.
+      const tikTokAttempt = await readTikTokAttempt(authUser.id, nonceHash);
+      if (tikTokAttempt) {
+        trace.set({ platform: tikTokAttempt.platform, outcome: 'transfer_unavailable' });
+        sendTransferUnavailable(response);
+        return;
+      }
       // The caller's attempt, its provider profile (PostPeer profile or
       // PostProxy group) and the account its OAuth proved.
       let attempt: SocialConnectAttempt;
@@ -1241,10 +1373,11 @@ export const registerSocialConnectionRoutes = (
       }
 
       const isPostProxyRow = readConnectionProvider(connection) === 'POSTPROXY';
+      const isTikTokDirectRow = readConnectionProvider(connection) === 'TIKTOK';
       const canCleanPostPeer = connectClient.supportsIntegrationCleanup !== false &&
         Boolean(connectClient.disconnectIntegration);
       // Only a PostPeer row in PostPeer mode needs PostPeer to confirm first.
-      if (!postProxyFlow && !isPostProxyRow && !canCleanPostPeer) {
+      if (!postProxyFlow && !isPostProxyRow && !isTikTokDirectRow && !canCleanPostPeer) {
         trace.set({ outcome: 'provider_unavailable' });
         sendConnectError(response, new PostPeerConnectUnavailableError());
         return;
@@ -1257,8 +1390,17 @@ export const registerSocialConnectionRoutes = (
         // the kept PostProxy client after a rollback to PostPeer, else only
         // here. A PostPeer row loses its PostPeer integration: required in
         // PostPeer mode; best effort in postproxy mode, where the row cannot
-        // post anyway.
-        if (isPostProxyRow) {
+        // post anyway. A direct TikTok row gives its grant back to TikTok,
+        // best effort (its stored tokens go with the row); without the
+        // direct TikTok setup (a rollback) there is nothing to call.
+        if (isTikTokDirectRow) {
+          if (tikTokDirect) {
+            const revoked = await tikTokDirect.tokens.revokeConnection(connection);
+            trace.set({ providerCleanup: revoked ? 'ok' : 'failed' });
+          } else {
+            trace.set({ providerCleanup: 'skipped' });
+          }
+        } else if (isPostProxyRow) {
           if (postProxyFlow) {
             await postProxyFlow.deleteProfile(connection.postPeerAccountId);
           } else if (legacyPostProxyClient) {
@@ -1301,7 +1443,7 @@ export const registerSocialConnectionRoutes = (
       // The PostProxy account is gone from PostDee, so its waiting posts
       // cannot go out: cancel them (FAILED, one push), in either mode. Best
       // effort, like the transfer cleanup; the disconnect itself is done.
-      if (isPostProxyRow && cancelPendingPlatformPosts) {
+      if ((isPostProxyRow || isTikTokDirectRow) && cancelPendingPlatformPosts) {
         try {
           const cancelled = await cancelPendingPlatformPosts({
             userId: authUser.id, platform, accountId: connection.postPeerAccountId,

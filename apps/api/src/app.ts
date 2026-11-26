@@ -250,6 +250,17 @@ import {
   type SocialConnectionStore
 } from './modules/socialConnections/socialConnectionStore.js';
 import { createSocialConnectionStore } from './modules/socialConnections/socialConnectionStoreFactory.js';
+import { createSocialProviderRules } from './modules/socialConnections/socialConnectionProviders.js';
+import { createTikTokClient, type TikTokClient } from './modules/tikTok/tikTokClient.js';
+import {
+  createInMemoryTikTokCredentialStore,
+  createPrismaTikTokCredentialStore,
+  type PrismaTikTokCredentialDelegate,
+  type TikTokCredentialStore
+} from './modules/tikTok/tikTokCredentialStore.js';
+import { createTikTokRefreshSweeper } from './modules/tikTok/tikTokRefreshSweeper.js';
+import { createTikTokTokenBox } from './modules/tikTok/tikTokTokenBox.js';
+import { createTikTokTokenService } from './modules/tikTok/tikTokTokenService.js';
 import { registerPlannedRoutes } from './routes/plannedRoutes.js';
 import { createMemoryServiceIncidentStore, type ServiceIncidentStore } from './modules/serviceStatus/serviceIncident.js';
 import { createPrismaServiceIncidentStore, type PrismaServiceIncidentClient } from './modules/serviceStatus/prismaServiceIncidentStore.js';
@@ -338,6 +349,10 @@ type AppOptions = {
   // PostProxy API client (tests inject the fake). Built from
   // POSTPROXY_API_KEY otherwise; connections use it with SOCIAL_PUBLISHER=postproxy.
   postProxyClient?: PostProxyClient;
+  // TIKTOK_PUBLISHER=direct: PostDee's own TikTok app (tests inject the fake)
+  // and the stored TikTok tokens (the memory store's by default without a database).
+  tikTokClient?: TikTokClient;
+  tikTokCredentialStore?: TikTokCredentialStore;
   // PostProxy webhook receiver: de-duplication store and per-event handlers.
   // With SOCIAL_PUBLISHER=postproxy the publishing result handlers are
   // registered; injected handlers replace them (tests).
@@ -883,6 +898,31 @@ export const createApp = (options: AppOptions = {}) => {
   if (postProxyMode && (!postProxyClient || !config.postProxyApiKey || !config.publicApiBaseUrl)) {
     throw new Error('SOCIAL_PUBLISHER=postproxy requires POSTPROXY_API_KEY and PUBLIC_API_BASE_URL');
   }
+  // TIKTOK_PUBLISHER=direct: TikTok connects through PostDee's own TikTok app
+  // (the other platforms stay on PostProxy). Built only in that mode, so the
+  // default postproxy mode never creates a TikTok client or token key.
+  const tikTokDirect = (() => {
+    if (config.tikTokPublisher !== 'direct') return undefined;
+    if (!postProxyMode || !config.tikTokClientKey || !config.tikTokClientSecret || !config.tikTokTokenKey ||
+        !config.tikTokRedirectUri) {
+      throw new Error('TIKTOK_PUBLISHER=direct requires SOCIAL_PUBLISHER=postproxy and every TIKTOK_* key');
+    }
+    const client = options.tikTokClient ?? createTikTokClient({
+      clientKey: config.tikTokClientKey, clientSecret: config.tikTokClientSecret, redirectUri: config.tikTokRedirectUri
+    });
+    const tokenBox = createTikTokTokenBox({ key: config.tikTokTokenKey });
+    // Stored with the connections: the database's table, or the memory
+    // social connection store's own map.
+    const credentials = options.tikTokCredentialStore ?? (!options.socialConnectionStore && prismaClient
+      ? createPrismaTikTokCredentialStore({
+          prisma: prismaClient as unknown as { tikTokCredential: PrismaTikTokCredentialDelegate }
+        })
+      : createInMemoryTikTokCredentialStore({ socialConnectionStore }));
+    const tokens = createTikTokTokenService({ client, tokenBox, credentials, ...(options.now ? { now: options.now } : {}) });
+    return { client, tokenBox, credentials, tokens, rules: createSocialProviderRules({ tikTokDirect: true, tikTokCredentials: credentials }) };
+  })();
+  // Which provider can post for each platform in postproxy mode.
+  const socialProviderRules = tikTokDirect?.rules ?? createSocialProviderRules();
   // Settles PostProxy posts cancelled by a hook or the schedule guard (post
   // status and the one push). Created on first use: the push sender below is
   // built lazily too.
@@ -1112,7 +1152,7 @@ export const createApp = (options: AppOptions = {}) => {
         config.socialPublisher === 'postpeer'
           ? createSocialAccountTargetResolver(socialConnectionStore)
           : postProxyMode
-            ? createPostProxySocialAccountTargetResolver(socialConnectionStore)
+            ? createPostProxySocialAccountTargetResolver(socialConnectionStore, socialProviderRules)
             : undefined,
       ...(postProxyMode ? { publishProvider: 'POSTPROXY' as const } : {}),
       ...(postProxyPostSync ? { postProxyPostSync } : {}),
@@ -1470,6 +1510,12 @@ export const createApp = (options: AppOptions = {}) => {
   const cancelPendingPlatformPosts = createPendingPlatformPostCanceller({
     postStore, publishQueue, ...(postProxyPostSync ? { postProxyPostSync } : {})
   });
+  // Public, so keyed by address. A connect returns here once, but many
+  // members can share one carrier NAT address: generous yet bounded. The
+  // PostProxy return route and the direct TikTok callback share it.
+  const socialConnectReturnRateLimit = createRateLimitMiddleware({
+    bucket: 'social-connect-return', windowMs: 10 * 60 * 1000, maxRequests: 300
+  });
   registerSocialConnectionRoutes(router, socialConnectionAuthMiddleware, {
     store: socialConnectionStore,
     connectClient: postPeerConnectClient,
@@ -1479,11 +1525,17 @@ export const createApp = (options: AppOptions = {}) => {
         publicApiBaseUrl: config.publicApiBaseUrl,
         // A dedicated subkey: the API key itself is never an HMAC key.
         nameSecret: derivePostProxyNameSecret(config.postProxyApiKey),
-        // Public, so keyed by address. A connect returns here once, but many
-        // members can share one carrier NAT address: generous yet bounded.
-        returnRateLimit: createRateLimitMiddleware({
-          bucket: 'social-connect-return', windowMs: 10 * 60 * 1000, maxRequests: 300
-        })
+        returnRateLimit: socialConnectReturnRateLimit
+      }
+    } : {}),
+    ...(tikTokDirect ? {
+      tikTokDirect: {
+        client: tikTokDirect.client,
+        tokenBox: tikTokDirect.tokenBox,
+        tokens: tikTokDirect.tokens,
+        credentials: tikTokDirect.credentials,
+        rules: tikTokDirect.rules,
+        callbackRateLimit: socialConnectReturnRateLimit
       }
     } : {}),
     // PostPeer mode after a rollback with the PostProxy key kept: disconnect
@@ -1508,11 +1560,16 @@ export const createApp = (options: AppOptions = {}) => {
     tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
     // PostProxy has no creator info: fixed public-only options instead.
     publisher: postProxyMode ? 'postproxy' : 'postpeer',
+    // Direct TikTok: TikTok's own creator info (SELF_ONLY until audited).
+    ...(tikTokDirect ? {
+      direct: { tokens: tikTokDirect.tokens, client: tikTokDirect.client, appAudited: config.tikTokAppAudited === true }
+    } : {}),
     readAccountLimit: readMemberSocialAccountLimit
   });
   registerPublishingReadinessRoutes(router, socialConnectionAuthMiddleware, {
     store: socialConnectionStore, client: postPeerConnectClient,
     ...(postProxyMode && postProxyClient ? { postProxyClient } : {}),
+    ...(tikTokDirect ? { providerRules: tikTokDirect.rules } : {}),
     assertOwnerActive, runWithOwnerLifetime, now: options.now,
     multiAccountEnabled: config.socialMultiAccountEnabled === true,
     readAccountLimit: readMemberSocialAccountLimit
@@ -1536,6 +1593,7 @@ export const createApp = (options: AppOptions = {}) => {
     postPeerConnectClient,
     ...(postProxyClient ? { postProxyClient } : {}),
     postPeerCleanupOptional: postProxyMode,
+    ...(tikTokDirect ? { revokeTikTokCredentials: tikTokDirect.tokens.revokeAllForUser } : {}),
     userStore,
     publishQueue,
     platformPublishStore,
@@ -1659,6 +1717,15 @@ export const createApp = (options: AppOptions = {}) => {
       },
       deleteObject: (storageKey) => videoStorage.deleteVideo(storageKey),
       now: options.now
+    });
+  }
+
+  // Refreshes direct TikTok tokens before their refresh token expires
+  // (TIKTOK_PUBLISHER=direct only). Like the scheduler it is created but NOT
+  // started here; server.ts starts it.
+  if (tikTokDirect) {
+    app.locals.tikTokRefreshSweeper = createTikTokRefreshSweeper({
+      credentials: tikTokDirect.credentials, tokens: tikTokDirect.tokens, ...(options.now ? { now: options.now } : {})
     });
   }
 

@@ -1,6 +1,7 @@
 import type { Response } from 'express';
 
 import { PostProxyApiError, PostProxyRequestError } from '../postProxy/postProxyClient.js';
+import { TikTokApiError, TikTokRequestError } from '../tikTok/tikTokClient.js';
 import {
   PostPeerConnectProviderError,
   PostPeerConnectUnavailableError
@@ -47,7 +48,9 @@ export type SocialConnectionTraceOutcome =
   | 'page_missing'
   | 'page_invalid'
   | 'return_recorded'
-  | 'return_unknown';
+  | 'return_unknown'
+  // Direct TikTok connections.
+  | 'permissions_missing';
 
 export type SocialConnectionTraceFields = {
   platform?: SocialConnectionPlatform;
@@ -94,6 +97,13 @@ export const socialConnectionErrorTrace = (error: unknown): SocialConnectionTrac
     };
   }
   if (error instanceof PostProxyRequestError) return { outcome: 'provider_failed' };
+  if (error instanceof TikTokApiError) {
+    return {
+      outcome: error.kind === 'client' ? 'provider_unavailable' : 'provider_failed',
+      ...(error.status === undefined ? {} : { providerStatus: error.status })
+    };
+  }
+  if (error instanceof TikTokRequestError) return { outcome: 'provider_failed' };
   return undefined;
 };
 

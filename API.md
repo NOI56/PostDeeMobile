@@ -6596,6 +6596,11 @@ separately as `purchasedPlan` (see that route and
 | `POSTPROXY_API_KEY` | `...` | Optional, not set yet; server-only PostProxy key for the planned switch from PostPeer. Nothing uses it while `SOCIAL_PUBLISHER` has no PostProxy value |
 | `POSTPROXY_API_BASE_URL` | `https://api.postproxy.dev` (default) | Optional PostProxy API origin override; must be a bare origin, https in production |
 | `POSTPROXY_WEBHOOK_SECRET` | `...` | Optional, not set yet; secret PostProxy returns when the webhook is registered. Without it `POST /webhooks/postproxy` answers `503 POSTPROXY_WEBHOOK_NOT_CONFIGURED` |
+| `TIKTOK_PUBLISHER` | `postproxy` (default), `direct` | Who handles TikTok. `direct` = PostDee's own TikTok app (Login Kit + Content Posting API) while YouTube, Instagram and Facebook stay on PostProxy; needs `SOCIAL_PUBLISHER=postproxy` and the four values below, or startup fails. Step 1 of the direct plan (2026-11-26) only validates it: nothing connects or posts through it yet |
+| `TIKTOK_CLIENT_KEY` | `...` | Client key of PostDee's TikTok app (Sandbox key on Staging). Required when `TIKTOK_PUBLISHER=direct` |
+| `TIKTOK_CLIENT_SECRET` | `...` | Server-only client secret of that TikTok app (secret). Required when `TIKTOK_PUBLISHER=direct` |
+| `TIKTOK_TOKEN_KEY` | base64 of 32 bytes | Secret AES-256-GCM key that seals stored TikTok tokens (`TikTokCredential`); startup fails unless it decodes to exactly 32 bytes. Losing or changing it means every member reconnects TikTok. Required when `TIKTOK_PUBLISHER=direct` |
+| `TIKTOK_REDIRECT_URI` | `https://.../tiktok/callback` | Login Kit redirect URI exactly as registered in the TikTok portal: absolute https (http only outside production), no query or fragment, under 512 characters. Required when `TIKTOK_PUBLISHER=direct` |
 | `TRIAL_ACCESS_ENABLED` | `false`, `true` | Lets active admin trials raise the effective plan; required by the admin console |
 | `ADMIN_CONSOLE_ENABLED` | `false`, `true` | Registers `/admin`; requires `AUTH_PROVIDER=firebase` and `TRIAL_ACCESS_ENABLED=true` |
 | `ADMIN_CONSOLE_ORIGIN` | `https://...` | Exact HTTPS origin every `/admin/api/*` POST must send (localhost HTTP outside production) |

@@ -27,6 +27,9 @@ export type PushSenderKind = 'mock' | 'firebase';
 export type SocialPublisherKind = 'mock' | 'disabled' | 'postpeer' | 'postproxy';
 // Automatic PostProxy group cleanup: off, log what would happen, or act.
 export type SocialGroupCleanupMode = 'off' | 'dry_run' | 'on';
+// Who handles TikTok: PostProxy like every other platform (default), or
+// PostDee's own TikTok for Developers app (Login Kit + Content Posting API).
+export type TikTokPublisherKind = 'postproxy' | 'direct';
 // 'disabled' builds no transcription client and needs no key. AI captions
 // with CAPTION_PROVIDER=gemini send the clip to Gemini directly and never use it.
 export type TranscriptionProviderKind =
@@ -207,6 +210,18 @@ export type ServerConfig = {
   // customers who stopped using PostDee (postProxyGroupCleanup.ts). Applies
   // only when SOCIAL_PUBLISHER=postproxy. Missing means off.
   socialGroupCleanup?: SocialGroupCleanupMode;
+  // TIKTOK_PUBLISHER (default postproxy). `direct` sends TikTok through
+  // PostDee's own TikTok app while the other platforms stay on PostProxy.
+  // Connecting and publishing are wired in later steps; until then the
+  // setting is validated but changes nothing.
+  tikTokPublisher: TikTokPublisherKind;
+  tikTokClientKey?: string;
+  tikTokClientSecret?: string;
+  // Base64 of 32 random bytes: the AES-256-GCM key that seals stored TikTok
+  // tokens (tikTokTokenBox.ts). Losing it means every member reconnects TikTok.
+  tikTokTokenKey?: string;
+  // The Login Kit redirect URI registered in the TikTok developer portal.
+  tikTokRedirectUri?: string;
   transcriptionProvider: TranscriptionProviderKind;
   whisperModel: string;
   elevenLabsTranscriptionModel: string;
@@ -574,6 +589,47 @@ const readSocialPublisher = (env: EnvSource): SocialPublisherKind => {
   return value;
 };
 
+const readTikTokPublisher = (env: EnvSource): TikTokPublisherKind => {
+  const value = readOptional(env, 'TIKTOK_PUBLISHER') ?? 'postproxy';
+
+  if (value !== 'postproxy' && value !== 'direct') {
+    throw new Error('TIKTOK_PUBLISHER must be postproxy or direct');
+  }
+
+  return value;
+};
+
+const tikTokTokenKeyBytes = 32;
+
+// Standard or URL-safe base64 of exactly 32 bytes.
+const readTikTokTokenKey = (env: EnvSource) => {
+  const value = readOptional(env, 'TIKTOK_TOKEN_KEY');
+  if (!value) return undefined;
+  const valid = /^[A-Za-z0-9+/_-]+={0,2}$/.test(value) &&
+    Buffer.from(value.replace(/-/g, '+').replace(/_/g, '/'), 'base64').length === tikTokTokenKeyBytes &&
+    value.replace(/=+$/, '').length === 43;
+  if (!valid) {
+    throw new Error('TIKTOK_TOKEN_KEY must be base64 of 32 random bytes');
+  }
+  return value;
+};
+
+// TikTok Login Kit only accepts an absolute https redirect URI without query
+// or fragment, under 512 characters (plain http only for local fakes).
+const readTikTokRedirectUri = (env: EnvSource) => {
+  const value = readOptional(env, 'TIKTOK_REDIRECT_URI');
+  if (!value) return undefined;
+  const production = (readOptional(env, 'NODE_ENV') ?? 'development') === 'production';
+  let url: URL | undefined;
+  try { url = new URL(value); } catch { url = undefined; }
+  const allowedProtocol = url?.protocol === 'https:' || (!production && url?.protocol === 'http:');
+  if (!url || !allowedProtocol || url.username || url.password || url.search || url.hash ||
+      value.includes('?') || value.includes('#') || value.includes('\\') || value.length >= 512) {
+    throw new Error('TIKTOK_REDIRECT_URI must be an https URL without query or fragment, such as https://postdee.link/tiktok/callback');
+  }
+  return value;
+};
+
 const readSocialGroupCleanup = (env: EnvSource): SocialGroupCleanupMode => {
   const value = readOptional(env, 'SOCIAL_GROUP_CLEANUP') ?? 'off';
 
@@ -737,6 +793,29 @@ const assertPostProxyConfig = (config: ServerConfig) => {
     throw new Error(
       'POSTPEER_*_ACCOUNT_ID cannot be used with SOCIAL_PUBLISHER=postproxy; use user-owned social connections instead'
     );
+  }
+};
+
+// Direct TikTok keeps the other platforms on PostProxy, so it needs the
+// PostProxy mode, plus the TikTok app credentials and the token key.
+const assertTikTokDirectConfig = (config: ServerConfig) => {
+  if (config.tikTokPublisher !== 'direct') {
+    return;
+  }
+
+  if (config.socialPublisher !== 'postproxy') {
+    throw new Error('TIKTOK_PUBLISHER=direct requires SOCIAL_PUBLISHER=postproxy');
+  }
+
+  for (const [key, value] of [
+    ['TIKTOK_CLIENT_KEY', config.tikTokClientKey],
+    ['TIKTOK_CLIENT_SECRET', config.tikTokClientSecret],
+    ['TIKTOK_TOKEN_KEY', config.tikTokTokenKey],
+    ['TIKTOK_REDIRECT_URI', config.tikTokRedirectUri]
+  ] as const) {
+    if (!value) {
+      throw new Error(`${key} is required when TIKTOK_PUBLISHER=direct`);
+    }
   }
 };
 
@@ -971,6 +1050,11 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     postProxyApiBaseUrl: readPostProxyApiBaseUrl(env),
     postProxyWebhookSecret: readOptional(env, 'POSTPROXY_WEBHOOK_SECRET'),
     socialGroupCleanup: readSocialGroupCleanup(env),
+    tikTokPublisher: readTikTokPublisher(env),
+    tikTokClientKey: readOptional(env, 'TIKTOK_CLIENT_KEY'),
+    tikTokClientSecret: readOptional(env, 'TIKTOK_CLIENT_SECRET'),
+    tikTokTokenKey: readTikTokTokenKey(env),
+    tikTokRedirectUri: readTikTokRedirectUri(env),
     transcriptionProvider: readTranscriptionProvider(env),
     whisperModel: readOptional(env, 'WHISPER_MODEL') ?? 'whisper-1',
     elevenLabsTranscriptionModel:
@@ -1056,6 +1140,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
   assertAppCheckConfig(config);
   assertProductionSafeConfig(config);
   assertPostProxyConfig(config);
+  assertTikTokDirectConfig(config);
   return config;
 };
 

@@ -285,6 +285,11 @@ describe('readServerConfig', () => {
       postProxyApiBaseUrl: 'https://api.postproxy.dev',
       postProxyWebhookSecret: undefined,
       socialGroupCleanup: 'off',
+      tikTokPublisher: 'postproxy',
+      tikTokClientKey: undefined,
+      tikTokClientSecret: undefined,
+      tikTokTokenKey: undefined,
+      tikTokRedirectUri: undefined,
       transcriptionProvider: 'mock',
       whisperModel: 'whisper-1',
       elevenLabsTranscriptionModel: 'scribe_v2',
@@ -1182,6 +1187,86 @@ describe('readServerConfig', () => {
     ])('rejects the unsafe PostProxy base URL %s', (value) => {
       expect(() => readServerConfig({ POSTPROXY_API_BASE_URL: value }))
         .toThrow('POSTPROXY_API_BASE_URL must be an http(s) origin, such as https://api.postproxy.dev');
+    });
+  });
+
+  describe('Direct TikTok settings', () => {
+    // 32 bytes of 0x07, standard base64 and URL-safe base64.
+    const tokenKey = Buffer.alloc(32, 7).toString('base64');
+    const urlSafeTokenKey = Buffer.alloc(32, 250).toString('base64url');
+    const postProxyBase = {
+      SOCIAL_PUBLISHER: 'postproxy',
+      POSTPROXY_API_KEY: 'postproxy-key',
+      PUBLIC_API_BASE_URL: 'https://postdee-api-staging.onrender.com'
+    };
+    const directBase = {
+      ...postProxyBase,
+      TIKTOK_PUBLISHER: 'direct',
+      TIKTOK_CLIENT_KEY: ' sandbox-client-key ',
+      TIKTOK_CLIENT_SECRET: ' sandbox-client-secret ',
+      TIKTOK_TOKEN_KEY: tokenKey,
+      TIKTOK_REDIRECT_URI: 'https://postdee.link/tiktok/callback'
+    };
+
+    it('keeps TikTok on PostProxy unless TIKTOK_PUBLISHER=direct is set', () => {
+      expect(readServerConfig({}).tikTokPublisher).toBe('postproxy');
+      expect(readServerConfig({ TIKTOK_PUBLISHER: 'postproxy' }).tikTokPublisher).toBe('postproxy');
+      expect(() => readServerConfig({ TIKTOK_PUBLISHER: 'tiktok' }))
+        .toThrow('TIKTOK_PUBLISHER must be postproxy or direct');
+    });
+
+    it('accepts direct TikTok with PostProxy for the other platforms and every TikTok value', () => {
+      expect(readServerConfig(directBase)).toMatchObject({
+        socialPublisher: 'postproxy',
+        tikTokPublisher: 'direct',
+        tikTokClientKey: 'sandbox-client-key',
+        tikTokClientSecret: 'sandbox-client-secret',
+        tikTokTokenKey: tokenKey,
+        tikTokRedirectUri: 'https://postdee.link/tiktok/callback'
+      });
+      expect(readServerConfig({ ...directBase, TIKTOK_TOKEN_KEY: urlSafeTokenKey }).tikTokTokenKey).toBe(urlSafeTokenKey);
+    });
+
+    it('requires PostProxy mode for direct TikTok', () => {
+      const { SOCIAL_PUBLISHER: _ignored, POSTPROXY_API_KEY: _key, ...withoutPostProxy } = directBase;
+      expect(() => readServerConfig({ ...withoutPostProxy, SOCIAL_PUBLISHER: 'disabled' }))
+        .toThrow('TIKTOK_PUBLISHER=direct requires SOCIAL_PUBLISHER=postproxy');
+    });
+
+    it.each(['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_TOKEN_KEY', 'TIKTOK_REDIRECT_URI'])(
+      'requires %s for direct TikTok', (key) => {
+        expect(() => readServerConfig({ ...directBase, [key]: ' ' }))
+          .toThrow(`${key} is required when TIKTOK_PUBLISHER=direct`);
+      });
+
+    it('rejects a token key that is not 32 bytes of base64, in any mode', () => {
+      for (const value of [
+        Buffer.alloc(16, 1).toString('base64'),
+        Buffer.alloc(33, 1).toString('base64'),
+        'not base64 at all!',
+        `${tokenKey}AA`
+      ]) {
+        expect(() => readServerConfig({ TIKTOK_TOKEN_KEY: value }))
+          .toThrow('TIKTOK_TOKEN_KEY must be base64 of 32 random bytes');
+      }
+    });
+
+    it('rejects a redirect URI TikTok would refuse', () => {
+      for (const value of [
+        'postdee.link/tiktok/callback',
+        'https://postdee.link/tiktok/callback?x=1',
+        'https://postdee.link/tiktok/callback#top',
+        'https://user:pass@postdee.link/tiktok/callback',
+        `https://postdee.link/${'a'.repeat(512)}`
+      ]) {
+        expect(() => readServerConfig({ TIKTOK_REDIRECT_URI: value }))
+          .toThrow('TIKTOK_REDIRECT_URI must be an https URL without query or fragment');
+      }
+      expect(readServerConfig({ TIKTOK_REDIRECT_URI: 'http://localhost:4000/tiktok/callback' }).tikTokRedirectUri)
+        .toBe('http://localhost:4000/tiktok/callback');
+      expect(() => readServerConfig({
+        NODE_ENV: 'production', TIKTOK_REDIRECT_URI: 'http://postdee.link/tiktok/callback'
+      })).toThrow('TIKTOK_REDIRECT_URI must be an https URL without query or fragment');
     });
   });
 });

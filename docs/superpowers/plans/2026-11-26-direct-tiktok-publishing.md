@@ -1,0 +1,164 @@
+# Direct TikTok publishing through PostDee's own TikTok app
+
+Date: 2026-11-26. Baseline: `origin/main` 4bf63c4a. Status: owner approved the plan and step 1
+("Start step 1", 2026-11-26); step 1 (API foundation) is the first PR. Steps 2-7 open.
+
+## Why
+
+The owner chose to post to TikTok through PostDee's own TikTok for Developers app
+("PostDee", client key `awtsuttnhf1xwn8y`, app id 7710410180290578453) instead of
+PostProxy's shared TikTok app. Gains over the PostProxy path:
+
+- Real `creator_info`: the member sees their own privacy choices (PostProxy's
+  TikTok path is public-only and its inbox drafts drop the caption).
+- Inbox drafts keep working the TikTok way, Direct Post supports every privacy level
+  TikTok offers the creator.
+- TikTok stops depending on PostProxy's audit and support answers.
+
+YouTube, Instagram and Facebook stay on PostProxy. The TikTok app review cannot be
+submitted until this integration exists, because the review needs a Sandbox demo video
+of the real flow.
+
+## Current code (facts, origin/main)
+
+- One publisher for all platforms: `SOCIAL_PUBLISHER` (`apps/api/src/config/env.ts:27,567`),
+  recorded per post (`Post.publishProvider`, `postStore.ts:78`) and per connection
+  (`SocialConnection.provider`, `socialConnectionStore.ts:44`). No per-platform routing.
+- No OAuth token storage and no at-rest encryption helper anywhere in the API.
+- Connect flow: app asks `POST /social-connections/:platform/connect`, opens the provider
+  URL in the TikTok app / Custom Tab, provider returns to an API route that 302s to
+  `postdee[-staging]://social-connect/return` (`socialConnectionRoutes.ts:509-538`).
+- PostProxy publishing is an outbox (`PlatformPublish.provider*` columns,
+  `platformPublishStore.ts:81-130`) with webhooks, a reconciler, refunds and one push
+  (`postProxyPublishing.ts`).
+- TikTok types already use raw TikTok shapes and are reusable: `TikTokCreatorInfo` +
+  parser (`postPeerTikTokClient.ts:4-70`), `TikTokDirectPostSettings`
+  (`platformSettings.ts:4-31`), `validateTikTokDirectSettings`, connection revision,
+  `GET /social-connections/TIKTOK/publishing-options`, and the mobile
+  `tiktok_publishing_settings_sheet.dart` in its non-public-only mode.
+- Videos live in private R2; providers get presigned R2 URLs (R2 host, not a PostDee
+  domain). 7-day media retention after a post finishes.
+
+## TikTok rules that shape the design (official docs, read 2026-11-26)
+
+- OAuth web: `https://www.tiktok.com/v2/auth/authorize/`, static https `redirect_uri`
+  (no query string), `state`. Token `POST https://open.tiktokapis.com/v2/oauth/token/`.
+  Access token 2 h, refresh token 180 days and **rotates on every refresh** (store the new
+  one each time). Revoke `POST /v2/oauth/revoke/`.
+- Android Login Kit SDK needs PKCE and an https App Link redirect; PostDee has no App
+  Links today. The web flow in a Custom Tab matches the existing connect pattern.
+  Whether TikTok accepts the web flow for an Android-only app is **unconfirmed**; the
+  app registration must add the Web platform (website https://postdee.link) for it.
+- Scopes: `user.info.basic`, `video.publish` (Direct Post + creator info),
+  `video.upload` (inbox draft).
+- Direct Post: `creator_info/query` (20/min/user) before showing the settings,
+  `video/init` (6/min/user) with `post_info` + `source_info`. `PULL_FROM_URL` needs a
+  verified domain or URL prefix, https, **no redirects**, reachable for 1 h.
+  postdee.link is already verified as a Domain (TXT record added 2026-11-26), which also
+  covers subdomains. `FILE_UPLOAD` chunks are 5-64 MB, upload URL valid 1 h.
+- Status: `status/fetch` (30/min/user) and app webhooks `post.publish.*`.
+- **Unaudited app: SELF_ONLY only, the posting account must be private, at most 5 users
+  per 24 h.** Public posting needs the audit.
+- App review needs: the app published on Google Play (the listing is not public yet:
+  `play.google.com/store/apps/details?id=com.postdee.postdee_mobile` answers 404),
+  package + MD5 signatures (filled), a Sandbox demo video that starts by opening the app.
+- Content Sharing Guidelines: show creator nickname; privacy picker with **no default**;
+  comment/duet/stitch off by default and greyed when creator_info disables them;
+  commercial content toggle with the two label texts; Music Usage Confirmation
+  declaration before Post; tell the member processing can take minutes.
+
+## Design
+
+### Switch
+New `TIKTOK_PUBLISHER=postproxy|direct` (default `postproxy`, so nothing changes until it
+is set). `direct` needs `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`,
+`TIKTOK_TOKEN_KEY` (32-byte base64 for AES-256-GCM), `TIKTOK_REDIRECT_URI`,
+`TIKTOK_WEBHOOK_SECRET` (if TikTok signs webhooks; otherwise status polling only).
+Boot refuses `direct` with any of them missing. Rollback = set it back to `postproxy`
+(members reconnect TikTok).
+
+### Connections
+- `SocialConnectionProvider` gains `TIKTOK`; `PostPublishProvider` gains `TIKTOK`.
+- New table `TikTokCredential` (one per connection): `openId`, encrypted access and
+  refresh tokens (AES-256-GCM, random IV, key version), `accessExpiresAt`,
+  `refreshExpiresAt`, `scopes`. Never returned by any route, never logged.
+- Connect: reuse `SocialConnectAttempt`. `state` = attempt return token. Callback
+  `GET /social-connections/tiktok/callback` exchanges the code, fetches the profile
+  (`user.info.basic`), saves connection + credential, then 302s to the existing
+  `postdee[-staging]://social-connect/return`. The postdee.link host must let this path
+  through if the redirect URI lives there; otherwise use the API host
+  (decide with the owner: the redirect URI is registered in the portal).
+- Token use: refresh when access expires within 5 min; save the rotated refresh token
+  in the same transaction; one refresh at a time per connection (row lock).
+- Refresh sweeper (daily, `BackgroundJobCursor`) refreshes credentials whose refresh
+  token expires within 30 days, so idle members do not silently lose TikTok.
+- `auth_removed` / `invalid_grant` -> connection `reconnectRequired`, waiting TikTok
+  posts fail with a refund and the existing reconnect notice.
+- Disconnect, transfer, account deletion and the operator deletion revoke the token
+  (best effort, logged) and delete the credential.
+
+### Publishing (we own the schedule)
+- Same outbox shape as PostProxy: `ensurePending` at post creation, a runner that sends
+  rows whose time has come (PostProxy held the time for us; TikTok does not).
+- Before `init`: refresh token if needed, call `creator_info` again, refuse if the chosen
+  privacy is no longer offered or the clip is longer than `max_video_post_duration_sec`
+  (refund, clear message), same revision check as today.
+- Media: `PULL_FROM_URL` from a short-lived signed media route on a verified host
+  (e.g. `https://postdee.link/m/<token>`), streaming the R2 object with no redirect.
+  Fallback if streaming through Render proves too slow: `FILE_UPLOAD` from the worker in
+  5-64 MB chunks. Measure on Staging first (Render bandwidth and the 1 h window).
+- Inbox draft (`INBOX_DRAFT`): `inbox/video/init` with `video.upload`.
+- Results: TikTok webhooks (dedupe in `ProviderWebhookEvent` with provider `TIKTOK`) and
+  a reconciler polling `status/fetch` for rows without a final state. Map
+  `PUBLISH_COMPLETE` -> published, `SEND_TO_USER_INBOX` -> draft delivered,
+  `FAILED` + `fail_reason` -> failed (refund when TikTok never received the post, per the
+  owner's 2026-11-23 refund rule). Reuse the settler for refunds and the single push.
+- Rate limits: one init per user per 10 s queue spacing; 429 -> retry with backoff;
+  `spam_risk_too_many_posts` -> fail with the daily-limit message.
+- Edit/cancel/publish-now keep today's rules for posts not yet sent; once `init` is
+  accepted the post cannot be changed (TikTok has no cancel API).
+
+### Mobile
+- Connect: allowlist the TikTok authorize host (tiktok.com is already allowed).
+- Publishing options come from real creator info: creator nickname, privacy picker with
+  no default, toggles off by default and greyed when disabled, commercial content
+  disclosure + label texts, Music Usage Confirmation line before Post.
+- While unaudited, the API sends only `SELF_ONLY` in the offered options and the sheet
+  says posts stay private until TikTok approves PostDee.
+
+## Delivery steps (one PR each, all behind `TIKTOK_PUBLISHER=direct`)
+
+1. API foundation: config + boot guards, AES-GCM token box, TikTok client (oauth,
+   user info, creator info, init, inbox init, status, revoke) with a fake, migration for
+   `TikTokCredential` + enum values. Inert.
+2. API connections: connect + callback, refresh on use, refresh sweeper, revoke on
+   disconnect/transfer/account deletion, publishing-options from real creator info.
+3. API publishing: outbox runner with our own due time, signed media route, webhook
+   route + reconciler, settle/refund/push, schedule guard parity.
+4. Mobile: settings sheet direct mode (no default privacy, unaudited notice, consent
+   text), connect launcher, copy in th/en/vi/tl.
+5. Docs (API.md, ARCHITECTURE.md, README, ROADMAP, RENDER_ENVIRONMENT_KEYS, skills) and
+   regression tests for the PostProxy path staying unchanged by default.
+6. Staging: owner sets the Sandbox keys + switch, Sandbox target users added, real
+   SELF_ONLY Direct Post and inbox draft on a private test account
+   (`postdee-publish-e2e`), then the owner records the demo video.
+7. Review: Google Play listing public, submit the TikTok app with the video; after the
+   audit, lift the SELF_ONLY limit; Production switch only on owner OK.
+
+## Owner steps (cannot be done by Claude)
+
+- TikTok portal: add Login Kit + Content Posting API (Direct Post on), scopes, the Web
+  platform with the redirect URI, the webhook URL; create a Sandbox and add target users
+  (each must log in); paste the Sandbox client secret into Render Staging env vars
+  (env var change = owner approval).
+- Google Play: make the production listing public before the TikTok review.
+- Record the Sandbox demo video (start by opening the app).
+
+## Risks / open questions
+
+- Web OAuth for an Android-only app may be questioned in review; fallback is the
+  TikTok Android SDK + App Links (bigger mobile change).
+- Streaming videos through Render (0.1 CPU) for `PULL_FROM_URL`; measure.
+- Unaudited limits (5 users/day, private accounts only) block real customers until the
+  audit passes; keep PostProxy TikTok for customers until then.
+- Existing PostProxy TikTok connections must reconnect when the switch flips.

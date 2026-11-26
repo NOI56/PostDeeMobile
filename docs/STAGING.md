@@ -1,5 +1,14 @@
 # PostDee Staging
 
+## Deploy หน้าเว็บทางการ PostDee (PR #322) · 26 พฤศจิกายน 2026
+
+- **การเปลี่ยนแปลง** เพิ่มหน้าแนะนำ PostDee ที่ `https://postdee.link/` พร้อมลิงก์ Privacy, Terms และหน้าขอลบบัญชี สำหรับตั้งค่าแอปใน TikTok Developer
+- **โค้ดและ CI** main `4bf63c4ada2fdd382f3000f2639476464c37dfdc` มีไฟล์ตรงกับ PR #322 head `c96811fe92f4e1d8e877986f3ac0f5dd058e096f` ตรวจ Backend API ผ่านและเจ้าของอนุมัติให้รวมกับนำขึ้น Staging เมื่อ CI ข้าม Flutter สำหรับการแก้ฝั่งเว็บ
+- **Deploy Staging** [`dep-dc3qqil6e07s73dagss0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc3qqil6e07s73dagss0) Live เวลา 10:55:10 น. / 03:55:10 UTC แทน `dep-dc3gdclg1s2s73ddb0gg` Render ใช้ `/health` ตรวจบริการและรายงานว่า Live พบ 49 migrations และไม่มี migration ค้าง ไม่พบ log ระดับ error หรือ fatal ในช่วง deploy
+- **ผลตรวจจากบิลด์เดียวกันในเครื่อง** จำลอง `Host: postdee.link` แล้วได้ HTTP 200 สำหรับหน้าแรก `/privacy`, `/terms` และ `/account-deletion` ลิงก์จากหน้าแรกตรงกับทั้งสามเส้นทาง ส่วน API ตอบ `/health` และ `/ready` เป็น 200 โดย `/ready` ส่ง `Cache-Control: no-store` และ `/posts` ที่ไม่ล็อกอินตอบ 401
+- **การตรวจผ่านโดเมนสาธารณะ** เซสชันนี้เชื่อมต่อโดเมนภายนอกไม่ได้ จึงยังไม่มีหลักฐาน HTTP จาก `postdee.link` หรือ `/ready` และ `/posts` บน Staging
+
+
 ## ทดลอง App Check โหมดบล็อกจริง (`enforce`) แล้วกลับเป็นโหมดเฝ้าดู — 25 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของอนุมัติขั้นถัดไปของแผน App Check (ข้อ 3 "Staging enforce" ใน `docs/superpowers/plans/2026-11-23-app-check.md`) หลังเปิดโหมดเฝ้าดูบน Staging

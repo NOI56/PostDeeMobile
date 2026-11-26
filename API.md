@@ -137,6 +137,13 @@ A test fails while the generated file and the Markdown disagree.
 
 #### Short store links
 
+On the configured short-link host, `GET /` and `HEAD /` serve the public
+PostDee website. The page explains the app and links directly to `/privacy`,
+`/terms`, and `/account-deletion` without signing in. It uses the same
+script-free, nonce-only style policy and five-minute cache as the legal
+pages. The API host keeps its existing root behavior. No database migration
+or mobile build is needed.
+
 `PUBLIC_STORE_LINK_BASE_URL` (optional, off by default) names the origin of the
 short links members paste into their social bios, for example
 `https://postdee.link`. Startup fails unless it is a bare `https` origin with a

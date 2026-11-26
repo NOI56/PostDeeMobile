@@ -22,6 +22,25 @@ const publish = (app: ReturnType<typeof createApp>, userId = 'owner') =>
   request(app).post('/link-in-bio/publish').set('x-postdee-user-id', userId).send(page);
 
 describe('short public store links', () => {
+  it('shows the PostDee website at the short-link root with public legal and support links', async () => {
+    const app = shortLinkApp();
+    const home = await request(app).get('/').set('Host', 'postdee.link').expect(200);
+    expect(home.headers['content-type']).toMatch(/^text\/html/);
+    expect(home.headers['content-security-policy']).toContain("script-src 'none'");
+    expect(home.text).toContain('<h1 id="brand-heading">PostDee</h1>');
+    expect(home.text).toContain('href="/privacy"');
+    expect(home.text).toContain('href="/terms"');
+    expect(home.text).toContain('href="mailto:postdee.support@gmail.com"');
+    await request(app).head('/').set('Host', 'PostDee.Link:443').expect(200);
+    await request(app).get('/').set('Host', 'postdee.link.evil.example')
+      .set('X-Forwarded-Host', 'postdee.link').expect(404);
+    await request(app).get('/').expect(404);
+    await request(app).post('/').set('Host', 'postdee.link').expect(404);
+    for (const path of ['/privacy', '/terms']) {
+      await request(app).get(path).set('Host', 'postdee.link').expect(200);
+    }
+  });
+
   it('returns publicUrl on the short-link host and keeps publicPath for installed apps', async () => {
     const app = shortLinkApp();
     const published = await publish(app).set('Host', 'attacker.invalid').expect(200);
@@ -78,7 +97,7 @@ describe('short public store links', () => {
   it('answers 404 for API routes on the short-link host and leaves the API host unchanged', async () => {
     const app = shortLinkApp();
     await publish(app).expect(200);
-    for (const path of ['/', '/link-in-bio', '/admin', '/posts', '/subscriptions/me', '/support/chat', '/p', '/my--shop', '/MY-SHOP', '/my-shop/extra']) {
+    for (const path of ['/link-in-bio', '/admin', '/posts', '/subscriptions/me', '/support/chat', '/p', '/my--shop', '/MY-SHOP', '/my-shop/extra']) {
       await request(app).get(path).set('Host', 'postdee.link').set('x-postdee-user-id', 'owner').expect(404);
     }
     await request(app).post('/my-shop').set('Host', 'postdee.link').expect(404);

@@ -23,6 +23,11 @@ export const isPublicStoreLinkAssetPath = (path: string) => publicStoreLinkAsset
 // (Google Play's Data safety form). Its name is a reserved store slug.
 const accountDeletionPagePattern = /^\/account-deletion\/?$/;
 
+// The direct TikTok Login Kit callback (TIKTOK_REDIRECT_URI), so the owner
+// may register it on this host as well as on the API host. The route is
+// public and exists only with TIKTOK_PUBLISHER=direct.
+const tikTokCallbackPath = '/social-connections/tiktok/callback';
+
 const readRequestHost = (request: Request) => {
   // The raw Host header, not X-Forwarded-Host: this only picks which routes
   // answer on which name. It is not an access control, because every route
@@ -35,9 +40,10 @@ const readRequestHost = (request: Request) => {
  * Routes requests that arrive on the short-link host. The root serves the
  * official PostDee website. `/<slug>` is served as
  * the store page `/p/<slug>`; the store page assets, `/health`, the public
- * legal pages (`/privacy`, `/terms` and their `/en` versions) and the account
- * deletion request page (`/account-deletion`) pass through unchanged (their
- * names are reserved store slugs); every other path answers 404
+ * legal pages (`/privacy`, `/terms` and their `/en` versions), the account
+ * deletion request page (`/account-deletion`) and the direct TikTok callback
+ * (`/social-connections/tiktok/callback`) pass through unchanged (the
+ * single-segment names are reserved store slugs); every other path answers 404
  * there, so API routes and the admin console never appear under the
  * customers' short-link name and a store name can never shadow one of them.
  */
@@ -52,7 +58,8 @@ export const createPublicStoreLinkHostRouter = (baseUrl: string) => {
       path === '/health' ||
       isPublicStoreLinkAssetPath(path) ||
       isLegalPagePath(path) ||
-      accountDeletionPagePattern.test(path)
+      accountDeletionPagePattern.test(path) ||
+      path === tikTokCallbackPath
     ) { next(); return; }
     const slug = /^\/([^/]+)\/?$/.exec(path)?.[1];
     if (slug && slugPattern.test(slug)) {

@@ -73,6 +73,10 @@ export type AccountRouteDependencies = {
   // (its local rows are still deleted). Missing means PostPeer cleanup is
   // required, as before.
   postPeerCleanupOptional?: boolean;
+  // TIKTOK_PUBLISHER=direct: gives every direct TikTok grant of the member
+  // back to TikTok before the rows are deleted. Best effort; it never blocks
+  // the deletion (the stored tokens are deleted with the rows either way).
+  revokeTikTokCredentials?: (userId: string) => Promise<void>;
   userStore: UserStore;
   publishQueue: PublishQueue;
   platformPublishStore: PlatformPublishStore;
@@ -139,6 +143,7 @@ export const registerAccountRoutes = (
     postPeerConnectClient,
     postProxyClient,
     postPeerCleanupOptional = false,
+    revokeTikTokCredentials,
     userStore,
     publishQueue,
     platformPublishStore,
@@ -473,6 +478,16 @@ export const registerAccountRoutes = (
         message: 'Could not remove account publishing work. Please try again.'
       });
       return;
+    }
+
+    // Direct TikTok grants go back to TikTok while the stored tokens still
+    // exist. Best effort: TikTok being down never stops a deletion.
+    if (revokeTikTokCredentials) {
+      try {
+        await revokeTikTokCredentials(userId);
+      } catch {
+        // The tokens are deleted with the rows below.
+      }
     }
 
     // PostProxy first: deleting a group deletes its profiles, so nothing

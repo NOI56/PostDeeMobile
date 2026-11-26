@@ -210,11 +210,15 @@ export type ServerConfig = {
   // customers who stopped using PostDee (postProxyGroupCleanup.ts). Applies
   // only when SOCIAL_PUBLISHER=postproxy. Missing means off.
   socialGroupCleanup?: SocialGroupCleanupMode;
-  // TIKTOK_PUBLISHER (default postproxy). `direct` sends TikTok through
+  // TIKTOK_PUBLISHER (default postproxy). `direct` connects TikTok through
   // PostDee's own TikTok app while the other platforms stay on PostProxy.
-  // Connecting and publishing are wired in later steps; until then the
-  // setting is validated but changes nothing.
+  // Posting to a direct TikTok account is delivered in a later step; until
+  // then it is refused before anything is stored.
   tikTokPublisher: TikTokPublisherKind;
+  // TIKTOK_APP_AUDITED (default false): TikTok approved PostDee's app. Until
+  // then TikTok accepts only private (SELF_ONLY) posts, so only that privacy
+  // level is offered for direct TikTok accounts.
+  tikTokAppAudited: boolean;
   tikTokClientKey?: string;
   tikTokClientSecret?: string;
   // Base64 of 32 random bytes: the AES-256-GCM key that seals stored TikTok
@@ -614,6 +618,10 @@ const readTikTokTokenKey = (env: EnvSource) => {
   return value;
 };
 
+// The public callback route the redirect URI must point at (on the API host
+// or the short-link host, which lets this path through).
+export const tikTokRedirectUriPath = '/social-connections/tiktok/callback';
+
 // TikTok Login Kit only accepts an absolute https redirect URI without query
 // or fragment, under 512 characters (plain http only for local fakes).
 const readTikTokRedirectUri = (env: EnvSource) => {
@@ -625,7 +633,10 @@ const readTikTokRedirectUri = (env: EnvSource) => {
   const allowedProtocol = url?.protocol === 'https:' || (!production && url?.protocol === 'http:');
   if (!url || !allowedProtocol || url.username || url.password || url.search || url.hash ||
       value.includes('?') || value.includes('#') || value.includes('\\') || value.length >= 512) {
-    throw new Error('TIKTOK_REDIRECT_URI must be an https URL without query or fragment, such as https://postdee.link/tiktok/callback');
+    throw new Error('TIKTOK_REDIRECT_URI must be an https URL without query or fragment, such as https://postdee.link/social-connections/tiktok/callback');
+  }
+  if (url.pathname !== tikTokRedirectUriPath) {
+    throw new Error(`TIKTOK_REDIRECT_URI must use the path ${tikTokRedirectUriPath}`);
   }
   return value;
 };
@@ -1051,6 +1062,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     postProxyWebhookSecret: readOptional(env, 'POSTPROXY_WEBHOOK_SECRET'),
     socialGroupCleanup: readSocialGroupCleanup(env),
     tikTokPublisher: readTikTokPublisher(env),
+    tikTokAppAudited: readBoolean(env, 'TIKTOK_APP_AUDITED', false),
     tikTokClientKey: readOptional(env, 'TIKTOK_CLIENT_KEY'),
     tikTokClientSecret: readOptional(env, 'TIKTOK_CLIENT_SECRET'),
     tikTokTokenKey: readTikTokTokenKey(env),

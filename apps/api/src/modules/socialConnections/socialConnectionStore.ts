@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
+import {
+  registerInMemoryTikTokCredentials,
+  type SealedTikTokCredential,
+  type TikTokCredential
+} from '../tikTok/tikTokCredentialStore.js';
 import { buildPlatformTarget } from '../posts/platformTargets.js';
 import { buildTikTokConnectionRevision } from '../posts/tikTokDirectSettings.js';
 import type { Platform } from '../posts/postStore.js';
@@ -40,11 +45,12 @@ export const isSocialAccountSetNumber = (value: unknown, max: number = maxSocial
   typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= Math.max(maxSocialAccountSets, max);
 
 // Which provider holds a saved connection. Rows of the provider that is not
-// active (SOCIAL_PUBLISHER) read as "reconnect needed".
-export type SocialConnectionProvider = 'POSTPEER' | 'POSTPROXY';
+// active (SOCIAL_PUBLISHER, and TIKTOK_PUBLISHER for TikTok) read as
+// "reconnect needed". TIKTOK: PostDee's own TikTok app (TIKTOK_PUBLISHER=direct).
+export type SocialConnectionProvider = 'POSTPEER' | 'POSTPROXY' | 'TIKTOK';
 
 export const isSocialConnectionProvider = (value: unknown): value is SocialConnectionProvider =>
-  value === 'POSTPEER' || value === 'POSTPROXY';
+  value === 'POSTPEER' || value === 'POSTPROXY' || value === 'TIKTOK';
 
 export type SocialConnection = {
   id?: string;
@@ -170,9 +176,15 @@ export type PostProxyConnectErrorCode =
 // return URL can change its query, so this is never trusted alone.
 // `chosenPageId` is never read from the return URL: the authenticated flow
 // adds it when it offers a Facebook Page transfer (the Page it may move).
+// `authorized` is written only by the direct TikTok callback: the one-time
+// TikTok code, sealed (tikTokTokenBox.ts) and bound to the return token hash.
+// Only the authenticated refresh opens and exchanges it.
 export type SocialConnectProviderResult =
   | { status: 'connected'; profileId?: string; platformId?: string; chosenPageId?: string }
-  | { status: 'failed'; errorCode: PostProxyConnectErrorCode; platformId?: string; chosenPageId?: string };
+  | { status: 'failed'; errorCode: PostProxyConnectErrorCode; platformId?: string; chosenPageId?: string }
+  // `chosenPageId` is never set here (Facebook only); it keeps the union
+  // readable by the PostProxy Facebook code.
+  | { status: 'authorized'; codeSealed: string; chosenPageId?: string };
 
 // The raw completion nonce is returned only to the initiating authenticated
 // client. Persist its hash and the integrations observed before OAuth starts.
@@ -255,6 +267,9 @@ export type CompleteSocialConnectAttemptInput = {
   nonceHash: string;
   integration: SocialConnectionIntegrationInput;
   now: string;
+  // Direct TikTok (integration.provider TIKTOK only): the sealed tokens,
+  // saved with the connection in one write.
+  tikTokCredential?: SealedTikTokCredential;
 };
 
 export type ReconcileExistingSocialConnectionInput = {
@@ -532,7 +547,7 @@ const connectedConnection = ({
     platform,
     setNumber,
     // Only the non-default provider is written out, like the Prisma mapping.
-    ...(provider === 'POSTPROXY' ? { provider } : {}),
+    ...(provider === 'POSTPROXY' || provider === 'TIKTOK' ? { provider } : {}),
     postPeerAccountId,
     ...(normalizedDisplayName ? { displayName: normalizedDisplayName } : {}),
     ...(normalizedExternalAccountId
@@ -587,6 +602,13 @@ export const findPrimarySetConnection = (
     connection.platform === platform && readConnectionSetNumber(connection) === primary);
 };
 
+// Tokens are saved only for a direct TikTok connection.
+export const assertCredentialMatchesProvider = (input: CompleteSocialConnectAttemptInput) => {
+  if (input.tikTokCredential && (input.integration.provider !== 'TIKTOK' || input.platform !== 'TIKTOK')) {
+    throw new Error('TikTok credentials belong to a direct TikTok connection only');
+  }
+};
+
 const normalizeSetName = (name?: string) => {
   const trimmed = name?.trim();
   return trimmed ? trimmed : undefined;
@@ -607,6 +629,9 @@ export const createInMemorySocialConnectionStore = ({
   const providerAccountKeys = new Map<string, string>();
   const externalAccountKeys = new Map<string, string>();
   const transfers: Array<SocialConnectionMovedNotice & { fromUserId: string; toUserId?: string }> = [];
+  // Direct TikTok credentials by connection id; removed with the connection,
+  // like the Prisma cascade. Read through createInMemoryTikTokCredentialStore.
+  const tikTokCredentials = new Map<string, TikTokCredential>();
   // Set key -> PostProxy group (with its cleanup state), and group id -> set key.
   const postProxyGroups = new Map<string, PostProxyGroupCleanupRecord>();
   const postProxyGroupKeys = new Map<string, string>();
@@ -628,6 +653,7 @@ export const createInMemorySocialConnectionStore = ({
     if (!existing) return false;
     providerAccountKeys.delete(existing.postPeerAccountId);
     if (existing.externalAccountId) externalAccountKeys.delete(`${existing.platform}:${existing.externalAccountId}`);
+    tikTokCredentials.delete(id);
     return connections.delete(id);
   };
 
@@ -644,6 +670,10 @@ export const createInMemorySocialConnectionStore = ({
       throw new SocialAccountAlreadyLinkedError();
     }
     const timestamp = now();
+    // A slot rewritten to the same direct TikTok account keeps its tokens; any
+    // other rewrite drops them (a credential belongs to one TikTok account).
+    const keptCredential = slot?.id && input.provider === 'TIKTOK' && slot.postPeerAccountId === input.postPeerAccountId
+      ? tikTokCredentials.get(slot.id) : undefined;
     const record = connectedConnection({
       userId: input.userId,
       platform: input.platform,
@@ -661,12 +691,13 @@ export const createInMemorySocialConnectionStore = ({
     connections.set(record.id!, record);
     providerAccountKeys.set(record.postPeerAccountId, record.id!);
     if (record.externalAccountId) externalAccountKeys.set(`${record.platform}:${record.externalAccountId}`, record.id!);
+    if (keptCredential) tikTokCredentials.set(record.id!, keptCredential);
     return record;
   };
 
   const setKey = (userId: string, setNumber: number) => `${userId}\u0000${setNumber}`;
 
-  return {
+  const store: SocialConnectionStore = {
     listForUser: async (userId) =>
       supportedSocialConnectionPlatforms.map((platform) =>
         buildSocialConnectionStatus(platform, primaryConnection(userId, platform))),
@@ -744,11 +775,20 @@ export const createInMemorySocialConnectionStore = ({
       return undefined;
     },
     completeConnectAttempt: async (input) => {
+      assertCredentialMatchesProvider(input);
       const key = attemptKey(input);
       if (!isMatchingSocialConnectAttempt(attempts.get(key), input)) return undefined;
       const connection = upsertConnection({
         userId: input.userId, platform: input.platform, setNumber: input.setNumber ?? defaultSocialAccountSet, ...input.integration
       });
+      if (input.tikTokCredential) {
+        tikTokCredentials.set(connection.id!, {
+          ...input.tikTokCredential,
+          scopes: [...input.tikTokCredential.scopes],
+          connectionId: connection.id!,
+          userId: input.userId
+        });
+      }
       attempts.delete(key);
       return connection;
     },
@@ -912,4 +952,6 @@ export const createInMemorySocialConnectionStore = ({
       for (const platform of supportedSocialConnectionPlatforms) attempts.delete(attemptKey({ userId, platform }));
     }
   };
+  registerInMemoryTikTokCredentials(store, tikTokCredentials);
+  return store;
 };

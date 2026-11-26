@@ -10,6 +10,7 @@ import type { PublishScheduler } from './workers/publishScheduler.js';
 import type { DeletionEvidenceSweeper } from './modules/account/deletionEvidenceRetention.js';
 import type { PostMediaRetentionSweeper } from './modules/posts/postMediaRetention.js';
 import type { PostProxyGroupCleanupSweeper } from './modules/postProxy/postProxyGroupCleanup.js';
+import type { TikTokRefreshSweeper } from './modules/tikTok/tikTokRefreshSweeper.js';
 import { createGracefulShutdown } from './shutdown.js';
 import { createSentryMonitoring, reportMonitoringError } from './monitoring/sentryMonitoring.js';
 
@@ -44,17 +45,22 @@ postMediaSweeper?.start();
 const groupCleanupSweeper = app.locals.postProxyGroupCleanupSweeper as PostProxyGroupCleanupSweeper | undefined;
 groupCleanupSweeper?.start();
 
+// Present only with TIKTOK_PUBLISHER=direct. First run three minutes after
+// start, then every 12 hours; never affects readiness.
+const tikTokRefreshSweeper = app.locals.tikTokRefreshSweeper as TikTokRefreshSweeper | undefined;
+tikTokRefreshSweeper?.start();
+
 const shutdown = createGracefulShutdown({
   markUnavailable: () => { app.locals.shuttingDown = true; },
   stopScheduling: () => { publishScheduler?.stop(); deletionEvidenceSweeper?.stop(); postMediaSweeper?.stop();
-    groupCleanupSweeper?.stop(); },
+    groupCleanupSweeper?.stop(); tikTokRefreshSweeper?.stop(); },
   stopAcceptingRequests: () => new Promise<void>((resolve, reject) => {
     server.close((error) => { if (error) reject(error); else resolve(); });
   }),
   // A prune batch in flight finishes before the database closes.
   drainPublishing: async () => {
     await Promise.all([publishScheduler?.drain?.(), deletionEvidenceSweeper?.drain(), postMediaSweeper?.drain(),
-      groupCleanupSweeper?.drain()]);
+      groupCleanupSweeper?.drain(), tikTokRefreshSweeper?.drain()]);
   },
   closeResources: async () => {
     try { await app.locals.closeResources(); }

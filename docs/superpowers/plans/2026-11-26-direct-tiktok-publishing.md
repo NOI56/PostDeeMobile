@@ -145,6 +145,46 @@ Boot refuses `direct` with any of them missing. Rollback = set it back to `postp
 7. Review: Google Play listing public, submit the TikTok app with the video; after the
    audit, lift the SELF_ONLY limit; Production switch only on owner OK.
 
+## Step 2 design (connections, 2026-11-26)
+
+Decisions made while reading the connect code on main 9f44d9ca:
+
+- **Active provider per platform.** With `TIKTOK_PUBLISHER=direct` (always with
+  `SOCIAL_PUBLISHER=postproxy`) TikTok connections are active only with
+  `provider = 'TIKTOK'` and a stored `TikTokCredential`; TikTok rows saved through
+  PostProxy (or with no credential) read as `reconnectRequired`. YouTube, Instagram and
+  Facebook keep the PostProxy rules. One helper decides this for every reader
+  (connections payload, readiness, target resolver).
+- **Connection row:** `provider 'TIKTOK'`, `postPeerAccountId 'tiktok:<open_id>'`,
+  `externalAccountId <open_id>`, `displayName` from `user.info.basic`.
+- **Connect** (`POST /social-connections/TIKTOK/connect`): same nonce attempt as today
+  with `provider 'TIKTOK'`, `profileId 'tiktok-direct'`, `returnTokenHash` = sha256 of a
+  random 43-char `state`. The answer is the TikTok authorize URL (scopes
+  `user.info.basic,video.publish,video.upload`, web Login Kit, no PKCE).
+- **Callback** `GET /social-connections/tiktok/callback` (public, rate limited, the
+  path `TIKTOK_REDIRECT_URI` must end in, allowed on the postdee.link host too): never
+  completes anything. It seals the `code` (token box, context bound to the return token
+  hash) into the attempt's provider result, or records `access_denied` as abandoned, then
+  302s to the app return target (or the bilingual "return to the app" page).
+- **Refresh with the nonce** (authenticated, the only place that completes): opens the
+  code, exchanges it, requires all three scopes, reads the profile, and completes the
+  attempt and the sealed credential in one store call. Concurrent refreshes of one nonce
+  coalesce in-process. A TikTok account another member holds answers
+  `SOCIAL_ACCOUNT_ALREADY_LINKED` with `transferAvailable: false` (transfer for direct
+  TikTok is a follow-up) and the fresh token is revoked.
+- **Tokens:** sealed with context `tiktok-access|refresh:<userId>:<openId>`. Access
+  tokens refresh when they expire within 5 minutes, one refresh per connection at a time,
+  the rotated refresh token saved with a compare-and-swap. `invalid_grant` deletes the
+  credential (the slot reads `reconnectRequired`). A 12-hourly sweeper refreshes
+  credentials whose refresh token expires within 30 days.
+- **Revoke** (best effort, logged without secrets): disconnect, slot replaced by
+  another account, account deletion (member and operator paths).
+- **Publishing options:** real `creator_info` for direct connections. While
+  `TIKTOK_APP_AUDITED` is not `true` (new switch, default false) only `SELF_ONLY` is
+  offered, because TikTok refuses anything else from an unaudited app.
+- **Posting stays closed until step 3:** a post to a direct TikTok connection is refused
+  before anything is charged or stored (`TIKTOK_PUBLISHING_UNAVAILABLE`).
+
 ## Owner steps (cannot be done by Claude)
 
 - TikTok portal: add Login Kit + Content Posting API (Direct Post on), scopes, the Web

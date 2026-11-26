@@ -1,4 +1,6 @@
 import { buildPlatformTarget, type PlatformTarget, type ResolveCurrentPlatformTarget } from '../posts/platformTargets.js';
+import { TikTokPublishingError } from './postPeerTikTokClient.js';
+import { createSocialProviderRules, type SocialProviderRules } from './socialConnectionProviders.js';
 import {
   SocialAccountLockedError,
   SocialAccountReconnectRequiredError,
@@ -47,11 +49,11 @@ export const findSocialAccountForTarget = async (
     connection.platform === input.platform && readConnectionSetNumber(connection) === setNumber);
 };
 
-// SOCIAL_PUBLISHER=postpeer: an account saved through PostProxy (kept after
-// a rollback) throws SocialAccountReconnectRequiredError, since PostPeer
-// cannot post with a PostProxy profile id.
+// SOCIAL_PUBLISHER=postpeer: an account saved through another provider
+// (PostProxy, or direct TikTok, kept after a rollback) throws
+// SocialAccountReconnectRequiredError, since PostPeer cannot post with it.
 export const assertPostPeerPublishableAccount = (account: SocialConnection | undefined) => {
-  if (account && readConnectionProvider(account) === 'POSTPROXY') throw new SocialAccountReconnectRequiredError();
+  if (account && readConnectionProvider(account) !== 'POSTPEER') throw new SocialAccountReconnectRequiredError();
   return account;
 };
 
@@ -62,13 +64,22 @@ export const createSocialAccountTargetResolver = (
   return account ? buildPlatformTarget(account) : undefined;
 };
 
-// SOCIAL_PUBLISHER=postproxy: the same lookup, but an account saved through
-// PostPeer throws SocialAccountReconnectRequiredError (PostProxy cannot post
-// with it).
+// Direct TikTok posting is delivered in a later step. Until then a post to a
+// direct TikTok account is refused before anything is stored or charged.
+export const createTikTokPublishingUnavailableError = () => new TikTokPublishingError(
+  'TIKTOK_PUBLISHING_UNAVAILABLE', 503, 'TikTok direct publishing is not available.'
+);
+
+// SOCIAL_PUBLISHER=postproxy: the same lookup, but an account the provider
+// rules do not accept (saved through PostPeer, or with TIKTOK_PUBLISHER=direct
+// a TikTok account saved through PostProxy or without stored tokens) throws
+// SocialAccountReconnectRequiredError.
 export const createPostProxySocialAccountTargetResolver = (
-  store: AccountTargetReader
+  store: AccountTargetReader,
+  rules: SocialProviderRules = createSocialProviderRules()
 ): ResolveCurrentPlatformTarget => async (input): Promise<PlatformTarget | undefined> => {
   const account = await findSocialAccountForTarget(store, input);
-  if (account && readConnectionProvider(account) !== 'POSTPROXY') throw new SocialAccountReconnectRequiredError();
+  if (account && !(await rules.isActive(account))) throw new SocialAccountReconnectRequiredError();
+  if (account && readConnectionProvider(account) === 'TIKTOK') throw createTikTokPublishingUnavailableError();
   return account ? buildPlatformTarget(account) : undefined;
 };

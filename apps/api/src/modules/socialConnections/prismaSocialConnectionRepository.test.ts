@@ -935,3 +935,84 @@ describe('Prisma PostProxy connection state', () => {
     }));
   });
 });
+
+describe('Prisma direct TikTok connections', () => {
+  const connectedAt = new Date('2026-11-26T00:00:00.000Z');
+  const tikTokRow = {
+    id: 'c-tt', userId: 'owner-a', platform: 'TIKTOK', setNumber: 1, provider: 'TIKTOK',
+    postPeerAccountId: 'tiktok:open-1', displayName: 'Mina', externalAccountId: 'open-1', providerPlacementId: null,
+    connectedAt, updatedAt: connectedAt
+  };
+  const sealed = {
+    openId: 'open-1', keyVersion: 1, scopes: ['user.info.basic', 'video.publish', 'video.upload'],
+    accessTokenSealed: 'v1.a.b.c', accessExpiresAt: '2026-11-26T02:00:00.000Z',
+    refreshTokenSealed: 'v1.d.e.f', refreshExpiresAt: '2027-05-25T00:00:00.000Z'
+  };
+  const withCredentials = (row: typeof tikTokRow, attempt: Record<string, unknown> = {}) => {
+    const order: string[] = [];
+    const prisma = createPrisma({ upsert: vi.fn(async () => { order.push('connection'); return row; }) }, {}, {
+      findUnique: vi.fn().mockResolvedValue({ ...attemptRow, profileId: 'tiktok-direct', baselineIntegrationIds: [], provider: 'TIKTOK', ...attempt }),
+      deleteMany: vi.fn(async () => { order.push('consume'); return { count: 1 }; })
+    });
+    const tikTokCredential = {
+      findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(),
+      upsert: vi.fn(async () => { order.push('credential'); return {}; }),
+      deleteMany: vi.fn(async () => { order.push('credential-delete'); return { count: 1 }; })
+    };
+    prisma.tikTokCredential = tikTokCredential;
+    prisma.$transaction = vi.fn(async (operation) => operation(prisma)) as unknown as PrismaSocialConnectionClient['$transaction'];
+    return { order, tikTokCredential, repository: createPrismaSocialConnectionRepository({ prisma }) };
+  };
+  const directCompletion: CompleteSocialConnectAttemptInput = {
+    userId: 'owner-a', platform: 'TIKTOK', profileId: 'tiktok-direct', nonceHash: 'hash-a', now: '2026-10-23T10:01:00.000Z',
+    integration: { provider: 'TIKTOK', postPeerAccountId: 'tiktok:open-1', externalAccountId: 'open-1', displayName: 'Mina' },
+    tikTokCredential: sealed
+  };
+
+  it('writes the connection and its sealed credential in the attempt transaction', async () => {
+    const { order, tikTokCredential, repository } = withCredentials(tikTokRow);
+    await expect(repository.completeConnectAttempt(directCompletion)).resolves.toMatchObject({ provider: 'TIKTOK', id: 'c-tt' });
+    expect(order).toEqual(['consume', 'connection', 'credential']);
+    expect(tikTokCredential.upsert).toHaveBeenCalledWith({
+      where: { connectionId: 'c-tt' },
+      create: expect.objectContaining({
+        connectionId: 'c-tt', userId: 'owner-a', openId: 'open-1', accessTokenSealed: 'v1.a.b.c',
+        accessExpiresAt: new Date(sealed.accessExpiresAt), refreshExpiresAt: new Date(sealed.refreshExpiresAt)
+      }),
+      update: expect.not.objectContaining({ connectionId: expect.anything() })
+    });
+  });
+
+  it('refuses a credential for any other provider', async () => {
+    const { repository } = withCredentials(tikTokRow);
+    await expect(repository.completeConnectAttempt({
+      ...directCompletion, integration: { ...directCompletion.integration, provider: 'POSTPROXY' }
+    })).rejects.toThrow('TikTok credentials belong to a direct TikTok connection only');
+  });
+
+  it('drops the credential when the TikTok slot is rewritten to another provider or account', async () => {
+    const { tikTokCredential, repository } = withCredentials({ ...tikTokRow, provider: 'POSTPROXY', postPeerAccountId: 'prof_1' });
+    await repository.upsert({ userId: 'owner-a', platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: 'prof_1', externalAccountId: 'tt-1' });
+    expect(tikTokCredential.deleteMany).toHaveBeenLastCalledWith({ where: { connectionId: 'c-tt' } });
+    await repository.upsert({ userId: 'owner-a', platform: 'TIKTOK', provider: 'TIKTOK', postPeerAccountId: 'tiktok:open-1', externalAccountId: 'open-1' });
+    expect(tikTokCredential.deleteMany).toHaveBeenLastCalledWith({ where: { connectionId: 'c-tt', openId: { not: 'open-1' } } });
+    // Other platforms never touch the credential table.
+    tikTokCredential.deleteMany.mockClear();
+    const other = withCredentials({ ...tikTokRow, platform: 'YOUTUBE_SHORTS', provider: 'POSTPROXY' });
+    await other.repository.upsert({ userId: 'owner-a', platform: 'YOUTUBE_SHORTS', provider: 'POSTPROXY', postPeerAccountId: 'prof_y' });
+    expect(other.tikTokCredential.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('maps TIKTOK rows and a sealed code result', async () => {
+    const { repository } = withCredentials(tikTokRow, {
+      returnTokenHash: 'return-hash', providerResult: { status: 'authorized', codeSealed: 'v1.x.y.z' },
+      expiresAt: new Date('2026-11-26T00:10:00.000Z')
+    });
+    await expect(repository.getConnectAttempt({ userId: 'owner-a', nonceHash: 'hash-a' })).resolves.toMatchObject({
+      provider: 'TIKTOK', profileId: 'tiktok-direct', providerResult: { status: 'authorized', codeSealed: 'v1.x.y.z' }
+    });
+    const empty = withCredentials(tikTokRow, { providerResult: { status: 'authorized' } });
+    await expect(empty.repository.getConnectAttempt({ userId: 'owner-a', nonceHash: 'hash-a' }))
+      .resolves.not.toHaveProperty('providerResult');
+  });
+});

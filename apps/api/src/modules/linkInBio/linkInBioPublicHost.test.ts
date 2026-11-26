@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../../app.js';
 import { readServerConfig } from '../../config/env.js';
-import { isPublicStoreLinkAssetPath } from './linkInBioPublicHost.js';
+import { createPublicStoreLinkHostRouter, isPublicStoreLinkAssetPath } from './linkInBioPublicHost.js';
 import { linkInBioPlatformLogoFiles } from './linkInBioPlatformLogos.js';
 import { isReservedLinkInBioSlug } from './linkInBioSlugPolicy.js';
 
@@ -128,5 +128,26 @@ describe('short public store links', () => {
       await request(app).get(path).set('Host', 'postdee.link').expect(404);
     }
     expect(isReservedLinkInBioSlug('account-deletion')).toBe(true);
+  });
+});
+
+describe('short-link host TikTok callback', () => {
+  // The router alone: the callback route itself exists only with TIKTOK_PUBLISHER=direct.
+  const route = (method: string, path: string) => {
+    const router = createPublicStoreLinkHostRouter('https://postdee.link');
+    let passed = false;
+    let status: number | undefined;
+    const request = { method, path, url: path, headers: { host: 'postdee.link' } };
+    const response = { status: (code: number) => { status = code; return { end: () => undefined }; } };
+    router(request as never, response as never, () => { passed = true; });
+    return { passed, status };
+  };
+
+  it('lets the direct TikTok callback through so the redirect URI may use this host', () => {
+    expect(route('GET', '/social-connections/tiktok/callback')).toEqual({ passed: true, status: undefined });
+    // Nothing else under that prefix, and never a write.
+    expect(route('GET', '/social-connections/refresh')).toEqual({ passed: false, status: 404 });
+    expect(route('GET', '/social-connections/tiktok/callback/extra')).toEqual({ passed: false, status: 404 });
+    expect(route('POST', '/social-connections/tiktok/callback')).toEqual({ passed: false, status: 404 });
   });
 });

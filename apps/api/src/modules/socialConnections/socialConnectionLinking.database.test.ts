@@ -6,6 +6,10 @@ import {
   createPrismaSocialConnectionRepository,
   type PrismaSocialConnectionClient
 } from './prismaSocialConnectionRepository.js';
+import {
+  createPrismaTikTokCredentialStore,
+  type PrismaTikTokCredentialDelegate
+} from '../tikTok/tikTokCredentialStore.js';
 
 // This opt-in suite must never access an application or hosted database.
 const databaseUrl = process.env.POSTDEE_SOCIAL_LINKING_TEST_DATABASE_URL;
@@ -364,5 +368,68 @@ describe.skipIf(!databaseUrl).sequential('social linking real PostgreSQL transac
     expect(replaced).not.toHaveProperty('provider');
     expect(await prisma.socialConnection.findFirst({ where: { userId: first } }))
       .toMatchObject({ provider: 'POSTPEER', providerPlacementId: null });
+  });
+
+  it('saves a direct TikTok connection with its credential in one transaction and drops it with the slot', async () => {
+    const userId = await member();
+    const credentials = createPrismaTikTokCredentialStore({
+      prisma: prisma as unknown as { tikTokCredential: PrismaTikTokCredentialDelegate }
+    });
+    const openId = `open-${randomUUID()}`;
+    const nonceHash = createHash('sha256').update(randomUUID()).digest('hex');
+    await store.beginConnectAttempt({
+      userId, platform: 'TIKTOK', profileId: 'tiktok-direct', nonceHash, provider: 'TIKTOK',
+      returnTokenHash: createHash('sha256').update(randomUUID()).digest('hex'),
+      expiresAt: new Date(Date.now() + 60_000).toISOString(), baselineIntegrationIds: []
+    });
+    const sealed = {
+      openId, keyVersion: 1, scopes: ['user.info.basic', 'video.publish', 'video.upload'],
+      accessTokenSealed: 'sealed-access-1', accessExpiresAt: new Date(Date.now() + 7_200_000).toISOString(),
+      refreshTokenSealed: 'sealed-refresh-1', refreshExpiresAt: new Date(Date.now() + 86_400_000).toISOString()
+    };
+    const saved = await store.completeConnectAttempt({
+      userId, platform: 'TIKTOK', profileId: 'tiktok-direct', nonceHash, now: new Date().toISOString(),
+      integration: { provider: 'TIKTOK', postPeerAccountId: `tiktok:${openId}`, externalAccountId: openId, displayName: 'Mina' },
+      tikTokCredential: sealed
+    });
+    expect(saved).toMatchObject({ provider: 'TIKTOK', externalAccountId: openId });
+    await expect(credentials.getByConnection(saved!.id!)).resolves.toMatchObject({ userId, openId, refreshTokenSealed: 'sealed-refresh-1' });
+    await expect(credentials.listRefreshDue({ before: new Date(Date.now() + 2 * 86_400_000).toISOString(), limit: 500 }))
+      .resolves.toEqual(expect.arrayContaining([expect.objectContaining({ connectionId: saved!.id })]));
+
+    // Compare-and-swap on the sealed refresh token.
+    const tokens = { ...sealed, accessTokenSealed: 'sealed-access-2', refreshTokenSealed: 'sealed-refresh-2' };
+    await expect(credentials.updateTokens({ connectionId: saved!.id!, expectedRefreshTokenSealed: 'stale', tokens })).resolves.toBe(false);
+    await expect(credentials.updateTokens({ connectionId: saved!.id!, expectedRefreshTokenSealed: 'sealed-refresh-1', tokens })).resolves.toBe(true);
+
+    // The same account rewritten keeps the tokens; another provider drops them.
+    await store.upsert({ userId, platform: 'TIKTOK', provider: 'TIKTOK', postPeerAccountId: `tiktok:${openId}`, externalAccountId: openId });
+    await expect(credentials.getByConnection(saved!.id!)).resolves.toBeDefined();
+    await store.upsert({ userId, platform: 'TIKTOK', provider: 'POSTPROXY', postPeerAccountId: `prof-${randomUUID()}`, externalAccountId: `tt-${randomUUID()}` });
+    await expect(credentials.getByConnection(saved!.id!)).resolves.toBeUndefined();
+  });
+
+  it('rolls the credential back with an already-linked TikTok account', async () => {
+    const [first, second] = await Promise.all([member(), member()]);
+    const openId = `open-${randomUUID()}`;
+    const connect = async (userId: string) => {
+      const nonceHash = createHash('sha256').update(randomUUID()).digest('hex');
+      await store.beginConnectAttempt({
+        userId, platform: 'TIKTOK', profileId: 'tiktok-direct', nonceHash, provider: 'TIKTOK',
+        expiresAt: new Date(Date.now() + 60_000).toISOString(), baselineIntegrationIds: []
+      });
+      return store.completeConnectAttempt({
+        userId, platform: 'TIKTOK', profileId: 'tiktok-direct', nonceHash, now: new Date().toISOString(),
+        integration: { provider: 'TIKTOK', postPeerAccountId: `tiktok:${openId}`, externalAccountId: openId },
+        tikTokCredential: {
+          openId, keyVersion: 1, scopes: [], accessTokenSealed: `a-${userId}`, accessExpiresAt: new Date().toISOString(),
+          refreshTokenSealed: `r-${userId}`, refreshExpiresAt: new Date(Date.now() + 86_400_000).toISOString()
+        }
+      });
+    };
+    await connect(first);
+    await expect(connect(second)).rejects.toMatchObject({ name: 'SocialAccountAlreadyLinkedError' });
+    expect(await prisma.tikTokCredential.count({ where: { userId: second } })).toBe(0);
+    expect(await prisma.tikTokCredential.count({ where: { userId: first } })).toBe(1);
   });
 });

@@ -286,6 +286,7 @@ describe('readServerConfig', () => {
       postProxyWebhookSecret: undefined,
       socialGroupCleanup: 'off',
       tikTokPublisher: 'postproxy',
+      tikTokAppAudited: false,
       tikTokClientKey: undefined,
       tikTokClientSecret: undefined,
       tikTokTokenKey: undefined,
@@ -1205,7 +1206,7 @@ describe('readServerConfig', () => {
       TIKTOK_CLIENT_KEY: ' sandbox-client-key ',
       TIKTOK_CLIENT_SECRET: ' sandbox-client-secret ',
       TIKTOK_TOKEN_KEY: tokenKey,
-      TIKTOK_REDIRECT_URI: 'https://postdee.link/tiktok/callback'
+      TIKTOK_REDIRECT_URI: 'https://postdee.link/social-connections/tiktok/callback'
     };
 
     it('keeps TikTok on PostProxy unless TIKTOK_PUBLISHER=direct is set', () => {
@@ -1222,7 +1223,7 @@ describe('readServerConfig', () => {
         tikTokClientKey: 'sandbox-client-key',
         tikTokClientSecret: 'sandbox-client-secret',
         tikTokTokenKey: tokenKey,
-        tikTokRedirectUri: 'https://postdee.link/tiktok/callback'
+        tikTokRedirectUri: 'https://postdee.link/social-connections/tiktok/callback'
       });
       expect(readServerConfig({ ...directBase, TIKTOK_TOKEN_KEY: urlSafeTokenKey }).tikTokTokenKey).toBe(urlSafeTokenKey);
     });
@@ -1253,20 +1254,41 @@ describe('readServerConfig', () => {
 
     it('rejects a redirect URI TikTok would refuse', () => {
       for (const value of [
-        'postdee.link/tiktok/callback',
-        'https://postdee.link/tiktok/callback?x=1',
-        'https://postdee.link/tiktok/callback#top',
+        'postdee.link/social-connections/tiktok/callback',
+        'https://postdee.link/social-connections/tiktok/callback?x=1',
+        'https://postdee.link/social-connections/tiktok/callback#top',
         'https://user:pass@postdee.link/tiktok/callback',
         `https://postdee.link/${'a'.repeat(512)}`
       ]) {
         expect(() => readServerConfig({ TIKTOK_REDIRECT_URI: value }))
           .toThrow('TIKTOK_REDIRECT_URI must be an https URL without query or fragment');
       }
-      expect(readServerConfig({ TIKTOK_REDIRECT_URI: 'http://localhost:4000/tiktok/callback' }).tikTokRedirectUri)
-        .toBe('http://localhost:4000/tiktok/callback');
+      expect(readServerConfig({ TIKTOK_REDIRECT_URI: 'http://localhost:4000/social-connections/tiktok/callback' }).tikTokRedirectUri)
+        .toBe('http://localhost:4000/social-connections/tiktok/callback');
       expect(() => readServerConfig({
         NODE_ENV: 'production', TIKTOK_REDIRECT_URI: 'http://postdee.link/tiktok/callback'
       })).toThrow('TIKTOK_REDIRECT_URI must be an https URL without query or fragment');
+    });
+
+    it('requires the redirect URI to point at the TikTok callback route, on either host', () => {
+      for (const value of [
+        'https://postdee.link/tiktok/callback',
+        'https://postdee.link/social-connections/tiktok/callback/',
+        'https://postdee.link/social-connections/TIKTOK/callback',
+        'https://postdee.link/'
+      ]) {
+        expect(() => readServerConfig({ TIKTOK_REDIRECT_URI: value }))
+          .toThrow('TIKTOK_REDIRECT_URI must use the path /social-connections/tiktok/callback');
+      }
+      expect(readServerConfig({ TIKTOK_REDIRECT_URI: 'https://postdee-api-staging.onrender.com/social-connections/tiktok/callback' })
+        .tikTokRedirectUri).toBe('https://postdee-api-staging.onrender.com/social-connections/tiktok/callback');
+    });
+
+    it('treats the TikTok app as unaudited unless TIKTOK_APP_AUDITED=true', () => {
+      expect(readServerConfig({}).tikTokAppAudited).toBe(false);
+      expect(readServerConfig({ TIKTOK_APP_AUDITED: 'true' }).tikTokAppAudited).toBe(true);
+      expect(readServerConfig({ TIKTOK_APP_AUDITED: 'false' }).tikTokAppAudited).toBe(false);
+      expect(() => readServerConfig({ TIKTOK_APP_AUDITED: 'yes' })).toThrow('TIKTOK_APP_AUDITED must be true or false');
     });
   });
 });

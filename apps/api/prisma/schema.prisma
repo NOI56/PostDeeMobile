@@ -600,11 +600,38 @@ model SocialConnection {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tikTokCredential  TikTokCredential?
 
   @@unique([userId, platform, setNumber])
   @@unique([platform, externalAccountId])
   @@unique([postPeerAccountId])
   @@index([userId])
+}
+
+// OAuth tokens of a TikTok connection made through PostDee's own TikTok app
+// (TIKTOK_PUBLISHER=direct). Both tokens are sealed with AES-256-GCM
+// (tikTokTokenBox.ts, key TIKTOK_TOKEN_KEY) and bound to the connection id,
+// so they are useless without the key and cannot be moved between rows.
+// Never returned by any route and never logged. Removed with the connection.
+model TikTokCredential {
+  connectionId       String           @id
+  userId             String
+  // TikTok's per-app user id (open_id).
+  openId             String
+  accessTokenSealed  String
+  accessExpiresAt    DateTime
+  // TikTok rotates the refresh token on every refresh; always store the new one.
+  refreshTokenSealed String
+  refreshExpiresAt   DateTime
+  scopes             String[]
+  // Which TIKTOK_TOKEN_KEY sealed the tokens (for a future key rotation).
+  keyVersion         Int              @default(1)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  connection         SocialConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([refreshExpiresAt])
 }
 
 model SocialConnectAttempt {

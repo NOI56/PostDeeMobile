@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
 import { isLegalPagePath } from '../legal/legalPages.js';
+import { sendOfficialWebsite } from '../legal/officialWebsite.js';
 
 // Short public store links live on their own host (PUBLIC_STORE_LINK_BASE_URL,
 // for example https://postdee.link/mina-shop). The same service also answers
@@ -31,7 +32,8 @@ const readRequestHost = (request: Request) => {
 };
 
 /**
- * Routes requests that arrive on the short-link host. `/<slug>` is served as
+ * Routes requests that arrive on the short-link host. The root serves the
+ * official PostDee website. `/<slug>` is served as
  * the store page `/p/<slug>`; the store page assets, `/health`, the public
  * legal pages (`/privacy`, `/terms` and their `/en` versions) and the account
  * deletion request page (`/account-deletion`) pass through unchanged (their
@@ -45,6 +47,7 @@ export const createPublicStoreLinkHostRouter = (baseUrl: string) => {
     if (readRequestHost(request) !== publicHost) { next(); return; }
     if (request.method !== 'GET' && request.method !== 'HEAD') { response.status(404).end(); return; }
     const path = request.path;
+    if (path === '/') { sendOfficialWebsite(response); return; }
     if (
       path === '/health' ||
       isPublicStoreLinkAssetPath(path) ||

@@ -464,7 +464,7 @@ void main() {
       await _openAiCardForTest(tester);
       final summary = find.byKey(const ValueKey('uploader-ai-style-summary'));
       await revealCaptionControl(tester, summary);
-      expect(tester.widget<Text>(summary).data, 'สไตล์: อัตโนมัติ');
+      expect(tester.widget<Text>(summary).data, 'น้ำเสียง: ให้ AI เลือก · สั้น');
       expect(find.textContaining('อัตโนมัติ · อัตโนมัติ'), findsNothing);
     });
   });

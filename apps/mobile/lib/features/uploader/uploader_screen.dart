@@ -3308,13 +3308,23 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   /// "บัญชี 2 · ไทย" for the style sheet: the account set only when the
   /// member may post to more than one.
-  String _captionStyleSlotLabel(BuildContext context) {
+  /// Which saved style the writing style sheet edits: each account set and
+  /// caption language keeps its own (owner decision 2026-11-22), so the
+  /// sheet says so in words a seller reads at a glance.
+  String _captionStyleSheetSubtitle(BuildContext context) {
     final language = captionOutputLanguageDetails(_captionStyleSlot.captionLanguage);
-    final languageLabel = language?.nativeName ??
-        localizeCaptionMessage(context, 'อัตโนมัติ (ตามคลิป)');
+    final languageLabel =
+        language?.nativeName ?? localizeCaptionMessage(context, 'ตามคลิป');
     final set = _postAccountSet;
-    if (!_showsAccountSetSelector || set == null) return languageLabel;
-    return '${socialAccountSetLabel(context, set)} · $languageLabel';
+    if (!_showsAccountSetSelector || set == null) {
+      return captionText(context, 'ใช้กับแคปชั่นภาษา: $languageLabel',
+          'For caption language: $languageLabel');
+    }
+    final setLabel = socialAccountSetLabel(context, set);
+    return captionText(
+        context,
+        'ใช้กับ $setLabel · แคปชั่นภาษา: $languageLabel',
+        'For $setLabel · caption language: $languageLabel');
   }
 
   /// How much the seller changed an AI caption before leaving the caption
@@ -3542,7 +3552,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _captionStyleSheetContext = sheetContext;
         return _CaptionWritingStyleSheet(
           profile: _captionWritingProfile,
-          slotLabel: _captionStyleSlotLabel(context),
+          subtitle: _captionStyleSheetSubtitle(context),
           initialGuidance: _platformSettings.usePlatformCaptions
               ? _aiGuidanceController.text
               : null,
@@ -9472,20 +9482,15 @@ class _UploaderScreenState extends State<UploaderScreen>
         : PostQuotaStrip(subscription: quota);
   }
 
-  // "Auto · Auto · Auto" told the seller nothing. Name the style once and
-  // list only the choices the seller actually changed.
+  // Shown under "สไตล์การเขียน" on the AI settings sheet: the tone and the
+  // length the next caption uses, in short words (owner request 2026-11-27;
+  // "Auto · Auto · Auto" and later "สไตล์: อัตโนมัติ" told the seller nothing).
   String _captionStyleSummary() {
     final style = _captionWritingProfile.style;
-    final labels = [
-      if (style.tone != CaptionWritingTone.auto) style.tone.label,
-      if (style.length != CaptionWritingLength.auto) style.length.label,
-    ];
-    final summary = labels.isEmpty
-        ? localizeCaptionMessage(context, 'อัตโนมัติ')
-        : labels
-            .map((label) => localizeCaptionMessage(context, label))
-            .join(' · ');
-    return uploaderText(context, 'สไตล์: $summary', 'Style: $summary');
+    final tone = localizeCaptionMessage(context, style.tone.shortLabel);
+    final length = localizeCaptionMessage(context, style.length.shortLabel);
+    return captionText(
+        context, 'น้ำเสียง: $tone · $length', 'Tone: $tone · $length');
   }
 
   Widget _buildStickyActionBar(BuildContext context) {
@@ -11587,14 +11592,15 @@ class _CaptionWritingStyleSheet extends StatefulWidget {
     required this.profile,
     required this.onSave,
     this.initialGuidance,
-    this.slotLabel,
+    this.subtitle,
   });
 
   final CaptionWritingStyleProfile profile;
 
-  /// Which saved style this is ("บัญชี 2 · ไทย"): each account set and
-  /// caption language keeps its own.
-  final String? slotLabel;
+  /// Which saved style this is, already in the interface language
+  /// ("ใช้กับแคปชั่นภาษา: ตามคลิป"): each account set and caption language
+  /// keeps its own.
+  final String? subtitle;
   final Future<bool> Function(CaptionWritingStyleProfile, String?) onSave;
   final String? initialGuidance;
 
@@ -11918,6 +11924,31 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
         ],
       );
 
+  // How the chosen tone reads, so the chip names are not a guess (owner
+  // request 2026-11-27). A sample of the style, not what AI will write.
+  Widget _toneExample(BuildContext context, CaptionWritingTone tone) =>
+      Container(
+        key: const ValueKey('uploader-ai-style-tone-example'),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.spaceMd, vertical: AppTheme.spaceSm),
+        decoration: BoxDecoration(
+          color: AppTheme.glassDeep,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+        ),
+        child: Text.rich(
+          TextSpan(children: [
+            TextSpan(
+                text: '${localizeCaptionMessage(context, 'แบบนี้:')} ',
+                style: AppTheme.captionText),
+            TextSpan(
+                text: keepWordsTogether(
+                    localizeCaptionMessage(context, tone.example))),
+          ]),
+          style: AppTheme.labelText.copyWith(color: AppTheme.textPrimary),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => SafeArea(
         key: const ValueKey('uploader-ai-style-sheet'),
@@ -11935,10 +11966,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
             children: [
               PostDeeSheetHeader(
                 title: localizeCaptionMessage(context, 'สไตล์การเขียน'),
-                subtitle: widget.slotLabel == null
-                    ? null
-                    : captionText(context, 'ใช้กับ ${widget.slotLabel}',
-                        'For ${widget.slotLabel}'),
+                subtitle: widget.subtitle,
                 closeLabel: localizeCaptionMessage(context, 'ปิด'),
                 // Like Cancel, closing waits for a save in progress.
                 onClose: () {
@@ -11970,6 +11998,8 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                 _profile = _profile.copyWith(
                     style: _profile.style.copyWith(tone: value));
               }),
+              _toneExample(context, _profile.style.tone),
+              const SizedBox(height: 12),
               _choices(
                   'ความยาว',
                   'length',

@@ -560,8 +560,52 @@ const uploaderUiTranslations = <String, (String, String)>{
   'Fun / playful': ('Vui vẻ / dí dỏm', 'Masaya / mapaglaro'),
   'Direct review': ('Đánh giá thẳng thắn', 'Diretsong review'),
   'Soft sell': ('Bán hàng nhẹ nhàng', 'Banayad na pagbebenta'),
-  'Short and concise': ('Ngắn gọn', 'Maikli at malinaw'),
-  'A little more detail': ('Chi tiết hơn', 'Mas detalyado nang kaunti'),
+  'Let AI match the clip': (
+    'Để AI chọn theo video',
+    'Hayaang pumili ang AI ayon sa clip'
+  ),
+  'AI picks': ('AI chọn', 'AI ang pipili'),
+  'Short · 1–2 sentences': ('Ngắn · 1–2 câu', 'Maikli · 1–2 pangungusap'),
+  'Longer · 3–4 sentences': (
+    'Dài hơn · 3–4 câu',
+    'Mas mahaba · 3–4 pangungusap'
+  ),
+  'Short': ('Ngắn', 'Maikli'),
+  'Longer': ('Dài hơn', 'Mas mahaba'),
+  'Match clip': ('Theo video', 'Ayon sa clip'),
+  'Sounds like:': ('Kiểu như:', 'Ganito:'),
+  'AI watches the clip and picks a tone that fits': (
+    'AI xem video rồi tự chọn giọng văn phù hợp',
+    'Pinapanood ng AI ang clip at pumipili ng tonong bagay'
+  ),
+  '“Let me tell you about this one, it’s the one I use most.”': (
+    '“Hôm nay kể bạn nghe, món này mình dùng nhiều nhất luôn.”',
+    '“Kuwento ko lang, ito ang pinakamadalas kong gamitin.”'
+  ),
+  '“Opened the box and couldn’t stop smiling.”': (
+    '“Mở hộp ra là cười không ngớt luôn.”',
+    '“Binuksan ko ang kahon at hindi ako matigil sa pagngiti.”'
+  ),
+  '“Good: easy to carry. Not so good: the strap is a bit short.”': (
+    '“Ưu điểm là dễ mang theo, nhược điểm là dây hơi ngắn.”',
+    '“Maganda: madaling dalhin. Hindi maganda: medyo maikli ang strap.”'
+  ),
+  '“If you’re looking for one, keep this in mind as an option.”': (
+    '“Ai đang tìm thì cứ cân nhắc món này nhé.”',
+    '“Kung naghahanap ka, isama mo ito sa pagpipilian.”'
+  ),
+  'Tone: {tone} · {length}': (
+    'Giọng văn: {tone} · {length}',
+    'Tono: {tone} · {length}'
+  ),
+  'For caption language: {language}': (
+    'Dùng cho ngôn ngữ chú thích: {language}',
+    'Para sa wika ng caption: {language}'
+  ),
+  'For {set} · caption language: {language}': (
+    'Dùng cho {set} · ngôn ngữ chú thích: {language}',
+    'Para sa {set} · wika ng caption: {language}'
+  ),
   'Additional instructions (optional)': (
     'Hướng dẫn thêm (không bắt buộc)',
     'Karagdagang tagubilin (opsyonal)'
@@ -655,7 +699,6 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Ví dụ đã ghim sẽ không bị thay thế bởi chỉnh sửa mới.',
     'Hindi papalitan ng mga bagong edit ang mga naka-pin na halimbawa.'
   ),
-  'For {label}': ('Dùng cho {label}', 'Para sa {label}'),
   'Save style': ('Lưu phong cách', 'I-save ang estilo'),
   'Saving style...': ('Đang lưu phong cách...', 'Sine-save ang estilo...'),
   'Could not remember your writing style. Please try again later.': (
@@ -2649,7 +2692,6 @@ const _clipCopy = <String, (String, String)>{
     'Không mở được video gốc. Nội dung được giữ. Mở lại bộ video.',
     'Hindi mabuksan ang orihinal. Pinanatili ang teksto mo. Buksan muli ang set.'
   ),
-  'Style: {style}': ('Phong cách: {style}', 'Estilo: {style}'),
   'Checking channels selected in this draft: ': (
     'Đang kiểm tra kênh đã chọn trong nháp: ',
     'Sinusuri ang mga channel sa draft: '

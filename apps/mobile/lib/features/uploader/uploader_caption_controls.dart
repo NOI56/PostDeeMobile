@@ -136,18 +136,49 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                               ),
                             ],
                             const SizedBox(height: AppTheme.spaceMd),
-                            Text(_captionStyleSummary(),
-                                key: const ValueKey(
-                                    'uploader-ai-style-summary')),
-                            PostDeePressFeedback(child: OutlinedButton.icon(
+                            // One row that names the style in use and opens
+                            // it (owner request 2026-11-27: a summary line
+                            // above a separate button read as two things).
+                            PostDeePressFeedback(child: OutlinedButton(
                               key: const ValueKey('uploader-ai-style-button'),
+                              style: OutlinedButton.styleFrom(
+                                alignment: Alignment.centerLeft,
+                                foregroundColor: AppTheme.textPrimary,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: AppTheme.spaceMd,
+                                    vertical: AppTheme.spaceSm),
+                              ),
                               onPressed: () async {
                                 if (!current()) return;
                                 await _openCaptionWritingStyle();
                                 if (current()) refresh(() {});
                               },
-                              icon: const Icon(Icons.tune),
-                              label: const CaptionText('สไตล์การเขียน'),
+                              child: Row(children: [
+                                Icon(Icons.tune,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary),
+                                const SizedBox(width: AppTheme.spaceMd),
+                                Expanded(
+                                    child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    CaptionText('สไตล์การเขียน',
+                                        style: AppTheme.bodyStrong),
+                                    Text(
+                                        keepWordsTogether(
+                                            _captionStyleSummary()),
+                                        key: const ValueKey(
+                                            'uploader-ai-style-summary'),
+                                        style: AppTheme.labelText),
+                                  ],
+                                )),
+                                const SizedBox(width: AppTheme.spaceSm),
+                                Icon(Icons.chevron_right,
+                                    color: AppTheme.textMuted),
+                              ]),
                             )),
                             const SizedBox(height: AppTheme.spaceMd),
                             _CaptionInstructionsField(

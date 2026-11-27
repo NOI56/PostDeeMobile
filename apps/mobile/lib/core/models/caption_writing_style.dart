@@ -1,25 +1,40 @@
 import 'dart:convert';
 
+/// Tones the seller can ask for. [label] names the chip, [shortLabel] the
+/// summary on the AI settings sheet, and [example] shows how the tone reads
+/// (owner request 2026-11-27: the choices looked confusing without one).
 enum CaptionWritingTone {
-  auto('auto', 'อัตโนมัติ'),
-  friendly('friendly', 'เป็นกันเอง'),
-  playful('playful', 'สนุก/ตลก'),
-  directReview('direct_review', 'รีวิวตรง ๆ'),
-  softSell('soft_sell', 'ขายแบบนุ่มนวล');
+  auto('auto', 'ให้ AI เลือกตามคลิป', 'ให้ AI เลือก',
+      'AI ดูคลิปแล้วเลือกน้ำเสียงที่เข้ากันให้เอง'),
+  friendly('friendly', 'เป็นกันเอง', 'เป็นกันเอง',
+      '“วันนี้มาเล่าให้ฟัง ตัวนี้หยิบใช้บ่อยสุดเลย”'),
+  playful('playful', 'สนุก/ตลก', 'สนุก/ตลก',
+      '“เปิดกล่องมาแล้วยิ้มไม่หุบเลยจ้า”'),
+  directReview('direct_review', 'รีวิวตรง ๆ', 'รีวิวตรง ๆ',
+      '“ข้อดีคือพกง่าย ข้อเสียคือสายสั้นไปนิด”'),
+  softSell('soft_sell', 'ขายแบบนุ่มนวล', 'ขายแบบนุ่มนวล',
+      '“ใครกำลังมองหาอยู่ ลองเก็บตัวนี้ไว้เป็นตัวเลือกนะ”');
 
-  const CaptionWritingTone(this.value, this.label);
+  const CaptionWritingTone(
+      this.value, this.label, this.shortLabel, this.example);
   final String value;
   final String label;
+  final String shortLabel;
+  final String example;
 }
 
+/// The API writes one or two sentences (at most 150 characters) for every
+/// length except `medium` (three or four, at most 300). The old "Auto"
+/// choice therefore wrote exactly like short; the owner removed it on
+/// 2026-11-27 and a saved `auto` loads as [short].
 enum CaptionWritingLength {
-  auto('auto', 'อัตโนมัติ'),
-  short('short', 'สั้น กระชับ'),
-  medium('medium', 'เล่าเพิ่มอีกนิด');
+  short('short', 'สั้น · 1–2 ประโยค', 'สั้น'),
+  medium('medium', 'ยาวขึ้น · 3–4 ประโยค', 'ยาวขึ้น');
 
-  const CaptionWritingLength(this.value, this.label);
+  const CaptionWritingLength(this.value, this.label, this.shortLabel);
   final String value;
   final String label;
+  final String shortLabel;
 }
 
 /// AI captions never use emoji. The owner removed the seller's emoji choice
@@ -33,7 +48,7 @@ const captionWritingEmojiValue = 'none';
 class CaptionWritingStyle {
   const CaptionWritingStyle({
     this.tone = CaptionWritingTone.auto,
-    this.length = CaptionWritingLength.auto,
+    this.length = CaptionWritingLength.short,
     this.examples = const [],
     this.pinnedExamples = const [],
   });
@@ -45,7 +60,7 @@ class CaptionWritingStyle {
   /// Examples the seller pinned: a new edit never pushes them out.
   final List<String> pinnedExamples;
 
-  String get summary => [tone.label, length.label].join(' · ');
+  String get summary => [tone.shortLabel, length.shortLabel].join(' · ');
 
   bool isPinned(String example) => pinnedExamples.contains(example);
 
@@ -128,7 +143,7 @@ class CaptionWritingStyle {
       length: CaptionWritingLength.values
               .where((value) => value.value == json['length'])
               .firstOrNull ??
-          CaptionWritingLength.auto,
+          CaptionWritingLength.short,
       examples: examples,
       pinnedExamples: _normalizePins(json['pinnedExamples'], examples),
     );

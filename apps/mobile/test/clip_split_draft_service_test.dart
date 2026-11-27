@@ -146,6 +146,10 @@ class _Fixture {
   String? invalidMedia;
   Future<void> Function()? beforeCleanup;
 
+  /// The range the fake splitter reports for a requested one, as a real
+  /// splitter does after moving automatic cut points to keyframes.
+  (double, double) Function(ClipSegmentRange range)? reportedRange;
+
   ClipSplitPlan plan({bool all = false, double duration = 270}) =>
       ClipSplitPlan.create(
         sourceDurationSeconds: duration,
@@ -164,16 +168,18 @@ class _Fixture {
     for (final range in request.ranges) {
       final file = File('${root.path}/part_${range.index}.mp4')
         ..writeAsBytesSync(List.filled(256, range.index));
+      final (start, end) =
+          reportedRange?.call(range) ?? (range.startSeconds, range.endSeconds);
       parts.add(ClipSegmentResult(
         file: file,
         fileName: 'part_${range.index}.mp4',
         index: invalidIndex ?? range.index,
-        startSeconds: range.startSeconds + (invalidMedia == 'range' ? 1 : 0),
-        endSeconds: range.endSeconds,
+        startSeconds: start + (invalidMedia == 'range' ? 1 : 0),
+        endSeconds: end,
         metadata: PublishMediaMetadata(
           durationSeconds: invalidMedia == 'duration'
               ? range.maximumDurationSeconds + 0.01
-              : range.endSeconds - range.startSeconds,
+              : end - start,
           width: invalidMedia == 'dimensions' ? null : 1080,
           height: 1920,
           sizeBytes: invalidMedia == 'size' ? 257 : 256,
@@ -395,6 +401,73 @@ void main() {
     expect(result.drafts.map((d) => d.submissionRequestId).toSet(),
         hasLength(result.drafts.length));
     expect(f.cleanupCalls, 1);
+  });
+
+  group('cut points moved to keyframes', () {
+    // Interior cut points 0.4 s earlier, as a keyframe a little before them.
+    (double, double) Function(ClipSegmentRange) earlier(double sourceEnd) =>
+        (range) => (
+              range.startSeconds > 0 ? range.startSeconds - .4 : 0,
+              range.endSeconds < sourceEnd
+                  ? range.endSeconds - .4
+                  : range.endSeconds,
+            );
+
+    test('automatic parts may move and their drafts keep the real range',
+        () async {
+      final source = await f.seed('auto_source');
+      f.source = File(source.videoPath);
+      f.reportedRange = earlier(250);
+      final result = await f.service().call(f.request(
+          splitPlan: f.plan(duration: 250), sourceDraftId: source.id));
+
+      expect(f.segmentRequest!.ranges.map((range) => range.keyframeSnapSeconds),
+          everyElement(clipSplitKeyframeSnapSeconds));
+      final persisted = (await f.store.loadClipGroup(result.group!.id))!;
+      final facebook = persisted.items
+          .where((item) => item.platformApiValues.contains('FACEBOOK_REELS'))
+          .toList();
+      expect(facebook.map((item) => item.sourceStartSeconds),
+          [0, closeTo(82.933333, 1e-6), closeTo(166.266667, 1e-6)]);
+      expect(facebook.map((item) => item.sourceEndSeconds),
+          [closeTo(82.933333, 1e-6), closeTo(166.266667, 1e-6), 250]);
+      final names = [
+        for (final item in facebook)
+          (await f.store.loadDraft(item.draftId))!.videoName
+      ];
+      expect(names, contains('original (1:22-2:46).mp4'));
+    });
+
+    test('a chosen cut point must stay exact', () async {
+      final plan = ClipSplitPlan.create(
+        sourceDurationSeconds: 270,
+        platforms: f.plan().platforms,
+        segmentOverrides: const {
+          SocialPlatform.facebookReels: [
+            ClipSplitSegment(startSeconds: 0, endSeconds: 90),
+            ClipSplitSegment(startSeconds: 90, endSeconds: 180),
+            ClipSplitSegment(startSeconds: 180, endSeconds: 270),
+          ],
+        },
+      );
+      f.reportedRange = earlier(270);
+      await expectLater(f.service().call(f.request(splitPlan: plan)),
+          throwsA(isA<ClipSplitDraftException>()));
+      expect(
+          f.segmentRequest!.ranges
+              .where((range) => range.keyframeSnapSeconds == 0),
+          isNotEmpty);
+      expect(await f.store.listDrafts(), isEmpty);
+    });
+
+    test('a move beyond the allowance is rejected', () async {
+      f.reportedRange = (range) => (
+            range.startSeconds > 0 ? range.startSeconds - 1.5 : 0,
+            range.endSeconds < 270 ? range.endSeconds - 1.5 : range.endSeconds,
+          );
+      await expectLater(f.service().call(f.request()),
+          throwsA(isA<ClipSplitDraftException>()));
+    });
   });
 
   test('manual shared parts encode once for all destinations', () async {

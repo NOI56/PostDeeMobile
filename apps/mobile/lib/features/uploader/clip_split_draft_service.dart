@@ -192,6 +192,10 @@ class ClipSplitDraftService {
               endSeconds: part.endSeconds,
               minimumDurationSeconds: part.minDurationSeconds,
               maximumDurationSeconds: part.maxDurationSeconds,
+              // Automatic cut points may move to a keyframe so the part can
+              // be copied without encoding; chosen ones stay exact.
+              keyframeSnapSeconds:
+                  part.automatic ? clipSplitKeyframeSnapSeconds : 0,
             ),
       ];
       final encoded = <int, ClipSegmentResult>{};
@@ -239,7 +243,9 @@ class ClipSplitDraftService {
           videoFile: video,
           videoName: part.isOriginal
               ? request.fileName
-              : _partDisplayName(request.fileName, part),
+              : _partDisplayName(request.fileName,
+                  encoded[part.index]?.startSeconds ?? part.startSeconds,
+                  encoded[part.index]?.endSeconds ?? part.endSeconds),
           videoSizeBytes: metadata.sizeBytes,
           videoWidth: metadata.width,
           videoHeight: metadata.height,
@@ -289,8 +295,10 @@ class ClipSplitDraftService {
               ClipGroupItem(
                 draftId: ids[part.index]!,
                 index: part.index,
-                sourceStartSeconds: part.startSeconds,
-                sourceEndSeconds: part.endSeconds,
+                sourceStartSeconds:
+                    encoded[part.index]?.startSeconds ?? part.startSeconds,
+                sourceEndSeconds:
+                    encoded[part.index]?.endSeconds ?? part.endSeconds,
                 platformApiValues:
                     part.platforms.map((p) => p.apiValue).toSet(),
               ),
@@ -530,11 +538,17 @@ class ClipSplitDraftService {
       _checkpoint(request);
       final meta = result.metadata;
       final duration = meta.durationSeconds;
-      final expected = range.endSeconds - range.startSeconds;
+      final allowance = range.keyframeSnapSeconds + 0.000001;
+      final expected = result.endSeconds - result.startSeconds;
       if (path == inputPath ||
           !paths.add(path) ||
-          (result.startSeconds - range.startSeconds).abs() > 0.000001 ||
-          (result.endSeconds - range.endSeconds).abs() > 0.000001 ||
+          !result.startSeconds.isFinite ||
+          !result.endSeconds.isFinite ||
+          result.startSeconds < 0 ||
+          result.endSeconds <= result.startSeconds ||
+          result.endSeconds > request.plan.sourceDurationSeconds + 0.000001 ||
+          (result.startSeconds - range.startSeconds).abs() > allowance ||
+          (result.endSeconds - range.endSeconds).abs() > allowance ||
           size <= 0 ||
           meta.sizeBytes != size ||
           !meta.hasVideo ||
@@ -628,7 +642,7 @@ class ClipSplitDraftService {
     return 'split_${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
   }
 
-  String _partDisplayName(String name, ClipSplitPart part) {
+  String _partDisplayName(String name, double start, double end) {
     final base =
         name.split(RegExp(r'[/\\]')).last.replaceFirst(RegExp(r'\.[^.]+$'), '');
     String clock(double value) {
@@ -636,7 +650,7 @@ class ClipSplitDraftService {
       return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
     }
 
-    return '$base (${clock(part.startSeconds)}-${clock(part.endSeconds)}).mp4';
+    return '$base (${clock(start)}-${clock(end)}).mp4';
   }
 
   String _normalizedPath(String path) {

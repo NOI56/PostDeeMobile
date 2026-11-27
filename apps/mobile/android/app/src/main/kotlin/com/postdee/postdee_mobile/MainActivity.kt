@@ -13,6 +13,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var clipPicker: ClipPicker? = null
     private var clipCutter: ClipCutter? = null
+    private var fileDigest: FileDigest? = null
 
     companion object {
         private const val SECURE_CUSTOM_TABS_CHANNEL =
@@ -32,6 +33,7 @@ class MainActivity : FlutterActivity() {
         // Stop hardware clip cuts before the Flutter engine goes away; each
         // pending cut is answered as cancelled and its partial file deleted.
         clipCutter?.cancelAll()
+        fileDigest?.dispose()
         super.onDestroy()
     }
 
@@ -50,6 +52,12 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             ClipCutter.CHANNEL,
         ).setMethodCallHandler(cutter::onMethodCall)
+        val digest = FileDigest()
+        fileDigest = digest
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            FileDigest.CHANNEL,
+        ).setMethodCallHandler(digest::onMethodCall)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             SECURE_CUSTOM_TABS_CHANNEL,

@@ -7,14 +7,20 @@ import 'package:postdee_mobile/features/uploader/native_clip_cutter.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
 
 ClipSegmentRange _range(int index, double start, double end,
-        {double minimum = 0, double maximum = 600}) =>
+        {double minimum = 0, double maximum = 600, double snap = 0}) =>
     ClipSegmentRange(
       index: index,
       startSeconds: start,
       endSeconds: end,
       minimumDurationSeconds: minimum,
       maximumDurationSeconds: maximum,
+      keyframeSnapSeconds: snap,
     );
+
+/// A keyframe every second, as phones record.
+final _everySecond = [
+  for (var second = 0; second <= 220; second++) second * 1.0
+];
 
 /// Facebook's three parts and YouTube's two parts of a 220.5 s clip.
 final _facebookAndYouTube = [
@@ -94,7 +100,8 @@ void main() {
   /// A native cutter that makes every part, unless [fail] says otherwise.
   NativeClipCutter nativeCutter(
           {NativeClipCutResult? Function(NativeClipCutRequest)? fail,
-          Duration delay = Duration.zero}) =>
+          Duration delay = Duration.zero,
+          String optimization = 'SUCCEEDED'}) =>
       (request) async {
         cuts.add(request);
         final result = () async {
@@ -114,7 +121,7 @@ void main() {
                     fps: request.frameRate!.toDouble(),
                     videoBitRate: request.videoBitsPerSecond),
           );
-          return const NativeClipCutResult(ok: true, optimization: 'SUCCEEDED');
+          return NativeClipCutResult(ok: true, optimization: optimization);
         }();
         return NativeClipCutTask(
           task: ClipSegmentTask(result: result, cancel: () async {}),
@@ -161,6 +168,7 @@ void main() {
     double similarity = .97,
     bool decodes = true,
     double Function(List<String> arguments)? joinedDuration,
+    List<double>? keyframes,
   }) =>
       FastClipSegmenter(
         ffmpeg: ffmpegSegmenter ?? ffmpeg(),
@@ -194,6 +202,8 @@ void main() {
             cancel: () async {},
           );
         },
+        readKeyframes: (path, windows) async => ClipSegmentTask(
+            result: Future.value(keyframes), cancel: () async {}),
         createTemporaryDirectory: (prefix) async =>
             Directory('${fixture.path}/work')..createSync(),
         onReport: reports.add,
@@ -305,6 +315,121 @@ void main() {
 
     await batch.cleanupTemporaryFiles();
     expect(Directory('${fixture.path}/work').existsSync(), isFalse);
+  });
+
+  group('copying without encoding', () {
+    List<ClipSegmentRange> automatic() => [
+          for (final range in _facebookAndYouTube)
+            _range(range.index, range.startSeconds, range.endSeconds,
+                maximum: range.maximumDurationSeconds,
+                snap: clipSplitKeyframeSnapSeconds),
+        ];
+
+    test('automatic cut points move to keyframes and parts are copied',
+        () async {
+      final batch = await segmenter(
+          nativeCut: nativeCutter(),
+          keyframes: _everySecond)(request(automatic()));
+
+      expect(cuts, isEmpty);
+      expect(ffmpegCalls, isEmpty);
+      expect(joins, hasLength(5));
+      for (final command in joins) {
+        expect(command, containsAllInOrder(['-c', 'copy']));
+        expect(command, isNot(contains('libx264')));
+      }
+      // Seeks land just past each keyframe's printed time.
+      expect(joins.map((command) => command[command.indexOf('-ss') + 1]), [
+        '0.000500',
+        '73.000500',
+        '147.000500',
+        '0.000500',
+        '110.000500',
+      ]);
+      expect(batch.parts.map((part) => [part.startSeconds, part.endSeconds]), [
+        [0, 73],
+        [73, 147],
+        [147, 220.5],
+        [0, 110],
+        [110, 220.5],
+      ]);
+      // Copied frames are the source's own: only the tail is decoded.
+      expect(checks.where((args) => args.contains('explode')), hasLength(5));
+      expect(
+          checks.where((args) => args.any((a) => a.contains('ssim'))), isEmpty);
+      expect(reports.single.copyParts, 5);
+      expect(reports.single.diagnostics.join('\n'), contains('moved 3 of 3'));
+    });
+
+    test('a cut point the seller chose stays exact', () async {
+      final batch =
+          await segmenter(nativeCut: nativeCutter(), keyframes: _everySecond)(
+              request([_range(0, 0, 73.5), _range(1, 73.5, 147)]));
+
+      // The first part starts on a keyframe and is copied as it is; the
+      // second asks Media3 to encode only up to the next keyframe.
+      expect(joins, hasLength(1));
+      expect(cuts.single.mode, NativeClipCutMode.copy);
+      expect(cuts.single.startMicroseconds, 73500000);
+      expect(batch.parts.map((part) => [part.startSeconds, part.endSeconds]), [
+        [0, 73.5],
+        [73.5, 147],
+      ]);
+    });
+
+    test('an unoptimised Media3 copy sends later chosen parts to the encode',
+        () async {
+      final batch = await segmenter(
+        nativeCut: nativeCutter(
+            fail: (cut) => null,
+            optimization: 'ABANDONED_KEYFRAME_PLACEMENT_OPTIMAL_FOR_TRIM'),
+        keyframes: _everySecond,
+      )(request([
+        _range(0, 10.5, 80),
+        _range(1, 80.5, 150),
+        _range(2, 150.5, 220),
+      ]));
+
+      expect(cuts.map((cut) => cut.mode), [
+        NativeClipCutMode.copy,
+        NativeClipCutMode.transcode,
+        NativeClipCutMode.transcode,
+      ]);
+      expect(batch.parts, hasLength(3));
+      expect(reports.single.copyParts, 1);
+      expect(reports.single.transcodeParts, 2);
+    });
+
+    test('a move never breaks a part length limit', () async {
+      final batch = await segmenter(
+          nativeCut: nativeCutter(), keyframes: [0, 89, 90.6, 179])(request([
+        _range(0, 0, 90, maximum: 90, snap: 1),
+        _range(1, 90, 180, maximum: 90, snap: 1),
+      ]));
+      // 90 cannot move: 90.6 makes part 1 too long and 89 makes part 2 too
+      // long. 180 moves to 179, which keeps part 2 within 90 s.
+      expect(batch.parts.map((part) => [part.startSeconds, part.endSeconds]), [
+        [0, 90],
+        [90, 179],
+      ]);
+      expect(reports.single.diagnostics, contains(contains('moved 1 of 2')));
+    });
+
+    test('unreadable keyframes copy nothing as it is', () async {
+      final batch =
+          await segmenter(nativeCut: nativeCutter())(request(automatic()));
+      expect(joins.where((command) => command.contains('copy')), isEmpty);
+      expect(cuts.map((cut) => cut.mode).toSet(), {NativeClipCutMode.copy});
+      expect(batch.parts.first.endSeconds, 73.5);
+    });
+
+    test('keyframe times are read relative to the file start', () {
+      expect(
+          parseClipKeyframes('0.033000,K__\n0.066000,___\n'
+              '1.033000,K_\n1.033000,K_\n0.033000\n'),
+          [0, closeTo(1, 1e-9)]);
+      expect(parseClipKeyframes(''), isEmpty);
+    });
   });
 
   test('a heavy source is encoded on the video hardware at the publish rate',

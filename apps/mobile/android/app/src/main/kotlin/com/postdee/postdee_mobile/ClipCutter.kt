@@ -147,6 +147,11 @@ class ClipCutter(context: Context) {
             .setEncoderFactory(encoderFactory.build())
             // No export metrics to the platform's media metrics service.
             .setUsePlatformDiagnostics(false)
+            // Encode portrait frames upright, as FFmpeg parts are, rather than
+            // landscape with a rotation tag. Copy mode needs it too: when
+            // Media3 abandons the trim optimization it encodes the whole part
+            // (seen on a POCO M6 Pro: a sideways part that failed the checks).
+            .setPortraitEncodingEnabled(true)
             .addListener(listenerFor(job))
         if (transcode == null) {
             // MP4 edit-list trimming stays off: players may ignore the hidden
@@ -156,9 +161,6 @@ class ClipCutter(context: Context) {
             builder
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
-                // Encode portrait parts upright, as FFmpeg parts are, rather
-                // than landscape with a rotation tag that some readers miss.
-                .setPortraitEncodingEnabled(true)
         }
         return builder.build()
     }

@@ -504,4 +504,46 @@ void main() {
         throwsA(isA<ClipSplitPlanException>().having((error) => error.problem,
             'problem', ClipSplitPlanProblem.tooManyParts)));
   });
+
+  test('marks automatic channels and parts; chosen cut points are not', () {
+    final automatic = ClipSplitPlan.create(
+      sourceDurationSeconds: 270,
+      platforms: {SocialPlatform.facebookReels, SocialPlatform.youtubeShorts},
+    );
+    expect(automatic.channelPlans.map((channel) => channel.automatic),
+        everyElement(isTrue));
+    expect(automatic.groupedParts.map((part) => part.automatic),
+        everyElement(isTrue));
+
+    final moved = ClipSplitPlan.create(
+      sourceDurationSeconds: 250,
+      platforms: {SocialPlatform.facebookReels, SocialPlatform.youtubeShorts},
+      firstBoundaries: const {SocialPlatform.facebookReels: 80},
+    );
+    expect(
+        moved.channelPlanFor(SocialPlatform.facebookReels).automatic, isFalse);
+    expect(
+        moved.channelPlanFor(SocialPlatform.youtubeShorts).automatic, isTrue);
+
+    final chosen = ClipSplitPlan.create(
+      sourceDurationSeconds: 270,
+      platforms: {SocialPlatform.facebookReels, SocialPlatform.youtubeShorts},
+      segmentOverrides: const {
+        SocialPlatform.facebookReels: [
+          ClipSplitSegment(startSeconds: 0, endSeconds: 90),
+          ClipSplitSegment(startSeconds: 90, endSeconds: 180),
+          ClipSplitSegment(startSeconds: 180, endSeconds: 270),
+        ],
+        SocialPlatform.youtubeShorts: [
+          ClipSplitSegment(startSeconds: 0, endSeconds: 90),
+          ClipSplitSegment(startSeconds: 90, endSeconds: 270),
+        ],
+      },
+    );
+    // The shared first part is chosen by both channels.
+    final shared = chosen.groupedParts
+        .singleWhere((part) => part.startSeconds == 0 && part.endSeconds == 90);
+    expect(shared.platforms, hasLength(2));
+    expect(shared.automatic, isFalse);
+  });
 }

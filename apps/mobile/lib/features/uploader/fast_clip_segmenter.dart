@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit_config.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_session.dart';
+import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
@@ -103,6 +105,64 @@ Future<ClipSegmentTask<ClipCheckRun>> _nativeCheck(
     );
   }();
   return ClipSegmentTask(result: result, cancel: () => FFmpegKit.cancel(id));
+}
+
+/// Keyframe positions (seconds from the start of the file) of the first
+/// video stream inside [windows] (start and end seconds), or null.
+typedef ClipKeyframeReader = Future<ClipSegmentTask<List<double>?>> Function(
+    String path, List<(double, double)> windows);
+
+Future<ClipSegmentTask<List<double>?>> _nativeKeyframes(
+    String path, List<(double, double)> windows) async {
+  final session = await FFprobeSession.create([
+    '-v',
+    'error',
+    '-select_streams',
+    'v:0',
+    '-read_intervals',
+    windows
+        .map((window) => '${window.$1.toStringAsFixed(3)}%'
+            '${window.$2.toStringAsFixed(3)}')
+        .join(','),
+    '-show_entries',
+    'packet=pts_time,flags:format=start_time',
+    '-of',
+    'csv=p=0',
+    '-i',
+    path,
+  ]);
+  final id = session.getSessionId();
+  if (id == null) throw StateError('Missing keyframe probe session');
+  final result = () async {
+    await FFmpegKitConfig.ffprobeExecute(session);
+    if (!ReturnCode.isSuccess(await session.getReturnCode())) return null;
+    return parseClipKeyframes(await session.getOutput() ?? '');
+  }();
+  return ClipSegmentTask(result: result, cancel: () => FFmpegKit.cancel(id));
+}
+
+/// Reads FFprobe's `packet=pts_time,flags:format=start_time` CSV: keyframe
+/// packet times less the file's start time, without repeats.
+List<double>? parseClipKeyframes(String output) {
+  final packets = <double>{};
+  var startTime = 0.0;
+  for (final raw in const LineSplitter().convert(output)) {
+    final line = raw.trim();
+    if (line.isEmpty) continue;
+    final fields = line.split(',');
+    if (fields.length == 1) {
+      final value = double.tryParse(fields.single);
+      if (value != null && value.isFinite) startTime = value;
+      continue;
+    }
+    final time = double.tryParse(fields.first);
+    if (time == null || !time.isFinite) continue;
+    if (fields[1].contains('K')) packets.add(time);
+  }
+  return [
+    for (final time in packets)
+      if (time - startTime >= -.0005) math.max(0.0, time - startTime),
+  ]..sort();
 }
 
 /// A frame of every Media3 part is compared with the same moment of the
@@ -284,6 +344,7 @@ class FastClipSegmenter {
     ClipSegmentProbe? probeOutput,
     ClipSegmentRunner? run,
     ClipCheckRunner? check,
+    ClipKeyframeReader? readKeyframes,
     ClipSegmentDirectoryCreator? createTemporaryDirectory,
     void Function(ClipSplitEngineReport report)? onReport,
     this.nativeTimeout,
@@ -305,6 +366,7 @@ class FastClipSegmenter {
             ((path) => clipSegmentNativeProbe(path, countDecodedFrames: true)),
         _run = run ?? clipSegmentNativeRender,
         _check = check ?? _nativeCheck,
+        _readKeyframes = readKeyframes ?? _nativeKeyframes,
         _createTemporaryDirectory =
             createTemporaryDirectory ?? createClipSplitWorkDirectory,
         _onReport = onReport ?? _logReport;
@@ -317,6 +379,7 @@ class FastClipSegmenter {
   final ClipSegmentProbe _probeOutput;
   final ClipSegmentRunner _run;
   final ClipCheckRunner _check;
+  final ClipKeyframeReader _readKeyframes;
   final ClipSegmentDirectoryCreator _createTemporaryDirectory;
   final void Function(ClipSplitEngineReport report) _onReport;
 
@@ -409,7 +472,7 @@ class FastClipSegmenter {
     if (request.endsMayExceedSource || (!isAndroid && !isIOS)) {
       return _ffmpeg(request);
     }
-    final ranges = List<ClipSegmentRange>.of(request.ranges);
+    var ranges = List<ClipSegmentRange>.of(request.ranges);
     if (ranges.isEmpty || ranges.length > 64) throw clipSegmentFailed;
     final original = await request.inputFile.stat();
     if (original.type != FileSystemEntityType.file || original.size <= 0) {
@@ -495,44 +558,85 @@ class FastClipSegmenter {
         );
 
     try {
-      // 1. Copy part by part. A failure leaves that part and the rest to
-      // the hardware encode.
+      // 1. Copy. Automatic cut points move to the nearest keyframe (within
+      // [ClipSegmentRange.keyframeSnapSeconds]), so a part that starts on a
+      // keyframe is copied as it is, without encoding. A part whose start
+      // is not a keyframe (a cut point the seller chose) asks Media3 to
+      // encode only up to the next keyframe. Anything copy does not make is
+      // left to the hardware encode.
       if (plan != null && plan.copy) {
+        final keyframes = await _keyframesNear(request, ranges, diagnostics);
+        if (keyframes != null) {
+          ranges = _snapToKeyframes(ranges, keyframes,
+              sourceDuration: source.durationSeconds!,
+              diagnostics: diagnostics);
+        }
+        var streamCopyFailures = 0;
+        var mediaCopy = true;
         for (var position = 0; position < ranges.length; position++) {
           final range = ranges[position];
           _checkCancelled(request);
           await _checkSource(request.inputFile, original);
           progress.report(
               position, 0, totalSeconds > 0 ? doneSeconds / totalSeconds : 0);
-          final outcome = await _nativePart(
-            request: request,
-            source: source,
-            plan: plan,
-            range: range,
-            mode: NativeClipCutMode.copy,
-            directory: directory,
-            name: '${baseName}_part_${position + 1}.mp4',
-            onFraction: (fraction) => progress.report(
-                position,
-                fraction,
-                totalSeconds > 0
-                    ? (doneSeconds + fraction * range.durationSeconds) /
-                        totalSeconds
-                    : 0),
-          );
-          optimization ??= outcome.optimization;
-          diagnostics.add('copy part ${position + 1}: ${outcome.detail} '
-              '(${outcome.seconds.toStringAsFixed(1)} s, '
-              'optimization ${outcome.optimization})');
+          final keyframe = keyframes == null
+              ? null
+              : _keyframeAt(range.startSeconds, keyframes);
+          final _NativeOutcome outcome;
+          if (keyframe != null && streamCopyFailures < 2) {
+            outcome = await _streamCopyPart(
+              request: request,
+              source: source,
+              plan: plan,
+              range: range,
+              keyframeSeconds: keyframe,
+              directory: directory,
+              name: '${baseName}_part_${position + 1}.mp4',
+            );
+            diagnostics.add('stream copy part ${position + 1} '
+                '(${range.startSeconds.toStringAsFixed(3)}-'
+                '${range.endSeconds.toStringAsFixed(3)}): ${outcome.detail} '
+                '(${outcome.seconds.toStringAsFixed(1)} s)');
+            if (outcome.part == null) streamCopyFailures += 1;
+          } else if (mediaCopy) {
+            outcome = await _nativePart(
+              request: request,
+              source: source,
+              plan: plan,
+              range: range,
+              mode: NativeClipCutMode.copy,
+              directory: directory,
+              name: '${baseName}_part_${position + 1}.mp4',
+              onFraction: (fraction) => progress.report(
+                  position,
+                  fraction,
+                  totalSeconds > 0
+                      ? (doneSeconds + fraction * range.durationSeconds) /
+                          totalSeconds
+                      : 0),
+            );
+            optimization ??= outcome.optimization;
+            diagnostics.add('copy part ${position + 1}: ${outcome.detail} '
+                '(${outcome.seconds.toStringAsFixed(1)} s, '
+                'optimization ${outcome.optimization})');
+            // Media3 encoded the whole part (or failed): later parts with
+            // chosen cut points go to the hardware encode, which encodes
+            // overlapping plans only once.
+            if (outcome.part == null || outcome.optimization != 'SUCCEEDED') {
+              mediaCopy = false;
+            }
+          } else {
+            continue;
+          }
           final part = outcome.part;
           if (part == null) {
             if (fallbackReason == 'none') fallbackReason = outcome.reason;
-            break;
+            continue;
           }
           done[range.index] = part;
           copyParts += 1;
           doneSeconds += range.durationSeconds;
-          progress.report(position + 1, 0,
+          progress.report(done.length, 0,
               totalSeconds > 0 ? doneSeconds / totalSeconds : 1);
         }
       }
@@ -1024,6 +1128,7 @@ class FastClipSegmenter {
     required ClipSegmentRange range,
     required NativeClipCutMode mode,
     required File output,
+    bool streamCopy = false,
   }) async {
     ({ClipSegmentProbeResult? probe, String detail}) fail(String why) =>
         (probe: null, detail: 'check failed: $why');
@@ -1084,16 +1189,19 @@ class FastClipSegmenter {
     if (sizeBytes > publishUploadMaxBytes) return fail('file size, $summary');
     // Copied parts: the encoded head meets the copied stream at the first
     // keyframe, and the copied tail must not miss reference frames.
-    if (copy) {
+    if (copy && !streamCopy) {
       if (!await _decodes(request, output.path,
           start: 0, duration: math.min(duration, 4))) {
         return fail('head decode, $summary');
       }
+    }
+    if (copy) {
       if (!await _decodes(request, output.path,
           start: math.max(0, duration - 2))) {
         return fail('tail decode, $summary');
       }
     }
+    if (streamCopy) return (probe: probe, detail: 'ok, $summary');
     final similarity = await _pictureSimilarity(
         request, output.path, range, math.min(.5, duration / 2));
     if (similarity == null || similarity < clipPictureCheckMinimumSimilarity) {
@@ -1102,6 +1210,223 @@ class FastClipSegmenter {
     return (
       probe: probe,
       detail: 'ok, ssim ${similarity.toStringAsFixed(3)}, $summary'
+    );
+  }
+
+  /// Keyframe positions, in seconds from the start of the file, near every
+  /// part start and every cut point that may move, or null when they cannot
+  /// be read (then nothing moves and nothing is stream-copied).
+  Future<List<double>?> _keyframesNear(ClipSegmentRequest request,
+      List<ClipSegmentRange> ranges, List<String> diagnostics) async {
+    final windows = <(double, double)>[];
+    for (final range in ranges) {
+      final reach = range.keyframeSnapSeconds;
+      for (final point in [range.startSeconds, range.endSeconds]) {
+        windows.add((math.max(0.0, point - reach - .5), point + reach + .1));
+      }
+    }
+    final clock = Stopwatch()..start();
+    List<double>? keyframes;
+    try {
+      keyframes = await _bounded(
+          () => _readKeyframes(request.inputFile.path, windows),
+          probeTimeout,
+          request,
+          () async {});
+    } on ClipSegmentException {
+      rethrow;
+    } catch (_) {
+      // Unreadable or timed out: nothing moves and nothing is stream-copied.
+      keyframes = null;
+    }
+    diagnostics.add(keyframes == null
+        ? 'keyframes: unreadable'
+        : 'keyframes: ${keyframes.length} found in '
+            '${(clock.elapsedMilliseconds / 1000).toStringAsFixed(1)} s');
+    if (keyframes == null || keyframes.isEmpty) return null;
+    return keyframes..sort();
+  }
+
+  /// The keyframe a part starting at [startSeconds] can be copied from: one
+  /// within a millisecond at or before the start.
+  double? _keyframeAt(double startSeconds, List<double> keyframes) {
+    for (final keyframe in keyframes) {
+      final gap = startSeconds - keyframe;
+      if (gap >= -.0005 && gap <= .001) return keyframe;
+    }
+    return null;
+  }
+
+  /// Moves each movable cut point inside the source to the nearest keyframe
+  /// within its allowance, keeping every part within its length limits. A
+  /// point any fixed range uses stays. Ranges keep their indices; only their
+  /// start and end change.
+  List<ClipSegmentRange> _snapToKeyframes(
+      List<ClipSegmentRange> ranges, List<double> keyframes,
+      {required double sourceDuration, required List<String> diagnostics}) {
+    final sourceTicks = _ticks(sourceDuration);
+    final fixed = <int>{};
+    final reach = <int, int>{};
+    for (final range in ranges) {
+      for (final point in [range.startSeconds, range.endSeconds]) {
+        final tick = _ticks(point);
+        if (tick <= 0 || tick >= sourceTicks) continue;
+        final allowance = _ticks(range.keyframeSnapSeconds);
+        if (allowance <= 0) {
+          fixed.add(tick);
+        } else {
+          reach[tick] = math.min(reach[tick] ?? allowance, allowance);
+        }
+      }
+    }
+    reach.removeWhere((tick, _) => fixed.contains(tick));
+    if (reach.isEmpty) return ranges;
+    final keyTicks = [for (final keyframe in keyframes) _ticks(keyframe)];
+    final moved = <int, int>{};
+    bool fits(ClipSegmentRange range) {
+      final start = _ticks(range.startSeconds);
+      final end = _ticks(range.endSeconds);
+      final duration = (moved[end] ?? end) - (moved[start] ?? start);
+      return duration > 0 &&
+          duration >= _ticks(range.minimumDurationSeconds) &&
+          duration <= _ticks(range.maximumDurationSeconds);
+    }
+
+    for (final entry in reach.entries) {
+      final point = entry.key;
+      final candidates = keyTicks
+          .where((key) =>
+              (key - point).abs() <= entry.value &&
+              key > 0 &&
+              key < sourceTicks)
+          .toList()
+        ..sort((a, b) => (a - point).abs().compareTo((b - point).abs()));
+      final touching = ranges.where((range) =>
+          _ticks(range.startSeconds) == point ||
+          _ticks(range.endSeconds) == point);
+      for (final candidate in candidates) {
+        moved[point] = candidate;
+        if (touching.every(fits)) break;
+        moved.remove(point);
+      }
+    }
+    if (moved.isEmpty) {
+      diagnostics.add('keyframes: no cut point could move');
+      return ranges;
+    }
+    final snapped = [
+      for (final range in ranges)
+        ClipSegmentRange(
+          index: range.index,
+          startSeconds: (moved[_ticks(range.startSeconds)] ??
+                  _ticks(range.startSeconds)) /
+              _ticksPerSecond,
+          endSeconds:
+              (moved[_ticks(range.endSeconds)] ?? _ticks(range.endSeconds)) /
+                  _ticksPerSecond,
+          minimumDurationSeconds: range.minimumDurationSeconds,
+          maximumDurationSeconds: range.maximumDurationSeconds,
+          keyframeSnapSeconds: range.keyframeSnapSeconds,
+        ),
+    ];
+    if (!snapped.every((range) {
+      final duration = range.durationSeconds;
+      return duration > 0 &&
+          duration >= range.minimumDurationSeconds &&
+          duration <= range.maximumDurationSeconds;
+    })) {
+      diagnostics.add('keyframes: moving broke a length limit, kept as is');
+      return ranges;
+    }
+    final largest = moved.entries
+        .map((entry) => (entry.value - entry.key).abs() / _ticksPerSecond)
+        .reduce(math.max);
+    diagnostics.add('keyframes: moved ${moved.length} of ${reach.length} '
+        'cut points, at most ${largest.toStringAsFixed(3)} s');
+    return snapped;
+  }
+
+  /// Copies [range] from the source without encoding. [keyframeSeconds] is
+  /// the keyframe the part starts on.
+  Future<_NativeOutcome> _streamCopyPart({
+    required ClipSegmentRequest request,
+    required PublishMediaMetadata source,
+    required _NativePlan plan,
+    required ClipSegmentRange range,
+    required double keyframeSeconds,
+    required Directory directory,
+    required String name,
+  }) async {
+    final clock = Stopwatch()..start();
+    double seconds() => clock.elapsedMilliseconds / 1000;
+    final id = 'copy-${DateTime.now().microsecondsSinceEpoch}-${_nextId++}';
+    final output = File('${directory.path}${Platform.pathSeparator}$id.mp4');
+    Future<void> discard() => _delete(output);
+    final arguments = [
+      '-y',
+      // Seek just past the keyframe's printed time: rounding to six decimals
+      // must never land the seek on the keyframe before it.
+      '-ss',
+      (keyframeSeconds + .0005).toStringAsFixed(6),
+      '-i',
+      request.inputFile.path,
+      '-t',
+      range.durationSeconds.toStringAsFixed(6),
+      '-map',
+      '0:v:0',
+      '-map',
+      '0:a?',
+      '-c',
+      'copy',
+      '-avoid_negative_ts',
+      'make_zero',
+      output.path,
+    ];
+    bool succeeded;
+    try {
+      succeeded =
+          await _bounded(() => _run(arguments), joinTimeout, request, discard);
+    } on TimeoutException {
+      succeeded = false;
+    } on ClipSegmentException {
+      await discard();
+      rethrow;
+    } catch (_) {
+      succeeded = false;
+    }
+    final made = seconds();
+    if (!succeeded) {
+      await discard();
+      return _NativeOutcome(
+          reason: 'native_error', detail: 'copy command failed', seconds: made);
+    }
+    final verified = await _verifyNative(
+        request: request,
+        source: source,
+        plan: plan,
+        range: range,
+        mode: NativeClipCutMode.copy,
+        output: output,
+        streamCopy: true);
+    final detail = 'made in ${made.toStringAsFixed(1)} s, ${verified.detail}';
+    final probe = verified.probe;
+    if (probe == null) {
+      await discard();
+      return _NativeOutcome(
+          reason: 'check_failed', detail: detail, seconds: seconds());
+    }
+    return _NativeOutcome(
+      reason: 'none',
+      detail: detail,
+      seconds: seconds(),
+      part: ClipSegmentResult(
+        file: output,
+        fileName: name,
+        index: range.index,
+        startSeconds: range.startSeconds,
+        endSeconds: range.endSeconds,
+        metadata: probe.metadata,
+      ),
     );
   }
 
@@ -1470,8 +1795,6 @@ class FastClipSegmenter {
         if (hasAudio) ...['-c:a', 'aac', '-b:a', '192k'],
         '-t',
         range.durationSeconds.toStringAsFixed(6),
-        '-movflags',
-        '+faststart',
         output.path,
       ];
       bool succeeded;
@@ -1500,7 +1823,7 @@ class FastClipSegmenter {
       for (final member in members.take(members.length - 1)) {
         seam += member.endSeconds - member.startSeconds;
         if (!await _decodes(request, output.path,
-            start: math.max(0, seam - 1.5), duration: 3)) {
+            start: math.max(0, seam - 1), duration: 2)) {
           await discard();
           return null;
         }

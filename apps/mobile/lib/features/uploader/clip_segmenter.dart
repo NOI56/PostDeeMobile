@@ -90,6 +90,9 @@ class ClipSegmentProgress {
 /// end: a few frames, which a watermark or re-encode can drop from the tail.
 const double clipSegmentEndSlackSeconds = 0.25;
 
+/// How far an automatic cut point may move to reach a keyframe.
+const clipSplitKeyframeSnapSeconds = 1.0;
+
 /// An explicit source interval. Different channel plans may overlap.
 class ClipSegmentRange {
   const ClipSegmentRange({
@@ -98,12 +101,19 @@ class ClipSegmentRange {
     required this.endSeconds,
     required this.minimumDurationSeconds,
     required this.maximumDurationSeconds,
+    this.keyframeSnapSeconds = 0,
   });
   final int index;
   final double startSeconds;
   final double endSeconds;
   final double minimumDurationSeconds;
   final double maximumDurationSeconds;
+
+  /// How far a cut point inside the source may move to the nearest keyframe
+  /// so the part can be copied without encoding (automatic splits only; 0
+  /// keeps the exact frame). A moved part reports its real range in
+  /// [ClipSegmentResult.startSeconds] and [ClipSegmentResult.endSeconds].
+  final double keyframeSnapSeconds;
   int get _durationTicks =>
       (endSeconds * _clipTicksPerSecond).round() -
       (startSeconds * _clipTicksPerSecond).round();

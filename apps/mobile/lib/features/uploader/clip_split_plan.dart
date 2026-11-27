@@ -48,9 +48,14 @@ class ClipSplitChannelPlan {
     required List<ClipSplitSegment> segments,
     required this.minimumFirstBoundarySeconds,
     required this.maximumFirstBoundarySeconds,
+    this.automatic = false,
   }) : segments = List.unmodifiable(segments);
 
   final SocialPlatform platform;
+
+  /// True when the seller kept the automatic equal split for this channel:
+  /// no part range and no first boundary was chosen by hand.
+  final bool automatic;
   final double minimumDurationSeconds;
   final double maximumDurationSeconds;
   final List<ClipSplitSegment> segments;
@@ -73,6 +78,7 @@ class ClipSplitPart {
     required this.minDurationSeconds,
     required this.maxDurationSeconds,
     required this.isOriginal,
+    this.automatic = false,
   }) : platforms = Set.unmodifiable(platforms);
 
   final int index;
@@ -82,6 +88,10 @@ class ClipSplitPart {
   final double minDurationSeconds;
   final double maxDurationSeconds;
   final bool isOriginal;
+
+  /// True when every channel using this part kept the automatic split, so
+  /// its cut points may move slightly (to a keyframe) when it is cut.
+  final bool automatic;
   double get durationSeconds => endSeconds - startSeconds;
 }
 
@@ -264,6 +274,8 @@ class ClipSplitPlan {
             lower == null ? null : lower / _ticksPerSecond,
         maximumFirstBoundarySeconds:
             upper == null ? null : upper / _ticksPerSecond,
+        automatic:
+            segments == null && requestedFirst == null && sharedFirst == null,
         segments: segments == null
             ? [
                 for (var index = 0; index < count; index++)
@@ -290,6 +302,7 @@ class ClipSplitPlan {
         final part = grouped.putIfAbsent(
             (startTicks, endTicks), () => _GroupedPart(startTicks, endTicks));
         part.platforms.add(channel.platform);
+        part.automatic = part.automatic && channel.automatic;
         part.minimum = math.max(part.minimum, channel.minimumDurationSeconds);
         part.maximum = math.min(part.maximum, channel.maximumDurationSeconds);
         if (grouped.length > maxClipSplitParts) {
@@ -320,6 +333,7 @@ class ClipSplitPlan {
             maxDurationSeconds: jobs[index].maximum,
             isOriginal: jobs[index].startTicks == 0 &&
                 jobs[index].endTicks == durationTicks,
+            automatic: jobs[index].automatic,
           ),
       ],
     );
@@ -386,4 +400,5 @@ class _GroupedPart {
   final platforms = <SocialPlatform>{};
   double minimum = 0;
   double maximum = double.infinity;
+  bool automatic = true;
 }

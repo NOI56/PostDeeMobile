@@ -92,16 +92,30 @@ List<String> buildClipFrameArguments({
       outputPath,
     ];
 
+/// Frames extracted at the same time. Each one seeks to the keyframe before
+/// its time and decodes forward from there, so one at a time took about 10 s
+/// on a real phone (POCO M6 Pro, 2026-11-27) for a clip with keyframes 8 s
+/// apart. FFmpegKit runs up to 10 jobs at once; four keeps room for the clip
+/// audio or Smart preview that is prepared alongside.
+const captionFrameExtractionLanes = 4;
+
+/// Runs one FFmpeg command and says whether it succeeded. Injectable so the
+/// extractor can be tested without the native plugin.
+typedef ClipFrameFfmpegRunner = Future<bool> Function(List<String> arguments);
+
 class FfmpegClipFrameExtractor {
   FfmpegClipFrameExtractor({
     VideoDurationProbe? probeDuration,
     bool? nativeFfmpegAvailable,
+    ClipFrameFfmpegRunner? runFfmpeg,
   })  : probeDuration = probeDuration ?? const FfprobeVideoDurationProbe().call,
         nativeFfmpegAvailable =
-            nativeFfmpegAvailable ?? (Platform.isAndroid || Platform.isIOS);
+            nativeFfmpegAvailable ?? (Platform.isAndroid || Platform.isIOS),
+        runFfmpeg = runFfmpeg ?? _runNativeFfmpeg;
 
   final VideoDurationProbe probeDuration;
   final bool nativeFfmpegAvailable;
+  final ClipFrameFfmpegRunner runFfmpeg;
 
   Future<List<File>> call(File videoFile,
       {int maxFrames = aiCaptionMaxFrames}) async {
@@ -116,32 +130,50 @@ class FfmpegClipFrameExtractor {
     try {
       final duration = await probeDuration(videoFile);
       final timestamps = captionFrameTimestamps(duration, maxFrames);
-      final frames = <File>[];
+      // Filled by index, so the frames keep the clip's order however the
+      // lanes finish.
+      final extracted = List<File?>.filled(timestamps.length, null);
+      var next = 0;
 
-      for (var index = 0; index < timestamps.length; index += 1) {
-        final output = File(
-          '${directory.path}${Platform.pathSeparator}frame_${index + 1}.jpg',
-        );
-        final session = await FFmpegKit.executeWithArguments(
-          buildClipFrameArguments(
+      Future<void> lane() async {
+        while (next < timestamps.length) {
+          final index = next++;
+          final output = File(
+            '${directory.path}${Platform.pathSeparator}frame_${index + 1}.jpg',
+          );
+          final succeededFrame = await runFfmpeg(buildClipFrameArguments(
             seconds: timestamps[index],
             inputPath: videoFile.path,
             outputPath: output.path,
-          ),
-        );
-        final returnCode = await session.getReturnCode();
-
-        if (ReturnCode.isSuccess(returnCode) && await output.exists()) {
-          frames.add(output);
-        } else if (await output.exists()) {
-          await output.delete();
+          ));
+          if (succeededFrame && await output.exists()) {
+            extracted[index] = output;
+          } else if (await output.exists()) {
+            await output.delete();
+          }
         }
       }
+
+      await Future.wait([
+        for (var count = 0; count < captionFrameExtractionLanes; count++) lane(),
+      ]);
+      final frames = extracted.whereType<File>().toList();
 
       succeeded = frames.isNotEmpty;
       return frames;
     } finally {
       if (!succeeded) await directory.delete(recursive: true);
     }
+  }
+}
+
+Future<bool> _runNativeFfmpeg(List<String> arguments) async {
+  final session = await FFmpegKit.executeWithArguments(arguments);
+  try {
+    return ReturnCode.isSuccess(await session.getReturnCode());
+  } catch (_) {
+    // FFmpegKit had already dropped this job from its history; treat the
+    // frame as missing rather than failing the whole caption.
+    return false;
   }
 }

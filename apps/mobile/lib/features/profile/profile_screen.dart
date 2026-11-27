@@ -32,6 +32,14 @@ import 'edit_profile_screen.dart';
 import 'profile_draft_store.dart';
 import 'profile_ui_motion.dart';
 
+/// Gap between the "Profile saved" toast and the tab bar below it.
+@visibleForTesting
+const profileSavedToastBottomGap = 12.0;
+
+/// How long the "Profile saved" toast stays before it leaves by itself.
+@visibleForTesting
+const profileSavedToastDuration = Duration(seconds: 2);
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     required this.languageController,
@@ -513,6 +521,9 @@ class _ProfileScreenState extends State<ProfileScreen>
       context,
       message: _text('บันทึกโปรไฟล์แล้ว', 'Profile saved'),
       undoLabel: _text('เลิกทำ', 'Undo'),
+      // Sit right on top of the tab bar and leave after 2 seconds.
+      bottomMargin: profileSavedToastBottomGap,
+      duration: profileSavedToastDuration,
       onUndo: () async {
         if (scope != _currentAccountScope) return;
         if (previous.displayName.isEmpty && previous.storeName.isEmpty) {

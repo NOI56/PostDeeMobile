@@ -5,6 +5,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/language_controller.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/core/theme/theme_controller.dart';
 import 'package:postdee_mobile/features/profile/profile_draft_store.dart';
 import 'package:postdee_mobile/features/profile/profile_screen.dart';
@@ -101,6 +102,69 @@ void main() {
     expect(api.subscriptionLoads, 2);
     expect(find.text('ยืนยันแล้ว'), findsOneWidget);
   });
+  testWidgets(
+      'profile saved toast sits right on the tab bar and leaves after 2 s',
+      (tester) async {
+    final sessionStore = PostDeeAuthSessionStore.instance;
+    sessionStore.signIn(
+      const AuthSession(
+        idToken: 'firebase-token',
+        email: 'seller@example.com',
+        displayName: 'ชื่อเดิม',
+      ),
+    );
+    addTearDown(sessionStore.clear);
+    const navKey = ValueKey('test-tab-bar');
+
+    // Same host shape as the shell: the tab bar overlays the body.
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('th'),
+        localizationsDelegates: const [
+          PostDeeLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: PostDeeLocalizations.supportedLocales,
+        home: Scaffold(
+          extendBody: true,
+          body: ProfileScreen(
+            languageController: PostDeeLanguageController(),
+            themeController: PostDeeThemeController(),
+            onOpenTemplates: () {},
+            onDeleteAccount: () {},
+            apiClient: _ProfileApiClient(),
+            profileDraftStore: _MemoryProfileDraftStore(),
+          ),
+          bottomNavigationBar: const SizedBox(
+              key: navKey, height: AppTheme.navBarHeight),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('profile-edit-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('edit-profile-display-name')),
+      'มีนา',
+    );
+    await tester.tap(find.byKey(const ValueKey('edit-profile-save')));
+    await tester.pumpAndSettle();
+
+    final toast = find.byKey(const ValueKey('postdee-undo-toast'));
+    expect(toast, findsOneWidget);
+    expect(tester.widget<SnackBar>(toast).duration, const Duration(seconds: 2));
+    final gap = tester.getTopLeft(find.byKey(navKey)).dy -
+        tester.getRect(toast).bottom;
+    expect(gap, inInclusiveRange(0, profileSavedToastBottomGap + 1));
+
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(toast, findsNothing);
+  });
+
   testWidgets('edits the profile and can undo the local change',
       (tester) async {
     final sessionStore = PostDeeAuthSessionStore.instance;

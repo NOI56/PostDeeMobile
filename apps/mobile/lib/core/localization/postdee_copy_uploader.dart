@@ -1086,7 +1086,10 @@ const _channelPresetCopy = <String, (String, String)>{
     'Thay bằng các kênh hiện tại',
     'Palitan ng kasalukuyang mga channel'
   ),
-  'Options for “{name}”': ('Tùy chọn cho “{name}”', 'Mga opsyon para sa “{name}”'),
+  'Options for “{name}”': (
+    'Tùy chọn cho “{name}”',
+    'Mga opsyon para sa “{name}”'
+  ),
   'Delete “{name}”?': ('Xóa “{name}”?', 'Burahin ang “{name}”?'),
   'Your connected channels and posts stay as they are.': (
     'Các kênh đã kết nối và bài đăng của bạn vẫn giữ nguyên.',
@@ -2717,9 +2720,22 @@ const _clipCopy = <String, (String, String)>{
     'Mọi kênh nhận cùng {count} phần',
     'Parehong {count} bahagi ang makukuha ng bawat channel'
   ),
-  'Tap a split channel to preview or adjust its parts.': (
-    'Chạm vào kênh được chia để xem trước hoặc chỉnh từng phần.',
-    'I-tap ang hinating channel para i-preview o ayusin ang mga bahagi nito.'
+  'Tap a split channel to preview, adjust or remove its parts.': (
+    'Chạm vào kênh được chia để xem trước, chỉnh hoặc xóa từng phần.',
+    'I-tap ang hinating channel para i-preview, ayusin o alisin ang mga bahagi nito.'
+  ),
+  'Remove part {number}': ('Xóa phần {number}', 'Alisin ang bahagi {number}'),
+  'Remove part {number} from every channel': (
+    'Xóa phần {number} khỏi mọi kênh',
+    'Alisin ang bahagi {number} sa lahat ng channel'
+  ),
+  'Removed part {number}': (
+    'Đã xóa phần {number}',
+    'Inalis ang bahagi {number}'
+  ),
+  'Removed part {number} from every channel': (
+    'Đã xóa phần {number} khỏi mọi kênh',
+    'Inalis ang bahagi {number} sa lahat ng channel'
   ),
   'Uses 1 post unit when every part is posted': (
     'Dùng 1 tín dụng đăng khi đăng đủ mọi phần',
@@ -2912,8 +2928,7 @@ const _clipCopy = <String, (String, String)>{
     'Chọn giờ bắt đầu và khoảng cách để điền giờ cho mọi phần theo thứ tự.',
     'Pumili ng oras ng simula at pagitan para punan ang bawat bahagi nang sunod-sunod.'
   ),
-  'Fills {count} parts in order. You can still change any part afterwards.':
-      (
+  'Fills {count} parts in order. You can still change any part afterwards.': (
     'Điền giờ cho {count} phần theo thứ tự. Bạn vẫn có thể đổi từng phần sau đó.',
     'Pupunan ang {count} bahagi nang sunod-sunod. Puwede mo pa ring baguhin ang anumang bahagi pagkatapos.'
   ),
@@ -2928,7 +2943,10 @@ const _clipCopy = <String, (String, String)>{
     'Phần cuối vượt quá giới hạn lên lịch {days} ngày. Hãy bắt đầu sớm hơn hoặc chọn khoảng cách ngắn hơn.',
     'Lampas ang huling bahagi sa {days}-araw na limitasyon ng iskedyul. Magsimula nang mas maaga o pumili ng mas maikling pagitan.'
   ),
-  'Apply to {count} parts': ('Áp dụng cho {count} phần', 'Ilapat sa {count} bahagi'),
+  'Apply to {count} parts': (
+    'Áp dụng cho {count} phần',
+    'Ilapat sa {count} bahagi'
+  ),
   'Caption for': ('Chú thích cho', 'Caption para sa'),
   'Prepared {count} clip': (
     'Đã chuẩn bị {count} video',

@@ -124,10 +124,17 @@ class ClipSegmentRequest {
     this.displayWidth,
     this.displayHeight,
     this.endsMayExceedSource = false,
+    this.bitrateDurationSeconds,
   });
   final File inputFile;
   final String fileName;
   final List<ClipSegmentRange> ranges;
+
+  /// The longest file these ranges end up in, when that is longer than any
+  /// single range: pieces rendered once and joined into longer parts must
+  /// still use a bitrate whose joined part fits the upload limit. Null uses
+  /// the longest range.
+  final double? bitrateDurationSeconds;
 
   /// True when [inputFile] is a re-encoded copy (a watermarked clip) of the
   /// file the ranges were checked against: a range may then end up to
@@ -270,6 +277,57 @@ Future<ClipSegmentTask<ClipSegmentProbeResult?>> _nativeProbe(String path,
   }();
   return ClipSegmentTask(result: result, cancel: () => FFmpegKit.cancel(id));
 }
+
+/// The FFmpeg session runner every clip-split render uses on a device.
+Future<ClipSegmentTask<bool>> clipSegmentNativeRender(List<String> arguments) =>
+    _nativeRender(arguments);
+
+/// The FFprobe reader for clip-split sources and outputs. With
+/// [countDecodedFrames] it also decodes the first two seconds and reports
+/// how many frames came out.
+Future<ClipSegmentTask<ClipSegmentProbeResult?>> clipSegmentNativeProbe(
+        String path,
+        {bool countDecodedFrames = false}) =>
+    _nativeProbe(path, countDecodedFrames: countDecodedFrames);
+
+/// Throws the split's own message when [ranges] cannot be cut from a source
+/// of [sourceDuration] seconds: empty or more than 64 ranges, repeated
+/// indices, empty or reversed ranges, ranges past the end, or a range outside
+/// its own length limits.
+void checkClipSegmentRanges(
+    List<ClipSegmentRange> ranges, double sourceDuration) {
+  if (ranges.isEmpty || ranges.length > 64) throw _failed;
+  final indices = <int>{};
+  for (final range in ranges) {
+    if (range.index < 0 ||
+        !indices.add(range.index) ||
+        !range.startSeconds.isFinite ||
+        !range.endSeconds.isFinite ||
+        !range.minimumDurationSeconds.isFinite ||
+        !range.maximumDurationSeconds.isFinite ||
+        range.startSeconds < 0 ||
+        range.endSeconds <= range.startSeconds ||
+        range.endSeconds > sourceDuration + .001 ||
+        range.minimumDurationSeconds < 0 ||
+        range.maximumDurationSeconds <= 0 ||
+        range.minimumDurationSeconds > range.maximumDurationSeconds) {
+      throw const ClipSegmentException(
+          'ช่วงเวลาที่แบ่งคลิปไม่ถูกต้อง กรุณาเลือกใหม่');
+    }
+    if (range._durationTicks <= 0 ||
+        range._durationTicks <
+            (range.minimumDurationSeconds * _clipTicksPerSecond).round() ||
+        range._durationTicks >
+            (range.maximumDurationSeconds * _clipTicksPerSecond).round()) {
+      throw const ClipSegmentException(
+          'ช่วงเวลาที่แบ่งคลิปไม่ถูกต้อง กรุณาเลือกใหม่');
+    }
+  }
+}
+
+/// The split's general failure and cancel messages, shared by every engine.
+const clipSegmentFailed = _failed;
+const clipSegmentCancelled = _cancelled;
 
 Future<void> _deleteDirectory(Directory directory) async {
   if (await directory.exists()) await directory.delete(recursive: true);
@@ -461,35 +519,8 @@ class FfmpegClipSegmenter {
     }
   }
 
-  void _validateRanges(List<ClipSegmentRange> ranges, double sourceDuration) {
-    if (ranges.isEmpty || ranges.length > 64) throw _failed;
-    final indices = <int>{};
-    for (final range in ranges) {
-      if (range.index < 0 ||
-          !indices.add(range.index) ||
-          !range.startSeconds.isFinite ||
-          !range.endSeconds.isFinite ||
-          !range.minimumDurationSeconds.isFinite ||
-          !range.maximumDurationSeconds.isFinite ||
-          range.startSeconds < 0 ||
-          range.endSeconds <= range.startSeconds ||
-          range.endSeconds > sourceDuration + .001 ||
-          range.minimumDurationSeconds < 0 ||
-          range.maximumDurationSeconds <= 0 ||
-          range.minimumDurationSeconds > range.maximumDurationSeconds) {
-        throw const ClipSegmentException(
-            'ช่วงเวลาที่แบ่งคลิปไม่ถูกต้อง กรุณาเลือกใหม่');
-      }
-      if (range._durationTicks <= 0 ||
-          range._durationTicks <
-              (range.minimumDurationSeconds * _clipTicksPerSecond).round() ||
-          range._durationTicks >
-              (range.maximumDurationSeconds * _clipTicksPerSecond).round()) {
-        throw const ClipSegmentException(
-            'ช่วงเวลาที่แบ่งคลิปไม่ถูกต้อง กรุณาเลือกใหม่');
-      }
-    }
-  }
+  void _validateRanges(List<ClipSegmentRange> ranges, double sourceDuration) =>
+      checkClipSegmentRanges(ranges, sourceDuration);
 
   /// The caller's upright size, but only when it describes this video: the
   /// same two sides as the probe, in either order.
@@ -596,8 +627,14 @@ class FfmpegClipSegmenter {
       final baseName = sourceName.replaceFirst(RegExp(r'\.[^.]+$'), '').trim();
       final upright = _uprightSize(request, source.width!, source.height!);
       final size = clipSegmentOutputSize(upright.width, upright.height);
-      final longestPart =
+      final longestRange =
           ranges.map((range) => range.durationSeconds).reduce(math.max);
+      final joinedDuration = request.bitrateDurationSeconds;
+      final longestPart = joinedDuration != null &&
+              joinedDuration.isFinite &&
+              joinedDuration > longestRange
+          ? joinedDuration
+          : longestRange;
       // A part measured above Instagram's hard limit lowers every later
       // part's bitrate by this share as well.
       var bitratePercent = 100;

@@ -1,5 +1,46 @@
 # Local clip splitting from the clip step — 2026-11-04
 
+## Media3 engine and encode-once fallback (2026-11-27)
+
+The owner reported a five-part split on a real phone taking minutes and asked
+for the fastest approach with the fewest downsides. Every part was a full
+FFmpeg re-encode (software decode, MediaCodec encode, about real time on a
+mid-range phone), and Facebook's 90-second parts plus YouTube's 3-minute parts
+encoded the clip about twice.
+
+`ClipSplitDraftService` now uses `FastClipSegmenter`:
+
+1. **Media3 copy (Android).** `ClipCutter.kt` runs Media3 Transformer 1.9.2
+   (the version `video_player_android` already ships) with trim optimization:
+   only the frames from the cut to the next keyframe are encoded again and the
+   rest is copied, so cuts stay exact. Used only when the source is SDR H.264,
+   1080p class or smaller, at most 60 FPS, AAC or silent, and no heavier than
+   the bitrate an FFmpeg part would get, so a copied part is never larger than
+   before. MP4 edit-list trimming is deliberately off (players may ignore the
+   pre-roll and the hidden frames would stay in the file).
+2. **Media3 transcode (Android).** Other SDR H.264/HEVC sources are encoded
+   on the video hardware and GPU at FFmpeg's size, frame-rate and bitrate rules
+   (4K to 1080p class, above 60 FPS dropped to 60).
+3. **FFmpeg.** HDR sources, trims at send time, iOS, and any part Media3 could
+   not make. Overlapping channel plans are encoded once as pieces cut at every
+   channel boundary (`clipSplitPieces`, pieces of at least 2 s), then each part
+   is joined from its pieces with a video stream copy and fresh AAC for its
+   exact range. Pieces use the longest joined part's file budget
+   (`ClipSegmentRequest.bitrateDurationSeconds`). A join that fails its checks
+   is encoded directly.
+
+Every Media3 part is probed (codec, size, frame rate, duration within the
+draft store's tolerance, audio, Instagram's bitrate limit, decoded prefix),
+copied parts are decoded at the encoded-to-copied seam and at the tail with
+`-err_detect explode`, and one frame is compared with the source at the same
+moment (SSIM over all planes at 256x256, at least 0.5). A failed engine is
+skipped for the rest of the split: copy, then transcode, then FFmpeg. The
+`clip_split_engine` analytics event (counts and short codes only) records the
+engines used, why copy was skipped and why Media3 was abandoned; Firebase adds
+the phone model. FFmpeg hardware decoding was considered and left out: when
+Media3 fails on a phone the cause is usually that phone's video hardware, and
+FFmpeg's buffer-mode decoder could corrupt colours in ways no cheap check sees.
+
 ## Faster part preparation (2026-11-11, local candidate)
 
 The owner asked why splitting is slow and approved three low-risk fixes. The

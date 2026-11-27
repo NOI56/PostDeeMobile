@@ -6,6 +6,7 @@ import 'clip_group_draft.dart';
 import 'clip_group_draft_store.dart';
 import 'cover_image_processor.dart';
 import 'clip_split_plan.dart';
+import 'fast_clip_segmenter.dart';
 import 'platform_publish_settings.dart';
 import 'platform_publish_preflight.dart';
 import 'publish_draft.dart';
@@ -103,7 +104,7 @@ class ClipSplitDraftService {
     UploaderClipSegmenter? segmenter,
     DateTime Function()? now,
     String Function()? createDraftId,
-  })  : _segmenter = segmenter ?? FfmpegClipSegmenter().call,
+  })  : _segmenter = segmenter ?? FastClipSegmenter().call,
         _now = now ?? DateTime.now,
         _createDraftId = createDraftId ?? _newDraftId;
 

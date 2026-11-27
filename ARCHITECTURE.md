@@ -921,6 +921,26 @@ trim plan. The seller starts a trim from the clip step's length card or a
 too-long channel row; Next does not prompt (2026-11-23). See
 `docs/superpowers/plans/2026-11-22-trim-to-fit.md`.
 
+Clip-split engines (2026-11-27, Mobile only). `ClipSplitDraftService` cuts
+parts with `FastClipSegmenter` (`fast_clip_segmenter.dart`). On Android it
+first asks Media3 Transformer, through the `clip_cutter` MethodChannel
+(`ClipCutter.kt`, Media3 1.9.2, the same version the video player uses), to
+copy each part: only the frames from the cut to the next keyframe are encoded
+again and the rest is copied, so cuts stay exact. Copy is used only for SDR
+H.264 sources at 1080p class or smaller, at most 60 FPS, with AAC or no audio,
+whose bitrate is no higher than the rate an encode would use; heavier, larger
+or HEVC sources are encoded on the video hardware and GPU at the same size,
+frame rate and bitrate rules as FFmpeg. HDR stays on FFmpeg. Every Media3 part
+is probed, decoded at its seams (copy) and compared with the source picture
+(SSIM); a failure moves that part and the rest of the split to the next
+engine, ending with `FfmpegClipSegmenter`. FFmpeg encodes overlapping channel
+plans once, as pieces cut at every channel's boundaries, and joins the pieces
+into parts with a stream copy plus fresh AAC for the part's exact range; a join
+that fails its checks is encoded directly. Trims at send time and iOS keep
+FFmpeg (iOS also gets the encode-once pieces). A `clip_split_engine` analytics
+event records which engine made the parts and why a faster one was skipped or
+abandoned. See `docs/superpowers/plans/2026-11-04-clip-splitting.md`.
+
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.
 Previous-step check marks depend on current input readiness, including the

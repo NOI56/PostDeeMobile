@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show Random;
 import 'dart:typed_data';
+import 'dart:ui' show lerpDouble;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
@@ -48,6 +49,7 @@ import '../shared/post_schedule_policy.dart';
 import '../shared/publishing_availability.dart';
 import 'ai_caption_wait_art.dart';
 import 'clip_frame_extractor.dart';
+import 'uploader_collapsing_header.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_context.dart';
 import 'clip_group_draft_store.dart';
@@ -8466,27 +8468,34 @@ class _UploaderScreenState extends State<UploaderScreen>
               MediaQuery.textScalerOf(context).scale(14) > 20;
           return Column(
               children: [
-                // The underlying composer also resizes when a settings sheet opens its
-                // keyboard. Keep its header scrollable so large text cannot overflow.
-                ConstrainedBox(
-                  constraints:
-                      BoxConstraints(maxHeight: constraints.maxHeight *
-                          (captionKeyboard ? .25 : .45)),
-                  child: SingleChildScrollView(
-                    key: const ValueKey('uploader-header-scroll'),
-                    primary: false,
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      _buildToolbar(context),
-                      // While a caption is being typed the keyboard leaves
-                      // little room; Back/Next below still change steps.
-                      if (!(_currentStep == 1 &&
-                          View.of(context).viewInsets.bottom > 0))
-                        _buildProgress(context),
-                    ]),
-                  ),
-                ),
                 Expanded(
-                  child: IgnorePointer(
+                  // Scrolling a step down shrinks this header and scrolling
+                  // up grows it back, so long steps get more room.
+                  child: UploaderCollapsingHeader(
+                  scrollController: _formScrollController,
+                  resetKey: _currentStep,
+                  enabled: !widget.clipGroupEditor,
+                  // The underlying composer also resizes when a settings sheet opens its
+                  // keyboard. Keep its header scrollable so large text cannot overflow.
+                  header: (context, collapse) => ConstrainedBox(
+                    key: const ValueKey('uploader-collapsing-header'),
+                    constraints:
+                        BoxConstraints(maxHeight: constraints.maxHeight *
+                            (captionKeyboard ? .25 : .45)),
+                    child: SingleChildScrollView(
+                      key: const ValueKey('uploader-header-scroll'),
+                      primary: false,
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        _buildToolbar(context, collapse: collapse),
+                        // While a caption is being typed the keyboard leaves
+                        // little room; Back/Next below still change steps.
+                        if (!(_currentStep == 1 &&
+                            View.of(context).viewInsets.bottom > 0))
+                          _buildProgress(context, collapse: collapse),
+                      ]),
+                    ),
+                  ),
+                  body: IgnorePointer(
                     ignoring: _formBusy,
                     child: _UploaderStepEntrance(
                       key: ValueKey('uploader-step-motion-$_currentStep'),
@@ -8917,6 +8926,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                       ),
                     ),
                   ),
+                  ),
                 ),
                 if (captionKeyboard)
                   ConstrainedBox(
@@ -8985,58 +8995,82 @@ class _UploaderScreenState extends State<UploaderScreen>
     );
   }
 
-  Widget _buildToolbar(BuildContext context) => widget.clipGroupEditor
+  /// [collapse] runs from 0 (full size) to 1 (small, while a step is
+  /// scrolled down): the header lifts a little and the draft buttons move up
+  /// beside the title with only their icons showing.
+  Widget _buildToolbar(BuildContext context, {double collapse = 0}) =>
+      widget.clipGroupEditor
       ? _buildClipGroupEditorToolbar(context)
       : Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 12, 0),
+        padding: EdgeInsets.fromLTRB(16, 8 * (1 - collapse), 12, 0),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            if (widget.fullScreen) ...[
-              IconButton(
-                  key: const ValueKey('uploader-close'),
-                  tooltip: localizeUploaderMessage(context, 'ปิดหน้าสร้างโพสต์'),
-                  onPressed: _formBusy ? null : _requestExit,
-                  icon: const Icon(Icons.close_rounded)),
-              const SizedBox(width: 4),
+          UploaderHeaderTitleActions(
+            collapse: collapse,
+            title: Row(children: [
+              if (widget.fullScreen) ...[
+                IconButton(
+                    key: const ValueKey('uploader-close'),
+                    tooltip:
+                        localizeUploaderMessage(context, 'ปิดหน้าสร้างโพสต์'),
+                    onPressed: _formBusy ? null : _requestExit,
+                    icon: const Icon(Icons.close_rounded)),
+                const SizedBox(width: 4),
+              ],
+              Expanded(
+                  child: _UploadPageHeader(
+                      collapse: collapse,
+                      editingDraft: _openedSavedDraft &&
+                          _activeDraftId != null &&
+                          !_isRestoringInitialDraft)),
+            ]),
+            actions: [
+              // Both draft actions are quiet text buttons on the theme font,
+              // so they sit on one row instead of a text link plus an
+              // outlined pill.
+              TextButton.icon(
+                  key: const ValueKey('uploader-open-drafts'),
+                  // Icon-only once the header is small: no wider than the
+                  // 48 dp touch target needs.
+                  style: ButtonStyle(
+                      minimumSize: WidgetStatePropertyAll(
+                          Size(lerpDouble(64, 48, collapse)!, 40))),
+                  onPressed:
+                      _formBusy || _isLoadingDrafts || !_draftStoreAvailable
+                          ? null
+                          : _openDrafts,
+                  icon: const Icon(Icons.folder_open_outlined, size: 17),
+                  label: UploaderCollapsingLabel(
+                      collapse: collapse,
+                      child: UploaderText(
+                          'ฉบับร่าง (${clipGroupDraftList(_drafts, groups: _clipGroupRecords.values).length})'))),
+              TextButton.icon(
+                  key: const ValueKey('uploader-save-draft-button'),
+                  // Icon-only once the header is small: no wider than the
+                  // 48 dp touch target needs.
+                  style: ButtonStyle(
+                      minimumSize: WidgetStatePropertyAll(
+                          Size(lerpDouble(64, 48, collapse)!, 40))),
+                  onPressed: _formBusy ||
+                          _isGeneratingCaption ||
+                          !_draftStoreAvailable
+                      ? null
+                      : _saveDraft,
+                  icon: _draftSavedFeedback
+                      ? Icon(Icons.check,
+                          key: const ValueKey('uploader-draft-saved-indicator'),
+                          color: AppTheme.successInk,
+                          size: 17)
+                      : const Icon(Icons.save_outlined, size: 17),
+                  label: UploaderCollapsingLabel(
+                      collapse: collapse,
+                      child: UploaderText(_isSavingDraft
+                          ? 'กำลังบันทึก...'
+                          : _draftSavedFeedback
+                              ? 'บันทึกแล้ว'
+                              : 'บันทึกร่าง'))),
             ],
-            Expanded(
-                child: _UploadPageHeader(
-                    editingDraft: _openedSavedDraft &&
-                        _activeDraftId != null &&
-                        !_isRestoringInitialDraft)),
-          ]),
-          const SizedBox(height: 8),
-          Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
-            // Both draft actions are quiet text buttons on the theme font, so
-            // they sit on one row instead of a text link plus an outlined pill.
-            TextButton.icon(
-                key: const ValueKey('uploader-open-drafts'),
-                onPressed:
-                    _formBusy || _isLoadingDrafts || !_draftStoreAvailable
-                        ? null
-                        : _openDrafts,
-                icon: const Icon(Icons.folder_open_outlined, size: 17),
-                label: UploaderText(
-                    'ฉบับร่าง (${clipGroupDraftList(_drafts, groups: _clipGroupRecords.values).length})')),
-            TextButton.icon(
-                key: const ValueKey('uploader-save-draft-button'),
-                onPressed:
-                    _formBusy || _isGeneratingCaption || !_draftStoreAvailable
-                        ? null
-                        : _saveDraft,
-                icon: _draftSavedFeedback
-                    ? Icon(Icons.check,
-                        key: const ValueKey('uploader-draft-saved-indicator'),
-                        color: AppTheme.successInk,
-                        size: 17)
-                    : const Icon(Icons.save_outlined, size: 17),
-                label: UploaderText(_isSavingDraft
-                    ? 'กำลังบันทึก...'
-                    : _draftSavedFeedback
-                        ? 'บันทึกแล้ว'
-                        : 'บันทึกร่าง')),
-          ]),
+          ),
           if (_isRestoringInitialDraft) ...[
             const SizedBox(height: 8),
             UploaderText('กำลังเปิดฉบับร่าง...',
@@ -9046,17 +9080,21 @@ class _UploaderScreenState extends State<UploaderScreen>
         ]),
       );
 
-  Widget _buildProgress(BuildContext context) => Padding(
+  /// The step circles shrink with [collapse]; the step names stay readable.
+  Widget _buildProgress(BuildContext context, {double collapse = 0}) {
+    final circle = lerpDouble(26, 20, collapse)!;
+    final buttonPadding = lerpDouble(8, 5, collapse)!;
+    return Padding(
         key: const ValueKey('uploader-step-progress'),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        padding: EdgeInsets.fromLTRB(12, lerpDouble(8, 2, collapse)!, 12, 0),
         child: LayoutBuilder(builder: (context, constraints) {
           final stepWidth = constraints.maxWidth / 4;
           return Stack(children: [
             for (var index = 0; index < 3; index++)
               Positioned(
-                left: stepWidth * (index + 0.5) + 13,
-                top: 20,
-                width: stepWidth - 26,
+                left: stepWidth * (index + 0.5) + circle / 2,
+                top: buttonPadding + circle / 2 - 1,
+                width: stepWidth - circle,
                 height: 2,
                 child: IgnorePointer(
                   child: ExcludeSemantics(
@@ -9089,13 +9127,18 @@ class _UploaderScreenState extends State<UploaderScreen>
               ),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (var index = 0; index < 4; index++)
-                Expanded(child: _buildProgressStep(index)),
+                Expanded(
+                    child: _buildProgressStep(index,
+                        circle: circle, buttonPadding: buttonPadding,
+                        collapse: collapse)),
             ]),
           ]);
         }),
       );
+  }
 
-  Widget _buildProgressStep(int index) {
+  Widget _buildProgressStep(int index,
+      {double circle = 26, double buttonPadding = 8, double collapse = 0}) {
     final isCurrent = index == _currentStep;
     final isComplete = _isStepComplete(index);
     return _press(
@@ -9103,7 +9146,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           key: ValueKey('uploader-progress-$index'),
           onPressed: _formBusy ? null : () => _goToStep(index),
           style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+            padding: EdgeInsets.symmetric(
+                horizontal: 2, vertical: buttonPadding),
             foregroundColor:
                 isCurrent || isComplete
                     ? AppTheme.accentCyanInk
@@ -9130,8 +9174,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                             : AppTheme.glassDeep,
                   ),
                   child: SizedBox(
-                    width: 26,
-                    height: 26,
+                    width: circle,
+                    height: circle,
                     child: Center(
                       child: isComplete
                           ? PostDeeSpringPop(
@@ -9139,7 +9183,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                               child: Icon(Icons.check_rounded,
                                   key: ValueKey(
                                       'uploader-progress-complete-$index'),
-                                  size: 17,
+                                  size: lerpDouble(17, 14, collapse),
                                   color: AppTheme.accentCyanInk),
                             )
                           : Text('${index + 1}',
@@ -9154,7 +9198,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                     ),
                   ),
                 ),
-                const SizedBox(height: 5),
+                SizedBox(height: lerpDouble(5, 2, collapse)),
                 // One word each; with large text it shrinks to fit rather
                 // than splitting "ตรวจทาน" into "ตรวจ / ทาน".
                 PostDeeOneLine(
@@ -9686,15 +9730,25 @@ class _UploaderStepEntranceState extends State<_UploaderStepEntrance>
 }
 
 class _UploadPageHeader extends StatelessWidget {
-  const _UploadPageHeader({this.editingDraft = false});
+  const _UploadPageHeader({this.editingDraft = false, this.collapse = 0});
 
   final bool editingDraft;
 
+  /// Header collapse from 0 to 1; the title steps down to body size.
+  final double collapse;
+
   @override
   Widget build(BuildContext context) {
-    return UploaderText(editingDraft ? 'แก้ไขฉบับร่าง' : 'สร้างโพสต์ใหม่',
-        key: const ValueKey('uploader-page-title'),
-        style: AppTheme.sectionTitle);
+    // A small header shares its row with the draft buttons, so the title
+    // shrinks to fit there rather than wrapping inside a word.
+    return PostDeeOneLine(
+      alignment: AlignmentDirectional.centerStart,
+      child: UploaderText(editingDraft ? 'แก้ไขฉบับร่าง' : 'สร้างโพสต์ใหม่',
+          key: const ValueKey('uploader-page-title'),
+          style: AppTheme.sectionTitle.copyWith(
+              fontSize: lerpDouble(
+                  AppTheme.fontHeading, AppTheme.fontBody, collapse))),
+    );
   }
 }
 

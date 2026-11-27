@@ -321,6 +321,10 @@ class _PostDeeShellState extends State<PostDeeShell> {
           onAddPost: () => _selectTab(2),
           onAddPostForDate: (date) =>
               unawaited(_openPostComposer(initialScheduleDate: date)),
+          onAddPostForDateInAccountSet: (date, accountSet) => unawaited(
+              _openPostComposer(
+                  initialScheduleDate: date, initialAccountSet: accountSet)),
+          loadSocialConnections: widget.loadSocialConnections,
           onOpenCalendarPostDetail: _openCalendarPostDetail,
         ),
         // Preserve existing tab indices after retiring post analytics.
@@ -639,6 +643,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
   Future<void> _openPostComposer(
       {String? initialDraftId,
       DateTime? initialScheduleDate,
+      int? initialAccountSet,
       String? initialCaption,
       Set<String> initialPlatformApiValues = const {},
       PlatformPublishSettings? initialPlatformSettings}) async {
@@ -662,6 +667,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
               draftStore: widget.uploaderDraftStore,
               initialDraftId: initialDraftId,
               initialScheduleDate: initialScheduleDate,
+              initialAccountSet: initialAccountSet,
               initialCaption: initialCaption,
               initialPlatformApiValues: initialPlatformApiValues,
               initialPlatformSettings: initialPlatformSettings,

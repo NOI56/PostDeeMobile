@@ -137,6 +137,7 @@ import {
 import { buildPlatformTarget, isSamePlatformTarget } from './modules/posts/platformTargets.js';
 import { buildPostProxyTikTokCreatorInfo } from './modules/posts/tikTokDirectSettings.js';
 import {
+  createAccountSetNumberReader,
   createPostProxySocialAccountTargetResolver,
   createSocialAccountTargetResolver
 } from './modules/socialConnections/socialAccountTargets.js';
@@ -1163,6 +1164,8 @@ export const createApp = (options: AppOptions = {}) => {
           .find((account) => account.postPeerAccountId === accountId);
         return connection ? readConnectionSetNumber(connection) : undefined;
       },
+      // Post answers and new posts name the account set (per-account calendar).
+      readAccountSetNumbers: createAccountSetNumberReader(socialConnectionStore),
       resolveTikTokCreatorInfo: async ({ userId, target }) => {
         // The TikTok account this post is bound to, in any account set.
         const connection = (await socialConnectionStore.listConnections({ userId, platform: 'TIKTOK' }))

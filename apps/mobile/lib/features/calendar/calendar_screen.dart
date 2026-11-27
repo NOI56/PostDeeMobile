@@ -9,6 +9,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
+import '../platforms/account_set_picker.dart';
 import '../platforms/connections_screen.dart' show connectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
@@ -40,6 +41,13 @@ typedef ScheduledPostCanceller = Future<void> Function(String postId);
 typedef CalendarTimeConverter = DateTime Function(DateTime value);
 typedef CalendarSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
+typedef CalendarConnectionsLoader = Future<List<SocialConnectionResult>>
+    Function();
+
+/// Opens the composer for a day and, while the calendar shows one account
+/// set at a time, the set on screen (null: the composer's default set).
+typedef CalendarAddPostForAccountSet = void Function(
+    DateTime date, int? accountSet);
 
 enum _CalendarPendingAction { checkingPlan, rescheduling, canceling }
 
@@ -58,12 +66,14 @@ class CalendarScreen extends StatefulWidget {
     this.extractLegacyCoverFrame,
     this.onAddPost,
     this.onAddPostForDate,
+    this.onAddPostForDateInAccountSet,
     this.ownerUserId,
     this.onOpenPostDetail,
     this.onOpenCalendarPostDetail,
     this.toLocalTime,
     this.now,
     this.loadSubscription,
+    this.loadSocialConnections,
   });
 
   final int refreshToken;
@@ -83,9 +93,17 @@ class CalendarScreen extends StatefulWidget {
   final DateTime Function()? now;
   final CalendarSubscriptionLoader? loadSubscription;
 
+  /// Reads the member's account sets so the calendar shows one set at a
+  /// time. Without it, the API is read only when the posts come from the API
+  /// too; a failed read keeps the calendar without an account filter.
+  final CalendarConnectionsLoader? loadSocialConnections;
+
   /// Jump to the upload flow to schedule a new post.
   final VoidCallback? onAddPost;
   final ValueChanged<DateTime>? onAddPostForDate;
+
+  /// Preferred over [onAddPostForDate]: also names the account set on screen.
+  final CalendarAddPostForAccountSet? onAddPostForDateInAccountSet;
   final String? ownerUserId;
 
   /// Open a read-only result for a post that has finished publishing.
@@ -124,6 +142,11 @@ class _CalendarScreenState extends State<CalendarScreen>
   late DateTime _historyStart;
   DateTime? _selectedDay;
   String _platformFilter = 'all';
+  // The member's account sets from the last good connections answer; null
+  // while sets are off, before the first answer, or when it never came.
+  SocialConnectionList? _accountSets;
+  // The set the calendar shows; null shows the primary set.
+  int? _chosenAccountSet;
   String? _pendingActionPostId;
   _CalendarPendingAction? _pendingAction;
 
@@ -280,6 +303,8 @@ class _CalendarScreenState extends State<CalendarScreen>
     final now = _now();
     setState(() {
       _posts = const [];
+      _accountSets = null;
+      _chosenAccountSet = null;
       _selectedDay = null;
       _visibleMonth = DateTime(now.year, now.month);
       _historyStart = _initialHistoryStart(now);
@@ -322,7 +347,10 @@ class _CalendarScreenState extends State<CalendarScreen>
     _coverPreviews = _createCoverPreviews();
   }
 
-  Future<void> _loadPosts({bool silent = false}) async {
+  /// [readAccountSets] false skips the connections read for background
+  /// re-reads of the posts (status polling, an older period).
+  Future<void> _loadPosts(
+      {bool silent = false, bool readAccountSets = true}) async {
     if (_loadInProgress) {
       _reloadRequested = true;
       final activeLoad = _activeLoad;
@@ -332,7 +360,8 @@ class _CalendarScreenState extends State<CalendarScreen>
     _loadInProgress = true;
 
     late final Future<void> load;
-    load = _performLoadPosts(silent: silent);
+    load = _performLoadPosts(
+        silent: silent, readAccountSets: readAccountSets);
     _activeLoad = load;
     try {
       await load;
@@ -341,7 +370,8 @@ class _CalendarScreenState extends State<CalendarScreen>
     }
   }
 
-  Future<void> _performLoadPosts({required bool silent}) async {
+  Future<void> _performLoadPosts(
+      {required bool silent, required bool readAccountSets}) async {
     final generation = _ownerGeneration;
     final sessionOwner = PostDeeAuthSessionStore.instance.session.stableUserId;
     final owner = _ownerId;
@@ -352,12 +382,18 @@ class _CalendarScreenState extends State<CalendarScreen>
       _loadError = null;
     });
 
+    // Read in parallel with the posts and applied with them, so the first
+    // calendar never shows several accounts mixed together.
+    final accountSetsLoad = readAccountSets
+        ? _loadAccountSets()
+        : Future<({SocialConnectionList? sets})?>.value();
     try {
       do {
         _reloadRequested = false;
         final mutationGeneration = _postMutationGeneration;
         try {
           final posts = await _loadCalendarPosts();
+          final accountSets = await accountSetsLoad;
 
           if (!_loadStillOwned(generation, sessionOwner)) return;
           if (mutationGeneration != _postMutationGeneration) continue;
@@ -370,6 +406,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                 _calendarTimeFor(left).compareTo(_calendarTimeFor(right)));
 
           setState(() {
+            if (accountSets != null) _accountSets = accountSets.sets;
             _posts = sorted;
             _hasLoaded = true;
             _lastUpdated = _now();
@@ -377,7 +414,8 @@ class _CalendarScreenState extends State<CalendarScreen>
             // Prefer upcoming posts in the visible month. Old scheduled
             // history must never pull the initial calendar into a past month.
             final today = _now();
-            final firstInMonth = sorted.where((post) {
+            // Only the account set on screen counts (all posts without one).
+            final firstInMonth = _accountPosts.where((post) {
               final at = _calendarTimeFor(post);
               return at.year == _visibleMonth.year &&
                   at.month == _visibleMonth.month &&
@@ -389,8 +427,12 @@ class _CalendarScreenState extends State<CalendarScreen>
             }
           });
         } catch (error) {
+          final accountSets = await accountSetsLoad;
           if (!_loadStillOwned(generation, sessionOwner)) return;
-          setState(() => _loadError = error);
+          setState(() {
+            if (accountSets != null) _accountSets = accountSets.sets;
+            _loadError = error;
+          });
         }
       } while (_reloadRequested && _loadStillOwned(generation, sessionOwner));
     } finally {
@@ -419,6 +461,25 @@ class _CalendarScreenState extends State<CalendarScreen>
     return _apiClient.listCalendarPosts(activeSince: _historyStart);
   }
 
+  CalendarConnectionsLoader? get _connectionsLoader =>
+      widget.loadSocialConnections ??
+      (_loadsHistoryWindow && widget.loadCalendarPostsSince == null
+          ? _apiClient.listSocialConnections
+          : null);
+
+  /// The account sets answer, best effort: null when there is no loader or
+  /// the read failed, which keeps the sets already on screen (none at first)
+  /// and shows no error of its own.
+  Future<({SocialConnectionList? sets})?> _loadAccountSets() async {
+    final loader = _connectionsLoader;
+    if (loader == null) return null;
+    try {
+      return (sets: socialAccountSetsOf(await loader()));
+    } catch (_) {
+      return null;
+    }
+  }
+
   bool get _loadsHistoryWindow =>
       widget.loadCalendarPosts == null && widget.loadScheduledPosts == null;
 
@@ -436,7 +497,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     final periodStart = _periodStart;
     if (_loadsHistoryWindow && periodStart.isBefore(_historyStart)) {
       _historyStart = periodStart;
-      unawaited(_loadPosts(silent: true));
+      unawaited(_loadPosts(silent: true, readAccountSets: false));
     }
   }
 
@@ -452,7 +513,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     _queuedRefreshTimer = Timer(_queuedRefreshInterval, () {
       _queuedRefreshTimer = null;
       if (mounted && _appIsResumed && widget.isActive) {
-        unawaited(_loadPosts(silent: true));
+        unawaited(_loadPosts(silent: true, readAccountSets: false));
       }
     });
   }
@@ -481,7 +542,53 @@ class _CalendarScreenState extends State<CalendarScreen>
 
   String _dayKey(DateTime date) => '${date.year}-${date.month}-${date.day}';
 
-  List<CalendarPostResult> get _visiblePosts => _posts
+  /// The set posts without a set number belong to: the primary set.
+  int? get _primaryAccountSetNumber =>
+      _accountSets?.primarySet?.setNumber ??
+      _accountSets?.accountSets.firstOrNull?.setNumber;
+
+  /// One entry per account set: the member's sets plus any set that only
+  /// old posts still name (it was removed after they were made), by number.
+  List<SocialAccountSet> get _calendarAccountSets {
+    final sets = _accountSets;
+    if (sets == null) return const [];
+    final entries = [...sets.accountSets];
+    final numbers = {for (final set in entries) set.setNumber};
+    for (final post in _posts) {
+      final number = post.accountSet;
+      if (number != null && numbers.add(number)) {
+        entries.add(SocialAccountSet(setNumber: number));
+      }
+    }
+    entries.sort((a, b) => a.setNumber.compareTo(b.setNumber));
+    return entries;
+  }
+
+  /// The set the calendar shows, or null while it shows every post (sets
+  /// off, or only one set). A chosen set that is gone falls back to the
+  /// primary set.
+  int? get _shownAccountSet {
+    final entries = _calendarAccountSets;
+    if (entries.length < 2) return null;
+    final chosen = _chosenAccountSet;
+    if (chosen != null && entries.any((set) => set.setNumber == chosen)) {
+      return chosen;
+    }
+    return _primaryAccountSetNumber ?? entries.first.setNumber;
+  }
+
+  /// Posts of the set on screen; a post without a set number belongs to the
+  /// primary set. Every post while no set is shown.
+  List<CalendarPostResult> get _accountPosts {
+    final shown = _shownAccountSet;
+    if (shown == null) return _posts;
+    final primary = _primaryAccountSetNumber;
+    return _posts
+        .where((post) => (post.accountSet ?? primary) == shown)
+        .toList();
+  }
+
+  List<CalendarPostResult> get _visiblePosts => _accountPosts
       .where((p) =>
           _platformFilter == 'all' || p.platforms.contains(_platformFilter))
       .toList();
@@ -536,7 +643,9 @@ class _CalendarScreenState extends State<CalendarScreen>
   }
 
   bool get _hasAddAction =>
-      widget.onAddPostForDate != null || widget.onAddPost != null;
+      widget.onAddPostForDateInAccountSet != null ||
+      widget.onAddPostForDate != null ||
+      widget.onAddPost != null;
   bool get _isPastDay {
     final now = _now().toLocal();
     return _activeDay.isBefore(DateTime(now.year, now.month, now.day));
@@ -549,7 +658,10 @@ class _CalendarScreenState extends State<CalendarScreen>
           'This date has passed. Choose today or a later date.'));
       return;
     }
-    if (widget.onAddPostForDate != null) {
+    final forAccountSet = widget.onAddPostForDateInAccountSet;
+    if (forAccountSet != null) {
+      forAccountSet(_activeDay, _shownAccountSet);
+    } else if (widget.onAddPostForDate != null) {
       widget.onAddPostForDate!(_activeDay);
     } else {
       widget.onAddPost?.call();
@@ -807,6 +919,8 @@ class _CalendarScreenState extends State<CalendarScreen>
         thumbnailUrl: post.thumbnailUrl,
         mediaDeletedAt: post.mediaDeletedAt,
         changeRules: updated.changeRules,
+        // Rescheduling never moves a post to another account set.
+        accountSet: post.accountSet,
       );
       if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
       if (updatedPost.userId != null && updatedPost.userId != _ownerId) return;
@@ -978,6 +1092,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                     thumbnailUrl: latest.thumbnailUrl,
                     mediaDeletedAt: latest.mediaDeletedAt,
                     changeRules: latest.changeRules,
+                    accountSet: latest.accountSet ?? post.accountSet,
                   )
             ];
             _lastUpdated = _now();
@@ -1044,6 +1159,10 @@ class _CalendarScreenState extends State<CalendarScreen>
             children: [
               _buildHeader(),
               const SizedBox(height: 12),
+              if (_shownAccountSet != null) ...[
+                _buildAccountSetSelector(),
+                const SizedBox(height: AppTheme.spaceMd),
+              ],
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
                     child: Wrap(spacing: 5, runSpacing: 6, children: [
@@ -1101,7 +1220,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         // Keep only the current day/owner mounted, including during a fade.
         // Outgoing post controls must never remain actionable or readable.
         key: ValueKey(
-            'calendar-content-$_ownerGeneration-${_dayKey(_activeDay)}-$_platformFilter-$_hasLoaded'),
+            'calendar-content-$_ownerGeneration-${_dayKey(_activeDay)}-$_platformFilter-$_hasLoaded-${_shownAccountSet ?? 'all'}'),
         child: _CalendarDayTransition(
           key: const ValueKey('calendar-day-transition'),
           animate: _motionEnabled,
@@ -1142,6 +1261,51 @@ class _CalendarScreenState extends State<CalendarScreen>
         ),
       ),
     );
+  }
+
+  /// The account set on screen, framed like Connect channels' selector. It
+  /// opens "เลือกบัญชี"; the calendar only switches the view, so the sheet
+  /// has no buying row and there is no rename action here.
+  Widget _buildAccountSetSelector() {
+    final entries = _calendarAccountSets;
+    final shown = _shownAccountSet;
+    final selected = entries.firstWhere((set) => set.setNumber == shown,
+        orElse: () => entries.first);
+    return DecoratedBox(
+      key: const ValueKey('calendar-account-set-card'),
+      decoration: BoxDecoration(
+        color: AppTheme.glass,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: AccountSetSelectorTile(
+        key: ValueKey('calendar-account-set-selector-${selected.setNumber}'),
+        set: selected,
+        lockKey: const ValueKey('calendar-account-set-selected-locked'),
+        showChannelIcons: true,
+        channelKeyPrefix: 'calendar-account-set-selector-channel',
+        onTap: () => _openAccountSetPicker(entries, selected.setNumber),
+      ),
+    );
+  }
+
+  Future<void> _openAccountSetPicker(
+      List<SocialAccountSet> entries, int selected) async {
+    final generation = _ownerGeneration;
+    final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
+    final choice = await showAccountSetPickerSheet(
+      context: context,
+      sets: entries,
+      selectedSetNumber: selected,
+      keyPrefix: 'calendar-account-set',
+    );
+    final setNumber = choice?.setNumber;
+    if (setNumber == null ||
+        setNumber == selected ||
+        !_loadStillOwned(generation, owner)) {
+      return;
+    }
+    setState(() => _chosenAccountSet = setNumber);
   }
 
   Widget _buildHeader() {

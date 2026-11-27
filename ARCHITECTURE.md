@@ -639,7 +639,10 @@ A post goes to one set: `POST /posts` resolves `accountSet` through
 `createSocialAccountTargetResolver` into the existing `platformTargets`
 snapshot, and the publisher finds the bound account again by its provider id
 (`findSocialAccountForTarget`) with the owner's plan re-read through
-`createScheduledPublishPlanReader`. An account in a locked set throws
+`createScheduledPublishPlanReader`. The set number itself is stored beside the
+snapshot in `Post.accountSet` (2026-11-27, for the per-account calendar), and
+post answers name it as `accountSet`; for older rows the routes work it out
+from current connections with one read per request (`createAccountSetNumberReader`). An account in a locked set throws
 `SocialAccountLockedError`, which the worker records as the platform result
 `SOCIAL_ACCOUNT_LOCKED` without contacting the provider. A transfer moves only
 the one account into the caller's attempt set and cancels only posts bound to

@@ -39,6 +39,34 @@ refresh through the authenticated API still decides what was connected.
 - **Not verified:** a real iPhone (sheet, return, cold start), and real-account
   connects through PostProxy or TikTok.
 
+## Post account set for the per-account calendar (2026-11-27, local candidate)
+
+The owner wants the Calendar split per account set ("account 1 / 2 / 3"), so
+posts of different sets are never mixed. The set number was not stored on a
+post, only the account snapshot (`platformTargets`). Now:
+
+- **Storage:** new nullable `Post.accountSet` (1..10). Every post creation path
+  (`POST /posts` in PostPeer and PostProxy mode; both go through
+  `createWithinMonthlyLimit`, and the PostProxy outbox rows are written in the
+  same transaction) stores the requested `accountSet`, else the set of the
+  accounts the targets resolved to (the primary set). Posts without an account
+  snapshot store nothing. Caption edits, new times, publish now, platform
+  removal and cancels never change it. It is not part of the publishing intent:
+  an idempotent replay answers with the accepted post's set.
+- **Answers:** every public post answer adds optional `accountSet`: the stored
+  value, else for a row with an account snapshot the set that holds its bound
+  account now (one connection read per request, only when a post needs it),
+  else the key is left out. A failed connection read leaves it out.
+- **Why not in the snapshot:** `readTarget` refuses unknown keys, so an older
+  API build after a rollback would refuse the targets and fail publishing.
+- **Compatibility:** purely additive; no request shape or error code changes.
+  Rows written by an older build after a rollback (column null) are covered by
+  the derived value.
+- **Migration:** `20261127180000_post_account_set`:
+  `ALTER TABLE "Post" ADD COLUMN "accountSet" INTEGER;` (no backfill, no index).
+- **Deploy order:** API (with its migration) first, then the Mobile build that
+  filters the Calendar by set.
+
 ## AI YouTube title (2026-11-27, local candidate)
 
 When the seller leaves the YouTube title empty, the app made one from the

@@ -2529,7 +2529,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           frameSource: widget.trimFrameSource,
         ),
       ));
-      if (plan == null || isCancelled()) return;
+      if (plan == null || isCancelled() || !mounted) return;
       if (owner == null ||
           !PostDeeAuthSessionStore.instance.session.isSignedIn) {
         setState(() =>
@@ -2537,30 +2537,15 @@ class _UploaderScreenState extends State<UploaderScreen>
         return;
       }
 
-      // Keep the entire current form, cover and original media in its existing
-      // draft before opening any newly generated part. This never submits it.
-      final original = await _persistCurrentDraft(showSavedMessage: false);
-      if (original == null ||
-          !mounted ||
-          !session.isCurrent ||
-          generation != _clipSplitGeneration) {
-        return;
-      }
-      sourcePath = original.videoPath;
-      if (isCancelled()) return;
-      final store = await _resolveDraftStore();
-      if (isCancelled() || !mounted) return;
-      if (store == null) {
-        setState(() =>
-            _errorMessage = 'เปิดพื้นที่เก็บร่างไม่ได้ กรุณาลองอีกครั้ง');
-        return;
-      }
-
+      // Open the preparation picture the moment the seller confirms. Keeping
+      // the original below copies the whole clip, which takes seconds on a
+      // phone; a grey "please wait" bar alone looked frozen.
       // Count only the parts that are cut; full-length drafts are copies.
       final notifier = ValueNotifier(ClipSplitProgressState(
         encodedParts:
             plan.groupedParts.where((part) => !part.isOriginal).length,
         draftCount: plan.groupedParts.length,
+        savingSource: true,
       ));
       progress = notifier;
       progressRoute = DialogRoute<void>(
@@ -2581,10 +2566,15 @@ class _UploaderScreenState extends State<UploaderScreen>
                 children: [
                   ClipSplitProgressStatus(state: value),
                   const SizedBox(height: AppTheme.spaceSm),
-                  Text(uploaderText(
-                      dialogContext,
-                      'ต้นฉบับเก็บเป็นร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา',
-                      'Original saved as a draft · No upload, posts or post units used')),
+                  Text(value.savingSource
+                      ? uploaderText(
+                          dialogContext,
+                          'กำลังเก็บต้นฉบับเป็นร่าง · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา',
+                          'Saving the original as a draft · No upload, posts or post units used')
+                      : uploaderText(
+                          dialogContext,
+                          'ต้นฉบับเก็บเป็นร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา',
+                          'Original saved as a draft · No upload, posts or post units used')),
                   const SizedBox(height: AppTheme.spaceMd),
                   PostDeePressFeedback(child: OutlinedButton(
                     key: const ValueKey('uploader-clip-split-cancel'),
@@ -2608,6 +2598,36 @@ class _UploaderScreenState extends State<UploaderScreen>
       unawaited(navigator.push(progressRoute));
       keptScreenOn = true;
       unawaited(PostDeeScreenAwake.set(true));
+
+      // Keep the entire current form, cover and original media in its existing
+      // draft before opening any newly generated part. This never submits it.
+      final original = await _persistCurrentDraft(showSavedMessage: false);
+      if (original == null ||
+          !mounted ||
+          !session.isCurrent ||
+          generation != _clipSplitGeneration) {
+        return;
+      }
+      sourcePath = original.videoPath;
+      if (isCancelled()) {
+        // Stopped while the original was kept: nothing was cut.
+        if (cancelled) {
+          setState(() {
+            _errorMessage = 'หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง';
+            _successMessage = null;
+          });
+          _revealFormError();
+        }
+        return;
+      }
+      final store = await _resolveDraftStore();
+      if (isCancelled() || !mounted) return;
+      if (store == null) {
+        setState(() =>
+            _errorMessage = 'เปิดพื้นที่เก็บร่างไม่ได้ กรุณาลองอีกครั้ง');
+        return;
+      }
+      notifier.value = notifier.value.withSourceSaved();
       final sourceFile = File(sourcePath);
       // The screen's clock stamps the new group, as it does every later
       // edit; a real-clock createdAt could land after updatedAt.

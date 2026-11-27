@@ -3588,6 +3588,18 @@ Social connection trace {"action":"connect","platform":"TIKTOK","returnTarget":"
   platform outside its baseline). A completed transfer adds `holderCleanup`
   and `postCancel` (`ok`, `failed` or `skipped`) and the `removedPosts` and
   `trimmedPosts` counts.
+- **PostProxy step (2026-11-28):** when PostProxy refuses or does not answer,
+  the line adds `providerOperation`, the client method that failed
+  (`createProfileGroup`, `listProfiles`, `deleteProfile`,
+  `initializeConnection`, ...), and `providerReason` when it is known:
+  `limit_reached` (PostProxy's refusal named the account's plan or a limit,
+  such as the Free plan's two profile groups being used up), `timeout` or
+  `network`. PostProxy's own text is never logged. Example:
+  `{"action":"connect","platform":"TIKTOK","providerStatus":403,"providerOperation":"createProfileGroup","providerReason":"limit_reached","status":503,"outcome":"provider_unavailable"}`.
+  The app shows `SOCIAL_CONNECTION_UNAVAILABLE` as "account linking is
+  temporarily unavailable" and `SOCIAL_CONNECTION_FAILED` as the failed
+  action (for example "Could not connect your account"), not as PostDee
+  being down.
 - **`platform`** is logged only after it is validated, or from the stored
   attempt; `returnTarget` only when it is `android`, `android-staging`, `ios`
   or `ios-staging`.

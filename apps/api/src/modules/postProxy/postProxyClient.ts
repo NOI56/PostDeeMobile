@@ -146,38 +146,48 @@ const retryableApiErrorKinds = new Set<PostProxyApiErrorKind>(['conflict', 'rate
 
 /** PostProxy answered, but not with a usable success response. */
 export class PostProxyApiError extends Error {
+  // The client method that failed, such as `createProfileGroup`. Never a value.
+  readonly operation: string;
   readonly status: number | undefined;
   readonly kind: PostProxyApiErrorKind;
   readonly retryable: boolean;
   readonly retryAfterMs: number | undefined;
   // Sanitized validation messages from PostProxy (each at most 300 characters).
   readonly messages: readonly string[];
+  // PostProxy refused because of the account's plan (for example the Free
+  // plan's profile groups are used up). Only the flag is kept, not its text.
+  readonly limitReached: boolean;
 
-  constructor({ operation, status, kind, retryAfterMs, messages = [] }: {
+  constructor({ operation, status, kind, retryAfterMs, messages = [], limitReached = false }: {
     operation: string;
     status?: number;
     kind: PostProxyApiErrorKind;
     retryAfterMs?: number;
     messages?: string[];
+    limitReached?: boolean;
   }) {
     super(`PostProxy ${operation} failed (${kind}${status === undefined ? '' : `, status ${status}`})`);
     this.name = 'PostProxyApiError';
+    this.operation = operation;
     this.status = status;
     this.kind = kind;
     this.retryable = retryableApiErrorKinds.has(kind);
     this.retryAfterMs = retryAfterMs;
     this.messages = messages;
+    this.limitReached = limitReached;
   }
 }
 
 /** No answer arrived; the outcome of a write is unknown. */
 export class PostProxyRequestError extends Error {
+  readonly operation: string;
   readonly kind: 'timeout' | 'network';
   readonly retryable = true;
 
   constructor({ operation, kind }: { operation: string; kind: 'timeout' | 'network' }) {
     super(`PostProxy ${operation} did not complete (${kind}); the outcome is unknown`);
     this.name = 'PostProxyRequestError';
+    this.operation = operation;
     this.kind = kind;
   }
 }
@@ -194,6 +204,8 @@ export type PostProxyFetch = (url: string, init: RequestInit) => Promise<FetchRe
 const maxResponseCharacters = 2 * 1024 * 1024;
 const maxValidationMessages = 10;
 const maxValidationMessageLength = 300;
+// "Profile group limit reached", "Upgrade your plan", "quota exceeded".
+const planLimitPattern = /\b(?:limits?|upgrade|quota|plan)\b/i;
 const maxListPages = 10;
 const minRetryAfterMs = 1_000;
 const maxRetryAfterMs = 10 * 60 * 1_000;
@@ -295,6 +307,11 @@ export const createPostProxyClient = ({
       .slice(0, maxValidationMessages);
   };
 
+  // Whether a refusal names the account's plan or one of its limits. A 429
+  // rate limit has its own kind and is never counted here.
+  const namesPlanLimit = (status: number, payload: unknown): boolean =>
+    status !== 429 && readValidationMessages(payload).some((message) => planLimitPattern.test(message));
+
   const request = async (operation: string, {
     method,
     path,
@@ -378,7 +395,8 @@ export const createPostProxyClient = ({
         ...(kind === 'rate_limited'
           ? { retryAfterMs: parseRetryAfterMs(response.headers.get('retry-after'), now()) }
           : {}),
-        ...(kind === 'validation' && parsed ? { messages: readValidationMessages(payload) } : {})
+        ...(kind === 'validation' && parsed ? { messages: readValidationMessages(payload) } : {}),
+        ...(parsed && namesPlanLimit(response.status, payload) ? { limitReached: true } : {})
       });
     }
 

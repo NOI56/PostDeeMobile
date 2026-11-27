@@ -394,6 +394,56 @@ describe('createPostProxyClient', () => {
       expect(third.messages).toEqual([]);
     });
 
+    // Staging 2026-11-28: every connect got a 403 because the Free plan's two
+    // profile groups were used up, and the logs could not say so.
+    it('names the operation and flags a plan limit without keeping the refusal text', async () => {
+      const { client } = setup(
+        { status: 403, body: { error: 'Profile group limit reached. Upgrade your plan.' } },
+        { status: 403, body: { error: 'Invalid API key' } },
+        { status: 422, body: { errors: ['Plan limit reached'] } },
+        { status: 402, body: { message: 'Upgrade required' } },
+        { status: 429, body: { error: 'Rate limit exceeded' } },
+        { status: 403, body: 'not json' }
+      );
+      const limit = await expectApiError(
+        client.createProfileGroup({ name: 'g', idempotencyKey: 'k' }), { status: 403, kind: 'unauthorized' });
+      expect(limit.operation).toBe('createProfileGroup');
+      expect(limit.limitReached).toBe(true);
+      // A refusal's text is never kept, only that it named a limit.
+      expect(limit.messages).toEqual([]);
+
+      const key = await expectApiError(
+        client.initializeConnection({ groupId: 'grp_1', platform: 'tiktok', redirectUrl: 'https://postdee.test/r' }),
+        { status: 403, kind: 'unauthorized' });
+      expect(key.operation).toBe('initializeConnection');
+      expect(key.limitReached).toBe(false);
+
+      const validation = await expectApiError(
+        client.createProfileGroup({ name: 'g', idempotencyKey: 'k' }), { status: 422, kind: 'validation' });
+      expect(validation.limitReached).toBe(true);
+      expect(validation.messages).toEqual(['Plan limit reached']);
+
+      const payment = await expectApiError(client.listProfiles({ groupId: 'grp_1' }), { status: 402 });
+      expect(payment.operation).toBe('listProfiles');
+      expect(payment.limitReached).toBe(true);
+
+      const rate = await expectApiError(client.listProfiles({ groupId: 'grp_1' }), { kind: 'rate_limited' });
+      expect(rate.limitReached).toBe(false);
+
+      const unparsed = await expectApiError(
+        client.createProfileGroup({ name: 'g', idempotencyKey: 'k' }), { status: 403, kind: 'unauthorized' });
+      expect(unparsed.limitReached).toBe(false);
+    });
+
+    it('keeps the operation on a request that never got an answer', async () => {
+      const fetchImpl = vi.fn<PostProxyFetch>().mockRejectedValueOnce(new Error('socket hang up'));
+      const client = createPostProxyClient({ apiKey, baseUrl, fetchImpl });
+      const error = await client.createProfileGroup({ name: 'g', idempotencyKey: 'k' }).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(PostProxyRequestError);
+      expect((error as PostProxyRequestError).operation).toBe('createProfileGroup');
+      expect((error as PostProxyRequestError).kind).toBe('network');
+    });
+
     it('parses Retry-After seconds and dates and clamps them', async () => {
       const { client } = setup(
         { status: 429, body: { error: 'Slow down' }, headers: { 'retry-after': '30' } },

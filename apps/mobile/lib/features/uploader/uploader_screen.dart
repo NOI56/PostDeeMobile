@@ -22,7 +22,6 @@ import '../../core/monitoring/postdee_analytics.dart';
 import '../../core/theme/app_theme.dart';
 import '../ai_editing/ai_edit_audio_extractor.dart';
 import '../ai_editing/ai_edit_visual_proxy_extractor.dart';
-import '../ai_editing/review_video_timeline.dart';
 import '../billing/paywall_screen.dart';
 import '../captions/ai_caption_consent.dart';
 import '../captions/caption_settings_guide_store.dart';
@@ -4190,7 +4189,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       _clearTikTokFreshness();
       _coverResult = result;
       _errorMessage = null;
-      _successMessage = 'บันทึกหน้าปกแล้ว';
+      // The new cover image is the confirmation; no extra notice.
+      _successMessage = null;
     });
     if (previousCover != null && !identical(previousCover, result)) {
       unawaited(previousCover.cleanupTemporaryFiles());
@@ -8663,16 +8663,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                                               ? 'เลือกหน้าปก'
                                               : 'เปลี่ยนหน้าปก'))),
                                     ]),
-                                if (_coverResult != null)
-                                  Text(uploaderText(context,
-                                      'เลือกเฟรมที่ ${formatReviewVideoClock(Duration(milliseconds: _coverResult!.coverFrameTimeMs))}',
-                                      'Selected frame at ${formatReviewVideoClock(Duration(milliseconds: _coverResult!.coverFrameTimeMs))}'),
-                                      key:
-                                          const ValueKey('uploader-cover-time'),
-                                      textAlign: TextAlign.center,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall),
                               ],
                               const SizedBox(height: 12),
                               _buildPostQuota(),

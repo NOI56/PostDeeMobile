@@ -1248,8 +1248,16 @@ class FastClipSegmenter {
   }
 
   /// The keyframe a part starting at [startSeconds] can be copied from: one
-  /// within a millisecond at or before the start.
+  /// within a millisecond at or before the start. A part from the very
+  /// start uses the first keyframe when it is within a tenth of a second:
+  /// audio that starts a little before the picture (AAC priming) moves the
+  /// file's start time, so the first picture can sit at about 0.02 s.
   double? _keyframeAt(double startSeconds, List<double> keyframes) {
+    if (startSeconds <= .0005 &&
+        keyframes.isNotEmpty &&
+        keyframes.first <= .1) {
+      return keyframes.first;
+    }
     for (final keyframe in keyframes) {
       final gap = startSeconds - keyframe;
       if (gap >= -.0005 && gap <= .001) return keyframe;

@@ -423,6 +423,18 @@ void main() {
       expect(batch.parts.first.endSeconds, 73.5);
     });
 
+    test('a part from the start is copied when audio starts a little earlier',
+        () async {
+      // AAC priming moves the file start, so the first picture is at 0.0213.
+      final batch = await segmenter(nativeCut: nativeCutter(), keyframes: [
+        for (final k in _everySecond) k + .0213
+      ])(request([_range(0, 0, 73.5), _range(1, 0, 110.25)]));
+      expect(cuts, isEmpty);
+      expect(joins.map((command) => command[command.indexOf('-ss') + 1]),
+          ['0.021800', '0.021800']);
+      expect(batch.parts.map((part) => part.startSeconds), [0, 0]);
+    });
+
     test('keyframe times are read relative to the file start', () {
       expect(
           parseClipKeyframes('0.033000,K__\n0.066000,___\n'

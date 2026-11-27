@@ -2576,6 +2576,14 @@ const _clipCopy = <String, (String, String)>{
     'Đã lưu bản gốc vào nháp · Chưa tải lên, đăng hay dùng tín dụng',
     'Na-save bilang draft ang orihinal · Walang na-upload o na-post, at walang nagamit na post credit'
   ),
+  'Saving the original as a draft · No upload, posts or post units used': (
+    'Đang lưu bản gốc vào nháp · Chưa tải lên, đăng hay dùng tín dụng',
+    'Sine-save bilang draft ang orihinal · Walang na-upload o na-post, at walang nagamit na post credit'
+  ),
+  'Getting ready to cut...': (
+    'Đang chuẩn bị cắt video...',
+    'Inihahanda ang paghati ng clip...'
+  ),
   'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.':
       (
     'Có thể đăng video ngang. Facebook và YouTube sẽ tự thêm viền đen phía trên và dưới.',

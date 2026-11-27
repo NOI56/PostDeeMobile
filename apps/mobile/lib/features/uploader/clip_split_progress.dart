@@ -9,8 +9,10 @@ import 'clip_split_progress_art.dart';
 
 /// What the clip-set preparation dialog shows.
 ///
-/// Counts only the parts that are cut. Full-length drafts are copies of the
-/// source, saved together with the cut parts once cutting ends.
+/// Opens while the original is still being kept as a draft ([savingSource]),
+/// so the seller sees the split start the moment they confirm it. Counts only
+/// the parts that are cut. Full-length drafts are copies of the source, saved
+/// together with the cut parts once cutting ends.
 @immutable
 class ClipSplitProgressState {
   const ClipSplitProgressState({
@@ -20,6 +22,7 @@ class ClipSplitProgressState {
     this.partFraction = 0,
     this.overallFraction = 0,
     this.cancelled = false,
+    this.savingSource = false,
   });
 
   final int encodedParts;
@@ -29,8 +32,11 @@ class ClipSplitProgressState {
   final double overallFraction;
   final bool cancelled;
 
+  /// The original is still being kept as a draft; cutting has not started.
+  final bool savingSource;
+
   /// Every part is cut, or there was none to cut; drafts are being saved.
-  bool get isSaving => completedParts >= encodedParts;
+  bool get isSaving => !savingSource && completedParts >= encodedParts;
 
   /// One-based number of the part being cut.
   int get currentPart =>
@@ -49,6 +55,7 @@ class ClipSplitProgressState {
         partFraction: progress.partFraction,
         overallFraction: progress.overallFraction,
         cancelled: cancelled,
+        savingSource: savingSource,
       );
 
   ClipSplitProgressState withCancelled() => ClipSplitProgressState(
@@ -58,6 +65,17 @@ class ClipSplitProgressState {
         partFraction: partFraction,
         overallFraction: overallFraction,
         cancelled: true,
+        savingSource: savingSource,
+      );
+
+  /// The original is kept; cutting starts next.
+  ClipSplitProgressState withSourceSaved() => ClipSplitProgressState(
+        encodedParts: encodedParts,
+        draftCount: draftCount,
+        completedParts: completedParts,
+        partFraction: partFraction,
+        overallFraction: overallFraction,
+        cancelled: cancelled,
       );
 }
 
@@ -74,23 +92,27 @@ class ClipSplitProgressStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final saving = state.isSaving;
+    // Keeping the original and saving the drafts have no measurable steps.
+    final unmeasured = saving || state.savingSource;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ClipSplitProgressArt(state: state),
         const SizedBox(height: AppTheme.spaceMd),
-        // Saving has no measurable steps, so its bar animates instead.
+        // An unmeasured step animates the bar instead.
         LinearProgressIndicator(
-            value: saving
+            value: unmeasured
                 ? null
                 : state.overallFraction.clamp(0.0, 1.0).toDouble()),
         const SizedBox(height: AppTheme.spaceMd),
         Text(
-          saving
-              ? clipSplitSavingText(context, state.draftCount)
-              : clipSplitCuttingText(context, state.currentPart,
-                  state.encodedParts, state.partPercent),
+          state.savingSource
+              ? clipSplitPreparingText(context)
+              : saving
+                  ? clipSplitSavingText(context, state.draftCount)
+                  : clipSplitCuttingText(context, state.currentPart,
+                      state.encodedParts, state.partPercent),
           key: const ValueKey('uploader-clip-split-progress-status'),
         ),
       ],

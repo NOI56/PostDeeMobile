@@ -1805,8 +1805,8 @@ Smart media), keeps all inline media under 15,000,000 bytes (frames dropped
 from the end), and uses separate Standard/Smart deadlines. Every paid plan
 sends up to 10 frames; Smart large clips send a 480p 1-fps preview video.
 Mobile prepares this media on the device when the AI section opens, uploads
-only after the tap, and stops at 30 s (Standard) or 60 s (Smart) from the tap
-with an uncharged "try again". Older notes below about a single model without
+only after the tap, and stops at 60 s (Standard) or 90 s (Smart) from the tap
+with an uncharged "try again" (30 s / 60 s before 2026-11-28). Older notes below about a single model without
 a secondary are superseded.
 
 The configured primary caption model retries transient failures, then falls

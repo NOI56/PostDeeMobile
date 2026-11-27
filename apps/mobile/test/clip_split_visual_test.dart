@@ -193,6 +193,14 @@ void main() {
       await _capture(tester, 'clip-split-${mode.name}-part-editor');
       await tester.tap(find.byKey(const ValueKey('clip-split-range-save')));
       await tester.pumpAndSettle();
+      final remove = find.byKey(const ValueKey('clip-split-remove-1'));
+      await tester.ensureVisible(remove);
+      await tester.pumpAndSettle();
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('clip-split-undo-remove')),
+          findsOneWidget);
+      await _capture(tester, 'clip-split-${mode.name}-part-removed');
       await tester.tap(find.byKey(const ValueKey('clip-split-parts-close')));
       await tester.pumpAndSettle();
 

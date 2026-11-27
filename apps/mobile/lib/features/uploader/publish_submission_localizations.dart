@@ -164,6 +164,8 @@ const _messages = <String, String>{
   'กำลังใส่ลายน้ำวิดีโอ...': 'Applying watermark...',
   'กำลังตัดคลิป...': 'Trimming the video...',
   'กำลังเตรียมวิดีโอ...': 'Preparing the video...',
+  // An HDR clip's main file, converted to SDR colours while it is prepared.
+  'กำลังเตรียมวิดีโอและปรับสี...': 'Preparing the video and adjusting colors...',
   'ไฟล์วิดีโอนี้เป็นรูปแบบที่ยังโพสต์ไม่ได้ ยังไม่ได้อัปโหลด กรุณาเลือกวิดีโอ MP4 หรือ MOV':
       'This video file type cannot be posted. Nothing was uploaded. Choose an MP4 or MOV video.',
   'วิดีโอนี้มีขนาดหรือคุณภาพสูงกว่าที่ Instagram รับได้ และเครื่องนี้ลดลงไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่ หรือเลือกวิดีโออื่นสำหรับ Instagram':

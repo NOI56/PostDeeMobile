@@ -61,6 +61,11 @@ typedef _PublishProgressReport = void
 /// Clips longer than this may take minutes to prepare on a phone.
 const _longPreparationClipSeconds = 120;
 
+/// The main file's line: an HDR clip's colours are converted to SDR while it
+/// is prepared, so its line says so (owner decision 2026-11-27).
+const _mainPreparationProgress = 'กำลังเตรียมวิดีโอ...';
+const _hdrMainPreparationProgress = 'กำลังเตรียมวิดีโอและปรับสี...';
+
 const _publishMediaUnverifiedMessage =
     'อ่านรายละเอียดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่หรือเลือกคลิปอีกครั้ง';
 
@@ -156,7 +161,8 @@ extension _UploaderPublishFiles on _UploaderScreenState {
   /// a message to choose an MP4 or MOV. [check] sees each destination of
   /// [sent] with the metadata of the file it will receive. Every prepared
   /// result is added to [temporaries] as soon as it exists, so the caller's
-  /// cleanup removes it. Nothing is uploaded.
+  /// cleanup removes it, and one made without the HDR-to-SDR colour
+  /// conversion is noted for the done view. Nothing is uploaded.
   Future<_PublishFiles> _preparePublishFiles({
     required File source,
     required String sourceName,
@@ -273,6 +279,9 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         widget.prepareTikTokVideo ?? FfmpegTikTokVideoPreparer().call;
     final longClip =
         (sourceMedia?.durationSeconds ?? 0) > _longPreparationClipSeconds;
+    final mainProgress = videoSource?.isHdr == true
+        ? _hdrMainPreparationProgress
+        : _mainPreparationProgress;
     final rewritesOriginal = !prepareTikTok &&
         sourceIsOriginal &&
         (widget.prepareTikTokVideo != null ||
@@ -289,7 +298,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
 
     if (prepareTikTok) {
       ensureOwned();
-      final progress = _renderProgress('กำลังเตรียมวิดีโอ...',
+      final progress = _renderProgress(mainProgress,
           stage: PublishFlowStage.preparing,
           start: 0.42,
           span: 0.02,
@@ -311,6 +320,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         progress.close();
       }
       temporaries.add(prepared);
+      _noteHdrToneMapSkipped(prepared.hdrToneMapSkipped);
       files.tikTok = prepared;
       ensureOwned();
       if (prepared.videoPreparationPolicy != tikTokVideoPreparationPolicy) {
@@ -330,7 +340,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       // The original may be a MOV or keep its index at the end. Only the
       // phone engine can copy it; elsewhere it would return the original.
       ensureOwned();
-      final progress = _renderProgress('กำลังเตรียมวิดีโอ...',
+      final progress = _renderProgress(mainProgress,
           stage: PublishFlowStage.preparing,
           start: 0.42,
           span: 0.02,
@@ -356,6 +366,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         progress.close();
       }
       temporaries.add(remuxed);
+      _noteHdrToneMapSkipped(remuxed.hdrToneMapSkipped);
       ensureOwned();
       files
         ..mainFile = remuxed.file
@@ -452,6 +463,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         progress.close();
       }
       temporaries.add(prepared);
+      _noteHdrToneMapSkipped(prepared.hdrToneMapSkipped);
       ensureOwned();
       final media = prepared.measuredMedia ?? await measure(prepared.file);
       ensureOwned();

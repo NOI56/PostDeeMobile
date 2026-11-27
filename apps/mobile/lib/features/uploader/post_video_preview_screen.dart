@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -8,6 +9,7 @@ import '../../core/auth/auth_session.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'post_video_immersive_frame.dart';
 import 'publish_post_preview.dart';
+import 'video_hdr_probe.dart';
 import 'video_preview_localizations.dart';
 
 /// Plays a local clip or a temporary owned-post URL without uploading media.
@@ -22,6 +24,7 @@ class PostVideoPreviewScreen extends StatefulWidget {
     this.controllerFactory,
     this.postPreview,
     this.ownerSession,
+    this.probeHdr,
   })  : assert(videoFile != null),
         videoUrl = null,
         networkControllerFactory = null;
@@ -37,7 +40,8 @@ class PostVideoPreviewScreen extends StatefulWidget {
   })  : assert(videoUrl != null),
         videoFile = null,
         controllerFactory = null,
-        ownerSession = null;
+        ownerSession = null,
+        probeHdr = null;
 
   final File? videoFile;
   final Uri? videoUrl;
@@ -49,6 +53,10 @@ class PostVideoPreviewScreen extends StatefulWidget {
   final VideoPlayerController Function(File)? controllerFactory;
   final VideoPlayerController Function(Uri)? networkControllerFactory;
 
+  /// Decides whether a local clip is HDR (defaults to [probeVideoIsHdr]).
+  /// Not used when [controllerFactory] supplies the player.
+  final VideoHdrProbe? probeHdr;
+
   @override
   State<PostVideoPreviewScreen> createState() => _PostVideoPreviewScreenState();
 }
@@ -57,6 +65,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     with WidgetsBindingObserver {
   static const _initializationTimeout = Duration(seconds: 15);
   static const _commandTimeout = Duration(seconds: 5);
+  static const _hdrProbeTimeout = Duration(seconds: 3);
   final _releasedControllers = Set<VideoPlayerController>.identity();
   VideoPlayerController? _controller;
   Completer<void>? _initializationGate;
@@ -178,15 +187,27 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
         if (videoFile == null) {
           throw StateError('Preview source is unavailable');
         }
-        controller = widget.controllerFactory?.call(videoFile) ??
-            VideoPlayerController.file(
-              videoFile,
-              // This screen owns lifecycle pausing, so returning to the app
-              // cannot trigger the plugin's automatic playback resume.
-              videoPlayerOptions: VideoPlayerOptions(
-                allowBackgroundPlayback: true,
-              ),
-            );
+        final controllerFactory = widget.controllerFactory;
+        if (controllerFactory != null) {
+          controller = controllerFactory(videoFile);
+        } else {
+          final viewType = await _localViewType(videoFile);
+          // The screen may have closed, restarted or lost its owner while
+          // the clip was being checked: never create a player for it then.
+          if (!mounted || version != _initializationVersion) return;
+          if (_accessRevoked || _ownerBinding?.isCurrent == false) {
+            throw StateError('Preview access ended');
+          }
+          controller = VideoPlayerController.file(
+            videoFile,
+            viewType: viewType,
+            // This screen owns lifecycle pausing, so returning to the app
+            // cannot trigger the plugin's automatic playback resume.
+            videoPlayerOptions: VideoPlayerOptions(
+              allowBackgroundPlayback: true,
+            ),
+          );
+        }
       }
       _controller = controller;
       final initializationGate = Completer<void>();
@@ -237,6 +258,29 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
         });
       }
       if (controller != null) _releaseController(controller);
+    }
+  }
+
+  /// The view a local clip plays in.
+  ///
+  /// A Flutter texture has no HDR-to-SDR conversion, so an HDR (PQ or HLG)
+  /// clip drawn through one looks pale and washed out. A platform view is
+  /// an Android SurfaceView, where Android shows HDR itself. video_player
+  /// does not recommend platform views for general use on Android
+  /// (flutter/flutter#164899), so only HDR clips use one, and only here: a
+  /// full-screen preview that never scrolls. Everything else, iOS and
+  /// network playback keep the texture view; a failed or slow check counts
+  /// as SDR.
+  Future<VideoViewType> _localViewType(File videoFile) async {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      return VideoViewType.textureView;
+    }
+    try {
+      final isHdr = await (widget.probeHdr ?? probeVideoIsHdr)(videoFile)
+          .timeout(_hdrProbeTimeout);
+      return isHdr ? VideoViewType.platformView : VideoViewType.textureView;
+    } catch (_) {
+      return VideoViewType.textureView;
     }
   }
 

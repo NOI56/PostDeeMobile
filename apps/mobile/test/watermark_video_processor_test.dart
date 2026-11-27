@@ -335,6 +335,7 @@ void main() {
           ]));
       expect(command, isNot(contains('mpeg4')));
       expect(probes, [input.path, isNot(input.path)]);
+      expect(result.hdrToneMapSkipped, isFalse);
       expect(result.fileName, 'input_watermarked.mp4');
       expect(result.file.existsSync(), isTrue);
       expect(result.sizeBytes, 4);
@@ -368,6 +369,27 @@ void main() {
       expect(command, containsAllInOrder(publishSdrColorArguments));
       expect(command, containsAllInOrder(['-c:a', 'aac', '-b:a', '192k']));
       expect(command, isNot(contains('copy')));
+      expect(result.hdrToneMapSkipped, isFalse);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('an HDR copy that only renders without tone-mapping is flagged',
+        () async {
+      final result = await processor(
+        source: video(fps: 30, codec: 'hevc', colorTransfer: 'arib-std-b67'),
+        rendered: video(fps: 30, frames: 30),
+        succeeds: (arguments) =>
+            !arguments.contains('mpeg4') &&
+            !filterGraph(arguments).contains(publishHdrToneMapFilter),
+      ).call(WatermarkVideoRequest(inputFile: input, fileName: 'input.mp4'));
+      expect(
+          commands.map(filterGraph).map((graph) => graph.split('[base]').first),
+          [
+            '[0:v]fps=30,$publishHdrToneMapFilter',
+            '[0:v]fps=30',
+          ]);
+      expect(commands.any((command) => command.contains('mpeg4')), isFalse);
+      expect(result.hdrToneMapSkipped, isTrue);
       await result.cleanupTemporaryFiles();
     });
 
@@ -461,6 +483,8 @@ void main() {
       for (final command in commands) {
         expect(command, containsAllInOrder(publishSdrColorArguments));
       }
+      expect(result.hdrToneMapSkipped, isTrue,
+          reason: 'the MPEG-4 last resort is never tone-mapped');
       await result.cleanupTemporaryFiles();
     });
 
@@ -640,6 +664,7 @@ void main() {
         expect(command, isNot(contains('-color_trc')));
         expect(filterGraph(command), isNot(contains('setparams')));
       }
+      expect(result.hdrToneMapSkipped, isFalse);
       await result.cleanupTemporaryFiles();
     });
 

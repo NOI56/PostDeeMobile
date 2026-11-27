@@ -177,6 +177,10 @@ class ClipSplitPlan {
       overrides[entry.key] = normalized;
       if (mode == ClipSplitMode.sameParts) {
         if (sharedSegments != null) {
+          if (sharedSegments.length != normalized.length) {
+            throw const ClipSplitPlanException(
+                ClipSplitPlanProblem.invalidSegmentRange);
+          }
           for (var index = 0; index < normalized.length; index++) {
             if (sharedSegments[index] != normalized[index]) {
               throw const ClipSplitPlanException(
@@ -338,6 +342,8 @@ class ClipSplitPlan {
       channelPlans.firstWhere((channel) => channel.platform == platform);
 }
 
+/// Explicit ranges keep at least one part and at most the automatic [count];
+/// fewer parts means the seller removed some, so their ranges are left out.
 List<(int, int)> _validatedSegmentTicks(List<ClipSplitSegment> segments,
     {required int sourceTicks,
     required int count,
@@ -345,7 +351,7 @@ List<(int, int)> _validatedSegmentTicks(List<ClipSplitSegment> segments,
     required int maximumTicks}) {
   const invalid =
       ClipSplitPlanException(ClipSplitPlanProblem.invalidSegmentRange);
-  if (segments.length != count) throw invalid;
+  if (segments.isEmpty || segments.length > count) throw invalid;
   final result = <(int, int)>[];
   var previousEnd = 0;
   for (final segment in segments) {

@@ -1086,7 +1086,10 @@ const _channelPresetCopy = <String, (String, String)>{
     'Thay bằng các kênh hiện tại',
     'Palitan ng kasalukuyang mga channel'
   ),
-  'Options for “{name}”': ('Tùy chọn cho “{name}”', 'Mga opsyon para sa “{name}”'),
+  'Options for “{name}”': (
+    'Tùy chọn cho “{name}”',
+    'Mga opsyon para sa “{name}”'
+  ),
   'Delete “{name}”?': ('Xóa “{name}”?', 'Burahin ang “{name}”?'),
   'Your connected channels and posts stay as they are.': (
     'Các kênh đã kết nối và bài đăng của bạn vẫn giữ nguyên.',
@@ -1983,6 +1986,20 @@ const _publishingCopy = <String, (String, String)>{
     'Đang chuẩn bị video...',
     'Inihahanda ang video...'
   ),
+  'Preparing the video and adjusting colors...': (
+    'Đang chuẩn bị video và điều chỉnh màu...',
+    'Inihahanda ang video at inaayos ang kulay...'
+  ),
+  'The colors of this HDR video could not be adjusted, so the post may look paler than the original clip.':
+      (
+    'Không điều chỉnh được màu của video HDR này, nên bài đăng có thể trông nhạt hơn clip gốc.',
+    'Hindi naayos ang kulay ng HDR video na ito, kaya maaaring mas maputla ang post kaysa sa orihinal na clip.'
+  ),
+  'Colors could not be adjusted in some parts of this HDR clip, so they may look paler than the original.':
+      (
+    'Không điều chỉnh được màu ở một số phần của clip HDR này, nên chúng có thể trông nhạt hơn bản gốc.',
+    'Hindi naayos ang kulay ng ilang bahagi ng HDR clip na ito, kaya maaaring mas maputla ang mga ito kaysa sa orihinal.'
+  ),
   'Trimming the video...': ('Đang cắt video...', 'Tina-trim ang video...'),
   'This video file type cannot be posted. Nothing was uploaded. Choose an MP4 or MOV video.':
       (
@@ -2580,6 +2597,14 @@ const _clipCopy = <String, (String, String)>{
     'Đã lưu bản gốc vào nháp · Chưa tải lên, đăng hay dùng tín dụng',
     'Na-save bilang draft ang orihinal · Walang na-upload o na-post, at walang nagamit na post credit'
   ),
+  'Saving the original as a draft · No upload, posts or post units used': (
+    'Đang lưu bản gốc vào nháp · Chưa tải lên, đăng hay dùng tín dụng',
+    'Sine-save bilang draft ang orihinal · Walang na-upload o na-post, at walang nagamit na post credit'
+  ),
+  'Getting ready to cut...': (
+    'Đang chuẩn bị cắt video...',
+    'Inihahanda ang paghati ng clip...'
+  ),
   'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.':
       (
     'Có thể đăng video ngang. Facebook và YouTube sẽ tự thêm viền đen phía trên và dưới.',
@@ -2709,9 +2734,22 @@ const _clipCopy = <String, (String, String)>{
     'Mọi kênh nhận cùng {count} phần',
     'Parehong {count} bahagi ang makukuha ng bawat channel'
   ),
-  'Tap a split channel to preview or adjust its parts.': (
-    'Chạm vào kênh được chia để xem trước hoặc chỉnh từng phần.',
-    'I-tap ang hinating channel para i-preview o ayusin ang mga bahagi nito.'
+  'Tap a split channel to preview, adjust or remove its parts.': (
+    'Chạm vào kênh được chia để xem trước, chỉnh hoặc xóa từng phần.',
+    'I-tap ang hinating channel para i-preview, ayusin o alisin ang mga bahagi nito.'
+  ),
+  'Remove part {number}': ('Xóa phần {number}', 'Alisin ang bahagi {number}'),
+  'Remove part {number} from every channel': (
+    'Xóa phần {number} khỏi mọi kênh',
+    'Alisin ang bahagi {number} sa lahat ng channel'
+  ),
+  'Removed part {number}': (
+    'Đã xóa phần {number}',
+    'Inalis ang bahagi {number}'
+  ),
+  'Removed part {number} from every channel': (
+    'Đã xóa phần {number} khỏi mọi kênh',
+    'Inalis ang bahagi {number} sa lahat ng channel'
   ),
   'Uses 1 post unit when every part is posted': (
     'Dùng 1 tín dụng đăng khi đăng đủ mọi phần',
@@ -2904,8 +2942,7 @@ const _clipCopy = <String, (String, String)>{
     'Chọn giờ bắt đầu và khoảng cách để điền giờ cho mọi phần theo thứ tự.',
     'Pumili ng oras ng simula at pagitan para punan ang bawat bahagi nang sunod-sunod.'
   ),
-  'Fills {count} parts in order. You can still change any part afterwards.':
-      (
+  'Fills {count} parts in order. You can still change any part afterwards.': (
     'Điền giờ cho {count} phần theo thứ tự. Bạn vẫn có thể đổi từng phần sau đó.',
     'Pupunan ang {count} bahagi nang sunod-sunod. Puwede mo pa ring baguhin ang anumang bahagi pagkatapos.'
   ),
@@ -2920,7 +2957,10 @@ const _clipCopy = <String, (String, String)>{
     'Phần cuối vượt quá giới hạn lên lịch {days} ngày. Hãy bắt đầu sớm hơn hoặc chọn khoảng cách ngắn hơn.',
     'Lampas ang huling bahagi sa {days}-araw na limitasyon ng iskedyul. Magsimula nang mas maaga o pumili ng mas maikling pagitan.'
   ),
-  'Apply to {count} parts': ('Áp dụng cho {count} phần', 'Ilapat sa {count} bahagi'),
+  'Apply to {count} parts': (
+    'Áp dụng cho {count} phần',
+    'Ilapat sa {count} bahagi'
+  ),
   'Caption for': ('Chú thích cho', 'Caption para sa'),
   'Prepared {count} clip': (
     'Đã chuẩn bị {count} video',

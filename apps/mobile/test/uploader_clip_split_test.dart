@@ -13,6 +13,7 @@ import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_edit.dart';
+import 'package:postdee_mobile/features/uploader/clip_split_progress_art.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_screen.dart';
 import 'package:postdee_mobile/features/uploader/cover_editor_screen.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
@@ -53,6 +54,9 @@ class _Fixture extends VideoEnglishFixture {
 
   var segmentCalls = 0;
   var cleanups = 0;
+
+  /// The cut parts were made without the HDR-to-SDR colour conversion.
+  bool cutsSkipToneMap = false;
   ClipSegmentRequest? lastRequest;
   Completer<ClipSegmentBatchResult>? segmentGate;
   final durations = <String, double>{};
@@ -185,6 +189,7 @@ class _Fixture extends VideoEnglishFixture {
     }
     return ClipSegmentBatchResult(
         parts: outputs,
+        hdrToneMapSkipped: cutsSkipToneMap,
         // The in-memory draft fixture references these files. Native cleanup
         // is observed here; test-owned files are removed by makeVideo teardown.
         cleanup: () async => cleanups++);
@@ -317,6 +322,32 @@ void main() {
     expect(fixture.apiWrites, 0);
   });
 
+  for (final skipped in [false, true]) {
+    testWidgets(
+        'a split ${skipped ? 'made without' : 'made with'} the colour '
+        'conversion ${skipped ? 'says so once it is ready' : 'adds no notice'}',
+        (tester) async {
+      final fixture = _Fixture()..cutsSkipToneMap = skipped;
+      addTearDown(fixture.dispose);
+      fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
+      await fixture.mount(tester);
+      await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
+      await _tap(tester, 'uploader-clip-split-open');
+      await _tap(tester, 'clip-split-confirm');
+
+      expect(fixture.segmentCalls, 1);
+      expect(_key('uploader-step-caption'), findsOneWidget);
+      final notice = _key('uploader-clip-split-hdr-notice');
+      expect(notice, skipped ? findsOneWidget : findsNothing);
+      expect(
+          find.text(
+              'บางช่วงของคลิป HDR นี้ปรับสีไม่สำเร็จ อาจดูซีดกว่าคลิปต้นฉบับ'),
+          skipped ? findsOneWidget : findsNothing);
+      expect(fixture.apiWrites, 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('cancelling preparation leaves no generated drafts',
       (tester) async {
     final fixture = _Fixture();
@@ -353,6 +384,119 @@ void main() {
     expect(fixture.store.savedRequests.single.videoName, 'long.mp4');
     expect(fixture.cleanups, 1);
     expect(File(fixture.initialVideo!.path).existsSync(), isTrue);
+  });
+
+  Future<Completer<void>> openPreparationWhileSaving(
+      WidgetTester tester, _Fixture fixture) async {
+    fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
+    fixture.segmentGate = Completer<ClipSegmentBatchResult>();
+    await fixture.mount(tester);
+    await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
+    await _tap(tester, 'uploader-clip-split-open');
+    // Saving the original copies the whole clip; on a phone that takes
+    // seconds. Hold it so the test sees what the seller sees meanwhile.
+    final saving = Completer<void>();
+    fixture.store.saveGate = saving;
+    await tester.ensureVisible(_key('clip-split-confirm'));
+    await tester.tap(_key('clip-split-confirm'));
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(fixture.store.saveAttempts, 1);
+    expect(fixture.segmentCalls, 0);
+    return saving;
+  }
+
+  testWidgets(
+      'the preparation picture opens at once, while the original is saved',
+      (tester) async {
+    // A seller waited on a grey "please wait" bar while the original was
+    // copied and thought the app had frozen (owner report 2026-11-27).
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    final saving = await openPreparationWhileSaving(tester, fixture);
+    final dialog = _key('uploader-clip-split-progress');
+    expect(dialog, findsOneWidget);
+    expect(find.text('กำลังเตรียมชุดคลิป'), findsOneWidget);
+    expect(find.descendant(of: dialog, matching: find.byType(ClipSplitProgressArt)),
+        findsOneWidget);
+    expect(find.text('กำลังเตรียมตัดคลิป...'), findsOneWidget);
+    // The original is not saved yet, so the note must not say it is.
+    expect(
+        find.text(
+            'กำลังเก็บต้นฉบับเป็นร่าง · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา'),
+        findsOneWidget);
+    expect(
+        find.text(
+            'ต้นฉบับเก็บเป็นร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา'),
+        findsNothing);
+    // No measurable steps yet, so the bar moves on its own.
+    expect(
+        tester
+            .widget<LinearProgressIndicator>(find.descendant(
+                of: dialog, matching: find.byType(LinearProgressIndicator)))
+            .value,
+        isNull);
+
+    fixture.store.saveGate = null;
+    saving.complete();
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(fixture.segmentCalls, 1);
+    expect(find.text('กำลังตัดตอนที่ 1 จาก 5 · 0%'), findsOneWidget);
+    expect(
+        find.text(
+            'ต้นฉบับเก็บเป็นร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา'),
+        findsOneWidget);
+    fixture.segmentGate!.complete(fixture.result(fixture.lastRequest!));
+    for (var i = 0; i < 30; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+      if (dialog.evaluate().isEmpty) break;
+    }
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(_key('uploader-step-caption'), findsOneWidget);
+    expect(fixture.apiWrites, 0);
+  });
+
+  testWidgets('stopping while the original is saved never starts cutting',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    final awake = <bool>[];
+    final previousAwake = PostDeeScreenAwake.setter;
+    PostDeeScreenAwake.setter = (keepOn) async => awake.add(keepOn);
+    addTearDown(() => PostDeeScreenAwake.setter = previousAwake);
+    final saving = await openPreparationWhileSaving(tester, fixture);
+    await tester.tap(_key('uploader-clip-split-cancel'));
+    await tester.pump();
+    expect(find.text('กำลังหยุด...'), findsOneWidget);
+
+    fixture.store.saveGate = null;
+    saving.complete();
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+    expect(fixture.segmentCalls, 0);
+    expect(_key('uploader-clip-split-progress'), findsNothing);
+    expect(find.text('หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง'),
+        findsOneWidget);
+    expect(fixture.store.savedRequests, hasLength(1));
+    expect(fixture.store.savedRequests.single.videoName, 'long.mp4');
+    expect(awake, [true, false]);
+    expect(_key('uploader-step-video'), findsOneWidget);
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('preparation counts cut parts and shows each part percent',

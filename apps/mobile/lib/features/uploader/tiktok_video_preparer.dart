@@ -82,13 +82,19 @@ class TikTokVideoPreparationRequest {
   /// video bitrate limit and audio format when [spec] is given (see
   /// [publishMainSpecWithinCaps]); [spec] itself is never rendered. Only if
   /// that encode fails too is the input sent with its real content type.
+  ///
+  /// An HDR source (probed on Android or iOS) is never sent untouched: it is
+  /// encoded first with those same rules, which tone-map it to SDR. Only
+  /// when that encode cannot be made does the copy above go out, marked
+  /// [TikTokPreparedVideoResult.hdrToneMapSkipped].
   final bool remuxOnly;
 
   /// How far this preparation is, from 0 to 1, from FFmpeg's progress
   /// against the clip's duration. Called on the main isolate. It never goes
   /// back: a retry in the ladder holds the reached value until the new
-  /// render passes it. It reaches 1 when an encoded file is ready; a stream
-  /// copy or an untouched original reports nothing. Errors it throws are
+  /// render passes it. It reaches 1 when an encoded file is ready (an HDR
+  /// source in [remuxOnly] mode included); a stream copy or an untouched
+  /// original reports nothing. Errors it throws are
   /// ignored.
   final void Function(double fraction)? onProgress;
 }
@@ -109,8 +115,15 @@ class TikTokPreparedVideoResult {
     this.isPassthrough = false,
     this.contentType = 'video/mp4',
     this.measuredMedia,
+    this.hdrToneMapSkipped = false,
   });
   final File file;
+
+  /// The input was HDR, but [file] did not get the HDR-to-SDR colour
+  /// conversion: the render without tone-mapping was the only one that
+  /// worked, or the HDR original was sent as it is. Destinations may show
+  /// it paler than the original, so the seller is told.
+  final bool hdrToneMapSkipped;
   final String fileName;
   final int sizeBytes;
   final int width;
@@ -728,6 +741,27 @@ bool _sameStreams(TikTokVideoMetadata copy, TikTokVideoMetadata source) =>
     copy.hasAudio == source.hasAudio &&
     copy.audioCodec == source.audioCodec;
 
+/// [result] marked as an HDR file sent without the SDR colour conversion.
+TikTokPreparedVideoResult _withHdrToneMapSkipped(
+        TikTokPreparedVideoResult result) =>
+    TikTokPreparedVideoResult(
+      file: result.file,
+      fileName: result.fileName,
+      sizeBytes: result.sizeBytes,
+      width: result.width,
+      height: result.height,
+      videoPreparationPolicy: result.videoPreparationPolicy,
+      workingDirectory: result.workingDirectory,
+      cleanup: result.cleanup,
+      durationSeconds: result.durationSeconds,
+      frameRate: result.frameRate,
+      variant: result.variant,
+      isPassthrough: result.isPassthrough,
+      contentType: result.contentType,
+      measuredMedia: result.measuredMedia,
+      hdrToneMapSkipped: true,
+    );
+
 Future<void> _deleteQuietly(FileSystemEntity? entity) async {
   try {
     if (entity != null && await entity.exists()) {
@@ -921,7 +955,7 @@ class FfmpegTikTokVideoPreparer {
       final fileName = '${baseName.isEmpty ? 'video' : baseName}_$suffix.mp4';
       final output =
           File('${workingDirectory.path}${Platform.pathSeparator}$fileName');
-      final verified = await _renderVerified(
+      final (metadata: verified, :hdrToneMapSkipped) = await _renderVerified(
           request, probed, source, spec, output, messages);
       _report(request, 1);
       final sizeBytes = await output.length();
@@ -936,6 +970,7 @@ class FfmpegTikTokVideoPreparer {
         variant: spec.variant,
         workingDirectory: workingDirectory,
         measuredMedia: verified.toPublishMediaMetadata(sizeBytes: sizeBytes),
+        hdrToneMapSkipped: hdrToneMapSkipped,
       );
     } catch (_) {
       try {
@@ -976,6 +1011,12 @@ class FfmpegTikTokVideoPreparer {
   /// [TikTokVideoPreparationRequest.remuxOnly]: the untouched main file when
   /// TikTok is not selected. Nothing here blocks the post except a cancel,
   /// an ownership change, or a clip longer than a given duration limit.
+  ///
+  /// A probed HDR source is first encoded as main within the request's caps
+  /// ([publishMainSpecWithinCaps]), so it is tone-mapped to SDR. When no
+  /// main fits its shape, or that encode fails, the source goes out as
+  /// [_passThrough] sends it (without its own encode, which was just tried)
+  /// and is marked [TikTokPreparedVideoResult.hdrToneMapSkipped].
   Future<TikTokPreparedVideoResult> _remuxOnly(
       TikTokVideoPreparationRequest request, int sizeBytes) async {
     TikTokVideoMetadata? probed;
@@ -997,8 +1038,25 @@ class FfmpegTikTokVideoPreparer {
           'วิดีโอยาวเกินระยะเวลาที่บัญชี TikTok นี้อนุญาต กรุณาเลือกคลิปที่สั้นลง');
     }
     if (probed == null) return _original(request, sizeBytes, null);
-    return _passThrough(request, probed,
-        probed.toPublishVideoSource(sizeBytes: sizeBytes), sizeBytes, null);
+    final source = probed.toPublishVideoSource(sizeBytes: sizeBytes);
+    if (!source.isHdr) {
+      return _passThrough(request, probed, source, sizeBytes, null);
+    }
+    final spec = publishMainSpecWithinCaps(source,
+        caps: request.spec, uploadMaxBytes: request.uploadMaxBytes);
+    if (spec != null) {
+      try {
+        return await _encode(request, probed, source, spec, _mainMessages);
+      } on TikTokVideoPreparationException catch (error) {
+        if (error.isCancelled) rethrow;
+      } catch (_) {
+        // Send the HDR source as it is rather than block the post.
+      }
+    }
+    final fallback = await _passThrough(
+        request, probed, source, sizeBytes, null,
+        allowEncode: false);
+    return _withHdrToneMapSkipped(fallback);
   }
 
   /// Sends the untouched source as an MP4: a stream copy with the index at
@@ -1008,18 +1066,20 @@ class FfmpegTikTokVideoPreparer {
   /// [mainSpec], or else TikTok's main file within the request's spec caps
   /// ([publishMainSpecWithinCaps]), so nothing is ever labelled MP4 that is
   /// not. Only when that encode fails too is the original sent, with its
-  /// real [TikTokPreparedVideoResult.contentType].
+  /// real [TikTokPreparedVideoResult.contentType]. With [allowEncode] false
+  /// (the encode was already tried) the original is sent at once instead.
   Future<TikTokPreparedVideoResult> _passThrough(
     TikTokVideoPreparationRequest request,
     TikTokVideoMetadata probed,
     PublishVideoSource source,
     int sizeBytes,
-    PublishVideoEncodeSpec? mainSpec,
-  ) async {
+    PublishVideoEncodeSpec? mainSpec, {
+    bool allowEncode = true,
+  }) async {
     final copy = await _remux(request, probed);
     if (copy != null) return copy;
     final original = _original(request, sizeBytes, probed);
-    if (original.contentType == 'video/mp4') return original;
+    if (original.contentType == 'video/mp4' || !allowEncode) return original;
     final spec = mainSpec ??
         publishMainSpecWithinCaps(source,
             caps: request.spec, uploadMaxBytes: request.uploadMaxBytes);
@@ -1107,7 +1167,11 @@ class FfmpegTikTokVideoPreparer {
   /// [publishVideoRenderTimeout], sized by the larger of the source and the
   /// output, and stops early after [stallTimeout] without progress. A cancel
   /// or ownership change stops immediately.
-  Future<TikTokVideoMetadata> _renderVerified(
+  ///
+  /// Returns the verified output, and whether it is an HDR [source] rendered
+  /// without tone-mapping (the ladder's last step, or a [spec] without it).
+  Future<({TikTokVideoMetadata metadata, bool hdrToneMapSkipped})>
+      _renderVerified(
     TikTokVideoPreparationRequest request,
     TikTokVideoMetadata probed,
     PublishVideoSource source,
@@ -1218,7 +1282,10 @@ class FfmpegTikTokVideoPreparer {
           overLimit = bitrateOverLimit || sizeBytes > current.maxFileBytes;
           if (!overLimit) {
             if (target.path != output.path) await target.rename(output.path);
-            return metadata;
+            return (
+              metadata: metadata,
+              hdrToneMapSkipped: source.isHdr && !current.toneMapHdr,
+            );
           }
         }
       }

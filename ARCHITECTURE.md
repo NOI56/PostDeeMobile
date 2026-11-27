@@ -836,7 +836,9 @@ does no transcoding.
   source, which is upright after rotation. It makes at most three files:
   - **Main:** `videoS3Key`. TikTok always uses it. Other destinations use it
     when it satisfies them.
-    - Without TikTok and without a watermark, main is the untouched original.
+    - Without TikTok and without a watermark, main is the untouched original,
+      except for an HDR original, which is always re-encoded to SDR (see
+      "HDR clips" below).
     - With TikTok, it is a constant-frame-rate H.264 file. An already
       compliant original passes through without re-encoding.
   - **Compact:** a 1080p-class copy for Instagram or Facebook when main exceeds
@@ -852,7 +854,8 @@ does no transcoding.
   - **Bitrate:** follows the source. It is capped by output size and frame
     rate, the upload limit, and Instagram's 300 MB / 25 Mbps.
   - **HDR:** tone-mapped to SDR, with one retry without tone-mapping on
-    failure.
+    failure. That fallback is reported to the seller (see "HDR clips"
+    below).
   - **Hardware fallback:** a failed >1080p hardware encode retries once at
     1080p class.
 - Extra files upload like main. `POST /posts.platformVideoS3Keys` maps each
@@ -876,6 +879,36 @@ does no transcoding.
   fallback.
 - Generic video uploads accept any orientation. Generic images keep the 9:16
   rule.
+
+### HDR clips (2026-11-27)
+
+Phones can record HDR video: 10-bit HLG or PQ with BT.2020 colours. Without a
+conversion, HDR looks pale and grey on screens and services that treat it as
+normal video.
+
+- **Detection:** `isHdrColorTransfer` in `publish_video_plan.dart` treats FFprobe
+  `color_transfer` values `arib-std-b67` (HLG) and `smpte2084` (PQ) as HDR.
+- **Posting:** every file of an HDR source is converted to SDR BT.709 on the
+  phone, whichever channels are chosen.
+  - `planPublishVideos` gives an HDR source a prepared main even without TikTok.
+  - The remux-only request encodes an HDR original instead of copying it.
+  - The cover frame is converted the same way.
+  - The formula is `publishHdrToneMapFilter`. It maps HDR reference white
+    (203 nits, BT.2408) to SDR white and folds highlights in with Mobius.
+- **Fallbacks:** when the conversion cannot be done, the post still goes out
+  and the seller is told.
+  - The cases: the render without tone-mapping was the only one that worked,
+    or an HDR original went out untouched.
+  - The results carry `hdrToneMapSkipped`. The send's done screen then shows a
+    note, and a clip split shows a SnackBar.
+- **Progress line:** while an HDR clip is prepared, the line reads "กำลังเตรียมวิดีโอและปรับสี...".
+- **Preview:** on Android, the full-screen preview plays a local HDR clip
+  through a platform view (a SurfaceView), so Android shows HDR itself.
+  Flutter textures have no HDR-to-SDR conversion. Other clips keep the
+  texture view, because `video_player` does not recommend platform views on
+  Android in general (flutter/flutter#164899).
+- **Not yet verified:** a real phone with an HDR screen and real HDR
+  recordings. iOS keeps the texture view.
 - Deploy order: API with migration `20261122120000_post_platform_video_keys`
   first, then Mobile.
 - Plan and verification:

@@ -62,6 +62,46 @@ void main() {
     expect(fullOnly.isSaving, isTrue);
   });
 
+  test('keeping the original comes first; it is neither cutting nor saving',
+      () {
+    const keeping = ClipSplitProgressState(
+        encodedParts: 5, draftCount: 6, savingSource: true);
+    expect(keeping.isSaving, isFalse);
+    expect(keeping.currentPart, 1);
+    expect(keeping.withCancelled().savingSource, isTrue);
+    expect(keeping.withCancelled().cancelled, isTrue);
+    final cutting = keeping.withSourceSaved();
+    expect(cutting.savingSource, isFalse);
+    expect(cutting.encodedParts, 5);
+    expect(cutting.draftCount, 6);
+    // Stopped while the original was kept: the flag survives the step.
+    expect(keeping.withCancelled().withSourceSaved().cancelled, isTrue);
+    const fullOnly = ClipSplitProgressState(
+        encodedParts: 0, draftCount: 1, savingSource: true);
+    expect(fullOnly.isSaving, isFalse);
+    expect(fullOnly.withSourceSaved().isSaving, isTrue);
+  });
+
+  for (final (locale, text) in [
+    (const Locale('th'), 'กำลังเตรียมตัดคลิป...'),
+    (const Locale('en'), 'Getting ready to cut...'),
+    (const Locale('vi'), 'Đang chuẩn bị cắt video...'),
+    (const Locale('tl'), 'Inihahanda ang paghati ng clip...'),
+  ]) {
+    testWidgets(
+        '${locale.languageCode}: keeping the original shows the picture '
+        'and a moving bar', (tester) async {
+      await _pump(
+          tester,
+          const ClipSplitProgressState(
+              encodedParts: 5, draftCount: 6, savingSource: true),
+          locale);
+      expect(find.byKey(ClipSplitProgressArt.artKey), findsOneWidget);
+      expect(find.text(text), findsOneWidget);
+      expect(_barValue(tester), isNull);
+    });
+  }
+
   for (final (locale, cutting, saving) in [
     (
       const Locale('th'),

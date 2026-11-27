@@ -181,8 +181,13 @@ class ClipSegmentBatchResult {
     required this.parts,
     this.workingDirectory,
     this.cleanup,
+    this.hdrToneMapSkipped = false,
   });
   final List<ClipSegmentResult> parts;
+
+  /// The source was HDR, but at least one part was cut without the
+  /// HDR-to-SDR colour conversion, so it may look paler than the original.
+  final bool hdrToneMapSkipped;
   final Directory? workingDirectory;
   final Future<void> Function()? cleanup;
   Future<void>? _cleanupFuture;
@@ -665,6 +670,8 @@ class FfmpegClipSegmenter {
       final isHdr =
           PublishVideoSource.fromMediaMetadata(source)?.isHdr ?? false;
       var toneMap = isHdr;
+      // A delivered part was rendered from the HDR source without it.
+      var hdrToneMapSkipped = false;
       final totalSeconds =
           ranges.fold<double>(0, (sum, range) => sum + range.durationSeconds);
       var doneSeconds = 0.0;
@@ -833,6 +840,7 @@ class FfmpegClipSegmenter {
                   measured <= instagramReelsMaxVideoBitsPerSecond) {
                 await target.rename(output.path);
                 verified = probe;
+                if (isHdr && !attemptToneMap) hdrToneMapSkipped = true;
                 break;
               }
               overLimit = true;
@@ -886,7 +894,9 @@ class FfmpegClipSegmenter {
       }
       _checkCancelled(request);
       return ClipSegmentBatchResult(
-          parts: List.unmodifiable(parts), workingDirectory: directory);
+          parts: List.unmodifiable(parts),
+          workingDirectory: directory,
+          hdrToneMapSkipped: hdrToneMapSkipped);
     } catch (error) {
       try {
         await discard();

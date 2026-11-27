@@ -723,13 +723,55 @@ void main() {
       expect(plan.portrait!.toneMapHdr, isTrue);
       expect(plan.platformVariants,
           {_tikTok: _main, _youtube: _portrait, _facebook: _portrait});
-      final untouched = planPublishVideos(
+      final withoutTikTok = planPublishVideos(
           source: _source(codec: 'hevc', colorTransfer: 'arib-std-b67'),
           platforms: {_instagram, _facebook},
           mainMustBePrepared: false);
-      expect(untouched.main, isNull);
-      expect(untouched.platformVariants, {_instagram: _main, _facebook: _main},
-          reason: 'HEVC HDR within their limits is accepted as is');
+      expect(withoutTikTok.main, isNotNull,
+          reason: 'HDR is converted to SDR even without TikTok');
+      expect(withoutTikTok.main!.toneMapHdr, isTrue);
+      expect(withoutTikTok.mainMayPassThrough, isFalse);
+      expect(withoutTikTok.mainUnsupported, isFalse);
+      expect(withoutTikTok.platformVariants,
+          {_instagram: _main, _facebook: _main});
+      final sdr = planPublishVideos(
+          source: _source(codec: 'hevc'),
+          platforms: {_instagram, _facebook},
+          mainMustBePrepared: false);
+      expect(sdr.main, isNull, reason: 'SDR without TikTok stays untouched');
+    });
+
+    test('HDR without TikTok picks each file from the tone-mapped main', () {
+      final plan = planPublishVideos(
+          source: _source(
+              width: 2160,
+              height: 3840,
+              codec: 'hevc',
+              colorTransfer: 'smpte2084',
+              videoBitRate: 45000000),
+          platforms: {_facebook},
+          mainMustBePrepared: false);
+      expect((plan.main!.outputWidth, plan.main!.outputHeight), (1080, 1920));
+      expect(plan.main!.toneMapHdr, isTrue);
+      expect(plan.mainUnsupported, isFalse);
+      // The 4K original would need compact; the 1080p-class H.264 main
+      // suits Facebook as it is.
+      expect(plan.platformVariants, {_facebook: _main});
+      expect(plan.compact, isNull);
+    });
+
+    test('an HDR shape TikTok cannot take does not block other channels', () {
+      final plan = planPublishVideos(
+          source: _source(
+              width: 2,
+              height: 8192,
+              codec: 'hevc',
+              colorTransfer: 'smpte2084'),
+          platforms: {_youtube, _facebook},
+          mainMustBePrepared: false);
+      expect(plan.main, isNull);
+      expect(plan.mainUnsupported, isFalse);
+      expect(plan.mainMayPassThrough, isFalse);
     });
 
     test('Instagram gets compact above 25 Mbps or 300 MB', () {

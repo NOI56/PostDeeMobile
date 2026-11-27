@@ -322,7 +322,6 @@ void main() {
         ClipSplitPlanProblem.invalidSegmentRange));
     for (final segments in <List<ClipSplitSegment>>[
       [],
-      [const ClipSplitSegment(startSeconds: 0, endSeconds: 90)],
       [
         const ClipSplitSegment(startSeconds: 0, endSeconds: 50),
         const ClipSplitSegment(startSeconds: 50, endSeconds: 100),
@@ -359,6 +358,83 @@ void main() {
               segmentOverrides: {SocialPlatform.facebookReels: segments}),
           invalid);
     }
+  });
+
+  test('removed parts leave fewer ranges and are not prepared', () {
+    final plan = ClipSplitPlan.create(sourceDurationSeconds: 230, platforms: {
+      SocialPlatform.facebookReels,
+      SocialPlatform.tiktok
+    }, segmentOverrides: const {
+      SocialPlatform.facebookReels: [
+        ClipSplitSegment(startSeconds: 0, endSeconds: 76),
+        ClipSplitSegment(startSeconds: 153, endSeconds: 230),
+      ],
+    });
+    final facebook = plan.channelPlanFor(SocialPlatform.facebookReels);
+    expect(
+        facebook.segments.map((part) => (part.startSeconds, part.endSeconds)),
+        [(0, 76), (153, 230)]);
+    expect(plan.totalPostUnits, 3);
+    expect(plan.requiresSplitting, isTrue);
+    expect(
+        plan.groupedParts
+            .where((part) => !part.isOriginal)
+            .map((part) => (part.startSeconds, part.endSeconds)),
+        [(0, 76), (153, 230)]);
+    expect(plan.groupedParts.map((part) => part.index), [0, 1, 2]);
+
+    // One kept part of a split channel is still cut from the original.
+    final single = ClipSplitPlan.create(sourceDurationSeconds: 180, platforms: {
+      SocialPlatform.facebookReels
+    }, segmentOverrides: const {
+      SocialPlatform.facebookReels: [
+        ClipSplitSegment(startSeconds: 0, endSeconds: 90),
+      ],
+    });
+    expect(single.totalPostUnits, 1);
+    expect(single.groupedParts.single.isOriginal, isFalse);
+    expect(single.groupedParts.single.endSeconds, 90);
+  });
+
+  test('same-parts rejects channels that kept a different number of parts', () {
+    expect(
+        () => ClipSplitPlan.create(
+            sourceDurationSeconds: 270,
+            platforms: {
+              SocialPlatform.facebookReels,
+              SocialPlatform.youtubeShorts,
+            },
+            mode: ClipSplitMode.sameParts,
+            segmentOverrides: const {
+              SocialPlatform.facebookReels: [
+                ClipSplitSegment(startSeconds: 0, endSeconds: 90),
+                ClipSplitSegment(startSeconds: 180, endSeconds: 270),
+              ],
+              SocialPlatform.youtubeShorts: [
+                ClipSplitSegment(startSeconds: 0, endSeconds: 90),
+              ],
+            }),
+        throwsA(isA<ClipSplitPlanException>().having((error) => error.problem,
+            'problem', ClipSplitPlanProblem.invalidSegmentRange)));
+    final shared = ClipSplitPlan.create(
+        sourceDurationSeconds: 270,
+        platforms: {
+          SocialPlatform.facebookReels,
+          SocialPlatform.youtubeShorts,
+        },
+        mode: ClipSplitMode.sameParts,
+        segmentOverrides: const {
+          SocialPlatform.facebookReels: [
+            ClipSplitSegment(startSeconds: 0, endSeconds: 90),
+            ClipSplitSegment(startSeconds: 180, endSeconds: 270),
+          ],
+          SocialPlatform.youtubeShorts: [
+            ClipSplitSegment(startSeconds: 0, endSeconds: 90),
+            ClipSplitSegment(startSeconds: 180, endSeconds: 270),
+          ],
+        });
+    expect(shared.totalPostUnits, 4);
+    expect(shared.groupedParts, hasLength(2));
   });
 
   test('exact ranges respect the current TikTok Direct account cap', () {

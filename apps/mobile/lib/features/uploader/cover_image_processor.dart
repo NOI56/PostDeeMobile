@@ -8,6 +8,9 @@ import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:flutter/services.dart';
 
+import 'publish_video_plan.dart';
+import 'video_hdr_probe.dart';
+
 /// Legacy: covers no longer carry text, so no font is ever drawn. Kept only
 /// so drafts saved by earlier builds still load.
 enum CoverFontFamily { prompt, anuphan }
@@ -294,6 +297,11 @@ Future<int?> probeCoverLastFrameMs(File videoFile, int beforeMs) async {
 /// Renders one 1080x1920 JPEG: the chosen video frame, or a legacy imported
 /// image, cropped to 9:16. Nothing is drawn on top of it. With [fullFrame]
 /// the whole frame is kept instead, scaled to fit within 1080x1920.
+///
+/// With [toneMapHdr] a video frame of an HDR (PQ or HLG) clip is first
+/// tone-mapped to SDR BT.709 exactly like the posted video, so the cover a
+/// destination shows matches the clip instead of looking pale. An imported
+/// image is never tone-mapped.
 List<String> buildCoverImageArguments({
   required String inputPath,
   required String outputPath,
@@ -302,16 +310,19 @@ List<String> buildCoverImageArguments({
   int jpegQuality = 3,
   CoverSourceKind sourceKind = CoverSourceKind.videoFrame,
   bool fullFrame = false,
+  bool toneMapHdr = false,
 }) {
-  final filters = fullFrame
-      ? const <String>[
-          'scale=1080:1920:force_original_aspect_ratio=decrease'
-              ':force_divisible_by=2',
-        ]
-      : const <String>[
-          'scale=1080:1920:force_original_aspect_ratio=increase',
-          'crop=1080:1920',
-        ];
+  final filters = [
+    if (toneMapHdr && sourceKind == CoverSourceKind.videoFrame)
+      publishHdrToneMapFilter,
+    if (fullFrame)
+      'scale=1080:1920:force_original_aspect_ratio=decrease'
+          ':force_divisible_by=2'
+    else ...const [
+      'scale=1080:1920:force_original_aspect_ratio=increase',
+      'crop=1080:1920',
+    ],
+  ];
 
   return [
     '-y',
@@ -349,10 +360,12 @@ class FfmpegCoverImageProcessor {
   FfmpegCoverImageProcessor({
     CoverCommandRunner? runCommand,
     CoverLastFrameProbe? probeLastFrame,
+    VideoHdrProbe? probeHdr,
     CoverWorkingDirectoryCreator? createWorkingDirectory,
     CoverWorkingDirectoryDeleter? deleteWorkingDirectory,
   })  : _runCommand = runCommand ?? _runFfmpegCommand,
         _probeLastFrame = probeLastFrame ?? probeCoverLastFrameMs,
+        _probeHdr = probeHdr ?? probeVideoIsHdr,
         _createWorkingDirectory = createWorkingDirectory ??
             (() => Directory.systemTemp.createTemp('postdee-cover-')),
         _deleteWorkingDirectory =
@@ -360,6 +373,7 @@ class FfmpegCoverImageProcessor {
 
   final CoverCommandRunner _runCommand;
   final CoverLastFrameProbe _probeLastFrame;
+  final VideoHdrProbe _probeHdr;
   final CoverWorkingDirectoryCreator _createWorkingDirectory;
   final CoverWorkingDirectoryDeleter _deleteWorkingDirectory;
 
@@ -377,6 +391,10 @@ class FfmpegCoverImageProcessor {
             await sourceImageFile.length() < 1)) {
       throw const CoverImageException('ไม่พบรูปหน้าปก กรุณาเลือกรูปใหม่');
     }
+
+    // Only a video frame can be HDR; an imported image is used as it is.
+    var toneMapHdr = request.sourceKind == CoverSourceKind.videoFrame &&
+        await _probeHdrSafely(request.videoFile);
 
     final workingDirectory = await _createWorkingDirectory();
     try {
@@ -428,16 +446,34 @@ class FfmpegCoverImageProcessor {
               jpegQuality: jpegQuality,
               sourceKind: request.sourceKind,
               fullFrame: request.fullFrame,
+              toneMapHdr: toneMapHdr,
             ),
           );
-      var succeeded = await render();
+      Future<bool> wroteImage(bool succeeded) async =>
+          succeeded &&
+          await outputFile.exists() &&
+          await outputFile.length() > 0;
+      // A cover is never lost to the tone-map: when the tone-mapped render
+      // writes nothing but today's plain render works, keep the plain one
+      // (and use it for every later retry).
+      Future<bool> renderFrame() async {
+        final succeeded = await render();
+        if (!toneMapHdr || await wroteImage(succeeded)) return succeeded;
+        toneMapHdr = false;
+        final plainSucceeded = await render();
+        if (await wroteImage(plainSucceeded)) return plainSucceeded;
+        // Both failed, so the frame time is the likely cause: let the
+        // last-frame retry try the tone-map again.
+        toneMapHdr = true;
+        return plainSucceeded;
+      }
+
+      var succeeded = await renderFrame();
 
       final requestedMs = design.coverFrameTimeMs;
       if (request.sourceKind == CoverSourceKind.videoFrame &&
           requestedMs > 0 &&
-          !(succeeded &&
-              await outputFile.exists() &&
-              await outputFile.length() > 0)) {
+          !await wroteImage(succeeded)) {
         // The player's duration can run past the last video frame (a slower
         // final frame in variable-frame-rate video, or audio longer than the
         // picture), so the end of the slider may have no frame at or after
@@ -448,7 +484,7 @@ class FfmpegCoverImageProcessor {
             lastFrameMs >= 0 &&
             lastFrameMs < requestedMs) {
           renderedDesign = CoverDesign(coverFrameTimeMs: lastFrameMs);
-          succeeded = await render();
+          succeeded = await renderFrame();
         }
       }
 
@@ -483,6 +519,14 @@ class FfmpegCoverImageProcessor {
     } catch (_) {
       await _deleteWorkingDirectory(workingDirectory);
       rethrow;
+    }
+  }
+
+  Future<bool> _probeHdrSafely(File videoFile) async {
+    try {
+      return await _probeHdr(videoFile);
+    } catch (_) {
+      return false;
     }
   }
 

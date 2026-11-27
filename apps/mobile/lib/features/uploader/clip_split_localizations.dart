@@ -19,6 +19,9 @@ String clipSplitCuttingText(
     clipSplitText(context, 'กำลังตัดตอนที่ $part จาก $total · $percent%',
         'Cutting part $part of $total · $percent%');
 
+String clipSplitPreparingText(BuildContext context) =>
+    clipSplitText(context, 'กำลังเตรียมตัดคลิป...', 'Getting ready to cut...');
+
 String clipSplitSavingText(BuildContext context, int drafts) => clipSplitText(
     context,
     'กำลังบันทึกร่าง $drafts รายการ',

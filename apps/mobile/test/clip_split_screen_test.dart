@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/localization/postdee_text.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_localizations.dart';
@@ -439,6 +440,160 @@ void main() {
     await openParts(tester, SocialPlatform.youtubeShorts);
     await tap(tester, 'clip-split-preview-0');
     expect((previews.last.startSeconds, previews.last.endSeconds), (0, 90));
+  });
+
+  testWidgets('a removed part is left out and undo brings it back',
+      (tester) async {
+    ClipSplitPlan? confirmed;
+    await mount(tester, onResult: (plan) => confirmed = plan);
+    await openParts(tester, SocialPlatform.facebookReels);
+    expect(find.text('Facebook Reels · 3 ตอน'), findsOneWidget);
+    expect(_key('clip-split-removed-part'), findsNothing);
+    expect(find.byTooltip('ลบตอน 2'), findsOneWidget);
+    await tap(tester, 'clip-split-remove-1');
+    expect(find.text('Facebook Reels · 2 ตอน'), findsOneWidget);
+    expect(findDisplayText('ลบตอน 2 แล้ว'), findsOneWidget);
+    expect(findDisplayText('1:30–3:00 · ยาว 1:30 นาที'), findsNothing);
+    expect(findDisplayText('3:00–4:30 · ยาว 1:30 นาที'), findsOneWidget);
+    expect(findDisplayText('ช่วงที่เว้นไว้จะไม่รวมอยู่ในคลิปที่เตรียม'),
+        findsOneWidget);
+    expect(findDisplayText('ใช้ 6 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+        findsOneWidget);
+    await tap(tester, 'clip-split-undo-remove');
+    expect(find.text('Facebook Reels · 3 ตอน'), findsOneWidget);
+    expect(_key('clip-split-removed-part'), findsNothing);
+    expect(_key('clip-split-reset-ranges'), findsNothing);
+    expect(findDisplayText('ใช้ 7 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+        findsOneWidget);
+    await tap(tester, 'clip-split-remove-1');
+    await closeParts(tester);
+    // Undo belongs to the open sheet; reset still restores every part.
+    await openParts(tester, SocialPlatform.facebookReels);
+    expect(_key('clip-split-removed-part'), findsNothing);
+    expect(_key('clip-split-reset-ranges'), findsOneWidget);
+    await closeParts(tester);
+    await tap(tester, 'clip-split-confirm');
+    expect(
+        confirmed!
+            .channelPlanFor(SocialPlatform.facebookReels)
+            .segments
+            .map((part) => (part.startSeconds, part.endSeconds)),
+        [(0, 90), (180, 270)]);
+    expect(confirmed!.totalPostUnits, 6);
+    expect(
+        confirmed!.groupedParts
+            .where((part) => part.startSeconds == 90 && part.endSeconds == 180),
+        isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the last part stays and can still be adjusted', (tester) async {
+    ClipSplitPlan? confirmed;
+    await mount(tester,
+        duration: 360,
+        platforms: const {SocialPlatform.youtubeShorts},
+        onResult: (plan) => confirmed = plan);
+    await openParts(tester, SocialPlatform.youtubeShorts);
+    await tap(tester, 'clip-split-remove-0');
+    expect(find.text('YouTube Shorts · 1 ตอน'), findsOneWidget);
+    expect(_key('clip-split-remove-0'), findsNothing);
+    expect(findDisplayText('3:00–6:00 · ยาว 3:00 นาที'), findsOneWidget);
+    // The part may now move into the removed range.
+    await tap(tester, 'clip-split-range-0');
+    expect(findDisplayText('เลื่อนได้ในช่วง 0:00.0–6:00.0 ไม่ทับตอนอื่น'),
+        findsOneWidget);
+    await requestEnd(tester, 200);
+    await requestStart(tester, 60);
+    expect(shown(tester), (60, 200));
+    await tap(tester, 'clip-split-range-save');
+    expect(findDisplayText('1:00–3:20 · ยาว 2:20 นาที'), findsOneWidget);
+    await closeParts(tester);
+    expect(find.text('1 ตอน'), findsOneWidget);
+    await tap(tester, 'clip-split-confirm');
+    final part = confirmed!.groupedParts.single;
+    expect((part.startSeconds, part.endSeconds), (60, 200));
+    expect(part.isOriginal, isFalse);
+    expect(confirmed!.totalPostUnits, 1);
+  });
+
+  testWidgets('with shared parts a removed part leaves every channel',
+      (tester) async {
+    ClipSplitPlan? confirmed;
+    await mount(tester,
+        duration: 360,
+        platforms: const {
+          SocialPlatform.youtubeShorts,
+          SocialPlatform.instagramReels,
+        },
+        onResult: (plan) => confirmed = plan);
+    await tap(tester, 'clip-split-same-parts');
+    await openParts(tester, SocialPlatform.instagramReels);
+    expect(find.byTooltip('ลบตอน 1 จากทุกช่องทาง'), findsOneWidget);
+    await tap(tester, 'clip-split-remove-0');
+    expect(findDisplayText('ลบตอน 1 จากทุกช่องทางแล้ว'), findsOneWidget);
+    await closeParts(tester);
+    expect(find.text('1 ตอน'), findsNWidgets(2));
+    await tap(tester, 'clip-split-confirm');
+    expect(confirmed!.groupedParts, hasLength(1));
+    expect(confirmed!.groupedParts.single.platforms, {
+      SocialPlatform.youtubeShorts,
+      SocialPlatform.instagramReels,
+    });
+    expect(confirmed!.groupedParts.single.startSeconds, 180);
+    expect(confirmed!.totalPostUnits, 2);
+  });
+
+  testWidgets('removing parts reads in English on a small phone',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 850);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await mount(tester, english: true, dark: true, scale: 1.7);
+    final hint = findDisplayText(
+        'Tap a split channel to preview, adjust or remove its parts.');
+    final scroll = find
+        .descendant(
+            of: _key('clip-split-scroll'), matching: find.byType(Scrollable))
+        .first;
+    for (var step = 0; step < 8 && hint.evaluate().isEmpty; step++) {
+      await tester.drag(scroll, const Offset(0, -300));
+      await tester.pumpAndSettle();
+    }
+    expect(hint, findsOneWidget);
+    await openParts(tester, SocialPlatform.facebookReels);
+    expect(find.byTooltip('Remove part 3'), findsOneWidget);
+    await tap(tester, 'clip-split-remove-2');
+    expect(find.text('Facebook Reels · 2 parts'), findsOneWidget);
+    expect(findDisplayText('Removed part 3'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('removing parts has Vietnamese and Filipino copy', () {
+    for (final (english, vietnamese, filipino) in [
+      (
+        'Tap a split channel to preview, adjust or remove its parts.',
+        'Chạm vào kênh được chia để xem trước, chỉnh hoặc xóa từng phần.',
+        'I-tap ang hinating channel para i-preview, ayusin o alisin ang mga bahagi nito.'
+      ),
+      ('Remove part 2', 'Xóa phần 2', 'Alisin ang bahagi 2'),
+      (
+        'Remove part 2 from every channel',
+        'Xóa phần 2 khỏi mọi kênh',
+        'Alisin ang bahagi 2 sa lahat ng channel'
+      ),
+      ('Removed part 12', 'Đã xóa phần 12', 'Inalis ang bahagi 12'),
+      (
+        'Removed part 2 from every channel',
+        'Đã xóa phần 2 khỏi mọi kênh',
+        'Inalis ang bahagi 2 sa lahat ng channel'
+      ),
+      ('Undo', 'Hoàn tác', 'I-undo'),
+    ]) {
+      expect(translatePostDeeEnglish('vi', english), vietnamese);
+      expect(translatePostDeeEnglish('tl', english), filipino);
+    }
   });
 
   testWidgets('removing a channel takes it out of the plan', (tester) async {

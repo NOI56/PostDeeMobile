@@ -1579,6 +1579,7 @@ void main() {
       expect(commands.single, containsAllInOrder(['-c', 'copy']));
       expect(commands.single, isNot(contains('-c:v')));
       expect((result.width, result.height), (720, 1280));
+      expect(result.hdrToneMapSkipped, isFalse);
       await result.cleanupTemporaryFiles();
       expect(temporary.existsSync(), isFalse);
       expect(input.readAsBytesSync(), [1, 2, 3]);
@@ -1599,6 +1600,8 @@ void main() {
           inputFile: input, fileName: 'clip.mp4', remuxOnly: true));
       expect(unreadable.file.path, input.path);
       expect((unreadable.width, unreadable.height), (0, 0));
+      expect(unreadable.hdrToneMapSkipped, isFalse,
+          reason: 'an unreadable source is not known to be HDR');
       expect(commands, isEmpty);
     });
 
@@ -1619,6 +1622,165 @@ void main() {
                   maxDurationSeconds: 0)),
           throwsA(isA<TikTokVideoPreparationException>()));
       expect(commands, isEmpty);
+      expect(input.readAsBytesSync(), [1, 2, 3]);
+    });
+
+    TikTokVideoMetadata hdrSource(
+            {String majorBrand = 'isom',
+            int width = 1080,
+            int height = 1920}) =>
+        compliant(
+            codec: 'hevc',
+            colorTransfer: 'arib-std-b67',
+            majorBrand: majorBrand,
+            width: width,
+            height: height);
+
+    TikTokVideoRunner onlyCopySucceeds() => (arguments) async {
+          commands.add(arguments);
+          final succeeded = arguments.contains('copy');
+          if (succeeded) File(arguments.last).writeAsBytesSync([3, 2, 1, 4]);
+          return TikTokVideoTask(
+              result: Future.value(succeeded), cancel: () async {});
+        };
+
+    test('remuxOnly tone-maps an HDR source instead of copying it', () async {
+      final progress = <double>[];
+      final result = await processor(
+              sourceVideo: hdrSource(), output: compliant(frames: 30))
+          .call(TikTokVideoPreparationRequest(
+              inputFile: input,
+              fileName: 'hdr.mp4',
+              remuxOnly: true,
+              onProgress: progress.add));
+      expect(commands.single, isNot(contains('copy')));
+      expect(commands.single, contains('h264_mediacodec'));
+      expect(filters(commands.single),
+          'fps=30,scale=1080:1920,$publishHdrToneMapFilter,$publishSdrColorFilter');
+      expect(result.isPassthrough, isFalse);
+      expect(result.hdrToneMapSkipped, isFalse);
+      expect(result.variant, PublishVideoVariant.main);
+      expect(result.fileName, 'hdr_tiktok.mp4');
+      expect(result.contentType, 'video/mp4');
+      expect(result.measuredMedia!.videoCodec, 'h264');
+      expect(progress.last, 1);
+      await result.cleanupTemporaryFiles();
+      expect(input.readAsBytesSync(), [1, 2, 3]);
+    });
+
+    test('a remuxOnly HDR encode keeps the given caps', () async {
+      final result = await processor(
+              sourceVideo: hdrSource(), output: compliant(frames: 30))
+          .call(TikTokVideoPreparationRequest(
+              inputFile: input,
+              fileName: 'hdr.mp4',
+              remuxOnly: true,
+              spec: const PublishVideoEncodeSpec(
+                variant: PublishVideoVariant.main,
+                width: publishPortraitCanvasWidth,
+                height: publishPortraitCanvasHeight,
+                frameRate: 30,
+                videoBitsPerSecond: instagramReelsMaxVideoBitsPerSecond,
+                audioSampleRate: publishCompactAudioSampleRate,
+                audioChannels: publishCompactAudioChannels,
+                maxFileBytes: instagramReelsMaxFileBytes,
+                maxVideoBitsPerSecond: instagramReelsMaxVideoBitsPerSecond,
+              )));
+      expect(commands.single,
+          containsAllInOrder(['-c:a', 'aac', '-ar', '48000', '-ac', '2']));
+      expect(result.isPassthrough, isFalse);
+      expect(result.hdrToneMapSkipped, isFalse);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a remuxOnly HDR file that only renders untoned is flagged', () async {
+      final result = await processor(
+        sourceVideo: hdrSource(),
+        output: compliant(frames: 30),
+        run: failUntil(2),
+      ).call(TikTokVideoPreparationRequest(
+          inputFile: input, fileName: 'hdr.mp4', remuxOnly: true));
+      expect(commands.map(filters), [
+        'fps=30,scale=1080:1920,$publishHdrToneMapFilter,$publishSdrColorFilter',
+        'fps=30,scale=1080:1920,$publishSdrColorFilter',
+      ]);
+      expect(result.isPassthrough, isFalse);
+      expect(result.hdrToneMapSkipped, isTrue);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('when no HDR encode works, remuxOnly sends the copy and flags it',
+        () async {
+      final hdr = hdrSource();
+      final result = await processor(
+        sourceVideo: hdr,
+        output: hdr,
+        run: onlyCopySucceeds(),
+      ).call(TikTokVideoPreparationRequest(
+          inputFile: input, fileName: 'hdr.mp4', remuxOnly: true));
+      expect(commands, hasLength(3));
+      expect(commands.last, containsAllInOrder(['-c', 'copy']));
+      expect(result.isPassthrough, isTrue);
+      expect(result.file.path, isNot(input.path));
+      expect(result.contentType, 'video/mp4');
+      expect(result.hdrToneMapSkipped, isTrue);
+      await result.cleanupTemporaryFiles();
+      expect(temporary.existsSync(), isFalse);
+      expect(input.readAsBytesSync(), [1, 2, 3]);
+    });
+
+    test('an HDR MOV that cannot be encoded or copied is not encoded twice',
+        () async {
+      final result = await processor(
+        sourceVideo: hdrSource(majorBrand: 'qt  '),
+        run: copyFails(encodes: false),
+      ).call(TikTokVideoPreparationRequest(
+          inputFile: input, fileName: 'IMG_0001.MOV', remuxOnly: true));
+      // Two tone-map ladder renders, then one copy; no second ladder.
+      expect(commands, hasLength(3));
+      expect(commands.last, containsAllInOrder(['-c', 'copy']));
+      expect(result.file.path, input.path);
+      expect(result.contentType, 'video/quicktime');
+      expect(result.hdrToneMapSkipped, isTrue);
+      expect(temporary.existsSync(), isFalse);
+    });
+
+    test('an HDR shape no main fits is copied and flagged in remuxOnly',
+        () async {
+      final odd = hdrSource(width: 2, height: 8192);
+      final result = await processor(sourceVideo: odd, output: odd).call(
+          TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'odd.mp4', remuxOnly: true));
+      expect(commands.single, containsAllInOrder(['-c', 'copy']));
+      expect(result.isPassthrough, isTrue);
+      expect(result.hdrToneMapSkipped, isTrue);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a cancel during the remuxOnly HDR encode stops without a copy',
+        () async {
+      var owned = true;
+      await expectLater(
+          processor(
+            sourceVideo: hdrSource(),
+            run: (arguments) async {
+              commands.add(arguments);
+              final done = Completer<bool>();
+              scheduleMicrotask(() => owned = false);
+              return TikTokVideoTask(
+                  result: done.future,
+                  cancel: () async => done.complete(false));
+            },
+          ).call(TikTokVideoPreparationRequest(
+              inputFile: input,
+              fileName: 'hdr.mp4',
+              remuxOnly: true,
+              isCancelled: () => !owned)),
+          throwsA(isA<TikTokVideoPreparationException>()
+              .having((error) => error.isCancelled, 'cancelled', isTrue)));
+      expect(commands, hasLength(1));
+      expect(commands.single, isNot(contains('copy')));
+      expect(temporary.existsSync(), isFalse);
       expect(input.readAsBytesSync(), [1, 2, 3]);
     });
 
@@ -1850,7 +2012,45 @@ void main() {
       for (final command in commands) {
         expect(command, containsAllInOrder(publishSdrColorArguments));
       }
+      expect(result.hdrToneMapSkipped, isTrue);
       await result.cleanupTemporaryFiles();
+    });
+
+    test('only an HDR render made without tone-mapping is flagged', () async {
+      final hdr = compliant(codec: 'hevc', colorTransfer: 'arib-std-b67');
+      final toned =
+          await processor(sourceVideo: hdr, output: compliant(frames: 30)).call(
+              TikTokVideoPreparationRequest(
+                  inputFile: input, fileName: 'hdr.mp4'));
+      expect(commands, hasLength(1));
+      expect(toned.hdrToneMapSkipped, isFalse);
+      await toned.cleanupTemporaryFiles();
+      final sdr = await processor(
+              sourceVideo: compliant(codec: 'mpeg4'),
+              output: compliant(frames: 30))
+          .call(TikTokVideoPreparationRequest(
+              inputFile: input, fileName: 'sdr.mp4'));
+      expect(sdr.isPassthrough, isFalse);
+      expect(sdr.hdrToneMapSkipped, isFalse);
+      await sdr.cleanupTemporaryFiles();
+      final landscape = compliant(
+          codec: 'hevc', colorTransfer: 'smpte2084', width: 1920, height: 1080);
+      final spec = planPublishVideos(
+              source: landscape.toPublishVideoSource(sizeBytes: 3),
+              platforms: {SocialPlatform.facebookReels},
+              mainMustBePrepared: false)
+          .portrait!;
+      commands.clear();
+      final portrait = await processor(
+        sourceVideo: landscape,
+        output: compliant(frames: 30),
+        run: failUntil(2),
+      ).call(TikTokVideoPreparationRequest(
+          inputFile: input, fileName: 'wide.mov', spec: spec));
+      expect(commands, hasLength(2));
+      expect(portrait.variant, PublishVideoVariant.portrait);
+      expect(portrait.hdrToneMapSkipped, isTrue);
+      await portrait.cleanupTemporaryFiles();
     });
 
     test('retries a failed larger-than-1080p encode once at 1080p class',

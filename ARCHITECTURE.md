@@ -955,24 +955,29 @@ too-long channel row; Next does not prompt (2026-11-23). See
 `docs/superpowers/plans/2026-11-22-trim-to-fit.md`.
 
 Clip-split engines (2026-11-27, Mobile only). `ClipSplitDraftService` cuts
-parts with `FastClipSegmenter` (`fast_clip_segmenter.dart`). On Android it
-first asks Media3 Transformer, through the `clip_cutter` MethodChannel
-(`ClipCutter.kt`, Media3 1.9.2, the same version the video player uses), to
-copy each part: only the frames from the cut to the next keyframe are encoded
-again and the rest is copied, so cuts stay exact. Copy is used only for SDR
-H.264 sources at 1080p class or smaller, at most 60 FPS, with AAC or no audio,
-whose bitrate is no higher than the rate an encode would use; heavier, larger
-or HEVC sources are encoded on the video hardware and GPU at the same size,
-frame rate and bitrate rules as FFmpeg. HDR stays on FFmpeg. Every Media3 part
-is probed, decoded at its seams (copy) and compared with the source picture
-(SSIM); a failure moves that part and the rest of the split to the next
-engine, ending with `FfmpegClipSegmenter`. FFmpeg encodes overlapping channel
-plans once, as pieces cut at every channel's boundaries, and joins the pieces
-into parts with a stream copy plus fresh AAC for the part's exact range; a join
-that fails its checks is encoded directly. Trims at send time and iOS keep
-FFmpeg (iOS also gets the encode-once pieces). A `clip_split_engine` analytics
-event records which engine made the parts and why a faster one was skipped or
-abandoned. See `docs/superpowers/plans/2026-11-04-clip-splitting.md`.
+parts with `FastClipSegmenter` (`fast_clip_segmenter.dart`; the split screen
+uses it too). For light SDR H.264 sources (1080p class or smaller, at most 60
+FPS, AAC or silent, bitrate no higher than an encode would use) the automatic
+split's cut points (`ClipSplitPart.automatic`) move up to 1 s to the nearest
+keyframe within every part's length limits, and each part that starts on a
+keyframe is stream-copied by FFmpeg with no encoding; a B-frame copy that runs
+past its end is copied once more, shorter by the excess. Cut points the
+seller chose stay exact. Parts that cannot be copied, and heavier, larger or
+HEVC SDR sources, are encoded on Android's video hardware by Media3
+Transformer (`ClipCutter.kt`, `clip_cutter` MethodChannel, Media3 1.9.2 like
+the video player) at FFmpeg's size, frame-rate and bitrate rules; overlapping
+channel plans are encoded once as pieces and joined by stream copy with the
+source's AAC sound for each part's exact range. Every part is probed and
+checked (decode at the tail for copies and at join seams; an SSIM picture
+match for Media3 output); a failure moves that part and the rest to the next
+engine, ending with `FfmpegClipSegmenter`, which also encodes overlapping
+plans once. HDR, iOS and trims at send time use FFmpeg. Part drafts and the
+clip group record the real (possibly moved) ranges. Media fingerprints hash
+video files with Android's SHA-256 (`FileDigest.kt`, `file_digest` channel)
+and fall back to Dart's identical digest. A `clip_split_engine` analytics
+event records the engines, skip/fallback codes and time buckets; test builds
+also keep `clip-split-debug.log` in the app support folder. See
+`docs/superpowers/plans/2026-11-04-clip-splitting.md`.
 
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.

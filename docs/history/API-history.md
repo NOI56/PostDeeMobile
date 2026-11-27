@@ -15,6 +15,30 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## AI YouTube title (2026-11-27, local candidate)
+
+When the seller leaves the YouTube title empty, the app made one from the
+caption's first line cut at 100 characters, and Thai captions (no sentence
+marks) were cut mid-word. `POST /captions/generate-from-clip` now also asks the
+writing stage for `youtubeTitle`, a YouTube Shorts title from the same clip
+evidence (ideally at most 60 characters, never over 100, no hashtags, emoji,
+`<` `>`, or prices, promotions and claims not in the clip, not a copy of the
+caption's first line), for shared and per-channel requests alike. The grounding
+audit sees it in the draft and may correct it; an audit that leaves it out
+keeps the draft's title.
+
+- **Compatibility:** one new optional response field. It is present only when
+  valid after trimming and collapsing whitespace (not empty, at most 100
+  Unicode code points, no `<` `>`, no hashtags after a leading or trailing
+  hashtag list is stripped, no emoji, the caption's script rules). An invalid
+  title is omitted, never `null` or `""`, and never fails the caption or
+  changes its price. The uncharged template fallback never has it.
+  `searchTitle` still mirrors `caption`. The request shape is unchanged; older
+  apps ignore the field, and Mobile uses its first-line suggestion when it is
+  missing.
+- **Migration:** none.
+- **Deploy order:** API first, then Mobile.
+
 ## Where a refused PostProxy account already is (2026-11-25, local candidate)
 
 On the 2026-11-24 Staging test, PostProxy refused a TikTok account that sat in

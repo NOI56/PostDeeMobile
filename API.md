@@ -3955,8 +3955,8 @@ Requires a paid plan (Starter, Pro or Business); Basic gets `402`.
 | `appLanguage` | Optional app interface language, reduced like `POST /devices` `language` (`th`, `en`, `vi`, `tl`, with `fil` aliasing `tl`). With Automatic output it is the final fallback after clip speech, main readable text and guidance; explicit output always wins. UI `tl` uses the caption catalog's `fil` output. Missing keeps the former Thai default |
 | `guidance`, `writingStyle`, `deleteAfterUse` | Optional; see the notes below |
 
-An explicit `captionLanguage` applies to the caption, its options, hashtags, SEO
-keywords and every platform caption. `context.selectedCaptionLanguage` reports
+An explicit `captionLanguage` applies to the caption, its options, the YouTube
+title, hashtags, SEO keywords and every platform caption. `context.selectedCaptionLanguage` reports
 the requested output and `context.detectedSpokenLanguage` the clip.
 
 **Price.** A generation costs 1 credit for Standard and 2 for Smart, however
@@ -4034,6 +4034,18 @@ three-frame, retry-only and 90-second notes further down.
   `quota.requestedCredits` and `quota.chargedCredits` report the actual debit.
   `hooks` is now always `[]` and `searchTitle` mirrors `caption`; both stay for
   older apps.
+- **YouTube title (2026-11-27):** a real caption may add an optional
+  `youtubeTitle` string, a YouTube Shorts title the AI wrote from the same clip
+  evidence (the prompt asks for at most 60 characters). It is requested for
+  shared and per-channel requests alike and checked by the grounding audit.
+  The field is present only when valid after trimming and collapsing
+  whitespace: not empty, at most 100 Unicode code points, no `<` or `>`, no
+  hashtags (a leading or trailing hashtag list is stripped first), no emoji,
+  and the same script rules as the caption. Anything else is dropped (the field
+  is omitted, never `null` or `""`) without failing the caption or changing its
+  price. The template fallback never has it. Older apps ignore it; Mobile
+  falls back to its own first-line suggestion when it is missing. Deploy order:
+  API first, then Mobile.
 - **Time budget:** the route deadline is `CAPTION_GENERATION_TIMEOUT_MS`
   (default 25,000) for Standard and `CAPTION_SMART_GENERATION_TIMEOUT_MS`
   (default 50,000) for Smart; the provider keeps 3 s of it for download and the
@@ -4511,6 +4523,7 @@ Starter response shape (illustrative Gemini output):
   "hashtags": ["#หัวข้อในคลิป"],
   "seoKeywords": ["หัวข้อในคลิป"],
   "searchTitle": "หัวข้อจากคลิป",
+  "youtubeTitle": "ชื่อวิดีโอ YouTube Shorts จากคลิป",
   "context": {
     "selectedCaptionLanguage": "Thai",
     "selectedTargetMarket": "Thailand",

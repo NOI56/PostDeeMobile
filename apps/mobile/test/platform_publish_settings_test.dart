@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
@@ -89,6 +91,79 @@ void main() {
           resolved.toRecoveryApiJson(
               selectedPlatforms: {SocialPlatform.youtubeShorts}),
           options);
+    });
+  });
+
+  group('AI YouTube title (2026-11-27)', () {
+    const answered = PlatformPublishSettings(
+      youtubeMadeForKids: false,
+      youtubeContainsSyntheticMedia: false,
+      youtubeAiTitle: 'รีวิวกระเป๋าผ้าใบใหม่ใส่ของได้เยอะ',
+    );
+
+    test('a title the seller typed wins over the AI title', () {
+      final custom = answered.copyWith(youtubeTitle: 'ชื่อที่ตั้งเอง');
+      expect(custom.resolvedForCaption('แคปชั่นยาว').youtubeTitle,
+          'ชื่อที่ตั้งเอง');
+      expect(custom.usesAiYoutubeTitle('แคปชั่นยาว'), isFalse);
+    });
+
+    test('the AI title replaces the first-line suggestion', () {
+      final resolved = answered.resolvedForCaption(
+          'แคปชั่นบรรทัดแรกที่ยาวมากและไม่มีเครื่องหมายจบประโยค\n#รีวิว');
+      expect(resolved.youtubeTitle, 'รีวิวกระเป๋าผ้าใบใหม่ใส่ของได้เยอะ');
+      expect(answered.usesAiYoutubeTitle('แคปชั่น'), isTrue);
+      expect(
+          resolved.toApiJson(selectedPlatforms: {SocialPlatform.youtubeShorts})[
+              'YOUTUBE_SHORTS'],
+          containsPair('title', 'รีวิวกระเป๋าผ้าใบใหม่ใส่ของได้เยอะ'));
+    });
+
+    test('an empty YouTube caption never uses the AI title', () {
+      expect(answered.resolvedForCaption(' \n ').youtubeTitle, isEmpty);
+      expect(answered.usesAiYoutubeTitle(' '), isFalse);
+      final separate = answered.copyWith(
+        usePlatformCaptions: true,
+        platformCaptions: {
+          SocialPlatform.tiktok: 'TikTok',
+          SocialPlatform.youtubeShorts: '',
+        },
+      );
+      expect(separate.resolvedForCaption('หลัก').youtubeTitle, isEmpty);
+      final withYouTubeCaption = separate.copyWith(platformCaptions: {
+        SocialPlatform.youtubeShorts: 'แคปชั่น YouTube! รายละเอียด',
+      });
+      expect(withYouTubeCaption.resolvedForCaption('').youtubeTitle,
+          'รีวิวกระเป๋าผ้าใบใหม่ใส่ของได้เยอะ');
+    });
+
+    test('without an AI title the first-line suggestion stays', () {
+      final plain = answered.copyWith(youtubeAiTitle: '');
+      expect(plain.resolvedForCaption('ชื่อแรก! รายละเอียด').youtubeTitle,
+          'ชื่อแรก!');
+      expect(plain.usesAiYoutubeTitle('ชื่อแรก! รายละเอียด'), isFalse);
+    });
+
+    test('drafts keep the AI title and older drafts read as none', () {
+      final restored = PlatformPublishSettings.fromDraftJson(
+          jsonDecode(jsonEncode(answered.toDraftJson())),
+          strict: true);
+      expect(restored, answered);
+      expect(restored.youtubeAiTitle, answered.youtubeAiTitle);
+      expect(answered.copyWith(youtubeAiTitle: ''), isNot(answered));
+      // No key when empty, so older snapshots and drafts stay byte-identical.
+      const empty = PlatformPublishSettings();
+      expect(empty.toDraftJson(), isNot(contains('youtubeAiTitle')));
+      final legacy = PlatformPublishSettings.fromDraftJson(
+          empty.toDraftJson(),
+          strict: true);
+      expect(legacy.youtubeAiTitle, isEmpty);
+      // A damaged saved AI title is dropped instead of failing the draft.
+      for (final bad in [42, 'bad <title>', 'ก' * 101, '   ']) {
+        final json = {...empty.toDraftJson(), 'youtubeAiTitle': bad};
+        expect(PlatformPublishSettings.fromDraftJson(json).youtubeAiTitle,
+            isEmpty);
+      }
     });
   });
 

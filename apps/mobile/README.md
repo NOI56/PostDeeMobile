@@ -1,5 +1,30 @@
 # PostDee Mobile
 
+## AI writes a separate YouTube Shorts title (2026-11-27, local candidate)
+
+- Owner request: a Thai caption has no sentence marks, so the automatic
+  YouTube title cut from the caption's first line often stopped mid-word. The
+  AI caption answer may now carry an optional `youtubeTitle`, which
+  `RealClipCaptionResult` checks again (whitespace collapsed, 1–100 Unicode
+  code points, no `<` or `>`; anything else is dropped, never an error).
+- `PlatformPublishSettings.youtubeAiTitle` keeps it with the post and its
+  draft (`youtubeAiTitle` in the draft JSON, written only when present; older
+  drafts read as none). The YouTube title sent is, in order: the title the
+  seller typed, the AI title while the YouTube caption is not empty, then the
+  caption's first line as before.
+- Applying an AI caption (shared, or per channel when YouTube is among the
+  channels AI wrote for) sets the AI title; a newer answer without one clears
+  it; Undo puts the earlier one back. A new post or another clip starts
+  without it. In a clip set, every part that uses the shared caption gets it.
+  The inline shared-caption editor on the clip-set review screen does not
+  pass it on yet (those parts keep the first-line title).
+- The YouTube settings sheet shows "AI ตั้งชื่อนี้จากคลิป" under the title
+  when the AI title is in use, and the title field's help and reset button
+  name the AI title ("เว้นว่างเพื่อใช้ชื่อที่ AI ตั้ง", "ใช้ชื่อที่ AI ตั้ง"),
+  with English, Vietnamese and Filipino copy.
+- Deploy the API first; until then no answer has the field and the app keeps
+  the first-line title.
+
 ## Caption writing style: clearer choices (2026-11-27)
 
 - Owner request: the "สไตล์การเขียน" sheet looked confusing ("อัตโนมัติ" on
@@ -15,6 +40,7 @@
   when sets are on). On the AI settings sheet the summary line and the
   "สไตล์การเขียน" button are one row: title, "น้ำเสียง: … · …", chevron.
 - New copy has English, Vietnamese and Filipino. Mobile only; no deploy.
+
 
 ## Caption writing style: Emoji choice removed (2026-11-27)
 

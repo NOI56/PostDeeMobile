@@ -652,6 +652,67 @@ void main() {
     expect(fixture.apiWrites, 0);
   });
 
+  testWidgets('the AI YouTube title reaches every part and survives reopening',
+      (tester) async {
+    RealClipCaptionResult answer(String caption, String? title) =>
+        RealClipCaptionResult(
+          caption: caption,
+          captionOptions: const [],
+          hooks: const [],
+          hashtags: const [],
+          seoKeywords: const [],
+          searchTitle: caption,
+          youtubeTitle: title,
+          source: const RealClipCaptionSource(
+              videoS3Key: 'uploads/clip.mp4',
+              mode: 'AUDIO_ONLY',
+              selectedFrameCount: 0),
+          quota: const RealClipCaptionQuota(
+              limit: 120, usedThisMonth: 1, remainingThisMonth: 119),
+        );
+    final answers = [
+      answer('ข้อความจาก AI สำหรับทุกตอน', 'ชื่อ YouTube จาก AI'),
+    ];
+    final fixture = _Fixture()
+      ..generateCaption = (_) async => answers.removeAt(0);
+    addTearDown(fixture.dispose);
+    await prepare(tester, fixture);
+    await generateCaption(tester);
+    await _tap(tester, 'uploader-save-draft-button');
+    final group = (await fixture.store.listClipGroups()).single;
+    List<String> partTitles() => [
+          for (final item in group.items)
+            fixture.store.drafts[item.draftId]!.platformSettings.youtubeAiTitle,
+        ];
+    expect(partTitles(), everyElement('ชื่อ YouTube จาก AI'));
+    expect(
+        fixture.store.drafts[group.items.first.draftId]!.platformSettings
+            .resolvedForCaption('ข้อความจาก AI สำหรับทุกตอน')
+            .youtubeTitle,
+        'ชื่อ YouTube จาก AI');
+
+    // Reopening the set keeps the title; saving again does not drop it.
+    await tester.pumpWidget(const SizedBox.shrink());
+    fixture.initialVideo = null;
+    fixture.initialDraftId = group.sourceDraftId;
+    await fixture.mount(tester);
+    expect(_key('uploader-step-caption'), findsOneWidget);
+    await tester.enterText(
+        _key('uploader-caption-field'), 'ข้อความจาก AI ที่แก้นิดหน่อย');
+    await _tap(tester, 'uploader-save-draft-button');
+    expect(partTitles(), everyElement('ชื่อ YouTube จาก AI'));
+
+    // A newer AI caption without a title takes the old one off every part.
+    answers.add(answer('ข้อความรอบใหม่', null));
+    await generateCaption(tester);
+    final apply = _key('uploader-shared-ai-apply');
+    if (apply.evaluate().isNotEmpty) await _tap(tester, 'uploader-shared-ai-apply');
+    await _tap(tester, 'uploader-save-draft-button');
+    expect(answers, isEmpty);
+    expect(partTitles(), everyElement(isEmpty));
+    expect(fixture.apiWrites, 0);
+  });
+
   Future<void> chooseCaptionPlatform(
       WidgetTester tester, SocialPlatform platform) async {
     await revealVideoEnglishControl(

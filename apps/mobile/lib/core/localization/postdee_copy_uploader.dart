@@ -1564,6 +1564,15 @@ const _channelCopy = <String, (String, String)>{
     'Dùng tiêu đề từ chú thích',
     'Gamitin ang pamagat mula sa caption'
   ),
+  'AI wrote this title from your clip.': (
+    'AI đặt tiêu đề này từ clip của bạn.',
+    'Ginawa ng AI ang pamagat na ito mula sa clip mo.'
+  ),
+  'Leave blank to use the title AI wrote.': (
+    'Để trống để dùng tiêu đề AI đã đặt.',
+    'Iwanang blangko para gamitin ang pamagat na ginawa ng AI.'
+  ),
+  'Use AI title': ('Dùng tiêu đề AI đặt', 'Gamitin ang pamagat ng AI'),
   'Visibility': ('Quyền xem', 'Visibility'),
   'Private': ('Riêng tư', 'Pribado'),
   'Unlisted': ('Không công khai', 'Hindi nakalista'),

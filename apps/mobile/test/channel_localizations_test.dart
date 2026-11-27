@@ -169,4 +169,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('บันทึกการตั้งค่า'), findsNWidgets(2));
   });
+  testWidgets('AI YouTube title copy has all four languages (2026-11-27)',
+      (tester) async {
+    const copy = {
+      'AI ตั้งชื่อนี้จากคลิป': {
+        'en': 'AI wrote this title from your clip.',
+        'vi': 'AI đặt tiêu đề này từ clip của bạn.',
+        'tl': 'Ginawa ng AI ang pamagat na ito mula sa clip mo.',
+      },
+      'เว้นว่างเพื่อใช้ชื่อที่ AI ตั้ง': {
+        'en': 'Leave blank to use the title AI wrote.',
+        'vi': 'Để trống để dùng tiêu đề AI đã đặt.',
+        'tl': 'Iwanang blangko para gamitin ang pamagat na ginawa ng AI.',
+      },
+      'ใช้ชื่อที่ AI ตั้ง': {
+        'en': 'Use AI title',
+        'vi': 'Dùng tiêu đề AI đặt',
+        'tl': 'Gamitin ang pamagat ng AI',
+      },
+    };
+    var context = await _context(tester, language: 'th');
+    for (final thai in copy.keys) {
+      expect(localizeChannelMessage(context, thai), thai);
+    }
+    for (final language in ['en', 'vi', 'tl']) {
+      context = await _context(tester, language: language);
+      for (final entry in copy.entries) {
+        expect(localizeChannelMessage(context, entry.key),
+            entry.value[language], reason: '$language ${entry.key}');
+      }
+    }
+  });
 }

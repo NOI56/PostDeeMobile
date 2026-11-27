@@ -1815,7 +1815,14 @@ class FastClipSegmenter {
         if (hasAudio) ...['-map', '1:a:0'],
         '-c:v',
         'copy',
-        if (hasAudio) ...['-c:a', 'aac', '-b:a', '192k'],
+        // AAC sound is copied from the source for the part's own range: one
+        // continuous track, no seam between pieces and no encode (encoding
+        // it took most of a 13-20 s join on a POCO M6 Pro). Other codecs
+        // are encoded to AAC.
+        if (hasAudio)
+          ...(source.audioCodec == 'aac'
+              ? ['-c:a', 'copy']
+              : ['-c:a', 'aac', '-b:a', '192k']),
         '-t',
         range.durationSeconds.toStringAsFixed(6),
         output.path,

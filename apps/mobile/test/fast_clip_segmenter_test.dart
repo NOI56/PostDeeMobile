@@ -41,6 +41,7 @@ PublishMediaMetadata _meta({
   String? colorTransfer,
   bool hasAudio = true,
   int sizeBytes = 4,
+  String audioCodec = 'aac',
 }) =>
     PublishMediaMetadata(
       durationSeconds: duration,
@@ -49,7 +50,7 @@ PublishMediaMetadata _meta({
       sizeBytes: sizeBytes,
       hasAudio: hasAudio,
       videoCodec: codec,
-      audioCodec: hasAudio ? 'aac' : null,
+      audioCodec: hasAudio ? audioCodec : null,
       fps: fps,
       realFps: fps,
       container: 'mov,mp4,m4a,3gp,3g2,mj2',
@@ -593,7 +594,8 @@ void main() {
     expect(joins, hasLength(3));
     final join = joins.first;
     expect(join.sublist(0, 6), ['-y', '-f', 'concat', '-safe', '0', '-i']);
-    expect(join, containsAllInOrder(['-c:v', 'copy', '-c:a', 'aac']));
+    // AAC sound is copied from the source for the part's own range.
+    expect(join, containsAllInOrder(['-c:v', 'copy', '-c:a', 'copy']));
     expect(join, containsAllInOrder(['-ss', '73.500000', '-t', '73.500000']));
     expect(batch.parts.map((part) => part.index), [0, 1, 2, 3, 4]);
     expect(batch.parts.map((part) => part.fileName), [
@@ -629,6 +631,19 @@ void main() {
       },
     )(request(_facebookAndYouTube));
     expect(batch.hdrToneMapSkipped, isTrue);
+  });
+
+  test('joins encode sound that is not AAC', () async {
+    source = _meta(
+        duration: 220.5,
+        colorTransfer: 'arib-std-b67',
+        sizeBytes: 3,
+        audioCodec: 'mp3');
+    await segmenter()(request(_facebookAndYouTube));
+    expect(joins, isNotEmpty);
+    for (final join in joins) {
+      expect(join, containsAllInOrder(['-c:a', 'aac', '-b:a', '192k']));
+    }
   });
 
   test('a join that fails its check is encoded directly instead', () async {

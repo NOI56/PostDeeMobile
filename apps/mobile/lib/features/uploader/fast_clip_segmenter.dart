@@ -7,6 +7,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit_config.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/monitoring/postdee_analytics.dart';
 import 'clip_segmenter.dart';
@@ -42,6 +43,7 @@ class ClipSplitEngineReport {
     this.optimization,
     this.elapsed = Duration.zero,
     this.splitSeconds = 0,
+    this.diagnostics = const [],
   });
 
   final ClipSplitEngine firstEngine;
@@ -68,6 +70,10 @@ class ClipSplitEngineReport {
   /// hold, so the speed per phone model can be compared.
   final Duration elapsed;
   final double splitSeconds;
+
+  /// What each engine attempt did and why a check failed, for test builds'
+  /// local log only. Never sent anywhere; never holds paths or file names.
+  final List<String> diagnostics;
 }
 
 /// An FFmpeg run whose log is read (picture and decode checks).
@@ -338,6 +344,7 @@ class FastClipSegmenter {
           'optimization=${report.optimization} ok=${report.succeeded} '
           'elapsedMs=${report.elapsed.inMilliseconds} '
           'videoSeconds=${report.splitSeconds.toStringAsFixed(1)}');
+      unawaited(_appendDebugLog(report));
     }
     unawaited(PostDeeAnalytics.instance.logClipSplitEngine(
       firstEngine: report.firstEngine.name,
@@ -352,6 +359,33 @@ class FastClipSegmenter {
       elapsed: report.elapsed,
       splitSeconds: report.splitSeconds,
     ));
+  }
+
+  /// Test builds keep the last splits' details in `clip-split-debug.log` in
+  /// the app support folder, because some phones hide app logs. Release
+  /// builds never write it.
+  static Future<void> _appendDebugLog(ClipSplitEngineReport report) async {
+    try {
+      final support = await getApplicationSupportDirectory();
+      final file =
+          File('${support.path}${Platform.pathSeparator}clip-split-debug.log');
+      final lines = [
+        '${DateTime.now().toIso8601String()} engine=${report.firstEngine.name}'
+            ' copy=${report.copyParts} transcode=${report.transcodeParts}'
+            ' ffmpeg=${report.ffmpegParts} joined=${report.joinedParts}'
+            ' skip=${report.skipReason} fallback=${report.fallbackReason}'
+            ' ok=${report.succeeded}'
+            ' elapsed=${(report.elapsed.inMilliseconds / 1000).toStringAsFixed(1)} s'
+            ' video=${report.splitSeconds.toStringAsFixed(1)} s',
+        for (final line in report.diagnostics) '  $line',
+      ];
+      var previous = await file.exists() ? await file.readAsString() : '';
+      if (previous.length > 48000) {
+        previous = previous.substring(previous.length - 48000);
+      }
+      final added = lines.join('\n');
+      await file.writeAsString('$previous$added\n', flush: true);
+    } catch (_) {/* Diagnostics only. */}
   }
 
   void _checkCancelled(ClipSegmentRequest request) {
@@ -434,7 +468,14 @@ class FastClipSegmenter {
         plan?.reason ?? (isAndroid ? 'unavailable' : 'not_android');
     var fallbackReason = 'none';
     final firstEngine = plan?.first ?? ClipSplitEngine.ffmpeg;
-    var engine = plan?.first;
+    final diagnostics = <String>[
+      'source ${source.videoCodec} ${source.width}x${source.height} '
+          '${source.fps?.toStringAsFixed(2)} fps '
+          '${PublishVideoSource.fromMediaMetadata(source)?.estimatedVideoBitsPerSecond} bps '
+          '${source.durationSeconds?.toStringAsFixed(2)} s, '
+          '${ranges.length} parts, plan copy=${plan?.copy} '
+          'transcode=${plan?.transcode} skip=$skipReason',
+    ];
     final baseName = _baseName(request.fileName);
 
     ClipSplitEngineReport report({required bool succeeded}) =>
@@ -450,14 +491,15 @@ class FastClipSegmenter {
           optimization: optimization,
           elapsed: stopwatch.elapsed,
           splitSeconds: totalSeconds,
+          diagnostics: List.unmodifiable(diagnostics),
         );
 
     try {
-      for (var position = 0;
-          plan != null && position < ranges.length && engine != null;
-          position++) {
-        final range = ranges[position];
-        while (engine != null) {
+      // 1. Copy part by part. A failure leaves that part and the rest to
+      // the hardware encode.
+      if (plan != null && plan.copy) {
+        for (var position = 0; position < ranges.length; position++) {
+          final range = ranges[position];
           _checkCancelled(request);
           await _checkSource(request.inputFile, original);
           progress.report(
@@ -467,9 +509,7 @@ class FastClipSegmenter {
             source: source,
             plan: plan,
             range: range,
-            mode: engine == ClipSplitEngine.copy
-                ? NativeClipCutMode.copy
-                : NativeClipCutMode.transcode,
+            mode: NativeClipCutMode.copy,
             directory: directory,
             name: '${baseName}_part_${position + 1}.mp4',
             onFraction: (fraction) => progress.report(
@@ -480,29 +520,57 @@ class FastClipSegmenter {
                         totalSeconds
                     : 0),
           );
-          if (engine == ClipSplitEngine.copy && optimization == null) {
-            optimization = outcome.optimization;
-          }
+          optimization ??= outcome.optimization;
+          diagnostics.add('copy part ${position + 1}: ${outcome.detail} '
+              '(${outcome.seconds.toStringAsFixed(1)} s, '
+              'optimization ${outcome.optimization})');
           final part = outcome.part;
-          if (part != null) {
-            done[range.index] = part;
-            if (engine == ClipSplitEngine.copy) {
-              copyParts += 1;
-            } else {
-              transcodeParts += 1;
-            }
+          if (part == null) {
+            if (fallbackReason == 'none') fallbackReason = outcome.reason;
             break;
           }
-          if (fallbackReason == 'none') fallbackReason = outcome.reason;
-          // A failed engine is skipped for the rest of this split.
-          engine = engine == ClipSplitEngine.copy && plan.transcode
-              ? ClipSplitEngine.transcode
-              : null;
+          done[range.index] = part;
+          copyParts += 1;
+          doneSeconds += range.durationSeconds;
+          progress.report(position + 1, 0,
+              totalSeconds > 0 ? doneSeconds / totalSeconds : 1);
         }
-        if (engine == null) break;
-        doneSeconds += range.durationSeconds;
-        progress.report(
-            position + 1, 0, totalSeconds > 0 ? doneSeconds / totalSeconds : 1);
+      }
+
+      // 2. The hardware encode of whatever copy did not make. Overlapping
+      // channel plans are encoded once as pieces and joined.
+      final afterCopy =
+          ranges.where((range) => !done.containsKey(range.index)).toList();
+      if (plan != null && plan.transcode && afterCopy.isNotEmpty) {
+        final finished = done.length;
+        final stageSeconds = afterCopy.fold<double>(
+            0, (sum, range) => sum + range.durationSeconds);
+        final before = doneSeconds;
+        final made = await _transcodeStage(
+          request: request,
+          source: source,
+          plan: plan,
+          ranges: ranges,
+          remaining: afterCopy,
+          directory: directory,
+          baseName: baseName,
+          diagnostics: diagnostics,
+          onStage: (completed, partFraction, fraction) => progress.report(
+              finished + completed,
+              partFraction,
+              totalSeconds > 0
+                  ? (before + fraction * stageSeconds) / totalSeconds
+                  : 0),
+        );
+        done.addAll(made.parts);
+        transcodeParts += made.parts.length;
+        joinedParts += made.joined;
+        if (fallbackReason == 'none' && made.failure != null) {
+          fallbackReason = made.failure!;
+        }
+        doneSeconds += afterCopy
+            .where((range) => made.parts.containsKey(range.index))
+            .fold<double>(0, (sum, range) => sum + range.durationSeconds);
       }
 
       final remaining =
@@ -767,9 +835,9 @@ class FastClipSegmenter {
     return run?.succeeded ?? false;
   }
 
-  /// The picture at [offset] seconds into the part matches the source at
-  /// the same moment.
-  Future<bool> _pictureMatches(ClipSegmentRequest request, String path,
+  /// SSIM (all planes, 256x256) of the part's picture at [offset] seconds
+  /// against the source at the same moment, or null when it cannot be read.
+  Future<double?> _pictureSimilarity(ClipSegmentRequest request, String path,
       ClipSegmentRange range, double offset) async {
     const scale = 'scale=256:256:flags=bilinear,format=yuv420p,setsar=1';
     final run = await _runCheck(request, [
@@ -794,13 +862,11 @@ class FastClipSegmenter {
       'null',
       '-',
     ]);
-    if (run == null || !run.succeeded) return false;
+    if (run == null || !run.succeeded) return null;
     final matches = RegExp(r'All:\s*([0-9.]+)').allMatches(run.output);
-    if (matches.isEmpty) return false;
+    if (matches.isEmpty) return null;
     final similarity = double.tryParse(matches.last.group(1)!);
-    return similarity != null &&
-        similarity.isFinite &&
-        similarity >= clipPictureCheckMinimumSimilarity;
+    return similarity != null && similarity.isFinite ? similarity : null;
   }
 
   Future<_NativeOutcome> _nativePart({
@@ -813,6 +879,8 @@ class FastClipSegmenter {
     required String name,
     required void Function(double fraction) onFraction,
   }) async {
+    final clock = Stopwatch()..start();
+    double seconds() => clock.elapsedMilliseconds / 1000;
     final separator = Platform.pathSeparator;
     final id = 'clip-${DateTime.now().microsecondsSinceEpoch}-${_nextId++}';
     final output = File('${directory.path}$separator$id.mp4');
@@ -882,39 +950,56 @@ class FastClipSegmenter {
           stalled: () => stall.future);
     } on TimeoutException {
       await discard();
-      return const _NativeOutcome(reason: 'timeout');
+      return _NativeOutcome(
+          reason: 'timeout',
+          detail: 'timed out or stalled',
+          seconds: seconds());
     } on ClipSegmentException {
       await discard();
       rethrow;
-    } catch (_) {
+    } catch (error) {
       await discard();
-      return const _NativeOutcome(reason: 'native_error');
+      return _NativeOutcome(
+          reason: 'native_error',
+          detail: 'start error ${error.runtimeType}',
+          seconds: seconds());
     } finally {
       poll?.cancel();
     }
+    final encoded = seconds();
     if (!result.ok) {
       await discard();
       if (result.error == 'cancelled') _checkCancelled(request);
       return _NativeOutcome(
           reason:
               result.error == 'unavailable' ? 'unavailable' : 'native_error',
-          optimization: result.optimization);
+          detail: 'native ${result.error}',
+          optimization: result.optimization,
+          seconds: encoded);
     }
-    final probe = await _verifyNative(
+    final verified = await _verifyNative(
         request: request,
         source: source,
         plan: plan,
         range: range,
         mode: mode,
         output: output);
+    final probe = verified.probe;
+    final detail = 'made in ${encoded.toStringAsFixed(1)} s, '
+        'encoder ${result.videoEncoder}, ${verified.detail}';
     if (probe == null) {
       await discard();
       return _NativeOutcome(
-          reason: 'check_failed', optimization: result.optimization);
+          reason: 'check_failed',
+          detail: detail,
+          optimization: result.optimization,
+          seconds: seconds());
     }
     return _NativeOutcome(
       reason: 'none',
+      detail: detail,
       optimization: result.optimization,
+      seconds: seconds(),
       part: ClipSegmentResult(
         file: output,
         fileName: name,
@@ -926,8 +1011,9 @@ class FastClipSegmenter {
     );
   }
 
-  /// The output's probe when it is a usable part, else null.
-  Future<ClipSegmentProbeResult?> _verifyNative({
+  /// The output's probe when it is a usable part, and what was checked or
+  /// which check failed (sizes, rates and codes only).
+  Future<({ClipSegmentProbeResult? probe, String detail})> _verifyNative({
     required ClipSegmentRequest request,
     required PublishMediaMetadata source,
     required _NativePlan plan,
@@ -935,61 +1021,219 @@ class FastClipSegmenter {
     required NativeClipCutMode mode,
     required File output,
   }) async {
-    if (!await output.exists()) return null;
+    ({ClipSegmentProbeResult? probe, String detail}) fail(String why) =>
+        (probe: null, detail: 'check failed: $why');
+    if (!await output.exists()) return fail('no file');
     final sizeBytes = await output.length();
-    if (sizeBytes <= 0) return null;
+    if (sizeBytes <= 0) return fail('empty file');
     final probe = await _probeFile(request, output.path);
-    if (probe == null) return null;
+    if (probe == null) return fail('probe');
     final media = probe.metadata;
-    if (!_validMetadata(media) || media.sizeBytes != sizeBytes) return null;
+    if (!_validMetadata(media) || media.sizeBytes != sizeBytes) {
+      return fail('metadata');
+    }
     final duration = media.durationSeconds!;
     final fps = media.fps;
     final copy = mode == NativeClipCutMode.copy;
-    final sizeMatches = copy
-        ? media.width == source.width && media.height == source.height
-        : media.width == plan.size.width && media.height == plan.size.height;
-    final fpsMatches = fps != null &&
-        (copy
-            ? source.fps != null &&
-                (fps - source.fps!).abs() <= math.max(1.0, source.fps! * .03)
-            : (fps - plan.frameRate).abs() <= 1) &&
-        fps <= 60.5;
+    final wantWidth = copy ? source.width : plan.size.width;
+    final wantHeight = copy ? source.height : plan.size.height;
     final measured = PublishVideoSource.fromMediaMetadata(media)
         ?.estimatedVideoBitsPerSecond;
     final container = media.container?.split(',');
     final decoded = probe.decodedPrefixFrameCount;
     final expectedFrames =
         fps == null ? 0 : (math.min(duration, 2) * fps).round();
-    final accepted = media.videoCodec == 'h264' &&
-        sizeMatches &&
-        fpsMatches &&
-        container != null &&
-        container.contains('mp4') &&
-        media.hasAudio == source.hasAudio &&
-        (!media.hasAudio || media.audioCodec == 'aac') &&
-        decoded != null &&
-        decoded >= math.max(1, expectedFrames - 2) &&
-        (duration - range.durationSeconds).abs() <= _partDurationTolerance &&
-        duration >= range.minimumDurationSeconds &&
-        duration <= range.maximumDurationSeconds &&
-        (measured == null || measured <= instagramReelsMaxVideoBitsPerSecond) &&
-        sizeBytes <= publishUploadMaxBytes;
-    if (!accepted) return null;
+    final audio = media.hasAudio ? media.audioCodec : 'none';
+    final summary = '${media.videoCodec} ${media.width}x${media.height} '
+        '${fps?.toStringAsFixed(3)} fps ${duration.toStringAsFixed(3)} s '
+        '(want ${range.durationSeconds.toStringAsFixed(3)}) '
+        '$measured bps audio $audio decoded $decoded/$expectedFrames';
+    if (media.videoCodec != 'h264') return fail('codec, $summary');
+    if (media.width != wantWidth || media.height != wantHeight) {
+      return fail('size want ${wantWidth}x$wantHeight, $summary');
+    }
+    final fpsMatches = fps != null &&
+        (copy
+            ? source.fps != null &&
+                (fps - source.fps!).abs() <= math.max(1.0, source.fps! * .03)
+            : (fps - plan.frameRate).abs() <= 1) &&
+        fps <= 60.5;
+    if (!fpsMatches) return fail('frame rate, $summary');
+    if (container == null || !container.contains('mp4')) {
+      return fail('container, $summary');
+    }
+    if (media.hasAudio != source.hasAudio ||
+        (media.hasAudio && media.audioCodec != 'aac')) {
+      return fail('audio, $summary');
+    }
+    if (decoded == null || decoded < math.max(1, expectedFrames - 2)) {
+      return fail('decoded prefix, $summary');
+    }
+    if ((duration - range.durationSeconds).abs() > _partDurationTolerance ||
+        duration < range.minimumDurationSeconds ||
+        duration > range.maximumDurationSeconds) {
+      return fail('duration, $summary');
+    }
+    if (measured != null && measured > instagramReelsMaxVideoBitsPerSecond) {
+      return fail('bitrate, $summary');
+    }
+    if (sizeBytes > publishUploadMaxBytes) return fail('file size, $summary');
     // Copied parts: the encoded head meets the copied stream at the first
     // keyframe, and the copied tail must not miss reference frames.
     if (copy) {
       if (!await _decodes(request, output.path,
           start: 0, duration: math.min(duration, 4))) {
-        return null;
+        return fail('head decode, $summary');
       }
       if (!await _decodes(request, output.path,
           start: math.max(0, duration - 2))) {
-        return null;
+        return fail('tail decode, $summary');
       }
     }
-    final matches = await _pictureMatches(
+    final similarity = await _pictureSimilarity(
         request, output.path, range, math.min(.5, duration / 2));
-    return matches ? probe : null;
+    if (similarity == null || similarity < clipPictureCheckMinimumSimilarity) {
+      return fail('picture ssim ${similarity?.toStringAsFixed(3)}, $summary');
+    }
+    return (
+      probe: probe,
+      detail: 'ok, ssim ${similarity.toStringAsFixed(3)}, $summary'
+    );
+  }
+
+  /// Makes [remaining] on the video hardware. Overlapping channel plans are
+  /// encoded once as pieces and joined; without overlap each range is
+  /// encoded on its own. The first failed encode stops the stage: parts
+  /// whose pieces all exist are still joined, the rest go to FFmpeg.
+  Future<_StageResult> _transcodeStage({
+    required ClipSegmentRequest request,
+    required PublishMediaMetadata source,
+    required _NativePlan plan,
+    required List<ClipSegmentRange> ranges,
+    required List<ClipSegmentRange> remaining,
+    required Directory directory,
+    required String baseName,
+    required List<String> diagnostics,
+    required void Function(int completed, double partFraction, double fraction)
+        onStage,
+  }) async {
+    String nameFor(ClipSegmentRange range) =>
+        '${baseName}_part_${ranges.indexOf(range) + 1}.mp4';
+    final pieces = clipSplitPieces(remaining);
+    final targets = pieces ?? remaining;
+    final targetSeconds =
+        targets.fold<double>(0, (sum, target) => sum + target.durationSeconds);
+    const joinShare = .05;
+    final encodeShare = pieces == null ? 1.0 : 1 - joinShare;
+    final made = <int, ClipSegmentResult>{};
+    String? failure;
+    var doneSeconds = 0.0;
+    void report(double fraction) {
+      final overall = encodeShare * fraction;
+      if (pieces == null) {
+        final completed = made.length;
+        onStage(completed, 0, overall);
+      } else {
+        final virtual = overall * remaining.length;
+        final completed = math.min(remaining.length - 1, virtual.floor());
+        onStage(completed, virtual - completed, overall);
+      }
+    }
+
+    for (var position = 0; position < targets.length; position++) {
+      final target = targets[position];
+      _checkCancelled(request);
+      final outcome = await _nativePart(
+        request: request,
+        source: source,
+        plan: plan,
+        range: target,
+        mode: NativeClipCutMode.transcode,
+        directory: directory,
+        name: pieces == null ? nameFor(target) : 'piece_${position + 1}.mp4',
+        onFraction: (fraction) {
+          if (pieces == null) {
+            onStage(
+                made.length,
+                fraction,
+                targetSeconds > 0
+                    ? (doneSeconds + fraction * target.durationSeconds) /
+                        targetSeconds
+                    : 0);
+          } else {
+            report(targetSeconds > 0
+                ? (doneSeconds + fraction * target.durationSeconds) /
+                    targetSeconds
+                : 0);
+          }
+        },
+      );
+      diagnostics.add('transcode ${pieces == null ? 'part' : 'piece'} '
+          '${position + 1}/${targets.length} '
+          '(${target.durationSeconds.toStringAsFixed(1)} s): ${outcome.detail} '
+          '(${outcome.seconds.toStringAsFixed(1)} s)');
+      final part = outcome.part;
+      if (part == null) {
+        failure = outcome.reason;
+        break;
+      }
+      made[target.index] = part;
+      doneSeconds += target.durationSeconds;
+      if (pieces == null) {
+        onStage(made.length, 0,
+            targetSeconds > 0 ? doneSeconds / targetSeconds : 1);
+      } else {
+        report(targetSeconds > 0 ? doneSeconds / targetSeconds : 1);
+      }
+    }
+    if (pieces == null) return _StageResult(made, 0, failure: failure);
+
+    final parts = <int, ClipSegmentResult>{};
+    final usedDirectly = <int>{};
+    var joined = 0;
+    for (var position = 0; position < remaining.length; position++) {
+      _checkCancelled(request);
+      final range = remaining[position];
+      final members = clipSplitPiecesFor(range, pieces);
+      if (members == null ||
+          members.any((member) => !made.containsKey(member.index))) {
+        continue;
+      }
+      if (members.length == 1) {
+        final piece = made[members.single.index]!;
+        usedDirectly.add(members.single.index);
+        parts[range.index] = ClipSegmentResult(
+          file: piece.file,
+          fileName: nameFor(range),
+          index: range.index,
+          startSeconds: range.startSeconds,
+          endSeconds: range.endSeconds,
+          metadata: piece.metadata,
+        );
+      } else {
+        final result = await _join(
+          request: request,
+          source: source,
+          range: range,
+          members: [for (final member in members) made[member.index]!],
+          directory: directory,
+          name: nameFor(range),
+          frameRateTolerance: .5,
+        );
+        diagnostics.add('join part ${ranges.indexOf(range) + 1} from '
+            '${members.length} pieces: ${result == null ? 'failed' : 'ok'}');
+        if (result != null) {
+          parts[range.index] = result;
+          joined += 1;
+        }
+      }
+      onStage(position + 1, 0,
+          encodeShare + joinShare * (position + 1) / remaining.length);
+    }
+    for (final entry in made.entries) {
+      if (!usedDirectly.contains(entry.key)) await _delete(entry.value.file);
+    }
+    return _StageResult(parts, joined, failure: failure);
   }
 
   Future<_StageResult> _ffmpegStage({
@@ -1131,7 +1375,8 @@ class FastClipSegmenter {
       PublishMediaMetadata first,
       double frameRate,
       ClipSegmentRange range,
-      int sizeBytes) {
+      int sizeBytes,
+      {double frameRateTolerance = .05}) {
     final media = probe.metadata;
     if (!_validMetadata(media)) return false;
     final duration = media.durationSeconds!;
@@ -1145,7 +1390,7 @@ class FastClipSegmenter {
         media.width == first.width &&
         media.height == first.height &&
         fps != null &&
-        (fps - frameRate).abs() <= .05 &&
+        (fps - frameRate).abs() <= frameRateTolerance &&
         container != null &&
         container.contains('mp4') &&
         media.hasAudio == source.hasAudio &&
@@ -1166,6 +1411,7 @@ class FastClipSegmenter {
     required List<ClipSegmentResult> members,
     required Directory directory,
     required String name,
+    double frameRateTolerance = publishFrameRateTolerance,
   }) async {
     final first = members.first.metadata;
     final frameRate = first.fps;
@@ -1177,8 +1423,7 @@ class FastClipSegmenter {
             member.metadata.height != first.height ||
             member.metadata.videoCodec != first.videoCodec ||
             member.metadata.fps == null ||
-            (member.metadata.fps! - frameRate).abs() >
-                publishFrameRateTolerance)) {
+            (member.metadata.fps! - frameRate).abs() > frameRateTolerance)) {
       return null;
     }
     final separator = Platform.pathSeparator;
@@ -1240,8 +1485,8 @@ class FastClipSegmenter {
       final sizeBytes = await output.length();
       final probe = await _probeFile(request, output.path);
       if (probe == null ||
-          !_joinedPartValid(
-              probe, source, first, frameRate, range, sizeBytes)) {
+          !_joinedPartValid(probe, source, first, frameRate, range, sizeBytes,
+              frameRateTolerance: math.max(.05, frameRateTolerance))) {
         await discard();
         return null;
       }
@@ -1275,14 +1520,27 @@ class FastClipSegmenter {
 }
 
 class _NativeOutcome {
-  const _NativeOutcome({required this.reason, this.optimization, this.part});
+  const _NativeOutcome({
+    required this.reason,
+    required this.detail,
+    required this.seconds,
+    this.optimization,
+    this.part,
+  });
   final String reason;
+
+  /// What happened, for the test-build log: no paths or file names.
+  final String detail;
+  final double seconds;
   final String? optimization;
   final ClipSegmentResult? part;
 }
 
 class _StageResult {
-  const _StageResult(this.parts, this.joined);
+  const _StageResult(this.parts, this.joined, {this.failure});
   final Map<int, ClipSegmentResult> parts;
   final int joined;
+
+  /// Why the stage stopped early, or null.
+  final String? failure;
 }

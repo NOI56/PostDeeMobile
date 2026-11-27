@@ -320,12 +320,76 @@ void main() {
     expect(cut.videoBitsPerSecond, 8000000);
     expect(cut.audioBitsPerSecond, 192000);
     expect(cut.dropFrames, isFalse);
-    // Fully encoded parts need only the picture check.
-    expect(checks.where((args) => args.contains('explode')), isEmpty);
+    // Facebook's and YouTube's plans overlap, so the clip is encoded once as
+    // four pieces; three parts are joined from two pieces each.
+    expect(cuts.map((cut) => [cut.startMicroseconds, cut.endMicroseconds]), [
+      [0, 73500000],
+      [73500000, 110250000],
+      [110250000, 147000000],
+      [147000000, 220500000],
+    ]);
+    expect(joins, hasLength(3));
+    // Each encoded piece gets a picture check; only join seams are decoded.
+    expect(checks.where((args) => args.any((a) => a.contains('ssim'))),
+        hasLength(4));
+    expect(checks.where((args) => args.contains('explode')), hasLength(3));
     expect(batch.parts, hasLength(5));
+    expect(batch.parts.map((part) => [part.startSeconds, part.endSeconds]), [
+      [0, 73.5],
+      [73.5, 147],
+      [147, 220.5],
+      [0, 110.25],
+      [110.25, 220.5],
+    ]);
+    expect(batch.parts.map((part) => part.file.path).toSet(), hasLength(5));
     expect(reports.single.firstEngine, ClipSplitEngine.transcode);
     expect(reports.single.transcodeParts, 5);
+    expect(reports.single.joinedParts, 3);
     expect(reports.single.skipReason, 'copy_bitrate');
+  });
+
+  test('without overlapping plans each part is encoded on its own', () async {
+    source = _meta(duration: 220.5, videoBitRate: 20000000, sizeBytes: 3);
+    final batch = await segmenter(nativeCut: nativeCutter())(request([
+      _range(0, 0, 73.5, maximum: 90),
+      _range(1, 73.5, 147, maximum: 90),
+      _range(2, 147, 220.5, maximum: 90),
+    ]));
+    expect(cuts, hasLength(3));
+    expect(joins, isEmpty);
+    expect(batch.parts.map((part) => part.fileName), [
+      'original_part_1.mp4',
+      'original_part_2.mp4',
+      'original_part_3.mp4',
+    ]);
+    expect(reports.single.joinedParts, 0);
+  });
+
+  test('a failed hardware piece leaves only its parts to FFmpeg', () async {
+    source = _meta(duration: 220.5, videoBitRate: 20000000, sizeBytes: 3);
+    final batch = await segmenter(
+      nativeCut: nativeCutter(
+          fail: (cut) => cut.startMicroseconds == 110250000
+              ? const NativeClipCutResult(
+                  ok: false, error: 'ERROR_CODE_ENCODING_FAILED')
+              : null),
+    )(request(_facebookAndYouTube));
+
+    // Pieces 1 and 2 were made, so Facebook part 1 (piece 1) and YouTube
+    // part 1 (pieces 1 and 2) are kept; the parts that need piece 3 or later
+    // go to FFmpeg, which encodes them once as its own pieces.
+    expect(cuts, hasLength(3));
+    expect(batch.parts, hasLength(5));
+    expect(batch.parts.first.file.path, contains('work'));
+    expect(
+        ffmpegCalls.single.ranges.map((r) => [r.startSeconds, r.endSeconds]), [
+      [73.5, 110.25],
+      [110.25, 147],
+      [147, 220.5],
+    ]);
+    expect(reports.single.transcodeParts, 2);
+    expect(reports.single.ffmpegParts, 3);
+    expect(reports.single.fallbackReason, 'native_error');
   });
 
   test('a 4K source is scaled to 1080p class on the hardware', () async {

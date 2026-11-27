@@ -28,7 +28,7 @@ const inlineDataJson = (value: RealClipCaptionGenerateInput) => {
     contents: Array<{ role: string; parts: Array<{ text?: string }> }>;
     generationConfig: unknown;
   };
-  const media = [value.audio, ...(value.frames ?? [])];
+  const media = [value.audio as RealClipMediaPart, ...(value.frames ?? [])];
   return JSON.stringify({
     systemInstruction: body.systemInstruction,
     contents: [{

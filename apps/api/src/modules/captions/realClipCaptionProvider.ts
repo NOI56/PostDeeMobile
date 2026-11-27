@@ -17,10 +17,28 @@ export type RealClipMediaPart = {
   mimeType: string;
 };
 
+/**
+ * The clip as a signed HTTPS link Gemini fetches itself
+ * (AI_CAPTION_MEDIA_INPUT=url), so the server never holds its bytes.
+ * `sizeBytes` is the stored object's size, checked before sending.
+ */
+export type RealClipMediaLink = {
+  uri: string;
+  mimeType: string;
+  sizeBytes: number;
+};
+
+export const isRealClipMediaLink = (part: RealClipMediaPart | RealClipMediaLink): part is RealClipMediaLink =>
+  'uri' in part;
+
+/** Bytes the clip takes, whether held or linked. */
+export const realClipMediaSize = (part: RealClipMediaPart | RealClipMediaLink) =>
+  isRealClipMediaLink(part) ? part.sizeBytes : part.data.length;
+
 export type RealClipCaptionGenerateInput = {
   request: RealClipCaptionRequest;
   mode: RealClipCaptionMode;
-  audio: RealClipMediaPart;
+  audio: RealClipMediaPart | RealClipMediaLink;
   /** Still frames; only sent for the Pro AUDIO_WITH_FRAMES mode. */
   frames?: RealClipMediaPart[];
   signal?: AbortSignal;
@@ -534,32 +552,36 @@ const writeBase64 = (target: Buffer, offset: number, data: Uint8Array) => {
  */
 export const encodeEvidenceRequestBody = (input: RealClipCaptionGenerateInput): Buffer => {
   const media = [input.audio, ...(input.mode === 'AUDIO_WITH_FRAMES' ? input.frames ?? [] : [])];
-  // A per-body random marker stands in for each medium; caption text cannot
-  // contain it by chance.
+  // A per-body random marker stands in for each held medium; caption text
+  // cannot contain it by chance. A linked clip goes in as `fileData` and
+  // Gemini fetches it.
   const marker = `postdee-media-${randomUUID()}-`;
   const json = JSON.stringify({
     systemInstruction: { parts: [{ text: evidenceSystemPrompt }] },
     contents: [{
       role: 'user',
       parts: [
-        ...media.map((part, index) => ({ inlineData: { mimeType: part.mimeType, data: `${marker}${index}` } })),
+        ...media.map((part, index) => isRealClipMediaLink(part)
+          ? { fileData: { mimeType: part.mimeType, fileUri: part.uri } }
+          : { inlineData: { mimeType: part.mimeType, data: `${marker}${index}` } }),
         { text: buildEvidenceInstruction(input) }
       ]
     }],
     generationConfig: { temperature: 0, responseMimeType: 'application/json' }
   });
+  const heldData = (piece: string) => (media[Number(piece)] as RealClipMediaPart).data;
   // Text, medium index, text, … text.
   const pieces = json.split(new RegExp(`${marker}(\\d+)`));
   let size = 0;
   pieces.forEach((piece, index) => {
-    size += index % 2 === 0 ? Buffer.byteLength(piece, 'utf8') : base64Length(media[Number(piece)].data.length);
+    size += index % 2 === 0 ? Buffer.byteLength(piece, 'utf8') : base64Length(heldData(piece).length);
   });
   const body = Buffer.allocUnsafe(size);
   let offset = 0;
   pieces.forEach((piece, index) => {
     offset = index % 2 === 0
       ? offset + body.write(piece, offset, 'utf8')
-      : writeBase64(body, offset, media[Number(piece)].data);
+      : writeBase64(body, offset, heldData(piece));
   });
   return body;
 };

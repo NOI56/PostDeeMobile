@@ -4227,7 +4227,8 @@ AI caption trace {"tier":"smart","mode":"AUDIO_WITH_FRAMES","channels":1,"status
   `seller_cancelled` (409 after `POST /captions/generate-from-clip/cancel`,
   2026-11-16), `media_error`, `media_busy`, `quota_reached`, or `error`.
 - **Timing:** `totalMs` from the route start; `mediaMs` when the clip and frames
-  were downloaded; `providerStartMs` when Gemini work began. Request and model
+  were downloaded (or the clip's link checked, `mediaInput: "url"`, 2026-11-28);
+  `providerStartMs` when Gemini work began. Request and model
   `atMs` values count from `providerStartMs`.
 - **Budget (2026-11-27):** `deadlineMs` is the time this request was given;
   `clientTimeoutMs` (whole milliseconds) appears when the app sent how long it
@@ -4467,6 +4468,23 @@ audio-only mode.
   `504 CAPTION_GENERATION_TIMEOUT` uncharged; a closed connection releases its
   place; a seller cancel while waiting follows the existing cancel rule (the
   confirmed price is charged, as for any cancel before the AI starts).
+- **Clip as a link (`AI_CAPTION_MEDIA_INPUT`, 2026-11-28, off by default).**
+  `inline` (default) downloads the clip and sends its bytes, as before.
+  `url` sends Gemini the clip's signed storage link as `fileData`
+  (`{ mimeType, fileUri }`) and Gemini fetches it itself (Gemini accepts
+  public or signed HTTPS links up to 15 MB per file; not the Gemini 2.0
+  family). Before sending, the API reads one byte of the object
+  (`Range: bytes=0-0`) to apply the same checks as a download: the content
+  type for the media kind (`415 AI_CAPTION_MEDIA_TYPE_INVALID` /
+  `AI_CAPTION_FRAME_INVALID`) and the 15 MB clip limit (`AI_MEDIA_TOO_LARGE`,
+  the same template fallback or `413` as before); a store that does not say
+  the size fails the request. Still frames stay inline. Measured with Node's
+  fetch against a local server: about 8 MB per request with ten frames,
+  against about 80 MB inline. No request, response, charge or migration
+  change; the caption trace adds `mediaInput` (`inline` or `url`), never the
+  link. Not yet verified against Gemini with an R2 link: turn it on in
+  Staging first. If Gemini cannot fetch the link the caption falls back to
+  the uncharged template, as for any provider error.
 - Admission follow-up (2026-10-30, local implementation): the same two-slot
   budget covers the legacy transcription fallback as well as Gemini. Once
   admitted, Gemini atomically reserves the existing caption-credit cost before
@@ -6745,6 +6763,7 @@ separately as `purchasedPlan` (see that route and
 | `CAPTION_GENERATION_TIMEOUT_MS` | `25000` | Standard server deadline (minimum 8000; hedge must be 3 s shorter) |
 | `CAPTION_SMART_GENERATION_TIMEOUT_MS` | `50000` | Smart server deadline |
 | `AI_CAPTION_MAX_CONCURRENT` | unset (sized from memory) | Clip-caption requests that may hold media at once per API instance (1–16); extra requests get `503 AI_MEDIA_BUSY`. Since 2026-11-28, when unset the API sizes it at startup from the container memory limit Node reports: (limit − 250 MB) ÷ 80 MB, at least 1 and at most 16, so 3 on a 512 MB instance and 16 on 2 GB; 3 when the limit cannot be read. A request with a 15 MB clip and ten frames was measured at about 80 MB while the primary and backup models both send it. Startup logs `AI caption slots` with `slots` and `source` (`memory`, `setting` or `fallback`). Setting the key overrides the sizing |
+| `AI_CAPTION_MEDIA_INPUT` | `inline` | `inline` downloads the clip and sends its bytes to Gemini; `url` sends its signed storage link for Gemini to fetch (about 8 MB per request instead of about 80 MB). Any other value stops startup. Off until verified on Staging (2026-11-28) |
 | `PUBLISH_MAX_CONCURRENT` | `4` | Posts the in-process publish scheduler publishes at once (1–32). Protects the publishing provider; a waiting publish holds no database connection |
 | `AI_CAPTION_SMART_ENABLED` | `false` | Offers and accepts Smart captions; Staging only until approved |
 | `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. With `SOCIAL_PUBLISHER=postproxy` it governs public-only Direct Post through PostProxy the same way (since 2026-11-23). Inbox drafts are unaffected |

@@ -174,6 +174,13 @@ export type ServerConfig = {
    * limit cannot be read (captionCapacity.ts). Setting it overrides that.
    */
   aiCaptionMaxConcurrent?: number;
+  /**
+   * How the clip reaches Gemini (AI_CAPTION_MEDIA_INPUT, default inline):
+   * `inline` downloads it and sends its bytes; `url` sends a signed storage
+   * link Gemini fetches itself, so the server holds no clip bytes. Still
+   * frames stay inline either way.
+   */
+  aiCaptionMediaInput: 'inline' | 'url';
   aiCaptionSmartEnabled: boolean;
   /** Offers and accepts member-chosen TikTok Direct Post; off until the TikTok audit is approved. */
   tikTokDirectPostEnabled: boolean;
@@ -673,6 +680,16 @@ const readAppCheckMode = (env: EnvSource): AppCheckMode => {
   return value;
 };
 
+const readAiCaptionMediaInput = (env: EnvSource): ServerConfig['aiCaptionMediaInput'] => {
+  const value = readOptional(env, 'AI_CAPTION_MEDIA_INPUT') ?? 'inline';
+
+  if (value !== 'inline' && value !== 'url') {
+    throw new Error('AI_CAPTION_MEDIA_INPUT must be inline or url');
+  }
+
+  return value;
+};
+
 // Firebase app ids have the shape 1:<project number>:<android|ios|web>:<hex>.
 // Checking it catches a package name or bundle id pasted by mistake.
 const firebaseAppIdPattern = /^\d+:\d+:(?:android|ios|web):[0-9a-f]+$/i;
@@ -1035,6 +1052,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     // Unset: the app sizes it from the instance memory (captionCapacity.ts).
     aiCaptionMaxConcurrent: readOptional(env, 'AI_CAPTION_MAX_CONCURRENT') === undefined
       ? undefined : readBoundedPositiveInteger(env, 'AI_CAPTION_MAX_CONCURRENT', 3, 16),
+    aiCaptionMediaInput: readAiCaptionMediaInput(env),
     aiCaptionSmartEnabled: readBoolean(env, 'AI_CAPTION_SMART_ENABLED', false),
     tikTokDirectPostEnabled: readBoolean(env, 'TIKTOK_DIRECT_POST_ENABLED', false),
     socialMultiAccountEnabled: readBoolean(env, 'SOCIAL_MULTI_ACCOUNT_ENABLED', false),

@@ -273,6 +273,81 @@ void main() {
     }
   }
 
+  // Staging 2026-11-28: the connection provider refused every new account
+  // (its plan was full), and sellers read that all of PostDee was down.
+  for (final locale in const [Locale('th'), Locale('en')]) {
+    for (final action in ['read', 'connect', 'refresh']) {
+      for (final failure in [
+        (
+          name: 'linking unavailable',
+          error: const ApiException('<html>private-provider-token</html>',
+              statusCode: 503, code: 'SOCIAL_CONNECTION_UNAVAILABLE'),
+          thai: 'ระบบเชื่อมบัญชีใช้งานไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง',
+          english:
+              'Connecting accounts is temporarily unavailable. Please try again later.',
+        ),
+        (
+          name: 'linking failed',
+          error: const ApiException('<html>private-provider-token</html>',
+              statusCode: 502, code: 'SOCIAL_CONNECTION_FAILED'),
+          thai: action == 'connect'
+              ? 'เชื่อมบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง'
+              : 'โหลดสถานะช่องทางไม่สำเร็จ กรุณาลองใหม่',
+          english: action == 'connect'
+              ? 'Could not connect your account. Please try again.'
+              : 'Could not load channel status. Please try again.',
+        ),
+      ]) {
+        testWidgets(
+            '${locale.languageCode} $action ${failure.name} names account linking, not all of PostDee',
+            (tester) async {
+          final api = _Api();
+          if (action == 'read') api.readError = failure.error;
+          if (action == 'connect') api.connectError = failure.error;
+          if (action == 'refresh') api.refreshError = failure.error;
+          await tester.pumpWidget(_app(_screen(api), locale: locale));
+          await tester.pumpAndSettle();
+          if (action == 'connect') {
+            await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
+          } else if (action == 'refresh') {
+            await _tap(tester, _key('profile-platforms-refresh'));
+          }
+
+          expect(
+              find.text(
+                  locale.languageCode == 'th' ? failure.thai : failure.english),
+              findsOneWidget);
+          expect(
+              find.text(locale.languageCode == 'th'
+                  ? 'ระบบ PostDee ไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง'
+                  : 'PostDee is temporarily unavailable. Please try again later.'),
+              findsNothing);
+          expect(find.textContaining('private-provider-token'), findsNothing);
+          if (locale.languageCode == 'en') _expectEnglish(tester);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
+
+  for (final language in ['vi', 'tl']) {
+    testWidgets('$language says account linking is unavailable in its language',
+        (tester) async {
+      final api = _Api()
+        ..connectError = const ApiException('private-provider-token',
+            statusCode: 503, code: 'SOCIAL_CONNECTION_UNAVAILABLE');
+      await tester.pumpWidget(_app(_screen(api), locale: Locale(language)));
+      await tester.pumpAndSettle();
+      await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
+      expect(
+          find.text(language == 'vi'
+              ? 'Tạm thời chưa thể kết nối tài khoản. Vui lòng thử lại sau.'
+              : 'Pansamantalang hindi makakonekta ng account. Subukan muli mamaya.'),
+          findsOneWidget);
+      expect(find.textContaining('private-provider-token'), findsNothing);
+    });
+  }
+
   testWidgets('English connections title and verified count are translated',
       (tester) async {
     await tester.pumpWidget(_app(_screen(_Api())));

@@ -24,6 +24,54 @@ Future<BuildContext> _context(WidgetTester tester, String language) async {
   return result;
 }
 
+// Tone value → (label, example) in English, Vietnamese and Filipino.
+const _toneCopy = <String, (List<String>, List<String>)>{
+  'auto': (
+    [
+      'Let AI match the clip',
+      'Để AI chọn theo video',
+      'Hayaang pumili ang AI ayon sa clip',
+    ],
+    [
+      'AI watches the clip and picks a tone that fits',
+      'AI xem video rồi tự chọn giọng văn phù hợp',
+      'Pinapanood ng AI ang clip at pumipili ng tonong bagay',
+    ],
+  ),
+  'friendly': (
+    ['Friendly', 'Thân thiện', 'Palakaibigan'],
+    [
+      '“Let me tell you about this one, it’s the one I use most.”',
+      '“Hôm nay kể bạn nghe, món này mình dùng nhiều nhất luôn.”',
+      '“Kuwento ko lang, ito ang pinakamadalas kong gamitin.”',
+    ],
+  ),
+  'playful': (
+    ['Fun / playful', 'Vui vẻ / dí dỏm', 'Masaya / mapaglaro'],
+    [
+      '“Opened the box and couldn’t stop smiling.”',
+      '“Mở hộp ra là cười không ngớt luôn.”',
+      '“Binuksan ko ang kahon at hindi ako matigil sa pagngiti.”',
+    ],
+  ),
+  'direct_review': (
+    ['Direct review', 'Đánh giá thẳng thắn', 'Diretsong review'],
+    [
+      '“Good: easy to carry. Not so good: the strap is a bit short.”',
+      '“Ưu điểm là dễ mang theo, nhược điểm là dây hơi ngắn.”',
+      '“Maganda: madaling dalhin. Hindi maganda: medyo maikli ang strap.”',
+    ],
+  ),
+  'soft_sell': (
+    ['Soft sell', 'Bán hàng nhẹ nhàng', 'Banayad na pagbebenta'],
+    [
+      '“If you’re looking for one, keep this in mind as an option.”',
+      '“Ai đang tìm thì cứ cân nhắc món này nhé.”',
+      '“Kung naghahanap ka, isama mo ito sa pagpipilian.”',
+    ],
+  ),
+};
+
 void main() {
   testWidgets('English caption messages translate known UI copy',
       (tester) async {
@@ -79,12 +127,84 @@ void main() {
           profile.style.tone.label,
           profile.style.length.label
         ].map((label) => localizeCaptionMessage(context, label)).join(' · '),
-        'Fun / playful · Short and concise');
+        'Fun / playful · Short · 1–2 sentences');
     expect(profile.toJson(), before);
     expect(profile.style.tone.value, 'playful');
     expect(profile.style.examples, ['ตั้งค่าขั้นสูง', 'สไตล์การเขียน']);
     expect(localizeCaptionMessage(context, 'ตัวอย่างที่จำไว้ 2/3'),
         'Remembered examples 2/3');
+  });
+
+  testWidgets('clearer style choices are translated in every interface language',
+      (tester) async {
+    final copy = <String, List<String>>{
+      for (final tone in CaptionWritingTone.values) ...{
+        tone.label: _toneCopy[tone.value]!.$1,
+        tone.example: _toneCopy[tone.value]!.$2,
+      },
+      'ให้ AI เลือก': ['AI picks', 'AI chọn', 'AI ang pipili'],
+      'สั้น · 1–2 ประโยค': [
+        'Short · 1–2 sentences',
+        'Ngắn · 1–2 câu',
+        'Maikli · 1–2 pangungusap',
+      ],
+      'ยาวขึ้น · 3–4 ประโยค': [
+        'Longer · 3–4 sentences',
+        'Dài hơn · 3–4 câu',
+        'Mas mahaba · 3–4 pangungusap',
+      ],
+      'สั้น': ['Short', 'Ngắn', 'Maikli'],
+      'ยาวขึ้น': ['Longer', 'Dài hơn', 'Mas mahaba'],
+      'ตามคลิป': ['Match clip', 'Theo video', 'Ayon sa clip'],
+      'แบบนี้:': ['Sounds like:', 'Kiểu như:', 'Ganito:'],
+    };
+    final languages = ['en', 'vi', 'tl'];
+    for (var index = 0; index < languages.length; index++) {
+      final context = await _context(tester, languages[index]);
+      for (final entry in copy.entries) {
+        expect(localizeCaptionMessage(context, entry.key), entry.value[index],
+            reason: '${languages[index]}: ${entry.key}');
+      }
+    }
+    final thai = await _context(tester, 'th');
+    for (final message in copy.keys) {
+      expect(localizeCaptionMessage(thai, message), message);
+    }
+    const templates = {
+      'en': [
+        'Tone: Friendly · Short',
+        'For caption language: Match clip',
+        'For Account 2 · caption language: ไทย',
+      ],
+      'vi': [
+        'Giọng văn: Thân thiện · Ngắn',
+        'Dùng cho ngôn ngữ chú thích: Theo video',
+        'Dùng cho Account 2 · ngôn ngữ chú thích: ไทย',
+      ],
+      'tl': [
+        'Tono: Palakaibigan · Maikli',
+        'Para sa wika ng caption: Ayon sa clip',
+        'Para sa Account 2 · wika ng caption: ไทย',
+      ],
+    };
+    for (final entry in templates.entries) {
+      final context = await _context(tester, entry.key);
+      final tone = localizeCaptionMessage(context, 'เป็นกันเอง');
+      final length = localizeCaptionMessage(context, 'สั้น');
+      final clip = localizeCaptionMessage(context, 'ตามคลิป');
+      expect(
+          captionText(context, 'น้ำเสียง: $tone · $length',
+              'Tone: $tone · $length'),
+          entry.value[0]);
+      expect(
+          captionText(context, 'ใช้กับแคปชั่นภาษา: $clip',
+              'For caption language: $clip'),
+          entry.value[1]);
+      expect(
+          captionText(context, 'ใช้กับ บัญชี 2 · แคปชั่นภาษา: ไทย',
+              'For Account 2 · caption language: ไทย'),
+          entry.value[2]);
+    }
   });
 
   testWidgets('style memory copy is translated in every interface language',
@@ -222,15 +342,6 @@ void main() {
         expect(localizeCaptionMessage(context, entry.key), entry.value[index],
             reason: '${languages[index]}: ${entry.key}');
       }
-    }
-    for (final entry in const {
-      'en': 'For Account 2 · ไทย',
-      'vi': 'Dùng cho Account 2 · ไทย',
-      'tl': 'Para sa Account 2 · ไทย',
-    }.entries) {
-      final context = await _context(tester, entry.key);
-      expect(captionText(context, 'ใช้กับ บัญชี 2 · ไทย', 'For Account 2 · ไทย'),
-          entry.value);
     }
     final thai = await _context(tester, 'th');
     for (final message in copy.keys) {

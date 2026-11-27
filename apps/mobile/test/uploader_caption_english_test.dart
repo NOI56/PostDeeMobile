@@ -394,9 +394,9 @@ void main() {
         'คำแนะนำตั้งค่าขั้นสูง');
     await revealCaptionEnglishControl(
         tester, find.byKey(const ValueKey('uploader-ai-style-summary')));
-    expect(find.text('Style: Friendly · Short and concise'), findsOneWidget);
+    expect(find.text('Tone: Friendly · Short'), findsOneWidget);
     expect(fixture.styles.profile, same(profile));
-    expect(profile.style.summary, 'เป็นกันเอง · สั้น กระชับ');
+    expect(profile.style.summary, 'เป็นกันเอง · สั้น');
     expect(fixture.styles.loads, [captionEnglishOwner]);
     expect(fixture.styles.saves, isEmpty);
     expect(fixture.captionQuotaReads, reads);
@@ -673,6 +673,7 @@ void main() {
             'uploader-ai-style-tone-${value.value}',
           for (final value in CaptionWritingLength.values)
             'uploader-ai-style-length-${value.value}',
+          'uploader-ai-style-tone-example',
           'uploader-ai-style-clear',
           'uploader-ai-style-save'
         ]) {

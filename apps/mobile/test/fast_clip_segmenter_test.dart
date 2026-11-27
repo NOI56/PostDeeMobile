@@ -495,6 +495,40 @@ void main() {
       expect(reports.single.transcodeParts, 5);
     });
 
+    test('a variable-rate part averaging under 60 FPS is accepted', () async {
+      // Media3 keeps a phone recording's own timing: 58.2 FPS on average.
+      source = _meta(
+          duration: 220.5, fps: 58.24, videoBitRate: 20000000, sizeBytes: 3);
+      final batch = await segmenter(
+        nativeCut: (request) async {
+          final started = await nativeCutter()(request);
+          final made = await started.task.result;
+          final media = outputs[request.outputPath]!.metadata;
+          outputs[request.outputPath] = probed(PublishMediaMetadata(
+            durationSeconds: media.durationSeconds,
+            width: media.width,
+            height: media.height,
+            sizeBytes: media.sizeBytes,
+            hasAudio: true,
+            videoCodec: 'h264',
+            audioCodec: 'aac',
+            fps: 58.2,
+            container: media.container,
+            videoBitRate: media.videoBitRate,
+          ));
+          return NativeClipCutTask(
+              task: ClipSegmentTask(
+                  result: Future.value(made), cancel: () async {}),
+              progress: () async => null);
+        },
+        sourceFrames: (start, seconds) => 116,
+        joinedFps: 59.4,
+      )(request(_facebookAndYouTube));
+      expect(ffmpegCalls, isEmpty);
+      expect(batch.parts, hasLength(5));
+      expect(reports.single.joinedParts, 3);
+    });
+
     test('frames dropped on purpose to 60 FPS are not counted as missing',
         () async {
       source = _meta(

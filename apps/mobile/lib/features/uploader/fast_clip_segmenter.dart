@@ -165,6 +165,58 @@ List<double>? parseClipKeyframes(String output) {
   ]..sort();
 }
 
+/// Probes an output and counts the pictures decoded in its first two
+/// seconds from the video stream alone. Media3's MP4 muxer writes sound in
+/// chunks ahead of the picture, and an FFprobe read over all streams stops at
+/// the first packet past two seconds, which counted a complete Media3 part
+/// as 101 of its 117 frames on a POCO M6 Pro and rejected it.
+Future<ClipSegmentTask<ClipSegmentProbeResult?>> _nativeOutputProbe(
+    String path) async {
+  var cancelled = false;
+  ClipSegmentTask<ClipSegmentProbeResult?>? info;
+  int? countId;
+  final result = () async {
+    info = await clipSegmentNativeProbe(path);
+    final probed = await info!.result;
+    if (probed == null || cancelled) return probed;
+    final session = await FFprobeSession.create([
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-count_frames',
+      '-read_intervals',
+      '0%+2',
+      '-show_entries',
+      'stream=nb_read_frames',
+      '-of',
+      'csv=p=0',
+      '-i',
+      path,
+    ]);
+    countId = session.getSessionId();
+    if (cancelled) return null;
+    await FFmpegKitConfig.ffprobeExecute(session);
+    final counted = ReturnCode.isSuccess(await session.getReturnCode())
+        ? int.tryParse(
+            RegExp(r'\d+').firstMatch(await session.getOutput() ?? '')?[0] ??
+                '')
+        : null;
+    // No count fails the start check, as an unreadable file should.
+    return ClipSegmentProbeResult(
+        metadata: probed.metadata, decodedPrefixFrameCount: counted);
+  }();
+  return ClipSegmentTask(
+    result: result,
+    cancel: () async {
+      cancelled = true;
+      await info?.cancel();
+      final id = countId;
+      if (id != null) await FFmpegKit.cancel(id);
+    },
+  );
+}
+
 /// How many video frames (packets) the file at path has between start and
 /// start + seconds, counted from the file's start like the cut points, or
 /// null. Reads packet times only; nothing is decoded.
@@ -431,9 +483,7 @@ class FastClipSegmenter {
         _nativeCut =
             nativeCut ?? (Platform.isAndroid ? startNativeClipCut : null),
         _probe = probe ?? clipSegmentNativeProbe,
-        _probeOutput = probeOutput ??
-            probe ??
-            ((path) => clipSegmentNativeProbe(path, countDecodedFrames: true)),
+        _probeOutput = probeOutput ?? probe ?? _nativeOutputProbe,
         _run = run ?? clipSegmentNativeRender,
         _check = check ?? _nativeCheck,
         _readKeyframes = readKeyframes ?? _nativeKeyframes,
@@ -1252,11 +1302,19 @@ class FastClipSegmenter {
     if (media.width != wantWidth || media.height != wantHeight) {
       return fail('size want ${wantWidth}x$wantHeight, $summary');
     }
+    // Media3 keeps the source's own timing (variable on phones: 58.2-59.4
+    // FPS averages from 60 FPS recordings), dropping only what is above the
+    // part's rate, so an encoded part sits between 90% of the slower of the
+    // two and the part's rate.
     final fpsMatches = fps != null &&
         (copy
             ? source.fps != null &&
                 (fps - source.fps!).abs() <= math.max(1.0, source.fps! * .03)
-            : (fps - plan.frameRate).abs() <= 1) &&
+            : fps <= plan.frameRate + .5 &&
+                fps >=
+                    .9 *
+                        math.min(source.fps ?? plan.frameRate.toDouble(),
+                            plan.frameRate.toDouble())) &&
         fps <= 60.5;
     if (!fpsMatches) return fail('frame rate, $summary');
     if (container == null || !container.contains('mp4')) {
@@ -1694,7 +1752,8 @@ class FastClipSegmenter {
           members: [for (final member in members) made[member.index]!],
           directory: directory,
           name: nameFor(range),
-          frameRateTolerance: .5,
+          // Pieces of a variable-rate source average their own stretch of it.
+          frameRateTolerance: 3,
         );
         diagnostics.add('join part ${ranges.indexOf(range) + 1} from '
             '${members.length} pieces: ${result == null ? 'failed' : 'ok'} '

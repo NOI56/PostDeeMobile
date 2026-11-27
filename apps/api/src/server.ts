@@ -18,6 +18,10 @@ const config = readServerConfig();
 const monitoring = await createSentryMonitoring(config.sentry);
 logSocialPublishingStartupConfiguration({ config });
 const app = createApp({ config });
+// How many AI captions this instance takes at once, and why: "setting"
+// (AI_CAPTION_MAX_CONCURRENT), "memory" (sized from the instance's memory
+// limit) or "fallback" (limit unknown).
+console.log('AI caption slots', JSON.stringify(app.locals.aiCaptionCapacity));
 
 const publishScheduler = app.locals.publishScheduler as PublishScheduler | undefined;
 await startPublishSchedulerWithDiagnostics({ config, scheduler: publishScheduler });

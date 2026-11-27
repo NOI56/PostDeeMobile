@@ -146,6 +146,12 @@ export type RealClipCaptionResult = {
   platformCaptions?: RealClipPlatformCaptions;
   seoKeywords: string[];
   searchTitle: string;
+  /**
+   * AI-written YouTube Shorts title. Present only when the model wrote a valid
+   * one (at most 100 code points, no `<` `>`, hashtags or emoji); never on the
+   * local fallback template. Older apps ignore it.
+   */
+  youtubeTitle?: string;
   affiliateLinkPlaceholder: string;
   context: RealClipCaptionContext;
   source: {

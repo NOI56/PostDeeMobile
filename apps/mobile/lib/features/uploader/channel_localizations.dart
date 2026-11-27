@@ -336,6 +336,9 @@ const _messages = <String, String>{
   'เว้นว่างเพื่อใช้ชื่อจากแคปชั่น':
       'Leave blank to use a title from your caption.',
   'ใช้ชื่อจากแคปชั่น': 'Use caption title',
+  'AI ตั้งชื่อนี้จากคลิป': 'AI wrote this title from your clip.',
+  'เว้นว่างเพื่อใช้ชื่อที่ AI ตั้ง': 'Leave blank to use the title AI wrote.',
+  'ใช้ชื่อที่ AI ตั้ง': 'Use AI title',
   'การมองเห็น': 'Visibility',
   'ส่วนตัว (Private)': 'Private',
   'ไม่เป็นสาธารณะ (Unlisted)': 'Unlisted',

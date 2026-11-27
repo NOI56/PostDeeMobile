@@ -311,4 +311,34 @@ void main() {
       );
     }
   });
+
+  test('AI response reads an optional valid YouTube title (2026-11-27)', () {
+    expect(RealClipCaptionResult.fromJson(aiResponse()).youtubeTitle, isNull);
+    expect(
+        RealClipCaptionResult.fromJson({
+          ...aiResponse(),
+          'youtubeTitle': '  รีวิว   กระเป๋าผ้า\nใบใหม่  ',
+        }).youtubeTitle,
+        'รีวิว กระเป๋าผ้า ใบใหม่');
+    final longest = '🎬${'ก' * 99}';
+    expect(
+        RealClipCaptionResult.fromJson(
+            {...aiResponse(), 'youtubeTitle': longest}).youtubeTitle,
+        longest);
+    // A bad title is dropped; the caption itself still parses.
+    for (final invalid in <Object?>[
+      null,
+      '',
+      '   ',
+      42,
+      'ชื่อ <ผิด>',
+      'ชื่อ > ผิด',
+      'ก' * 101,
+    ]) {
+      final result = RealClipCaptionResult.fromJson(
+          {...aiResponse(), 'youtubeTitle': invalid});
+      expect(result.youtubeTitle, isNull, reason: '$invalid');
+      expect(result.caption, aiResponse()['caption']);
+    }
+  });
 }

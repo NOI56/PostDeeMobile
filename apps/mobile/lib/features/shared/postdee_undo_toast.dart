@@ -8,6 +8,11 @@ void showPostDeeUndoToast(
   required String message,
   String undoLabel = 'เลิกทำ',
   FutureOr<void> Function()? onUndo,
+  // 90 clears the bottom action buttons of screens without the tab bar. On a
+  // tab screen the shell Scaffold already lifts the toast above the tab bar,
+  // so callers there pass a small gap to sit the toast right on top of it.
+  double bottomMargin = 90,
+  Duration duration = const Duration(milliseconds: 4500),
 }) {
   final messenger = ScaffoldMessenger.of(context);
   final successColor = AppTheme.statusDoneInk;
@@ -17,9 +22,9 @@ void showPostDeeUndoToast(
       SnackBar(
         key: const ValueKey('postdee-undo-toast'),
         behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 90),
+        margin: EdgeInsets.fromLTRB(16, 0, 16, bottomMargin),
         padding: const EdgeInsets.fromLTRB(16, 11, 8, 11),
-        duration: const Duration(milliseconds: 4500),
+        duration: duration,
         persist: false,
         dismissDirection: DismissDirection.none,
         backgroundColor: Color.alphaBlend(AppTheme.sel, AppTheme.charcoal),

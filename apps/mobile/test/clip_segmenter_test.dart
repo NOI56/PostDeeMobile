@@ -410,6 +410,23 @@ void main() {
       expect(commands.first, containsAllInOrder(['-b:v', '5000000']));
       await result.cleanupTemporaryFiles();
     });
+
+    test('pieces later joined into a longer part use that part\'s budget',
+        () async {
+      final pieces = request();
+      final result = await processor(source: media(sizeBytes: 25000000))
+          .call(ClipSegmentRequest(
+        inputFile: pieces.inputFile,
+        fileName: pieces.fileName,
+        ranges: pieces.ranges,
+        bitrateDurationSeconds: 1000,
+      ));
+      // 500 MiB * 0.9 * 8 / 1000 s - 192 kbps audio, below the 5 Mbps cap.
+      for (final command in commands) {
+        expect(command, containsAllInOrder(['-b:v', '3582000']));
+      }
+      await result.cleanupTemporaryFiles();
+    });
   });
 
   group('HDR parts', () {

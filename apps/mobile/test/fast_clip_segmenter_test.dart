@@ -1,0 +1,788 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
+import 'package:postdee_mobile/features/uploader/fast_clip_segmenter.dart';
+import 'package:postdee_mobile/features/uploader/native_clip_cutter.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
+
+ClipSegmentRange _range(int index, double start, double end,
+        {double minimum = 0, double maximum = 600, double snap = 0}) =>
+    ClipSegmentRange(
+      index: index,
+      startSeconds: start,
+      endSeconds: end,
+      minimumDurationSeconds: minimum,
+      maximumDurationSeconds: maximum,
+      keyframeSnapSeconds: snap,
+    );
+
+/// A keyframe every second, as phones record.
+final _everySecond = [
+  for (var second = 0; second <= 220; second++) second * 1.0
+];
+
+/// Facebook's three parts and YouTube's two parts of a 220.5 s clip.
+final _facebookAndYouTube = [
+  _range(0, 0, 73.5, maximum: 90),
+  _range(1, 73.5, 147, maximum: 90),
+  _range(2, 147, 220.5, maximum: 90),
+  _range(3, 0, 110.25, maximum: 180),
+  _range(4, 110.25, 220.5, maximum: 180),
+];
+
+PublishMediaMetadata _meta({
+  required double duration,
+  int width = 1080,
+  int height = 1920,
+  double fps = 30,
+  String codec = 'h264',
+  int videoBitRate = 6000000,
+  String? colorTransfer,
+  bool hasAudio = true,
+  int sizeBytes = 4,
+  String audioCodec = 'aac',
+}) =>
+    PublishMediaMetadata(
+      durationSeconds: duration,
+      width: width,
+      height: height,
+      sizeBytes: sizeBytes,
+      hasAudio: hasAudio,
+      videoCodec: codec,
+      audioCodec: hasAudio ? audioCodec : null,
+      fps: fps,
+      realFps: fps,
+      container: 'mov,mp4,m4a,3gp,3g2,mj2',
+      videoBitRate: videoBitRate,
+      colorTransfer: colorTransfer,
+    );
+
+void main() {
+  late Directory fixture;
+  late File input;
+  late Map<String, ClipSegmentProbeResult> outputs;
+  late List<NativeClipCutRequest> cuts;
+  late List<ClipSegmentRequest> ffmpegCalls;
+  late List<List<String>> joins;
+  late List<List<String>> checks;
+  late List<ClipSplitEngineReport> reports;
+  late PublishMediaMetadata source;
+  late int ffmpegBatches;
+
+  setUp(() {
+    fixture = Directory.systemTemp.createTempSync('postdee-fast-split-test-');
+    input = File('${fixture.path}/original.mp4')..writeAsBytesSync([1, 2, 3]);
+    outputs = {};
+    cuts = [];
+    ffmpegCalls = [];
+    joins = [];
+    checks = [];
+    reports = [];
+    source = _meta(duration: 220.5, sizeBytes: 3);
+    ffmpegBatches = 0;
+  });
+  tearDown(() {
+    if (fixture.existsSync()) fixture.deleteSync(recursive: true);
+  });
+
+  ClipSegmentProbeResult probed(PublishMediaMetadata media) =>
+      ClipSegmentProbeResult(
+        metadata: media,
+        decodedPrefixFrameCount:
+            ((media.durationSeconds!.clamp(0, 2)) * media.fps!).round(),
+      );
+
+  void register(String path, PublishMediaMetadata media) {
+    File(path).writeAsBytesSync([4, 3, 2, 1]);
+    outputs[path] = probed(media);
+  }
+
+  /// A native cutter that makes every part, unless [fail] says otherwise.
+  NativeClipCutter nativeCutter(
+          {NativeClipCutResult? Function(NativeClipCutRequest)? fail,
+          Duration delay = Duration.zero,
+          String optimization = 'SUCCEEDED'}) =>
+      (request) async {
+        cuts.add(request);
+        final result = () async {
+          if (delay > Duration.zero) await Future<void>.delayed(delay);
+          final failure = fail?.call(request);
+          if (failure != null) return failure;
+          final seconds =
+              (request.endMicroseconds - request.startMicroseconds) / 1000000;
+          register(
+            request.outputPath,
+            request.mode == NativeClipCutMode.copy
+                ? _meta(duration: seconds, videoBitRate: 6000000)
+                : _meta(
+                    duration: seconds,
+                    width: request.width!,
+                    height: request.height!,
+                    fps: request.frameRate!.toDouble(),
+                    videoBitRate: request.videoBitsPerSecond),
+          );
+          return NativeClipCutResult(ok: true, optimization: optimization);
+        }();
+        return NativeClipCutTask(
+          task: ClipSegmentTask(result: result, cancel: () async {}),
+          progress: () async => .5,
+        );
+      };
+
+  /// An FFmpeg segmenter that makes every requested range in its own folder.
+  UploaderClipSegmenter ffmpeg({double Function(ClipSegmentRange)? duration}) =>
+      (request) async {
+        ffmpegCalls.add(request);
+        final folder = Directory('${fixture.path}/ffmpeg-${ffmpegBatches++}')
+          ..createSync();
+        final parts = <ClipSegmentResult>[];
+        for (final range in request.ranges) {
+          final path = '${folder.path}/part_${range.index}.mp4';
+          final media = _meta(
+              duration: duration?.call(range) ?? range.durationSeconds,
+              videoBitRate: 8000000);
+          register(path, media);
+          parts.add(ClipSegmentResult(
+            file: File(path),
+            fileName: 'original_part_${parts.length + 1}.mp4',
+            index: range.index,
+            startSeconds: range.startSeconds,
+            endSeconds: range.endSeconds,
+            metadata: media,
+          ));
+          request.onPartProgress?.call(ClipSegmentProgress(
+            completedParts: parts.length,
+            totalParts: request.ranges.length,
+            partFraction: 0,
+            overallFraction: parts.length / request.ranges.length,
+          ));
+        }
+        return ClipSegmentBatchResult(parts: parts, workingDirectory: folder);
+      };
+
+  FastClipSegmenter segmenter({
+    NativeClipCutter? nativeCut,
+    UploaderClipSegmenter? ffmpegSegmenter,
+    bool isAndroid = true,
+    bool isIOS = false,
+    double similarity = .97,
+    bool decodes = true,
+    double Function(List<String> arguments)? joinedDuration,
+    List<double>? keyframes,
+  }) =>
+      FastClipSegmenter(
+        ffmpeg: ffmpegSegmenter ?? ffmpeg(),
+        nativeCut: nativeCut,
+        isAndroid: isAndroid,
+        isIOS: isIOS,
+        probe: (path) async => ClipSegmentTask(
+            result: Future.value(
+                path == input.path ? probed(source) : outputs[path]),
+            cancel: () async {}),
+        run: (arguments) async {
+          joins.add(arguments);
+          final seconds = joinedDuration?.call(arguments) ??
+              double.parse(arguments[arguments.lastIndexOf('-t') + 1]);
+          register(
+              arguments.last, _meta(duration: seconds, videoBitRate: 8000000));
+          return ClipSegmentTask(
+              result: Future.value(true), cancel: () async {});
+        },
+        check: (arguments) async {
+          checks.add(arguments);
+          final picture = arguments.any((value) => value.contains('ssim'));
+          return ClipSegmentTask(
+            result: Future.value(ClipCheckRun(
+              succeeded: picture || decodes,
+              output: picture
+                  ? '[Parsed_ssim_4] SSIM Y:0.99 U:0.98 V:0.98 '
+                      'All:$similarity (17.1)'
+                  : '',
+            )),
+            cancel: () async {},
+          );
+        },
+        readKeyframes: (path, windows) async => ClipSegmentTask(
+            result: Future.value(keyframes), cancel: () async {}),
+        createTemporaryDirectory: (prefix) async =>
+            Directory('${fixture.path}/work')..createSync(),
+        onReport: reports.add,
+        nativeTimeout: const Duration(seconds: 5),
+        probeTimeout: const Duration(seconds: 5),
+        checkTimeout: const Duration(seconds: 5),
+        joinTimeout: const Duration(seconds: 5),
+        cancelTimeout: const Duration(milliseconds: 20),
+        cancellationPollInterval: const Duration(milliseconds: 2),
+        progressPollInterval: const Duration(milliseconds: 2),
+      );
+
+  ClipSegmentRequest request(List<ClipSegmentRange> ranges,
+          {bool Function()? isCancelled,
+          void Function(ClipSegmentProgress)? onPartProgress,
+          void Function(int, int)? onProgress,
+          bool endsMayExceedSource = false}) =>
+      ClipSegmentRequest(
+        inputFile: input,
+        fileName: 'original.mp4',
+        ranges: ranges,
+        isCancelled: isCancelled,
+        onPartProgress: onPartProgress,
+        onProgress: onProgress,
+        endsMayExceedSource: endsMayExceedSource,
+      );
+
+  group('pieces encoded once', () {
+    test('overlapping channel plans become pieces covering the clip once', () {
+      final pieces = clipSplitPieces(_facebookAndYouTube)!;
+      expect(pieces.map((piece) => [piece.startSeconds, piece.endSeconds]), [
+        [0, 73.5],
+        [73.5, 110.25],
+        [110.25, 147],
+        [147, 220.5],
+      ]);
+      expect(pieces.map((piece) => piece.index), [0, 1, 2, 3]);
+      expect(
+          clipSplitPiecesFor(_facebookAndYouTube[3], pieces)!
+              .map((piece) => piece.index),
+          [0, 1]);
+      expect(
+          clipSplitPiecesFor(_facebookAndYouTube[0], pieces)!
+              .map((piece) => piece.index),
+          [0]);
+    });
+
+    test('ranges that do not overlap are left alone', () {
+      expect(clipSplitPieces([_range(0, 0, 90), _range(1, 90, 180)]), isNull);
+      expect(clipSplitPieces([_range(0, 0, 90)]), isNull);
+    });
+
+    test('a piece shorter than two seconds is not worth a separate encode', () {
+      expect(clipSplitPieces([_range(0, 0, 180), _range(1, 0, 179.5)]), isNull);
+    });
+
+    test('gapped ranges only produce pieces inside some range', () {
+      final pieces = clipSplitPieces(
+          [_range(0, 0, 60), _range(1, 30, 90), _range(2, 100, 130)])!;
+      expect(pieces.map((piece) => [piece.startSeconds, piece.endSeconds]), [
+        [0, 30],
+        [30, 60],
+        [60, 90],
+        [100, 130],
+      ]);
+    });
+  });
+
+  test('hardware parts report steady progress and clean up', () async {
+    final progress = <ClipSegmentProgress>[];
+    final finished = <int>[];
+    // Keyframes cannot be read, so nothing is copied as it is: the light
+    // source is encoded on the hardware, once, as pieces.
+    final batch = await segmenter(nativeCut: nativeCutter())(request(
+        _facebookAndYouTube,
+        onPartProgress: progress.add,
+        onProgress: (completed, _) => finished.add(completed)));
+
+    expect(ffmpegCalls, isEmpty);
+    expect(cuts.map((cut) => cut.mode).toSet(), {NativeClipCutMode.transcode});
+    expect(cuts.first.inputPath, input.path);
+    expect(cuts, hasLength(4));
+    expect(batch.parts.map((part) => part.index), [0, 1, 2, 3, 4]);
+    expect(batch.parts.first.fileName, 'original_part_1.mp4');
+    expect(batch.parts[3].endSeconds, 110.25);
+    expect(reports.single.firstEngine, ClipSplitEngine.copy);
+    expect(reports.single.transcodeParts, 5);
+    expect(reports.single.skipReason, 'none');
+    expect(reports.single.succeeded, isTrue);
+    expect(finished, [1, 2, 3, 4, 5]);
+    expect(progress.last.completedParts, 5);
+    expect(progress.last.overallFraction, 1);
+    for (var index = 1; index < progress.length; index++) {
+      expect(progress[index].overallFraction,
+          greaterThanOrEqualTo(progress[index - 1].overallFraction));
+    }
+
+    await batch.cleanupTemporaryFiles();
+    expect(Directory('${fixture.path}/work').existsSync(), isFalse);
+  });
+
+  group('copying without encoding', () {
+    List<ClipSegmentRange> automatic() => [
+          for (final range in _facebookAndYouTube)
+            _range(range.index, range.startSeconds, range.endSeconds,
+                maximum: range.maximumDurationSeconds,
+                snap: clipSplitKeyframeSnapSeconds),
+        ];
+
+    test('automatic cut points move to keyframes and parts are copied',
+        () async {
+      final batch = await segmenter(
+          nativeCut: nativeCutter(),
+          keyframes: _everySecond)(request(automatic()));
+
+      expect(cuts, isEmpty);
+      expect(ffmpegCalls, isEmpty);
+      expect(joins, hasLength(5));
+      for (final command in joins) {
+        expect(command, containsAllInOrder(['-c', 'copy']));
+        expect(command, isNot(contains('libx264')));
+      }
+      // Seeks land just past each keyframe's printed time.
+      expect(joins.map((command) => command[command.indexOf('-ss') + 1]), [
+        '0.000500',
+        '73.000500',
+        '147.000500',
+        '0.000500',
+        '110.000500',
+      ]);
+      expect(batch.parts.map((part) => [part.startSeconds, part.endSeconds]), [
+        [0, 73],
+        [73, 147],
+        [147, 220.5],
+        [0, 110],
+        [110, 220.5],
+      ]);
+      // Copied frames are the source's own: only the tail is decoded.
+      expect(checks.where((args) => args.contains('explode')), hasLength(5));
+      expect(
+          checks.where((args) => args.any((a) => a.contains('ssim'))), isEmpty);
+      expect(reports.single.copyParts, 5);
+      expect(reports.single.diagnostics.join('\n'), contains('moved 3 of 3'));
+    });
+
+    test('a cut point the seller chose stays exact', () async {
+      final batch =
+          await segmenter(nativeCut: nativeCutter(), keyframes: _everySecond)(
+              request([_range(0, 0, 73.5), _range(1, 73.5, 147)]));
+
+      // The first part starts on a keyframe and is copied as it is; the
+      // second starts between keyframes and is encoded on the hardware.
+      expect(joins, hasLength(1));
+      expect(cuts.single.mode, NativeClipCutMode.transcode);
+      expect(cuts.single.startMicroseconds, 73500000);
+      expect(batch.parts.map((part) => [part.startSeconds, part.endSeconds]), [
+        [0, 73.5],
+        [73.5, 147],
+      ]);
+      expect(reports.single.copyParts, 1);
+      expect(reports.single.transcodeParts, 1);
+    });
+
+    test('a B-frame copy that runs past its end is copied again shorter',
+        () async {
+      final batch = await segmenter(
+        nativeCut: nativeCutter(),
+        keyframes: _everySecond,
+        // Decode order keeps three frames (0.1 s) past every requested end.
+        joinedDuration: (arguments) =>
+            double.parse(arguments[arguments.lastIndexOf('-t') + 1]) + .1,
+      )(request([
+        for (final range in _facebookAndYouTube)
+          _range(range.index, range.startSeconds, range.endSeconds,
+              maximum: range.maximumDurationSeconds,
+              snap: clipSplitKeyframeSnapSeconds),
+      ]));
+
+      expect(cuts, isEmpty);
+      // Every part was copied twice, the second time 0.1 s shorter.
+      expect(joins, hasLength(10));
+      final first = joins[0];
+      final second = joins[1];
+      expect(double.parse(second[second.lastIndexOf('-t') + 1]),
+          closeTo(double.parse(first[first.lastIndexOf('-t') + 1]) - .1, 1e-6));
+      expect(batch.parts, hasLength(5));
+      expect(reports.single.copyParts, 5);
+      expect(reports.single.diagnostics,
+          contains(contains('copied again 0.100 s shorter')));
+    });
+
+    test('a move never breaks a part length limit', () async {
+      final batch = await segmenter(
+          nativeCut: nativeCutter(), keyframes: [0, 89, 90.6, 179])(request([
+        _range(0, 0, 90, maximum: 90, snap: 1),
+        _range(1, 90, 180, maximum: 90, snap: 1),
+      ]));
+      // 90 cannot move: 90.6 makes part 1 too long and 89 makes part 2 too
+      // long. 180 moves to 179, which keeps part 2 within 90 s.
+      expect(batch.parts.map((part) => [part.startSeconds, part.endSeconds]), [
+        [0, 90],
+        [90, 179],
+      ]);
+      expect(reports.single.diagnostics, contains(contains('moved 1 of 2')));
+    });
+
+    test('unreadable keyframes copy nothing as it is', () async {
+      final batch = await segmenter(nativeCut: nativeCutter())(request([
+        for (final range in _facebookAndYouTube)
+          _range(range.index, range.startSeconds, range.endSeconds,
+              maximum: range.maximumDurationSeconds,
+              snap: clipSplitKeyframeSnapSeconds),
+      ]));
+      expect(joins.where((command) => command.contains('-c')), isEmpty);
+      expect(
+          cuts.map((cut) => cut.mode).toSet(), {NativeClipCutMode.transcode});
+      expect(batch.parts.first.endSeconds, 73.5);
+      expect(reports.single.diagnostics, contains('keyframes: unreadable'));
+    });
+
+    test('a part from the start is copied when audio starts a little earlier',
+        () async {
+      // AAC priming moves the file start, so the first picture is at 0.0213.
+      final batch = await segmenter(nativeCut: nativeCutter(), keyframes: [
+        for (final k in _everySecond) k + .0213
+      ])(request([_range(0, 0, 73.5), _range(1, 0, 110.25)]));
+      expect(cuts, isEmpty);
+      expect(joins.map((command) => command[command.indexOf('-ss') + 1]),
+          ['0.021800', '0.021800']);
+      expect(batch.parts.map((part) => part.startSeconds), [0, 0]);
+    });
+
+    test('a hardware piece may start its picture a few frames late', () async {
+      source = _meta(duration: 220.5, videoBitRate: 20000000, sizeBytes: 3);
+      final batch = await segmenter(
+        nativeCut: (request) async {
+          final started = await nativeCutter()(request);
+          final made = await started.task.result;
+          // 56 of 60 frames in the first two seconds, as seen on a phone.
+          final media = outputs[request.outputPath]!.metadata;
+          outputs[request.outputPath] = ClipSegmentProbeResult(
+              metadata: media, decodedPrefixFrameCount: 56);
+          return NativeClipCutTask(
+              task: ClipSegmentTask(
+                  result: Future.value(made), cancel: () async {}),
+              progress: () async => null);
+        },
+      )(request(_facebookAndYouTube));
+      expect(ffmpegCalls, isEmpty);
+      expect(batch.parts, hasLength(5));
+      expect(reports.single.transcodeParts, 5);
+    });
+
+    test('keyframe times are read relative to the file start', () {
+      expect(
+          parseClipKeyframes('0.033000,K__\n0.066000,___\n'
+              '1.033000,K_\n1.033000,K_\n0.033000\n'),
+          [0, closeTo(1, 1e-9)]);
+      expect(parseClipKeyframes(''), isEmpty);
+    });
+  });
+
+  test('a heavy source is encoded on the video hardware at the publish rate',
+      () async {
+    source = _meta(duration: 220.5, videoBitRate: 20000000, sizeBytes: 3);
+    final batch = await segmenter(nativeCut: nativeCutter())(
+        request(_facebookAndYouTube));
+
+    expect(ffmpegCalls, isEmpty);
+    expect(cuts.map((cut) => cut.mode).toSet(), {NativeClipCutMode.transcode});
+    final cut = cuts.first;
+    expect([cut.width, cut.height, cut.frameRate], [1080, 1920, 30]);
+    expect(cut.videoBitsPerSecond, 8000000);
+    expect(cut.audioBitsPerSecond, 192000);
+    expect(cut.dropFrames, isFalse);
+    // Facebook's and YouTube's plans overlap, so the clip is encoded once as
+    // four pieces; three parts are joined from two pieces each.
+    expect(cuts.map((cut) => [cut.startMicroseconds, cut.endMicroseconds]), [
+      [0, 73500000],
+      [73500000, 110250000],
+      [110250000, 147000000],
+      [147000000, 220500000],
+    ]);
+    expect(joins, hasLength(3));
+    // Each encoded piece gets a picture check; only join seams are decoded.
+    expect(checks.where((args) => args.any((a) => a.contains('ssim'))),
+        hasLength(4));
+    expect(checks.where((args) => args.contains('explode')), hasLength(3));
+    expect(batch.parts, hasLength(5));
+    expect(batch.parts.map((part) => [part.startSeconds, part.endSeconds]), [
+      [0, 73.5],
+      [73.5, 147],
+      [147, 220.5],
+      [0, 110.25],
+      [110.25, 220.5],
+    ]);
+    expect(batch.parts.map((part) => part.file.path).toSet(), hasLength(5));
+    expect(reports.single.firstEngine, ClipSplitEngine.transcode);
+    expect(reports.single.transcodeParts, 5);
+    expect(reports.single.joinedParts, 3);
+    expect(reports.single.skipReason, 'copy_bitrate');
+  });
+
+  test('without overlapping plans each part is encoded on its own', () async {
+    source = _meta(duration: 220.5, videoBitRate: 20000000, sizeBytes: 3);
+    final batch = await segmenter(nativeCut: nativeCutter())(request([
+      _range(0, 0, 73.5, maximum: 90),
+      _range(1, 73.5, 147, maximum: 90),
+      _range(2, 147, 220.5, maximum: 90),
+    ]));
+    expect(cuts, hasLength(3));
+    expect(joins, isEmpty);
+    expect(batch.parts.map((part) => part.fileName), [
+      'original_part_1.mp4',
+      'original_part_2.mp4',
+      'original_part_3.mp4',
+    ]);
+    expect(reports.single.joinedParts, 0);
+  });
+
+  test('a failed hardware piece leaves only its parts to FFmpeg', () async {
+    source = _meta(duration: 220.5, videoBitRate: 20000000, sizeBytes: 3);
+    final batch = await segmenter(
+      nativeCut: nativeCutter(
+          fail: (cut) => cut.startMicroseconds == 110250000
+              ? const NativeClipCutResult(
+                  ok: false, error: 'ERROR_CODE_ENCODING_FAILED')
+              : null),
+    )(request(_facebookAndYouTube));
+
+    // Pieces 1 and 2 were made, so Facebook part 1 (piece 1) and YouTube
+    // part 1 (pieces 1 and 2) are kept; the parts that need piece 3 or later
+    // go to FFmpeg, which encodes them once as its own pieces.
+    expect(cuts, hasLength(3));
+    expect(batch.parts, hasLength(5));
+    expect(batch.parts.first.file.path, contains('work'));
+    expect(
+        ffmpegCalls.single.ranges.map((r) => [r.startSeconds, r.endSeconds]), [
+      [73.5, 110.25],
+      [110.25, 147],
+      [147, 220.5],
+    ]);
+    expect(reports.single.transcodeParts, 2);
+    expect(reports.single.ffmpegParts, 3);
+    expect(reports.single.fallbackReason, 'native_error');
+  });
+
+  test('a 4K source is scaled to 1080p class on the hardware', () async {
+    source = _meta(
+        duration: 220.5,
+        width: 2160,
+        height: 3840,
+        videoBitRate: 5000000,
+        sizeBytes: 3);
+    await segmenter(nativeCut: nativeCutter())(request(_facebookAndYouTube));
+    expect(cuts.first.mode, NativeClipCutMode.transcode);
+    expect([cuts.first.width, cuts.first.height], [1080, 1920]);
+    expect(reports.single.skipReason, 'copy_size');
+  });
+
+  test('a 120 FPS source drops frames to 60 on the hardware', () async {
+    source = _meta(duration: 220.5, fps: 120, sizeBytes: 3);
+    await segmenter(nativeCut: nativeCutter())(request(_facebookAndYouTube));
+    expect(cuts.first.mode, NativeClipCutMode.transcode);
+    expect(cuts.first.frameRate, 60);
+    expect(cuts.first.dropFrames, isTrue);
+  });
+
+  test('HDR sources stay on FFmpeg, encoded once as pieces', () async {
+    source =
+        _meta(duration: 220.5, colorTransfer: 'arib-std-b67', sizeBytes: 3);
+    final batch = await segmenter(nativeCut: nativeCutter())(
+        request(_facebookAndYouTube));
+
+    expect(cuts, isEmpty);
+    expect(ffmpegCalls, hasLength(1));
+    expect(
+        ffmpegCalls.single.ranges.map((r) => [r.startSeconds, r.endSeconds]), [
+      [0, 73.5],
+      [73.5, 110.25],
+      [110.25, 147],
+      [147, 220.5],
+    ]);
+    // Joined parts must still fit the upload limit at the piece bitrate.
+    expect(ffmpegCalls.single.bitrateDurationSeconds, 110.25);
+    // Facebook 2 and both YouTube parts are joined; Facebook 1 and 3 are
+    // single pieces.
+    expect(joins, hasLength(3));
+    final join = joins.first;
+    expect(join.sublist(0, 6), ['-y', '-f', 'concat', '-safe', '0', '-i']);
+    // AAC sound is copied from the source for the part's own range.
+    expect(join, containsAllInOrder(['-c:v', 'copy', '-c:a', 'copy']));
+    expect(join, containsAllInOrder(['-ss', '73.500000', '-t', '73.500000']));
+    expect(batch.parts.map((part) => part.index), [0, 1, 2, 3, 4]);
+    expect(batch.parts.map((part) => part.fileName), [
+      'original_part_1.mp4',
+      'original_part_2.mp4',
+      'original_part_3.mp4',
+      'original_part_4.mp4',
+      'original_part_5.mp4',
+    ]);
+    expect(batch.parts[1].startSeconds, 73.5);
+    expect(batch.parts[1].endSeconds, 147);
+    expect(batch.parts.map((part) => part.file.path).toSet(), hasLength(5));
+    // Each join seam is decoded once.
+    expect(checks.where((args) => args.contains('explode')), hasLength(3));
+    expect(reports.single.firstEngine, ClipSplitEngine.ffmpeg);
+    expect(reports.single.skipReason, 'hdr');
+    expect(reports.single.ffmpegParts, 5);
+    expect(reports.single.joinedParts, 3);
+  });
+
+  test('an FFmpeg part cut without HDR conversion is passed on', () async {
+    source =
+        _meta(duration: 220.5, colorTransfer: 'arib-std-b67', sizeBytes: 3);
+    final inner = ffmpeg();
+    final batch = await segmenter(
+      nativeCut: nativeCutter(),
+      ffmpegSegmenter: (request) async {
+        final made = await inner(request);
+        return ClipSegmentBatchResult(
+            parts: made.parts,
+            workingDirectory: made.workingDirectory,
+            hdrToneMapSkipped: true);
+      },
+    )(request(_facebookAndYouTube));
+    expect(batch.hdrToneMapSkipped, isTrue);
+  });
+
+  test('joins encode sound that is not AAC', () async {
+    source = _meta(
+        duration: 220.5,
+        colorTransfer: 'arib-std-b67',
+        sizeBytes: 3,
+        audioCodec: 'mp3');
+    await segmenter()(request(_facebookAndYouTube));
+    expect(joins, isNotEmpty);
+    for (final join in joins) {
+      expect(join, containsAllInOrder(['-c:a', 'aac', '-b:a', '192k']));
+    }
+  });
+
+  test('a join that fails its check is encoded directly instead', () async {
+    final batch = await segmenter(
+      joinedDuration: (arguments) => arguments.contains('73.500000')
+          ? 70
+          : double.parse(arguments[arguments.lastIndexOf('-t') + 1]),
+    )(request(_facebookAndYouTube));
+
+    expect(ffmpegCalls, hasLength(2));
+    expect(ffmpegCalls.last.ranges.map((range) => range.index), [1]);
+    expect(batch.parts[1].file.path, contains('ffmpeg-1'));
+    expect(reports.single.joinedParts, 2);
+    expect(reports.single.ffmpegParts, 5);
+  });
+
+  test('a part that cannot be copied is encoded on the hardware', () async {
+    final batch = await segmenter(
+      nativeCut: nativeCutter(),
+      keyframes: _everySecond,
+      // The copy of the part starting at 73 s comes out 2 s too long.
+      joinedDuration: (arguments) =>
+          double.parse(arguments[arguments.lastIndexOf('-t') + 1]) +
+          (arguments.contains('73.000500') ? 2 : 0),
+    )(request([
+      for (final range in _facebookAndYouTube)
+        _range(range.index, range.startSeconds, range.endSeconds,
+            maximum: range.maximumDurationSeconds,
+            snap: clipSplitKeyframeSnapSeconds),
+    ]));
+
+    expect(cuts.map((cut) => [cut.startMicroseconds, cut.endMicroseconds]), [
+      [73000000, 147000000],
+    ]);
+    expect(batch.parts, hasLength(5));
+    expect(ffmpegCalls, isEmpty);
+    expect(reports.single.copyParts, 4);
+    expect(reports.single.transcodeParts, 1);
+    expect(reports.single.fallbackReason, 'check_failed');
+  });
+
+  test('a part whose picture does not match falls back to FFmpeg', () async {
+    final batch = await segmenter(nativeCut: nativeCutter(), similarity: .2)(
+        request(_facebookAndYouTube));
+
+    // The first hardware piece failed the picture check, so FFmpeg made
+    // every part, encoding the clip once.
+    expect(cuts.map((cut) => cut.mode), [NativeClipCutMode.transcode]);
+    expect(ffmpegCalls, hasLength(1));
+    expect(ffmpegCalls.single.ranges, hasLength(4));
+    expect(batch.parts, hasLength(5));
+    expect(reports.single.fallbackReason, 'check_failed');
+    expect(reports.single.ffmpegParts, 5);
+    expect(
+        Directory('${fixture.path}/work')
+            .listSync()
+            .whereType<File>()
+            .where((file) => file.path.contains('clip-')),
+        isEmpty);
+  });
+
+  test('a copied part that does not decode cleanly is not used', () async {
+    final batch = await segmenter(
+        nativeCut: nativeCutter(),
+        keyframes: _everySecond,
+        decodes: false)(request([
+      _range(0, 0, 90, snap: 1),
+      _range(1, 90, 180, snap: 1),
+    ]));
+    // Both copies fail their tail decode; both parts are encoded instead.
+    expect(cuts.map((cut) => cut.mode),
+        [NativeClipCutMode.transcode, NativeClipCutMode.transcode]);
+    expect(batch.parts, hasLength(2));
+    expect(reports.single.copyParts, 0);
+    expect(reports.single.fallbackReason, 'check_failed');
+  });
+
+  test('a phone without the native engine uses FFmpeg', () async {
+    final batch = await segmenter(
+      nativeCut: nativeCutter(fail: (_) => NativeClipCutResult.unavailable),
+    )(request([_range(0, 0, 90), _range(1, 90, 180)]));
+    expect(ffmpegCalls, hasLength(1));
+    expect(batch.parts, hasLength(2));
+    expect(reports.single.fallbackReason, 'unavailable');
+  });
+
+  test('iOS encodes overlapping plans once with FFmpeg', () async {
+    final batch = await segmenter(isAndroid: false, isIOS: true)(
+        request(_facebookAndYouTube));
+    expect(cuts, isEmpty);
+    expect(ffmpegCalls.single.ranges, hasLength(4));
+    expect(batch.parts, hasLength(5));
+    expect(reports.single.skipReason, 'not_android');
+  });
+
+  test('trims at send time keep the FFmpeg path unchanged', () async {
+    final ranges = [_range(0, 0, 180), _range(1, 0, 90)];
+    await segmenter(nativeCut: nativeCutter())(
+        request(ranges, endsMayExceedSource: true));
+    expect(cuts, isEmpty);
+    expect(ffmpegCalls.single.ranges, same(ranges));
+    expect(reports, isEmpty);
+  });
+
+  test('cancelling during a native part stops and removes the work', () async {
+    var cancelled = false;
+    final future =
+        segmenter(nativeCut: nativeCutter(delay: const Duration(seconds: 2)))(
+            request(_facebookAndYouTube, isCancelled: () => cancelled));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    cancelled = true;
+    await expectLater(
+        future,
+        throwsA(isA<ClipSegmentException>()
+            .having((error) => error.isCancelled, 'isCancelled', isTrue)));
+    expect(ffmpegCalls, isEmpty);
+    expect(reports, isEmpty);
+    expect(Directory('${fixture.path}/work').existsSync(), isFalse);
+  });
+
+  test('invalid ranges fail with the split message before any work', () async {
+    await expectLater(
+        segmenter(nativeCut: nativeCutter())(request([_range(0, 200, 230)])),
+        throwsA(isA<ClipSegmentException>()));
+    expect(cuts, isEmpty);
+    expect(ffmpegCalls, isEmpty);
+  });
+
+  test('an FFmpeg failure is reported and passed on', () async {
+    source = _meta(duration: 220.5, colorTransfer: 'smpte2084', sizeBytes: 3);
+    await expectLater(
+        segmenter(
+          nativeCut: nativeCutter(),
+          ffmpegSegmenter: (_) async => throw const ClipSegmentException(
+              'แบ่งคลิปไม่สำเร็จ กรุณาลองอีกครั้ง'),
+        )(request(_facebookAndYouTube)),
+        throwsA(isA<ClipSegmentException>()));
+    expect(reports.single.succeeded, isFalse);
+    expect(Directory('${fixture.path}/work').existsSync(), isFalse);
+  });
+}

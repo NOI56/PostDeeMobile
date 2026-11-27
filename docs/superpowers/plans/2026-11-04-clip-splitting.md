@@ -1,5 +1,78 @@
 # Local clip splitting from the clip step — 2026-11-04
 
+## Faster splitting on the phone (2026-11-27, PR #333)
+
+The owner reported a five-part split on a real phone taking minutes and asked
+for the fastest approach with the fewest downsides. Measured on a POCO M6 Pro
+(Helio G99, HyperOS) with 3:24 1080x1920 30 FPS test clips split for
+Facebook (3 parts) and YouTube Shorts (2 parts), tap to finished drafts:
+
+| Clip | Before (main d17d7322, APK 10230) | After (APK 10239) |
+| --- | --- | --- |
+| Light, 6 Mbps H.264, no B-frames | 246 s | 12-15 s (stream copy) |
+| Light, 6 Mbps H.264 with B-frames | not timed (same path as light) | 17 s (stream copy) |
+| Heavy, 17 Mbps H.264 (phone camera rate) | 268 s | 101 s (Media3 encode once) |
+
+What took the time before: every part was a full FFmpeg re-encode, about 1.5x
+real time (software decode, hardware encode); Facebook plus YouTube plans
+encoded the clip twice; and about 57 s went to SHA-256 media fingerprints in
+Dart (about 23 MB/s) for the saved original, the full-length draft and every
+part.
+
+What changed (Mobile only, no API or schema change):
+
+1. **Stream copy for light sources.** `ClipSplitPlan` marks parts whose
+   channels kept the automatic split (`ClipSplitPart.automatic`); the draft
+   service gives those ranges `keyframeSnapSeconds` 1.0. `FastClipSegmenter`
+   reads keyframes near the cut points (FFprobe packets, about 0.2 s), moves
+   each movable cut point to the nearest keyframe that keeps every part within
+   its limits (0.045-0.056 s on the test clips), and copies each part that
+   starts on a keyframe with `-c copy`. A part from 0 s uses the first
+   keyframe within 0.1 s (AAC priming moves the file start). B-frame streams
+   stop by decode order and kept 0.1 s past the end, so such a copy is made
+   once more, shorter by the excess. The draft service accepts moved cut
+   points within the allowance and records the real ranges in part drafts,
+   names and the clip group. Checks: probe (strict decoded prefix), duration
+   within the draft store's tolerance, tail decode with `-err_detect explode`.
+   Desktop check of the B-frame parts: no decode errors, and each channel's
+   parts add up to exactly the source's 6,119 frames.
+2. **Media3 hardware encode, once.** Other SDR H.264/HEVC sources, and parts
+   that cannot be copied, are encoded by Media3 Transformer 1.9.2
+   (`ClipCutter.kt`, portrait encoded upright, platform diagnostics off) at
+   FFmpeg's size, frame-rate and bitrate rules. Overlapping plans are encoded
+   once as `clipSplitPieces` and joined by stream copy with the source's AAC
+   sound for each part's exact range (joins went from 13-20 s to about 2 s).
+   Each piece is probed (a Media3 picture may start a few frames after its
+   sound, so 75% of the first two seconds' frames is enough) and compared
+   with the source (SSIM of one frame at 256x256, at least 0.5; 0.91-0.97
+   seen). The POCO's encoder runs at about 2.3x real time; that is the limit.
+3. **Native file digest.** `publishMediaContentFingerprint` hashes video
+   files with Android's SHA-256 (`FileDigest.kt`), falling back to Dart's
+   identical digest on any error. Time outside the cutter fell from about
+   57 s to 3-5 s per split.
+
+Not used: Media3's trim optimization (encode only up to the next keyframe)
+never optimised on the POCO and always encoded the whole part, so cut points
+the seller chose go to the hardware encode instead; MP4 edit-list trimming
+(players may ignore the pre-roll and the hidden frames stay in the file);
+FFmpeg hardware decoding (the same hardware that failed Media3, and buffer
+colour errors are not cheaply detectable). HDR, iOS and trims at send time
+keep FFmpeg; FFmpeg also encodes overlapping plans once
+(`ClipSegmentRequest.bitrateDurationSeconds` keeps joined parts within the
+upload limit). A failed engine is skipped for the rest of the split.
+
+Found on the device: merging PR #332 had silently made the split screen call
+`FfmpegClipSegmenter` directly; it now defaults to `FastClipSegmenter`, which
+passes `hdrToneMapSkipped` on. The `clip_split_engine` analytics event
+records engines, skip and fallback codes, Media3's optimization result and
+elapsed/speed buckets (Firebase adds the phone model). Test builds keep
+`files/clip-split-debug.log`, because HyperOS hides the app's log lines.
+
+Not verified: other phones (only the POCO M6 Pro and unit tests), iOS, a
+real-account post of stream-copied and joined parts, 4K, HDR and 60 FPS
+sources on the device, and clips whose keyframes are more than 1 s from a
+cut point (they fall back to the hardware encode).
+
 ## Faster part preparation (2026-11-11, local candidate)
 
 The owner asked why splitting is slow and approved three low-risk fixes. The

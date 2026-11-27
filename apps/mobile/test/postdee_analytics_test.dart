@@ -76,4 +76,58 @@ void main() {
     expect(events.single.name, 'post_publish_failed');
     expect(events.single.parameters, {'reason': 'network'});
   });
+
+  test('logs the clip split engine with codes, counts and buckets only',
+      () async {
+    final events = <RecordedAnalyticsEvent>[];
+    final analytics = PostDeeAnalytics(
+      isEnabled: true,
+      logEvent: (event) async => events.add(event),
+    );
+
+    await analytics.logClipSplitEngine(
+      firstEngine: 'copy',
+      copyParts: 4,
+      transcodeParts: 1,
+      ffmpegParts: 0,
+      joinedParts: 0,
+      skipReason: 'none',
+      fallbackReason: 'check_failed',
+      succeeded: true,
+      optimization: 'SUCCEEDED',
+      elapsed: const Duration(seconds: 24),
+      splitSeconds: 441,
+    );
+    await analytics.logClipSplitEngine(
+      firstEngine: 'ffmpeg',
+      copyParts: 0,
+      transcodeParts: 0,
+      ffmpegParts: 5,
+      joinedParts: 3,
+      skipReason: 'hdr',
+      fallbackReason: 'none',
+      succeeded: false,
+      optimization: '/data/user/0/app/file.mp4',
+    );
+
+    expect(events.first.name, 'clip_split_engine');
+    expect(events.first.parameters, {
+      'first_engine': 'copy',
+      'copy_parts': 4,
+      'transcode_parts': 1,
+      'ffmpeg_parts': 0,
+      'joined_parts': 0,
+      'skip_reason': 'none',
+      'fallback_reason': 'check_failed',
+      'outcome': 'ok',
+      'optimization': 'succeeded',
+      'elapsed_bucket': '10-30',
+      'speed_bucket': '5-20x',
+    });
+    expect(events.last.parameters['outcome'], 'failed');
+    expect(events.last.parameters['speed_bucket'], 'unknown');
+    // Unexpected text becomes a plain code and never keeps a path.
+    expect(events.last.parameters['optimization'],
+        isNot(contains('/')));
+  });
 }

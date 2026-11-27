@@ -93,5 +93,14 @@ flutter {
 
 dependencies {
     implementation("androidx.browser:browser:1.9.0")
+    // Media3 Transformer cuts clip parts with the phone's hardware codecs
+    // (ClipCutter.kt). All Media3 modules in one app must share one version:
+    // keep this equal to the Media3/ExoPlayer version of the video_player_android
+    // plugin (currently 1.9.2, see video_player_android-2.9.6/android/build.gradle.kts
+    // in the pub cache) and bump both together.
+    val media3Version = "1.9.2"
+    implementation("androidx.media3:media3-transformer:$media3Version")
+    implementation("androidx.media3:media3-effect:$media3Version")
+    implementation("androidx.media3:media3-common:$media3Version")
     testImplementation("junit:junit:4.13.2")
 }

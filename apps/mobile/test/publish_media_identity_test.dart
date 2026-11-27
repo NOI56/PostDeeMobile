@@ -36,4 +36,51 @@ void main() {
             videoFile: same, watermarkEnabled: true, coverImageFile: cover),
         isNot(first));
   });
+
+  group('platform file digest', () {
+    late Directory directory;
+    late File video;
+    setUp(() {
+      directory = Directory.systemTemp.createTempSync('postdee-digest-');
+      video = File('${directory.path}/clip.mp4')
+        ..writeAsBytesSync(List.generate(5000, (index) => index % 251));
+    });
+    tearDown(() {
+      publishFileSha256Reader = null;
+      directory.deleteSync(recursive: true);
+    });
+
+    test('a valid platform digest gives the same fingerprint as Dart',
+        () async {
+      publishFileSha256Reader = null;
+      final dart = await publishFileSha256(video);
+      final viaDart = await publishMediaContentFingerprint(
+          videoFile: video, watermarkEnabled: false);
+      final paths = <String>[];
+      publishFileSha256Reader = (path) async {
+        paths.add(path);
+        return dart;
+      };
+      expect(
+          await publishMediaContentFingerprint(
+              videoFile: video, watermarkEnabled: false),
+          viaDart);
+      expect(paths, [video.absolute.path]);
+    });
+
+    test('a missing, failing or malformed platform digest falls back to Dart',
+        () async {
+      publishFileSha256Reader = null;
+      final dart = await publishFileSha256(video);
+      for (final reader in <FileSha256Reader>[
+        (_) async => null,
+        (_) async => throw StateError('native failure'),
+        (_) async => 'not-a-digest',
+        (_) async => dart.toUpperCase(),
+      ]) {
+        publishFileSha256Reader = reader;
+        expect(await publishFileSha256(video), dart);
+      }
+    });
+  });
 }

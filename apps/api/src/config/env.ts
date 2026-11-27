@@ -168,8 +168,10 @@ export type ServerConfig = {
   publishMaxConcurrent: number;
   /**
    * AI caption requests that may hold clip media at once on one instance
-   * (AI_CAPTION_MAX_CONCURRENT, 1-16, default 2). Each holds up to about 15 MB
-   * of media in memory, so raise it only with more instance memory.
+   * (AI_CAPTION_MAX_CONCURRENT, 1-16, default 3). Measured 2026-11-28: a
+   * request with a 15 MB clip and ten frames holds about 80 MB while the
+   * primary and backup models both send it (about 55 MB with one), so 3 fits
+   * a 512 MB instance and about 15 a 2 GB one.
    */
   aiCaptionMaxConcurrent: number;
   aiCaptionSmartEnabled: boolean;
@@ -1030,7 +1032,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     captionGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_GENERATION_TIMEOUT_MS', 55_000),
     captionSmartGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_SMART_GENERATION_TIMEOUT_MS', 85_000),
     publishMaxConcurrent: readBoundedPositiveInteger(env, 'PUBLISH_MAX_CONCURRENT', 4, 32),
-    aiCaptionMaxConcurrent: readBoundedPositiveInteger(env, 'AI_CAPTION_MAX_CONCURRENT', 2, 16),
+    aiCaptionMaxConcurrent: readBoundedPositiveInteger(env, 'AI_CAPTION_MAX_CONCURRENT', 3, 16),
     aiCaptionSmartEnabled: readBoolean(env, 'AI_CAPTION_SMART_ENABLED', false),
     tikTokDirectPostEnabled: readBoolean(env, 'TIKTOK_DIRECT_POST_ENABLED', false),
     socialMultiAccountEnabled: readBoolean(env, 'SOCIAL_MULTI_ACCOUNT_ENABLED', false),

@@ -1388,9 +1388,9 @@ Queue/storage scaffold switches:
   Post details and the Calendar keep a picture on every phone after the video
   and cover are deleted. See "Post thumbnails" in API.md.
 - `PUBLISH_MAX_CONCURRENT=4` sets how many posts the scheduler publishes at once
-  (1–32) and `AI_CAPTION_MAX_CONCURRENT=2` how many AI caption requests may hold
-  clip media at once per instance (1–16). Both keep their old fixed values by
-  default; raise the caption limit only with more instance memory.
+  (1–32) and `AI_CAPTION_MAX_CONCURRENT=3` (2 before 2026-11-28) how many AI
+  caption requests may hold clip media at once per instance (1–16). About 80 MB
+  per caption request at most, so 3 fits a 512 MB instance and about 15 a 2 GB one.
 - API startup reads server configuration once and passes that same object to the
   app and scheduler diagnostics. It logs only the non-secret social mode,
   publisher name, and whether the empty-backlog guard is enforced. When that

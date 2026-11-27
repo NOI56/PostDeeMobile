@@ -45,7 +45,8 @@ import type {
 import { CaptionInsufficientEvidenceError } from './realClipCaptionProvider.js';
 import { createCaptionRequestTrace } from './captionTrace.js';
 
-const defaultMaxConcurrentMediaRequests = 2;
+// Matches the AI_CAPTION_MAX_CONCURRENT default (see ServerConfig).
+const defaultMaxConcurrentMediaRequests = 3;
 // A request that finds every media slot busy waits this long for one before
 // answering AI_MEDIA_BUSY. A Standard caption usually takes 8-13 s, so a slot
 // normally frees within the wait, and the wait counts against the request's

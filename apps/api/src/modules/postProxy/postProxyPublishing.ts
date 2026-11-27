@@ -107,6 +107,13 @@ export const postProxyMediaFailedMessage =
 // PostProxy no longer has the post, or has it without this platform: it was
 // never sent.
 export const postProxyPostLostMessage = 'This post was not sent. Post it again.';
+// YouTube refused the upload because an upload limit was reached (the daily
+// upload quota of the app that uploads, or the channel's own limit), not
+// because of the video. PostProxy does not retry these (its support,
+// 2026-11-28), so the member is told to try later and the unit goes back
+// (owner decision, 2026-11-28).
+export const postProxyYouTubeUploadLimitMessage =
+  'The YouTube upload limit was reached, so this video was not posted. This is not a problem with your video. Try again later.';
 
 // Create retries: 30 s, 1, 2, 5, then every 10 minutes.
 export const postProxyRetryDelaysMs = [30_000, 60_000, 120_000, 300_000, 600_000] as const;
@@ -245,11 +252,21 @@ const isOwnerUnavailableError = (error: unknown) =>
   error instanceof UploadSessionConflictError ||
   (error instanceof ManagedUploadServiceError && error.code === 'ACCOUNT_DELETION_IN_PROGRESS');
 
-// A TikTok frame rate rejection keeps its dedicated recovery message.
+// YouTube's limit reasons (quotaExceeded and the like), its quota message, or
+// a note naming the upload limit, anywhere in the failure detail.
+const youTubeUploadLimitPattern =
+  /\b(?:quotaExceeded|dailyLimitExceeded|rateLimitExceeded|userRateLimitExceeded|uploadLimitExceeded)\b|\bquota\b|\bupload limit\b|exceeded the number of videos/i;
+const isYouTubeUploadLimit = (platform: Platform, detail: string | undefined) =>
+  platform === 'YOUTUBE_SHORTS' && detail !== undefined && youTubeUploadLimitPattern.test(detail);
+
+// A TikTok frame rate rejection and a YouTube upload limit keep their own
+// messages.
 const readPlatformFailureMessage = (platform: Platform, detail: string | undefined) =>
-  platform === 'TIKTOK' && detail && /\bframe_rate_check_failed\b/i.test(detail)
-    ? readPublicPublishFailureMessage(new PlatformPublishRejectionError(), platform)
-    : postProxyPlatformRejectedMessages[platform];
+  isYouTubeUploadLimit(platform, detail)
+    ? postProxyYouTubeUploadLimitMessage
+    : platform === 'TIKTOK' && detail && /\bframe_rate_check_failed\b/i.test(detail)
+      ? readPublicPublishFailureMessage(new PlatformPublishRejectionError(), platform)
+      : postProxyPlatformRejectedMessages[platform];
 
 // The member-facing message for a preparation failure (nothing was sent).
 const readPreparationFailureMessage = (error: unknown, platform: Platform) =>
@@ -873,9 +890,10 @@ export const createPostProxyPublishing = ({
   };
 
   // A final PostProxy platform status becomes the row's result. False when
-  // PostProxy is still working on it. A platform-side failure is never
+  // PostProxy is still working on it. A platform-side failure is not
   // refunded: PostProxy reports it after the post was handed to the
-  // platform, and its data cannot always tell a real attempt apart.
+  // platform, and its data cannot always tell a real attempt apart. The one
+  // exception is a YouTube upload limit, which says nothing was posted.
   const applyPlatformResult = async (
     row: ProviderPublishRow,
     post: QueuedPost,
@@ -891,7 +909,8 @@ export const createPostProxyPublishing = ({
     if (status === 'failed' || status === 'deleted' || status === 'pending_deletion') {
       const detail = describePlatformError({ error: entry.error, errorDetails: entry.errorDetails }) ?? status;
       await failRow(row, readPlatformFailureMessage(row.platform, detail), {
-        expectedProviderPostId: row.providerPostId!, lastError: detail
+        expectedProviderPostId: row.providerPostId!, lastError: detail,
+        ...(status === 'failed' && isYouTubeUploadLimit(row.platform, detail) ? { refundable: true } : {})
       });
       return true;
     }
@@ -1088,7 +1107,7 @@ export const createPostProxyPublishing = ({
       });
     },
     // The platform refused the post after PostProxy handed it over: not
-    // refunded.
+    // refunded, except a YouTube upload limit (nothing was posted).
     'platform_post.failed': async (event) => {
       const found = await findEventRow(event);
       if (!found) return;
@@ -1096,7 +1115,8 @@ export const createPostProxyPublishing = ({
       const detail = describePlatformError({ error: object.error, errorDetails: object.error_details });
       await applyForOwner(row, async () => {
         await failRow(row, readPlatformFailureMessage(row.platform, detail), {
-          expectedProviderPostId: providerPostId, ...(detail ? { lastError: detail } : {})
+          expectedProviderPostId: providerPostId, ...(detail ? { lastError: detail } : {}),
+          ...(isYouTubeUploadLimit(row.platform, detail) ? { refundable: true } : {})
         });
       });
     },

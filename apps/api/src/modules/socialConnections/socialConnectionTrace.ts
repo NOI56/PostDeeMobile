@@ -59,6 +59,11 @@ export type SocialConnectionTraceFields = {
   attempt?: boolean;
   outcome?: SocialConnectionTraceOutcome;
   providerStatus?: number;
+  // PostProxy: which client call failed (our own method name, such as
+  // `createProfileGroup`) and a fixed reason category, never the provider's
+  // text. `limit_reached` = the PostProxy plan refused (groups used up).
+  providerOperation?: string;
+  providerReason?: 'limit_reached' | 'timeout' | 'network';
   existingIntegrations?: number;
   removedLeftovers?: number;
   newIntegrations?: number;
@@ -94,10 +99,14 @@ export const socialConnectionErrorTrace = (error: unknown): SocialConnectionTrac
   if (error instanceof PostProxyApiError) {
     return {
       outcome: error.kind === 'unauthorized' ? 'provider_unavailable' : 'provider_failed',
-      ...(error.status === undefined ? {} : { providerStatus: error.status })
+      ...(error.status === undefined ? {} : { providerStatus: error.status }),
+      providerOperation: error.operation,
+      ...(error.limitReached ? { providerReason: 'limit_reached' as const } : {})
     };
   }
-  if (error instanceof PostProxyRequestError) return { outcome: 'provider_failed' };
+  if (error instanceof PostProxyRequestError) {
+    return { outcome: 'provider_failed', providerOperation: error.operation, providerReason: error.kind };
+  }
   if (error instanceof TikTokApiError) {
     return {
       outcome: error.kind === 'client' ? 'provider_unavailable' : 'provider_failed',
@@ -113,7 +122,8 @@ export const socialConnectionErrorTrace = (error: unknown): SocialConnectionTrac
  * written when the response closes. Handled 409/502/503 answers otherwise
  * leave no server record of why a seller's connection was refused. Never logs
  * user, profile, integration or platform account ids, display names, nonces,
- * connect URLs, raw request values or provider error text.
+ * connect URLs, raw request values or provider error text (a PostProxy
+ * refusal is logged as the failing method name and a fixed reason category).
  */
 export const startSocialConnectionTrace = (
   response: Response,

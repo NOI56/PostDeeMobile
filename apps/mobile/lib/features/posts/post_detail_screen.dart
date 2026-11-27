@@ -645,6 +645,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             message),
       'This post was not sent. Post it again.' =>
         _text('โพสต์นี้ยังไม่ได้ส่ง กรุณาโพสต์อีกครั้ง', message),
+      'The YouTube upload limit was reached, so this video was not posted. This is not a problem with your video. Try again later.' =>
+        _text(
+            'YouTube ถึงขีดจำกัดการอัปโหลดแล้ว คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ กรุณาลองใหม่ภายหลัง',
+            message),
       'Publishing to this platform failed. Please try again later.' =>
         _text('โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง', message),
       'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.' =>

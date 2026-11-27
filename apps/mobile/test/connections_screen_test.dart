@@ -606,9 +606,7 @@ void main() {
       expect(launched, isTrue);
       expect(
         requestedTarget,
-        platform == TargetPlatform.android
-            ? 'android-staging'
-            : null,
+        platform == TargetPlatform.android ? 'android-staging' : 'ios-staging',
       );
     }, variant: TargetPlatformVariant.only(platform));
   }
@@ -628,21 +626,37 @@ void main() {
           isWeb: false, platform: TargetPlatform.android, isReleaseMode: false),
       'android-staging',
     );
+    // The iPhone app's in-app sign-in sheet follows the same split.
+    expect(
+      socialConnectReturnTarget(
+          isWeb: false, platform: TargetPlatform.iOS, isReleaseMode: true),
+      'ios',
+    );
+    expect(
+      socialConnectReturnTarget(
+          isWeb: false, platform: TargetPlatform.iOS, isReleaseMode: false),
+      'ios-staging',
+    );
     for (final isReleaseMode in [true, false]) {
-      expect(
-        socialConnectReturnTarget(
-            isWeb: false,
-            platform: TargetPlatform.iOS,
-            isReleaseMode: isReleaseMode),
-        isNull,
-      );
-      expect(
-        socialConnectReturnTarget(
-            isWeb: true,
-            platform: TargetPlatform.android,
-            isReleaseMode: isReleaseMode),
-        isNull,
-      );
+      for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+        expect(
+          socialConnectReturnTarget(
+              isWeb: true, platform: platform, isReleaseMode: isReleaseMode),
+          isNull,
+        );
+      }
+      for (final platform in [
+        TargetPlatform.windows,
+        TargetPlatform.macOS,
+        TargetPlatform.linux,
+        TargetPlatform.fuchsia,
+      ]) {
+        expect(
+          socialConnectReturnTarget(
+              isWeb: false, platform: platform, isReleaseMode: isReleaseMode),
+          isNull,
+        );
+      }
     }
   });
 

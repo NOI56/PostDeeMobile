@@ -23,26 +23,42 @@ import 'connect_guide_sheet.dart';
 import 'extra_account_sets_sheet.dart';
 import 'facebook_page_choice_sheet.dart';
 import 'social_account_choice_sheet.dart';
+import 'social_connect_auth_session.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
 
 /// The API's social-connect return target for this build, or null when the
-/// platform does not opt in. It must match the scheme the Android package
+/// platform does not opt in. On Android it must match the scheme the package
 /// listens on: release is the Production package (`postdee`), while debug and
 /// profile are both the Staging package (`postdee-staging`), so it follows
 /// [kReleaseMode]. A debug-mode check would send profile Staging builds back
-/// to the Production scheme.
+/// to the Production scheme. The iPhone's in-app sign-in sheet
+/// ([SocialConnectAuthSession]) catches whichever scheme it is given and
+/// follows the same split.
 @visibleForTesting
 String? socialConnectReturnTarget({
   bool isWeb = kIsWeb,
   TargetPlatform? platform,
   bool isReleaseMode = kReleaseMode,
 }) {
-  if (isWeb || (platform ?? defaultTargetPlatform) != TargetPlatform.android) {
-    return null;
-  }
-  return isReleaseMode ? 'android' : 'android-staging';
+  if (isWeb) return null;
+  return switch (platform ?? defaultTargetPlatform) {
+    TargetPlatform.android => isReleaseMode ? 'android' : 'android-staging',
+    TargetPlatform.iOS => isReleaseMode ? 'ios' : 'ios-staging',
+    _ => null,
+  };
 }
+
+/// The app link scheme the API sends the seller back to for [returnTarget]
+/// (`postdee://social-connect/return` or
+/// `postdee-staging://social-connect/return`), or null without a target.
+@visibleForTesting
+String? socialConnectReturnScheme(String? returnTarget) =>
+    switch (returnTarget) {
+      'android' || 'ios' => 'postdee',
+      'android-staging' || 'ios-staging' => 'postdee-staging',
+      _ => null,
+    };
 
 typedef ConnectUrlLauncher = Future<bool> Function(Uri uri);
 
@@ -54,6 +70,8 @@ typedef SocialConnectBrowserLauncher = Future<bool> Function(
   required BrowserConfiguration browserConfiguration,
 });
 typedef SocialConnectCustomTabLauncher = Future<bool> Function(Uri uri);
+typedef SocialConnectAuthSessionLauncher = Future<bool> Function(Uri uri,
+    {required String callbackScheme});
 
 const MethodChannel _secureCustomTabsChannel = MethodChannel(
   'com.postdee.postdee_mobile/secure_custom_tabs',
@@ -92,16 +110,22 @@ Future<bool> _launchNativeAndroidApp(Uri uri) async =>
 
 /// Opens social authorization without ever giving provider credentials to an
 /// embedded WebView. A supported installed app gets the unchanged HTTPS URL
-/// first; otherwise use a secure Android Custom Tab or the system browser.
+/// first; otherwise use a secure Android Custom Tab, the iPhone's in-app
+/// sign-in sheet, or the system browser.
 /// [platform] sizes the Android Custom Tab
 /// ([socialConnectSheetHeightFraction]) so it opens over PostDee.
+/// [returnTarget] is the target the API accepted for this attempt; on iPhone
+/// it gives the sheet its return scheme ([socialConnectReturnScheme]), and
+/// without one the iPhone opens the system browser as before.
 Future<bool> launchSocialConnectUrl(
   Uri uri, {
   SocialConnectBrowserLauncher? launch,
   SocialConnectCustomTabLauncher? launchCustomTab,
+  SocialConnectAuthSessionLauncher? launchAuthSession,
   bool? preferAndroidCustomTab,
   bool Function()? canContinue,
   SocialPlatform? platform,
+  String? returnTarget,
 }) async {
   bool isCurrent() => canContinue?.call() ?? true;
   if (!isCurrent() ||
@@ -138,6 +162,22 @@ Future<bool> launchSocialConnectUrl(
   // A native app launch may complete after sign-out, an account switch or the
   // screen being closed. Do not open another surface for that stale request.
   if (!isCurrent()) return false;
+  final authSessionScheme =
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+          ? socialConnectReturnScheme(returnTarget)
+          : null;
+  if (authSessionScheme != null) {
+    try {
+      final opened = await (launchAuthSession ??
+          SocialConnectAuthSession.instance.launch)(uri,
+          callbackScheme: authSessionScheme);
+      if (opened) return isCurrent();
+    } on Object {
+      // A sheet that cannot open or a platform-channel failure falls through
+      // to the external browser, never url_launcher's in-app views.
+    }
+    if (!isCurrent()) return false;
+  }
   final shouldPreferAndroidCustomTab = preferAndroidCustomTab ??
       (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
   if (shouldPreferAndroidCustomTab) {
@@ -228,6 +268,7 @@ class ConnectionsScreen extends StatelessWidget {
     this.openPlans,
     this.extraAccountSetsService,
     this.launchStoreManagement,
+    this.authSession,
   });
 
   final PostDeeApiClient? apiClient;
@@ -236,6 +277,9 @@ class ConnectionsScreen extends StatelessWidget {
   final ConnectionsPlansOpener? openPlans;
   final StoreExtraAccountSetsService? extraAccountSetsService;
   final StoreManagementLauncher? launchStoreManagement;
+
+  /// The iPhone's in-app sign-in sheet; defaults to the app's one sheet.
+  final SocialConnectAuthSession? authSession;
 
   @override
   Widget build(BuildContext context) {
@@ -264,6 +308,7 @@ class ConnectionsScreen extends StatelessWidget {
               openPlans: openPlans,
               extraAccountSetsService: extraAccountSetsService,
               launchStoreManagement: launchStoreManagement,
+              authSession: authSession,
             ),
           ],
         ),
@@ -281,11 +326,15 @@ class ConnectedPlatformsCard extends StatefulWidget {
     this.openPlans,
     this.extraAccountSetsService,
     this.launchStoreManagement,
+    this.authSession,
   });
 
   final PostDeeApiClient? apiClient;
   final ConnectUrlLauncher? launchConnectUrl;
   final ValueChanged<int>? onConnectionsChanged;
+
+  /// The iPhone's in-app sign-in sheet; defaults to the app's one sheet.
+  final SocialConnectAuthSession? authSession;
 
   /// Defaults to pushing the plans screen.
   final ConnectionsPlansOpener? openPlans;
@@ -306,6 +355,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     with WidgetsBindingObserver {
   late final PostDeeApiClient _apiClient =
       widget.apiClient ?? PostDeeApiClient();
+  late final SocialConnectAuthSession _authSession =
+      widget.authSession ?? SocialConnectAuthSession.instance;
+  StreamSubscription<void>? _authSessionEnded;
   Map<String, SocialConnectionResult> _statuses = {};
   // Numbered account sets, only while the API keeps several per member. The
   // rows show [_selectedSetNumber]'s accounts; without sets they show
@@ -378,12 +430,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     _ownerUserId = PostDeeAuthSessionStore.instance.session.stableUserId;
     PostDeeAuthSessionStore.instance.addListener(_handleOwnerChanged);
     WidgetsBinding.instance.addObserver(this);
+    _authSessionEnded = _authSession.ended.listen((_) => _handleSheetClosed());
     _loadConnections();
   }
 
   @override
   void dispose() {
     _pendingRetryTimer?.cancel();
+    unawaited(_authSessionEnded?.cancel());
     WidgetsBinding.instance.removeObserver(this);
     PostDeeAuthSessionStore.instance.removeListener(_handleOwnerChanged);
     super.dispose();
@@ -392,6 +446,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!_waitingForOAuthReturn) return;
+    // The iPhone's sheet opens over PostDee: the system "Sign in" prompt
+    // before it, or leaving the app while it is open, is not the seller
+    // coming back. Only the sheet closing is ([_handleSheetClosed]).
+    if (_authSession.isOpen) return;
 
     switch (state) {
       case AppLifecycleState.inactive:
@@ -409,6 +467,17 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       case AppLifecycleState.detached:
         break;
     }
+  }
+
+  /// The iPhone's sign-in sheet closed: the page reached PostDee's return
+  /// link, or the seller cancelled. Either way only the authenticated API
+  /// says what was connected.
+  void _handleSheetClosed() {
+    if (!mounted || !_waitingForOAuthReturn) return;
+    _waitingForOAuthReturn = false;
+    _leftAppForOAuth = false;
+    _pendingOAuthRefresh = true;
+    _drainOAuthRefresh();
   }
 
   void _handleOwnerChanged() {
@@ -787,19 +856,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _attemptNotice = null;
     });
     try {
-      // The new account joins the selected set; without sets the request
-      // stays exactly as before.
-      final setNumber = _selectedSet?.setNumber;
-      final link = setNumber == null
-          ? await _apiClient.createSocialConnectionLink(
-              platform.apiValue,
-              returnTarget: returnTarget,
-            )
-          : await _apiClient.createSocialConnectionLink(
-              platform.apiValue,
-              returnTarget: returnTarget,
-              setNumber: setNumber,
-            );
+      final (:link, returnTarget: acceptedReturnTarget) =
+          await _createConnectLink(
+        platform,
+        returnTarget: returnTarget,
+        isCurrent: () => _operationIsCurrent(generation, owner),
+      );
       if (!_operationIsCurrent(generation, owner)) return;
       if (!isTrustedSocialConnectUrl(link.connectUrl, platform)) {
         _showMessage(_text('ลิงก์เชื่อมบัญชีไม่ปลอดภัย กรุณาลองใหม่อีกครั้ง',
@@ -828,6 +890,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           : await launchSocialConnectUrl(
               link.connectUri,
               platform: platform,
+              returnTarget: acceptedReturnTarget,
+              launchAuthSession: _authSession.launch,
               canContinue: () => _operationIsCurrent(generation, owner),
             );
       if (!_operationIsCurrent(generation, owner)) return;
@@ -868,6 +932,42 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         setState(() => _busyPlatform = null);
         _drainOAuthRefresh();
       }
+    }
+  }
+
+  /// Asks the API for [platform]'s connection link with [returnTarget], and
+  /// returns the link with the target the API accepted. An API from before
+  /// the iPhone targets refuses `ios`/`ios-staging`; the iPhone then asks
+  /// again without one and connects through the browser as before.
+  Future<({SocialConnectLinkResult link, String? returnTarget})>
+      _createConnectLink(
+    SocialPlatform platform, {
+    required String? returnTarget,
+    required bool Function() isCurrent,
+  }) async {
+    // The new account joins the selected set; without sets the request
+    // stays exactly as before.
+    final setNumber = _selectedSet?.setNumber;
+    Future<SocialConnectLinkResult> create(String? target) => setNumber == null
+        ? _apiClient.createSocialConnectionLink(
+            platform.apiValue,
+            returnTarget: target,
+          )
+        : _apiClient.createSocialConnectionLink(
+            platform.apiValue,
+            returnTarget: target,
+            setNumber: setNumber,
+          );
+    try {
+      return (link: await create(returnTarget), returnTarget: returnTarget);
+    } on ApiException catch (error) {
+      final iosTarget = returnTarget == 'ios' || returnTarget == 'ios-staging';
+      if (!iosTarget ||
+          error.code != 'SOCIAL_CONNECTION_RETURN_TARGET_INVALID' ||
+          !isCurrent()) {
+        rethrow;
+      }
+      return (link: await create(null), returnTarget: null);
     }
   }
 

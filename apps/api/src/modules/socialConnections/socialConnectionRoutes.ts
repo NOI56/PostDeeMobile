@@ -692,16 +692,12 @@ export const registerSocialConnectionRoutes = (
           : {};
       const returnTarget = payload.returnTarget;
 
-      if (
-        returnTarget !== undefined &&
-        returnTarget !== 'android' &&
-        returnTarget !== 'android-staging'
-      ) {
+      if (returnTarget !== undefined && !isSocialConnectReturnTarget(returnTarget)) {
         trace.set({ outcome: 'invalid_return_target' });
         response.status(400).json({
           status: 'error',
           code: 'SOCIAL_CONNECTION_RETURN_TARGET_INVALID',
-          message: 'returnTarget must be android or android-staging when provided'
+          message: 'returnTarget must be android, android-staging, ios or ios-staging when provided'
         });
         return;
       }

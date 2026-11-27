@@ -1119,15 +1119,23 @@ Current mobile pieces:
   Instagram) with the action-green toolbar; browsers without partial tabs open
   it full screen. The seller's own attempt that connects a channel ends with a
   "connected" message on return. New Android connect requests use the
-  fixed `android` or `android-staging` return target. A native return preserves
+  fixed `android` or `android-staging` return target. On iPhone the page opens
+  in the system's in-app sign-in sheet (`ASWebAuthenticationSession`, opened by
+  `ios/Runner/AppDelegate.swift`) with the fixed `ios` or `ios-staging` return
+  target; the sheet closes by itself at the return link (or when the seller
+  cancels it), and its closing, not the system "Sign in" prompt before it,
+  triggers one authenticated refresh. An iOS sheet that cannot open, or an API
+  that refuses the iOS target, falls back to the external browser as before.
+  A native return preserves
   the original screen while the app process is alive, then triggers one
   authenticated `POST /social-connections/refresh`; the return itself does not
   prove that connection succeeded. A cold start uses the normal authentication
   gate and cannot restore a previous screen that existed only in memory.
   Browsers may require an Open App confirmation. Closing with X and manual
-  refresh remain available; iOS keeps the legacy external-browser flow without
-  an automatic-return claim. The fixed-target API is Live on Staging; other
-  environments must deploy API before mobile. Create a new connect link to use
+  refresh remain available. The iOS sheet has been checked only by unit and
+  widget tests and the iOS CI build, not on a real iPhone. The Android
+  fixed-target API is Live on Staging; the iOS targets need the API deployed
+  before mobile in each environment. Create a new connect link to use
   the return target; links already open retain their prior flow.
   No new permission, provider OAuth app, database schema or environment setting
   is required. An injected VIEW URI verified warm return to the original

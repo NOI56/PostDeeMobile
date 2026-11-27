@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Flutter
 import UIKit
 
@@ -12,5 +13,165 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SocialConnectAuthSession") {
+      SocialConnectAuthSession.register(with: registrar)
+    }
+  }
+}
+
+/// Opens a channel's connection page in the system's in-app sign-in sheet
+/// (ASWebAuthenticationSession), never an embedded web view, and tells
+/// Flutter when the sheet has closed
+/// (lib/features/platforms/social_connect_auth_session.dart).
+///
+/// The sheet closes by itself when the page reaches PostDee's app return link
+/// (postdee://social-connect/return or postdee-staging://social-connect/return,
+/// sent by the API for an `ios` or `ios-staging` return target), or when the
+/// seller cancels it. Neither the return link nor the error is read: it is
+/// only the signal to check the connection through the authenticated API.
+final class SocialConnectAuthSession: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate,
+  ASWebAuthenticationPresentationContextProviding
+{
+  private static let channelName = "com.postdee.postdee_mobile/social_connect_auth_session"
+
+  // The app return schemes the API may send back to. Keep in step with
+  // postPeerReturnUriByTarget in the API.
+  private static let returnSchemes: Set<String> = ["postdee", "postdee-staging"]
+
+  // Keep in step with connections_screen.dart and MainActivity.kt. Each entry
+  // matches itself and its subdomains only, never a look-alike such as
+  // postproxy.dev.evil.com or evilpostproxy.dev. postpeer.dev stays for
+  // rollback to the previous publishing provider.
+  private static let trustedDomains = [
+    "tiktok.com", "accounts.google.com", "instagram.com",
+    "facebook.com", "postproxy.dev", "postpeer.dev",
+  ]
+
+  private let channel: FlutterMethodChannel
+  private weak var registrar: FlutterPluginRegistrar?
+  private var session: ASWebAuthenticationSession?
+
+  private init(channel: FlutterMethodChannel, registrar: FlutterPluginRegistrar) {
+    self.channel = channel
+    self.registrar = registrar
+    super.init()
+  }
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: channelName, binaryMessenger: registrar.messenger())
+    let instance = SocialConnectAuthSession(channel: channel, registrar: registrar)
+    registrar.addMethodCallDelegate(instance, channel: channel)
+    // Keeps an app return opened from another app (for example Safari after
+    // a platform's own app) away from Flutter navigation.
+    registrar.addSceneDelegate(instance)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "launch" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let arguments = call.arguments as? [String: Any]
+    result(
+      launch(
+        rawUrl: arguments?["url"] as? String,
+        callbackScheme: arguments?["callbackScheme"] as? String))
+  }
+
+  private func launch(rawUrl: String?, callbackScheme: String?) -> Bool {
+    // One sheet at a time; Flutter falls back to the browser otherwise.
+    guard session == nil,
+      let callbackScheme = callbackScheme,
+      Self.returnSchemes.contains(callbackScheme),
+      let url = Self.readConnectUrl(rawUrl)
+    else {
+      return false
+    }
+    let authSession = ASWebAuthenticationSession(url: url, callbackURLScheme: callbackScheme) {
+      [weak self] _, _ in
+      DispatchQueue.main.async { self?.finish() }
+    }
+    authSession.presentationContextProvider = self
+    // Share Safari's sign-ins, so a seller already signed in to the platform
+    // there does not sign in again.
+    authSession.prefersEphemeralWebBrowserSession = false
+    session = authSession
+    guard authSession.start() else {
+      session = nil
+      return false
+    }
+    return true
+  }
+
+  private func finish() {
+    guard session != nil else { return }
+    session = nil
+    channel.invokeMethod("ended", arguments: nil)
+  }
+
+  /// An https URL without user info whose host is a trusted domain or one of
+  /// its subdomains.
+  private static func readConnectUrl(_ rawUrl: String?) -> URL? {
+    guard let rawUrl = rawUrl, !rawUrl.isEmpty, !rawUrl.contains("\\"),
+      let components = URLComponents(string: rawUrl),
+      components.scheme?.lowercased() == "https",
+      components.user == nil, components.password == nil,
+      let host = components.host?.lowercased(), !host.isEmpty,
+      trustedDomains.contains(where: { host == $0 || host.hasSuffix("." + $0) })
+    else {
+      return nil
+    }
+    return components.url
+  }
+
+  /// postdee://social-connect/return or postdee-staging://social-connect/return
+  /// exactly, with any query ignored.
+  private static func isAppReturn(_ url: URL) -> Bool {
+    guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+      let scheme = components.scheme, returnSchemes.contains(scheme)
+    else {
+      return false
+    }
+    return components.percentEncodedHost == "social-connect"
+      && components.percentEncodedPath == "/return"
+      && components.user == nil && components.password == nil && components.port == nil
+  }
+
+  private static func onlyAppReturns(_ contexts: Set<UIOpenURLContext>) -> Bool {
+    !contexts.isEmpty && contexts.allSatisfy { isAppReturn($0.url) }
+  }
+
+  // MARK: FlutterSceneLifeCycleDelegate
+
+  /// PostDee opened by an app return link: handled, so Flutter does not try
+  /// to open it as a screen. The connection screen checks the API when the
+  /// app comes back to the foreground.
+  @objc(scene:openURLContexts:)
+  func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) -> Bool {
+    Self.onlyAppReturns(URLContexts)
+  }
+
+  /// The same for PostDee started by an app return link.
+  @objc(scene:willConnectToSession:options:)
+  func scene(
+    _ scene: UIScene, willConnectTo session: UISceneSession,
+    options connectionOptions: UIScene.ConnectionOptions?
+  ) -> Bool {
+    guard let connectionOptions = connectionOptions else { return false }
+    return Self.onlyAppReturns(connectionOptions.urlContexts)
+      && connectionOptions.userActivities.isEmpty
+      && connectionOptions.shortcutItem == nil
+  }
+
+  // MARK: ASWebAuthenticationPresentationContextProviding
+
+  func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+    if let window = registrar?.viewController?.view.window {
+      return window
+    }
+    let windows = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap { $0.windows }
+    return windows.first(where: { $0.isKeyWindow }) ?? windows.first ?? ASPresentationAnchor()
   }
 }

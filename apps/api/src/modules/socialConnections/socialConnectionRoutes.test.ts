@@ -178,7 +178,9 @@ describe('social connection routes', () => {
     {
       returnTarget: 'android-staging',
       redirectUri: 'postdee-staging://social-connect/return'
-    }
+    },
+    { returnTarget: 'ios', redirectUri: 'postdee://social-connect/return' },
+    { returnTarget: 'ios-staging', redirectUri: 'postdee-staging://social-connect/return' }
   ])('maps $returnTarget to the fixed return URI for the authenticated profile', async ({ returnTarget, redirectUri }) => {
     const store = createInMemorySocialConnectionStore();
     await store.setProfileId({ userId: 'seller-social', profileId: 'owner-profile' });
@@ -223,7 +225,10 @@ describe('social connection routes', () => {
   });
 
   it.each([
-    'ios',
+    'web',
+    'IOS',
+    ' ios ',
+    'ios-production',
     'ANDROID',
     ' android ',
     'https://attacker.example/return',

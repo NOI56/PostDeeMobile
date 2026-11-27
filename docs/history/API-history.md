@@ -15,6 +15,30 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## iPhone return targets for connecting a channel (2026-11-28, local candidate)
+
+`POST /social-connections/:platform/connect` now also accepts
+`returnTarget: "ios"` and `"ios-staging"`, mapped to the same fixed app return
+URLs as the Android targets (`postdee://social-connect/return` and
+`postdee-staging://social-connect/return`). The PostPeer `redirectUri`, the
+PostProxy return route's `302` and the direct TikTok callback's `302` use the
+mapping unchanged. The iPhone app opens the connect link in the system's
+in-app sign-in sheet, which closes when the page reaches that scheme; the
+refresh through the authenticated API still decides what was connected.
+
+- **Compatibility:** Android targets and requests without a target are
+  unchanged. Any other value still answers
+  `400 SOCIAL_CONNECTION_RETURN_TARGET_INVALID` (now also listed in the Error
+  Code Reference); only its message names the new values. The trace log may
+  show the iOS targets.
+- **Migration:** none. `SocialConnectAttempt.returnTarget` is text; a stored
+  value the running build does not know reads as no target.
+- **Deploy order:** API first, then the iOS app. An iOS build against an older
+  API gets the `400`, asks once more without a target and opens the external
+  browser as before.
+- **Not verified:** a real iPhone (sheet, return, cold start), and real-account
+  connects through PostProxy or TikTok.
+
 ## Post account set for the per-account calendar (2026-11-27, local candidate)
 
 The owner wants the Calendar split per account set ("account 1 / 2 / 3"), so

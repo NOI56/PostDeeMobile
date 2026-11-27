@@ -537,6 +537,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Không thể kết nối tài khoản. Vui lòng thử lại.',
     'Hindi maikonekta ang account. Subukan muli.'
   ),
+  'Connecting accounts is temporarily unavailable. Please try again later.': (
+    'Tạm thời chưa thể kết nối tài khoản. Vui lòng thử lại sau.',
+    'Pansamantalang hindi makakonekta ng account. Subukan muli mamaya.'
+  ),
   'This connection request has expired. Connect the channel again.': (
     'Yêu cầu kết nối đã hết hạn. Hãy kết nối lại kênh.',
     'Nag-expire na ang connection request. Ikonekta muli ang channel.'

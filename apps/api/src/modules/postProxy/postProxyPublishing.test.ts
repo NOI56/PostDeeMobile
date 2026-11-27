@@ -16,7 +16,8 @@ import {
   postProxyPlatformRejectedMessages,
   postProxyPostLostMessage,
   postProxyPostRejectedMessage,
-  postProxyReconcileIntervalMs
+  postProxyReconcileIntervalMs,
+  postProxyYouTubeUploadLimitMessage
 } from './postProxyPublishing.js';
 import { createPostProxyPostSync } from './postProxyPostSync.js';
 import type { PostProxyWebhookEvent } from './postProxyWebhookRoutes.js';
@@ -628,6 +629,56 @@ describe('PostProxy result webhooks', () => {
       'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.'
     );
   });
+
+  it.each([
+    ['the YouTube reason as the error', { error: 'quotaExceeded' }],
+    ['the YouTube reason as the platform code', {
+      error: 'Upload failed', error_details: { platform_error_code: 'uploadLimitExceeded' }
+    }],
+    ['the YouTube message', {
+      error_details: {
+        platform_error_message: 'The request cannot be completed because you have exceeded your <a href="/youtube/v3/getting-started#quota">quota</a>.'
+      }
+    }],
+    ['a PostProxy note', { error_details: { postproxy_note: 'YouTube upload limit reached for today' } }]
+  ])('tells the member a YouTube upload limit was reached and returns the unit (%s)', async (_label, failure) => {
+    const { harness, post } = await acceptedPost(['YOUTUBE_SHORTS']);
+    const youtubeId = (await harness.providerPostIdOf(post.id, 'YOUTUBE_SHORTS'))!;
+
+    await harness.publishing.webhookHandlers['platform_post.failed']!(event('platform_post.failed', {
+      post_id: youtubeId, platform: 'youtube', status: 'failed', ...failure
+    }));
+
+    expect((await harness.resultsOf(post.id))[0]).toMatchObject({
+      status: 'FAILED', errorMessage: postProxyYouTubeUploadLimitMessage
+    });
+    await expect(harness.refundedOf(post)).resolves.toEqual(['YOUTUBE_SHORTS']);
+    await expect(harness.statusOf(post)).resolves.toBe('FAILED');
+    expect(harness.notifier.notifyPublishResult).toHaveBeenCalledOnce();
+  });
+
+  it('keeps other YouTube refusals, and limits on other platforms, as before: generic text and no refund', async () => {
+    const { harness, post } = await acceptedPost(['YOUTUBE_SHORTS', 'TIKTOK']);
+    const youtubeId = (await harness.providerPostIdOf(post.id, 'YOUTUBE_SHORTS'))!;
+    const tiktokId = (await harness.providerPostIdOf(post.id, 'TIKTOK'))!;
+    const failed = harness.publishing.webhookHandlers['platform_post.failed']!;
+
+    await failed(event('platform_post.failed', {
+      post_id: youtubeId, platform: 'youtube', status: 'failed', error: 'invalidVideo',
+      error_details: { platform_error_message: 'The video file is not supported' }
+    }));
+    await failed(event('platform_post.failed', {
+      post_id: tiktokId, platform: 'tiktok', status: 'failed', error: 'spam_risk_too_many_posts',
+      error_details: { postproxy_note: 'Daily upload limit or quota reached' }
+    }, 'whevt_tiktok'));
+
+    const results = await harness.resultsOf(post.id);
+    expect(results.find((result) => result.platform === 'YOUTUBE_SHORTS')?.errorMessage)
+      .toBe(postProxyPlatformRejectedMessages.YOUTUBE_SHORTS);
+    expect(results.find((result) => result.platform === 'TIKTOK')?.errorMessage)
+      .toBe(postProxyPlatformRejectedMessages.TIKTOK);
+    await expect(harness.refundedOf(post)).resolves.toEqual([]);
+  });
 });
 
 describe('PostProxy result reconciler', () => {
@@ -673,6 +724,23 @@ describe('PostProxy result reconciler', () => {
     });
     // It may have been published: the unit is kept.
     await expect(harness.refundedOf(post)).resolves.toEqual([]);
+  });
+
+  it('applies the YouTube upload limit rule to a failure read back by the reconciler', async () => {
+    const harness = await createHarness({ platforms: ['YOUTUBE_SHORTS'] });
+    const post = await harness.createPostProxyPost();
+    await harness.publishing.sendOutboxOnce();
+    const youtubeId = (await harness.providerPostIdOf(post.id, 'YOUTUBE_SHORTS'))!;
+    harness.fake.setPlatformResult(youtubeId, { platform: 'youtube', status: 'failed', error: 'quotaExceeded' });
+
+    harness.advance(15 * 60_000);
+    await harness.publishing.reconcileOnce();
+
+    expect((await harness.resultsOf(post.id))[0]).toMatchObject({
+      status: 'FAILED', errorMessage: postProxyYouTubeUploadLimitMessage
+    });
+    await expect(harness.refundedOf(post)).resolves.toEqual(['YOUTUBE_SHORTS']);
+    await expect(harness.statusOf(post)).resolves.toBe('FAILED');
   });
 });
 

@@ -13,6 +13,7 @@ const known: Record<string, string> = {
   'This post could not be prepared for publishing. Check the video and the post settings before trying again.': 'ผู้ให้บริการส่งโพสต์ไม่รับคำขอ ยังไม่ได้ส่ง ตรวจคลิปและการตั้งค่าโพสต์',
   'The video could not be processed for publishing. Export the video again before trying again.': 'เตรียมคลิปสำหรับส่งไม่สำเร็จ ให้ส่งออกไฟล์ใหม่ก่อนลองอีกครั้ง',
   'This post was not sent. Post it again.': 'ผู้ให้บริการส่งโพสต์ไม่มีโพสต์นี้แล้ว ยังไม่ได้ส่ง คืนเครดิตแล้ว',
+  'The YouTube upload limit was reached, so this video was not posted. This is not a problem with your video. Try again later.': 'YouTube เต็มลิมิตการอัปโหลด ยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิป คืนเครดิตแล้ว ให้ลูกค้าลองใหม่ภายหลัง',
   SOCIAL_ACCOUNT_RECONNECT_REQUIRED: 'บัญชีนี้ต้องเชื่อมต่อใหม่ ยังไม่ได้ส่ง'
 };
 export const adminPublishFailure = (message: string | null) => message && known[message] || 'ไม่มีสาเหตุที่ยืนยันได้จากข้อมูลที่บันทึก ตรวจผลในแอปและช่องทางก่อนส่งซ้ำ';

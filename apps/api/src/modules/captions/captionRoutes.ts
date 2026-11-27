@@ -40,12 +40,14 @@ import {
 import type {
   GeneratedRealClipCaption,
   RealClipCaptionProvider,
+  RealClipMediaLink,
   RealClipMediaPart
 } from './realClipCaptionProvider.js';
-import { CaptionInsufficientEvidenceError } from './realClipCaptionProvider.js';
+import { CaptionInsufficientEvidenceError, realClipMediaSize } from './realClipCaptionProvider.js';
 import { createCaptionRequestTrace } from './captionTrace.js';
 
-const defaultMaxConcurrentMediaRequests = 2;
+// Matches the AI_CAPTION_MAX_CONCURRENT default (see ServerConfig).
+const defaultMaxConcurrentMediaRequests = 3;
 // A request that finds every media slot busy waits this long for one before
 // answering AI_MEDIA_BUSY. A Standard caption usually takes 8-13 s, so a slot
 // normally frees within the wait, and the wait counts against the request's
@@ -374,6 +376,9 @@ export const registerCaptionRoutes = (
     smartCaptionGenerationTimeoutMs?: number;
     // Smart captions stay hidden and rejected until an operator enables them.
     smartCaptionsEnabled?: boolean;
+    // Given only with AI_CAPTION_MEDIA_INPUT=url: the clip goes to Gemini as
+    // a signed link instead of downloaded bytes. Frames stay inline.
+    linkClipMedia?: (videoS3Key: string, options?: AiMediaFetchOptions) => Promise<RealClipMediaLink>;
   } = {}
 ) => {
   const smartCaptionsEnabled = options.smartCaptionsEnabled ?? false;
@@ -901,11 +906,15 @@ export const registerCaptionRoutes = (
               return;
             }
 
-            const audio = await deadline.run(() => fetchClipMedia(validation.request.videoS3Key, {
+            const clipOptions: AiMediaFetchOptions = {
               kind: validation.request.mediaKind ?? 'video',
               maxBytes: realClipCaptionClipMaxBytes,
               signal: deadline.signal
-            })).catch((error: unknown) => {
+            };
+            const linkClip = options.linkClipMedia;
+            const audio = await deadline.run<RealClipMediaPart | RealClipMediaLink>(() => linkClip
+              ? linkClip(validation.request.videoS3Key, clipOptions)
+              : fetchClipMedia(validation.request.videoS3Key, clipOptions)).catch((error: unknown) => {
               // A legacy full video this large was always rejected by Gemini and
               // fell back to the template; keep that outcome without the download.
               // Beyond the general AI media limit it stays a 413 as before.
@@ -929,7 +938,7 @@ export const registerCaptionRoutes = (
               // All media goes inline (base64) and Gemini rejects requests over
               // 20 MB, so frames only use what the main media leaves. A frame
               // that does not fit is dropped; it never fails the caption.
-              const remainingBytes = realClipCaptionClipMaxBytes - audio.data.length;
+              const remainingBytes = realClipCaptionClipMaxBytes - realClipMediaSize(audio);
               const downloaded = remainingBytes <= 0 ? [] : await deadline.run(() => Promise.all(
                 validation.request.selectedFrameKeys.map((key) =>
                   fetchClipMedia(key, {
@@ -942,11 +951,12 @@ export const registerCaptionRoutes = (
                   })
                 )
               ));
-              frames = fitFramesToInlineBudget(downloaded, audio.data.length);
+              frames = fitFramesToInlineBudget(downloaded, realClipMediaSize(audio));
             }
             trace.mediaReady(
-              audio.data.length + (frames ?? []).reduce((total, frame) => total + frame.data.length, 0),
-              frames?.length ?? 0
+              realClipMediaSize(audio) + (frames ?? []).reduce((total, frame) => total + frame.data.length, 0),
+              frames?.length ?? 0,
+              linkClip ? 'url' : 'inline'
             );
             trace.providerStarted();
 

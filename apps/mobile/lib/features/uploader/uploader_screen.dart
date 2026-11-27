@@ -9453,9 +9453,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     final labels = [
       if (style.tone != CaptionWritingTone.auto) style.tone.label,
       if (style.length != CaptionWritingLength.auto) style.length.label,
-      // No emoji is the default, so only another choice is named.
-      if (style.emoji == CaptionWritingEmoji.auto) 'อีโมจิอัตโนมัติ',
-      if (style.emoji == CaptionWritingEmoji.light) 'อีโมจิเล็กน้อย',
     ];
     final summary = labels.isEmpty
         ? localizeCaptionMessage(context, 'อัตโนมัติ')
@@ -11571,7 +11568,7 @@ class _CaptionWritingStyleSheet extends StatefulWidget {
 class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
   late CaptionWritingStyleProfile _profile = widget.profile;
   // The profile as last saved. Deleting examples saves from here, so staged
-  // tone, length, emoji and remember choices wait for Save or Cancel.
+  // tone, length and remember choices wait for Save or Cancel.
   late CaptionWritingStyleProfile _saved = widget.profile;
   late final TextEditingController _guidanceController =
       TextEditingController(text: widget.initialGuidance);
@@ -11944,16 +11941,6 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                   (value) => value.label, (value) {
                 _profile = _profile.copyWith(
                     style: _profile.style.copyWith(length: value));
-              }),
-              _choices(
-                  'Emoji',
-                  'emoji',
-                  CaptionWritingEmoji.values,
-                  _profile.style.emoji,
-                  (value) => value.value,
-                  (value) => value.label, (value) {
-                _profile = _profile.copyWith(
-                    style: _profile.style.copyWith(emoji: value));
               }),
               SwitchListTile(
                 key: const ValueKey('uploader-ai-style-remember'),

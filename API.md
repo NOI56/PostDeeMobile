@@ -4467,7 +4467,9 @@ Mobile persists this profile per account on the device and sends its selected
 style/eligible examples only with a manually requested generation. Since
 2026-11-15 the app's own emoji default is `none` (an `auto` saved by an earlier
 build before the seller chose it becomes `none`), and it always sends the
-field; the API default for an omitted `emoji` stays `auto`. Deploy API
+field; the API default for an omitted `emoji` stays `auto`. Since 2026-11-27
+the app has no emoji choice and always sends `none`; the API keeps accepting
+`auto` and `light` for older installed builds. Deploy API
 support before installing/shipping Mobile; an older API ignores this field.
 Automated checks and the local `089dcb52` APK build pass. Staging API source
 `7d568458` is Live; the new APK remains uninstalled to preserve the open form.

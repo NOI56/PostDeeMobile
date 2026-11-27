@@ -72,16 +72,14 @@ void main() {
         style: CaptionWritingStyle(
             tone: CaptionWritingTone.playful,
             length: CaptionWritingLength.short,
-            emoji: CaptionWritingEmoji.none,
             examples: ['ตั้งค่าขั้นสูง', 'สไตล์การเขียน']));
     final before = profile.toJson();
     expect(
         [
           profile.style.tone.label,
-          profile.style.length.label,
-          profile.style.emoji.label
+          profile.style.length.label
         ].map((label) => localizeCaptionMessage(context, label)).join(' · '),
-        'Fun / playful · Short and concise · No emoji');
+        'Fun / playful · Short and concise');
     expect(profile.toJson(), before);
     expect(profile.style.tone.value, 'playful');
     expect(profile.style.examples, ['ตั้งค่าขั้นสูง', 'สไตล์การเขียน']);

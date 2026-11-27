@@ -56,7 +56,6 @@ void main() {
     const style = CaptionWritingStyle(
       tone: CaptionWritingTone.directReview,
       length: CaptionWritingLength.short,
-      emoji: CaptionWritingEmoji.none,
       examples: ['  ใช้จริงแล้วชอบตรงนี้ครับ  '],
     );
     expect(
@@ -73,20 +72,18 @@ void main() {
     );
   });
 
-  test('new and unreadable styles default to no emoji', () {
-    expect(const CaptionWritingStyle().emoji, CaptionWritingEmoji.none);
-    expect(const CaptionWritingStyleProfile().style.emoji,
-        CaptionWritingEmoji.none);
-    expect(CaptionWritingStyle.fromJson(const {}).emoji,
-        CaptionWritingEmoji.none);
-    expect(CaptionWritingStyle.fromJson(const {'emoji': 'many'}).emoji,
-        CaptionWritingEmoji.none);
+  test('every style asks for no emoji, in requests and stored copies', () {
     expect(const CaptionWritingStyle().toJson()['emoji'], 'none');
+    expect(const CaptionWritingStyle().toStoredJson()['emoji'], 'none');
+    expect(
+        const CaptionWritingStyleProfile().style.toJson()['emoji'], 'none');
+    expect(CaptionWritingStyle.fromJson(const {}).toJson()['emoji'], 'none');
+    expect(CaptionWritingStyle.fromJson(const {'emoji': 'many'}).toJson()['emoji'],
+        'none');
   });
 
-  test('profiles saved before the no-emoji default move Auto emoji to none',
-      () {
-    Map<String, Object?> older(String emoji) => {
+  test('emoji choices saved by older builds load as no emoji', () {
+    Map<String, Object?> older(String emoji, {bool marked = false}) => {
           'version': 1,
           'style': {
             'tone': 'friendly',
@@ -95,20 +92,23 @@ void main() {
             'examples': ['ตัวอย่างเดิม'],
           },
           'rememberEdits': false,
+          if (marked) 'emojiDefault': 'none',
         };
-    final migrated = CaptionWritingStyleProfile.fromJson(older('auto'));
-    expect(migrated.style.emoji, CaptionWritingEmoji.none);
-    expect(migrated.style.tone, CaptionWritingTone.friendly);
-    expect(migrated.style.length, CaptionWritingLength.short);
-    expect(migrated.style.examples, ['ตัวอย่างเดิม']);
-    expect(migrated.rememberEdits, isFalse);
-    expect(CaptionWritingStyleProfile.fromJson(older('light')).style.emoji,
-        CaptionWritingEmoji.light);
-    expect(CaptionWritingStyleProfile.fromJson(older('none')).style.emoji,
-        CaptionWritingEmoji.none);
+    for (final emoji in ['auto', 'none', 'light']) {
+      for (final marked in [false, true]) {
+        final loaded =
+            CaptionWritingStyleProfile.fromJson(older(emoji, marked: marked));
+        expect(loaded.style.toJson()['emoji'], 'none', reason: emoji);
+        expect(loaded.style.tone, CaptionWritingTone.friendly);
+        expect(loaded.style.length, CaptionWritingLength.short);
+        expect(loaded.style.examples, ['ตัวอย่างเดิม']);
+        expect(loaded.rememberEdits, isFalse);
+      }
+    }
   });
 
-  test('an Auto emoji choice saved by this build survives a reload', () async {
+  test('a saved profile reloads with no emoji and stays readable by older builds',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     final store = SharedPreferencesCaptionWritingStyleStore(
@@ -116,12 +116,14 @@ void main() {
       sessionStore: PostDeeAuthSessionStore(initialSession: _session('a')),
     );
     const profile = CaptionWritingStyleProfile(
-      style: CaptionWritingStyle(emoji: CaptionWritingEmoji.auto),
+      style: CaptionWritingStyle(tone: CaptionWritingTone.playful),
     );
     // Older builds still read this profile: the version stays 1.
     expect(profile.toJson()['version'], 1);
     await store.save('a', profile);
-    expect((await store.load('a')).style.emoji, CaptionWritingEmoji.auto);
+    final loaded = await store.load('a');
+    expect(loaded.style.tone, CaptionWritingTone.playful);
+    expect(loaded.style.toJson()['emoji'], 'none');
   });
 
   test('learning keeps only three distinct recent confirmed captions', () {
@@ -146,7 +148,6 @@ void main() {
       style: CaptionWritingStyle(
         tone: CaptionWritingTone.softSell,
         length: CaptionWritingLength.short,
-        emoji: CaptionWritingEmoji.light,
         examples: ['หนึ่ง', 'สอง', 'สาม'],
       ),
     );
@@ -154,7 +155,6 @@ void main() {
     expect(removed.style.examples, ['หนึ่ง', 'สาม']);
     expect(removed.style.tone, CaptionWritingTone.softSell);
     expect(removed.style.length, CaptionWritingLength.short);
-    expect(removed.style.emoji, CaptionWritingEmoji.light);
     expect(removed.rememberEdits, isFalse);
     expect(profile.withoutExample('ไม่มี').style.examples,
         ['หนึ่ง', 'สอง', 'สาม']);
@@ -185,7 +185,6 @@ void main() {
       style: CaptionWritingStyle(
         tone: CaptionWritingTone.softSell,
         length: CaptionWritingLength.medium,
-        emoji: CaptionWritingEmoji.light,
         examples: ['ข้อความของเอ'],
       ),
     );

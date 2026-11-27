@@ -3020,7 +3020,9 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   TikTok Direct Post `LIVE`),
   `publishedAt` = PostProxy's attempt time. `platform_post.failed` and
   `media.failed` record `FAILED` with a fixed message per platform (TikTok frame
-  rate rejections keep their recovery message);
+  rate rejections keep their recovery message; a YouTube upload limit, below,
+  records `The YouTube upload limit was reached, so this video was not posted.
+  This is not a problem with your video. Try again later.`);
   `platform_post.failed_waiting_for_retry` keeps waiting. Every transition is a
   compare-and-set from `PENDING`, so duplicate or late deliveries change
   nothing; unknown posts are acknowledged.
@@ -3051,7 +3053,15 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   (`platform_post.failed`, or `failed`/`deleted`/`pending_deletion` read by the
   reconciler; PostProxy's data cannot always tell a real attempt apart, so
   these are kept) and a result that could not be confirmed in 72 hours (it
-  may have been published). An add-on unit is returned first, as with a
+  may have been published). One exception (owner decision 2026-11-28): a
+  YouTube Shorts `platform_post.failed`, or a reconciler `failed` result,
+  whose error, `platform_error_code`, `platform_error_message` or
+  `postproxy_note` names an upload limit (`quotaExceeded`,
+  `dailyLimitExceeded`, `rateLimitExceeded`, `userRateLimitExceeded`,
+  `uploadLimitExceeded`, the word "quota", "upload limit", or YouTube's
+  "exceeded the number of videos") is returned, because nothing was posted
+  and PostProxy does not retry it; other platforms and other YouTube
+  refusals stay as above. An add-on unit is returned first, as with a
   platform removal; the monthly count and `GET /billing/subscription`
   `usedPostsThisMonth` drop with it. The return is recorded on the post, so a
   later cancel, platform removal or transfer never returns the same unit

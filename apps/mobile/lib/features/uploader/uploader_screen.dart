@@ -192,10 +192,13 @@ const aiCaptionClipMaxBytes = 15000000;
 const aiCaptionFrameBudgetBytes = 1500000;
 const aiCaptionWholeClipMaxBytes = aiCaptionClipMaxBytes - aiCaptionFrameBudgetBytes;
 
-/// From the tap to a result: Standard answers within 30 s and Smart, which
-/// watches the clip, within 60 s. Otherwise nothing is charged.
-const aiCaptionStandardTimeLimit = Duration(seconds: 30);
-const aiCaptionSmartTimeLimit = Duration(seconds: 60);
+/// From the tap to a result: Standard answers within 60 s and Smart, which
+/// watches the clip, within 90 s. Otherwise nothing is charged. Owner,
+/// 2026-11-28: sellers can wait longer; 30 s / 60 s left little room for
+/// uploading on a slow mobile network (a real-phone run on Wi-Fi already took
+/// about 23 s). A caption usually arrives well before the limit.
+const aiCaptionStandardTimeLimit = Duration(seconds: 60);
+const aiCaptionSmartTimeLimit = Duration(seconds: 90);
 const aiCaptionBusyMessage =
     'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต';
 const aiCaptionCancelledMessage = 'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ไม่เสียเครดิต';
@@ -12156,8 +12159,8 @@ class _CaptionTierPicker extends StatelessWidget {
         const SizedBox(height: AppTheme.spaceXs),
         CaptionText(
           smart
-              ? 'ภาษาลื่นขึ้น พลาดน้อยลง AI ดูทั้งคลิป ใช้เวลานานขึ้น (ไม่เกิน 1 นาที)'
-              : 'AI ฟังเสียงและดูภาพจากคลิป ได้ผลภายใน 30 วินาที',
+              ? 'ภาษาลื่นขึ้น พลาดน้อยลง AI ดูทั้งคลิป ใช้เวลานานขึ้น (ส่วนใหญ่ไม่เกิน 1 นาที)'
+              : 'AI ฟังเสียงและดูภาพจากคลิป ส่วนใหญ่ได้ผลภายใน 30 วินาที',
           key: const ValueKey('uploader-ai-caption-tier-detail'),
           style: textTheme.bodySmall?.copyWith(color: AppTheme.textSecondary),
         ),

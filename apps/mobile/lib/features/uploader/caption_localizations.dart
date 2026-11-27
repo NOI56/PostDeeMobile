@@ -390,10 +390,10 @@ const _englishMessages = <String, String>{
   'โหมด AI': 'AI mode',
   'มาตรฐาน · 1 เครดิต/ช่องทาง': 'Standard · 1 credit/channel',
   'ฉลาดพิเศษ · 2 เครดิต/ช่องทาง': 'Smart · 2 credits/channel',
-  'ภาษาลื่นขึ้น พลาดน้อยลง AI ดูทั้งคลิป ใช้เวลานานขึ้น (ไม่เกิน 1 นาที)':
-      'More natural wording, fewer mistakes. AI watches the whole clip; takes longer (up to 1 minute).',
-  'AI ฟังเสียงและดูภาพจากคลิป ได้ผลภายใน 30 วินาที':
-      'AI listens to your clip and looks at its frames, with a result within 30 seconds.',
+  'ภาษาลื่นขึ้น พลาดน้อยลง AI ดูทั้งคลิป ใช้เวลานานขึ้น (ส่วนใหญ่ไม่เกิน 1 นาที)':
+      'More natural wording, fewer mistakes. AI watches the whole clip; takes longer (usually up to 1 minute).',
+  'AI ฟังเสียงและดูภาพจากคลิป ส่วนใหญ่ได้ผลภายใน 30 วินาที':
+      'AI listens to your clip and looks at its frames, usually with a result within 30 seconds.',
   'เลือกไว้ก่อนได้ ใช้ได้เมื่อสมัครแพ็กเกจ':
       'You can choose now. It applies once you subscribe to a package.',
   'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต':

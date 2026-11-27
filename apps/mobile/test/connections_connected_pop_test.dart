@@ -7,6 +7,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 import 'package:postdee_mobile/features/shared/postdee_spring_motion.dart';
+import 'support/connect_guide.dart';
 
 // Motion round 2, item 4: the check beside a channel pops in once when the
 // seller's own connect (or account move) turns that row connected.
@@ -121,6 +122,16 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// Taps a channel's Connect or Reconnect button and continues past the guide
+/// that opens first, then settles like [_tap].
+Future<void> _tapConnect(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await continueConnectGuide(tester);
+  await tester.pumpAndSettle();
+}
+
 /// Taps refresh and pumps until the rows are back, returning the first frame.
 Future<void> _refreshToFirstFrame(WidgetTester tester) async {
   await tester.tap(_key('profile-platforms-refresh'));
@@ -177,7 +188,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_check('TIKTOK'), findsNothing);
 
-    await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+    await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
     await _refreshToFirstFrame(tester);
     expect(api.attemptNonces, [_nonce]);
     expect(_check('TIKTOK'), findsOneWidget);
@@ -203,7 +214,7 @@ void main() {
     final api = _Api(const [_tikTokOff])..afterAttempt = const [_tikTokOn];
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
-    await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+    await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
     await _refreshToFirstFrame(tester);
     await tester.pump(const Duration(milliseconds: 30));
     final mid = _checkScale(tester, 'TIKTOK');
@@ -238,7 +249,7 @@ void main() {
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
     // Connect another channel; TikTok was already connected.
-    await _tap(tester, _key('profile-platform-connect-YOUTUBE_SHORTS'));
+    await _tapConnect(tester, _key('profile-platform-connect-YOUTUBE_SHORTS'));
     await _refreshToFirstFrame(tester);
     expect(api.attemptNonces, [_nonce]);
     expect(_checkScale(tester, 'TIKTOK'), 1);
@@ -254,7 +265,7 @@ void main() {
           transferAvailable: true);
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
-    await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+    await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
     await _tap(tester, _key('profile-platforms-refresh'));
     expect(find.byKey(const ValueKey('transfer-confirm')), findsOneWidget);
 
@@ -273,7 +284,7 @@ void main() {
     final api = _Api(const [_tikTokOff])..afterAttempt = const [_tikTokOn];
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
-    await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+    await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
     await _tap(tester, _key('profile-platforms-refresh'));
     expect(_checkScale(tester, 'TIKTOK'), 1);
 
@@ -306,7 +317,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_check('TIKTOK'), findsNothing);
 
-    await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+    await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
     await _refreshToFirstFrame(tester);
     expect(_checkScale(tester, 'TIKTOK'), lessThan(1));
 
@@ -333,7 +344,7 @@ void main() {
     final api = _Api(const [_tikTokOff])..afterAttempt = const [_tikTokOn];
     await tester.pumpWidget(_app(api, reduceMotion: true));
     await tester.pumpAndSettle();
-    await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+    await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
     await _refreshToFirstFrame(tester);
     expect(_check('TIKTOK'), findsOneWidget);
     expect(_checkScale(tester, 'TIKTOK'), 1);
@@ -344,7 +355,7 @@ void main() {
     final api = _Api(const [_tikTokOff])..afterAttempt = const [_tikTokOn];
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
-    await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+    await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
     await _refreshToFirstFrame(tester);
     expect(_checkScale(tester, 'TIKTOK'), lessThan(1));
     await tester.pumpWidget(const SizedBox.shrink());

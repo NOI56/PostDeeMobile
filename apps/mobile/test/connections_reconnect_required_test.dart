@@ -12,6 +12,7 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 
 import 'onboarding_english_test.dart' show loadOnboardingEnglishFonts;
+import 'support/connect_guide.dart';
 import 'support/line_break_expectations.dart';
 
 // Accounts saved through the earlier publishing service carry
@@ -133,6 +134,16 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// Taps a channel's Connect or Reconnect button and continues past the guide
+/// that opens first, then settles like [_tap].
+Future<void> _tapConnect(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await continueConnectGuide(tester);
+  await tester.pumpAndSettle();
+}
+
 void _readable(WidgetTester tester, Finder label) {
   final paragraph = tester.renderObject<RenderParagraph>(
       find.descendant(of: label, matching: find.byType(RichText)).first);
@@ -229,7 +240,7 @@ void main() {
     expect(findDisplayText('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
     expect(counts, [1]);
 
-    await _tap(tester, reconnect);
+    await _tapConnect(tester, reconnect);
     expect(api.connects, [('TIKTOK', null)]);
     expect(launches.single.path, '/connect/TIKTOK');
     expect(api.disconnects, isEmpty);
@@ -269,7 +280,7 @@ void main() {
     final reconnect = _key('profile-platform-reconnect-TIKTOK');
     final size = tester.getSize(reconnect);
     await tester.tap(reconnect);
-    await tester.pump();
+    await continueConnectGuide(tester);
     expect(reconnect, findsOneWidget);
     expect(tester.getSize(reconnect), size);
     expect(tester.widget<ButtonStyleButton>(reconnect).onPressed, isNull);
@@ -323,7 +334,7 @@ void main() {
         findsOneWidget);
     expect(_key('profile-platform-connected-TIKTOK'), findsNothing);
 
-    await _tap(tester, _key('profile-platform-reconnect-INSTAGRAM_REELS'));
+    await _tapConnect(tester, _key('profile-platform-reconnect-INSTAGRAM_REELS'));
     expect(api.connects, [('INSTAGRAM_REELS', 2)]);
     expect(api.disconnects, isEmpty);
     expect(tester.takeException(), isNull);

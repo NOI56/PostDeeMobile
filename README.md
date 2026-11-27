@@ -1111,8 +1111,14 @@ Current mobile pieces:
   zero connected accounts or a confirmed disconnect; connection actions stay
   disabled until status is successfully refreshed.
 - Social account authorization opens the PostPeer URL in a browser-owned
-  surface, never a Flutter WebView. Android uses a dedicated native Custom Tab
-  bridge with external-browser fallback. New Android connect requests use the
+  surface, never a Flutter WebView. Before any link is requested, a short guide
+  sheet says what happens (the page opens, approve PostDee there, come back);
+  closing it starts nothing. Android uses a dedicated native Custom Tab
+  bridge with external-browser fallback. The Custom Tab opens as a resizable
+  partial sheet over PostDee (75% of the screen, 90% for Facebook and
+  Instagram) with the action-green toolbar; browsers without partial tabs open
+  it full screen. The seller's own attempt that connects a channel ends with a
+  "connected" message on return. New Android connect requests use the
   fixed `android` or `android-staging` return target. A native return preserves
   the original screen while the app process is alive, then triggers one
   authenticated `POST /social-connections/refresh`; the return itself does not

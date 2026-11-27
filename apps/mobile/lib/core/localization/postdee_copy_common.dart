@@ -495,10 +495,43 @@ const commonUiTranslations = <String, (String, String)>{
     'Không thể bắt đầu kết nối an toàn. Hãy thử lại hoặc nhờ quản trị viên cập nhật hệ thống.',
     'Hindi masimulan ang ligtas na koneksyon. Subukan muli o hilinging i-update ng administrator ang system.'
   ),
-  'Connection page opened. When finished, return to PostDee. If you do not return automatically, close the window or return to the app, then refresh the status.':
+  // The guide shown before a channel's connection page opens.
+  'Connect your {platform} account': (
+    'Kết nối tài khoản {platform}',
+    'Ikonekta ang iyong {platform} account'
+  ),
+  'A connection page opens': (
+    'Trang kết nối sẽ mở ra',
+    'Magbubukas ang connection page'
+  ),
+  'Sign in to {platform} and allow PostDee': (
+    'Đăng nhập {platform} và cho phép PostDee',
+    'Mag-sign in sa {platform} at payagan ang PostDee'
+  ),
+  'Choose the Google account of your channel and allow PostDee': (
+    'Chọn tài khoản Google của kênh và cho phép PostDee',
+    'Piliin ang Google account ng iyong channel at payagan ang PostDee'
+  ),
+  'Sign in to Instagram with a business or creator account and allow PostDee':
       (
-    'Đã mở trang kết nối. Khi hoàn tất, hãy quay lại PostDee. Nếu không tự động quay lại, hãy đóng cửa sổ hoặc mở lại ứng dụng rồi làm mới trạng thái.',
-    'Nabuksan na ang connection page. Kapag tapos na, bumalik sa PostDee. Kung hindi awtomatikong bumalik, isara ang window o bumalik sa app, saka i-refresh ang status.'
+    'Đăng nhập Instagram bằng tài khoản doanh nghiệp hoặc nhà sáng tạo và cho phép PostDee',
+    'Mag-sign in sa Instagram gamit ang business o creator account at payagan ang PostDee'
+  ),
+  'Sign in to Facebook and choose the Page PostDee posts to': (
+    'Đăng nhập Facebook và chọn Trang mà PostDee sẽ đăng lên',
+    'Mag-sign in sa Facebook at piliin ang Page na pagpo-post-an ng PostDee'
+  ),
+  'PostDee comes back on its own when you are done': (
+    'Khi xong, PostDee sẽ tự mở lại',
+    'Kapag tapos na, kusang babalik ang PostDee'
+  ),
+  'When you are done, come back to PostDee': (
+    'Khi xong, hãy quay lại PostDee',
+    'Kapag tapos na, bumalik sa PostDee'
+  ),
+  '{platform} is now connected': (
+    'Đã kết nối {platform}',
+    'Nakakonekta na ang {platform}'
   ),
   'Could not connect your account. Please try again.': (
     'Không thể kết nối tài khoản. Vui lòng thử lại.',

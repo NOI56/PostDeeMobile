@@ -88,6 +88,16 @@ void main() {
       expect(captionCreditsPerChannel(captionTierSmart), 2);
     });
 
+    test('tells the server how long the app still waits, so it stops first', () {
+      const waiting = GenerateRealClipCaptionRequest(videoS3Key: 'uploads/u/clip.mp4',
+          clientTimeout: Duration(milliseconds: 12345));
+      expect(waiting.toJson(), containsPair('clientTimeoutMs', 12345));
+      for (final timeout in [null, Duration.zero, const Duration(milliseconds: -5)]) {
+        expect(GenerateRealClipCaptionRequest(videoS3Key: 'uploads/u/clip.mp4', clientTimeout: timeout)
+            .toJson().containsKey('clientTimeoutMs'), isFalse, reason: '$timeout');
+      }
+    });
+
     test('reads the requested tier, who answered and the charged credits', () {
       final result = RealClipCaptionResult.fromJson(
           _resultJson({'captionTier': 'smart', 'answeredBy': 'backup'}));

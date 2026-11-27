@@ -9,6 +9,7 @@ import 'core/config/app_config.dart';
 import 'core/localization/language_controller.dart';
 import 'core/monitoring/postdee_firebase_monitoring.dart';
 import 'core/monitoring/postdee_sentry_monitoring.dart';
+import 'core/platform/ffmpeg_session_history.dart';
 import 'core/platform/system_photo_picker.dart';
 import 'core/theme/theme_controller.dart';
 import 'features/auth/firebase_session_restorer.dart';
@@ -36,6 +37,9 @@ Future<void> _startPostDee(bool sentryEnabled) async {
   // every phone, instead of a gallery app the phone picks (often Google
   // Photos, whose online-only clips must download before the app gets them).
   useSystemPhotoPicker();
+  // Video work (AI caption media, covers, clip splits) runs many FFmpeg jobs
+  // at once; keep each one findable until it reports its result.
+  unawaited(keepRunningFfmpegJobsFindable());
   // Post and draft tiles show small stills kept on the phone instead of
   // loading the clip each time, and a sent post's still is uploaded as its
   // server thumbnail. Widget tests leave this off.

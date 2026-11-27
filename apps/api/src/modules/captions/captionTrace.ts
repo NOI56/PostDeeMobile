@@ -17,7 +17,15 @@ export type CaptionTraceOutcome =
  * Never logs media, storage keys, user ids, transcripts, caption text, keys or
  * error messages.
  */
-export const createCaptionRequestTrace = (base: { tier: string; mode: string; channels: number }) => {
+export const createCaptionRequestTrace = (base: {
+  tier: string;
+  mode: string;
+  channels: number;
+  /** The time this request was given, after any limit the app sent. */
+  deadlineMs?: number;
+  /** What the app said it still waits, when it sent one. */
+  clientTimeoutMs?: number;
+}) => {
   const startedAt = Date.now();
   const at = () => Date.now() - startedAt;
   const details: Record<string, unknown> = {};

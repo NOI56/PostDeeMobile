@@ -2396,7 +2396,12 @@ class RealClipCaptionResult {
     this.fallbackReason,
     this.captionTier,
     this.answeredBy,
+    this.youtubeTitle,
   });
+
+  /// A separate YouTube Shorts title the AI wrote for this clip (2026-11-27).
+  /// Null when the server sent none or one that fails the app's own check.
+  final String? youtubeTitle;
 
   /// The requested mode and which model answered; older servers omit them.
   final String? captionTier;
@@ -2444,6 +2449,7 @@ class RealClipCaptionResult {
       hashtags: _readStringList(json['hashtags']),
       seoKeywords: _readStringList(json['seoKeywords']),
       searchTitle: json['searchTitle'] as String,
+      youtubeTitle: readAiYoutubeTitle(json['youtubeTitle']),
       model: json['model'] as String?,
       isFallback: json['isFallback'] as bool? ?? false,
       platformCaptions: json.containsKey('platformCaptions')
@@ -2456,6 +2462,22 @@ class RealClipCaptionResult {
           : RealClipCaptionContext.fallback,
     );
   }
+}
+
+/// A usable AI YouTube title, or null. Whitespace is collapsed; the title must
+/// not be empty, exceed 100 Unicode code points or contain `<` or `>` (the
+/// same rule as a title the seller types). A bad value is dropped, never an
+/// error, because the caption itself is still good.
+String? readAiYoutubeTitle(Object? value) {
+  if (value is! String) return null;
+  final title = value.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (title.isEmpty ||
+      title.runes.length > 100 ||
+      title.contains('<') ||
+      title.contains('>')) {
+    return null;
+  }
+  return title;
 }
 
 Map<String, CaptionResult> _readPlatformCaptionResults(Object? value) {

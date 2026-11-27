@@ -63,6 +63,7 @@ class PlatformPublishSettings {
     this.tiktokBrandedContentPolicyConfirmed = false,
     this.tiktokVideoDurationSeconds,
     this.youtubeTitle = '',
+    this.youtubeAiTitle = '',
     this.youtubeVisibility = YouTubeVisibility.private,
     this.youtubeMadeForKids,
     this.youtubeContainsSyntheticMedia,
@@ -91,6 +92,11 @@ class PlatformPublishSettings {
   final bool tiktokBrandedContentPolicyConfirmed;
   final double? tiktokVideoDurationSeconds;
   final String youtubeTitle;
+
+  /// The YouTube title AI wrote with the latest applied AI caption, or empty.
+  /// It stands in for the first-line suggestion only while [youtubeTitle] is
+  /// empty and the YouTube caption is not (AI YouTube title, 2026-11-27).
+  final String youtubeAiTitle;
   final YouTubeVisibility youtubeVisibility;
   final bool? youtubeMadeForKids;
   final bool? youtubeContainsSyntheticMedia;
@@ -104,15 +110,25 @@ class PlatformPublishSettings {
           ? platformCaptions[platform] ?? sharedCaption
           : sharedCaption;
 
+  /// True when the automatic YouTube title is the one AI wrote: the seller has
+  /// not typed a title, AI wrote one, and the YouTube caption is not empty.
+  bool usesAiYoutubeTitle(String caption) =>
+      youtubeTitle.trim().isEmpty &&
+      youtubeAiTitle.trim().isNotEmpty &&
+      effectiveCaption(SocialPlatform.youtubeShorts, caption).trim().isNotEmpty;
+
   /// Resolve only for validation/review/submission. Drafts retain the override
   /// so automatic titles continue to follow edits to their saved caption.
+  /// A typed title wins, then the AI title, then the caption's first line.
   PlatformPublishSettings resolvedForCaption(String caption) =>
       youtubeTitle.trim().isNotEmpty
           ? this
           : copyWith(
-              youtubeTitle: safeYouTubeTitleSuggestion(
-                effectiveCaption(SocialPlatform.youtubeShorts, caption),
-              ),
+              youtubeTitle: usesAiYoutubeTitle(caption)
+                  ? youtubeAiTitle.trim()
+                  : safeYouTubeTitleSuggestion(
+                      effectiveCaption(SocialPlatform.youtubeShorts, caption),
+                    ),
             );
 
   PlatformPublishSettings copyWith({
@@ -132,6 +148,7 @@ class PlatformPublishSettings {
     bool? tiktokBrandedContentPolicyConfirmed,
     Object? tiktokVideoDurationSeconds = _keepSetting,
     String? youtubeTitle,
+    String? youtubeAiTitle,
     YouTubeVisibility? youtubeVisibility,
     Object? youtubeMadeForKids = _keepSetting,
     Object? youtubeContainsSyntheticMedia = _keepSetting,
@@ -170,6 +187,7 @@ class PlatformPublishSettings {
                 ? this.tiktokVideoDurationSeconds
                 : (tiktokVideoDurationSeconds as num?)?.toDouble(),
         youtubeTitle: youtubeTitle ?? this.youtubeTitle,
+        youtubeAiTitle: youtubeAiTitle ?? this.youtubeAiTitle,
         youtubeVisibility: youtubeVisibility ?? this.youtubeVisibility,
         youtubeMadeForKids: identical(youtubeMadeForKids, _keepSetting)
             ? this.youtubeMadeForKids
@@ -433,6 +451,9 @@ class PlatformPublishSettings {
             tiktokBrandedContentPolicyConfirmed,
         'tiktokVideoDurationSeconds': tiktokVideoDurationSeconds,
         'youtubeTitle': youtubeTitle,
+        // Written only when present, so drafts and change checks of posts
+        // without an AI title keep their earlier shape.
+        if (youtubeAiTitle.isNotEmpty) 'youtubeAiTitle': youtubeAiTitle,
         'youtubeVisibility': youtubeVisibility.name,
         'youtubeMadeForKids': youtubeMadeForKids,
         'youtubeContainsSyntheticMedia': youtubeContainsSyntheticMedia,
@@ -509,6 +530,9 @@ class PlatformPublishSettings {
       tiktokVideoDurationSeconds:
           _nullableTikTokDuration(json['tiktokVideoDurationSeconds']),
       youtubeTitle: _stringOrDefault(json['youtubeTitle']),
+      // Optional and newer than the manifest; a damaged value only loses the
+      // AI title, never the draft.
+      youtubeAiTitle: readAiYoutubeTitle(json['youtubeAiTitle']) ?? '',
       youtubeVisibility: _enumByName(
         YouTubeVisibility.values,
         json['youtubeVisibility'],
@@ -552,6 +576,7 @@ class PlatformPublishSettings {
               tiktokBrandedContentPolicyConfirmed &&
           other.tiktokVideoDurationSeconds == tiktokVideoDurationSeconds &&
           other.youtubeTitle == youtubeTitle &&
+          other.youtubeAiTitle == youtubeAiTitle &&
           other.youtubeVisibility == youtubeVisibility &&
           other.youtubeMadeForKids == youtubeMadeForKids &&
           other.youtubeContainsSyntheticMedia ==
@@ -586,6 +611,7 @@ class PlatformPublishSettings {
         tiktokBrandedContentPolicyConfirmed,
         tiktokVideoDurationSeconds,
         youtubeTitle,
+        youtubeAiTitle,
         youtubeVisibility,
         youtubeMadeForKids,
         youtubeContainsSyntheticMedia,

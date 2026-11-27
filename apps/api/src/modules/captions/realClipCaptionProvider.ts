@@ -151,7 +151,7 @@ const languageInstruction = (request: RealClipCaptionRequest, evidence: ClipEvid
   const requested = requestedCaptionLanguage(request);
   const language = requested ?? spokenCaptionLanguage(evidence);
   return language
-    ? `ภาษาที่ต้องใช้ในข้อความทั้งหมดคือ ${describeCaptionLanguage(language)} ${requested ? 'ตามที่ผู้ใช้เลือก แม้ต่างจากภาษาพูดในคลิป' : 'ตามคำพูดจริง'} รวม caption, captionOptions, seoKeywords, hashtags และทุก platformCaptions ` +
+    ? `ภาษาที่ต้องใช้ในข้อความทั้งหมดคือ ${describeCaptionLanguage(language)} ${requested ? 'ตามที่ผู้ใช้เลือก แม้ต่างจากภาษาพูดในคลิป' : 'ตามคำพูดจริง'} รวม caption, captionOptions, youtubeTitle, seoKeywords, hashtags และทุก platformCaptions ` +
       `กำหนด captionLanguage เป็น "${language}" ห้ามเปลี่ยนเป็นภาษาไทยเพียงเพราะคำสั่งนี้เขียนภาษาไทย. ` + captionScriptInstruction(language)
     : '';
 };
@@ -331,6 +331,31 @@ const visibleLength = (text: string) => {
   return count;
 };
 
+// YouTube rejects a title over 100 characters or with < or >. The app falls
+// back to its own first-line suggestion when the field is missing.
+const youtubeTitleMaxCodePoints = 100;
+const youtubeTitleInstruction =
+  'youtubeTitle คือชื่อวิดีโอ YouTube Shorts หนึ่งบรรทัด ควรยาวไม่เกิน 60 ตัวอักษรและห้ามเกิน 100 ตัวอักษร ' +
+  'บอกสิ่งที่คลิปแสดงจริงจากหลักฐานเท่านั้น ใช้ภาษาเดียวกับ caption และใช้คำค้นที่คนค้นหาอย่างเป็นธรรมชาติ ' +
+  'ไม่ใส่แฮชแท็ก อีโมจิ < หรือ > ไม่ใส่ราคา โปรโมชัน หรือคำอ้างที่ไม่มีในคลิป ' +
+  'ไม่คัดลอกประโยคแรกของ caption และไม่เขียนแบบพาดหัวล่อคลิก.\n';
+const titleEmoji = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\u20E3]/u;
+const leadingHashtagList = /^(?:#[\p{L}\p{M}\p{N}_]+\s*)+/u;
+const trailingHashtagList = /(?:\s*#[\p{L}\p{M}\p{N}_]+)+$/u;
+
+// A title that breaks a rule is dropped, never repaired by cutting, and never
+// fails an otherwise valid caption. Only a leading or trailing hashtag list is
+// stripped, because the rest of the title can stand on its own.
+const readYoutubeTitle = (value: unknown) => {
+  if (typeof value !== 'string') return undefined;
+  const title = value.normalize('NFC').replace(/\s+/gu, ' ').trim()
+    .replace(leadingHashtagList, '').replace(trailingHashtagList, '').trim();
+  if (!title || [...title].length > youtubeTitleMaxCodePoints || /[<>#]/u.test(title) || titleEmoji.test(title)) {
+    return undefined;
+  }
+  return title;
+};
+
 // Rules shared by the writing and audit stages; each stage adds its own
 // response format.
 const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEvidence) => {
@@ -376,6 +401,7 @@ const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEv
     'ใช้คำค้นที่ตรงกับเรื่องที่เห็นจริงอย่างเป็นธรรมชาติ ไม่ใส่รายการ SEO: หรือแฮชแท็กใน caption และ captionOptions ' +
     'metadata ใช้ภาษาเดียวกับแคปชั่น ยกเว้นชื่อเฉพาะที่เห็นจริง คำค้นและแฮชแท็กไม่ซ้ำ สูงสุดอย่างละ 5 รายการ ถ้าหลักฐานไม่พอให้ส่ง [] ' +
     'ไม่เติมแท็กการตลาดทั่วไป เช่น #affiliate #marketing #onlinestore หากคลิปไม่ได้เกี่ยวกับเรื่องนั้น.\n' +
+    youtubeTitleInstruction +
     buildWritingStyleInstruction(input.request) +
     platformInstruction
   );
@@ -386,12 +412,12 @@ const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEv
 const buildInstruction = (input: RealClipCaptionGenerateInput, evidence: ClipEvidence) =>
   buildWritingRules(input, evidence) +
   'ตอบเฉพาะ JSON object โดยใช้ชื่อฟิลด์เหล่านี้เท่านั้น:\n' +
-  '{"caption": string, "captionOptions": string[3], ' +
+  '{"caption": string, "captionOptions": string[3], "youtubeTitle": string, ' +
   '"hashtags": string[0..5], "seoKeywords": string[0..5], ' +
   '"detectedSpokenLanguage": string (ISO code like "th"), ' +
   '"captionLanguage": string, "targetMarket": string' +
   (input.request.platforms ? ', "platformCaptions": object' : '') + '}\n' +
-  'caption, captionOptions และ seoKeywords ใช้ภาษาที่เลือก captionLanguage ใช้รหัสภาษานั้น ' +
+  'caption, captionOptions, youtubeTitle และ seoKeywords ใช้ภาษาที่เลือก captionLanguage ใช้รหัสภาษานั้น ' +
   'แฮชแท็กเริ่มด้วย #. ไม่มีข้อความนอก JSON.';
 
 const buildContext = (parsed: Record<string, unknown>, selectedTone = 'auto'): RealClipCaptionContext => {
@@ -460,6 +486,7 @@ const mapResult = (
   for (const entry of Object.values(platformCaptions ?? {})) {
     entry.hashtags = readMetadataList(entry.hashtags, true);
   }
+  const youtubeTitle = readYoutubeTitle(parsed.youtubeTitle);
 
   return {
     model,
@@ -471,6 +498,7 @@ const mapResult = (
     ...(platformCaptions ? { platformCaptions } : {}),
     seoKeywords,
     searchTitle: caption,
+    ...(youtubeTitle ? { youtubeTitle } : {}),
     affiliateLinkPlaceholder,
     context: buildContext(parsed, input.request.writingStyle?.tone ?? 'auto'),
     source: {
@@ -518,6 +546,7 @@ const buildAuditInstruction = (
 ) => {
   const draft = {
     caption: candidate.caption, captionOptions: candidate.captionOptions,
+    ...(candidate.youtubeTitle ? { youtubeTitle: candidate.youtubeTitle } : {}),
     hashtags: candidate.hashtags, seoKeywords: candidate.seoKeywords,
     detectedSpokenLanguage: evidence.detectedSpokenLanguage,
     captionLanguage: candidate.context.selectedCaptionLanguage, targetMarket: candidate.context.selectedTargetMarket,
@@ -536,7 +565,7 @@ const buildAuditInstruction = (
   'ตอบเฉพาะ JSON อย่างใดอย่างหนึ่ง ไม่มีข้อความนอก JSON:\n' +
   '1) ถ้าทุกข้อความถูกต้องตามหลักฐานและกฎแล้ว ตอบ {"noChange": true}\n' +
   '2) ถ้าต้องแก้ ตอบ {"corrections": {...}} ใส่เฉพาะฟิลด์ที่ต้องแก้ ชื่อและรูปแบบเดียวกับร่าง ' +
-  '(caption, captionOptions, hashtags, seoKeywords, captionLanguage, targetMarket' +
+  '(caption, captionOptions, youtubeTitle, hashtags, seoKeywords, captionLanguage, targetMarket' +
   (candidate.platformCaptions ? ' และ platformCaptions ใส่เฉพาะช่องที่แก้ แต่ละช่องเป็น {"caption": string, "hashtags": string[]}' : '') + ') ' +
   'ฟิลด์ที่ส่งจะแทนที่ของเดิมทั้งฟิลด์ เช่น แก้ captionOptions ข้อเดียวต้องส่งทั้ง array ' +
   'ห้ามตอบแค่ verified หรือคำยืนยันอื่น.\n' +
@@ -599,6 +628,9 @@ const enforceGeneratedPreferences = (
   result.hashtags = result.hashtags.filter(keepLabel);
   result.seoKeywords = result.seoKeywords.filter(keepLabel);
   for (const entry of Object.values(result.platformCaptions ?? {})) entry.hashtags = entry.hashtags.filter(keepLabel);
+  // The title is optional, so a wrong-script title is dropped instead of
+  // failing the caption. It never holds emoji (readYoutubeTitle drops those).
+  if (result.youtubeTitle !== undefined && inWrongScript(result.youtubeTitle, false)) delete result.youtubeTitle;
   if (input.request.writingStyle?.emoji === 'none') {
     // Keep ordinary digits/prices and Thai combining marks. Keycap emoji lose
     // only their enclosing mark, so e.g. 1️⃣ still retains its numeric meaning.
@@ -623,6 +655,7 @@ const enforceGeneratedPreferences = (
 const draftJson = (draft: GeneratedRealClipCaption) => ({
   caption: draft.caption,
   captionOptions: draft.captionOptions,
+  ...(draft.youtubeTitle ? { youtubeTitle: draft.youtubeTitle } : {}),
   hashtags: draft.hashtags,
   seoKeywords: draft.seoKeywords,
   detectedSpokenLanguage: draft.context.detectedSpokenLanguage,
@@ -631,7 +664,9 @@ const draftJson = (draft: GeneratedRealClipCaption) => ({
   ...(draft.platformCaptions ? { platformCaptions: draft.platformCaptions } : {})
 });
 
-const auditCorrectionFields = ['caption', 'captionOptions', 'hashtags', 'seoKeywords', 'captionLanguage', 'targetMarket'] as const;
+const auditCorrectionFields = [
+  'caption', 'captionOptions', 'youtubeTitle', 'hashtags', 'seoKeywords', 'captionLanguage', 'targetMarket'
+] as const;
 
 // The audit answers {"noChange": true}, {"corrections": {...only changed
 // fields}}, or (older behavior) the whole corrected caption. Anything else is

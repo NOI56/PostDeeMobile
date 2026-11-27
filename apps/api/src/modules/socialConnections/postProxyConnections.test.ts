@@ -250,7 +250,7 @@ describe('PostProxy connect', () => {
   it('keeps today\'s checks: platform, return target, set number and locked sets', async () => {
     const { connect, fake } = createFixture({ limit: 1 });
     expect((await connect('SHOPEE_VIDEO')).status).toBe(400);
-    expect((await connect('TIKTOK', { body: { returnTarget: 'ios' } })).body.code).toBe('SOCIAL_CONNECTION_RETURN_TARGET_INVALID');
+    expect((await connect('TIKTOK', { body: { returnTarget: 'web' } })).body.code).toBe('SOCIAL_CONNECTION_RETURN_TARGET_INVALID');
     expect((await connect('TIKTOK', { body: { setNumber: 4 } })).body.code).toBe('SOCIAL_ACCOUNT_SET_INVALID');
     const locked = await connect('TIKTOK', { body: { setNumber: 2 } });
     expect(locked.status).toBe(409);
@@ -315,8 +315,10 @@ describe('PostProxy return route', () => {
 
   it.each([
     ['android', 'postdee://social-connect/return'],
-    ['android-staging', 'postdee-staging://social-connect/return']
-  ])('sends an Android %s attempt back to the app', async (returnTarget, location) => {
+    ['android-staging', 'postdee-staging://social-connect/return'],
+    ['ios', 'postdee://social-connect/return'],
+    ['ios-staging', 'postdee-staging://social-connect/return']
+  ])('sends an app %s attempt back to the app', async (returnTarget, location) => {
     const { connect, visitReturn, lastReturnToken } = createFixture();
     expect((await connect('TIKTOK', { body: { returnTarget } })).status).toBe(200);
     const response = await visitReturn(`attempt=${lastReturnToken()}&id=prof_1&platform_id=tt-1`);

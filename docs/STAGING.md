@@ -1,5 +1,30 @@
 # PostDee Staging
 
+## Deploy main `08d58dd8` (เชื่อมช่องทางบน iPhone ผ่านหน้าลงชื่อเข้าใช้ในแอป, PR #342) — 28 พฤศจิกายน 2026
+
+- **ที่มา:** ต่อจาก PR #339 (แผน A ที่เจ้าของเลือก) บน iPhone การเชื่อมช่องทางเปิด Safari แยกออกไปและไม่กลับเข้าแอปเอง PR #342 ทำให้เปิดในหน้าลงชื่อเข้าใช้ของระบบในแอปแทน หลัง merge เจ้าของสั่ง "Deploy to Staging"
+- **สิ่งที่เปลี่ยนบน API:** `POST /social-connections/:platform/connect` รับ `returnTarget` เพิ่มอีกสองค่า คือ `ios` และ `ios-staging` ทั้งสองค่าส่งกลับลิงก์เดียวกับ Android (`postdee://social-connect/return` และ `postdee-staging://social-connect/return`) ทั้ง PostPeer `redirectUri`, `302` ของหน้ากลับจาก PostProxy และ callback ของ TikTok ตรง ค่าอื่นยังได้ `400 SOCIAL_CONNECTION_RETURN_TARGET_INVALID` เหมือนเดิม งานนี้ไม่มี migration และไม่แก้ environment variable
+- **สิ่งที่เปลี่ยนในแอป (ไม่มีผลกับ API):** iPhone เปิดหน้าเชื่อมต่อใน `ASWebAuthenticationSession` ผ่าน plugin ใน `ios/Runner/AppDelegate.swift` และเช็กกับ API ครั้งเดียวเมื่อหน้านั้นปิด แอป iPhone ที่ต่อกับ API รุ่นเก่าที่ยังไม่รู้จัก `ios` จะขอลิงก์ใหม่โดยไม่ส่ง target แล้วเปิด Safari แบบเดิม
+- **Deploy นี้รวมด้วย:** PR #344 (ปฏิทินแยกตามชุดบัญชี) ซึ่งเป็นงาน API ด้วย และมี migration ใหม่ 1 ตัว คือ `20261127180000_post_account_set` (เพิ่มคอลัมน์ `Post.accountSet` แบบ nullable ไม่ backfill ไม่แตะข้อมูลเดิม) ส่วน PR #339, #340, #341 และ #345 เป็นงานแอปเท่านั้น
+- **Source/CI:**
+  - main **`08d58dd8da6df67b35a19384dd4f9701944934e6`** = merge PR #342 head `ecb3aa65`
+  - CI ของ PR [46050838907](https://github.com/NOI56/PostDeeMobile/actions/runs/46050838907) ผ่านทั้ง Backend API และ Flutter Mobile บน `6173380c`
+  - `ecb3aa65` = `6173380c` + main `e3339e7d` (PR #345 แก้แอป 2 ไฟล์) จึง `git diff --name-only 6173380c 08d58dd8 -- apps/api` ว่าง แปลว่าโค้ด API ที่ deploy คือโค้ดที่ CI ทดสอบแล้ว
+  - main `a4777349` (รวม #344 และ migration ของมัน) ผ่าน CI บน main [46049720604](https://github.com/NOI56/PostDeeMobile/actions/runs/46049720604)
+  - CI กันพลาดบน main `08d58dd8` [46055258126](https://github.com/NOI56/PostDeeMobile/actions/runs/46055258126): Backend API ผ่านแล้ว ส่วน Flutter Mobile ยังรันอยู่ตอนบันทึก
+  - iOS build [46043864405](https://github.com/NOI56/PostDeeMobile/actions/runs/46043864405) ผ่านบน `4909c1ec`
+  - ในเครื่อง: แอปทั้งชุด 8,420 ผ่าน 0 ตก (บน `4909c1ec`) และ API ทั้งชุดผ่าน ยกเว้น `profilePlatformCatalog.test.ts` ที่หมดเวลาเพราะเครื่องโหลดหนัก รันแยกแล้วผ่าน 20/20
+- **Deploy:** [`dep-dc4tedec6qcc73etkmu0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc4tedec6qcc73etkmu0) Live 02:18:36 น. (28 พ.ย.) / 19:18:36 UTC (27 พ.ย.) แทน `dep-dc4rt0vf3r2c73ch99ig` (`3ece2b6d`)
+  - log การ migrate: "51 migrations found", "Applying migration `20261127180000_post_account_set`" และ "All migrations have been successfully applied."
+  - log ตอนเริ่มทำงาน: "Social publishing startup: mode=enabled; publisher=postproxy; emptyBacklogGuard=not-enforced" และ "Social group cleanup startup: mode=dry_run"
+  - `Proxy chain shape` ได้ `resolved` 2 ตรงกับ `cf-connecting-ip` 2 และไม่พบ log error
+- **ตรวจหลัง deploy:** `GET /health` ได้ 200; `GET /ready` ได้ 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` ที่ไม่มี token ได้ 401; `POST /social-connections/TIKTOK/connect` พร้อม `returnTarget: "ios"` ที่ไม่มี token ได้ 401 ก่อนสร้างอะไร
+- **ยังไม่ได้พิสูจน์:**
+  - ยังไม่มีแอป iPhone ที่ต่อกับ Staging (iOS build ใน CI ต่อกับ Production และไม่ได้ติดตั้งที่ไหน) จึงยังไม่ได้ลองเชื่อมช่องทางจริงด้วย `ios`
+  - ยังไม่ได้ลองบน iPhone จริงเลย ทั้งหน้าลงชื่อเข้าใช้ การกลับเข้าแอปเอง และการกดยกเลิก
+  - ปฏิทินแยกตามชุดบัญชี (#344) ไม่ได้ตรวจบนเครื่องในรอบนี้
+- **สถานะที่ทิ้งไว้:** ไม่ได้สร้างหรือติดตั้ง APK; ไม่แตะ Production; ไม่แก้ environment variable; ไม่ได้ลบ branch `claude/ios-connect-auth-session` และ `claude/connect-in-app-sheet`
+
 ## Deploy main `3ece2b6d` (AI แคปชั่นเร็วขึ้น ไม่หักเครดิตหลังแอปเลิกรอ โหมดฉลาดพิเศษใช้ได้, PR #337) — 28 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของบอกว่า AI แคปชั่นขึ้นหมดเวลาบ่อย ทดสอบบนมือถือ POCO จริงแล้วพบว่า AI ตอบใน 6–13 วินาที แต่มือถือใช้เวลาเตรียมและอัปโหลดเกือบหมด 30 วินาที และเจอปัญหาอีก 3 อย่าง: หักเครดิตตอนวินาทีที่ 30 ทั้งที่แอปบอก "ไม่เสียเครดิต", โหมดฉลาดพิเศษพังทุกครั้งกับคลิปเกิน 13.5 MB, ภาพนิ่งหายหมดเมื่อการอัปโหลดชนกันบนเซิร์ฟเวอร์

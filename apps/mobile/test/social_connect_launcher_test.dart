@@ -225,7 +225,13 @@ void main() {
         });
         final opened = await launchSocialConnectUrl(
           Uri.parse(unsafe),
+          returnTarget:
+              platform == TargetPlatform.iOS ? 'ios' : 'android',
           launchCustomTab: (_) async {
+            calls++;
+            return true;
+          },
+          launchAuthSession: (_, {required callbackScheme}) async {
             calls++;
             return true;
           },
@@ -239,6 +245,185 @@ void main() {
       });
     }
   }
+  group('iPhone in-app sign-in sheet', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.iOS);
+
+    for (final (returnTarget, scheme) in [
+      ('ios', 'postdee'),
+      ('ios-staging', 'postdee-staging'),
+    ]) {
+      test('$returnTarget opens the sheet with the $scheme return when no app '
+          'takes the link', () async {
+        final calls = <String>[];
+        expect(
+          await launchSocialConnectUrl(
+            connectUri,
+            returnTarget: returnTarget,
+            launchCustomTab: (_) async => fail('Android only'),
+            launchAuthSession: (uri, {required callbackScheme}) async {
+              expect(uri.toString(), connectUri.toString());
+              calls.add('sheet:$callbackScheme');
+              return true;
+            },
+            launch: (uri, {required mode, required browserConfiguration}) async {
+              expect(uri.toString(), connectUri.toString());
+              calls.add(mode.name);
+              return false;
+            },
+          ),
+          isTrue,
+        );
+        expect(calls, ['externalNonBrowserApplication', 'sheet:$scheme']);
+      });
+    }
+
+    test('an installed app that takes the link opens no sheet', () async {
+      final modes = <LaunchMode>[];
+      expect(
+        await launchSocialConnectUrl(
+          connectUri,
+          returnTarget: 'ios',
+          launchAuthSession: (_, {required callbackScheme}) async =>
+              fail('The app took the link'),
+          launch: (_, {required mode, required browserConfiguration}) async {
+            modes.add(mode);
+            return true;
+          },
+        ),
+        isTrue,
+      );
+      expect(modes, [LaunchMode.externalNonBrowserApplication]);
+    });
+
+    for (final sheetThrows in [false, true]) {
+      test('a sheet that cannot open ($sheetThrows) falls back to the external '
+          'browser, never a web view', () async {
+        final calls = <String>[];
+        expect(
+          await launchSocialConnectUrl(
+            connectUri,
+            returnTarget: 'ios',
+            launchAuthSession: (_, {required callbackScheme}) async {
+              calls.add('sheet');
+              if (sheetThrows) throw PlatformException(code: 'UNAVAILABLE');
+              return false;
+            },
+            launch: (_, {required mode, required browserConfiguration}) async {
+              calls.add(mode.name);
+              return mode == LaunchMode.externalApplication;
+            },
+          ),
+          isTrue,
+        );
+        expect(calls,
+            ['externalNonBrowserApplication', 'sheet', 'externalApplication']);
+      });
+    }
+
+    test('without a return target the browser opens as before', () async {
+      final modes = <LaunchMode>[];
+      expect(
+        await launchSocialConnectUrl(
+          connectUri,
+          launchAuthSession: (_, {required callbackScheme}) async =>
+              fail('No return target, so no sheet'),
+          launch: (_, {required mode, required browserConfiguration}) async {
+            modes.add(mode);
+            return mode == LaunchMode.externalApplication;
+          },
+        ),
+        isTrue,
+      );
+      expect(modes, [
+        LaunchMode.externalNonBrowserApplication,
+        LaunchMode.externalApplication,
+      ]);
+    });
+
+    test('a request that went stale while the app was asked opens no sheet',
+        () async {
+      var current = true;
+      expect(
+        await launchSocialConnectUrl(
+          connectUri,
+          returnTarget: 'ios',
+          canContinue: () => current,
+          launchAuthSession: (_, {required callbackScheme}) async =>
+              fail('Stale request'),
+          launch: (_, {required mode, required browserConfiguration}) async {
+            current = false;
+            return false;
+          },
+        ),
+        isFalse,
+      );
+    });
+
+    test('the sheet is for iPhone only', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      messenger.setMockMethodCallHandler(channel, (_) async => false);
+      final calls = <String>[];
+      expect(
+        await launchSocialConnectUrl(
+          connectUri,
+          returnTarget: 'android',
+          launchAuthSession: (_, {required callbackScheme}) async =>
+              fail('Android uses its Custom Tab'),
+          launchCustomTab: (_) async {
+            calls.add('custom-tab');
+            return true;
+          },
+          launch: (_, {required mode, required browserConfiguration}) async =>
+              fail('The Custom Tab opened'),
+        ),
+        isTrue,
+      );
+      expect(calls, ['custom-tab']);
+    });
+
+    test('maps each return target to its app return scheme', () {
+      expect(socialConnectReturnScheme('android'), 'postdee');
+      expect(socialConnectReturnScheme('ios'), 'postdee');
+      expect(socialConnectReturnScheme('android-staging'), 'postdee-staging');
+      expect(socialConnectReturnScheme('ios-staging'), 'postdee-staging');
+      expect(socialConnectReturnScheme(null), isNull);
+      expect(socialConnectReturnScheme('web'), isNull);
+    });
+
+    test('the iOS Runner uses the system sign-in sheet and swallows the return',
+        () async {
+      final source = await File('ios/Runner/AppDelegate.swift').readAsString();
+      expect(source, contains('import AuthenticationServices'));
+      expect(source, contains('ASWebAuthenticationSession('));
+      expect(source,
+          contains('"com.postdee.postdee_mobile/social_connect_auth_session"'));
+      expect(source, contains('prefersEphemeralWebBrowserSession = false'));
+      expect(source, contains('registrar.addSceneDelegate(instance)'));
+      expect(source, contains('@objc(scene:openURLContexts:)'));
+      // Same allowlists as Android and connections_screen.dart.
+      expect(source, contains('["postdee", "postdee-staging"]'));
+      for (final domain in [
+        'tiktok.com',
+        'accounts.google.com',
+        'instagram.com',
+        'facebook.com',
+        'postproxy.dev',
+        'postpeer.dev',
+      ]) {
+        expect(source, contains('"$domain"'), reason: domain);
+      }
+      expect(source, contains(r'host == $0 || host.hasSuffix("." + $0)'));
+      // Platforms forbid embedded web views for sign-in.
+      for (final embedded in [
+        'WKWebView',
+        'UIWebView',
+        'SFSafariViewController',
+      ]) {
+        expect(source, isNot(contains(embedded)), reason: embedded);
+      }
+    });
+  });
+
   group('publishing provider connect pages', () {
     test('trust postproxy.dev and its subdomains for every platform', () {
       for (final platform in connectablePlatforms) {

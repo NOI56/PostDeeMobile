@@ -45,6 +45,70 @@ void main() {
     );
   });
 
+  group('frame extraction lanes', () {
+    // Real phone (2026-11-27): one frame at a time took about 10 s for a clip
+    // with keyframes 8 s apart, the slowest part of an AI caption.
+    Future<(List<File>, int, Directory)> extract({
+      Set<int> failing = const {},
+      Duration delay = const Duration(milliseconds: 20),
+    }) async {
+      final source = await Directory.systemTemp.createTemp('frame-lanes-src-');
+      addTearDown(() => source.delete(recursive: true));
+      final clip = File('${source.path}/clip.mp4')..writeAsBytesSync([1, 2, 3]);
+      var running = 0;
+      var mostRunning = 0;
+      final extractor = FfmpegClipFrameExtractor(
+        nativeFfmpegAvailable: true,
+        probeDuration: (_) async => 20,
+        runFfmpeg: (arguments) async {
+          running += 1;
+          if (running > mostRunning) mostRunning = running;
+          await Future<void>.delayed(delay);
+          running -= 1;
+          final output = File(arguments.last);
+          final index = int.parse(
+              RegExp(r'frame_(\d+)\.jpg$').firstMatch(output.path)!.group(1)!);
+          if (failing.contains(index)) return false;
+          output.writeAsBytesSync([index]);
+          return true;
+        },
+      );
+      final frames = await extractor(clip);
+      final directory = frames.isEmpty ? source : frames.first.parent;
+      if (frames.isNotEmpty) addTearDown(() => directory.delete(recursive: true));
+      return (frames, mostRunning, directory);
+    }
+
+    test('extracts several frames at once and keeps them in clip order', () async {
+      final (frames, mostRunning, _) = await extract();
+      expect(frames, hasLength(10));
+      expect(mostRunning, captionFrameExtractionLanes);
+      expect(captionFrameExtractionLanes, greaterThan(1));
+      expect([for (final frame in frames) frame.readAsBytesSync().single],
+          [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    });
+
+    test('a frame that fails is skipped without losing the others', () async {
+      final (frames, _, _) = await extract(failing: {2, 7});
+      expect([for (final frame in frames) frame.readAsBytesSync().single],
+          [1, 3, 4, 5, 6, 8, 9, 10]);
+    });
+
+    test('no frames leaves no temporary folder behind', () async {
+      final before = Directory.systemTemp
+          .listSync()
+          .where((entry) => entry.path.contains('postdee-frames-'))
+          .length;
+      final (frames, _, _) = await extract(failing: {1, 2, 3, 4, 5, 6, 7, 8, 9, 10});
+      expect(frames, isEmpty);
+      final after = Directory.systemTemp
+          .listSync()
+          .where((entry) => entry.path.contains('postdee-frames-'))
+          .length;
+      expect(after, before);
+    });
+  });
+
   group('caption frame timestamps', () {
     test('a 3-minute clip gets one frame near the start and nine spread over the rest', () {
       final timestamps = captionFrameTimestamps(180, aiCaptionMaxFrames);

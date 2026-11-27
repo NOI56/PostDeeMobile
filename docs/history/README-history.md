@@ -14,6 +14,19 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## iPhone in-app connect sheet (2026-11-28, local candidate)
+
+- Connecting a channel on iPhone now opens the connection page in the system's
+  in-app sign-in sheet (`ASWebAuthenticationSession`) instead of Safari, after
+  the same guide sheet as Android. The sheet closes by itself at PostDee's
+  return link, and its closing triggers one authenticated refresh, so the
+  guide's last step now says PostDee comes back on its own.
+- API: `returnTarget` accepts `ios` and `ios-staging` (no migration). Deploy
+  the API first; an iOS build against an older API connects through the
+  browser as before.
+- Verified by API and Flutter tests and the iOS CI build only; a real iPhone
+  check is still needed.
+
 ## Files of deleted posts (2026-11-22, local candidate)
 
 - Deleting a waiting post now also deletes its video, per-platform copies,

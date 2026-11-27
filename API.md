@@ -958,6 +958,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE` | 409 | `POST /social-connections/transfer`: another member still holds the account but it cannot be moved (for example the holder's account is being deleted, or the provider integration id is the same); nothing is written |
 | `SOCIAL_ACCOUNT_SET_INVALID` | 400 | `POST /social-connections/:platform/connect` (`setNumber`) and `PATCH /social-connections/account-sets/:setNumber`: the set number is not an integer from 1 to 3 (1 to 10 while paid extra account sets are on; the message names the cap) |
 | `SOCIAL_ACCOUNT_SET_LOCKED` | 409 | `POST /social-connections/:platform/connect`: the chosen account set is locked for the plan; the body adds `accountSetLimit` |
+| `SOCIAL_CONNECTION_RETURN_TARGET_INVALID` | 400 | `POST /social-connections/:platform/connect`: `returnTarget` is present but not `android`, `android-staging`, `ios` or `ios-staging`; nothing is created. APIs from before 2026-11-28 also refuse `ios` and `ios-staging` |
 | `SOCIAL_CONNECTION_ID_INVALID` | 400 | `DELETE /social-connections/:platform` and `GET /social-connections/TIKTOK/publishing-options`: `connectionId` is present but empty or longer than 256 characters |
 | `SOCIAL_ACCOUNT_SETS_INVALID` | 400 | `PUT /social-connections/account-sets/active`: `setNumbers` is not 1 to `accountSetLimit` unique integers from 1 to 3 (while paid extra account sets are on: listed sets, 1..max(3, `accountSetLimit`) or a set that holds an account or was chosen before) |
 | `SOCIAL_ACCOUNT_SET_NAME_INVALID` | 400 | `PATCH /social-connections/account-sets/:setNumber`: `name` is missing, not a string or null, longer than 40 characters, or contains control characters |
@@ -2722,8 +2723,9 @@ Route shapes stay as documented above; only these behaviours differ:
   (`id` and `platform_id`, or `failure=true&error_code=user_abandoned |
   account_is_already_connected | update_failed`; anything else is `unknown`) on
   the live attempt, never completes anything and never reveals whether the
-  token was known. An attempt started with an Android `returnTarget` answers
-  `302` to `postdee://social-connect/return` or
+  token was known. An attempt started with an app `returnTarget` (`android`,
+  `android-staging`, `ios` or `ios-staging`) answers `302` to
+  `postdee://social-connect/return` or
   `postdee-staging://social-connect/return`; otherwise a small Thai/English
   page says the account step is finished. Both answers send
   `Cache-Control: no-store` and `Referrer-Policy: no-referrer`; the page has no
@@ -2870,7 +2872,7 @@ default `postproxy` nothing below exists and every answer is unchanged.
   the one-time `code` (AES-256-GCM, bound to the attempt) into the attempt, or
   records `error=access_denied` as declined (any other `error` as unknown),
   then answers like the PostProxy return route (`302` to the app's return URI
-  for an Android `returnTarget`, else the Thai/English page; `no-store`,
+  for an app `returnTarget`, else the Thai/English page; `no-store`,
   `no-referrer`, `default-src 'none'`). An unknown or malformed `state` gets
   the page without detail. The path is fixed: `TIKTOK_REDIRECT_URI` must use
   `/social-connections/tiktok/callback`, on the API host or the short-link
@@ -3374,16 +3376,33 @@ The provider adapter validates the returned URL
 as absolute HTTPS against the requested platform's trusted OAuth domains, and
 Mobile repeats that check before opening it. Android uses a dedicated native
 Custom Tab bridge that returns failure to Dart instead of substituting a
-WebView; iOS and unsupported Android devices use the external system browser.
+WebView. iOS opens the link in the system's in-app sign-in sheet
+(`ASWebAuthenticationSession`) with the target's app return scheme; unsupported
+Android devices, an iOS sheet that cannot open, and an iOS attempt without a
+return target use the external system browser.
 
-The optional JSON body accepts `returnTarget: "android"` or
-`returnTarget: "android-staging"`. The API maps these to fixed provider
-`redirectUri` values:
+The optional JSON body accepts `returnTarget` `"android"`, `"android-staging"`,
+`"ios"` or `"ios-staging"`. The API maps these to fixed app return URLs, sent
+to PostPeer as `redirectUri` and used by the PostProxy return route and the
+direct TikTok callback for their `302`:
 
-| `returnTarget` | PostPeer `redirectUri` |
+| `returnTarget` | App return URL (PostPeer `redirectUri`) |
 | --- | --- |
 | `android` | `postdee://social-connect/return` |
 | `android-staging` | `postdee-staging://social-connect/return` |
+| `ios` | `postdee://social-connect/return` |
+| `ios-staging` | `postdee-staging://social-connect/return` |
+
+Mobile sends `android`/`ios` from release builds and
+`android-staging`/`ios-staging` from debug and profile builds. The iOS sheet
+closes when the page reaches the return URL's scheme; like the Android deep
+link, that is only the signal for the authenticated refresh. Deploy the API
+before an iOS build that sends `ios` or `ios-staging`: an older API answers
+`400 SOCIAL_CONNECTION_RETURN_TARGET_INVALID`, and the iOS app then asks once
+more without a target and opens the external browser as before. Android
+targets are unchanged. The iOS targets add no schema (the attempt's
+`returnTarget` column is text; a stored value the build does not know reads
+as no target) and no environment setting.
 
 Omitting the target preserves the legacy request without `redirectUri`.
 Unsupported targets return `400 SOCIAL_CONNECTION_RETURN_TARGET_INVALID`
@@ -3560,7 +3579,8 @@ Social connection trace {"action":"connect","platform":"TIKTOK","returnTarget":"
   and `postCancel` (`ok`, `failed` or `skipped`) and the `removedPosts` and
   `trimmedPosts` counts.
 - **`platform`** is logged only after it is validated, or from the stored
-  attempt; `returnTarget` only when it is `android` or `android-staging`.
+  attempt; `returnTarget` only when it is `android`, `android-staging`, `ios`
+  or `ios-staging`.
 - **Never logged:** user, profile, integration or platform account ids,
   display names, nonces, connect URLs, raw request values and provider error
   text. No response field changes.

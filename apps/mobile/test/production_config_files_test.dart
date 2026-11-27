@@ -578,6 +578,7 @@ void main() {
     // the return target must follow kReleaseMode, never kDebugMode.
     expect(contents, contains('bool isReleaseMode = kReleaseMode'));
     expect(contents, contains("isReleaseMode ? 'android' : 'android-staging'"));
+    expect(contents, contains("isReleaseMode ? 'ios' : 'ios-staging'"));
     expect(contents, contains('socialConnectReturnTarget()'));
     expect(contents, isNot(contains('kDebugMode')));
 

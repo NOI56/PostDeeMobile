@@ -159,11 +159,15 @@ export type DisconnectSocialConnectionSnapshot = {
   nonceHash?: string;
 };
 
-// Android app return targets a connect may ask for.
-export type SocialConnectReturnTarget = 'android' | 'android-staging';
+// App return targets a connect may ask for: the Android Production and
+// Staging packages, and the iPhone app's in-app sign-in sheet. Each maps to
+// one fixed app return URL (postPeerReturnUriByTarget).
+export const socialConnectReturnTargets = ['android', 'android-staging', 'ios', 'ios-staging'] as const;
+
+export type SocialConnectReturnTarget = (typeof socialConnectReturnTargets)[number];
 
 export const isSocialConnectReturnTarget = (value: unknown): value is SocialConnectReturnTarget =>
-  value === 'android' || value === 'android-staging';
+  socialConnectReturnTargets.some((target) => target === value);
 
 // PostProxy return URL failure codes; any other value is stored as unknown.
 export type PostProxyConnectErrorCode =

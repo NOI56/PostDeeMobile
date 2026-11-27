@@ -259,18 +259,26 @@ Current mobile pieces:
   whose only fallback is the external browser; the tab is a partial (bottom
   sheet) Custom Tab started for a result, sized by
   `socialConnectSheetHeightFraction`, with background taps disabled. iOS
-  currently uses the external system browser with legacy resume/manual refresh. Android connect requests may send
-  only `returnTarget: android|android-staging`; the API maps these to fixed
-  `postdee://social-connect/return` or `postdee-staging://social-connect/return`
-  provider redirects. Omitted targets retain the legacy request; unsupported
+  opens the link in `ASWebAuthenticationSession` through the Runner's
+  `SocialConnectAuthSession` plugin (`ios/Runner/AppDelegate.swift`, channel
+  `com.postdee.postdee_mobile/social_connect_auth_session`); the Dart side
+  (`social_connect_auth_session.dart`) ignores app lifecycle changes while the
+  sheet is open and refreshes once when the Runner reports it closed. The same
+  plugin, as a Flutter scene delegate, swallows an app return opened from
+  another app so it never reaches Flutter navigation. A sheet that cannot open
+  falls back to the external browser. Connect requests may send only
+  `returnTarget: android|android-staging|ios|ios-staging`; the API maps these
+  to fixed `postdee://social-connect/return` or
+  `postdee-staging://social-connect/return` provider redirects. Omitted targets retain the legacy request; unsupported
   targets and arbitrary redirect URIs cannot reach the provider.
   The native warm return keeps the original screen and triggers one
   authenticated refresh. The deep link is a signal, not evidence of success;
   only the user's refreshed provider integrations establish connection state.
   A cold start goes through the normal authentication gate and may lack the
   previous in-memory screen. Open App confirmation, X and manual refresh remain
-  possible, and iOS automatic return is not claimed. The fixed-target API is Live
-  on Staging; other environments must deploy API before mobile. Only newly
+  possible. The iOS sheet is not yet checked on a real iPhone. The Android
+  fixed-target API is Live on Staging; the iOS targets, and other
+  environments, must deploy API before mobile. Only newly
   generated connect links receive the new redirect. No new
   permission, provider OAuth app, schema or environment setting is required.
   An injected VIEW URI verified warm return to the same Connections screen on

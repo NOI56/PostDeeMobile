@@ -2084,8 +2084,11 @@ class GenerateRealClipCaptionRequest {
   /// omitted from the request so older servers see the original payload.
   final String captionTier;
 
-  /// How long the app still waits for this request. Never sent to the server;
-  /// the client closes the connection at the deadline so nothing is charged.
+  /// How long the app still waits for this request. The client closes the
+  /// connection at the deadline, and sends it as `clientTimeoutMs` so the
+  /// server stops a few seconds earlier with an uncharged timeout instead of
+  /// a charged answer that arrives after the app has given up. Older servers
+  /// ignore the field and rely on the closed connection.
   final Duration? clientTimeout;
 
   /// Completing this closes the request at once. Never sent to the server;
@@ -2132,6 +2135,8 @@ class GenerateRealClipCaptionRequest {
         if (pricingModel != null) 'pricingModel': pricingModel,
         if (captionTier != captionTierStandard) 'captionTier': captionTier,
         if (clientRequestId != null) 'clientRequestId': clientRequestId,
+        if (clientTimeout != null && clientTimeout! > Duration.zero)
+          'clientTimeoutMs': clientTimeout!.inMilliseconds,
       };
 }
 

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { MediaDownloadError, realClipCaptionClipMaxBytes } from '../storage/mediaDownload.js';
 import { createSubscriptionStore, type SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
-import { registerCaptionRoutes } from './captionRoutes.js';
+import { captionClientResponseMarginMs, registerCaptionRoutes } from './captionRoutes.js';
 import { generateLocalAffiliateCaption, generateLocalRealClipCaption } from './captionService.js';
 import { createInMemoryRealClipCaptionUsageStore } from './captionUsageStore.js';
 import type { RealClipCaptionGenerateInput } from './realClipCaptionProvider.js';
@@ -176,6 +176,30 @@ describe('caption tiers: time limits', () => {
     const smart = fixture({ providerDelayMs: 80, timeouts: { standard: 30, smart: 400 } });
     const answered = await smart.post({ captionTier: 'smart', expectedCredits: 2 }).expect(200);
     expect(answered.body.quota).toMatchObject({ chargedCredits: 2 });
+  });
+
+  it('answers uncharged before the app stops waiting, when the app has less time left', async () => {
+    // The app's own limit counts from the tap, so it may have far less left
+    // than the tier budget. 50 ms remain after the response margin.
+    const shortened = fixture({ providerDelayMs: 150, timeouts: { standard: 5000 } });
+    const timedOut = await shortened.post({ clientTimeoutMs: captionClientResponseMarginMs + 50 }).expect(504);
+    expect(timedOut.body).toMatchObject({ code: 'CAPTION_GENERATION_TIMEOUT',
+      quota: { chargedCredits: 0, charged: false } });
+    expect(await shortened.usage.countForMonth({ userId, monthKey })).toBe(0);
+
+    const roomy = fixture({ providerDelayMs: 40, timeouts: { standard: 5000 } });
+    const answered = await roomy.post({ clientTimeoutMs: captionClientResponseMarginMs + 2000 }).expect(200);
+    expect(answered.body.quota).toMatchObject({ chargedCredits: 1 });
+  });
+
+  it('never extends the tier budget and ignores unusable client time limits', async () => {
+    const capped = fixture({ providerDelayMs: 80, timeouts: { standard: 30 } });
+    await capped.post({ clientTimeoutMs: 60_000 }).expect(504);
+
+    for (const clientTimeoutMs of ['20', -5, 0, null, true, { ms: 20 }]) {
+      const ignored = fixture({ providerDelayMs: 20, timeouts: { standard: 2000 } });
+      await ignored.post({ clientTimeoutMs }).expect(200);
+    }
   });
 });
 

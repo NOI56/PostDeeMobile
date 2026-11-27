@@ -104,8 +104,8 @@ describe('readServerConfig', () => {
     expect(() => readServerConfig({ AI_CAPTION_SMART_ENABLED: 'yes' })).toThrow('AI_CAPTION_SMART_ENABLED must be true or false');
   });
   it.each([
-    [{ GEMINI_CAPTION_HEDGE_DELAY_MS: '22000' }, 'GEMINI_CAPTION_HEDGE_DELAY_MS must be shorter than CAPTION_GENERATION_TIMEOUT_MS'],
-    [{ GEMINI_CAPTION_SMART_HEDGE_DELAY_MS: '47000' }, 'GEMINI_CAPTION_SMART_HEDGE_DELAY_MS must be shorter'],
+    [{ GEMINI_CAPTION_HEDGE_DELAY_MS: '52000' }, 'GEMINI_CAPTION_HEDGE_DELAY_MS must be shorter than CAPTION_GENERATION_TIMEOUT_MS'],
+    [{ GEMINI_CAPTION_SMART_HEDGE_DELAY_MS: '82000' }, 'GEMINI_CAPTION_SMART_HEDGE_DELAY_MS must be shorter'],
     [{ CAPTION_GENERATION_TIMEOUT_MS: '5000' }, 'CAPTION_GENERATION_TIMEOUT_MS must be at least 8000'],
     [{ CAPTION_SMART_GENERATION_TIMEOUT_MS: 'soon' }, 'CAPTION_SMART_GENERATION_TIMEOUT_MS must be a positive number']
   ])('rejects caption timing %j', (env, message) => {
@@ -261,8 +261,8 @@ describe('readServerConfig', () => {
       geminiCaptionFallbackModel: 'gemini-3.1-flash-lite',
       geminiCaptionHedgeDelayMs: 8_000,
       geminiCaptionSmartHedgeDelayMs: 16_000,
-      captionGenerationTimeoutMs: 25_000,
-      captionSmartGenerationTimeoutMs: 50_000,
+      captionGenerationTimeoutMs: 55_000,
+      captionSmartGenerationTimeoutMs: 85_000,
       publishMaxConcurrent: 4,
       aiCaptionMaxConcurrent: 2,
       aiCaptionSmartEnabled: false,

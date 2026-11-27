@@ -53,10 +53,11 @@ const defaultMaxConcurrentMediaRequests = 2;
 export const defaultMediaSlotWaitMs = 10_000;
 // Upper bound on requests waiting for a slot in one process.
 const maxMediaSlotWaiters = 50;
-// Server budgets inside the app's limits: Standard answers within 30 s of the
-// tap and Smart within 60 s, including the phone's upload time.
-export const defaultCaptionGenerationTimeoutMs = 25_000;
-export const defaultSmartCaptionGenerationTimeoutMs = 50_000;
+// Server budgets inside the app's limits: Standard answers within 60 s of the
+// tap and Smart within 90 s, including the phone's upload time (owner,
+// 2026-11-28; was 30 s / 60 s with 25 s / 50 s here).
+export const defaultCaptionGenerationTimeoutMs = 55_000;
+export const defaultSmartCaptionGenerationTimeoutMs = 85_000;
 // The app counts its limit from the tap, so after preparing and uploading it
 // may wait far less than the tier budget. It sends what is left as
 // `clientTimeoutMs`; the server stops this much earlier, so the uncharged

@@ -373,7 +373,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(fixture.tierStore.values['owner-a'], captionTierSmart);
     expect(_buttonLabel(tester), contains('2 เครดิต'));
-    expect(find.textContaining('ไม่เกิน 1 นาที'), findsOneWidget);
+    expect(
+        find.text(
+            'ภาษาลื่นขึ้น พลาดน้อยลง AI ดูทั้งคลิป ใช้เวลานานขึ้น (ส่วนใหญ่ไม่เกิน 1 นาที)'),
+        findsOneWidget);
     await _tapGenerate(tester);
     final request = fixture.requests.single;
     expect(request.captionTier, captionTierSmart);
@@ -517,6 +520,15 @@ void main() {
     expect(find.text(aiCaptionSmartBackupMessage), findsOneWidget);
   });
 
+  test('a slow network still gets a minute for Standard and 90 s for Smart', () {
+    // Owner, 2026-11-28: sellers can wait longer; 30 s / 60 s from the tap
+    // left little room for uploading on a slow mobile network.
+    expect(aiCaptionStandardTimeLimit, const Duration(seconds: 60));
+    expect(aiCaptionSmartTimeLimit, const Duration(seconds: 90));
+    expect(aiCaptionTimeLimit(captionTierStandard), aiCaptionStandardTimeLimit);
+    expect(aiCaptionTimeLimit(captionTierSmart), aiCaptionSmartTimeLimit);
+  });
+
   for (final (tier, limit) in [
     (captionTierStandard, aiCaptionStandardTimeLimit),
     (captionTierSmart, aiCaptionSmartTimeLimit),
@@ -559,6 +571,10 @@ void main() {
     await _reveal(tester, _smartChip);
     expect(find.text('Standard · 1 credit/generation'), findsOneWidget);
     expect(find.text('Smart · 2 credits/generation'), findsOneWidget);
+    expect(
+        find.text(
+            'AI listens to your clip and looks at its frames, usually with a result within 30 seconds.'),
+        findsOneWidget);
     await _tapGenerate(tester, settle: false);
     await tester.pump(aiCaptionStandardTimeLimit + const Duration(seconds: 1));
     await tester.pumpAndSettle();

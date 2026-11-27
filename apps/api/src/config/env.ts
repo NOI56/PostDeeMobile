@@ -1025,8 +1025,10 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     geminiCaptionFallbackModel: readOptional(env, 'GEMINI_CAPTION_FALLBACK_MODEL') ?? 'gemini-3.1-flash-lite',
     geminiCaptionHedgeDelayMs: readPositiveInteger(env, 'GEMINI_CAPTION_HEDGE_DELAY_MS', 8_000),
     geminiCaptionSmartHedgeDelayMs: readPositiveInteger(env, 'GEMINI_CAPTION_SMART_HEDGE_DELAY_MS', 16_000),
-    captionGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_GENERATION_TIMEOUT_MS', 25_000),
-    captionSmartGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_SMART_GENERATION_TIMEOUT_MS', 50_000),
+    // 5 s inside the app's 60 s / 90 s limits from the tap (owner, 2026-11-28);
+    // the app's clientTimeoutMs still shortens the deadline per request.
+    captionGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_GENERATION_TIMEOUT_MS', 55_000),
+    captionSmartGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_SMART_GENERATION_TIMEOUT_MS', 85_000),
     publishMaxConcurrent: readBoundedPositiveInteger(env, 'PUBLISH_MAX_CONCURRENT', 4, 32),
     aiCaptionMaxConcurrent: readBoundedPositiveInteger(env, 'AI_CAPTION_MAX_CONCURRENT', 2, 16),
     aiCaptionSmartEnabled: readBoolean(env, 'AI_CAPTION_SMART_ENABLED', false),

@@ -92,6 +92,8 @@ class _Fixture {
   final RealClipCaptionResult? result;
   final Completer<RealClipCaptionResult>? generatorGate;
   Future<CaptionQuotaResult>? quotaGate;
+  /// Holds the clip upload open until completed; null uploads at once.
+  Completer<void>? uploadGate;
   final bool previewFails;
   final uploads = <CreateUploadRequest>[];
   final requests = <GenerateRealClipCaptionRequest>[];
@@ -180,7 +182,10 @@ class _Fixture {
               storageProvider: 'mock',
             );
           },
-          uploadVideoFile: (_, __) async {},
+          uploadVideoFile: (_, __) async {
+            final gate = uploadGate;
+            if (gate != null) await gate.future;
+          },
           generateRealClipCaption: (request) async {
             requests.add(request);
             return generatorGate?.future ?? result ?? _result();
@@ -547,24 +552,83 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(fixture.requests, hasLength(1));
       final loadsBefore = fixture.quotaLoads;
+
+      // Up to the mode's usual time the button names the writing stage.
+      final usual = aiCaptionUsualTime(tier);
+      final beforeUsual =
+          tappedAt.add(usual).subtract(const Duration(milliseconds: 1));
+      final untilBeforeUsual = beforeUsual.difference(tester.binding.clock.now());
+      expect(untilBeforeUsual, greaterThan(Duration.zero));
+      await tester.pump(untilBeforeUsual);
+      expect(_buttonLabel(tester), 'AI กำลังเขียนแคปชั่น');
+      // Past it the request keeps waiting and says the AI is in demand.
+      await tester.pump(const Duration(milliseconds: 2));
+      expect(_buttonLabel(tester), aiCaptionQueueWaitMessage);
+      expect(find.text(aiCaptionBusyMessage), findsNothing);
+      expect(fixture.quotaLoads, loadsBefore);
+
       final beforeDeadline = tappedAt.add(limit)
           .subtract(const Duration(milliseconds: 1));
       final untilBeforeDeadline = beforeDeadline.difference(tester.binding.clock.now());
       expect(untilBeforeDeadline, greaterThan(Duration.zero));
       await tester.pump(untilBeforeDeadline);
       expect(find.text(aiCaptionBusyMessage), findsNothing);
+      expect(_buttonLabel(tester), aiCaptionQueueWaitMessage);
       await tester.pump(const Duration(milliseconds: 2));
       await tester.pumpAndSettle();
       expect(find.text(aiCaptionBusyMessage), findsOneWidget);
+      expect(find.text(aiCaptionQueueWaitMessage), findsNothing);
       expect(fixture.quotaLoads, greaterThan(loadsBefore));
-      // The request was told how long it may still wait.
-      expect(fixture.requests.single.clientTimeout, isNotNull);
-      expect(fixture.requests.single.clientTimeout! <= limit, isTrue);
+      // The request was told how long it may still wait: no more than the
+      // mode's limit, and no separate queue time.
+      final request = fixture.requests.single;
+      expect(request.clientTimeout, isNotNull);
+      expect(request.clientTimeout! <= limit, isTrue);
+      expect(request.toJson().containsKey('queueAllowanceMs'), isFalse);
     });
   }
 
-  testWidgets('English shows the mode picker and the time-limit message',
-      (tester) async {
+  test('Standard usually answers within 30 s and Smart within a minute', () {
+    expect(aiCaptionUsualTime(captionTierStandard), const Duration(seconds: 30));
+    expect(aiCaptionUsualTime(captionTierSmart), const Duration(seconds: 60));
+    expect(aiCaptionUsualTime(captionTierStandard) < aiCaptionStandardTimeLimit,
+        isTrue);
+    expect(aiCaptionUsualTime(captionTierSmart) < aiCaptionSmartTimeLimit,
+        isTrue);
+  });
+
+  testWidgets(
+      'an upload that outlasts the usual time sends the request without the '
+      'busy-AI note', (tester) async {
+    final fixture = _Fixture(generatorGate: Completer<RealClipCaptionResult>())
+      ..uploadGate = Completer<void>();
+    await tester.pumpWidget(fixture.app());
+    await _openAiCard(tester);
+    await _reveal(tester, _action);
+    final tappedAt = tester.binding.clock.now();
+    await tester.tap(find.byKey(_action));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(fixture.requests, isEmpty);
+    final afterUsual = tappedAt
+        .add(aiCaptionUsualTime(captionTierStandard))
+        .add(const Duration(seconds: 1));
+    await tester.pump(afterUsual.difference(tester.binding.clock.now()));
+    fixture.uploadGate!.complete();
+    for (var i = 0; i < 10 && fixture.requests.isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(fixture.requests, hasLength(1));
+    await tester.pump(const Duration(seconds: 5));
+    expect(_buttonLabel(tester), 'AI กำลังเขียนแคปชั่น');
+    expect(find.text(aiCaptionQueueWaitMessage), findsNothing);
+    await tester.pump(aiCaptionStandardTimeLimit);
+    await tester.pumpAndSettle();
+    expect(find.text(aiCaptionBusyMessage), findsOneWidget);
+  });
+
+  testWidgets(
+      'English shows the mode picker, the busy-AI note and the time-limit '
+      'message', (tester) async {
     final fixture = _Fixture(generatorGate: Completer<RealClipCaptionResult>());
     await tester.pumpWidget(fixture.app(locale: const Locale('en')));
     await _openAiCard(tester);
@@ -576,7 +640,11 @@ void main() {
             'AI listens to your clip and looks at its frames, usually with a result within 30 seconds.'),
         findsOneWidget);
     await _tapGenerate(tester, settle: false);
-    await tester.pump(aiCaptionStandardTimeLimit + const Duration(seconds: 1));
+    await tester.pump(aiCaptionUsualTime(captionTierStandard) +
+        const Duration(seconds: 1));
+    expect(_buttonLabel(tester),
+        'Many people are using AI right now, so this may take a little longer.');
+    await tester.pump(aiCaptionStandardTimeLimit);
     await tester.pumpAndSettle();
     expect(
         find.text(

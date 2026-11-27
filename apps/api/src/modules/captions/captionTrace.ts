@@ -35,6 +35,10 @@ export const createCaptionRequestTrace = (base: {
   let logged = false;
 
   return {
+    // Time spent waiting for a media slot (0 when one was free).
+    slotWaited: (waitedMs: number) => {
+      details.slotWaitMs = waitedMs;
+    },
     mediaReady: (mediaBytes: number, frames: number) => {
       Object.assign(details, { mediaMs: at(), mediaBytes, frames });
     },

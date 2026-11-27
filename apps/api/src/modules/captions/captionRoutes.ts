@@ -66,6 +66,14 @@ export const defaultSmartCaptionGenerationTimeoutMs = 85_000;
 export const captionClientResponseMarginMs = 3_000;
 const readCaptionClientTimeoutMs = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+// The least time a generation needs once it holds a media slot (Standard AI
+// work takes about 6-13 s). A request waits for a slot only while this much
+// of its time would still be left, so it never takes a slot for work it
+// cannot finish; otherwise a full queue answers AI_MEDIA_BUSY, uncharged.
+// An app that says how long it waits (`clientTimeoutMs`) may wait for a slot
+// as long as that allows; others keep the default wait (load review,
+// 2026-11-28).
+export const captionMinimumWorkMs: Record<RealClipCaptionTier, number> = { standard: 10_000, smart: 20_000 };
 
 type CaptionInterruptionReason = 'timeout' | 'disconnected' | 'seller_cancelled';
 const captionInterruptionMessages: Record<CaptionInterruptionReason, string> = {
@@ -82,6 +90,7 @@ class CaptionRequestInterruptedError extends Error {
 
 const createCaptionRequestDeadline = (response: Response, timeoutMs: number) => {
   const controller = new AbortController();
+  const startedAt = Date.now();
   const abort = (reason: CaptionInterruptionReason) => {
     if (controller.signal.aborted) return false;
     controller.abort(new CaptionRequestInterruptedError(reason));
@@ -99,6 +108,7 @@ const createCaptionRequestDeadline = (response: Response, timeoutMs: number) => 
   return {
     signal: controller.signal,
     dispose,
+    remainingMs: () => timeoutMs - (Date.now() - startedAt),
     // Only a generation still running can be cancelled: a time limit or a
     // closed connection that came first keeps its refund.
     cancelBySeller: () => !response.headersSent && abort('seller_cancelled'),
@@ -394,15 +404,15 @@ export const registerCaptionRoutes = (
       else activeMediaRequests -= 1;
     };
   };
-  // Resolves with the slot's release, or undefined when none frees within the
-  // wait. Rejects with the signal's reason if the request ends while waiting.
-  const acquireMediaSlot = (signal: AbortSignal): Promise<(() => void) | undefined> => {
+  // Resolves with the slot's release, or undefined when none frees within
+  // `waitMs`. Rejects with the signal's reason if the request ends while waiting.
+  const acquireMediaSlot = (signal: AbortSignal, waitMs: number): Promise<(() => void) | undefined> => {
     signal.throwIfAborted();
     if (activeMediaRequests < maxConcurrentMediaRequests) {
       activeMediaRequests += 1;
       return Promise.resolve(createMediaSlotRelease());
     }
-    if (mediaSlotWaitMs === 0 || mediaSlotWaiters.length >= maxMediaSlotWaiters) return Promise.resolve(undefined);
+    if (waitMs <= 0 || mediaSlotWaiters.length >= maxMediaSlotWaiters) return Promise.resolve(undefined);
     return new Promise((resolve, reject) => {
       const leaveQueue = () => {
         clearTimeout(timer);
@@ -412,7 +422,7 @@ export const registerCaptionRoutes = (
       };
       const grant = () => { leaveQueue(); resolve(createMediaSlotRelease()); };
       const onAbort = () => { leaveQueue(); reject(signal.reason); };
-      const timer = setTimeout(() => { leaveQueue(); resolve(undefined); }, mediaSlotWaitMs);
+      const timer = setTimeout(() => { leaveQueue(); resolve(undefined); }, waitMs);
       signal.addEventListener('abort', onAbort, { once: true });
       mediaSlotWaiters.push(grant);
     });
@@ -783,6 +793,17 @@ export const registerCaptionRoutes = (
     const trace = createCaptionRequestTrace({ tier: captionTier, mode, channels: validation.request.platforms?.length ?? 1,
       deadlineMs: generationTimeoutMs, ...(clientTimeoutMs === undefined ? {} : { clientTimeoutMs: Math.floor(clientTimeoutMs) }) });
     response.once('close', () => trace.log(response.statusCode, response.writableFinished));
+    // A full queue is waited out only while the AI work could still finish
+    // afterwards. An app that sent its time may use all of it for the queue;
+    // without it the default wait still caps the queue.
+    const takeMediaSlot = async () => {
+      const latestUseful = deadline.remainingMs() - captionMinimumWorkMs[captionTier];
+      const waitMs = clientTimeoutMs === undefined ? Math.min(mediaSlotWaitMs, latestUseful) : latestUseful;
+      const waitStartedAt = Date.now();
+      const release = await acquireMediaSlot(deadline.signal, waitMs);
+      trace.slotWaited(Date.now() - waitStartedAt);
+      return release;
+    };
     const handleInterruption = async (error: unknown) => {
       if (!(error instanceof CaptionRequestInterruptedError)) return false;
       trace.setOutcome(error.reason === 'disconnected' ? 'client_closed' : error.reason);
@@ -865,7 +886,7 @@ export const registerCaptionRoutes = (
       if (realClipCaptionProvider && fetchClipMedia) {
         // Primary path: Gemini listens to the clip (Starter) and also looks at
         // selected frames (Pro) to write the caption — no Whisper here.
-        const releaseMediaSlot = await acquireMediaSlot(deadline.signal);
+        const releaseMediaSlot = await takeMediaSlot();
         if (!releaseMediaSlot) {
           trace.setOutcome('media_busy');
           refusedBeforeWork = true;
@@ -978,7 +999,7 @@ export const registerCaptionRoutes = (
       } else if (transcriptionProvider) {
         // Legacy path: transcription -> local template.
         let transcript;
-        const releaseMediaSlot = await acquireMediaSlot(deadline.signal);
+        const releaseMediaSlot = await takeMediaSlot();
         if (!releaseMediaSlot) {
           trace.setOutcome('media_busy');
           refusedBeforeWork = true;

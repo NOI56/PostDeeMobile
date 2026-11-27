@@ -913,7 +913,7 @@ are not repeated here.
 | `PLATFORM_TARGET_UNAVAILABLE` | 409 | `POST /posts`: a selected platform has no connected account (in the chosen `accountSet`), or the account changed between the first check and the write |
 | `PLATFORM_DAILY_LIMIT_REACHED` | 409 | `POST /posts`, `PATCH /posts/:id` (reschedule), `POST /posts/:id/publish-now` and the read-only preflight `POST /posts/daily-limit-check`: the post would make one connected account exceed 15 posts on a platform (or 5 TikTok inbox drafts) in a rolling 24 hours; the body adds `platform`, `limit`, `accountSet` and optional `draft`. Nothing is queued or charged |
 | `INVALID_DAILY_LIMIT_CHECK` | 400 | `POST /posts/daily-limit-check`: the body is not `{ posts: [...] }` with 1 to 50 valid items |
-| `ACCOUNT_SET_INVALID` | 400 | `POST /posts`: `accountSet` is present but not an integer from 1 to 3 |
+| `ACCOUNT_SET_INVALID` | 400 | `POST /posts`: `accountSet` is present but not an integer from 1 to 3 (1 to 10 while paid extra account sets are on; the message names the cap) |
 | `SOCIAL_ACCOUNT_LOCKED` | 409 | `POST /posts` and `GET /social-connections/TIKTOK/publishing-options`: the chosen account set (or the account's set) is locked for the plan (see "Account sets"). As a platform result `errorMessage` it means the account's set was locked when the post came due; nothing was sent |
 | `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: a selected account was saved through PostPeer and must be connected again first. As a platform result `errorMessage` it means the account could not be used when the post was handed over (a PostPeer account, a missing PostProxy group or Facebook Page, or a post queued before the switch); nothing was sent |
 | `FACEBOOK_PAGE_DRAFT_UNAVAILABLE` | 400 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: `FACEBOOK_REELS.publishMode` is `PAGE_DRAFT`; PostProxy publishes Facebook Reels at once |
@@ -1669,6 +1669,9 @@ under `POST /posts`) also gets a signed `thumbnailUrl` with `includeMedia=true`,
 including after `mediaDeletedAt` is set: thumbnails are not deleted by media
 retention. Without `includeMedia=true` no thumbnail link is signed. Older
 clients ignore the field.
+Since 2026-11-27 each post carries optional `accountSet` (1..10), the account
+set it goes to, so Calendar can keep each set's posts apart (see "Post account
+set" under "Account sets"). Older clients ignore it.
 The API uses the existing storage adapter's signed download access, accepts
 safe HTTP(S) URLs, and bounds each signing attempt to 1.5 seconds. A missing,
 unsafe or failed URL is omitted while retaining the post. A successful cover
@@ -1838,10 +1841,13 @@ Request:
 
 Rules:
 
-- Optional `accountSet` (1..3) picks the account set the whole post goes to;
+- Optional `accountSet` (1..3, or 1..10 while paid extra account sets are on)
+  picks the account set the whole post goes to;
   missing means the primary set. See "Account sets" for the errors
   (`400 ACCOUNT_SET_INVALID`, `409 SOCIAL_ACCOUNT_LOCKED`) and
-  `platformAccountNames` in the response.
+  `platformAccountNames` in the response. Since 2026-11-27 the post keeps the
+  set it goes to and the response names it as optional `accountSet` (see "Post
+  account set" under "Account sets").
 - When `SOCIAL_PUBLISHER=disabled`, the route returns `503` with
   `SOCIAL_PUBLISHING_UNAVAILABLE` before managed-upload readiness checks,
   subscription/quota reads, user/post persistence, or queue enqueue.
@@ -2549,6 +2555,25 @@ of the same platform; that still needs a Staging check with real accounts.
   `creatorInfoRevision` must come from that set's TikTok account. The public
   post adds `platformAccountNames: { "<PLATFORM>": "<display name>" }` for bound
   accounts with a name; provider ids stay internal.
+- **Post account set (2026-11-27, local candidate).** Every public post answer
+  (`GET /posts` in every form, `GET /posts/:id`, `POST /posts` including
+  replays, `POST /posts/submissions/recover`, `PATCH /posts/:id`, `PATCH
+  /posts/:id/caption` and `POST /posts/:id/publish-now`) carries `"accountSet": <1..10>` when the set is known and leaves the
+  key out otherwise. A new post stores it in `Post.accountSet`: the requested
+  `accountSet`, else the set of the accounts its targets resolved to (the
+  primary set at that moment). A post made without connected accounts (no
+  account snapshot) stores nothing. Caption edits, new times, publish now,
+  platform removal and cancels never change it. A row without the column (made
+  before this change, or by an older build after a rollback) answers with the
+  set that holds its bound accounts now (account id and platform), read from
+  the member's connections at most once per request; a removed account leaves
+  the key out. A failed connection read leaves the derived value out and never
+  fails the answer. The set number is kept beside `platformTargets`, never in
+  it, because older builds refuse unknown snapshot keys. Purely additive: no
+  request field or error code changes, and older apps ignore the field.
+  Migration `20261127180000_post_account_set` adds the nullable column (no
+  backfill). Deploy the API (with its migration) before a Mobile build that
+  reads it.
 - **Publishing.** When a post comes due the worker re-reads the owner's plan; a
   platform whose bound account is in a locked set fails with `errorMessage:
   "SOCIAL_ACCOUNT_LOCKED"`, nothing is sent there, and the usual failed-post push

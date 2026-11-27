@@ -26,6 +26,25 @@ describe('createPrismaPostRepository', () => {
     expect((await repository.list({ userId: 'owner' }))[0].platformSettings).toEqual(platformSettings);
   });
 
+  it('stores the account set a post goes to and reads it back, leaving it out when the column is null', async () => {
+    const base = { userId: 'owner', caption: 'Set post', videoS3Key: 'uploads/owner/v.mp4',
+      selectedPlatforms: ['TIKTOK'], scheduledAt: null, status: 'QUEUED',
+      createdAt: new Date('2026-06-01T00:00:00.000Z') };
+    const create = vi.fn().mockResolvedValue({ ...base, id: 'with-set', accountSet: 3 });
+    const findMany = vi.fn().mockResolvedValue([{ ...base, id: 'legacy', accountSet: null }]);
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture({ post: { create, findMany } }) });
+    const created = await repository.create({ userId: 'owner', caption: base.caption, videoS3Key: base.videoS3Key,
+      platforms: ['TIKTOK'], accountSet: 3 });
+    expect(create.mock.calls[0][0].data.accountSet).toBe(3);
+    expect(created.accountSet).toBe(3);
+    const [legacy] = await repository.list({ userId: 'owner' });
+    expect(legacy).toBeDefined();
+    expect('accountSet' in legacy!).toBe(false);
+
+    await repository.create({ userId: 'owner', caption: base.caption, videoS3Key: base.videoS3Key, platforms: ['TIKTOK'] });
+    expect('accountSet' in create.mock.calls[1][0].data).toBe(false);
+  });
+
   it('reads addon grants inside the quota transaction and rechecks a refunded grant after a conflict', async () => {
     const transactionGrants = { findMany: vi.fn().mockResolvedValueOnce([
       { id: 'grant', postUnitsGranted: 100, aiCaptionsGranted: 50 }

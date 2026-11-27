@@ -67,7 +67,7 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
 
   const createPostProxyPost = async (userId: string, options: {
     platforms?: Platform[]; scheduledAt?: string; clientRequestId?: string; monthlyPostUnitLimit?: number;
-    publishProvider?: 'POSTPROXY' | null; now?: string; videoS3Key?: string;
+    publishProvider?: 'POSTPROXY' | null; now?: string; videoS3Key?: string; accountSet?: number;
   } = {}) => posts.createWithinMonthlyLimit({
     userId,
     caption: 'PostProxy fixture',
@@ -76,6 +76,7 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
     ...(options.scheduledAt ? { scheduledAt: options.scheduledAt } : {}),
     ...(options.clientRequestId ? { clientRequestId: options.clientRequestId } : {}),
     ...(options.publishProvider === null ? {} : { publishProvider: 'POSTPROXY' as const }),
+    ...(options.accountSet !== undefined ? { accountSet: options.accountSet } : {}),
     monthlyPostUnitLimit: options.monthlyPostUnitLimit ?? 100,
     now: options.now ?? new Date().toISOString()
   });
@@ -147,6 +148,24 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
       expect(await posts.countMonthlyPostUnits({ userId, now })).toBe(4);
       expect(await prisma.post.count({ where: { userId } })).toBe(2);
       expect(await prisma.platformPublish.count({ where: { post: { userId } } })).toBe(4);
+    });
+
+    it('stores the account set with the post and its waiting rows, and leaves it null when unknown', async () => {
+      const userId = await member();
+      const created = await createPostProxyPost(userId, { accountSet: 2 });
+      if (!created.ok) throw new Error('Fixture post was refused');
+      expect(created.post).toMatchObject({ publishProvider: 'POSTPROXY', accountSet: 2 });
+      expect(await prisma.post.findUniqueOrThrow({ where: { id: created.post.id } })).toMatchObject({ accountSet: 2 });
+      expect(await rowsOf(created.post.id)).toHaveLength(2);
+      expect((await posts.findOwned({ postId: created.post.id, userId }))?.accountSet).toBe(2);
+      // A new time keeps it.
+      const moved = await posts.reschedule({ postId: created.post.id, userId,
+        scheduledAt: new Date(Date.now() + hourMs).toISOString() });
+      expect(moved?.accountSet).toBe(2);
+
+      const unknown = await postProxyPostId(userId);
+      expect(await prisma.post.findUniqueOrThrow({ where: { id: unknown } })).toMatchObject({ accountSet: null });
+      expect((await posts.findOwned({ postId: unknown, userId }))?.accountSet).toBeUndefined();
     });
 
     it('writes nothing when the quota refuses the post', async () => {

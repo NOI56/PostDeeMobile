@@ -671,6 +671,7 @@ class UploaderScreen extends StatefulWidget {
     this.clipGroupCaptionEnabled = true,
     this.beforeClipGroupMemberSave,
     this.initialScheduleDate,
+    this.initialAccountSet,
     this.initialCaption,
     this.initialPlatformApiValues = const {},
     this.initialPlatformSettings,
@@ -784,6 +785,12 @@ class UploaderScreen extends StatefulWidget {
   // A local day chosen in Calendar. It remains a suggestion until the seller
   // enables scheduling and the existing entitlement check succeeds.
   final DateTime? initialScheduleDate;
+
+  /// The account set shown in Calendar when it opened this composer. The
+  /// post starts on it while it may post (else on the primary set, as
+  /// always); the account picker can still change it. A clip-group member
+  /// keeps its group's [clipGroupAccountSet].
+  final int? initialAccountSet;
 
   /// New attempt content only. No previous upload, schedule or receipt is reused.
   /// Ignored when opening an existing draft or a clip-group member.
@@ -921,7 +928,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   List<SocialConnectionResult> _loadedConnections = const [];
   List<SocialPublishingConnectionReadiness>? _loadedReadiness;
   String? _readinessLoadError;
-  late int? _chosenAccountSet = widget.clipGroupAccountSet;
+  late int? _chosenAccountSet =
+      widget.clipGroupAccountSet ?? widget.initialAccountSet;
   PlatformPublishSettings _platformSettings = const PlatformPublishSettings();
   bool _platformSettingsFromRestoredDraft = false;
   bool _postAgainNeedsFirstVideo = false;

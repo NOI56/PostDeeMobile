@@ -1,5 +1,31 @@
 # PostDee Mobile
 
+## Calendar per account set (2026-11-27, local candidate)
+
+- Owner request: with several account sets ("บัญชี 1 / 2 / 3"), the Calendar
+  must never mix the posts of different accounts.
+- Post answers may carry `accountSet` (1..10); `PostSummaryResult` and
+  `CalendarPostResult` read it, and anything else reads as none. A post
+  without it belongs to the primary set.
+- The Calendar reads the connections answer in parallel with the posts (best
+  effort: a failure keeps the calendar without an account filter, or the sets
+  from the last good answer, and shows no error). Its entries are the member's
+  sets plus any set number that only posts still name, shown with its default
+  label. With account sets on and two or more entries, the Connect channels
+  account selector (keys `calendar-account-set-*`) sits under the screen
+  header, above the week/month row, and opens "เลือกบัญชี" with no buying row
+  and no rename. It starts on the primary set, keeps the choice while the
+  screen lives, falls back to the primary set when the chosen one is gone and
+  resets on an owner change. The grid counts, period summary, day list,
+  next-post link and channel filters then use only that set's posts; without
+  the selector everything is as before.
+- "สร้างโพสต์" (header and empty day) passes the set on screen through
+  `CalendarScreen.onAddPostForDateInAccountSet` and the shell to
+  `UploaderScreen.initialAccountSet`; the composer starts on it while it may
+  post, else on the primary set, and its own picker can still change it.
+- No new strings. Deploy the API first; until then no post has the field and
+  every post counts for the primary set.
+
 ## AI writes a separate YouTube Shorts title (2026-11-27, local candidate)
 
 - Owner request: a Thai caption has no sentence marks, so the automatic

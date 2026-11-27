@@ -255,8 +255,6 @@ const _englishMessages = <String, String>{
   'ขายแบบนุ่มนวล': 'Soft sell',
   'สั้น กระชับ': 'Short and concise',
   'เล่าเพิ่มอีกนิด': 'A little more detail',
-  'ไม่ใช้อีโมจิ': 'No emoji',
-  'ใช้เล็กน้อย': 'Light emoji',
   'คำแนะนำเพิ่มเติม (ถ้ามี)': 'Additional instructions (optional)',
   'เช่น ขอข้อความสั้น / เน้นลูกค้าใหม่':
       'e.g. Keep it short / Focus on new customers',
@@ -402,8 +400,6 @@ const _englishMessages = <String, String>{
   'กำลังเตรียมคลิปให้ AI': 'Preparing your clip for the AI',
   'กำลังส่งคลิปให้ AI': 'Sending your clip to the AI',
   'AI กำลังเขียนแคปชั่น': 'AI is writing your caption',
-  'อีโมจิเล็กน้อย': 'Light emoji',
-  'อีโมจิอัตโนมัติ': 'Auto emoji',
 };
 
 class CaptionText extends StatelessWidget {

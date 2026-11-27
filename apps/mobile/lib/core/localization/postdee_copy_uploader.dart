@@ -562,9 +562,6 @@ const uploaderUiTranslations = <String, (String, String)>{
   'Soft sell': ('Bán hàng nhẹ nhàng', 'Banayad na pagbebenta'),
   'Short and concise': ('Ngắn gọn', 'Maikli at malinaw'),
   'A little more detail': ('Chi tiết hơn', 'Mas detalyado nang kaunti'),
-  'No emoji': ('Không emoji', 'Walang emoji'),
-  'Light emoji': ('Ít emoji', 'Kaunting emoji'),
-  'Auto emoji': ('Emoji tự động', 'Awtomatikong emoji'),
   'Additional instructions (optional)': (
     'Hướng dẫn thêm (không bắt buộc)',
     'Karagdagang tagubilin (opsyonal)'

@@ -361,7 +361,6 @@ void main() {
         style: CaptionWritingStyle(
             tone: CaptionWritingTone.friendly,
             length: CaptionWritingLength.short,
-            emoji: CaptionWritingEmoji.none,
             examples: ['ตัวอย่างลูกค้า']));
     final fixture = CaptionEnglishFixture();
     fixture.styles.profile = profile;
@@ -395,10 +394,9 @@ void main() {
         'คำแนะนำตั้งค่าขั้นสูง');
     await revealCaptionEnglishControl(
         tester, find.byKey(const ValueKey('uploader-ai-style-summary')));
-    // No emoji is the default, so the summary leaves it out.
     expect(find.text('Style: Friendly · Short and concise'), findsOneWidget);
     expect(fixture.styles.profile, same(profile));
-    expect(profile.style.summary, 'เป็นกันเอง · สั้น กระชับ · ไม่ใช้อีโมจิ');
+    expect(profile.style.summary, 'เป็นกันเอง · สั้น กระชับ');
     expect(fixture.styles.loads, [captionEnglishOwner]);
     expect(fixture.styles.saves, isEmpty);
     expect(fixture.captionQuotaReads, reads);
@@ -675,8 +673,6 @@ void main() {
             'uploader-ai-style-tone-${value.value}',
           for (final value in CaptionWritingLength.values)
             'uploader-ai-style-length-${value.value}',
-          for (final value in CaptionWritingEmoji.values)
-            'uploader-ai-style-emoji-${value.value}',
           'uploader-ai-style-clear',
           'uploader-ai-style-save'
         ]) {

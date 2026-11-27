@@ -458,19 +458,18 @@ void main() {
         isTrue);
     expect(find.text('น้ำเสียง'), findsOneWidget);
     expect(find.text('ความยาว'), findsOneWidget);
-    expect(find.text('Emoji'), findsOneWidget);
+    expect(find.text('Emoji'), findsNothing);
   });
 
-  testWidgets('AI captions use no emoji until the seller picks another choice',
+  testWidgets('the style sheet has no emoji choice and AI asks for no emoji',
       (tester) async {
     final fixture = _Fixture();
     await _showAiPanel(tester, fixture);
     await _openStyle(tester);
-    ChoiceChip chip(String value) => tester.widget<ChoiceChip>(
-        find.byKey(ValueKey('uploader-ai-style-emoji-$value')));
-    expect(chip('none').selected, isTrue);
-    expect(chip('auto').selected, isFalse);
-    expect(chip('light').selected, isFalse);
+    for (final value in ['auto', 'none', 'light']) {
+      expect(find.byKey(ValueKey('uploader-ai-style-emoji-$value')),
+          findsNothing);
+    }
     await _tapStyleAction(
         tester,
         find.descendant(
@@ -485,30 +484,41 @@ void main() {
             .data,
         'สไตล์: อัตโนมัติ');
     await _generate(tester);
-    expect(fixture.requests.single.writingStyle!.emoji,
-        CaptionWritingEmoji.none);
+    expect(fixture.requests.single.toJson()['writingStyle'],
+        containsPair('emoji', 'none'));
   });
 
-  testWidgets('choosing Auto emoji is saved, summarised and sent to AI',
+  testWidgets('an emoji choice saved by an older build is no longer used',
       (tester) async {
     final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = CaptionWritingStyleProfile.fromJson({
+      'version': 1,
+      'style': {
+        'tone': 'auto',
+        'length': 'auto',
+        'emoji': 'light',
+        'examples': <String>[],
+      },
+      'rememberEdits': true,
+      'emojiDefault': 'none',
+    });
     await _showAiPanel(tester, fixture);
     await _openStyle(tester);
-    await tester.tap(find.byKey(const ValueKey('uploader-ai-style-emoji-auto')));
-    await tester.pumpAndSettle();
     await _tapStyleAction(
-        tester, find.byKey(const ValueKey('uploader-ai-style-save')));
-    expect(fixture.store.saves.single.profile.style.emoji,
-        CaptionWritingEmoji.auto);
+        tester,
+        find.descendant(
+            of: find.byKey(_styleSheet),
+            matching: find.widgetWithText(TextButton, 'ยกเลิก')));
+    expect(fixture.store.saves, isEmpty);
     expect(
         tester
             .widget<Text>(
                 find.byKey(const ValueKey('uploader-ai-style-summary')))
             .data,
-        'สไตล์: อีโมจิอัตโนมัติ');
+        'สไตล์: อัตโนมัติ');
     await _generate(tester);
-    expect(fixture.requests.single.writingStyle!.emoji,
-        CaptionWritingEmoji.auto);
+    expect(fixture.requests.single.toJson()['writingStyle'],
+        containsPair('emoji', 'none'));
   });
 
   testWidgets('saves manual choices for the owner and passes them to AI',
@@ -516,7 +526,7 @@ void main() {
     final fixture = _Fixture();
     await _showAiPanel(tester, fixture);
     await _openStyle(tester);
-    for (final key in ['tone-playful', 'length-short', 'emoji-none']) {
+    for (final key in ['tone-playful', 'length-short']) {
       await tester.tap(find.byKey(ValueKey('uploader-ai-style-$key')));
       await tester.pumpAndSettle();
     }
@@ -527,7 +537,7 @@ void main() {
     final style = fixture.requests.single.writingStyle!;
     expect(style.tone, CaptionWritingTone.playful);
     expect(style.length, CaptionWritingLength.short);
-    expect(style.emoji, CaptionWritingEmoji.none);
+    expect(style.toJson()['emoji'], 'none');
   });
 
   testWidgets('only Caption Next learns a changed accepted AI caption',
@@ -1249,7 +1259,6 @@ void main() {
       style: CaptionWritingStyle(
         tone: CaptionWritingTone.softSell,
         length: CaptionWritingLength.short,
-        emoji: CaptionWritingEmoji.none,
         examples: ['ตัวอย่างส่วนตัว'],
       ),
       rememberEdits: false,
@@ -1262,7 +1271,6 @@ void main() {
     expect(profile.style.examples, isEmpty);
     expect(profile.style.tone, CaptionWritingTone.softSell);
     expect(profile.style.length, CaptionWritingLength.short);
-    expect(profile.style.emoji, CaptionWritingEmoji.none);
     expect(profile.rememberEdits, isFalse);
   });
 

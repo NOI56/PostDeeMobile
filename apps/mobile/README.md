@@ -1,5 +1,18 @@
 # PostDee Mobile
 
+## Caption writing style: Emoji choice removed (2026-11-27)
+
+- Owner request: the "สไตล์การเขียน" sheet no longer has the Emoji row
+  ("อัตโนมัติ / ไม่ใช้อีโมจิ / ใช้เล็กน้อย"). It keeps tone, length,
+  remembered examples and the remember switch.
+- AI captions always ask for no emoji: every caption request and account copy
+  still sends `emoji: "none"` because the API treats a missing value as
+  `auto`. An Auto or Light choice saved by an older build loads as no emoji,
+  and the style summary never names emoji. The emoji labels and their
+  English, Vietnamese and Filipino copy are gone.
+- Mobile only. The API still accepts `auto`, `none` and `light`, so older
+  installed builds that show the row keep working; no deploy needed.
+
 ## App Check token on API requests (2026-11-25)
 
 - `lib/core/auth/postdee_app_check.dart` switches Firebase App Check on right

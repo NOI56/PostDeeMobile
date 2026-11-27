@@ -19,6 +19,7 @@ import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
+import 'connect_guide_sheet.dart';
 import 'extra_account_sets_sheet.dart';
 import 'facebook_page_choice_sheet.dart';
 import 'social_account_choice_sheet.dart';
@@ -58,10 +59,27 @@ const MethodChannel _secureCustomTabsChannel = MethodChannel(
   'com.postdee.postdee_mobile/secure_custom_tabs',
 );
 
-Future<bool> _launchNativeAndroidCustomTab(Uri uri) async =>
+/// How much of the screen the Android Custom Tab opens over PostDee for
+/// [platform], so the seller still sees the app behind it. The seller can
+/// drag it taller. Facebook asks for a Page and Instagram for a business
+/// account over several pages, so those start taller. Chrome raises anything
+/// under half the screen to half; browsers without partial tabs open the
+/// page full screen as before.
+@visibleForTesting
+double socialConnectSheetHeightFraction(SocialPlatform? platform) =>
+    switch (platform) {
+      SocialPlatform.facebookReels || SocialPlatform.instagramReels => 0.9,
+      _ => 0.75,
+    };
+
+Future<bool> _launchNativeAndroidCustomTab(Uri uri,
+        {double? heightFraction}) async =>
     await _secureCustomTabsChannel.invokeMethod<bool>(
       'launch',
-      {'url': uri.toString()},
+      {
+        'url': uri.toString(),
+        if (heightFraction != null) 'heightFraction': heightFraction,
+      },
     ) ??
     false;
 
@@ -75,12 +93,15 @@ Future<bool> _launchNativeAndroidApp(Uri uri) async =>
 /// Opens social authorization without ever giving provider credentials to an
 /// embedded WebView. A supported installed app gets the unchanged HTTPS URL
 /// first; otherwise use a secure Android Custom Tab or the system browser.
+/// [platform] sizes the Android Custom Tab
+/// ([socialConnectSheetHeightFraction]) so it opens over PostDee.
 Future<bool> launchSocialConnectUrl(
   Uri uri, {
   SocialConnectBrowserLauncher? launch,
   SocialConnectCustomTabLauncher? launchCustomTab,
   bool? preferAndroidCustomTab,
   bool Function()? canContinue,
+  SocialPlatform? platform,
 }) async {
   bool isCurrent() => canContinue?.call() ?? true;
   if (!isCurrent() ||
@@ -121,9 +142,10 @@ Future<bool> launchSocialConnectUrl(
       (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
   if (shouldPreferAndroidCustomTab) {
     try {
-      final opened = await (launchCustomTab ?? _launchNativeAndroidCustomTab)(
-        uri,
-      );
+      final heightFraction = socialConnectSheetHeightFraction(platform);
+      final opened = await (launchCustomTab ??
+          (Uri uri) => _launchNativeAndroidCustomTab(uri,
+              heightFraction: heightFraction))(uri);
       if (opened) {
         return isCurrent();
       }
@@ -579,10 +601,24 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   /// Marks [platform]'s row to pop its check when it can post now but
   /// [wasConnected] says it could not (not connected, or an account that had
   /// to be connected again). Call inside setState, after the new statuses are
-  /// applied and known.
-  void _markIfJustConnected(SocialPlatform platform, bool wasConnected) {
-    if (wasConnected || !(_statusFor(platform)?.usable ?? false)) return;
+  /// applied and known. Returns whether it marked the row.
+  bool _markIfJustConnected(SocialPlatform platform, bool wasConnected) {
+    if (wasConnected || !(_statusFor(platform)?.usable ?? false)) return false;
     _justConnected = (setNumber: _selectedSetNumber, platform: platform.apiValue);
+    return true;
+  }
+
+  /// Confirms the seller's own connect attempt once they are back on this
+  /// screen. Replaces any message still showing, so it is not queued behind
+  /// one from before they left.
+  void _showConnectedMessage(SocialPlatform platform) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          key: ValueKey('connections-connected-message-${platform.apiValue}'),
+          content: Text(_text('เชื่อม ${platform.label} แล้ว',
+              '${platform.label} is now connected'))));
   }
 
   void _setStatusUnavailable(Object error) {
@@ -728,6 +764,21 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   Future<void> _connect(SocialPlatform platform) async {
     if (_actionsLocked) return;
+    final returnTarget = socialConnectReturnTarget();
+    // Say what is about to happen before anything is requested, so closing
+    // the guide leaves no connection link or attempt behind.
+    final guideGeneration = _operationGeneration;
+    final guideOwner = _ownerUserId;
+    final continued = await showConnectGuideSheet(
+      context: context,
+      platform: platform,
+      returnsAutomatically: returnTarget != null,
+    );
+    if (!continued ||
+        !_operationIsCurrent(guideGeneration, guideOwner) ||
+        _actionsLocked) {
+      return;
+    }
     final generation = ++_operationGeneration;
     final owner = _ownerUserId;
     _clearConnectAttempt();
@@ -736,7 +787,6 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _attemptNotice = null;
     });
     try {
-      final returnTarget = socialConnectReturnTarget();
       // The new account joins the selected set; without sets the request
       // stays exactly as before.
       final setNumber = _selectedSet?.setNumber;
@@ -777,6 +827,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           ? await customLauncher(link.connectUri)
           : await launchSocialConnectUrl(
               link.connectUri,
+              platform: platform,
               canContinue: () => _operationIsCurrent(generation, owner),
             );
       if (!_operationIsCurrent(generation, owner)) return;
@@ -786,11 +837,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       }
       // Returning is only a hint to reconcile via the authenticated API. The
       // opened app/browser and callback never prove an account was connected.
-      _showMessage(
-        _text(
-            'เปิดหน้าการเชื่อมต่อแล้ว เมื่อเชื่อมเสร็จให้กลับเข้า PostDee หากไม่กลับอัตโนมัติให้ปิดหน้าต่างหรือกลับเข้าแอป แล้วกดรีเฟรชสถานะได้',
-            'Connection page opened. When finished, return to PostDee. If you do not return automatically, close the window or return to the app, then refresh the status.'),
-      );
+      // The guide already told the seller what to do there; coming back
+      // refreshes the channels on its own.
     } on ApiException catch (error) {
       if (!_operationIsCurrent(generation, owner)) return;
       _waitingForOAuthReturn = false;
@@ -872,15 +920,18 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         results = refresh.connections;
       }
       if (!_loadIsCurrent(generation, owner)) return;
+      var justConnected = false;
       setState(() {
         _applyConnections(results);
         _loading = false;
         _finishingConnection = false;
         _pendingRetryCount = 0;
         if (nonce != null && attemptPlatform != null) {
-          _markIfJustConnected(attemptPlatform, attemptWasConnected);
+          justConnected =
+              _markIfJustConnected(attemptPlatform, attemptWasConnected);
         }
       });
+      if (justConnected) _showConnectedMessage(attemptPlatform!);
       widget.onConnectionsChanged?.call(_reportedConnectedCount);
     } on ApiException catch (error) {
       if (!_loadIsCurrent(generation, owner)) return;
@@ -1033,11 +1084,13 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           await _apiClient.chooseSocialFacebookPage(nonce: nonce, pageId: page.id);
       if (!_operationIsCurrent(generation, owner)) return;
       if (result.connectAttemptConsumed) _clearConnectAttempt();
+      var justConnected = false;
       setState(() {
         _applyConnections(result.connections);
         _statusFailure = null;
-        _markIfJustConnected(platform, wasConnected);
+        justConnected = _markIfJustConnected(platform, wasConnected);
       });
+      if (justConnected) _showConnectedMessage(platform);
       widget.onConnectionsChanged?.call(_reportedConnectedCount);
     } on ApiException catch (error) {
       if (!_operationIsCurrent(generation, owner)) return;

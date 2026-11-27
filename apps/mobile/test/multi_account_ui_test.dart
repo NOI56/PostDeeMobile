@@ -14,6 +14,7 @@ import 'package:postdee_mobile/features/posts/post_detail_screen.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/connect_guide.dart';
 import 'support/line_break_expectations.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/uploader_wizard_test_navigation.dart';
@@ -174,6 +175,16 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// Taps a channel's Connect or Reconnect button and continues past the guide
+/// that opens first, then settles like [_tap].
+Future<void> _tapConnect(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await continueConnectGuide(tester);
+  await tester.pumpAndSettle();
+}
+
 Finder _key(String key) => find.byKey(ValueKey(key));
 
 Future<void> _showConnections(WidgetTester tester, _ConnectionsApi api,
@@ -192,7 +203,7 @@ Future<void> _showConnections(WidgetTester tester, _ConnectionsApi api,
   await tester.pumpAndSettle();
 }
 
-/// Lets the "connection page opened" snackbar go so the next tap lands.
+/// Lets any showing snackbar go so the next tap lands.
 Future<void> _clearSnackBar(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 10));
   await tester.pumpAndSettle();
@@ -369,7 +380,7 @@ void main() {
         expect(_key('profile-account-set-1'), findsNothing);
         expect(_key('profile-account-set-rename'), findsNothing);
         expect(find.text('@shop_a'), findsOneWidget);
-        await _tap(tester, _key('profile-platform-connect-YOUTUBE_SHORTS'));
+        await _tapConnect(tester, _key('profile-platform-connect-YOUTUBE_SHORTS'));
         expect(api.connectSets, [null]);
         await _clearSnackBar(tester);
         await _tap(tester, _key('profile-platform-disconnect-TIKTOK'));
@@ -402,7 +413,7 @@ void main() {
       expect(find.text('@insta_b'), findsOneWidget);
       expect(_key('profile-account-set-locked-notice-2'), findsNothing);
 
-      await _tap(tester, _key('profile-platform-connect-YOUTUBE_SHORTS'));
+      await _tapConnect(tester, _key('profile-platform-connect-YOUTUBE_SHORTS'));
       expect(api.connectSets, [2]);
       await _clearSnackBar(tester);
       await _tap(tester, _key('profile-platform-disconnect-TIKTOK'));
@@ -534,7 +545,7 @@ void main() {
         ..connectError = const ApiException('locked',
             statusCode: 409, code: 'SOCIAL_ACCOUNT_SET_LOCKED');
       await _showConnections(tester, api);
-      await _tap(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
+      await _tapConnect(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
       expect(
           find.text(
               'บัญชีนี้เกินแพ็กเกจ จึงเชื่อมช่องทางเพิ่มไม่ได้ เลือกใช้บัญชีนี้แทนบัญชีอื่นก่อน'),

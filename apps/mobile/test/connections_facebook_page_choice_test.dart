@@ -8,6 +8,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 
+import 'support/connect_guide.dart';
 import 'support/line_break_expectations.dart';
 
 // PostProxy switch, PR 2: a Facebook login that can post to several Pages
@@ -136,9 +137,19 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
-/// Starts a Facebook connect attempt and dismisses its "page opened" note.
+/// Taps a channel's Connect or Reconnect button and continues past the guide
+/// that opens first, then settles like [_tap].
+Future<void> _tapConnect(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await continueConnectGuide(tester);
+  await tester.pumpAndSettle();
+}
+
+/// Starts a Facebook connect attempt past the guide and clears any note.
 Future<void> _startFacebookAttempt(WidgetTester tester) async {
-  await _tap(tester, _connectFacebook);
+  await _tapConnect(tester, _connectFacebook);
   ScaffoldMessenger.of(tester.element(_refreshButton)).clearSnackBars();
   await tester.pumpAndSettle();
 }
@@ -285,7 +296,7 @@ void main() {
     await tester.pumpWidget(_app(api, locale: const Locale('en')));
     await tester.pumpAndSettle();
 
-    await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+    await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
     ScaffoldMessenger.of(tester.element(_refreshButton)).clearSnackBars();
     await tester.pumpAndSettle();
     await _tapRefresh(tester);

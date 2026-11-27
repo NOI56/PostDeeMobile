@@ -7,6 +7,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/notifications/notifications_screen.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
+import 'support/connect_guide.dart';
 
 // 2026-11-12: a TikTok account saved under another PostDee member could not
 // be connected. The owner chose "move it here after confirmation".
@@ -92,8 +93,17 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
-// The "connection page opened" snack bar shows first; later ones queue
-// behind it, so wait for the expected text to come up.
+/// Taps a channel's Connect or Reconnect button and continues past the guide
+/// that opens first, then settles like [_tap].
+Future<void> _tapConnect(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await continueConnectGuide(tester);
+  await tester.pumpAndSettle();
+}
+
+// Snack bars queue, so wait for the expected text to come up.
 Future<void> _expectSnackBar(WidgetTester tester, String text) async {
   for (var i = 0; i < 20 && find.text(text).evaluate().isEmpty; i++) {
     await tester.pump(const Duration(milliseconds: 500));
@@ -104,7 +114,8 @@ Future<void> _expectSnackBar(WidgetTester tester, String text) async {
 }
 
 Future<void> _connectAndReturn(WidgetTester tester) async {
-  await _tap(tester, find.byKey(const ValueKey('profile-platform-connect-TIKTOK')));
+  await _tapConnect(
+      tester, find.byKey(const ValueKey('profile-platform-connect-TIKTOK')));
   await _tap(tester, find.byKey(const ValueKey('profile-platforms-refresh')));
 }
 

@@ -10,6 +10,7 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
+import 'support/connect_guide.dart';
 import 'support/line_break_expectations.dart';
 
 const _nonce = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
@@ -126,6 +127,16 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// Taps a channel's Connect or Reconnect button and continues past the guide
+/// that opens first, then settles like [_tap].
+Future<void> _tapConnect(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await continueConnectGuide(tester);
+  await tester.pumpAndSettle();
+}
+
 void _expectEnglish(WidgetTester tester) {
   for (final text in tester.widgetList<Text>(find.byType(Text))) {
     expect(text.data ?? text.textSpan?.toPlainText() ?? '',
@@ -156,6 +167,15 @@ Future<void> _start(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
   await tester.tap(target);
   await tester.pump();
+}
+
+/// Like [_start] for a channel's Connect button: continues past the guide and
+/// leaves the link request started, one frame later.
+Future<void> _startConnect(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await continueConnectGuide(tester);
 }
 
 void _roundTrip(TestWidgetsFlutterBinding binding) {
@@ -225,7 +245,7 @@ void main() {
           await tester.pumpWidget(_app(_screen(api), locale: locale));
           await tester.pumpAndSettle();
           if (action == 'connect') {
-            await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+            await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
           } else if (action == 'refresh') {
             await _tap(tester, _key('profile-platforms-refresh'));
           }
@@ -470,7 +490,7 @@ void main() {
     final api = _Api()..connectGate = gate.future;
     await tester.pumpWidget(_app(_screen(api)));
     await tester.pumpAndSettle();
-    await _start(tester, _key('profile-platform-connect-TIKTOK'));
+    await _startConnect(tester, _key('profile-platform-connect-TIKTOK'));
     final text = tester.widget<Text>(find.descendant(
         of: _key('profile-platform-connect-TIKTOK'),
         matching: find.text('Connect')));
@@ -514,12 +534,13 @@ void main() {
         return true;
       })));
       await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+      await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
       expect(launches, hasLength(1));
+      // The guide already explained the return; no note follows the launch.
       expect(
           find.text(
               'Connection page opened. When finished, return to PostDee. If you do not return automatically, close the window or return to the app, then refresh the status.'),
-          findsOneWidget);
+          findsNothing);
       expect(findDisplayText('Connected 0/4 channels'), findsOneWidget);
       expect(counts, [0]);
       api.connections = const [
@@ -567,7 +588,7 @@ void main() {
         return false;
       })));
       await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+      await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
       expect(find.text(errorCase.value), findsOneWidget);
       expect(find.textContaining('private-external-id'), findsNothing);
       expect(launches, 0);
@@ -609,7 +630,7 @@ void main() {
             : StateError('private failure');
       await tester.pumpWidget(_app(_screen(api)));
       await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+      await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
       expect(
           find.text(rawApi
               ? 'PostDee is temporarily unavailable. Please try again later.'
@@ -638,7 +659,7 @@ void main() {
         return false;
       })));
       await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+      await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
       expect(find.text('This connection link is not safe. Please try again.'),
           findsOneWidget);
       expect(launches, 0);
@@ -673,7 +694,7 @@ void main() {
         return false;
       })));
       await tester.pumpAndSettle();
-      await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+      await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
       expect(
           find.text(
               'Could not start a secure connection. Try again, or ask the administrator to update the system.'),
@@ -728,7 +749,7 @@ void main() {
       return true;
     })));
     await tester.pumpAndSettle();
-    await _start(tester, _key('profile-platform-connect-TIKTOK'));
+    await _startConnect(tester, _key('profile-platform-connect-TIKTOK'));
     PostDeeAuthSessionStore.instance.signIn(
         const AuthSession(userId: 'new-connect-owner', idToken: 'new-token'));
     gate.complete(SocialConnectLinkResult(
@@ -784,7 +805,7 @@ void main() {
       return true;
     })));
     await tester.pumpAndSettle();
-    await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+    await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
     api.refreshError =
         const ApiException('private network failure', statusCode: 503);
     await _tap(tester, _key('profile-platforms-refresh'));
@@ -877,7 +898,11 @@ void main() {
               find.descendant(
                   of: action,
                   matching: find.text(connected ? 'Disconnect' : 'Connect')));
-          await _tap(tester, action);
+          if (connected) {
+            await _tap(tester, action);
+          } else {
+            await _tapConnect(tester, action);
+          }
           if (connected) {
             _readable(tester, find.text('Disconnect ${entry.value}?'));
             _readable(

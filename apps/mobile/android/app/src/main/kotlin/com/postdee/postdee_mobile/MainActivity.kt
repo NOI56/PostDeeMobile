@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.view.WindowManager
+import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import io.flutter.embedding.android.FlutterActivity
@@ -20,11 +21,22 @@ class MainActivity : FlutterActivity() {
             "com.postdee.postdee_mobile/secure_custom_tabs"
         private const val SCREEN_AWAKE_CHANNEL =
             "com.postdee.postdee_mobile/screen_awake"
+
+        // Started for a result only so Chrome draws it as a partial tab; its
+        // result carries nothing. Coming back refreshes the connections.
+        private const val SOCIAL_CONNECT_TAB_REQUEST = 0x50D7
+
+        // AppTheme.actionBackground (#087F5B).
+        private const val SOCIAL_CONNECT_TOOLBAR_COLOR = 0xFF087F5B.toInt()
+
+        // Custom Tabs accept up to 16 dp; matches AppTheme.radiusLg.
+        private const val SOCIAL_CONNECT_SHEET_CORNER_DP = 16
     }
 
     @Deprecated("FlutterActivity still delivers picker results here.")
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == SOCIAL_CONNECT_TAB_REQUEST) return
         if (clipPicker?.onActivityResult(requestCode, resultCode, data) == true) return
         super.onActivityResult(requestCode, resultCode, data)
     }
@@ -64,7 +76,12 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "launchApp" -> result.success(launchExternalApp(call.argument<String>("url")))
-                "launch" -> result.success(launchSecureCustomTab(call.argument<String>("url")))
+                "launch" -> result.success(
+                    launchSecureCustomTab(
+                        call.argument<String>("url"),
+                        call.argument<Double>("heightFraction"),
+                    ),
+                )
                 else -> result.notImplemented()
             }
         }
@@ -137,16 +154,61 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun launchSecureCustomTab(rawUrl: String?): Boolean {
+    /**
+     * The Custom Tab height in pixels for [heightFraction] of the screen, or
+     * null for a full-screen tab. Chrome raises anything under half the screen
+     * to half, so the fraction is kept between 0.5 and 1.
+     */
+    private fun socialConnectSheetHeightPx(heightFraction: Double?): Int? {
+        if (heightFraction == null || heightFraction.isNaN() || heightFraction >= 1.0) {
+            return null
+        }
+        val fraction = heightFraction.coerceIn(0.5, 1.0)
+        return (resources.displayMetrics.heightPixels * fraction).toInt()
+    }
+
+    private fun launchSecureCustomTab(rawUrl: String?, heightFraction: Double?): Boolean {
         val uri = readSocialConnectUri(rawUrl) ?: return false
         return try {
             val customTabsPackage =
                 CustomTabsClient.getPackageName(this, emptyList()) ?: return false
-            val customTab = CustomTabsIntent.Builder()
+            // The toolbar takes PostDee's action green so the page reads as
+            // part of the app.
+            val builder = CustomTabsIntent.Builder()
                 .setShowTitle(true)
-                .build()
+                .setDefaultColorSchemeParams(
+                    CustomTabColorSchemeParams.Builder()
+                        .setToolbarColor(SOCIAL_CONNECT_TOOLBAR_COLOR)
+                        .build(),
+                )
+            val heightPx = socialConnectSheetHeightPx(heightFraction)
+            if (heightPx != null) {
+                // A partial tab: a resizable sheet over PostDee. While it is
+                // open the app behind it takes no taps, so a second connect
+                // cannot start under the first.
+                builder
+                    .setInitialActivityHeightPx(
+                        heightPx,
+                        CustomTabsIntent.ACTIVITY_HEIGHT_ADJUSTABLE,
+                    )
+                    .setToolbarCornerRadiusDp(SOCIAL_CONNECT_SHEET_CORNER_DP)
+                    .setBackgroundInteractionEnabled(false)
+            }
+            val customTab = builder.build()
             customTab.intent.setPackage(customTabsPackage)
-            customTab.launchUrl(this, uri)
+            if (heightPx != null) {
+                // Chrome draws a partial tab only for a tab started for a
+                // result (or with a bound session). Browsers without partial
+                // tabs ignore the height and open the page full screen.
+                customTab.intent.data = uri
+                startActivityForResult(
+                    customTab.intent,
+                    SOCIAL_CONNECT_TAB_REQUEST,
+                    customTab.startAnimationBundle,
+                )
+            } else {
+                customTab.launchUrl(this, uri)
+            }
             true
         } catch (_: RuntimeException) {
             // Discovery or launch can fail when a browser disappears or rejects

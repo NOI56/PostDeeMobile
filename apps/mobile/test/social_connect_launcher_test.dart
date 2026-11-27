@@ -282,4 +282,64 @@ void main() {
       expect(source, contains(r'host == it || host.endsWith(".$it")'));
     });
   });
+
+  group('connect page opens over PostDee on Android', () {
+    test('taller sheets for Facebook and Instagram, at least half the screen',
+        () {
+      expect(socialConnectSheetHeightFraction(SocialPlatform.tiktok), 0.75);
+      expect(
+          socialConnectSheetHeightFraction(SocialPlatform.youtubeShorts), 0.75);
+      expect(
+          socialConnectSheetHeightFraction(SocialPlatform.facebookReels), 0.9);
+      expect(
+          socialConnectSheetHeightFraction(SocialPlatform.instagramReels), 0.9);
+      expect(socialConnectSheetHeightFraction(null), 0.75);
+      for (final platform in connectablePlatforms) {
+        final fraction = socialConnectSheetHeightFraction(platform);
+        expect(fraction, inInclusiveRange(0.5, 1.0));
+      }
+    });
+
+    for (final platform in connectablePlatforms) {
+      test('the native Custom Tab gets ${platform.apiValue}\'s sheet height',
+          () async {
+        final calls = <MethodCall>[];
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          // No installed app takes the link, so the Custom Tab opens.
+          return call.method == 'launch';
+        });
+        expect(
+          await launchSocialConnectUrl(
+            connectUri,
+            platform: platform,
+            launch: (_, {required mode, required browserConfiguration}) async =>
+                fail('The Custom Tab opened, so no external browser'),
+          ),
+          isTrue,
+        );
+        expect(calls.map((call) => call.method), ['launchApp', 'launch']);
+        expect(calls.first.arguments, {'url': connectUri.toString()});
+        expect(calls.last.arguments, {
+          'url': connectUri.toString(),
+          'heightFraction': socialConnectSheetHeightFraction(platform),
+        });
+      });
+    }
+
+    test('Android draws a partial, action-green tab started for a result',
+        () async {
+      final source = await File(
+        'android/app/src/main/kotlin/com/postdee/postdee_mobile/MainActivity.kt',
+      ).readAsString();
+      expect(source, contains('setInitialActivityHeightPx('));
+      expect(source, contains('ACTIVITY_HEIGHT_ADJUSTABLE'));
+      expect(source, contains('setBackgroundInteractionEnabled(false)'));
+      expect(source, contains('startActivityForResult('));
+      expect(source, contains('0xFF087F5B'));
+      // The result carries nothing and must not reach the clip picker.
+      expect(source,
+          contains('if (requestCode == SOCIAL_CONNECT_TAB_REQUEST) return'));
+    });
+  });
 }

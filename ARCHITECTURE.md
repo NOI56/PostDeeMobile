@@ -254,9 +254,12 @@ Current mobile pieces:
   Google login/token/Staging API smoke passes on Emulator. Firebase Phone Auth,
   iOS, Production, and physical-device tests remain.
 - PostPeer social authorization uses a browser-owned surface and never a
-  Flutter WebView. Android uses a dedicated native Custom Tab bridge whose only
-  fallback is the external browser; iOS currently uses the external system
-  browser with legacy resume/manual refresh. Android connect requests may send
+  Flutter WebView. A guide sheet (`connect_guide_sheet.dart`) runs before the
+  connect link is created. Android uses a dedicated native Custom Tab bridge
+  whose only fallback is the external browser; the tab is a partial (bottom
+  sheet) Custom Tab started for a result, sized by
+  `socialConnectSheetHeightFraction`, with background taps disabled. iOS
+  currently uses the external system browser with legacy resume/manual refresh. Android connect requests may send
   only `returnTarget: android|android-staging`; the API maps these to fixed
   `postdee://social-connect/return` or `postdee-staging://social-connect/return`
   provider redirects. Omitted targets retain the legacy request; unsupported

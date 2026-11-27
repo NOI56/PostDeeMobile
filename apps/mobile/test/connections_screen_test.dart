@@ -11,6 +11,7 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/platforms/social_platform_logo.dart';
+import 'support/connect_guide.dart';
 import 'support/line_break_expectations.dart';
 
 const _attemptNonce = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
@@ -487,7 +488,7 @@ void main() {
     final action = find.byKey(const ValueKey('profile-platform-connect-TIKTOK'));
     final originalSize = tester.getSize(action);
     await tester.tap(action);
-    await tester.pump();
+    await continueConnectGuide(tester);
 
     expect(tester.getSize(action), originalSize);
     expect(tester.widget<ButtonStyleButton>(action).onPressed, isNull);
@@ -1007,4 +1008,6 @@ Future<void> _tapConnect(WidgetTester tester) async {
   await tester.ensureVisible(button);
   await tester.pumpAndSettle();
   await tester.tap(button);
+  // The guide opens first; continuing it starts the link request.
+  await continueConnectGuide(tester);
 }

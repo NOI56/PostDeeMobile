@@ -15,6 +15,7 @@ import 'package:postdee_mobile/features/profile/profile_screen.dart';
 import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'support/connect_guide.dart';
 import 'support/line_break_expectations.dart';
 
 void main() {
@@ -1549,6 +1550,7 @@ void main() {
     expect(tester.widget<FilledButton>(tiktokConnect).onPressed, isNotNull);
 
     await tester.tap(tiktokConnect);
+    await continueConnectGuide(tester);
     await tester.pumpAndSettle();
 
     expect(apiClient.connectCalls, ['TIKTOK']);
@@ -1591,7 +1593,7 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey('profile-platform-connect-TIKTOK')),
     );
-    await tester.pump();
+    await continueConnectGuide(tester);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
@@ -1631,7 +1633,7 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey('profile-platform-connect-TIKTOK')),
     );
-    await tester.pump();
+    await continueConnectGuide(tester);
 
     final youtubeConnect =
         find.byKey(const ValueKey('profile-platform-connect-YOUTUBE_SHORTS'));
@@ -1731,6 +1733,7 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey('profile-platform-connect-TIKTOK')),
     );
+    await continueConnectGuide(tester);
     await tester.pumpAndSettle();
 
     expect(launchCalled, isFalse);
@@ -1768,6 +1771,7 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey('profile-platform-connect-TIKTOK')),
     );
+    await continueConnectGuide(tester);
     await tester.pumpAndSettle();
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -1817,6 +1821,7 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey('profile-platform-connect-TIKTOK')),
     );
+    await continueConnectGuide(tester);
     await tester.pumpAndSettle();
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);

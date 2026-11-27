@@ -153,18 +153,13 @@ void main() {
     await _selectAllPlatforms(tester);
     await _openCoverEditor(tester);
 
-    // Saving the cover adds a notice above the card, so reveal the frame time
-    // below it before asserting content in this lazily built list.
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('uploader-cover-time')),
-      200,
-      scrollable: uploaderMainScroll,
-    );
-    await tester.pumpAndSettle();
-
     expect(editorRequest?.videoFile.path, pickedVideo.path);
     expect(editorRequest?.platforms.single.apiValue, 'INSTAGRAM_REELS');
-    expect(find.byKey(const ValueKey('uploader-cover-time')), findsOneWidget);
+    // The saved cover shows in the preview only: no "cover saved" notice and
+    // no selected-frame time under the buttons.
+    expect(find.text('บันทึกหน้าปกแล้ว'), findsNothing);
+    expect(find.byKey(const ValueKey('uploader-cover-time')), findsNothing);
+    expect(find.textContaining('เลือกเฟรมที่'), findsNothing);
     // The longer clip step can dispose the offscreen preview. Reveal that
     // separate list item before checking the saved image.
     final preview = find.byKey(const ValueKey('uploader-video-preview-open'));

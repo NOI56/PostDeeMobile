@@ -19,10 +19,12 @@ import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'support/caption_test_navigation.dart';
+import 'support/line_break_expectations.dart';
 
 const _action = ValueKey('uploader-ai-generate-button');
 const _smartChip = ValueKey('uploader-ai-caption-tier-smart');
 const _standardChip = ValueKey('uploader-ai-caption-tier-standard');
+const _planNote = ValueKey('uploader-ai-caption-tier-plan-note');
 
 class _MemoryTierStore implements CaptionTierStore {
   _MemoryTierStore([Map<String, String>? initial]) : values = {...?initial};
@@ -74,6 +76,7 @@ File _tempFile(String name, int size) {
 
 class _Fixture {
   _Fixture({
+    this.plan = 'STARTER',
     this.smartEnabled = true,
     this.videoSizeBytes = 512,
     Map<String, String>? storedTiers,
@@ -82,6 +85,7 @@ class _Fixture {
     this.previewFails = false,
   }) : tierStore = _MemoryTierStore(storedTiers);
 
+  final String plan;
   final bool smartEnabled;
   final int videoSizeBytes;
   final _MemoryTierStore tierStore;
@@ -112,15 +116,23 @@ class _Fixture {
           loadCaptionQuota: () async {
             quotaLoads++;
             if (quotaGate != null) return await quotaGate!;
+            final paid = plan != 'BASIC';
             return CaptionQuotaResult(
-              plan: 'STARTER',
+              plan: plan,
               smartTierEnabled: smartEnabled,
-              quota: const RealClipCaptionQuota(
-                  limit: 50,
-                  usedThisMonth: 12,
-                  remainingThisMonth: 38,
-                  addonRemaining: 0,
-                  availableGenerations: 38),
+              quota: paid
+                  ? const RealClipCaptionQuota(
+                      limit: 50,
+                      usedThisMonth: 12,
+                      remainingThisMonth: 38,
+                      addonRemaining: 0,
+                      availableGenerations: 38)
+                  : const RealClipCaptionQuota(
+                      limit: 0,
+                      usedThisMonth: 0,
+                      remainingThisMonth: 0,
+                      addonRemaining: 0,
+                      availableGenerations: 0),
             );
           },
           captionTierStore: tierStore,
@@ -134,12 +146,12 @@ class _Fixture {
           initialVideoHeight: 1920,
           loadSocialConnections: () async => const [],
           enableRevenueCatBilling: false,
-          loadSubscription: () async => const SubscriptionStatusResult(
+          loadSubscription: () async => SubscriptionStatusResult(
               userId: 'owner-a',
-              plan: 'STARTER',
+              plan: plan,
               status: 'ACTIVE',
-              canUseAiCaptions: true,
-              canSchedule: true,
+              canUseAiCaptions: plan != 'BASIC',
+              canSchedule: plan != 'BASIC',
               canUseAnalytics: false),
           extractFrames: (_, {int maxFrames = aiCaptionMaxFrames}) async =>
               [_tempFile('frame_1.jpg', 64)],
@@ -379,7 +391,64 @@ void main() {
     expect(tester.widget<ChoiceChip>(find.byKey(_smartChip)).selected, isTrue);
     expect(
         tester.widget<ChoiceChip>(find.byKey(_standardChip)).selected, isFalse);
+    expect(find.byKey(_planNote), findsNothing,
+        reason: 'A paid plan can use the choice now, so no plan note');
   });
+
+  testWidgets(
+      'a plan without AI captions still sees the mode choice and can pick ahead',
+      (tester) async {
+    final fixture = _Fixture(plan: 'BASIC');
+    await tester.pumpWidget(fixture.app());
+    await _openAiCard(tester);
+    await _reveal(tester, _smartChip);
+    expect(find.byKey(_standardChip), findsOneWidget);
+    expect(find.byKey(_smartChip), findsOneWidget);
+    expect(find.text('มาตรฐาน · 1 เครดิต/ครั้ง'), findsOneWidget);
+    expect(find.text('ฉลาดพิเศษ · 2 เครดิต/ครั้ง'), findsOneWidget);
+    expect(find.byKey(_planNote), findsOneWidget);
+    expect(findDisplayText('เลือกไว้ก่อนได้ ใช้ได้เมื่อสมัครแพ็กเกจ'),
+        findsOneWidget);
+
+    await tester.tap(find.byKey(_smartChip));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(find.byKey(_smartChip)).selected, isTrue);
+    expect(fixture.tierStore.values['owner-a'], captionTierSmart,
+        reason: 'The choice is kept for when the seller subscribes');
+    await closeCaptionSheet(tester);
+    expect(_buttonLabel(tester), contains('ดูแพ็กเกจ'),
+        reason: 'The AI button stays the see-packages button on this plan');
+    expect(fixture.uploads, isEmpty);
+    expect(fixture.requests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a plan without AI captions keeps the picker hidden without Smart',
+      (tester) async {
+    final fixture = _Fixture(plan: 'BASIC', smartEnabled: false);
+    await tester.pumpWidget(fixture.app());
+    await _openAiCard(tester);
+    await openCaptionSettings(tester);
+    expect(find.byKey(_smartChip), findsNothing);
+    expect(find.byKey(_planNote), findsNothing);
+  });
+
+  for (final (locale, note) in const [
+    ('en', 'You can choose now. It applies once you subscribe to a package.'),
+    ('vi', 'Bạn có thể chọn trước. Lựa chọn sẽ được dùng khi bạn đăng ký gói.'),
+    (
+      'tl',
+      'Puwede kang pumili ngayon. Gagamitin ito kapag nag-subscribe ka sa isang plan.'
+    ),
+  ]) {
+    testWidgets('the plan note reads in $locale', (tester) async {
+      final fixture = _Fixture(plan: 'BASIC');
+      await tester.pumpWidget(fixture.app(locale: Locale(locale)));
+      await _openAiCard(tester);
+      await _reveal(tester, _smartChip);
+      expect(findDisplayText(note), findsOneWidget);
+    });
+  }
 
   testWidgets(
       'Smart on a large clip sends the 480p preview video with frames, Standard sends audio',

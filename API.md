@@ -4060,7 +4060,10 @@ three-frame, retry-only and 90-second notes further down.
   "creditsPerChannel": 1, "enabled": true }, { "id": "smart",
   "creditsPerGeneration": 2, "creditsPerChannel": 2, "enabled": <switch> }]`.
   Mobile shows the mode picker only when Smart is enabled with the 2-credit
-  price.
+  price. Since 2026-11-27 it shows on every plan, Basic included, so sellers
+  know the choice exists before they subscribe; Basic may choose ahead (the
+  choice is remembered on the device) and sees a note that it applies once
+  they subscribe. Basic still cannot generate, so the endpoint is unchanged.
 
 #### Evidence and output tolerance (2026-11-09)
 

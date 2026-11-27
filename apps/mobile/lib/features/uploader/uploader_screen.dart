@@ -22,7 +22,6 @@ import '../../core/monitoring/postdee_analytics.dart';
 import '../../core/theme/app_theme.dart';
 import '../ai_editing/ai_edit_audio_extractor.dart';
 import '../ai_editing/ai_edit_visual_proxy_extractor.dart';
-import '../ai_editing/review_video_timeline.dart';
 import '../billing/paywall_screen.dart';
 import '../captions/ai_caption_consent.dart';
 import '../captions/caption_settings_guide_store.dart';
@@ -4219,7 +4218,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       _clearTikTokFreshness();
       _coverResult = result;
       _errorMessage = null;
-      _successMessage = 'บันทึกหน้าปกแล้ว';
+      // The new cover image is the confirmation; no extra notice.
+      _successMessage = null;
     });
     if (previousCover != null && !identical(previousCover, result)) {
       unawaited(previousCover.cleanupTemporaryFiles());
@@ -8696,16 +8696,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                                               ? 'เลือกหน้าปก'
                                               : 'เปลี่ยนหน้าปก'))),
                                     ]),
-                                if (_coverResult != null)
-                                  Text(uploaderText(context,
-                                      'เลือกเฟรมที่ ${formatReviewVideoClock(Duration(milliseconds: _coverResult!.coverFrameTimeMs))}',
-                                      'Selected frame at ${formatReviewVideoClock(Duration(milliseconds: _coverResult!.coverFrameTimeMs))}'),
-                                      key:
-                                          const ValueKey('uploader-cover-time'),
-                                      textAlign: TextAlign.center,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall),
                               ],
                               const SizedBox(height: 12),
                               _buildPostQuota(),
@@ -11939,17 +11929,22 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
 }
 
 
-/// Standard / Smart choice for AI captions, shown only when the server
-/// advertises Smart. The credit price per generation is always visible.
+/// Standard / Smart choice for AI captions, shown on every plan when the
+/// server advertises Smart. The credit price per generation is always
+/// visible. A plan without AI captions may still choose ahead; [needsPlan]
+/// adds a line saying the choice applies once they subscribe (owner request
+/// 2026-11-27: sellers should know the choice exists before they buy).
 class _CaptionTierPicker extends StatelessWidget {
   const _CaptionTierPicker({
     super.key,
     required this.value,
     required this.onChanged,
+    this.needsPlan = false,
   });
 
   final String value;
   final ValueChanged<String>? onChanged;
+  final bool needsPlan;
 
   @override
   Widget build(BuildContext context) {
@@ -11993,6 +11988,14 @@ class _CaptionTierPicker extends StatelessWidget {
           key: const ValueKey('uploader-ai-caption-tier-detail'),
           style: textTheme.bodySmall?.copyWith(color: AppTheme.textSecondary),
         ),
+        if (needsPlan)
+          PostDeeNotice(
+            key: const ValueKey('uploader-ai-caption-tier-plan-note'),
+            subtle: true,
+            icon: Icons.workspace_premium_outlined,
+            message: keepWordsTogether(localizeCaptionMessage(
+                context, 'เลือกไว้ก่อนได้ ใช้ได้เมื่อสมัครแพ็กเกจ')),
+          ),
       ],
     );
   }

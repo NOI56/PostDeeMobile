@@ -607,7 +607,11 @@ class FastClipSegmenter {
       progress.report(ranges.length, 0, 1);
       _report(report(succeeded: true));
       return ClipSegmentBatchResult(
-          parts: List.unmodifiable(parts), cleanup: cleanup);
+          parts: List.unmodifiable(parts),
+          cleanup: cleanup,
+          // Media3 never takes HDR sources, so only FFmpeg can have cut a
+          // part without the HDR-to-SDR conversion.
+          hdrToneMapSkipped: batches.any((batch) => batch.hdrToneMapSkipped));
     } catch (error) {
       try {
         await cleanup();

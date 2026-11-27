@@ -456,6 +456,23 @@ void main() {
     expect(reports.single.joinedParts, 3);
   });
 
+  test('an FFmpeg part cut without HDR conversion is passed on', () async {
+    source =
+        _meta(duration: 220.5, colorTransfer: 'arib-std-b67', sizeBytes: 3);
+    final inner = ffmpeg();
+    final batch = await segmenter(
+      nativeCut: nativeCutter(),
+      ffmpegSegmenter: (request) async {
+        final made = await inner(request);
+        return ClipSegmentBatchResult(
+            parts: made.parts,
+            workingDirectory: made.workingDirectory,
+            hdrToneMapSkipped: true);
+      },
+    )(request(_facebookAndYouTube));
+    expect(batch.hdrToneMapSkipped, isTrue);
+  });
+
   test('a join that fails its check is encoded directly instead', () async {
     final batch = await segmenter(
       joinedDuration: (arguments) => arguments.contains('73.500000')

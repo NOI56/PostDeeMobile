@@ -3989,6 +3989,7 @@ class PostSummaryResult {
     this.thumbnailUrl,
     this.mediaDeletedAt,
     this.changeRules,
+    this.accountSet,
   });
 
   final String id;
@@ -4002,6 +4003,11 @@ class PostSummaryResult {
   final DateTime? scheduledAt;
   final DateTime? publishedAt;
   final List<PostPlatformResult> platformResults;
+
+  /// The account set (1..10) this post goes to, when the server knows it.
+  /// Null from older APIs and for posts made without a connected account;
+  /// such a post belongs to the member's primary set.
+  final int? accountSet;
   final Uri? videoUrl;
   final Uri? coverImageUrl;
   final String? coverImageS3Key;
@@ -4123,6 +4129,7 @@ class PostSummaryResult {
       thumbnailUrl: parsePreviewUrl(json['thumbnailUrl']),
       mediaDeletedAt: parseDate(json['mediaDeletedAt']),
       changeRules: PostChangeRules.tryFromJson(json['changeRules']),
+      accountSet: _readSocialAccountSetNumber(json['accountSet']),
     );
   }
 }
@@ -4163,6 +4170,7 @@ class CalendarPostResult extends PostSummaryResult {
     super.thumbnailUrl,
     super.mediaDeletedAt,
     super.changeRules,
+    super.accountSet,
     this.userId,
   }) : _scheduledPost = null;
 
@@ -4210,6 +4218,7 @@ class CalendarPostResult extends PostSummaryResult {
       thumbnailUrl: post.thumbnailUrl,
       mediaDeletedAt: post.mediaDeletedAt,
       changeRules: post.changeRules,
+      accountSet: post.accountSet,
       userId: rawUserId is String && rawUserId.trim().isNotEmpty
           ? rawUserId.trim()
           : null,

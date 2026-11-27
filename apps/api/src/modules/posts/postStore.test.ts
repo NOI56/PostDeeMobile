@@ -367,4 +367,28 @@ describe('createPostStore', () => {
       from: '2026-06-14T00:00:00.000Z', to: '2026-06-16T00:00:00.000Z' });
     expect(listed.map((post) => post.scheduledAt ?? 'post now')).toEqual(['2026-06-15T12:00:00.000Z', 'post now']);
   });
+
+  it('keeps the account set a post was made for through edits, moves and platform removal', async () => {
+    const store = createPostStore();
+    const created = await store.createWithinMonthlyLimit({ userId: 'set-owner', caption: 'For set 2',
+      videoS3Key: 'uploads/set-owner/video.mp4', platforms: ['TIKTOK', 'YOUTUBE_SHORTS'],
+      scheduledAt: '2026-06-20T10:00:00.000Z', accountSet: 2, monthlyPostUnitLimit: 10,
+      now: '2026-06-15T00:00:00.000Z' });
+    if (!created.ok) throw new Error('Expected queued post');
+    expect(created.post.accountSet).toBe(2);
+    const moved = await store.reschedule({ postId: created.post.id, userId: 'set-owner',
+      scheduledAt: '2026-06-21T10:00:00.000Z' });
+    expect(moved?.accountSet).toBe(2);
+    const edited = await store.updateCaption({ postId: created.post.id, userId: 'set-owner',
+      expectedScheduledAt: '2026-06-21T10:00:00.000Z', expectedUpdatedAt: moved!.updatedAt!,
+      caption: 'Edited', now: () => '2026-06-15T00:00:00.000Z' });
+    expect(edited?.accountSet).toBe(2);
+    expect((await store.removePlatform!({ postId: created.post.id, userId: 'set-owner',
+      platform: 'YOUTUBE_SHORTS' }))?.accountSet).toBe(2);
+    expect((await store.publishNow({ postId: created.post.id, userId: 'set-owner' }))?.accountSet).toBe(2);
+
+    const unknown = await store.create({ userId: 'set-owner', caption: 'No set', videoS3Key: 'uploads/set-owner/b.mp4',
+      platforms: ['TIKTOK'] });
+    expect('accountSet' in unknown).toBe(false);
+  });
 });

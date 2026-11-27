@@ -35,6 +35,8 @@ import {
 } from '../socialConnections/socialConnectionStore.js';
 import type { SubscriptionPlan, SubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import type { ReadOwnerSocialAccountSetLimit } from '../subscriptions/socialAccountSetLimit.js';
+import type { AccountSetNumberLookup } from '../socialConnections/socialAccountTargets.js';
+import { maxSocialAccountSetsWithExtras } from '../billing/extraAccountSetCatalog.js';
 import type { UserStore } from '../users/userStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
@@ -370,13 +372,46 @@ export const readPostChangeRules = (
 const isHeldAtProvider = (postId: string, results: RecordedPlatformPublish[]) =>
   results.some((result) => result.postId === postId && result.status === 'PENDING' && Boolean(result.providerPostId));
 
+// The account set (1..10) a post goes to: the stored set, else, for a post
+// stored before the set was kept (or by an older build after a rollback), the
+// set that holds its accounts now. Undefined when neither is known.
+const readPostAccountSet = (
+  post: Pick<QueuedPost, 'accountSet' | 'platforms' | 'platformTargets'>,
+  lookup?: AccountSetNumberLookup
+) => {
+  if (post.accountSet !== undefined) {
+    return isSocialAccountSetNumber(post.accountSet, maxSocialAccountSetsWithExtras) ? post.accountSet : undefined;
+  }
+  if (!post.platformTargets || !lookup) return undefined;
+  for (const platform of post.platforms) {
+    const accountId = post.platformTargets[platform]?.accountId;
+    const setNumber = accountId ? lookup({ platform, accountId }) : undefined;
+    if (setNumber !== undefined && isSocialAccountSetNumber(setNumber, maxSocialAccountSetsWithExtras)) return setNumber;
+  }
+  return undefined;
+};
+
+// True when the post's set can only be worked out from current connections.
+const needsAccountSetLookup = (post: QueuedPost) =>
+  post.accountSet === undefined && post.platformTargets !== undefined;
+
+// `accountSet` is present only when known (readPostAccountSet).
 const toPublicPost = ({ platformTargets, mediaContentFingerprint: _mediaContentFingerprint,
-  addonPostUnits: _addonPostUnits, publishProvider, refundedPlatforms: _refundedPlatforms, ...post }: QueuedPost,
-{ heldAtProvider = false }: { heldAtProvider?: boolean } = {}) => ({
-  ...post,
-  ...readPlatformAccountNames(platformTargets),
-  changeRules: readPostChangeRules({ ...(publishProvider ? { publishProvider } : {}) }, heldAtProvider)
-});
+  addonPostUnits: _addonPostUnits, publishProvider, refundedPlatforms: _refundedPlatforms,
+  accountSet: storedAccountSet, ...post }: QueuedPost,
+{ heldAtProvider = false, accountSetLookup }: { heldAtProvider?: boolean; accountSetLookup?: AccountSetNumberLookup } = {}) => {
+  const accountSet = readPostAccountSet(
+    { ...(storedAccountSet !== undefined ? { accountSet: storedAccountSet } : {}), platforms: post.platforms,
+      ...(platformTargets ? { platformTargets } : {}) },
+    accountSetLookup
+  );
+  return {
+    ...post,
+    ...readPlatformAccountNames(platformTargets),
+    ...(accountSet !== undefined ? { accountSet } : {}),
+    changeRules: readPostChangeRules({ ...(publishProvider ? { publishProvider } : {}) }, heldAtProvider)
+  };
+};
 // `refunded`: the platform never reached the social platform and its post
 // unit was returned.
 const toPublicPlatformResult = (
@@ -548,6 +583,11 @@ export const registerPostRoutes = (
     // The account set that holds a connected account, for the daily
     // per-platform limit answer. Missing: the requested set, else null.
     readAccountSetNumber?: (input: { userId: string; platform: Platform; accountId: string }) => Promise<number | undefined>;
+    // One member's current account set of each connected account, read once
+    // per request: the set a new post goes to when none was requested, and
+    // the set of older posts in answers. Missing: such posts answer without
+    // `accountSet`.
+    readAccountSetNumbers?: (userId: string) => Promise<AccountSetNumberLookup>;
     now?: () => Date;
   } = {}
 ) => {
@@ -643,11 +683,25 @@ export const registerPostRoutes = (
     });
   };
 
+  // The member's connections, read at most once for these posts and only
+  // when one of them has no stored set. A failed read leaves the derived set
+  // out; it never fails the answer.
+  const loadAccountSetLookup = async (userId: string, posts: QueuedPost[]) => {
+    if (!options.readAccountSetNumbers || !posts.some(needsAccountSetLookup)) return undefined;
+    try {
+      return await options.readAccountSetNumbers(userId);
+    } catch (error) {
+      console.error('Account set lookup for posts failed:', error);
+      return undefined;
+    }
+  };
+
   // The post a mutation answers with, change rules included. A PostProxy
   // post's cancel rule depends on whether PostProxy holds one of its
   // platforms; when that cannot be read the stricter rule is sent.
   const toAnsweredPost = async (post: QueuedPost) => {
-    if (post.publishProvider !== 'POSTPROXY') return toPublicPost(post);
+    const accountSetLookup = await loadAccountSetLookup(post.userId, [post]);
+    if (post.publishProvider !== 'POSTPROXY') return toPublicPost(post, { accountSetLookup });
     let heldAtProvider = true;
     try {
       heldAtProvider = (await platformPublishStore.provider?.listForPost(post.id))
@@ -655,7 +709,7 @@ export const registerPostRoutes = (
     } catch {
       // Keep the stricter rule.
     }
-    return toPublicPost(post, { heldAtProvider });
+    return toPublicPost(post, { heldAtProvider, accountSetLookup });
   };
 
   const createOptionalPreviewUrl = async (storageKey: string | undefined, userId: string) => {
@@ -844,6 +898,7 @@ export const registerPostRoutes = (
         )
       : [];
     const resultsByPostId = new Map<string, RecordedPlatformPublish[]>();
+    const accountSetLookup = await loadAccountSetLookup(authUser.id, posts);
 
     for (const result of platformResults) {
       const existingResults = resultsByPostId.get(result.postId) ?? [];
@@ -864,7 +919,7 @@ export const registerPostRoutes = (
         : undefined;
       const results = resultsByPostId.get(post.id) ?? [];
       return {
-        ...toPublicPost(post, { heldAtProvider: isHeldAtProvider(post.id, results) }),
+        ...toPublicPost(post, { heldAtProvider: isHeldAtProvider(post.id, results), accountSetLookup }),
         ...(thumbnailUrl ? { thumbnailUrl } : {}),
         ...(coverImageUrl ? { coverImageUrl } : {}),
         ...(videoUrl ? { videoUrl } : {}),
@@ -905,8 +960,9 @@ export const registerPostRoutes = (
       includeMedia ? createOptionalPreviewUrl(post.coverImageS3Key, authUser.id) : undefined,
       includeMedia ? createOptionalPreviewUrl(post.videoS3Key, authUser.id) : undefined
     ]);
+    const accountSetLookup = await loadAccountSetLookup(authUser.id, [post]);
     response.json({ status: 'ok', post: {
-      ...toPublicPost(post, { heldAtProvider: isHeldAtProvider(post.id, results) }), platformResults,
+      ...toPublicPost(post, { heldAtProvider: isHeldAtProvider(post.id, results), accountSetLookup }), platformResults,
       ...(thumbnailUrl ? { thumbnailUrl } : {}),
       ...(coverImageUrl ? { coverImageUrl } : {}),
       ...(videoUrl ? { videoUrl } : {})
@@ -1752,11 +1808,25 @@ export const registerPostRoutes = (
           }
         }
 
+        // The set the new post goes to, kept beside the account snapshot (never
+        // inside it): the requested set, else the set of the accounts the
+        // targets resolved to (the primary set). Unknown leaves it unset.
+        let postAccountSet = platformTargets ? accountSet : undefined;
+        if (platformTargets && postAccountSet === undefined && !alreadyAccepted && options.readAccountSetNumbers) {
+          try {
+            postAccountSet = readPostAccountSet({ platforms, platformTargets },
+              await options.readAccountSetNumbers(authUser.id));
+          } catch (error) {
+            console.error('Account set lookup for a new post failed:', error);
+          }
+        }
+
         const user = await userStore.ensure(authUser);
         let createResult;
         try {
           createResult = await store.createWithinMonthlyLimit({
             ...idempotentInput,
+            ...(postAccountSet !== undefined ? { accountSet: postAccountSet } : {}),
             userId: user.id,
             now: now().toISOString()
           });

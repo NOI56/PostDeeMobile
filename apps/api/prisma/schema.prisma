@@ -363,6 +363,13 @@ model Post {
   addonPostUnits    Int               @default(0)
   platformSettings  Json?
   platformTargets   Json?
+  // The account set (1..10) the post goes to: the requested set, else the
+  // primary set its accounts were resolved from. Kept out of platformTargets
+  // on purpose (older builds reject unknown snapshot keys). Never changed by
+  // edits, new times or cancels. Null for posts without connected accounts
+  // and for rows written before this column (the API then works it out from
+  // the member's current connections).
+  accountSet        Int?
   // When the post's video and cover files were given up, a fixed time after
   // the post finished (post media retention). Set before the files are
   // deleted and never cleared, so no new post or preview uses them again.

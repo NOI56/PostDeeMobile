@@ -55,6 +55,10 @@ export type QueuedPost = {
   platformSettings?: PlatformSettings;
   // Internal immutable provider target snapshot. Public response mappers must redact it.
   platformTargets?: PlatformTargets;
+  // The account set (1..10) the post goes to, fixed when it is accepted.
+  // Absent for posts without connected accounts and for posts stored before
+  // the set was kept (the routes then work it out from current connections).
+  accountSet?: number;
   scheduledAt?: string;
   status: PostStatus;
   publishedAt?: string;
@@ -189,6 +193,8 @@ export type CreatePostInput = {
   platforms: Platform[];
   platformSettings?: PlatformSettings;
   platformTargets?: PlatformTargets;
+  // Not part of the publishing intent (a replay keeps the accepted post's set).
+  accountSet?: number;
   scheduledAt?: string;
   // Not part of the publishing intent: set by the server's publishing mode.
   publishProvider?: PostPublishProvider;
@@ -524,6 +530,7 @@ export const createPostStore = ({
             )
           }
         : {}),
+      ...(input.accountSet !== undefined ? { accountSet: input.accountSet } : {}),
       scheduledAt: input.scheduledAt,
       status: 'QUEUED' as const,
       createdAt,

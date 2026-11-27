@@ -4456,7 +4456,7 @@ audio-only mode.
   that sends `audioS3Key`; older APIs reject it with `400`. Older mobile builds
   keep working against this API unchanged.
   At most `AI_CAPTION_MAX_CONCURRENT` (default two, configurable since
-  2026-11-17; default three since 2026-11-28) clip-caption requests per API instance hold media at once; extra
+  2026-11-17; since 2026-11-28 sized from the instance memory when unset) clip-caption requests per API instance hold media at once; extra
   requests get `503` with `code: "AI_MEDIA_BUSY"` and `Retry-After: 1`, after
   the quota pre-check but before any download or quota reservation.
   Since 2026-11-18 an extra request first waits up to 10 seconds for a slot,
@@ -6744,7 +6744,7 @@ separately as `purchasedPlan` (see that route and
 | `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS` | `16000` | The same for Smart, which reads video |
 | `CAPTION_GENERATION_TIMEOUT_MS` | `25000` | Standard server deadline (minimum 8000; hedge must be 3 s shorter) |
 | `CAPTION_SMART_GENERATION_TIMEOUT_MS` | `50000` | Smart server deadline |
-| `AI_CAPTION_MAX_CONCURRENT` | `3` | Clip-caption requests that may hold media at once per API instance (1–16); extra requests get `503 AI_MEDIA_BUSY`. Default `3` since 2026-11-28: a request with a 15 MB clip and ten frames was measured at about 80 MB while the primary and backup models both send it (about 187 MB before the evidence body was built once as bytes), so `3` fits a 512 MB instance and about `15` a 2 GB one |
+| `AI_CAPTION_MAX_CONCURRENT` | unset (sized from memory) | Clip-caption requests that may hold media at once per API instance (1–16); extra requests get `503 AI_MEDIA_BUSY`. Since 2026-11-28, when unset the API sizes it at startup from the container memory limit Node reports: (limit − 250 MB) ÷ 80 MB, at least 1 and at most 16, so 3 on a 512 MB instance and 16 on 2 GB; 3 when the limit cannot be read. A request with a 15 MB clip and ten frames was measured at about 80 MB while the primary and backup models both send it. Startup logs `AI caption slots` with `slots` and `source` (`memory`, `setting` or `fallback`). Setting the key overrides the sizing |
 | `PUBLISH_MAX_CONCURRENT` | `4` | Posts the in-process publish scheduler publishes at once (1–32). Protects the publishing provider; a waiting publish holds no database connection |
 | `AI_CAPTION_SMART_ENABLED` | `false` | Offers and accepts Smart captions; Staging only until approved |
 | `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. With `SOCIAL_PUBLISHER=postproxy` it governs public-only Direct Post through PostProxy the same way (since 2026-11-23). Inbox drafts are unaffected |

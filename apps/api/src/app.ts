@@ -122,6 +122,7 @@ import {
 import { createRealClipCaptionUsageStoreFromConfig } from './modules/captions/captionUsageStoreFactory.js';
 import type { RealClipCaptionUsageStore } from './modules/captions/captionUsageStore.js';
 import { registerCaptionRoutes } from './modules/captions/captionRoutes.js';
+import { readCaptionSlots, readContainerMemoryLimit } from './modules/captions/captionCapacity.js';
 import {
   type RealClipCaptionProvider,
   type RealClipMediaPart,
@@ -329,6 +330,8 @@ type AppOptions = {
   realClipCaptionProvider?: RealClipCaptionProvider;
   fetchClipMedia?: (videoS3Key: string, options?: AiMediaFetchOptions) => Promise<RealClipMediaPart>;
   maxConcurrentAiMediaRequests?: number;
+  // The container memory limit that sizes AI caption slots (tests pass a fixed one).
+  readContainerMemoryLimit?: () => number | undefined;
   // How long an AI caption waits for a busy media slot (tests use 0 to refuse at once).
   aiMediaSlotWaitMs?: number;
   captionGenerationTimeoutMs?: number;
@@ -1059,6 +1062,13 @@ export const createApp = (options: AppOptions = {}) => {
   });
   const fetchClipMedia =
     options.fetchClipMedia ?? createFetchMediaFromVideoStorage(videoStorage);
+  // AI_CAPTION_MAX_CONCURRENT, or sized from this instance's memory; the
+  // server logs it at startup.
+  const aiCaptionCapacity = readCaptionSlots({
+    configured: config.aiCaptionMaxConcurrent,
+    memoryLimitBytes: (options.readContainerMemoryLimit ?? readContainerMemoryLimit)()
+  });
+  app.locals.aiCaptionCapacity = aiCaptionCapacity;
   registerCaptionRoutes(
     router,
     captionGenerator,
@@ -1083,7 +1093,7 @@ export const createApp = (options: AppOptions = {}) => {
       monthlyAddonStore,
       billingAddonsEnabled: config.billingAddonsEnabled,
       now: options.now,
-      maxConcurrentMediaRequests: options.maxConcurrentAiMediaRequests ?? config.aiCaptionMaxConcurrent,
+      maxConcurrentMediaRequests: options.maxConcurrentAiMediaRequests ?? aiCaptionCapacity.slots,
       mediaSlotWaitMs: options.aiMediaSlotWaitMs,
       captionGenerationTimeoutMs: options.captionGenerationTimeoutMs ?? config.captionGenerationTimeoutMs,
       smartCaptionGenerationTimeoutMs: options.smartCaptionGenerationTimeoutMs ?? config.captionSmartGenerationTimeoutMs,

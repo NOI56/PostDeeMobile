@@ -111,8 +111,8 @@ describe('readServerConfig', () => {
   ])('rejects caption timing %j', (env, message) => {
     expect(() => readServerConfig(env)).toThrow(message);
   });
-  it('reads the publish and AI caption concurrency limits, keeping 4 and 2 by default', () => {
-    expect(readServerConfig({})).toMatchObject({ publishMaxConcurrent: 4, aiCaptionMaxConcurrent: 3 });
+  it('reads the publish and AI caption concurrency limits; publish keeps 4, captions follow memory when unset', () => {
+    expect(readServerConfig({})).toMatchObject({ publishMaxConcurrent: 4, aiCaptionMaxConcurrent: undefined });
     expect(readServerConfig({ PUBLISH_MAX_CONCURRENT: '12', AI_CAPTION_MAX_CONCURRENT: '6' }))
       .toMatchObject({ publishMaxConcurrent: 12, aiCaptionMaxConcurrent: 6 });
     expect(readServerConfig({ PUBLISH_MAX_CONCURRENT: '32', AI_CAPTION_MAX_CONCURRENT: '16' }))
@@ -264,7 +264,7 @@ describe('readServerConfig', () => {
       captionGenerationTimeoutMs: 55_000,
       captionSmartGenerationTimeoutMs: 85_000,
       publishMaxConcurrent: 4,
-      aiCaptionMaxConcurrent: 3,
+      aiCaptionMaxConcurrent: undefined,
       aiCaptionSmartEnabled: false,
       tikTokDirectPostEnabled: false,
       authProvider: 'mock',

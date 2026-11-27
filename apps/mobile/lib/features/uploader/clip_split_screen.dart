@@ -88,6 +88,9 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
   String? _previewError;
   String? _rangeNotice;
 
+  /// The last part removed in the open parts sheet, so it can be put back.
+  _RemovedPart? _lastRemoval;
+
   List<SocialPlatform> get _available => _platformOrder
       .where(
           (platform) => widget.availablePlatforms?.contains(platform) ?? true)
@@ -255,6 +258,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     if (_locked) return;
     _update(() {
       _mode = same ? ClipSplitMode.sameParts : ClipSplitMode.affectedChannels;
+      _lastRemoval = null;
       _retainCompatibleRanges();
     });
   }
@@ -263,6 +267,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     if (_locked) return;
     _update(() {
       selected ? _selected.add(platform) : _selected.remove(platform);
+      _lastRemoval = null;
       _retainCompatibleRanges();
     });
   }
@@ -275,11 +280,55 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
           ? _segmentOverrides.clear()
           : _segmentOverrides.remove(platform);
       _rangeNotice = null;
+      _lastRemoval = null;
+    });
+  }
+
+  /// Leaves one part out of the set. Its range is not cut, saved or posted,
+  /// and the parts after it move up a number. A channel keeps at least one
+  /// part; with shared parts the part leaves every channel.
+  void _removePart(ClipSplitChannelPlan channel, int index) {
+    if (_locked || channel.segments.length < 2) return;
+    final segments = List<ClipSplitSegment>.of(channel.segments)
+      ..removeAt(index);
+    final shared = _mode == ClipSplitMode.sameParts;
+    final overrides = {
+      ..._segmentOverrides,
+      if (shared)
+        for (final platform in _selected) platform: segments
+      else
+        channel.platform: segments,
+    };
+    try {
+      _createPlan(overrides: overrides);
+    } on ClipSplitPlanException {
+      return;
+    }
+    final previous = Map.of(_segmentOverrides);
+    _update(() {
+      _segmentOverrides
+        ..clear()
+        ..addAll(overrides);
+      _rangeNotice = null;
+      _lastRemoval =
+          _RemovedPart(previous: previous, number: index + 1, shared: shared);
+    });
+  }
+
+  void _undoRemove() {
+    final removal = _lastRemoval;
+    if (_locked || removal == null) return;
+    _update(() {
+      _segmentOverrides
+        ..clear()
+        ..addAll(removal.previous);
+      _rangeNotice = null;
+      _lastRemoval = null;
     });
   }
 
   Future<void> _editRange(ClipSplitChannelPlan channel, int index) async {
-    if (_locked || channel.segments.length < 2) return;
+    if (_locked || _isFullVideo(channel)) return;
     ClipSplitPlan validate(ClipSplitSegment segment) {
       final segments = List<ClipSplitSegment>.of(channel.segments)
         ..[index] = segment;
@@ -322,6 +371,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
             plan.channelPlanFor(channel.platform).segments;
       }
       _rangeNotice = null;
+      _lastRemoval = null;
     });
   }
 
@@ -398,8 +448,8 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                 icon: Icons.info_outline_rounded,
                 message: keepWordsTogether(clipSplitText(
                     context,
-                    'แตะช่องทางที่แบ่ง เพื่อดูตัวอย่างหรือปรับแต่ละตอน',
-                    'Tap a split channel to preview or adjust its parts.')),
+                    'แตะช่องทางที่แบ่ง เพื่อดูตัวอย่าง ปรับ หรือลบแต่ละตอน',
+                    'Tap a split channel to preview, adjust or remove its parts.')),
               ),
             ],
             if (_rangeNotice != null) ...[
@@ -802,22 +852,27 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
         ),
       );
 
-  Future<void> _openParts(SocialPlatform platform) => showPostDeeSheet<void>(
-        context: context,
-        builder: (sheetContext) => ValueListenableBuilder<int>(
-          valueListenable: _revision,
-          builder: (sheetContext, _, __) {
-            final channel = _tryPlan()
-                ?.channelPlans
-                .where((channel) => channel.platform == platform)
-                .firstOrNull;
-            if (channel == null || _isFullVideo(channel)) {
-              return const SizedBox(height: AppTheme.spaceXl);
-            }
-            return _partsSheet(sheetContext, channel);
-          },
-        ),
-      );
+  Future<void> _openParts(SocialPlatform platform) async {
+    await showPostDeeSheet<void>(
+      context: context,
+      builder: (sheetContext) => ValueListenableBuilder<int>(
+        valueListenable: _revision,
+        builder: (sheetContext, _, __) {
+          final channel = _tryPlan()
+              ?.channelPlans
+              .where((channel) => channel.platform == platform)
+              .firstOrNull;
+          if (channel == null || _isFullVideo(channel)) {
+            return const SizedBox(height: AppTheme.spaceXl);
+          }
+          return _partsSheet(sheetContext, channel);
+        },
+      ),
+    );
+    // Undo belongs to the sheet the part was removed in. Reset ranges still
+    // brings every removed part back.
+    if (mounted && _lastRemoval != null) _update(() => _lastRemoval = null);
+  }
 
   Widget _partsSheet(BuildContext sheetContext, ClipSplitChannelPlan channel) {
     final platform = channel.platform;
@@ -846,6 +901,13 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
               titleMaxLines: null,
               subtitleMaxLines: null,
             ),
+            // Above the list, so undo stays in sight after removing a part
+            // further down.
+            if (_lastRemoval != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, AppTheme.spaceSm, 0),
+                child: _undoRow(_lastRemoval!),
+              ),
             Flexible(
               child: ListView(
                 key: const ValueKey('clip-split-parts-list'),
@@ -905,19 +967,39 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     final length = formatClipSplitTime(segment.durationSeconds);
     final previewLabel =
         clipSplitText(context, 'ดูตัวอย่างตอนนี้', 'Preview this part');
+    final number = index + 1;
+    // The last part stays: a channel that should get nothing is unticked
+    // under "Choose channels" instead.
+    final removable = channel.segments.length > 1;
+    final removeLabel = _mode == ClipSplitMode.sameParts
+        ? clipSplitText(context, 'ลบตอน $number จากทุกช่องทาง',
+            'Remove part $number from every channel')
+        : clipSplitText(context, 'ลบตอน $number', 'Remove part $number');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceSm),
       child: LayoutBuilder(builder: (context, constraints) {
-        // On a narrow phone or with large text the button moves under the
+        // On a narrow phone or with large text the buttons move under the
         // time, so the time keeps the row's width.
-        final beside = constraints.maxWidth >= 300 &&
+        final beside = constraints.maxWidth >= (removable ? 340 : 300) &&
             MediaQuery.textScalerOf(context).scale(14) <= 18;
-        final adjust = TextButton.icon(
-          key: ValueKey('clip-split-range-$index'),
-          onPressed: _locked ? null : () => _editRange(channel, index),
-          icon: const Icon(Icons.tune_rounded, size: 18),
-          label: Text(clipSplitText(context, 'ปรับ', 'Adjust')),
-        );
+        // With large text the remove button wraps under Adjust.
+        final actions =
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+          TextButton.icon(
+            key: ValueKey('clip-split-range-$index'),
+            onPressed: _locked ? null : () => _editRange(channel, index),
+            icon: const Icon(Icons.tune_rounded, size: 18),
+            label: Text(clipSplitText(context, 'ปรับ', 'Adjust')),
+          ),
+          if (removable)
+            IconButton(
+              key: ValueKey('clip-split-remove-$index'),
+              tooltip: removeLabel,
+              color: AppTheme.textSecondary,
+              onPressed: _locked ? null : () => _removePart(channel, index),
+              icon: const Icon(Icons.delete_outline_rounded),
+            ),
+        ]);
         return Row(children: [
           _ClipStill(
             key: ValueKey('clip-split-preview-$index'),
@@ -933,9 +1015,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                    clipSplitText(
-                        context, 'ตอน ${index + 1}', 'Part ${index + 1}'),
+                Text(clipSplitText(context, 'ตอน $number', 'Part $number'),
                     style: AppTheme.bodyStrong),
                 Text(
                   keepWordsTogether(clipSplitText(
@@ -945,15 +1025,57 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                   style: AppTheme.captionText
                       .copyWith(color: AppTheme.textSecondary),
                 ),
-                if (!beside) adjust,
+                if (!beside) actions,
               ],
             ),
           ),
-          if (beside) adjust,
+          if (beside) actions,
         ]);
       }),
     );
   }
+
+  /// A quiet line like a subtle notice, with the way back.
+  Widget _undoRow(_RemovedPart removal) => Padding(
+        key: const ValueKey('clip-split-removed-part'),
+        padding: const EdgeInsets.only(bottom: AppTheme.spaceXs),
+        child: Semantics(
+          liveRegion: true,
+          child: Row(children: [
+            Icon(Icons.delete_outline_rounded,
+                color: AppTheme.textMuted, size: 18),
+            const SizedBox(width: AppTheme.spaceSm),
+            Expanded(
+              child: Text(
+                keepWordsTogether(removal.shared
+                    ? clipSplitText(
+                        context,
+                        'ลบตอน ${removal.number} จากทุกช่องทางแล้ว',
+                        'Removed part ${removal.number} from every channel')
+                    : clipSplitText(context, 'ลบตอน ${removal.number} แล้ว',
+                        'Removed part ${removal.number}')),
+                style: AppTheme.labelText,
+              ),
+            ),
+            const SizedBox(width: AppTheme.spaceSm),
+            TextButton(
+              key: const ValueKey('clip-split-undo-remove'),
+              onPressed: _locked ? null : _undoRemove,
+              child: Text(clipSplitText(context, 'เลิกทำ', 'Undo')),
+            ),
+          ]),
+        ),
+      );
+}
+
+class _RemovedPart {
+  const _RemovedPart(
+      {required this.previous, required this.number, required this.shared});
+
+  /// The ranges before the removal; empty means every part was automatic.
+  final Map<SocialPlatform, List<ClipSplitSegment>> previous;
+  final int number;
+  final bool shared;
 }
 
 /// A still from the clip at [position] (0–1 of its length), or a plain mint

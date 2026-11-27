@@ -835,6 +835,10 @@ const uploaderUiTranslations = <String, (String, String)>{
     'AI nghe và xem khung hình video, có kết quả trong 30 giây.',
     'Pinakikinggan ng AI ang clip at tinitingnan ang mga frame nito. Makukuha ang resulta sa loob ng 30 segundo.'
   ),
+  'You can choose now. It applies once you subscribe to a package.': (
+    'Bạn có thể chọn trước. Lựa chọn sẽ được dùng khi bạn đăng ký gói.',
+    'Puwede kang pumili ngayon. Gagamitin ito kapag nag-subscribe ka sa isang plan.'
+  ),
   'AI is busy right now. Your text is unchanged. Try again — no credits used.':
       (
     'AI đang bận. Nội dung không đổi. Thử lại — chưa dùng tín dụng.',

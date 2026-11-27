@@ -380,6 +380,8 @@ const _englishMessages = <String, String>{
       'More natural wording, fewer mistakes. AI watches the whole clip; takes longer (up to 1 minute).',
   'AI ฟังเสียงและดูภาพจากคลิป ได้ผลภายใน 30 วินาที':
       'AI listens to your clip and looks at its frames, with a result within 30 seconds.',
+  'เลือกไว้ก่อนได้ ใช้ได้เมื่อสมัครแพ็กเกจ':
+      'You can choose now. It applies once you subscribe to a package.',
   'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต':
       'AI is busy right now. Your text is unchanged. Try again — no credits used.',
   'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ไม่เสียเครดิต':

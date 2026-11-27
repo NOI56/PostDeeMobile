@@ -59,6 +59,7 @@ import 'clip_group_review_screen.dart';
 import 'clip_group_submission.dart';
 import 'clip_segmenter.dart';
 import 'clip_split_draft_service.dart';
+import 'fast_clip_segmenter.dart';
 import 'clip_split_plan.dart';
 import 'clip_split_progress.dart';
 import 'clip_split_prompt.dart';
@@ -2643,7 +2644,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       final sourceFile = File(sourcePath);
       // Whether a part was cut without the HDR-to-SDR colour conversion.
       var toneMapSkipped = false;
-      final segment = widget.segmentClip ?? FfmpegClipSegmenter().call;
+      // Media3 first on Android, FFmpeg as the fallback (FastClipSegmenter).
+      final segment = widget.segmentClip ?? FastClipSegmenter().call;
       // The screen's clock stamps the new group, as it does every later
       // edit; a real-clock createdAt could land after updatedAt.
       final batch = await ClipSplitDraftService(

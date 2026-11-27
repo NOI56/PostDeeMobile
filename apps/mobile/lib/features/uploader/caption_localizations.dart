@@ -253,8 +253,24 @@ const _englishMessages = <String, String>{
   'สนุก/ตลก': 'Fun / playful',
   'รีวิวตรง ๆ': 'Direct review',
   'ขายแบบนุ่มนวล': 'Soft sell',
-  'สั้น กระชับ': 'Short and concise',
-  'เล่าเพิ่มอีกนิด': 'A little more detail',
+  'ให้ AI เลือกตามคลิป': 'Let AI match the clip',
+  'ให้ AI เลือก': 'AI picks',
+  'สั้น · 1–2 ประโยค': 'Short · 1–2 sentences',
+  'ยาวขึ้น · 3–4 ประโยค': 'Longer · 3–4 sentences',
+  'สั้น': 'Short',
+  'ยาวขึ้น': 'Longer',
+  'ตามคลิป': 'Match clip',
+  'แบบนี้:': 'Sounds like:',
+  'AI ดูคลิปแล้วเลือกน้ำเสียงที่เข้ากันให้เอง':
+      'AI watches the clip and picks a tone that fits',
+  '“วันนี้มาเล่าให้ฟัง ตัวนี้หยิบใช้บ่อยสุดเลย”':
+      '“Let me tell you about this one, it’s the one I use most.”',
+  '“เปิดกล่องมาแล้วยิ้มไม่หุบเลยจ้า”':
+      '“Opened the box and couldn’t stop smiling.”',
+  '“ข้อดีคือพกง่าย ข้อเสียคือสายสั้นไปนิด”':
+      '“Good: easy to carry. Not so good: the strap is a bit short.”',
+  '“ใครกำลังมองหาอยู่ ลองเก็บตัวนี้ไว้เป็นตัวเลือกนะ”':
+      '“If you’re looking for one, keep this in mind as an option.”',
   'คำแนะนำเพิ่มเติม (ถ้ามี)': 'Additional instructions (optional)',
   'เช่น ขอข้อความสั้น / เน้นลูกค้าใหม่':
       'e.g. Keep it short / Focus on new customers',

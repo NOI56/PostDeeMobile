@@ -1,5 +1,21 @@
 # PostDee Mobile
 
+## Caption writing style: clearer choices (2026-11-27)
+
+- Owner request: the "สไตล์การเขียน" sheet looked confusing ("อัตโนมัติ" on
+  every row, a subtitle that read "ใช้กับ อัตโนมัติ (ตามคลิป)").
+- Length has two choices, "สั้น · 1–2 ประโยค" (default) and
+  "ยาวขึ้น · 3–4 ประโยค". The old "อัตโนมัติ" wrote exactly like short (the
+  API gives every length except `medium` one or two sentences, at most 150
+  characters), so it is gone: a saved `auto` loads as short and requests send
+  `short`. The API still accepts `auto` for older installed builds.
+- The automatic tone reads "ให้ AI เลือกตามคลิป", and a box under the tone
+  chips shows a sample sentence for the chosen tone (app copy, not AI output).
+- The sheet subtitle says "ใช้กับแคปชั่นภาษา: …" (with the account set first
+  when sets are on). On the AI settings sheet the summary line and the
+  "สไตล์การเขียน" button are one row: title, "น้ำเสียง: … · …", chevron.
+- New copy has English, Vietnamese and Filipino. Mobile only; no deploy.
+
 ## Caption writing style: Emoji choice removed (2026-11-27)
 
 - Owner request: the "สไตล์การเขียน" sheet no longer has the Emoji row

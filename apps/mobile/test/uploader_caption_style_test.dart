@@ -19,6 +19,7 @@ import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'support/caption_test_navigation.dart';
+import 'support/line_break_expectations.dart';
 
 const _styleButton = ValueKey('uploader-ai-style-button');
 const _styleSheet = ValueKey('uploader-ai-style-sheet');
@@ -446,6 +447,95 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('the AI settings style row names the tone and length it uses',
+      (tester) async {
+    await _showAiPanel(tester, _Fixture());
+    await openCaptionSettings(tester);
+    final summary = find.byKey(const ValueKey('uploader-ai-style-summary'));
+    expect(
+        find.descendant(of: find.byKey(_styleButton), matching: summary),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(_styleButton),
+            matching: findDisplayText('สไตล์การเขียน')),
+        findsOneWidget);
+    expect(tester.widget<Text>(summary).data, 'น้ำเสียง: ให้ AI เลือก · สั้น');
+  });
+
+  testWidgets(
+      'the style sheet names the caption language, shows a tone example and '
+      'offers two real lengths', (tester) async {
+    final fixture = _Fixture();
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    expect(
+        find.descendant(
+            of: find.byKey(_styleSheet),
+            matching: findDisplayText('ใช้กับแคปชั่นภาษา: ตามคลิป')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-ai-style-length-auto')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('uploader-ai-style-length-short')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-ai-style-length-medium')),
+        findsOneWidget);
+    expect(findDisplayText('สั้น · 1–2 ประโยค'), findsOneWidget);
+    expect(findDisplayText('ยาวขึ้น · 3–4 ประโยค'), findsOneWidget);
+    expect(findDisplayText('ให้ AI เลือกตามคลิป'), findsOneWidget);
+    final example =
+        find.byKey(const ValueKey('uploader-ai-style-tone-example'));
+    String exampleText() => tester
+        .widgetList<Text>(find.descendant(of: example, matching: find.byType(Text)))
+        .map((text) => text.data ?? text.textSpan!.toPlainText())
+        .join()
+        .replaceAll(postDeeWordJoiner, '')
+        .replaceAll(' ', ' ');
+    expect(exampleText(), contains(CaptionWritingTone.auto.example));
+    await tester.tap(find.byKey(const ValueKey('uploader-ai-style-tone-friendly')));
+    await tester.pumpAndSettle();
+    expect(exampleText(), contains(CaptionWritingTone.friendly.example));
+    await tester.tap(find.byKey(const ValueKey('uploader-ai-style-length-medium')));
+    await tester.pumpAndSettle();
+    await _tapStyleAction(
+        tester, find.byKey(const ValueKey('uploader-ai-style-save')));
+    expect(
+        tester
+            .widget<Text>(
+                find.byKey(const ValueKey('uploader-ai-style-summary')))
+            .data,
+        'น้ำเสียง: เป็นกันเอง · ยาวขึ้น');
+    await _generate(tester);
+    expect(fixture.requests.single.toJson()['writingStyle'],
+        allOf(containsPair('tone', 'friendly'), containsPair('length', 'medium')));
+  });
+
+  testWidgets('an automatic length saved earlier opens as short',
+      (tester) async {
+    final fixture = _Fixture();
+    fixture.store.profiles['owner-a'] = CaptionWritingStyleProfile.fromJson({
+      'version': 1,
+      'style': {'tone': 'auto', 'length': 'auto', 'examples': <String>[]},
+      'rememberEdits': true,
+    });
+    await _showAiPanel(tester, fixture);
+    await _openStyle(tester);
+    expect(
+        tester
+            .widget<ChoiceChip>(
+                find.byKey(const ValueKey('uploader-ai-style-length-short')))
+            .selected,
+        isTrue);
+    await _tapStyleAction(
+        tester,
+        find.descendant(
+            of: find.byKey(_styleSheet),
+            matching: find.widgetWithText(TextButton, 'ยกเลิก')));
+    await _generate(tester);
+    expect(fixture.requests.single.toJson()['writingStyle'],
+        containsPair('length', 'short'));
+  });
+
   testWidgets('style sheet starts with remember edits enabled', (tester) async {
     await _showAiPanel(tester, _Fixture());
     await openCaptionSettings(tester);
@@ -482,7 +572,7 @@ void main() {
             .widget<Text>(
                 find.byKey(const ValueKey('uploader-ai-style-summary')))
             .data,
-        'สไตล์: อัตโนมัติ');
+        'น้ำเสียง: ให้ AI เลือก · สั้น');
     await _generate(tester);
     expect(fixture.requests.single.toJson()['writingStyle'],
         containsPair('emoji', 'none'));
@@ -515,7 +605,7 @@ void main() {
             .widget<Text>(
                 find.byKey(const ValueKey('uploader-ai-style-summary')))
             .data,
-        'สไตล์: อัตโนมัติ');
+        'น้ำเสียง: ให้ AI เลือก · สั้น');
     await _generate(tester);
     expect(fixture.requests.single.toJson()['writingStyle'],
         containsPair('emoji', 'none'));
@@ -669,15 +759,15 @@ void main() {
     await _showAiPanel(tester, fixture);
     await _openStyle(tester);
     await _tapStyleAction(
-        tester, find.byKey(const ValueKey('uploader-ai-style-length-short')));
+        tester, find.byKey(const ValueKey('uploader-ai-style-length-medium')));
     await _tapStyleAction(
         tester, find.byKey(const ValueKey('uploader-ai-style-clear')));
     expect(fixture.store.saves.single.profile.style.examples, isEmpty);
     expect(fixture.store.saves.single.profile.style.length,
-        CaptionWritingLength.auto);
+        CaptionWritingLength.short);
     await _tapStyleAction(tester, find.text('ยกเลิก'));
     expect(fixture.store.profiles['owner-a']!.style.length,
-        CaptionWritingLength.auto);
+        CaptionWritingLength.short);
   });
 
   testWidgets('an empty memory explains how examples are added',
@@ -752,7 +842,7 @@ void main() {
     expect(
         find.descendant(
             of: find.byKey(_styleSheet),
-            matching: find.text('ใช้กับ อัตโนมัติ (ตามคลิป)')),
+            matching: findDisplayText('ใช้กับแคปชั่นภาษา: ตามคลิป')),
         findsOneWidget);
   });
 
@@ -815,7 +905,7 @@ void main() {
     expect(
         find.descendant(
             of: find.byKey(_styleSheet),
-            matching: find.text('ใช้กับ บัญชี 2 · อัตโนมัติ (ตามคลิป)')),
+            matching: findDisplayText('ใช้กับ บัญชี 2 · แคปชั่นภาษา: ตามคลิป')),
         findsOneWidget);
     expect(
         find.descendant(
@@ -1439,7 +1529,7 @@ void main() {
             .widget<Text>(
                 find.byKey(const ValueKey('uploader-ai-style-summary')))
             .data,
-        'สไตล์: อัตโนมัติ');
+        'น้ำเสียง: ให้ AI เลือก · สั้น');
     fail = false;
     await _tapStyleAction(tester, save);
     expect(find.byKey(_styleSheet), findsNothing);

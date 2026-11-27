@@ -561,9 +561,10 @@ class FastClipSegmenter {
       // 1. Copy. Automatic cut points move to the nearest keyframe (within
       // [ClipSegmentRange.keyframeSnapSeconds]), so a part that starts on a
       // keyframe is copied as it is, without encoding. A part whose start
-      // is not a keyframe (a cut point the seller chose) asks Media3 to
-      // encode only up to the next keyframe. Anything copy does not make is
-      // left to the hardware encode.
+      // is not a keyframe (a cut point the seller chose) is left to the
+      // hardware encode. Media3's trim optimization (encode only up to the
+      // next keyframe) is not used: on a POCO M6 Pro it never optimised and
+      // always encoded the whole part instead.
       if (plan != null && plan.copy) {
         final keyframes = await _keyframesNear(request, ranges, diagnostics);
         if (keyframes != null) {
@@ -572,7 +573,6 @@ class FastClipSegmenter {
               diagnostics: diagnostics);
         }
         var streamCopyFailures = 0;
-        var mediaCopy = true;
         for (var position = 0; position < ranges.length; position++) {
           final range = ranges[position];
           _checkCancelled(request);
@@ -598,33 +598,6 @@ class FastClipSegmenter {
                 '${range.endSeconds.toStringAsFixed(3)}): ${outcome.detail} '
                 '(${outcome.seconds.toStringAsFixed(1)} s)');
             if (outcome.part == null) streamCopyFailures += 1;
-          } else if (mediaCopy) {
-            outcome = await _nativePart(
-              request: request,
-              source: source,
-              plan: plan,
-              range: range,
-              mode: NativeClipCutMode.copy,
-              directory: directory,
-              name: '${baseName}_part_${position + 1}.mp4',
-              onFraction: (fraction) => progress.report(
-                  position,
-                  fraction,
-                  totalSeconds > 0
-                      ? (doneSeconds + fraction * range.durationSeconds) /
-                          totalSeconds
-                      : 0),
-            );
-            optimization ??= outcome.optimization;
-            diagnostics.add('copy part ${position + 1}: ${outcome.detail} '
-                '(${outcome.seconds.toStringAsFixed(1)} s, '
-                'optimization ${outcome.optimization})');
-            // Media3 encoded the whole part (or failed): later parts with
-            // chosen cut points go to the hardware encode, which encodes
-            // overlapping plans only once.
-            if (outcome.part == null || outcome.optimization != 'SUCCEEDED') {
-              mediaCopy = false;
-            }
           } else {
             continue;
           }
@@ -1378,37 +1351,54 @@ class FastClipSegmenter {
     final id = 'copy-${DateTime.now().microsecondsSinceEpoch}-${_nextId++}';
     final output = File('${directory.path}${Platform.pathSeparator}$id.mp4');
     Future<void> discard() => _delete(output);
-    final arguments = [
-      '-y',
-      // Seek just past the keyframe's printed time: rounding to six decimals
-      // must never land the seek on the keyframe before it.
-      '-ss',
-      (keyframeSeconds + .0005).toStringAsFixed(6),
-      '-i',
-      request.inputFile.path,
-      '-t',
-      range.durationSeconds.toStringAsFixed(6),
-      '-map',
-      '0:v:0',
-      '-map',
-      '0:a?',
-      '-c',
-      'copy',
-      '-avoid_negative_ts',
-      'make_zero',
-      output.path,
-    ];
-    bool succeeded;
-    try {
-      succeeded =
-          await _bounded(() => _run(arguments), joinTimeout, request, discard);
-    } on TimeoutException {
-      succeeded = false;
-    } on ClipSegmentException {
-      await discard();
-      rethrow;
-    } catch (_) {
-      succeeded = false;
+    List<String> arguments(double seconds) => [
+          '-y',
+          // Seek just past the keyframe's printed time: rounding to six
+          // decimals must never land the seek on the keyframe before it.
+          '-ss',
+          (keyframeSeconds + .0005).toStringAsFixed(6),
+          '-i',
+          request.inputFile.path,
+          '-t',
+          seconds.toStringAsFixed(6),
+          '-map',
+          '0:v:0',
+          '-map',
+          '0:a?',
+          '-c',
+          'copy',
+          '-avoid_negative_ts',
+          'make_zero',
+          output.path,
+        ];
+    Future<bool> copy(double seconds) async {
+      try {
+        return await _bounded(
+            () => _run(arguments(seconds)), joinTimeout, request, discard);
+      } on TimeoutException {
+        return false;
+      } on ClipSegmentException {
+        await discard();
+        rethrow;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    var succeeded = await copy(range.durationSeconds);
+    var retried = '';
+    if (succeeded) {
+      // With B-frames, copying stops by decode order and keeps a few frames
+      // past the end (0.1 s on a POCO M6 Pro test clip). Copy once more,
+      // shorter by what went over, so the part ends where the next begins.
+      final first = await _probeFile(request, output.path);
+      final over = (first?.metadata.durationSeconds ?? range.durationSeconds) -
+          range.durationSeconds;
+      if (over > _partDurationTolerance && over <= .5) {
+        await discard();
+        succeeded = await copy(range.durationSeconds - over);
+        retried = 'copied again ${over.toStringAsFixed(3)} s shorter, ';
+      }
     }
     final made = seconds();
     if (!succeeded) {
@@ -1424,7 +1414,8 @@ class FastClipSegmenter {
         mode: NativeClipCutMode.copy,
         output: output,
         streamCopy: true);
-    final detail = 'made in ${made.toStringAsFixed(1)} s, ${verified.detail}';
+    final detail =
+        'made in ${made.toStringAsFixed(1)} s, $retried${verified.detail}';
     final probe = verified.probe;
     if (probe == null) {
       await discard();

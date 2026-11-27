@@ -273,38 +273,26 @@ void main() {
     });
   });
 
-  test('a light source is copied by Media3 with exact ranges, no FFmpeg',
-      () async {
+  test('hardware parts report steady progress and clean up', () async {
     final progress = <ClipSegmentProgress>[];
     final finished = <int>[];
+    // Keyframes cannot be read, so nothing is copied as it is: the light
+    // source is encoded on the hardware, once, as pieces.
     final batch = await segmenter(nativeCut: nativeCutter())(request(
         _facebookAndYouTube,
         onPartProgress: progress.add,
         onProgress: (completed, _) => finished.add(completed)));
 
     expect(ffmpegCalls, isEmpty);
-    expect(cuts.map((cut) => cut.mode).toSet(), {NativeClipCutMode.copy});
-    expect(cuts.map((cut) => [cut.startMicroseconds, cut.endMicroseconds]), [
-      [0, 73500000],
-      [73500000, 147000000],
-      [147000000, 220500000],
-      [0, 110250000],
-      [110250000, 220500000],
-    ]);
+    expect(cuts.map((cut) => cut.mode).toSet(), {NativeClipCutMode.transcode});
     expect(cuts.first.inputPath, input.path);
+    expect(cuts, hasLength(4));
     expect(batch.parts.map((part) => part.index), [0, 1, 2, 3, 4]);
-    expect(
-        batch.parts.map((part) => part.fileName).first, 'original_part_1.mp4');
+    expect(batch.parts.first.fileName, 'original_part_1.mp4');
     expect(batch.parts[3].endSeconds, 110.25);
-    // Each copied part: seam and tail decode checks plus a picture check.
-    expect(checks.where((args) => args.contains('explode')).length, 10);
-    expect(
-        checks.where((args) => args.any((a) => a.contains('ssim'))).length, 5);
     expect(reports.single.firstEngine, ClipSplitEngine.copy);
-    expect(reports.single.copyParts, 5);
+    expect(reports.single.transcodeParts, 5);
     expect(reports.single.skipReason, 'none');
-    expect(reports.single.fallbackReason, 'none');
-    expect(reports.single.optimization, 'SUCCEEDED');
     expect(reports.single.succeeded, isTrue);
     expect(finished, [1, 2, 3, 4, 5]);
     expect(progress.last.completedParts, 5);
@@ -368,37 +356,44 @@ void main() {
               request([_range(0, 0, 73.5), _range(1, 73.5, 147)]));
 
       // The first part starts on a keyframe and is copied as it is; the
-      // second asks Media3 to encode only up to the next keyframe.
+      // second starts between keyframes and is encoded on the hardware.
       expect(joins, hasLength(1));
-      expect(cuts.single.mode, NativeClipCutMode.copy);
+      expect(cuts.single.mode, NativeClipCutMode.transcode);
       expect(cuts.single.startMicroseconds, 73500000);
       expect(batch.parts.map((part) => [part.startSeconds, part.endSeconds]), [
         [0, 73.5],
         [73.5, 147],
       ]);
+      expect(reports.single.copyParts, 1);
+      expect(reports.single.transcodeParts, 1);
     });
 
-    test('an unoptimised Media3 copy sends later chosen parts to the encode',
+    test('a B-frame copy that runs past its end is copied again shorter',
         () async {
       final batch = await segmenter(
-        nativeCut: nativeCutter(
-            fail: (cut) => null,
-            optimization: 'ABANDONED_KEYFRAME_PLACEMENT_OPTIMAL_FOR_TRIM'),
+        nativeCut: nativeCutter(),
         keyframes: _everySecond,
+        // Decode order keeps three frames (0.1 s) past every requested end.
+        joinedDuration: (arguments) =>
+            double.parse(arguments[arguments.lastIndexOf('-t') + 1]) + .1,
       )(request([
-        _range(0, 10.5, 80),
-        _range(1, 80.5, 150),
-        _range(2, 150.5, 220),
+        for (final range in _facebookAndYouTube)
+          _range(range.index, range.startSeconds, range.endSeconds,
+              maximum: range.maximumDurationSeconds,
+              snap: clipSplitKeyframeSnapSeconds),
       ]));
 
-      expect(cuts.map((cut) => cut.mode), [
-        NativeClipCutMode.copy,
-        NativeClipCutMode.transcode,
-        NativeClipCutMode.transcode,
-      ]);
-      expect(batch.parts, hasLength(3));
-      expect(reports.single.copyParts, 1);
-      expect(reports.single.transcodeParts, 2);
+      expect(cuts, isEmpty);
+      // Every part was copied twice, the second time 0.1 s shorter.
+      expect(joins, hasLength(10));
+      final first = joins[0];
+      final second = joins[1];
+      expect(double.parse(second[second.lastIndexOf('-t') + 1]),
+          closeTo(double.parse(first[first.lastIndexOf('-t') + 1]) - .1, 1e-6));
+      expect(batch.parts, hasLength(5));
+      expect(reports.single.copyParts, 5);
+      expect(reports.single.diagnostics,
+          contains(contains('copied again 0.100 s shorter')));
     });
 
     test('a move never breaks a part length limit', () async {
@@ -417,11 +412,17 @@ void main() {
     });
 
     test('unreadable keyframes copy nothing as it is', () async {
-      final batch =
-          await segmenter(nativeCut: nativeCutter())(request(automatic()));
-      expect(joins.where((command) => command.contains('copy')), isEmpty);
-      expect(cuts.map((cut) => cut.mode).toSet(), {NativeClipCutMode.copy});
+      final batch = await segmenter(nativeCut: nativeCutter())(request([
+        for (final range in _facebookAndYouTube)
+          _range(range.index, range.startSeconds, range.endSeconds,
+              maximum: range.maximumDurationSeconds,
+              snap: clipSplitKeyframeSnapSeconds),
+      ]));
+      expect(joins.where((command) => command.contains('-c')), isEmpty);
+      expect(
+          cuts.map((cut) => cut.mode).toSet(), {NativeClipCutMode.transcode});
       expect(batch.parts.first.endSeconds, 73.5);
+      expect(reports.single.diagnostics, contains('keyframes: unreadable'));
     });
 
     test('a part from the start is copied when audio starts a little earlier',
@@ -660,40 +661,38 @@ void main() {
     expect(reports.single.ffmpegParts, 5);
   });
 
-  test('a failed copy moves that part and later ones to the hardware encode',
-      () async {
+  test('a part that cannot be copied is encoded on the hardware', () async {
     final batch = await segmenter(
-      nativeCut: nativeCutter(
-          fail: (cut) => cut.mode == NativeClipCutMode.copy &&
-                  cut.startMicroseconds == 73500000
-              ? const NativeClipCutResult(
-                  ok: false, error: 'ERROR_CODE_DECODING_FAILED')
-              : null),
-    )(request(_facebookAndYouTube));
+      nativeCut: nativeCutter(),
+      keyframes: _everySecond,
+      // The copy of the part starting at 73 s comes out 2 s too long.
+      joinedDuration: (arguments) =>
+          double.parse(arguments[arguments.lastIndexOf('-t') + 1]) +
+          (arguments.contains('73.000500') ? 2 : 0),
+    )(request([
+      for (final range in _facebookAndYouTube)
+        _range(range.index, range.startSeconds, range.endSeconds,
+            maximum: range.maximumDurationSeconds,
+            snap: clipSplitKeyframeSnapSeconds),
+    ]));
 
-    expect(cuts.map((cut) => cut.mode), [
-      NativeClipCutMode.copy,
-      NativeClipCutMode.copy,
-      NativeClipCutMode.transcode,
-      NativeClipCutMode.transcode,
-      NativeClipCutMode.transcode,
-      NativeClipCutMode.transcode,
+    expect(cuts.map((cut) => [cut.startMicroseconds, cut.endMicroseconds]), [
+      [73000000, 147000000],
     ]);
     expect(batch.parts, hasLength(5));
     expect(ffmpegCalls, isEmpty);
-    expect(reports.single.copyParts, 1);
-    expect(reports.single.transcodeParts, 4);
-    expect(reports.single.fallbackReason, 'native_error');
+    expect(reports.single.copyParts, 4);
+    expect(reports.single.transcodeParts, 1);
+    expect(reports.single.fallbackReason, 'check_failed');
   });
 
   test('a part whose picture does not match falls back to FFmpeg', () async {
     final batch = await segmenter(nativeCut: nativeCutter(), similarity: .2)(
         request(_facebookAndYouTube));
 
-    // Copy then transcode were tried for the first part, then FFmpeg made
+    // The first hardware piece failed the picture check, so FFmpeg made
     // every part, encoding the clip once.
-    expect(cuts.map((cut) => cut.mode),
-        [NativeClipCutMode.copy, NativeClipCutMode.transcode]);
+    expect(cuts.map((cut) => cut.mode), [NativeClipCutMode.transcode]);
     expect(ffmpegCalls, hasLength(1));
     expect(ffmpegCalls.single.ranges, hasLength(4));
     expect(batch.parts, hasLength(5));
@@ -708,11 +707,18 @@ void main() {
   });
 
   test('a copied part that does not decode cleanly is not used', () async {
-    final batch = await segmenter(nativeCut: nativeCutter(), decodes: false)(
-        request([_range(0, 0, 90), _range(1, 90, 180)]));
-    expect(cuts.map((cut) => cut.mode).first, NativeClipCutMode.copy);
-    expect(cuts[1].mode, NativeClipCutMode.transcode);
+    final batch = await segmenter(
+        nativeCut: nativeCutter(),
+        keyframes: _everySecond,
+        decodes: false)(request([
+      _range(0, 0, 90, snap: 1),
+      _range(1, 90, 180, snap: 1),
+    ]));
+    // Both copies fail their tail decode; both parts are encoded instead.
+    expect(cuts.map((cut) => cut.mode),
+        [NativeClipCutMode.transcode, NativeClipCutMode.transcode]);
     expect(batch.parts, hasLength(2));
+    expect(reports.single.copyParts, 0);
     expect(reports.single.fallbackReason, 'check_failed');
   });
 

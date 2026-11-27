@@ -166,11 +166,19 @@ const readErrorCode = (error: unknown) =>
     ? error.code
     : undefined;
 
+// An AI caption starts its clip and several frame uploads for one account at
+// the same moment, and their serializable checks of the open-session cap
+// collide. Three immediate retries collided again on Staging (2026-11-27,
+// P2034 after every attempt), so each retry first waits a short random time
+// (at most about 0.6 s in total) and the uploads line up instead.
+export const serializableUploadAttempts = 6;
+const serializableRetryDelayMs = (attempt: number) => Math.random() * 20 * 2 ** attempt;
+
 const runSerializable = async <T>(
   prisma: PrismaUploadSessionClient,
   action: (transaction: PrismaUploadSessionTransaction) => Promise<T>
 ) => {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < serializableUploadAttempts; attempt += 1) {
     try {
       return await prisma.$transaction(action, {
         isolationLevel: 'Serializable',
@@ -178,9 +186,10 @@ const runSerializable = async <T>(
         timeout: 10_000
       });
     } catch (error) {
-      if (readErrorCode(error) !== 'P2034' || attempt === 2) {
+      if (readErrorCode(error) !== 'P2034' || attempt === serializableUploadAttempts - 1) {
         throw error;
       }
+      await new Promise<void>((resolve) => { setTimeout(resolve, serializableRetryDelayMs(attempt)); });
     }
   }
 

@@ -220,7 +220,9 @@ const aiCaptionSmartPreviewFailedMessage =
 // the notice only tells the seller which AI answered.
 const aiCaptionSmartBackupMessage =
     'AI ฉลาดพิเศษไม่ว่างตอนนี้ จึงใช้ AI สำรองเขียนแคปชั่นนี้แทน';
-const _captionFrameUploadLanes = 3;
+/// Frames upload this many at a time, next to the clip: one clip plus five
+/// frames stays well inside the API's ten open upload sessions per account.
+const _captionFrameUploadLanes = 5;
 
 /// The AI caption flow passed its mode's time limit (not a network timeout).
 class _CaptionTimeLimitException implements Exception {
@@ -2222,6 +2224,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     });
     if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
     _rememberCaptionOnLeave(fromStep, step);
+    if (step == 1) _requestCaptionPreparation();
   }
 
   Future<void> _nextStep() async {
@@ -3749,6 +3752,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             if (widget.clipGroupEditor) {
               setState(() =>
                   _currentStep = widget.clipGroupEditorStep.clamp(1, 2));
+              if (_currentStep == 1) _requestCaptionPreparation();
             } else if (_groupIdForDraft(draft) case final groupId?) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted) unawaited(_openSavedClipGroup(groupId));
@@ -4676,6 +4680,15 @@ class _UploaderScreenState extends State<UploaderScreen>
       _captionQuota?.isPaid == true &&
       _localFilePathController.text.trim().isNotEmpty;
 
+  // The caption step holds the AI button, so opening it starts the local
+  // preparation as the AI settings do. Measured on a real phone, preparing
+  // after the tap used most of the 30 s limit. Nothing leaves the phone
+  // until the seller taps generate, and free plans prepare nothing.
+  void _requestCaptionPreparation() {
+    _captionPreparationRequested = true;
+    _maybeStartCaptionPreparation();
+  }
+
   // Starts local preparation while the seller chooses channels or the mode.
   void _maybeStartCaptionPreparation() {
     if (!_canPrepareCaptionMedia) return;
@@ -4786,16 +4799,28 @@ class _UploaderScreenState extends State<UploaderScreen>
         while (next < usable.length) {
           final index = next++;
           final frame = usable[index];
-          final upload = await _uploadCaptionFile(
-            request: CreateUploadRequest(
-              fileName: 'frame_${index + 1}.jpg',
-              contentType: 'image/jpeg',
-              sizeBytes: frame.lengthSync(),
-            ),
-            file: frame,
-            stillCurrent: stillCurrent,
-          );
-          frameKeys[index] = upload.videoS3Key;
+          // One frame that cannot be sent no longer drops all the others:
+          // on Staging (2026-11-27) a single refused upload sent a Smart
+          // caption with no frames. It is tried once more, then skipped.
+          for (var attempt = 1; attempt <= 2; attempt++) {
+            try {
+              final upload = await _uploadCaptionFile(
+                request: CreateUploadRequest(
+                  fileName: 'frame_${index + 1}.jpg',
+                  contentType: 'image/jpeg',
+                  sizeBytes: frame.lengthSync(),
+                ),
+                file: frame,
+                stillCurrent: stillCurrent,
+              );
+              frameKeys[index] = upload.videoS3Key;
+              break;
+            } on _ObsoleteCaptionException {
+              rethrow;
+            } catch (_) {
+              if (!stillCurrent()) rethrow;
+            }
+          }
         }
       }
 
@@ -5301,9 +5326,22 @@ class _UploaderScreenState extends State<UploaderScreen>
       final ({String s3Key, bool isAudio}) clipMedia;
       final List<String> selectedFrameKeys;
       var framesHandedOff = false;
+      // Frames upload next to the clip instead of after it: on a real phone
+      // the ten frames alone took about 8 s once the clip had finished. When
+      // this step ends without them (no clip, error, Cancel, time limit) they
+      // stop before the next file and delete their local copies.
+      var framesStopped = false;
+      bool framesWanted() => !framesStopped && stillCurrent();
       try {
         final prepared = await withinTimeLimit(preparation.media);
         if (!stillCurrent()) return;
+        var frameKeys = Future<List<String>>.value(const <String>[]);
+        if (prepared is _PreparedCaptionMediaReady) {
+          framesHandedOff = true;
+          frameKeys = preparation.frames.then((frames) =>
+              _uploadAiCaptionFrames(
+                  frames, preparation.sourcePath, framesWanted));
+        }
         if (mounted) {
           setState(() => _aiCaptionProgressMessage = 'กำลังส่งคลิปให้ AI');
         }
@@ -5311,12 +5349,10 @@ class _UploaderScreenState extends State<UploaderScreen>
             _uploadSelectedClipForAiCaption(prepared, stillCurrent));
         if (!stillCurrent() || uploaded == null) return;
         clipMedia = uploaded;
-        framesHandedOff = true;
-        selectedFrameKeys = await withinTimeLimit(preparation.frames.then(
-            (frames) => _uploadAiCaptionFrames(
-                frames, preparation.sourcePath, stillCurrent)));
+        selectedFrameKeys = await withinTimeLimit(frameKeys);
         if (!stillCurrent()) return;
       } finally {
+        framesStopped = true;
         // Frames that never reached the upload step are deleted here.
         if (!framesHandedOff) {
           unawaited(preparation.discard(File(preparation.sourcePath)));

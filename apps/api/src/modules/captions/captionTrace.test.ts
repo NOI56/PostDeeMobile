@@ -158,7 +158,23 @@ describe('caption route trace log', () => {
     await post().expect(504);
 
     const { trace } = await traceLine(info);
-    expect(trace).toMatchObject({ status: 504, outcome: 'timeout', backup: { reason: 'hedge', atMs: 10 } });
+    expect(trace).toMatchObject({ status: 504, outcome: 'timeout', deadlineMs: 40, backup: { reason: 'hedge', atMs: 10 } });
+    expect(trace).not.toHaveProperty('clientTimeoutMs');
+  });
+
+  it('logs the time the app said it still waits and the deadline it caused', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const post = routeFixture(async (input) => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return { ...generateLocalRealClipCaption(input), model: 'gemini-test' };
+    }, 5000);
+
+    await post({ clientTimeoutMs: 3040.7 }).expect(504);
+
+    const { trace } = await traceLine(info);
+    expect(trace).toMatchObject({ status: 504, outcome: 'timeout', clientTimeoutMs: 3040 });
+    expect(trace.deadlineMs).toBeGreaterThanOrEqual(1);
+    expect(trace.deadlineMs).toBeLessThanOrEqual(40);
   });
 
   it('logs an uncharged insufficient-evidence fallback', async () => {

@@ -1357,6 +1357,11 @@ Validation:
   is aborted. Expired sessions do not count, and the scheduler's expired-session
   sweep (see `DELETE /uploads/:uploadId`) aborts their R2 uploads and retires
   them to `ABORTED`.
+- The cap is checked in a Serializable transaction, so uploads for one owner
+  that start at the same moment (an AI caption's clip and frames) can
+  conflict. Since 2026-11-27 a conflict is retried up to 6 times in total,
+  each after a short random wait (about 0.6 s at most altogether), instead of
+  3 immediate tries that could all collide and answer `500`.
 - `sizeBytes` must be positive and no larger than `UPLOAD_MAX_SIZE_BYTES` (default `524288000`, or 500 MiB).
 - For generic video uploads (`video/mp4`, `video/quicktime`), `width` and
   `height` may describe any shape: landscape, square, 4:5, 9:16 or taller
@@ -3979,6 +3984,7 @@ Requires a paid plan (Starter, Pro or Business); Basic gets `402`.
 | `captionLanguage` | Optional `auto` (the default) or one of the 109 codes in `shared/caption-languages.json`; the aliases `iw`, `tl` and `mni` become `he`, `fil` and `mni-Mtei`. Another value returns `400` before media download, provider work or charging |
 | `appLanguage` | Optional app interface language, reduced like `POST /devices` `language` (`th`, `en`, `vi`, `tl`, with `fil` aliasing `tl`). With Automatic output it is the final fallback after clip speech, main readable text and guidance; explicit output always wins. UI `tl` uses the caption catalog's `fil` output. Missing keeps the former Thai default |
 | `guidance`, `writingStyle`, `deleteAfterUse` | Optional; see the notes below |
+| `clientTimeoutMs` | Optional positive number: how long the app still waits for this answer. The route deadline becomes the smaller of the tier budget and this value minus 3,000 ms (2026-11-27, see "App time left sets the deadline" below). Other values are ignored |
 
 An explicit `captionLanguage` applies to the caption, its options, the YouTube
 title, hashtags, SEO keywords and every platform caption. `context.selectedCaptionLanguage` reports
@@ -4075,6 +4081,30 @@ three-frame, retry-only and 90-second notes further down.
   (default 25,000) for Standard and `CAPTION_SMART_GENERATION_TIMEOUT_MS`
   (default 50,000) for Smart; the provider keeps 3 s of it for download and the
   reply. Mobile adds its own limits from the tap: 30 s Standard, 60 s Smart.
+  Since 2026-11-27 the app also sends `clientTimeoutMs`, which can only
+  shorten the route deadline; see the next section.
+
+#### App time left sets the deadline (2026-11-27)
+
+A real-phone test found a charged caption the app never showed: the app's
+30 s limit counts from the tap, so after preparing and uploading the clip it
+had about 10 s left, while the route still allowed itself 25 s from the
+request's arrival. The route finished at about 30 s, reserved the credit and
+answered `200`; the app had already closed the request and told the seller
+"no credit used".
+
+- The app now sends `clientTimeoutMs`, the time it still waits when it sends
+  the request.
+- The route deadline is `min(tier budget, clientTimeoutMs - 3,000 ms - time
+  already spent in the route)`, at least 1 ms. The 3 s margin covers the
+  request and answer in transit and the refund. An app that has already run
+  out of time gets the uncharged `504 CAPTION_GENERATION_TIMEOUT` at once.
+- The field can only shorten the deadline. Missing, zero, negative or
+  non-number values keep the tier budget, so installed apps behave as before
+  (they still rely on the closed connection, which is refunded only when the
+  close arrives before the answer).
+- Older servers ignore the field; no migration or deploy order is needed, but
+  the fix only takes effect where both the API and the app have it.
 - **Frames on every paid plan:** `readRealClipCaptionMode` returns
   `AUDIO_WITH_FRAMES` for Starter, Pro and Business. Up to 10 unique frame keys
   are accepted; 11 or more return `400 AI_CAPTION_FRAME_INVALID` (older apps
@@ -4091,7 +4121,10 @@ three-frame, retry-only and 90-second notes further down.
   (short side), 1-fps preview video with 16 kHz 64 kbps mono audio as
   `videoS3Key`. Every paid plan adds up to 10 JPEG frames (one near 1 s, the
   rest evenly spaced, 480p). If the Smart preview cannot be made, Mobile sends
-  nothing and offers Standard instead.
+  nothing and offers Standard instead. Since 2026-11-27 Mobile prepares this
+  media on the phone as soon as the caption step opens (paid plans; nothing is
+  uploaded before the tap), and after the tap uploads the frames five at a
+  time next to the clip instead of three at a time after it.
 - `/captions/quota` returns `captionPricingModel: "per_generation"` and
   `captionTiers: [{ "id": "standard", "creditsPerGeneration": 1,
   "creditsPerChannel": 1, "enabled": true }, { "id": "smart",
@@ -4144,6 +4177,10 @@ AI caption trace {"tier":"smart","mode":"AUDIO_WITH_FRAMES","channels":1,"status
 - **Timing:** `totalMs` from the route start; `mediaMs` when the clip and frames
   were downloaded; `providerStartMs` when Gemini work began. Request and model
   `atMs` values count from `providerStartMs`.
+- **Budget (2026-11-27):** `deadlineMs` is the time this request was given;
+  `clientTimeoutMs` (whole milliseconds) appears when the app sent how long it
+  still waits. A `timeout` with a small `deadlineMs` means the app spent most
+  of its limit before the request arrived.
 - **`requests`:** every Gemini call, with its `stage` (`evidence`, `write`,
   `audit`) and a short `result` (`ok`, `http_429`, `stage_timeout`, `aborted`,
   `network_error`, `bad_response`, `empty`).

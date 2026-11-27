@@ -1648,10 +1648,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   /// The most accounts a member can hold.
   int get _maxSets => _extraSetsStatus?.maxSets ?? _defaultMaxAccountSets;
 
-  /// Whether the selector is worth showing: more than one set, or a way to
-  /// buy another.
+  /// Whether the selector shows: more than one set, or extra accounts on
+  /// sale, so a member with one account sees that more exist and how to get
+  /// one (buy, or a plan that can buy) even before they may buy.
   bool _showsSetSelector(SocialConnectionList sets) =>
-      sets.accountSets.length > 1 || _canAddSet;
+      sets.accountSets.length > 1 || sets.extraSetsEnabled;
 
   /// The sheet's last row and what it does: buy more accounts while that is
   /// possible, manage the purchase at the maximum, or the plans for a plan
@@ -1687,7 +1688,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       );
     }
     final reason = status?.ineligibleReason;
-    if (reason == ExtraAccountSetsIneligibleReason.basicPlan ||
+    // Without the billing answer (still loading or failed), a member below
+    // the most accounts who cannot buy is on Basic or a trial.
+    if (status == null ||
+        reason == ExtraAccountSetsIneligibleReason.basicPlan ||
         reason == ExtraAccountSetsIneligibleReason.trialOnly) {
       return (
         footer: AccountSetSheetFooter(

@@ -269,7 +269,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           c.settings[item.draftId] = c.settings[item.draftId]!.copyWith(
               usePlatformCaptions: _platformSettings.usePlatformCaptions,
               platformCaptions: _composerPlatformValues(c, item),
-              aiCaptionPlatforms: Set.of(_platformSettings.aiCaptionPlatforms));
+              aiCaptionPlatforms: Set.of(_platformSettings.aiCaptionPlatforms),
+              youtubeAiTitle: _composerYoutubeAiTitle(c, item));
         }
       }
       final proposed = c.group.copyWith(
@@ -398,7 +399,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       final settings = savedSettings
           .copyWith(
               usePlatformCaptions: _platformSettings.usePlatformCaptions,
-              platformCaptions: _composerPlatformValues(c, item))
+              platformCaptions: _composerPlatformValues(c, item),
+              youtubeAiTitle: _composerYoutubeAiTitle(c, item))
           .resolvedForCaption(c.caption(item.draftId, _captionController.text));
       final platforms = _composerItemPlatforms(c, item);
       return publishReviewCanConfirm(
@@ -528,6 +530,19 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         settings = PlatformPublishSettings.fromDraftJson(merged);
       }
     }
+    // The AI YouTube title is saved on the parts that use the shared caption;
+    // the source clip's copy may be older than the last AI caption.
+    final aiTitleHolder = c.group.items
+        .where((item) =>
+            !c.custom.contains(item.draftId) &&
+            item.platformApiValues.contains(SocialPlatform.youtubeShorts.apiValue))
+        .map((item) => c.drafts[item.draftId])
+        .whereType<PublishDraft>()
+        .firstOrNull;
+    if (aiTitleHolder != null) {
+      settings = settings.copyWith(
+          youtubeAiTitle: aiTitleHolder.platformSettings.youtubeAiTitle);
+    }
     c.legacyCaptions = c.legacyCaptions ||
         c.group.items.any((item) =>
             !item.usesSharedCaption &&
@@ -614,6 +629,11 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           if (c.platformOverrides.contains((item.draftId, entry.key)))
             entry.key: entry.value,
       };
+
+  /// The AI YouTube title belongs to the shared caption AI wrote, so only
+  /// parts that use the shared caption carry it.
+  String _composerYoutubeAiTitle(_ClipCaptionComposer c, ClipGroupItem item) =>
+      c.custom.contains(item.draftId) ? '' : _platformSettings.youtubeAiTitle;
 
   Set<SocialPlatform> _composerItemPlatforms(
           _ClipCaptionComposer c, ClipGroupItem item) =>

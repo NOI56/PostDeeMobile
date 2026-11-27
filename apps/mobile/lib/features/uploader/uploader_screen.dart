@@ -584,10 +584,12 @@ class _GeneratedCaptionResult {
   _GeneratedCaptionResult({required this.session, required this.inputContext,
     required this.sourcePath, required this.creditsUsed,
     required List<String> choices, required Map<SocialPlatform, String> captions,
-    required List<String> seoKeywords})
+    required List<String> seoKeywords, this.youtubeTitle})
       : choices = List.unmodifiable(choices), captions = Map.unmodifiable(captions),
         seoKeywords = List.unmodifiable(seoKeywords);
   final AuthSessionBinding session;
+  /// The separate YouTube title AI wrote, when it wrote a usable one.
+  final String? youtubeTitle;
   final String? inputContext;
   final String sourcePath;
   final int creditsUsed;
@@ -1318,8 +1320,11 @@ class _UploaderScreenState extends State<UploaderScreen>
   Map<SocialPlatform, String>? _platformCaptionsBeforeAi;
   Set<SocialPlatform> _platformCaptionUndoPlatforms = const {};
   bool _platformCaptionReviewBeforeAi = false;
-  ({String text, bool needsReview, String? fallbackMessage, List<String> seoKeywords})?
+  ({String text, bool needsReview, String? fallbackMessage, List<String> seoKeywords,
+      String youtubeAiTitle})?
       _sharedCaptionBeforeAi;
+  // The AI YouTube title before per-channel AI captions were applied, for undo.
+  String _platformYoutubeAiTitleBeforeAi = '';
   String? _acceptedAiCaption;
   String? _acceptedAiCaptionOwner;
   String? _acceptedAiCaptionSource;
@@ -4862,7 +4867,9 @@ class _UploaderScreenState extends State<UploaderScreen>
           restored.remove(platform);
         }
       }
-      _platformSettings = _platformSettings.copyWith(platformCaptions: restored);
+      _platformSettings = _platformSettings.copyWith(
+          platformCaptions: restored,
+          youtubeAiTitle: _platformYoutubeAiTitleBeforeAi);
       if (_effectiveCaption(SocialPlatform.tiktok) != previousTikTokCaption) {
         _clearTikTokFreshness();
       }
@@ -4888,6 +4895,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       _captionNeedsReview = previous.needsReview;
       _aiCaptionFallbackMessage = previous.fallbackMessage;
       _aiCaptionSeoKeywords = previous.seoKeywords;
+      _platformSettings =
+          _platformSettings.copyWith(youtubeAiTitle: previous.youtubeAiTitle);
       _sharedCaptionBeforeAi = null;
       _clearCaptionLearningBaseline();
       _clearCaptionValidation();
@@ -5035,9 +5044,18 @@ class _UploaderScreenState extends State<UploaderScreen>
         _platformCaptionsBeforeAi = Map.of(_platformSettings.platformCaptions);
         _platformCaptionUndoPlatforms = result.captions.keys.toSet();
         _platformCaptionReviewBeforeAi = _captionNeedsReview;
-        _platformSettings = _platformSettings.copyWith(platformCaptions: {
-          ..._platformSettings.platformCaptions, ...result.captions,
-        });
+        _platformYoutubeAiTitleBeforeAi = _platformSettings.youtubeAiTitle;
+        _platformSettings = _platformSettings.copyWith(
+          platformCaptions: {
+            ..._platformSettings.platformCaptions, ...result.captions,
+          },
+          // The title goes with a YouTube caption AI just wrote; a request for
+          // other channels leaves the YouTube title as it was.
+          youtubeAiTitle:
+              result.captions.containsKey(SocialPlatform.youtubeShorts)
+                  ? result.youtubeTitle ?? ''
+                  : null,
+        );
         if (_effectiveCaption(SocialPlatform.tiktok) != previousTikTokCaption) {
           _clearTikTokFreshness();
         }
@@ -5048,13 +5066,18 @@ class _UploaderScreenState extends State<UploaderScreen>
       } else if (selectedCaption != null) {
         _sharedCaptionBeforeAi = (text: _captionController.text,
           needsReview: _captionNeedsReview, fallbackMessage: _aiCaptionFallbackMessage,
-          seoKeywords: List.of(_aiCaptionSeoKeywords));
+          seoKeywords: List.of(_aiCaptionSeoKeywords),
+          youtubeAiTitle: _platformSettings.youtubeAiTitle);
         _captionController.value = TextEditingValue(text: selectedCaption,
             selection: TextSelection.collapsed(offset: selectedCaption.length));
         _captionNeedsReview = false;
         _acceptedAiCaption = selectedCaption;
         _captionRevealRevision++;
         _aiCaptionSeoKeywords = result.seoKeywords;
+        // A newer AI caption replaces the AI title, or drops it when this
+        // answer had none. A title the seller typed is kept separately.
+        _platformSettings = _platformSettings.copyWith(
+            youtubeAiTitle: result.youtubeTitle ?? '');
       }
       _acceptedAiCaptionOwner = result.session.userId;
       _acceptedAiCaptionSource = result.sourcePath;
@@ -5384,7 +5407,8 @@ class _UploaderScreenState extends State<UploaderScreen>
             .map((keyword) => keyword.trim())
             .where((keyword) => keyword.isNotEmpty)
             .toSet()
-            .toList());
+            .toList(),
+          youtubeTitle: caption.youtubeTitle);
       setState(() => _latestGeneratedCaption = generated);
       if (!textUnchanged()) {
         setState(() => _aiCaptionErrorMessage =
@@ -11038,6 +11062,14 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
   Widget _buildSettings(PlatformPublishSettings current) {
     final youtubeTitle =
         current.resolvedForCaption(widget.caption).youtubeTitle.trim();
+    // The preview shows AI's title, and clearing a typed title returns to it.
+    final showsAiTitle = current.usesAiYoutubeTitle(widget.caption);
+    final automaticIsAi = current
+        .copyWith(youtubeTitle: '')
+        .usesAiYoutubeTitle(widget.caption);
+    final quietStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        );
     switch (widget.platform) {
       case SocialPlatform.tiktok:
         throw StateError('TikTok uses the creator publishing options sheet');
@@ -11060,6 +11092,13 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                         key: const ValueKey('uploader-youtube-title-preview'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
+                      if (showsAiTitle) ...[
+                        const SizedBox(height: 2),
+                        ChannelText('AI ตั้งชื่อนี้จากคลิป',
+                            key: const ValueKey(
+                                'uploader-youtube-title-ai-note'),
+                            style: quietStyle),
+                      ],
                       const SizedBox(height: 6),
                       const ChannelText(
                           'แคปชั่นฉบับเต็มและแฮชแท็กจะใช้เป็นคำอธิบาย'),
@@ -11088,15 +11127,10 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                             labelText: localizeChannelMessage(
                                 context, 'ชื่อวิดีโอ YouTube'),
                             helper: ChannelText(
-                                'เว้นว่างเพื่อใช้ชื่อจากแคปชั่น',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant,
-                                    )),
+                                automaticIsAi
+                                    ? 'เว้นว่างเพื่อใช้ชื่อที่ AI ตั้ง'
+                                    : 'เว้นว่างเพื่อใช้ชื่อจากแคปชั่น',
+                                style: quietStyle),
                             counterText:
                                 '${_youtubeTitleController.text.trim().runes.length}/100',
                             error: _hasCustomYoutubeTitle &&
@@ -11118,7 +11152,9 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                               _hasCustomYoutubeTitle = false;
                               _isEditingYoutubeTitle = false;
                             }),
-                            child: const ChannelText('ใช้ชื่อจากแคปชั่น'),
+                            child: ChannelText(automaticIsAi
+                                ? 'ใช้ชื่อที่ AI ตั้ง'
+                                : 'ใช้ชื่อจากแคปชั่น'),
                           ),
                         ),
                       ],

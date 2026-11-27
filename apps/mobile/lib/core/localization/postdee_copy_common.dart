@@ -1087,6 +1087,11 @@ const commonUiTranslations = <String, (String, String)>{
     'Không thể chuẩn bị bài đăng này để đăng. Hãy kiểm tra video và cài đặt bài đăng trước khi thử lại.',
     'Hindi maihanda ang post na ito para i-publish. Tingnan ang video at ang mga setting ng post bago subukan muli.'
   ),
+  'The YouTube upload limit was reached, so this video was not posted. This is not a problem with your video. Try again later.':
+      (
+    'Đã đạt giới hạn tải lên của YouTube nên video này chưa được đăng. Đây không phải lỗi của video. Hãy thử lại sau.',
+    'Naabot na ang limitasyon sa pag-upload ng YouTube kaya hindi pa na-post ang video na ito. Hindi ito problema sa video mo. Subukan muli mamaya.'
+  ),
   'The video could not be processed for publishing. Export the video again before trying again.':
       (
     'Không thể xử lý video để đăng. Hãy xuất lại video trước khi thử lại.',

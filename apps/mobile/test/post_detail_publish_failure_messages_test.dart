@@ -43,6 +43,12 @@ const _lost = (
   'This post was not sent. Post it again.',
   'โพสต์นี้ยังไม่ได้ส่ง กรุณาโพสต์อีกครั้ง'
 );
+// YouTube refused the upload because an upload limit was reached; the API
+// returns the channel's post credit with it.
+const _youTubeLimit = (
+  'The YouTube upload limit was reached, so this video was not posted. This is not a problem with your video. Try again later.',
+  'YouTube ถึงขีดจำกัดการอัปโหลดแล้ว คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ กรุณาลองใหม่ภายหลัง'
+);
 const _unconfirmed = (
   'Publishing result could not be confirmed. Check the platform before trying again.',
   'ยังยืนยันผลการโพสต์ไม่ได้ กรุณาตรวจสอบช่องทางนี้ก่อนลองใหม่ เพื่อป้องกันโพสต์ซ้ำ'
@@ -120,6 +126,7 @@ void main() {
       _prepared.$1,
       _media.$1,
       _lost.$1,
+      _youTubeLimit.$1,
       _reconnect.$1,
       socialAccountReconnectRequiredEnglishMessage,
       'Reconnect account',
@@ -197,6 +204,21 @@ void main() {
           findsOneWidget);
       expect(find.byKey(const ValueKey('post-detail-refunded-TIKTOK')),
           findsOneWidget);
+    });
+
+    testWidgets(
+        '$language: a YouTube upload limit says the video was fine and shows the returned credit',
+        (tester) async {
+      await _open(tester, {'YOUTUBE_SHORTS': _youTubeLimit.$1}, language,
+          refunded: {'YOUTUBE_SHORTS'});
+      expect(
+          find.text('${_reason(language)}: ${_copy(language, _youTubeLimit)}'),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('post-detail-refunded-YOUTUBE_SHORTS')),
+          findsOneWidget);
+      if (language == 'th') {
+        expect(find.textContaining('upload limit'), findsNothing);
+      }
     });
 
     testWidgets('$language: a returned post credit is named under its channel',

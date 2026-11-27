@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { randomUUID } from 'node:crypto';
 
 import { CaptionProviderError } from './captionGeneratorFactory.js';
 import { captionLanguageAliases, captionLanguageCatalog, type CaptionLanguageCode } from './captionLanguages.generated.js';
@@ -510,12 +511,58 @@ const mapResult = (
   };
 };
 
-const toInlineData = (part: RealClipMediaPart) => ({
-  inlineData: {
-    mimeType: part.mimeType,
-    data: Buffer.from(part.data).toString('base64')
+// Base64 in chunks whose size is a multiple of 3, so no padding appears
+// inside the stream and no string larger than one chunk's text exists.
+const base64ChunkBytes = 3 * 256 * 1024;
+const base64Length = (bytes: number) => 4 * Math.ceil(bytes / 3);
+const writeBase64 = (target: Buffer, offset: number, data: Uint8Array) => {
+  let position = offset;
+  for (let start = 0; start < data.length; start += base64ChunkBytes) {
+    const chunk = Buffer.from(data.buffer, data.byteOffset + start, Math.min(base64ChunkBytes, data.length - start));
+    position += target.write(chunk.toString('base64'), position, 'latin1');
   }
-});
+  return position;
+};
+
+/**
+ * The evidence request body (the only stage that carries the clip and its
+ * frames) as UTF-8 bytes, with each medium base64-encoded straight into it.
+ * The JSON is the same as `JSON.stringify` of the inline-data request, but a
+ * 15 MB clip costs one ~20 MB buffer instead of several large strings per
+ * model (load review 2026-11-28 measured about 185 MB per request with the
+ * hedged backup running).
+ */
+export const encodeEvidenceRequestBody = (input: RealClipCaptionGenerateInput): Buffer => {
+  const media = [input.audio, ...(input.mode === 'AUDIO_WITH_FRAMES' ? input.frames ?? [] : [])];
+  // A per-body random marker stands in for each medium; caption text cannot
+  // contain it by chance.
+  const marker = `postdee-media-${randomUUID()}-`;
+  const json = JSON.stringify({
+    systemInstruction: { parts: [{ text: evidenceSystemPrompt }] },
+    contents: [{
+      role: 'user',
+      parts: [
+        ...media.map((part, index) => ({ inlineData: { mimeType: part.mimeType, data: `${marker}${index}` } })),
+        { text: buildEvidenceInstruction(input) }
+      ]
+    }],
+    generationConfig: { temperature: 0, responseMimeType: 'application/json' }
+  });
+  // Text, medium index, text, … text.
+  const pieces = json.split(new RegExp(`${marker}(\\d+)`));
+  let size = 0;
+  pieces.forEach((piece, index) => {
+    size += index % 2 === 0 ? Buffer.byteLength(piece, 'utf8') : base64Length(media[Number(piece)].data.length);
+  });
+  const body = Buffer.allocUnsafe(size);
+  let offset = 0;
+  pieces.forEach((piece, index) => {
+    offset = index % 2 === 0
+      ? offset + body.write(piece, offset, 'utf8')
+      : writeBase64(body, offset, media[Number(piece)].data);
+  });
+  return body;
+};
 
 const readEvidence = (rawJson: string, input: RealClipCaptionGenerateInput): ClipEvidence => {
   const parsed = parseJsonObjectText(rawJson);
@@ -828,6 +875,18 @@ export const createGeminiRealClipCaptionProvider = ({
   const stageLimitMs = stageTimeoutMs ?? Math.max(1, Math.round(requestTimeoutMs * 0.6));
   const latestBackupStartMs = Math.max(0, requestTimeoutMs - (backupReserveMs ?? Math.round(requestTimeoutMs * 0.4)));
 
+  // One evidence body per caption, shared by the primary and backup models and
+  // their retries; it goes away with the caption's input.
+  const evidenceBodies = new WeakMap<RealClipCaptionGenerateInput, Uint8Array>();
+  const readEvidenceBody = (input: RealClipCaptionGenerateInput) => {
+    let body = evidenceBodies.get(input);
+    if (!body) {
+      body = encodeEvidenceRequestBody(input);
+      evidenceBodies.set(input, body);
+    }
+    return body;
+  };
+
   // Runs evidence → write → audit on one model. Never shares partial evidence.
   const runModel = async (
     input: RealClipCaptionGenerateInput,
@@ -842,7 +901,7 @@ export const createGeminiRealClipCaptionProvider = ({
     );
     url.searchParams.set('key', apiKey);
 
-    const requestText = async (body: string, stageName: 'evidence' | 'write' | 'audit') => {
+    const requestText = async (body: string | Uint8Array, stageName: 'evidence' | 'write' | 'audit') => {
       for (let attempt = 1; attempt <= attempts; attempt += 1) {
         const stage = new AbortController();
         const stageTimer = setTimeout(() => stage.abort(new CaptionStageTimeoutError()), stageLimitMs);
@@ -908,18 +967,7 @@ export const createGeminiRealClipCaptionProvider = ({
       throw new CaptionProviderError('Gemini real-clip caption request failed');
     };
 
-    const parts: unknown[] = [toInlineData(input.audio)];
-    if (input.mode === 'AUDIO_WITH_FRAMES') {
-      for (const frame of input.frames ?? []) parts.push(toInlineData(frame));
-    }
-    parts.push({ text: buildEvidenceInstruction(input) });
-    const evidenceBody = JSON.stringify({
-      systemInstruction: { parts: [{ text: evidenceSystemPrompt }] },
-      contents: [{ role: 'user', parts }],
-      generationConfig: { temperature: 0, responseMimeType: 'application/json' }
-    });
-
-    const evidence = readEvidence(await requestText(evidenceBody, 'evidence'), input);
+    const evidence = readEvidence(await requestText(readEvidenceBody(input), 'evidence'), input);
     const writingBody = JSON.stringify({
       systemInstruction: { parts: [{ text: buildSystemPrompt(input.request) }] },
       contents: [{ role: 'user', parts: [{ text: buildInstruction(input, evidence) }] }],

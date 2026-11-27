@@ -4233,7 +4233,10 @@ AI caption trace {"tier":"smart","mode":"AUDIO_WITH_FRAMES","channels":1,"status
 - **Budget (2026-11-27):** `deadlineMs` is the time this request was given;
   `clientTimeoutMs` (whole milliseconds) appears when the app sent how long it
   still waits. A `timeout` with a small `deadlineMs` means the app spent most
-  of its limit before the request arrived.
+  of its limit before the request arrived. Since 2026-11-28 `slotWaitMs` is
+  how long the request waited for an AI media slot (0 when one was free); a
+  rising `slotWaitMs` or many `media_busy` outcomes mean
+  `AI_CAPTION_MAX_CONCURRENT` is too low for the traffic.
 - **`requests`:** every Gemini call, with its `stage` (`evidence`, `write`,
   `audit`) and a short `result` (`ok`, `http_429`, `stage_timeout`, `aborted`,
   `network_error`, `bad_response`, `empty`).
@@ -4463,11 +4466,21 @@ audio-only mode.
   Since 2026-11-18 an extra request first waits up to 10 seconds for a slot,
   first come first served (at most 50 waiting per instance), and answers
   `AI_MEDIA_BUSY` only if none frees. The wait counts against the request's own
-  time budget (25 s Standard, 50 s Smart); a waiting request holds no media and
+  time budget (55 s Standard, 85 s Smart since 2026-11-28); a waiting request holds no media and
   has reserved no credits. A request that times out while waiting answers
   `504 CAPTION_GENERATION_TIMEOUT` uncharged; a closed connection releases its
   place; a seller cancel while waiting follows the existing cancel rule (the
   confirmed price is charged, as for any cancel before the AI starts).
+- **Waiting for a media slot (2026-11-28, load review).** With two slots and
+  6-13 s of AI work, a request that waited for a slot could take it with too
+  little of the app's time left, run the AI and still time out. Now a request
+  waits only while the AI work could still finish afterwards: at least 10 s
+  (Standard) or 20 s (Smart) of its deadline must remain, otherwise a full
+  queue answers `AI_MEDIA_BUSY` at once, uncharged. An app that sends
+  `clientTimeoutMs` (every current build) may use all of its remaining time
+  up to that point for the queue instead of the fixed 10 s; requests without
+  it keep the 10 s cap. A request that finds a free slot still starts at once
+  whatever its time. No request field, status or charge changes.
 - **Clip as a link (`AI_CAPTION_MEDIA_INPUT`, 2026-11-28, off by default).**
   `inline` (default) downloads the clip and sends its bytes, as before.
   `url` sends Gemini the clip's signed storage link as `fileData`

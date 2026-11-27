@@ -416,6 +416,8 @@ const _englishMessages = <String, String>{
   'กำลังเตรียมคลิปให้ AI': 'Preparing your clip for the AI',
   'กำลังส่งคลิปให้ AI': 'Sending your clip to the AI',
   'AI กำลังเขียนแคปชั่น': 'AI is writing your caption',
+  'ตอนนี้มีคนใช้ AI เยอะ อาจรอนานกว่าปกติเล็กน้อย':
+      'Many people are using AI right now, so this may take a little longer.',
 };
 
 class CaptionText extends StatelessWidget {

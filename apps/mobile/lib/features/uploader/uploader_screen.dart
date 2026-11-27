@@ -199,6 +199,18 @@ const aiCaptionWholeClipMaxBytes = aiCaptionClipMaxBytes - aiCaptionFrameBudgetB
 /// about 23 s). A caption usually arrives well before the limit.
 const aiCaptionStandardTimeLimit = Duration(seconds: 60);
 const aiCaptionSmartTimeLimit = Duration(seconds: 90);
+
+/// How long a caption usually takes from the tap: the settings text promises
+/// Standard usually within 30 s and Smart usually within 1 minute. A request
+/// still waiting past it (usually in the busy AI queue) shows
+/// [aiCaptionQueueWaitMessage] until the answer or the mode's time limit.
+Duration aiCaptionUsualTime(String tier) => tier == captionTierSmart
+    ? const Duration(seconds: 60)
+    : const Duration(seconds: 30);
+
+/// Shown once the generate request outlasts the mode's usual time.
+const aiCaptionQueueWaitMessage =
+    'ตอนนี้มีคนใช้ AI เยอะ อาจรอนานกว่าปกติเล็กน้อย';
 const aiCaptionBusyMessage =
     'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต';
 const aiCaptionCancelledMessage = 'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ไม่เสียเครดิต';
@@ -5382,26 +5394,47 @@ class _UploaderScreenState extends State<UploaderScreen>
       // either stopped the flow before this point or names a sent request.
       if (cancellation.isClosed) throw const _CaptionCancelledException();
       cancellation.paidRequestSent = true;
-      final caption = await withinTimeLimit(generator(
-        GenerateRealClipCaptionRequest(
-          audioS3Key: clipMedia.isAudio ? clipMedia.s3Key : null,
-          videoS3Key: clipMedia.isAudio ? null : clipMedia.s3Key,
-          guidance: guidance.isEmpty ? null : guidance,
-          captionLanguage: originalLanguage,
-          appLanguage: appLanguage,
-          selectedFrameKeys: selectedFrameKeys,
-          deleteAfterUse: true,
-          writingStyle: writingStyle,
-          platforms: requestedPlatforms.map((p) => p.apiValue).toList(),
-          expectedCredits: requiredCredits,
-          pricingModel: captionPricingPerGeneration,
-          captionTier: tier,
-          // The client closes the request at the limit so the server refunds.
-          clientTimeout: remaining(),
-          cancelSignal: cancellation.closed,
-          clientRequestId: cancellation.clientRequestId,
-        ),
-      ));
+      // Past the mode's usual time the seller learns why it takes longer.
+      // When preparing or uploading already used that time, no note shows.
+      final usualLeft =
+          aiCaptionUsualTime(tier) - clock.now().difference(startedAt);
+      final queueNotice = usualLeft > Duration.zero
+          ? Timer(usualLeft, () {
+              if (!stillCurrent() ||
+                  cancellation.isClosed ||
+                  !_isGeneratingCaption ||
+                  !identical(_captionCancellation, cancellation)) {
+                return;
+              }
+              setState(
+                  () => _aiCaptionProgressMessage = aiCaptionQueueWaitMessage);
+            })
+          : null;
+      final RealClipCaptionResult caption;
+      try {
+        caption = await withinTimeLimit(generator(
+          GenerateRealClipCaptionRequest(
+            audioS3Key: clipMedia.isAudio ? clipMedia.s3Key : null,
+            videoS3Key: clipMedia.isAudio ? null : clipMedia.s3Key,
+            guidance: guidance.isEmpty ? null : guidance,
+            captionLanguage: originalLanguage,
+            appLanguage: appLanguage,
+            selectedFrameKeys: selectedFrameKeys,
+            deleteAfterUse: true,
+            writingStyle: writingStyle,
+            platforms: requestedPlatforms.map((p) => p.apiValue).toList(),
+            expectedCredits: requiredCredits,
+            pricingModel: captionPricingPerGeneration,
+            captionTier: tier,
+            // The client closes the request at the limit so the server refunds.
+            clientTimeout: remaining(),
+            cancelSignal: cancellation.closed,
+            clientRequestId: cancellation.clientRequestId,
+          ),
+        ));
+      } finally {
+        queueNotice?.cancel();
+      }
       // The answer is in and was charged: keep it instead of offering Cancel.
       _endCaptionCancelWindow(cancellation);
       final nextCaption = _formatRealClipCaption(caption);

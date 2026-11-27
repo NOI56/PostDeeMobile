@@ -124,6 +124,7 @@ import type { RealClipCaptionUsageStore } from './modules/captions/captionUsageS
 import { registerCaptionRoutes } from './modules/captions/captionRoutes.js';
 import {
   type RealClipCaptionProvider,
+  type RealClipMediaLink,
   type RealClipMediaPart,
   createRealClipCaptionProviderFromConfig,
   isSmartCaptionModelConfigured
@@ -189,6 +190,7 @@ import {
   MediaDownloadError,
   aiEditAudioDownloadMaxBytes,
   aiMediaDownloadMaxBytes,
+  createAiMediaTooLargeError,
   readAiMediaResponseBytes,
   type AiMediaFetchOptions
 } from './modules/storage/mediaDownload.js';
@@ -328,6 +330,8 @@ type AppOptions = {
   realClipCaptionUsageStore?: RealClipCaptionUsageStore;
   realClipCaptionProvider?: RealClipCaptionProvider;
   fetchClipMedia?: (videoS3Key: string, options?: AiMediaFetchOptions) => Promise<RealClipMediaPart>;
+  // AI_CAPTION_MEDIA_INPUT=url: the clip as a signed link Gemini fetches itself.
+  linkClipMedia?: (videoS3Key: string, options?: AiMediaFetchOptions) => Promise<RealClipMediaLink>;
   maxConcurrentAiMediaRequests?: number;
   // How long an AI caption waits for a busy media slot (tests use 0 to refuse at once).
   aiMediaSlotWaitMs?: number;
@@ -531,52 +535,96 @@ const createFetchAudioFromVideoStorage =
     };
   };
 
+// Opens a stored object (clip or frame) through a signed link and checks its
+// content type for the caption media kind. `headers` lets a caller ask for
+// one byte only.
+const openAiMediaFromVideoStorage = async (
+  videoStorage: VideoStorage,
+  fetchImpl: typeof fetch,
+  videoS3Key: string,
+  mediaOptions?: AiMediaFetchOptions,
+  headers?: Record<string, string>
+) => {
+  mediaOptions?.signal?.throwIfAborted();
+  const access = await videoStorage.createDownloadAccess(videoS3Key);
+  mediaOptions?.signal?.throwIfAborted();
+
+  if (access.accessType !== 'signed-url' || !access.downloadUrl) {
+    throw new Error('Signed download access is required for real-clip captioning');
+  }
+
+  const init = { ...(headers ? { headers } : {}), ...(mediaOptions?.signal ? { signal: mediaOptions.signal } : {}) };
+  const response = await fetchImpl(access.downloadUrl, Object.keys(init).length > 0 ? init : undefined);
+
+  if (!response.ok) {
+    throw new Error(`Media download failed with status ${response.status}`);
+  }
+
+  const contentType = response.headers.get('content-type');
+
+  if (mediaOptions?.kind === 'frame' && !contentType?.trim().toLowerCase().startsWith('image/')) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new MediaDownloadError(
+      'AI caption frames must be images',
+      415,
+      'AI_CAPTION_FRAME_INVALID'
+    );
+  }
+
+  if (
+    mediaOptions?.kind === 'audio' &&
+    contentType?.split(';', 1)[0]?.trim().toLowerCase() !== 'audio/mp4'
+  ) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new MediaDownloadError(
+      'AI caption audio must use the audio/mp4 content type',
+      415,
+      'AI_CAPTION_MEDIA_TYPE_INVALID'
+    );
+  }
+
+  return { response, contentType, downloadUrl: access.downloadUrl };
+};
+
 // Downloads a stored object (clip or frame) as bytes + mime, for sending to a
 // multimodal caption provider (Gemini).
 export const createFetchMediaFromVideoStorage =
   (videoStorage: VideoStorage, fetchImpl: typeof fetch = fetch) =>
   async (videoS3Key: string, mediaOptions?: AiMediaFetchOptions): Promise<RealClipMediaPart> => {
-    mediaOptions?.signal?.throwIfAborted();
-    const access = await videoStorage.createDownloadAccess(videoS3Key);
-    mediaOptions?.signal?.throwIfAborted();
-
-    if (access.accessType !== 'signed-url' || !access.downloadUrl) {
-      throw new Error('Signed download access is required for real-clip captioning');
-    }
-
-    const response = await fetchImpl(access.downloadUrl, mediaOptions?.signal ? { signal: mediaOptions.signal } : undefined);
-
-    if (!response.ok) {
-      throw new Error(`Media download failed with status ${response.status}`);
-    }
-
-    const contentType = response.headers.get('content-type');
-
-    if (mediaOptions?.kind === 'frame' && !contentType?.trim().toLowerCase().startsWith('image/')) {
-      await response.body?.cancel().catch(() => undefined);
-      throw new MediaDownloadError(
-        'AI caption frames must be images',
-        415,
-        'AI_CAPTION_FRAME_INVALID'
-      );
-    }
-
-    if (
-      mediaOptions?.kind === 'audio' &&
-      contentType?.split(';', 1)[0]?.trim().toLowerCase() !== 'audio/mp4'
-    ) {
-      await response.body?.cancel().catch(() => undefined);
-      throw new MediaDownloadError(
-        'AI caption audio must use the audio/mp4 content type',
-        415,
-        'AI_CAPTION_MEDIA_TYPE_INVALID'
-      );
-    }
-
+    const { response, contentType } = await openAiMediaFromVideoStorage(videoStorage, fetchImpl, videoS3Key, mediaOptions);
     return {
       data: await readAiMediaResponseBytes(response, mediaOptions?.maxBytes, mediaOptions?.signal),
       mimeType: contentType ?? 'video/mp4'
     };
+  };
+
+// The object's total size from `Content-Range: bytes 0-0/<total>`.
+const readContentRangeTotal = (value: string | null) => {
+  const total = /\/(\d+)\s*$/u.exec(value ?? '')?.[1];
+  return total === undefined ? undefined : Number(total);
+};
+
+// AI_CAPTION_MEDIA_INPUT=url: the clip as its signed link, for Gemini to fetch
+// itself. Reads one byte to apply the same content-type and size checks as a
+// download (same errors), without holding the clip.
+export const createLinkMediaFromVideoStorage =
+  (videoStorage: VideoStorage, fetchImpl: typeof fetch = fetch) =>
+  async (videoS3Key: string, mediaOptions?: AiMediaFetchOptions): Promise<RealClipMediaLink> => {
+    const { response, contentType, downloadUrl } = await openAiMediaFromVideoStorage(
+      videoStorage, fetchImpl, videoS3Key, mediaOptions, { Range: 'bytes=0-0' });
+    await response.body?.cancel().catch(() => undefined);
+    // 206 names the total; a store that ignored the range answered 200 with
+    // the full length.
+    const declared = response.status === 206
+      ? readContentRangeTotal(response.headers.get('content-range'))
+      : Number(response.headers.get('content-length') ?? Number.NaN);
+    if (declared === undefined || !Number.isFinite(declared) || declared < 0) {
+      throw new Error('AI caption media size could not be read');
+    }
+    if (mediaOptions?.maxBytes !== undefined && declared > mediaOptions.maxBytes) {
+      throw createAiMediaTooLargeError(declared);
+    }
+    return { uri: downloadUrl, mimeType: contentType ?? 'video/mp4', sizeBytes: declared };
   };
 
 export const createApp = (options: AppOptions = {}) => {
@@ -1059,6 +1107,8 @@ export const createApp = (options: AppOptions = {}) => {
   });
   const fetchClipMedia =
     options.fetchClipMedia ?? createFetchMediaFromVideoStorage(videoStorage);
+  const linkClipMedia =
+    options.linkClipMedia ?? createLinkMediaFromVideoStorage(videoStorage);
   registerCaptionRoutes(
     router,
     captionGenerator,
@@ -1084,6 +1134,8 @@ export const createApp = (options: AppOptions = {}) => {
       billingAddonsEnabled: config.billingAddonsEnabled,
       now: options.now,
       maxConcurrentMediaRequests: options.maxConcurrentAiMediaRequests ?? config.aiCaptionMaxConcurrent,
+      // Off (inline) unless AI_CAPTION_MEDIA_INPUT=url.
+      ...(config.aiCaptionMediaInput === 'url' ? { linkClipMedia } : {}),
       mediaSlotWaitMs: options.aiMediaSlotWaitMs,
       captionGenerationTimeoutMs: options.captionGenerationTimeoutMs ?? config.captionGenerationTimeoutMs,
       smartCaptionGenerationTimeoutMs: options.smartCaptionGenerationTimeoutMs ?? config.captionSmartGenerationTimeoutMs,

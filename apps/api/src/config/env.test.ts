@@ -265,6 +265,7 @@ describe('readServerConfig', () => {
       captionSmartGenerationTimeoutMs: 85_000,
       publishMaxConcurrent: 4,
       aiCaptionMaxConcurrent: 3,
+      aiCaptionMediaInput: 'inline',
       aiCaptionSmartEnabled: false,
       tikTokDirectPostEnabled: false,
       authProvider: 'mock',

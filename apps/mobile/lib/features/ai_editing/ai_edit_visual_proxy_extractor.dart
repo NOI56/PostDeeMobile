@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
+import 'package:flutter/foundation.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
 typedef AiEditVisualProxyFfmpegRunner = Future<bool> Function(
@@ -144,7 +145,26 @@ class AiEditVisualProxyExtractor {
 
 Future<bool> _runNativeFfmpeg(List<String> arguments) async {
   final session = await FFmpegKit.executeWithArguments(arguments);
-  return ReturnCode.isSuccess(await session.getReturnCode());
+  final ReturnCode? returnCode;
+  try {
+    returnCode = await session.getReturnCode();
+  } catch (error) {
+    // FFmpegKit had already dropped this job from its history (see
+    // keepRunningFfmpegJobsFindable), so its result cannot be read.
+    debugPrint('PostDee visual proxy FFmpeg result unreadable: $error');
+    return false;
+  }
+  if (ReturnCode.isSuccess(returnCode)) return true;
+  // FFmpegKit writes nothing to the device log by itself, which left a
+  // real-phone failure of the Smart preview (2026-11-27) without a cause.
+  // The tail of its own log names the failing step; it holds no clip content.
+  try {
+    final logs = await session.getAllLogsAsString() ?? '';
+    final tail = logs.length > 1500 ? logs.substring(logs.length - 1500) : logs;
+    debugPrint('PostDee visual proxy FFmpeg failed '
+        '(code ${returnCode?.getValue()}): $tail');
+  } catch (_) {}
+  return false;
 }
 
 Future<void> _cleanupBestEffort(Directory? directory) async {

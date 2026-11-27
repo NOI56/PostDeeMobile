@@ -57,6 +57,14 @@ const maxMediaSlotWaiters = 50;
 // tap and Smart within 60 s, including the phone's upload time.
 export const defaultCaptionGenerationTimeoutMs = 25_000;
 export const defaultSmartCaptionGenerationTimeoutMs = 50_000;
+// The app counts its limit from the tap, so after preparing and uploading it
+// may wait far less than the tier budget. It sends what is left as
+// `clientTimeoutMs`; the server stops this much earlier, so the uncharged
+// timeout reaches the phone instead of a charged answer it no longer reads.
+// The margin covers the request and answer in transit and the refund.
+export const captionClientResponseMarginMs = 3_000;
+const readCaptionClientTimeoutMs = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
 
 type CaptionInterruptionReason = 'timeout' | 'disconnected' | 'seller_cancelled';
 const captionInterruptionMessages: Record<CaptionInterruptionReason, string> = {
@@ -592,6 +600,8 @@ export const registerCaptionRoutes = (
   });
 
   router.post('/captions/generate-from-clip', authMiddleware, async (request, response) => {
+    // The app's remaining time counts from when its request arrived here.
+    const receivedAt = Date.now();
     const authUser = readAuthUser(response.locals);
 
     if (!authUser) {
@@ -757,13 +767,20 @@ export const registerCaptionRoutes = (
     // Set when the route refused the generation (media busy, no credits) before
     // any AI work; a cancel landing during that answer charges nothing.
     let refusedBeforeWork = false;
-    const deadline = createCaptionRequestDeadline(response, readGenerationTimeoutMs(captionTier));
+    const clientTimeoutMs = readCaptionClientTimeoutMs(request.body?.clientTimeoutMs);
+    const tierTimeoutMs = readGenerationTimeoutMs(captionTier);
+    // Never longer than the tier budget; at least 1 ms so an app that is
+    // already out of time gets the uncharged timeout at once.
+    const generationTimeoutMs = clientTimeoutMs === undefined ? tierTimeoutMs : Math.max(1, Math.min(
+      tierTimeoutMs, Math.floor(clientTimeoutMs - captionClientResponseMarginMs - (Date.now() - receivedAt))));
+    const deadline = createCaptionRequestDeadline(response, generationTimeoutMs);
     const reserveThisGeneration = () => reserveGenerationCredits({
       userId: authUser.id, monthKey, limit: baseLimit, credits: requiredCredits, now
     });
     const cancelEntry = clientRequestId
       ? captionCancels.register(authUser.id, clientRequestId, deadline.cancelBySeller) : undefined;
-    const trace = createCaptionRequestTrace({ tier: captionTier, mode, channels: validation.request.platforms?.length ?? 1 });
+    const trace = createCaptionRequestTrace({ tier: captionTier, mode, channels: validation.request.platforms?.length ?? 1,
+      deadlineMs: generationTimeoutMs, ...(clientTimeoutMs === undefined ? {} : { clientTimeoutMs: Math.floor(clientTimeoutMs) }) });
     response.once('close', () => trace.log(response.statusCode, response.writableFinished));
     const handleInterruption = async (error: unknown) => {
       if (!(error instanceof CaptionRequestInterruptedError)) return false;

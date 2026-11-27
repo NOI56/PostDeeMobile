@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   createPrismaUploadSessionRepository,
+  serializableUploadAttempts,
   type PrismaUploadSessionClient
 } from './prismaUploadSessionRepository.js';
 import type { UploadOwnerStatus } from './uploadSessionStore.js';
@@ -128,6 +129,28 @@ describe('Prisma upload session repository', () => {
       })
     ).resolves.toMatchObject({ id: 'session-1', status: 'UPLOADING' });
 
+    expect(transaction.managedUploadSession.create).toHaveBeenCalledOnce();
+  });
+
+  it('creates a session after several conflicts with uploads started at the same moment', async () => {
+    // An AI caption's clip and frame uploads collided on Staging; three
+    // immediate retries were not enough, so retries now wait a little.
+    const { prisma, transaction } = createPrismaDouble();
+    const conflict = () => Object.assign(new Error('write conflict'), { code: 'P2034' });
+    const run = vi.mocked(prisma.$transaction);
+    for (let index = 0; index < serializableUploadAttempts - 1; index++) run.mockRejectedValueOnce(conflict());
+    run.mockImplementationOnce(async (action) => action(prisma));
+    const repository = createPrismaUploadSessionRepository({ prisma });
+
+    await expect(repository.createForActiveOwner({
+      id: 'session-2', ownerId: 'seller-1', storageUploadId: 'r2-upload-2',
+      videoS3Key: 'uploads/seller-1/session-2/frame_1.jpg', fileName: 'frame_1.jpg',
+      contentType: 'image/jpeg', sizeBytes: 10, partSizeBytes: 10, partCount: 1,
+      expiresAt: '2026-07-13T11:00:00.000Z'
+    })).resolves.toMatchObject({ status: 'UPLOADING' });
+
+    expect(serializableUploadAttempts).toBeGreaterThan(3);
+    expect(run).toHaveBeenCalledTimes(serializableUploadAttempts);
     expect(transaction.managedUploadSession.create).toHaveBeenCalledOnce();
   });
 
@@ -368,7 +391,7 @@ describe('Prisma upload session repository', () => {
 
     await expect(repository.authorizeOwnerDeletion('seller-1', '2026-10-13T18:00:00.000Z'))
       .rejects.toBe(conflict);
-    expect($transaction).toHaveBeenCalledTimes(3);
+    expect($transaction).toHaveBeenCalledTimes(serializableUploadAttempts);
     expect(owners.size).toBe(0);
     await expect(repository.getOwnerDeletionAuthorization('seller-1')).resolves.toBeUndefined();
   });

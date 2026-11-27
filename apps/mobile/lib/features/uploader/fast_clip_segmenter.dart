@@ -165,6 +165,62 @@ List<double>? parseClipKeyframes(String output) {
   ]..sort();
 }
 
+/// How many video frames (packets) the file at path has between start and
+/// start + seconds, counted from the file's start like the cut points, or
+/// null. Reads packet times only; nothing is decoded.
+typedef ClipFrameCounter = Future<ClipSegmentTask<int?>> Function(
+    String path, double start, double seconds);
+
+Future<ClipSegmentTask<int?>> _nativeFrameCount(
+    String path, double start, double seconds) async {
+  final session = await FFprobeSession.create([
+    '-v',
+    'error',
+    '-select_streams',
+    'v:0',
+    '-read_intervals',
+    '${math.max(0.0, start - 2).toStringAsFixed(3)}%'
+        '${(start + seconds + .5).toStringAsFixed(3)}',
+    '-show_entries',
+    'packet=pts_time,flags:format=start_time',
+    '-of',
+    'csv=p=0',
+    '-i',
+    path,
+  ]);
+  final id = session.getSessionId();
+  if (id == null) throw StateError('Missing frame count session');
+  final result = () async {
+    await FFmpegKitConfig.ffprobeExecute(session);
+    if (!ReturnCode.isSuccess(await session.getReturnCode())) return null;
+    return countClipFrames(await session.getOutput() ?? '',
+        start: start, seconds: seconds);
+  }();
+  return ClipSegmentTask(result: result, cancel: () => FFmpegKit.cancel(id));
+}
+
+/// Counts the packets of FFprobe's `packet=pts_time,flags:format=start_time`
+/// CSV whose time from the file start lies in [start, start + seconds).
+int countClipFrames(String output,
+    {required double start, required double seconds}) {
+  final times = <double>{};
+  var startTime = 0.0;
+  for (final raw in const LineSplitter().convert(output)) {
+    final fields = raw.trim().split(',');
+    if (fields.length == 1) {
+      final value = double.tryParse(fields.single);
+      if (value != null && value.isFinite) startTime = value;
+      continue;
+    }
+    final time = double.tryParse(fields.first);
+    if (time != null && time.isFinite) times.add(time);
+  }
+  return times
+      .map((time) => time - startTime)
+      .where((time) => time >= start - .0005 && time < start + seconds - .0005)
+      .length;
+}
+
 /// A frame of every Media3 part is compared with the same moment of the
 /// source (SSIM over all planes at 256x256). Wrong rotation, broken colours
 /// or garbage frames score far below this; ordinary encoding stays well
@@ -289,8 +345,20 @@ class _Progress {
   var _overall = 0.0;
   var _reportedParts = 0;
 
+  /// Starts the display over from [completed] finished parts and [overall]
+  /// work when the split moves to the next engine. Without it the part the
+  /// failed engine had reached 99% on stayed at 99% for the whole redo (seen
+  /// on a POCO M6 Pro: about 95 s with no visible change).
+  void restart({required int completed, required double overall}) {
+    _completed = completed.clamp(0, total);
+    _partFraction = 0;
+    _overall = overall.clamp(0.0, 1.0).toDouble();
+    report(_completed, 0, _overall);
+  }
+
   /// Reports [completed] finished parts, the current part's [partFraction]
-  /// and [overall] work. It never goes back.
+  /// and [overall] work. Within one engine it never goes back; see
+  /// [restart].
   void report(int completed, double partFraction, double overall) {
     completed = completed.clamp(0, total);
     partFraction = partFraction.clamp(0.0, .99).toDouble();
@@ -345,6 +413,8 @@ class FastClipSegmenter {
     ClipSegmentRunner? run,
     ClipCheckRunner? check,
     ClipKeyframeReader? readKeyframes,
+    ClipFrameCounter? countFrames,
+    Future<void> Function(File file, String label)? keepRejected,
     ClipSegmentDirectoryCreator? createTemporaryDirectory,
     void Function(ClipSplitEngineReport report)? onReport,
     this.nativeTimeout,
@@ -367,6 +437,9 @@ class FastClipSegmenter {
         _run = run ?? clipSegmentNativeRender,
         _check = check ?? _nativeCheck,
         _readKeyframes = readKeyframes ?? _nativeKeyframes,
+        _countFrames = countFrames ?? _nativeFrameCount,
+        _keepRejected = keepRejected ??
+            (!kReleaseMode && Platform.isAndroid ? _keepRejectedFile : null),
         _createTemporaryDirectory =
             createTemporaryDirectory ?? createClipSplitWorkDirectory,
         _onReport = onReport ?? _logReport;
@@ -380,6 +453,38 @@ class FastClipSegmenter {
   final ClipSegmentRunner _run;
   final ClipCheckRunner _check;
   final ClipKeyframeReader _readKeyframes;
+  final ClipFrameCounter _countFrames;
+
+  /// Test builds keep a Media3 part that failed its checks, so it can be
+  /// inspected on a computer. Release builds delete it like any other.
+  final Future<void> Function(File file, String label)? _keepRejected;
+
+  static Future<void> _keepRejectedFile(File file, String label) async {
+    try {
+      final support = await getApplicationSupportDirectory();
+      final folder = Directory(
+          '${support.path}${Platform.pathSeparator}clip-split-rejected');
+      await folder.create(recursive: true);
+      final kept = await folder
+          .list()
+          .where((entry) => entry is File)
+          .cast<File>()
+          .toList();
+      kept.sort(
+          (a, b) => a.statSync().modified.compareTo(b.statSync().modified));
+      // Three are enough to look at; each can be hundreds of megabytes.
+      for (final old in kept.take(math.max(0, kept.length - 2))) {
+        await old.delete();
+      }
+      final stamp = DateTime.now()
+          .toIso8601String()
+          .replaceAll(RegExp(r'[^0-9]'), '')
+          .substring(0, 14);
+      await file
+          .rename('${folder.path}${Platform.pathSeparator}$stamp-$label.mp4');
+    } catch (_) {/* Diagnostics only. */}
+  }
+
   final ClipSegmentDirectoryCreator _createTemporaryDirectory;
   final void Function(ClipSplitEngineReport report) _onReport;
 
@@ -620,6 +725,9 @@ class FastClipSegmenter {
           ranges.where((range) => !done.containsKey(range.index)).toList();
       if (plan != null && plan.transcode && afterCopy.isNotEmpty) {
         final finished = done.length;
+        progress.restart(
+            completed: finished,
+            overall: totalSeconds > 0 ? doneSeconds / totalSeconds : 0);
         final stageSeconds = afterCopy.fold<double>(
             0, (sum, range) => sum + range.durationSeconds);
         final before = doneSeconds;
@@ -654,6 +762,10 @@ class FastClipSegmenter {
           ranges.where((range) => !done.containsKey(range.index)).toList();
       if (remaining.isNotEmpty) {
         final finished = done.length;
+        // A faster engine may have taken parts towards 99% before failing.
+        progress.restart(
+            completed: finished,
+            overall: totalSeconds > 0 ? doneSeconds / totalSeconds : 0);
         final stageSeconds = remaining.fold<double>(
             0, (sum, range) => sum + range.durationSeconds);
         final before = doneSeconds;
@@ -1066,9 +1178,15 @@ class FastClipSegmenter {
         mode: mode,
         output: output);
     final probe = verified.probe;
-    final detail = 'made in ${encoded.toStringAsFixed(1)} s, '
+    var detail = 'made in ${encoded.toStringAsFixed(1)} s, '
         'encoder ${result.videoEncoder}, ${verified.detail}';
     if (probe == null) {
+      final keep = _keepRejected;
+      if (keep != null && await output.exists()) {
+        await keep(
+            output, '${mode.name}-${range.startSeconds.toStringAsFixed(1)}s');
+        detail += ' (kept for inspection)';
+      }
       await discard();
       return _NativeOutcome(
           reason: 'check_failed',
@@ -1148,16 +1266,37 @@ class FastClipSegmenter {
         (media.hasAudio && media.audioCodec != 'aac')) {
       return fail('audio, $summary');
     }
-    // Copied frames decode from the first one. A Media3 encode may start
-    // its picture a few frames after its sound (seen on a POCO M6 Pro: 56 of
-    // 60 frames in the first two seconds of a valid part), so it only has to
-    // show most of them; broken files decode none. The picture check below
-    // still compares it with the source.
-    final minimumDecoded = streamCopy
-        ? math.max(1, expectedFrames - 2)
-        : math.max(1, (expectedFrames * .75).floor());
+    // The first two seconds must hold as many pictures as the source has
+    // there. A phone's 60 FPS recording is variable (114 frames in its
+    // first two seconds, not 120), so an encoded part is compared with the
+    // source's own count, not its average rate; a part whose picture starts
+    // late (86 of 114 seen from Media3 on a POCO M6 Pro) would freeze or
+    // show black at its start and at a join seam.
+    var minimumDecoded = math.max(1, expectedFrames - 2);
+    if (!streamCopy) {
+      final window = math.min(duration, 2.0);
+      int? sourceFrames;
+      try {
+        sourceFrames = await _bounded(
+            () => _countFrames(
+                request.inputFile.path, range.startSeconds, window),
+            probeTimeout,
+            request,
+            () async {});
+      } on ClipSegmentException {
+        rethrow;
+      } catch (_) {
+        sourceFrames = null;
+      }
+      if (sourceFrames == null || sourceFrames <= 0) {
+        return fail('source frame count unreadable, $summary');
+      }
+      // Frames above the part's rate are dropped on purpose (FrameDropEffect).
+      final expected = math.min(sourceFrames, (window * plan.frameRate).ceil());
+      minimumDecoded = math.max(1, expected - 2);
+    }
     if (decoded == null || decoded < minimumDecoded) {
-      return fail('decoded prefix, $summary');
+      return fail('decoded prefix (need $minimumDecoded), $summary');
     }
     if ((duration - range.durationSeconds).abs() > _partDurationTolerance ||
         duration < range.minimumDurationSeconds ||

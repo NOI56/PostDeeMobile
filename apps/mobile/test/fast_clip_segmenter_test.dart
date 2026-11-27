@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
@@ -170,6 +171,9 @@ void main() {
     bool decodes = true,
     double Function(List<String> arguments)? joinedDuration,
     List<double>? keyframes,
+    int Function(double start, double seconds)? sourceFrames,
+    List<String>? kept,
+    double joinedFps = 30,
   }) =>
       FastClipSegmenter(
         ffmpeg: ffmpegSegmenter ?? ffmpeg(),
@@ -184,8 +188,8 @@ void main() {
           joins.add(arguments);
           final seconds = joinedDuration?.call(arguments) ??
               double.parse(arguments[arguments.lastIndexOf('-t') + 1]);
-          register(
-              arguments.last, _meta(duration: seconds, videoBitRate: 8000000));
+          register(arguments.last,
+              _meta(duration: seconds, videoBitRate: 8000000, fps: joinedFps));
           return ClipSegmentTask(
               result: Future.value(true), cancel: () async {});
         },
@@ -205,6 +209,12 @@ void main() {
         },
         readKeyframes: (path, windows) async => ClipSegmentTask(
             result: Future.value(keyframes), cancel: () async {}),
+        countFrames: (path, start, seconds) async => ClipSegmentTask(
+            result: Future.value(
+                sourceFrames?.call(start, seconds) ?? (seconds * 30).round()),
+            cancel: () async {}),
+        keepRejected:
+            kept == null ? null : (file, label) async => kept.add(label),
         createTemporaryDirectory: (prefix) async =>
             Directory('${fixture.path}/work')..createSync(),
         onReport: reports.add,
@@ -437,25 +447,98 @@ void main() {
       expect(batch.parts.map((part) => part.startSeconds), [0, 0]);
     });
 
-    test('a hardware piece may start its picture a few frames late', () async {
-      source = _meta(duration: 220.5, videoBitRate: 20000000, sizeBytes: 3);
-      final batch = await segmenter(
-        nativeCut: (request) async {
+    NativeClipCutter shortStart(int decoded) => (request) async {
           final started = await nativeCutter()(request);
           final made = await started.task.result;
-          // 56 of 60 frames in the first two seconds, as seen on a phone.
           final media = outputs[request.outputPath]!.metadata;
           outputs[request.outputPath] = ClipSegmentProbeResult(
-              metadata: media, decodedPrefixFrameCount: 56);
+              metadata: media, decodedPrefixFrameCount: decoded);
           return NativeClipCutTask(
               task: ClipSegmentTask(
                   result: Future.value(made), cancel: () async {}),
               progress: () async => null);
-        },
+        };
+
+    test('a hardware part whose picture starts late is not used', () async {
+      source = _meta(
+          duration: 220.5, fps: 58.4, videoBitRate: 20000000, sizeBytes: 3);
+      final kept = <String>[];
+      final batch = await segmenter(
+        // 86 pictures where the source has 114 (seen on a phone), so the
+        // part's first half second would freeze or show black.
+        nativeCut: shortStart(86),
+        sourceFrames: (start, seconds) => 114,
+        kept: kept,
+      )(request(_facebookAndYouTube));
+      expect(cuts, hasLength(1));
+      expect(ffmpegCalls, hasLength(1));
+      expect(batch.parts, hasLength(5));
+      expect(reports.single.fallbackReason, 'check_failed');
+      expect(reports.single.diagnostics,
+          contains(contains('decoded prefix (need 112)')));
+      // A test build keeps the rejected part for inspection.
+      expect(kept, ['transcode-0.0s']);
+    });
+
+    test('a variable-rate source is judged by its own frame count', () async {
+      source = _meta(
+          duration: 220.5, fps: 58.4, videoBitRate: 20000000, sizeBytes: 3);
+      // The phone recorded 114 frames in each two seconds (not 120); the
+      // parts hold 113, one fewer at most.
+      final batch = await segmenter(
+        nativeCut: shortStart(113),
+        sourceFrames: (start, seconds) => 114,
+        joinedFps: 60,
       )(request(_facebookAndYouTube));
       expect(ffmpegCalls, isEmpty);
       expect(batch.parts, hasLength(5));
       expect(reports.single.transcodeParts, 5);
+    });
+
+    test('frames dropped on purpose to 60 FPS are not counted as missing',
+        () async {
+      source = _meta(
+          duration: 220.5, fps: 120, videoBitRate: 20000000, sizeBytes: 3);
+      final batch = await segmenter(
+        nativeCut: shortStart(119),
+        sourceFrames: (start, seconds) => 240,
+        joinedFps: 60,
+      )(request(_facebookAndYouTube));
+      expect(ffmpegCalls, isEmpty);
+      expect(batch.parts, hasLength(5));
+    });
+
+    test('the part counter starts over when the split moves to FFmpeg',
+        () async {
+      source = _meta(duration: 220.5, videoBitRate: 20000000, sizeBytes: 3);
+      final progress = <ClipSegmentProgress>[];
+      await segmenter(
+        // Media3 reaches the end of the first piece, then fails its check.
+        nativeCut: (request) async {
+          cuts.add(request);
+          return NativeClipCutTask(
+            task: ClipSegmentTask(
+                result: Future<NativeClipCutResult>.delayed(
+                    const Duration(milliseconds: 40),
+                    () => const NativeClipCutResult(
+                        ok: false, error: 'ERROR_CODE_ENCODING_FAILED')),
+                cancel: () async {}),
+            progress: () async => 1,
+          );
+        },
+      )(request([_range(0, 0, 90), _range(1, 90, 180)],
+          onPartProgress: progress.add));
+      final highest = progress
+          .takeWhile((update) => update.completedParts == 0)
+          .map((update) => update.partFraction)
+          .reduce(math.max);
+      expect(highest, .99);
+      // FFmpeg then shows its own progress instead of holding 99%.
+      final restart = progress.indexWhere(
+          (update) => update.completedParts == 0 && update.partFraction == 0,
+          progress.indexWhere((update) => update.partFraction == .99));
+      expect(restart, greaterThan(0));
+      expect(progress.last.completedParts, 2);
     });
 
     test('keyframe times are read relative to the file start', () {
@@ -784,5 +867,15 @@ void main() {
         throwsA(isA<ClipSegmentException>()));
     expect(reports.single.succeeded, isFalse);
     expect(Directory('${fixture.path}/work').existsSync(), isFalse);
+  });
+
+  test('frames are counted from the file start inside the window', () {
+    const csv = '0.016667,K__\n0.033333,___\n0.050000,___\n1.990000,___\n'
+        '2.010000,___\n0.016667\n';
+    // Start time 0.016667: the frames sit at 0, 0.0167, 0.0333, 1.9733 and
+    // 1.9933 s; the window [0, 2) holds all five.
+    expect(countClipFrames(csv, start: 0, seconds: 2), 5);
+    expect(countClipFrames(csv, start: 0, seconds: 1), 3);
+    expect(countClipFrames('', start: 0, seconds: 2), 0);
   });
 }

@@ -1,5 +1,34 @@
 # Local clip splitting from the clip step — 2026-11-04
 
+## Split stuck at 99% on 60 FPS phone clips (2026-11-28)
+
+The owner saw a split sit at 99%. On their 2:18 recording (stored 1920x1080
+with a 90 degree rotation, about 58.4 FPS variable, 20 Mbps; Facebook 2
+parts) on the POCO M6 Pro with APK 10250, Media3 made part 1 in 46.5 s, the
+part failed its checks, FFmpeg redid the whole split (240 s), and the dialog
+held "part 1 of 2 - 99%" for about 95 s because the part fraction never went
+back.
+
+A test build kept the rejected part (a synthetic clip with the same traits:
+`clip-split-rejected/`). On a computer it held all 117 frames of the
+source's first two seconds and decoded without errors. Two checks were wrong:
+
+- The decoded-prefix count read all streams with `-read_intervals 0%+2`.
+  Media3's MP4 muxer writes sound in chunks ahead of the picture, so the read
+  stopped at the first packet past two seconds and counted 101. Outputs are
+  now probed, then counted with `-select_streams v:0`, and an encoded part
+  must hold the source's own frame count in that window (packet times from
+  FFprobe, capped at the part's rate) less two.
+- Media3 keeps the source's variable timing (58.2 FPS average) and failed
+  "within 1 FPS of 60". Encoded parts now average between 90% of the slower
+  of source and part rate and the part rate + 0.5; joins of Media3 pieces
+  allow 3 FPS between pieces.
+
+When the split moves to another engine, `_Progress.restart()` starts the
+display over from the finished parts instead of holding 99%. With APK 10252
+the same test clip split in 104 s, both parts by Media3 (was 203 s with the
+fallback). Test builds keep up to three rejected Media3 parts.
+
 ## Faster splitting on the phone (2026-11-27, PR #333)
 
 The owner reported a five-part split on a real phone taking minutes and asked

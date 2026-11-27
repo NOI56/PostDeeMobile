@@ -1,4 +1,5 @@
 import { buildPlatformTarget, type PlatformTarget, type ResolveCurrentPlatformTarget } from '../posts/platformTargets.js';
+import type { Platform } from '../posts/postStore.js';
 import { TikTokPublishingError } from './postPeerTikTokClient.js';
 import { createSocialProviderRules, type SocialProviderRules } from './socialConnectionProviders.js';
 import {
@@ -47,6 +48,22 @@ export const findSocialAccountForTarget = async (
   if (isLocked(setNumber)) throw new SocialAccountLockedError();
   return connections.find((connection) =>
     connection.platform === input.platform && readConnectionSetNumber(connection) === setNumber);
+};
+
+// Finds the account set of a connected account (platform and provider id).
+export type AccountSetNumberLookup = (target: { platform: Platform; accountId: string }) => number | undefined;
+
+// Reads one member's connections once and answers set lookups from that
+// read, so a list of posts costs one connection read, not one per post.
+export const createAccountSetNumberReader = (
+  store: Pick<SocialConnectionStore, 'listConnections'>
+) => async (userId: string): Promise<AccountSetNumberLookup> => {
+  const connections = await store.listConnections({ userId });
+  return ({ platform, accountId }) => {
+    const connection = connections.find((candidate) =>
+      candidate.platform === platform && candidate.postPeerAccountId === accountId);
+    return connection ? readConnectionSetNumber(connection) : undefined;
+  };
 };
 
 // SOCIAL_PUBLISHER=postpeer: an account saved through another provider

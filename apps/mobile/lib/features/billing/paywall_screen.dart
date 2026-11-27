@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -738,7 +739,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
     }
   }
 
-  DialogRoute<void> _showProgress(String message) => _showOwnedDialog(
+  /// A progress dialog that cannot be closed. With [lines] its text follows
+  /// them (one message per line) instead of the fixed [message].
+  DialogRoute<void> _showProgress(String message,
+          {ValueListenable<List<String>>? lines}) =>
+      _showOwnedDialog(
         (_) => PopScope(
           canPop: false,
           child: AlertDialog(
@@ -746,12 +751,47 @@ class _PaywallScreenState extends State<PaywallScreen> {
             content: Row(children: [
               const CircularProgressIndicator(color: AppTheme.accent),
               const SizedBox(width: AppTheme.spaceLg),
-              Expanded(child: _PaywallText(message)),
+              Expanded(
+                child: lines == null
+                    ? _PaywallText(message)
+                    : ValueListenableBuilder<List<String>>(
+                        valueListenable: lines,
+                        builder: (_, current, __) => Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (var i = 0; i < current.length; i++)
+                              Padding(
+                                padding: EdgeInsets.only(
+                                    top: i == 0 ? 0 : AppTheme.spaceSm),
+                                child: _PaywallText(current[i]),
+                              ),
+                          ],
+                        ),
+                      ),
+              ),
             ]),
           ),
         ),
         barrierDismissible: false,
       );
+
+  /// The progress dialog for a store purchase or restore, worded by the
+  /// stage the billing service reports. Close it with [_closeBillingProgress].
+  ({DialogRoute<void> route, _BillingProgressText text}) _showBillingProgress(
+      String firstMessage) {
+    final text = _BillingProgressText(firstMessage);
+    return (
+      route: _showProgress(firstMessage, lines: text.lines),
+      text: text,
+    );
+  }
+
+  void _closeBillingProgress(
+      ({DialogRoute<void> route, _BillingProgressText text}) progress) {
+    _closeOwnedDialog(progress.route);
+    progress.text.close();
+  }
 
   void _showBillingError(String message) {
     if (!_canUpdateScreen) return;
@@ -880,18 +920,20 @@ class _PaywallScreenState extends State<PaywallScreen> {
     final period = _effectivePeriod;
 
     setState(() => _isBillingInProgress = true);
-    final progress = _showProgress('กำลังดำเนินการสั่งซื้อ...');
+    final progress = _showBillingProgress(_BillingProgressText.openingPayment);
 
     try {
       // Real store purchase → backend receipt verification → entitlement.
-      final result = _usesSubscriptionChange
-          ? await _service
-              .startSubscription(_service.productIdFor(plan.id, period))
-          : switch (plan.id) {
-              'business' => await _service.purchaseBusiness(),
-              'pro' => await _service.startProSubscription(),
-              _ => await _service.startStarterSubscription(),
-            };
+      final result = await _service.reportStages(
+        progress.text.onStage,
+        () => _usesSubscriptionChange
+            ? _service.startSubscription(_service.productIdFor(plan.id, period))
+            : switch (plan.id) {
+                'business' => _service.purchaseBusiness(),
+                'pro' => _service.startProSubscription(),
+                _ => _service.startStarterSubscription(),
+              },
+      );
       if (!_canUpdateScreen) return;
       _applyVerifiedSubscription(result.subscription);
       if (result.changeTiming == SubscriptionChangeTiming.nextRenewal) {
@@ -919,7 +961,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     } catch (_) {
       _showBillingError('สมัครไม่สำเร็จ ลองใหม่อีกครั้ง');
     } finally {
-      _closeOwnedDialog(progress);
+      _closeBillingProgress(progress);
       if (_canUpdateScreen) setState(() => _isBillingInProgress = false);
     }
   }
@@ -965,10 +1007,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
   Future<void> _restorePurchase() async {
     if (!_canUpdateScreen || _isBillingInProgress || _addonService.hasPendingPurchase) return;
     setState(() => _isBillingInProgress = true);
-    final progress = _showProgress('กำลังกู้คืนการซื้อ...');
+    final progress = _showBillingProgress(_BillingProgressText.checkingStore);
 
     try {
-      final result = await _service.restoreSubscription();
+      final result = await _service.reportStages(
+          progress.text.onStage, _service.restoreSubscription);
       if (!_canUpdateScreen) return;
       _applyVerifiedSubscription(result.subscription);
       widget.onSubscribed?.call(result.subscription.plan.toLowerCase());
@@ -983,7 +1026,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     } catch (_) {
       _showBillingError('กู้คืนการซื้อไม่สำเร็จ ลองใหม่อีกครั้ง');
     } finally {
-      _closeOwnedDialog(progress);
+      _closeBillingProgress(progress);
       if (_canUpdateScreen) setState(() => _isBillingInProgress = false);
     }
   }
@@ -1678,6 +1721,58 @@ class _PlanBadge extends StatelessWidget {
   }
 }
 
+/// Progress text for one store purchase or restore. It follows the billing
+/// service's stages and, when confirming a payment takes a while, adds a
+/// note not to buy again.
+class _BillingProgressText {
+  _BillingProgressText(String firstMessage)
+      : lines = ValueNotifier<List<String>>([firstMessage]);
+
+  static const openingPayment = 'กำลังเปิดหน้าชำระเงิน...';
+  static const paymentReceived = 'ชำระเงินแล้ว กำลังยืนยันแพ็กเกจ...';
+  static const confirmingPlan = 'กำลังยืนยันแพ็กเกจ...';
+  static const slowConfirmation = 'อาจใช้เวลาสักครู่ ไม่ต้องกดซื้อซ้ำ';
+  static const checkingStore = 'กำลังตรวจสอบกับร้านค้า...';
+  static const updatingPlan = 'กำลังอัปเดตแพ็กเกจ...';
+
+  /// How long confirming may run before the do-not-buy-again note shows.
+  static const slowConfirmationDelay = Duration(seconds: 10);
+
+  final ValueNotifier<List<String>> lines;
+  Timer? _slowTimer;
+  var _closed = false;
+
+  void onStage(StoreSubscriptionStage stage) {
+    if (_closed) return;
+    switch (stage) {
+      case StoreSubscriptionStage.confirmingPurchase:
+        _confirm(paymentReceived);
+      case StoreSubscriptionStage.confirmingScheduledChange:
+        _confirm(confirmingPlan);
+      case StoreSubscriptionStage.updatingRestoredPlan:
+        lines.value = const [updatingPlan];
+    }
+  }
+
+  void _confirm(String message) {
+    lines.value = [message];
+    _slowTimer?.cancel();
+    _slowTimer = Timer(slowConfirmationDelay, () {
+      if (!_closed) lines.value = [message, slowConfirmation];
+    });
+  }
+
+  /// Stops all updates. The notifier is disposed after the next frame,
+  /// once the closed dialog can no longer be built; removing its listener
+  /// from a disposed notifier is allowed.
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    _slowTimer?.cancel();
+    SchedulerBinding.instance.addPostFrameCallback((_) => lines.dispose());
+  }
+}
+
 class _PaywallText extends StatelessWidget {
   const _PaywallText(this.message,
       {super.key, this.style, this.textAlign, this.maxLines});
@@ -1850,9 +1945,15 @@ const _englishPaywallMessages = <String, String>{
   'แนะนำ': 'Recommended',
   'แพ็กเกจปัจจุบัน': 'Current plan',
   'ลองใหม่': 'Try again',
-  'กำลังดำเนินการสั่งซื้อ...': 'Processing your purchase...',
   'กำลังตรวจสอบการซื้อ...': 'Checking your purchase...',
-  'กำลังกู้คืนการซื้อ...': 'Restoring purchases...',
+  'กำลังเปิดหน้าชำระเงิน...': 'Opening payment...',
+  'ชำระเงินแล้ว กำลังยืนยันแพ็กเกจ...':
+      'Payment received. Confirming your plan...',
+  'กำลังยืนยันแพ็กเกจ...': 'Confirming your plan...',
+  'อาจใช้เวลาสักครู่ ไม่ต้องกดซื้อซ้ำ':
+      "This can take a moment. Please don't buy again.",
+  'กำลังตรวจสอบกับร้านค้า...': 'Checking with the store...',
+  'กำลังอัปเดตแพ็กเกจ...': 'Updating your plan...',
   'ยืนยันการซื้อสำเร็จ': 'Purchase confirmed',
   'กู้คืนการซื้อสำเร็จ': 'Purchases restored',
   'ปลดล็อกฟีเจอร์ของแพ็กเกจเรียบร้อยแล้ว':

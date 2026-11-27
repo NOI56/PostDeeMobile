@@ -13,6 +13,7 @@ class WatermarkVideoRequest {
     required this.fileName,
     this.isCancelled,
     this.onProgress,
+    this.onAttempt,
   });
 
   final File inputFile;
@@ -24,11 +25,17 @@ class WatermarkVideoRequest {
   final bool Function()? isCancelled;
 
   /// How far the watermark is, from 0 to 1, from FFmpeg's progress against
-  /// the clip's duration. Called on the main isolate. It never goes back: a
-  /// retry, or the MPEG-4 fallback, holds the reached value until its render
-  /// passes it. It reaches 1 when the file is ready. Errors it throws are
-  /// ignored.
+  /// the clip's duration. Called on the main isolate. Without [onAttempt] it
+  /// never goes back: a retry, or the MPEG-4 fallback, holds the reached
+  /// value until its render passes it. With [onAttempt], each new render
+  /// starts again from 0 right after it is announced. It reaches 1 when the
+  /// file is ready. Errors it throws are ignored.
   final void Function(double fraction)? onProgress;
+
+  /// Called when the watermark is rendered again another way (a lower
+  /// setting, or the MPEG-4 fallback): [attempt] (2 or later) of at most
+  /// [maxAttempts] renders. Errors it throws are ignored.
+  final void Function(int attempt, int maxAttempts)? onAttempt;
 }
 
 class WatermarkedVideoResult {
@@ -110,12 +117,30 @@ Future<void> _deleteQuietly(File file) async {
   } catch (_) {/* The working folder is removed with the result. */}
 }
 
-/// The fraction shown for one watermark call, which never goes back.
+/// The fraction shown for one watermark call. It never goes back, except
+/// that a new render announced through [WatermarkVideoRequest.onAttempt]
+/// counts again from 0.
 class _WatermarkProgress {
   _WatermarkProgress(this.request);
 
   final WatermarkVideoRequest request;
   var _reported = -1.0;
+  var _renders = 0;
+
+  /// The most renders this call can make; set once they are known.
+  var maxRenders = 1;
+
+  /// A render starts; from the second one it is announced.
+  void startRender() {
+    _renders += 1;
+    final onAttempt = request.onAttempt;
+    if (_renders < 2 || onAttempt == null) return;
+    try {
+      onAttempt(_renders, math.max(maxRenders, _renders));
+    } catch (_) {/* A progress display must never stop the watermark. */}
+    _reported = -1;
+    report(0);
+  }
 
   void report(double fraction) {
     if (fraction <= _reported) return;
@@ -222,6 +247,7 @@ class FfmpegWatermarkVideoProcessor {
             source?.toPublishVideoSource(sizeBytes: 1).isHdr ?? false;
         // The MPEG-4 last resort never tone-maps.
         hdrToneMapSkipped = sourceIsHdr;
+        progress.startRender();
         final progressFile = File('${outputFile.path}.progress');
         final watch = _watch(progressFile, progress, source?.durationSeconds);
         bool succeeded;
@@ -486,8 +512,17 @@ class FfmpegWatermarkVideoProcessor {
     var triedSmallerFrame = false;
     var triedLowerRate = false;
     var triedWithoutToneMap = false;
+    // Each H.264 step that applies, then the MPEG-4 last resort.
+    progress.maxRenders = 1 +
+        (publishVideoSpecAt1080Class(attempt, publishSource) != null ? 1 : 0) +
+        (publishVideoSpecAtLowerFrameRate(attempt, publishSource) != null
+            ? 1
+            : 0) +
+        (isHdr ? 1 : 0) +
+        1;
     while (true) {
       attemptNumber += 1;
+      progress.startRender();
       final attemptFile = File('${outputFile.parent.path}'
           '${Platform.pathSeparator}h264-$attemptNumber-'
           '${outputFile.uri.pathSegments.last}');

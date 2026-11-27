@@ -907,6 +907,31 @@ move, all from one set of tokens, `PostDeeMotion` in
   the in-app FFprobe can miss a phone recording's rotate flag while FFmpeg
   still turns the frames upright, which squashed vertical parts into
   1920x1080 landscape.
+- **Long waits show movement (2026-11-28):** work that takes minutes no
+  longer looks hung.
+  - `PostDeeScreenAwake.hold()` is ref-counted; clip split, publishing
+    (`_createPost`, clip-set submission) and AI caption generation each hold
+    the screen on until they finish.
+  - The publishing bar follows `PublishProgressBudget`
+    (`publish_progress_meter.dart`): checks to 10%, on-phone renders 10-45%
+    split by how many this post needs, the upload 45-88% by bytes actually
+    sent (`uploadVideoFile(onProgress:, onRetry:)`), then cover, post and save.
+    The upload line reads "อัปโหลดแล้ว 120 MB จาก 300 MB" and says when a part
+    is sent again.
+  - A render or clip-split part made again on the quality ladder restarts its
+    own percent from 0 and says "ลองอีกแบบ N/M" / "กำลังลองตัดตอนนี้อีกแบบ";
+    the main bar never moves back.
+  - The Smart caption preview decodes only keyframes when they are at most
+    1.2 s apart (a packet probe of the first 20 s decides), can be cancelled,
+    never runs twice at once, and a time limit reached while the phone is
+    still preparing says so instead of blaming the AI.
+  - The paywall's purchase and restore dialogs follow the store stage
+    ("กำลังเปิดหน้าชำระเงิน..." → "ชำระเงินแล้ว กำลังยืนยันแพ็กเกจ...", plus a
+    do-not-buy-again note after 10 s). Confirmation still only polls; it does
+    not resync after a purchase.
+  - Store-link decoration art decodes at the size it is shown
+    (`BioDecorationImage`), so the theme picker no longer decodes ~20
+    full-size PNGs at once.
 - **Drafts grid (2026-11-18):** the composer's "ฉบับร่าง (N)" opens
   `PublishDraftsScreen` (`features/uploader/publish_drafts_screen.dart`), a
   full-screen 3-column grid of 9:16 covers (the on-phone still when there is no

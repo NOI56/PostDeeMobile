@@ -44,16 +44,23 @@ class PublishFlowProgress {
     required this.stage,
     required this.fraction,
     this.detail,
+    this.followsBytes = false,
   }) : assert(fraction >= 0 && fraction <= 1);
 
   final PublishFlowStage stage;
 
-  /// Progress through known publishing stages, not bytes transferred.
+  /// Progress through the whole send. It moves by steps, except while the
+  /// video is uploaded, when it moves by the bytes sent ([followsBytes]).
   final double fraction;
 
   /// The stage's own line under its title, such as how far a video's
-  /// preparation is ("กำลังเตรียมวิดีโอ... 45%"); null shows none.
+  /// preparation is ("กำลังเตรียมวิดีโอ... 45%") or how much of the upload
+  /// is sent ("อัปโหลดแล้ว 120 MB จาก 300 MB"); null shows none.
   final String? detail;
+
+  /// [fraction] moves with the bytes actually sent (the upload), not with
+  /// the steps, and the percent caption says so.
+  final bool followsBytes;
 
   String get title => switch (stage) {
         PublishFlowStage.preparing => 'กำลังเตรียมข้อมูล',
@@ -657,7 +664,7 @@ class _PublishingViewState extends State<_PublishingView>
       );
 
   Widget _progressRail(int percent) => Semantics(
-        label: localizePublishFlowMessage(context, 'ความคืบหน้าตามขั้นตอน'),
+        label: localizePublishFlowMessage(context, _progressBasis),
         value: '$percent%',
         child: ExcludeSemantics(
           child: ClipRRect(
@@ -834,7 +841,7 @@ class _PublishingViewState extends State<_PublishingView>
             _progressRail(percent),
             const SizedBox(height: 10),
             PublishFlowText(
-              '$percent% · ความคืบหน้าตามขั้นตอน',
+              '$percent% · $_progressBasis',
               key: const ValueKey('publish-flow-progress-label'),
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -847,7 +854,7 @@ class _PublishingViewState extends State<_PublishingView>
             _steps(),
             const SizedBox(height: 22),
             PublishFlowText(
-              'เปอร์เซ็นต์นี้แสดงขั้นตอนงาน ไม่ใช่จำนวนไบต์ที่อัปโหลด',
+              publishProgressBasisNote,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: AppTheme.fontCaption,
@@ -873,6 +880,11 @@ class _PublishingViewState extends State<_PublishingView>
       ),
     );
   }
+
+  /// What the percent follows right now: the steps, or the upload's bytes.
+  String get _progressBasis => widget.progress.followsBytes
+      ? publishProgressByBytes
+      : publishProgressBySteps;
 
   String get _foregroundNotice => switch (widget.cancelState) {
         _PublishCancelState.unavailable =>

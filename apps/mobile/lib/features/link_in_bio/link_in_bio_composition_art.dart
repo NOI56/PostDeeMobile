@@ -1,15 +1,131 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Raster artwork supplies the accepted paper/photo/leaf details. All text,
 /// logos, links and page geometry remain native widgets.
 Widget bioCompositionArt(String name,
         {double? height, BoxFit fit = BoxFit.cover}) =>
-    Image.asset('assets/images/profile_decorations/$name.png',
+    BioDecorationImage(name,
         height: height,
         width: double.infinity,
         fit: fit,
-        excludeFromSemantics: true,
         errorBuilder: (_, error, stack) => SizedBox(height: height));
+
+/// The narrowest and widest width-to-height ratio of the pictures in
+/// `assets/images/profile_decorations` (1024x1536 and 1600x640). A covering
+/// picture is decoded large enough for any ratio in this range.
+const bioDecorationMinAspectRatio = 2 / 3;
+const bioDecorationMaxAspectRatio = 2.5;
+
+/// How much smaller than its layout size a link-in-bio page is drawn, such
+/// as a theme picker card that scales a whole page down. Decoration pictures
+/// below it decode for the smaller size.
+class BioDecorationDecodeScale extends InheritedWidget {
+  const BioDecorationDecodeScale(
+      {super.key, required this.scale, required super.child});
+
+  final double scale;
+
+  static double of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<BioDecorationDecodeScale>()
+          ?.scale ??
+      1;
+
+  @override
+  bool updateShouldNotify(BioDecorationDecodeScale oldWidget) =>
+      oldWidget.scale != scale;
+}
+
+/// The image for decoration picture [name], decoded for a box of
+/// [boxWidth] x [boxHeight] logical pixels (null when unbounded) drawn with
+/// [fit] at [pixelRatio] device pixels per logical pixel. The decoded
+/// picture is never smaller than what the box shows, so it stays sharp, and
+/// never larger than the asset.
+ImageProvider bioDecorationImageProvider(
+  String name, {
+  double? boxWidth,
+  double? boxHeight,
+  BoxFit? fit,
+  required double pixelRatio,
+}) {
+  final asset = AssetImage('assets/images/profile_decorations/$name.png');
+  double? usable(double? value) =>
+      value != null && value.isFinite && value > 0 ? value : null;
+  final width = usable(boxWidth);
+  final height = usable(boxHeight);
+  if (!pixelRatio.isFinite || pixelRatio <= 0) return asset;
+  // The default fit of a picture without a centre slice.
+  final (double? maxWidth, double? maxHeight) = switch (fit ?? BoxFit.scaleDown) {
+    BoxFit.none => (null, null),
+    BoxFit.fitWidth => (width, null),
+    BoxFit.fitHeight => (null, height),
+    BoxFit.contain || BoxFit.scaleDown => (width, height),
+    // A covering or stretched picture must fill both sides. Bounds wide and
+    // tall enough for every picture ratio guarantee that.
+    BoxFit.cover || BoxFit.fill => width != null && height != null
+        ? (
+            math.max(width, height * bioDecorationMaxAspectRatio),
+            math.max(height, width / bioDecorationMinAspectRatio),
+          )
+        : (width, height),
+  };
+  if (maxWidth == null && maxHeight == null) return asset;
+  return ResizeImage(asset,
+      width: maxWidth == null ? null : (maxWidth * pixelRatio).ceil(),
+      height: maxHeight == null ? null : (maxHeight * pixelRatio).ceil(),
+      policy: ResizeImagePolicy.fit);
+}
+
+/// A decoration picture from `assets/images/profile_decorations`, decoded at
+/// the size it is shown instead of its full 1000-1600 px, so a screen with
+/// many small previews stays within Flutter's image cache.
+class BioDecorationImage extends StatelessWidget {
+  const BioDecorationImage(this.name,
+      {super.key,
+      this.imageKey,
+      this.width,
+      this.height,
+      this.fit,
+      this.alignment = Alignment.center,
+      this.errorBuilder});
+
+  final String name;
+
+  /// The key of the inner [Image].
+  final Key? imageKey;
+  final double? width;
+  final double? height;
+  final BoxFit? fit;
+  final AlignmentGeometry alignment;
+  final ImageErrorWidgetBuilder? errorBuilder;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+      builder: (context, constraints) => Image(
+          key: imageKey,
+          image: bioDecorationImageProvider(name,
+              boxWidth: width != null && width!.isFinite
+                  ? width
+                  : constraints.maxWidth,
+              boxHeight: height != null && height!.isFinite
+                  ? height
+                  : constraints.maxHeight,
+              fit: fit,
+              // The real screen density: previews may replace MediaQuery.
+              pixelRatio: (View.maybeOf(context)?.devicePixelRatio ??
+                      MediaQuery.devicePixelRatioOf(context)) *
+                  BioDecorationDecodeScale.of(context)),
+          width: width,
+          height: height,
+          fit: fit,
+          alignment: alignment,
+          // A new size keeps the old picture until the new one is decoded.
+          gaplessPlayback: true,
+          excludeFromSemantics: true,
+          errorBuilder: errorBuilder));
+}
 
 class BioCompositionClipper extends CustomClipper<Path> {
   const BioCompositionClipper(this.kind);

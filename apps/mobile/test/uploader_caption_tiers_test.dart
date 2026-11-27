@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/ai_editing/ai_edit_audio_extractor.dart';
 import 'package:postdee_mobile/features/ai_editing/ai_edit_visual_proxy_extractor.dart';
@@ -83,6 +84,7 @@ class _Fixture {
     this.result,
     this.generatorGate,
     this.previewFails = false,
+    this.previewGate,
   }) : tierStore = _MemoryTierStore(storedTiers);
 
   final String plan;
@@ -93,6 +95,16 @@ class _Fixture {
   final Completer<RealClipCaptionResult>? generatorGate;
   Future<CaptionQuotaResult>? quotaGate;
   final bool previewFails;
+  /// When set, the Smart preview runs through the cancellable extractor and
+  /// finishes only when this completes, or stops when it is cancelled.
+  final Completer<void>? previewGate;
+  /// When set, a cancelled preview keeps running until this completes, as a
+  /// native encode takes a moment to stop.
+  Completer<void>? previewStopGate;
+  int previewStarts = 0;
+  int previewCancels = 0;
+  int activePreviews = 0;
+  int maxActivePreviews = 0;
   final uploads = <CreateUploadRequest>[];
   final requests = <GenerateRealClipCaptionRequest>[];
   int quotaLoads = 0;
@@ -171,6 +183,30 @@ class _Fixture {
             return AiEditVisualProxyArtifact(
                 file: file, workingDirectory: file.parent);
           },
+          extractCancellableCaptionVisualProxy: previewGate == null
+              ? null
+              : (_, cancellation) async {
+                  previewStarts++;
+                  activePreviews++;
+                  if (activePreviews > maxActivePreviews) {
+                    maxActivePreviews = activePreviews;
+                  }
+                  try {
+                    await Future.any(
+                        [previewGate!.future, cancellation.whenCancelled]);
+                    if (cancellation.isCancelled) {
+                      previewCancels++;
+                      await previewStopGate?.future;
+                      throw const AiEditVisualProxyException(
+                          AiEditVisualProxyFailure.cancelled);
+                    }
+                    final file = _tempFile('caption-preview.mp4', 2048);
+                    return AiEditVisualProxyArtifact(
+                        file: file, workingDirectory: file.parent);
+                  } finally {
+                    activePreviews--;
+                  }
+                },
           createUpload: (request) async {
             uploads.add(request);
             return UploadResult(
@@ -218,9 +254,18 @@ String _buttonLabel(WidgetTester tester) => tester
     .join();
 
 void main() {
+  late List<bool> screenAwakeCalls;
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AppTheme.applyThemeMode(ThemeMode.light);
+    final previousSetter = PostDeeScreenAwake.setter;
+    screenAwakeCalls = <bool>[];
+    PostDeeScreenAwake.resetHoldsForTest();
+    PostDeeScreenAwake.setter = (keepOn) async => screenAwakeCalls.add(keepOn);
+    addTearDown(() {
+      PostDeeScreenAwake.setter = previousSetter;
+      PostDeeScreenAwake.resetHoldsForTest();
+    });
     final sessions = PostDeeAuthSessionStore.instance;
     final previous = sessions.session;
     sessions.signIn(
@@ -582,5 +627,123 @@ void main() {
         find.text(
             'AI is busy right now. Your text is unchanged. Try again — no credits used.'),
         findsOneWidget);
+  });
+
+  group('the phone preparing the Smart preview', () {
+    _Fixture slowPreview() => _Fixture(
+        videoSizeBytes: 20000000,
+        storedTiers: {'owner-a': captionTierSmart},
+        previewGate: Completer<void>());
+
+    testWidgets(
+        'a limit reached on the phone blames the phone, charges nothing and '
+        'the retry reuses the running preview', (tester) async {
+      final fixture = slowPreview();
+      await tester.pumpWidget(fixture.app());
+      await _openAiCard(tester);
+      expect(fixture.previewStarts, 1,
+          reason: 'Opening the caption step starts the preview');
+
+      await _reveal(tester, _action);
+      await tester.tap(find.byKey(_action));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(PostDeeScreenAwake.activeHolds, 1,
+          reason: 'The screen stays on while the caption is on its way');
+      expect(screenAwakeCalls, [true]);
+
+      await tester.pump(aiCaptionSmartTimeLimit);
+      await tester.pumpAndSettle();
+
+      expect(find.text(aiCaptionPhoneSlowSmartMessage), findsOneWidget);
+      expect(find.text(aiCaptionBusyMessage), findsNothing);
+      // Nothing left the phone, so nothing could be charged.
+      expect(fixture.uploads, isEmpty);
+      expect(fixture.requests, isEmpty);
+      expect(find.text('ใช้โหมดมาตรฐานแทน'), findsOneWidget);
+      expect(PostDeeScreenAwake.activeHolds, 0);
+      expect(screenAwakeCalls, [true, false]);
+      // The quota reload after the failure starts no second encode, and the
+      // first one keeps going for the retry.
+      expect(fixture.previewStarts, 1);
+      expect(fixture.previewCancels, 0);
+
+      fixture.previewGate!.complete();
+      await tester.pumpAndSettle();
+      await _tapGenerate(tester);
+
+      expect(fixture.previewStarts, 1);
+      expect(fixture.requests.single.captionTier, captionTierSmart);
+      expect(fixture.uploads.first.fileName, 'caption-preview.mp4');
+      expect(find.text(aiCaptionPhoneSlowSmartMessage), findsNothing);
+      expect(PostDeeScreenAwake.activeHolds, 0);
+    });
+
+    testWidgets('the phone-side limit message reads in English',
+        (tester) async {
+      final fixture = slowPreview();
+      await tester.pumpWidget(fixture.app(locale: const Locale('en')));
+      await _openAiCard(tester);
+      await _reveal(tester, _action);
+      await tester.tap(find.byKey(_action));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(aiCaptionSmartTimeLimit);
+      await tester.pumpAndSettle();
+      expect(
+          find.text('Your phone took longer than usual to prepare the clip. '
+              'Try again or use Standard mode — no credits used.'),
+          findsOneWidget);
+      expect(fixture.requests, isEmpty);
+    });
+
+    testWidgets(
+        'a mode change cancels the running preview and never runs two at once',
+        (tester) async {
+      final fixture = slowPreview()..previewStopGate = Completer<void>();
+      await tester.pumpWidget(fixture.app());
+      await _openAiCard(tester);
+      expect(fixture.previewStarts, 1);
+
+      await _reveal(tester, _standardChip);
+      await tester.tap(find.byKey(_standardChip));
+      await tester.pumpAndSettle();
+      expect(fixture.previewCancels, 1,
+          reason: 'Discarding the Smart preparation stops its encode');
+
+      await _reveal(tester, _smartChip);
+      await tester.tap(find.byKey(_smartChip));
+      await tester.pumpAndSettle();
+      expect(fixture.previewStarts, 1,
+          reason: 'The new encode waits until the cancelled one has stopped');
+
+      fixture.previewStopGate!.complete();
+      await tester.pumpAndSettle();
+      expect(fixture.previewStarts, 2);
+      expect(fixture.maxActivePreviews, 1);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      expect(fixture.previewCancels, 2,
+          reason: 'Leaving the screen stops the preview too');
+      expect(fixture.activePreviews, 0);
+    });
+  });
+
+  testWidgets('the screen stays on until the caption arrives', (tester) async {
+    final gate = Completer<RealClipCaptionResult>();
+    final fixture = _Fixture(generatorGate: gate);
+    await tester.pumpWidget(fixture.app());
+    await _openAiCard(tester);
+    await _reveal(tester, _action);
+    await tester.tap(find.byKey(_action));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(fixture.requests, hasLength(1));
+    expect(PostDeeScreenAwake.activeHolds, 1);
+    expect(screenAwakeCalls, [true]);
+
+    gate.complete(_result());
+    await tester.pumpAndSettle();
+
+    expect(PostDeeScreenAwake.activeHolds, 0);
+    expect(screenAwakeCalls, [true, false]);
   });
 }

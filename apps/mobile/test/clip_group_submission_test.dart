@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_caption_context.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_store.dart';
@@ -506,6 +507,44 @@ void main() {
       expect(result.error, isNotNull);
       expect(groups.writes, 0);
     }
+  });
+
+  test('keeps the screen on for the whole set and lets it sleep however it '
+      'stops', () async {
+    final previousSetter = PostDeeScreenAwake.setter;
+    final calls = <bool>[];
+    PostDeeScreenAwake.resetHoldsForTest();
+    PostDeeScreenAwake.setter = (keepOn) async => calls.add(keepOn);
+    addTearDown(() {
+      PostDeeScreenAwake.setter = previousSetter;
+      PostDeeScreenAwake.resetHoldsForTest();
+    });
+
+    final held = <bool>[];
+    final done = await coordinator(submitOne: (draft, item, checkpoint) async {
+      held.add(PostDeeScreenAwake.activeHolds > 0);
+      final post = _post(draft.id);
+      await checkpoint(post);
+      await drafts.deleteDraft(draft.id);
+      return post;
+    })(confirmed);
+    expect(done.completed, 3);
+    // One hold for the set: on before the first clip, off after the last.
+    expect(held, [true, true, true]);
+    expect(calls, [true, false]);
+    expect(PostDeeScreenAwake.activeHolds, 0);
+
+    calls.clear();
+    groups = _Groups(_group());
+    for (final item in confirmed.items) {
+      drafts.drafts[item.draftId] = _draft(item.draftId);
+    }
+    final failed = await coordinator(
+        submitOne: (draft, item, checkpoint) async =>
+            throw StateError('upload failed'))(_group());
+    expect(failed.error, isNotNull);
+    expect(calls, [true, false]);
+    expect(PostDeeScreenAwake.activeHolds, 0);
   });
 
   test(

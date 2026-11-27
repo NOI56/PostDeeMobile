@@ -398,6 +398,10 @@ const _englishMessages = <String, String>{
       'You can choose now. It applies once you subscribe to a package.',
   'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต':
       'AI is busy right now. Your text is unchanged. Try again — no credits used.',
+  'มือถือใช้เวลาเตรียมคลิปนานกว่าปกติ ลองใหม่อีกครั้ง หรือใช้โหมดมาตรฐาน ไม่เสียเครดิต':
+      'Your phone took longer than usual to prepare the clip. Try again or use Standard mode — no credits used.',
+  'มือถือใช้เวลาเตรียมคลิปนานกว่าปกติ ลองใหม่อีกครั้ง ไม่เสียเครดิต':
+      'Your phone took longer than usual to prepare the clip. Try again — no credits used.',
   'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ไม่เสียเครดิต':
       'Cancelled. Your text is unchanged — no credits used.',
   'ยกเลิกแล้ว ข้อความเดิมยังอยู่': 'Cancelled. Your text is unchanged.',

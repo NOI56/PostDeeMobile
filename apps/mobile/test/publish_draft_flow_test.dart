@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/network/api_error_message.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
 import 'package:postdee_mobile/features/shared/post_thumbnail_store.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
@@ -1073,6 +1074,14 @@ void main() {
     final uploadCreated = Completer<UploadResult>();
     final videoUploaded = Completer<void>();
     final postCreated = Completer<QueuedPostResult>();
+    final screenCalls = <bool>[];
+    final previousSetter = PostDeeScreenAwake.setter;
+    PostDeeScreenAwake.resetHoldsForTest();
+    PostDeeScreenAwake.setter = (keepOn) async => screenCalls.add(keepOn);
+    addTearDown(() {
+      PostDeeScreenAwake.setter = previousSetter;
+      PostDeeScreenAwake.resetHoldsForTest();
+    });
 
     await tester.pumpWidget(
       _app(
@@ -1100,19 +1109,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('กำลังตรวจสอบระบบโพสต์'), findsOneWidget);
-    expect(find.text('18% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('7% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    // The screen stays on from the moment the send starts.
+    expect(screenCalls, [true]);
 
     readiness.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
     expect(find.text('กำลังตรวจสอบแพ็กเกจ'), findsOneWidget);
-    expect(find.text('28% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('9% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
 
     subscription.complete(_proSubscription);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
+    // Nothing to render here, so the upload starts its own share at once,
+    // moved by bytes and labelled so.
     expect(find.text('กำลังอัปโหลดวิดีโอ'), findsOneWidget);
-    expect(find.text('50% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('45% · ความคืบหน้าตามข้อมูลที่ส่ง'), findsOneWidget);
+    expect(find.text('อัปโหลดแล้ว 0.0 KB จาก 0.5 KB'), findsOneWidget);
 
     uploadCreated.complete(
       const UploadResult(
@@ -1127,7 +1141,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
     expect(find.text('กำลังสร้างคิวโพสต์'), findsOneWidget);
-    expect(find.text('90% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('93% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(screenCalls, [true]);
 
     postCreated.complete(
       const QueuedPostResult(
@@ -1140,6 +1155,45 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+    // The send is over, so the screen may sleep again.
+    expect(screenCalls, [true, false]);
+    expect(PostDeeScreenAwake.activeHolds, 0);
+  });
+
+  testWidgets('a failed send lets the screen sleep again', (tester) async {
+    final video = _videoFixture();
+    final store = _MemoryPublishDraftStore([_readyDraft(video)]);
+    final screenCalls = <bool>[];
+    final previousSetter = PostDeeScreenAwake.setter;
+    PostDeeScreenAwake.resetHoldsForTest();
+    PostDeeScreenAwake.setter = (keepOn) async => screenCalls.add(keepOn);
+    addTearDown(() {
+      PostDeeScreenAwake.setter = previousSetter;
+      PostDeeScreenAwake.resetHoldsForTest();
+    });
+
+    await tester.pumpWidget(
+      _app(
+        video: video,
+        draftStore: store,
+        loadSubscription: () async => _proSubscription,
+        checkReadiness: () async {},
+        createUpload: (_) async => const UploadResult(
+          id: 'upload-failed',
+          videoS3Key: 'uploads/failed.mp4',
+          storageProvider: 'mock',
+        ),
+        uploadVideo: (_, __) async =>
+            throw const ApiException('Storage unavailable', statusCode: 400),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openDraft(tester, 'draft-ready');
+    await _submitDraft(tester);
+
+    expect(screenCalls, [true, false]);
+    expect(PostDeeScreenAwake.activeHolds, 0);
+    expect(store.drafts, contains('draft-ready'));
   });
 
   for (final status in ['FAILED', 'UNKNOWN_REMOTE_STATE']) {

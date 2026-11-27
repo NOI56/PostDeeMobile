@@ -23,6 +23,8 @@ class ClipSplitProgressState {
     this.overallFraction = 0,
     this.cancelled = false,
     this.savingSource = false,
+    this.partAttempt = 1,
+    this.methodChanged = false,
   });
 
   final int encodedParts;
@@ -34,6 +36,19 @@ class ClipSplitProgressState {
 
   /// The original is still being kept as a draft; cutting has not started.
   final bool savingSource;
+
+  /// Which try of the current part this is, from 1; see
+  /// [ClipSegmentProgress.partAttempt].
+  final int partAttempt;
+
+  /// The current part moved to another method; see
+  /// [ClipSegmentProgress.methodChanged].
+  final bool methodChanged;
+
+  /// The current part is being made again, so its percent started over and
+  /// the status explains why.
+  bool get isRetryingPart =>
+      !savingSource && !isSaving && (partAttempt > 1 || methodChanged);
 
   /// Every part is cut, or there was none to cut; drafts are being saved.
   bool get isSaving => !savingSource && completedParts >= encodedParts;
@@ -56,6 +71,8 @@ class ClipSplitProgressState {
         overallFraction: progress.overallFraction,
         cancelled: cancelled,
         savingSource: savingSource,
+        partAttempt: math.max(1, progress.partAttempt),
+        methodChanged: progress.methodChanged,
       );
 
   ClipSplitProgressState withCancelled() => ClipSplitProgressState(
@@ -66,6 +83,8 @@ class ClipSplitProgressState {
         overallFraction: overallFraction,
         cancelled: true,
         savingSource: savingSource,
+        partAttempt: partAttempt,
+        methodChanged: methodChanged,
       );
 
   /// The original is kept; cutting starts next.
@@ -76,7 +95,20 @@ class ClipSplitProgressState {
         partFraction: partFraction,
         overallFraction: overallFraction,
         cancelled: cancelled,
+        partAttempt: partAttempt,
+        methodChanged: methodChanged,
       );
+}
+
+/// Why the current part's percent started over: it is cut again another
+/// way ([ClipSplitProgressState.partAttempt] above 1), or with another
+/// method after a faster one could not make it.
+String clipSplitRetryText(BuildContext context, ClipSplitProgressState state) {
+  final attempt = state.partAttempt;
+  return attempt > 1
+      ? clipSplitText(context, 'กำลังลองตัดตอนนี้อีกแบบ (ครั้งที่ $attempt)',
+          'Trying this part another way (attempt $attempt)')
+      : clipSplitText(context, 'กำลังลองอีกวิธี', 'Trying another way');
 }
 
 /// Picture, progress bar and status line for clip-set preparation.
@@ -115,6 +147,16 @@ class ClipSplitProgressStatus extends StatelessWidget {
                       state.encodedParts, state.partPercent),
           key: const ValueKey('uploader-clip-split-progress-status'),
         ),
+        // A part made again starts its percent over; say why it dropped.
+        if (state.isRetryingPart) ...[
+          const SizedBox(height: AppTheme.spaceXs),
+          Text(
+            clipSplitRetryText(context, state),
+            key: const ValueKey('uploader-clip-split-progress-retry'),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ],
       ],
     );
   }

@@ -173,6 +173,107 @@ void main() {
     handle.dispose();
   });
 
+  test('a part made again carries its attempt and clears when it moves on',
+      () {
+    final retrying = start.withProgress(const ClipSegmentProgress(
+        completedParts: 1,
+        totalParts: 5,
+        partFraction: 0,
+        overallFraction: .39,
+        partAttempt: 2));
+    expect(retrying.partAttempt, 2);
+    expect(retrying.partPercent, 0);
+    expect(retrying.isRetryingPart, isTrue);
+    expect(retrying.withCancelled().partAttempt, 2);
+    final switched = start.withProgress(const ClipSegmentProgress(
+        completedParts: 1,
+        totalParts: 5,
+        partFraction: 0,
+        overallFraction: .39,
+        methodChanged: true));
+    expect(switched.isRetryingPart, isTrue);
+    final next = retrying.withProgress(const ClipSegmentProgress(
+        completedParts: 2, totalParts: 5, partFraction: 0, overallFraction: .4));
+    expect(next.partAttempt, 1);
+    expect(next.isRetryingPart, isFalse);
+    // Saving the drafts is not a retry.
+    final saving = retrying.withProgress(const ClipSegmentProgress(
+        completedParts: 5,
+        totalParts: 5,
+        partFraction: 0,
+        overallFraction: 1,
+        partAttempt: 2));
+    expect(saving.isRetryingPart, isFalse);
+  });
+
+  for (final (locale, attempt, anotherWay) in [
+    (
+      const Locale('th'),
+      'กำลังลองตัดตอนนี้อีกแบบ (ครั้งที่ 2)',
+      'กำลังลองอีกวิธี'
+    ),
+    (
+      const Locale('en'),
+      'Trying this part another way (attempt 2)',
+      'Trying another way'
+    ),
+  ]) {
+    testWidgets(
+        '${locale.languageCode}: a part made again says why its percent '
+        'started over', (tester) async {
+      const retryKey = ValueKey('uploader-clip-split-progress-retry');
+      final cutting = start.withProgress(const ClipSegmentProgress(
+          completedParts: 1,
+          totalParts: 5,
+          partFraction: .99,
+          overallFraction: .39));
+      await _pump(tester, cutting, locale);
+      expect(find.byKey(retryKey), findsNothing);
+
+      await _pump(
+          tester,
+          cutting.withProgress(const ClipSegmentProgress(
+              completedParts: 1,
+              totalParts: 5,
+              partFraction: 0,
+              overallFraction: .39,
+              partAttempt: 2)),
+          locale);
+      expect(
+          find.textContaining(
+              locale.languageCode == 'th' ? '2 จาก 5 · 0%' : '2 of 5 · 0%'),
+          findsOneWidget);
+      expect(find.text(attempt), findsOneWidget);
+      final status = tester.getRect(
+          find.byKey(const ValueKey('uploader-clip-split-progress-status')));
+      expect(tester.getRect(find.byKey(retryKey)).top,
+          greaterThanOrEqualTo(status.bottom));
+      expect(_barValue(tester), closeTo(.39, 1e-9));
+
+      await _pump(
+          tester,
+          cutting.withProgress(const ClipSegmentProgress(
+              completedParts: 1,
+              totalParts: 5,
+              partFraction: 0,
+              overallFraction: .39,
+              methodChanged: true)),
+          locale);
+      expect(find.text(anotherWay), findsOneWidget);
+
+      // The part is done: the line goes away.
+      await _pump(
+          tester,
+          cutting.withProgress(const ClipSegmentProgress(
+              completedParts: 2,
+              totalParts: 5,
+              partFraction: 0,
+              overallFraction: .4)),
+          locale);
+      expect(find.byKey(retryKey), findsNothing);
+    });
+  }
+
   testWidgets('one draft uses the singular English wording', (tester) async {
     await _pump(
         tester,

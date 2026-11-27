@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -671,13 +672,72 @@ void main() {
         expect(updates[i].overallFraction,
             greaterThanOrEqualTo(updates[i - 1].overallFraction));
       }
+      final firstPart =
+          updates.where((update) => update.completedParts == 0).toList();
+      expect(firstPart.map((update) => update.partFraction).reduce(math.max),
+          .4);
+      // The retry starts over from 0 instead of holding the stalled 40%.
+      final retry = firstPart.indexWhere((update) => update.partAttempt == 2);
+      expect(retry, greaterThan(0));
+      expect(firstPart[retry].partFraction, 0);
+      expect(firstPart.skip(retry).map((update) => update.partFraction),
+          contains(closeTo(.2, 1e-9)));
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a retried part starts its percent over and reports the attempt',
+        () async {
+      final updates = <ClipSegmentProgress>[];
+      var runs = 0;
+      // The phone delivered 30 FPS: the 60 FPS attempt reaches 99%, then
+      // fails its output check and is made again at 30.
+      final result = await processor(
+          source: media(fps: 60, sizeBytes: 25000000),
+          output: (duration) =>
+              media(duration: duration, output: true, realFps: 30),
+          run: (args) async {
+            commands.add(args);
+            durations[args.last] = double.parse(args[args.indexOf('-t') + 1]);
+            final run = runs++;
+            File(args[args.indexOf('-progress') + 1]).writeAsStringSync(
+                'out_time_us=${run == 0 ? 4990000 : 2000000}\n'
+                'progress=continue\n');
+            File(args.last).writeAsBytesSync([4, 3, 2, 1]);
+            return ClipSegmentTask(
+                result: Future.delayed(
+                    const Duration(milliseconds: 30), () => true),
+                cancel: () async {});
+          }).call(request(onPartProgress: updates.add));
+      expect(commands.map((command) => command[command.indexOf('-r') + 1]),
+          ['60', '30', '30']);
+      final firstPart =
+          updates.where((update) => update.completedParts == 0).toList();
+      final reached = firstPart.indexWhere(
+          (update) => update.partAttempt == 1 && update.partFraction == .99);
+      expect(reached, greaterThanOrEqualTo(0));
+      final retry = firstPart.indexWhere((update) => update.partAttempt == 2);
+      expect(retry, greaterThan(reached));
+      expect(firstPart[retry].partFraction, 0);
+      expect(
+          firstPart
+              .skip(retry)
+              .every((update) => update.partAttempt == 2 &&
+                  update.partFraction <= .4 + 1e-9),
+          isTrue);
+      expect(firstPart.last.partFraction, closeTo(.4, 1e-9));
+      // The next part is a first attempt again.
       expect(
           updates
-              .where((update) => update.completedParts == 0)
-              .map((update) => update.partFraction)
-              .reduce((a, b) => a > b ? a : b),
-          .4,
-          reason: 'the retry holds the stalled attempt\'s 40 percent');
+              .where((update) => update.completedParts >= 1)
+              .every((update) => update.partAttempt == 1),
+          isTrue);
+      // The overall bar never goes back, not even during the retry.
+      for (var i = 1; i < updates.length; i++) {
+        expect(updates[i].overallFraction,
+            greaterThanOrEqualTo(updates[i - 1].overallFraction));
+      }
+      expect(updates.last.overallFraction, 1);
+      expect(result.parts, hasLength(2));
       await result.cleanupTemporaryFiles();
     });
 

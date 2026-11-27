@@ -138,7 +138,8 @@ void main() {
       expect(find.text('ช่องทาง l3'), findsOneWidget);
       final art = tester.widget<Image>(
           find.byKey(ValueKey('link-in-bio-cartoon-art-${entry.key}')));
-      expect((art.image as AssetImage).assetName,
+      expect(art.image, isA<ResizeImage>());
+      expect(_assetName(art.image),
           'assets/images/profile_decorations/${entry.key}.png');
       expect(
           art.fit,
@@ -451,3 +452,10 @@ void main() {
     });
   }
 }
+
+/// The asset behind a decoration picture, which is decoded at its shown size.
+String? _assetName(ImageProvider image) => switch (image) {
+      ResizeImage(:final imageProvider) => _assetName(imageProvider),
+      AssetImage(:final assetName) => assetName,
+      _ => null,
+    };

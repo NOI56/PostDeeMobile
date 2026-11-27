@@ -1251,6 +1251,7 @@ void main() {
 
       try {
         final client = PostDeeApiClient(baseUrl: baseUrl);
+        final progress = <(int, int)>[];
         await client.uploadVideoFile(
           UploadResult(
             id: uploadId,
@@ -1262,7 +1263,21 @@ void main() {
             sessionExpiresAt: DateTime.utc(2099),
           ),
           file,
+          onProgress: (sent, total) => progress.add((sent, total)),
         );
+
+        // The bytes are counted as each part is written, never past the file.
+        final total = uploadCase.bytes.length;
+        expect(progress.first, (0, total));
+        expect(progress.last, (total, total));
+        expect(progress.every((entry) => entry.$2 == total), isTrue);
+        for (var i = 1; i < progress.length; i++) {
+          expect(progress[i].$1, greaterThanOrEqualTo(progress[i - 1].$1));
+        }
+        if (uploadCase.expectedParts.length > 1) {
+          expect(progress.map((entry) => entry.$1),
+              contains(uploadCase.expectedParts.first.length));
+        }
 
         expect(
           <List<int>>[
@@ -1361,6 +1376,7 @@ void main() {
 
     try {
       final client = PostDeeApiClient(baseUrl: baseUrl);
+      final events = <String>[];
       await client.uploadVideoFile(
         UploadResult(
           id: 'retry-upload',
@@ -1372,11 +1388,24 @@ void main() {
           sessionExpiresAt: DateTime.utc(2099),
         ),
         file,
+        onProgress: (sent, total) => events.add('sent $sent/$total'),
+        onRetry: (part, attempt, maxAttempts) =>
+            events.add('retry part $part: $attempt/$maxAttempts'),
       );
 
       expect(partRequestCount, 3);
       expect(objectPaths, ['/objects/attempt-2', '/objects/attempt-3']);
       expect(completed, isTrue);
+      // A failed attempt's bytes are taken back before its retry is shown.
+      expect(events, [
+        'sent 0/3',
+        'sent 0/3',
+        'retry part 1: 2/3',
+        'sent 3/3',
+        'sent 0/3',
+        'retry part 1: 3/3',
+        'sent 3/3',
+      ]);
     } finally {
       await server.close(force: true);
       await serverTask;
@@ -1793,6 +1822,7 @@ void main() {
 
     try {
       final client = PostDeeApiClient();
+      final progress = <(int, int)>[];
       final uploadFuture = client.uploadVideoFile(
         UploadResult(
           id: 'legacy-upload',
@@ -1804,6 +1834,7 @@ void main() {
           uploadHeaders: const {'Content-Type': 'video/mp4'},
         ),
         file,
+        onProgress: (sent, total) => progress.add((sent, total)),
       );
       final request = await server.first;
       contentType = request.headers.value(HttpHeaders.contentTypeHeader);
@@ -1815,6 +1846,7 @@ void main() {
       expect(request.method, 'PUT');
       expect(uploadedBytes, <int>[4, 5, 6]);
       expect(contentType, 'video/mp4');
+      expect(progress, [(0, 3), (3, 3)]);
     } finally {
       await server.close(force: true);
       await directory.delete(recursive: true);

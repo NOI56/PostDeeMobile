@@ -300,7 +300,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(fixture.service.calls, isEmpty);
     await _start(tester, find.text('Subscribe Pro'));
-    expect(find.text('Processing your purchase...'), findsOneWidget);
+    expect(find.text('Opening payment...'), findsOneWidget);
     expect(fixture.callbacks, isEmpty);
     expect(fixture.service.calls, ['pro']);
     result.complete(_verified('PRO'));
@@ -308,7 +308,7 @@ void main() {
     expect(find.text('Subscribed to Pro'), findsOneWidget);
     expect(find.text('Your plan features are now unlocked.'), findsOneWidget);
     expect(find.text('OK'), findsOneWidget);
-    expect(find.text('Processing your purchase...'), findsNothing);
+    expect(find.text('Opening payment...'), findsNothing);
     expect(fixture.callbacks, ['pro']);
     expect(fixture.service.calls, ['pro']);
     expect(tester.takeException(), isNull);
@@ -321,7 +321,7 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await _start(tester, find.text('Restore purchases'));
-    expect(find.text('Restoring purchases...'), findsOneWidget);
+    expect(find.text('Checking with the store...'), findsOneWidget);
     expect(fixture.callbacks, isEmpty);
     result.complete(_verified('STARTER'));
     await tester.pumpAndSettle();
@@ -340,10 +340,10 @@ void main() {
     await tester.pumpWidget(fixture.app(languageCode: 'th'));
     await tester.pumpAndSettle();
     await _start(tester, find.text('สมัคร Pro'));
-    expect(find.text('กำลังดำเนินการสั่งซื้อ...'), findsOneWidget);
+    expect(find.text('กำลังเปิดหน้าชำระเงิน...'), findsOneWidget);
     await tester.pumpWidget(fixture.app());
     await tester.pump();
-    expect(find.text('Processing your purchase...'), findsOneWidget);
+    expect(find.text('Opening payment...'), findsOneWidget);
     expect(fixture.service.calls, ['pro']);
     expect(fixture.reads, 1);
     expect(fixture.callbacks, isEmpty);
@@ -747,7 +747,7 @@ void main() {
         await tester.pumpAndSettle();
         if (kind == 'progress') {
           await _start(tester, find.text('Subscribe Pro'));
-          expect(find.text('Processing your purchase...'), findsOneWidget);
+          expect(find.text('Opening payment...'), findsOneWidget);
           expect(tester.takeException(), isNull);
           completion.complete(_verified('PRO'));
           await tester.pumpAndSettle();

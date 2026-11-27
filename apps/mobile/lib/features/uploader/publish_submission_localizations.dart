@@ -12,18 +12,26 @@ String localizePublishSubmissionMessage(BuildContext context, String message) {
   // localized on its own, the numbers kept as they are.
   final staged = _stagedPreparation.firstMatch(message);
   if (staged != null &&
-      (staged[2] != null || staged[3] != null || staged[5] != null)) {
+      (staged[2] != null ||
+          staged[3] != null ||
+          staged[5] != null ||
+          staged[7] != null)) {
     final percent = staged[2] == null ? '' : ' ${staged[2]}%';
     final step = staged[3] == null
         ? ''
         : publishFlowUsesThai(context)
             ? ' · ขั้นที่ ${staged[3]}/${staged[4]}'
             : ' · ${translatePostDeeEnglish(postDeeLanguageCode(context), 'Step ${staged[3]} of ${staged[4]}')}';
-    final note = staged[5] == null
+    final attempt = staged[5] == null
         ? ''
-        : ' · ${localizePublishSubmissionMessage(context, staged[5]!)}';
+        : publishFlowUsesThai(context)
+            ? ' · ลองอีกแบบ ${staged[5]}/${staged[6]}'
+            : ' · ${translatePostDeeEnglish(postDeeLanguageCode(context), 'Trying another way (${staged[5]} of ${staged[6]})')}';
+    final note = staged[7] == null
+        ? ''
+        : ' · ${localizePublishSubmissionMessage(context, staged[7]!)}';
     return '${localizePublishSubmissionMessage(context, staged[1]!)}'
-        '$percent$step$note';
+        '$percent$step$attempt$note';
   }
   final localized = _localizePublishSubmissionMessage(context, message);
   return localized == message
@@ -104,11 +112,13 @@ String? _receipt(BuildContext context, String message) {
 }
 
 // "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube... 45% · ขั้นที่ 2/3 ·
-// คลิปยาว...": a preparation, watermark or trim line, then the render's
-// percent, which file of the send it is, and the long-clip note.
+// ลองอีกแบบ 2/5 · คลิปยาว...": a preparation, watermark or trim line, then
+// the render's percent, which file of the send it is, which try of that
+// render it is, and the long-clip note.
 final _stagedPreparation = RegExp(
     r'^((?:กำลังเตรียมวิดีโอ[^.]*|กำลังใส่ลายน้ำวิดีโอ|กำลังตัดคลิป)\.\.\.)'
     r'(?: (\d{1,3})%)?(?: · ขั้นที่ (\d{1,2})/(\d{1,2}))?'
+    r'(?: · ลองอีกแบบ (\d)/(\d))?'
     r'(?: · (คลิปยาวอาจใช้เวลาหลายนาที))?$');
 
 // "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube...": a destination's own copy

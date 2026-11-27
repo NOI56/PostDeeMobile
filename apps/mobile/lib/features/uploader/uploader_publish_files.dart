@@ -54,9 +54,16 @@ class _PublishFiles {
 }
 
 /// Reports one publishing stage; [detail] is that stage's own line, such as
-/// a render's percent.
-typedef _PublishProgressReport = void
-    Function(PublishFlowStage stage, double fraction, {String? detail});
+/// a render's percent. [followsBytes] marks an upload update, whose fraction
+/// moves with the bytes sent.
+typedef _PublishProgressReport = void Function(
+    PublishFlowStage stage, double fraction,
+    {String? detail, bool followsBytes});
+
+/// Sends one file, reporting its bytes and the parts it sends again.
+typedef _PublishFileUpload = Future<void> Function(
+    UploadResult upload, File file,
+    {UploadProgressCallback? onProgress, UploadRetryCallback? onRetry});
 
 /// Clips longer than this may take minutes to prepare on a phone.
 const _longPreparationClipSeconds = 120;
@@ -112,12 +119,17 @@ const _channelQualityLimitMessage =
 extension _UploaderPublishFiles on _UploaderScreenState {
   /// One render's progress line ([base] with its percent, [step] and the
   /// long-clip note) in the form and on the publishing screen, the bar
-  /// moving within [start, start + span] of [stage]. The percent never goes
-  /// back: a render that starts again (a retry at a lower setting) keeps
-  /// the furthest percent until it passes it. A late callback after [close]
-  /// changes nothing.
-  ({void Function(double fraction) onProgress, void Function() close})
-      _renderProgress(
+  /// moving within [start, start + span] of [stage]. Within one try the
+  /// percent never goes back. When the phone renders the file again another
+  /// way ([onAttempt], from the second try) the line says which try it is
+  /// and its percent starts again at 0, while the bar goes on from where it
+  /// stood through the rest of this render's share. A late callback after
+  /// [close] changes nothing.
+  ({
+    void Function(double fraction) onProgress,
+    void Function(int attempt, int maxAttempts) onAttempt,
+    void Function() close,
+  }) _renderProgress(
     String base, {
     required PublishFlowStage stage,
     required double start,
@@ -128,11 +140,18 @@ extension _UploaderPublishFiles on _UploaderScreenState {
   }) {
     var open = true;
     var shown = -1;
+    // The current try's part of the bar, and the furthest value shown.
+    var tryStart = start;
+    var trySpan = span;
+    var reached = start;
+    ({int current, int total})? attempt;
     void show(int? percent) {
       final text = _preparationProgressMessage(base,
-          percent: percent, step: step, longClip: longClip);
+          percent: percent, step: step, attempt: attempt, longClip: longClip);
       _updatePublishFilesState(() => _successMessage = text);
-      report(stage, start + span * (percent ?? 0) / 100, detail: text);
+      final value = tryStart + trySpan * (percent ?? 0) / 100;
+      if (value > reached) reached = value;
+      report(stage, value, detail: text);
     }
 
     show(null);
@@ -144,9 +163,57 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         shown = percent;
         show(percent);
       },
+      onAttempt: (current, total) {
+        if (!open || current < 2) return;
+        attempt = (current: current, total: total < current ? current : total);
+        tryStart = reached;
+        trySpan = start + span - reached;
+        shown = 0;
+        show(0);
+      },
       close: () => open = false,
     );
   }
+
+  /// Sends [file] with the injected uploader, or the API client, passing
+  /// the byte count and part retries to whichever can report them. A plain
+  /// injected uploader counts as sent when it returns.
+  Future<void> _sendPublishFile(
+    UploadResult upload,
+    File file, {
+    required bool Function() isCancelled,
+    UploadProgressCallback? onProgress,
+    UploadRetryCallback? onRetry,
+  }) {
+    final injected = widget.uploadVideoFile;
+    if (injected == null) {
+      return _apiClient.uploadVideoFile(upload, file,
+          isCancelled: isCancelled, onProgress: onProgress, onRetry: onRetry);
+    }
+    if (injected is UploaderVideoProgressUploader) {
+      return injected(upload, file, onProgress: onProgress, onRetry: onRetry);
+    }
+    return injected(upload, file);
+  }
+
+  /// [file]'s size for the upload bar, else [knownBytes].
+  int _publishUploadBytes(File file, int? knownBytes) {
+    try {
+      return file.lengthSync();
+    } catch (_) {
+      return knownBytes ?? 0;
+    }
+  }
+
+  /// The upload bar for video files of [fileBytes], reported as upload
+  /// updates through [report].
+  PublishUploadMeter _publishUploadMeter(
+          _PublishProgressReport report, List<int> fileBytes) =>
+      PublishUploadMeter(
+        fileBytes: fileBytes,
+        report: (stage, fraction, detail) =>
+            report(stage, fraction, detail: detail, followsBytes: true),
+      );
 
   /// Measures [source], plans with [planned] (TikTok's main is prepared when
   /// [prepareTikTok]), prepares main, then the own copy of every destination
@@ -162,7 +229,10 @@ extension _UploaderPublishFiles on _UploaderScreenState {
   /// [sent] with the metadata of the file it will receive. Every prepared
   /// result is added to [temporaries] as soon as it exists, so the caller's
   /// cleanup removes it, and one made without the HDR-to-SDR colour
-  /// conversion is noted for the done view. Nothing is uploaded.
+  /// conversion is noted for the done view. Nothing is uploaded. The caller
+  /// counts this source as one render in [budget]; once its files are
+  /// planned, that count becomes the renders it really makes, each taking
+  /// its slice of the bar.
   Future<_PublishFiles> _preparePublishFiles({
     required File source,
     required String sourceName,
@@ -173,6 +243,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     required int? tikTokMaxDurationSeconds,
     required List<TikTokPreparedVideoResult> temporaries,
     required _PublishProgressReport report,
+    required PublishRenderBudget budget,
     required void Function() ensureOwned,
     required bool Function() isCancelled,
     required void Function(SocialPlatform platform, PublishMediaMetadata? media)
@@ -244,6 +315,8 @@ extension _UploaderPublishFiles on _UploaderScreenState {
           fileName: sourceName),
     );
     if (plan != null && plan.mainUnsupported) {
+      // Nothing is rendered for this source.
+      budget.adjust(-1);
       return files..mainUnsupported = true;
     }
     // Which file each destination of [planned] receives, and how each own
@@ -290,21 +363,40 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     // Which file of this source is being made, when it makes more than one:
     // each file's render starts at 0%, so the line says it is a new file.
     var step = 0;
-    ({int current, int total}) nextStep() => (
-          current: ++step,
-          total: (prepareTikTok || rewritesOriginal ? 1 : 0) +
-              copiesToMake().length,
-        );
+    int renderTotal() =>
+        (prepareTikTok || rewritesOriginal ? 1 : 0) + copiesToMake().length;
+    ({int current, int total}) nextStep() =>
+        (current: ++step, total: renderTotal());
+    // The renders of this source counted in [budget] so far: the caller's
+    // one until they are planned, then the planned count, which a main
+    // file that does not suit a destination can raise below.
+    var announced = 1;
+    void announceRenders() {
+      final total = renderTotal();
+      budget.adjust(total - announced);
+      announced = total;
+    }
 
-    if (prepareTikTok) {
-      ensureOwned();
-      final progress = _renderProgress(mainProgress,
+    // One render's line and its slice of the bar.
+    ({
+      void Function(double fraction) onProgress,
+      void Function(int attempt, int maxAttempts) onAttempt,
+      void Function() close,
+    }) renderProgress(String base) {
+      final slice = budget.next();
+      return _renderProgress(base,
           stage: PublishFlowStage.preparing,
-          start: 0.42,
-          span: 0.02,
+          start: slice.start,
+          span: slice.span,
           report: report,
           step: nextStep(),
           longClip: longClip);
+    }
+
+    announceRenders();
+    if (prepareTikTok) {
+      ensureOwned();
+      final progress = renderProgress(mainProgress);
       final TikTokPreparedVideoResult prepared;
       try {
         prepared = await prepare(TikTokVideoPreparationRequest(
@@ -315,6 +407,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
           spec: plan?.main,
           allowPassthrough: plan?.mainMayPassThrough ?? true,
           onProgress: progress.onProgress,
+          onAttempt: progress.onAttempt,
         ));
       } finally {
         progress.close();
@@ -340,13 +433,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       // The original may be a MOV or keep its index at the end. Only the
       // phone engine can copy it; elsewhere it would return the original.
       ensureOwned();
-      final progress = _renderProgress(mainProgress,
-          stage: PublishFlowStage.preparing,
-          start: 0.42,
-          span: 0.02,
-          report: report,
-          step: nextStep(),
-          longClip: longClip);
+      final progress = renderProgress(mainProgress);
       final TikTokPreparedVideoResult remuxed;
       try {
         remuxed = await prepare(TikTokVideoPreparationRequest(
@@ -361,6 +448,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
               ? _instagramRemuxLimits
               : null,
           onProgress: progress.onProgress,
+          onAttempt: progress.onAttempt,
         ));
       } finally {
         progress.close();
@@ -438,17 +526,13 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       accept(platform, files.mainMedia);
     }
 
+    // A destination moved onto its own copy above adds a render.
+    announceRenders();
     for (final variant in copiesToMake()) {
       final platforms = sentWith(variant);
       ensureOwned();
-      final progress = _renderProgress(
-          _platformVideoProgressMessage('เตรียม', platforms),
-          stage: PublishFlowStage.preparing,
-          start: 0.44 + files.copies.length * 0.02,
-          span: 0.02,
-          report: report,
-          step: nextStep(),
-          longClip: longClip);
+      final progress = renderProgress(
+          _platformVideoProgressMessage('เตรียม', platforms));
       final TikTokPreparedVideoResult prepared;
       try {
         prepared = await prepare(TikTokVideoPreparationRequest(
@@ -458,6 +542,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
           spec: specs[variant],
           allowPassthrough: false,
           onProgress: progress.onProgress,
+          onAttempt: progress.onAttempt,
         ));
       } finally {
         progress.close();
@@ -475,9 +560,10 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     return files;
   }
 
-  /// Uploads every copy in [copies] after its main file. Returns each
-  /// destination's copy key and each key's metadata. A copy's temporary
-  /// files go once it is uploaded; [temporaries] keeps any that could not.
+  /// Uploads every copy in [copies] after its main file, each moving
+  /// [meter] by its bytes. Returns each destination's copy key and each
+  /// key's metadata. A copy's temporary files go once it is uploaded;
+  /// [temporaries] keeps any that could not.
   Future<
       ({
         Map<String, String> keys,
@@ -486,12 +572,10 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     List<_PublishCopy> copies, {
     required Future<UploadResult> Function(CreateUploadRequest request)
         createUpload,
-    required Future<void> Function(UploadResult upload, File file) uploadFile,
+    required _PublishFileUpload uploadFile,
     required List<TikTokPreparedVideoResult> temporaries,
     required void Function() ensureOwned,
-    required _PublishProgressReport report,
-    required double startFraction,
-    required double endFraction,
+    required PublishUploadMeter meter,
   }) async {
     final keys = <String, String>{};
     final metadata = <String, PublishMediaMetadata>{};
@@ -501,6 +585,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       _updatePublishFilesState(() => _successMessage =
           _platformVideoProgressMessage('อัปโหลด', copy.platforms));
       final video = copy.video;
+      meter.beginFile(_publishUploadBytes(video.file, video.sizeBytes));
       final upload = await createAndUploadFileWithRetry(
         request: CreateUploadRequest(
           fileName: video.fileName,
@@ -511,22 +596,20 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         ),
         file: video.file,
         createUpload: createUpload,
-        uploadFile: uploadFile,
+        uploadFile: (upload, file) => uploadFile(upload, file,
+            onProgress: meter.progress, onRetry: meter.retryPart),
         onRetry: () {
-          report(PublishFlowStage.retryingUpload, startFraction);
+          meter.restartFile();
           _updatePublishFilesState(
-              () => _successMessage = 'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...');
+              () => _successMessage = publishUploadLinkExpiredNote);
         },
       );
+      meter.endFile();
       ensureOwned();
       for (final platform in copy.platforms) {
         keys[platform.apiValue] = upload.videoS3Key;
       }
       metadata[upload.videoS3Key] = copy.media;
-      report(
-          PublishFlowStage.uploadingVideo,
-          startFraction +
-              (endFraction - startFraction) * (index + 1) / copies.length);
       try {
         await _cleanupPreparedVideo(video);
         temporaries.remove(video);

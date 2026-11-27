@@ -72,6 +72,8 @@ class ClipSegmentProgress {
     required this.totalParts,
     required this.partFraction,
     required this.overallFraction,
+    this.partAttempt = 1,
+    this.methodChanged = false,
   });
 
   /// Parts already encoded and verified.
@@ -80,10 +82,22 @@ class ClipSegmentProgress {
 
   /// How far the part now being encoded is, from 0 up to 0.99. It is 0 when
   /// FFmpeg reports no progress, so whole parts still advance the display.
+  /// It starts over from 0 when [partAttempt] rises or [methodChanged]
+  /// switches on, so a part made again does not sit at the old percent.
   final double partFraction;
 
   /// Whole-batch progress from 0 to 1, weighted by each part's duration.
+  /// It never goes back, not even while a part is made again.
   final double overallFraction;
+
+  /// Which try of the current part this is, from 1. Above 1 the part is
+  /// being made again another way (a lower frame rate or bitrate, or no
+  /// tone-map) and [partFraction] started over.
+  final int partAttempt;
+
+  /// The current part moved to another, slower method after a faster one
+  /// could not make it, and [partFraction] started over.
+  final bool methodChanged;
 }
 
 /// How far past the source's end a range may reach and still be cut to the
@@ -163,9 +177,10 @@ class ClipSegmentRequest {
   final void Function(int completed, int total)? onProgress;
 
   /// Finer progress, including the part now being encoded (trim cuts and
-  /// split parts alike). It never goes back: a part's retry holds the
-  /// reached fraction until the new render passes it. Display only: errors
-  /// thrown by this callback are ignored.
+  /// split parts alike). The overall fraction never goes back; a part's
+  /// retry starts its part fraction over from 0 and reports the attempt
+  /// ([ClipSegmentProgress.partAttempt]). Display only: errors thrown by
+  /// this callback are ignored.
   final void Function(ClipSegmentProgress progress)? onPartProgress;
 }
 
@@ -685,17 +700,24 @@ class FfmpegClipSegmenter {
       final totalSeconds =
           ranges.fold<double>(0, (sum, range) => sum + range.durationSeconds);
       var doneSeconds = 0.0;
-      void report(int completed, double partFraction, double partSeconds) {
+      // A retry starts its part over, but the batch never goes back.
+      var overallFraction = 0.0;
+      void report(int completed, double partFraction, double partSeconds,
+          {int attempt = 1}) {
+        overallFraction = math.max(
+            overallFraction,
+            totalSeconds > 0
+                ? ((doneSeconds + partFraction * partSeconds) / totalSeconds)
+                    .clamp(0.0, 1.0)
+                    .toDouble()
+                : completed / ranges.length);
         try {
           request.onPartProgress?.call(ClipSegmentProgress(
             completedParts: completed,
             totalParts: ranges.length,
             partFraction: partFraction,
-            overallFraction: totalSeconds > 0
-                ? ((doneSeconds + partFraction * partSeconds) / totalSeconds)
-                    .clamp(0.0, 1.0)
-                    .toDouble()
-                : completed / ranges.length,
+            overallFraction: overallFraction,
+            partAttempt: attempt,
           ));
         } catch (_) {/* A progress display must never stop the batch. */}
       }
@@ -707,11 +729,18 @@ class FfmpegClipSegmenter {
         final name = 'part_${position.toString().padLeft(4, '0')}';
         final output = File('${directory.path}$separator$name.mp4');
         report(position, 0, range.durationSeconds);
-        var partFraction = 0.0;
         var attemptNumber = 0;
         ClipSegmentProbeResult? verified;
         while (true) {
           attemptNumber += 1;
+          final attempt = attemptNumber;
+          // Every attempt renders the whole part again, so its percent
+          // starts from 0 instead of holding the failed attempt's (often
+          // 99%) for the whole redo.
+          var partFraction = 0.0;
+          if (attempt > 1) {
+            report(position, 0, range.durationSeconds, attempt: attempt);
+          }
           final attemptToneMap = toneMap;
           final attemptFrameRate = frameRate;
           final attemptBitrate = videoBitsPerSecond;
@@ -740,7 +769,8 @@ class FfmpegClipSegmenter {
                   math.min(.99, seconds / range.durationSeconds).toDouble();
               if (fraction > partFraction) {
                 partFraction = fraction;
-                report(position, fraction, range.durationSeconds);
+                report(position, fraction, range.durationSeconds,
+                    attempt: attempt);
               }
             },
           );

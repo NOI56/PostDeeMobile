@@ -644,6 +644,36 @@ void main() {
       await result.cleanupTemporaryFiles();
     });
 
+    test('an announced MPEG-4 fallback counts its own render from 0',
+        () async {
+      final events = <String>[];
+      final result = await processor(
+        source: video(fps: 30),
+        run: progressRun([
+          (seconds: [.3, .6], finishes: false),
+          (seconds: [.2, .8], finishes: true),
+        ]),
+        stallTimeout: const Duration(milliseconds: 200),
+      ).call(WatermarkVideoRequest(
+          inputFile: input,
+          fileName: 'input.mp4',
+          onProgress: (fraction) => events.add('$fraction'),
+          onAttempt: (attempt, maxAttempts) =>
+              events.add('try $attempt/$maxAttempts')));
+      expect(commands.last, contains('mpeg4'));
+      // A 30 FPS 1080p SDR clip: one H.264 render, then MPEG-4.
+      final retry = events.indexOf('try 2/2');
+      expect(retry, greaterThan(0), reason: '$events');
+      expect(events[retry + 1], '0.0');
+      final second = events.sublist(retry + 1).map(double.parse).toList();
+      for (var i = 1; i < second.length; i++) {
+        expect(second[i], greaterThan(second[i - 1]));
+      }
+      expect(second.last, 1);
+      expect(double.parse(events[retry - 1]), greaterThan(0));
+      await result.cleanupTemporaryFiles();
+    });
+
     test('every encode asks FFmpeg for progress before its input', () async {
       final result = await processor(
               source: video(fps: 30), hardwareSucceeds: false)

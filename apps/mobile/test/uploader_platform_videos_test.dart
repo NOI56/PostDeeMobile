@@ -126,6 +126,10 @@ class _Harness {
   /// Lets a test hold one extra copy's preparation open.
   Future<void> Function(TikTokVideoPreparationRequest request)? onExtra;
 
+  /// Lets a test drive one file's upload: its byte count and part retries.
+  Future<void> Function(File file, UploadProgressCallback? onProgress,
+      UploadRetryCallback? onRetry)? onUpload;
+
   /// The stream copy fails and the engine encodes the original as an MP4
   /// that measures like this, as it does for a MOV it cannot copy.
   PublishMediaMetadata? remuxEncodes;
@@ -359,7 +363,12 @@ class _Harness {
                   videoS3Key: 'uploads/file-${uploads.length}.mp4',
                   storageProvider: 'mock');
             },
-            uploadVideoFile: (_, file) async => uploadedFiles.add(file.path),
+            uploadVideoFile: (_, file,
+                {UploadProgressCallback? onProgress,
+                UploadRetryCallback? onRetry}) async {
+              uploadedFiles.add(file.path);
+              await onUpload?.call(file, onProgress, onRetry);
+            },
             createPost: (request) async {
               posts.add(request);
               events.add('post:${request.platforms.join(',')}');
@@ -1171,6 +1180,110 @@ void main() {
         reason: _texts(tester));
     release.complete();
     await tester.pumpAndSettle();
+    expect(harness.posts, hasLength(1));
+  });
+
+  testWidgets(
+      'a render tried again another way restarts its percent and says so',
+      (tester) async {
+    final harness = await _harness(tester, _media(1920, 1080));
+    final release = Completer<void>();
+    var held = false;
+    harness.onExtra = (request) {
+      held = true;
+      request.onProgress?.call(0.6);
+      // The ladder renders the copy again at a lower setting.
+      request.onAttempt?.call(2, 3);
+      request.onProgress?.call(0.15);
+      return release.future;
+    };
+    await harness.seed(platforms: const {'YOUTUBE_SHORTS'});
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 3);
+    await tester.pumpAndSettle();
+    final confirm = find.byKey(const ValueKey('publish-review-confirm'));
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pump();
+    for (var attempt = 0; attempt < 40 && !held; attempt++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(
+        tester
+            .widget<Text>(
+                find.byKey(const ValueKey('publish-flow-stage-detail')))
+            .data,
+        'กำลังเตรียมวิดีโอสำหรับ YouTube... 15% · ขั้นที่ 2/2 · ลองอีกแบบ 2/3',
+        reason: _texts(tester));
+    // Two renders share 10-45%: the copy's 60% stood at 38%, and the new
+    // try goes on from there instead of back.
+    expect(find.text('39% · ความคืบหน้าตามขั้นตอน'), findsOneWidget,
+        reason: _texts(tester));
+    release.complete();
+    await tester.pumpAndSettle();
+    expect(harness.posts, hasLength(1));
+  });
+
+  testWidgets(
+      'the upload moves the bar by bytes across main and copy and shows a '
+      'part sent again', (tester) async {
+    final harness = await _harness(tester, _media(1920, 1080));
+    final release = Completer<void>();
+    UploadProgressCallback? progress;
+    UploadRetryCallback? retry;
+    harness.onUpload = (file, onProgress, onRetry) async {
+      if (progress != null) return;
+      progress = onProgress;
+      retry = onRetry;
+      onProgress?.call(0, file.lengthSync());
+      await release.future;
+      onProgress?.call(file.lengthSync(), file.lengthSync());
+    };
+    await harness.seed(platforms: const {'YOUTUBE_SHORTS'});
+    await harness.mount(tester);
+    await goToUploaderStep(tester, 3);
+    await tester.pumpAndSettle();
+    final confirm = find.byKey(const ValueKey('publish-review-confirm'));
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pump();
+    for (var attempt = 0; attempt < 40 && progress == null; attempt++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(progress, isNotNull, reason: _texts(tester));
+    await tester.pump(const Duration(milliseconds: 100));
+    String? detail() => tester
+        .widget<Text>(find.byKey(const ValueKey('publish-flow-stage-detail')))
+        .data;
+
+    // The remuxed main (512 bytes) and the 9:16 copy (257 bytes) together.
+    expect(find.text('กำลังอัปโหลดวิดีโอ'), findsOneWidget);
+    expect(detail(), 'อัปโหลดแล้ว 0.0 KB จาก 0.7 KB');
+    expect(find.text('45% · ความคืบหน้าตามข้อมูลที่ส่ง'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 300));
+    progress!(256, 512);
+    await tester.pump();
+    expect(detail(), 'อัปโหลดแล้ว 0.2 KB จาก 0.7 KB');
+    // 45% plus 43% of 256 of 769 bytes.
+    expect(find.text('59% · ความคืบหน้าตามข้อมูลที่ส่ง'), findsOneWidget,
+        reason: _texts(tester));
+
+    // The part failed: its bytes are taken back and the retry is shown,
+    // while the bar holds.
+    progress!(100, 512);
+    retry!(1, 2, 3);
+    await tester.pump();
+    expect(find.text('กำลังเชื่อมต่ออัปโหลดใหม่'), findsOneWidget);
+    expect(detail(),
+        'อัปโหลดแล้ว 0.0 KB จาก 0.7 KB · สัญญาณไม่เสถียร กำลังส่งใหม่ (ครั้งที่ 2 จาก 3)');
+    expect(find.text('59% · ความคืบหน้าตามข้อมูลที่ส่ง'), findsOneWidget);
+
+    release.complete();
+    await tester.pumpAndSettle();
+    expect(harness.uploadedFiles, hasLength(2));
     expect(harness.posts, hasLength(1));
   });
 

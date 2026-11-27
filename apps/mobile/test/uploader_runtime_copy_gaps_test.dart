@@ -52,6 +52,13 @@ const _phrases = <(String, String, String, String)>[
     'Xác nhận gửi bài đăng',
     'Kumpirmahin ang pagpapadala ng mga post'
   ),
+  // After a split whose parts were cut without the HDR colour conversion.
+  (
+    'บางช่วงของคลิป HDR นี้ปรับสีไม่สำเร็จ อาจดูซีดกว่าคลิปต้นฉบับ',
+    'Colors could not be adjusted in some parts of this HDR clip, so they may look paler than the original.',
+    'Không điều chỉnh được màu ở một số phần của clip HDR này, nên chúng có thể trông nhạt hơn bản gốc.',
+    'Hindi naayos ang kulay ng ilang bahagi ng HDR clip na ito, kaya maaaring mas maputla ang mga ito kaysa sa orihinal.'
+  ),
 ];
 
 Widget _localized(String code, Widget child) => MaterialApp(

@@ -17,6 +17,7 @@ import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:postdee_mobile/features/uploader/watermark_video_processor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/line_break_expectations.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/test_publish_media_identity.dart';
@@ -60,8 +61,10 @@ PublishMediaMetadata _media(int width, int height,
         {double fps = 30,
         double? realFps,
         int sizeBytes = 512,
-        double durationSeconds = 10}) =>
+        double durationSeconds = 10,
+        String? colorTransfer}) =>
     PublishMediaMetadata(
+      colorTransfer: colorTransfer,
       durationSeconds: durationSeconds,
       width: width,
       height: height,
@@ -130,6 +133,14 @@ class _Harness {
   /// The engine reports its own reading of the file it encoded.
   bool remuxReportsMeasured = false;
 
+  /// Files the engine made without the HDR-to-SDR colour conversion:
+  /// 'remux' for the remuxed original, else a variant name ('main',
+  /// 'portrait', 'compact').
+  final toneMapSkips = <String>{};
+
+  /// Lets a test hold the remux or TikTok's main preparation open.
+  Future<void> Function(TikTokVideoPreparationRequest request)? onMain;
+
   Future<void> seed({
     Set<String> platforms = _all,
     bool watermarkEnabled = false,
@@ -174,6 +185,8 @@ class _Harness {
       // original itself when that copy fails.
       remuxes.add(request.inputFile.path);
       remuxRequests.add(request);
+      await onMain?.call(request);
+      final remuxSkipped = toneMapSkips.contains('remux');
       final encoded = remuxEncodes;
       if (encoded != null) {
         final folder = Directory('${root.path}/remux-${remuxes.length}')
@@ -190,6 +203,7 @@ class _Harness {
           height: encoded.height!,
           durationSeconds: encoded.durationSeconds,
           measuredMedia: remuxReportsMeasured ? encoded : null,
+          hdrToneMapSkipped: remuxSkipped,
           cleanup: () async {
             if (folder.existsSync()) folder.deleteSync(recursive: true);
           },
@@ -208,6 +222,7 @@ class _Harness {
               container: source.container,
               majorBrand: null,
               fileName: request.fileName),
+          hdrToneMapSkipped: remuxSkipped,
           cleanup: () async {},
         );
       }
@@ -226,6 +241,7 @@ class _Harness {
         height: original.height!,
         durationSeconds: original.durationSeconds,
         isPassthrough: true,
+        hdrToneMapSkipped: remuxSkipped,
         cleanup: () async {
           if (folder.existsSync()) folder.deleteSync(recursive: true);
         },
@@ -236,6 +252,8 @@ class _Harness {
     events.add('prepare:${spec?.variant.name}');
     if (spec != null && spec.variant != PublishVideoVariant.main) {
       await onExtra?.call(request);
+    } else {
+      await onMain?.call(request);
     }
     if (spec == null ||
         (spec.variant == PublishVideoVariant.main &&
@@ -249,6 +267,7 @@ class _Harness {
         durationSeconds: 10,
         frameRate: 30,
         isPassthrough: true,
+        hdrToneMapSkipped: toneMapSkips.contains('main'),
         cleanup: () async => events.add('cleanup:passthrough'),
       );
     }
@@ -282,6 +301,7 @@ class _Harness {
       durationSeconds: 10,
       frameRate: spec.frameRate.toDouble(),
       variant: spec.variant,
+      hdrToneMapSkipped: toneMapSkips.contains(spec.variant.name),
       // Widget tests run on a fake clock that cannot await file streams, so
       // the fake removes its folder synchronously, like the real cleanup.
       cleanup: () async {
@@ -1214,5 +1234,121 @@ void main() {
     expect(find.text('ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง'), findsOneWidget,
         reason: _texts(tester));
     expect(find.textContaining('ลายน้ำ'), findsNothing);
+  });
+
+  group('HDR colour conversion', () {
+    PublishMediaMetadata hdr(int width, int height) =>
+        _media(width, height, colorTransfer: 'arib-std-b67');
+    const doneNote = ValueKey('publish-flow-done-note');
+    const noteText = 'ปรับสีวิดีโอ HDR นี้ไม่สำเร็จ โพสต์อาจดูซีดกว่าคลิปต้นฉบับ';
+
+    // Holds the first file of the send and returns its progress line.
+    Future<String?> heldMainLine(WidgetTester tester, _Harness harness) async {
+      final release = Completer<void>();
+      var held = false;
+      harness.onMain = (request) {
+        held = true;
+        request.onProgress?.call(0.456);
+        return release.future;
+      };
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 3);
+      await tester.pumpAndSettle();
+      final confirm = find.byKey(const ValueKey('publish-review-confirm'));
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pump();
+      for (var attempt = 0; attempt < 40 && !held; attempt++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(const Duration(milliseconds: 600));
+      final line = tester
+          .widget<Text>(find.byKey(const ValueKey('publish-flow-stage-detail')))
+          .data;
+      release.complete();
+      await tester.pumpAndSettle();
+      expect(harness.posts, hasLength(1), reason: _texts(tester));
+      return line;
+    }
+
+    for (final (label, platforms) in const [
+      ('without TikTok', {'INSTAGRAM_REELS'}),
+      ('for TikTok', {'TIKTOK'}),
+    ]) {
+      testWidgets('an HDR clip $label says its colours are being adjusted',
+          (tester) async {
+        final harness = await _harness(tester, hdr(1080, 1920));
+        await harness.seed(platforms: platforms);
+        expect(await heldMainLine(tester, harness),
+            'กำลังเตรียมวิดีโอและปรับสี... 45%');
+        // Nothing was skipped, so the done view adds no note.
+        expect(find.byKey(doneNote), findsNothing);
+      });
+
+      testWidgets('an SDR clip $label keeps the plain preparation line',
+          (tester) async {
+        final harness = await _harness(tester, _media(1080, 1920));
+        await harness.seed(platforms: platforms);
+        expect(await heldMainLine(tester, harness), 'กำลังเตรียมวิดีโอ... 45%');
+        expect(find.byKey(doneNote), findsNothing);
+      });
+    }
+
+    for (final (label, skip, source, platforms) in [
+      ('the remuxed main', 'remux', hdr(1080, 1920), const {'INSTAGRAM_REELS'}),
+      ("TikTok's main", 'main', hdr(1080, 1920), const {'TIKTOK'}),
+      ('a padded copy', 'portrait', hdr(1920, 1080), const {'YOUTUBE_SHORTS'}),
+    ]) {
+      testWidgets('$label made without the colour conversion shows the note',
+          (tester) async {
+        final harness = await _harness(tester, source);
+        harness.toneMapSkips.add(skip);
+        await harness.seed(platforms: platforms);
+        await harness.mount(tester);
+        await _confirm(tester);
+
+        expect(harness.posts, hasLength(1), reason: _texts(tester));
+        expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+        expect(
+            find.descendant(
+                of: find.byKey(doneNote), matching: findDisplayText(noteText)),
+            findsOneWidget,
+            reason: _texts(tester));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a watermarked copy made without the conversion shows the note',
+        (tester) async {
+      final harness = await _harness(tester, hdr(1080, 1920));
+      final watermarked = File('${harness.root.path}/watermarked/clip_wm.mp4')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(List<int>.filled(300, 3));
+      harness.watermark = (request) async => WatermarkedVideoResult(
+            file: watermarked,
+            fileName: 'clip_wm.mp4',
+            sizeBytes: watermarked.lengthSync(),
+            hdrToneMapSkipped: true,
+            cleanup: () async => watermarked.parent.deleteSync(recursive: true),
+          );
+      await harness
+          .seed(platforms: const {'INSTAGRAM_REELS'}, watermarkEnabled: true);
+      await harness.mount(tester);
+      await _confirm(tester);
+
+      expect(harness.posts, hasLength(1), reason: _texts(tester));
+      expect(find.byKey(doneNote), findsOneWidget, reason: _texts(tester));
+    });
+
+    testWidgets('a converted HDR send shows no note', (tester) async {
+      final harness = await _harness(tester, hdr(1920, 1080));
+      await harness.seed(platforms: const {'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'});
+      await harness.mount(tester);
+      await _confirm(tester);
+
+      expect(harness.posts, hasLength(1), reason: _texts(tester));
+      expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+      expect(find.byKey(doneNote), findsNothing);
+    });
   });
 }

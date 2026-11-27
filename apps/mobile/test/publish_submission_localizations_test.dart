@@ -145,6 +145,44 @@ void main() {
     });
   }
 
+  for (final (code, bare, staged) in const [
+    (
+      'th',
+      'กำลังเตรียมวิดีโอและปรับสี...',
+      'กำลังเตรียมวิดีโอและปรับสี... 45% · ขั้นที่ 1/2 · คลิปยาวอาจใช้เวลาหลายนาที'
+    ),
+    (
+      'en',
+      'Preparing the video and adjusting colors...',
+      'Preparing the video and adjusting colors... 45% · Step 1 of 2 · Long videos can take several minutes.'
+    ),
+    (
+      'vi',
+      'Đang chuẩn bị video và điều chỉnh màu...',
+      'Đang chuẩn bị video và điều chỉnh màu... 45% · Bước 1/2 · Video dài có thể mất vài phút.'
+    ),
+    (
+      'tl',
+      'Inihahanda ang video at inaayos ang kulay...',
+      'Inihahanda ang video at inaayos ang kulay... 45% · Hakbang 1 sa 2 · Maaaring abutin nang ilang minuto ang mahahabang video.'
+    ),
+  ]) {
+    testWidgets('$code localizes the HDR preparation line and its suffixes',
+        (tester) async {
+      final context = await _context(tester, code);
+      expect(localizePublishSubmissionMessage(context, 'กำลังเตรียมวิดีโอและปรับสี...'),
+          bare);
+      expect(
+          localizePublishSubmissionMessage(context,
+              'กำลังเตรียมวิดีโอและปรับสี... 45% · ขั้นที่ 1/2 · คลิปยาวอาจใช้เวลาหลายนาที'),
+          staged);
+      expect(
+          localizePublishSubmissionMessage(
+              context, 'กำลังเตรียมวิดีโอและปรับสี... 7%'),
+          '$bare 7%');
+    });
+  }
+
   testWidgets('English queued receipt preserves the exact raw post ID',
       (tester) async {
     final context = await _context(tester, 'en');

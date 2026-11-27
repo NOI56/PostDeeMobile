@@ -437,6 +437,14 @@ void main() {
             'fps=30,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter');
         expect(command, containsAllInOrder(publishSdrColorArguments));
       }
+      expect(result.hdrToneMapSkipped, isFalse);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('SDR parts are not flagged as skipping the tone-map', () async {
+      final result = await processor().call(request());
+      expect(result.parts, hasLength(2));
+      expect(result.hdrToneMapSkipped, isFalse);
       await result.cleanupTemporaryFiles();
     });
 
@@ -456,6 +464,29 @@ void main() {
         expect(command, containsAllInOrder(publishSdrColorArguments));
       }
       expect(result.parts, hasLength(2));
+      expect(result.hdrToneMapSkipped, isTrue);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a later part that loses the tone-map flags the batch', () async {
+      var calls = 0;
+      final result = await processor(
+          source: media(colorTransfer: 'smpte2084'),
+          run: (args) async {
+            commands.add(args);
+            durations[args.last] = double.parse(args[args.indexOf('-t') + 1]);
+            final succeeded = ++calls != 2;
+            if (succeeded) File(args.last).writeAsBytesSync([4, 3, 2, 1]);
+            return ClipSegmentTask(
+                result: Future.value(succeeded), cancel: () async {});
+          }).call(request());
+      expect(commands.map(filters), [
+        'fps=30,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter',
+        'fps=30,scale=720:1280,$publishHdrToneMapFilter,$publishSdrColorFilter',
+        'fps=30,scale=720:1280,$publishSdrColorFilter',
+      ]);
+      expect(result.parts, hasLength(2));
+      expect(result.hdrToneMapSkipped, isTrue);
       await result.cleanupTemporaryFiles();
     });
 
@@ -470,6 +501,7 @@ void main() {
       expect(filters(commands.first), contains('tonemap'));
       expect(filters(commands[1]), isNot(contains('tonemap')));
       expect(result.parts, hasLength(2));
+      expect(result.hdrToneMapSkipped, isTrue);
       await result.cleanupTemporaryFiles();
     });
 

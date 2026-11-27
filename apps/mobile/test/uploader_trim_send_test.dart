@@ -20,6 +20,7 @@ import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:postdee_mobile/features/uploader/watermark_video_processor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/line_break_expectations.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/test_publish_media_identity.dart';
@@ -100,6 +101,9 @@ class _Harness {
   final picks = <PickedVideoFile>[];
   final watermarked = <String>[];
   int cutCleanups = 0;
+
+  /// The cuts were made without the HDR-to-SDR colour conversion.
+  bool cutsSkipToneMap = false;
   Future<QueuedPostResult> Function(CreatePostRequest request)? onPost;
   Future<QueuedPostResult?> Function(CreatePostRequest request)? onRecover;
 
@@ -226,6 +230,7 @@ class _Harness {
     }
     return ClipSegmentBatchResult(
       parts: parts,
+      hdrToneMapSkipped: cutsSkipToneMap,
       cleanup: () async {
         cutCleanups++;
         if (folder.existsSync()) folder.deleteSync(recursive: true);
@@ -642,6 +647,29 @@ void main() {
     expect(saved.platformSchedulePlan, isNull);
     expect(tester.takeException(), isNull);
   });
+
+  for (final skipped in [false, true]) {
+    testWidgets(
+        'a cut ${skipped ? 'made without' : 'made with'} the colour conversion '
+        '${skipped ? 'shows' : 'adds no'} done note', (tester) async {
+      final harness = await _harness(tester)..cutsSkipToneMap = skipped;
+      await harness.seed(
+          platforms: {'FACEBOOK_REELS'},
+          trims: _plan(252, {_facebook: _fbRange}));
+      await harness.mount(tester);
+      await _confirm(tester);
+
+      expect(harness.posts, hasLength(1), reason: _texts(tester));
+      expect(_key('publish-flow-done'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('publish-flow-done-note'),
+              matching: findDisplayText(
+                  'ปรับสีวิดีโอ HDR นี้ไม่สำเร็จ โพสต์อาจดูซีดกว่าคลิปต้นฉบับ')),
+          skipped ? findsOneWidget : findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('the cut is taken from the watermarked clip', (tester) async {
     final harness = await _harness(tester);

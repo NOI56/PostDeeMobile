@@ -91,14 +91,27 @@ const publishFrameRateTolerance = .001;
 /// Assumed audio rate when a container rate must be split without one.
 const _assumedAudioBitsPerSecond = 128000;
 
-const _hdrColorTransfers = {'smpte2084', 'arib-std-b67'};
+/// Video `color_transfer` values of HDR: PQ (HDR10) and HLG.
+const publishHdrColorTransfers = {'smpte2084', 'arib-std-b67'};
+
+/// True when [colorTransfer] (an FFprobe `color_transfer`) is PQ or HLG.
+bool isHdrColorTransfer(String? colorTransfer) =>
+    publishHdrColorTransfers.contains(colorTransfer?.trim().toLowerCase());
 
 /// The MP4 demuxer name FFprobe reports for every file PostDee renders.
 const publishRenderedContainer = 'mov,mp4,m4a,3gp,3g2,mj2';
 
 /// FFmpeg filters that tone-map PQ or HLG video to SDR BT.709 (needs zimg).
-const publishHdrToneMapFilter = 'zscale=t=linear:npl=100,format=gbrpf32le,'
-    'zscale=p=bt709,tonemap=tonemap=hable:desat=0,'
+///
+/// HDR reference white (203 nits, BT.2408) becomes SDR white, so skin,
+/// clothes and walls keep the colours seen in the phone's gallery. Mobius
+/// leaves everything up to half of that white untouched and folds brighter
+/// highlights (lamps, sky) smoothly into the top instead of clipping them.
+/// In a round trip of a phone frame through HLG and PQ this kept the picture
+/// closest to the original (PSNR about 29 dB, against about 22 dB for the
+/// earlier `npl=100` Hable curve, which came out darker and greyer).
+const publishHdrToneMapFilter = 'zscale=t=linear:npl=203,format=gbrpf32le,'
+    'zscale=p=bt709,tonemap=tonemap=mobius:param=0.5:desat=0,'
     'zscale=t=bt709:m=bt709:r=tv,format=yuv420p';
 
 /// Marks frames as SDR BT.709. Every encode of an HDR source ends with it,
@@ -187,7 +200,7 @@ class PublishVideoSource {
   final String? colorTransfer;
 
   /// PQ (HDR10) or HLG video, which is tone-mapped to SDR when re-encoded.
-  bool get isHdr => _hdrColorTransfers.contains(colorTransfer);
+  bool get isHdr => isHdrColorTransfer(colorTransfer);
 
   bool get isLandscape => width > height;
 
@@ -960,7 +973,8 @@ class PublishVideoPlan {
     required this.platformVariants,
   });
 
-  /// How to prepare `videoS3Key`. Null uploads the source untouched.
+  /// How to prepare `videoS3Key`. Null uploads the source untouched: an SDR
+  /// clip without TikTok, or a clip whose shape fits no uniform TikTok scale.
   final PublishVideoEncodeSpec? main;
 
   /// The source already meets TikTok's rules, so the preparer may return it
@@ -995,7 +1009,11 @@ class PublishVideoPlan {
 ///
 /// [mainMustBePrepared] is true when TikTok is selected: main is then the
 /// prepared file (or the source passed through when it already complies).
-/// Otherwise main is the source untouched. Instagram gets main when main
+/// An HDR source is prepared as well when TikTok is not selected, so every
+/// destination gets the tone-mapped SDR main and its file is chosen from
+/// that main; when no uniform TikTok scale fits, such a clip stays untouched
+/// and is not reported as unsupported. Otherwise main is the source
+/// untouched. Instagram gets main when main
 /// passes its preflight, else compact. Facebook gets portrait when the clip
 /// is not 9:16, else main when main suits Facebook, else compact. YouTube
 /// gets portrait for a landscape clip, else main. Every other destination,
@@ -1009,8 +1027,9 @@ PublishVideoPlan planPublishVideos({
   final frameRate = targetFrameRate(
       averageFrameRate: source.averageFrameRate,
       realFrameRate: source.realFrameRate);
-  var main =
-      mainMustBePrepared ? _mainSpec(source, frameRate, uploadMaxBytes) : null;
+  var main = mainMustBePrepared || source.isHdr
+      ? _mainSpec(source, frameRate, uploadMaxBytes)
+      : null;
   // A prepared main narrow enough for Instagram may be Instagram's file, so
   // it keeps under Instagram's limit. Wider mains go to Instagram as compact.
   if (main != null &&

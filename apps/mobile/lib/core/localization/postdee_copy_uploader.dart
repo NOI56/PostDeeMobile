@@ -1986,6 +1986,20 @@ const _publishingCopy = <String, (String, String)>{
     'Đang chuẩn bị video...',
     'Inihahanda ang video...'
   ),
+  'Preparing the video and adjusting colors...': (
+    'Đang chuẩn bị video và điều chỉnh màu...',
+    'Inihahanda ang video at inaayos ang kulay...'
+  ),
+  'The colors of this HDR video could not be adjusted, so the post may look paler than the original clip.':
+      (
+    'Không điều chỉnh được màu của video HDR này, nên bài đăng có thể trông nhạt hơn clip gốc.',
+    'Hindi naayos ang kulay ng HDR video na ito, kaya maaaring mas maputla ang post kaysa sa orihinal na clip.'
+  ),
+  'Colors could not be adjusted in some parts of this HDR clip, so they may look paler than the original.':
+      (
+    'Không điều chỉnh được màu ở một số phần của clip HDR này, nên chúng có thể trông nhạt hơn bản gốc.',
+    'Hindi naayos ang kulay ng ilang bahagi ng HDR clip na ito, kaya maaaring mas maputla ang mga ito kaysa sa orihinal.'
+  ),
   'Trimming the video...': ('Đang cắt video...', 'Tina-trim ang video...'),
   'This video file type cannot be posted. Nothing was uploaded. Choose an MP4 or MOV video.':
       (

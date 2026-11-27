@@ -54,6 +54,9 @@ class _Fixture extends VideoEnglishFixture {
 
   var segmentCalls = 0;
   var cleanups = 0;
+
+  /// The cut parts were made without the HDR-to-SDR colour conversion.
+  bool cutsSkipToneMap = false;
   ClipSegmentRequest? lastRequest;
   Completer<ClipSegmentBatchResult>? segmentGate;
   final durations = <String, double>{};
@@ -186,6 +189,7 @@ class _Fixture extends VideoEnglishFixture {
     }
     return ClipSegmentBatchResult(
         parts: outputs,
+        hdrToneMapSkipped: cutsSkipToneMap,
         // The in-memory draft fixture references these files. Native cleanup
         // is observed here; test-owned files are removed by makeVideo teardown.
         cleanup: () async => cleanups++);
@@ -317,6 +321,32 @@ void main() {
     expect(fixture.cleanups, 1);
     expect(fixture.apiWrites, 0);
   });
+
+  for (final skipped in [false, true]) {
+    testWidgets(
+        'a split ${skipped ? 'made without' : 'made with'} the colour '
+        'conversion ${skipped ? 'says so once it is ready' : 'adds no notice'}',
+        (tester) async {
+      final fixture = _Fixture()..cutsSkipToneMap = skipped;
+      addTearDown(fixture.dispose);
+      fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
+      await fixture.mount(tester);
+      await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
+      await _tap(tester, 'uploader-clip-split-open');
+      await _tap(tester, 'clip-split-confirm');
+
+      expect(fixture.segmentCalls, 1);
+      expect(_key('uploader-step-caption'), findsOneWidget);
+      final notice = _key('uploader-clip-split-hdr-notice');
+      expect(notice, skipped ? findsOneWidget : findsNothing);
+      expect(
+          find.text(
+              'บางช่วงของคลิป HDR นี้ปรับสีไม่สำเร็จ อาจดูซีดกว่าคลิปต้นฉบับ'),
+          skipped ? findsOneWidget : findsNothing);
+      expect(fixture.apiWrites, 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('cancelling preparation leaves no generated drafts',
       (tester) async {

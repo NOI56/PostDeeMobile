@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-import type { SocialConnectionPlatform } from './socialConnectionStore.js';
+import type { SocialConnectionPlatform, SocialConnectReturnTarget } from './socialConnectionStore.js';
 
 type FetchResponse = {
   ok: boolean;
@@ -18,10 +18,14 @@ type PostPeerLegacyRecoveryConfig = {
 
 const profileVerificationRetryDelaysMs = [100, 250, 500] as const;
 
+// The fixed app return URL for each return target. The iPhone targets use the
+// same URLs: the in-app sign-in sheet closes when the page reaches the scheme.
 export const postPeerReturnUriByTarget = {
   android: 'postdee://social-connect/return',
-  'android-staging': 'postdee-staging://social-connect/return'
-} as const;
+  'android-staging': 'postdee-staging://social-connect/return',
+  ios: 'postdee://social-connect/return',
+  'ios-staging': 'postdee-staging://social-connect/return'
+} as const satisfies Record<SocialConnectReturnTarget, string>;
 
 const wait = async (delayMs: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, delayMs));

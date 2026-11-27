@@ -145,6 +145,22 @@ describe('TIKTOK_PUBLISHER=direct connections', () => {
     expect(await tikTokRow('seller')).toBeDefined();
   });
 
+  it.each([
+    ['ios', 'postdee://social-connect/return'],
+    ['ios-staging', 'postdee-staging://social-connect/return']
+  ])('sends an iPhone %s attempt back to the app from the TikTok callback', async (returnTarget, location) => {
+    const { tiktok, as, callback } = createDirectApp();
+    const issued = await as('seller').connect({ returnTarget }).expect(200);
+    const state = new URL(issued.body.connectUrl).searchParams.get('state')!;
+    const { code } = tiktok.authorize({ openId: 'open-1', displayName: 'Mina' });
+    const returned = await callback({ code, scopes: 'user.info.basic,video.publish,video.upload', state });
+    expect(returned.status).toBe(302);
+    expect(returned.headers.location).toBe(location);
+    // The callback still only records the code; the refresh completes it.
+    expect(tiktok.calls).toEqual([]);
+    expect((await as('seller').refresh(issued.body.nonce).expect(200)).body.connectAttemptConsumed).toBe(true);
+  });
+
   it('exchanges the code once when refreshes of one nonce race', async () => {
     const { tiktok, as, callback } = createDirectApp();
     const issued = (await as('seller').connect().expect(200)).body;

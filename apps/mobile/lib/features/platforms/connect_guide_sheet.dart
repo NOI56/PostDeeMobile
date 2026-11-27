@@ -13,8 +13,9 @@ import 'social_platform_logo.dart';
 /// Returns true when they tap Continue, false when they close the sheet.
 ///
 /// [returnsAutomatically] is true where the connection page hands the seller
-/// back to PostDee by itself (Android with a return link); elsewhere the last
-/// step asks them to come back.
+/// back to PostDee by itself (Android's Custom Tab or the iPhone's in-app
+/// sign-in sheet, with a return link); elsewhere the last step asks them to
+/// come back.
 Future<bool> showConnectGuideSheet({
   required BuildContext context,
   required SocialPlatform platform,

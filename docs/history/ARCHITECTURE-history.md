@@ -14,6 +14,21 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## iPhone in-app connect sheet (2026-11-28, local candidate)
+
+- `ios/Runner/AppDelegate.swift` registers a `SocialConnectAuthSession`
+  plugin on the implicit engine: a method channel that starts
+  `ASWebAuthenticationSession` (one at a time, https on the trusted domains,
+  return schemes `postdee` and `postdee-staging` only) and calls back `ended`,
+  and a Flutter scene delegate that swallows `postdee(-staging)://social-connect/return`
+  so Flutter deep linking never sees it.
+- Dart: `SocialConnectAuthSession` tracks whether the sheet is open; the
+  connections screen ignores lifecycle changes while it is open and refreshes
+  on `ended`. `launchSocialConnectUrl` tries an installed app, then the sheet,
+  then the external browser.
+- API: `SocialConnectReturnTarget` adds `ios` and `ios-staging`, mapped by
+  `postPeerReturnUriByTarget` to the existing app return URLs.
+
 ## Files of deleted posts (2026-11-22, local candidate)
 
 - `PostStore.remove` releases every file of the deleted post into

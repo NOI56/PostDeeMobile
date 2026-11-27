@@ -899,6 +899,31 @@ describe('Prisma PostProxy connection state', () => {
       .resolves.toBeUndefined();
   });
 
+  it.each(['ios', 'ios-staging'])('reads a stored iPhone %s return target back', async (returnTarget) => {
+    const stored = {
+      ...attemptRow, baselineIntegrationIds: [], provider: 'POSTPROXY', returnTokenHash: 'return-hash', returnTarget,
+      providerResult: null, expiresAt: new Date('2026-11-22T10:10:00.000Z')
+    };
+    const { repository } = withGroups({}, {
+      findUnique: vi.fn().mockResolvedValue(stored), updateMany: vi.fn().mockResolvedValue({ count: 1 })
+    });
+    await expect(repository.recordConnectAttemptReturn!({ returnTokenHash: 'return-hash', now: '2026-11-22T10:01:00.000Z' }))
+      .resolves.toMatchObject({ provider: 'POSTPROXY', returnTarget });
+  });
+
+  it('drops a stored return target this build does not know', async () => {
+    const stored = {
+      ...attemptRow, baselineIntegrationIds: [], provider: 'POSTPROXY', returnTokenHash: 'return-hash',
+      returnTarget: 'windows', providerResult: null, expiresAt: new Date('2026-11-22T10:10:00.000Z')
+    };
+    const { repository } = withGroups({}, {
+      findUnique: vi.fn().mockResolvedValue(stored), updateMany: vi.fn().mockResolvedValue({ count: 1 })
+    });
+    const attempt = await repository.recordConnectAttemptReturn!({ returnTokenHash: 'return-hash', now: '2026-11-22T10:01:00.000Z' });
+    expect(attempt).toMatchObject({ provider: 'POSTPROXY' });
+    expect(attempt).not.toHaveProperty('returnTarget');
+  });
+
   it('keeps the Facebook Page a transfer was offered for in the stored result', async () => {
     const stored = {
       ...attemptRow, platform: 'FACEBOOK_REELS', baselineIntegrationIds: [], provider: 'POSTPROXY',

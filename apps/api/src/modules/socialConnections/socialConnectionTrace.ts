@@ -10,7 +10,8 @@ import {
   PostPeerProfileOwnershipConflictError,
   SocialAccountAlreadyLinkedError,
   type PostProxyConnectErrorCode,
-  type SocialConnectionPlatform
+  type SocialConnectionPlatform,
+  type SocialConnectReturnTarget
 } from './socialConnectionStore.js';
 
 export type SocialConnectionTraceOutcome =
@@ -54,7 +55,7 @@ export type SocialConnectionTraceOutcome =
 
 export type SocialConnectionTraceFields = {
   platform?: SocialConnectionPlatform;
-  returnTarget?: 'android' | 'android-staging';
+  returnTarget?: SocialConnectReturnTarget;
   attempt?: boolean;
   outcome?: SocialConnectionTraceOutcome;
   providerStatus?: number;

@@ -97,6 +97,19 @@ describe('social connection trace log', () => {
     expectNoPrivateValues(raw, [response.body.nonce]);
   });
 
+  it('logs an iPhone return target on the connect line', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const { app } = fixture();
+
+    await request(app).post('/social-connections/TIKTOK/connect')
+      .send({ returnTarget: 'ios' }).expect(200);
+
+    await vi.waitFor(() => expect(traceLines(info)).toHaveLength(1));
+    expect(traceLines(info)[0]!.trace).toMatchObject({
+      action: 'connect', platform: 'TIKTOK', returnTarget: 'ios', status: 200, outcome: 'connect_url_issued'
+    });
+  });
+
   it('counts leftover integrations removed before the baseline', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const { app } = fixture({

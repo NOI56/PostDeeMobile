@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
@@ -8,7 +9,10 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connect_guide_sheet.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
+import 'package:postdee_mobile/features/platforms/social_connect_auth_session.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 // Option A of the in-app connect work (owner, 2026-11-27): a guide sheet says
 // what happens before the connection page opens, and the seller's own attempt
@@ -32,7 +36,11 @@ class _Api extends PostDeeApiClient {
   List<SocialConnectionResult> connections;
   List<SocialConnectionResult>? afterAttempt;
   final linkRequests = <String>[];
+  final returnTargets = <String?>[];
   final attemptNonces = <String>[];
+
+  /// Answers like an API from before the iPhone return targets.
+  bool rejectsIosReturnTargets = false;
 
   @override
   Future<List<SocialConnectionResult>> listSocialConnections() async =>
@@ -55,6 +63,13 @@ class _Api extends PostDeeApiClient {
   Future<SocialConnectLinkResult> createSocialConnectionLink(String platform,
       {String? returnTarget, int? setNumber}) async {
     linkRequests.add(platform);
+    returnTargets.add(returnTarget);
+    if (rejectsIosReturnTargets && (returnTarget?.startsWith('ios') ?? false)) {
+      throw const ApiException(
+          'returnTarget must be android or android-staging when provided',
+          statusCode: 400,
+          code: 'SOCIAL_CONNECTION_RETURN_TARGET_INVALID');
+    }
     return SocialConnectLinkResult(
         connectUrl: 'https://app.postproxy.dev/connect/$platform',
         nonce: _nonce,
@@ -86,6 +101,37 @@ Widget _app(_Api api,
         return true;
       },
     ),
+  );
+}
+
+/// No installed app takes a connection link, so the iPhone falls through to
+/// the in-app sign-in sheet or the browser.
+class _NoAppUrlLauncher extends UrlLauncherPlatform {
+  final modes = <PreferredLaunchMode>[];
+
+  @override
+  get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    modes.add(options.mode);
+    return options.mode == PreferredLaunchMode.externalApplication;
+  }
+}
+
+Widget _sheetApp(_Api api, SocialConnectAuthSession authSession) {
+  AppTheme.applyThemeMode(ThemeMode.light);
+  return MaterialApp(
+    locale: const Locale('th'),
+    supportedLocales: PostDeeLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      PostDeeLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    theme: AppTheme.light,
+    home: ConnectionsScreen(apiClient: api, authSession: authSession),
   );
 }
 
@@ -277,6 +323,159 @@ void main() {
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
+  });
+
+  group('iPhone in-app sign-in sheet', () {
+    const sheetChannel = MethodChannel('test/connect_guide_auth_session');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late UrlLauncherPlatform previousUrlLauncher;
+    late _NoAppUrlLauncher urlLauncher;
+    late List<MethodCall> sheetCalls;
+
+    setUp(() {
+      previousUrlLauncher = UrlLauncherPlatform.instance;
+      UrlLauncherPlatform.instance = urlLauncher = _NoAppUrlLauncher();
+      sheetCalls = [];
+      messenger.setMockMethodCallHandler(sheetChannel, (call) async {
+        sheetCalls.add(call);
+        return true;
+      });
+    });
+
+    tearDown(() {
+      UrlLauncherPlatform.instance = previousUrlLauncher;
+      messenger.setMockMethodCallHandler(sheetChannel, null);
+    });
+
+    /// iOS reports that the seller's sheet has closed.
+    Future<void> sheetCloses(WidgetTester tester) async {
+      await messenger.handlePlatformMessage(
+        sheetChannel.name,
+        sheetChannel.codec.encodeMethodCall(const MethodCall('ended')),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final connectedTikTok = [
+      const SocialConnectionResult(
+          platform: 'TIKTOK', connected: true, displayName: '@shop'),
+      for (final platform in _platforms.skip(1))
+        SocialConnectionResult(platform: platform, connected: false),
+    ];
+
+    testWidgets('the guide says PostDee comes back on its own', (tester) async {
+      final api = _Api(_allOff());
+      await tester.pumpWidget(
+          _sheetApp(api, SocialConnectAuthSession(channel: sheetChannel)));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+      expect(_stepText(tester, 3), contains('จะเปิดกลับมาเอง'));
+      await _tap(tester, _key('connect-guide-close'));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('the sheet closing, not the system prompt, checks the connection',
+        (tester) async {
+      final api = _Api(_allOff())..afterAttempt = connectedTikTok;
+      await tester.pumpWidget(
+          _sheetApp(api, SocialConnectAuthSession(channel: sheetChannel)));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+      await _tap(tester, _key('connect-guide-continue'));
+
+      // Debug test builds use the Staging return.
+      expect(api.returnTargets, ['ios-staging']);
+      expect(urlLauncher.modes,
+          [PreferredLaunchMode.externalNonBrowserApplication]);
+      expect(sheetCalls.single.method, 'launch');
+      expect(sheetCalls.single.arguments, {
+        'url': 'https://app.postproxy.dev/connect/TIKTOK',
+        'callbackScheme': 'postdee-staging',
+      });
+
+      // The system "Sign in" prompt, or leaving the app while the sheet is
+      // open, is not the seller coming back.
+      await _leaveAndReturn(tester);
+      expect(api.attemptNonces, isEmpty);
+      expect(find.text('เชื่อม TikTok แล้ว'), findsNothing);
+
+      await sheetCloses(tester);
+      expect(api.attemptNonces, [_nonce]);
+      expect(_key('connections-connected-message-TIKTOK'), findsOneWidget);
+      expect(find.text('เชื่อม TikTok แล้ว'), findsOneWidget);
+
+      // Nothing else checks this attempt again.
+      await _leaveAndReturn(tester);
+      await sheetCloses(tester);
+      expect(api.attemptNonces, [_nonce]);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('a cancelled sheet checks once and says nothing connected',
+        (tester) async {
+      final api = _Api(_allOff());
+      await tester.pumpWidget(
+          _sheetApp(api, SocialConnectAuthSession(channel: sheetChannel)));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+      await _tap(tester, _key('connect-guide-continue'));
+      await sheetCloses(tester);
+
+      expect(api.attemptNonces, [_nonce]);
+      expect(_key('connections-connected-message-TIKTOK'), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('a sheet that cannot open uses the browser as before',
+        (tester) async {
+      messenger.setMockMethodCallHandler(sheetChannel, (call) async {
+        sheetCalls.add(call);
+        return false;
+      });
+      final api = _Api(_allOff())..afterAttempt = connectedTikTok;
+      await tester.pumpWidget(
+          _sheetApp(api, SocialConnectAuthSession(channel: sheetChannel)));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+      await _tap(tester, _key('connect-guide-continue'));
+      expect(sheetCalls, hasLength(1));
+      expect(urlLauncher.modes, [
+        PreferredLaunchMode.externalNonBrowserApplication,
+        PreferredLaunchMode.externalApplication,
+      ]);
+
+      await _leaveAndReturn(tester);
+      expect(api.attemptNonces, [_nonce]);
+      expect(find.text('เชื่อม TikTok แล้ว'), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('an API without the iPhone return still connects in the browser',
+        (tester) async {
+      final api = _Api(_allOff())
+        ..rejectsIosReturnTargets = true
+        ..afterAttempt = connectedTikTok;
+      await tester.pumpWidget(
+          _sheetApp(api, SocialConnectAuthSession(channel: sheetChannel)));
+      await tester.pumpAndSettle();
+
+      await _tap(tester, _key('profile-platform-connect-TIKTOK'));
+      await _tap(tester, _key('connect-guide-continue'));
+
+      expect(api.returnTargets, ['ios-staging', null]);
+      expect(sheetCalls, isEmpty);
+      expect(urlLauncher.modes, [
+        PreferredLaunchMode.externalNonBrowserApplication,
+        PreferredLaunchMode.externalApplication,
+      ]);
+      expect(find.byType(SnackBar), findsNothing);
+
+      await _leaveAndReturn(tester);
+      expect(api.attemptNonces, [_nonce]);
+      expect(find.text('เชื่อม TikTok แล้ว'), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 
   for (final scale in [1.3, 2.0]) {

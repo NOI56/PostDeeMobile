@@ -292,17 +292,86 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('one account that cannot buy shows no selector',
+  testWidgets('one account without accounts on sale shows no selector',
       (tester) async {
-    final api = _Api(
-        _sets(1, limit: 1, max: 10, included: 1, bought: 0),
-        extraSets: _status(included: 1, eligible: false));
+    // Multi-account on, extra-account fields absent: nothing to buy or join.
+    final api = _Api(_sets(1, limit: 1, max: 10), extraSets: _status());
     await _show(tester, api);
     expect(_key('profile-account-set-selector'), findsNothing);
     expect(_key('profile-account-set-rename'), findsNothing);
     expect(_key('profile-account-set-usage'), findsNothing);
     expect(find.text('@shop_1'), findsOneWidget);
+    expect(api.extraSetsCalls, 0);
   });
+
+  // While accounts are on sale, one account that cannot buy still shows the
+  // selector, so the member learns more accounts exist and how to get one.
+  for (final (name, reason) in [
+    ('Basic', 'BASIC_PLAN'),
+    ('a trial', 'TRIAL_ONLY'),
+  ]) {
+    testWidgets('one account on $name shows the selector and the plans row',
+        (tester) async {
+      final api = _Api(
+          _sets(1, limit: 1, max: 10, included: 1, bought: 0),
+          extraSets: _status(included: 1, eligible: false, reason: reason));
+      var plans = 0;
+      await _show(tester, api, openPlans: () => plans++);
+      expect(_key('profile-account-set-selector'), findsOneWidget);
+      expect(_key('profile-account-set-rename'), findsOneWidget);
+      expect(findDisplayText('ใช้อยู่ 1 จาก 1 บัญชี'), findsOneWidget);
+      expect(find.text('@shop_1'), findsOneWidget);
+
+      await _openPicker(tester);
+      expect(find.text('เลือกบัญชี'), findsOneWidget);
+      expect(_key('profile-account-set-1'), findsOneWidget);
+      expect(_key('profile-account-set-2'), findsNothing);
+      expect(_key('profile-account-set-add'), findsNothing);
+      expect(_key('profile-account-set-manage'), findsNothing);
+      expect(findDisplayText('สมัครแพ็กเกจเพื่อซื้อบัญชีเพิ่ม'), findsOneWidget);
+      await _tap(tester, _key('profile-account-set-subscribe'));
+      expect(plans, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('one account still offers the plans when billing is unknown',
+      (tester) async {
+    // The billing answer failed, so its reason is unknown; below the most
+    // accounts and unable to buy can only mean Basic or a trial.
+    final api = _Api(_sets(1, limit: 1, max: 10, included: 1, bought: 0));
+    var plans = 0;
+    await _show(tester, api, openPlans: () => plans++);
+    expect(api.extraSetsCalls, 1);
+    expect(_key('profile-account-set-selector'), findsOneWidget);
+    await _openPicker(tester);
+    await _tap(tester, _key('profile-account-set-subscribe'));
+    expect(plans, 1);
+  });
+
+  for (final (code, size, scale) in [
+    ('th', const Size(320, 700), 2.0),
+    ('en', const Size(360, 780), 2.0),
+  ]) {
+    testWidgets('one Basic account and its plans row fit in $code at ${scale}x',
+        (tester) async {
+      final api = _Api(
+          _sets(1, limit: 1, max: 10, included: 1, bought: 0),
+          extraSets: _status(included: 1, eligible: false));
+      await _show(tester, api,
+          locale: Locale(code), textScale: scale, size: size);
+      expect(tester.takeException(), isNull);
+      await _openPicker(tester);
+      expect(tester.takeException(), isNull);
+      if (code == 'en') {
+        expect(findDisplayText('Subscribe to a plan to buy more accounts'),
+            findsOneWidget);
+      }
+      await tester.ensureVisible(_key('profile-account-set-subscribe'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('one account that can buy shows the selector and the buy row',
       (tester) async {

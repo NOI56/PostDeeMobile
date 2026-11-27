@@ -12,6 +12,17 @@ Step 5 of `docs/superpowers/plans/2026-11-22-postproxy-switch.md`.
 > placeholders). Members over the new limit keep their sets connected but
 > locked.
 
+> Update 2026-11-27 (owner): Connect channels shows the account selector card
+> whenever the connections answer carries the extra-sets fields, not only with
+> two or more sets or while the member may buy. A member with one account on
+> Basic or a trial therefore sees the card, and the "เลือกบัญชี" sheet ends with
+> "สมัครแพ็กเกจเพื่อซื้อบัญชีเพิ่ม", which opens the plans. That row also shows
+> when the billing answer has not arrived or failed, because a member below the
+> most accounts who cannot buy is on Basic or a trial. Without the extra-sets
+> fields (selling off, or multi-account off as on Production) one account still
+> shows no card. The composer's "โพสต์ลงบัญชีไหน" still needs two usable
+> accounts.
+
 - A member on a paid plan can buy extra account sets as a monthly add-on: the first bought set 99 THB, the second 89 THB, each later set 79 THB. At most 10 sets in total (sets included in the plan plus bought sets). Plans keep their included sets (BASIC 1, STARTER 1, PRO 2, BUSINESS 3). BASIC cannot buy.
 - Store side: one auto-renewing subscription group with 9 monthly products, one per bought quantity: 1 set 99, 2 sets 188, 3 sets 267, 4 sets 346, 5 sets 425, 6 sets 504, 7 sets 583, 8 sets 662, 9 sets 741 THB. The member moves up and down inside the group.
 - Cleanup rule 4 ("bought set not renewed: delete its PostProxy group at period end", with a warning 3 days before) applies to bought sets.

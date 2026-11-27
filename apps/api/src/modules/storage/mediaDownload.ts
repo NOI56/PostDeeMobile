@@ -33,7 +33,7 @@ const readContentLength = (headers: Headers) => {
   return Number.isFinite(value) && value >= 0 ? value : undefined;
 };
 
-const createTooLargeError = (declaredSizeBytes?: number) =>
+export const createAiMediaTooLargeError = (declaredSizeBytes?: number) =>
   new MediaDownloadError(
     'Selected media is too large for AI processing',
     413,
@@ -64,7 +64,7 @@ const readBodyWithinLimit = async (body: ReadableStream<Uint8Array>, maxBytes: n
 
       if (total > maxBytes) {
         await reader.cancel().catch(() => undefined);
-        throw createTooLargeError();
+        throw createAiMediaTooLargeError();
       }
 
       chunks.push(value);
@@ -95,7 +95,7 @@ export const readAiMediaResponseBytes = async (
 
   if (contentLength !== undefined && contentLength > maxBytes) {
     await response.body?.cancel().catch(() => undefined);
-    throw createTooLargeError(contentLength);
+    throw createAiMediaTooLargeError(contentLength);
   }
 
   if (response.body) {
@@ -106,7 +106,7 @@ export const readAiMediaResponseBytes = async (
   signal?.throwIfAborted();
 
   if (buffer.byteLength > maxBytes) {
-    throw createTooLargeError();
+    throw createAiMediaTooLargeError();
   }
 
   return new Uint8Array(buffer);

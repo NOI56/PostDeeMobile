@@ -120,12 +120,14 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                                     : null,
                               ),
                             ],
-                            if (_captionQuota?.isPaid == true &&
-                                _captionQuota?.smartTierEnabled == true) ...[
+                            // Every plan sees the mode choice so sellers know
+                            // it exists before they subscribe.
+                            if (_captionQuota?.smartTierEnabled == true) ...[
                               const SizedBox(height: AppTheme.spaceMd),
                               _CaptionTierPicker(
                                 key: const ValueKey('uploader-ai-caption-tier'),
                                 value: _effectiveCaptionTier,
+                                needsPlan: _captionQuota?.isPaid != true,
                                 onChanged: (value) {
                                   if (!current()) return;
                                   _setCaptionTier(value);

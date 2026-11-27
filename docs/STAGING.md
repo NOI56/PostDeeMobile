@@ -1,5 +1,17 @@
 # PostDee Staging
 
+## Deploy main `04b37ab0` (AI ตั้งชื่อคลิป YouTube แยกจากแคปชั่น, PR #336) — 27 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของถามว่าแคปชั่นจาก AI จะยาวเกินที่แต่ละแอปรับได้ไหม ผลตรวจคือไม่เกิน แต่พบว่าชื่อคลิป YouTube อัตโนมัติตัดจากบรรทัดแรกของแคปชั่นที่ 100 ตัวอักษร ซึ่งตัดกลางคำภาษาไทย เจ้าของสั่ง "ทำเลย"
+- **สิ่งที่เปลี่ยนบน API:** คำขอแคปชั่น AI ขอ `youtubeTitle` เพิ่ม (ควรไม่เกิน 60 ตัวอักษร ห้ามเกิน 100 ภาษาเดียวกับแคปชั่น ไม่มีแฮชแท็ก อีโมจิ `<` `>`) คำตอบมีฟิลด์ `youtubeTitle` เฉพาะเมื่อผ่านการตรวจ ชื่อที่ไม่ผ่านถูกทิ้งโดยแคปชั่นยังสำเร็จและหักเครดิตเท่าเดิม `searchTitle` ยังเท่ากับแคปชั่น ไม่มีการเปลี่ยนคำขอ ไม่มีการเปลี่ยน environment variable
+- **Deploy นี้รวมด้วย:** PR #324 และ #325 (TikTok ตรงขั้น 1–2, API) ที่ merge แล้วแต่ยังไม่เคยขึ้น Staging ปิดอยู่เพราะ `TIKTOK_PUBLISHER` ค่าเริ่มต้นเป็น `postproxy`; migration ใหม่ 1 ตัว `20261126100000_tiktok_credentials` (เพิ่มตาราง `TikTokCredential` ว่าง ไม่แตะข้อมูลเดิม) และ PR #335 (แอปเท่านั้น)
+- **Source/CI:** main **`04b37ab028dc299b49d3d6eacac10cc32de655fa`** = merge PR #336 head `77fe0a25` (ซึ่งรวม main `eac2d180` แล้ว) CI run [46027295733](https://github.com/NOI56/PostDeeMobile/actions/runs/46027295733) ผ่าน Backend API และ Flutter Mobile; `git diff --name-only 77fe0a25 04b37ab0` ว่าง; บนเครื่อง เทสต์แอปทั้งชุดผ่าน 8,385 ข้อ (ข้าม 15) และเทสต์ API หมวดแคปชั่นผ่าน 820 ข้อ
+- **Deploy:** [`dep-dc4quu97lnhs739hjnhg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc4quu97lnhs739hjnhg) Live 23:29:07 น. / 16:29:07 UTC แทน `dep-dc3qqil6e07s73dagss0` (`4bf63c4a`); "50 migrations found", "Applying migration `20261126100000_tiktok_credentials`", "All migrations have been successfully applied."; log เริ่มทำงานขึ้น "Social publishing startup: mode=enabled; publisher=postproxy; emptyBacklogGuard=not-enforced" และ "Social group cleanup startup: mode=dry_run"; ไม่พบ log error
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200; `GET /posts` ที่ไม่มี token ได้ 401
+- **เครื่องทดสอบ:** มือถือ POCO M6 Pro ติดตั้ง APK 10250 (profile arm64, `--build-number=8250 --split-per-abi`, SHA-256 `5efe6ef265b9a34f497c5bce54c2399cafb54520bfe5417a082d359f032be34b`, source main `04b37ab0`) ด้วยตัวอัปเดตแบบปลอดภัย 10247 → 10250 (10247 เป็นรุ่นทดสอบของ PR #337 จากอีกเซสชัน ซึ่งตกลงลำดับกันไว้แล้ว) UID 10212 ข้อมูลแอปเหมือนเดิม
+- **ผลบนเครื่อง:** คลิปทดสอบเสียงพูดไทย 45 วินาที กดสร้างแคปชั่นโหมดมาตรฐาน (1 เครดิต) แล้วเลือกใช้ ฉบับร่างที่บันทึกมี `youtubeAiTitle` = "การเพิ่มขึ้นของอาชญากรรมที่พุ่งเป้าไปที่กลุ่มคนเอเชียและคนไทย" (61 ตัวอักษร คำครบ) ส่วนชื่อแบบเดิมจะตัดแคปชั่นบรรทัดแรกที่ "...เสียดสีเกิดขึ" (กลางคำ); ลบฉบับร่างทดสอบ คลิปทดสอบ และสคริปต์ช่วยออกจากเครื่องแล้ว
+- **ยังไม่ได้ทำ:** ไม่ได้เปิดหน้าตั้งค่า YouTube บนเครื่องเพราะบัญชี YouTube ในเครื่องต้องเชื่อมใหม่ (ตรวจข้อความ "AI ตั้งชื่อนี้จากคลิป" ด้วยเทสต์เท่านั้น); ไม่ได้โพสต์จริง; ช่องแก้แคปชั่นในหน้าตรวจทานชุดคลิปยังใช้ชื่อจากบรรทัดแรก (ข้อจำกัดที่บันทึกใน README); Production ไม่ถูกแตะ
+
 ## ทดลอง App Check โหมดบล็อกจริง (`enforce`) แล้วกลับเป็นโหมดเฝ้าดู — 25 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของอนุมัติขั้นถัดไปของแผน App Check (ข้อ 3 "Staging enforce" ใน `docs/superpowers/plans/2026-11-23-app-check.md`) หลังเปิดโหมดเฝ้าดูบน Staging

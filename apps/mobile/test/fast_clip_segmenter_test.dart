@@ -435,6 +435,27 @@ void main() {
       expect(batch.parts.map((part) => part.startSeconds), [0, 0]);
     });
 
+    test('a hardware piece may start its picture a few frames late', () async {
+      source = _meta(duration: 220.5, videoBitRate: 20000000, sizeBytes: 3);
+      final batch = await segmenter(
+        nativeCut: (request) async {
+          final started = await nativeCutter()(request);
+          final made = await started.task.result;
+          // 56 of 60 frames in the first two seconds, as seen on a phone.
+          final media = outputs[request.outputPath]!.metadata;
+          outputs[request.outputPath] = ClipSegmentProbeResult(
+              metadata: media, decodedPrefixFrameCount: 56);
+          return NativeClipCutTask(
+              task: ClipSegmentTask(
+                  result: Future.value(made), cancel: () async {}),
+              progress: () async => null);
+        },
+      )(request(_facebookAndYouTube));
+      expect(ffmpegCalls, isEmpty);
+      expect(batch.parts, hasLength(5));
+      expect(reports.single.transcodeParts, 5);
+    });
+
     test('keyframe times are read relative to the file start', () {
       expect(
           parseClipKeyframes('0.033000,K__\n0.066000,___\n'

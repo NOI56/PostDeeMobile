@@ -1175,7 +1175,15 @@ class FastClipSegmenter {
         (media.hasAudio && media.audioCodec != 'aac')) {
       return fail('audio, $summary');
     }
-    if (decoded == null || decoded < math.max(1, expectedFrames - 2)) {
+    // Copied frames decode from the first one. A Media3 encode may start
+    // its picture a few frames after its sound (seen on a POCO M6 Pro: 56 of
+    // 60 frames in the first two seconds of a valid part), so it only has to
+    // show most of them; broken files decode none. The picture check below
+    // still compares it with the source.
+    final minimumDecoded = streamCopy
+        ? math.max(1, expectedFrames - 2)
+        : math.max(1, (expectedFrames * .75).floor());
+    if (decoded == null || decoded < minimumDecoded) {
       return fail('decoded prefix, $summary');
     }
     if ((duration - range.durationSeconds).abs() > _partDurationTolerance ||
@@ -1548,6 +1556,7 @@ class FastClipSegmenter {
           metadata: piece.metadata,
         );
       } else {
+        final clock = Stopwatch()..start();
         final result = await _join(
           request: request,
           source: source,
@@ -1558,7 +1567,8 @@ class FastClipSegmenter {
           frameRateTolerance: .5,
         );
         diagnostics.add('join part ${ranges.indexOf(range) + 1} from '
-            '${members.length} pieces: ${result == null ? 'failed' : 'ok'}');
+            '${members.length} pieces: ${result == null ? 'failed' : 'ok'} '
+            '(${(clock.elapsedMilliseconds / 1000).toStringAsFixed(1)} s)');
         if (result != null) {
           parts[range.index] = result;
           joined += 1;
@@ -1733,8 +1743,13 @@ class FastClipSegmenter {
         media.hasAudio == source.hasAudio &&
         (!media.hasAudio || media.audioCodec == 'aac') &&
         decoded != null &&
+        // Joined Media3 pieces (looser frame-rate tolerance) may start their
+        // picture a few frames after the sound, as single pieces may.
         decoded >=
-            math.max(1, (math.min(duration, 2) * frameRate).round() - 2) &&
+            (frameRateTolerance > .05
+                ? math.max(1, (math.min(duration, 2) * frameRate * .75).floor())
+                : math.max(
+                    1, (math.min(duration, 2) * frameRate).round() - 2)) &&
         (duration - range.durationSeconds).abs() <= _partDurationTolerance &&
         duration >= range.minimumDurationSeconds &&
         duration <= range.maximumDurationSeconds &&

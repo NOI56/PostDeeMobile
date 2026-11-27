@@ -865,15 +865,15 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Thông minh · 2 tín dụng/kênh',
     'Smart · 2 credit/channel'
   ),
-  'More natural wording, fewer mistakes. AI watches the whole clip; takes longer (up to 1 minute).':
+  'More natural wording, fewer mistakes. AI watches the whole clip; takes longer (usually up to 1 minute).':
       (
-    'Câu chữ tự nhiên hơn, ít lỗi hơn. AI xem toàn bộ video; cần lâu hơn (tối đa 1 phút).',
-    'Mas natural ang salita at mas kaunti ang mali. Pinapanood ng AI ang buong clip; mas matagal (hanggang 1 minuto).'
+    'Câu chữ tự nhiên hơn, ít lỗi hơn. AI xem toàn bộ video; cần lâu hơn (thường không quá 1 phút).',
+    'Mas natural ang salita at mas kaunti ang mali. Pinapanood ng AI ang buong clip; mas matagal (karaniwang hanggang 1 minuto).'
   ),
-  'AI listens to your clip and looks at its frames, with a result within 30 seconds.':
+  'AI listens to your clip and looks at its frames, usually with a result within 30 seconds.':
       (
-    'AI nghe và xem khung hình video, có kết quả trong 30 giây.',
-    'Pinakikinggan ng AI ang clip at tinitingnan ang mga frame nito. Makukuha ang resulta sa loob ng 30 segundo.'
+    'AI nghe và xem khung hình video, thường có kết quả trong 30 giây.',
+    'Pinakikinggan ng AI ang clip at tinitingnan ang mga frame nito. Karaniwang makukuha ang resulta sa loob ng 30 segundo.'
   ),
   'You can choose now. It applies once you subscribe to a package.': (
     'Bạn có thể chọn trước. Lựa chọn sẽ được dùng khi bạn đăng ký gói.',

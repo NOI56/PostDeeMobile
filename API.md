@@ -4110,11 +4110,21 @@ three-frame, retry-only and 90-second notes further down.
   falls back to its own first-line suggestion when it is missing. Deploy order:
   API first, then Mobile.
 - **Time budget:** the route deadline is `CAPTION_GENERATION_TIMEOUT_MS`
-  (default 25,000) for Standard and `CAPTION_SMART_GENERATION_TIMEOUT_MS`
-  (default 50,000) for Smart; the provider keeps 3 s of it for download and the
-  reply. Mobile adds its own limits from the tap: 30 s Standard, 60 s Smart.
+  (default 55,000) for Standard and `CAPTION_SMART_GENERATION_TIMEOUT_MS`
+  (default 85,000) for Smart; the provider keeps 3 s of it for download and the
+  reply. Mobile adds its own limits from the tap: 60 s Standard, 90 s Smart.
   Since 2026-11-27 the app also sends `clientTimeoutMs`, which can only
   shorten the route deadline; see the next section.
+- **Longer limits (2026-11-28, owner):** sellers can wait longer, and 30 s /
+  60 s from the tap left little room for uploading on a slow mobile network.
+  The app limits went from 30 s / 60 s to 60 s / 90 s and the server defaults
+  from 25,000 / 50,000 to 55,000 / 85,000 ms. Installed apps that still stop at
+  30 s / 60 s send `clientTimeoutMs` (or close the connection) and keep their
+  shorter deadline. The settings text now says Standard "usually" answers
+  within 30 s and Smart "usually" within 1 minute. No environment change is
+  needed unless a service sets the two keys explicitly; Staging and Production
+  blueprints do not. Deploy order: API first, then Mobile; a new app against
+  an older API still gets the older 25 s / 50 s server deadline.
 
 #### App time left sets the deadline (2026-11-27)
 

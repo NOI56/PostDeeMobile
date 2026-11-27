@@ -419,10 +419,16 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       };
 
   String _requestErrorMessage(
-          Object error, String thaiFallback, String englishFallback) =>
-      apiErrorMessage(error,
-          languageCode: postDeeLanguageCode(context),
-          fallbackMessage: _text(thaiFallback, englishFallback));
+      Object error, String thaiFallback, String englishFallback) {
+    // The provider failed one linking step; PostDee itself is up, so say
+    // which action failed instead of "PostDee is temporarily unavailable".
+    if (error is ApiException && error.code == 'SOCIAL_CONNECTION_FAILED') {
+      return _text(thaiFallback, englishFallback);
+    }
+    return apiErrorMessage(error,
+        languageCode: postDeeLanguageCode(context),
+        fallbackMessage: _text(thaiFallback, englishFallback));
+  }
 
   @override
   void initState() {
@@ -822,6 +828,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         return _stillFinishingMessage;
       case socialFacebookPageInvalidCode:
         return _facebookPageInvalidMessage;
+      // The connection provider refused PostDee itself (for example its plan
+      // is full): account linking is down, not the whole app.
+      case 'SOCIAL_CONNECTION_UNAVAILABLE':
+        return _text('ระบบเชื่อมบัญชีใช้งานไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง',
+            'Connecting accounts is temporarily unavailable. Please try again later.');
       default:
         return error.statusCode == 409
             ? _text(

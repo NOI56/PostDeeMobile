@@ -3,7 +3,7 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createFakePostProxyClient, type FakePostProxyClient } from '../postProxy/fakePostProxyClient.js';
-import { PostProxyApiError, type PostProxyClient } from '../postProxy/postProxyClient.js';
+import { PostProxyApiError, PostProxyRequestError, type PostProxyClient } from '../postProxy/postProxyClient.js';
 import { createUserStore } from '../users/userStore.js';
 import type { PostPeerConnectClient } from './postPeerConnectClient.js';
 import {
@@ -292,6 +292,39 @@ describe('PostProxy connect', () => {
     const failed = await connect('TIKTOK');
     expect(failed.status).toBe(502);
     expect(failed.body.code).toBe('SOCIAL_CONNECTION_FAILED');
+  });
+
+  // Staging 2026-11-28: the Free plan's two groups were used up, so every new
+  // group got a 403, and the trace showed only "providerStatus 403".
+  it('logs which PostProxy step refused and a plan limit, never its text', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      const { connect, fake } = createFixture();
+      fake.failNext(new PostProxyApiError({
+        operation: 'createProfileGroup', status: 403, kind: 'unauthorized', limitReached: true
+      }));
+      expect((await connect('TIKTOK')).body.code).toBe('SOCIAL_CONNECTION_UNAVAILABLE');
+      fake.failNext(new PostProxyRequestError({ operation: 'createProfileGroup', kind: 'timeout' }));
+      expect((await connect('YOUTUBE_SHORTS')).status).toBe(502);
+
+      await vi.waitFor(() => expect(info.mock.calls.filter(([label]) => label === 'Social connection trace'))
+        .toHaveLength(2));
+      const lines = info.mock.calls.filter(([label]) => label === 'Social connection trace').map(([, line]) => String(line));
+      expect(JSON.parse(lines[0]!)).toMatchObject({
+        action: 'connect', platform: 'TIKTOK', status: 503, outcome: 'provider_unavailable',
+        providerStatus: 403, providerOperation: 'createProfileGroup', providerReason: 'limit_reached'
+      });
+      expect(JSON.parse(lines[1]!)).toMatchObject({
+        action: 'connect', platform: 'YOUTUBE_SHORTS', status: 502, outcome: 'provider_failed',
+        providerOperation: 'createProfileGroup', providerReason: 'timeout'
+      });
+      for (const line of lines) {
+        expect(line).not.toContain('seller');
+        expect(line).not.toContain('grp_');
+      }
+    } finally {
+      info.mockRestore();
+    }
   });
 });
 

@@ -10,6 +10,7 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/post_video_preview_screen.dart';
 import 'package:postdee_mobile/features/uploader/publish_post_preview.dart';
+import 'package:postdee_mobile/features/uploader/video_hdr_probe.dart';
 import 'package:video_player/video_player.dart';
 // The fake replaces the platform interface already used by video_player.
 // ignore: depend_on_referenced_packages
@@ -26,6 +27,7 @@ class _PreviewVideoPlatform extends VideoPlayerPlatform {
   final bool failFirstPlay;
   final Completer<void>? firstCreationGate;
   final List<DataSource> sources = [];
+  final List<VideoViewType> viewTypes = [];
   final Map<int, StreamController<VideoEvent>> events = {};
   final Map<int, int> disposeCounts = {};
   final Map<int, Duration> positions = {};
@@ -42,6 +44,7 @@ class _PreviewVideoPlatform extends VideoPlayerPlatform {
   Future<int?> createWithOptions(VideoCreationOptions options) async {
     final playerId = sources.length + 1;
     sources.add(options.dataSource);
+    viewTypes.add(options.viewType);
     if (playerId == 1) await firstCreationGate?.future;
     positions[playerId] = Duration.zero;
     events[playerId] = StreamController<VideoEvent>(
@@ -121,6 +124,7 @@ Widget _testApp({
   bool tickerEnabled = true,
   PublishPostPreviewData? postPreview,
   AuthSessionBinding? ownerSession,
+  VideoHdrProbe? probeHdr,
 }) =>
     MaterialApp(
       theme: theme ?? AppTheme.light,
@@ -136,6 +140,7 @@ Widget _testApp({
         videoName: 'คลิปสินค้าของฉัน.mp4',
         postPreview: postPreview,
         ownerSession: ownerSession,
+        probeHdr: probeHdr,
       ),
     );
 
@@ -972,5 +977,205 @@ void main() {
     expect(find.text('สร้างโพสต์'), findsOneWidget);
     expect(platform.paused, contains(1));
     expect(platform.disposeCounts, {1: 1});
+  });
+
+  group('an HDR clip', () {
+    // A Flutter texture cannot show HDR, so on Android an HDR local clip
+    // plays in a platform view (a SurfaceView) instead.
+    final android = TargetPlatformVariant.only(TargetPlatform.android);
+
+    testWidgets('plays in a platform view on Android', (tester) async {
+      final probed = <String>[];
+      await tester.pumpWidget(_testApp(probeHdr: (file) async {
+        probed.add(file.path);
+        return true;
+      }));
+      await tester.pumpAndSettle();
+      expect(probed, ['local-selected-clip.mp4']);
+      expect(platform.viewTypes, [VideoViewType.platformView]);
+      expect(platform.sources.single.sourceType, DataSourceType.file);
+      expect(find.byKey(const ValueKey('post-video-preview-player')),
+          findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
+      await tester.pump();
+      expect(platform.played, [1]);
+      await tester.pumpWidget(const SizedBox());
+      await _settleNativeDisposal(tester);
+      expect(platform.disposeCounts, {1: 1});
+    }, variant: android);
+
+    testWidgets('an SDR clip keeps the texture view on Android',
+        (tester) async {
+      var probes = 0;
+      await tester.pumpWidget(_testApp(probeHdr: (_) async {
+        probes += 1;
+        return false;
+      }));
+      await tester.pumpAndSettle();
+      expect(probes, 1);
+      expect(platform.viewTypes, [VideoViewType.textureView]);
+    }, variant: android);
+
+    testWidgets('iOS keeps the texture view without checking the clip',
+        (tester) async {
+      var probed = false;
+      await tester.pumpWidget(_testApp(probeHdr: (_) async {
+        probed = true;
+        return true;
+      }));
+      await tester.pumpAndSettle();
+      expect(probed, isFalse);
+      expect(platform.viewTypes, [VideoViewType.textureView]);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('a network preview keeps the texture view', (tester) async {
+      final sessions = PostDeeAuthSessionStore.instance;
+      final original = sessions.session;
+      addTearDown(() => sessions.signIn(original));
+      sessions.signIn(
+          AuthSession.authenticated(userId: 'preview-owner', idToken: 'token'));
+      await tester.pumpWidget(MaterialApp(
+          home: PostVideoPreviewScreen.network(
+        videoUrl: Uri.parse('https://private-media.test/owned-video'),
+        videoName: 'คลิปที่ส่งแล้ว',
+      )));
+      await tester.pumpAndSettle();
+      expect(platform.sources.single.sourceType, DataSourceType.network);
+      expect(platform.viewTypes, [VideoViewType.textureView]);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _settleNativeDisposal(tester);
+    }, variant: android);
+
+    testWidgets('a caller-supplied player factory is never second-guessed',
+        (tester) async {
+      var probed = false;
+      await tester.pumpWidget(MaterialApp(
+        home: PostVideoPreviewScreen(
+          videoFile: File('local-selected-clip.mp4'),
+          videoName: 'คลิป.mp4',
+          controllerFactory: (file) => VideoPlayerController.file(file),
+          probeHdr: (_) async {
+            probed = true;
+            return true;
+          },
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(probed, isFalse);
+      expect(platform.viewTypes, [VideoViewType.textureView]);
+      await tester.pumpWidget(const SizedBox());
+      await _settleNativeDisposal(tester);
+    }, variant: android);
+
+    testWidgets('a failing check falls back to the texture view',
+        (tester) async {
+      await tester.pumpWidget(
+          _testApp(probeHdr: (_) async => throw StateError('probe failed')));
+      await tester.pumpAndSettle();
+      expect(platform.viewTypes, [VideoViewType.textureView]);
+      expect(find.byKey(const ValueKey('post-video-preview-player')),
+          findsOneWidget);
+    }, variant: android);
+
+    testWidgets('a stalled check falls back to the texture view',
+        (tester) async {
+      final probe = Completer<bool>();
+      await tester.pumpWidget(_testApp(probeHdr: (_) => probe.future));
+      await tester.pump();
+      expect(platform.sources, isEmpty);
+      expect(find.text('กำลังเปิดคลิป…'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(platform.viewTypes, [VideoViewType.textureView]);
+      expect(find.byKey(const ValueKey('post-video-preview-player')),
+          findsOneWidget);
+      // A late answer cannot create a second player.
+      probe.complete(true);
+      await tester.pumpAndSettle();
+      expect(platform.viewTypes, [VideoViewType.textureView]);
+    }, variant: android);
+
+    testWidgets('closing during the check never creates a player',
+        (tester) async {
+      final probe = Completer<bool>();
+      await tester.pumpWidget(_testApp(probeHdr: (_) => probe.future));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      probe.complete(true);
+      await tester.pumpAndSettle();
+      expect(platform.sources, isEmpty);
+      expect(tester.takeException(), isNull);
+    }, variant: android);
+
+    testWidgets('a retry during the check binds only the newest player',
+        (tester) async {
+      final probes = <Completer<bool>>[];
+      Future<bool> probeHdr(File _) {
+        final probe = Completer<bool>();
+        probes.add(probe);
+        return probe.future;
+      }
+
+      await tester.pumpWidget(MaterialApp(
+        home: PostVideoPreviewScreen(
+          key: const ValueKey('screen'),
+          videoFile: File('first-clip.mp4'),
+          videoName: 'คลิป.mp4',
+          probeHdr: probeHdr,
+        ),
+      ));
+      await tester.pump();
+      await tester.pumpWidget(MaterialApp(
+        home: PostVideoPreviewScreen(
+          key: const ValueKey('screen'),
+          videoFile: File('second-clip.mp4'),
+          videoName: 'คลิป.mp4',
+          probeHdr: probeHdr,
+        ),
+      ));
+      await tester.pump();
+      expect(probes, hasLength(2));
+      probes.first.complete(true);
+      await tester.pump();
+      expect(platform.sources, isEmpty);
+      probes.last.complete(false);
+      await tester.pumpAndSettle();
+      expect(platform.sources.single.uri, contains('second-clip.mp4'));
+      expect(platform.viewTypes, [VideoViewType.textureView]);
+      await tester.pumpWidget(const SizedBox());
+      await _settleNativeDisposal(tester);
+      expect(platform.disposeCounts, {1: 1});
+    }, variant: android);
+
+    testWidgets('an owner change during the check never creates a player',
+        (tester) async {
+      final sessions = PostDeeAuthSessionStore.instance;
+      final original = sessions.session;
+      addTearDown(() => sessions.signIn(original));
+      final owner = AuthSession.authenticated(
+          userId: 'preview-hdr-owner', idToken: 'local-token');
+      sessions.signIn(owner);
+      final probe = Completer<bool>();
+      await tester.pumpWidget(_testApp(
+          postPreview: PublishPostPreviewData(caption: 'แคปชั่น', channels: [
+            const PublishPostPreviewChannel(
+              platform: SocialPlatform.tiktok,
+              caption: 'ข้อความเฉพาะ TikTok',
+              displayName: '@seller',
+            ),
+          ]),
+          probeHdr: (_) => probe.future));
+      await tester.pump();
+      sessions.signIn(AuthSession.authenticated(
+          userId: 'preview-other-owner', idToken: 'other-token'));
+      sessions.signIn(owner);
+      await tester.pump();
+      probe.complete(true);
+      await tester.pumpAndSettle();
+      expect(platform.sources, isEmpty);
+      expect(find.text('ข้อความเฉพาะ TikTok'), findsNothing);
+      expect(
+          find.byKey(const ValueKey('post-video-preview-player')), findsNothing);
+    }, variant: android);
   });
 }

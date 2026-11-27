@@ -398,6 +398,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
         progress.close();
       }
       work.segments = batch;
+      _noteHdrToneMapSkipped(batch.hdrToneMapSkipped);
       ensureOwned();
       for (var index = 0; index < cuts.length; index++) {
         final parts = batch.parts.where((part) => part.index == index);

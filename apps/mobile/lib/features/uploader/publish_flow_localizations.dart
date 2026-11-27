@@ -60,6 +60,11 @@ final _separateRetryNotePattern = RegExp(
 String publishSeparateRetryNote(int done, int total) =>
     'รับรายการแล้ว $done จาก $total ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ';
 
+/// The done view's note when a file of the send was made without the
+/// HDR-to-SDR colour conversion, so the post may look paler than the clip.
+const publishHdrToneMapSkippedNote =
+    'ปรับสีวิดีโอ HDR นี้ไม่สำเร็จ โพสต์อาจดูซีดกว่าคลิปต้นฉบับ';
+
 String _channels(String count) =>
     '$count ${count == '1' ? 'channel' : 'channels'}';
 
@@ -200,6 +205,8 @@ const _messages = <String, String>{
   'ส่งไม่สำเร็จ': 'Post not sent',
   'จัดคิวส่งตามเวลาแล้ว': 'Post scheduled',
   'รับรายการแล้ว': 'Post received',
+  publishHdrToneMapSkippedNote:
+      'The colors of this HDR video could not be adjusted, so the post may look paler than the original clip.',
 };
 
 class PublishFlowText extends StatelessWidget {

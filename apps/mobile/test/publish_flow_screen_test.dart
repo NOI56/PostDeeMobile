@@ -1,14 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 import 'package:postdee_mobile/features/uploader/publish_flow_screen.dart';
 
 import 'support/haptic_recorder.dart';
+import 'support/line_break_expectations.dart';
 
 void _resumeMotionTest(WidgetTester tester) {
   final binding = tester.binding;
@@ -1275,6 +1279,88 @@ void main() {
       expect(find.byKey(noteKey), findsNothing);
       expect(find.text('ส่งโพสต์ไม่สำเร็จ'), findsOneWidget);
       expect(find.text('เครือข่ายไม่พร้อม'), findsOneWidget);
+    });
+  });
+  group('done note', () {
+    const note = 'ปรับสีวิดีโอ HDR นี้ไม่สำเร็จ โพสต์อาจดูซีดกว่าคลิปต้นฉบับ';
+    const noteKey = ValueKey('publish-flow-done-note');
+    const post = QueuedPostResult(
+      id: 'post-done-note',
+      videoS3Key: 'uploads/video.mp4',
+      platforms: ['INSTAGRAM_REELS'],
+      status: 'QUEUED',
+    );
+
+    Future<void> pumpDone(WidgetTester tester,
+        {String? Function()? readDoneNote, Locale? locale}) async {
+      await tester.pumpWidget(MaterialApp(
+          locale: locale,
+          supportedLocales: PostDeeLocalizations.supportedLocales,
+          localizationsDelegates: locale == null
+              ? null
+              : const [
+                  PostDeeLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+          home: PublishFlowScreen(
+            platforms: const [SocialPlatform.instagramReels],
+            isScheduled: false,
+            readDoneNote: readDoneNote,
+            publish: (_) async => post,
+          )));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+    }
+
+    testWidgets('a supplied note shows between the result and the actions',
+        (tester) async {
+      var reads = 0;
+      await pumpDone(tester, readDoneNote: () {
+        reads++;
+        return note;
+      });
+      final shown = find.descendant(
+          of: find.byKey(noteKey), matching: findDisplayText(note));
+      expect(shown, findsOneWidget);
+      expect(reads, greaterThan(0));
+      // Under the result line, above the finish button, in the warning tone.
+      expect(tester.getTopLeft(find.byKey(noteKey)).dy,
+          greaterThan(tester.getTopLeft(find.text('รับรายการแล้ว')).dy));
+      expect(
+          tester.getTopLeft(find.byKey(noteKey)).dy,
+          lessThan(tester
+              .getTopLeft(find.byKey(const ValueKey('publish-flow-finish')))
+              .dy));
+      final icon = tester.widget<Icon>(find.descendant(
+          of: find.byKey(noteKey), matching: find.byType(Icon)));
+      expect(icon.color, AppTheme.warning);
+      expect(find.byKey(const ValueKey('publish-flow-success-mark')),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no note leaves the done view as it was', (tester) async {
+      await pumpDone(tester);
+      expect(find.byKey(noteKey), findsNothing);
+      await pumpDone(tester, readDoneNote: () => null);
+      expect(find.byKey(noteKey), findsNothing);
+      await pumpDone(tester, readDoneNote: () => '  ');
+      expect(find.byKey(noteKey), findsNothing);
+      expect(find.text('รับรายการแล้ว'), findsOneWidget);
+    });
+
+    testWidgets('the note is localized on the done view', (tester) async {
+      await pumpDone(tester,
+          readDoneNote: () => note, locale: const Locale('en'));
+      expect(
+          find.descendant(
+              of: find.byKey(noteKey),
+              matching: findDisplayText(
+                  'The colors of this HDR video could not be adjusted, so the post may look paler than the original clip.')),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
   group('cancel before the post request', () {

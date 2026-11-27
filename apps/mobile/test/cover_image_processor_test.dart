@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
+import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
 
 void main() {
   test('renders the selected frame as a plain cover file', () async {
@@ -564,5 +565,345 @@ void main() {
     await lease!.release();
     expect(resultDirectory.existsSync(), isFalse);
     expect(video.existsSync(), isTrue);
+  });
+
+  group('an HDR clip', () {
+    // The posted video of an HDR (PQ or HLG) clip is tone-mapped to SDR, and
+    // the cover is sent as the Reel cover, so the chosen frame must match it.
+    late Directory root;
+    late File video;
+    late Directory resultDirectory;
+
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('postdee-cover-hdr-');
+      video = File('${root.path}${Platform.pathSeparator}clip.mp4')
+        ..writeAsBytesSync(List<int>.filled(16, 1));
+      resultDirectory =
+          Directory('${root.path}${Platform.pathSeparator}hdr-result');
+    });
+
+    tearDown(() {
+      if (root.existsSync()) root.deleteSync(recursive: true);
+    });
+
+    String filterOf(List<String> arguments) =>
+        arguments[arguments.indexOf('-vf') + 1];
+    bool toneMaps(List<String> arguments) =>
+        filterOf(arguments).contains(publishHdrToneMapFilter);
+    String seekOf(List<String> arguments) =>
+        arguments[arguments.indexOf('-ss') + 1];
+
+    // Writes an over-limit file at the first quality and a small one after.
+    void writeBySize(List<String> arguments) {
+      final quality = arguments[arguments.indexOf('-q:v') + 1];
+      File(arguments.last).writeAsBytesSync(
+        List<int>.filled(
+          quality == '3' ? FfmpegCoverImageProcessor.maxCoverImageBytes + 1 : 3,
+          1,
+        ),
+      );
+    }
+
+    test('tone-maps a cover frame before the 9:16 crop', () {
+      final arguments = buildCoverImageArguments(
+        inputPath: 'clip.mp4',
+        outputPath: 'cover.jpg',
+        design: const CoverDesign(coverFrameTimeMs: 2500),
+        toneMapHdr: true,
+      );
+
+      expect(
+        filterOf(arguments),
+        '$publishHdrToneMapFilter,'
+        'scale=1080:1920:force_original_aspect_ratio=increase,'
+        'crop=1080:1920',
+      );
+      expect(arguments, containsAllInOrder(['-ss', '2.500', '-i', 'clip.mp4']));
+    });
+
+    test('tone-maps a full-frame still before scaling it', () {
+      final arguments = buildCoverImageArguments(
+        inputPath: 'clip.mp4',
+        outputPath: 'poster.jpg',
+        design: const CoverDesign(),
+        fullFrame: true,
+        toneMapHdr: true,
+      );
+
+      expect(
+        filterOf(arguments),
+        '$publishHdrToneMapFilter,'
+        'scale=1080:1920:force_original_aspect_ratio=decrease'
+        ':force_divisible_by=2',
+      );
+    });
+
+    test('leaves the filters unchanged without toneMapHdr', () {
+      for (final fullFrame in [false, true]) {
+        final arguments = buildCoverImageArguments(
+          inputPath: 'clip.mp4',
+          outputPath: 'cover.jpg',
+          design: const CoverDesign(),
+          fullFrame: fullFrame,
+        );
+        expect(filterOf(arguments), isNot(contains('zscale')));
+      }
+    });
+
+    test('never tone-maps an imported image', () {
+      final arguments = buildCoverImageArguments(
+        inputPath: 'imported-cover.png',
+        outputPath: 'cover.jpg',
+        design: const CoverDesign(),
+        sourceKind: CoverSourceKind.galleryImage,
+        toneMapHdr: true,
+      );
+
+      expect(filterOf(arguments), isNot(contains('zscale')));
+    });
+
+    test('probes the clip once and tone-maps the chosen frame', () async {
+      final probed = <String>[];
+      final commands = <List<String>>[];
+      final processor = FfmpegCoverImageProcessor(
+        createWorkingDirectory: () async =>
+            resultDirectory..createSync(recursive: true),
+        probeHdr: (file) async {
+          probed.add(file.path);
+          return true;
+        },
+        runCommand: (arguments) async {
+          commands.add(arguments);
+          File(arguments.last).writeAsBytesSync(const [255, 216, 255]);
+          return true;
+        },
+      );
+
+      final result = await processor(
+        CoverImageRequest(
+          videoFile: video,
+          fileName: 'clip.mp4',
+          design: const CoverDesign(coverFrameTimeMs: 1250),
+        ),
+      );
+
+      expect(probed, [video.path]);
+      expect(commands, hasLength(1));
+      expect(toneMaps(commands.single), isTrue);
+      expect(result.imageBytes, const [255, 216, 255]);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('an SDR clip keeps the plain render', () async {
+      final commands = <List<String>>[];
+      final processor = FfmpegCoverImageProcessor(
+        createWorkingDirectory: () async =>
+            resultDirectory..createSync(recursive: true),
+        probeHdr: (_) async => false,
+        runCommand: (arguments) async {
+          commands.add(arguments);
+          File(arguments.last).writeAsBytesSync(const [255, 216, 255]);
+          return true;
+        },
+      );
+
+      final result = await processor(
+        CoverImageRequest(
+          videoFile: video,
+          fileName: 'clip.mp4',
+          design: const CoverDesign(coverFrameTimeMs: 1250),
+        ),
+      );
+
+      expect(commands, hasLength(1));
+      expect(filterOf(commands.single), isNot(contains('zscale')));
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a failing probe counts as SDR instead of losing the cover', () async {
+      final commands = <List<String>>[];
+      final processor = FfmpegCoverImageProcessor(
+        createWorkingDirectory: () async =>
+            resultDirectory..createSync(recursive: true),
+        probeHdr: (_) async => throw StateError('probe failed'),
+        runCommand: (arguments) async {
+          commands.add(arguments);
+          File(arguments.last).writeAsBytesSync(const [255, 216, 255]);
+          return true;
+        },
+      );
+
+      final result = await processor(
+        CoverImageRequest(
+          videoFile: video,
+          fileName: 'clip.mp4',
+          design: const CoverDesign(coverFrameTimeMs: 1250),
+        ),
+      );
+
+      expect(commands, hasLength(1));
+      expect(toneMaps(commands.single), isFalse);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('never probes an imported gallery image', () async {
+      final image = File('${root.path}${Platform.pathSeparator}cover.png')
+        ..writeAsBytesSync(const [137, 80, 78, 71]);
+      var probed = false;
+      final commands = <List<String>>[];
+      final processor = FfmpegCoverImageProcessor(
+        createWorkingDirectory: () async =>
+            resultDirectory..createSync(recursive: true),
+        probeHdr: (_) async {
+          probed = true;
+          return true;
+        },
+        runCommand: (arguments) async {
+          commands.add(arguments);
+          File(arguments.last).writeAsBytesSync(const [255, 216, 255]);
+          return true;
+        },
+      );
+
+      final result = await processor(
+        CoverImageRequest(
+          videoFile: video,
+          fileName: 'clip.mp4',
+          design: const CoverDesign(),
+          sourceKind: CoverSourceKind.galleryImage,
+          sourceImageFile: image,
+        ),
+      );
+
+      expect(probed, isFalse);
+      expect(commands, hasLength(1));
+      expect(filterOf(commands.single), isNot(contains('zscale')));
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('falls back to the plain render when the tone-map writes nothing',
+        () async {
+      final commands = <List<String>>[];
+      var probedLastFrame = false;
+      final processor = FfmpegCoverImageProcessor(
+        createWorkingDirectory: () async =>
+            resultDirectory..createSync(recursive: true),
+        probeHdr: (_) async => true,
+        probeLastFrame: (_, __) async {
+          probedLastFrame = true;
+          return 0;
+        },
+        runCommand: (arguments) async {
+          commands.add(arguments);
+          if (toneMaps(arguments)) return false;
+          File(arguments.last).writeAsBytesSync(const [255, 216, 255]);
+          return true;
+        },
+      );
+
+      final result = await processor(
+        CoverImageRequest(
+          videoFile: video,
+          fileName: 'clip.mp4',
+          design: const CoverDesign(coverFrameTimeMs: 1250),
+        ),
+      );
+
+      expect(commands.map(toneMaps), [true, false]);
+      expect(commands.map(seekOf), ['1.250', '1.250']);
+      expect(probedLastFrame, isFalse);
+      expect(result.coverFrameTimeMs, 1250);
+      expect(result.imageBytes, const [255, 216, 255]);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('the quality retry keeps the plain render after a fallback', () async {
+      final commands = <List<String>>[];
+      final processor = FfmpegCoverImageProcessor(
+        createWorkingDirectory: () async =>
+            resultDirectory..createSync(recursive: true),
+        probeHdr: (_) async => true,
+        runCommand: (arguments) async {
+          commands.add(arguments);
+          if (toneMaps(arguments)) return false;
+          writeBySize(arguments);
+          return true;
+        },
+      );
+
+      final result = await processor(
+        CoverImageRequest(
+          videoFile: video,
+          fileName: 'clip.mp4',
+          design: const CoverDesign(coverFrameTimeMs: 1250),
+        ),
+      );
+
+      expect(commands.map(toneMaps), [true, false, false]);
+      expect(commands.last, containsAllInOrder(['-q:v', '6']));
+      expect(result.sizeBytes, 3);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('the quality retry stays tone-mapped when the tone-map worked',
+        () async {
+      final commands = <List<String>>[];
+      final processor = FfmpegCoverImageProcessor(
+        createWorkingDirectory: () async =>
+            resultDirectory..createSync(recursive: true),
+        probeHdr: (_) async => true,
+        runCommand: (arguments) async {
+          commands.add(arguments);
+          writeBySize(arguments);
+          return true;
+        },
+      );
+
+      final result = await processor(
+        CoverImageRequest(
+          videoFile: video,
+          fileName: 'clip.mp4',
+          design: const CoverDesign(coverFrameTimeMs: 1250),
+        ),
+      );
+
+      expect(commands.map(toneMaps), [true, true]);
+      expect(commands.last, containsAllInOrder(['-q:v', '6']));
+      expect(result.sizeBytes, 3);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a frame past the end still renders the last frame tone-mapped',
+        () async {
+      final commands = <List<String>>[];
+      final processor = FfmpegCoverImageProcessor(
+        createWorkingDirectory: () async =>
+            resultDirectory..createSync(recursive: true),
+        probeHdr: (_) async => true,
+        probeLastFrame: (_, __) async => 137982,
+        runCommand: (arguments) async {
+          commands.add(arguments);
+          // Only a seek at or before the last frame has a frame to write.
+          if (seekOf(arguments) == '137.982') {
+            File(arguments.last).writeAsBytesSync(const [255, 216, 255]);
+          }
+          return true;
+        },
+      );
+
+      final result = await processor(
+        CoverImageRequest(
+          videoFile: video,
+          fileName: 'clip.mp4',
+          design: const CoverDesign(coverFrameTimeMs: 137987),
+          durationMs: 138087,
+        ),
+      );
+
+      expect(commands.map(seekOf), ['137.987', '137.987', '137.982']);
+      expect(commands.map(toneMaps), [true, false, true]);
+      expect(result.coverFrameTimeMs, 137982);
+      await result.cleanupTemporaryFiles();
+    });
   });
 }

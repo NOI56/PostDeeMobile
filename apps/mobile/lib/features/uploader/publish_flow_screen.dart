@@ -14,6 +14,8 @@ import '../shared/post_delivery_outcome.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_haptics.dart';
+import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_status_sheet.dart';
@@ -127,6 +129,7 @@ class PublishFlowScreen extends StatefulWidget {
     this.separateSchedule,
     this.readSeparatePosts,
     this.readErrorNote,
+    this.readDoneNote,
   });
 
   final List<SocialPlatform> platforms;
@@ -151,6 +154,11 @@ class PublishFlowScreen extends StatefulWidget {
   /// example which channels the server already accepted. Read when the error
   /// view is built; null or unset adds nothing.
   final String? Function()? readErrorNote;
+
+  /// App-owned Thai copy shown as a notice on the done view, for example that
+  /// an HDR clip's colours could not be converted. Read when the done view is
+  /// built; null or unset adds nothing.
+  final String? Function()? readDoneNote;
 
   @override
   State<PublishFlowScreen> createState() => _PublishFlowScreenState();
@@ -404,6 +412,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
                           ? const []
                           : widget.readSeparatePosts?.call() ?? const [],
                       onOpenPost: _openPost,
+                      note: widget.readDoneNote?.call(),
                     )
                   : _publishError != null
                       ? _PublishErrorView(
@@ -1021,11 +1030,15 @@ class _PublishDoneView extends StatelessWidget {
     this.separateSchedule,
     this.separatePosts = const [],
     required this.onOpenPost,
+    this.note,
   });
 
   final List<SocialPlatform> platforms;
   final bool isScheduled;
   final QueuedPostResult post;
+
+  /// App-owned Thai copy for a notice under the result; blank shows none.
+  final String? note;
   final VoidCallback onViewPost;
   final bool animate;
   final Map<SocialPlatform, DateTime?>? separateSchedule;
@@ -1170,6 +1183,16 @@ class _PublishDoneView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+            if (note case final note? when note.trim().isNotEmpty) ...[
+              PostDeeNotice(
+                key: const ValueKey('publish-flow-done-note'),
+                icon: Icons.palette_outlined,
+                color: AppTheme.warning,
+                message: keepWordsTogether(
+                    localizePublishFlowMessage(context, note)),
+              ),
+              const SizedBox(height: 16),
+            ],
             if (separateSchedule case final schedule?)
               _SeparateDoneRows(
                 platforms: platforms,

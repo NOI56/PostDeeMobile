@@ -869,6 +869,18 @@ class _UploaderScreenState extends State<UploaderScreen>
   bool _separateSchedule = false;
   PlatformSchedulePlan _schedulePlan = const PlatformSchedulePlan();
   final List<QueuedPostResult> _separatePostsThisFlow = [];
+
+  /// A file of the current publishing screen's send (each separate channel
+  /// post included) was made without the HDR-to-SDR colour conversion, so
+  /// the done view says the post may look paler.
+  bool _hdrToneMapSkippedThisFlow = false;
+  void _noteHdrToneMapSkipped(bool skipped) {
+    if (skipped) _hdrToneMapSkippedThisFlow = true;
+  }
+
+  String? _readHdrDoneNote() =>
+      _hdrToneMapSkippedThisFlow ? publishHdrToneMapSkippedNote : null;
+
   void _updateSeparateScheduleState(VoidCallback update) {
     if (mounted) setState(update);
   }
@@ -2608,10 +2620,18 @@ class _UploaderScreenState extends State<UploaderScreen>
       keptScreenOn = true;
       unawaited(PostDeeScreenAwake.set(true));
       final sourceFile = File(sourcePath);
+      // Whether a part was cut without the HDR-to-SDR colour conversion.
+      var toneMapSkipped = false;
+      final segment = widget.segmentClip ?? FfmpegClipSegmenter().call;
       // The screen's clock stamps the new group, as it does every later
       // edit; a real-clock createdAt could land after updatedAt.
       final batch = await ClipSplitDraftService(
-              segmenter: widget.segmentClip, now: widget.now)(
+          segmenter: (request) async {
+            final rendered = await segment(request);
+            if (rendered.hdrToneMapSkipped) toneMapSkipped = true;
+            return rendered;
+          },
+          now: widget.now)(
         ClipSplitDraftRequest(
           plan: plan,
           inputFile: sourceFile,
@@ -2664,6 +2684,15 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() => _isPlanningClipSplit = false);
       await _adoptClipGroupComposer(batch.group!.id,
           openedSavedDraft: _openedSavedDraft);
+      if (toneMapSkipped && mounted && session.isCurrent) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          key: const ValueKey('uploader-clip-split-hdr-notice'),
+          content: Text(keepWordsTogether(uploaderText(
+              context,
+              'บางช่วงของคลิป HDR นี้ปรับสีไม่สำเร็จ อาจดูซีดกว่าคลิปต้นฉบับ',
+              'Colors could not be adjusted in some parts of this HDR clip, so they may look paler than the original.'))),
+        ));
+      }
     } on ClipSplitDraftException catch (error) {
       if (!mounted || !session.isCurrent) return;
       setState(() {
@@ -5551,7 +5580,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         report: report,
         longClip: (_videoDurationSeconds ?? 0) > _longPreparationClipSeconds);
     try {
-      return await watermarkVideo(
+      final watermarked = await watermarkVideo(
         WatermarkVideoRequest(
           inputFile: inputFile,
           fileName: fileName,
@@ -5559,6 +5588,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           onProgress: progress.onProgress,
         ),
       );
+      _noteHdrToneMapSkipped(watermarked.hdrToneMapSkipped);
+      return watermarked;
     } catch (_) {
       // A render stopped by a cancel, a changed owner or changed TikTok
       // options reports that, not a watermark failure.
@@ -6667,6 +6698,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             .every((part) => part.scheduledAt != null) ??
         false;
     _separatePostsThisFlow.clear();
+    _hdrToneMapSkippedThisFlow = false;
 
     final cancellation = PublishCancellation();
     final action = await Navigator.of(context).push<PublishFlowAction>(
@@ -6682,6 +6714,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           separateSchedule: separateTimes,
           readSeparatePosts: separatePlan == null ? null : _readSeparatePosts,
           readErrorNote: separatePlan == null ? null : _readSeparateRetryNote,
+          readDoneNote: _readHdrDoneNote,
         ),
       ),
     );

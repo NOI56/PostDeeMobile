@@ -39,7 +39,14 @@ class WatermarkedVideoResult {
     this.workingDirectory,
     this.temporaryDirectory,
     this.cleanup,
+    this.hdrToneMapSkipped = false,
   });
+
+  /// The input was HDR, but the watermarked copy was made without the
+  /// HDR-to-SDR colour conversion (only the H.264 render without it worked,
+  /// or the MPEG-4 last resort was used), so it may look paler than the
+  /// original. The copy is tagged SDR, so a later preparation cannot tell.
+  final bool hdrToneMapSkipped;
 
   final File file;
   final String fileName;
@@ -207,9 +214,14 @@ class FfmpegWatermarkVideoProcessor {
               outputFile: outputFile,
               progress: progress,
             )
-          : (encoded: false, source: null);
+          : (encoded: false, source: null, hdrToneMapSkipped: false);
+      var hdrToneMapSkipped = hardware.hdrToneMapSkipped;
       if (!hardware.encoded) {
         final source = hardware.source;
+        final sourceIsHdr =
+            source?.toPublishVideoSource(sizeBytes: 1).isHdr ?? false;
+        // The MPEG-4 last resort never tone-maps.
+        hdrToneMapSkipped = sourceIsHdr;
         final progressFile = File('${outputFile.path}.progress');
         final watch = _watch(progressFile, progress, source?.durationSeconds);
         bool succeeded;
@@ -220,9 +232,7 @@ class FfmpegWatermarkVideoProcessor {
                     watermarkPath: watermarkFile.path,
                     outputPath: outputFile.path,
                     progressPath: progressFile.path,
-                    sourceIsHdr:
-                        source?.toPublishVideoSource(sizeBytes: 1).isHdr ??
-                            false,
+                    sourceIsHdr: sourceIsHdr,
                     copiesAudio: source != null && source.audioCodec == 'aac',
                   )),
               renderTimeout ??
@@ -263,6 +273,7 @@ class FfmpegWatermarkVideoProcessor {
         fileName: outputFile.uri.pathSegments.last,
         sizeBytes: await outputFile.length(),
         workingDirectory: workingDirectory,
+        hdrToneMapSkipped: hdrToneMapSkipped,
       );
     } catch (_) {
       await _deleteTemporaryDirectory(workingDirectory);
@@ -412,7 +423,10 @@ class FfmpegWatermarkVideoProcessor {
   /// output. Each attempt writes its own file, so a session that outlives
   /// its cancel never overwrites a later attempt or the MPEG-4 encode that
   /// runs when every attempt fails. A cancel stops at once.
-  Future<({bool encoded, TikTokVideoMetadata? source})> _encodeHardwareH264({
+  /// [hdrToneMapSkipped] is true when the encode that worked is an HDR
+  /// source rendered without tone-mapping.
+  Future<({bool encoded, TikTokVideoMetadata? source, bool hdrToneMapSkipped})>
+      _encodeHardwareH264({
     required WatermarkVideoRequest request,
     required String watermarkPath,
     required File outputFile,
@@ -426,9 +440,11 @@ class FfmpegWatermarkVideoProcessor {
     } on WatermarkVideoException {
       rethrow;
     } catch (_) {
-      return (encoded: false, source: null);
+      return (encoded: false, source: null, hdrToneMapSkipped: false);
     }
-    if (source == null) return (encoded: false, source: null);
+    if (source == null) {
+      return (encoded: false, source: null, hdrToneMapSkipped: false);
+    }
     final publishSource =
         source.toPublishVideoSource(sizeBytes: await inputFile.length());
     final isHdr = publishSource.isHdr;
@@ -519,7 +535,11 @@ class FfmpegWatermarkVideoProcessor {
               isCompatibleTikTokPreparedVideo(output,
                   source: source, spec: spec)) {
             await attemptFile.rename(outputFile.path);
-            return (encoded: true, source: source);
+            return (
+              encoded: true,
+              source: source,
+              hdrToneMapSkipped: isHdr && !spec.toneMapHdr,
+            );
           }
         }
       } on WatermarkVideoException {
@@ -545,7 +565,7 @@ class FfmpegWatermarkVideoProcessor {
         triedWithoutToneMap = true;
         attempt = attempt.copyWith(toneMapHdr: false);
       } else {
-        return (encoded: false, source: source);
+        return (encoded: false, source: source, hdrToneMapSkipped: false);
       }
     }
   }

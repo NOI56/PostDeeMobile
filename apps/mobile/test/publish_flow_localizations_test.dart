@@ -354,4 +354,29 @@ void main() {
           reason: language);
     }
   });
+
+  testWidgets('the HDR colour note reads naturally in all four languages',
+      (tester) async {
+    const thai = 'ปรับสีวิดีโอ HDR นี้ไม่สำเร็จ โพสต์อาจดูซีดกว่าคลิปต้นฉบับ';
+    expect(publishHdrToneMapSkippedNote, thai);
+    for (final (language, expected) in const [
+      ('th', thai),
+      (
+        'en',
+        'The colors of this HDR video could not be adjusted, so the post may look paler than the original clip.'
+      ),
+      (
+        'vi',
+        'Không điều chỉnh được màu của video HDR này, nên bài đăng có thể trông nhạt hơn clip gốc.'
+      ),
+      (
+        'tl',
+        'Hindi naayos ang kulay ng HDR video na ito, kaya maaaring mas maputla ang post kaysa sa orihinal na clip.'
+      ),
+    ]) {
+      final context = await _context(tester, language);
+      expect(localizePublishFlowMessage(context, thai), expected,
+          reason: language);
+    }
+  });
 }

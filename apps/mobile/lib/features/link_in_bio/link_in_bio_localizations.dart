@@ -290,7 +290,7 @@ const _englishMessages = <String, String>{
   'เพิ่มลิงก์ใหม่': 'Add link',
   'ปิด': 'Close',
   'ชื่อปุ่ม': 'Button label',
-  'เว้นว่างเพื่อใช้ชื่อจากลิงก์': 'Leave blank to use a label from the link',
+  'เว้นว่างเพื่อใช้ชื่อจากลิงก์': "Leave blank to use the link's name",
   'ลิงก์หรือช่องทางติดต่อ': 'Link or contact',
   'วางลิงก์เว็บไซต์ อีเมล หรือเบอร์โทร':
       'Paste a website link, email address or phone number',

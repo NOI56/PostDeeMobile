@@ -120,11 +120,11 @@ void main() {
       const expectedLabels = {
         'th': ['หน้าหลัก', 'ลิงก์ร้าน', 'บัญชี'],
         'en': ['Home', 'Store link', 'Account'],
-        'vi': ['Trang chủ', 'Liên kết cửa hàng', 'Tài khoản'],
+        'vi': ['Trang chủ', 'Link cửa hàng', 'Tài khoản'],
         'zh': ['首页', '店铺链接', '账户'],
         'id': ['Beranda', 'Tautan toko', 'Akun'],
         'ms': ['Utama', 'Pautan kedai', 'Akaun'],
-        'tl': ['Home', 'Link ng tindahan', 'Account'],
+        'tl': ['Home', 'Store link', 'Account'],
         'ja': ['ホーム', 'ショップリンク', 'アカウント'],
       };
 

@@ -402,9 +402,11 @@ class _NotificationTileState extends State<_NotificationTile>
                 ),
               ),
             Expanded(
+              // Two lines: the time beside it leaves a longer title in
+              // English, Vietnamese or Filipino too little room for one.
               child: Text(
                 item.title,
-                maxLines: largeText ? null : 1,
+                maxLines: largeText ? null : 2,
                 overflow: largeText ? null : TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: AppTheme.fontLabel,

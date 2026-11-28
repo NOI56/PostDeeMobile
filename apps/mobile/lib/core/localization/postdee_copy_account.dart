@@ -922,17 +922,14 @@ const accountUiTranslations = <String, (String, String)>{
     'Chưa biết số lượt đăng còn lại',
     'Hindi pa alam ang natitirang post credit'
   ),
-  'Checking store link': (
-    'Đang kiểm tra liên kết cửa hàng',
-    'Sinusuri ang link ng tindahan'
-  ),
+  'Checking store link': ('Đang kiểm tra liên kết', 'Sinusuri ang link'),
   'Could not check store link': (
-    'Không thể kiểm tra liên kết cửa hàng',
-    'Hindi masuri ang link ng tindahan'
+    'Không kiểm tra được liên kết',
+    'Hindi masuri ang link'
   ),
   'Create your store link': (
     'Tạo liên kết cửa hàng',
-    'Gumawa ng link ng tindahan'
+    'Gumawa ng store link'
   ),
   'Not published': ('Chưa xuất bản', 'Hindi pa na-publish'),
   'Manage': ('Quản lý', 'Pamahalaan'),
@@ -1110,9 +1107,9 @@ const accountUiTranslations = <String, (String, String)>{
   'Edit link': ('Sửa liên kết', 'I-edit ang link'),
   'Hidden': ('Đang ẩn', 'Nakatago'),
   'Button label': ('Tên nút', 'Label ng button'),
-  'Leave blank to use a label from the link': (
+  "Leave blank to use the link's name": (
     'Để trống để dùng tên từ liên kết',
-    'Iwanang blangko para gamitin ang label mula sa link'
+    'Kung blangko, kukunin sa link'
   ),
   'Link or contact': ('Liên kết hoặc liên hệ', 'Link o contact'),
   'Paste a website link, email address or phone number': (
@@ -1209,8 +1206,8 @@ const accountUiTranslations = <String, (String, String)>{
     'Na-save ang draft sa device. Hindi pa na-update ang website.'
   ),
   'You switched PostDee accounts. Please reopen Store link.': (
-    'Bạn đã đổi tài khoản PostDee. Hãy mở lại Liên kết cửa hàng.',
-    'Nagpalit ka ng PostDee account. Buksan muli ang Link ng tindahan.'
+    'Bạn đã đổi tài khoản PostDee. Hãy mở lại Link cửa hàng.',
+    'Nagpalit ka ng PostDee account. Buksan muli ang Store link.'
   ),
   'Could not load website status. Please try again.': (
     'Không thể tải trạng thái trang web. Vui lòng thử lại.',
@@ -1573,7 +1570,7 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Store link page: up to {count} links': (
     'Trang liên kết cửa hàng: tối đa {count} liên kết',
-    'Link ng tindahan: hanggang {count} link'
+    'Store link: hanggang {count} link'
   ),
   '{count} post credits/month': (
     '{count} lượt đăng/tháng',

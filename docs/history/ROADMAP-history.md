@@ -14,6 +14,21 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Australia and New Zealand in Play subscriptions and the Firebase SMS policy (2026-11-28, Production console settings)
+
+PR #366 was merged as main `a3dd88f0`. The owner then asked for the store and
+Firebase steps.
+
+- **Play subscriptions:** all six now include Australia and New Zealand, with
+  AUD/NZD prices that Google converted from the Thai prices. That makes 10
+  selling countries. Every base plan is still inactive.
+- **Firebase Production SMS policy:** it turned out to allow Thailand only. It
+  now allows exactly the 13 app countries.
+- **Still open:** the Production track country list, which stays locked until
+  production access (14 test days).
+
+Record: `docs/PRODUCTION.md`.
+
 ## Australia and New Zealand join the launch countries (2026-11-28, Mobile code and legal drafts; store and Firebase steps open)
 
 The owner added Australia and New Zealand to the launch countries, after a

@@ -32,6 +32,15 @@ abstract final class PostDeeMotion {
   /// One cycle of the three typing dots while the helper writes an answer.
   static const Duration typingPulse = Duration(milliseconds: 1200);
 
+  /// One cycle of the rings around the one control a forced guide waits for.
+  static const Duration attentionPulse = Duration(milliseconds: 1500);
+
+  /// A refused code shaking once in its boxes.
+  static const Duration inputShake = Duration(milliseconds: 380);
+
+  /// The line joining PostDee to a channel in the connect guide's picture.
+  static const Duration linkDraw = Duration(milliseconds: 700);
+
   /// Decelerating curve for everything that arrives or moves.
   static const Curve enter = Curves.easeOutCubic;
 

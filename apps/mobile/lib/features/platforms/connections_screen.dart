@@ -19,6 +19,7 @@ import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
+import '../shared/postdee_success_mark.dart';
 import 'connect_guide_sheet.dart';
 import 'extra_account_sets_sheet.dart';
 import 'facebook_page_choice_sheet.dart';
@@ -641,11 +642,13 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     }
     if (!_operationIsCurrent(generation, owner)) return;
     if (result != null) {
-      _showMessage(result.timing == SubscriptionChangeTiming.nextRenewal
-          ? _text('จำนวนบัญชีใหม่จะเริ่มในรอบบิลถัดไป',
-              'The new number of accounts starts at your next renewal.')
-          : _text('ตอนนี้มี ${result.status.accountSetLimit} บัญชีแล้ว',
-              'You now have ${result.status.accountSetLimit} accounts.'));
+      if (result.timing == SubscriptionChangeTiming.nextRenewal) {
+        // Nothing has changed yet, so a plain message and no success mark.
+        _showMessage(_text('จำนวนบัญชีใหม่จะเริ่มในรอบบิลถัดไป',
+            'The new number of accounts starts at your next renewal.'));
+      } else {
+        _showExtraSetsAdded(result.status.accountSetLimit);
+      }
     }
     if (result != null || service.hasPendingPurchase) {
       unawaited(_loadConnections());
@@ -742,6 +745,32 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// The accounts just bought are usable now: the same result dialog with
+  /// the success mark as a plan bought on the paywall. The mark lands once
+  /// as the dialog opens, because the dialog is the result that just arrived.
+  void _showExtraSetsAdded(int accounts) {
+    if (!mounted) return;
+    unawaited(showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('profile-extra-sets-success-dialog'),
+        icon: const PostDeeSuccessMark(
+            key: ValueKey('profile-extra-sets-success-mark'), size: 64),
+        content: Text(
+            _connectionsText(dialogContext, 'ตอนนี้มี $accounts บัญชีแล้ว',
+                'You now have $accounts accounts.'),
+            textAlign: TextAlign.center),
+        actions: [
+          TextButton(
+            key: const ValueKey('profile-extra-sets-success-ok'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(_connectionsText(dialogContext, 'ตกลง', 'OK')),
+          ),
+        ],
+      ),
+    ));
   }
 
   Future<void> _openPlans() async {

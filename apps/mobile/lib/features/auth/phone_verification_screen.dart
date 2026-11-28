@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/config/app_config.dart';
@@ -14,6 +13,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_success_mark.dart';
 import 'auth_controller.dart';
+import 'phone_code_boxes.dart';
 import 'phone_verification_countries.dart';
 import 'phone_verification_service.dart';
 
@@ -95,6 +95,9 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   int _resendSecondsRemaining = 0;
   bool _isLoading = false;
   String? _errorMessage;
+
+  /// Refused confirm attempts; each new one shakes the code boxes once.
+  int _codeRefusals = 0;
   FirebasePhoneVerificationGateway? _firebasePhoneVerificationGateway;
   AuthSession? _verifiedSession;
   late final PostDeeAuthSessionStore _sessionStore;
@@ -360,16 +363,26 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
       _finish(session);
     } on AuthSessionChangedException {
       if (_isCurrentOperation(generation)) {
-        _showError('คำขอยืนยันหมดอายุ กรุณาส่งรหัสอีกครั้ง');
+        _refuseCode('คำขอยืนยันหมดอายุ กรุณาส่งรหัสอีกครั้ง');
       }
     } on AuthUnavailableException catch (error) {
-      if (_isCurrentOperation(generation)) _showError(error.message);
+      if (_isCurrentOperation(generation)) _refuseCode(error.message);
     } catch (_) {
-      if (_isCurrentOperation(generation)) _showError('ยืนยันรหัสไม่สำเร็จ');
+      if (_isCurrentOperation(generation)) _refuseCode('ยืนยันรหัสไม่สำเร็จ');
     } finally {
       if (_isCurrentOperation(generation)) {
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  /// A confirm attempt was refused: show [message] and shake the code once.
+  void _refuseCode(String message) {
+    if (mounted) {
+      setState(() {
+        _errorMessage = message;
+        _codeRefusals += 1;
+      });
     }
   }
 
@@ -545,6 +558,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   Widget _buildEnterCode(BuildContext context) {
     final showsDemoHint =
         !widget.enableFirebaseAuth && widget.allowLocalMockVerification;
+    final errorStyle = TextStyle(color: Theme.of(context).colorScheme.error);
 
     return PostDeeCard(
       child: Column(
@@ -615,26 +629,21 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
             ),
           ],
           const SizedBox(height: AppTheme.spaceLg),
-          TextField(
-            key: const ValueKey('phone-verification-code-field'),
+          PhoneCodeBoxes(
+            fieldKey: const ValueKey('phone-verification-code-field'),
             controller: _codeController,
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-              label: const _PhoneVerificationText('รหัส OTP', softWrap: true),
-              hintText: '123456',
-              counterText: '',
-              prefixIcon: const Icon(Icons.lock_outline),
-            ),
+            label: const _PhoneVerificationText('รหัส OTP', softWrap: true),
+            hintText: '123456',
+            refusals: _codeRefusals,
           ),
-          if (_errorMessage != null) ...[
-            const SizedBox(height: AppTheme.spaceSm),
-            _PhoneVerificationText(
-              _errorMessage!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ],
+          const SizedBox(height: AppTheme.spaceSm),
+          PhoneCodeErrorLine(
+            message: _errorMessage,
+            style: errorStyle,
+            child: _errorMessage == null
+                ? null
+                : _PhoneVerificationText(_errorMessage!, style: errorStyle),
+          ),
           const SizedBox(height: AppTheme.spaceLg),
           _GreenActionButton(
             key: const ValueKey('phone-verification-confirm-code'),

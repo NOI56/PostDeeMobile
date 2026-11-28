@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_spring_motion.dart';
 
 /// Shown over the create-post screen the first time an account reaches the
 /// caption step (owner decision 2026-11-22). It dims the screen, takes every
@@ -15,6 +17,12 @@ import '../shared/postdee_press_feedback.dart';
 ///
 /// Fails open: while the real button is not on screen, nothing is drawn and
 /// nothing is blocked.
+///
+/// Motion (owner decision 2026-11-28): when the guide first shows, the dim
+/// fades in and the explanation fades in while lifting about 8 dp, and two
+/// rings pulse outward around the button copy for as long as the guide waits
+/// for that one tap. The copy takes taps from its first frame; the rings are
+/// paint-only. With reduced motion everything shows settled and still.
 class CaptionSettingsGuideLayer extends StatefulWidget {
   const CaptionSettingsGuideLayer({
     super.key,
@@ -48,8 +56,22 @@ const _scrim = Color(0x800A120E);
 const _gap = AppTheme.spaceSm;
 const _edge = AppTheme.spaceMd;
 
-class _CaptionSettingsGuideLayerState extends State<CaptionSettingsGuideLayer> {
+/// How far the explanation travels up into place as it fades in.
+const _bubbleLift = 8.0;
+
+/// The button copy's size, and so where the rings start.
+const _buttonSize = 52.0;
+
+class _CaptionSettingsGuideLayerState extends State<CaptionSettingsGuideLayer>
+    with TickerProviderStateMixin {
   final _contentKey = GlobalKey();
+  late final AnimationController _entrance =
+      AnimationController(vsync: this, duration: PostDeeMotion.stateChange);
+  late final AnimationController _pulse =
+      AnimationController(vsync: this, duration: PostDeeMotion.attentionPulse);
+  late final Animation<double> _entranceCurve =
+      CurvedAnimation(parent: _entrance, curve: PostDeeMotion.enter);
+  bool _entered = false;
   bool _ready = false;
   bool _revealed = false;
   bool _bubbleAbove = false;
@@ -65,6 +87,42 @@ class _CaptionSettingsGuideLayerState extends State<CaptionSettingsGuideLayer> {
   void didUpdateWidget(covariant CaptionSettingsGuideLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     _scheduleCheck();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMotion();
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  /// Plays the entrance once, the first time the guide is ready, and keeps the
+  /// rings going only while the guide is drawn and motion is allowed.
+  void _syncMotion() {
+    final allowed = postDeeMotionAllowed(context);
+    if (_ready && !_entered) {
+      _entered = true;
+      if (allowed) {
+        _entrance.forward(from: 0);
+      } else {
+        _entrance.value = 1;
+      }
+    } else if (!allowed && _entrance.isAnimating) {
+      _entrance.value = 1;
+    }
+    if (_ready && allowed) {
+      if (!_pulse.isAnimating) _pulse.repeat();
+    } else if (_pulse.isAnimating || _pulse.value != 0) {
+      _pulse
+        ..stop()
+        ..value = 0;
+    }
   }
 
   void _scheduleCheck() {
@@ -84,7 +142,10 @@ class _CaptionSettingsGuideLayerState extends State<CaptionSettingsGuideLayer> {
         !targetBox.hasSize ||
         layerBox is! RenderBox ||
         !layerBox.hasSize) {
-      if (_ready) setState(() => _ready = false);
+      if (_ready) {
+        setState(() => _ready = false);
+        _syncMotion();
+      }
       return;
     }
     if (!_revealed) {
@@ -119,6 +180,7 @@ class _CaptionSettingsGuideLayerState extends State<CaptionSettingsGuideLayer> {
         _bubbleAbove = above;
         _bubbleMaxHeight = maxHeight;
       });
+      _syncMotion();
     }
   }
 
@@ -136,11 +198,15 @@ class _CaptionSettingsGuideLayerState extends State<CaptionSettingsGuideLayer> {
               final bubbleWidth = math.min(
                   340.0, math.max(0.0, constraints.maxWidth - 40));
               return Stack(children: [
-                const Positioned.fill(
-                  child: ModalBarrier(
-                    key: ValueKey('caption-settings-guide-barrier'),
-                    dismissible: false,
-                    color: _scrim,
+                Positioned.fill(
+                  child: AnimatedBuilder(
+                    animation: _entranceCurve,
+                    builder: (context, _) => ModalBarrier(
+                      key: const ValueKey('caption-settings-guide-barrier'),
+                      dismissible: false,
+                      color: _scrim.withValues(
+                          alpha: _scrim.a * _entranceCurve.value),
+                    ),
                   ),
                 ),
                 CompositedTransformFollower(
@@ -155,7 +221,18 @@ class _CaptionSettingsGuideLayerState extends State<CaptionSettingsGuideLayer> {
                   offset: Offset(0, _bubbleAbove ? -_gap : _gap),
                   child: SizedBox(
                     width: bubbleWidth,
-                    child: _bubble(context),
+                    child: AnimatedBuilder(
+                      animation: _entranceCurve,
+                      builder: (context, child) => Transform.translate(
+                        offset: Offset(
+                            0, _bubbleLift * (1 - _entranceCurve.value)),
+                        child: PostDeeFade(
+                          opacity: _entranceCurve.value,
+                          child: child,
+                        ),
+                      ),
+                      child: _bubble(context),
+                    ),
                   ),
                 ),
                 CompositedTransformFollower(
@@ -163,21 +240,35 @@ class _CaptionSettingsGuideLayerState extends State<CaptionSettingsGuideLayer> {
                   showWhenUnlinked: false,
                   targetAnchor: Alignment.center,
                   followerAnchor: Alignment.center,
-                  child: PostDeePressFeedback(
-                    child: IconButton(
-                      key: const ValueKey('caption-settings-guide-button'),
-                      tooltip: widget.buttonLabel,
-                      onPressed: _ready ? widget.onOpenSettings : null,
-                      icon: const Icon(Icons.settings_outlined),
-                      style: IconButton.styleFrom(
-                        fixedSize: const Size.square(52),
-                        backgroundColor: AppTheme.glass,
-                        foregroundColor: AppTheme.accentCyanInk,
-                        side: const BorderSide(
-                            color: AppTheme.selectedOutline, width: 2),
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: ExcludeSemantics(
+                          child: CustomPaint(
+                            key: const ValueKey(
+                                'caption-settings-guide-rings'),
+                            painter: _GuideRingsPainter(
+                                pulse: _pulse, entrance: _entranceCurve),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    PostDeePressFeedback(
+                      child: IconButton(
+                        key: const ValueKey('caption-settings-guide-button'),
+                        tooltip: widget.buttonLabel,
+                        onPressed: _ready ? widget.onOpenSettings : null,
+                        icon: const Icon(Icons.settings_outlined),
+                        style: IconButton.styleFrom(
+                          fixedSize: const Size.square(_buttonSize),
+                          backgroundColor: AppTheme.glass,
+                          foregroundColor: AppTheme.accentCyanInk,
+                          side: const BorderSide(
+                              color: AppTheme.selectedOutline, width: 2),
+                        ),
+                      ),
+                    ),
+                  ]),
                 ),
               ]);
             }),
@@ -223,4 +314,43 @@ class _CaptionSettingsGuideLayerState extends State<CaptionSettingsGuideLayer> {
           ),
         ),
       );
+}
+
+/// Two rings, half a cycle apart, that start at the button copy's edge and
+/// grow to about 1.5 times its size while fading out. Painted behind the
+/// button and never hit-tested, so the button's size and target never change.
+class _GuideRingsPainter extends CustomPainter {
+  _GuideRingsPainter({required this.pulse, required this.entrance})
+      : super(repaint: Listenable.merge([pulse, entrance]));
+
+  final Animation<double> pulse;
+  final Animation<double> entrance;
+
+  static const _stroke = 2.0;
+  static const _startOpacity = .8;
+  static const _growth = .5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!pulse.isAnimating) return;
+    final center = size.center(Offset.zero);
+    final edge = size.shortestSide / 2 + _stroke / 2;
+    for (final offset in const [0.0, .5]) {
+      final phase = Curves.easeOut.transform((pulse.value + offset) % 1);
+      final opacity = _startOpacity * (1 - phase) * entrance.value;
+      if (opacity <= 0) continue;
+      canvas.drawCircle(
+        center,
+        edge * (1 + _growth * phase),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = _stroke
+          ..color = AppTheme.accentCyan.withValues(alpha: opacity),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GuideRingsPainter oldDelegate) =>
+      oldDelegate.pulse != pulse || oldDelegate.entrance != entrance;
 }

@@ -971,7 +971,8 @@ too-long channel row; Next does not prompt (2026-11-23). See
 Clip-split engines (2026-11-27, Mobile only). `ClipSplitDraftService` cuts
 parts with `FastClipSegmenter` (`fast_clip_segmenter.dart`; the split screen
 uses it too). For light SDR H.264 sources (1080p class or smaller, at most 60
-FPS, AAC or silent, bitrate no higher than an encode would use) the automatic
+FPS, AAC or silent, bitrate at most 10% above what an encode would use) the
+automatic
 split's cut points (`ClipSplitPart.automatic`) move up to 1 s to the nearest
 keyframe within every part's length limits, and each part that starts on a
 keyframe is stream-copied by FFmpeg with no encoding; a B-frame copy that runs
@@ -979,9 +980,17 @@ past its end is copied once more, shorter by the excess. Cut points the
 seller chose stay exact. Parts that cannot be copied, and heavier, larger or
 HEVC SDR sources, are encoded on Android's video hardware by Media3
 Transformer (`ClipCutter.kt`, `clip_cutter` MethodChannel, Media3 1.9.2 like
-the video player) at FFmpeg's size, frame-rate and bitrate rules; overlapping
-channel plans are encoded once as pieces and joined by stream copy with the
-source's AAC sound for each part's exact range. Every part is probed and
+the video player) at FFmpeg's size and bitrate rules. Media3 keeps the
+source's own frames up to 60 FPS (its frame dropper only keeps every n-th
+frame, so 40 FPS stays 40 and 120 becomes 60); rates it cannot bring to 54-60
+FPS that way (70, 90 or 144 FPS) go straight to FFmpeg, and a part is checked
+against the source's own frame count, so a variable-rate screen recording
+passes (a part whose last picture Media3 held past the range, up to 1 s, has
+that picture's time cut back by a stream copy). Overlapping channel plans are encoded once as pieces and joined by
+stream copy with the source's AAC sound for each part's exact range; each
+piece is placed at its planned start (a concat `duration` line) and the
+picture is moved back to start at 0 (`setts`), so sound and picture stay in
+step across seams. Every part is probed and
 checked (decode at the tail for copies and at join seams; an SSIM picture
 match for Media3 output); a failure moves that part and the rest to the next
 engine, ending with `FfmpegClipSegmenter`, which also encodes overlapping

@@ -21,8 +21,8 @@ void main() {
 
   for (final (code, cost) in const [
     ('th', '· ช่องทางละ 1 เครดิต'),
-    ('en', '· 1 unit per channel'),
-    ('vi', '· Mỗi kênh dùng 1 tín dụng đăng bài'),
+    ('en', '· 1 credit per channel'),
+    ('vi', '· Mỗi kênh 1 lượt đăng'),
     ('tl', '· 1 post credit bawat channel'),
   ]) {
     testWidgets('$code explains the per-channel post credit cost completely',
@@ -62,7 +62,7 @@ void main() {
           find.text('เหลือ ${sample.remaining} เครดิตโพสต์'), findsOneWidget);
       expect(find.text('· ช่องทางละ 1 เครดิต'), findsOneWidget);
       expect(find.text(sample.label), findsOneWidget);
-      expect(find.text('โพสต์คงเหลือ'), findsNothing);
+      expect(find.text('เครดิตโพสต์คงเหลือ'), findsNothing);
       expect(find.textContaining('ใช้ไป'), findsNothing);
       expect(find.byType(LinearProgressIndicator), findsNothing);
       expect(
@@ -114,7 +114,7 @@ void main() {
     // Same formula as the pre-post credit check: monthly left plus
     // purchased credits a paid plan can spend.
     expect(find.text('เหลือ 18 เครดิตโพสต์'), findsOneWidget);
-    expect(find.textContaining('เครดิตเติม'), findsNothing);
+    expect(find.textContaining('เครดิตซื้อเพิ่ม'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -155,7 +155,7 @@ void main() {
     expect(find.textContaining('เครดิตโพสต์'), findsNothing);
     expect(find.text('ยืนยันเบอร์โทรเพื่อรับโพสต์ฟรี 3 เครดิตต่อเดือน'),
         findsOneWidget);
-    expect(find.textContaining('เครดิตเติม'), findsNothing);
+    expect(find.textContaining('เครดิตซื้อเพิ่ม'), findsNothing);
     expect(find.textContaining('100'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -170,8 +170,8 @@ void main() {
         _subscription(
             plan: 'PRO', limit: 250, used: 10, remaining: 240, addon: 40),
         locale: const Locale('en')));
-    expect(find.text('280 post units left'), findsOneWidget);
-    expect(find.text('· 1 unit per channel'), findsOneWidget);
+    expect(find.text('280 post credits left'), findsOneWidget);
+    expect(find.text('· 1 credit per channel'), findsOneWidget);
     expect(find.text('Pro'), findsOneWidget);
     expect(find.textContaining('เครดิต'), findsNothing);
   });
@@ -183,8 +183,8 @@ void main() {
 
     expect(find.text('เหลือ 2 เครดิตโพสต์'), findsOneWidget);
     expect(find.textContaining('102'), findsNothing);
-    expect(find.textContaining('เครดิตเติม'), findsNothing);
-    expect(find.text('ยืนยันเบอร์เพื่อใช้โควตาฟรี'), findsNothing);
+    expect(find.textContaining('เครดิตซื้อเพิ่ม'), findsNothing);
+    expect(find.text('ยืนยันเบอร์เพื่อรับเครดิตโพสต์ฟรี'), findsNothing);
   });
 
   testWidgets('preserves actual used units after a plan downgrade',

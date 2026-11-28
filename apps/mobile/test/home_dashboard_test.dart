@@ -101,7 +101,7 @@ void main() {
     // Monthly quota plus purchased credits in one number; the split lives
     // on Account.
     expect(find.text('เหลือ 348 เครดิตโพสต์'), findsOneWidget);
-    expect(find.textContaining('เครดิตเติมคงเหลือ'), findsNothing);
+    expect(find.textContaining('เครดิตซื้อเพิ่มคงเหลือ'), findsNothing);
     expect(find.textContaining('โพสต์ได้รวม'), findsNothing);
     expect(find.textContaining('248/250'), findsNothing);
     expect(find.textContaining('348/250'), findsNothing);
@@ -153,9 +153,9 @@ void main() {
             canUseAnalytics: false))));
     await tester.pumpAndSettle();
     expect(find.text('เหลือ 3 เครดิตโพสต์'), findsOneWidget);
-    expect(find.text('เครดิตเติมคงเหลือ: โพสต์ 100 เครดิต · AI 50 เครดิต'),
+    expect(find.text('เครดิตซื้อเพิ่มคงเหลือ: โพสต์ 100 เครดิต · AI 50 เครดิต'),
         findsOneWidget);
-    expect(find.text('เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro'),
+    expect(find.text('เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter ขึ้นไป'),
         findsOneWidget);
     expect(find.textContaining('โพสต์ได้รวม'), findsNothing);
   });
@@ -253,7 +253,7 @@ void main() {
       _expectPublicationDot(
           tester, confirmed ? AppTheme.successInk : AppTheme.textMuted);
       if (!confirmed) {
-        expect(find.text('ยังยืนยันการเผยแพร่ไม่ได้'), findsOneWidget);
+        expect(find.text('ยังตรวจสถานะไม่ได้'), findsOneWidget);
         expect(find.text('ยังไม่เผยแพร่'), findsNothing);
       }
       await tester.pumpWidget(const SizedBox());
@@ -274,7 +274,7 @@ void main() {
       await tester.pumpAndSettle();
       _expectPublicationDot(tester, AppTheme.danger);
       expect(find.text('เผยแพร่แล้ว'), findsNothing);
-      expect(find.text(profile == null ? 'สร้างหน้าร้าน' : 'ยังไม่เผยแพร่'),
+      expect(find.text(profile == null ? 'สร้างลิงก์ร้าน' : 'ยังไม่เผยแพร่'),
           findsOneWidget);
       expect(loads, 1);
       await tester.pumpWidget(const SizedBox());
@@ -295,7 +295,7 @@ void main() {
       _expectPublicationDot(tester, AppTheme.textMuted);
       expect(find.text('เผยแพร่แล้ว'), findsNothing);
       expect(find.text('ยังไม่เผยแพร่'), findsNothing);
-      expect(find.text('สร้างหน้าร้าน'), findsNothing);
+      expect(find.text('สร้างลิงก์ร้าน'), findsNothing);
       pending.complete(_shop(
           published: published,
           url: published ? Uri.parse('https://example.com/p/my-shop') : null));
@@ -317,7 +317,7 @@ void main() {
     })));
     await tester.pumpAndSettle();
     expect(find.text('ตรวจสอบลิงก์ร้านไม่ได้'), findsOneWidget);
-    expect(find.text('สร้างหน้าร้าน'), findsNothing);
+    expect(find.text('สร้างลิงก์ร้าน'), findsNothing);
     _expectPublicationDot(tester, AppTheme.textMuted);
     await tester.ensureVisible(find.byKey(const ValueKey('home-shop-retry')));
     await tester.tap(find.byKey(const ValueKey('home-shop-retry')));
@@ -364,7 +364,7 @@ void main() {
     gate.complete(_shop(url: Uri.parse('https://example.com/p/private-owner')));
     await tester.pumpAndSettle();
     expect(find.text('เผยแพร่แล้ว'), findsNothing);
-    expect(find.text('สร้างหน้าร้าน'), findsOneWidget);
+    expect(find.text('สร้างลิงก์ร้าน'), findsOneWidget);
     _expectPublicationDot(tester, AppTheme.danger);
     expect(loads, 2);
   });

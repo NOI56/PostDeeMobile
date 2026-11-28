@@ -110,10 +110,10 @@ class AiCaptionConsentDialog extends StatelessWidget {
     final items = [
       text('เสียงจากคลิป', 'Audio from the clip'),
       text('ภาพนิ่งที่คัดจากคลิป', 'Still frames taken from the clip'),
-      text('วิดีโอตัวอย่างของคลิป เมื่อใช้โหมด Smart',
+      text('วิดีโอตัวอย่างของคลิป เมื่อใช้โหมดฉลาดพิเศษ',
           'A preview video of the clip in Smart mode'),
-      text('คำแนะนำ ภาษา และช่องทางที่คุณเลือก',
-          'Your guidance, language and chosen channels'),
+      text('ข้อความที่คุณบอก AI ภาษา และช่องทางที่คุณเลือก',
+          'Your instructions to AI, language and chosen channels'),
     ];
     return AlertDialog(
       key: const ValueKey('ai-caption-consent'),
@@ -139,7 +139,7 @@ class AiCaptionConsentDialog extends StatelessWidget {
           Text(
             text(
                 'ถามครั้งเดียวต่อบัญชี ถอนความยินยอมได้ที่หน้าบัญชี อ่านรายละเอียดได้ในนโยบายความเป็นส่วนตัว',
-                'We ask once per account. You can withdraw it on the Account page. See the privacy policy for details.'),
+                'We ask once per account. You can withdraw your consent in the Account tab. See the privacy policy for details.'),
             style: bodyStyle.copyWith(
               fontSize: AppTheme.fontCaption,
               color: AppTheme.textMuted,

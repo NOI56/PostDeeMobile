@@ -246,24 +246,23 @@ void _readable(WidgetTester tester, Finder text) {
 
 const _features = {
   'Basic': [
-    '3 free post units/month after phone verification',
-    'Up to 2 store links',
-    'Phone verification required to post',
+    '3 free post credits/month after phone verification',
+    'Store link page: up to 2 links',
     'No AI captions or scheduling',
   ],
   'Starter': [
-    '120 multi-channel post units/month',
-    'Up to 7 store links',
+    '120 post credits/month',
+    'Store link page: up to 7 links',
     'Schedule up to 14 days ahead + Calendar',
-    'AI captions from audio + images: 50 credits/month',
+    'AI captions: 50 credits/month',
     'Automatic watermark',
   ],
   'Pro': [
-    '250 multi-channel post units/month',
-    'Up to 20 store links',
+    '250 post credits/month',
+    'Store link page: up to 20 links',
     'Includes Starter features',
     'Schedule up to 30 days ahead',
-    'AI captions from audio + images: 120 credits/month',
+    'AI captions: 120 credits/month',
   ],
 };
 
@@ -279,8 +278,8 @@ void main() {
       await tester.pumpWidget(fixture.app());
       await tester.pumpAndSettle();
       final message = language == 'th'
-          ? '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
-          : '1 unit = 1 post to 1 channel. Posting one video to 3 channels uses 3 units.';
+          ? '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
+          : '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.';
       expect(_key('paywall-unit-explainer'), findsOneWidget);
       expect(find.text(message), findsOneWidget);
       // Credit packs are retired from sale: no category switch, no pack.
@@ -396,7 +395,6 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     for (final label in [
-      'Phone verification required to post',
       'No AI captions or scheduling',
     ]) {
       final row =
@@ -504,7 +502,7 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     final notice = find.text(
-        'Prices vary by store and country · Cancel renewal at any time in the App Store or Google Play');
+        'You pay the price your app store shows · Cancel renewal at any time in the App Store or Google Play');
     await _reveal(tester, notice);
     expect(notice, findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -525,7 +523,7 @@ void main() {
       await _reveal(tester, _key('paywall-addon-balance'));
       expect(
           find.text(
-              'Credits remaining: ${credits.$1} post units · ${credits.$2} AI caption credits'),
+              'Purchased credits left: ${credits.$1} post · ${credits.$2} AI'),
           findsOneWidget);
       expect(_key('paywall-buy-addon'), findsNothing);
       expect(fixture.addons.purchaseCalls, 0);
@@ -545,7 +543,7 @@ void main() {
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -4000));
       await tester.pumpAndSettle();
       expect(_key('paywall-addon-balance'), findsNothing);
-      expect(find.textContaining('Credits remaining'), findsNothing);
+      expect(find.textContaining('Purchased credits left'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
@@ -559,12 +557,12 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await _reveal(tester, _key('paywall-addon-balance'));
-    expect(find.text('เครดิตคงเหลือ: โพสต์ 138 เครดิต · AI 47 เครดิต'),
+    expect(find.text('เครดิตซื้อเพิ่มคงเหลือ: โพสต์ 138 · AI 47'),
         findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(
-        find.text('Credits remaining: 138 post units · 47 AI caption credits'),
+        find.text('Purchased credits left: 138 post · 47 AI'),
         findsOneWidget);
     expect(fixture.addons.catalogReads, 1);
     expect(fixture.addons.productReads, 0);
@@ -720,17 +718,17 @@ void main() {
     expect(
         find.descendant(
             of: _planContent('Starter'),
-            matching: find.text('ตรวจราคาในร้านค้า')),
+            matching: find.text('ยังโหลดราคาไม่ได้')),
         findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(
         find.descendant(
             of: _planContent('Starter'),
-            matching: find.text('Check prices in the store')),
+            matching: find.text('Price not loaded')),
         findsOneWidget);
     await _reveal(tester, _key('paywall-price-error'));
-    expect(find.text('Reload store prices'), findsOneWidget);
+    expect(find.text('Reload prices'), findsOneWidget);
     expect(fixture.gateway.queries, hasLength(1));
     fixture.gateway.empty = false;
     await tester.tap(_key('paywall-price-error'));
@@ -740,7 +738,7 @@ void main() {
     expect(fixture.addons.catalogReads, 1);
     await _reveal(tester, find.text('Starter'));
     expect(find.text('€5,49/month'), findsOneWidget);
-    expect(find.text('Check prices in the store'), findsNothing);
+    expect(find.text('Price not loaded'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -759,8 +757,8 @@ void main() {
         await tester.pumpWidget(fixture.app());
         await tester.pumpAndSettle();
         final explanation = language == 'th'
-            ? '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
-            : '1 unit = 1 post to 1 channel. Posting one video to 3 channels uses 3 units.';
+            ? '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต'
+            : '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.';
         await _reveal(tester, _key('paywall-unit-explainer'));
         _readable(tester, find.text(explanation));
         for (final name in _features.keys) {
@@ -822,7 +820,7 @@ void main() {
       }
       for (final label in [
         'Restore purchases',
-        'Prices vary by store and country · Cancel renewal at any time in the App Store or Google Play',
+        'You pay the price your app store shows · Cancel renewal at any time in the App Store or Google Play',
       ]) {
         await _reveal(tester, find.text(label));
         _readable(tester, find.text(label));

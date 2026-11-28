@@ -65,7 +65,7 @@ class PublishFlowProgress {
 
   String get title => switch (stage) {
         PublishFlowStage.preparing => 'กำลังเตรียมข้อมูล',
-        PublishFlowStage.checkingAvailability => 'กำลังตรวจสอบระบบโพสต์',
+        PublishFlowStage.checkingAvailability => 'กำลังตรวจความพร้อม',
         PublishFlowStage.checkingPlan => 'กำลังตรวจสอบแพ็กเกจ',
         PublishFlowStage.applyingWatermark => 'กำลังใส่ลายน้ำ',
         PublishFlowStage.uploadingVideo => 'กำลังอัปโหลดวิดีโอ',
@@ -334,7 +334,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
           body: localizePublishFlowMessage(context,
               'ระบบจะหยุดก่อนสร้างโพสต์ ร่างยังอยู่ในเครื่อง ส่งใหม่ได้ภายหลัง'),
           primaryLabel: localizePublishFlowMessage(context, 'ยกเลิกการส่ง'),
-          secondaryLabel: localizePublishFlowMessage(context, 'ส่งต่อ'),
+          secondaryLabel: localizePublishFlowMessage(context, 'ส่งโพสต์ต่อ'),
         ),
       );
     } finally {
@@ -347,7 +347,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(
             content: PublishFlowText(
-                'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนจบขั้นตอน')));
+                'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนเสร็จ')));
     }
   }
 
@@ -355,7 +355,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
     return apiErrorMessage(_publishError!,
         languageCode: postDeeLanguageCode(context),
         fallbackMessage: localizePublishFlowMessage(context,
-            'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'));
+            'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่'));
   }
 
   void _viewPost() {
@@ -369,7 +369,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
     if (!_viewPostSession.isCurrent) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: PublishFlowText(
-              'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์ใหม่')));
+              'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์อีกครั้ง')));
       return;
     }
     final onViewPost = widget.onViewPost;
@@ -388,7 +388,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
       _PublishCancelState.available => null,
       _PublishCancelState.cancelling => 'กำลังยกเลิกการส่ง กรุณารอสักครู่',
       _PublishCancelState.committed =>
-        'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนจบขั้นตอน',
+        'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนเสร็จ',
       _PublishCancelState.unavailable =>
         'ยังยกเลิกไม่ได้ระหว่างส่งข้อมูล กรุณารอจนจบขั้นตอน',
     };
@@ -849,7 +849,7 @@ class _PublishingViewState extends State<_PublishingView>
             _progressRail(percent),
             const SizedBox(height: 10),
             PublishFlowText(
-              '$percent% · $_progressBasis',
+              '$percent%',
               key: const ValueKey('publish-flow-progress-label'),
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -861,16 +861,6 @@ class _PublishingViewState extends State<_PublishingView>
             const SizedBox(height: 24),
             _steps(),
             const SizedBox(height: 22),
-            PublishFlowText(
-              publishProgressBasisNote,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: AppTheme.fontCaption,
-                height: 1.4,
-                color: AppTheme.textMuted,
-              ),
-            ),
-            const SizedBox(height: 12),
             PublishFlowText(
               _foregroundNotice,
               key: const ValueKey('publish-flow-foreground-notice'),
@@ -896,16 +886,13 @@ class _PublishingViewState extends State<_PublishingView>
 
   String get _foregroundNotice => switch (widget.cancelState) {
         _PublishCancelState.unavailable =>
-          'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล '
-              'ยังยกเลิกไม่ได้จนจบขั้นตอน',
+          'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ขั้นตอนนี้ยังยกเลิกไม่ได้',
         _PublishCancelState.available =>
-          'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล '
-              'ยกเลิกได้จนกว่าระบบจะเริ่มสร้างโพสต์',
+          'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์',
         _PublishCancelState.cancelling =>
           'กำลังหยุดการส่ง ร่างยังอยู่ในเครื่อง',
         _PublishCancelState.committed =>
-          'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ '
-              'กรุณาเปิดแอปหน้านี้ไว้จนจบขั้นตอน',
+          'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ เปิดหน้านี้ไว้จนเสร็จ',
       };
 
   Widget _cancelButton() {
@@ -1099,7 +1086,7 @@ class _PublishDoneView extends StatelessWidget {
         'PUBLISHED' => 'ส่งสำเร็จ',
         'PARTIAL_PUBLISHED' => 'ส่งสำเร็จบางช่องทาง',
         'FAILED' => 'ส่งไม่สำเร็จ',
-        _ => isScheduled ? 'จัดคิวส่งตามเวลาแล้ว' : 'รับรายการแล้ว',
+        _ => isScheduled ? 'จัดคิวส่งตามเวลาแล้ว' : 'PostDee รับโพสต์แล้ว',
       };
 
   String get _body {
@@ -1110,26 +1097,26 @@ class _PublishDoneView extends StatelessWidget {
           (result) => isProviderDraftOutcome(result.deliveryOutcome),
         );
     final message = _hasPartialResults
-        ? 'ส่งสำเร็จเพียงบางช่องทาง กรุณาเปิดรายละเอียดเพื่อตรวจช่องทางที่ไม่สำเร็จ'
+        ? 'ส่งสำเร็จบางช่องทาง เปิดรายละเอียดเพื่อดูว่าช่องทางไหนไม่สำเร็จ'
         : _hasUnconfirmedOutcome
-            ? 'ระบบรับผลจาก $platformCount ช่องทางแล้ว แต่ยังยืนยันรูปแบบปลายทางไม่ได้'
+            ? '$platformCount ช่องทางตอบกลับแล้ว แต่ยังบอกไม่ได้ว่าโพสต์ขึ้นแบบไหน ดูรายละเอียดโพสต์'
             : deliveryLabel != null
                 ? isAllProviderDrafts
-                    ? 'ส่ง $platformCount ช่องทางเป็นร่างแล้ว · ส่งออกจริงและใช้โควตาโพสต์'
+                    ? 'ส่งเป็นร่างในแอปของ $platformCount ช่องทางแล้ว · ใช้เครดิตโพสต์แล้ว'
                     : 'ส่ง $platformCount ช่องทางสำเร็จ · $deliveryLabel'
                 : switch (post.status.toUpperCase()) {
                     'PUBLISHING' =>
                       'ระบบกำลังส่ง $platformCount ช่องทาง กรุณาตรวจผลอีกครั้งในหน้ารายการโพสต์',
                     'PUBLISHED' => 'ส่ง $platformCount ช่องทางสำเร็จแล้ว',
                     'PARTIAL_PUBLISHED' =>
-                      'ส่งสำเร็จเพียงบางช่องทาง กรุณาเปิดรายละเอียดเพื่อตรวจช่องทางที่ไม่สำเร็จ',
+                      'ส่งสำเร็จบางช่องทาง เปิดรายละเอียดเพื่อดูว่าช่องทางไหนไม่สำเร็จ',
                     'FAILED' =>
                       'รายการนี้ส่งไม่สำเร็จ เปิดรายละเอียดเพื่อดูสิ่งที่ต้องแก้',
                     _ => isScheduled
-                        ? 'ระบบรับรายการตั้งเวลาสำหรับ $platformCount ช่องทางแล้ว'
-                        : 'ระบบรับรายการ $platformCount ช่องทางแล้ว กำลังส่ง',
+                        ? 'PostDee รับโพสต์ตั้งเวลาสำหรับ $platformCount ช่องทางแล้ว'
+                        : 'PostDee รับโพสต์สำหรับ $platformCount ช่องทางแล้ว กำลังส่ง',
                   };
-    return post.idempotentReplay ? 'พบรายการเดิม · $message' : message;
+    return post.idempotentReplay ? '$publishReplayPrefix$message' : message;
   }
 
   String? _outcomeFor(SocialPlatform platform) {

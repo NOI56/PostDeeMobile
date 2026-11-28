@@ -148,7 +148,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
     if (controller != null) _releaseController(controller);
     setState(() {
       _loading = false;
-      _errorMessage = 'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่';
+      _errorMessage = 'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง';
     });
   }
 
@@ -437,7 +437,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
               child: Padding(
                   padding: EdgeInsets.all(24),
                   child: VideoPreviewText(
-                      'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่',
+                      'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง',
                       textAlign: TextAlign.center))));
     }
     final controller = _controller;
@@ -497,7 +497,7 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
                   style: OutlinedButton.styleFrom(
                       backgroundColor: Colors.transparent),
                   icon: const Icon(Icons.refresh),
-                  label: const VideoPreviewText('ลองเปิดคลิปอีกครั้ง'),
+                  label: const VideoPreviewText('ลองอีกครั้ง'),
                 )),
             ],
           ),

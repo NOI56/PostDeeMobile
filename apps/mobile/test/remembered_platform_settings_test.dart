@@ -305,8 +305,8 @@ void main() {
     await selectPlatform(tester, 'YOUTUBE_SHORTS');
     await openSettings(tester);
     expect(
-        find.text('เมื่อบันทึก จะจำการมองเห็น กลุ่มผู้ชม และคำตอบเรื่อง AI '
-            'ให้ช่องนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป'),
+        find.text('บันทึกแล้วเครื่องนี้จะจำใครดูได้ คำตอบเรื่องเนื้อหาสำหรับเด็ก '
+            'และคำตอบเรื่อง AI ของช่องนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป'),
         findsOneWidget);
     await chooseVisibility(tester, YouTubeVisibility.unlisted);
     await tapKey(tester, const ValueKey('uploader-youtube-title-edit'));
@@ -435,10 +435,10 @@ void main() {
       await openSettings(tester, platform);
       expect(
           find.text(instagram
-              ? 'เมื่อบันทึก จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ให้บัญชีนี้'
-                  'บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป'
-              : 'เมื่อบันทึก จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ให้เพจนี้'
-                  'บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป'),
+              ? 'บันทึกแล้วเครื่องนี้จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI '
+                  'ของบัญชีนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป'
+              : 'บันทึกแล้วเครื่องนี้จะจำวิธีเผยแพร่และคำตอบเรื่อง AI '
+                  'ของเพจนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป'),
           findsOneWidget);
       await tapKey(
           tester,

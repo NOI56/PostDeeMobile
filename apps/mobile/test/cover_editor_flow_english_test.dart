@@ -100,7 +100,7 @@ void main() {
 
   for (final error in [
     (
-      thai: 'ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก',
+      thai: 'ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก กรุณาเลือกวิดีโออีกครั้ง',
       english: 'Video file not found. Choose your video again.'
     ),
     (

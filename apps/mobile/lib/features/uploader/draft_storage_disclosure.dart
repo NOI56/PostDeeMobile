@@ -28,13 +28,13 @@ class _DraftStorageDisclosureState extends State<DraftStorageDisclosure> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 UploaderText(
-                  'ยังไม่อัปโหลด ไม่ส่งไปแพลตฟอร์ม และไม่ใช้โควตา',
+                  'ยังไม่อัปโหลด ไม่ส่งไปโซเชียล และไม่ใช้เครดิตโพสต์',
                   style: style,
                 ),
                 const SizedBox(height: AppTheme.spaceXs),
                 UploaderText(
-                  'แอปคัดลอกวิดีโอและหน้าปกไว้ในพื้นที่แอปของเครื่องนี้ '
-                  'ร่างไม่ซิงก์ข้ามอุปกรณ์ และอาจรวมอยู่ในข้อมูลสำรองของระบบ',
+                  'ฉบับร่างเก็บสำเนาคลิปและหน้าปกไว้ในเครื่องนี้เท่านั้น '
+                  'เปิดจากเครื่องอื่นไม่ได้ และอาจถูกรวมในข้อมูลสำรองของเครื่อง',
                   style: style,
                 ),
               ],

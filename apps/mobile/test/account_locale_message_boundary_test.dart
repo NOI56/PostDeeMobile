@@ -33,7 +33,7 @@ void main() {
             expect(localizePaywallMessage(context, message), message);
           }
           expect(localizeLinkInBioMessage(context, 'ข้อมูลร้าน'),
-              code == 'vi' ? 'Thông tin cửa hàng' : 'Impormasyon ng tindahan');
+              code == 'vi' ? 'Thông tin cửa hàng' : 'Info ng tindahan');
           expect(localizePaywallMessage(context, 'แพ็กเกจปัจจุบัน'),
               code == 'vi' ? 'Gói hiện tại' : 'Kasalukuyang plan');
           return const SizedBox();

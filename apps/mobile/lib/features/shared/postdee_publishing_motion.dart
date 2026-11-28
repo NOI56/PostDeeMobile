@@ -24,11 +24,11 @@ String _postPlatformDeliveryLabel(
   return switch (result.status.trim().toUpperCase()) {
     'FAILED' => isThai ? 'ส่งไม่สำเร็จ' : 'Failed',
     'PUBLISHING' => isThai ? 'กำลังส่ง' : 'Sending',
-    'PENDING' => isThai ? 'รอส่ง' : 'Pending',
+    'PENDING' => isThai ? 'รอส่ง' : 'Waiting to send',
     'PUBLISHED' => postDeliveryOutcomeLabel(result.deliveryOutcome,
             languageCode: languageCode) ??
         (isThai ? 'เผยแพร่แล้ว' : 'Published'),
-    _ => isThai ? 'ผลยังไม่ยืนยัน' : 'Delivery unconfirmed',
+    _ => isThai ? 'ผลยังไม่ยืนยัน' : 'Result unknown',
   };
 }
 

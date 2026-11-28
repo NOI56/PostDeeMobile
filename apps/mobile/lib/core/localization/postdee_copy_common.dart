@@ -38,7 +38,7 @@ const commonUiTranslations = <String, (String, String)>{
   'Open': ('Mở', 'Buksan'),
   'Copy': ('Sao chép', 'Kopyahin'),
   'Copied': ('Đã sao chép', 'Nakopya na'),
-  'View all': ('Xem tất cả', 'Tingnan ang lahat'),
+  'View all': ('Xem tất cả', 'Tingnan lahat'),
   'Sign in to PostDee': ('Đăng nhập PostDee', 'Mag-sign in sa PostDee'),
   'Sign in with Google': (
     'Đăng nhập bằng Google',
@@ -74,7 +74,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Not enough post credits for the selected channels. Each channel uses 1 credit. Choose fewer channels or check your plan on the Account tab.':
       (
-    'Không đủ tín dụng đăng bài cho các kênh đã chọn. Mỗi kênh dùng 1 tín dụng. Hãy giảm số kênh hoặc xem gói trong mục Tài khoản.',
+    'Không đủ lượt đăng cho các kênh đã chọn. Mỗi kênh dùng 1 lượt. Hãy giảm số kênh hoặc xem gói trong mục Tài khoản.',
     'Kulang ang post credits para sa mga napiling channel. Bawat channel ay gumagamit ng 1 credit. Bawasan ang mga channel o tingnan ang plan sa Account.'
   ),
   'Step {current} of {total}': (
@@ -245,6 +245,20 @@ const commonUiTranslations = <String, (String, String)>{
     'Đăng nhập bằng Google chưa được thiết lập đúng. Vui lòng liên hệ hỗ trợ.',
     'Hindi tama ang pagkaka-configure ng Google sign-in. Makipag-ugnayan sa support.'
   ),
+  'Google sign-in is not working yet. Sign in with email or contact support.': (
+    'Chưa dùng được đăng nhập bằng Google. Hãy đăng nhập bằng email hoặc liên hệ hỗ trợ.',
+    'Hindi pa gumagana ang Google sign-in. Mag-sign in gamit ang email o kontakin ang support.'
+  ),
+  'This device needs you to sign in to your Google account again. Open Google Play or Android Settings, check the Google account, then try again.':
+      (
+    'Thiết bị này cần bạn đăng nhập lại tài khoản Google. Hãy mở Google Play hoặc Cài đặt Android, kiểm tra tài khoản Google rồi thử lại.',
+    'Kailangan mong mag-sign in muli sa Google account mo sa device na ito. Buksan ang Google Play o Android Settings, tingnan ang Google account, at subukan muli.'
+  ),
+  'Google sign-in did not work on this device. Please try again, check your Google account in Android Settings, or sign in with email.':
+      (
+    'Đăng nhập bằng Google không thành công trên thiết bị này. Vui lòng thử lại, kiểm tra tài khoản Google trong Cài đặt Android hoặc đăng nhập bằng email.',
+    'Hindi gumana ang Google sign-in sa device na ito. Subukan muli, tingnan ang Google account sa Android Settings, o mag-sign in gamit ang email.'
+  ),
   'Google sign-in is not available right now. Please try again.': (
     'Hiện không thể đăng nhập bằng Google. Vui lòng thử lại.',
     'Hindi available ang Google sign-in ngayon. Subukan muli.'
@@ -287,14 +301,9 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Phone number': ('Số điện thoại', 'Numero ng telepono'),
   'OTP code': ('Mã OTP', 'OTP code'),
-  'Verify your phone to unlock free posting': (
-    'Xác minh số điện thoại để đăng bài miễn phí',
-    'I-verify ang numero ng telepono para magamit ang libreng pag-post'
-  ),
-  'The Basic plan requires phone verification before you can use its 3 free post units per month.':
-      (
-    'Gói Basic yêu cầu xác minh số điện thoại trước khi dùng 3 tín dụng đăng bài miễn phí mỗi tháng.',
-    'Kailangan ng phone verification sa Basic plan bago magamit ang 3 libreng post credit bawat buwan.'
+  'Verify your phone to get 3 free post credits a month': (
+    'Xác minh số điện thoại để nhận 3 lượt đăng miễn phí mỗi tháng',
+    'I-verify ang phone number para makakuha ng 3 libreng post credit bawat buwan'
   ),
   'Sending code...': ('Đang gửi mã...', 'Ipinapadala ang code...'),
   'Send OTP': ('Gửi mã OTP', 'Ipadala ang OTP'),
@@ -326,9 +335,9 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Change country': ('Đổi quốc gia', 'Palitan ang bansa'),
   'Choose a country': ('Chọn quốc gia', 'Pumili ng bansa'),
-  'Your account has changed. Please reopen phone verification.': (
-    'Tài khoản đã thay đổi. Vui lòng mở lại trang xác minh số điện thoại.',
-    'Nagbago ang account mo. Buksan muli ang phone verification.'
+  'The signed-in account has changed. Please reopen phone verification.': (
+    'Tài khoản đăng nhập đã thay đổi. Vui lòng mở lại trang xác minh số điện thoại.',
+    'Nagbago ang naka-sign in na account. Buksan muli ang phone verification.'
   ),
   'The verification request has expired. Please send a new code.': (
     'Yêu cầu xác minh đã hết hạn. Vui lòng gửi mã mới.',
@@ -400,10 +409,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Không thể xóa tài khoản. Vui lòng thử lại.',
     'Hindi matanggal ang account. Subukan muli.'
   ),
-  'Account deleted, but some data remains on this device. Please clear app data.':
+  'Account deleted, but some data is still on this phone. Uninstall the app to remove it.':
       (
-    'Đã xóa tài khoản nhưng một số dữ liệu vẫn còn trên thiết bị. Vui lòng xóa dữ liệu ứng dụng.',
-    'Natanggal na ang account pero may natitirang data sa device na ito. I-clear ang app data.'
+    'Đã xóa tài khoản nhưng vẫn còn dữ liệu trên máy. Hãy gỡ ứng dụng để xóa hết.',
+    'Natanggal na ang account pero may natitirang data sa phone. I-uninstall ang app para mabura ito.'
   ),
   'Account deleted and signed out': (
     'Đã xóa tài khoản và đăng xuất',
@@ -438,7 +447,7 @@ const commonUiTranslations = <String, (String, String)>{
   'Could not revoke Sign in with Apple access. Your account has not been deleted. Please try again.':
       (
     'Không thể thu hồi quyền Đăng nhập bằng Apple. Tài khoản chưa bị xóa. Vui lòng thử lại.',
-    'Hindi mabawi ang Sign in with Apple access. Hindi pa natatanggal ang account. Subukan muli.'
+    'Hindi maalis ang access ng Sign in with Apple. Hindi pa natatanggal ang account. Subukan muli.'
   ),
   'Account deletion is unavailable. Please try again later.': (
     'Tính năng xóa tài khoản chưa khả dụng. Vui lòng thử lại sau.',
@@ -467,9 +476,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Dữ liệu đã được xóa nhưng chưa thể thu hồi quyền đăng nhập. Vui lòng thử xóa lại tài khoản.',
     'Natanggal na ang data pero hindi pa maalis ang access sa pag-sign in. Subukang tanggalin muli ang account.'
   ),
-  'Sign out and sign in again, then delete your account within 5 minutes.': (
-    'Đăng xuất rồi đăng nhập lại, sau đó xóa tài khoản trong vòng 5 phút.',
-    'Mag-sign out at mag-sign in muli, saka tanggalin ang account sa loob ng 5 minuto.'
+  'For your safety, sign in again before deleting: sign out, sign in, then tap Delete account within 5 minutes.':
+      (
+    'Để bảo mật, hãy đăng nhập lại trước khi xóa: đăng xuất, đăng nhập lại, rồi nhấn Xóa tài khoản trong vòng 5 phút.',
+    'Para sa seguridad, mag-sign in muli bago mag-delete: mag-sign out, mag-sign in, saka i-tap ang Tanggalin ang account sa loob ng 5 minuto.'
   ),
   'Connect channels': ('Kết nối kênh', 'Ikonekta ang mga channel'),
   'Please sign in again to check your channels.': (
@@ -480,10 +490,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Không thể tải trạng thái kênh. Vui lòng thử lại.',
     'Hindi ma-load ang status ng mga channel. Subukan muli.'
   ),
-  'This social account is linked to another PostDee account. Disconnect it from the original account first, or choose a different social account.':
+  'This social account is linked to another PostDee account. Disconnect it there first, or choose a different social account.':
       (
-    'Tài khoản mạng xã hội này đã liên kết với tài khoản PostDee khác. Hãy ngắt kết nối từ tài khoản cũ trước hoặc chọn tài khoản mạng xã hội khác.',
-    'Naka-link ang social account na ito sa ibang PostDee account. Idiskonekta muna ito sa orihinal na account o pumili ng ibang social account.'
+    'Tài khoản mạng xã hội này đã liên kết với tài khoản PostDee khác. Hãy ngắt kết nối ở đó trước hoặc chọn tài khoản mạng xã hội khác.',
+    'Naka-link ang social account na ito sa ibang PostDee account. Idiskonekta muna ito roon o pumili ng ibang social account.'
   ),
   'This connection request has expired or has already been used. Connect the channel again.':
       (
@@ -507,14 +517,13 @@ const commonUiTranslations = <String, (String, String)>{
     'Không thể xác minh kết nối này. Hãy kết nối lại kênh.',
     'Hindi ma-verify ang koneksyon na ito. Ikonekta muli ang channel.'
   ),
-  'This connection link is not safe. Please try again.': (
-    'Liên kết kết nối không an toàn. Vui lòng thử lại.',
-    'Hindi ligtas ang connection link na ito. Subukan muli.'
+  'Could not open the connection page. Please try again.': (
+    'Không thể mở trang kết nối. Vui lòng thử lại.',
+    'Hindi mabuksan ang connection page. Subukan muli.'
   ),
-  'Could not start a secure connection. Try again, or ask the administrator to update the system.':
-      (
-    'Không thể bắt đầu kết nối an toàn. Hãy thử lại hoặc nhờ quản trị viên cập nhật hệ thống.',
-    'Hindi masimulan ang ligtas na koneksyon. Subukan muli o hilinging i-update ng administrator ang system.'
+  'Could not start the connection. Try again or contact support.': (
+    'Không thể bắt đầu kết nối. Hãy thử lại hoặc liên hệ hỗ trợ.',
+    'Hindi masimulan ang koneksyon. Subukan muli o kontakin ang support.'
   ),
   // The guide shown before a channel's connection page opens.
   'Connect your {platform} account': (
@@ -566,9 +575,9 @@ const commonUiTranslations = <String, (String, String)>{
     'Yêu cầu kết nối đã hết hạn. Hãy kết nối lại kênh.',
     'Nag-expire na ang connection request. Ikonekta muli ang channel.'
   ),
-  'Move {platform} to this account?': (
-    'Chuyển {platform} đến tài khoản này?',
-    'Ilipat ang {platform} sa account na ito?'
+  'Move {platform} to this PostDee account?': (
+    'Chuyển {platform} đến tài khoản PostDee này?',
+    'Ilipat ang {platform} sa PostDee account na ito?'
   ),
   'This {platform} account is connected to another PostDee account. If you move it here, that account can no longer post to it, and its scheduled {platform} posts will be cancelled.':
       (
@@ -576,9 +585,9 @@ const commonUiTranslations = <String, (String, String)>{
     'Nakakonekta ang {platform} account na ito sa ibang PostDee account. Kapag inilipat mo ito rito, hindi na makakapag-post sa social account na ito ang dating PostDee account, at makakansela ang mga naka-iskedyul nitong {platform} post.'
   ),
   'Move here': ('Chuyển đến đây', 'Ilipat dito'),
-  'Moved {platform} to this account.': (
-    'Đã chuyển {platform} đến tài khoản này.',
-    'Nailipat na ang {platform} sa account na ito.'
+  'Moved {platform} to this PostDee account.': (
+    'Đã chuyển {platform} đến tài khoản PostDee này.',
+    'Nailipat na ang {platform} sa PostDee account na ito.'
   ),
   'Could not move the account. Please try again.': (
     'Không thể chuyển tài khoản. Vui lòng thử lại.',
@@ -634,10 +643,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Chọn Trang Facebook',
     'Pumili ng Facebook Page'
   ),
-  'This login manages several Pages. Choose the Page PostDee should post to.':
+  'This Facebook account manages several Pages. Choose the Page PostDee should post to.':
       (
-    'Tài khoản đăng nhập này quản lý nhiều Trang. Hãy chọn Trang mà PostDee sẽ đăng bài.',
-    'Maraming Page ang hawak ng login na ito. Piliin ang Page na pagpo-postan ng PostDee.'
+    'Tài khoản Facebook này quản lý nhiều Trang. Hãy chọn Trang mà PostDee sẽ đăng bài.',
+    'Maraming Page ang hawak ng Facebook account na ito. Piliin ang Page na pagpo-postan ng PostDee.'
   ),
   'Setting up your Facebook Page...': (
     'Đang thiết lập Trang Facebook...',
@@ -668,68 +677,77 @@ const commonUiTranslations = <String, (String, String)>{
     'Không thể chọn Trang. Vui lòng thử lại.',
     'Hindi mapili ang Page. Subukan muli.'
   ),
-  'Opens in a supported app or trusted system browser. PostDee does not receive your password. When finished, return to PostDee, then refresh the status.':
-      (
-    'Mở bằng ứng dụng được hỗ trợ hoặc trình duyệt hệ thống đáng tin cậy. PostDee không nhận mật khẩu của bạn. Khi hoàn tất, hãy quay lại PostDee rồi làm mới trạng thái.',
-    'Magbubukas sa suportadong app o pinagkakatiwalaang system browser. Hindi natatanggap ng PostDee ang password mo. Kapag tapos na, bumalik sa PostDee at i-refresh ang status.'
+  "You sign in on the platform's own page. PostDee never sees your password.": (
+    'Bạn đăng nhập trên trang của chính nền tảng. PostDee không thấy mật khẩu của bạn.',
+    'Sa mismong page ng platform ka magsa-sign in. Hindi nakikita ng PostDee ang password mo.'
   ),
   '{count} AI credit left': (
-    'Còn {count} tín dụng AI',
+    'Còn {count} lượt AI',
     '{count} AI credit ang natitira'
   ),
   '{count} AI credits left': (
-    'Còn {count} tín dụng AI',
+    'Còn {count} lượt AI',
     '{count} AI credit ang natitira'
   ),
   'Monthly ': ('Hằng tháng ', 'Buwanan '),
   '{count} credit used': (
-    'Đã dùng {count} tín dụng',
+    'Đã dùng {count} lượt',
     '{count} credit ang nagamit'
   ),
   '{count} credits used': (
-    'Đã dùng {count} tín dụng',
+    'Đã dùng {count} lượt',
     '{count} credit ang nagamit'
   ),
-  ' / {count} credit': (' / {count} tín dụng', ' / {count} credit'),
-  ' / {count} credits': (' / {count} tín dụng', ' / {count} credit'),
-  '{count} AI credits left for captions · Monthly credits remaining: {remaining} of {limit}':
-      (
-    'Còn {count} tín dụng AI cho chú thích · Tín dụng hằng tháng còn lại: {remaining}/{limit}',
+  ' / {count} credit': (
+    ' / {count} lượt',
+    ' / {count} credit'
+  ),
+  ' / {count} credits': (
+    ' / {count} lượt',
+    ' / {count} credit'
+  ),
+  '{count} AI credits left for captions · Monthly credits remaining: {remaining} of {limit}': (
+    'Còn {count} lượt AI cho chú thích · Lượt hằng tháng còn lại: {remaining}/{limit}',
     '{count} AI credit ang natitira para sa caption · Natitirang buwanang credit: {remaining} sa {limit}'
   ),
-  '+ {count} add-on credit': (
-    '+ {count} tín dụng mua thêm',
-    '+ {count} dagdag na credit'
+  '+ {count} purchased credit': (
+    '+ {count} lượt mua thêm',
+    '+ {count} biniling credit'
   ),
-  '+ {count} add-on credits': (
-    '+ {count} tín dụng mua thêm',
-    '+ {count} dagdag na credit'
+  '+ {count} purchased credits': (
+    '+ {count} lượt mua thêm',
+    '+ {count} biniling credit'
   ),
   'How drafts are stored': (
     'Cách lưu bản nháp',
     'Paano iniimbak ang mga draft'
   ),
   'Verify your phone to get {count} free post unit per month': (
-    'Xác minh số điện thoại để nhận {count} tín dụng đăng bài miễn phí mỗi tháng',
+    'Xác minh số điện thoại để nhận {count} lượt đăng miễn phí mỗi tháng',
     'I-verify ang numero ng telepono para makakuha ng {count} libreng post credit bawat buwan'
   ),
+  'Verify your phone to get {count} free post credit per month': (
+    'Xác minh số điện thoại để nhận {count} lượt đăng miễn phí mỗi tháng',
+    'I-verify ang phone number para makakuha ng {count} libreng post credit bawat buwan'
+  ),
   'Verify your phone to get {count} free post units per month': (
-    'Xác minh số điện thoại để nhận {count} tín dụng đăng bài miễn phí mỗi tháng',
+    'Xác minh số điện thoại để nhận {count} lượt đăng miễn phí mỗi tháng',
     'I-verify ang numero ng telepono para makakuha ng {count} libreng post credit bawat buwan'
   ),
   '{count} post unit left': (
-    'Còn {count} tín dụng đăng bài',
+    'Còn {count} lượt đăng',
+    '{count} post credit ang natitira'
+  ),
+  '{count} post credit left': (
+    'Còn {count} lượt đăng',
     '{count} post credit ang natitira'
   ),
   '{count} post units left': (
-    'Còn {count} tín dụng đăng bài',
+    'Còn {count} lượt đăng',
     '{count} post credit ang natitira'
   ),
   'today': ('hôm nay', 'ngayon'),
-  'Clip group from {time}': (
-    'Bộ video từ {time}',
-    'Set ng mga clip mula {time}'
-  ),
+  'Clip set from {time}': ('Bộ video từ {time}', 'Clip set mula {time}'),
   'Draft from {time}': ('Bản nháp từ {time}', 'Draft mula {time}'),
   'Direct post: account check pending': (
     'Đăng trực tiếp: đang chờ kiểm tra tài khoản',
@@ -740,13 +758,17 @@ const commonUiTranslations = <String, (String, String)>{
     'Direktang post: hanggang {seconds} segundo'
   ),
   'Send as draft': ('Gửi bản nháp', 'Ipadala bilang draft'),
+  'Send as TikTok draft': (
+    'Gửi bản nháp TikTok',
+    'Ipadala bilang TikTok draft'
+  ),
   '{min}–{max} seconds': ('{min}–{max} giây', '{min}–{max} segundo'),
   'Up to {seconds} seconds': (
     'Tối đa {seconds} giây',
     'Hanggang {seconds} segundo'
   ),
   '{seconds} seconds too long': (
-    'Dài hơn giới hạn {seconds} giây',
+    'Thừa {seconds} giây',
     'Sobra ng {seconds} segundo'
   ),
   'Account check pending': (
@@ -777,10 +799,9 @@ const commonUiTranslations = <String, (String, String)>{
     'Giới hạn khi gửi qua PostDee',
     'Mga limitasyon kapag nagpapadala gamit ang PostDee'
   ),
-  'Finish publishing TikTok drafts in TikTok, subject to account limits. Landscape clips get black bars automatically so they post as Shorts.':
-      (
-    'Hoàn tất đăng bản nháp TikTok trong TikTok theo giới hạn tài khoản. Video ngang được tự động thêm viền đen để đăng thành Shorts.',
-    'Tapusin ang pag-publish ng mga draft sa TikTok ayon sa mga limitasyon ng account. Awtomatikong nilalagyan ng itim na bar ang landscape na video para mai-post bilang Shorts.'
+  'Finish TikTok drafts in the TikTok app. Length limits depend on your account. Landscape clips get black bars automatically so they post as Shorts.': (
+    'Hoàn tất bản nháp TikTok trong ứng dụng TikTok. Giới hạn độ dài tùy vào tài khoản của bạn. Video ngang được tự động thêm viền đen để đăng thành Shorts.',
+    'Tapusin ang mga TikTok draft sa TikTok app. Nakadepende sa account mo ang limitasyon sa haba. Awtomatikong nilalagyan ng itim na bar ang landscape na video para mai-post bilang Shorts.'
   ),
   'TikTok requires a video no longer than {limit}': (
     'TikTok yêu cầu video không dài quá {limit}',
@@ -816,6 +837,10 @@ const commonUiTranslations = <String, (String, String)>{
     '. Kiểm tra lần gửi ban đầu trước khi tạo yêu cầu đăng mới.',
     '. Tingnan ang orihinal na pagpapadala bago gumawa ng bagong post request.'
   ),
+  '. Check the earlier post before sending again.': (
+    '. Hãy kiểm tra bài trước trước khi gửi lại.',
+    '. Tingnan muna ang naunang post bago ipadala ulit.'
+  ),
   // Account sets (several shops or brands), 2026-11-14.
   'Account {number}': ('Tài khoản {number}', 'Account {number}'),
   'Rename account': ('Đổi tên tài khoản', 'Palitan ang pangalan ng account'),
@@ -826,7 +851,7 @@ const commonUiTranslations = <String, (String, String)>{
   'Account name': ('Tên tài khoản', 'Pangalan ng account'),
   'Use the default name': ('Dùng tên mặc định', 'Gamitin ang default na pangalan'),
   'This name cannot be used. Use plain text up to {count} characters.': (
-    'Không dùng được tên này. Hãy dùng chữ thường, tối đa {count} ký tự.',
+    'Không dùng được tên này. Hãy dùng chữ và số bình thường, tối đa {count} ký tự.',
     'Hindi magagamit ang pangalang ito. Gumamit ng simpleng text na hanggang {count} character.'
   ),
   'Could not rename. Please try again.': (
@@ -868,7 +893,7 @@ const commonUiTranslations = <String, (String, String)>{
     'Không thể đổi bộ tài khoản. Vui lòng thử lại.',
     'Hindi mapalitan ang account set. Subukan muli.'
   ),
-  'Over your plan': ('Vượt quá gói', 'Lampas sa plan'),
+  'Locked': ('Đang khóa', 'Naka-lock'),
   // Paid extra account sets (2026-11-23).
   'Add a set': ('Thêm bộ', 'Magdagdag ng set'),
   'Add a set to use this account': (
@@ -921,10 +946,10 @@ const commonUiTranslations = <String, (String, String)>{
     '{total} bộ: {included} trong gói + {bought} mua thêm',
     '{total} set: {included} kasama sa plan + {bought} dagdag'
   ),
-  'Could not open subscription management. Open it from your store settings.':
+  'Could not open subscription management. Open it from your app store settings.':
       (
-    'Không thể mở trang quản lý gói đăng ký. Hãy mở từ phần cài đặt cửa hàng.',
-    'Hindi mabuksan ang pamamahala ng subscription. Buksan ito mula sa mga setting ng store.'
+    'Không thể mở trang quản lý gói đăng ký. Hãy mở từ phần cài đặt cửa hàng ứng dụng.',
+    'Hindi mabuksan ang page para i-manage ang subscription. Buksan ito mula sa mga setting ng app store.'
   ),
   'Add account sets': ('Thêm bộ tài khoản', 'Magdagdag ng account set'),
   'Each set connects one TikTok, YouTube, Instagram and Facebook account.': (
@@ -943,13 +968,14 @@ const commonUiTranslations = <String, (String, String)>{
     'Bạn đã có số bộ này rồi.',
     'Mayroon ka nang ganitong bilang ng set.'
   ),
-  'Could not load the store price. Please try again.': (
-    'Không thể tải giá từ cửa hàng. Vui lòng thử lại.',
-    'Hindi ma-load ang presyo mula sa store. Subukan muli.'
+  'Could not load the price. Please try again.': (
+    'Không thể tải giá. Vui lòng thử lại.',
+    'Hindi ma-load ang presyo. Subukan muli.'
   ),
-  'The store and PostDee do not match yet. Check again before buying.': (
-    'Thông tin trong cửa hàng và PostDee chưa khớp. Hãy kiểm tra lại trước khi mua.',
-    'Hindi pa magkatugma ang store at ang PostDee. Suriin muli bago bumili.'
+  'PostDee has not received your latest purchase details yet. Tap "Check again" before buying.':
+      (
+    'PostDee chưa nhận được thông tin mua mới nhất. Hãy nhấn "Kiểm tra lại" trước khi mua.',
+    'Hindi pa natatanggap ng PostDee ang pinakabagong detalye ng pagbili. I-tap ang "Suriin muli" bago bumili.'
   ),
   'More than one extra set subscription is active in the store. Cancel the one you do not use in the store first.':
       (
@@ -960,18 +986,18 @@ const commonUiTranslations = <String, (String, String)>{
     'Đang bắt đầu giao dịch mua. Vui lòng chờ.',
     'Sinisimulan ang pagbili. Pakihintay.'
   ),
-  'The store received your purchase, but PostDee has not confirmed it yet. Check again without buying again.':
+  'The app store received your purchase, but PostDee has not confirmed it yet. Check again without buying again.':
       (
-    'Cửa hàng đã nhận giao dịch mua của bạn, nhưng PostDee chưa xác nhận xong. Hãy kiểm tra lại mà không cần mua lại.',
-    'Natanggap na ng store ang pagbili mo, pero hindi pa ito nakukumpirma ng PostDee. Suriin muli nang hindi bumibili ulit.'
+    'Cửa hàng ứng dụng đã nhận giao dịch mua của bạn, nhưng PostDee chưa xác nhận xong. Hãy kiểm tra lại mà không cần mua lại.',
+    'Natanggap na ng app store ang pagbili mo, pero hindi pa ito nakukumpirma ng PostDee. Suriin muli nang hindi bumibili muli.'
   ),
   'Extra sets cannot be bought right now. Please try again later.': (
     'Hiện chưa thể mua thêm bộ. Vui lòng thử lại sau.',
     'Hindi pa puwedeng bumili ng dagdag na set ngayon. Subukan muli mamaya.'
   ),
-  'This account is being deleted, so nothing can be bought.': (
-    'Tài khoản này đang được xóa nên không thể mua gì.',
-    'Binubura na ang account na ito kaya walang mabibili.'
+  'This PostDee account is being deleted, so nothing can be bought.': (
+    'Tài khoản PostDee này đang được xóa nên không thể mua gì.',
+    'Dine-delete na ang PostDee account na ito kaya walang mabibili.'
   ),
   'The Basic plan cannot add sets. Subscribe to a plan first, then add sets.':
       (
@@ -997,9 +1023,9 @@ const commonUiTranslations = <String, (String, String)>{
     'Bắt đầu từ kỳ gia hạn tiếp theo',
     'Magsisimula sa susunod mong renewal'
   ),
-  'Could not load prices from the store. Please try again.': (
-    'Không thể tải giá từ cửa hàng. Vui lòng thử lại.',
-    'Hindi ma-load ang mga presyo mula sa store. Subukan muli.'
+  'Could not load prices. Please try again.': (
+    'Không thể tải giá. Vui lòng thử lại.',
+    'Hindi ma-load ang mga presyo. Subukan muli.'
   ),
   'Subscribe': ('Đăng ký', 'Mag-subscribe'),
   'Change number of sets': ('Đổi số bộ', 'Palitan ang bilang ng set'),
@@ -1008,9 +1034,9 @@ const commonUiTranslations = <String, (String, String)>{
     'Tự động gia hạn hằng tháng cho đến khi bạn hủy. Có thể hủy bất cứ lúc nào trong cửa hàng. Thêm bộ có hiệu lực ngay và cửa hàng chỉ tính phần chênh lệch; giảm bộ sẽ bắt đầu từ kỳ gia hạn tiếp theo.',
     'Awtomatikong nare-renew buwan-buwan hangga’t hindi mo kinakansela. Puwedeng kanselahin anumang oras sa store. Magsisimula agad ang dagdag na set at ang diperensya lang ang sisingilin ng store; ang pagbawas ng set ay magsisimula sa susunod mong renewal.'
   ),
-  'Manage subscription in the store': (
-    'Quản lý gói đăng ký trong cửa hàng',
-    'Pamahalaan ang subscription sa store'
+  'Manage in the app store': (
+    'Quản lý trong cửa hàng ứng dụng',
+    'I-manage sa app store'
   ),
   'This set is over your plan, so you cannot connect accounts to it. Use this set instead or upgrade first.':
       (
@@ -1028,12 +1054,12 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'The chosen account has changed. Choose the account to post to again.': (
     'Tài khoản đã chọn đã thay đổi. Hãy chọn lại tài khoản để đăng.',
-    'Nagbago ang napiling account. Piliin muli ang account na pagpo-post-an.'
+    'Nagbago ang napiling account. Piliin muli kung saang account magpo-post.'
   ),
   'A selected channel has no account to post to any more. Check your channels and try again.':
       (
     'Một kênh đã chọn không còn tài khoản để đăng. Hãy kiểm tra các kênh rồi thử lại.',
-    'Wala nang account na mapagpo-post-an ang isang napiling channel. Tingnan ang mga channel mo at subukan muli.'
+    'Wala nang nakakonektang account ang isang napiling channel. Tingnan ang mga channel mo at subukan muli.'
   ),
   // Posting through the new publisher (2026-11-22): change windows before
   // the scheduled time and the Facebook Page-draft switch.
@@ -1070,15 +1096,15 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   // Accounts connected through the earlier publishing service, and the fixed
   // failure reasons a post's channel result can carry.
-  'The chosen account must be connected again before posting. Reconnect it on Connect channels, then try again.':
+  'The chosen account must be connected again before posting. Reconnect it on the Connect channels screen, then try again.':
       (
-    'Tài khoản đã chọn cần được kết nối lại trước khi đăng. Hãy kết nối lại trong mục Kết nối kênh rồi thử lại.',
-    'Kailangang ikonekta muli ang napiling account bago mag-post. Ikonekta itong muli sa Ikonekta ang mga channel, saka subukan muli.'
+    'Tài khoản đã chọn cần được kết nối lại trước khi đăng. Hãy kết nối lại trong mục "Kết nối kênh" rồi thử lại.',
+    'Kailangang ikonekta muli ang napiling account bago mag-post. Gawin ito sa screen na "Ikonekta ang mga channel", saka subukan muli.'
   ),
-  'Not sent: this account must be connected again. Reconnect it on Connect channels, then post again.':
+  'Not sent: this account needs to be connected again. Reconnect it on the Connect channels screen, then post again.':
       (
-    'Chưa gửi: tài khoản này cần được kết nối lại. Hãy kết nối lại trong mục Kết nối kênh rồi đăng lại.',
-    'Hindi naipadala: kailangang ikonekta muli ang account na ito. Ikonekta itong muli sa Ikonekta ang mga channel, saka mag-post muli.'
+    'Không gửi được: tài khoản này cần được kết nối lại. Hãy kết nối lại trong mục "Kết nối kênh" rồi đăng lại.',
+    'Hindi naipadala: kailangang ikonekta muli ang account na ito. Gawin ito sa screen na "Ikonekta ang mga channel", saka mag-post muli.'
   ),
   'Reconnect account': ('Kết nối lại tài khoản', 'Ikonekta muli ang account'),
   // The API refused an app copy it could not verify (403 APP_NOT_VERIFIED).
@@ -1117,13 +1143,13 @@ const commonUiTranslations = <String, (String, String)>{
     'Đã đạt giới hạn tải lên của YouTube nên video này chưa được đăng. Đây không phải lỗi của video. Hãy thử lại sau.',
     'Naabot na ang limitasyon sa pag-upload ng YouTube kaya hindi pa na-post ang video na ito. Hindi ito problema sa video mo. Subukan muli mamaya.'
   ),
-  'The video could not be processed for publishing. Export the video again before trying again.':
+  'PostDee could not prepare this video for posting. Save it again from your editing app, then try again.':
       (
-    'Không thể xử lý video để đăng. Hãy xuất lại video trước khi thử lại.',
-    'Hindi maproseso ang video para i-publish. I-export muli ang video bago subukan muli.'
+    'PostDee không xử lý được video này để đăng. Hãy lưu lại video từ ứng dụng chỉnh sửa rồi thử lại.',
+    'Hindi maihanda ng PostDee ang video para i-post. I-save ito ulit mula sa editing app mo, saka subukan muli.'
   ),
   // Automatic account-set cleanup warnings on Connect channels (2026-11-23).
-  "Your connected channels will be disconnected from {date} because PostDee wasn't used for a while. Keep using the app to keep them.":
+  "Your connected channels will be disconnected on {date} because PostDee wasn't used for a while. Keep using the app to keep them.":
       (
     'Các kênh đã kết nối sẽ bị ngắt kết nối từ {date} vì PostDee không được dùng một thời gian. Hãy tiếp tục dùng ứng dụng để giữ lại.',
     'Madidiskonekta ang mga nakakonekta mong channel simula {date} dahil matagal nang hindi nagamit ang PostDee. Patuloy na gamitin ang app para manatili ang mga ito.'
@@ -1139,7 +1165,7 @@ const commonUiTranslations = <String, (String, String)>{
     'Nawalan ng koneksyon ang mga channel sa {set} at aalisin ang mga ito simula {date}. Ikonekta muli ang mga ito para manatili ang set na ito.'
   ),
   'This post was not sent. Post it again.': (
-    'Bài đăng này chưa được gửi. Hãy đăng lại.',
+    'Bài đăng này đã không được gửi. Hãy đăng lại.',
     'Hindi naipadala ang post na ito. I-post itong muli.'
   ),
   // TikTok settings for accounts whose Direct Posts are always public and
@@ -1152,21 +1178,16 @@ const commonUiTranslations = <String, (String, String)>{
     'Khi đăng, bạn đồng ý với bản Xác nhận sử dụng nhạc của TikTok.',
     'Sa pag-post, sumasang-ayon ka sa Kumpirmasyon sa Paggamit ng Musika ng TikTok.'
   ),
-  'The caption is not sent with the draft. Write it in the TikTok app when you post.':
-      (
-    'Chú thích sẽ không được gửi kèm bản nháp. Hãy viết chú thích trong ứng dụng TikTok khi đăng.',
-    'Hindi kasama ang caption sa draft. Isulat ito sa TikTok app kapag nag-post ka.'
+  'The caption is not sent with the TikTok draft. Write it in the TikTok app when you post.': (
+    'Chú thích sẽ không được gửi kèm bản nháp TikTok. Hãy viết chú thích trong ứng dụng TikTok khi đăng.',
+    'Hindi kasama ang caption sa TikTok draft. Isulat ito sa TikTok app kapag nag-post ka.'
   ),
   // Package rules 2026-11-24: Business has no monthly post limit, and each
   // platform caps posts per connected account per day.
   'Unlimited posts': ('Đăng bài không giới hạn', 'Walang limitasyong post'),
-  'Unlimited multi-channel posts': (
-    'Đăng đa kênh không giới hạn',
-    'Walang limitasyong multi-channel na post'
-  ),
-  'Each account can post up to 15 times a day per platform': (
-    'Mỗi tài khoản đăng tối đa 15 bài mỗi ngày trên mỗi nền tảng',
-    'Bawat account ay makakapag-post ng hanggang 15 beses kada araw sa bawat platform'
+  'Each social account can post up to 15 times a day': (
+    'Mỗi tài khoản mạng xã hội đăng tối đa 15 bài mỗi ngày',
+    'Bawat social account ay makakapag-post ng hanggang 15 beses kada araw'
   ),
   '{platform} allows up to {limit} posts per account each day. Choose another time.':
       (

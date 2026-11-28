@@ -280,7 +280,7 @@ void main() {
     expect(
         find.text('Try opening it again, or go back and choose another video.'),
         findsOneWidget);
-    expect(find.text('Try opening the video again'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('post-video-preview-retry')));
     await tester.pumpAndSettle();
     expect(fixture.platform.sources, hasLength(2));
@@ -466,7 +466,7 @@ void main() {
       for (final value in [
         'Could not open this video',
         'Try opening it again, or go back and choose another video.',
-        'Try opening the video again'
+        'Try again'
       ]) {
         final text = find.text(value);
         await tester.ensureVisible(text);

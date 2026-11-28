@@ -778,8 +778,8 @@ void main() {
       expect(store.clears, ['age-owner-a']);
       expect(_login, findsOneWidget);
       expect(
-          find.text('Account deleted, but some data remains on this device. '
-              'Please clear app data.'),
+          find.text('Account deleted, but some data is still on this phone. '
+              'Uninstall the app to remove it.'),
           findsOneWidget);
     });
 

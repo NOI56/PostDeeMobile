@@ -119,9 +119,9 @@ void main() {
 
   for (final language in const ['th', 'en']) {
     final isThai = language == 'th';
-    final manage = isThai ? 'จัดการสมาชิก' : 'Manage subscription';
+    final manage = isThai ? 'จัดการแพ็กเกจที่สมัคร' : 'Manage subscription';
     final title =
-        isThai ? 'เลือกร้านค้าที่สมัคร' : 'Choose your subscription store';
+        isThai ? 'เลือกร้านค้าแอปที่สมัคร' : 'Choose your app store';
     final close = isThai ? 'ปิด' : 'Close';
 
     testWidgets('$language subscription store sheet uses the standard sheet',

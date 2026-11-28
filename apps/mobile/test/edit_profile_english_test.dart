@@ -151,7 +151,7 @@ void main() {
     await _reveal(tester, find.text('Saved on this device only'));
     expect(
       find.text(
-          'Name changes are saved only on this device and are not synced with your account or other devices.'),
+          'Other devices still show the old name.'),
       findsOneWidget,
     );
     expect(fixture.results, isEmpty);
@@ -467,7 +467,7 @@ void main() {
         _readable(
             tester,
             find.text(
-                'Name changes are saved only on this device and are not synced with your account or other devices.'));
+                'Other devices still show the old name.'));
         expect(fixture.results, isEmpty);
         expect(tester.takeException(), isNull);
       });

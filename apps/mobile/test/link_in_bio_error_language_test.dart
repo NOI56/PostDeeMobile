@@ -12,8 +12,8 @@ void main() {
   const failures = {
     'LINK_IN_BIO_LINK_LIMIT_EXCEEDED': (
       'แพ็กเกจ Starter เปิดใช้ลิงก์ร้านได้สูงสุด 10 ลิงก์ ข้อความจากเซิร์ฟเวอร์',
-      'แพ็กเกจนี้เปิดใช้ได้สูงสุด 10 ลิงก์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่',
-      'Your plan allows up to 10 active links. Disable extra links before publishing. Your existing data has been kept.'
+      'แพ็กเกจนี้แสดงได้สูงสุด 10 ลิงก์ กรุณาซ่อนลิงก์ที่เกินก่อนเผยแพร่ ลิงก์ทั้งหมดยังอยู่',
+      'Your plan shows up to 10 links. Hide the extra ones before publishing. All your links are kept.'
     ),
     'LINK_IN_BIO_APPEARANCE_CONFLICT': (
       'private รูปแบบหน้าเว็บเปลี่ยนไป',
@@ -27,8 +27,8 @@ void main() {
     ),
     'LINK_IN_BIO_DRAFT_IMAGES_INVALID': (
       'private ข้อมูลรูปแบบร่างไม่ถูกต้อง',
-      'ข้อมูลรูปแบบร่างไม่ถูกต้อง กรุณาเลือกรูปอีกครั้ง',
-      'The draft image data is invalid. Please select the image again.'
+      'รูปในฉบับร่างใช้ไม่ได้ กรุณาเลือกรูปอีกครั้ง',
+      "An image in your draft can't be used. Please choose it again."
     ),
     'LINK_IN_BIO_IMAGE_NOT_FOUND': (
       'private ไม่พบรูปภาพ',
@@ -43,7 +43,7 @@ void main() {
     ),
     'UNKNOWN_NEW_CODE': (
       'private คำตอบที่ยังไม่รองรับ',
-      'เผยแพร่หน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่',
+      'เผยแพร่หน้าเว็บไม่สำเร็จ กรุณาลองใหม่',
       'Could not publish the website. Please try again.'
     ),
   };

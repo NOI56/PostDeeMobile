@@ -455,7 +455,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
           find.text(
-              'Your account has changed. Please reopen phone verification.'),
+              'The signed-in account has changed. Please reopen phone verification.'),
           findsOneWidget);
       expect(find.text('Phone number verified'), findsNothing);
       expect(_code, findsNothing);

@@ -52,7 +52,7 @@ void main() {
     'queued': (
       post: _post('QUEUED'),
       thai: 'รอส่ง',
-      english: 'Queued',
+      english: 'Waiting to send',
       icon: Icons.hourglass_top,
     ),
   };

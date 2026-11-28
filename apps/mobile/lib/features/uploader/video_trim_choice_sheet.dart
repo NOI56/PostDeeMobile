@@ -123,7 +123,7 @@ class VideoTrimChoiceSheet extends StatelessWidget {
                   detail: trimText(
                       context,
                       'เก็บช่วงต้นคลิป ตัดส่วนท้ายที่เกินออก',
-                      'Keeps the start of the video up to each limit; the extra at the end is cut.'),
+                      'Keeps the start and cuts the extra at the end.'),
                   onTap: () => choose(VideoTrimChoice.automatic),
                 ),
                 const SizedBox(height: AppTheme.spaceSm),
@@ -131,11 +131,11 @@ class VideoTrimChoiceSheet extends StatelessWidget {
                   key: const ValueKey('video-trim-choice-choose'),
                   icon: Icons.tune_rounded,
                   title: trimText(
-                      context, 'เลือกช่วงเอง', 'Choose the part yourself'),
+                      context, 'เลือกช่วงเอง', 'Choose the section yourself'),
                   detail: trimText(
                       context,
                       'เลื่อนเลือกช่วงที่อยากโพสต์ได้เอง',
-                      'Slide to pick the part you want to post.'),
+                      'Slide to pick the section you want to post.'),
                   onTap: () => choose(VideoTrimChoice.choose),
                 ),
                 if (showSplitOption) ...[

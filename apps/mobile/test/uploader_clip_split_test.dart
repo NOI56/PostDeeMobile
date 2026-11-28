@@ -368,7 +368,7 @@ void main() {
     expect(find.text('กำลังเตรียมชุดคลิป'), findsOneWidget);
     expect(
         find.text(
-            'ต้นฉบับเก็บเป็นร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา'),
+            'เก็บต้นฉบับเป็นฉบับร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์'),
         findsOneWidget);
     await tester.tap(_key('uploader-clip-split-cancel'));
     await tester.pump();
@@ -426,11 +426,11 @@ void main() {
     // The original is not saved yet, so the note must not say it is.
     expect(
         find.text(
-            'กำลังเก็บต้นฉบับเป็นร่าง · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา'),
+            'กำลังเก็บต้นฉบับเป็นฉบับร่าง · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์'),
         findsOneWidget);
     expect(
         find.text(
-            'ต้นฉบับเก็บเป็นร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา'),
+            'เก็บต้นฉบับเป็นฉบับร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์'),
         findsNothing);
     // No measurable steps yet, so the bar moves on its own.
     expect(
@@ -451,7 +451,7 @@ void main() {
     expect(find.text('กำลังตัดตอนที่ 1 จาก 5 · 0%'), findsOneWidget);
     expect(
         find.text(
-            'ต้นฉบับเก็บเป็นร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา'),
+            'เก็บต้นฉบับเป็นฉบับร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์'),
         findsOneWidget);
     fixture.segmentGate!.complete(fixture.result(fixture.lastRequest!));
     for (var i = 0; i < 30; i++) {

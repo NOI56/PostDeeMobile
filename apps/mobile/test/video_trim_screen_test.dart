@@ -359,7 +359,7 @@ void main() {
         userId: 'another-owner', idToken: 'another-token'));
     await tester.pumpAndSettle();
     expect(h.key('video-trim-owner-changed'), findsOneWidget);
-    expect(find.text('บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่'),
+    expect(find.text('บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง'),
         findsOneWidget);
     expect(h.enabled('video-trim-confirm'), isFalse);
     expect(h.key('video-trim-play'), findsNothing);

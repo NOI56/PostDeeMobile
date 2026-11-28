@@ -328,7 +328,7 @@ void main() {
       expect(_key('profile-account-set-2'), findsNothing);
       expect(_key('profile-account-set-add'), findsNothing);
       expect(_key('profile-account-set-manage'), findsNothing);
-      expect(findDisplayText('สมัครแพ็กเกจเพื่อซื้อบัญชีเพิ่ม'), findsOneWidget);
+      expect(findDisplayText('สมัคร Starter ขึ้นไปเพื่อซื้อบัญชีเพิ่ม'), findsOneWidget);
       await _tap(tester, _key('profile-account-set-subscribe'));
       expect(plans, 1);
       expect(tester.takeException(), isNull);
@@ -364,7 +364,7 @@ void main() {
       await _openPicker(tester);
       expect(tester.takeException(), isNull);
       if (code == 'en') {
-        expect(findDisplayText('Subscribe to a plan to buy more accounts'),
+        expect(findDisplayText('Subscribe to Starter or higher to buy more accounts'),
             findsOneWidget);
       }
       await tester.ensureVisible(_key('profile-account-set-subscribe'));
@@ -508,10 +508,10 @@ void main() {
 
     // A set holding accounts keeps "use this account instead" first.
     await _chooseSet(tester, 4);
-    expect(findDisplayText('บัญชีนี้เกินแพ็กเกจ'), findsOneWidget);
+    expect(findDisplayText('บัญชีนี้ล็อกอยู่ เพราะเกินจำนวนในแพ็กเกจ'), findsOneWidget);
     expect(
         findDisplayText(
-            'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะซื้อบัญชีเพิ่ม หรือเลือกใช้บัญชีนี้แทนบัญชีอื่น'),
+            'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้ และโพสต์ที่ตั้งเวลาไว้จะไม่ถูกส่ง จนกว่าจะซื้อบัญชีเพิ่ม หรือเลือกใช้บัญชีนี้แทนบัญชีอื่น'),
         findsOneWidget);
     expect(tester.widget(_key('profile-account-set-use')), isA<OutlinedButton>());
     expect(tester.widget(_key('profile-account-set-locked-add')),
@@ -564,7 +564,7 @@ void main() {
     await _show(tester, api, openPlans: () => plans++);
     await _openPicker(tester);
     expect(_key('profile-account-set-add'), findsNothing);
-    expect(findDisplayText('สมัครแพ็กเกจเพื่อซื้อบัญชีเพิ่ม'), findsOneWidget);
+    expect(findDisplayText('สมัคร Starter ขึ้นไปเพื่อซื้อบัญชีเพิ่ม'), findsOneWidget);
     await _tap(tester, _key('profile-account-set-subscribe'));
     expect(plans, 1);
   });
@@ -615,7 +615,7 @@ void main() {
       final launched = await _show(tester, api);
       final notice = _key('connections-extra-sets-billing-issue');
       expect(_textIn(tester, notice),
-          contains('ร้านค้าเก็บเงินค่าบัญชีที่ซื้อเพิ่มไม่สำเร็จ'));
+          contains('ร้านค้าแอปเก็บเงินค่าบัญชีที่ซื้อเพิ่มไม่สำเร็จ'));
       await _tap(tester,
           find.descendant(of: notice, matching: find.byType(TextButton)));
       expect(launched.single.host, 'play.google.com');
@@ -733,21 +733,24 @@ void main() {
       ),
       ('ใช้อยู่ 2 จาก 3 บัญชี', 'Using 2 of 3 accounts'),
       ('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
-      ('ครบ 10 บัญชีแล้ว · จัดการการซื้อ', 'All 10 accounts · Manage purchase'),
+      ('ครบ 10 บัญชีแล้ว · จัดการการซื้อ', 'You have all 10 accounts · Manage purchase'),
       (
-        'สมัครแพ็กเกจเพื่อซื้อบัญชีเพิ่ม',
-        'Subscribe to a plan to buy more accounts'
+        'สมัคร Starter ขึ้นไปเพื่อซื้อบัญชีเพิ่ม',
+        'Subscribe to Starter or higher to buy more accounts'
       ),
-      ('บัญชีนี้เกินแพ็กเกจ', 'This account is over your plan'),
+      (
+        'บัญชีนี้ล็อกอยู่ เพราะเกินจำนวนในแพ็กเกจ',
+        'This account is locked: your plan covers fewer accounts'
+      ),
       ('ซื้อบัญชีเพิ่มเพื่อใช้บัญชีนี้', 'Buy another account to use this one'),
       ('บัญชีนี้ยังใช้ไม่ได้', 'This account cannot be used yet'),
       (
-        'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะซื้อบัญชีเพิ่ม หรือเลือกใช้บัญชีนี้แทนบัญชีอื่น',
-        'Its channels stay connected but cannot post until you buy another account or use this account instead of another.'
+        'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้ และโพสต์ที่ตั้งเวลาไว้จะไม่ถูกส่ง จนกว่าจะซื้อบัญชีเพิ่ม หรือเลือกใช้บัญชีนี้แทนบัญชีอื่น',
+        'Its channels stay connected, but they cannot post and scheduled posts will not be sent until you buy another account or use this account instead of another.'
       ),
       (
-        'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะเลือกใช้บัญชีนี้แทนบัญชีอื่น',
-        'Its channels stay connected but cannot post until you use this account instead of another.'
+        'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้ และโพสต์ที่ตั้งเวลาไว้จะไม่ถูกส่ง จนกว่าจะเลือกใช้บัญชีนี้แทนบัญชีอื่น',
+        'Its channels stay connected, but they cannot post and scheduled posts will not be sent until you use this account instead of another.'
       ),
       (
         'ซื้อบัญชีเพิ่มเพื่อเชื่อม TikTok, YouTube, Instagram และ Facebook อีกบัญชี',
@@ -759,33 +762,33 @@ void main() {
       ),
       ('ใช้บัญชีนี้แทน', 'Use this account instead'),
       (
-        'บัญชีนี้เกินแพ็กเกจ จึงเชื่อมช่องทางเพิ่มไม่ได้ เลือกใช้บัญชีนี้แทนบัญชีอื่นก่อน',
-        'This account is over your plan, so you cannot connect channels to it. Use this account instead of another first.'
+        'บัญชีนี้ล็อกอยู่ จึงเชื่อมช่องทางเพิ่มไม่ได้ เลือกใช้บัญชีนี้แทนบัญชีอื่นก่อน',
+        'This account is locked, so you cannot connect channels to it. Use this account instead of another first.'
       ),
       (
-        'ข้อมูลบัญชีเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วลองอีกครั้ง',
-        'Your accounts have changed. Refresh and try again.'
+        'รายการบนหน้านี้ไม่เป็นปัจจุบัน กรุณารีเฟรชแล้วลองอีกครั้ง',
+        'This list is out of date. Refresh and try again.'
       ),
-      ('เลือกบัญชีที่จะสลับออก', 'Choose which account to swap out'),
+      ('เลือกบัญชีที่จะพักไว้', 'Choose which account to pause'),
       (
-        'บัญชีที่สลับออกยังเชื่อมอยู่ แต่จะโพสต์ไม่ได้จนกว่าจะเลือกกลับมาใช้',
-        'The swapped-out account stays connected but cannot post until you choose it again.'
+        'บัญชีที่พักไว้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้ และโพสต์ที่ตั้งเวลาไว้จะไม่ถูกส่ง จนกว่าจะเลือกกลับมาใช้',
+        'The paused account stays connected, but it cannot post and its scheduled posts will not be sent until you choose it again.'
       ),
       (
         'เปลี่ยนบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
         'Could not change the account. Please try again.'
       ),
       (
-        'ช่องทางใน บัญชี 4 จะถูกยกเลิกการเชื่อมต่อตั้งแต่ 26 พ.ย. 2026 เพราะเกินจำนวนที่แพ็กเกจปัจจุบันใช้ได้ ต่ออายุแพ็กเกจเพื่อเก็บไว้',
-        'Channels in Account 4 will be disconnected from 26 Nov 2026 because the account is beyond what your plan includes. Renew your plan to keep them.'
+        'ช่องทางใน บัญชี 4 จะถูกตัดการเชื่อมต่อตั้งแต่ 26 พ.ย. 2026 เพราะเกินจำนวนที่แพ็กเกจปัจจุบันใช้ได้ ต่ออายุแพ็กเกจเพื่อเก็บไว้',
+        'Channels in Account 4 will be disconnected on 26 Nov 2026 because this account is locked under your current plan. Renew your plan to keep them.'
       ),
       (
-        'ช่องทางใน บัญชี 4 หลุดการเชื่อมต่อ และจะถูกนำออกตั้งแต่ 26 พ.ย. 2026 เชื่อมต่อใหม่เพื่อเก็บไว้',
-        'Channels in Account 4 lost their connection and will be removed from 26 Nov 2026. Reconnect them to keep this account.'
+        'ช่องทางใน บัญชี 4 หลุดการเชื่อมต่อ และจะถูกนำออกตั้งแต่ 26 พ.ย. 2026 เชื่อมต่ออีกครั้งเพื่อเก็บไว้',
+        'Channels in Account 4 lost their connection and will be removed on 26 Nov 2026. Reconnect them to keep them.'
       ),
       (
-        'ช่องทางใน บัญชี 4 จะถูกยกเลิกการเชื่อมต่อตั้งแต่ 26 พ.ย. 2026 เพราะบัญชีที่ซื้อเพิ่มสิ้นสุดแล้ว ซื้อบัญชีเพิ่มอีกครั้งเพื่อเก็บไว้',
-        'Channels in Account 4 will be disconnected from 26 Nov 2026 because the extra account you bought has ended. Buy it again to keep them.'
+        'ช่องทางใน บัญชี 4 จะถูกตัดการเชื่อมต่อตั้งแต่ 26 พ.ย. 2026 เพราะบัญชีที่ซื้อเพิ่มสิ้นสุดแล้ว ซื้อบัญชีเพิ่มอีกครั้งเพื่อเก็บไว้',
+        'Channels in Account 4 will be disconnected on 26 Nov 2026 because the extra account you bought has ended. Buy it again to keep them.'
       ),
       (
         'จำนวนบัญชีใหม่จะเริ่มในรอบบิลถัดไป',
@@ -793,16 +796,16 @@ void main() {
       ),
       ('ตอนนี้มี 5 บัญชีแล้ว', 'You now have 5 accounts.'),
       (
-        'ร้านค้าเก็บเงินค่าบัญชีที่ซื้อเพิ่มไม่สำเร็จ กรุณาอัปเดตวิธีชำระเงินในร้านค้า เพื่อให้บัญชีเหล่านี้ใช้ต่อได้',
-        'The store could not take the payment for your extra accounts. Update your payment method in the store to keep them.'
+        'ร้านค้าแอปเก็บเงินค่าบัญชีที่ซื้อเพิ่มไม่สำเร็จ กรุณาอัปเดตวิธีชำระเงินในร้านค้าแอป เพื่อให้บัญชีเหล่านี้ใช้ต่อได้',
+        'The app store could not take the payment for your extra accounts. Update your payment method there to keep them.'
       ),
       (
-        'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม 2 บัญชี แต่แพ็กเกจ Basic ใช้บัญชีที่ซื้อเพิ่มไม่ได้ สมัครแพ็กเกจเพื่อใช้ต่อ หรือยกเลิกในร้านค้า',
-        'You still pay for 2 extra accounts, but the Basic plan cannot use them. Subscribe to a plan to use them, or cancel in the store.'
+        'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม 2 บัญชี แต่แพ็กเกจ Basic ใช้บัญชีที่ซื้อเพิ่มไม่ได้ สมัคร Starter ขึ้นไปเพื่อใช้ต่อ หรือยกเลิกในร้านค้าแอป',
+        'You still pay for 2 extra accounts, but the Basic plan cannot use them. Subscribe to Starter or higher to use them, or cancel in the app store.'
       ),
       (
-        'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม 9 บัญชี แต่ใช้ได้ 7 บัญชี เพราะมีได้สูงสุด 10 บัญชี ลดจำนวนได้ในร้านค้า',
-        'You pay for 9 extra accounts but can use 7, because the most is 10 accounts. You can lower the number in the store.'
+        'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม 9 บัญชี แต่ใช้ได้ 7 บัญชี เพราะมีได้สูงสุด 10 บัญชี ลดจำนวนได้ในร้านค้าแอป',
+        'You pay for 9 extra accounts but can use 7, because the maximum is 10 accounts. You can lower the number in the app store.'
       ),
       (
         'บัญชีที่ซื้อเพิ่มจะไม่ต่ออายุ ใช้ได้ถึง 12 ธ.ค. 2026',
@@ -813,12 +816,12 @@ void main() {
         '4 accounts: 1 with your plan + 3 extra'
       ),
       (
-        'เปิดหน้าจัดการการสมัครไม่ได้ กรุณาเปิดจากการตั้งค่าร้านค้า',
-        'Could not open subscription management. Open it from your store settings.'
+        'เปิดหน้าจัดการแพ็กเกจที่สมัครไม่ได้ กรุณาเปิดจากการตั้งค่าร้านค้าแอป',
+        'Could not open subscription management. Open it from your app store settings.'
       ),
       (
-        'แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram และ Facebook ได้อย่างละ 1 ช่อง',
-        'Each account connects one TikTok, one YouTube, one Instagram and one Facebook.'
+        'แต่ละบัญชีมีช่องทาง TikTok, YouTube, Instagram และ Facebook ได้อย่างละ 1 ช่องทาง',
+        'Each account holds one TikTok, one YouTube, one Instagram and one Facebook channel.'
       ),
       (
         'โหลดข้อมูลบัญชีไม่สำเร็จ กรุณาลองใหม่',
@@ -833,41 +836,41 @@ void main() {
         'You already have this number of accounts.'
       ),
       (
-        'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
-        'Store purchases are unavailable on this device. Check your store settings.'
+        'อุปกรณ์นี้ยังซื้อผ่านร้านค้าแอปไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้าแอป',
+        'App store purchases are unavailable on this device. Check your app store settings.'
       ),
       (
-        'ยังโหลดราคาจากร้านค้าไม่ได้ กรุณาลองใหม่',
-        'Could not load the store price. Please try again.'
+        'ยังโหลดราคาไม่ได้ กรุณาลองใหม่',
+        'Could not load the price. Please try again.'
       ),
       (
-        'ข้อมูลในร้านค้ายังไม่ตรงกับ PostDee กรุณาตรวจสอบอีกครั้งก่อนซื้อ',
-        'The store and PostDee do not match yet. Check again before buying.'
+        'PostDee ยังไม่ได้รับข้อมูลการซื้อล่าสุด กด "ตรวจสอบอีกครั้ง" ก่อนซื้อ',
+        'PostDee has not received your latest purchase details yet. Tap "Check again" before buying.'
       ),
       (
-        'มีการสมัครบัญชีเพิ่มมากกว่า 1 รายการในร้านค้า กรุณายกเลิกรายการที่ไม่ใช้ในร้านค้าก่อน',
-        'More than one extra account subscription is active in the store. Cancel the one you do not use in the store first.'
+        'คุณกำลังจ่ายค่าบัญชีที่ซื้อเพิ่มมากกว่า 1 รายการ กรุณายกเลิกรายการที่ไม่ใช้ในร้านค้าแอปก่อน',
+        'You are paying for more than one extra-accounts subscription. Cancel the one you do not use in the app store first.'
       ),
       ('กำลังเริ่มการซื้อ กรุณารอสักครู่', 'A purchase is starting. Please wait.'),
       (
-        'ร้านค้ารับการซื้อแล้ว แต่ PostDee ยังยืนยันไม่เสร็จ กรุณาตรวจสอบอีกครั้งโดยไม่ต้องซื้อซ้ำ',
-        'The store received your purchase, but PostDee has not confirmed it yet. Check again without buying again.'
+        'ร้านค้าแอปรับการซื้อแล้ว แต่ PostDee ยังยืนยันไม่เสร็จ กรุณาตรวจสอบอีกครั้งโดยไม่ต้องซื้อซ้ำ',
+        'The app store received your purchase, but PostDee has not confirmed it yet. Check again without buying again.'
       ),
       (
         'ยังซื้อบัญชีเพิ่มไม่ได้ตอนนี้ กรุณาลองใหม่ภายหลัง',
         'More accounts cannot be bought right now. Please try again later.'
       ),
       (
-        'บัญชีนี้กำลังถูกลบ จึงซื้อเพิ่มไม่ได้',
-        'This account is being deleted, so nothing can be bought.'
+        'บัญชี PostDee นี้กำลังถูกลบ จึงซื้อเพิ่มไม่ได้',
+        'This PostDee account is being deleted, so nothing can be bought.'
       ),
       (
-        'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้ สมัครแพ็กเกจก่อนแล้วกลับมาซื้อบัญชีเพิ่ม',
-        'The Basic plan cannot buy more accounts. Subscribe to a plan first, then buy more.'
+        'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้ สมัคร Starter ขึ้นไปก่อน',
+        'The Basic plan cannot buy more accounts. Subscribe to Starter or higher first.'
       ),
       (
-        'ช่วงทดลองใช้ยังซื้อบัญชีเพิ่มไม่ได้ สมัครแพ็กเกจก่อนแล้วกลับมาซื้อบัญชีเพิ่ม',
-        'More accounts cannot be bought during a trial. Subscribe to a plan first, then buy more.'
+        'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้ สมัคร Starter ขึ้นไปก่อน',
+        'A plan you have not paid for cannot buy more accounts. Subscribe to Starter or higher first.'
       ),
       ('คุณมีครบ 10 บัญชีแล้ว', 'You already have the most accounts: 10.'),
       ('กำลังโหลดข้อมูลบัญชี', 'Loading accounts'),
@@ -883,23 +886,23 @@ void main() {
       ('บัญชีที่ 4–10', 'Accounts 4–10'),
       ('รวม 4 บัญชี', 'Total 4 accounts'),
       ('฿99/เดือน', '฿99/month'),
-      ('ยังไม่มีราคาในร้านค้า', 'No store price yet'),
+      ('ยังโหลดราคาไม่ได้', 'Price not loaded'),
       ('ใช้อยู่', 'Current'),
       ('เริ่มในรอบบิลถัดไป', 'Starts at your next renewal'),
       ('ตรวจสอบอีกครั้ง', 'Check again'),
       (
-        'โหลดราคาจากร้านค้าไม่ได้ กรุณาลองใหม่',
-        'Could not load prices from the store. Please try again.'
+        'โหลดราคาไม่ได้ กรุณาลองใหม่',
+        'Could not load prices. Please try again.'
       ),
       ('จัดการ', 'Manage'),
       ('สมัคร', 'Subscribe'),
       ('เปลี่ยนจำนวนบัญชี', 'Change number of accounts'),
       (
-        'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก ยกเลิกได้ทุกเมื่อในร้านค้า เพิ่มจำนวนมีผลทันทีและร้านค้าคิดเฉพาะส่วนต่าง ลดจำนวนจะเริ่มในรอบบิลถัดไป',
-        'Renews every month until you cancel. Cancel any time in the store. More accounts start now and the store charges only the difference; fewer accounts start at your next renewal.'
+        'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก ยกเลิกได้ทุกเมื่อในร้านค้าแอป เพิ่มจำนวนมีผลทันทีและร้านค้าแอปคิดเฉพาะส่วนต่าง ลดจำนวนจะเริ่มในรอบบิลถัดไป',
+        'Renews automatically every month until you cancel. Cancel any time in the app store. More accounts start now and the app store charges only the difference; fewer accounts start at your next renewal.'
       ),
-      ('จัดการการสมัครในร้านค้า', 'Manage subscription in the store'),
-      ('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
+      ('จัดการในร้านค้าแอป', 'Manage in the app store'),
+      ('ซื้อบัญชีเพิ่ม (รายเดือน)', 'Buy more accounts (monthly)'),
     ];
     final providers = RegExp(r'postproxy|postpeer|revenuecat|gemini|openai',
         caseSensitive: false);
@@ -937,7 +940,7 @@ void main() {
           contains('7 account'));
       expect(
           postDeeTextForLocale('vi', '',
-              'You pay for 9 extra accounts but can use 7, because the most is 10 accounts. You can lower the number in the store.'),
+              'You pay for 9 extra accounts but can use 7, because the maximum is 10 accounts. You can lower the number in the app store.'),
           allOf(contains('9'), contains('7'), contains('10')));
       expect(postDeeTextForLocale('vi', '', 'Accounts 4–10 (7 × ฿79.00)'),
           'Tài khoản 4–10 (7 × ฿79.00)');

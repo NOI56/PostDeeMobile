@@ -188,7 +188,7 @@ void main() {
       (tester) async {
     ClipSplitPlan? confirmed;
     await mount(tester, onResult: (result) => confirmed = result);
-    expect(findDisplayText('ใช้ 7 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+    expect(findDisplayText('ถ้าโพสต์ครบทุกตอน ใช้รวม 7 เครดิตโพสต์'),
         findsOneWidget);
     expect(find.text('3 ตอน'), findsOneWidget);
     expect(find.text('2 ตอน'), findsOneWidget);
@@ -223,15 +223,15 @@ void main() {
       expect(find.text(english ? 'Split video' : 'แบ่งคลิป'), findsOneWidget);
       expect(
           findDisplayText(english
-              ? 'Uses 3 post units when every part is posted'
-              : 'ใช้ 3 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+              ? 'Posting every part uses 3 post credits in total'
+              : 'ถ้าโพสต์ครบทุกตอน ใช้รวม 3 เครดิตโพสต์'),
           findsOneWidget);
       final context = tester.element(find.byType(ClipSplitScreen));
       expect(
           clipSplitProblemText(context, ClipSplitPlanProblem.tooManyParts),
           english
-              ? 'Up to $maxClipSplitParts clips per set. Choose a shorter video or fewer channels.'
-              : 'แบ่งได้สูงสุด $maxClipSplitParts คลิปต่อชุด กรุณาเลือกคลิปที่สั้นลงหรือลดช่องทาง');
+              ? 'Up to $maxClipSplitParts parts. Choose a shorter video or fewer channels.'
+              : 'แบ่งได้สูงสุด $maxClipSplitParts ตอน กรุณาเลือกคลิปที่สั้นลงหรือลดช่องทาง');
     });
   }
 
@@ -248,7 +248,7 @@ void main() {
     await closeParts(tester);
     expect(findDisplayText('ทุกช่องทางแบ่ง 3 ตอนเท่ากัน'), findsOneWidget);
     await tap(tester, 'clip-split-same-parts');
-    expect(findDisplayText('ใช้ 12 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+    expect(findDisplayText('ถ้าโพสต์ครบทุกตอน ใช้รวม 12 เครดิตโพสต์'),
         findsOneWidget);
     expect(find.text('3 ตอน'), findsNWidgets(4));
     expect(tester.takeException(), isNull);
@@ -457,13 +457,13 @@ void main() {
     expect(findDisplayText('3:00–4:30 · ยาว 1:30 นาที'), findsOneWidget);
     expect(findDisplayText('ช่วงที่เว้นไว้จะไม่รวมอยู่ในคลิปที่เตรียม'),
         findsOneWidget);
-    expect(findDisplayText('ใช้ 6 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+    expect(findDisplayText('ถ้าโพสต์ครบทุกตอน ใช้รวม 6 เครดิตโพสต์'),
         findsOneWidget);
     await tap(tester, 'clip-split-undo-remove');
     expect(find.text('Facebook Reels · 3 ตอน'), findsOneWidget);
     expect(_key('clip-split-removed-part'), findsNothing);
     expect(_key('clip-split-reset-ranges'), findsNothing);
-    expect(findDisplayText('ใช้ 7 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+    expect(findDisplayText('ถ้าโพสต์ครบทุกตอน ใช้รวม 7 เครดิตโพสต์'),
         findsOneWidget);
     await tap(tester, 'clip-split-remove-1');
     await closeParts(tester);
@@ -601,7 +601,7 @@ void main() {
     await mount(tester, onResult: (plan) => confirmed = plan);
     await setChannel(tester, SocialPlatform.facebookReels);
     expect(_key('clip-split-channel-row-FACEBOOK_REELS'), findsNothing);
-    expect(findDisplayText('ใช้ 4 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+    expect(findDisplayText('ถ้าโพสต์ครบทุกตอน ใช้รวม 4 เครดิตโพสต์'),
         findsOneWidget);
     await tap(tester, 'clip-split-confirm');
     expect(confirmed!.platforms, {
@@ -760,7 +760,7 @@ void main() {
     await mount(tester, direct: true);
     expect(_key('clip-split-channel-row-TIKTOK'), findsOneWidget);
     expect(findDisplayText('รอตรวจสิทธิ์บัญชี TikTok'), findsOneWidget);
-    expect(findDisplayText('ใช้ 6 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+    expect(findDisplayText('ถ้าโพสต์ครบทุกตอน ใช้รวม 6 เครดิตโพสต์'),
         findsOneWidget);
     await tap(tester, 'clip-split-edit-channels');
     final checkbox =
@@ -777,7 +777,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await mount(tester, english: true, dark: true, scale: 1.7);
     expect(find.text('Split into parts'), findsOneWidget);
-    expect(findDisplayText('Uses 7 post units when every part is posted'),
+    expect(findDisplayText('Posting every part uses 7 post credits in total'),
         findsOneWidget);
     await openParts(tester, SocialPlatform.facebookReels);
     expect(find.text('Facebook Reels · 3 parts'), findsOneWidget);
@@ -797,7 +797,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(_key('clip-split-confirm')).onPressed,
         isNull);
-    expect(find.text('บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่'),
+    expect(find.text('บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง'),
         findsOneWidget);
   });
 
@@ -841,7 +841,7 @@ void main() {
     // Same full-screen look as the review preview, with the part's range.
     expect(_key('post-video-preview-immersive'), findsOneWidget);
     expect(_key('preview-tiktok-social-rail'), findsOneWidget);
-    expect(find.text('ดูตัวอย่างตอนนี้'), findsOneWidget);
+    expect(find.text('ดูตัวอย่างตอนที่เลือก'), findsOneWidget);
     expect(_key('post-video-preview-subtitle'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
     await tester.tap(find.byTooltip('เล่นตอนนี้'));

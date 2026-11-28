@@ -90,7 +90,7 @@ class VideoDurationGuide extends StatelessWidget {
   /// keeps the same short shape as the other channels.
   String _tikTokModeLabel(BuildContext context) => _isTikTokDirect
       ? uploaderText(context, 'โพสต์ตรง', 'Direct post')
-      : uploaderText(context, 'ส่งเป็นร่าง', 'Send as draft');
+      : uploaderText(context, 'ส่งเป็นร่างใน TikTok', 'Send as TikTok draft');
 
   /// A third TikTok line, shown only when it adds something: the Direct Post
   /// limit when the account allows less than a draft transfer (or its check
@@ -160,7 +160,7 @@ class VideoDurationGuide extends StatelessWidget {
       final excess = (duration - maximum).ceil();
       return (
         uploaderText(
-            context, 'ยาวเกิน $excess วินาที', '$excess seconds too long'),
+            context, 'ยาวเกินไป $excess วินาที', '$excess seconds too long'),
         Theme.of(context).colorScheme.error,
         Icons.error_outline_rounded,
       );
@@ -420,8 +420,8 @@ class VideoDurationGuide extends StatelessWidget {
           Text(
             uploaderText(
                 context,
-                'ร่าง TikTok ต้องไปโพสต์ต่อในแอปตามสิทธิ์บัญชี · คลิปแนวนอนจะเติมแถบดำให้เป็น Shorts อัตโนมัติ',
-                'Finish publishing TikTok drafts in TikTok, subject to account limits. Landscape clips get black bars automatically so they post as Shorts.'),
+                'ร่างใน TikTok ต้องโพสต์ต่อในแอป TikTok ความยาวขึ้นกับบัญชี · คลิปแนวนอนจะเติมแถบดำให้เป็น Shorts อัตโนมัติ',
+                'Finish TikTok drafts in the TikTok app. Length limits depend on your account. Landscape clips get black bars automatically so they post as Shorts.'),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: AppTheme.textSecondary,
                   height: 1.5,

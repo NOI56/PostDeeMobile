@@ -223,7 +223,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
       ));
       unawaited(_loadAddon());
     } on AuthSessionChangedException {
-      _showBillingError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่');
+      _showBillingError('บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง');
     } on StoreAddonPendingException {
       if (_canUpdateScreen) setState(() {});
     } on StoreAddonException catch (error) {
@@ -576,9 +576,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
       return _paywallText(context, '$price/เดือน', '$price/month');
     }
     if (productId == _service.businessProductId) {
-      return _isBusinessPriceLoading ? 'กำลังโหลดราคา...' : 'ตรวจราคาในร้านค้า';
+      return _isBusinessPriceLoading ? 'กำลังโหลดราคา...' : 'ยังโหลดราคาไม่ได้';
     }
-    return _isPriceLoading ? 'กำลังโหลดราคา...' : 'ตรวจราคาในร้านค้า';
+    return _isPriceLoading ? 'กำลังโหลดราคา...' : 'ยังโหลดราคาไม่ได้';
   }
 
   /// The billed yearly amount, shown in the same place and style as the
@@ -586,7 +586,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   String _yearlyPrice(String planId) {
     final price = _yearlyProductFor(planId)?.price.trim();
     if (price != null) return _paywallText(context, '$price/ปี', '$price/year');
-    return _isYearlyPriceLoading ? 'กำลังโหลดราคา...' : 'ตรวจราคาในร้านค้า';
+    return _isYearlyPriceLoading ? 'กำลังโหลดราคา...' : 'ยังโหลดราคาไม่ได้';
   }
 
   /// The store's per-month average and the computed saving, when available.
@@ -867,8 +867,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         isCurrent: _isCurrentOffer('basic', period),
         features: [
           const _PlanFeature('โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์'),
-          const _PlanFeature('ลิงก์ร้านสูงสุด 2 ลิงก์'),
-          const _PlanFeature('ต้องยืนยันเบอร์ก่อนโพสต์', included: false),
+          const _PlanFeature('หน้าลิงก์ร้าน: ใส่ได้ 2 ลิงก์'),
           const _PlanFeature('ไม่มี AI แคปชั่นและการตั้งเวลา', included: false),
         ],
       ),
@@ -877,10 +876,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
         'Starter',
         _service.starterProductId,
         features: [
-          const _PlanFeature('โพสต์หลายช่องทาง 120 เครดิต/เดือน'),
-          const _PlanFeature('ลิงก์ร้านสูงสุด 7 ลิงก์'),
+          const _PlanFeature('โพสต์ 120 เครดิต/เดือน'),
+          const _PlanFeature('หน้าลิงก์ร้าน: ใส่ได้ 7 ลิงก์'),
           const _PlanFeature('ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน'),
-          const _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 50 เครดิต/เดือน'),
+          const _PlanFeature('AI แคปชั่น 50 เครดิต/เดือน'),
           const _PlanFeature('ลายน้ำอัตโนมัติ'),
         ],
       ),
@@ -890,11 +889,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
         _service.productId,
         isRecommended: true,
         features: [
-          const _PlanFeature('โพสต์หลายช่องทาง 250 เครดิต/เดือน'),
-          const _PlanFeature('ลิงก์ร้านสูงสุด 20 ลิงก์'),
+          const _PlanFeature('โพสต์ 250 เครดิต/เดือน'),
+          const _PlanFeature('หน้าลิงก์ร้าน: ใส่ได้ 20 ลิงก์'),
           const _PlanFeature('รวมฟีเจอร์ใน Starter'),
           const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
-          const _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 120 เครดิต/เดือน'),
+          const _PlanFeature('AI แคปชั่น 120 เครดิต/เดือน'),
         ],
       ),
       if (_showsBusinessPlan)
@@ -904,13 +903,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
           _service.businessProductId,
           // Business has no monthly post limit (2026-11-24); every plan still
           // caps posts at 15 per connected account per platform per day.
-          footnote: 'แต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์ต่อช่องทาง',
+          footnote: 'บัญชีโซเชียลแต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์',
           features: [
-            const _PlanFeature('โพสต์หลายช่องทางไม่จำกัด'),
-            const _PlanFeature('ลิงก์ร้านสูงสุด 50 ลิงก์'),
+            const _PlanFeature('โพสต์ไม่จำกัด'),
+            const _PlanFeature('หน้าลิงก์ร้าน: ใส่ได้ 50 ลิงก์'),
             const _PlanFeature('รวมฟีเจอร์ใน Pro'),
             const _PlanFeature('ตั้งเวลาล่วงหน้า 30 วัน'),
-            const _PlanFeature('AI แคปชั่นจากเสียง + ภาพ 220 เครดิต/เดือน'),
+            const _PlanFeature('AI แคปชั่น 220 เครดิต/เดือน'),
           ],
         ),
     ];
@@ -949,7 +948,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     } on StoreSubscriptionPurchaseCancelledException {
       // Closing the native payment sheet is a normal cancellation.
     } on AuthSessionChangedException {
-      _showBillingError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่');
+      _showBillingError('บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง');
     } on StoreSubscriptionConfirmationPendingException {
       if (_canUpdateScreen) setState(() {});
     } on StoreSubscriptionAlreadyCurrentException catch (error) {
@@ -994,7 +993,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         );
       }
     } on AuthSessionChangedException {
-      _showBillingError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่');
+      _showBillingError('บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง');
     } on StoreSubscriptionException catch (error) {
       // Includes StoreBusinessPurchaseReconciliationException.
       _showBillingError(error.message);
@@ -1021,7 +1020,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     } on StoreSubscriptionPurchaseCancelledException {
       // A canceled store flow has no error or confirmed entitlement to show.
     } on AuthSessionChangedException {
-      _showBillingError('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่');
+      _showBillingError('บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง');
     } on StoreSubscriptionException catch (error) {
       // Includes StoreBusinessPurchaseReconciliationException.
       _showBillingError(error.message);
@@ -1142,7 +1141,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     ),
                     const SizedBox(height: AppTheme.spaceXs),
                     _PaywallText(
-                      '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต',
+                      '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต',
                       key: const ValueKey('paywall-unit-explainer'),
                       style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
                     ),
@@ -1158,7 +1157,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         key: const ValueKey('paywall-subscription-error'),
                         message: _screenBinding.isCurrent
                             ? 'โหลดแพ็กเกจปัจจุบันไม่สำเร็จ กรุณาลองใหม่ก่อนสมัคร หรือกู้คืนการซื้อเดิม'
-                            : 'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่',
+                            : 'บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง',
                         onRetry: _screenBinding.isCurrent
                             ? _loadSubscription
                             : null,
@@ -1173,7 +1172,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           'paywall-purchase-awaiting-confirmation',
                         ),
                         message: _service.hasPendingStoreAcknowledgement
-                            ? 'ร้านค้ายังปิดรายการซื้อไม่สำเร็จ กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ'
+                            ? 'การซื้อครั้งก่อนยังไม่เสร็จ อย่าซื้อซ้ำ กด "ตรวจสอบการซื้ออีกครั้ง"'
                             : _service.hasPendingStoreOperation
                             ? const StoreSubscriptionStorePendingException()
                                   .message
@@ -1201,7 +1200,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           key: const ValueKey(
                               'paywall-business-manage-subscription'),
                           message: _paywallMessage(context,
-                              'จัดการสมาชิกเดิมในร้านค้าก่อนเปลี่ยนเป็นแพ็กเกจที่เล็กลง'),
+                              'จะลดแพ็กเกจ ให้เปลี่ยนหรือยกเลิกแพ็กเกจปัจจุบันในร้านค้าแอปก่อน'),
                           icon: Icons.info_outline,
                           color: AppTheme.textSecondary,
                         ),
@@ -1245,7 +1244,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                             SubscriptionBillingPeriod.yearly) ...[
                       const SizedBox(height: AppTheme.spaceMd),
                       _PaywallText(
-                        'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · โควตายังรีเซ็ตทุกเดือน',
+                        'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · เครดิตรายเดือนยังเริ่มรอบใหม่ทุกเดือน',
                         key: const ValueKey('paywall-yearly-renewal-note'),
                         textAlign: TextAlign.center,
                         style: footerNoteStyle,
@@ -1278,7 +1277,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                             !_screenBinding.isCurrent || _isBillingInProgress
                             ? null
                             : _reloadPrices,
-                        child: const _PaywallText('โหลดราคาจากร้านค้าอีกครั้ง'),
+                        child: const _PaywallText('โหลดราคาอีกครั้ง'),
                       ),
                     if (_showsBusinessPlan && _businessPriceLoadFailed)
                       TextButton(
@@ -1320,8 +1319,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       // App Store guideline 2.3.10: iPhone copy names only
                       // Apple's store.
                       _isApplePlatform(context)
-                          ? 'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store'
-                          : 'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play',
+                          ? 'ราคาที่ต้องจ่ายคือราคาที่ App Store แสดง · ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store'
+                          : 'ราคาที่ต้องจ่ายคือราคาที่ร้านค้าแอปแสดง · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play',
                       textAlign: TextAlign.center,
                       style: footerNoteStyle,
                     ),
@@ -1424,8 +1423,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
     final captions = catalog?.addonAiCaptions ?? subscription.addonAiCaptions;
     if (posts <= 0 && captions <= 0) return null;
     return _paywallText(context,
-        'เครดิตคงเหลือ: โพสต์ $posts เครดิต · AI $captions เครดิต',
-        'Credits remaining: $posts post units · $captions AI caption credits');
+        'เครดิตซื้อเพิ่มคงเหลือ: โพสต์ $posts · AI $captions',
+        'Purchased credits left: $posts post · $captions AI');
   }
 
   Widget _buildAddonRecovery() => _PaywallSubscriptionStatus(
@@ -1860,7 +1859,7 @@ class _BillingProgressText {
   static const paymentReceived = 'ชำระเงินแล้ว กำลังยืนยันแพ็กเกจ...';
   static const confirmingPlan = 'กำลังยืนยันแพ็กเกจ...';
   static const slowConfirmation = 'อาจใช้เวลาสักครู่ ไม่ต้องกดซื้อซ้ำ';
-  static const checkingStore = 'กำลังตรวจสอบกับร้านค้า...';
+  static const checkingStore = 'กำลังตรวจสอบกับร้านค้าแอป...';
   static const updatingPlan = 'กำลังอัปเดตแพ็กเกจ...';
 
   /// How long confirming may run before the do-not-buy-again note shows.
@@ -1968,18 +1967,18 @@ String localizePaywallMessage(BuildContext context, String message) {
 // Translate app-owned messages at presentation time. Prices and product names
 // remain store content; only the error renderer applies the language guard.
 const _englishPaywallMessages = <String, String>{
-  'ยกเลิกการสมัครแล้ว': 'Subscription canceled',
-  'ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง':
-      'The store has a temporary problem. Please try again later.',
-  'เชื่อมต่อร้านค้าไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
-      'Could not connect to the store. Check your internet connection and try again.',
-  'ร้านค้ากำลังรอยืนยันการชำระเงิน กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ':
-      'Your payment is pending. Check the existing purchase before buying again.',
+  'ยกเลิกการซื้อแล้ว': 'Purchase canceled',
+  'ร้านค้าแอปมีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง':
+      'The app store has a temporary problem. Please try again later.',
+  'เชื่อมต่อร้านค้าแอปไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
+      'Could not connect to the app store. Check your internet connection and try again.',
+  'การชำระเงินครั้งก่อนยังรอยืนยัน อย่าซื้อซ้ำ กรุณาตรวจสอบการซื้ออีกครั้ง':
+      'Your last payment is still pending. Do not buy again. Check your purchase again.',
   'แพ็กเกจนี้ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง':
       'This plan is unavailable for purchase. Please try again later.',
-  'บัญชีหรืออุปกรณ์นี้ยังไม่อนุญาตให้ซื้อ กรุณาตรวจสอบการตั้งค่าร้านค้า':
-      'Purchases are not allowed for this account or device. Check your store settings.',
-  'มีสมาชิกแพ็กเกจนี้อยู่แล้ว กรุณากู้คืนการซื้อ':
+  'บัญชีหรืออุปกรณ์นี้ยังไม่อนุญาตให้ซื้อ กรุณาตรวจสอบการตั้งค่าร้านค้าแอป':
+      'Purchases are not allowed for this account or device. Check your app store settings.',
+  'คุณสมัครแพ็กเกจนี้อยู่แล้ว กรุณากดกู้คืนการซื้อ':
       'You already have this subscription. Restore your purchases.',
   'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง':
       'Could not complete the purchase. Please try again later.',
@@ -1991,10 +1990,10 @@ const _englishPaywallMessages = <String, String>{
       'Could not load the Business price. Please try again.',
   'ระบบกู้คืนการซื้อยังไม่พร้อม กรุณาลองใหม่ภายหลัง':
       'Restore purchases is not ready. Please try again later.',
-  'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า':
-      'Store purchases are unavailable on this device. Check your store settings.',
-  'ยังยืนยันแพ็กเกจไม่ได้ กรุณาตรวจสอบการซื้ออีกครั้งโดยไม่ต้องซื้อซ้ำ':
-      'Your plan is not confirmed yet. Check the existing purchase without buying again.',
+  'อุปกรณ์นี้ยังซื้อผ่านร้านค้าแอปไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้าแอป':
+      'App store purchases are unavailable on this device. Check your app store settings.',
+  'ยังยืนยันแพ็กเกจไม่ได้ อย่าซื้อซ้ำ กรุณาตรวจสอบการซื้ออีกครั้ง':
+      'Your plan is not confirmed yet. Do not buy again. Check your purchase again.',
   'ตรวจสอบหลักฐานการซื้อไม่สำเร็จ กรุณากู้คืนการซื้อหรือลองใหม่ภายหลัง':
       'Could not verify the purchase receipt. Restore purchases or try again later.',
   'กรุณาเข้าสู่ระบบอีกครั้งก่อนซื้อแพ็กเกจ':
@@ -2003,73 +2002,72 @@ const _englishPaywallMessages = <String, String>{
       'Could not start payment. Please try again.',
   'ซื้อแพ็กเกจได้บน Android และ iPhone เท่านั้น':
       'Store subscriptions are available on Android and iPhone only.',
-  'กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนสมัคร Business':
-      'Restore purchases or check your existing subscription in the original store before subscribing to Business.',
-  'จัดการสมาชิกเดิมในร้านค้าก่อนเปลี่ยนเป็นแพ็กเกจที่เล็กลง':
-      'Manage your current subscription in the store before moving to a lower plan.',
+  'กรุณากู้คืนการซื้อ หรือตรวจสอบแพ็กเกจที่สมัครไว้ในร้านค้าแอปที่ใช้ซื้อ ก่อนสมัคร Business':
+      'Restore purchases or check your current subscription in the app store you used before subscribing to Business.',
+  'จะลดแพ็กเกจ ให้เปลี่ยนหรือยกเลิกแพ็กเกจปัจจุบันในร้านค้าแอปก่อน':
+      'To move to a lower plan, change or cancel your current subscription in the app store first.',
   'โหลดราคา Business อีกครั้ง': 'Reload Business price',
-  'โพสต์หลายช่องทางไม่จำกัด': 'Unlimited multi-channel posts',
-  'แต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์ต่อช่องทาง':
-      'Each account can post up to 15 times a day per platform',
-  'ลิงก์ร้านสูงสุด 50 ลิงก์': 'Up to 50 store links',
+  'โพสต์ไม่จำกัด': 'Unlimited posts',
+  'บัญชีโซเชียลแต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์':
+      'Each social account can post up to 15 times a day',
+  'หน้าลิงก์ร้าน: ใส่ได้ 50 ลิงก์': 'Store link page: up to 50 links',
   'รวมฟีเจอร์ใน Pro': 'Includes Pro features',
-  'AI แคปชั่นจากเสียง + ภาพ 220 เครดิต/เดือน':
-      'AI captions from audio + images: 220 credits/month',
+  'AI แคปชั่น 220 เครดิต/เดือน':
+      'AI captions: 220 credits/month',
   'เลือกแพ็กเกจ': 'Choose a plan',
   'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น':
       'Upgrade to unlock scheduling and AI captions',
   'เลือกแพ็กเกจที่เหมาะกับการใช้งานของคุณ':
       'Choose the plan that fits how you post',
   'กำลังโหลดราคา...': 'Loading prices...',
-  'ตรวจราคาในร้านค้า': 'Check prices in the store',
+  'ยังโหลดราคาไม่ได้': 'Price not loaded',
   'กำลังตรวจสอบแพ็กเกจปัจจุบัน...': 'Checking current plan...',
   'โหลดแพ็กเกจปัจจุบันไม่สำเร็จ กรุณาลองใหม่ก่อนสมัคร หรือกู้คืนการซื้อเดิม':
       'Could not load your current plan. Try again before subscribing, or restore your previous purchase.',
-  'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่':
-      'Your account has changed. Please reopen the plans page.',
-  'ร้านค้ายังปิดรายการซื้อไม่สำเร็จ กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ':
-      'Your store has not finished the previous purchase. Check it before buying again.',
+  'บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง':
+      'The signed-in account has changed. Please reopen the plans page.',
+  'การซื้อครั้งก่อนยังไม่เสร็จ อย่าซื้อซ้ำ กด "ตรวจสอบการซื้ออีกครั้ง"':
+      'Your last purchase is not finished yet. Do not buy again. Tap "Check purchase again".',
   'ตรวจสอบการซื้ออีกครั้ง': 'Check purchase again',
-  'โหลดราคาจากร้านค้าอีกครั้ง': 'Reload store prices',
+  'โหลดราคาอีกครั้ง': 'Reload prices',
   'กู้คืนการซื้อ': 'Restore purchases',
-  'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play':
-      'Prices vary by store and country · Cancel renewal at any time in the App Store or Google Play',
-  'ราคาจริงจะแสดงตามร้านค้าของแต่ละประเทศ · ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store':
-      'Prices vary by store and country · Cancel renewal at any time in your App Store settings',
-  'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก': 'Renews every month until you cancel',
+  'ราคาที่ต้องจ่ายคือราคาที่ร้านค้าแอปแสดง · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play':
+      'You pay the price your app store shows · Cancel renewal at any time in the App Store or Google Play',
+  'ราคาที่ต้องจ่ายคือราคาที่ App Store แสดง · ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store':
+      'You pay the price the App Store shows · Cancel renewal at any time in your App Store settings',
+  'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก': 'Renews automatically every month until you cancel',
   'รายเดือน': 'Monthly',
   'รายปี': 'Yearly',
-  'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · โควตายังรีเซ็ตทุกเดือน':
-      'Renews every year until you cancel · Monthly quota still resets every month',
+  'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · เครดิตรายเดือนยังเริ่มรอบใหม่ทุกเดือน':
+      'Renews automatically every year until you cancel · Monthly credits still reset every month',
   'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด · อัปเกรดมีผลทันที':
       'Switching between monthly and yearly, or to a smaller plan, starts when your paid period ends · Upgrades apply at once',
   'ตั้งเปลี่ยนแพ็กเกจแล้ว': 'Plan change scheduled',
   'แพ็กเกจใหม่จะเริ่มเมื่อรอบที่จ่ายแล้วหมด ระหว่างนี้ใช้แพ็กเกจเดิมได้ตามปกติ':
       'Your new plan starts when your current paid period ends. Until then, your current plan stays active.',
-  'กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนเปลี่ยนแพ็กเกจ':
-      'Restore purchases or check your existing subscription in the original store before changing plans.',
-  'คุณใช้แพ็กเกจและรอบบิลนี้อยู่แล้ว':
-      'You are already on this plan and billing period.',
+  'กรุณากู้คืนการซื้อ หรือตรวจสอบแพ็กเกจที่สมัครไว้ในร้านค้าแอปที่ใช้ซื้อ ก่อนเปลี่ยนแพ็กเกจ':
+      'Restore purchases or check your current subscription in the app store you used before changing plans.',
+  'คุณใช้แพ็กเกจนี้อยู่แล้ว':
+      'You are already on this plan.',
   'ยังโหลดราคาแพ็กเกจนี้ไม่ได้ กรุณาลองใหม่':
       'Could not load the price of this plan. Please try again.',
   'โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์':
-      '3 free post units/month after phone verification',
-  'ลิงก์ร้านสูงสุด 2 ลิงก์': 'Up to 2 store links',
-  'ต้องยืนยันเบอร์ก่อนโพสต์': 'Phone verification required to post',
+      '3 free post credits/month after phone verification',
+  'หน้าลิงก์ร้าน: ใส่ได้ 2 ลิงก์': 'Store link page: up to 2 links',
   'ไม่มี AI แคปชั่นและการตั้งเวลา': 'No AI captions or scheduling',
-  'โพสต์หลายช่องทาง 120 เครดิต/เดือน': '120 multi-channel post units/month',
-  'ลิงก์ร้านสูงสุด 7 ลิงก์': 'Up to 7 store links',
+  'โพสต์ 120 เครดิต/เดือน': '120 post credits/month',
+  'หน้าลิงก์ร้าน: ใส่ได้ 7 ลิงก์': 'Store link page: up to 7 links',
   'ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน':
       'Schedule up to 14 days ahead + Calendar',
-  'AI แคปชั่นจากเสียง + ภาพ 50 เครดิต/เดือน':
-      'AI captions from audio + images: 50 credits/month',
+  'AI แคปชั่น 50 เครดิต/เดือน':
+      'AI captions: 50 credits/month',
   'ลายน้ำอัตโนมัติ': 'Automatic watermark',
-  'โพสต์หลายช่องทาง 250 เครดิต/เดือน': '250 multi-channel post units/month',
-  'ลิงก์ร้านสูงสุด 20 ลิงก์': 'Up to 20 store links',
+  'โพสต์ 250 เครดิต/เดือน': '250 post credits/month',
+  'หน้าลิงก์ร้าน: ใส่ได้ 20 ลิงก์': 'Store link page: up to 20 links',
   'รวมฟีเจอร์ใน Starter': 'Includes Starter features',
   'ตั้งเวลาล่วงหน้า 30 วัน': 'Schedule up to 30 days ahead',
-  'AI แคปชั่นจากเสียง + ภาพ 120 เครดิต/เดือน':
-      'AI captions from audio + images: 120 credits/month',
+  'AI แคปชั่น 120 เครดิต/เดือน':
+      'AI captions: 120 credits/month',
   'แนะนำ': 'Recommended',
   'แพ็กเกจปัจจุบัน': 'Current plan',
   'ลองใหม่': 'Try again',
@@ -2080,7 +2078,7 @@ const _englishPaywallMessages = <String, String>{
   'กำลังยืนยันแพ็กเกจ...': 'Confirming your plan...',
   'อาจใช้เวลาสักครู่ ไม่ต้องกดซื้อซ้ำ':
       "This can take a moment. Please don't buy again.",
-  'กำลังตรวจสอบกับร้านค้า...': 'Checking with the store...',
+  'กำลังตรวจสอบกับร้านค้าแอป...': 'Checking with the app store...',
   'กำลังอัปเดตแพ็กเกจ...': 'Updating your plan...',
   'ยืนยันการซื้อสำเร็จ': 'Purchase confirmed',
   'กู้คืนการซื้อสำเร็จ': 'Purchases restored',
@@ -2095,8 +2093,8 @@ const _englishPaywallMessages = <String, String>{
   'เติมเครดิตสำเร็จ': 'Credits added',
   'เพิ่มโพสต์ 100 เครดิต และ AI แคปชั่น 50 เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และใช้โควตารายเดือนก่อน':
       'Added 100 post units and 50 AI caption credits. Purchased credits do not expire. Your monthly quota is used first.',
-  '1 เครดิต = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต':
-      '1 unit = 1 post to 1 channel. Posting one video to 3 channels uses 3 units.',
+  '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต':
+      '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.',
   'ตรวจสอบการซื้อแพ็กเติมอีกครั้ง': 'Check credit pack purchase again',
   'ขอความช่วยเหลือเรื่องการซื้อ': 'Get purchase help',
   'ช่วยตรวจสอบการซื้อ': 'Purchase help',
@@ -2117,26 +2115,26 @@ const _englishPaywallMessages = <String, String>{
           'If you have paid but your credits have not arrived, contact postdee.support@gmail.com with your order number or proof of purchase from the App Store and the PostDee account email used for the purchase. Do not send your password.',
   'รายการเดิมยังรอยืนยัน กรุณาตรวจสอบการซื้ออีกครั้งโดยไม่ต้องซื้อซ้ำ':
       'Your previous purchase is awaiting confirmation. Check it again without buying again.',
-  'ยังไม่ทราบผลจากร้านค้า กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ':
-      'The store result is not known yet. Check your previous purchase before buying again.',
-  'ร้านค้าดำเนินการซื้อแล้ว แต่ PostDee ยังยืนยันแพ็กเกจไม่ได้ กรุณาตรวจสอบการซื้ออีกครั้งโดยไม่ต้องซื้อซ้ำ':
-      'Your store has processed the purchase, but PostDee could not confirm your plan yet. Check the purchase again without buying again.',
+  'ยังไม่ทราบผลการซื้อครั้งก่อน อย่าซื้อซ้ำ กรุณาตรวจสอบการซื้ออีกครั้ง':
+      'The result of your last purchase is not known yet. Do not buy again. Check your purchase again.',
+  'ร้านค้าแอปรับการซื้อแล้ว แต่ PostDee ยังยืนยันแพ็กเกจไม่ได้ อย่าซื้อซ้ำ กรุณาตรวจสอบการซื้ออีกครั้ง':
+      'The app store has processed your purchase, but PostDee has not confirmed your plan yet. Do not buy again. Check your purchase again.',
   'ร้านค้ายังไม่ยืนยันผลการซื้อ กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ':
       'Your store has not confirmed the purchase result yet. Check your previous purchase before buying again.',
   'ยกเลิกการซื้อแพ็กเติมแล้ว': 'Credit pack purchase canceled',
   'ยังไม่เริ่มชำระเงิน กรุณาโหลดแพ็กเติมแล้วลองใหม่':
       'Payment has not started. Reload the credit pack and try again.',
   'ไม่มีรายการซื้อที่รอยืนยัน': 'There is no purchase awaiting confirmation.',
-  'ระบบสมาชิกยังไม่พร้อมสำหรับแอปเวอร์ชันนี้ กรุณาลองใหม่ภายหลัง':
-      'Subscriptions are unavailable for this app version. Please try again later.',
-  'ระบบกู้คืนสมาชิกยังตั้งค่าไม่เสร็จ กรุณาลองใหม่ภายหลัง':
-      'Subscription restore setup is incomplete. Please try again later.',
-  'พบรายการสมาชิกแล้ว แต่แพ็กเกจยังเชื่อมกับระบบไม่ถูกต้อง กรุณาติดต่อทีม PostDee':
-      'A subscription was found, but its plan is not linked correctly. Please contact PostDee support.',
-  'เชื่อมต่อระบบสมาชิกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
-      'Could not connect to the subscription service. Please try again.',
-  'ไม่พบรายการสมาชิกที่กู้คืนได้ในบัญชีนี้':
-      'No restorable subscription was found for this account.',
+  'ตอนนี้ยังซื้อแพ็กเกจในแอปไม่ได้ กรุณาลองใหม่ภายหลัง':
+      'Plans cannot be bought in the app right now. Please try again later.',
+  'ตอนนี้ยังกู้คืนการซื้อไม่ได้ กรุณาลองใหม่ภายหลัง':
+      'Purchases cannot be restored right now. Please try again later.',
+  'พบการซื้อของคุณแล้ว แต่ยังเปิดแพ็กเกจให้ไม่ได้ กรุณาติดต่อทีม PostDee':
+      'We found your purchase but could not turn on your plan. Please contact PostDee support.',
+  'ตรวจสอบแพ็กเกจที่สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
+      'Could not check your subscription. Please try again.',
+  'ไม่พบการซื้อที่กู้คืนได้':
+      'No purchase to restore was found.',
   'ร้านค้ายังไม่รองรับแพ็กเติมในรุ่นนี้':
       'Your store does not support credit packs in this version.',
   'แพ็กเติมนี้รองรับบน Android และ iPhone เท่านั้น':

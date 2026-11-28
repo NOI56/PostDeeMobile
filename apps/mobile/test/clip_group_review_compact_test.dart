@@ -356,7 +356,7 @@ void main() {
     final row = _key('clip-group-part-row-part-0');
     expect(
         find.descendant(
-            of: row, matching: find.text('รับรายการแล้ว · จะไม่ส่งซ้ำ')),
+            of: row, matching: find.text('PostDee รับแล้ว · ไม่ต้องส่งอีก')),
         findsOneWidget);
     expect(_rowTime(tester, 'part-0'),
         _thaiTime(_now.add(const Duration(hours: 2))));
@@ -366,7 +366,7 @@ void main() {
     expect(
         find.descendant(
             of: _key('clip-group-part-sheet'),
-            matching: find.text('รับรายการแล้ว · จะไม่ส่งซ้ำ')),
+            matching: find.text('PostDee รับแล้ว · ไม่ต้องส่งอีก')),
         findsWidgets);
     expect(find.byType(PublishSchedulePanel), findsOneWidget,
         reason: 'only the set timing card under the sheet');

@@ -58,7 +58,7 @@ void main() {
     await show(tester, addon);
     final balance = find.byKey(const ValueKey('paywall-addon-balance'));
     await tester.scrollUntilVisible(balance, 400);
-    expect(find.text('เครดิตคงเหลือ: โพสต์ 70 เครดิต · AI 25 เครดิต'),
+    expect(find.text('เครดิตซื้อเพิ่มคงเหลือ: โพสต์ 70 · AI 25'),
         findsOneWidget);
     expect(addon.purchaseCalls, 0);
   });

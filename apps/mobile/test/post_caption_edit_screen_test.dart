@@ -712,12 +712,12 @@ void runCaptionEditorTests({String language = 'th'}) {
   }
 
   const oneMinuteIntro = (
-    'แก้แคปชั่นได้ก่อนเวลาโพสต์มากกว่า 1 นาที โดยไม่ใช้เครดิต AI หรือโควต้าโพสต์เพิ่ม',
-    'Edit captions more than a minute before posting, without using AI credits or extra post quota.'
+    'แก้แคปชั่นได้จนถึง 1 นาทีก่อนเวลาโพสต์ ไม่เสียเครดิตเพิ่ม',
+    'You can edit the caption until 1 minute before the posting time. Editing uses no credits.'
   );
   const sixMinuteIntro = (
-    'แก้แคปชั่นได้ก่อนเวลาโพสต์มากกว่า 6 นาที โดยไม่ใช้เครดิต AI หรือโควต้าโพสต์เพิ่ม',
-    'Edit captions more than 6 minutes before posting, without using AI credits or extra post quota.'
+    'แก้แคปชั่นได้จนถึง 6 นาทีก่อนเวลาโพสต์ ไม่เสียเครดิตเพิ่ม',
+    'You can edit the caption until 6 minutes before the posting time. Editing uses no credits.'
   );
   for (final (name, rules, left, intro) in [
     ('without rules', null, const Duration(seconds: 61), oneMinuteIntro),

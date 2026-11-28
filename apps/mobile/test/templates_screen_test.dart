@@ -429,7 +429,7 @@ void main() {
       expect(find.text('ข้อมูลบัญชีเดิม'), findsNothing);
       expect(_title(tester), isEmpty);
       expect(_body(tester), isEmpty);
-      expect(find.text('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าเทมเพลตใหม่'),
+      expect(find.text('คุณสลับบัญชี PostDee แล้ว กรุณาเปิดหน้าเทมเพลตอีกครั้ง'),
           findsOneWidget);
       expect(
           tester

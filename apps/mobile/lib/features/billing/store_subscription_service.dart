@@ -83,7 +83,7 @@ class StoreSubscriptionException implements Exception {
 class StoreSubscriptionPurchaseCancelledException
     extends StoreSubscriptionException {
   const StoreSubscriptionPurchaseCancelledException()
-      : super('ยกเลิกการสมัครแล้ว');
+      : super('ยกเลิกการซื้อแล้ว');
 }
 
 /// The store is still waiting for the member's payment, so the purchase may
@@ -93,7 +93,7 @@ class StoreSubscriptionPaymentPendingException
     extends StoreSubscriptionException {
   const StoreSubscriptionPaymentPendingException()
       : super(
-            'ร้านค้ากำลังรอยืนยันการชำระเงิน กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ');
+            'การชำระเงินครั้งก่อนยังรอยืนยัน อย่าซื้อซ้ำ กรุณาตรวจสอบการซื้ออีกครั้ง');
 }
 
 StoreSubscriptionException _billingConfigurationError(String reason) {
@@ -119,19 +119,19 @@ StoreSubscriptionException _revenueCatCustomerError(PlatformException error) {
   }
   return StoreSubscriptionException(switch (code) {
     purchases.PurchasesErrorCode.storeProblemError =>
-      'ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง',
+      'ร้านค้าแอปมีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง',
     purchases.PurchasesErrorCode.networkError ||
     purchases.PurchasesErrorCode.offlineConnectionError ||
     purchases.PurchasesErrorCode.productRequestTimeout ||
     purchases.PurchasesErrorCode.apiEndpointBlocked =>
-      'เชื่อมต่อร้านค้าไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+      'เชื่อมต่อร้านค้าแอปไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
     purchases.PurchasesErrorCode.productNotAvailableForPurchaseError =>
       'แพ็กเกจนี้ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง',
     purchases.PurchasesErrorCode.purchaseNotAllowedError ||
     purchases.PurchasesErrorCode.insufficientPermissionsError =>
-      'บัญชีหรืออุปกรณ์นี้ยังไม่อนุญาตให้ซื้อ กรุณาตรวจสอบการตั้งค่าร้านค้า',
+      'บัญชีหรืออุปกรณ์นี้ยังไม่อนุญาตให้ซื้อ กรุณาตรวจสอบการตั้งค่าร้านค้าแอป',
     purchases.PurchasesErrorCode.productAlreadyPurchasedError =>
-      'มีสมาชิกแพ็กเกจนี้อยู่แล้ว กรุณากู้คืนการซื้อ',
+      'คุณสมัครแพ็กเกจนี้อยู่แล้ว กรุณากดกู้คืนการซื้อ',
     _ => 'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
   });
 }
@@ -142,17 +142,17 @@ StoreSubscriptionException _revenueCatCustomerError(PlatformException error) {
 class StoreBusinessPurchaseReconciliationException extends StoreSubscriptionException {
   const StoreBusinessPurchaseReconciliationException([
     super.message =
-        'กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนสมัคร Business',
+        'กรุณากู้คืนการซื้อ หรือตรวจสอบแพ็กเกจที่สมัครไว้ในร้านค้าแอปที่ใช้ซื้อ ก่อนสมัคร Business',
   ]);
 }
 
 const _planChangeReconciliationMessage =
-    'กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนเปลี่ยนแพ็กเกจ';
+    'กรุณากู้คืนการซื้อ หรือตรวจสอบแพ็กเกจที่สมัครไว้ในร้านค้าแอปที่ใช้ซื้อ ก่อนเปลี่ยนแพ็กเกจ';
 
 /// The store already bills the member for exactly the requested product.
 class StoreSubscriptionAlreadyCurrentException extends StoreSubscriptionException {
   const StoreSubscriptionAlreadyCurrentException()
-      : super('คุณใช้แพ็กเกจและรอบบิลนี้อยู่แล้ว');
+      : super('คุณใช้แพ็กเกจนี้อยู่แล้ว');
 }
 
 /// Billing period of a paid subscription product. Both periods of a plan
@@ -209,14 +209,14 @@ bool _isExtraAccountSetsEntitlement(
 class StoreSubscriptionStorePendingException
     extends StoreSubscriptionException {
   const StoreSubscriptionStorePendingException()
-      : super('ยังไม่ทราบผลจากร้านค้า กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ');
+      : super('ยังไม่ทราบผลการซื้อครั้งก่อน อย่าซื้อซ้ำ กรุณาตรวจสอบการซื้ออีกครั้ง');
 }
 
 class StoreSubscriptionConfirmationPendingException
     extends StoreSubscriptionException {
   const StoreSubscriptionConfirmationPendingException({this.cause})
       : super(
-          'ร้านค้าดำเนินการซื้อแล้ว แต่ PostDee ยังยืนยันแพ็กเกจไม่ได้ กรุณาตรวจสอบการซื้ออีกครั้งโดยไม่ต้องซื้อซ้ำ',
+          'ร้านค้าแอปรับการซื้อแล้ว แต่ PostDee ยังยืนยันแพ็กเกจไม่ได้ อย่าซื้อซ้ำ กรุณาตรวจสอบการซื้ออีกครั้ง',
         );
 
   final Object? cause;
@@ -735,7 +735,7 @@ class StoreSubscriptionService {
       _storeOperation = null;
       _storeOperationBinding = null;
       throw const StoreSubscriptionException(
-        'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่',
+        'บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง',
       );
     }
   }
@@ -780,7 +780,7 @@ class StoreSubscriptionService {
         userId.trim().isNotEmpty &&
         subscription.userId != userId) {
       throw const StoreSubscriptionException(
-        'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่',
+        'บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง',
       );
     }
   }
@@ -1330,7 +1330,7 @@ class StoreSubscriptionService {
     final purchasedPlan = subscription.purchasedPlan ?? subscription.plan;
     if (purchasedPlan == 'BUSINESS' && subscription.status == 'ACTIVE') {
       throw const StoreSubscriptionException(
-        'จัดการสมาชิกเดิมในร้านค้าก่อนเปลี่ยนเป็นแพ็กเกจที่เล็กลง',
+        'จะลดแพ็กเกจ ให้เปลี่ยนหรือยกเลิกแพ็กเกจปัจจุบันในร้านค้าแอปก่อน',
       );
     }
   }
@@ -1523,7 +1523,7 @@ class StoreSubscriptionService {
     _ensureSessionActive();
     if (!available) {
       throw const StoreSubscriptionException(
-        'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
+        'อุปกรณ์นี้ยังซื้อผ่านร้านค้าแอปไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้าแอป',
       );
     }
   }
@@ -1558,7 +1558,7 @@ class StoreSubscriptionService {
     _ensureSessionActive();
     if (!available) {
       throw const StoreSubscriptionException(
-        'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
+        'อุปกรณ์นี้ยังซื้อผ่านร้านค้าแอปไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้าแอป',
       );
     }
   }
@@ -1626,7 +1626,7 @@ class StoreSubscriptionService {
           error.statusCode == HttpStatus.notImplemented ||
           error.code == 'PURCHASE_READINESS_UNSUPPORTED') {
         throw const StoreSubscriptionException(
-          'ระบบสมาชิกยังไม่พร้อมสำหรับแอปเวอร์ชันนี้ กรุณาลองใหม่ภายหลัง',
+          'ตอนนี้ยังซื้อแพ็กเกจในแอปไม่ได้ กรุณาลองใหม่ภายหลัง',
         );
       }
       rethrow;
@@ -1647,21 +1647,21 @@ class StoreSubscriptionService {
       if (code == 'REVENUECAT_RESYNC_NOT_CONFIGURED' ||
           (code == null && statusCode == HttpStatus.notImplemented)) {
         throw const StoreSubscriptionException(
-          'ระบบกู้คืนสมาชิกยังตั้งค่าไม่เสร็จ กรุณาลองใหม่ภายหลัง',
+          'ตอนนี้ยังกู้คืนการซื้อไม่ได้ กรุณาลองใหม่ภายหลัง',
         );
       }
 
       if (code == 'REVENUECAT_ENTITLEMENT_NOT_MAPPED' ||
           (code == null && statusCode == HttpStatus.conflict)) {
         throw const StoreSubscriptionException(
-          'พบรายการสมาชิกแล้ว แต่แพ็กเกจยังเชื่อมกับระบบไม่ถูกต้อง กรุณาติดต่อทีม PostDee',
+          'พบการซื้อของคุณแล้ว แต่ยังเปิดแพ็กเกจให้ไม่ได้ กรุณาติดต่อทีม PostDee',
         );
       }
 
       if (code == 'REVENUECAT_RESYNC_FAILED' ||
           (code == null && statusCode == HttpStatus.badGateway)) {
         throw const StoreSubscriptionException(
-          'เชื่อมต่อระบบสมาชิกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+          'ตรวจสอบแพ็กเกจที่สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
         );
       }
 
@@ -1678,7 +1678,7 @@ class StoreSubscriptionService {
     }
 
     throw const StoreSubscriptionException(
-      'ไม่พบรายการสมาชิกที่กู้คืนได้ในบัญชีนี้',
+      'ไม่พบการซื้อที่กู้คืนได้',
     );
   }
 
@@ -1752,7 +1752,7 @@ class StoreSubscriptionService {
     debugPrint(
         'Billing $operation confirmation did not receive the expected plan entitlement.');
     throw const StoreSubscriptionException(
-      'ยังยืนยันแพ็กเกจไม่ได้ กรุณาตรวจสอบการซื้ออีกครั้งโดยไม่ต้องซื้อซ้ำ',
+      'ยังยืนยันแพ็กเกจไม่ได้ อย่าซื้อซ้ำ กรุณาตรวจสอบการซื้ออีกครั้ง',
     );
   }
 
@@ -1823,7 +1823,7 @@ class StoreSubscriptionService {
     }
 
     throw const StoreSubscriptionException(
-      'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
+      'อุปกรณ์นี้ยังซื้อผ่านร้านค้าแอปไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้าแอป',
     );
   }
 }
@@ -2568,7 +2568,7 @@ class PurchasesRevenueCatBillingGateway implements RevenueCatBillingGateway, Rev
       binding.ensureCurrent();
       if (providedUserId != appUserId) {
         throw const StoreSubscriptionException(
-          'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่',
+          'บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง',
         );
       }
     }
@@ -2660,7 +2660,7 @@ class InAppPurchaseStoreBillingGateway
     final response = await _store.queryProductDetails(productIds);
 
     if (response.error != null) {
-      throw const StoreSubscriptionException('ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง');
+      throw const StoreSubscriptionException('ร้านค้าแอปมีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง');
     }
 
     return response.productDetails
@@ -2810,7 +2810,7 @@ class InAppPurchaseStoreBillingGateway
     final response = await _store.queryProductDetails({productId});
 
     if (response.error != null) {
-      throw const StoreSubscriptionException('ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง');
+      throw const StoreSubscriptionException('ร้านค้าแอปมีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง');
     }
 
     if (response.productDetails.isEmpty) {
@@ -2948,14 +2948,14 @@ class _UnavailableStoreBillingGateway implements StoreBillingGateway {
   @override
   Future<StorePurchasePayload> buySubscription(String productId) async {
     throw const StoreSubscriptionException(
-      'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
+      'อุปกรณ์นี้ยังซื้อผ่านร้านค้าแอปไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้าแอป',
     );
   }
 
   @override
   Future<StorePurchasePayload> restoreSubscription(String productId) async {
     throw const StoreSubscriptionException(
-      'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
+      'อุปกรณ์นี้ยังซื้อผ่านร้านค้าแอปไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้าแอป',
     );
   }
 }

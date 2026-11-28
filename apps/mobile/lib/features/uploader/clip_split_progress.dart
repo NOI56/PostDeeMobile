@@ -106,7 +106,7 @@ class ClipSplitProgressState {
 String clipSplitRetryText(BuildContext context, ClipSplitProgressState state) {
   final attempt = state.partAttempt;
   return attempt > 1
-      ? clipSplitText(context, 'กำลังลองตัดตอนนี้อีกแบบ (ครั้งที่ $attempt)',
+      ? clipSplitText(context, 'กำลังลองตัดอีกแบบ (ครั้งที่ $attempt)',
           'Trying this part another way (attempt $attempt)')
       : clipSplitText(context, 'กำลังลองอีกวิธี', 'Trying another way');
 }

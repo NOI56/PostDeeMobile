@@ -95,10 +95,10 @@ void main() {
       'ยังเปิดคลิปไม่ได้': 'Could not open this video',
       'ลองเปิดอีกครั้ง หรือกลับไปเลือกคลิปอื่น':
           'Try opening it again, or go back and choose another video.',
-      'ลองเปิดคลิปอีกครั้ง': 'Try opening the video again',
+      'ลองอีกครั้ง': 'Try again',
       'กลับไปตรวจสถานะเพื่อเปิดตัวอย่างล่าสุด':
           'Go back and check the post status to open the latest preview.',
-      'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่':
+      'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง':
           'Your account has changed. Reopen the video.',
       'ยังเล่นคลิปไม่ได้ ลองอีกครั้ง': 'Could not play this video. Try again.',
       'ยังปรับเสียงไม่ได้ ลองอีกครั้ง':

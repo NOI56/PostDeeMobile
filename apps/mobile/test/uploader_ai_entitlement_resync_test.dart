@@ -23,7 +23,7 @@ const _guidanceKey = ValueKey('uploader-ai-guidance-field');
 const _generateKey = ValueKey('uploader-ai-generate-button');
 const _verificationFailure = 'ตรวจสอบสิทธิ์แพ็กเกจไม่สำเร็จ กรุณาลองใหม่';
 const _paidRequired =
-    'AI แคปชั่นใช้ได้ในแพ็กเกจ Starter หรือ Pro กรุณาตรวจสอบแพ็กเกจของคุณ';
+    'AI แคปชั่นใช้ได้ตั้งแต่แพ็กเกจ Starter ขึ้นไป';
 
 PickedVideoFile _video(String name) {
   final path = '${Directory.systemTemp.path}${Platform.pathSeparator}'

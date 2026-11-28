@@ -199,7 +199,7 @@ void main() {
     expect(find.text('4 channels connected'), findsOneWidget);
     expect(
         find.text('Choose only the channels for this post.'), findsOneWidget);
-    expect(find.text('Recheck publishing permissions'), findsOneWidget);
+    expect(find.text('Check again'), findsOneWidget);
     for (final connection in channelEnglishConnections) {
       expect(channelEnglishRow(connection.platform), findsOneWidget);
       expect(find.text(connection.displayName!), findsOneWidget);
@@ -227,7 +227,7 @@ void main() {
     expect(find.text('Could not check connected channels. Please try again.'),
         findsOneWidget);
     expect(
-        find.text('Account status is not confirmed. Try again before posting.'),
+        find.text("Couldn't check your connected accounts yet. Try again before posting."),
         findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
     // The failed read was retried once automatically; the language change
@@ -387,7 +387,7 @@ void main() {
     await fixture.mount(tester);
     expect(find.text('ยังยืนยันบัญชีไม่ได้'), findsOneWidget);
     expect(find.text('บัญชี-ต้องตั้งค่า'), findsOneWidget);
-    expect(find.text('Account not confirmed'), findsNothing);
+    expect(find.text("Couldn't read the account name yet"), findsNothing);
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
     expect(find.text('ยังยืนยันบัญชีไม่ได้'), findsOneWidget);
@@ -405,12 +405,12 @@ void main() {
       ];
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
-    expect(find.text('Account not confirmed'), findsOneWidget);
+    expect(find.text("Couldn't read the account name yet"), findsOneWidget);
     await channelEnglishTap(tester, channelEnglishRow('TIKTOK'));
     await tapVideoEnglishControl(tester, 'uploader-wizard-next');
     expect(
         find.text(
-            'The destination account or Page is not confirmed. Refresh channels or reconnect it.'),
+            "Couldn't check which account or Page this goes to. Tap “Check again” or connect it again."),
         findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-step-review')), findsNothing);
     expect(fixture.connectionReads, 1);
@@ -419,17 +419,17 @@ void main() {
   });
 
   for (final status in const {
-    SocialPublishingState.ready: 'Publishing permissions verified',
+    SocialPublishingState.ready: 'Ready to post · checked',
     SocialPublishingState.connected:
-        'Connected · Publishing permissions not verified',
+        "Connected · can't confirm posting yet",
     SocialPublishingState.reconnectRequired:
         'Reconnect this account before posting',
     SocialPublishingState.permissionMissing:
-        'Publishing permissions are missing. Reconnect this account.',
+        "This account hasn't allowed PostDee to post. Connect it again.",
     SocialPublishingState.notConnected:
         'This channel is not connected. Reconnect it.',
     SocialPublishingState.unavailable:
-        'Could not check publishing permissions. Try again.',
+        "Couldn't check whether posting is allowed. Please try again.",
   }.entries) {
     testWidgets(
         'English ${status.key.name} readiness preserves its publishing distinction',
@@ -465,9 +465,9 @@ void main() {
       ..readinessError = const ApiException('old route', statusCode: 404);
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
-    expect(find.text('Connected · Publishing permissions not verified'),
+    expect(find.text("Connected · can't confirm posting yet"),
         findsOneWidget);
-    expect(find.text('Publishing permissions verified'), findsNothing);
+    expect(find.text('Ready to post · checked'), findsNothing);
     expect(fixture.connectionReads, 1);
     expect(fixture.readinessReads, 1);
     expect(tester.takeException(), isNull);
@@ -484,14 +484,14 @@ void main() {
     await fixture.mount(tester);
     expect(
         find.text(
-            'Could not check publishing permissions. Refresh channels before posting.'),
+            "Couldn't check whether posting is allowed. Tap “Check again” before posting."),
         findsOneWidget);
     expect(find.text(raw), findsNothing);
     await channelEnglishTap(tester, channelEnglishRow('TIKTOK'));
     await tapVideoEnglishControl(tester, 'uploader-wizard-next');
     expect(
         find.text(
-            'Could not check publishing permissions. Refresh channels before posting.'),
+            "Couldn't check whether posting is allowed. Tap “Check again” before posting."),
         findsNWidgets(2));
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
@@ -508,13 +508,13 @@ void main() {
       ..readinessError = StateError('fake offline');
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
-    expect(find.text('ตรวจสิทธิ์เผยแพร่ไม่สำเร็จ กรุณารีเฟรชช่องทางก่อนโพสต์'),
+    expect(find.text('ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กด “ตรวจอีกครั้ง” ก่อนโพสต์'),
         findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'Could not check publishing permissions. Refresh channels before posting.'),
+            "Couldn't check whether posting is allowed. Tap “Check again” before posting."),
         findsOneWidget);
     expect(fixture.readinessReads, 1);
     expect(fixture.connectionReads, 1);
@@ -533,7 +533,7 @@ void main() {
     expect(find.text(raw), findsNothing);
     expect(
         find.text(
-            'Could not check publishing permissions. Refresh channels before posting.'),
+            "Couldn't check whether posting is allowed. Tap “Check again” before posting."),
         findsOneWidget);
     expect(fixture.readinessReads, 1);
     expect(tester.takeException(), isNull);
@@ -736,7 +736,7 @@ void main() {
       await channelEnglishExpectReadable(
           tester, 'Choose only the channels for this post.');
       await channelEnglishExpectReadable(
-          tester, 'Recheck publishing permissions');
+          tester, 'Check again');
       await channelEnglishExpectReadable(tester, 'Select all');
       for (final connection in fixture.connections) {
         await channelEnglishExpectReadable(tester, connection.displayName!);
@@ -809,7 +809,7 @@ void main() {
       await channelEnglishExpectReadable(
           tester, 'Could not check connected channels. Please try again.');
       await channelEnglishExpectReadable(
-          tester, 'Account status is not confirmed. Try again before posting.');
+          tester, "Couldn't check your connected accounts yet. Try again before posting.");
       await channelEnglishExpectReadable(tester, 'Try again');
       fixture.connectionGate = null;
       fixture.connections = [];

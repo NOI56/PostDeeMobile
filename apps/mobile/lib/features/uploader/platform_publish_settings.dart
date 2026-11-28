@@ -230,13 +230,13 @@ class PlatformPublishSettings {
     if (!_tikTokRevisionPattern.hasMatch(tiktokCreatorInfoRevision ?? '')) {
       return 'ตรวจสอบบัญชี TikTok และตัวเลือกการโพสต์อีกครั้ง';
     }
-    if (!tiktokMusicUsageConfirmed) return 'ยืนยันข้อกำหนดการใช้เพลง TikTok';
+    if (!tiktokMusicUsageConfirmed) return 'ยอมรับเงื่อนไขการใช้เพลงของ TikTok ก่อน';
     if (tiktokBrandContentToggle &&
         tiktokPrivacyLevel == TikTokPrivacyLevel.selfOnly) {
-      return 'เนื้อหาที่มีผู้สนับสนุนไม่สามารถตั้งเป็นเฉพาะฉันได้';
+      return 'ถ้าเลือก “โปรโมตแบรนด์ของบุคคลอื่น” จะตั้งเป็นเฉพาะฉันไม่ได้';
     }
     if (tiktokBrandContentToggle && !tiktokBrandedContentPolicyConfirmed) {
-      return 'ยืนยันนโยบายเนื้อหาที่มีผู้สนับสนุน TikTok';
+      return 'ยอมรับนโยบาย Branded Content ของ TikTok ก่อน';
     }
     return null;
   }
@@ -247,7 +247,7 @@ class PlatformPublishSettings {
     final configurationError = tiktokValidationMessage;
     if (configurationError != null) return configurationError;
     if (!creatorInfo.privacyLevelOptions.contains(tiktokPrivacyLevel)) {
-      return 'บัญชี TikTok ไม่รองรับผู้ชมที่เลือก กรุณาเลือกใหม่';
+      return 'บัญชี TikTok นี้ไม่รองรับ “ใครดูได้” ที่เลือกไว้ กรุณาเลือกอีกครั้ง';
     }
     if ((tiktokAllowComment && creatorInfo.commentDisabled) ||
         (tiktokAllowDuet && creatorInfo.duetDisabled) ||

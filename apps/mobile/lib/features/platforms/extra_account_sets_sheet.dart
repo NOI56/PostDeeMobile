@@ -44,8 +44,8 @@ Future<bool> openStoreSubscriptionManagement(BuildContext context,
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
         content: Text(postDeeText(
             context,
-            'เปิดหน้าจัดการการสมัครไม่ได้ กรุณาเปิดจากการตั้งค่าร้านค้า',
-            'Could not open subscription management. Open it from your store settings.'))));
+            'เปิดหน้าจัดการแพ็กเกจที่สมัครไม่ได้ กรุณาเปิดจากการตั้งค่าร้านค้าแอป',
+            'Could not open subscription management. Open it from your app store settings.'))));
   }
   return opened;
 }
@@ -333,30 +333,30 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
             'คุณใช้จำนวนบัญชีนี้อยู่แล้ว',
             'You already have this number of accounts.'),
         ExtraAccountSetsFailure.storeUnavailable => _text(
-            'อุปกรณ์นี้ยังซื้อผ่านร้านค้าไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้า',
-            'Store purchases are unavailable on this device. Check your store settings.'),
+            'อุปกรณ์นี้ยังซื้อผ่านร้านค้าแอปไม่ได้ กรุณาตรวจสอบการตั้งค่าร้านค้าแอป',
+            'App store purchases are unavailable on this device. Check your app store settings.'),
         ExtraAccountSetsFailure.priceMissing => _text(
-            'ยังโหลดราคาจากร้านค้าไม่ได้ กรุณาลองใหม่',
-            'Could not load the store price. Please try again.'),
+            'ยังโหลดราคาไม่ได้ กรุณาลองใหม่',
+            'Could not load the price. Please try again.'),
         ExtraAccountSetsFailure.storeMismatch => _text(
-            'ข้อมูลในร้านค้ายังไม่ตรงกับ PostDee กรุณาตรวจสอบอีกครั้งก่อนซื้อ',
-            'The store and PostDee do not match yet. Check again before buying.'),
+            'PostDee ยังไม่ได้รับข้อมูลการซื้อล่าสุด กด "ตรวจสอบอีกครั้ง" ก่อนซื้อ',
+            'PostDee has not received your latest purchase details yet. Tap "Check again" before buying.'),
         ExtraAccountSetsFailure.multipleInStore => _text(
-            'มีการสมัครบัญชีเพิ่มมากกว่า 1 รายการในร้านค้า กรุณายกเลิกรายการที่ไม่ใช้ในร้านค้าก่อน',
-            'More than one extra account subscription is active in the store. Cancel the one you do not use in the store first.'),
+            'คุณกำลังจ่ายค่าบัญชีที่ซื้อเพิ่มมากกว่า 1 รายการ กรุณายกเลิกรายการที่ไม่ใช้ในร้านค้าแอปก่อน',
+            'You are paying for more than one extra-accounts subscription. Cancel the one you do not use in the app store first.'),
         ExtraAccountSetsFailure.busy => _text(
             'กำลังเริ่มการซื้อ กรุณารอสักครู่',
             'A purchase is starting. Please wait.'),
         ExtraAccountSetsFailure.confirmationPending => _pendingText,
         ExtraAccountSetsFailure.notConfigured => _unavailableText,
         ExtraAccountSetsFailure.accountDeletion => _text(
-            'บัญชีนี้กำลังถูกลบ จึงซื้อเพิ่มไม่ได้',
-            'This account is being deleted, so nothing can be bought.'),
+            'บัญชี PostDee นี้กำลังถูกลบ จึงซื้อเพิ่มไม่ได้',
+            'This PostDee account is being deleted, so nothing can be bought.'),
       };
 
   String get _pendingText => _text(
-      'ร้านค้ารับการซื้อแล้ว แต่ PostDee ยังยืนยันไม่เสร็จ กรุณาตรวจสอบอีกครั้งโดยไม่ต้องซื้อซ้ำ',
-      'The store received your purchase, but PostDee has not confirmed it yet. Check again without buying again.');
+      'ร้านค้าแอปรับการซื้อแล้ว แต่ PostDee ยังยืนยันไม่เสร็จ กรุณาตรวจสอบอีกครั้งโดยไม่ต้องซื้อซ้ำ',
+      'The app store received your purchase, but PostDee has not confirmed it yet. Check again without buying again.');
 
   String get _unavailableText => _text(
       'ยังซื้อบัญชีเพิ่มไม่ได้ตอนนี้ กรุณาลองใหม่ภายหลัง',
@@ -365,11 +365,11 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
   String _ineligibleText(ExtraAccountSetsStatus status) =>
       switch (status.ineligibleReason) {
         ExtraAccountSetsIneligibleReason.basicPlan => _text(
-            'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้ สมัครแพ็กเกจก่อนแล้วกลับมาซื้อบัญชีเพิ่ม',
-            'The Basic plan cannot buy more accounts. Subscribe to a plan first, then buy more.'),
+            'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้ สมัคร Starter ขึ้นไปก่อน',
+            'The Basic plan cannot buy more accounts. Subscribe to Starter or higher first.'),
         ExtraAccountSetsIneligibleReason.trialOnly => _text(
-            'ช่วงทดลองใช้ยังซื้อบัญชีเพิ่มไม่ได้ สมัครแพ็กเกจก่อนแล้วกลับมาซื้อบัญชีเพิ่ม',
-            'More accounts cannot be bought during a trial. Subscribe to a plan first, then buy more.'),
+            'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้ สมัคร Starter ขึ้นไปก่อน',
+            'A plan you have not paid for cannot buy more accounts. Subscribe to Starter or higher first.'),
         ExtraAccountSetsIneligibleReason.atMaximum => _text(
             'คุณมีครบ ${status.maxSets} บัญชีแล้ว',
             'You already have the most accounts: ${status.maxSets}.'),
@@ -416,10 +416,10 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             PostDeeSheetHeader(
-              title: _text('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
+              title: _text('ซื้อบัญชีเพิ่ม (รายเดือน)', 'Buy more accounts (monthly)'),
               subtitle: keepWordsTogether(_text(
-                  'แต่ละบัญชีเชื่อม TikTok, YouTube, Instagram และ Facebook ได้อย่างละ 1 ช่อง',
-                  'Each account connects one TikTok, one YouTube, one Instagram and one Facebook.')),
+                  'แต่ละบัญชีมีช่องทาง TikTok, YouTube, Instagram และ Facebook ได้อย่างละ 1 ช่องทาง',
+                  'Each account holds one TikTok, one YouTube, one Instagram and one Facebook channel.')),
               titleMaxLines: null,
               subtitleMaxLines: null,
               closeKey: const ValueKey('extra-account-sets-close'),
@@ -653,7 +653,7 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
       label: _text('รวม ${shown.totalSets} บัญชี',
           'Total ${shown.totalSets} accounts'),
       value: price == null
-          ? _text('ยังไม่มีราคาในร้านค้า', 'No store price yet')
+          ? _text('ยังโหลดราคาไม่ได้', 'Price not loaded')
           : _text('$price/เดือน', '$price/month'),
       strong: true,
       muted: price == null,
@@ -731,8 +731,8 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
           PostDeeNotice(
             key: const ValueKey('extra-account-sets-store-error'),
             message: keepWordsTogether(_text(
-                'โหลดราคาจากร้านค้าไม่ได้ กรุณาลองใหม่',
-                'Could not load prices from the store. Please try again.')),
+                'โหลดราคาไม่ได้ กรุณาลองใหม่',
+                'Could not load prices. Please try again.')),
             icon: Icons.storefront_outlined,
             color: AppTheme.warning,
             actionLabel: _text('ลองใหม่', 'Try again'),
@@ -784,8 +784,8 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
       const SizedBox(height: AppTheme.spaceMd),
       Text(
         keepWordsTogether(_text(
-            'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก ยกเลิกได้ทุกเมื่อในร้านค้า เพิ่มจำนวนมีผลทันทีและร้านค้าคิดเฉพาะส่วนต่าง ลดจำนวนจะเริ่มในรอบบิลถัดไป',
-            'Renews every month until you cancel. Cancel any time in the store. More accounts start now and the store charges only the difference; fewer accounts start at your next renewal.')),
+            'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก ยกเลิกได้ทุกเมื่อในร้านค้าแอป เพิ่มจำนวนมีผลทันทีและร้านค้าแอปคิดเฉพาะส่วนต่าง ลดจำนวนจะเริ่มในรอบบิลถัดไป',
+            'Renews automatically every month until you cancel. Cancel any time in the app store. More accounts start now and the app store charges only the difference; fewer accounts start at your next renewal.')),
         key: const ValueKey('extra-account-sets-terms'),
         style: AppTheme.captionText,
       ),
@@ -795,7 +795,7 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
           key: const ValueKey('extra-account-sets-manage'),
           onPressed: _manage,
           child: Text(_text(
-              'จัดการการสมัครในร้านค้า', 'Manage subscription in the store')),
+              'จัดการในร้านค้าแอป', 'Manage in the app store')),
         ),
       ),
     ];

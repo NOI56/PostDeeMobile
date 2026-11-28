@@ -14,13 +14,21 @@ const _messages = {
   'YouTube descriptions cannot contain < or >. Edit the caption before posting.':
       'คำอธิบาย YouTube ห้ามมี < หรือ > กรุณาแก้แคปชั่นก่อนโพสต์',
   'YouTube descriptions must not exceed 5000 UTF-8 bytes. Shorten the caption before posting.':
-      'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์',
+      'แคปชั่นยาวเกินที่ YouTube รับได้ กรุณาย่อแคปชั่นก่อนโพสต์',
   'Instagram captions must not exceed 2200 characters. Shorten the caption before posting.':
       'แคปชั่น Instagram ต้องไม่เกิน 2,200 ตัวอักษร',
   'Facebook captions must not exceed 63206 characters. Shorten the caption before posting.':
       'แคปชั่น Facebook ต้องไม่เกิน 63,206 ตัวอักษร',
   'A new public failure reason.':
       'โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
+};
+
+// Server reasons whose English the app words in its own way.
+const _englishShown = {
+  'Video cleanup failed. Please try again later.':
+      'Could not prepare the video. Please try again later.',
+  'YouTube descriptions must not exceed 5000 UTF-8 bytes. Shorten the caption before posting.':
+      'The caption is too long for YouTube. Shorten it before posting.',
 };
 
 Widget _app(String language, String message) => MaterialApp(
@@ -63,7 +71,9 @@ void main() {
       testWidgets('$language post failure: ${entry.key}', (tester) async {
         await tester.pumpWidget(_app(language, entry.key));
         await tester.pumpAndSettle();
-        final expected = language == 'th' ? entry.value : entry.key;
+        final expected = language == 'th'
+            ? entry.value
+            : _englishShown[entry.key] ?? entry.key;
         expect(
             find.text('${language == 'th' ? 'สาเหตุ' : 'Reason'}: $expected'),
             findsOneWidget);
@@ -82,7 +92,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'Reason: Publishing to this platform failed. Please try again later.'),
+            'Reason: Could not post to this channel. Please try again later.'),
         findsOneWidget);
     expect(
         find.textContaining('ข้อความผิดพลาดใหม่จากเซิร์ฟเวอร์'), findsNothing);

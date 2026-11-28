@@ -108,7 +108,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       final resolved = await _resolveDraftStore();
       _guardClipGroup(session, owner);
       if (resolved is! ClipGroupDraftStore) {
-        throw const ClipGroupDraftException('เปิดพื้นที่เก็บชุดคลิปไม่ได้');
+        throw const ClipGroupDraftException('เปิดพื้นที่เก็บชุดคลิปไม่ได้ กรุณาลองใหม่');
       }
       final store = resolved as PublishDraftStore;
       final groupStore = resolved as ClipGroupDraftStore;
@@ -252,7 +252,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       _updateClipGroupState(() {
         _savedFormSnapshot = _formSnapshot;
         _successMessage = showSavedMessage
-            ? 'บันทึกร่างในเครื่องแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา'
+            ? 'บันทึกร่างในเครื่องแล้ว · ยังไม่โพสต์และไม่ใช้เครดิตโพสต์'
             : null;
       });
       return c.source;
@@ -295,7 +295,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         _guardClipGroup(c.session, c.group.ownerUserId);
         if (draft == null || draft.uploadedMedia != null) {
           throw const ClipGroupDraftException(
-              'คลิปนี้เคยเริ่มส่งแล้ว กรุณาตรวจรายการเดิมก่อนแก้ไข');
+              'คลิปนี้เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนแก้ไข');
         }
         final caption = c.caption(item.draftId, c.group.sharedCaption);
         final settings = c.settings[item.draftId] ?? draft.platformSettings;
@@ -317,7 +317,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         _clipGroupRecords = {..._clipGroupRecords, c.group.id: c.group};
         _savedFormSnapshot = _formSnapshot;
         _successMessage = showSavedMessage
-            ? 'บันทึกร่างในเครื่องแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา'
+            ? 'บันทึกร่างในเครื่องแล้ว · ยังไม่โพสต์และไม่ใช้เครดิตโพสต์'
             : null;
       });
       await _loadDrafts();
@@ -434,7 +434,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       _updateClipGroupState(() => _errorMessage = uploaderText(
           context,
           'ตรวจข้อความเดิมและเลือกใช้แคปชั่นเดียวกันทุกตอนก่อนไปต่อ',
-          'Review the original captions and choose one caption per channel before continuing.'));
+          'Review the original captions and choose to use one caption for every part before continuing.'));
       return;
     }
     if (step > 1 && !c.sharedLocked && !_composerHasCaption) {
@@ -563,7 +563,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       return PostDeeNotice(
           message: uploaderText(
               context,
-              'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่',
+              'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
               'Your account changed. Reopen this clip set.'));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -575,8 +575,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         PostDeeNotice(
             message: uploaderText(
                 context,
-                'ฉบับร่างเดิมมีแคปชั่นต่างกันในแต่ละตอน ข้อความเดิมยังอยู่ ตรวจข้อความก่อนใช้แคปชั่นเดียวกันทั้งชุด',
-                'This saved set has different captions for some parts. The original text is kept. Review it before using one caption across the set.')),
+                'บางตอนในร่างนี้มีแคปชั่นไม่เหมือนกัน ข้อความเดิมยังอยู่ ตรวจก่อนใช้แคปชั่นเดียวทั้งชุด',
+                'Some parts of this saved set have different captions. They are kept. Check them before using one caption for the whole set.')),
         ExpansionTile(
           key: const ValueKey('clip-group-legacy-captions'),
           title: Text(
@@ -787,7 +787,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     final drafts = await c.store.listDrafts();
     _guardClipGroup(c.session, c.group.ownerUserId);
     if (group == null) {
-      throw const ClipGroupDraftException('เปิดชุดคลิปนี้ไม่ได้');
+      throw const ClipGroupDraftException('เปิดชุดคลิปนี้ไม่ได้ กรุณาเปิดจากหน้าฉบับร่างอีกครั้ง');
     }
     c.group = group;
     c.drafts
@@ -893,7 +893,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         latest == null ||
         latest.uploadedMedia != null) {
       throw const ClipGroupDraftException(
-          'คลิปนี้เคยเริ่มส่งแล้ว กรุณาตรวจรายการเดิมก่อนแก้ไข');
+          'คลิปนี้เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนแก้ไข');
     }
     final request = CoverEditorRequest(
         videoFile: File(latest.videoPath),
@@ -921,7 +921,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       if (current == null ||
           current.submissionRequestId != latest.submissionRequestId ||
           current.updatedAt != latest.updatedAt) {
-        throw const ClipGroupDraftException('รายการคลิปเปลี่ยนแล้ว');
+        throw const ClipGroupDraftException('รายการคลิปเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง');
       }
       final saved = await c.store.saveDraft(clipGroupMemberSaveRequest(current,
           now: widget.now(), coverResult: result));
@@ -1081,6 +1081,6 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
   Widget _composerLockedNotice(BuildContext context) => PostDeeNotice(
       message: uploaderText(
           context,
-          'ชุดคลิปนี้เคยเริ่มส่งแล้ว จึงล็อกแคปชั่นและช่องทาง ไปขั้นตรวจทานเพื่อตรวจผลเดิมและส่งรายการที่เหลือ',
-          'This set has started submitting, so captions and channels are locked. Continue to Review to check existing requests and send the remaining items.'));
+          'ชุดคลิปนี้เริ่มส่งแล้ว จึงแก้แคปชั่นและช่องทางไม่ได้ ไปขั้นตรวจทานเพื่อส่งส่วนที่เหลือ',
+          'This set is already being sent, so captions and channels are locked. Go to Review to send the rest.'));
 }

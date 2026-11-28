@@ -359,13 +359,13 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final keptUntil = finishedAt?.add(const Duration(days: 7));
     if (keptUntil == null || !keptUntil.isAfter(DateTime.now())) {
       return _text(
-          'ระบบเก็บไฟล์คลิปไว้ 7 วันหลังโพสต์เสร็จ เก็บคลิปต้นฉบับไว้ในเครื่องด้วย',
-          'PostDee keeps this video for 7 days after the post finished. Keep the original clip on your phone.');
+          'PostDee เก็บสำเนาคลิปไว้ 7 วันหลังโพสต์เสร็จ คลิปที่โพสต์แล้วไม่หาย เก็บคลิปต้นฉบับไว้ในเครื่องด้วย',
+          'PostDee keeps its copy of this video for 7 days after posting. Your posted videos stay up. Keep the original clip on your phone.');
     }
     final date = postDeeDate(keptUntil, languageCode: _languageCode);
     return _text(
-        'ระบบเก็บไฟล์คลิปไว้ถึงประมาณ $date (7 วันหลังโพสต์เสร็จ) เก็บคลิปต้นฉบับไว้ในเครื่องด้วย',
-        'PostDee keeps this video until about $date (7 days after the post finished). Keep the original clip on your phone.');
+        'PostDee เก็บสำเนาคลิปไว้ถึงประมาณ $date (7 วันหลังโพสต์เสร็จ) คลิปที่โพสต์แล้วไม่หาย เก็บคลิปต้นฉบับไว้ในเครื่องด้วย',
+        'PostDee keeps its copy of this video until about $date (7 days after posting). Your posted videos stay up. Keep the original clip on your phone.');
   }
 
   /// Why the clip no longer plays here, and where to watch it instead.
@@ -395,7 +395,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                    _text('ลบไฟล์วิดีโอและหน้าปกในระบบแล้ว (เก็บไว้ 7 วันหลังโพสต์เสร็จ)',
+                    _text('PostDee ลบสำเนาวิดีโอและหน้าปกของโพสต์นี้แล้ว (เก็บไว้ 7 วันหลังโพสต์เสร็จ)',
                         'Video and cover files were removed from PostDee (kept for 7 days after the post finished).'),
                     style: style),
                 const SizedBox(height: 2),
@@ -577,7 +577,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     if (_post.status.toUpperCase() == 'FAILED') {
       return _text('ส่งไม่สำเร็จ', 'Failed');
     }
-    return _text('รอส่ง', 'Queued');
+    return _text('รอส่ง', 'Waiting to send');
   }
 
   Color _platformStatusColor(SocialPlatform platform) {
@@ -614,14 +614,14 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     }
     final localized = switch (message) {
       _paidPlanRequiredError => _text(
-          'แพ็กเกจหมดอายุก่อนถึงเวลาโพสต์ จึงยังไม่ได้ส่งโพสต์นี้ ต่ออายุแพ็กเกจ Starter หรือ Pro แล้วสร้างโพสต์ใหม่',
-          'Your paid plan expired before the scheduled time, so this post was not sent. Renew Starter or Pro and create a new post.'),
+          'แพ็กเกจหมดอายุก่อนถึงเวลาโพสต์ โพสต์นี้จึงไม่ถูกส่ง ต่ออายุแพ็กเกจแล้วสร้างโพสต์ใหม่',
+          'Your paid plan expired before the scheduled time, so this post was not sent. Renew your plan and create a new post.'),
       _socialAccountLockedError => _text(
-          'ยังไม่ได้ส่ง: ชุดบัญชีนี้เกินแพ็กเกจ อัปเกรด หรือเลือกใช้ชุดนี้ในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง',
-          'Not sent: this account set is over your plan. Upgrade or use this set on Connect channels, then post again.'),
+          'ไม่ได้ส่ง: แพ็กเกจของคุณใช้บัญชีนี้ไม่ได้ อัปเกรด หรือสลับมาใช้บัญชีนี้ในหน้า "เชื่อมต่อช่องทาง" แล้วส่งใหม่',
+          'Not sent: your plan does not cover this account. Upgrade, or switch to this account on the Connect channels screen, then post again.'),
       _reconnectRequiredError => _text(
-          'ยังไม่ได้ส่ง: บัญชีนี้ต้องเชื่อมต่อใหม่ เชื่อมต่อบัญชีอีกครั้งในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง',
-          'Not sent: this account must be connected again. Reconnect it on Connect channels, then post again.'),
+          'ไม่ได้ส่ง: บัญชีนี้หลุดการเชื่อมต่อ เชื่อมต่ออีกครั้งในหน้า "เชื่อมต่อช่องทาง" แล้วส่งใหม่',
+          'Not sent: this account needs to be connected again. Reconnect it on the Connect channels screen, then post again.'),
       'TikTok did not accept this post. Check the TikTok account and the video before trying again.' =>
         _text('TikTok ไม่รับโพสต์นี้ กรุณาตรวจบัญชี TikTok และคลิปก่อนลองอีกครั้ง',
             message),
@@ -641,20 +641,21 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             message),
       'The video could not be processed for publishing. Export the video again before trying again.' =>
         _text(
-            'ระบบประมวลผลคลิปนี้เพื่อโพสต์ไม่ได้ กรุณาส่งออกวิดีโอใหม่ก่อนลองอีกครั้ง',
-            message),
+            'PostDee เตรียมคลิปนี้เพื่อโพสต์ไม่ได้ บันทึกคลิปใหม่จากแอปตัดต่อ แล้วลองอีกครั้ง',
+            'PostDee could not prepare this video for posting. Save it again from your editing app, then try again.'),
       'This post was not sent. Post it again.' =>
-        _text('โพสต์นี้ยังไม่ได้ส่ง กรุณาโพสต์อีกครั้ง', message),
+        _text('โพสต์นี้ไม่ได้ถูกส่ง กรุณาโพสต์อีกครั้ง', message),
       'The YouTube upload limit was reached, so this video was not posted. This is not a problem with your video. Try again later.' =>
         _text(
             'YouTube ถึงขีดจำกัดการอัปโหลดแล้ว คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ กรุณาลองใหม่ภายหลัง',
             message),
       'Publishing to this platform failed. Please try again later.' =>
-        _text('โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง', message),
+        _text('โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
+            'Could not post to this channel. Please try again later.'),
       'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.' =>
         _text(
-            'TikTok ตรวจสอบอัตราเฟรมของคลิปนี้ไม่ผ่าน กรุณาส่งออกวิดีโอใหม่ก่อนลองอีกครั้ง',
-            message),
+            'TikTok ไม่รับไฟล์คลิปนี้ (อัตราเฟรม) บันทึกคลิปใหม่จากแอปตัดต่อ แล้วลองอีกครั้ง',
+            'TikTok did not accept this video file (frame rate). Save it again from your editing app, then try again.'),
       'TikTok publishing options changed. Review the account and publishing settings before trying again.' =>
         _text(
             'สิทธิ์หรือตัวเลือกการโพสต์ TikTok เปลี่ยนไป กรุณาเปิดการตั้งค่าช่องทางและทบทวนก่อนลองอีกครั้ง',
@@ -670,16 +671,17 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       'Publishing result could not be confirmed. Check the platform before trying again.' =>
         _text(
             'ยังยืนยันผลการโพสต์ไม่ได้ กรุณาตรวจสอบช่องทางนี้ก่อนลองใหม่ เพื่อป้องกันโพสต์ซ้ำ',
-            message),
+            'The result could not be confirmed. Check the channel before trying again.'),
       'Video cleanup failed. Please try again later.' =>
-        _text('เตรียมวิดีโอไม่สำเร็จ กรุณาลองใหม่ภายหลัง', message),
+        _text('เตรียมวิดีโอไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
+            'Could not prepare the video. Please try again later.'),
       'YouTube descriptions cannot contain < or >. Edit the caption before posting.' =>
         _text('คำอธิบาย YouTube ห้ามมี < หรือ > กรุณาแก้แคปชั่นก่อนโพสต์',
             message),
       'YouTube descriptions must not exceed 5000 UTF-8 bytes. Shorten the caption before posting.' =>
         _text(
-            'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์',
-            message),
+            'แคปชั่นยาวเกินที่ YouTube รับได้ กรุณาย่อแคปชั่นก่อนโพสต์',
+            'The caption is too long for YouTube. Shorten it before posting.'),
       'Instagram captions must not exceed 2200 characters. Shorten the caption before posting.' =>
         _text('แคปชั่น Instagram ต้องไม่เกิน 2,200 ตัวอักษร', message),
       'Facebook captions must not exceed 63206 characters. Shorten the caption before posting.' =>
@@ -690,7 +692,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         localized,
         _languageCode,
         'โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
-        'Publishing to this platform failed. Please try again later.');
+        'Could not post to this channel. Please try again later.');
   }
 
   bool _isWebLink(String value) {
@@ -903,7 +905,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     onPressed: () => _reviewFailedChannel(platform),
                     icon: const Icon(Icons.fact_check_outlined, size: 16),
                     label:
-                        Text(_text('ทบทวนช่องทางนี้', 'Review this channel')),
+                        Text(_text('วิธีตรวจช่องทางนี้', 'How to check this channel')),
                   ),
                 if (hasReference && referenceIsLink) ...[
                   const SizedBox(height: 2),
@@ -952,12 +954,12 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     }
     final confirmed = await _confirm(
       title: 'โพสต์เลยตอนนี้?',
-      englishTitle: 'Publish now?',
+      englishTitle: 'Post now?',
       body: 'โพสต์นี้จะถูกส่งไปทุกช่องทางที่เลือกทันที',
       englishBody:
           'This post will be sent to all selected channels immediately.',
       confirmLabel: 'โพสต์เลย',
-      englishConfirmLabel: 'Publish now',
+      englishConfirmLabel: 'Post now',
     );
     if (confirmed != true ||
         !mounted ||
@@ -990,7 +992,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content: Text(_text('โพสต์เลยไม่สำเร็จ ลองใหม่อีกครั้ง',
-                'Could not publish now. Please try again.'))),
+                'Could not post now. Please try again.'))),
       );
     } finally {
       _syncRefreshTimer();
@@ -1007,10 +1009,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           'ไม่พบโพสต์ที่ตั้งเวลาไว้ กรุณากลับไปตรวจสอบรายการโพสต์',
           'Scheduled post not found. Return to All posts to check.'),
       publishQueueUnavailableCode => _text(
-          'ระบบคิวโพสต์ยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
-          'The posting queue is temporarily unavailable. Please try again later.'),
+          'ตอนนี้ยังส่งโพสต์ไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง',
+          'Posting is temporarily unavailable. Please try again later.'),
       _ => _text('โพสต์เลยไม่สำเร็จ ลองใหม่อีกครั้ง',
-          'Could not publish now. Please try again.'),
+          'Could not post now. Please try again.'),
     };
   }
 
@@ -1024,8 +1026,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final confirmed = await _confirm(
       title: 'ยกเลิกโพสต์นี้?',
       englishTitle: 'Cancel this post?',
-      body: 'โพสต์ที่ตั้งเวลาไว้จะถูกนำออกจากคิว',
-      englishBody: 'The scheduled post will be removed from the queue.',
+      body: 'โพสต์นี้จะไม่ถูกส่ง และจะหายจากปฏิทิน',
+      englishBody: 'This post will not be sent and will leave your calendar.',
       confirmLabel: 'ยกเลิกโพสต์',
       englishConfirmLabel: 'Cancel post',
       destructive: true,
@@ -1061,8 +1063,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           ? _text(postCancelWindowClosedThai, postCancelWindowClosedEnglish)
           : !checked
           ? _text(
-              'ยังยืนยันผลการยกเลิกไม่ได้ กรุณาตรวจสถานะอีกครั้งเมื่อเชื่อมต่อได้',
-              'Cancellation is not confirmed. Check the status again when you are connected.')
+              'ตรวจไม่ได้ว่ายกเลิกสำเร็จหรือไม่ โพสต์นี้อาจยังถูกส่ง เมื่อมีอินเทอร์เน็ตให้รีเฟรชเพื่อตรวจอีกครั้ง',
+              'Could not check if this post was canceled. It may still be sent. Refresh when you are online.')
           : _postUnavailable
               ? _text('ไม่พบโพสต์นี้ในรายการแล้ว อาจถูกยกเลิกหรือถูกนำออก',
                   'This post is no longer in the list. It may have been canceled or removed.')
@@ -1073,8 +1075,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                   : !_isScheduled
                       ? _text('สถานะโพสต์เปลี่ยนแล้ว กำลังแสดงผลล่าสุด',
                           'The post status has changed. Showing the latest information.')
-                      : _text('รายการยังรอส่งตามเวลา ยังยืนยันการยกเลิกไม่ได้',
-                          'This post is still scheduled. Cancellation is not confirmed.');
+                      : _text(
+                          'ยังยกเลิกไม่สำเร็จ โพสต์นี้ยังรอส่งตามเวลาเดิม กรุณาลองยกเลิกอีกครั้ง',
+                          'Not canceled. This post is still scheduled and will be sent. Please try again.');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
@@ -1130,21 +1133,21 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final openConnections = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-              title: Text(_postDetailText(context, 'ทบทวน ${platform.label}',
-                  'Review ${platform.label}')),
+              title: Text(_postDetailText(context,
+                  'ตรวจ ${platform.label} ก่อนส่งใหม่', 'Check ${platform.label} before posting again')),
               content: SingleChildScrollView(
                   child: Text(_postDetailText(
                 context,
-                'ตรวจสอบช่องทางก่อนสร้างโพสต์ใหม่\n\n'
-                    '1. เปิดแอปปลายทางเพื่อตรวจว่ามีคลิปนี้แล้วหรือไม่\n'
-                    '2. ตรวจสิทธิ์และการเชื่อมต่อของบัญชี หากมีคำเตือนเรื่องคลิป ให้ส่งออกไฟล์ใหม่ตามคำแนะนำ\n'
-                    '3. เมื่อตรวจแล้ว หากต้องสร้างโพสต์ใหม่ ให้เลือกเฉพาะช่องทางที่ต้องการส่งอีกครั้ง\n\n'
-                    'การทบทวนนี้ไม่ส่งคลิป ช่องทางที่ส่งสำเร็จแล้วจะไม่ถูกส่งซ้ำ',
-                'Check this channel before creating a new post.\n\n'
-                    '1. Open the destination app and check whether this video is already there.\n'
-                    '2. Check the account permissions and connection. If there is a video warning, export a new file as instructed.\n'
-                    '3. If you need a new post after checking, select only the channels you want to send again.\n\n'
-                    'This review does not send your video. Successful channels will not be sent again.',
+                'ตรวจช่องทางนี้ก่อนส่งใหม่\n\n'
+                    '1. เปิดแอปของช่องทางนี้ ดูว่าคลิปขึ้นแล้วหรือยัง\n'
+                    '2. ตรวจว่าบัญชียังเชื่อมต่ออยู่ ถ้ามีคำเตือนเรื่องคลิป ให้บันทึกคลิปใหม่จากแอปตัดต่อ\n'
+                    '3. ถ้าต้องส่งใหม่ ให้เลือกเฉพาะช่องทางที่ยังไม่สำเร็จ\n\n'
+                    'หน้านี้ไม่ส่งคลิป ถ้าเลือกช่องทางที่สำเร็จแล้วอีก จะมีโพสต์ซ้ำ',
+                'Check this channel before posting again.\n\n'
+                    '1. Open this channel\'s app and see if the video is already there.\n'
+                    '2. Check that the account is still connected. If there is a warning about the video, save it again from your editing app.\n'
+                    '3. If you post again, choose only the channels that failed.\n\n'
+                    'Nothing is sent from this screen. Choosing a channel that already succeeded creates a duplicate.',
               ))),
               actions: [
                 TextButton(
@@ -1189,7 +1192,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       return;
     }
     final videoName = _post.caption.isEmpty
-        ? _text('คลิปที่ส่งแล้ว', 'Submitted video')
+        ? _text('คลิปของโพสต์นี้', "This post's video")
         : _post.caption;
     final preview = _postPreviewData();
     await Navigator.of(context).push<void>(MaterialPageRoute(
@@ -1360,7 +1363,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       color: AppTheme.glassDeep,
                       padding: const EdgeInsets.all(AppTheme.spaceXs),
                       // The full explanation is the notice under this row.
-                      child: Text(_text('ลบไฟล์แล้ว', 'Files removed'),
+                      child: Text(_text('ลบสำเนาในแอปแล้ว', 'App copy removed'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                               fontSize: AppTheme.fontMicro,
@@ -1394,7 +1397,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     return canPlay
         ? Semantics(
             button: true,
-            label: _text('ดูคลิปที่ส่งแล้ว', 'View submitted video'),
+            label: _text('ดูคลิปของโพสต์นี้', "View this post's video"),
             child: PostDeePressFeedback(child: InkWell(
               key: const ValueKey('post-detail-preview'),
               onTap: _openPreview,
@@ -1717,7 +1720,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       key: const ValueKey('post-detail-publish-now'),
                       label: _isWorking
                           ? _text('กำลังส่ง...', 'Sending...')
-                          : _text('โพสต์เลย', 'Publish now'),
+                          : _text('โพสต์เลย', 'Post now'),
                       icon: Icons.bolt,
                       onPressed: _isWorking ? null : _publishNow,
                     ),

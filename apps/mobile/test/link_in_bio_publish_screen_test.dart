@@ -121,7 +121,7 @@ void main() {
         loadProfile: () async => throw StateError('offline'))));
     await tester.pumpAndSettle();
     _expectPublicationDot(tester, AppTheme.textMuted);
-    expect(find.text('ยังตรวจสถานะเว็บไซต์ไม่ได้'), findsOneWidget);
+    expect(find.text('ยังตรวจสถานะหน้าเว็บไม่ได้'), findsOneWidget);
   });
 
   testWidgets('published flag without a public URL cannot show a green dot',
@@ -131,7 +131,7 @@ void main() {
     await tester.pumpAndSettle();
     _expectPublicationDot(tester, AppTheme.textMuted);
     expect(find.text('เผยแพร่แล้ว'), findsNothing);
-    expect(find.text('ยังตรวจสถานะเว็บไซต์ไม่ได้'), findsOneWidget);
+    expect(find.text('ยังตรวจสถานะหน้าเว็บไม่ได้'), findsOneWidget);
   });
 
   for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
@@ -173,7 +173,7 @@ void main() {
     _expectPublicationDot(tester, AppTheme.successInk);
     await _tap(tester, 'link-in-bio-refresh');
     _expectPublicationDot(tester, AppTheme.textMuted);
-    expect(find.text('ยังตรวจสถานะเว็บไซต์ไม่ได้'), findsOneWidget);
+    expect(find.text('ยังตรวจสถานะหน้าเว็บไม่ได้'), findsOneWidget);
     expect(find.text('เผยแพร่แล้ว'), findsNothing);
     await _tap(tester, 'link-in-bio-refresh');
     _expectPublicationDot(tester, AppTheme.danger);
@@ -192,7 +192,7 @@ void main() {
     _expectPublicationDot(tester, AppTheme.textMuted);
     expect(find.text('ยังไม่ได้เผยแพร่'), findsNothing);
     expect(find.text('เผยแพร่แล้ว'), findsNothing);
-    expect(find.text('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง'),
+    expect(find.text('คุณสลับบัญชี PostDee แล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง'),
         findsOneWidget);
   });
 
@@ -212,7 +212,7 @@ void main() {
     await tester.pumpAndSettle();
     await _tap(tester, 'link-in-bio-publish');
     expect(find.text('เผยแพร่แล้ว'), findsOneWidget);
-    expect(find.textContaining('มีการแก้ไขที่ยังไม่ได้เผยแพร่'), findsNothing);
+    expect(find.textContaining('มีการแก้ไขที่ยังไม่เผยแพร่'), findsNothing);
     final saved = (await store.loadDraft())!;
     expect(saved.customLinks.first.url, 'https://example.com/');
     expect(saved.customLinks.last.url, 'https://EXAMPLE.com/off');
@@ -222,7 +222,7 @@ void main() {
     await tester.pumpWidget(
         _app(LinkInBioScreen(loadSubscription: loadBioProSubscription, loadProfile: () async => _normalizedProfile())));
     await tester.pumpAndSettle();
-    expect(find.textContaining('มีการแก้ไขที่ยังไม่ได้เผยแพร่'), findsNothing);
+    expect(find.textContaining('มีการแก้ไขที่ยังไม่เผยแพร่'), findsNothing);
   });
 
   testWidgets(
@@ -245,7 +245,7 @@ void main() {
     _expectPublicationDot(tester, AppTheme.successInk);
     expect(find.byKey(const ValueKey('link-in-bio-copy')), findsOneWidget);
     expect(find.textContaining('ยังไม่ทราบผล'), findsNothing);
-    expect(find.textContaining('มีการแก้ไขที่ยังไม่ได้เผยแพร่'), findsNothing);
+    expect(find.textContaining('มีการแก้ไขที่ยังไม่เผยแพร่'), findsNothing);
     expect(
         find.textContaining('บันทึกร่างในเครื่องไม่สำเร็จ'), findsOneWidget);
   });
@@ -385,7 +385,7 @@ void main() {
     await _tap(tester, 'link-in-bio-copy');
     expect(copied, 'https://api.example.com/p/mina-shop');
     expect(
-        find.textContaining('มีการแก้ไขที่ยังไม่ได้เผยแพร่'), findsOneWidget);
+        find.textContaining('มีการแก้ไขที่ยังไม่เผยแพร่'), findsOneWidget);
     _expectPublicationDot(tester, AppTheme.successInk);
   });
   testWidgets('late cloud load preserves a locally edited draft',

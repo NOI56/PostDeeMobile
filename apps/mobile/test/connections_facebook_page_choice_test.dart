@@ -187,7 +187,7 @@ void main() {
     expect(_sheet, findsOneWidget);
     expect(find.text('เลือกเพจ Facebook'), findsOneWidget);
     expect(
-        findDisplayText('บัญชีนี้ดูแลหลายเพจ เลือกเพจที่จะให้ PostDee โพสต์'),
+        findDisplayText('บัญชี Facebook นี้ดูแลหลายเพจ เลือกเพจที่จะให้ PostDee โพสต์'),
         findsOneWidget);
     expect(find.text('Shop One'), findsOneWidget);
     expect(find.text('Shop Two'), findsOneWidget);
@@ -447,7 +447,7 @@ void main() {
   test('new copy is translated for Vietnamese and Filipino', () {
     for (final english in [
       'Choose a Facebook Page',
-      'This login manages several Pages. Choose the Page PostDee should post to.',
+      'This Facebook account manages several Pages. Choose the Page PostDee should post to.',
       'Setting up your Facebook Page...',
       'Your Facebook Page is still being set up. Wait a moment, then tap refresh.',
       'No Facebook Page was shared. Connect again and choose a Page.',

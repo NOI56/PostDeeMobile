@@ -194,8 +194,8 @@ void main() {
     expect(findDisplayText('Instagram Reels can use the full video'),
         findsOneWidget);
     expect(findDisplayText('Trim automatically'), findsOneWidget);
-    expect(findDisplayText('Choose the part yourself'), findsOneWidget);
-    expect(findDisplayText('Slide to pick the part you want to post.'),
+    expect(findDisplayText('Choose the section yourself'), findsOneWidget);
+    expect(findDisplayText('Slide to pick the section you want to post.'),
         findsOneWidget);
     expect(findDisplayText('Split into parts instead'), findsOneWidget);
   });

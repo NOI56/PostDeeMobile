@@ -117,7 +117,7 @@ void main() {
                 .decoration!
                 .labelText,
             isNull);
-        expect(find.descendant(of: url, matching: find.text('ลิงก์ร้านของคุณ')),
+        expect(find.descendant(of: url, matching: find.text('ที่อยู่หน้าเว็บของร้าน')),
             findsOneWidget);
         expect(find.descendant(of: url, matching: find.text('แก้ไข')),
             findsOneWidget);
@@ -127,13 +127,13 @@ void main() {
         await showBioControl(tester, status);
         expect(tester.getTopLeft(status).dy,
             greaterThan(tester.getBottomLeft(url).dy));
-        expect(find.text('เผยแพร่อีกครั้งเพื่ออัปเดตหน้าเว็บจริง'),
+        expect(find.text('เผยแพร่เพื่อให้ลูกค้าเห็นการแก้ไข'),
             findsOneWidget);
         await tapBioControl(tester, 'link-in-bio-done');
         expect(_key('link-in-bio-add'), findsOneWidget);
         expect(status, findsOneWidget);
         expect(
-            find.text('เผยแพร่อีกครั้งเพื่ออัปเดตหน้าเว็บจริง'), findsNothing);
+            find.text('เผยแพร่เพื่อให้ลูกค้าเห็นการแก้ไข'), findsNothing);
         expect(tester.takeException(), isNull);
       });
     }

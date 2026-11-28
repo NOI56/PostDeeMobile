@@ -152,7 +152,7 @@ class _BioThemePickerState extends State<BioThemePicker> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Text(linkInBioText(context, 'ธีมสำหรับสมาชิก', 'Member theme'),
+                          Text(linkInBioText(context, 'ธีมนี้ต้องสมัครแพ็กเกจ', 'This theme needs a paid plan'),
                               key: const ValueKey('link-in-bio-template-membership-required'),
                               style: const TextStyle(fontWeight: FontWeight.w700)),
                           Text(linkInBioText(context,
@@ -168,11 +168,11 @@ class _BioThemePickerState extends State<BioThemePicker> {
                                     if (context.mounted) update(() {});
                                   }
                                 },
-                                child: Text(linkInBioText(context, 'ตรวจสอบสมาชิกอีกครั้ง', 'Check membership again'))),
+                                child: Text(linkInBioText(context, 'ตรวจแพ็กเกจอีกครั้ง', 'Check my plan again'))),
                           if (widget.onMembershipRequested != null)
                             TextButton(key: const ValueKey('link-in-bio-template-membership-plans'),
                                 onPressed: _applying ? null : widget.onMembershipRequested,
-                                child: Text(linkInBioText(context, 'ดูแพ็กเกจสมาชิก', 'View membership plans'))),
+                                child: Text(linkInBioText(context, 'ดูแพ็กเกจ', 'View plans'))),
                         ])),
                             widget.imageRevision == null
                                 ? _page(candidate)
@@ -252,8 +252,8 @@ class _BioThemePickerState extends State<BioThemePicker> {
       Text(
           linkInBioText(
               context,
-              '${profileTemplateCategories[_category]} · ${templates.length} แบบ',
-              '${localizeLinkInBioMessage(context, profileTemplateCategories[_category]!)} · ${templates.length} templates'),
+              '${profileTemplateCategories[_category]} · ${templates.length} ธีม',
+              '${localizeLinkInBioMessage(context, profileTemplateCategories[_category]!)} · ${templates.length} themes'),
           key: const ValueKey('link-in-bio-category-heading'),
           style: const TextStyle(fontWeight: FontWeight.w700)),
       const SizedBox(height: 4),
@@ -268,8 +268,8 @@ class _BioThemePickerState extends State<BioThemePicker> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
                 savedOnly ? linkInBioText(context,
-                    'เก็บธีม ${current?.name ?? linkInBioThemeNames[widget.appearance.themeId]} ไว้แล้ว · ขณะนี้ใช้ธีมเรียบง่ายชั่วคราว',
-                    'Saved ${localizeLinkInBioMessage(context, current?.name ?? linkInBioThemeNames[widget.appearance.themeId] ?? '')} · Using Minimal temporarily.') : linkInBioText(
+                    'ธีม ${current?.name ?? linkInBioThemeNames[widget.appearance.themeId]} ยังเก็บไว้ให้ · ตอนนี้ใช้ธีมเรียบง่ายจนกว่าจะสมัครแพ็กเกจ',
+                    '${localizeLinkInBioMessage(context, current?.name ?? linkInBioThemeNames[widget.appearance.themeId] ?? '')} is kept · Using Minimal until you subscribe.') : linkInBioText(
                     context,
                     'กำลังใช้ ${current?.name ?? linkInBioThemeNames[widget.appearance.themeId]}',
                     'Currently using ${localizeLinkInBioMessage(context, current?.name ?? linkInBioThemeNames[widget.appearance.themeId] ?? '')}'),

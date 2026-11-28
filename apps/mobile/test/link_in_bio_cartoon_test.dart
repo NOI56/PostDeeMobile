@@ -340,7 +340,7 @@ void main() {
     await tester
         .tap(find.byKey(const ValueKey('link-in-bio-category-cartoon')));
     await tester.pumpAndSettle();
-    expect(find.text('การ์ตูน · 20 แบบ'), findsOneWidget);
+    expect(find.text('การ์ตูน · 20 ธีม'), findsOneWidget);
     expect(find.byType(BioTemplateSample), findsNWidgets(20));
     // Thumbnails never invent a store name.
     expect(find.text('noikub'), findsNothing);
@@ -440,7 +440,7 @@ void main() {
                           'cartoon-rocket-night'),
                       onChanged: (_) {})))));
       await tester.pumpAndSettle();
-      expect(find.text('Cartoon · 20 templates'), findsOneWidget);
+      expect(find.text('Cartoon · 20 themes'), findsOneWidget);
       expect(find.text('Cartoon'), findsOneWidget);
       for (final name in _english.values) {
         expect(find.text(name), findsOneWidget, reason: name);

@@ -99,8 +99,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       _isLoading = false;
       _isSaving = false;
       _hasLoaded = false;
-      _errorMessage = _text('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าเทมเพลตใหม่',
-          'Your account changed. Please open Templates again.');
+      _errorMessage = _text('คุณสลับบัญชี PostDee แล้ว กรุณาเปิดหน้าเทมเพลตอีกครั้ง',
+          'You switched PostDee accounts. Please reopen Templates.');
     });
   }
 

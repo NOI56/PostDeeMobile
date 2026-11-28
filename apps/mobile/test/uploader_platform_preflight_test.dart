@@ -446,8 +446,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('publish-flow-finish')));
     await tester.pumpAndSettle();
     await goToUploaderStep(tester, 2);
-    expect(find.textContaining('ยังยืนยันสิทธิ์เผยแพร่ไม่ได้'), findsWidgets);
-    expect(find.textContaining('สิทธิ์เผยแพร่พร้อม · ตรวจแล้ว'), findsNothing);
+    expect(find.textContaining('ยังตรวจไม่ได้ว่าโพสต์ได้'), findsWidgets);
+    expect(find.textContaining('พร้อมโพสต์ · ตรวจแล้ว'), findsNothing);
   });
 
   Future<PublishDraft> legacyUploadedDraft() async {

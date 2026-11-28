@@ -167,7 +167,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     if (error == null) return null;
     if (error is SocketException) {
       return _text(
-          'เชื่อมต่อ PostDee API ไม่ได้', 'Cannot connect to PostDee API');
+          'เชื่อมต่อ PostDee ไม่ได้', 'Cannot connect to PostDee');
     }
     return apiErrorMessage(
       error,
@@ -1127,8 +1127,8 @@ class _CalendarScreenState extends State<CalendarScreen>
             _calendarText(context, 'ยกเลิกโพสต์นี้?', 'Cancel this post?')),
         content: Text(_calendarText(
             context,
-            'โพสต์ที่ตั้งเวลาไว้จะถูกนำออกจากปฏิทิน',
-            'The scheduled post will be removed from the calendar.')),
+            'โพสต์นี้จะไม่ถูกส่ง และจะหายจากปฏิทิน',
+            'This post will not be sent and will leave your calendar.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -1228,15 +1228,16 @@ class _CalendarScreenState extends State<CalendarScreen>
                   : latest.status.toUpperCase() != 'QUEUED'
                       ? _text('สถานะโพสต์เปลี่ยนแล้ว กำลังแสดงผลล่าสุด',
                           'The post status has changed. Showing the latest result.')
-                      : _text('รายการยังรอส่งตามเวลา ยังยืนยันการยกเลิกไม่ได้',
-                          'This post is still scheduled. Cancellation is not confirmed.');
+                      : _text(
+                          'ยังยกเลิกไม่สำเร็จ โพสต์นี้ยังรอส่งตามเวลาเดิม กรุณาลองยกเลิกอีกครั้ง',
+                          'Not canceled. This post is still scheduled and will be sent. Please try again.');
           _syncQueuedRefresh();
         } catch (_) {
           message = windowClosed
               ? _cancelClosedMessage
               : _text(
-                  'ยังยืนยันผลการยกเลิกไม่ได้ กรุณารีเฟรชเมื่อเชื่อมต่อได้',
-                  'Cancellation is not confirmed. Refresh when you are connected.');
+                  'ตรวจไม่ได้ว่ายกเลิกสำเร็จหรือไม่ โพสต์นี้อาจยังถูกส่ง เมื่อมีอินเทอร์เน็ตให้รีเฟรชเพื่อตรวจอีกครั้ง',
+                  'Could not check if this post was canceled. It may still be sent. Refresh when you are online.');
         }
         if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
         ScaffoldMessenger.of(context)
@@ -1707,7 +1708,7 @@ class _CalendarScreenState extends State<CalendarScreen>
             ? _text('เดือนนี้', 'This month')
             : _text('เดือนที่เลือก', 'Selected month'));
     return Text(
-        '$label ${_postCount(period.length)} · ${_text('รอส่ง', 'Queued')} $queued${review > 0 ? ' · ${_text('ต้องตรวจสอบ', 'Needs review')} $review' : ''}',
+        '$label ${_postCount(period.length)} · ${_text('รอส่ง', 'Waiting to send')} $queued${review > 0 ? ' · ${_text('ต้องตรวจสอบ', 'Needs review')} $review' : ''}',
         key: const ValueKey('calendar-period-summary'),
         style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary));
   }

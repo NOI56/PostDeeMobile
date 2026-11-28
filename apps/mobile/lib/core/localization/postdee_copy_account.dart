@@ -71,31 +71,32 @@ const accountUiTranslations = <String, (String, String)>{
     'Chọn video bạn muốn đăng.',
     'Piliin ang video na gusto mong i-post.'
   ),
-  'Select the platforms you want to post to.': (
-    'Chọn nền tảng bạn muốn đăng bài lên.',
-    'Piliin ang mga platform kung saan mo gustong mag-post.'
+  'Select the channels you want to post to.': (
+    'Chọn kênh bạn muốn đăng bài lên.',
+    'Piliin ang mga channel kung saan mo gustong mag-post.'
   ),
-  'Publish now or schedule your post in the calendar.': (
+  'Post now or schedule your post in the calendar.': (
     'Đăng ngay hoặc lên lịch bài đăng trong lịch.',
-    'Mag-publish ngayon o mag-iskedyul ng post sa kalendaryo.'
+    'Mag-post ngayon o mag-iskedyul ng post sa kalendaryo.'
   ),
   'Frequently asked questions': ('Câu hỏi thường gặp', 'Mga madalas itanong'),
-  'How does the free posting quota work?': (
-    'Hạn mức đăng bài miễn phí hoạt động thế nào?',
-    'Paano gumagana ang libreng quota sa pag-post?'
+  'How do free post credits work?': (
+    'Lượt đăng miễn phí được tính thế nào?',
+    'Paano gumagana ang libreng post credit?'
   ),
-  'The Basic plan includes 3 post units per month after you verify your phone number. Each channel uses 1 post unit. For example, one video sent to 3 channels uses 3 units.':
+  'The Basic plan includes 3 post credits per month after you verify your phone number. Each channel uses 1 credit. Example: one video sent to 3 channels uses 3 credits.':
       (
-    'Gói Basic gồm 3 tín dụng đăng bài mỗi tháng sau khi xác minh số điện thoại. Mỗi kênh dùng 1 tín dụng. Ví dụ, một video gửi đến 3 kênh dùng 3 tín dụng.',
-    'May 3 post credit bawat buwan ang Basic plan pagkatapos i-verify ang numero ng telepono. Bawat channel ay gumagamit ng 1 post credit. Halimbawa, ang isang video sa 3 channel ay gumagamit ng 3 credit.'
+    'Gói Basic gồm 3 lượt đăng mỗi tháng sau khi xác minh số điện thoại. Mỗi kênh dùng 1 lượt. Ví dụ: một video gửi đến 3 kênh dùng 3 lượt.',
+    'May 3 post credit bawat buwan ang Basic plan pagkatapos i-verify ang numero ng telepono. Bawat channel ay gumagamit ng 1 credit. Halimbawa: ang isang video sa 3 channel ay gumagamit ng 3 credit.'
   ),
   'Can I schedule posts?': (
     'Tôi có thể lên lịch bài đăng không?',
     'Maaari ba akong mag-iskedyul ng post?'
   ),
-  'Starter lets you schedule up to 14 days ahead, and Pro up to 30 days.': (
-    'Starter cho phép lên lịch trong vòng 14 ngày tới và Pro trong vòng 30 ngày tới.',
-    'Sa Starter, puwedeng mag-iskedyul ng post hanggang 14 araw mula ngayon; sa Pro, hanggang 30 araw mula ngayon.'
+  'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.':
+      (
+    'Có, với gói trả phí: Starter tối đa 14 ngày tới, Pro và Business tối đa 30 ngày tới. Gói Basic không lên lịch được.',
+    'Oo, sa bayad na plan: Starter hanggang 14 araw mula ngayon, Pro at Business hanggang 30 araw mula ngayon. Hindi puwede sa Basic.'
   ),
   "Why can't I watch an older post's video in the app?": (
     'Vì sao tôi không xem được video của bài đăng cũ trong ứng dụng?',
@@ -106,7 +107,7 @@ const accountUiTranslations = <String, (String, String)>{
     'PostDee xóa bản sao video và ảnh bìa của bài đăng khoảng 7 ngày sau khi bài đăng hoàn tất. Video trên các nền tảng bạn đã đăng vẫn còn nguyên. Để đăng lại, hãy chọn clip từ điện thoại của bạn.',
     'Binubura ng PostDee ang kopya nito ng video at cover ng post mga 7 araw matapos makumpleto ang post. Nananatili ang video sa mga platform kung saan mo ito na-post. Para mag-post muli, piliin ang clip mula sa phone mo.'
   ),
-  'Contact the team': ('Liên hệ đội ngũ', 'Makipag-ugnayan sa team'),
+  'Contact the team': ('Liên hệ hỗ trợ', 'Kontakin ang team'),
   'Or email {email}': ('Hoặc gửi email đến {email}', 'O mag-email sa {email}'),
   'PostDee protects your account and data.': (
     'PostDee bảo vệ tài khoản và dữ liệu của bạn.',
@@ -121,11 +122,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Kết nối tài khoản mạng xã hội được lưu an toàn trên máy chủ.',
     'Ligtas na iniimbak sa server ang koneksyon ng social account.'
   ),
-  'AI service secret keys stay on the server and are never included in the app.':
-      (
-    'Khóa bí mật của dịch vụ AI được giữ trên máy chủ và không bao giờ nằm trong ứng dụng.',
-    'Nananatili sa server ang mga lihim na key ng serbisyo ng AI at hindi kasama sa app.'
-  ),
   'If you notice suspicious activity, contact {email}.': (
     'Nếu phát hiện hoạt động đáng ngờ, hãy liên hệ {email}.',
     'Kung may mapansing kahina-hinalang aktibidad, makipag-ugnayan sa {email}.'
@@ -135,6 +131,7 @@ const accountUiTranslations = <String, (String, String)>{
     'Hindi pa available ang pag-upload ng larawan sa profile.'
   ),
   'Email not connected': ('Chưa liên kết email', 'Walang nakakonektang email'),
+  'No email': ('Không có email', 'Walang email'),
   'Verified': ('Đã xác minh', 'Na-verify na'),
   'Change profile photo': ('Đổi ảnh hồ sơ', 'Palitan ang larawan sa profile'),
   'e.g. Mina': ('Ví dụ: Mina', 'Hal. Mina'),
@@ -144,29 +141,27 @@ const accountUiTranslations = <String, (String, String)>{
     'Chỉ lưu trên thiết bị này',
     'Sa device lang na ito na-save'
   ),
-  'Name changes are saved only on this device and are not synced with your account or other devices.':
-      (
-    'Thay đổi tên chỉ được lưu trên thiết bị này và không đồng bộ với tài khoản hoặc thiết bị khác.',
-    'Dito lang sa device na-save ang pagbabago ng pangalan at hindi naka-sync sa account o ibang device.'
+  'Other devices still show the old name.': (
+    'Thiết bị khác vẫn hiển thị tên cũ.',
+    'Lumang pangalan pa rin ang makikita sa ibang device.'
   ),
-  'Choose your subscription store': (
-    'Chọn cửa hàng bạn đã dùng để đăng ký',
-    'Piliin ang store kung saan ka nag-subscribe'
+  'Choose your app store': (
+    'Chọn cửa hàng ứng dụng bạn đã đăng ký',
+    'Piliin ang app store mo'
   ),
-  'Choose the store you paid through, even if you now use a different device. You can review your subscription before canceling it.':
-      (
-    'Chọn cửa hàng bạn đã thanh toán, kể cả khi hiện dùng thiết bị khác. Bạn có thể xem lại đăng ký trước khi hủy.',
-    'Piliin ang store kung saan ka nagbayad, kahit ibang device na ang gamit mo. Maaari mong suriin ang subscription bago ito kanselahin.'
+  'Choose where you paid, even if you now use a different kind of phone.': (
+    'Chọn nơi bạn đã thanh toán, kể cả khi hiện dùng loại máy khác.',
+    'Piliin kung saan ka nagbayad, kahit ibang klase ng phone na ang gamit mo.'
   ),
   'Could not open subscription management. Open it from the App Store or Google Play.':
       (
-    'Không thể mở quản lý đăng ký. Hãy mở từ App Store hoặc Google Play.',
-    'Hindi mabuksan ang pamamahala ng subscription. Buksan ito mula sa App Store o Google Play.'
+    'Không thể mở trang quản lý đăng ký. Hãy mở từ App Store hoặc Google Play.',
+    'Hindi mabuksan ang page para i-manage ang subscription. Buksan ito mula sa App Store o Google Play.'
   ),
   'Could not open subscription management. Open it from your App Store settings.':
       (
-    'Không thể mở quản lý đăng ký. Hãy mở từ cài đặt App Store.',
-    'Hindi mabuksan ang pamamahala ng subscription. Buksan ito mula sa mga setting ng App Store.'
+    'Không thể mở trang quản lý đăng ký. Hãy mở từ cài đặt App Store.',
+    'Hindi mabuksan ang page para i-manage ang subscription. Buksan ito mula sa mga setting ng App Store.'
   ),
   'Profile saved': ('Đã lưu hồ sơ', 'Na-save ang profile'),
   'Could not complete this action. Please try again.': (
@@ -182,10 +177,7 @@ const accountUiTranslations = <String, (String, String)>{
     'Đã gửi liên kết xác minh. Kiểm tra hộp thư đến và thư rác.',
     'Naipadala ang verification link. Tingnan ang inbox at spam folder.'
   ),
-  'Account not connected': (
-    'Chưa kết nối tài khoản',
-    'Hindi nakakonekta ang account'
-  ),
+  'Not signed in': ('Chưa đăng nhập', 'Hindi pa naka-sign in'),
   'Connect your email before using live features.': (
     'Liên kết email trước khi bắt đầu sử dụng.',
     'Ikonekta ang email mo bago simulang gamitin ang app.'
@@ -241,66 +233,66 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Check status in Manage subscription': (
     'Kiểm tra trạng thái trong Quản lý đăng ký',
-    'Tingnan ang status sa Pamahalaan ang subscription'
+    'Tingnan ang status sa I-manage ang subscription'
   ),
-  '1 unit = 1 post to 1 channel': (
-    '1 tín dụng = 1 bài đăng lên 1 kênh',
-    '1 credit = 1 post sa 1 channel'
+  '1 post credit = 1 post to 1 channel': (
+    '1 lượt đăng = 1 bài đăng lên 1 kênh',
+    '1 post credit = 1 post sa 1 channel'
   ),
-  'Purchased credits do not expire · Monthly quota is used first': (
-    'Tín dụng mua thêm không hết hạn · Ưu tiên dùng hạn mức hằng tháng',
-    'Hindi nag-e-expire ang biniling credit · Unang ginagamit ang buwanang quota'
+  'Purchased credits do not expire · Monthly credits are used first': (
+    'Lượt mua thêm không hết hạn · Ưu tiên dùng lượt hằng tháng',
+    'Hindi nag-e-expire ang biniling credit · Unang ginagamit ang buwanang credit'
   ),
-  'Verify your phone to get {count} free post units per month': (
-    'Xác minh số điện thoại để nhận {count} tín dụng đăng bài miễn phí mỗi tháng',
-    'I-verify ang telepono para makakuha ng {count} libreng post credit bawat buwan'
+  'Verify your phone to get {count} free post credits per month': (
+    'Xác minh số điện thoại để nhận {count} lượt đăng miễn phí mỗi tháng',
+    'I-verify ang phone number para makakuha ng {count} libreng post credit bawat buwan'
   ),
-  'Monthly post units remaining: {remaining} of {total}': (
-    'Tín dụng đăng bài còn lại trong tháng: {remaining}/{total}',
+  'Monthly post credits left: {remaining} of {total}': (
+    'Lượt đăng còn lại trong tháng: {remaining}/{total}',
     'Natitirang buwanang post credit: {remaining} sa {total}'
   ),
   'Purchased: {posts} post · {ai} AI': (
-    'Đã mua: {posts} tín dụng đăng bài · {ai} tín dụng AI',
+    'Đã mua: {posts} lượt đăng · {ai} lượt AI',
     'Binili: {posts} post credit · {ai} AI credit'
   ),
-  'Your credits are retained and become usable with Starter or Pro': (
-    'Tín dụng được giữ và có thể dùng khi đăng ký Starter hoặc Pro',
-    'Nananatili ang credit at magagamit sa Starter o Pro'
+  'Your credits are kept. You can use them with Starter or Pro.': (
+    'Lượt của bạn vẫn còn. Dùng được khi đăng ký Starter hoặc Pro.',
+    'Nandiyan pa ang credit mo. Magagamit ito sa Starter o Pro.'
   ),
-  'Your account data on PostDee services will be permanently deleted. Drafts and files on this device, including system backups, may remain. To remove them, delete drafts before deleting your account, or clear app data and manage backups separately.':
+  'This cannot be undone. Your PostDee account data is permanently deleted, scheduled posts are canceled and connected channels are disconnected. Drafts and files on this device (and device backups) may remain; delete drafts yourself or clear the app data.':
       (
-    'Dữ liệu tài khoản trên dịch vụ PostDee sẽ bị xóa vĩnh viễn. Bản nháp và tệp trên thiết bị, kể cả bản sao lưu hệ thống, có thể còn lại. Để xóa, hãy xóa bản nháp trước khi xóa tài khoản hoặc xóa dữ liệu ứng dụng và quản lý bản sao lưu riêng.',
-    'Permanenteng tatanggalin ang data ng account sa serbisyo ng PostDee. Maaaring manatili ang mga draft at file sa device, kasama ang system backup. Para alisin ang mga ito, tanggalin ang mga draft bago tanggalin ang account, o i-clear ang app data at hiwalay na pamahalaan ang backup.'
+    'Không thể hoàn tác. Dữ liệu tài khoản PostDee sẽ bị xóa vĩnh viễn, các bài đã lên lịch sẽ bị hủy và các kênh đã kết nối sẽ bị ngắt kết nối. Bản nháp và tệp trên thiết bị này (kể cả bản sao lưu của máy) có thể vẫn còn; hãy tự xóa bản nháp hoặc xóa dữ liệu ứng dụng.',
+    'Hindi na ito maibabalik. Permanenteng mabubura ang data ng PostDee account mo, makakansela ang mga naka-iskedyul na post at madidiskonekta ang mga nakakonektang channel. Maaaring maiwan ang mga draft at file sa device na ito (pati ang backup ng device); i-delete mo mismo ang mga draft o i-clear ang app data.'
   ),
-  'You have purchased credits remaining: {posts} post units · {ai} AI caption credits. These credits cannot be used after account deletion. Review them before confirming.':
+  'You have purchased credits left: {posts} post credits · {ai} AI credits. These credits cannot be used after account deletion. Review them before confirming.':
       (
-    'Bạn còn tín dụng đã mua: {posts} tín dụng đăng bài · {ai} tín dụng AI. Không thể dùng các tín dụng này sau khi xóa tài khoản. Hãy kiểm tra trước khi xác nhận.',
-    'May natitira kang biniling credit: {posts} post credit · {ai} AI credit. Hindi na magagamit ang mga ito matapos tanggalin ang account. Suriin ang balanse bago kumpirmahin.'
+    'Bạn còn lượt mua thêm: {posts} lượt đăng · {ai} lượt AI. Không thể dùng số lượt này sau khi xóa tài khoản. Hãy kiểm tra trước khi xác nhận.',
+    'May natitira kang biniling credit: {posts} post credit · {ai} AI credit. Hindi na magagamit ang mga ito matapos i-delete ang account. Suriin bago kumpirmahin.'
   ),
   'Any purchased credits remaining cannot be used after account deletion. Check your balance before confirming.':
       (
-    'Không thể dùng tín dụng đã mua còn lại sau khi xóa tài khoản. Kiểm tra số dư trước khi xác nhận.',
-    'Hindi na magagamit ang natitirang biniling credit matapos tanggalin ang account. Suriin ang balanse bago kumpirmahin.'
+    'Không thể dùng lượt mua thêm còn lại sau khi xóa tài khoản. Kiểm tra số lượt còn lại trước khi xác nhận.',
+    'Hindi na magagamit ang natitirang biniling credit matapos i-delete ang account. Suriin ang balanse bago kumpirmahin.'
   ),
-  'Deleting your PostDee account does not cancel Business subscriptions purchased through the App Store or Google Play. To stop renewal, cancel your subscription in the store before deleting your account.':
+  'Deleting your PostDee account does not cancel Business subscriptions or extra accounts purchased through the App Store or Google Play. To stop renewal, cancel them in the app store before deleting your account.':
       (
-    'Xóa tài khoản PostDee không hủy đăng ký Business mua qua App Store hoặc Google Play. Để dừng gia hạn, hãy hủy đăng ký trong cửa hàng trước khi xóa tài khoản.',
-    'Ang pagtanggal ng PostDee account ay hindi nagkakansela ng Business subscription na binili sa App Store o Google Play. Para ihinto ang renewal, kanselahin muna ang subscription sa store bago tanggalin ang account.'
+    'Xóa tài khoản PostDee không hủy đăng ký Business và các tài khoản mua thêm đã mua qua App Store hoặc Google Play. Để dừng gia hạn, hãy hủy chúng trong cửa hàng ứng dụng trước khi xóa tài khoản.',
+    'Hindi kinakansela ng pag-delete ng PostDee account ang Business subscription at mga dagdag na account na binili sa App Store o Google Play. Para ihinto ang renewal, kanselahin muna ang mga ito sa app store bago i-delete ang account.'
   ),
-  'Deleting your PostDee account does not cancel Starter/Pro subscriptions purchased through the App Store or Google Play. To stop renewal, cancel your subscription in the store before deleting your account.':
+  'Deleting your PostDee account does not cancel Starter/Pro subscriptions or extra accounts purchased through the App Store or Google Play. To stop renewal, cancel them in the app store before deleting your account.':
       (
-    'Xóa tài khoản PostDee không hủy đăng ký Starter/Pro mua qua App Store hoặc Google Play. Để dừng gia hạn, hãy hủy đăng ký trong cửa hàng trước khi xóa tài khoản.',
-    'Ang pagtanggal ng PostDee account ay hindi nagkakansela ng Starter/Pro subscription na binili sa App Store o Google Play. Para ihinto ang renewal, kanselahin muna ang subscription sa store bago tanggalin ang account.'
+    'Xóa tài khoản PostDee không hủy đăng ký Starter/Pro và các tài khoản mua thêm đã mua qua App Store hoặc Google Play. Để dừng gia hạn, hãy hủy chúng trong cửa hàng ứng dụng trước khi xóa tài khoản.',
+    'Hindi kinakansela ng pag-delete ng PostDee account ang Starter/Pro subscription at mga dagdag na account na binili sa App Store o Google Play. Para ihinto ang renewal, kanselahin muna ang mga ito sa app store bago i-delete ang account.'
   ),
-  'Deleting your PostDee account does not cancel Business subscriptions purchased through the App Store or another app store. To stop renewal, cancel your subscription in the store before deleting your account.':
+  'Deleting your PostDee account does not cancel Business subscriptions or extra accounts purchased through the App Store or another app store. To stop renewal, cancel them in the app store before deleting your account.':
       (
-    'Xóa tài khoản PostDee không hủy đăng ký Business mua qua App Store hoặc cửa hàng ứng dụng khác. Để dừng gia hạn, hãy hủy đăng ký trong cửa hàng trước khi xóa tài khoản.',
-    'Ang pagtanggal ng PostDee account ay hindi nagkakansela ng Business subscription na binili sa App Store o ibang app store. Para ihinto ang renewal, kanselahin muna ang subscription sa store bago tanggalin ang account.'
+    'Xóa tài khoản PostDee không hủy đăng ký Business và các tài khoản mua thêm đã mua qua App Store hoặc cửa hàng ứng dụng khác. Để dừng gia hạn, hãy hủy chúng trong cửa hàng ứng dụng trước khi xóa tài khoản.',
+    'Hindi kinakansela ng pag-delete ng PostDee account ang Business subscription at mga dagdag na account na binili sa App Store o ibang app store. Para ihinto ang renewal, kanselahin muna ang mga ito sa app store bago i-delete ang account.'
   ),
-  'Deleting your PostDee account does not cancel Starter/Pro subscriptions purchased through the App Store or another app store. To stop renewal, cancel your subscription in the store before deleting your account.':
+  'Deleting your PostDee account does not cancel Starter/Pro subscriptions or extra accounts purchased through the App Store or another app store. To stop renewal, cancel them in the app store before deleting your account.':
       (
-    'Xóa tài khoản PostDee không hủy đăng ký Starter/Pro mua qua App Store hoặc cửa hàng ứng dụng khác. Để dừng gia hạn, hãy hủy đăng ký trong cửa hàng trước khi xóa tài khoản.',
-    'Ang pagtanggal ng PostDee account ay hindi nagkakansela ng Starter/Pro subscription na binili sa App Store o ibang app store. Para ihinto ang renewal, kanselahin muna ang subscription sa store bago tanggalin ang account.'
+    'Xóa tài khoản PostDee không hủy đăng ký Starter/Pro và các tài khoản mua thêm đã mua qua App Store hoặc cửa hàng ứng dụng khác. Để dừng gia hạn, hãy hủy chúng trong cửa hàng ứng dụng trước khi xóa tài khoản.',
+    'Hindi kinakansela ng pag-delete ng PostDee account ang Starter/Pro subscription at mga dagdag na account na binili sa App Store o ibang app store. Para ihinto ang renewal, kanselahin muna ang mga ito sa app store bago i-delete ang account.'
   ),
   'Delete account permanently': (
     'Xóa tài khoản vĩnh viễn',
@@ -312,15 +304,18 @@ const accountUiTranslations = <String, (String, String)>{
     'Định dạng 24 giờ · Giờ địa phương của thiết bị',
     '24-hour na format · Lokal na oras ng device'
   ),
-  'Hours': ('Giờ', 'Mga oras'),
-  'Minutes': ('Phút', 'Mga minuto'),
+  'Hours': ('Giờ', 'Oras'),
+  'Minutes': ('Phút', 'Minuto'),
   'Selected time': ('Giờ đã chọn', 'Napiling oras'),
   'Use {time}': ('Dùng {time}', 'Gamitin ang {time}'),
   'Continue in TikTok': ('Tiếp tục trong TikTok', 'Magpatuloy sa TikTok'),
-  'A draft is not published to viewers. Open the TikTok app with your connected account, go to Inbox, and tap the notification to review, edit, and publish it yourself.':
-      (
-    'Bản nháp chưa được đăng cho người xem. Mở ứng dụng TikTok bằng tài khoản đã kết nối, vào Hộp thư rồi nhấn thông báo để tự kiểm tra, chỉnh sửa và đăng.',
-    'Hindi pa nakikita ng mga manonood ang draft. Buksan ang TikTok app gamit ang nakakonektang account, pumunta sa Inbox, at i-tap ang notification para ikaw ang magsuri, mag-edit at mag-publish.'
+  'Your video is in TikTok as a draft. Nobody can see it yet. Open the TikTok app with your connected account, go to Inbox, and tap the notification to review, edit and post it yourself.': (
+    'Video đã vào TikTok dưới dạng bản nháp, chưa ai xem được. Mở ứng dụng TikTok bằng tài khoản đã kết nối, vào Hộp thư rồi nhấn thông báo để tự kiểm tra, chỉnh sửa và đăng.',
+    'Nasa TikTok na ang video bilang draft. Wala pang nakakakita nito. Buksan ang TikTok app gamit ang nakakonektang account, pumunta sa Inbox, at i-tap ang notification para ikaw ang magsuri, mag-edit at mag-post.'
+  ),
+  'Finish posting in TikTok': (
+    'Hoàn tất đăng trong TikTok',
+    'Tapusin ang pag-post sa TikTok'
   ),
   'Opening TikTok...': ('Đang mở TikTok...', 'Binubuksan ang TikTok...'),
   'Open TikTok': ('Mở TikTok', 'Buksan ang TikTok'),
@@ -352,7 +347,7 @@ const accountUiTranslations = <String, (String, String)>{
   'Send': ('Gửi', 'Ipadala'),
   'Added {posts} post units and {ai} AI caption credits. Purchased credits do not expire. Your monthly quota is used first.':
       (
-    'Đã thêm {posts} tín dụng đăng bài và {ai} tín dụng chú thích AI. Tín dụng mua thêm không hết hạn. Hạn mức tháng được dùng trước.',
+    'Đã thêm {posts} lượt đăng và {ai} lượt chú thích AI. Lượt mua thêm không hết hạn. Lượt hằng tháng được dùng trước.',
     'Naidagdag ang {posts} post credit at {ai} AI caption credit. Hindi nag-e-expire ang biniling credit. Unang ginagamit ang buwanang quota.'
   ),
   '{price}/month': ('{price}/tháng', '{price}/buwan'),
@@ -361,16 +356,16 @@ const accountUiTranslations = <String, (String, String)>{
     'Đã khôi phục quyền truy cập gói {plan}.',
     'Na-restore ang access sa {plan} plan.'
   ),
-  'Credits remaining: {posts} post units · {ai} AI caption credits': (
-    'Tín dụng còn lại: {posts} tín dụng đăng bài · {ai} tín dụng AI',
-    'Natitirang credit: {posts} post credit · {ai} AI credit'
+  'Purchased credits left: {posts} post · {ai} AI': (
+    'Lượt mua thêm còn lại: {posts} lượt đăng · {ai} lượt AI',
+    'Natitirang biniling credit: {posts} post · {ai} AI'
   ),
   'Small': ('Nhỏ', 'Maliit'),
   'Medium': ('Vừa', 'Katamtaman'),
   'Large': ('Lớn', 'Malaki'),
-  'Credit pack': ('Gói tín dụng', 'Credit pack'),
+  'Credit pack': ('Gói lượt', 'Credit pack'),
   '{posts} post units + {ai} AI caption credits': (
-    '{posts} tín dụng đăng bài + {ai} tín dụng chú thích AI',
+    '{posts} lượt đăng + {ai} lượt chú thích AI',
     '{posts} post credit + {ai} AI caption credit'
   ),
   'One-time purchase {price}': (
@@ -379,27 +374,28 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   // Paywall plan buttons ("Subscribe Pro"); the value is a plan name.
   'Subscribe {price}': ('Đăng ký {price}', 'Mag-subscribe sa {price}'),
-  'The store has a temporary problem. Please try again later.': (
-    'Cửa hàng gặp sự cố tạm thời. Vui lòng thử lại sau.',
-    'May pansamantalang problema ang store. Subukan muli mamaya.'
+  'The app store has a temporary problem. Please try again later.': (
+    'Cửa hàng ứng dụng gặp sự cố tạm thời. Vui lòng thử lại sau.',
+    'May pansamantalang problema ang app store. Subukan muli mamaya.'
   ),
-  'Could not connect to the store. Check your internet connection and try again.':
+  'Could not connect to the app store. Check your internet connection and try again.':
       (
-    'Không thể kết nối với cửa hàng. Kiểm tra internet rồi thử lại.',
-    'Hindi makakonekta sa store. Tingnan ang internet connection at subukan muli.'
+    'Không thể kết nối với cửa hàng ứng dụng. Kiểm tra internet rồi thử lại.',
+    'Hindi makakonekta sa app store. Tingnan ang internet connection at subukan muli.'
   ),
-  'Your payment is pending. Check the existing purchase before buying again.': (
-    'Thanh toán đang chờ xác nhận. Kiểm tra giao dịch hiện có trước khi mua lại.',
-    'Nakabinbin ang bayad. Suriin ang kasalukuyang pagbili bago bumili muli.'
+  'Your last payment is still pending. Do not buy again. Check your purchase again.':
+      (
+    'Thanh toán trước vẫn đang chờ xác nhận. Đừng mua lại. Hãy kiểm tra lại giao dịch mua.',
+    'Pending pa ang huli mong bayad. Huwag bumili muli. Suriin muli ang pagbili.'
   ),
   'This plan is unavailable for purchase. Please try again later.': (
     'Gói này hiện chưa thể mua. Vui lòng thử lại sau.',
     'Hindi mabibili ang plan na ito ngayon. Subukan muli mamaya.'
   ),
-  'Purchases are not allowed for this account or device. Check your store settings.':
+  'Purchases are not allowed for this account or device. Check your app store settings.':
       (
-    'Tài khoản hoặc thiết bị này chưa được phép mua. Kiểm tra cài đặt cửa hàng.',
-    'Hindi pinapayagan ang pagbili sa account o device. Suriin ang settings ng store.'
+    'Tài khoản hoặc thiết bị này chưa được phép mua. Kiểm tra cài đặt cửa hàng ứng dụng.',
+    'Hindi pinapayagan ang pagbili sa account o device. Suriin ang settings ng app store.'
   ),
   'You already have this subscription. Restore your purchases.': (
     'Bạn đã có đăng ký này. Hãy khôi phục giao dịch.',
@@ -426,15 +422,15 @@ const accountUiTranslations = <String, (String, String)>{
     'Chức năng khôi phục giao dịch chưa sẵn sàng. Vui lòng thử lại sau.',
     'Hindi pa handa ang pag-restore ng pagbili. Subukan muli mamaya.'
   ),
-  'Store purchases are unavailable on this device. Check your store settings.':
+  'App store purchases are unavailable on this device. Check your app store settings.':
       (
-    'Thiết bị này chưa thể mua qua cửa hàng. Kiểm tra cài đặt cửa hàng.',
-    'Hindi available ang pagbili sa store sa device na ito. Suriin ang settings ng store.'
+    'Thiết bị này chưa thể mua qua cửa hàng ứng dụng. Kiểm tra cài đặt cửa hàng ứng dụng.',
+    'Hindi available ang pagbili sa app store sa device na ito. Suriin ang settings ng app store.'
   ),
-  'Your plan is not confirmed yet. Check the existing purchase without buying again.':
+  'Your plan is not confirmed yet. Do not buy again. Check your purchase again.':
       (
-    'Gói chưa được xác nhận. Kiểm tra giao dịch hiện có mà không mua lại.',
-    'Hindi pa kumpirmado ang plan. Suriin ang kasalukuyang pagbili nang hindi bumibili muli.'
+    'Gói chưa được xác nhận. Đừng mua lại. Hãy kiểm tra lại giao dịch mua.',
+    'Hindi pa kumpirmado ang plan. Huwag bumili muli. Suriin muli ang pagbili.'
   ),
   'Could not verify the purchase receipt. Restore purchases or try again later.':
       (
@@ -453,15 +449,15 @@ const accountUiTranslations = <String, (String, String)>{
     'Chỉ có thể đăng ký qua cửa hàng trên Android và iPhone.',
     'Available lang ang store subscription sa Android at iPhone.'
   ),
-  'Restore purchases or check your existing subscription in the original store before subscribing to Business.':
+  'Restore purchases or check your current subscription in the app store you used before subscribing to Business.':
       (
-    'Khôi phục giao dịch hoặc kiểm tra đăng ký hiện có tại cửa hàng ban đầu trước khi đăng ký Business.',
-    'I-restore ang mga pagbili o suriin ang subscription sa orihinal na store bago mag-subscribe sa Business.'
+    'Khôi phục giao dịch mua hoặc kiểm tra đăng ký hiện tại trong cửa hàng ứng dụng bạn đã dùng trước khi đăng ký Business.',
+    'I-restore ang mga pagbili o suriin ang subscription mo sa app store na ginamit mo bago mag-subscribe sa Business.'
   ),
-  'Manage your current subscription in the store before moving to a lower plan.':
+  'To move to a lower plan, change or cancel your current subscription in the app store first.':
       (
-    'Quản lý đăng ký hiện tại trong cửa hàng trước khi chuyển xuống gói thấp hơn.',
-    'Pamahalaan ang subscription sa store bago lumipat sa mas mababang plan.'
+    'Để chuyển xuống gói thấp hơn, hãy đổi hoặc hủy đăng ký hiện tại trong cửa hàng ứng dụng trước.',
+    'Para lumipat sa mas mababang plan, palitan o kanselahin muna ang kasalukuyang subscription sa app store.'
   ),
   'Reload Business price': (
     'Tải lại giá Business',
@@ -472,14 +468,14 @@ const accountUiTranslations = <String, (String, String)>{
     'Không thể tải gói hiện tại. Thử lại trước khi đăng ký hoặc khôi phục giao dịch trước đó.',
     'Hindi ma-load ang kasalukuyang plan. Subukan muli bago mag-subscribe, o i-restore ang dating pagbili.'
   ),
-  'Your account has changed. Please reopen the plans page.': (
-    'Tài khoản đã thay đổi. Hãy mở lại trang chọn gói.',
-    'Nagbago ang account. Buksan muli ang pahina ng mga plan.'
+  'The signed-in account has changed. Please reopen the plans page.': (
+    'Tài khoản đăng nhập đã thay đổi. Hãy mở lại trang chọn gói.',
+    'Nagbago ang naka-sign in na account. Buksan muli ang pahina ng mga plan.'
   ),
-  'Your store has not finished the previous purchase. Check it before buying again.':
+  'Your last purchase is not finished yet. Do not buy again. Tap "Check purchase again".':
       (
-    'Cửa hàng chưa hoàn tất giao dịch trước. Kiểm tra trước khi mua lại.',
-    'Hindi pa tapos ang dating pagbili sa store. Suriin ito bago bumili muli.'
+    'Giao dịch mua trước chưa hoàn tất. Đừng mua lại. Hãy nhấn "Kiểm tra lại giao dịch".',
+    'Hindi pa tapos ang huli mong pagbili. Huwag bumili muli. I-tap ang "Suriin muli ang pagbili".'
   ),
   'OK': ('Đồng ý', 'OK'),
   'Got it': ('Đã hiểu', 'Naiintindihan ko'),
@@ -492,30 +488,30 @@ const accountUiTranslations = <String, (String, String)>{
     'Para sa Starter, Pro o Business member · Mag-subscribe muna sa Mga pangunahing plan'
   ),
   'Could not load the credit pack from your store.': (
-    'Không thể tải gói tín dụng từ cửa hàng.',
+    'Không thể tải gói lượt từ cửa hàng.',
     'Hindi ma-load ang credit pack mula sa store.'
   ),
   '1 channel uses 1 post unit · Credits are usable with Starter or Pro. Your credits are retained if your subscription expires.':
       (
-    '1 kênh dùng 1 tín dụng đăng bài · Có thể dùng với Starter hoặc Pro. Tín dụng được giữ lại khi đăng ký hết hạn.',
+    '1 kênh dùng 1 lượt đăng · Có thể dùng với Starter hoặc Pro. Lượt được giữ lại khi đăng ký hết hạn.',
     'Bawat channel ay gumagamit ng 1 post credit · Magagamit ang credit sa Starter o Pro. Mananatili ang credit kapag nag-expire ang subscription.'
   ),
   '1 channel uses 1 post unit · Credits are usable with Starter, Pro or Business. Your credits are retained if your subscription expires.':
       (
-    '1 kênh dùng 1 tín dụng đăng bài · Có thể dùng với Starter, Pro hoặc Business. Tín dụng được giữ lại khi đăng ký hết hạn.',
+    '1 kênh dùng 1 lượt đăng · Có thể dùng với Starter, Pro hoặc Business. Lượt được giữ lại khi đăng ký hết hạn.',
     'Bawat channel ay gumagamit ng 1 post credit · Magagamit ang credit sa Starter, Pro o Business. Mananatili ang credit kapag nag-expire ang subscription.'
   ),
-  'Buy credit pack': ('Mua gói tín dụng', 'Bumili ng credit pack'),
-  'Reload credit pack': ('Tải lại gói tín dụng', 'I-load muli ang credit pack'),
+  'Buy credit pack': ('Mua gói lượt', 'Bumili ng credit pack'),
+  'Reload credit pack': ('Tải lại gói lượt', 'I-load muli ang credit pack'),
   'Purchase help': ('Trợ giúp giao dịch', 'Tulong sa pagbili'),
   'Do not buy again while your previous purchase is awaiting confirmation. You can close this page and check the credit pack purchase again later.\n\nIf you have paid but your credits have not arrived, contact postdee.support@gmail.com with your order number or proof of purchase from Google Play / App Store and the PostDee account email used for the purchase. Do not send your password.':
       (
-    'Không mua lại khi giao dịch trước đang chờ xác nhận. Bạn có thể đóng trang và kiểm tra lại giao dịch gói tín dụng sau.\n\nNếu đã thanh toán nhưng chưa nhận tín dụng, liên hệ postdee.support@gmail.com, kèm mã đơn hàng hoặc bằng chứng mua từ Google Play / App Store và email tài khoản PostDee dùng để mua. Không gửi mật khẩu.',
+    'Không mua lại khi giao dịch trước đang chờ xác nhận. Bạn có thể đóng trang và kiểm tra lại giao dịch gói lượt sau.\n\nNếu đã thanh toán nhưng chưa nhận lượt, liên hệ postdee.support@gmail.com, kèm mã đơn hàng hoặc bằng chứng mua từ Google Play / App Store và email tài khoản PostDee dùng để mua. Không gửi mật khẩu.',
     'Huwag bumili muli habang naghihintay ng kumpirmasyon ang dating pagbili. Maaari mong isara ang pahina at suriin muli ang credit pack mamaya.\n\nKung nagbayad na pero wala pa ang credit, makipag-ugnayan sa postdee.support@gmail.com kasama ang order number o patunay ng pagbili mula sa Google Play / App Store at email ng PostDee account na ginamit. Huwag ipadala ang password.'
   ),
   'Do not buy again while your previous purchase is awaiting confirmation. You can close this page and check the credit pack purchase again later.\n\nIf you have paid but your credits have not arrived, contact postdee.support@gmail.com with your order number or proof of purchase from the App Store and the PostDee account email used for the purchase. Do not send your password.':
       (
-    'Không mua lại khi giao dịch trước đang chờ xác nhận. Bạn có thể đóng trang và kiểm tra lại giao dịch gói tín dụng sau.\n\nNếu đã thanh toán nhưng chưa nhận tín dụng, liên hệ postdee.support@gmail.com, kèm mã đơn hàng hoặc bằng chứng mua từ App Store và email tài khoản PostDee dùng để mua. Không gửi mật khẩu.',
+    'Không mua lại khi giao dịch trước đang chờ xác nhận. Bạn có thể đóng trang và kiểm tra lại giao dịch gói lượt sau.\n\nNếu đã thanh toán nhưng chưa nhận lượt, liên hệ postdee.support@gmail.com, kèm mã đơn hàng hoặc bằng chứng mua từ App Store và email tài khoản PostDee dùng để mua. Không gửi mật khẩu.',
     'Huwag bumili muli habang naghihintay ng kumpirmasyon ang dating pagbili. Maaari mong isara ang pahina at suriin muli ang credit pack mamaya.\n\nKung nagbayad na pero wala pa ang credit, makipag-ugnayan sa postdee.support@gmail.com kasama ang order number o patunay ng pagbili mula sa App Store at email ng PostDee account na ginamit. Huwag ipadala ang password.'
   ),
   'Your previous purchase is awaiting confirmation. Check it again without buying again.':
@@ -523,15 +519,15 @@ const accountUiTranslations = <String, (String, String)>{
     'Giao dịch trước đang chờ xác nhận. Kiểm tra lại mà không mua lại.',
     'Naghihintay ng kumpirmasyon ang dating pagbili. Suriin muli nang hindi bumibili muli.'
   ),
-  'The store result is not known yet. Check your previous purchase before buying again.':
+  'The result of your last purchase is not known yet. Do not buy again. Check your purchase again.':
       (
-    'Chưa rõ kết quả từ cửa hàng. Kiểm tra giao dịch trước khi mua lại.',
-    'Hindi pa tiyak ang resulta ng store. Suriin ang dating pagbili bago bumili muli.'
+    'Chưa rõ kết quả giao dịch mua trước. Đừng mua lại. Hãy kiểm tra lại giao dịch mua.',
+    'Hindi pa alam ang resulta ng huli mong pagbili. Huwag bumili muli. Suriin muli ang pagbili.'
   ),
-  'Your store has processed the purchase, but PostDee could not confirm your plan yet. Check the purchase again without buying again.':
+  'The app store has processed your purchase, but PostDee has not confirmed your plan yet. Do not buy again. Check your purchase again.':
       (
-    'Cửa hàng đã xử lý giao dịch nhưng PostDee chưa xác nhận gói. Kiểm tra lại giao dịch mà không mua lại.',
-    'Naproseso na ng store ang pagbili pero hindi pa makumpirma ng PostDee ang plan. Suriin muli nang hindi bumibili muli.'
+    'Cửa hàng ứng dụng đã xử lý giao dịch mua nhưng PostDee chưa xác nhận gói. Đừng mua lại. Hãy kiểm tra lại giao dịch mua.',
+    'Naproseso na ng app store ang pagbili pero hindi pa makumpirma ng PostDee ang plan. Huwag bumili muli. Suriin muli ang pagbili.'
   ),
   'Your store has not confirmed the purchase result yet. Check your previous purchase before buying again.':
       (
@@ -539,62 +535,61 @@ const accountUiTranslations = <String, (String, String)>{
     'Hindi pa kumpirmado ng store ang resulta. Suriin ang dating pagbili bago bumili muli.'
   ),
   'Credit pack purchase canceled': (
-    'Đã hủy mua gói tín dụng',
+    'Đã hủy mua gói lượt',
     'Nakansela ang pagbili ng credit pack'
   ),
   'Payment has not started. Reload the credit pack and try again.': (
-    'Thanh toán chưa bắt đầu. Tải lại gói tín dụng rồi thử lại.',
+    'Thanh toán chưa bắt đầu. Tải lại gói lượt rồi thử lại.',
     'Hindi pa nagsimula ang pagbabayad. I-load muli ang credit pack at subukan muli.'
   ),
   'There is no purchase awaiting confirmation.': (
     'Không có giao dịch đang chờ xác nhận.',
     'Walang pagbiling naghihintay ng kumpirmasyon.'
   ),
-  'Subscriptions are unavailable for this app version. Please try again later.':
+  'Plans cannot be bought in the app right now. Please try again later.': (
+    'Hiện chưa thể mua gói trong ứng dụng. Vui lòng thử lại sau.',
+    'Hindi pa mabibili ang plan sa app ngayon. Subukan muli mamaya.'
+  ),
+  'Purchases cannot be restored right now. Please try again later.': (
+    'Hiện chưa thể khôi phục giao dịch mua. Vui lòng thử lại sau.',
+    'Hindi pa ma-restore ang mga pagbili ngayon. Subukan muli mamaya.'
+  ),
+  'We found your purchase but could not turn on your plan. Please contact PostDee support.':
       (
-    'Phiên bản ứng dụng này chưa hỗ trợ đăng ký. Vui lòng thử lại sau.',
-    'Hindi available ang subscription sa bersyong ito ng app. Subukan muli mamaya.'
+    'Đã tìm thấy giao dịch mua của bạn nhưng chưa bật được gói. Hãy liên hệ hỗ trợ PostDee.',
+    'Nakita ang binili mo pero hindi pa ma-activate ang plan. Kontakin ang PostDee support.'
   ),
-  'Subscription restore setup is incomplete. Please try again later.': (
-    'Thiết lập khôi phục đăng ký chưa hoàn tất. Vui lòng thử lại sau.',
-    'Hindi pa kumpleto ang setup sa pag-restore ng subscription. Subukan muli mamaya.'
+  'Could not check your subscription. Please try again.': (
+    'Không thể kiểm tra gói đăng ký. Vui lòng thử lại.',
+    'Hindi masuri ang subscription mo. Subukan muli.'
   ),
-  'A subscription was found, but its plan is not linked correctly. Please contact PostDee support.':
-      (
-    'Đã tìm thấy đăng ký nhưng liên kết gói chưa chính xác. Hãy liên hệ hỗ trợ PostDee.',
-    'May nakitang subscription pero hindi tama ang pagkakaugnay ng plan. Makipag-ugnayan sa PostDee support.'
-  ),
-  'Could not connect to the subscription service. Please try again.': (
-    'Không thể kết nối với dịch vụ đăng ký. Vui lòng thử lại.',
-    'Hindi makakonekta sa serbisyo ng subscription. Subukan muli.'
-  ),
-  'No restorable subscription was found for this account.': (
-    'Không tìm thấy đăng ký có thể khôi phục cho tài khoản này.',
-    'Walang nakitang subscription na maibabalik para sa account na ito.'
+  'No purchase to restore was found.': (
+    'Không tìm thấy giao dịch mua nào để khôi phục.',
+    'Walang nakitang pagbili na mare-restore.'
   ),
   'Your store does not support credit packs in this version.': (
-    'Cửa hàng chưa hỗ trợ gói tín dụng ở phiên bản này.',
+    'Cửa hàng chưa hỗ trợ gói lượt ở phiên bản này.',
     'Hindi sinusuportahan ng store ang credit pack sa bersyong ito.'
   ),
   'Credit packs are supported on Android and iPhone only.': (
-    'Gói tín dụng chỉ được hỗ trợ trên Android và iPhone.',
+    'Gói lượt chỉ được hỗ trợ trên Android và iPhone.',
     'Sinusuportahan lang ang credit pack sa Android at iPhone.'
   ),
   'Credit packs are not available for this account. Please check your plan again.':
       (
-    'Tài khoản này chưa thể mua gói tín dụng. Hãy kiểm tra lại gói.',
+    'Tài khoản này chưa thể mua gói lượt. Hãy kiểm tra lại gói.',
     'Hindi available ang credit pack sa account. Suriin muli ang plan.'
   ),
   'Could not load the credit pack from your store. Please try again.': (
-    'Không thể tải gói tín dụng từ cửa hàng. Vui lòng thử lại.',
+    'Không thể tải gói lượt từ cửa hàng. Vui lòng thử lại.',
     'Hindi ma-load ang credit pack mula sa store. Subukan muli.'
   ),
   'Credit purchases are unavailable. Please reload the credit pack.': (
-    'Chưa thể mua tín dụng. Hãy tải lại gói tín dụng.',
+    'Chưa thể mua lượt. Hãy tải lại gói lượt.',
     'Hindi available ang pagbili ng credit. I-load muli ang credit pack.'
   ),
   'This purchase was refunded or canceled, so no credits were added.': (
-    'Giao dịch đã hoàn tiền hoặc hủy nên không thêm tín dụng.',
+    'Giao dịch đã hoàn tiền hoặc hủy nên không thêm lượt.',
     'Na-refund o nakansela ang pagbili kaya walang naidagdag na credit.'
   ),
   'This date has passed. Choose today or a later date.': (
@@ -608,10 +603,6 @@ const accountUiTranslations = <String, (String, String)>{
   'Rescheduled to {date} {time}': (
     'Đã đổi lịch sang {date} {time}',
     'Nailipat ang iskedyul sa {date} {time}'
-  ),
-  'The scheduled post will be removed from the calendar.': (
-    'Bài đăng đã lên lịch sẽ bị xóa khỏi lịch.',
-    'Aalisin sa kalendaryo ang naka-iskedyul na post.'
   ),
   'This post is no longer listed. It may have been canceled or removed.': (
     'Bài đăng không còn trong danh sách. Có thể đã bị hủy hoặc xóa.',
@@ -629,10 +620,6 @@ const accountUiTranslations = <String, (String, String)>{
   'This post is still scheduled. Cancellation is not confirmed.': (
     'Bài đăng vẫn được lên lịch. Chưa xác nhận việc hủy.',
     'Naka-iskedyul pa rin ang post. Hindi pa kumpirmado ang pagkansela.'
-  ),
-  'Cancellation is not confirmed. Refresh when you are connected.': (
-    'Chưa xác nhận việc hủy. Làm mới khi có kết nối.',
-    'Hindi pa kumpirmado ang pagkansela. I-refresh kapag nakakonekta na.'
   ),
   'Post canceled': ('Đã hủy bài đăng', 'Nakansela ang post'),
   'Updating · Showing previous data': (
@@ -689,7 +676,7 @@ const accountUiTranslations = <String, (String, String)>{
     'Không có bài đăng cho kênh này',
     'Walang post para sa channel na ito'
   ),
-  'Back to today': ('Về hôm nay', 'Bumalik sa petsa ngayon'),
+  'Back to today': ('Về hôm nay', 'Bumalik sa ngayon'),
   '{count} posts': ('{count} bài đăng', '{count} post'),
   '{count} post': ('{count} bài đăng', '{count} post'),
   'Could not open the post. Please retry.': (
@@ -735,9 +722,9 @@ const accountUiTranslations = <String, (String, String)>{
     'Đã kết nối {count}/{total} kênh',
     '{count}/{total} channel ang nakakonekta'
   ),
-  'Connect your accounts to publish': (
-    'Kết nối tài khoản để xuất bản',
-    'Ikonekta ang mga account para mag-publish'
+  'Connect your accounts to post': (
+    'Kết nối tài khoản để đăng bài',
+    'Ikonekta ang mga account para mag-post'
   ),
   'Loading scheduled posts...': (
     'Đang tải bài đăng đã lên lịch...',
@@ -769,31 +756,24 @@ const accountUiTranslations = <String, (String, String)>{
     'Một số mục chưa cập nhật. Thử lại ở mục gặp sự cố',
     'May update na hindi nagtagumpay. Subukan muli ang apektadong bahagi'
   ),
-  'Publication not confirmed': (
-    'Chưa xác nhận xuất bản',
-    'Hindi pa kumpirmado ang pag-publish'
-  ),
+  'Status unknown': ('Chưa rõ trạng thái', 'Hindi pa alam ang status'),
   'Open your store link': (
     'Mở liên kết cửa hàng',
     'Buksan ang link ng tindahan'
   ),
-  'Verify your phone to get {count} free units': (
-    'Xác minh số điện thoại để nhận {count} tín dụng miễn phí',
-    'I-verify ang telepono para makakuha ng {count} libreng credit'
+  'Verify your phone to get {count} free post credits': (
+    'Xác minh số điện thoại để nhận {count} lượt đăng miễn phí',
+    'I-verify ang telepono para makakuha ng {count} libreng post credit'
   ),
   '{count} post units left': (
-    'Còn {count} tín dụng đăng bài',
+    'Còn {count} lượt đăng',
     '{count} post credit ang natitira'
   ),
-  'Purchased balance: {posts} post units · {ai} AI credits': (
-    'Số dư mua thêm: {posts} tín dụng đăng bài · {ai} tín dụng AI',
-    'Natitirang biniling credit: {posts} post credit · {ai} AI credit'
+  'Your credits are kept. Subscribe to Starter or above to use them.': (
+    'Lượt mua thêm vẫn được giữ. Đăng ký Starter trở lên để dùng.',
+    'Naka-save pa ang credit mo. Mag-subscribe sa Starter pataas para magamit ito.'
   ),
-  'Credits remain available after subscribing to Starter or Pro': (
-    'Tín dụng vẫn được giữ và dùng sau khi đăng ký Starter hoặc Pro',
-    'Mananatili ang credit at magagamit kapag nag-subscribe sa Starter o Pro'
-  ),
-  'Retry package': ('Kiểm tra lại gói', 'Suriin muli ang plan'),
+  'Check plan again': ('Kiểm tra lại gói', 'Suriin muli ang plan'),
   'No posts yet': ('Chưa có bài đăng', 'Wala pang post'),
   'Your posts will appear here': (
     'Bài đăng của bạn sẽ xuất hiện ở đây',
@@ -810,15 +790,12 @@ const accountUiTranslations = <String, (String, String)>{
     'Không thể lưu bản nháp. Vui lòng thử lại.',
     'Hindi ma-save ang draft. Pakisubukang muli.'
   ),
-  'Sent as draft': ('Đã gửi dưới dạng bản nháp', 'Naipadala bilang draft'),
+  'Sent as draft': ('Đã gửi dạng bản nháp', 'Naipadala bilang draft'),
   'Private': ('Riêng tư', 'Pribado'),
   'Unlisted': ('Không công khai', 'Hindi nakalista'),
   'Published': ('Đã xuất bản', 'Na-publish'),
   'Delivered': ('Đã gửi', 'Naipadala'),
-  'Delivery unconfirmed': (
-    'Chưa xác nhận kết quả gửi',
-    'Hindi pa kumpirmado ang pagpapadala'
-  ),
+  'Delivery unconfirmed': ('Không rõ kết quả', 'Hindi alam ang resulta'),
   'Delivered to some channels': (
     'Đã gửi đến một số kênh',
     'Naipadala sa ilang channel'
@@ -862,10 +839,10 @@ const accountUiTranslations = <String, (String, String)>{
     'Thời gian đăng phải ở tương lai.',
     'Dapat nasa hinaharap ang oras ng pag-post.'
   ),
-  'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
+  'Starter can schedule up to 14 days ahead, Pro and Business up to 30 days. Choose another time.':
       (
-    'Starter cho phép lên lịch trong vòng 14 ngày tới và Pro trong vòng 30 ngày tới. Hãy chọn thời gian khác.',
-    'Sa Starter, puwedeng mag-iskedyul ng post hanggang 14 araw mula ngayon; sa Pro, hanggang 30 araw mula ngayon. Pumili ng ibang oras.'
+    'Starter lên lịch tối đa 14 ngày tới, Pro và Business 30 ngày. Hãy chọn thời gian khác.',
+    'Hanggang 14 araw sa Starter, at 30 araw sa Pro at Business. Pumili ng ibang oras.'
   ),
   'Display mode': ('Chế độ hiển thị', 'Display mode'),
   'Light': ('Sáng', 'Maliwanag'),
@@ -898,71 +875,68 @@ const accountUiTranslations = <String, (String, String)>{
     'Kiểm tra trạng thái trong phần quản lý đăng ký',
     'Tingnan ang status sa pamamahala ng subscription'
   ),
-  'Credit details': ('Chi tiết tín dụng', 'Mga detalye ng credit'),
+  'Credit details': ('Chi tiết lượt', 'Mga detalye ng credit'),
   '1 credit = 1 post to 1 channel': (
-    '1 tín dụng = 1 bài đăng lên 1 kênh',
+    '1 lượt = 1 bài đăng lên 1 kênh',
     '1 credit = 1 post sa 1 channel'
   ),
   'Free': ('Miễn phí', 'Libre'),
-  'Post credits': ('Tín dụng đăng bài', 'Mga post credit'),
-  'AI credits': ('Tín dụng AI', 'Mga AI credit'),
+  'Post credits': ('Lượt đăng', 'Mga post credit'),
+  'AI credits': ('Lượt AI', 'Mga AI credit'),
   '{count} post credits left': (
-    'Còn {count} tín dụng đăng bài',
+    'Còn {count} lượt đăng',
     '{count} post credit ang natitira'
   ),
-  'Monthly {remaining} / {limit}': (
-    'Hạn mức tháng: {remaining} / {limit}',
-    'Buwanang quota: {remaining} / {limit}'
+  'Monthly: {remaining} of {limit} left': (
+    'Tháng này còn {remaining}/{limit} lượt',
+    'Buwanan: {remaining} sa {limit} ang natitira'
   ),
-  'Monthly {remaining} / {limit} · resets {date}': (
-    'Hạn mức tháng: {remaining} / {limit} · đặt lại vào {date}',
-    'Buwanang quota: {remaining} / {limit} · magre-reset sa {date}'
+  'Monthly: {remaining} of {limit} left · resets {date}': (
+    'Tháng này còn {remaining}/{limit} lượt · làm mới vào {date}',
+    'Buwanan: {remaining} sa {limit} ang natitira · magre-reset sa {date}'
   ),
-  'Monthly quota resets on {date} (local time)': (
-    'Hạn mức hằng tháng được đặt lại vào {date} (giờ địa phương)',
-    'Magre-reset ang buwanang quota sa {date} (lokal na oras)'
+  'Monthly credits reset on {date}': (
+    'Lượt hằng tháng được làm mới vào {date}',
+    'Magre-reset ang buwanang credit sa {date}'
   ),
-  'Manage subscription': ('Quản lý đăng ký', 'Pamahalaan ang subscription'),
+  'Manage subscription': ('Quản lý đăng ký', 'I-manage ang subscription'),
   'Choose the store you subscribed through': (
     'Chọn cửa hàng bạn đã đăng ký',
     'Piliin ang store kung saan ka nag-subscribe'
   ),
-  'Store on this device': (
-    'Cửa hàng trên thiết bị này',
-    'Store sa device na ito'
+  'App store on this device': (
+    'Cửa hàng ứng dụng trên thiết bị này',
+    'App store sa device na ito'
   ),
   'Before deleting your account': (
     'Trước khi xóa tài khoản',
     'Bago tanggalin ang account'
   ),
-  'Loading package': ('Đang tải gói', 'Naglo-load ng plan'),
-  'Could not check package': (
-    'Không thể kiểm tra gói',
-    'Hindi masuri ang plan'
+  'Loading plan': ('Đang tải gói', 'Naglo-load ng plan'),
+  'Could not check plan': ('Không thể kiểm tra gói', 'Hindi masuri ang plan'),
+  'Basic plan': ('Gói Basic', 'Basic plan'),
+  'Starter plan': ('Gói Starter', 'Starter plan'),
+  'Pro plan': ('Gói Pro', 'Pro plan'),
+  'Business plan': ('Gói Business', 'Business plan'),
+  'Post credits not known yet': (
+    'Chưa biết số lượt đăng còn lại',
+    'Hindi pa alam ang natitirang post credit'
   ),
-  'Basic package': ('Gói Basic', 'Basic plan'),
-  'Starter package': ('Gói Starter', 'Starter plan'),
-  'Pro package': ('Gói Pro', 'Pro plan'),
-  'Business package': ('Gói Business', 'Business plan'),
-  'Remaining units unavailable': (
-    'Chưa xem được số tín dụng còn lại',
-    'Hindi makita ang natitirang credit'
-  ),
-  'Checking shop link': (
+  'Checking store link': (
     'Đang kiểm tra liên kết cửa hàng',
     'Sinusuri ang link ng tindahan'
   ),
-  'Could not check shop link': (
+  'Could not check store link': (
     'Không thể kiểm tra liên kết cửa hàng',
     'Hindi masuri ang link ng tindahan'
   ),
-  'Create your shop page': (
-    'Tạo trang cửa hàng',
-    'Gumawa ng pahina ng tindahan'
+  'Create your store link': (
+    'Tạo liên kết cửa hàng',
+    'Gumawa ng link ng tindahan'
   ),
   'Not published': ('Chưa xuất bản', 'Hindi pa na-publish'),
   'Manage': ('Quản lý', 'Pamahalaan'),
-  'Retry shop link': (
+  'Check store link again': (
     'Kiểm tra lại liên kết cửa hàng',
     'Suriin muli ang link ng tindahan'
   ),
@@ -992,6 +966,7 @@ const accountUiTranslations = <String, (String, String)>{
     '{scope} · cập nhật {time}',
     '{scope} · na-update {time}'
   ),
+  'Cannot connect to PostDee': ('Không thể kết nối PostDee', 'Hindi makakonekta sa PostDee'),
   'Cannot connect to PostDee API': (
     'Không thể kết nối với PostDee',
     'Hindi makakonekta sa PostDee'
@@ -1028,7 +1003,7 @@ const accountUiTranslations = <String, (String, String)>{
     'Chưa có bài đăng đã lên lịch',
     'Walang naka-iskedyul na post'
   ),
-  'Reschedule': ('Đổi lịch', 'Ilipat ang iskedyul'),
+  'Reschedule': ('Đổi lịch', 'I-reschedule'),
   'Cancel post': ('Hủy bài đăng', 'Kanselahin ang post'),
   'Cancel this post?': ('Hủy bài đăng này?', 'Kanselahin ang post na ito?'),
   'Keep post': ('Giữ bài đăng', 'Panatilihin ang post'),
@@ -1037,11 +1012,11 @@ const accountUiTranslations = <String, (String, String)>{
   'Confirm time': ('Xác nhận giờ', 'Kumpirmahin ang oras'),
   'Hour': ('Giờ', 'Oras'),
   'Minute': ('Phút', 'Minuto'),
-  'Chat with the team': ('Trò chuyện với đội ngũ', 'Makipag-chat sa team'),
+  'Chat with the team': ('Chat với đội hỗ trợ', 'Makipag-chat sa team'),
   'Loading chat': ('Đang tải cuộc trò chuyện', 'Naglo-load ng chat'),
-  'Have a problem or question? Tell the team.': (
-    'Bạn gặp sự cố hoặc có câu hỏi? Hãy nhắn cho đội ngũ.',
-    'May problema o tanong? Sabihin sa team.'
+  'Have a problem or question? Ask here.': (
+    'Bạn gặp sự cố hoặc có câu hỏi? Hãy nhắn tại đây.',
+    'May problema o tanong? Itanong dito.'
   ),
   'PostDee team': ('Đội ngũ PostDee', 'PostDee team'),
   'AI helper': ('Trợ lý AI', 'AI helper'),
@@ -1053,8 +1028,8 @@ const accountUiTranslations = <String, (String, String)>{
   'Sending…': ('Đang gửi…', 'Ipinapadala…'),
   'Remove this message': ('Xóa tin nhắn này', 'Alisin ang mensaheng ito'),
   'AI helper is typing…': ('Trợ lý AI đang nhập…', 'Nagta-type ang AI helper…'),
-  'Talk to the team': ('Trao đổi với đội ngũ', 'Kausapin ang team'),
-  'Message the team': ('Nhắn tin cho đội ngũ', 'Mag-message sa team'),
+  'Talk to the team': ('Gặp nhân viên hỗ trợ', 'Kausapin ang team'),
+  'Type a message': ('Nhập tin nhắn', 'Mag-type ng mensahe'),
   'Send message': ('Gửi tin nhắn', 'Ipadala ang mensahe'),
   'The team has been told and will reply here. Meanwhile you can keep asking the AI helper.':
       (
@@ -1066,16 +1041,16 @@ const accountUiTranslations = <String, (String, String)>{
     'Đội ngũ PostDee sẽ trả lời tại đây và thông báo cho bạn. Không gửi mật khẩu, mã OTP hoặc thông tin thẻ.',
     'Sasagot dito ang PostDee team at aabisuhan ka. Huwag magpadala ng password, OTP code, o detalye ng card.'
   ),
-  'The AI helper answers right away from PostDee information and the latest system status (AI can be wrong). Tap "Talk to the team" to get help from the team. Never send passwords, OTP codes or card details.':
+  'The AI helper answers right away (AI can be wrong). Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.':
       (
-    'Trợ lý AI trả lời ngay dựa trên thông tin PostDee và trạng thái hệ thống mới nhất (AI có thể trả lời sai). Nhấn "Trao đổi với đội ngũ" để được nhân viên hỗ trợ. Không gửi mật khẩu, mã OTP hoặc thông tin thẻ.',
-    'Agad sumasagot ang AI helper gamit ang impormasyon ng PostDee at pinakabagong status ng sistema (maaaring magkamali ang AI). I-tap ang "Kausapin ang team" para matulungan ka ng team. Huwag magpadala ng password, OTP code, o detalye ng card.'
+    'Trợ lý AI trả lời ngay (AI có thể trả lời sai). Nhấn "Gặp nhân viên hỗ trợ" để trao đổi với người thật. Không gửi mật khẩu, mã OTP hoặc thông tin thẻ.',
+    'Agad sumasagot ang AI helper (maaaring magkamali ang AI). I-tap ang "Kausapin ang team" para sa totoong tao. Huwag magpadala ng password, OTP code, o detalye ng card.'
   ),
-  'Store info': ('Thông tin cửa hàng', 'Impormasyon ng tindahan'),
+  'Store info': ('Thông tin cửa hàng', 'Info ng tindahan'),
   'Customize': ('Tùy chỉnh', 'I-customize'),
   'Preview': ('Xem trước', 'Preview'),
   'Add link': ('Thêm liên kết', 'Magdagdag ng link'),
-  'Store links': ('Liên kết cửa hàng', 'Mga link ng tindahan'),
+  'Links on your website': ('Liên kết trên trang web', 'Mga link sa website'),
   'Store name': ('Tên cửa hàng', 'Pangalan ng tindahan'),
   'Store logo': ('Logo cửa hàng', 'Logo ng tindahan'),
   'Short store description': (
@@ -1084,7 +1059,7 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Optional': ('Không bắt buộc', 'Opsyonal'),
   'Collapse': ('Thu gọn', 'I-collapse'),
-  'Your store link': ('Liên kết cửa hàng của bạn', 'Link ng iyong tindahan'),
+  'Your website address': ('Địa chỉ trang web của bạn', 'Address ng website mo'),
   'Choose your store URL': ('Chọn URL cửa hàng', 'Piliin ang URL ng tindahan'),
   'URL name': ('Tên URL', 'Pangalan ng URL'),
   '3–40 characters: a–z, 0–9 and hyphens': (
@@ -1092,9 +1067,9 @@ const accountUiTranslations = <String, (String, String)>{
     '3–40 character: a–z, 0–9 at gitling'
   ),
   'Link options': ('Tùy chọn liên kết', 'Mga opsyon ng link'),
-  'Remove featured promotion': (
-    'Bỏ khuyến mãi nổi bật',
-    'Alisin ang tampok na promo'
+  'Stop featuring this link': (
+    'Bỏ đặt làm khuyến mãi nổi bật',
+    'Huwag nang gawing tampok na promo'
   ),
   'Set as featured promotion': (
     'Đặt làm khuyến mãi nổi bật',
@@ -1103,11 +1078,11 @@ const accountUiTranslations = <String, (String, String)>{
   'Move up': ('Chuyển lên', 'Itaas'),
   'Move down': ('Chuyển xuống', 'Ibaba'),
   'Delete link': ('Xóa liên kết', 'Tanggalin ang link'),
-  'Choose a theme': ('Chọn giao diện', 'Pumili ng tema'),
+  'Choose a theme': ('Chọn giao diện', 'Pumili ng theme'),
   'Full-screen preview': ('Xem trước toàn màn hình', 'Full-screen preview'),
   'Edit store info and URL': (
     'Sửa thông tin và URL cửa hàng',
-    'I-edit ang impormasyon at URL ng tindahan'
+    'I-edit ang info at URL ng tindahan'
   ),
   'More options': ('Tùy chọn khác', 'Iba pang opsyon'),
   'Check website status': (
@@ -1115,11 +1090,9 @@ const accountUiTranslations = <String, (String, String)>{
     'Suriin ang status ng website'
   ),
   'Save and return': ('Lưu và quay lại', 'I-save at bumalik'),
-  'Back to links': ('Quay lại liên kết', 'Bumalik sa mga link'),
+  'Back to links': ('Quay lại liên kết', 'Balik sa mga link'),
   'Please wait...': ('Vui lòng chờ...', 'Pakihintay...'),
   'Review and publish': ('Kiểm tra và xuất bản', 'Suriin at i-publish'),
-  'Update website': ('Cập nhật trang web', 'I-update ang website'),
-  'Publish website': ('Xuất bản trang web', 'I-publish ang website'),
   'Result unknown. Check website status.': (
     'Chưa rõ kết quả. Hãy kiểm tra trạng thái trang web.',
     'Hindi tiyak ang resulta. Suriin ang status ng website.'
@@ -1180,13 +1153,9 @@ const accountUiTranslations = <String, (String, String)>{
     'Kéo để sắp xếp hoặc dùng Chuyển lên và Chuyển xuống trong menu',
     'I-drag para ayusin, o gamitin ang Itaas at Ibaba sa menu'
   ),
-  'Checking your link allowance...': (
-    'Đang kiểm tra hạn mức liên kết...',
-    'Sinusuri ang limitasyon ng link...'
-  ),
-  'Check link allowance again': (
-    'Kiểm tra lại hạn mức liên kết',
-    'Suriin muli ang limitasyon ng link'
+  'Checking how many links your plan allows...': (
+    'Đang kiểm tra số liên kết gói cho phép...',
+    'Tinitingnan kung ilang link ang kasama sa plan mo...'
   ),
   "Add your store's first link": (
     'Thêm liên kết đầu tiên của cửa hàng',
@@ -1196,23 +1165,22 @@ const accountUiTranslations = <String, (String, String)>{
     'Ví dụ: liên kết cửa hàng, sản phẩm hoặc liên hệ.',
     'Halimbawa, link ng tindahan, produkto o contact.'
   ),
-  'Publish again to update your live website.': (
-    'Xuất bản lại để cập nhật trang web đang hoạt động.',
-    'I-publish muli para i-update ang live na website.'
+  'Publish to show your changes to customers.': (
+    'Xuất bản để khách hàng thấy thay đổi.',
+    'I-publish para makita ng customer ang mga pagbabago.'
   ),
   'Review your draft before publishing. Publish when you are ready for customers to see it.':
       (
     'Kiểm tra bản nháp trước khi xuất bản. Xuất bản khi bạn sẵn sàng cho khách hàng xem.',
     'Suriin ang draft bago i-publish. I-publish kapag handa ka nang ipakita sa customer.'
   ),
-  'Saved as a draft. Publish to update your live website.': (
-    'Đã lưu bản nháp. Xuất bản để cập nhật trang web đang hoạt động.',
-    'Na-save bilang draft. I-publish para i-update ang live na website.'
+  'This saves to your draft only. Publish to update your live website.': (
+    'Chỉ lưu vào bản nháp. Xuất bản để cập nhật trang web đang hoạt động.',
+    'Sa draft lang ito mase-save. I-publish para ma-update ang live na website.'
   ),
-  'You have unpublished changes. Your website still shows the last published version.':
-      (
-    'Có thay đổi chưa được xuất bản. Trang web vẫn hiển thị phiên bản xuất bản gần nhất.',
-    'May mga pagbabagong hindi pa na-publish. Ipinapakita pa rin ng website ang huling na-publish na bersyon.'
+  'You have unpublished changes. Customers still see the old page.': (
+    'Có thay đổi chưa xuất bản. Khách hàng vẫn thấy trang cũ.',
+    'May mga pagbabagong hindi pa na-publish. Lumang page pa rin ang nakikita ng customer.'
   ),
   'Publishing a new URL name will make the old link unavailable. Share the new link with your customers.':
       (
@@ -1220,16 +1188,16 @@ const accountUiTranslations = <String, (String, String)>{
     'Kapag nag-publish ng bagong pangalan ng URL, hindi na magagamit ang lumang link. Ibahagi ang bagong link sa customer.'
   ),
   'Customize this button, or leave these settings empty to use the theme.': (
-    'Tùy chỉnh nút này hoặc để trống các cài đặt để dùng giao diện.',
-    'I-customize ang button na ito, o iwanang walang laman ang settings para gamitin ang tema.'
+    'Tùy chỉnh riêng nút này, hoặc để trống để dùng theo giao diện.',
+    'I-customize ang button na ito, o iwanang walang laman ang settings para gamitin ang theme.'
   ),
   'Saving draft on this device...': (
     'Đang lưu bản nháp trên thiết bị...',
     'Sine-save ang draft sa device na ito...'
   ),
-  'Unsaved changes': (
-    'Có thay đổi chưa lưu',
-    'May mga pagbabagong hindi pa na-save'
+  'Could not save the draft': (
+    'Không lưu được bản nháp',
+    'Hindi na-save ang draft'
   ),
   'Draft saved on this device': (
     'Đã lưu bản nháp trên thiết bị',
@@ -1240,9 +1208,9 @@ const accountUiTranslations = <String, (String, String)>{
     'Đã lưu bản nháp trên thiết bị. Trang web chưa được cập nhật.',
     'Na-save ang draft sa device. Hindi pa na-update ang website.'
   ),
-  'Your account has changed. Please reopen Store link.': (
-    'Tài khoản đã thay đổi. Hãy mở lại Liên kết cửa hàng.',
-    'Nagbago ang account. Buksan muli ang Link ng tindahan.'
+  'You switched PostDee accounts. Please reopen Store link.': (
+    'Bạn đã đổi tài khoản PostDee. Hãy mở lại Liên kết cửa hàng.',
+    'Nagpalit ka ng PostDee account. Buksan muli ang Link ng tindahan.'
   ),
   'Could not load website status. Please try again.': (
     'Không thể tải trạng thái trang web. Vui lòng thử lại.',
@@ -1266,9 +1234,9 @@ const accountUiTranslations = <String, (String, String)>{
     'Khách hàng sẽ không thể mở trang web cho đến khi bạn xuất bản lại. Bản nháp được giữ nguyên.',
     'Hindi mabubuksan ng customer ang website hanggang i-publish muli. Mananatili ang draft.'
   ),
-  'Link copied. You can paste it in a chat or profile.': (
-    'Đã sao chép liên kết. Bạn có thể dán vào cuộc trò chuyện hoặc hồ sơ.',
-    'Nakopya ang link. Maaari itong i-paste sa chat o profile.'
+  'Link copied. You can paste it in a chat or social profile.': (
+    'Đã sao chép liên kết. Bạn có thể dán vào cuộc trò chuyện hoặc hồ sơ mạng xã hội.',
+    'Nakopya ang link. Puwede itong i-paste sa chat o social profile.'
   ),
   'Could not copy the link. Please try again.': (
     'Không thể sao chép liên kết. Vui lòng thử lại.',
@@ -1288,47 +1256,47 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Close preview': ('Đóng bản xem trước', 'Isara ang preview'),
   'Set your store name and URL in Store info': (
-    'Đặt tên và URL cửa hàng trong Thông tin cửa hàng',
-    'Itakda ang pangalan at URL sa Impormasyon ng tindahan'
+    'Đặt tên và URL trong Thông tin cửa hàng',
+    'Ilagay ang pangalan at URL sa Info ng tindahan'
   ),
   'Enter a store name with 1–80 characters.': (
     'Nhập tên cửa hàng gồm 1–80 ký tự.',
     'Maglagay ng pangalan ng tindahan na may 1–80 character.'
   ),
-  'Your store description must be no longer than 280 characters.': (
-    'Giới thiệu cửa hàng không được quá 280 ký tự.',
-    'Hindi dapat lumampas sa 280 character ang paglalarawan ng tindahan.'
+  'Store description: 280 characters max.': (
+    'Giới thiệu cửa hàng: tối đa 280 ký tự.',
+    'Paglalarawan ng tindahan: hanggang 280 character.'
   ),
   'Use 3–40 characters for the URL name: a–z, 0–9 and hyphens between words.': (
     'Dùng 3–40 ký tự cho tên URL: a–z, 0–9 và dấu gạch nối giữa các từ.',
     'Gumamit ng 3–40 character para sa URL: a–z, 0–9 at gitling sa pagitan ng salita.'
   ),
-  'Add and enable at least one link before publishing.': (
-    'Thêm và bật ít nhất một liên kết trước khi xuất bản.',
-    'Magdagdag at paganahin ang kahit isang link bago i-publish.'
+  'Add a link and show at least one before publishing.': (
+    'Thêm liên kết và hiện ít nhất một liên kết trước khi xuất bản.',
+    'Magdagdag ng link at ipakita ang kahit isa bago mag-publish.'
   ),
-  'You can enable up to {count} links.': (
-    'Bạn có thể bật tối đa {count} liên kết.',
-    'Maaari kang mag-enable ng hanggang {count} link.'
+  'You can show up to {count} links.': (
+    'Bạn có thể hiện tối đa {count} liên kết.',
+    'Hanggang {count} link ang puwede mong ipakita.'
   ),
-  'Your plan allows up to {count} active links. Disable another link first.': (
-    'Gói cho phép tối đa {count} liên kết hoạt động. Hãy tắt một liên kết khác trước.',
-    'Hanggang {count} aktibong link ang pinapayagan ng plan. I-disable muna ang ibang link.'
+  'Your plan shows up to {count} links. Hide another link first.': (
+    'Gói của bạn hiển thị tối đa {count} liên kết. Hãy ẩn một liên kết khác trước.',
+    'Hanggang {count} link lang ang maipapakita sa plan mo. Magtago muna ng ibang link.'
   ),
-  'Your plan allows up to {count} active links. Disable extra links before publishing. Your existing data has been kept.':
+  'Your plan shows up to {count} links. Hide the extra ones before publishing. All your links are kept.':
       (
-    'Gói cho phép tối đa {count} liên kết hoạt động. Tắt liên kết dư trước khi xuất bản. Dữ liệu hiện có được giữ nguyên.',
-    'Hanggang {count} aktibong link ang pinapayagan ng plan. I-disable ang sobrang link bago i-publish. Napanatili ang dati mong data.'
+    'Gói của bạn hiển thị tối đa {count} liên kết. Ẩn bớt liên kết trước khi xuất bản. Mọi liên kết vẫn được giữ.',
+    'Hanggang {count} link lang ang maipapakita sa plan mo. Itago ang sobra bago mag-publish. Nandito pa ang lahat ng link mo.'
   ),
   'Your plan allows up to {count} links, including hidden links. Delete an existing link or upgrade your plan to add another.':
       (
     'Gói cho phép tối đa {count} liên kết, gồm cả liên kết ẩn. Xóa một liên kết hoặc nâng cấp để thêm.',
     'Hanggang {count} link, kasama ang nakatago, ang pinapayagan ng plan. Magtanggal ng link o mag-upgrade para magdagdag.'
   ),
-  'Your plan has too many active links. Disable extra links before publishing. Your existing data has been kept.':
+  'More links are shown than your plan allows. Hide some before publishing. All your links are kept.':
       (
-    'Số liên kết đang bật vượt quá giới hạn của gói. Tắt bớt liên kết trước khi xuất bản. Dữ liệu hiện có được giữ nguyên.',
-    'Sobra ang aktibong link para sa plan. I-disable ang sobra bago i-publish. Napanatili ang dati mong data.'
+    'Số liên kết đang hiện vượt quá giới hạn của gói. Ẩn bớt liên kết trước khi xuất bản. Mọi liên kết vẫn được giữ.',
+    'Mas marami ang nakikitang link kaysa sa kasama sa plan mo. Itago ang ilan bago mag-publish. Nandito pa ang lahat ng link mo.'
   ),
   'Check the store name, URL name and links, then try publishing again.': (
     'Kiểm tra tên cửa hàng, tên URL và liên kết rồi thử xuất bản lại.',
@@ -1343,22 +1311,22 @@ const accountUiTranslations = <String, (String, String)>{
     'Ảnh đã chọn không khả dụng. Hãy tải lại ảnh lên.',
     'Hindi available ang napiling larawan. I-upload itong muli.'
   ),
-  'The draft image data is invalid. Please select the image again.': (
-    'Dữ liệu ảnh bản nháp không hợp lệ. Hãy chọn lại ảnh.',
-    'Hindi wasto ang data ng draft na larawan. Piliin muli ang larawan.'
+  "An image in your draft can't be used. Please choose it again.": (
+    'Ảnh trong bản nháp không dùng được. Hãy chọn lại ảnh.',
+    'Hindi magamit ang larawan sa draft. Piliin itong muli.'
   ),
   'The image could not be found. Please upload it again.': (
     'Không tìm thấy ảnh. Hãy tải lại ảnh lên.',
     'Hindi mahanap ang larawan. I-upload itong muli.'
   ),
-  'Member theme · Subscribe to Starter, Pro or Business to use this theme.': (
-    'Giao diện thành viên · Đăng ký Starter, Pro hoặc Business để dùng.',
-    'Tema para sa member · Mag-subscribe sa Starter, Pro o Business para gamitin.'
+  'Subscribe to Starter, Pro or Business to use this theme.': (
+    'Đăng ký Starter, Pro hoặc Business để dùng giao diện này.',
+    'Mag-subscribe sa Starter, Pro o Business para magamit ang theme na ito.'
   ),
-  'Could not check your link allowance. Please try again. You can still edit your existing draft.':
+  'Could not check how many links your plan allows. Please try again. You can still edit your draft.':
       (
-    'Không thể kiểm tra hạn mức liên kết. Hãy thử lại. Bạn vẫn có thể sửa bản nháp hiện có.',
-    'Hindi masuri ang limitasyon ng link. Subukan muli. Maaari mo pa ring i-edit ang draft.'
+    'Không kiểm tra được số liên kết gói cho phép. Vui lòng thử lại. Bạn vẫn có thể sửa bản nháp.',
+    'Hindi ma-check kung ilang link ang kasama sa plan mo. Subukan muli. Puwede mo pa ring i-edit ang draft.'
   ),
   'Could not publish the website. Please try again.': (
     'Không thể xuất bản trang web. Vui lòng thử lại.',
@@ -1392,31 +1360,25 @@ const accountUiTranslations = <String, (String, String)>{
     'Piliin ang plan na angkop sa pag-post mo'
   ),
   'Loading prices...': ('Đang tải giá...', 'Naglo-load ng presyo...'),
-  'Check prices in the store': (
-    'Kiểm tra giá trong cửa hàng',
-    'Tingnan ang presyo sa store'
-  ),
+  'Price not loaded': ('Chưa tải được giá', 'Hindi pa na-load ang presyo'),
   'Checking current plan...': (
     'Đang kiểm tra gói hiện tại...',
     'Sinusuri ang kasalukuyang plan...'
   ),
   'Restore purchases': ('Khôi phục giao dịch', 'I-restore ang mga pagbili'),
-  'Reload store prices': (
-    'Tải lại giá từ cửa hàng',
-    'I-load muli ang presyo sa store'
-  ),
+  'Reload prices': ('Tải lại giá', 'I-load muli ang presyo'),
   'Check purchase again': ('Kiểm tra lại giao dịch', 'Suriin muli ang pagbili'),
-  'Prices vary by store and country · Cancel renewal at any time in the App Store or Google Play':
+  'You pay the price your app store shows · Cancel renewal at any time in the App Store or Google Play':
       (
-    'Giá thay đổi theo cửa hàng và quốc gia · Có thể hủy gia hạn bất cứ lúc nào trong App Store hoặc Google Play',
-    'Nag-iiba ang presyo ayon sa store at bansa · Maaaring kanselahin ang renewal anumang oras sa App Store o Google Play'
+    'Bạn trả theo giá cửa hàng ứng dụng hiển thị · Có thể hủy gia hạn bất cứ lúc nào trong App Store hoặc Google Play',
+    'Ang presyong ipinapakita ng app store ang babayaran mo · Maaaring kanselahin ang renewal anumang oras sa App Store o Google Play'
   ),
-  'Prices vary by store and country · Cancel renewal at any time in your App Store settings':
+  'You pay the price the App Store shows · Cancel renewal at any time in your App Store settings':
       (
-    'Giá thay đổi theo cửa hàng và quốc gia · Có thể hủy gia hạn bất cứ lúc nào trong cài đặt App Store',
-    'Nag-iiba ang presyo ayon sa store at bansa · Maaaring kanselahin ang renewal anumang oras sa mga setting ng App Store'
+    'Bạn trả theo giá App Store hiển thị · Có thể hủy gia hạn bất cứ lúc nào trong cài đặt App Store',
+    'Ang presyong ipinapakita ng App Store ang babayaran mo · Maaaring kanselahin ang renewal anumang oras sa mga setting ng App Store'
   ),
-  'Renews every month until you cancel': (
+  'Renews automatically every month until you cancel': (
     'Tự động gia hạn hằng tháng cho đến khi bạn hủy',
     'Awtomatikong nagre-renew buwan-buwan hanggang kanselahin mo'
   ),
@@ -1443,10 +1405,10 @@ const accountUiTranslations = <String, (String, String)>{
   'Switch to monthly': ('Chuyển sang gói tháng', 'Lumipat sa buwanan'),
   'Upgrade to {plan}': ('Nâng cấp lên {plan}', 'Mag-upgrade sa {plan}'),
   'Switch to {plan}': ('Chuyển sang {plan}', 'Lumipat sa {plan}'),
-  'Renews every year until you cancel · Monthly quota still resets every month':
+  'Renews automatically every year until you cancel · Monthly credits still reset every month':
       (
-    'Tự động gia hạn mỗi năm cho đến khi bạn hủy · Hạn mức vẫn đặt lại mỗi tháng',
-    'Awtomatikong nire-renew bawat taon hanggang kanselahin mo · Nire-reset pa rin ang quota bawat buwan'
+    'Tự động gia hạn mỗi năm cho đến khi bạn hủy · Lượt hằng tháng vẫn được làm mới mỗi tháng',
+    'Awtomatikong nagre-renew bawat taon hanggang kanselahin mo · Nire-reset pa rin ang buwanang credit bawat buwan'
   ),
   'Switching between monthly and yearly, or to a smaller plan, starts when your paid period ends · Upgrades apply at once':
       (
@@ -1462,14 +1424,14 @@ const accountUiTranslations = <String, (String, String)>{
     'Gói mới bắt đầu khi kỳ đã thanh toán hiện tại kết thúc. Trong thời gian đó, gói hiện tại vẫn hoạt động.',
     'Magsisimula ang bagong plan kapag natapos ang kasalukuyang bayad na panahon. Hanggang doon, aktibo pa rin ang kasalukuyang plan.'
   ),
-  'Restore purchases or check your existing subscription in the original store before changing plans.':
+  'Restore purchases or check your current subscription in the app store you used before changing plans.':
       (
-    'Khôi phục giao dịch hoặc kiểm tra đăng ký hiện có tại cửa hàng ban đầu trước khi đổi gói.',
-    'I-restore ang mga pagbili o suriin ang subscription sa orihinal na store bago magpalit ng plan.'
+    'Khôi phục giao dịch mua hoặc kiểm tra đăng ký hiện tại trong cửa hàng ứng dụng bạn đã dùng trước khi đổi gói.',
+    'I-restore ang mga pagbili o suriin ang subscription mo sa app store na ginamit mo bago magpalit ng plan.'
   ),
-  'You are already on this plan and billing period.': (
-    'Bạn đang dùng gói và kỳ thanh toán này rồi.',
-    'Nasa plan at billing period na ito ka na.'
+  'You are already on this plan.': (
+    'Bạn đang dùng gói này rồi.',
+    'Nasa plan na ito ka na.'
   ),
   'Could not load the price of this plan. Please try again.': (
     'Không thể tải giá của gói này. Vui lòng thử lại.',
@@ -1489,7 +1451,7 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Opening payment...': (
     'Đang mở trang thanh toán...',
-    'Binubuksan ang bayaran...'
+    'Binubuksan ang payment page...'
   ),
   'Payment received. Confirming your plan...': (
     'Đã nhận thanh toán. Đang xác nhận gói...',
@@ -1511,16 +1473,16 @@ const accountUiTranslations = <String, (String, String)>{
     'Việc này có thể mất một lúc. Vui lòng không mua lại.',
     'Maaaring tumagal ito nang kaunti. Huwag nang bumili muli.'
   ),
-  'Checking with the store...': (
-    'Đang kiểm tra với cửa hàng...',
-    'Sinusuri sa store...'
+  'Checking with the app store...': (
+    'Đang kiểm tra với cửa hàng ứng dụng...',
+    'Sinusuri sa app store...'
   ),
   'Updating your plan...': (
     'Đang cập nhật gói...',
     'Ina-update ang plan mo...'
   ),
   'Buying credit pack...': (
-    'Đang mua gói tín dụng...',
+    'Đang mua gói lượt...',
     'Binibili ang credit pack...'
   ),
   'Purchase confirmed': ('Đã xác nhận giao dịch', 'Nakumpirma ang pagbili'),
@@ -1545,12 +1507,12 @@ const accountUiTranslations = <String, (String, String)>{
     'Hindi ma-restore ang mga pagbili. Subukan muli.'
   ),
   'Could not buy the credit pack. Please try again.': (
-    'Không thể mua gói tín dụng. Vui lòng thử lại.',
+    'Không thể mua gói lượt. Vui lòng thử lại.',
     'Hindi mabili ang credit pack. Subukan muli.'
   ),
-  'Credits added': ('Đã thêm tín dụng', 'Naidagdag ang mga credit'),
+  'Credits added': ('Đã thêm lượt', 'Naidagdag ang mga credit'),
   'One-time credit pack': (
-    'Gói tín dụng mua một lần',
+    'Gói lượt mua một lần',
     'Credit pack na may isang beses na bayad'
   ),
   'You pay the price shown by your store': (
@@ -1558,15 +1520,15 @@ const accountUiTranslations = <String, (String, String)>{
     'Babayaran mo ang presyong ipinapakita ng store'
   ),
   'Loading credit pack...': (
-    'Đang tải gói tín dụng...',
+    'Đang tải gói lượt...',
     'Naglo-load ng credit pack...'
   ),
   'Could not load credit pack. Please try again.': (
-    'Không thể tải gói tín dụng. Vui lòng thử lại.',
+    'Không thể tải gói lượt. Vui lòng thử lại.',
     'Hindi ma-load ang credit pack. Subukan muli.'
   ),
   'Credit packs are not on sale yet': (
-    'Gói tín dụng chưa được mở bán',
+    'Gói lượt chưa được mở bán',
     'Hindi pa ibinebenta ang mga credit pack'
   ),
   'Available for repeat purchases': (
@@ -1578,17 +1540,13 @@ const accountUiTranslations = <String, (String, String)>{
     'Humingi ng tulong sa pagbili'
   ),
   'Check credit pack purchase again': (
-    'Kiểm tra lại giao dịch gói tín dụng',
+    'Kiểm tra lại giao dịch gói lượt',
     'Suriin muli ang pagbili ng credit pack'
   ),
-  'Subscription canceled': ('Đã hủy đăng ký', 'Nakansela ang subscription'),
+  'Purchase canceled': ('Đã hủy giao dịch mua', 'Nakansela ang pagbili'),
   'No add-ons are on sale right now': (
     'Hiện chưa có gói bổ sung được bán',
     'Walang add-on na ibinebenta ngayon'
-  ),
-  'Phone verification required to post': (
-    'Cần xác minh số điện thoại để đăng',
-    'Kailangang i-verify ang telepono para mag-post'
   ),
   'No AI captions or scheduling': (
     'Không gồm chú thích AI hoặc lên lịch',
@@ -1603,17 +1561,17 @@ const accountUiTranslations = <String, (String, String)>{
     'Bao gồm tính năng của Pro',
     'Kasama ang mga feature ng Pro'
   ),
-  'Up to {count} store links': (
-    'Tối đa {count} liên kết cửa hàng',
-    'Hanggang {count} link ng tindahan'
+  'Store link page: up to {count} links': (
+    'Trang liên kết cửa hàng: tối đa {count} liên kết',
+    'Link ng tindahan: hanggang {count} link'
   ),
-  '{count} multi-channel post units/month': (
-    '{count} tín dụng đăng nhiều kênh/tháng',
-    '{count} multi-channel post credit/buwan'
+  '{count} post credits/month': (
+    '{count} lượt đăng/tháng',
+    '{count} post credit/buwan'
   ),
-  'AI captions from audio + images: {count} credits/month': (
-    'Chú thích AI từ âm thanh + hình ảnh: {count} tín dụng/tháng',
-    'AI caption mula sa audio + larawan: {count} credit/buwan'
+  'AI captions: {count} credits/month': (
+    'Chú thích AI: {count} lượt/tháng',
+    'AI caption: {count} credit/buwan'
   ),
   'Schedule up to {days} days ahead': (
     'Lên lịch trong vòng {days} ngày tới',
@@ -1623,19 +1581,19 @@ const accountUiTranslations = <String, (String, String)>{
     'Lên lịch trong vòng 14 ngày tới + Lịch',
     'Mag-iskedyul hanggang 14 araw mula ngayon + Kalendaryo'
   ),
-  '3 free post units/month after phone verification': (
-    '3 tín dụng đăng bài miễn phí/tháng sau khi xác minh số điện thoại',
-    '3 libreng post credit/buwan pagkatapos ma-verify ang telepono'
+  '3 free post credits/month after phone verification': (
+    '3 lượt đăng miễn phí/tháng sau khi xác minh số điện thoại',
+    '3 libreng post credit/buwan pagkatapos ma-verify ang phone number'
   ),
-  '1 unit = 1 post to 1 channel. Posting one video to 3 channels uses 3 units.':
+  '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.':
       (
-    '1 tín dụng = 1 bài đăng lên 1 kênh. Đăng một video lên 3 kênh dùng 3 tín dụng.',
-    '1 credit = 1 post sa 1 channel. Ang isang video sa 3 channel ay gumagamit ng 3 credit.'
+    '1 lượt đăng = 1 bài đăng lên 1 kênh. Một video lên 3 kênh dùng 3 lượt.',
+    '1 post credit = 1 post sa 1 channel. Ang isang video sa 3 channel ay gumagamit ng 3 credit.'
   ),
-  'Purchased credits do not expire · Monthly quota is used first · No automatic renewal':
+  'Purchased credits do not expire · Monthly credits are used first · No automatic renewal':
       (
-    'Tín dụng mua thêm không hết hạn · Ưu tiên dùng hạn mức hằng tháng · Không tự động gia hạn',
-    'Hindi nag-e-expire ang biniling credit · Unang ginagamit ang buwanang quota · Walang awtomatikong renewal'
+    'Lượt mua thêm không hết hạn · Ưu tiên dùng lượt hằng tháng · Không tự động gia hạn',
+    'Hindi nag-e-expire ang biniling credit · Unang ginagamit ang buwanang credit · Walang awtomatikong renewal'
   ),
   // Accounts ("บัญชี", formerly "account sets"): the selector, the
   // "Choose account" sheet and the buy sheet (2026-11-24).
@@ -1661,14 +1619,28 @@ const accountUiTranslations = <String, (String, String)>{
     'Đang dùng {used}/{limit} tài khoản',
     'Gamit ang {used} sa {limit} account'
   ),
-  'Buy more accounts': ('Mua thêm tài khoản', 'Bumili ng dagdag na account'),
-  'All {count} accounts · Manage purchase': (
-    'Đã đủ {count} tài khoản · Quản lý giao dịch mua',
-    'Kumpleto na ang {count} account · Pamahalaan ang binili'
+  'This social account is already connected elsewhere (another of your accounts or another PostDee account). Disconnect it there first or choose another. If you cannot find it, contact support.':
+      (
+    'Tài khoản mạng xã hội này đã được kết nối ở nơi khác (một tài khoản khác của bạn hoặc một tài khoản PostDee khác). Hãy ngắt kết nối ở đó trước hoặc chọn tài khoản khác. Nếu không tìm thấy, hãy liên hệ hỗ trợ.',
+    'Nakakonekta na sa ibang lugar ang social account na ito (ibang account mo o ibang PostDee account). Idiskonekta muna ito roon o pumili ng iba. Kung hindi mo ito makita, kontakin ang support.'
   ),
-  'Subscribe to a plan to buy more accounts': (
-    'Đăng ký một gói để mua thêm tài khoản',
-    'Mag-subscribe sa isang plan para makabili ng dagdag na account'
+  'This social account is already connected in your {set}. It can be connected in only one place at a time. Disconnect it from {set} first, or choose a different social account.':
+      (
+    'Tài khoản mạng xã hội này đã được kết nối trong {set} của bạn và mỗi lúc chỉ kết nối được ở một nơi. Hãy ngắt kết nối khỏi {set} trước hoặc chọn tài khoản mạng xã hội khác.',
+    'Nakakonekta na ang social account na ito sa {set} mo, at isang lugar lang ito puwedeng ikonekta sa isang pagkakataon. Idiskonekta muna ito sa {set} o pumili ng ibang social account.'
+  ),
+  'Buy more accounts': ('Mua thêm tài khoản', 'Bumili ng dagdag na account'),
+  'Buy more accounts (monthly)': (
+    'Mua thêm tài khoản (theo tháng)',
+    'Bumili ng dagdag na account (buwanan)'
+  ),
+  'You have all {count} accounts · Manage purchase': (
+    'Đã đủ {count} tài khoản · Quản lý giao dịch mua',
+    'Kumpleto na ang {count} account · I-manage ang binili'
+  ),
+  'Subscribe to Starter or higher to buy more accounts': (
+    'Đăng ký Starter trở lên để mua thêm tài khoản',
+    'Mag-subscribe sa Starter pataas para makabili ng dagdag na account'
   ),
   'The new number of accounts starts at your next renewal.': (
     'Số tài khoản mới sẽ bắt đầu từ kỳ gia hạn tiếp theo.',
@@ -1678,31 +1650,31 @@ const accountUiTranslations = <String, (String, String)>{
     'Bạn hiện có {count} tài khoản.',
     'Mayroon ka na ngayong {count} account.'
   ),
-  'This account is over your plan, so you cannot connect channels to it. Use this account instead of another first.':
+  'This account is locked, so you cannot connect channels to it. Use this account instead of another first.':
       (
-    'Tài khoản này vượt quá gói nên không thể kết nối thêm kênh. Hãy dùng tài khoản này thay cho tài khoản khác trước.',
-    'Lampas sa plan mo ang account na ito kaya hindi ka makakapagkonekta ng channel dito. Gamitin muna ito kapalit ng ibang account.'
+    'Tài khoản này đang bị khóa nên không thể kết nối thêm kênh. Hãy dùng tài khoản này thay cho tài khoản khác trước.',
+    'Naka-lock ang account na ito kaya hindi ka makakapagkonekta ng channel dito. Gamitin muna ito kapalit ng ibang account.'
   ),
-  'Your accounts have changed. Refresh and try again.': (
-    'Các tài khoản của bạn đã thay đổi. Hãy làm mới rồi thử lại.',
-    'Nagbago ang mga account mo. I-refresh at subukan muli.'
+  'This list is out of date. Refresh and try again.': (
+    'Danh sách chưa được cập nhật. Hãy làm mới rồi thử lại.',
+    'Hindi na updated ang listahan. I-refresh at subukan muli.'
   ),
-  'Choose which account to swap out': (
-    'Chọn tài khoản để đổi ra',
-    'Piliin ang account na papalitan'
+  'Choose which account to pause': (
+    'Chọn tài khoản tạm ngưng',
+    'Piliin ang account na ipo-pause'
   ),
-  'The swapped-out account stays connected but cannot post until you choose it again.':
+  'The paused account stays connected, but it cannot post and its scheduled posts will not be sent until you choose it again.':
       (
-    'Tài khoản bị đổi ra vẫn được kết nối nhưng không thể đăng cho đến khi bạn chọn lại.',
-    'Mananatiling nakakonekta ang napalitang account pero hindi ito makakapag-post hangga’t hindi mo ito pinipili ulit.'
+    'Tài khoản tạm ngưng vẫn được kết nối, nhưng không thể đăng và các bài đã lên lịch sẽ không được gửi cho đến khi bạn chọn lại.',
+    'Mananatiling nakakonekta ang naka-pause na account, pero hindi ito makakapag-post at hindi maipapadala ang mga naka-iskedyul nitong post hangga’t hindi mo ito pinipili ulit.'
   ),
   'Could not change the account. Please try again.': (
     'Không thể đổi tài khoản. Vui lòng thử lại.',
     'Hindi mapalitan ang account. Subukan muli.'
   ),
-  'This account is over your plan': (
-    'Tài khoản này vượt quá gói',
-    'Lampas sa plan mo ang account na ito'
+  'This account is locked: your plan covers fewer accounts': (
+    'Tài khoản này đang bị khóa vì vượt số lượng gói cho phép',
+    'Naka-lock ang account na ito dahil lampas sa bilang na sakop ng plan mo'
   ),
   'Buy another account to use this one': (
     'Mua thêm tài khoản để dùng tài khoản này',
@@ -1712,15 +1684,15 @@ const accountUiTranslations = <String, (String, String)>{
     'Chưa dùng được tài khoản này',
     'Hindi pa magagamit ang account na ito'
   ),
-  'Its channels stay connected but cannot post until you buy another account or use this account instead of another.':
+  'Its channels stay connected, but they cannot post and scheduled posts will not be sent until you buy another account or use this account instead of another.':
       (
-    'Các kênh trong tài khoản này vẫn được kết nối nhưng không thể đăng cho đến khi bạn mua thêm tài khoản hoặc dùng tài khoản này thay cho tài khoản khác.',
-    'Nananatiling nakakonekta ang mga channel nito pero hindi makakapag-post hangga’t hindi ka bumibili ng isa pang account o ginagamit ito kapalit ng ibang account.'
+    'Các kênh trong tài khoản này vẫn được kết nối, nhưng không thể đăng và các bài đã lên lịch sẽ không được gửi cho đến khi bạn mua thêm tài khoản hoặc dùng tài khoản này thay cho tài khoản khác.',
+    'Nananatiling nakakonekta ang mga channel nito, pero hindi makakapag-post at hindi maipapadala ang mga naka-iskedyul na post hangga’t hindi ka bumibili ng isa pang account o ginagamit ito kapalit ng ibang account.'
   ),
-  'Its channels stay connected but cannot post until you use this account instead of another.':
+  'Its channels stay connected, but they cannot post and scheduled posts will not be sent until you use this account instead of another.':
       (
-    'Các kênh trong tài khoản này vẫn được kết nối nhưng không thể đăng cho đến khi bạn dùng tài khoản này thay cho tài khoản khác.',
-    'Nananatiling nakakonekta ang mga channel nito pero hindi makakapag-post hangga’t hindi mo ito ginagamit kapalit ng ibang account.'
+    'Các kênh trong tài khoản này vẫn được kết nối, nhưng không thể đăng và các bài đã lên lịch sẽ không được gửi cho đến khi bạn dùng tài khoản này thay cho tài khoản khác.',
+    'Nananatiling nakakonekta ang mga channel nito, pero hindi makakapag-post at hindi maipapadala ang mga naka-iskedyul na post hangga’t hindi mo ito ginagamit kapalit ng ibang account.'
   ),
   'Buy another account to connect another TikTok, YouTube, Instagram and Facebook.':
       (
@@ -1736,35 +1708,35 @@ const accountUiTranslations = <String, (String, String)>{
     'Dùng tài khoản này thay thế',
     'Gamitin na lang ang account na ito'
   ),
-  'Channels in {set} will be disconnected from {date} because the account is beyond what your plan includes. Renew your plan to keep them.':
+  'Channels in {set} will be disconnected on {date} because this account is locked under your current plan. Renew your plan to keep them.':
       (
-    'Các kênh trong {set} sẽ bị ngắt kết nối từ {date} vì tài khoản này vượt quá số gói của bạn cho phép. Hãy gia hạn gói để giữ các kênh này.',
-    'Madidiskonekta ang mga channel sa {set} simula {date} dahil lampas na ang account na ito sa kasama ng plan mo. I-renew ang plan mo para manatili ang mga ito.'
+    'Các kênh trong {set} sẽ bị ngắt kết nối từ {date} vì tài khoản này đang bị khóa theo gói hiện tại. Hãy gia hạn gói để giữ các kênh này.',
+    'Madidiskonekta ang mga channel sa {set} simula {date} dahil naka-lock ang account na ito sa kasalukuyang plan mo. I-renew ang plan mo para manatili ang mga ito.'
   ),
-  'Channels in {set} lost their connection and will be removed from {date}. Reconnect them to keep this account.':
+  'Channels in {set} lost their connection and will be removed on {date}. Reconnect them to keep them.':
       (
-    'Các kênh trong {set} đã mất kết nối và sẽ bị gỡ từ {date}. Hãy kết nối lại để giữ tài khoản này.',
-    'Nawalan ng koneksyon ang mga channel sa {set} at aalisin simula {date}. Ikonekta muli ang mga ito para manatili ang account na ito.'
+    'Các kênh trong {set} đã mất kết nối và sẽ bị gỡ từ {date}. Hãy kết nối lại để giữ các kênh này.',
+    'Nawalan ng koneksyon ang mga channel sa {set} at aalisin simula {date}. Ikonekta muli ang mga ito para manatili ang mga ito.'
   ),
-  'Channels in {set} will be disconnected from {date} because the extra account you bought has ended. Buy it again to keep them.':
+  'Channels in {set} will be disconnected on {date} because the extra account you bought has ended. Buy it again to keep them.':
       (
     'Các kênh trong {set} sẽ bị ngắt kết nối từ {date} vì tài khoản bạn mua thêm đã kết thúc. Hãy mua lại để giữ các kênh này.',
     'Madidiskonekta ang mga channel sa {set} simula {date} dahil natapos na ang binili mong dagdag na account. Bilhin itong muli para manatili ang mga ito.'
   ),
-  'The store could not take the payment for your extra accounts. Update your payment method in the store to keep them.':
+  'The app store could not take the payment for your extra accounts. Update your payment method there to keep them.':
       (
-    'Cửa hàng không thu được tiền cho các tài khoản mua thêm. Hãy cập nhật phương thức thanh toán trong cửa hàng để tiếp tục dùng.',
-    'Hindi nakuha ng store ang bayad para sa mga dagdag mong account. I-update ang paraan ng pagbabayad sa store para manatili ang mga ito.'
+    'Cửa hàng ứng dụng không thu được tiền cho các tài khoản mua thêm. Hãy cập nhật phương thức thanh toán tại đó để tiếp tục dùng.',
+    'Hindi nakuha ng app store ang bayad para sa mga dagdag mong account. I-update doon ang paraan ng pagbabayad para manatili ang mga ito.'
   ),
-  'You still pay for {count} extra accounts, but the Basic plan cannot use them. Subscribe to a plan to use them, or cancel in the store.':
+  'You still pay for {count} extra accounts, but the Basic plan cannot use them. Subscribe to Starter or higher to use them, or cancel in the app store.':
       (
-    'Bạn vẫn đang trả tiền cho {count} tài khoản mua thêm, nhưng gói Basic không dùng được các tài khoản này. Hãy đăng ký một gói để dùng tiếp, hoặc hủy trong cửa hàng.',
-    'Nagbabayad ka pa rin para sa {count} dagdag na account, pero hindi ito magagamit ng Basic plan. Mag-subscribe sa isang plan para magamit ang mga ito, o kanselahin sa store.'
+    'Bạn vẫn đang trả tiền cho {count} tài khoản mua thêm, nhưng gói Basic không dùng được các tài khoản này. Hãy đăng ký Starter trở lên để dùng tiếp, hoặc hủy trong cửa hàng ứng dụng.',
+    'Nagbabayad ka pa rin para sa {count} dagdag na account, pero hindi ito magagamit ng Basic plan. Mag-subscribe sa Starter pataas para magamit ang mga ito, o kanselahin sa app store.'
   ),
-  'You pay for {paid} extra accounts but can use {usable}, because the most is {max} accounts. You can lower the number in the store.':
+  'You pay for {paid} extra accounts but can use {usable}, because the maximum is {max} accounts. You can lower the number in the app store.':
       (
-    'Bạn trả tiền cho {paid} tài khoản mua thêm nhưng chỉ dùng được {usable}, vì tối đa là {max} tài khoản. Bạn có thể giảm số lượng trong cửa hàng.',
-    'Nagbabayad ka para sa {paid} dagdag na account pero {usable} lang ang magagamit, dahil hanggang {max} account lang ang puwede. Puwede mong bawasan ang bilang sa store.'
+    'Bạn trả tiền cho {paid} tài khoản mua thêm nhưng chỉ dùng được {usable}, vì tối đa là {max} tài khoản. Bạn có thể giảm số lượng trong cửa hàng ứng dụng.',
+    'Nagbabayad ka para sa {paid} dagdag na account pero {usable} lang ang magagamit, dahil hanggang {max} account lang ang puwede. Puwede mong bawasan ang bilang sa app store.'
   ),
   'Your extra accounts will not renew. They stay available until {date}.': (
     'Các tài khoản mua thêm sẽ không tự gia hạn. Bạn vẫn dùng được đến {date}.',
@@ -1782,33 +1754,33 @@ const accountUiTranslations = <String, (String, String)>{
     'Bạn đã có số tài khoản này rồi.',
     'Mayroon ka nang ganitong bilang ng account.'
   ),
-  'More than one extra account subscription is active in the store. Cancel the one you do not use in the store first.':
+  'You are paying for more than one extra-accounts subscription. Cancel the one you do not use in the app store first.':
       (
-    'Có nhiều hơn một gói đăng ký tài khoản mua thêm đang hoạt động trong cửa hàng. Hãy hủy gói bạn không dùng trong cửa hàng trước.',
-    'Higit sa isang subscription ng dagdag na account ang aktibo sa store. Kanselahin muna sa store ang hindi mo ginagamit.'
+    'Bạn đang trả tiền cho nhiều hơn một gói tài khoản mua thêm. Hãy hủy gói không dùng trong cửa hàng ứng dụng trước.',
+    'Higit sa isang subscription ng dagdag na account ang binabayaran mo. Kanselahin muna sa app store ang hindi mo ginagamit.'
   ),
   'More accounts cannot be bought right now. Please try again later.': (
     'Hiện chưa thể mua thêm tài khoản. Vui lòng thử lại sau.',
     'Hindi pa puwedeng bumili ng dagdag na account ngayon. Subukan muli mamaya.'
   ),
-  'The Basic plan cannot buy more accounts. Subscribe to a plan first, then buy more.':
+  'The Basic plan cannot buy more accounts. Subscribe to Starter or higher first.':
       (
-    'Gói Basic không thể mua thêm tài khoản. Hãy đăng ký một gói trước rồi mua thêm.',
-    'Hindi makakabili ng dagdag na account ang Basic plan. Mag-subscribe muna sa isang plan, saka bumili.'
+    'Gói Basic không thể mua thêm tài khoản. Hãy đăng ký Starter trở lên trước.',
+    'Hindi makakabili ng dagdag na account ang Basic plan. Mag-subscribe muna sa Starter pataas.'
   ),
-  'More accounts cannot be bought during a trial. Subscribe to a plan first, then buy more.':
+  'A plan you have not paid for cannot buy more accounts. Subscribe to Starter or higher first.':
       (
-    'Không thể mua thêm tài khoản trong thời gian dùng thử. Hãy đăng ký một gói trước rồi mua thêm.',
-    'Hindi makakabili ng dagdag na account habang nasa trial. Mag-subscribe muna sa isang plan, saka bumili.'
+    'Gói chưa thanh toán không thể mua thêm tài khoản. Hãy đăng ký Starter trở lên trước.',
+    'Hindi makakabili ng dagdag na account ang plan na hindi mo binayaran. Mag-subscribe muna sa Starter pataas.'
   ),
   'You already have the most accounts: {count}.': (
     'Bạn đã có số tài khoản tối đa: {count}.',
     'Nasa pinakamaraming account ka na: {count}.'
   ),
-  'Each account connects one TikTok, one YouTube, one Instagram and one Facebook.':
+  'Each account holds one TikTok, one YouTube, one Instagram and one Facebook channel.':
       (
-    'Mỗi tài khoản kết nối được một TikTok, một YouTube, một Instagram và một Facebook.',
-    'Bawat account ay nakakapagkonekta ng isang TikTok, isang YouTube, isang Instagram at isang Facebook.'
+    'Mỗi tài khoản gồm một kênh TikTok, một YouTube, một Instagram và một Facebook.',
+    'Bawat account ay may tig-isang TikTok, YouTube, Instagram at Facebook na channel.'
   ),
   'Loading accounts': ('Đang tải tài khoản', 'Nilo-load ang mga account'),
   'Extra accounts to buy': ('Số tài khoản mua thêm', 'Dagdag na account na bibilhin'),
@@ -1831,10 +1803,10 @@ const accountUiTranslations = <String, (String, String)>{
   'Accounts {from}–{to}': ('Tài khoản {from}–{to}', 'Account {from}–{to}'),
   'Total {count} accounts': ('Tổng {count} tài khoản', 'Kabuuang {count} account'),
   'Change number of accounts': ('Đổi số tài khoản', 'Palitan ang bilang ng account'),
-  'Renews every month until you cancel. Cancel any time in the store. More accounts start now and the store charges only the difference; fewer accounts start at your next renewal.':
+  'Renews automatically every month until you cancel. Cancel any time in the app store. More accounts start now and the app store charges only the difference; fewer accounts start at your next renewal.':
       (
-    'Tự động gia hạn hằng tháng cho đến khi bạn hủy. Có thể hủy bất cứ lúc nào trong cửa hàng. Thêm tài khoản có hiệu lực ngay và cửa hàng chỉ tính phần chênh lệch; giảm tài khoản sẽ bắt đầu từ kỳ gia hạn tiếp theo.',
-    'Awtomatikong nare-renew buwan-buwan hangga’t hindi mo kinakansela. Puwedeng kanselahin anumang oras sa store. Magsisimula agad ang dagdag na account at ang diperensya lang ang sisingilin ng store; ang pagbawas ng account ay magsisimula sa susunod mong renewal.'
+    'Tự động gia hạn hằng tháng cho đến khi bạn hủy. Có thể hủy bất cứ lúc nào trong cửa hàng ứng dụng. Thêm tài khoản có hiệu lực ngay và cửa hàng ứng dụng chỉ tính phần chênh lệch; giảm tài khoản sẽ bắt đầu từ kỳ gia hạn tiếp theo.',
+    'Awtomatikong nagre-renew buwan-buwan hangga’t hindi mo kinakansela. Puwedeng kanselahin anumang oras sa app store. Magsisimula agad ang dagdag na account at ang diperensya lang ang sisingilin ng app store; ang pagbawas ng account ay magsisimula sa susunod mong renewal.'
   ),
   // Plans screen: account sets, shown only while they are switched on.
   'Connect 1 account set (TikTok, YouTube, Instagram and Facebook)': (
@@ -1848,8 +1820,8 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   // Account page: AI caption consent (App Store guideline 5.1.2(i)).
   'AI caption consent': ('Đồng ý dùng AI viết chú thích', 'Pahintulot sa AI caption'),
-  'Allowed': ('Đã đồng ý', 'Pinayagan'),
-  'Not allowed': ('Chưa đồng ý', 'Hindi pinayagan'),
+  'Consent given': ('Đã đồng ý', 'Pumayag ka na'),
+  'Not given yet': ('Chưa đồng ý', 'Hindi ka pa pumapayag'),
   'Could not withdraw consent. Please try again.': (
     'Không rút lại được sự đồng ý. Vui lòng thử lại.',
     'Hindi nabawi ang pahintulot. Pakisubukan ulit.'

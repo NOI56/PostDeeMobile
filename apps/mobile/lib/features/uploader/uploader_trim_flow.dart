@@ -275,7 +275,7 @@ extension _UploaderTrimFlow on _UploaderScreenState {
                   keepWordsTogether(trimText(
                       context,
                       'หน้าปกอยู่นอกช่วงที่ตัด จะใช้เฟรมที่ใกล้ที่สุดในช่วงแทน',
-                      'The cover frame is outside this part; the nearest frame in the part is used.')),
+                      'The cover frame is outside this section; the nearest frame in the section is used.')),
                   key: ValueKey(
                       'publish-review-trim-cover-${platform.apiValue}'),
                   style: TextStyle(

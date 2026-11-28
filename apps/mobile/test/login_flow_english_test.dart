@@ -21,9 +21,9 @@ const _fakeSession =
 const _otherSession =
     AuthSession(userId: 'other-owner', idToken: 'other-token');
 const _googleCredentialError =
-    'Google could not access a sign-in credential on this device. Please try again, check your Google account in Android Settings, or sign in with email.';
+    'Google sign-in did not work on this device. Please try again, check your Google account in Android Settings, or sign in with email.';
 const _googleCredentialErrorThai =
-    'Google ยังอ่านข้อมูลเข้าสู่ระบบบนอุปกรณ์นี้ไม่ได้ กรุณาลองใหม่ ตรวจสอบบัญชี Google ในการตั้งค่า Android หรือเข้าสู่ระบบด้วยอีเมล';
+    'เข้าสู่ระบบด้วย Google บนเครื่องนี้ไม่สำเร็จ กรุณาลองใหม่ ตรวจสอบบัญชี Google ในการตั้งค่า Android หรือเข้าสู่ระบบด้วยอีเมล';
 
 class _FakeEmailGateway
     implements EmailAuthGateway, EmailAccountRecoveryGateway {
@@ -491,8 +491,8 @@ void main() {
     _googleCredentialError: _googleCredentialErrorThai,
     'Google sign-in was canceled. Please try again.':
         'ยกเลิกการเข้าสู่ระบบด้วย Google แล้ว กรุณาลองอีกครั้ง',
-    'Google sign-in is not configured correctly. Please contact support.':
-        'การตั้งค่าเข้าสู่ระบบด้วย Google ยังไม่ถูกต้อง กรุณาติดต่อทีมงาน',
+    'Google sign-in is not working yet. Sign in with email or contact support.':
+        'เข้าสู่ระบบด้วย Google ยังใช้ไม่ได้ กรุณาเข้าสู่ระบบด้วยอีเมล หรือติดต่อทีมงาน',
   };
   for (final message in googleMessages.entries) {
     testWidgets(

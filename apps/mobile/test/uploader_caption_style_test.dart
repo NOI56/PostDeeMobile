@@ -1086,7 +1086,7 @@ void main() {
     expect(
         find.descendant(
             of: failure,
-            matching: find.text('เก็บสไตล์แยกตามบัญชีและภาษาได้สูงสุด 30 ชุด')),
+            matching: find.text('บันทึกไม่ได้ เก็บสไตล์ครบ 30 ชุดแล้ว (นับแยกตามบัญชีและภาษา)')),
         findsOneWidget);
   });
 

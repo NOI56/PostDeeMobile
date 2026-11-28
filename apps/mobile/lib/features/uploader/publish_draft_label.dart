@@ -46,6 +46,6 @@ String draftSaveTimeTitle(String savedAt,
         {required bool isGroup, required bool thai, String? languageCode}) =>
     isGroup
         ? postDeeTextForLocale(languageCode ?? (thai ? 'th' : 'en'),
-            'ชุดคลิป $savedAt', 'Clip group from $savedAt')
+            'ชุดคลิป $savedAt', 'Clip set from $savedAt')
         : postDeeTextForLocale(languageCode ?? (thai ? 'th' : 'en'),
             'ฉบับร่าง $savedAt', 'Draft from $savedAt');

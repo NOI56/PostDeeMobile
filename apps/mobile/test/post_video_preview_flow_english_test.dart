@@ -127,7 +127,7 @@ void main() {
     expect(find.byKey(const ValueKey('post-video-preview-play')), findsNothing);
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
-    expect(find.text('บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่'),
+    expect(find.text('บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง'),
         findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();

@@ -215,7 +215,7 @@ void main() {
     const settings = PlatformPublishSettings();
     final outcome =
         publishReviewOutcomeFor(SocialPlatform.tiktok, settings: settings);
-    expect(outcome, 'ส่งเป็นร่างเข้า TikTok · ส่งออกจริงและใช้โควตาโพสต์');
+    expect(outcome, 'ส่งเป็นร่างเข้า TikTok · ส่งไปจริงและใช้เครดิตโพสต์');
     await tester.pumpWidget(reviewEnglishApp(const SingleChildScrollView(
         child: PublishReviewSummary(
             videoName: 'sample.mp4',
@@ -227,7 +227,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'Send as draft to TikTok · Sends the video and uses your post quota.'),
+            'Send as draft to TikTok · This really sends the video and uses your post credits.'),
         findsOneWidget);
     expect(publishReviewOutcomeFor(SocialPlatform.tiktok, settings: settings),
         outcome);
@@ -268,7 +268,7 @@ void main() {
     expect(find.text('30 Oct 2026 · 09:05'), findsOneWidget);
     expect(
         find.text(
-            'Send to drafts on 30 Oct at 09:05 · TikTok · Sends the video and uses your post quota.'),
+            'Send to drafts on 30 Oct at 09:05 · TikTok · This really sends the video and uses your post credits.'),
         findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('publish-review-preview')));
     await tester
@@ -335,11 +335,11 @@ void main() {
             watermarkEnabled: false))));
     await tester.pumpAndSettle();
     expect(find.text('(No caption)'), findsOneWidget);
-    expect(find.text('Destination account not confirmed'), findsOneWidget);
-    expect(find.text('Publishing method not confirmed'), findsOneWidget);
+    expect(find.text('Could not check this channel’s account yet'), findsOneWidget);
+    expect(find.text('Publishing method not known yet'), findsOneWidget);
     expect(
         find.text(
-            'Some destination accounts or Pages are not confirmed. Refresh channels or reconnect them.'),
+            'Could not check the account or Page for some channels yet. Refresh channels or reconnect them.'),
         findsOneWidget);
     expect(
         publishReviewCanConfirm(

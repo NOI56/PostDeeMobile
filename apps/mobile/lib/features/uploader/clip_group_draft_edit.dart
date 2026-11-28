@@ -37,7 +37,7 @@ PublishDraftSaveRequest clipGroupMemberSaveRequest(
               jsonEncode(platformSettings.toDraftJson()) !=
                   jsonEncode(draft.platformSettings.toDraftJson())))) {
     throw const PublishDraftValidationException(
-        'ร่างนี้เคยเริ่มส่งแล้ว กรุณาตรวจผลรายการเดิมก่อนแก้ไข');
+        'ร่างนี้เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนแก้ไข');
   }
   final cover = coverResult ?? draft.cover?.toEditorResult();
   final updatedAt = now.toUtc();

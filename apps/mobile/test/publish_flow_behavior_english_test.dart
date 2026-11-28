@@ -94,10 +94,10 @@ void main() {
     expect(find.text('Sent as draft'), findsOneWidget);
     expect(
         find.text(
-            'Existing post found · Sent as a draft to 1 channel · Data was sent and post quota was used.'),
+            'This post was already sent earlier · Sent to 1 channel as a draft inside that app · Post credits were used.'),
         findsOneWidget);
     expect(find.text('TikTok · Sent as draft'), findsOneWidget);
-    expect(find.text('Continue in TikTok'), findsOneWidget);
+    expect(find.text('Finish posting in TikTok'), findsOneWidget);
     expect(find.text('Published'), findsNothing);
     await _tap(tester, 'publish-flow-view-post');
     expect(fixture.viewedPosts, ['original-provider-draft']);
@@ -135,7 +135,7 @@ void main() {
     await fixture.mount(tester);
     expect(
         find.text(
-            'Keep this screen open while your post is prepared and sent. You cannot cancel until this step finishes.'),
+            'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.'),
         findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pump();
@@ -148,7 +148,7 @@ void main() {
     expect(fixture.attempts, 1);
     pending.complete(publishEnglishPost(id: 'same-attempt-after-back'));
     await tester.pumpAndSettle();
-    expect(find.text('Post received'), findsOneWidget);
+    expect(find.text('PostDee has your post'), findsOneWidget);
     expect(fixture.attempts, 1);
     expect(tester.takeException(), isNull);
   });
@@ -181,7 +181,7 @@ void main() {
       expect(find.text('YouTube Shorts · ${sample.title}'), findsOneWidget);
       expect(
           find.text(
-              'Existing post found · Delivered to 1 channel · ${sample.title}'),
+              'This post was already sent earlier · Sent to 1 channel · ${sample.title}'),
           findsOneWidget);
       expect(
           find.byKey(const ValueKey('tiktok-draft-next-step')), findsNothing);
@@ -216,7 +216,7 @@ void main() {
     expect(find.text('Delivered with different visibility'), findsOneWidget);
     expect(
         find.text(
-            'Delivered to 2 channels · Delivered with different visibility'),
+            'Sent to 2 channels · Delivered with different visibility'),
         findsOneWidget);
     expect(find.text('TikTok · Sent as draft'), findsOneWidget);
     expect(find.text('YouTube Shorts · Private'), findsOneWidget);
@@ -284,7 +284,7 @@ void main() {
     expect(find.text('Delivery unconfirmed'), findsOneWidget);
     expect(
         find.text(
-            'Results received from 1 channel, but the delivery outcome is not confirmed.'),
+            '1 channel replied, but we cannot tell yet how the post appears there. Check the post details.'),
         findsOneWidget);
     expect(find.byIcon(Icons.help_outline_rounded), findsOneWidget);
     expect(find.text('Published'), findsNothing);
@@ -359,13 +359,13 @@ void main() {
         error: const ApiException('<html>provider-private message</html>',
             statusCode: 400),
         message:
-            'An error occurred while sending your post. Check your connection and try again.'
+            'Something went wrong while sending your post. Check your internet and try again.'
       ),
       (
         error: const ApiException('ข้อความผู้ให้บริการที่ไม่ควรแสดงเป็นอังกฤษ',
             code: 'UNKNOWN_PROVIDER'),
         message:
-            'An error occurred while sending your post. Check your connection and try again.'
+            'Something went wrong while sending your post. Check your internet and try again.'
       ),
     ]) {
       final fixture = _fixture(tester)..error = sample.error;
@@ -491,7 +491,7 @@ void main() {
             externalPostId: 'https://provider-private.test/not-a-launch-url')
       ]);
     await fixture.mount(tester);
-    expect(find.text('Continue in TikTok'), findsOneWidget);
+    expect(find.text('Finish posting in TikTok'), findsOneWidget);
     await _tap(tester, 'tiktok-draft-open');
     expect(launcher.urls, ['https://www.tiktok.com/']);
     expect(launcher.modes, [PreferredLaunchMode.externalApplication]);

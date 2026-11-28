@@ -51,7 +51,7 @@ void main() {
     expect(localizePublishFlowMessage(context, 'กำลังอัปโหลดวิดีโอ'),
         'Uploading video');
     expect(
-        localizePublishFlowMessage(context, 'รับรายการแล้ว'), 'Post received');
+        localizePublishFlowMessage(context, 'PostDee รับโพสต์แล้ว'), 'PostDee has your post');
     expect(localizePublishFlowMessage(context, 'เสร็จสิ้น'), 'Done');
   });
   testWidgets(
@@ -60,15 +60,15 @@ void main() {
     final context = await _context(tester, 'en');
     expect(
         localizePublishFlowMessage(
-            context, 'ระบบรับรายการ 2 ช่องทางแล้ว กำลังส่ง'),
-        'Post received for 2 channels. Delivery is in progress.');
+            context, 'PostDee รับโพสต์สำหรับ 2 ช่องทางแล้ว กำลังส่ง'),
+        'PostDee has your post for 2 channels and is sending it now.');
     expect(localizePublishFlowMessage(context, '50% · ความคืบหน้าตามขั้นตอน'),
         '50% · Step progress');
     expect(
         localizePublishFlowMessage(
-            context, 'พบรายการเดิม · ระบบรับรายการ 1 ช่องทางแล้ว กำลังส่ง'),
-        'Existing post found · Post received for 1 channel. Delivery is in progress.');
-    const raw = 'พบรายการเดิม · provider data';
+            context, 'โพสต์นี้ส่งไปก่อนแล้ว · PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง'),
+        'This post was already sent earlier · PostDee has your post for 1 channel and is sending it now.');
+    const raw = 'โพสต์นี้ส่งไปก่อนแล้ว · provider data';
     expect(localizePublishFlowMessage(context, raw), raw);
   });
 
@@ -104,7 +104,7 @@ void main() {
       (tester) async {
     final context = await _context(tester, 'en');
     for (final entry in const {
-      'กำลังตรวจสอบระบบโพสต์': 'Checking publishing service',
+      'กำลังตรวจความพร้อม': 'Checking readiness',
       'กำลังตรวจสอบแพ็กเกจ': 'Checking plan',
       'กำลังใส่ลายน้ำ': 'Applying watermark',
       'กำลังเชื่อมต่ออัปโหลดใหม่': 'Reconnecting upload',
@@ -121,14 +121,14 @@ void main() {
       'รอขั้นตอน': 'Waiting',
       'ช่วงอัปโหลด เปอร์เซ็นต์ขยับตามข้อมูลที่ส่งจริง ช่วงอื่นขยับตามขั้นตอนงาน':
           'While uploading, the percentage follows the data actually sent. At other times, it follows the steps.',
-      'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล ยังยกเลิกไม่ได้จนจบขั้นตอน':
-          'Keep this screen open while your post is prepared and sent. You cannot cancel until this step finishes.',
+      'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ขั้นตอนนี้ยังยกเลิกไม่ได้':
+          'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.',
       'ยังยกเลิกไม่ได้ระหว่างส่งข้อมูล กรุณารอจนจบขั้นตอน':
           'You cannot cancel while data is being sent. Wait for this step to finish.',
-      'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์ใหม่':
+      'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์อีกครั้ง':
           'Your account has changed. Reopen the post list.',
-      'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่':
-          'An error occurred while sending your post. Check your connection and try again.',
+      'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่':
+          'Something went wrong while sending your post. Check your internet and try again.',
       'ส่งโพสต์ไม่สำเร็จ': 'Could not send post',
       'ลองใหม่': 'Try again',
       'กลับไปตรวจสอบ': 'Go back and check',
@@ -144,7 +144,7 @@ void main() {
       'ส่งสำเร็จ': 'Post sent',
       'ส่งไม่สำเร็จ': 'Post not sent',
       'จัดคิวส่งตามเวลาแล้ว': 'Post scheduled',
-      'ส่งสำเร็จเพียงบางช่องทาง กรุณาเปิดรายละเอียดเพื่อตรวจช่องทางที่ไม่สำเร็จ':
+      'ส่งสำเร็จบางช่องทาง เปิดรายละเอียดเพื่อดูว่าช่องทางไหนไม่สำเร็จ':
           'Only some channels succeeded. Open the post details to check the channels that failed.',
       'รายการนี้ส่งไม่สำเร็จ เปิดรายละเอียดเพื่อดูสิ่งที่ต้องแก้':
           'This post was not sent. Open the details to see what needs fixing.',
@@ -164,17 +164,17 @@ void main() {
               context, 'กำลังดำเนินการสำหรับ $count ช่องทาง'),
           'Processing $channels');
       final messages = {
-        'ระบบรับผลจาก $count ช่องทางแล้ว แต่ยังยืนยันรูปแบบปลายทางไม่ได้':
-            'Results received from $channels, but the delivery outcome is not confirmed.',
-        'ส่ง $count ช่องทางเป็นร่างแล้ว · ส่งออกจริงและใช้โควตาโพสต์':
-            'Sent as ${count == 1 ? 'a draft' : 'drafts'} to $channels · Data was sent and post quota was used.',
+        '$count ช่องทางตอบกลับแล้ว แต่ยังบอกไม่ได้ว่าโพสต์ขึ้นแบบไหน ดูรายละเอียดโพสต์':
+            '$channels replied, but we cannot tell yet how the post appears there. Check the post details.',
+        'ส่งเป็นร่างในแอปของ $count ช่องทางแล้ว · ใช้เครดิตโพสต์แล้ว':
+            'Sent to $channels as ${count == 1 ? 'a draft inside that app' : 'drafts inside those apps'} · Post credits were used.',
         'ระบบกำลังส่ง $count ช่องทาง กรุณาตรวจผลอีกครั้งในหน้ารายการโพสต์':
             'Sending to $channels. Check the result again in your post list.',
         'ส่ง $count ช่องทางสำเร็จแล้ว': 'Sent to $channels.',
-        'ระบบรับรายการตั้งเวลาสำหรับ $count ช่องทางแล้ว':
-            'Scheduled post received for $channels.',
-        'ระบบรับรายการ $count ช่องทางแล้ว กำลังส่ง':
-            'Post received for $channels. Delivery is in progress.',
+        'PostDee รับโพสต์ตั้งเวลาสำหรับ $count ช่องทางแล้ว':
+            'PostDee has your scheduled post for $channels.',
+        'PostDee รับโพสต์สำหรับ $count ช่องทางแล้ว กำลังส่ง':
+            'PostDee has your post for $channels and is sending it now.',
       };
       for (final outcome in const {
         'ส่งเป็นร่างแล้ว': 'Sent as draft',
@@ -185,24 +185,24 @@ void main() {
         'ส่งสำเร็จหลายรูปแบบ': 'Delivered with different visibility'
       }.entries) {
         messages['ส่ง $count ช่องทางสำเร็จ · ${outcome.key}'] =
-            'Delivered to $channels · ${outcome.value}';
+            'Sent to $channels · ${outcome.value}';
       }
       for (final message in messages.entries) {
         expect(localizePublishFlowMessage(context, message.key), message.value);
         expect(
             localizePublishFlowMessage(
-                context, 'พบรายการเดิม · ${message.key}'),
-            'Existing post found · ${message.value}');
+                context, 'โพสต์นี้ส่งไปก่อนแล้ว · ${message.key}'),
+            'This post was already sent earlier · ${message.value}');
       }
     }
     for (final body in const {
-      'ส่งสำเร็จเพียงบางช่องทาง กรุณาเปิดรายละเอียดเพื่อตรวจช่องทางที่ไม่สำเร็จ':
+      'ส่งสำเร็จบางช่องทาง เปิดรายละเอียดเพื่อดูว่าช่องทางไหนไม่สำเร็จ':
           'Only some channels succeeded. Open the post details to check the channels that failed.',
       'รายการนี้ส่งไม่สำเร็จ เปิดรายละเอียดเพื่อดูสิ่งที่ต้องแก้':
           'This post was not sent. Open the details to see what needs fixing.',
     }.entries) {
-      expect(localizePublishFlowMessage(context, 'พบรายการเดิม · ${body.key}'),
-          'Existing post found · ${body.value}');
+      expect(localizePublishFlowMessage(context, 'โพสต์นี้ส่งไปก่อนแล้ว · ${body.key}'),
+          'This post was already sent earlier · ${body.value}');
     }
   });
 
@@ -257,10 +257,10 @@ void main() {
       'TikTok · provider outcome',
       'ส่งสำเร็จ filename.mp4',
       'provider detail\nส่งไม่สำเร็จ',
-      'ระบบรับรายการ 2 ช่องทางแล้ว กำลังส่ง\n',
-      'พบรายการเดิม · ลองใหม่',
-      'พบรายการเดิม · ส่งสำเร็จ',
-      'พบรายการเดิม · พบรายการเดิม · ระบบรับรายการ 2 ช่องทางแล้ว กำลังส่ง'
+      'PostDee รับโพสต์สำหรับ 2 ช่องทางแล้ว กำลังส่ง\n',
+      'โพสต์นี้ส่งไปก่อนแล้ว · ลองใหม่',
+      'โพสต์นี้ส่งไปก่อนแล้ว · ส่งสำเร็จ',
+      'โพสต์นี้ส่งไปก่อนแล้ว · โพสต์นี้ส่งไปก่อนแล้ว · PostDee รับโพสต์สำหรับ 2 ช่องทางแล้ว กำลังส่ง'
     ]) {
       expect(localizePublishFlowMessage(context, raw), raw);
     }
@@ -273,12 +273,12 @@ void main() {
       final context = await _context(tester, language);
       expect(publishFlowUsesThai(context), isFalse);
       expect(publishFlowText(context, 'ไทย', 'English'), 'English');
-      expect(localizePublishFlowMessage(context, 'รับรายการแล้ว'),
-          'Post received');
+      expect(localizePublishFlowMessage(context, 'PostDee รับโพสต์แล้ว'),
+          'PostDee has your post');
       expect(
           localizePublishFlowMessage(
-              context, 'ระบบรับรายการ 1 ช่องทางแล้ว กำลังส่ง'),
-          'Post received for 1 channel. Delivery is in progress.');
+              context, 'PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง'),
+          'PostDee has your post for 1 channel and is sending it now.');
     }
   });
 
@@ -320,7 +320,7 @@ void main() {
       (tester) async {
     const cases = <String, List<String>>{
       'ยกเลิกการส่ง': ['Cancel sending', 'Hủy gửi', 'Kanselahin ang pagpapadala'],
-      'ส่งต่อ': ['Keep sending', 'Tiếp tục gửi', 'Ituloy ang pagpapadala'],
+      'ส่งโพสต์ต่อ': ['Keep sending', 'Tiếp tục gửi', 'Ituloy ang pagpapadala'],
       'กำลังยกเลิก…': ['Cancelling…', 'Đang hủy…', 'Kinakansela…'],
       'ยกเลิกการส่งโพสต์นี้ไหม': [
         'Cancel sending this post?',
@@ -332,7 +332,7 @@ void main() {
         'PostDee sẽ dừng trước khi tạo bài đăng. Bản nháp vẫn còn trên thiết bị này để bạn gửi lại sau.',
         'Hihinto ang PostDee bago gawin ang post. Mananatili ang draft sa device na ito para maipadala mo ito mamaya.',
       ],
-      'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล ยกเลิกได้จนกว่าระบบจะเริ่มสร้างโพสต์':
+      'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์':
           [
         'Keep this screen open while your post is prepared and sent. You can cancel until PostDee starts creating the post.',
         'Giữ màn hình mở khi chuẩn bị và gửi bài. Bạn có thể hủy cho đến khi PostDee bắt đầu tạo bài đăng.',
@@ -343,15 +343,15 @@ void main() {
         'Đang dừng. Bản nháp vẫn còn trên thiết bị này.',
         'Humihinto. Nasa device na ito pa rin ang iyong draft.',
       ],
-      'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณาเปิดแอปหน้านี้ไว้จนจบขั้นตอน': [
-        'PostDee has started creating the post, so it can no longer be cancelled. Keep this screen open until this step finishes.',
-        'PostDee đã bắt đầu tạo bài đăng nên không thể hủy nữa. Giữ màn hình mở cho đến khi bước này hoàn tất.',
-        'Sinimulan na ng PostDee ang paggawa ng post kaya hindi na ito makakansela. Panatilihing bukas ang screen hanggang matapos ang hakbang.',
+      'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ เปิดหน้านี้ไว้จนเสร็จ': [
+        'PostDee has started creating the post, so it cannot be cancelled. Keep this screen open until it finishes.',
+        'PostDee đã bắt đầu tạo bài đăng nên không thể hủy. Giữ màn hình mở đến khi xong.',
+        'Sinimulan na ng PostDee ang paggawa ng post kaya hindi na makakansela. Panatilihing bukas ang screen hanggang matapos.',
       ],
-      'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนจบขั้นตอน': [
-        'PostDee has started creating the post, so it can no longer be cancelled. Wait for this step to finish.',
-        'PostDee đã bắt đầu tạo bài đăng nên không thể hủy nữa. Đợi bước này hoàn tất.',
-        'Sinimulan na ng PostDee ang paggawa ng post kaya hindi na ito makakansela. Hintaying matapos ang hakbang.',
+      'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนเสร็จ': [
+        'PostDee has started creating the post, so it cannot be cancelled. Please wait until it finishes.',
+        'PostDee đã bắt đầu tạo bài đăng nên không thể hủy. Vui lòng đợi đến khi xong.',
+        'Sinimulan na ng PostDee ang paggawa ng post kaya hindi na makakansela. Hintaying matapos.',
       ],
       'กำลังยกเลิกการส่ง กรุณารอสักครู่': [
         'Cancelling. Please wait a moment.',
@@ -363,7 +363,7 @@ void main() {
     for (final thaiCopy in cases.keys) {
       expect(localizePublishFlowMessage(thai, thaiCopy), thaiCopy);
     }
-    const cancelled = 'ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง';
+    const cancelled = 'ยกเลิกการส่งแล้ว ฉบับร่างยังอยู่ในเครื่อง';
     const cancelledTranslations = [
       'Sending cancelled. Your draft is still on this device.',
       'Đã hủy gửi. Bản nháp vẫn còn trên thiết bị này.',

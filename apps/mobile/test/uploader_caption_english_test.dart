@@ -413,13 +413,13 @@ void main() {
     await fixture.mount(tester);
     await revealCaptionEnglishControl(
         tester, find.byKey(const ValueKey('uploader-ai-quota-loading')));
-    expect(find.text('Loading AI caption quota...'), findsOneWidget);
+    expect(find.text('Loading AI credits...'), findsOneWidget);
     pending.completeError(StateError('Private quota failure'));
     await tester.pumpAndSettle();
-    expect(find.text('Could not load AI caption quota.'), findsOneWidget);
+    expect(find.text('Could not load AI credits.'), findsOneWidget);
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
-    expect(find.text('โหลดโควตาไม่สำเร็จ'), findsOneWidget);
+    expect(find.text('โหลดเครดิต AI ไม่สำเร็จ'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(fixture.captionQuotaReads, 1);
@@ -452,7 +452,7 @@ void main() {
     expect(fixture.paywallOpens, 1);
     expect(
         find.text(
-            'AI captions are available on Starter or Pro. Please check your plan.'),
+            'AI captions are available on the Starter plan and above.'),
         findsNothing);
     expect(fixture.subscriptionReads, 1);
     expect(fixture.requests, isEmpty);

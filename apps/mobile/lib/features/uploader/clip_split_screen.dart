@@ -441,7 +441,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
               PostDeeNotice(
                   message: clipSplitText(
                       context,
-                      'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่',
+                      'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง',
                       'Your account has changed. Reopen the video.')),
               const SizedBox(height: AppTheme.spaceLg),
             ],
@@ -530,10 +530,10 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
   }
 
   String _costText(int units) => units == 1
-      ? clipSplitText(context, 'ใช้ 1 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน',
-          'Uses 1 post unit when every part is posted')
-      : clipSplitText(context, 'ใช้ $units เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน',
-          'Uses $units post units when every part is posted');
+      ? clipSplitText(context, 'ถ้าโพสต์ครบทุกตอน ใช้รวม 1 เครดิตโพสต์',
+          'Posting every part uses 1 post credit in total')
+      : clipSplitText(context, 'ถ้าโพสต์ครบทุกตอน ใช้รวม $units เครดิตโพสต์',
+          'Posting every part uses $units post credits in total');
 
   Widget _sourceSummary() {
     final duration = widget.sourceDurationSeconds;
@@ -1015,7 +1015,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
         '${formatClipSplitTime(segment.startSeconds)}–${formatClipSplitTime(segment.endSeconds)}';
     final length = formatClipSplitTime(segment.durationSeconds);
     final previewLabel =
-        clipSplitText(context, 'ดูตัวอย่างตอนนี้', 'Preview this part');
+        clipSplitText(context, 'ดูตัวอย่างตอนที่เลือก', 'Preview this part');
     final number = index + 1;
     // The last part stays: a channel that should get nothing is unticked
     // under "Choose channels" instead.
@@ -1382,7 +1382,7 @@ class _ClipRangePreviewScreenState extends State<_ClipRangePreviewScreen>
     final ready = !_loading && !_failed && controller != null;
     Widget frame(bool playing) => PostVideoImmersiveFrame(
           title:
-              clipSplitText(context, 'ดูตัวอย่างตอนนี้', 'Preview this part'),
+              clipSplitText(context, 'ดูตัวอย่างตอนที่เลือก', 'Preview this part'),
           subtitle:
               '${formatClipSplitTime(widget.segment.startSeconds)}–${formatClipSplitTime(widget.segment.endSeconds)}',
           preview: PostVideoImmersiveFrame.clipOnly,

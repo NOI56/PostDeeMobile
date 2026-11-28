@@ -397,7 +397,7 @@ void main() {
 
     expect(apiClient.publishedNowPostIds, ['post-1']);
     expect(
-      find.text('ระบบรับงานโพสต์ยังไม่เปิดใช้งาน กรุณาลองใหม่ภายหลัง'),
+      find.text('ตอนนี้ยังส่งโพสต์ไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง'),
       findsOneWidget,
     );
     expect(find.text('โพสต์เลยไม่สำเร็จ ลองใหม่อีกครั้ง'), findsNothing);
@@ -410,13 +410,13 @@ void main() {
     ),
     (
       code: publishQueueUnavailableCode,
-      message: 'ระบบคิวโพสต์ยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
+      message: 'ตอนนี้ยังส่งโพสต์ไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง',
     ),
   ]) {
     testWidgets('publish now explains ${errorCase.code}', (tester) async {
       final apiClient = _FakePostApiClient(
         publishNowError: ApiException(
-          'Publish now failed',
+          'Post now failed',
           statusCode: 503,
           code: errorCase.code,
         ),
@@ -546,7 +546,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'สาเหตุ: TikTok ตรวจสอบอัตราเฟรมของคลิปนี้ไม่ผ่าน กรุณาส่งออกวิดีโอใหม่ก่อนลองอีกครั้ง'),
+            'สาเหตุ: TikTok ไม่รับไฟล์คลิปนี้ (อัตราเฟรม) บันทึกคลิปใหม่จากแอปตัดต่อ แล้วลองอีกครั้ง'),
         findsOneWidget);
     expect(find.textContaining('frame rate validation'), findsNothing);
     expect(api.publishedNowPostIds, isEmpty);

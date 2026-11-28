@@ -48,12 +48,14 @@ String _localizePublishFlowMessage(BuildContext context, String message) {
   if (processing != null) return 'Processing ${_channels(processing[1]!)}';
   final body = _resultBody(context, message);
   if (body != null) return body;
-  const replayPrefix = 'พบรายการเดิม · ';
-  if (message.startsWith(replayPrefix)) {
+  final replayPrefix = [publishReplayPrefix, 'พบรายการเดิม · ']
+      .where(message.startsWith)
+      .firstOrNull;
+  if (replayPrefix != null) {
     final replayBody =
         _resultBody(context, message.substring(replayPrefix.length));
     if (replayBody != null) {
-      return 'Existing post found · ${translatePostDeeEnglish(postDeeLanguageCode(context), replayBody)}';
+      return 'This post was already sent earlier · ${translatePostDeeEnglish(postDeeLanguageCode(context), replayBody)}';
     }
   }
   final platform = _whole(_platformOutcomePattern, message);
@@ -62,19 +64,22 @@ String _localizePublishFlowMessage(BuildContext context, String message) {
   }
   final retryNote = _whole(_separateRetryNotePattern, message);
   if (retryNote != null) {
-    return 'Accepted ${retryNote[1]} of ${retryNote[2]} channels · Trying again sends only the remaining channels';
+    return 'Received by PostDee: ${retryNote[1]} of ${retryNote[2]} channels · Trying again sends only the remaining channels';
   }
   return message;
 }
 
 /// Thai copy for [publishSeparateRetryNote]; only the two counts vary.
 final _separateRetryNotePattern = RegExp(
-    r'^รับรายการแล้ว ([0-9]+) จาก ([0-9]+) ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ$');
+    r'^(?:PostDee รับแล้ว|รับรายการแล้ว) ([0-9]+) จาก ([0-9]+) ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ$');
 
 /// The publishing screen's error note when separate channel posts failed
 /// after some were accepted: Retry sends only the rest.
 String publishSeparateRetryNote(int done, int total) =>
-    'รับรายการแล้ว $done จาก $total ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ';
+    'PostDee รับแล้ว $done จาก $total ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ';
+
+/// Put before the done view's body when the server already had this post.
+const publishReplayPrefix = 'โพสต์นี้ส่งไปก่อนแล้ว · ';
 
 /// The done view's note when a file of the send was made without the
 /// HDR-to-SDR colour conversion, so the post may look paler than the clip.
@@ -94,7 +99,7 @@ String? _resultBody(BuildContext context, String message) {
   final delivered = _whole(_deliveredPattern, message);
   return delivered == null
       ? null
-      : 'Delivered to ${_channels(delivered[1]!)} · ${translatePostDeeEnglish(postDeeLanguageCode(context), _outcomes[delivered[2]]!)}';
+      : 'Sent to ${_channels(delivered[1]!)} · ${translatePostDeeEnglish(postDeeLanguageCode(context), _outcomes[delivered[2]]!)}';
 }
 
 RegExpMatch? _whole(RegExp pattern, String message) {
@@ -145,14 +150,14 @@ final _platformOutcomePattern = RegExp(
 final _bodyPatterns = <(RegExp, String Function(String))>[
   (
     RegExp(
-        r'^ระบบรับผลจาก ([0-6]) ช่องทางแล้ว แต่ยังยืนยันรูปแบบปลายทางไม่ได้$'),
+        r'^([0-6]) ช่องทางตอบกลับแล้ว แต่ยังบอกไม่ได้ว่าโพสต์ขึ้นแบบไหน ดูรายละเอียดโพสต์$'),
     (n) =>
-        'Results received from ${_channels(n)}, but the delivery outcome is not confirmed.'
+        '${_channels(n)} replied, but we cannot tell yet how the post appears there. Check the post details.'
   ),
   (
-    RegExp(r'^ส่ง ([0-6]) ช่องทางเป็นร่างแล้ว · ส่งออกจริงและใช้โควตาโพสต์$'),
+    RegExp(r'^ส่งเป็นร่างในแอปของ ([0-6]) ช่องทางแล้ว · ใช้เครดิตโพสต์แล้ว$'),
     (n) =>
-        'Sent as ${n == '1' ? 'a draft' : 'drafts'} to ${_channels(n)} · Data was sent and post quota was used.'
+        'Sent to ${_channels(n)} as ${n == '1' ? 'a draft inside that app' : 'drafts inside those apps'} · Post credits were used.'
   ),
   (
     RegExp(
@@ -165,12 +170,12 @@ final _bodyPatterns = <(RegExp, String Function(String))>[
     (n) => 'Sent to ${_channels(n)}.'
   ),
   (
-    RegExp(r'^ระบบรับรายการตั้งเวลาสำหรับ ([0-6]) ช่องทางแล้ว$'),
-    (n) => 'Scheduled post received for ${_channels(n)}.'
+    RegExp(r'^PostDee รับโพสต์ตั้งเวลาสำหรับ ([0-6]) ช่องทางแล้ว$'),
+    (n) => 'PostDee has your scheduled post for ${_channels(n)}.'
   ),
   (
-    RegExp(r'^ระบบรับรายการ ([0-6]) ช่องทางแล้ว กำลังส่ง$'),
-    (n) => 'Post received for ${_channels(n)}. Delivery is in progress.'
+    RegExp(r'^PostDee รับโพสต์สำหรับ ([0-6]) ช่องทางแล้ว กำลังส่ง$'),
+    (n) => 'PostDee has your post for ${_channels(n)} and is sending it now.'
   ),
 ];
 
@@ -191,7 +196,7 @@ const _outcomes = {
   'ส่งสำเร็จหลายรูปแบบ': 'Delivered with different visibility',
 };
 const _resultBodies = {
-  'ส่งสำเร็จเพียงบางช่องทาง กรุณาเปิดรายละเอียดเพื่อตรวจช่องทางที่ไม่สำเร็จ':
+  'ส่งสำเร็จบางช่องทาง เปิดรายละเอียดเพื่อดูว่าช่องทางไหนไม่สำเร็จ':
       'Only some channels succeeded. Open the post details to check the channels that failed.',
   'รายการนี้ส่งไม่สำเร็จ เปิดรายละเอียดเพื่อดูสิ่งที่ต้องแก้':
       'This post was not sent. Open the details to see what needs fixing.',
@@ -200,7 +205,7 @@ const _messages = <String, String>{
   ..._outcomes,
   ..._resultBodies,
   'กำลังเตรียมข้อมูล': 'Preparing post',
-  'กำลังตรวจสอบระบบโพสต์': 'Checking publishing service',
+  'กำลังตรวจความพร้อม': 'Checking readiness',
   'กำลังตรวจสอบแพ็กเกจ': 'Checking plan',
   'กำลังใส่ลายน้ำ': 'Applying watermark',
   'กำลังอัปโหลดวิดีโอ': 'Uploading video',
@@ -218,29 +223,29 @@ const _messages = <String, String>{
   'รอขั้นตอน': 'Waiting',
   publishProgressBasisNote:
       'While uploading, the percentage follows the data actually sent. At other times, it follows the steps.',
-  'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล ยังยกเลิกไม่ได้จนจบขั้นตอน':
-      'Keep this screen open while your post is prepared and sent. You cannot cancel until this step finishes.',
+  'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ขั้นตอนนี้ยังยกเลิกไม่ได้':
+      'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.',
   'ยังยกเลิกไม่ได้ระหว่างส่งข้อมูล กรุณารอจนจบขั้นตอน':
       'You cannot cancel while data is being sent. Wait for this step to finish.',
-  'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล ยกเลิกได้จนกว่าระบบจะเริ่มสร้างโพสต์':
+  'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์':
       'Keep this screen open while your post is prepared and sent. You can cancel until PostDee starts creating the post.',
   'กำลังหยุดการส่ง ร่างยังอยู่ในเครื่อง':
       'Stopping. Your draft is still on this device.',
-  'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณาเปิดแอปหน้านี้ไว้จนจบขั้นตอน':
-      'PostDee has started creating the post, so it can no longer be cancelled. Keep this screen open until this step finishes.',
-  'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนจบขั้นตอน':
-      'PostDee has started creating the post, so it can no longer be cancelled. Wait for this step to finish.',
+  'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ เปิดหน้านี้ไว้จนเสร็จ':
+      'PostDee has started creating the post, so it cannot be cancelled. Keep this screen open until it finishes.',
+  'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนเสร็จ':
+      'PostDee has started creating the post, so it cannot be cancelled. Please wait until it finishes.',
   'กำลังยกเลิกการส่ง กรุณารอสักครู่': 'Cancelling. Please wait a moment.',
   'ยกเลิกการส่ง': 'Cancel sending',
   'กำลังยกเลิก…': 'Cancelling…',
   'ยกเลิกการส่งโพสต์นี้ไหม': 'Cancel sending this post?',
   'ระบบจะหยุดก่อนสร้างโพสต์ ร่างยังอยู่ในเครื่อง ส่งใหม่ได้ภายหลัง':
       'PostDee stops before the post is created. Your draft stays on this device, so you can send it later.',
-  'ส่งต่อ': 'Keep sending',
-  'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์ใหม่':
+  'ส่งโพสต์ต่อ': 'Keep sending',
+  'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์อีกครั้ง':
       'Your account has changed. Reopen the post list.',
-  'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่':
-      'An error occurred while sending your post. Check your connection and try again.',
+  'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่':
+      'Something went wrong while sending your post. Check your internet and try again.',
   'ส่งโพสต์ไม่สำเร็จ': 'Could not send post',
   'ลองใหม่': 'Try again',
   'กลับไปตรวจสอบ': 'Go back and check',
@@ -252,7 +257,7 @@ const _messages = <String, String>{
   'ส่งสำเร็จ': 'Post sent',
   'ส่งไม่สำเร็จ': 'Post not sent',
   'จัดคิวส่งตามเวลาแล้ว': 'Post scheduled',
-  'รับรายการแล้ว': 'Post received',
+  'PostDee รับโพสต์แล้ว': 'PostDee has your post',
   publishHdrToneMapSkippedNote:
       'The colors of this HDR video could not be adjusted, so the post may look paler than the original clip.',
 };

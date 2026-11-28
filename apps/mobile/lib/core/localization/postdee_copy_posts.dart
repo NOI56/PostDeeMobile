@@ -7,7 +7,7 @@ const postUiTranslations = <String, (String, String)>{
   'All posts': ('Tất cả bài đăng', 'Lahat ng post'),
   'Your account has changed. Reopen All posts.': (
     'Tài khoản đã thay đổi. Vui lòng mở lại Tất cả bài đăng.',
-    'Nagbago ang account mo. Buksan muli ang Lahat ng post.'
+    'Nagbago ang account mo. Buksan muli ang "Lahat ng post".'
   ),
   'Could not load your posts. Please try again.': (
     'Không tải được bài đăng. Vui lòng thử lại.',
@@ -20,17 +20,15 @@ const postUiTranslations = <String, (String, String)>{
   'Clear search': ('Xóa tìm kiếm', 'I-clear ang paghahanap'),
   'Status': ('Trạng thái', 'Status'),
   'All statuses': ('Tất cả trạng thái', 'Lahat ng status'),
-  'Queued / Sending': ('Đang chờ / Đang gửi', 'Nakapila / Ipinapadala'),
+  'Waiting / Sending': ('Chờ gửi / Đang gửi', 'Nakapila / Ipinapadala'),
   'Delivered': ('Đã gửi', 'Naipadala'),
   'Partially delivered': (
     'Đã gửi đến một số kênh',
     'Naipadala sa ilang channel'
   ),
-  'Failed': ('Không thành công', 'Hindi nagtagumpay'),
-  'Delivery unconfirmed': (
-    'Chưa xác nhận kết quả gửi',
-    'Hindi pa kumpirmado ang pagpapadala'
-  ),
+  'Failed': ('Gửi thất bại', 'Hindi naipadala'),
+  'Delivery unconfirmed': ('Không rõ kết quả', 'Hindi alam ang resulta'),
+  'Result unknown': ('Không rõ kết quả', 'Hindi alam ang resulta'),
   'Channel': ('Kênh', 'Channel'),
   'All channels': ('Tất cả kênh', 'Lahat ng channel'),
   'Created date': ('Ngày tạo', 'Petsa ng paggawa'),
@@ -61,11 +59,11 @@ const postUiTranslations = <String, (String, String)>{
   'Post details': ('Chi tiết bài đăng', 'Detalye ng post'),
   'Your account has changed. Reopen Post details.': (
     'Tài khoản đã thay đổi. Vui lòng mở lại Chi tiết bài đăng.',
-    'Nagbago ang account mo. Buksan muli ang Detalye ng post.'
+    'Nagbago ang account mo. Buksan muli ang "Detalye ng post".'
   ),
-  'Could not load this post. Please try again when connected.': (
-    'Không tải được bài đăng này. Vui lòng thử lại khi có kết nối.',
-    'Hindi ma-load ang post na ito. Subukan muli kapag nakakonekta na.'
+  'Could not load this post. Please try again when you are online.': (
+    'Không tải được bài đăng này. Vui lòng thử lại khi có mạng.',
+    'Hindi ma-load ang post na ito. Subukan muli kapag may internet na.'
   ),
   'This post was not found in your account. It may have been canceled or removed.':
       (
@@ -84,6 +82,7 @@ const postUiTranslations = <String, (String, String)>{
   'Scheduled': ('Đã lên lịch', 'Naka-iskedyul'),
   'Created': ('Đã tạo', 'Ginawa'),
   'Queued': ('Đang chờ gửi', 'Nakapila'),
+  'Waiting to send': ('Chờ gửi', 'Nakapila'),
   'Post again to failed channels': (
     'Đăng lại lên các kênh chưa gửi được',
     'I-post muli sa mga channel na hindi napadalhan'
@@ -92,19 +91,19 @@ const postUiTranslations = <String, (String, String)>{
     'Giữ nguyên chú thích. Chọn lại video.',
     'Mananatili ang caption mo. Piliin muli ang video.'
   ),
-  'Your paid plan expired before the scheduled time, so this post was not sent. Renew Starter or Pro and create a new post.':
+  'Your paid plan expired before the scheduled time, so this post was not sent. Renew your plan and create a new post.':
       (
-    'Gói trả phí đã hết hạn trước giờ đăng, nên bài đăng này chưa được gửi. Gia hạn Starter hoặc Pro rồi tạo bài đăng mới.',
-    'Nag-expire ang bayad mong plan bago ang oras ng pag-post, kaya hindi naipadala ang post na ito. I-renew ang Starter o Pro at gumawa ng bagong post.'
+    'Gói trả phí đã hết hạn trước giờ đăng, nên bài đăng này đã không được gửi. Gia hạn gói rồi tạo bài đăng mới.',
+    'Nag-expire ang bayad mong plan bago ang oras ng pag-post, kaya hindi naipadala ang post na ito. I-renew ang plan mo at gumawa ng bagong post.'
   ),
-  'Publishing to this platform failed. Please try again later.': (
+  'Could not post to this channel. Please try again later.': (
     'Không đăng được lên kênh này. Vui lòng thử lại sau.',
     'Hindi mai-post sa channel na ito. Subukan muli mamaya.'
   ),
-  'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.':
+  'TikTok did not accept this video file (frame rate). Save it again from your editing app, then try again.':
       (
-    'TikTok từ chối video vì không đạt kiểm tra tốc độ khung hình. Hãy xuất lại video trước khi thử lại.',
-    'Tinanggihan ng TikTok ang video dahil hindi pumasa ang frame rate nito. I-export muli ang video bago subukan ulit.'
+    'TikTok không nhận tệp video này (tốc độ khung hình). Hãy lưu lại video từ ứng dụng chỉnh sửa rồi thử lại.',
+    'Hindi tinanggap ng TikTok ang video file na ito (frame rate). I-save ito ulit mula sa editing app mo, saka subukan muli.'
   ),
   'TikTok publishing options changed. Review the account and publishing settings before trying again.':
       (
@@ -116,12 +115,12 @@ const postUiTranslations = <String, (String, String)>{
     'Không kiểm tra được tùy chọn đăng TikTok. Chưa gửi video đến TikTok. Kiểm tra cài đặt trước khi thử lại.',
     'Hindi masuri ang mga opsyon sa pag-post sa TikTok. Walang video na naipadala sa TikTok. Suriin ang mga setting bago subukan muli.'
   ),
-  'Publishing result could not be confirmed. Check the platform before trying again.':
+  'The result could not be confirmed. Check the channel before trying again.':
       (
     'Chưa xác nhận được kết quả đăng. Kiểm tra kênh trước khi thử lại.',
     'Hindi makumpirma ang resulta ng pag-post. Tingnan muna ang channel bago subukan muli.'
   ),
-  'Video cleanup failed. Please try again later.': (
+  'Could not prepare the video. Please try again later.': (
     'Không chuẩn bị được video. Vui lòng thử lại sau.',
     'Hindi maihanda ang video. Subukan muli mamaya.'
   ),
@@ -130,10 +129,9 @@ const postUiTranslations = <String, (String, String)>{
     'Mô tả YouTube không được chứa < hoặc >. Sửa chú thích trước khi đăng.',
     'Hindi puwedeng may < o > ang YouTube description. Ayusin ang caption bago mag-post.'
   ),
-  'YouTube descriptions must not exceed 5000 UTF-8 bytes. Shorten the caption before posting.':
-      (
-    'Mô tả YouTube không được quá 5.000 byte UTF-8. Rút ngắn chú thích trước khi đăng.',
-    'Hindi puwedeng lumampas sa 5,000 UTF-8 byte ang YouTube description. Paikliin ang caption bago mag-post.'
+  'The caption is too long for YouTube. Shorten it before posting.': (
+    'Chú thích quá dài so với giới hạn của YouTube. Hãy rút gọn trước khi đăng.',
+    'Masyadong mahaba ang caption para sa YouTube. Paikliin ito bago mag-post.'
   ),
   'Instagram captions must not exceed 2200 characters. Shorten the caption before posting.':
       (
@@ -160,37 +158,39 @@ const postUiTranslations = <String, (String, String)>{
   ),
   'Open in {platform}': ('Mở trong {platform}', 'Buksan sa {platform}'),
   'Reason': ('Lý do', 'Dahilan'),
-  'Review this channel': ('Kiểm tra kênh này', 'Suriin ang channel na ito'),
+  'How to check this channel': (
+    'Cách kiểm tra kênh này',
+    'Paano suriin ang channel na ito'
+  ),
   'Post link': ('Liên kết bài đăng', 'Link ng post'),
   'Post ID': ('Mã bài đăng', 'Post ID'),
-  'Could not publish now. Please try again.': (
+  'Could not post now. Please try again.': (
     'Không đăng ngay được. Vui lòng thử lại.',
     'Hindi ma-post ngayon. Subukan muli.'
   ),
   'Scheduled post not found. Return to All posts to check.': (
     'Không tìm thấy bài đăng đã lên lịch. Quay lại Tất cả bài đăng để kiểm tra.',
-    'Hindi nakita ang naka-iskedyul na post. Bumalik sa Lahat ng post para tingnan.'
+    'Hindi nakita ang naka-iskedyul na post. Bumalik sa "Lahat ng post" para tingnan.'
   ),
-  'The posting queue is temporarily unavailable. Please try again later.': (
-    'Hàng đợi đăng tạm thời chưa sẵn sàng. Vui lòng thử lại sau.',
-    'Pansamantalang hindi available ang pila ng post. Subukan muli mamaya.'
+  'Posting is temporarily unavailable. Please try again later.': (
+    'Tạm thời chưa đăng được. Vui lòng thử lại sau.',
+    'Pansamantalang hindi makapag-post. Subukan muli mamaya.'
   ),
-  'Publish now?': ('Đăng ngay?', 'I-post ngayon?'),
+  'Post now?': ('Đăng ngay?', 'I-post ngayon?'),
   'This post will be sent to all selected channels immediately.': (
     'Bài đăng này sẽ được gửi ngay đến tất cả kênh đã chọn.',
     'Ipapadala agad ang post na ito sa lahat ng napiling channel.'
   ),
-  'Publish now': ('Đăng ngay', 'I-post ngayon'),
   'Cancel this post?': ('Hủy bài đăng này?', 'Kanselahin ang post na ito?'),
-  'The scheduled post will be removed from the queue.': (
-    'Bài đăng đã lên lịch sẽ được xóa khỏi hàng đợi.',
-    'Aalisin sa pila ang naka-iskedyul na post.'
+  'This post will not be sent and will leave your calendar.': (
+    'Bài đăng này sẽ không được gửi và sẽ bị gỡ khỏi lịch.',
+    'Hindi na ipapadala ang post na ito at aalisin ito sa kalendaryo.'
   ),
   'Cancel post': ('Hủy bài đăng', 'Kanselahin ang post'),
-  'Cancellation is not confirmed. Check the status again when you are connected.':
+  'Could not check if this post was canceled. It may still be sent. Refresh when you are online.':
       (
-    'Chưa xác nhận được việc hủy. Kiểm tra lại trạng thái khi có kết nối.',
-    'Hindi pa kumpirmado ang pagkansela. Tingnan muli ang status kapag nakakonekta na.'
+    'Chưa kiểm tra được bài đăng đã hủy hay chưa. Bài đăng vẫn có thể được gửi. Hãy làm mới khi có mạng.',
+    'Hindi matiyak kung nakansela ang post. Maaari pa rin itong maipadala. I-refresh kapag may internet na.'
   ),
   'This post is no longer in the list. It may have been canceled or removed.': (
     'Bài đăng này không còn trong danh sách. Bài đăng có thể đã bị hủy hoặc xóa.',
@@ -205,24 +205,31 @@ const postUiTranslations = <String, (String, String)>{
     'Trạng thái bài đăng đã thay đổi. Đang hiển thị thông tin mới nhất.',
     'Nagbago ang status ng post. Ipinapakita ang pinakabagong impormasyon.'
   ),
-  'This post is still scheduled. Cancellation is not confirmed.': (
-    'Bài đăng vẫn còn được lên lịch. Chưa xác nhận được việc hủy.',
-    'Naka-iskedyul pa rin ang post na ito. Hindi pa kumpirmado ang pagkansela.'
-  ),
-  'Review {platform}': ('Kiểm tra {platform}', 'Suriin ang {platform}'),
-  'Check this channel before creating a new post.\n\n1. Open the destination app and check whether this video is already there.\n2. Check the account permissions and connection. If there is a video warning, export a new file as instructed.\n3. If you need a new post after checking, select only the channels you want to send again.\n\nThis review does not send your video. Successful channels will not be sent again.':
+  'Not canceled. This post is still scheduled and will be sent. Please try again.':
       (
-    'Kiểm tra kênh này trước khi tạo bài đăng mới.\n\n1. Mở ứng dụng đích và kiểm tra video này đã có chưa.\n2. Kiểm tra quyền và kết nối tài khoản. Nếu có cảnh báo về video, hãy xuất tệp mới theo hướng dẫn.\n3. Nếu cần tạo bài đăng mới sau khi kiểm tra, chỉ chọn các kênh muốn gửi lại.\n\nViệc kiểm tra này không gửi video. Các kênh đã gửi thành công sẽ không được gửi lại.',
-    'Suriin ang channel na ito bago gumawa ng bagong post.\n\n1. Buksan ang app na patutunguhan at tingnan kung naroon na ang video.\n2. Suriin ang mga pahintulot at koneksyon ng account. Kung may babala sa video, i-export ang bagong file ayon sa tagubilin.\n3. Kung kailangan ng bagong post matapos suriin, piliin lang ang mga channel na gusto mong padalhan muli.\n\nHindi ipinapadala ng pagsusuring ito ang video mo. Hindi muling papadalhan ang mga channel na matagumpay nang napadalhan.'
+    'Chưa hủy được. Bài đăng vẫn sẽ được gửi theo lịch. Vui lòng thử lại.',
+    'Hindi pa nakansela. Ipapadala pa rin ang post sa naka-iskedyul na oras. Subukan muli.'
+  ),
+  'Check {platform} before posting again': (
+    'Kiểm tra {platform} trước khi đăng lại',
+    'Suriin ang {platform} bago mag-post muli'
+  ),
+  "Check this channel before posting again.\n\n1. Open this channel's app and see if the video is already there.\n2. Check that the account is still connected. If there is a warning about the video, save it again from your editing app.\n3. If you post again, choose only the channels that failed.\n\nNothing is sent from this screen. Choosing a channel that already succeeded creates a duplicate.":
+      (
+    'Kiểm tra kênh này trước khi đăng lại.\n\n1. Mở ứng dụng của kênh này và xem video đã có chưa.\n2. Kiểm tra tài khoản còn kết nối không. Nếu có cảnh báo về video, hãy lưu lại video từ ứng dụng chỉnh sửa.\n3. Nếu đăng lại, chỉ chọn các kênh chưa gửi được.\n\nMàn hình này không gửi gì. Chọn kênh đã gửi thành công sẽ tạo bài trùng.',
+    'Suriin ang channel na ito bago mag-post muli.\n\n1. Buksan ang app ng channel na ito at tingnan kung naroon na ang video.\n2. Tingnan kung nakakonekta pa ang account. Kung may babala sa video, i-save ito ulit mula sa editing app mo.\n3. Kung magpo-post muli, piliin lang ang mga channel na hindi napadalhan.\n\nWalang ipinapadala sa screen na ito. Magdodoble ang post kapag pinili ang channel na naipadala na.'
   ),
   'Check connections': ('Kiểm tra kết nối', 'Suriin ang mga koneksyon'),
   'The video preview is not ready. Please refresh the status and try again.': (
     'Bản xem trước video chưa sẵn sàng. Làm mới trạng thái rồi thử lại.',
     'Hindi pa handa ang video preview. I-refresh ang status at subukan muli.'
   ),
-  'Submitted video': ('Video đã gửi', 'Naipadalang video'),
+  "This post's video": ('Video của bài đăng này', 'Video ng post na ito'),
   'Preview unavailable': ('Chưa có bản xem trước', 'Walang preview'),
-  'Files removed': ('Đã xóa tệp', 'Inalis na ang mga file'),
+  'App copy removed': (
+    'Đã xóa bản sao trong ứng dụng',
+    'Inalis ang kopya sa app'
+  ),
   'Video and cover files were removed from PostDee (kept for 7 days after the post finished).':
       (
     'Đã xóa tệp video và ảnh bìa khỏi PostDee (được giữ 7 ngày sau khi bài đăng hoàn tất).',
@@ -240,17 +247,20 @@ const postUiTranslations = <String, (String, String)>{
     'Bạn có thể đăng lại bằng cách chọn lại clip gốc từ điện thoại.',
     'Puwede kang mag-post muli sa pagpili ulit ng orihinal na clip mula sa phone mo.'
   ),
-  'PostDee keeps this video for 7 days after the post finished. Keep the original clip on your phone.':
+  'PostDee keeps its copy of this video for 7 days after posting. Your posted videos stay up. Keep the original clip on your phone.':
       (
-    'PostDee giữ video này 7 ngày sau khi bài đăng hoàn tất. Hãy giữ clip gốc trên điện thoại.',
-    'Itinatago ng PostDee ang video na ito nang 7 araw matapos makumpleto ang post. Itago ang orihinal na clip sa phone mo.'
+    'PostDee giữ bản sao video này 7 ngày sau khi đăng xong. Video đã đăng vẫn còn nguyên. Hãy giữ video gốc trên điện thoại.',
+    'Itinatago ng PostDee ang kopya nito ng video nang 7 araw matapos ang post. Hindi nawawala ang na-post na video. Itago ang orihinal na clip sa phone mo.'
   ),
-  'PostDee keeps this video until about {date} (7 days after the post finished). Keep the original clip on your phone.':
+  'PostDee keeps its copy of this video until about {date} (7 days after posting). Your posted videos stay up. Keep the original clip on your phone.':
       (
-    'PostDee giữ video này đến khoảng {date} (7 ngày sau khi bài đăng hoàn tất). Hãy giữ clip gốc trên điện thoại.',
-    'Itinatago ng PostDee ang video na ito hanggang mga {date} (7 araw matapos makumpleto ang post). Itago ang orihinal na clip sa phone mo.'
+    'PostDee giữ bản sao video này đến khoảng {date} (7 ngày sau khi đăng xong). Video đã đăng vẫn còn nguyên. Hãy giữ video gốc trên điện thoại.',
+    'Itinatago ng PostDee ang kopya nito ng video hanggang mga {date} (7 araw matapos ang post). Hindi nawawala ang na-post na video. Itago ang orihinal na clip sa phone mo.'
   ),
-  'View submitted video': ('Xem video đã gửi', 'Tingnan ang naipadalang video'),
+  "View this post's video": (
+    'Xem video của bài đăng này',
+    'Tingnan ang video ng post na ito'
+  ),
   'Refresh status': ('Làm mới trạng thái', 'I-refresh ang status'),
   'Last checked': ('Kiểm tra lần cuối', 'Huling sinuri'),
   'No caption': ('Không có chú thích', 'Walang caption'),
@@ -259,9 +269,9 @@ const postUiTranslations = <String, (String, String)>{
     'Không có thông tin kênh',
     'Walang impormasyon ng channel'
   ),
-  'Your account changed. Please open Templates again.': (
-    'Tài khoản đã thay đổi. Vui lòng mở lại Mẫu.',
-    'Nagbago ang account mo. Buksan muli ang Mga template.'
+  'You switched PostDee accounts. Please reopen Templates.': (
+    'Bạn đã đổi tài khoản PostDee. Hãy mở lại Mẫu.',
+    'Nagpalit ka ng PostDee account. Buksan muli ang Mga template.'
   ),
   'Template not saved': ('Mẫu chưa được lưu', 'Hindi pa na-save ang template'),
   'Save this text before you leave?': (
@@ -286,7 +296,7 @@ const postUiTranslations = <String, (String, String)>{
     'Không lưu được mẫu. Vui lòng thử lại.',
     'Hindi ma-save ang template. Subukan muli.'
   ),
-  'Delete this template?': ('Xóa mẫu này?', 'Burahin ang template na ito?'),
+  'Delete this template?': ('Xóa mẫu này?', 'Tanggalin ang template na ito?'),
   'Could not delete the template. Please try again.': (
     'Không xóa được mẫu. Vui lòng thử lại.',
     'Hindi mabura ang template. Subukan muli.'
@@ -331,19 +341,19 @@ const postUiTranslations = <String, (String, String)>{
   'Save caption': ('Lưu chú thích', 'I-save ang caption'),
   'Caption saved': ('Đã lưu chú thích', 'Na-save ang caption'),
   // The caption editor's intro names the post's own edit window.
-  'Edit captions more than a minute before posting, without using AI credits or extra post quota.':
+  'You can edit the caption until 1 minute before the posting time. Editing uses no credits.':
       (
-    'Có thể sửa chú thích khi còn hơn một phút trước giờ đăng mà không tốn tín dụng AI hay tín dụng đăng bài bổ sung.',
-    'Maaari mong i-edit ang caption kung mahigit isang minuto pa bago ang nakatakdang oras ng pag-post. Walang mababawas na AI credit o dagdag na post quota.'
+    'Có thể sửa chú thích đến một phút trước giờ đăng. Sửa không tốn lượt nào.',
+    'Puwedeng i-edit ang caption hanggang isang minuto bago ang oras ng pag-post. Walang credit na mababawas.'
   ),
-  'Edit captions more than {minutes} minutes before posting, without using AI credits or extra post quota.':
+  'You can edit the caption until {minutes} minutes before the posting time. Editing uses no credits.':
       (
-    'Có thể sửa chú thích khi còn hơn {minutes} phút trước giờ đăng mà không tốn tín dụng AI hay tín dụng đăng bài bổ sung.',
-    'Maaari mong i-edit ang caption kung mahigit {minutes} na minuto pa bago ang nakatakdang oras ng pag-post. Walang mababawas na AI credit o dagdag na post quota.'
+    'Có thể sửa chú thích đến {minutes} phút trước giờ đăng. Sửa không tốn lượt nào.',
+    'Puwedeng i-edit ang caption hanggang {minutes} minuto bago ang oras ng pag-post. Walang credit na mababawas.'
   ),
   // A platform whose post credit came back because the post never reached it.
   'The post credit for this channel was returned.': (
-    'Đã hoàn lại tín dụng đăng bài của kênh này.',
+    'Đã hoàn lại lượt đăng của kênh này.',
     'Naibalik na ang post credit para sa channel na ito.'
   ),
   'It is too close to the scheduled time to edit the caption.': (
@@ -417,9 +427,9 @@ const postUiTranslations = <String, (String, String)>{
     'Tiêu đề YouTube tối đa 100 ký tự và không được chứa < hoặc >.',
     'Dapat hindi lalampas sa 100 character ang pamagat sa YouTube at wala itong < o >.'
   ),
-  'Not sent: this account set is over your plan. Upgrade or use this set on Connect channels, then post again.':
+  'Not sent: your plan does not cover this account. Upgrade, or switch to this account on the Connect channels screen, then post again.':
       (
-    'Chưa gửi: bộ tài khoản này vượt quá gói. Hãy nâng cấp hoặc dùng bộ này trong mục Kết nối kênh, rồi đăng lại.',
-    'Hindi naipadala: lampas sa plan mo ang account set na ito. Mag-upgrade o gamitin ang set na ito sa Ikonekta ang mga channel, saka mag-post muli.'
+    'Không gửi được: gói của bạn không bao gồm tài khoản này. Hãy nâng cấp hoặc chuyển sang dùng tài khoản này trong mục "Kết nối kênh", rồi đăng lại.',
+    'Hindi naipadala: hindi sakop ng plan mo ang account na ito. Mag-upgrade, o lumipat sa account na ito sa screen na "Ikonekta ang mga channel", saka mag-post muli.'
   ),
 };

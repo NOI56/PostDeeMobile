@@ -1146,7 +1146,7 @@ void main() {
           error,
           isA<TikTokVideoPreparationException>()
               .having((error) => error.message, 'message',
-                  contains('ไม่ผ่านการตรวจ'))
+                  contains('ไม่สมบูรณ์'))
               .having(
                   (error) => error.isOverPlatformLimit, 'over limit', isTrue));
       expect(temporary.existsSync(), isFalse);
@@ -2126,7 +2126,7 @@ void main() {
           throwsA(isA<TikTokVideoPreparationException>().having(
               (error) => error.message,
               'message',
-              'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ')));
+              'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่หรือใช้โทรศัพท์เครื่องอื่น')));
       expect(commands.map(filters), [
         'fps=60,scale=1920:1080,$publishHdrToneMapFilter,$publishSdrColorFilter',
         'fps=30,scale=1920:1080,$publishHdrToneMapFilter,$publishSdrColorFilter',
@@ -2159,7 +2159,7 @@ void main() {
               inputFile: input, fileName: 'seller.mp4', spec: spec)),
           throwsA(isA<TikTokVideoPreparationException>()
               .having((error) => error.message, 'message',
-                  'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือเฟรมเรต จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ')
+                  'แปลงวิดีโอแล้วภาพหรือเสียงไม่สมบูรณ์ จึงยังไม่อัปโหลด ลองเลือกวิดีโออื่นหรือใช้โทรศัพท์เครื่องอื่น')
               .having(
                   (error) => error.isOverPlatformLimit, 'over limit', isTrue)));
       expect(commands, hasLength(1));
@@ -2200,9 +2200,9 @@ void main() {
             run: failUntil(99)),
       ];
       expect(messages, [
-        'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ',
-        'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ',
-        'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ',
+        'เครื่องนี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ ลองใช้โทรศัพท์เครื่องอื่น',
+        'เครื่องนี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ ลองใช้โทรศัพท์เครื่องอื่น',
+        'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่หรือใช้โทรศัพท์เครื่องอื่น',
       ]);
       expect(messages.where((message) => message.contains('FPS')), isEmpty);
     });

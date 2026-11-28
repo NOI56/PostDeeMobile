@@ -431,14 +431,14 @@ void main() {
     await tester.pumpAndSettle();
     await _reveal(tester, _key('profile-plan-pro'));
     for (final label in [
-      '348 post units left',
-      'Monthly 248 / 250',
+      '348 post credits left',
+      'Monthly: 248 of 250 left',
       'Purchased: 100 post · 50 AI',
     ]) {
       expect(find.text(label), findsOneWidget);
     }
     expect(find.textContaining('Total available:'), findsNothing);
-    const rule = 'Purchased credits do not expire · Monthly quota is used first';
+    const rule = 'Purchased credits do not expire · Monthly credits are used first';
     expect(find.text(rule), findsNothing);
     await _tap(tester, _key('profile-plan-details-toggle'));
     expect(find.text(rule), findsOneWidget);
@@ -461,12 +461,12 @@ void main() {
     await tester.pumpWidget(_app(f));
     await tester.pumpAndSettle();
     await _reveal(tester, _key('profile-plan-free'));
-    expect(find.text('3 post units left'), findsOneWidget);
-    expect(find.text('Monthly 3 / 3'), findsOneWidget);
+    expect(find.text('3 post credits left'), findsOneWidget);
+    expect(find.text('Monthly: 3 of 3 left'), findsOneWidget);
     expect(find.text('Purchased: 100 post · 50 AI'), findsOneWidget);
     expect(
         find.text(
-            'Your credits are retained and become usable with Starter or Pro'),
+            'Your credits are kept. You can use them with Starter or Pro.'),
         findsOneWidget);
     expect(find.textContaining('Total available:'), findsNothing);
     _expectEnglish(tester);
@@ -506,11 +506,11 @@ void main() {
         '${reset.hour.toString().padLeft(2, '0')}:${reset.minute.toString().padLeft(2, '0')}';
     final date =
         '${reset.day} ${postDeeEnglishMonthsShort[reset.month - 1]} ${reset.year} · $time';
-    expect(find.text('Monthly quota resets on $date (local time)'),
+    expect(find.text('Monthly credits reset on $date'),
         findsOneWidget);
     expect(
         find.text(
-            'Purchased credits do not expire · Monthly quota is used first'),
+            'Purchased credits do not expire · Monthly credits are used first'),
         findsOneWidget);
     expect(find.textContaining('2569'), findsNothing);
     _expectEnglish(tester);
@@ -590,8 +590,7 @@ void main() {
               : 'Email not verified'),
           findsOneWidget);
       if (email == 'missing') {
-        expect(find.text('Connect your email before using live features.'),
-            findsOneWidget);
+        expect(find.text('No email'), findsOneWidget);
       }
       _expectEnglish(tester);
     });
@@ -755,7 +754,7 @@ void main() {
       await _reveal(tester, _key('profile-view-plans'));
       for (final label in [
         'Current plan',
-        '348 post units left',
+        '348 post credits left',
         'Purchased: 100 post · 50 AI',
         'Credit details',
       ]) {
@@ -764,7 +763,7 @@ void main() {
       }
       await _tap(tester, _key('profile-plan-details-toggle'));
       for (final label in [
-        'Purchased credits do not expire · Monthly quota is used first',
+        'Purchased credits do not expire · Monthly credits are used first',
         'View all plans',
         'Manage subscription'
       ]) {
@@ -842,9 +841,8 @@ void main() {
       addTearDown(f.dispose);
       await tester.pumpWidget(_app(f, scale: 2, withBack: true));
       await tester.pumpAndSettle();
-      _readable(tester, find.text('Account not connected'));
-      _readable(
-          tester, find.text('Connect your email before using live features.'));
+      _readable(tester, find.text('Not signed in'));
+      _readable(tester, find.text('No email'));
       _readable(tester, find.text('Email not connected'));
       _expectEnglish(tester);
     });

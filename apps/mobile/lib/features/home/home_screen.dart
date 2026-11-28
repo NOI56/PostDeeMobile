@@ -1037,15 +1037,15 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
     final publication = linkInBioPublicationStatus(_profile,
         confirmed: _hasLoaded && !_loading && !_failed && _owner != null);
     final subtitle = _loading
-        ? (localizeText('กำลังตรวจสอบลิงก์ร้าน', 'Checking shop link'))
+        ? (localizeText('กำลังตรวจสอบลิงก์ร้าน', 'Checking store link'))
         : _failed
-            ? (localizeText('ตรวจสอบลิงก์ร้านไม่ได้', 'Could not check shop link'))
+            ? (localizeText('ตรวจสอบลิงก์ร้านไม่ได้', 'Could not check store link'))
             : published
                 ? (localizeText('เผยแพร่แล้ว', 'Published'))
                 : _profile == null
-                    ? (localizeText('สร้างหน้าร้าน', 'Create your shop page'))
+                    ? (localizeText('สร้างลิงก์ร้าน', 'Create your store link'))
                     : _profile!.isPublished
-                        ? (localizeText('ยังยืนยันการเผยแพร่ไม่ได้', 'Publication not confirmed'))
+                        ? (localizeText('ยังตรวจสถานะไม่ได้', 'Status unknown'))
                         : (localizeText('ยังไม่เผยแพร่', 'Not published'));
     final statusBadge = DecoratedBox(
       decoration: BoxDecoration(
@@ -1072,7 +1072,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
         button: true,
         explicitChildNodes: true,
         label: localizeText('ลิงก์ร้าน', 'Store link'),
-        hint: localizeText('เปิดหน้าลิงก์ร้าน', 'Open your store link'),
+        hint: localizeText('เปิดลิงก์ร้าน', 'Open your store link'),
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.3,
           child: Material(
@@ -1152,7 +1152,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                       IconButton(
                         key: const ValueKey('home-shop-retry'),
                         tooltip:
-                            localizeText('ลองตรวจลิงก์ร้านใหม่', 'Retry shop link'),
+                            localizeText('ตรวจลิงก์ร้านอีกครั้ง', 'Check store link again'),
                         onPressed: _load,
                         icon: Icon(Icons.refresh_rounded,
                             color: accent, size: 20),
@@ -1198,24 +1198,24 @@ class _PlanSummaryCard extends StatelessWidget {
     final current = subscription;
 
     if (isLoading) {
-      return localizeText('กำลังโหลดแพ็กเกจ', 'Loading package');
+      return localizeText('กำลังโหลดแพ็กเกจ', 'Loading plan');
     }
 
     if (current == null && errorMessage != null) {
-      return localizeText('ตรวจสอบแพ็กเกจไม่ได้', 'Could not check package');
+      return localizeText('ตรวจสอบแพ็กเกจไม่ได้', 'Could not check plan');
     }
 
     // Basic is the plan's name everywhere else (packages, composer, Account),
     // so Home uses it too instead of a separate "free package" label.
     if (current == null) {
-      return localizeText('แพ็กเกจ Basic', 'Basic package');
+      return localizeText('แพ็กเกจ Basic', 'Basic plan');
     }
 
     return switch (current.plan.toUpperCase()) {
-      'BUSINESS' => localizeText('แพ็กเกจ Business', 'Business package'),
-      'PRO' => localizeText('แพ็กเกจ Pro', 'Pro package'),
-      'STARTER' => localizeText('แพ็กเกจ Starter', 'Starter package'),
-      'BASIC' || 'FREE' => localizeText('แพ็กเกจ Basic', 'Basic package'),
+      'BUSINESS' => localizeText('แพ็กเกจ Business', 'Business plan'),
+      'PRO' => localizeText('แพ็กเกจ Pro', 'Pro plan'),
+      'STARTER' => localizeText('แพ็กเกจ Starter', 'Starter plan'),
+      'BASIC' || 'FREE' => localizeText('แพ็กเกจ Basic', 'Basic plan'),
       _ => current.plan,
     };
   }
@@ -1249,11 +1249,11 @@ class _PlanSummaryCard extends StatelessWidget {
     }
     final remainingPosts = subscription?.remainingPostsThisMonth;
     if (remainingPosts == null) {
-      return localizeText('ยังไม่ทราบเครดิตคงเหลือ', 'Remaining units unavailable');
+      return localizeText('ยังไม่ทราบเครดิตคงเหลือ', 'Post credits not known yet');
     }
     final includedUnits = _planIncludedUnits();
     if (subscription?.requiresPhoneVerification == true) {
-      return localizeText('ยืนยันเบอร์เพื่อรับ $includedUnits เครดิตฟรี', 'Verify your phone to get $includedUnits free units');
+      return localizeText('ยืนยันเบอร์เพื่อรับ $includedUnits เครดิตโพสต์ฟรี', 'Verify your phone to get $includedUnits free post credits');
     }
     return _balanceText(l10n, _planBalance()!);
   }
@@ -1277,7 +1277,7 @@ class _PlanSummaryCard extends StatelessWidget {
 
   String _balanceText(PostDeeLocalizations l10n, int available) =>
       postDeeTextForLocale(l10n.locale.languageCode,
-          'เหลือ $available เครดิตโพสต์', '$available post units left');
+          'เหลือ $available เครดิตโพสต์', '$available post credits left');
 
   @override
   Widget build(BuildContext context) {
@@ -1351,14 +1351,14 @@ class _PlanSummaryCard extends StatelessWidget {
                     // note below.
                     if (hasBank && !canSpendCredits)
                       Text(
-                          localizeText('เครดิตเติมคงเหลือ: โพสต์ $bankPosts เครดิต · AI $bankCaptions เครดิต', 'Purchased balance: $bankPosts post units · $bankCaptions AI credits'),
+                          localizeText('เครดิตซื้อเพิ่มคงเหลือ: โพสต์ $bankPosts เครดิต · AI $bankCaptions เครดิต', 'Purchased credits left: $bankPosts post · $bankCaptions AI'),
                           key: const ValueKey('home-addon-balance'),
                           style: TextStyle(
                               fontSize: AppTheme.fontCaption,
                               color: AppTheme.textSecondary)),
                     if (hasBank && !canSpendCredits)
                       Text(
-                          localizeText('เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro', 'Credits remain available after subscribing to Starter or Pro'),
+                          localizeText('เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter ขึ้นไป', 'Your credits are kept. Subscribe to Starter or above to use them.'),
                           style: TextStyle(
                               fontSize: AppTheme.fontMicro,
                               color: AppTheme.textMuted)),
@@ -1369,7 +1369,7 @@ class _PlanSummaryCard extends StatelessWidget {
                 IconButton(
                   key: const ValueKey('home-plan-retry'),
                   onPressed: onRetry,
-                  tooltip: localizeText('ลองตรวจแพ็กเกจใหม่', 'Retry package'),
+                  tooltip: localizeText('ตรวจแพ็กเกจอีกครั้ง', 'Check plan again'),
                   icon: Icon(Icons.refresh_rounded,
                       size: 20, color: AppTheme.accentCyanInk),
                 )

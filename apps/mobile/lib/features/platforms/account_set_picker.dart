@@ -259,7 +259,7 @@ class AccountSetSelectorTile extends StatelessWidget {
     final connected = showChannelIcons
         ? accountSetChannelsLabel(context, set)
         : keepWordsTogether(accountSetConnectedText(context, set));
-    final overPlan = postDeeText(context, 'เกินแพ็กเกจ', 'Over your plan');
+    final overPlan = postDeeText(context, 'ล็อกอยู่', 'Locked');
     final changeLabel = postDeeText(context, 'เปลี่ยน', 'Change');
     final enabled = onTap != null;
     final ink = enabled ? AppTheme.accentCyanInk : AppTheme.textMuted;
@@ -371,7 +371,7 @@ class _AccountSetSheetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = socialAccountSetLabel(context, set);
-    final overPlan = postDeeText(context, 'เกินแพ็กเกจ', 'Over your plan');
+    final overPlan = postDeeText(context, 'ล็อกอยู่', 'Locked');
     final connected = accountSetChannelsLabel(context, set);
     final dimmed = onTap == null && !selected;
     return Semantics(

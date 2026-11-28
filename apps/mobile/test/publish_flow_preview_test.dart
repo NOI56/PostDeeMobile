@@ -108,14 +108,14 @@ void main() {
     await capture('publish-smooth-queue-90-frame-1');
     await tester.pump(const Duration(milliseconds: 460));
     await capture('publish-smooth-queue-90-frame-2');
-    expect(find.text('90% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('90%'), findsOneWidget);
     expect(attempts, 1);
 
     await tester.pumpWidget(host(pendingScreen(), dark: true));
     await tester.pump(const Duration(milliseconds: 230));
     await capture('publish-smooth-queue-90-dark');
     expect(AppTheme.isLightMode, isFalse);
-    expect(find.text('90% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('90%'), findsOneWidget);
     expect(attempts, 1);
 
     await tester.pumpWidget(host(pendingScreen(), reduced: true));
@@ -133,7 +133,7 @@ void main() {
       status: 'QUEUED',
     ));
     await tester.pumpAndSettle();
-    expect(find.text('รับรายการแล้ว'), findsOneWidget);
+    expect(find.text('PostDee รับโพสต์แล้ว'), findsOneWidget);
     expect(find.text('โพสต์สำเร็จ!'), findsNothing);
     // Preserve outcome assertions without capturing their existing button font
     // fallback: widget-test Ahem differs from Android's system Thai fallback.

@@ -57,10 +57,6 @@ class PublishSeparateScheduleSwitch extends StatelessWidget {
               color: AppTheme.textPrimary,
             ),
           ),
-          subtitle: ReviewText(
-            'แต่ละช่องทางเลือกวันและเวลาของตัวเองได้',
-            style: AppTheme.captionText,
-          ),
           value: value,
           onChanged: onChanged,
         ),
@@ -146,7 +142,7 @@ class _SeparateScheduleRow extends StatelessWidget {
         !row.accepted && scheduledAt != null && !scheduledAt.isAfter(current);
     final error = Theme.of(context).colorScheme.error;
     final value = row.accepted
-        ? reviewText(context, 'ส่งแล้ว', 'Sent')
+        ? reviewText(context, 'PostDee รับแล้ว', 'Received by PostDee')
         : scheduledAt == null
             ? localizeReviewMessage(context, 'โพสต์เลย')
             : postDeeDateTime(scheduledAt,

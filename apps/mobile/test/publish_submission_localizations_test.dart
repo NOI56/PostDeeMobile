@@ -32,8 +32,8 @@ void main() {
     for (final language in <String?>[null, 'th']) {
       final context = await _context(tester, language);
       for (final raw in [
-        'อัปโหลด/คิวโพสต์ขัดข้อง',
-        'ใส่ลายน้ำแล้ว · พบรายการเดิม · รับรายการ 1 ช่องทางแล้ว กำลังส่ง: raw-id',
+        'อัปโหลดหรือส่งโพสต์ไม่สำเร็จ',
+        'ใส่ลายน้ำแล้ว · โพสต์นี้ส่งไปก่อนแล้ว · PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง: raw-id',
       ]) {
         expect(localizePublishSubmissionMessage(context, raw), raw);
       }
@@ -41,8 +41,8 @@ void main() {
   });
   testWidgets('English submission sheet uses app-owned copy', (tester) async {
     final context = await _context(tester, 'en');
-    expect(localizePublishSubmissionMessage(context, 'อัปโหลด/คิวโพสต์ขัดข้อง'),
-        'Upload or publishing queue issue');
+    expect(localizePublishSubmissionMessage(context, 'อัปโหลดหรือส่งโพสต์ไม่สำเร็จ'),
+        'Upload or sending problem');
     expect(localizePublishSubmissionMessage(context, 'รับทราบ'), 'OK');
     expect(
         localizePublishSubmissionMessage(
@@ -62,14 +62,14 @@ void main() {
             'Đang tải video lên cho Instagram và Facebook...',
         'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้':
             'TikTok không nhận tỷ lệ khung hình của video này',
-        'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
-            'Thiết bị này không chuẩn bị được video TikTok. Hãy thử trên thiết bị hỗ trợ.',
-        'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือเฟรมเรต จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ':
-            'Video chuyển đổi không đạt kiểm tra hình ảnh, âm thanh hoặc tốc độ khung hình. Đã dừng tải lên. Chọn video khác hoặc thiết bị hỗ trợ.',
-        'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
-            'Thiết bị này không chuẩn bị được video cho các kênh đã chọn. Hãy thử trên thiết bị hỗ trợ.',
+        'เครื่องนี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ ลองใช้โทรศัพท์เครื่องอื่น':
+            'Điện thoại này không chuẩn bị được video TikTok. Hãy thử điện thoại khác.',
+        'แปลงวิดีโอแล้วภาพหรือเสียงไม่สมบูรณ์ จึงยังไม่อัปโหลด ลองเลือกวิดีโออื่นหรือใช้โทรศัพท์เครื่องอื่น':
+            'Video sau khi chuyển đổi bị lỗi hình hoặc tiếng nên chưa tải lên. Chọn video khác hoặc thử điện thoại khác.',
+        'เครื่องนี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ ลองใช้โทรศัพท์เครื่องอื่น':
+            'Điện thoại này không chuẩn bị được video cho các kênh đã chọn. Hãy thử điện thoại khác.',
         'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ':
-            'Không chuẩn bị được video cho các kênh đã chọn. Chưa tải gì lên. Thử lại trên thiết bị hỗ trợ.',
+            'Không chuẩn bị được video cho các kênh đã chọn. Chưa tải lên gì. Thử lại hoặc dùng điện thoại khác.',
       }
     ),
     (
@@ -84,14 +84,14 @@ void main() {
             'Ina-upload ang video para sa Instagram at Facebook...',
         'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้':
             'Hindi tinatanggap ng TikTok ang hugis ng video na ito',
-        'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
-            'Hindi maihanda sa device na ito ang TikTok video. Subukan sa suportadong device.',
-        'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือเฟรมเรต จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ':
-            'Hindi pumasa ang na-convert na video sa video, audio o frame rate check. Itinigil ang upload. Pumili ng ibang video o suportadong device.',
-        'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
-            'Hindi maihanda sa device na ito ang video para sa mga napiling channel. Subukan sa suportadong device.',
+        'เครื่องนี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ ลองใช้โทรศัพท์เครื่องอื่น':
+            'Hindi maihanda sa phone na ito ang TikTok video. Subukan sa ibang phone.',
+        'แปลงวิดีโอแล้วภาพหรือเสียงไม่สมบูรณ์ จึงยังไม่อัปโหลด ลองเลือกวิดีโออื่นหรือใช้โทรศัพท์เครื่องอื่น':
+            'May problema sa larawan o tunog ang na-convert na video kaya hindi ito na-upload. Pumili ng ibang video o subukan sa ibang phone.',
+        'เครื่องนี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ ลองใช้โทรศัพท์เครื่องอื่น':
+            'Hindi maihanda sa phone na ito ang video para sa mga napiling channel. Subukan sa ibang phone.',
         'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ':
-            'Hindi maihanda ang video para sa mga napiling channel. Walang na-upload. Subukan muli sa suportadong device.',
+            'Hindi maihanda ang video para sa mga napiling channel. Walang na-upload. Subukan muli o gumamit ng ibang phone.',
       }
     ),
   ]) {
@@ -188,10 +188,10 @@ void main() {
     final context = await _context(tester, 'en');
     expect(
       localizePublishSubmissionMessage(context,
-          'ใส่ลายน้ำแล้ว · พบรายการเดิม · รับรายการ 1 ช่องทางแล้ว กำลังส่ง: fake: ส่งสำเร็จ'),
-      'Watermark applied · Existing post found · Post received for 1 channel, delivery in progress: fake: ส่งสำเร็จ',
+          'ใส่ลายน้ำแล้ว · โพสต์นี้ส่งไปก่อนแล้ว · PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง: fake: ส่งสำเร็จ'),
+      'Watermark applied · This post was already sent earlier · Received by PostDee for 1 channel · Sending now: fake: ส่งสำเร็จ',
     );
-    const raw = 'provider message: รับรายการ 1 ช่องทางแล้ว กำลังส่ง';
+    const raw = 'provider message: PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง';
     expect(localizePublishSubmissionMessage(context, raw), raw);
   });
 
@@ -209,12 +209,12 @@ void main() {
     expect(
       localizePublishSubmissionMessage(
           context, '$title วิดีโอยังไม่ได้อัปโหลด กรุณาลองใหม่ภายหลัง'),
-      'Publishing is currently unavailable The video has not been uploaded. Try again later.',
+      'Publishing is currently unavailable. The video has not been uploaded. Try again later.',
     );
     expect(
       localizePublishSubmissionMessage(context,
           '$title ยังไม่ได้สร้างโพสต์ และไฟล์วิดีโออาจถูกอัปโหลดไว้ชั่วคราว กรุณาลองใหม่ภายหลัง'),
-      'Publishing is currently unavailable No post was created. The video may have been uploaded temporarily. Try again later.',
+      'Publishing is currently unavailable. No post was created, so nothing is public. A copy of the video may stay on our server for a short time. Try again later.',
     );
   });
 
@@ -227,15 +227,15 @@ void main() {
       'ส่งสำเร็จ': 'Post sent',
       'ส่งสำเร็จเพียงบางช่องทาง': 'Delivered to some channels',
       for (var count = 0; count <= 6; count++)
-        'รับรายการ $count ช่องทางแล้ว กำลังส่ง':
-            'Post received for $count ${count == 1 ? 'channel' : 'channels'}, delivery in progress',
+        'PostDee รับโพสต์สำหรับ $count ช่องทางแล้ว กำลังส่ง':
+            'Received by PostDee for $count ${count == 1 ? 'channel' : 'channels'} · Sending now',
     };
     for (final prefix in const {
       '': '',
       'ใส่ลายน้ำแล้ว · ': 'Watermark applied · ',
-      'พบรายการเดิม · ': 'Existing post found · ',
-      'ใส่ลายน้ำแล้ว · พบรายการเดิม · ':
-          'Watermark applied · Existing post found · ',
+      'โพสต์นี้ส่งไปก่อนแล้ว · ': 'This post was already sent earlier · ',
+      'ใส่ลายน้ำแล้ว · โพสต์นี้ส่งไปก่อนแล้ว · ':
+          'Watermark applied · This post was already sent earlier · ',
     }.entries) {
       for (final status in statuses.entries) {
         for (final warning in const {
@@ -248,7 +248,7 @@ void main() {
           for (final rawId in const [
             'post-123',
             'fake: ส่งสำเร็จ · provider suffix',
-            ' พบรายการเดิม · ID\nunchanged ',
+            ' โพสต์นี้ส่งไปก่อนแล้ว · ID\nunchanged ',
           ]) {
             expect(
               localizePublishSubmissionMessage(
@@ -265,19 +265,19 @@ void main() {
       (tester) async {
     final context = await _context(tester, 'en');
     for (final raw in const [
-      'รับรายการ 7 ช่องทางแล้ว กำลังส่ง: post',
+      'PostDee รับโพสต์สำหรับ 7 ช่องทางแล้ว กำลังส่ง: post',
       'รับรายการ -1 ช่องทางแล้ว กำลังส่ง: post',
-      'รับรายการ 01 ช่องทางแล้ว กำลังส่ง: post',
+      'PostDee รับโพสต์สำหรับ 01 ช่องทางแล้ว กำลังส่ง: post',
       'รับรายการ 1.0 ช่องทางแล้ว กำลังส่ง: post',
-      'รับรายการ 1 ช่องทางแล้ว กำลังส่ง\n: post',
+      'PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง\n: post',
       'ระบบรับรายการ 1 ช่องทางแล้ว กำลังส่ง: post',
       'ส่งสำเร็จบางช่องทาง: post',
       'ส่งสำเร็จ: ',
       'กำลังส่ง:post',
       'ส่งสำเร็จ:  · ลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ',
       'ใส่ลายน้ำแล้ว · ใส่ลายน้ำแล้ว · ส่งสำเร็จ: post',
-      'พบรายการเดิม · พบรายการเดิม · ส่งสำเร็จ: post',
-      'พบรายการเดิม · ใส่ลายน้ำแล้ว · ส่งสำเร็จ: post',
+      'โพสต์นี้ส่งไปก่อนแล้ว · โพสต์นี้ส่งไปก่อนแล้ว · ส่งสำเร็จ: post',
+      'โพสต์นี้ส่งไปก่อนแล้ว · ใส่ลายน้ำแล้ว · ส่งสำเร็จ: post',
       'ส่งสำเร็จ: post · ลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ · โพสต์เข้าคิวแล้ว แต่ลบร่างในเครื่องไม่สำเร็จ',
       'provider: ส่งสำเร็จ: raw-id',
       'custom filename ส่งสำเร็จ.mp4',
@@ -324,7 +324,7 @@ void main() {
       (tester) async {
     final locale = ValueNotifier(const Locale('th'));
     addTearDown(locale.dispose);
-    const stored = 'รับรายการ 1 ช่องทางแล้ว กำลังส่ง: raw: ส่งสำเร็จ';
+    const stored = 'PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง: raw: ส่งสำเร็จ';
     var renders = 0;
     await tester.pumpWidget(ValueListenableBuilder<Locale>(
       valueListenable: locale,
@@ -353,7 +353,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
           find.text(
-              'Post received for 1 channel, delivery in progress: raw: ส่งสำเร็จ'),
+              'Received by PostDee for 1 channel · Sending now: raw: ส่งสำเร็จ'),
           findsOneWidget);
       expect(find.text(stored), findsOneWidget);
     }
@@ -391,8 +391,8 @@ void main() {
         'Preparing the video for Instagram... 45% · Step 2 of 3',
         'Preparing the video... · Step 1 of 2 · Long videos can take several minutes.',
         'This video file type cannot be posted. Nothing was uploaded. Choose an MP4 or MOV video.',
-        'This video is larger or higher in quality than Instagram accepts, and this phone could not reduce it. Nothing was uploaded. Try again or choose another video for Instagram.',
-        'This video is larger or higher in quality than the selected channels accept, and this phone could not reduce it. Nothing was uploaded. Try again or choose a shorter video.',
+        'This video is too large or too sharp for Instagram, and this phone could not shrink it, so it was not uploaded. Try again or pick another video.',
+        'This video is too large or too sharp for the selected channels, and this phone could not shrink it, so it was not uploaded. Try again or pick a shorter video.',
       ]
     ),
     (
@@ -403,8 +403,8 @@ void main() {
         'Đang chuẩn bị video cho Instagram... 45% · Bước 2/3',
         'Đang chuẩn bị video... · Bước 1/2 · Video dài có thể mất vài phút.',
         'Loại tệp video này chưa đăng được. Chưa tải gì lên. Hãy chọn video MP4 hoặc MOV.',
-        'Video này lớn hơn hoặc có chất lượng cao hơn mức Instagram chấp nhận và điện thoại này không giảm xuống được. Chưa tải gì lên. Hãy thử lại hoặc chọn video khác cho Instagram.',
-        'Video này lớn hơn hoặc có chất lượng cao hơn mức các kênh đã chọn chấp nhận và điện thoại này không giảm xuống được. Chưa tải gì lên. Hãy thử lại hoặc chọn video ngắn hơn.',
+        'Video quá lớn hoặc quá nét so với Instagram và điện thoại này không giảm được nên chưa tải lên. Thử lại hoặc chọn video khác.',
+        'Video quá lớn hoặc quá nét so với các kênh đã chọn và điện thoại này không giảm được nên chưa tải lên. Thử lại hoặc chọn video ngắn hơn.',
       ]
     ),
     (
@@ -415,8 +415,8 @@ void main() {
         'Inihahanda ang video para sa Instagram... 45% · Hakbang 2 sa 3',
         'Inihahanda ang video... · Hakbang 1 sa 2 · Maaaring abutin nang ilang minuto ang mahahabang video.',
         'Hindi pa mai-post ang ganitong uri ng video file. Walang na-upload. Pumili ng MP4 o MOV na video.',
-        'Mas malaki o mas mataas ang kalidad ng video na ito kaysa tinatanggap ng Instagram, at hindi ito maibaba ng phone na ito. Walang na-upload. Subukan muli o pumili ng ibang video para sa Instagram.',
-        'Mas malaki o mas mataas ang kalidad ng video na ito kaysa tinatanggap ng mga napiling channel, at hindi ito maibaba ng phone na ito. Walang na-upload. Subukan muli o pumili ng mas maikling video.',
+        'Masyadong malaki o malinaw ang video para sa Instagram at hindi ito mapaliit ng phone na ito kaya hindi na-upload. Subukan muli o pumili ng ibang video.',
+        'Masyadong malaki o malinaw ang video para sa mga napiling channel at hindi ito mapaliit ng phone na ito kaya hindi na-upload. Subukan muli o pumili ng mas maikling video.',
       ]
     ),
   ]) {
@@ -480,10 +480,10 @@ const _knownMessages = <String, String>{
   'วิดีโอยังไม่ได้อัปโหลด กรุณาลองใหม่ภายหลัง':
       'The video has not been uploaded. Try again later.',
   'ยังไม่ได้สร้างโพสต์ และไฟล์วิดีโออาจถูกอัปโหลดไว้ชั่วคราว กรุณาลองใหม่ภายหลัง':
-      'No post was created. The video may have been uploaded temporarily. Try again later.',
+      'No post was created, so nothing is public. A copy of the video may stay on our server for a short time. Try again later.',
   'ระบบรับงานโพสต์ยังไม่เปิดใช้งาน กรุณาลองใหม่ภายหลัง':
       'Publishing is temporarily unavailable. Please try again later.',
-  'อัปโหลด/คิวโพสต์ขัดข้อง': 'Upload or publishing queue issue',
+  'อัปโหลดหรือส่งโพสต์ไม่สำเร็จ': 'Upload or sending problem',
   'รับทราบ': 'OK',
   'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้': 'TikTok cannot take this video shape',
   'ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920':
@@ -495,11 +495,11 @@ const _knownMessages = <String, String>{
   'ไม่พบไฟล์วิดีโอในเครื่อง': 'The video file was not found on this device.',
   'ไฟล์วิดีโอไม่ถูกต้อง เลือกคลิปใหม่อีกครั้ง':
       'The video file is invalid. Choose another video.',
-  'เวลาตั้งโพสต์ต้องเป็นรูปแบบ ISO ที่ถูกต้อง':
-      'The scheduled time must use a valid ISO format.',
+  'เวลาตั้งโพสต์ไม่ถูกต้อง กรุณาเลือกใหม่':
+      'The scheduled time is invalid. Choose another time.',
   'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต': 'The posting time must be in the future.',
-  'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลตรวจคลิป เก็บร่างไว้แล้ว กรุณาตรวจรายการโพสต์ก่อนเริ่มรายการใหม่':
-      'This draft has an earlier upload without video check information. The draft has been kept. Check your post list before starting a new request.',
+  'ร่างนี้มีการอัปโหลดครั้งก่อนที่ยังไม่เสร็จ ร่างยังอยู่ ดูรายการโพสต์ก่อนส่งอีกครั้ง จะได้ไม่โพสต์ซ้ำ':
+      'This draft has an unfinished earlier upload. The draft is kept. Check your post list before sending again, so it is not posted twice.',
   'กำลังใส่ลายน้ำวิดีโอ...': 'Applying watermark...',
   'กำลังเตรียมวิดีโอ...': 'Preparing the video...',
   'กำลังเตรียมวิดีโอสำหรับ Facebook...':
@@ -509,21 +509,21 @@ const _knownMessages = <String, String>{
   'กำลังอัปโหลดวิดีโอสำหรับ Instagram และ Facebook...':
       'Uploading the video for Instagram and Facebook...',
   'วิดีโอ TikTok ยังไม่ผ่านการตรวจ จึงหยุดก่อนอัปโหลด':
-      'The TikTok video has not passed the checks. Upload was stopped.',
+      'The video file made for TikTok came out faulty, so it was not uploaded.',
   'อ่านรายละเอียดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่หรือเลือกคลิปอีกครั้ง':
       'Could not read the video details. Nothing was uploaded. Try again or choose the video again.',
   'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...': 'The upload link expired. Retrying...',
   'กำลังอัปโหลดหน้าปก...': 'Uploading cover...',
   'บันทึกข้อมูลอัปโหลดไม่สำเร็จ กรุณาลองใหม่':
       'Could not save the upload information. Try again.',
-  'รายการเดิมส่งไม่สำเร็จ เปิดรายละเอียดเพื่อตรวจสิ่งที่ต้องแก้ ร่างและข้อมูลอัปโหลดยังอยู่':
-      'The original post was not sent. Open its details to see what needs fixing. The draft and upload information are still available.',
-  'ระบบตอบสถานะโพสต์ที่ยังยืนยันไม่ได้ กรุณาตรวจรายการโพสต์ก่อนลองใหม่':
-      'The returned post status is not confirmed. Check your post list before retrying.',
-  'รายการโพสต์เดิมจบด้วยสถานะล้มเหลว ร่างยังอยู่ในเครื่อง กรุณาตรวจปลายทางก่อนเริ่มรายการโพสต์ใหม่':
-      'The original post ended in failure. The draft is still on this device. Check the destinations before starting a new post request.',
-  'ข้อมูลในร่างเปลี่ยนจากคำขอเดิม ร่างยังอยู่ในเครื่อง กรุณาตรวจปลายทางก่อนเริ่มรายการโพสต์ใหม่':
-      'The draft has changed from the original request. The draft is still on this device. Check the destinations before starting a new post request.',
+  'โพสต์ที่เคยส่งไม่สำเร็จ เปิดรายละเอียดเพื่อดูสิ่งที่ต้องแก้ ร่างและข้อมูลอัปโหลดยังอยู่':
+      'The earlier post was not sent. Open its details to see what needs fixing. The draft and upload are kept.',
+  'ยังไม่แน่ใจว่าโพสต์นี้ส่งไปแล้วหรือยัง ดูรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ':
+      'We cannot tell yet whether this post went through. Check your post list before trying again, so it is not posted twice.',
+  'โพสต์ครั้งก่อนส่งไม่สำเร็จ ร่างยังอยู่ในเครื่อง ตรวจช่องทางก่อนส่งอีกครั้ง':
+      'The earlier post failed. The draft is still on this device. Check your channels before sending again.',
+  'ร่างนี้เปลี่ยนไปจากที่เคยส่ง ร่างยังอยู่ในเครื่อง ตรวจช่องทางก่อนส่งอีกครั้ง':
+      'This draft changed since the earlier send. The draft is still on this device. Check your channels before sending again.',
   'เชื่อมต่อ PostDee API ไม่ได้': 'Could not connect to PostDee.',
   'เกิดข้อผิดพลาดระหว่างสร้างโพสต์':
       'An error occurred while creating the post.',
@@ -531,7 +531,7 @@ const _knownMessages = <String, String>{
       'Could not remove temporary video files. Check the free space on this device.',
   'ยังไม่ได้เลือกหน้าปก': 'No cover selected',
   'ยกเลิกการสร้างหน้าปกแล้ว': 'Cover creation was canceled.',
-  'ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก':
+  'ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก กรุณาเลือกวิดีโออีกครั้ง':
       'Video file not found. Choose your video again.',
   'ไม่พบรูปหน้าปก กรุณาเลือกรูปใหม่':
       'Cover image not found. Choose another image.',
@@ -540,22 +540,22 @@ const _knownMessages = <String, String>{
   'หยุดเตรียมวิดีโอ เพราะบัญชีหรือร่างเปลี่ยนแล้ว':
       'Video preparation stopped because the account or draft changed.',
   'หยุดเตรียมวิดีโอแล้ว': 'Video preparation stopped.',
-  'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
-      'This device cannot prepare videos for TikTok. Try a supported device.',
-  'อุปกรณ์นี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ กรุณาลองบนอุปกรณ์ที่รองรับ':
-      'This device cannot prepare videos for the selected channels. Try a supported device.',
+  'เครื่องนี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ ลองใช้โทรศัพท์เครื่องอื่น':
+      'This phone cannot prepare videos for TikTok. Try another phone.',
+  'เครื่องนี้ยังเตรียมวิดีโอสำหรับช่องทางที่เลือกไม่ได้ ลองใช้โทรศัพท์เครื่องอื่น':
+      'This phone cannot prepare videos for the selected channels. Try another phone.',
   'เตรียมวิดีโอสำหรับช่องทางที่เลือกไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ':
-      'Could not prepare the video for the selected channels. Nothing was uploaded. Try again on a supported device.',
+      'Could not prepare the video for the selected channels. Nothing was uploaded. Try again or use another phone.',
   'ตรวจวิดีโอต้นฉบับไม่ได้ กรุณาเลือกไฟล์วิดีโอใหม่':
       'Could not check the original video. Choose another video file.',
   'วิดีโอยาวเกินระยะเวลาที่บัญชี TikTok นี้อนุญาต กรุณาเลือกคลิปที่สั้นลง':
       'This video exceeds the duration allowed by this TikTok account. Choose a shorter video.',
   'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่':
       'This video is too wide or tall to resize for TikTok. Choose another video.',
-  'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่บนอุปกรณ์ที่รองรับ':
-      'Could not prepare the video for TikTok. Nothing was uploaded. Try again on a supported device.',
-  'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือเฟรมเรต จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ':
-      'The converted video did not pass video, audio, or frame rate checks. Upload was stopped. Choose another video or try a supported device.',
+  'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่หรือใช้โทรศัพท์เครื่องอื่น':
+      'Could not prepare the video for TikTok. Nothing was uploaded. Try again or use another phone.',
+  'แปลงวิดีโอแล้วภาพหรือเสียงไม่สมบูรณ์ จึงยังไม่อัปโหลด ลองเลือกวิดีโออื่นหรือใช้โทรศัพท์เครื่องอื่น':
+      'The converted video has a picture or sound problem, so it was not uploaded. Choose another video or try another phone.',
   'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่':
       'Could not prepare the video for TikTok. Nothing was uploaded. Try again.',
   'ไม่พบไฟล์วิดีโอสำหรับใส่ลายน้ำ':

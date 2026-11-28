@@ -60,17 +60,17 @@ void main() {
 
     for (final failure in <purchases.PurchasesErrorCode, String>{
       purchases.PurchasesErrorCode.storeProblemError:
-          'ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง',
+          'ร้านค้าแอปมีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง',
       purchases.PurchasesErrorCode.networkError:
-          'เชื่อมต่อร้านค้าไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+          'เชื่อมต่อร้านค้าแอปไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
       purchases.PurchasesErrorCode.paymentPendingError:
-          'ร้านค้ากำลังรอยืนยันการชำระเงิน กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ',
+          'การชำระเงินครั้งก่อนยังรอยืนยัน อย่าซื้อซ้ำ กรุณาตรวจสอบการซื้ออีกครั้ง',
       purchases.PurchasesErrorCode.productNotAvailableForPurchaseError:
           'แพ็กเกจนี้ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง',
       purchases.PurchasesErrorCode.purchaseNotAllowedError:
-          'บัญชีหรืออุปกรณ์นี้ยังไม่อนุญาตให้ซื้อ กรุณาตรวจสอบการตั้งค่าร้านค้า',
+          'บัญชีหรืออุปกรณ์นี้ยังไม่อนุญาตให้ซื้อ กรุณาตรวจสอบการตั้งค่าร้านค้าแอป',
       purchases.PurchasesErrorCode.productAlreadyPurchasedError:
-          'มีสมาชิกแพ็กเกจนี้อยู่แล้ว กรุณากู้คืนการซื้อ',
+          'คุณสมัครแพ็กเกจนี้อยู่แล้ว กรุณากดกู้คืนการซื้อ',
       purchases.PurchasesErrorCode.unknownError:
           'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
     }.entries) {

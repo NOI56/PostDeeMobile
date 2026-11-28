@@ -85,6 +85,14 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 - Thai copy is short, friendly, and plain; avoid technical terms the seller would not use.
 - Do not name the outside providers, models, or internal products the app runs on in anything a customer reads (`AGENTS.md`, "Guidelines for Adding Features"). Write the category, for example "AI", "ผู้ให้บริการ AI ภายนอก" or "PostDee's servers". Google, Apple, the stores, and the connected social platforms stay named.
 - Glossary (one spelling each): แคปชั่น; ฉบับร่าง for the noun and บันทึกร่าง for the action; หน้าหลัก for Home; ลิงก์ร้าน for the store link. A screen title matches its bottom-nav label where one exists. Do not explain a screen with a marketing tagline, and use "AI" only where the feature itself is named.
+- Four-language terms (copy review 2026-11-28; the per-area findings and reasons are in `output/copy-audit-2026-11-28/` on the owner's machine):
+  - Credits: เครดิตโพสต์ / post credits / lượt đăng / post credit and เครดิต AI / AI credits / lượt AI / AI credit; purchased ones เครดิตซื้อเพิ่ม / purchased credits / lượt mua thêm / biniling credit. Never "units", "quota" or "package" in English, and never "tín dụng", "hạn mức", "số dư" or "nạp" in Vietnamese (they read as banking words; `test/vi_credit_wording_guard_test.dart`).
+  - Apple's and Google's stores: ร้านค้าแอป (or App Store/Google Play by name) / the app store / cửa hàng ứng dụng / app store. A bare "ร้านค้า" or "your store" reads as the seller's own shop.
+  - What PostDee has received is not yet live on a platform: say "PostDee รับแล้ว / Received by PostDee" until the platform result is known, never "ส่งแล้ว / Sent".
+  - A draft inside TikTok or on a Facebook Page is really sent and uses post credits: name it "ร่างใน TikTok" / "ร่างบนเพจ Facebook", never a bare "ร่าง", which is PostDee's free draft on the phone.
+  - An account set keeps the owner's word "บัญชี / account" (2026-11-24); where the PostDee sign-in or a single social account is meant on the same screen, write "บัญชี PostDee" or "บัญชีโซเชียล".
+  - Thai "อีกครั้ง" for "again" ("เชื่อมต่ออีกครั้ง"); a trailing "…ใหม่" reads as "new".
+  - A plan rule that also holds for Business says "Starter ขึ้นไป / Starter and above", not "Starter หรือ Pro".
 - PostDee serves many countries (`AGENTS.md`, "Multi-Country Direction"). Use localized store prices and the user's locale/time zone; avoid fixed THB amounts, Thai-only phone examples, Bangkok time, or Thai-only legal wording.
 
 ## Behavior to keep

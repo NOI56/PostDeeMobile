@@ -51,7 +51,7 @@ PostStatusInfo postStatusInfo(
 
   if (hasUnconfirmedDeliveryOutcome(post.platformResults)) {
     return PostStatusInfo(
-      label: text('ผลยังไม่ยืนยัน', 'Delivery unconfirmed'),
+      label: text('ผลยังไม่ยืนยัน', 'Result unknown'),
       icon: Icons.help_outline,
       tone: PostStatusTone.neutral,
     );
@@ -111,7 +111,7 @@ PostStatusInfo postStatusInfo(
         tone: PostStatusTone.waiting,
       ),
     _ => PostStatusInfo(
-        label: text('รอส่ง', 'Queued'),
+        label: text('รอส่ง', 'Waiting to send'),
         icon: Icons.hourglass_top,
         tone: PostStatusTone.neutral,
       ),

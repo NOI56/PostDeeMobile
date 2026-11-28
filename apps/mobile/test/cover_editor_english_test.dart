@@ -206,14 +206,14 @@ void main() {
     addTearDown(() => fixture.close(tester));
     await fixture.mount(tester);
     expect(find.text('Choose cover'), findsOneWidget);
-    expect(find.text('Choose a cover frame'), findsOneWidget);
+    expect(find.text('Choose a cover frame'), findsNothing);
     await revealCoverEnglish(
         tester, find.byKey(const ValueKey('cover-frame-instruction')));
-    expect(find.text('Choose a frame from your video'), findsOneWidget);
+    expect(find.text('Slide to choose a frame from your video'), findsOneWidget);
     expect(
         find.text(
             'Move the slider to preview a frame, then use it as your cover.'),
-        findsOneWidget);
+        findsNothing);
     expect(fixture.requests, isEmpty);
     expect(fixture.native.sources, hasLength(1));
   });
@@ -243,8 +243,8 @@ void main() {
     for (final line in [
       '• Instagram Reels: Uses the selected frame as the cover',
       '• Facebook Reels: Cover display depends on Facebook',
-      '• TikTok: Direct post uses the selected frame; for a draft, choose '
-          'the cover in TikTok',
+      '• TikTok: Direct post uses the selected frame; for a TikTok draft, '
+          'choose the cover in TikTok',
       '• YouTube Shorts: Choose the cover in the YouTube app',
     ]) {
       expect(find.text(line), findsOneWidget, reason: line);
@@ -488,7 +488,7 @@ void main() {
         await mount(tester, CoverEnglishFixture()..bareMaterialApp = true);
     expect(find.text('เลือกหน้าปก'), findsOneWidget);
     expect(find.text('ใช้หน้าปกนี้'), findsOneWidget);
-    expect(find.text('เลือกเฟรมหน้าปกจากคลิป'), findsOneWidget);
+    expect(find.text('เลื่อนเลือกภาพจากคลิป'), findsOneWidget);
     expect(find.text('Choose cover'), findsNothing);
     expect(fixture.requests, isEmpty);
   });
@@ -509,9 +509,7 @@ void main() {
             ..processGate = pending.future);
       expectPreviewEnglishReadable(tester, find.text('Choose cover'));
       for (final value in [
-        'Choose a cover frame',
-        'Choose a frame from your video',
-        'Move the slider to preview a frame, then use it as your cover.'
+        'Slide to choose a frame from your video',
       ]) {
         final text = find.text(value);
         await revealCoverEnglish(tester, text);

@@ -289,8 +289,8 @@ class _NotificationSessionNotice extends StatelessWidget {
           child: Text(
             keepWordsTogether(_notificationsText(
                 context,
-                'รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้',
-                'Received on this device during this session')),
+                'แสดงเฉพาะแจ้งเตือนที่เครื่องนี้ได้รับตั้งแต่เปิดแอป',
+                'Only notifications this phone received since you opened the app')),
             style: AppTheme.captionText,
           ),
         ),
@@ -524,7 +524,7 @@ class _NotificationsEmptyState extends StatelessWidget {
             Text(
               _notificationsText(
                   context,
-                  'เมื่อได้รับผลการเผยแพร่โพสต์บนอุปกรณ์นี้ จะแสดงที่นี่',
+                  'ผลการส่งโพสต์ที่เครื่องนี้ได้รับจะแสดงที่นี่',
                   'Post delivery results received on this device will appear here.'),
               textAlign: TextAlign.center,
               style: TextStyle(

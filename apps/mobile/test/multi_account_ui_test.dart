@@ -437,7 +437,7 @@ void main() {
       await _showConnections(tester, api);
       await _pickConnectionsSet(tester, 3);
 
-      expect(findDisplayText('บัญชีนี้เกินแพ็กเกจ'), findsOneWidget);
+      expect(findDisplayText('บัญชีนี้ล็อกอยู่ เพราะเกินจำนวนในแพ็กเกจ'), findsOneWidget);
       expect(find.text('@shop_c'), findsOneWidget);
       // A locked set that still holds accounts can still be told apart.
       expect(_key('profile-account-set-rename'), findsOneWidget);
@@ -448,7 +448,7 @@ void main() {
       expect(_key('profile-platform-disconnect-TIKTOK'), findsOneWidget);
 
       await _tap(tester, _key('profile-account-set-use'));
-      expect(find.text('เลือกบัญชีที่จะสลับออก'), findsOneWidget);
+      expect(find.text('เลือกบัญชีที่จะพักไว้'), findsOneWidget);
       expect(_key('profile-account-set-swap-option-1'), findsOneWidget);
       expect(_key('profile-account-set-swap-option-2'), findsOneWidget);
       expect(_key('profile-account-set-swap-option-3'), findsNothing);
@@ -548,7 +548,7 @@ void main() {
       await _tapConnect(tester, _key('profile-platform-connect-INSTAGRAM_REELS'));
       expect(
           find.text(
-              'บัญชีนี้เกินแพ็กเกจ จึงเชื่อมช่องทางเพิ่มไม่ได้ เลือกใช้บัญชีนี้แทนบัญชีอื่นก่อน'),
+              'บัญชีนี้ล็อกอยู่ จึงเชื่อมช่องทางเพิ่มไม่ได้ เลือกใช้บัญชีนี้แทนบัญชีอื่นก่อน'),
           findsOneWidget);
     });
 
@@ -562,7 +562,7 @@ void main() {
       expect(find.text('Choose account'), findsOneWidget);
       expect(find.text('Account 2'), findsOneWidget);
       await _tap(tester, _key('profile-account-set-2'));
-      expect(findDisplayText('This account is over your plan'), findsOneWidget);
+      expect(findDisplayText('This account is locked: your plan covers fewer accounts'), findsOneWidget);
       expect(find.text('Use this account instead'), findsOneWidget);
       expect(find.text('See plans'), findsOneWidget);
     });
@@ -602,7 +602,7 @@ void main() {
 
       expect(_key('uploader-account-set-card'), findsOneWidget);
       expect(find.text('Post to which account'), findsOneWidget);
-      expect(find.text('Each post goes to one account.'), findsOneWidget);
+      expect(find.text('Each post goes to one account and all the channels in it.'), findsOneWidget);
       expect(_key('uploader-platform-YOUTUBE_SHORTS'), findsOneWidget);
       expect(_key('uploader-platform-INSTAGRAM_REELS'), findsNothing);
       expect(find.text('Shop A is not connected to Instagram Reels'),
@@ -807,7 +807,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
           find.text(
-              'สาเหตุ: ยังไม่ได้ส่ง: ชุดบัญชีนี้เกินแพ็กเกจ อัปเกรด หรือเลือกใช้ชุดนี้ในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง'),
+              'สาเหตุ: ไม่ได้ส่ง: แพ็กเกจของคุณใช้บัญชีนี้ไม่ได้ อัปเกรด หรือสลับมาใช้บัญชีนี้ในหน้า "เชื่อมต่อช่องทาง" แล้วส่งใหม่'),
           findsOneWidget);
       expect(find.textContaining('SOCIAL_ACCOUNT_LOCKED'), findsNothing);
       expect(
@@ -859,7 +859,7 @@ void main() {
         'Pick a name that is easy to recognise, such as a shop or brand name.'
       ),
       ('ชื่อบัญชี', 'Account name'),
-      ('ใช้ชื่อเดิม', 'Use the default name'),
+      ('ใช้ชื่อเริ่มต้น', 'Use the default name'),
       (
         'ใช้ชื่อนี้ไม่ได้ ใช้ข้อความธรรมดาไม่เกิน 40 ตัวอักษร',
         'This name cannot be used. Use plain text up to 40 characters.'
@@ -891,7 +891,7 @@ void main() {
         'เปลี่ยนชุดบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
         'Could not change the account set. Please try again.'
       ),
-      ('เกินแพ็กเกจ', 'Over your plan'),
+      ('ล็อกอยู่', 'Locked'),
       (
         'ชุดนี้เกินแพ็กเกจ จึงเชื่อมบัญชีเพิ่มไม่ได้ ใช้ชุดนี้แทน หรืออัปเกรดแพ็กเกจก่อน',
         'This set is over your plan, so you cannot connect accounts to it. Use this set instead or upgrade first.'
@@ -901,7 +901,7 @@ void main() {
         'Your account sets have changed. Refresh and try again.'
       ),
       ('โพสต์ลงบัญชีไหน', 'Post to which account'),
-      ('โพสต์หนึ่งลงได้บัญชีเดียว', 'Each post goes to one account.'),
+      ('โพสต์หนึ่งส่งไปได้ 1 บัญชี พร้อมทุกช่องทางในบัญชีนั้น', 'Each post goes to one account and all the channels in it.'),
       (
         'บัญชี 2 ยังไม่ได้เชื่อม TikTok',
         'Account 2 is not connected to TikTok'
@@ -911,8 +911,8 @@ void main() {
         'Account 2 has no channels connected yet. Tap to connect.'
       ),
       (
-        'ยังไม่ได้ส่ง: ชุดบัญชีนี้เกินแพ็กเกจ อัปเกรด หรือเลือกใช้ชุดนี้ในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง',
-        'Not sent: this account set is over your plan. Upgrade or use this set on Connect channels, then post again.'
+        'ไม่ได้ส่ง: แพ็กเกจของคุณใช้บัญชีนี้ไม่ได้ อัปเกรด หรือสลับมาใช้บัญชีนี้ในหน้า "เชื่อมต่อช่องทาง" แล้วส่งใหม่',
+        'Not sent: your plan does not cover this account. Upgrade, or switch to this account on the Connect channels screen, then post again.'
       ),
       (
         'เชื่อมได้ 1 ชุดบัญชี (TikTok, YouTube, Instagram, Facebook)',

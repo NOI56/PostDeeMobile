@@ -300,7 +300,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'AI is busy right now. Your text is unchanged. Try again — no credits used.'),
+            'AI is busy right now. No credits were used this time. Your text is unchanged. Please try again.'),
         findsOneWidget);
     expect(
         find.text('PostDee is temporarily unavailable. Please try again later.'),

@@ -492,7 +492,7 @@ void main() {
       expect(uploadCalls, 0);
       expect(postCalls, 0);
       expect(find.textContaining('บันทึกร่างในเครื่องแล้ว'), findsOneWidget);
-      expect(find.textContaining('ยังไม่อัปโหลด'), findsWidgets);
+      expect(find.textContaining('ไม่ใช้เครดิตโพสต์'), findsWidgets);
     },
   );
 
@@ -595,7 +595,7 @@ void main() {
     expect(store.deletedIds, ['draft-existing']);
     expect(draftGridTile('draft-existing'), findsNothing);
     expect(find.byKey(const ValueKey('publish-drafts-empty')), findsOneWidget);
-    expect(find.text('ยังไม่มีฉบับร่างในเครื่อง'), findsOneWidget);
+    expect(find.text('ยังไม่มีฉบับร่าง'), findsOneWidget);
     expect(
         find.descendant(
             of: find.byKey(draftsGridDeleteResultKey),
@@ -996,7 +996,7 @@ void main() {
       await tester.tap(startNewAttempt);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('อาจโพสต์ซ้ำได้'), findsOneWidget);
+      expect(find.textContaining('คลิปอาจขึ้นซ้ำ'), findsOneWidget);
       expect(store.drafts, hasLength(1));
 
       await tester.tap(
@@ -1013,7 +1013,7 @@ void main() {
           isNot(originalDraft.submissionRequestId));
       expect(startNewAttempt, findsNothing);
       expect(tester.widget<FilledButton>(postAction).onPressed, isNotNull);
-      expect(find.textContaining('สร้างร่างสำหรับรายการโพสต์ใหม่แล้ว'),
+      expect(find.textContaining('เตรียมฉบับร่างสำหรับส่งอีกครั้งแล้ว'),
           findsOneWidget);
     },
   );
@@ -1213,8 +1213,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('กำลังตรวจสอบระบบโพสต์'), findsOneWidget);
-    expect(find.text('7% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('กำลังตรวจความพร้อม'), findsOneWidget);
+    expect(find.text('7%'), findsOneWidget);
     // The screen stays on from the moment the send starts.
     expect(screenCalls, [true]);
 
@@ -1222,7 +1222,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
     expect(find.text('กำลังตรวจสอบแพ็กเกจ'), findsOneWidget);
-    expect(find.text('9% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('9%'), findsOneWidget);
 
     subscription.complete(_proSubscription);
     await tester.pump();
@@ -1230,7 +1230,7 @@ void main() {
     // Nothing to render here, so the upload starts its own share at once,
     // moved by bytes and labelled so.
     expect(find.text('กำลังอัปโหลดวิดีโอ'), findsOneWidget);
-    expect(find.text('45% · ความคืบหน้าตามข้อมูลที่ส่ง'), findsOneWidget);
+    expect(find.text('45%'), findsOneWidget);
     expect(find.text('อัปโหลดแล้ว 0.0 KB จาก 0.5 KB'), findsOneWidget);
 
     uploadCreated.complete(
@@ -1246,7 +1246,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
     expect(find.text('กำลังสร้างคิวโพสต์'), findsOneWidget);
-    expect(find.text('93% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('93%'), findsOneWidget);
     expect(screenCalls, [true]);
 
     postCreated.complete(
@@ -1525,7 +1525,7 @@ void main() {
 
     expect(postRequests, isEmpty, reason: 'No post request after Cancel.');
     expect(find.byKey(const ValueKey('publish-flow-posting')), findsNothing);
-    expect(find.text('ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง'), findsOneWidget);
+    expect(find.text('ยกเลิกการส่งแล้ว ฉบับร่างยังอยู่ในเครื่อง'), findsOneWidget);
     expect(sheet, findsNothing, reason: 'A cancel is not an upload error.');
     expect(store.deletedIds, isEmpty);
     expect(await store.loadDraft('draft-ready'), isNotNull);

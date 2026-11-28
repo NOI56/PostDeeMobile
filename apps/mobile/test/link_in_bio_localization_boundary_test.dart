@@ -81,12 +81,12 @@ void main() {
     testWidgets('cached plan limit $limit keeps additions and publication distinct',
         (tester) async {
       final messages = <String, String>{
-        'แพ็กเกจนี้เพิ่มได้สูงสุด $limit ลิงก์ รวมลิงก์ที่ปิดไว้ หากต้องการเพิ่ม ให้ลบลิงก์เดิมหรืออัปเกรดแพ็กเกจ':
+        'แพ็กเกจนี้เพิ่มได้สูงสุด $limit ลิงก์ รวมลิงก์ที่ซ่อนไว้ หากต้องการเพิ่ม ให้ลบลิงก์เดิมหรืออัปเกรดแพ็กเกจ':
             'Your plan allows up to $limit links, including hidden links. Delete an existing link or upgrade your plan to add another.',
-        'แพ็กเกจนี้เปิดใช้ได้สูงสุด $limit ลิงก์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่':
-            'Your plan allows up to $limit active links. Disable extra links before publishing. Your existing data has been kept.',
-        'แพ็กเกจนี้เปิดใช้ได้สูงสุด $limit ลิงก์ กรุณาปิดลิงก์อื่นก่อน':
-            'Your plan allows up to $limit active links. Disable another link first.',
+        'แพ็กเกจนี้แสดงได้สูงสุด $limit ลิงก์ กรุณาซ่อนลิงก์ที่เกินก่อนเผยแพร่ ลิงก์ทั้งหมดยังอยู่':
+            'Your plan shows up to $limit links. Hide the extra ones before publishing. All your links are kept.',
+        'แพ็กเกจนี้แสดงได้สูงสุด $limit ลิงก์ กรุณาซ่อนลิงก์อื่นก่อน':
+            'Your plan shows up to $limit links. Hide another link first.',
       };
       final locale = ValueNotifier(const Locale('en'));
       addTearDown(locale.dispose);
@@ -111,7 +111,7 @@ void main() {
     const rawMessages = [
       'ข้อความจากผู้ให้บริการ provider-code-42',
       'ร้านแจ้งว่า: บันทึกร่างในเครื่องแล้ว',
-      'แพ็กเกจนี้เปิดใช้ได้สูงสุด 2 ลิงก์ กรุณาปิดลิงก์อื่นก่อน เพิ่มเติม',
+      'แพ็กเกจนี้แสดงได้สูงสุด 2 ลิงก์ กรุณาซ่อนลิงก์อื่นก่อน เพิ่มเติม',
       'Unknown provider detail: ข้อมูลร้าน',
     ];
     final locale = ValueNotifier(const Locale('en'));

@@ -55,14 +55,14 @@ const _toggle = ValueKey('uploader-drafts-storage-toggle');
 const _details = ValueKey('uploader-drafts-storage-details');
 
 const _storageThai = [
-  'ยังไม่อัปโหลด ไม่ส่งไปแพลตฟอร์ม และไม่ใช้โควตา',
-  'แอปคัดลอกวิดีโอและหน้าปกไว้ในพื้นที่แอปของเครื่องนี้ '
-      'ร่างไม่ซิงก์ข้ามอุปกรณ์ และอาจรวมอยู่ในข้อมูลสำรองของระบบ',
+  'ยังไม่อัปโหลด ไม่ส่งไปโซเชียล และไม่ใช้เครดิตโพสต์',
+  'ฉบับร่างเก็บสำเนาคลิปและหน้าปกไว้ในเครื่องนี้เท่านั้น '
+      'เปิดจากเครื่องอื่นไม่ได้ และอาจถูกรวมในข้อมูลสำรองของเครื่อง',
 ];
 const _storageEnglish = [
-  'Not uploaded, not sent to platforms, and no quota used.',
-  'The app copies your video and cover into app storage on this device. '
-      'Drafts do not sync across devices and may be included in system backups.',
+  'Not uploaded, not sent anywhere, and no post credits used.',
+  "Drafts keep a copy of your video and cover on this phone only. "
+      "They do not appear on other devices and may be included in the phone's backup.",
 ];
 
 Future<void> _mount(WidgetTester tester, VideoEnglishFixture fixture,
@@ -96,13 +96,13 @@ void main() {
     (
       Locale('th'),
       'ฉบับร่างในเครื่อง',
-      'เก็บในเครื่องนี้เท่านั้น ยังไม่อัปโหลดและไม่ใช้เครดิต',
+      'เก็บในเครื่องนี้เท่านั้น · ยังไม่ใช้เครดิตโพสต์',
       'ปิด'
     ),
     (
       Locale('en'),
       'Drafts on this device',
-      'Kept on this device only. Not uploaded, and no credits used.',
+      'Kept on this phone only · No post credits used',
       'Close'
     ),
   ]) {

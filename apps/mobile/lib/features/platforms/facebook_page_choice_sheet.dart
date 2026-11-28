@@ -38,8 +38,8 @@ class _FacebookPageChoiceSheet extends StatelessWidget {
                     context, 'เลือกเพจ Facebook', 'Choose a Facebook Page'),
                 subtitle: keepWordsTogether(postDeeText(
                     context,
-                    'บัญชีนี้ดูแลหลายเพจ เลือกเพจที่จะให้ PostDee โพสต์',
-                    'This login manages several Pages. Choose the Page PostDee should post to.')),
+                    'บัญชี Facebook นี้ดูแลหลายเพจ เลือกเพจที่จะให้ PostDee โพสต์',
+                    'This Facebook account manages several Pages. Choose the Page PostDee should post to.')),
                 titleMaxLines: null,
                 subtitleMaxLines: null,
                 closeKey: const ValueKey('facebook-page-choice-close'),

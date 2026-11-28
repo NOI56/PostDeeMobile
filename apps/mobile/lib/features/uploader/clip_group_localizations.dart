@@ -56,14 +56,14 @@ String clipGroupReceiptStatusText(BuildContext context, ClipGroupItem item) =>
     switch (item.acceptedPostStatus?.toUpperCase()) {
       'QUEUED' => clipGroupText(context, 'เข้าคิวแล้ว', 'Queued'),
       'PUBLISHING' =>
-        clipGroupText(context, 'กำลังส่ง', 'Delivery in progress'),
+        clipGroupText(context, 'กำลังส่ง', 'Sending'),
       'PUBLISHED' =>
-        clipGroupText(context, 'ส่งงานสำเร็จแล้ว', 'Delivery completed'),
+        clipGroupText(context, 'ส่งสำเร็จแล้ว', 'Sent'),
       'PARTIAL_PUBLISHED' =>
-        clipGroupText(context, 'ส่งสำเร็จบางช่องทาง', 'Partially delivered'),
-      'FAILED' => clipGroupText(context, 'ส่งไม่สำเร็จ', 'Delivery failed'),
+        clipGroupText(context, 'ส่งสำเร็จบางช่องทาง', 'Partially sent'),
+      'FAILED' => clipGroupText(context, 'ส่งไม่สำเร็จ', 'Not sent'),
       _ => clipGroupText(
-          context, 'รับรายการแล้ว · รอตรวจผล', 'Accepted · Check delivery'),
+          context, 'PostDee รับแล้ว · ยังไม่รู้ผลส่ง', 'Received by PostDee · Result not known yet'),
     };
 
 String clipGroupActivityText(
@@ -72,7 +72,7 @@ String clipGroupActivityText(
       ClipGroupSubmissionActivity.confirmingSettings =>
         clipGroupText(context, 'กำลังยืนยันการตั้งค่า', 'Confirming settings'),
       ClipGroupSubmissionActivity.recovering => clipGroupText(
-          context, 'กำลังตรวจรายการเดิม', 'Checking the existing request'),
+          context, 'กำลังตรวจว่าเคยส่งหรือยัง', 'Checking for an earlier send'),
       ClipGroupSubmissionActivity.preparingMedia =>
         clipGroupText(context, 'กำลังเตรียมคลิป', 'Preparing video'),
       ClipGroupSubmissionActivity.uploadingVideo =>
@@ -80,11 +80,11 @@ String clipGroupActivityText(
       ClipGroupSubmissionActivity.uploadingCover =>
         clipGroupText(context, 'กำลังอัปโหลดหน้าปก', 'Uploading cover'),
       ClipGroupSubmissionActivity.creatingPost => clipGroupText(
-          context, 'กำลังสร้างคิวโพสต์', 'Creating the post request'),
+          context, 'กำลังสร้างคิวโพสต์', 'Creating post'),
       ClipGroupSubmissionActivity.finalizing => clipGroupText(
-          context, 'กำลังยืนยันผลรับรายการ', 'Saving the accepted result'),
+          context, 'กำลังยืนยันรายการ', 'Finalizing post'),
       _ => progress.stage == ClipGroupSubmissionStage.accepted
-          ? clipGroupText(context, 'รับรายการแล้ว', 'Request accepted')
+          ? clipGroupText(context, 'PostDee รับแล้ว', 'Received by PostDee')
           : clipGroupText(context, 'กำลังตรวจความพร้อม', 'Checking readiness'),
     };
 
@@ -93,32 +93,32 @@ String clipGroupActivityText(
 String clipGroupErrorText(BuildContext context, Object? error) {
   final fallback = clipGroupText(
       context,
-      'ดำเนินการกับชุดคลิปไม่สำเร็จ กรุณาตรวจรายการเดิมแล้วลองอีกครั้ง',
-      'Could not complete this set. Check existing submissions before retrying.');
+      'ดำเนินการกับชุดคลิปไม่สำเร็จ ดูรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ',
+      'Could not complete this set. Check your post list before trying again, so nothing is posted twice.');
   if (error == null) return fallback;
   if (error is AuthSessionChangedException) {
     return clipGroupText(
         context,
-        'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่',
+        'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
         'Your account changed. Reopen this set.');
   }
   if (error is ClipGroupSubmissionException) {
     final (thai, english) = switch (error.problem) {
       ClipGroupSubmissionProblem.cancelled => (
-          'หยุดส่งแล้ว รายการที่รับแล้วจะไม่ถูกส่งซ้ำ',
-          'Submission stopped. Accepted items will not be sent again.'
+          'หยุดส่งแล้ว คลิปที่ PostDee รับแล้วจะยังส่งตามเดิม',
+          'Stopped. Clips PostDee already has will still be sent.'
         ),
       ClipGroupSubmissionProblem.alreadyRunning => (
           'ชุดนี้กำลังส่งอยู่ กรุณารอสักครู่ก่อนลองใหม่',
-          'This set is already submitting. Wait before retrying.'
+          'This set is already being sent. Wait a moment, then try again.'
         ),
       ClipGroupSubmissionProblem.groupChanged => (
           'ชุดคลิปเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
           'This set changed. Reopen it before submitting.'
         ),
       ClipGroupSubmissionProblem.missingDraft => (
-          'ไม่พบคลิปร่างบางรายการ กรุณาตรวจฉบับร่างก่อนส่ง',
-          'Some member drafts are missing. Check Drafts before submitting.'
+          'ไม่พบบางคลิปในชุดนี้ กรุณาตรวจฉบับร่างก่อนส่ง',
+          'Some clips of this set are missing. Check Drafts before sending.'
         ),
       ClipGroupSubmissionProblem.draftChanged => (
           'คลิปบางรายการเปลี่ยนแล้ว กรุณาตรวจชุดคลิปอีกครั้ง',
@@ -133,8 +133,8 @@ String clipGroupErrorText(BuildContext context, Object? error) {
           'Review each clip’s caption, settings, and posting time before confirming again.'
         ),
       ClipGroupSubmissionProblem.checkpointFailed => (
-          'ยังบันทึกผลรับรายการไม่ได้ กรุณาตรวจรายการเดิมก่อนลองใหม่',
-          'The accepted result could not be saved. Check existing submissions before retrying.'
+          'ยังยืนยันผลการส่งครั้งก่อนไม่ได้ ดูในรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ',
+          'We could not confirm what happened to the earlier send. Check your post list before trying again, so nothing is posted twice.'
         ),
     };
     return clipGroupText(context, thai, english);
@@ -176,80 +176,76 @@ final _knownValidationPattern = RegExp(
     r'^(?:ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด (?:14|30) วัน กรุณาเลือกเวลาใหม่|บัญชี (?:TikTok|YouTube Shorts|Instagram Reels|Facebook Page Reels) เปลี่ยนแล้ว กรุณารีเฟรชช่องทางและตรวจทานใหม่|TikTok ต้องใช้คลิปยาวไม่เกิน (?:(?:\d+) นาที(?: \d+ วินาที)?|\d+ วินาที))(?: จึงโพสต์ช่องทางนี้ไม่ได้| กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่| กรุณาตรวจรายการเดิมก่อนเริ่มรายการโพสต์ใหม่)?$');
 
 const _clipGroupErrors = <String, String>{
-  'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่':
+  'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง':
       'Your account changed. Reopen this set.',
-  'เปิดพื้นที่เก็บชุดคลิปไม่ได้':
+  'เปิดพื้นที่เก็บชุดคลิปไม่ได้ กรุณาลองใหม่':
       'Could not open draft storage. Please try again.',
   'ไม่พบข้อมูลชุดคลิป กรุณาตรวจรายการฉบับร่าง':
       'This set could not be found. Check Drafts.',
-  'เปิดชุดคลิปนี้ไม่ได้': 'Could not open this set. Check Drafts and retry.',
-  'คลิปนี้เคยเริ่มส่งแล้ว กรุณาตรวจรายการเดิมก่อนแก้ไข':
-      'This clip already started submitting. Check its existing request before editing.',
-  'ร่างนี้เคยเริ่มส่งแล้ว กรุณาตรวจผลรายการเดิมก่อนแก้ไข':
-      'This draft already started submitting. Check its existing request before editing.',
-  'รายการคลิปเปลี่ยนแล้ว': 'The clip list changed. Reopen this set.',
-  'บันทึกหน้าปกไม่สำเร็จ': 'Could not save the cover. Please try again.',
+  'เปิดชุดคลิปนี้ไม่ได้ กรุณาเปิดจากหน้าฉบับร่างอีกครั้ง': 'Could not open this set. Open it again from Drafts.',
+  'คลิปนี้เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนแก้ไข':
+      'This clip was already being sent. Check your post list before editing.',
+  'ร่างนี้เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนแก้ไข':
+      'This draft was already being sent. Check your post list before editing.',
+  'รายการคลิปเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง': 'The clip list changed. Reopen this set.',
+  'บันทึกหน้าปกไม่สำเร็จ กรุณาลองใหม่': 'Could not save the cover. Please try again.',
   'ชุดคลิปเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง':
       'This set changed. Reopen it before submitting.',
   'ไม่พบคลิปบางรายการ ร่างที่เหลือยังอยู่ กรุณาตรวจชุดคลิป':
       'Some clips are missing. The remaining drafts are safe. Review the set.',
-  'บัญชีปลายทางเปลี่ยนแล้ว กรุณาตรวจช่องทางของชุดคลิปใหม่':
-      'A destination account changed. Review the channels for this set again.',
+  'บัญชีของช่องทางเปลี่ยนแล้ว กรุณาตรวจช่องทางของชุดคลิปอีกครั้ง':
+      'A channel’s account changed. Review the channels for this set again.',
   'ไม่พบไฟล์คลิปบางรายการ กรุณาตรวจชุดคลิปก่อนส่ง':
       'Some local clip files are missing. Check the set before submitting.',
-  'ไม่พบคลิปบางรายการในชุด':
+  'ไม่พบคลิปบางรายการในชุด กรุณาตรวจในหน้าฉบับร่าง':
       'Some clips are missing from this set. Check Drafts.',
   'ยืนยันเบอร์โทรก่อนส่งชุดคลิป':
-      'Verify your phone number before submitting this set.',
-  'ข้อมูลรายการเดิมไม่ตรงกับคลิป กรุณาตรวจผลก่อนลองใหม่':
-      'The existing request does not match this clip. Check its result before retrying.',
-  'พบรายการเดิมที่ยังส่งไม่สำเร็จ กรุณาตรวจรายละเอียดโพสต์':
-      'An existing request has not completed. Check the post details.',
-  'ยังไม่พบรายการเดิม และเวลาส่งผ่านไปแล้ว กรุณาตรวจผลอีกครั้ง':
-      'The existing request was not found and the posting time has passed. Check its result again.',
+      'Verify your phone number before sending this set.',
+  'ยังยืนยันผลการส่งครั้งก่อนไม่ได้ ดูในรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ':
+      'We could not confirm what happened to the earlier send. Check your post list before trying again, so nothing is posted twice.',
+  'การส่งครั้งก่อนยังไม่เสร็จ ดูรายละเอียดในรายการโพสต์':
+      'The earlier send has not finished. Check it in your post list.',
   'ข้อมูลการตรวจคลิปเปลี่ยนแล้ว กรุณาตรวจชุดคลิปอีกครั้ง':
       'The reviewed clip details changed. Review the set again.',
   'คลิปหรือเวลาส่งเปลี่ยนแล้ว กรุณาตรวจชุดคลิปอีกครั้ง':
       'A clip or its posting time changed. Review the set again.',
-  'ส่งคลิปนี้ไม่สำเร็จ รายการที่เหลือยังอยู่ในชุด':
-      'This clip did not finish submitting. The remaining items are still in the set.',
+  'ส่งคลิปนี้ไม่สำเร็จ คลิปที่เหลือยังอยู่ในชุด':
+      'This clip was not sent. The other clips are still in the set.',
   'ไม่พบไฟล์วิดีโอของคลิปนี้ในเครื่อง':
       'This clip’s local video file is missing. Check Drafts.',
-  'บางช่องทางในชุดคลิปยังไม่พร้อม กรุณาตรวจการเชื่อมต่อ':
-      'Some channels are not ready. Check their connections.',
+  'บางช่องทางในชุดคลิปยังไม่พร้อม กรุณาตรวจว่ายังเชื่อมช่องทางอยู่':
+      'Some channels are not ready. Check that they are still connected.',
   'ยังไม่ได้ยืนยันการตั้งค่าบางคลิป ชุดคลิปยังอยู่ในฉบับร่าง':
       'Some clip settings have not been confirmed. This set is still in Drafts.',
-  'บันทึกการตรวจคลิปไม่สำเร็จ':
-      'Could not save the reviewed clip. Please try again.',
-  'ตรวจโควตาไม่สำเร็จ กรุณาลองใหม่':
-      'Could not verify post units. Please try again.',
-  'เครดิตโพสต์ไม่พอสำหรับรายการที่เหลือ':
-      'Not enough post units for the remaining items.',
-  'ข้อมูลโพสต์ที่ตอบกลับไม่ตรงกับคลิป กรุณาตรวจรายการเดิม':
-      'The returned post does not match this clip. Check the existing request.',
+  'บันทึกการตรวจคลิปไม่สำเร็จ กรุณาลองใหม่':
+      'Could not save your check of this clip. Please try again.',
+  'ตรวจเครดิตโพสต์ไม่สำเร็จ กรุณาลองใหม่':
+      'Could not check your post credits. Please try again.',
+  'เครดิตโพสต์ไม่พอสำหรับคลิปที่เหลือ':
+      'Not enough post credits for the remaining clips.',
   'บันทึกชุดคลิปไม่สำเร็จ กรุณาเปิดฉบับร่างเพื่อตรวจรายการ':
       'Could not finish saving the set. Open Drafts to check its items.',
-  'ข้อมูลชุดคลิปไม่ถูกต้อง': 'The set details are invalid. Check Drafts.',
-  'ชุดคลิปนี้เป็นของบัญชีอื่น':
-      'This set belongs to another account. Sign in to its owner account.',
+  'ข้อมูลชุดคลิปไม่ถูกต้อง กรุณาเปิดจากหน้าฉบับร่างอีกครั้ง': 'This set’s details are not valid. Open it again from Drafts.',
+  'ชุดคลิปนี้เป็นของบัญชี PostDee อื่น กรุณาเข้าสู่ระบบด้วยบัญชีนั้น':
+      'This set belongs to another PostDee account. Sign in with that account.',
   'อ่านข้อมูลชุดคลิปเดิมไม่ได้ กรุณาตรวจฉบับร่าง':
       'Could not read this set. Check Drafts before retrying.',
-  'ไม่พบฉบับร่างต้นฉบับของชุดคลิป':
+  'ไม่พบฉบับร่างต้นฉบับของชุดคลิป กรุณาตรวจในหน้าฉบับร่าง':
       'The original draft for this set is missing. Check Drafts.',
-  'ฉบับร่างเป็นส่วนหนึ่งของชุดคลิปอื่น':
+  'ฉบับร่างเป็นส่วนหนึ่งของชุดคลิปอื่น กรุณาเปิดหน้าฉบับร่างอีกครั้ง':
       'A draft belongs to another set. Reopen Drafts.',
-  'ข้อมูลชุดคลิปมีขนาดใหญ่เกินไป':
-      'This set has too much saved information. Check its captions and retry.',
-  'บันทึกชุดคลิปไม่สำเร็จ': 'Could not save this set. Please try again.',
-  'บัญชีไม่ถูกต้อง': 'The account could not be verified. Sign in again.',
-  'พื้นที่ชุดคลิปไม่ปลอดภัย':
-      'Could not safely open draft storage. Reopen Drafts before retrying.',
-  'สมาชิกชุดคลิปเปลี่ยนแล้ว': 'The clips in this set changed. Reopen the set.',
-  'เปลี่ยนรายการโพสต์ที่รับแล้วไม่ได้':
-      'An accepted request cannot be changed. Check its existing post.',
-  'รหัสชุดคลิปไม่ถูกต้อง': 'This set could not be identified. Reopen Drafts.',
-  'ไฟล์ชุดคลิปไม่ปลอดภัย':
-      'Could not safely read the set file. Reopen Drafts before retrying.',
+  'ชุดคลิปนี้มีข้อความมากเกินไป ลองย่อแคปชั่นแล้วบันทึกอีกครั้ง':
+      'This set has too much text. Shorten the captions and save again.',
+  'บันทึกชุดคลิปไม่สำเร็จ กรุณาลองใหม่': 'Could not save this set. Please try again.',
+  'ยืนยันบัญชีไม่ได้ กรุณาเข้าสู่ระบบอีกครั้ง': 'The account could not be verified. Sign in again.',
+  'เปิดที่เก็บฉบับร่างไม่ได้ กรุณาเปิดหน้าฉบับร่างอีกครั้ง':
+      'Could not open draft storage. Reopen Drafts and try again.',
+  'คลิปในชุดเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง': 'The clips in this set changed. Reopen the set.',
+  'แก้คลิปที่ PostDee รับแล้วไม่ได้ ดูในรายการโพสต์':
+      'A clip PostDee already has cannot be changed. Check it in your post list.',
+  'ไม่พบชุดคลิปนี้ กรุณาเปิดหน้าฉบับร่างอีกครั้ง': 'This set could not be identified. Reopen Drafts.',
+  'อ่านไฟล์ชุดคลิปไม่ได้ กรุณาเปิดหน้าฉบับร่างอีกครั้ง':
+      'Could not read the set file. Reopen Drafts and try again.',
 };
 
 const _existingValidationMessages = {
@@ -262,7 +258,7 @@ const _existingValidationMessages = {
   'ไม่พบไฟล์วิดีโอในเครื่อง',
   'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต',
   'วิดีโอมีสัดส่วนกว้างหรือสูงเกินไป จึงปรับขนาดให้ TikTok รับไม่ได้ กรุณาเลือกวิดีโอใหม่',
-  'ระบบตอบสถานะโพสต์ที่ยังยืนยันไม่ได้ กรุณาตรวจรายการโพสต์ก่อนลองใหม่',
+  'ยังไม่แน่ใจว่าโพสต์นี้ส่งไปแล้วหรือยัง ดูรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ',
   'การตั้งเวลาโพสต์ต้องใช้แพ็กเกจ Starter 199 หรือ Pro 299',
   'ตรวจสอบแพ็กเกจไม่สำเร็จ กรุณาลองใหม่ก่อนตั้งเวลา',
   'YouTube Shorts ต้องใช้คลิปยาวไม่เกิน 3 นาที',

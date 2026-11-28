@@ -1,5 +1,17 @@
 # PostDee Mobile
 
+## Monthly billing only at launch (2026-11-29)
+
+- Owner decision: sell only monthly billing at launch. The yearly Google Play
+  base plans stay inactive.
+- No billing code changed. The paywall already hides the Monthly / Yearly
+  switch when the store returns no yearly price.
+- Staging still shows yearly, because the RevenueCat Test Store keeps its
+  yearly test products.
+- The in-app Terms summary (Thai, English, Vietnamese, Filipino) now says paid
+  plans are billed monthly and there is no yearly billing at the moment. The
+  full drafts and the generated API pages say the same.
+
 ## Australia and New Zealand join the launch countries (2026-11-28)
 
 - Owner decision 2026-11-28: open Australia and New Zealand beside Thailand

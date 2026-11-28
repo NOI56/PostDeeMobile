@@ -799,6 +799,10 @@ Important rules:
   window and caption mode. New Business sales are offered only when
   `subscription.businessPlanAvailable` is true (see
   `POST /billing/purchase-readiness`).
+- Launch sells monthly billing only (owner decision 2026-11-29). The yearly
+  store products stay inactive, and the API keeps accepting the yearly ids
+  below so yearly can reopen without an API change. See `ROADMAP.md`
+  "Package rules".
 - Starter, Pro and Business can each be bought monthly or yearly (2026-11-14);
   Basic stays free. The yearly reference price is 10 × the monthly one (about
   17% off, "two months free"). Both periods grant the same plan and the same

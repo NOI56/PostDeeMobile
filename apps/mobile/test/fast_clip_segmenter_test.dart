@@ -66,6 +66,7 @@ void main() {
   late List<NativeClipCutRequest> cuts;
   late List<ClipSegmentRequest> ffmpegCalls;
   late List<List<String>> joins;
+  late List<String> joinLists;
   late List<List<String>> checks;
   late List<ClipSplitEngineReport> reports;
   late PublishMediaMetadata source;
@@ -78,6 +79,7 @@ void main() {
     cuts = [];
     ffmpegCalls = [];
     joins = [];
+    joinLists = [];
     checks = [];
     reports = [];
     source = _meta(duration: 220.5, sizeBytes: 3);
@@ -131,6 +133,31 @@ void main() {
         );
       };
 
+  /// A native cutter whose encoded parts keep the source's own timing, as
+  /// Media3 does: [fpsAt] FPS for a part that starts at that second.
+  NativeClipCutter sourceTimed(double Function(double startSeconds) fpsAt) =>
+      (request) async {
+        final started = await nativeCutter()(request);
+        final made = await started.task.result;
+        final media = outputs[request.outputPath]!.metadata;
+        outputs[request.outputPath] = probed(PublishMediaMetadata(
+          durationSeconds: media.durationSeconds,
+          width: media.width,
+          height: media.height,
+          sizeBytes: media.sizeBytes,
+          hasAudio: true,
+          videoCodec: 'h264',
+          audioCodec: 'aac',
+          fps: fpsAt(request.startMicroseconds / 1000000),
+          container: media.container,
+          videoBitRate: media.videoBitRate,
+        ));
+        return NativeClipCutTask(
+            task: ClipSegmentTask(
+                result: Future.value(made), cancel: () async {}),
+            progress: () async => null);
+      };
+
   /// An FFmpeg segmenter that makes every requested range in its own folder.
   UploaderClipSegmenter ffmpeg({double Function(ClipSegmentRange)? duration}) =>
       (request) async {
@@ -142,7 +169,8 @@ void main() {
           final path = '${folder.path}/part_${range.index}.mp4';
           final media = _meta(
               duration: duration?.call(range) ?? range.durationSeconds,
-              videoBitRate: 8000000);
+              videoBitRate: 8000000,
+              hasAudio: source.hasAudio);
           register(path, media);
           parts.add(ClipSegmentResult(
             file: File(path),
@@ -186,10 +214,58 @@ void main() {
             cancel: () async {}),
         run: (arguments) async {
           joins.add(arguments);
+          // Cutting a part's last picture back to its range keeps everything
+          // else, and the shortened file then replaces the part.
+          final trim = RegExp(r'min\(DURATION\\,([0-9.]+)/TB')
+              .firstMatch(arguments.join(' '));
+          if (trim != null) {
+            final part = arguments[arguments.indexOf('-i') + 1];
+            final before = outputs[part]!;
+            final media = before.metadata;
+            final after = ClipSegmentProbeResult(
+              metadata: PublishMediaMetadata(
+                durationSeconds: double.parse(trim.group(1)!),
+                width: media.width,
+                height: media.height,
+                sizeBytes: media.sizeBytes,
+                hasAudio: media.hasAudio,
+                videoCodec: media.videoCodec,
+                audioCodec: media.audioCodec,
+                fps: media.fps,
+                container: media.container,
+                videoBitRate: media.videoBitRate,
+              ),
+              decodedPrefixFrameCount: before.decodedPrefixFrameCount,
+            );
+            File(arguments.last).writeAsBytesSync([4, 3, 2, 1]);
+            outputs[arguments.last] = after;
+            outputs[part] = after;
+            return ClipSegmentTask(
+                result: Future.value(true), cancel: () async {});
+          }
+          // A join's list is read now: it is deleted once the join has run.
+          final list = arguments.contains('concat')
+              ? File(arguments[arguments.indexOf('-i') + 1]).readAsStringSync()
+              : null;
+          if (list != null) joinLists.add(list);
+          final planned = list == null
+              ? 0.0
+              : list
+                  .split('\n')
+                  .where((line) => line.startsWith('duration '))
+                  .map((line) => double.parse(line.substring(9)))
+                  .fold<double>(0, (sum, seconds) => sum + seconds);
           final seconds = joinedDuration?.call(arguments) ??
-              double.parse(arguments[arguments.lastIndexOf('-t') + 1]);
-          register(arguments.last,
-              _meta(duration: seconds, videoBitRate: 8000000, fps: joinedFps));
+              (planned > 0
+                  ? planned
+                  : double.parse(arguments[arguments.lastIndexOf('-t') + 1]));
+          register(
+              arguments.last,
+              _meta(
+                  duration: seconds,
+                  videoBitRate: 8000000,
+                  fps: joinedFps,
+                  hasAudio: source.hasAudio));
           return ClipSegmentTask(
               result: Future.value(true), cancel: () async {});
         },
@@ -319,7 +395,8 @@ void main() {
   group('an FFmpeg part made again', () {
     /// FFmpeg takes its first range to [reached], fails it, and starts it
     /// over as attempt 2, which reaches [retried] before the batch is made.
-    UploaderClipSegmenter retrying({double reached = .9, double retried = .3}) =>
+    UploaderClipSegmenter retrying(
+            {double reached = .9, double retried = .3}) =>
         (request) async {
           final first = request.ranges.first.durationSeconds;
           final total = request.ranges
@@ -348,7 +425,8 @@ void main() {
       expect(
           progress.map((update) =>
               (update.completedParts, update.partFraction, update.partAttempt)),
-          containsAllInOrder([(0, .9, 1), (0, 0.0, 2), (0, .3, 2), (1, 0.0, 1)]));
+          containsAllInOrder(
+              [(0, .9, 1), (0, 0.0, 2), (0, .3, 2), (1, 0.0, 1)]));
       expect(progress.every((update) => !update.methodChanged), isTrue);
       expect(progress.last.partAttempt, 1);
       for (var index = 1; index < progress.length; index++) {
@@ -417,6 +495,25 @@ void main() {
           checks.where((args) => args.any((a) => a.contains('ssim'))), isEmpty);
       expect(reports.single.copyParts, 5);
       expect(reports.single.diagnostics.join('\n'), contains('moved 3 of 3'));
+    });
+
+    test('a source just over the encode rate is still copied', () async {
+      // A CapCut export at 8.05 Mbps against the 8 Mbps encode rate:
+      // encoding it took 82 s on a POCO M6 Pro, copying about 12 s.
+      source = _meta(duration: 220.5, videoBitRate: 8050000, sizeBytes: 3);
+      await segmenter(nativeCut: nativeCutter(), keyframes: _everySecond)(
+          request(automatic()));
+      expect(cuts, isEmpty);
+      expect(reports.single.copyParts, 5);
+      expect(reports.single.skipReason, 'none');
+    });
+
+    test('a source well over the encode rate is encoded', () async {
+      source = _meta(duration: 220.5, videoBitRate: 9000000, sizeBytes: 3);
+      await segmenter(nativeCut: nativeCutter(), keyframes: _everySecond)(
+          request(automatic()));
+      expect(reports.single.copyParts, 0);
+      expect(reports.single.skipReason, 'copy_bitrate');
     });
 
     test('a cut point the seller chose stays exact', () async {
@@ -633,10 +730,7 @@ void main() {
       expect(restart, greaterThan(0));
       // The drop is explained until the part is done, then cleared.
       expect(progress[restart].methodChanged, isTrue);
-      expect(
-          progress
-              .take(restart)
-              .every((update) => !update.methodChanged),
+      expect(progress.take(restart).every((update) => !update.methodChanged),
           isTrue);
       expect(
           progress
@@ -765,6 +859,178 @@ void main() {
     expect(cuts.first.dropFrames, isTrue);
   });
 
+  group('frame rates Media3 can make', () {
+    test('Media3 drops frames only where whole steps reach 54-60 FPS', () {
+      // Its frame dropper keeps every n-th frame, so 40 FPS cannot become
+      // 30 and 70 FPS cannot become 60.
+      expect(clipNativeFrameStep(null), 1);
+      for (final fps in <double>[
+        24,
+        30,
+        35.02,
+        40,
+        46.9,
+        52,
+        55,
+        59.94,
+        60.5
+      ]) {
+        expect(clipNativeFrameStep(fps), 1, reason: '$fps FPS');
+      }
+      expect(clipNativeFrameStep(110), 2);
+      expect(clipNativeFrameStep(119.88), 2);
+      expect(clipNativeFrameStep(120), 2);
+      expect(clipNativeFrameStep(180), 3);
+      expect(clipNativeFrameStep(240), 4);
+      for (final fps in <double>[61, 70, 90, 100, 144]) {
+        expect(clipNativeFrameStep(fps), isNull, reason: '$fps FPS');
+      }
+    });
+
+    test('a 40 FPS recording keeps its own rate on the hardware', () async {
+      // Asking Media3 for 30 FPS kept every frame anyway, the part failed its
+      // check and the split was made again on FFmpeg (a POCO M6 Pro spent
+      // 36 s of a 77 s part for nothing).
+      source =
+          _meta(duration: 220.5, fps: 40, videoBitRate: 20000000, sizeBytes: 3);
+      final batch = await segmenter(
+        nativeCut: sourceTimed((_) => 40),
+        sourceFrames: (start, seconds) => (seconds * 40).round(),
+        joinedFps: 40,
+      )(request(_facebookAndYouTube));
+      expect(cuts.map((cut) => cut.dropFrames).toSet(), {false});
+      expect(ffmpegCalls, isEmpty);
+      expect(batch.parts, hasLength(5));
+      expect(reports.single.transcodeParts, 5);
+      expect(reports.single.joinedParts, 3);
+    });
+
+    test('a rate Media3 cannot step down to 60 goes straight to FFmpeg',
+        () async {
+      source =
+          _meta(duration: 220.5, fps: 70, videoBitRate: 20000000, sizeBytes: 3);
+      final batch = await segmenter(nativeCut: nativeCutter())(
+          request(_facebookAndYouTube));
+      expect(cuts, isEmpty);
+      expect(ffmpegCalls, hasLength(1));
+      expect(batch.parts, hasLength(5));
+      expect(reports.single.skipReason, 'fps');
+      expect(reports.single.firstEngine, ClipSplitEngine.ffmpeg);
+    });
+
+    test('a part slower than the source average is judged by its own frames',
+        () async {
+      // A screen recording idles at low rates: 35 FPS on average, but only
+      // 21 in its first half.
+      source =
+          _meta(duration: 150, fps: 35, videoBitRate: 20000000, sizeBytes: 3);
+      double rate(double start) => start < 1 ? 21 : 49;
+      final batch = await segmenter(
+        nativeCut: sourceTimed(rate),
+        sourceFrames: (start, seconds) => (seconds * rate(start)).round(),
+      )(request([_range(0, 0, 75), _range(1, 75, 150)]));
+      expect(cuts.map((cut) => cut.dropFrames), [false, false]);
+      expect(ffmpegCalls, isEmpty);
+      expect(batch.parts, hasLength(2));
+      expect(reports.single.transcodeParts, 2);
+    });
+
+    test('a part ending in a slow stretch has its last picture cut back',
+        () async {
+      // Media3 writes the last picture with the gap before it, so a part
+      // ending in a 10 FPS stretch ran 84 ms past its range (POCO M6 Pro).
+      source =
+          _meta(duration: 150, fps: 35, videoBitRate: 20000000, sizeBytes: 3);
+      final batch = await segmenter(
+        nativeCut: (request) async {
+          final started = await sourceTimed((_) => 35)(request);
+          final made = await started.task.result;
+          final before = outputs[request.outputPath]!;
+          outputs[request.outputPath] = ClipSegmentProbeResult(
+            metadata: _meta(
+                duration: before.metadata.durationSeconds! + .084,
+                fps: 35,
+                videoBitRate: 8000000),
+            decodedPrefixFrameCount: before.decodedPrefixFrameCount,
+          );
+          return NativeClipCutTask(
+              task: ClipSegmentTask(
+                  result: Future.value(made), cancel: () async {}),
+              progress: () async => null);
+        },
+        sourceFrames: (start, seconds) => (seconds * 35).round(),
+      )(request([_range(0, 0, 75), _range(1, 75, 150)]));
+      expect(ffmpegCalls, isEmpty);
+      final trims = joins.where((command) =>
+          command.contains('setts=duration=min(DURATION\\,75.000000/TB-PTS)'));
+      expect(trims, hasLength(2));
+      expect(trims.first, containsAllInOrder(['-c', 'copy']));
+      expect(
+          batch.parts.map((part) => part.metadata.durationSeconds), [75, 75]);
+      expect(reports.single.transcodeParts, 2);
+    });
+
+    test('a part far past its range is not cut back', () async {
+      source =
+          _meta(duration: 150, fps: 35, videoBitRate: 20000000, sizeBytes: 3);
+      await segmenter(
+        nativeCut: (request) async {
+          final started = await sourceTimed((_) => 35)(request);
+          final made = await started.task.result;
+          final before = outputs[request.outputPath]!;
+          outputs[request.outputPath] = ClipSegmentProbeResult(
+            metadata: _meta(
+                duration: before.metadata.durationSeconds! + 1.5,
+                fps: 35,
+                videoBitRate: 8000000),
+            decodedPrefixFrameCount: before.decodedPrefixFrameCount,
+          );
+          return NativeClipCutTask(
+              task: ClipSegmentTask(
+                  result: Future.value(made), cancel: () async {}),
+              progress: () async => null);
+        },
+        sourceFrames: (start, seconds) => (seconds * 35).round(),
+      )(request([_range(0, 0, 75), _range(1, 75, 150)]));
+      expect(joins.where((command) => command.join(' ').contains('DURATION')),
+          isEmpty);
+      expect(ffmpegCalls, hasLength(1));
+      expect(reports.single.diagnostics, contains(contains('duration')));
+    });
+
+    test('a hardware part missing frames of its range is not used', () async {
+      source =
+          _meta(duration: 150, fps: 35, videoBitRate: 20000000, sizeBytes: 3);
+      final batch = await segmenter(
+        nativeCut: sourceTimed((_) => 21),
+        // The source holds 35 FPS after its first two seconds, so a 21 FPS
+        // part lost 40 percent of its pictures.
+        sourceFrames: (start, seconds) =>
+            seconds <= 2 ? 42 : (seconds * 35).round(),
+      )(request([_range(0, 0, 75), _range(1, 75, 150)]));
+      expect(ffmpegCalls, hasLength(1));
+      expect(batch.parts, hasLength(2));
+      expect(reports.single.fallbackReason, 'check_failed');
+      expect(reports.single.diagnostics, contains(contains('frame rate')));
+    });
+
+    test('pieces of a variable-rate source join when their rates differ',
+        () async {
+      source =
+          _meta(duration: 220.5, fps: 33, videoBitRate: 20000000, sizeBytes: 3);
+      // Pieces start at 0, 73.5, 110.25 and 147 seconds.
+      double rate(double start) => start < 100 ? 30 : 35;
+      final batch = await segmenter(
+        nativeCut: sourceTimed(rate),
+        sourceFrames: (start, seconds) => (seconds * rate(start)).round(),
+        joinedFps: 32.5,
+      )(request(_facebookAndYouTube));
+      expect(ffmpegCalls, isEmpty);
+      expect(batch.parts, hasLength(5));
+      expect(reports.single.joinedParts, 3);
+    });
+  });
+
   test('HDR sources stay on FFmpeg, encoded once as pieces', () async {
     source =
         _meta(duration: 220.5, colorTransfer: 'arib-std-b67', sizeBytes: 3);
@@ -806,6 +1072,54 @@ void main() {
     expect(reports.single.firstEngine, ClipSplitEngine.ffmpeg);
     expect(reports.single.skipReason, 'hdr');
     expect(reports.single.ffmpegParts, 5);
+    expect(reports.single.joinedParts, 3);
+  });
+
+  test('joined pieces start where planned and the picture starts at 0',
+      () async {
+    // Without a duration the concat demuxer used each file's longest stream,
+    // and a Media3 piece's sound runs past its picture, so the picture
+    // started 33 ms late and moved later at each seam (sound 33-48 ms early
+    // on a POCO M6 Pro).
+    source = _meta(duration: 220.5, videoBitRate: 20000000, sizeBytes: 3);
+    final batch = await segmenter(nativeCut: nativeCutter())(
+        request(_facebookAndYouTube));
+    expect(joinLists, hasLength(3));
+    // Facebook part 2 is the pieces 73.5-110.25 and 110.25-147.
+    expect(joinLists.first.split('\n'), [
+      'ffconcat version 1.0',
+      startsWith('file '),
+      'duration 36.750000',
+      startsWith('file '),
+      'duration 36.750000',
+      '',
+    ]);
+    for (final join in joins) {
+      expect(
+          join,
+          containsAllInOrder(
+              ['-c:v', 'copy', '-bsf:v', 'setts=ts=TS-STARTPTS']));
+      // Only the sound's own range is cut: an output limit dropped the last
+      // picture.
+      expect(join.where((value) => value == '-t'), hasLength(1));
+    }
+    expect(batch.parts, hasLength(5));
+    expect(reports.single.joinedParts, 3);
+  });
+
+  test('joins without sound cut nothing', () async {
+    source = _meta(
+        duration: 220.5,
+        colorTransfer: 'arib-std-b67',
+        sizeBytes: 3,
+        hasAudio: false);
+    final batch = await segmenter()(request(_facebookAndYouTube));
+    expect(joins, hasLength(3));
+    for (final join in joins) {
+      expect(join, isNot(contains('-t')));
+      expect(join, isNot(contains('-c:a')));
+    }
+    expect(batch.parts, hasLength(5));
     expect(reports.single.joinedParts, 3);
   });
 

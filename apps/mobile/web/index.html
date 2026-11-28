@@ -51,11 +51,23 @@
     <img src="icons/Icon-192.png" alt="">
   </div>
   <script>
-    // Flutter fires this once its first frame is on screen.
-    window.addEventListener('flutter-first-frame', function () {
-      var loading = document.getElementById('postdee-loading');
-      if (loading) loading.remove();
-    });
+    (function () {
+      function hideLoading() {
+        var loading = document.getElementById('postdee-loading');
+        if (loading) loading.remove();
+      }
+      // The app's view joins the page right before it paints. Removing the
+      // mark then keeps it from showing over the first screen; the page
+      // colour fills the short gap. First-frame stays as a fallback.
+      var observer = new MutationObserver(function () {
+        if (document.querySelector('flutter-view')) {
+          hideLoading();
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body, { childList: true });
+      window.addEventListener('flutter-first-frame', hideLoading);
+    })();
   </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.

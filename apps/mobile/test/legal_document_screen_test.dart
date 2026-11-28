@@ -192,30 +192,31 @@ void main() {
       expect(thai, contains('อายุไม่ต่ำกว่า 18 ปี (ในประเทศไทยคือ 20 ปีบริบูรณ์)'));
       expect(english, contains('at least 18 (20 in Thailand)'));
       expect(thai,
-          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย และนิวซีแลนด์'));
+          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย นิวซีแลนด์ สหรัฐอาหรับเอมิเรตส์ กาตาร์ คูเวต และศรีลังกา'));
       expect(english, contains(
-          'Thailand, other ASEAN member countries, Australia and New Zealand'));
+          'Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait and Sri Lanka'));
     });
   });
 
-  // Owner decision 2026-11-28: Australia and New Zealand open beside
-  // Thailand and ASEAN. Every summary language must name them.
-  group('launch countries include Australia and New Zealand', () {
+  // Owner decisions: Australia and New Zealand (2026-11-28), then the UAE,
+  // Qatar, Kuwait and Sri Lanka (2026-11-29) open beside Thailand and ASEAN.
+  // Every summary language must name them.
+  group('launch countries include the countries opened after ASEAN', () {
     for (final title in ['Privacy policy', 'Terms of service']) {
       test('$title names them in Vietnamese and Filipino', () {
         expect(postDeeLegalBody(title, 'vi'),
-            contains('Thái Lan, các nước thành viên ASEAN khác, Úc và New Zealand'));
+            contains('Thái Lan, các nước thành viên ASEAN khác, Úc, New Zealand, Các Tiểu vương quốc Ả Rập Thống nhất, Qatar, Kuwait và Sri Lanka'));
         expect(postDeeLegalBody(title, 'tl'), contains(
-            'Thailand, iba pang bansang kasapi ng ASEAN, Australia at New Zealand'));
+            'Thailand, iba pang bansang kasapi ng ASEAN, Australia, New Zealand, United Arab Emirates, Qatar, Kuwait at Sri Lanka'));
         expect(postDeeLegalBody(title, 'fil'), postDeeLegalBody(title, 'tl'));
       });
     }
 
     test('the terms summary names them in Thai and English', () {
       expect(PostDeeLegalDocuments.termsOfService.body,
-          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย และนิวซีแลนด์'));
+          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย นิวซีแลนด์ สหรัฐอาหรับเอมิเรตส์ กาตาร์ คูเวต และศรีลังกา'));
       expect(PostDeeLegalDocuments.termsOfService.englishBody, contains(
-          'Thailand, other ASEAN member countries, Australia and New Zealand'));
+          'Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait and Sri Lanka'));
     });
   });
 

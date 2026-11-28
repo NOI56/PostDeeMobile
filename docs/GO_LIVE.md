@@ -460,12 +460,13 @@ the historical result does not prove Production, Phone Auth, iOS, or
 physical-device readiness.
 
 - Create a Firebase project, enable Google + Apple + Phone sign-in.
-- Set Authentication > Settings > SMS region policy to "Allow" only the 13
+- Set Authentication > Settings > SMS region policy to "Allow" only the 17
   launch countries the app's phone picker lists (Thailand, the other ASEAN
-  member states, Australia and New Zealand; see `FIREBASE_SETUP.md`), in every Firebase project that
-  sends real SMS. The app check is only a form check; this policy is what stops
-  SMS to other countries and the cost of SMS-pumping fraud. Production
-  `postdee-3c163` has had exactly this list since 2026-11-28. Staging still
+  member states, Australia, New Zealand, the United Arab Emirates, Qatar,
+  Kuwait and Sri Lanka; see `FIREBASE_SETUP.md`), in every Firebase project
+  that sends real SMS. The app check is only a form check; this policy is what
+  stops SMS to other countries and the cost of SMS-pumping fraud. Production
+  `postdee-3c163` has had exactly this list since 2026-11-29. Staging still
   has an empty "Allow" list.
 - `AUTH_PROVIDER=firebase`
 - `FIREBASE_PROJECT_ID=...`

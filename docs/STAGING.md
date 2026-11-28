@@ -1,5 +1,33 @@
 # PostDee Staging
 
+## Deploy main `b00f7e12` (รองรับคนใช้พร้อมกันมากขึ้น: คืนสิทธิ์โพสต์เมื่อ YouTube เต็มลิมิต แคปชั่นใช้หน่วยความจำน้อยลง รอคิวตามเวลาที่เหลือ จำนวนงานตามหน่วยความจำ และเปิดโหมดลิงก์, PR #348, #349, #351–#354) — 28 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของถามว่าถ้ามีคนใช้พร้อมกันเยอะ (คิดแคปชั่นและโพสต์พร้อมกัน) จุดไหนยังมีปัญหา แล้วสั่งแก้ทีละข้อ และอนุมัติให้เปิด `AI_CAPTION_MEDIA_INPUT=url` บน Staging เท่านั้นเพื่อทดสอบ
+- **สิ่งที่เปลี่ยนบน API:**
+  - PR #348: โพสต์ YouTube Shorts ที่ล้มเพราะลิมิตอัปโหลด (เช่น `quotaExceeded`, `uploadLimitExceeded` ในรายละเอียดจาก PostProxy) ได้ข้อความ "The YouTube upload limit was reached…" และคืนสิทธิ์โพสต์ (`refundable`) ทั้งจาก webhook และตัวตรวจซ้ำ
+  - PR #349 (อีกเซสชัน): `Social connection trace` ระบุขั้นที่ PostProxy ปฏิเสธ และแอปบอกชัดขึ้นว่าการเชื่อมบัญชีใช้ไม่ได้ชั่วคราว
+  - PR #352: ประกอบข้อมูลที่ส่งให้ Gemini เป็น bytes ครั้งเดียว ลดหน่วยความจำต่อแคปชั่นจากราว 187 MB เหลือราว 80 MB
+  - PR #353: สวิตช์ใหม่ `AI_CAPTION_MEDIA_INPUT` (`inline` ค่าเริ่มต้น หรือ `url`) โหมด `url` ส่งลิงก์ชั่วคราวของคลิปให้ Gemini ดึงเอง (`fileData`) แทนการโหลดคลิปเข้าเซิร์ฟเวอร์ อ่านขนาดคลิปด้วย `Range: bytes=0-0` และ `AI caption trace` มี `mediaInput`
+  - PR #354: ถ้าไม่ตั้ง `AI_CAPTION_MAX_CONCURRENT` ระบบคำนวณจำนวนแคปชั่นพร้อมกันจากหน่วยความจำของเครื่อง (80 MB ต่องาน กันไว้ 250 MB สูงสุด 16) และเขียน log ตอนเริ่มเป็น `AI caption slots`
+  - PR #351: การรอคิวแคปชั่นรอได้เท่าที่ยังทำเสร็จทันเวลาของแอป (ต้องเหลืออย่างน้อย 10 วินาทีสำหรับมาตรฐาน และ 20 วินาทีสำหรับฉลาดพิเศษ) และ trace มี `slotWaitMs`
+- **สิ่งที่เปลี่ยนในแอป (PR #351):** ถ้าแคปชั่นใช้เวลานานกว่าปกติ (มาตรฐาน 30 วินาที ฉลาดพิเศษ 60 วินาที) จะขึ้น "ตอนนี้มีคนใช้ AI เยอะ อาจรอนานกว่าปกติเล็กน้อย" จนได้ผลหรือหมดเวลา ครบ th/en/vi/tl
+- **Migration:** ไม่มี ("51 migrations found", "No pending migrations to apply.")
+- **Source/CI:**
+  - main **`b00f7e124ade9301b3b3e4f2f882c4dafaf845b4`** = merge PR #351 ต่อจาก #348 (`e6a235e2`), #352 (`6eb06148`), #353 (`8bf6109e`) และ #354 (`1a71f98d`) โดย #354 และ #351 ชนกับ PR ก่อนหน้าบางบรรทัด รวมโดยเก็บทั้งสองฝั่ง
+  - CI ของทุก PR ผ่าน และ CI บน main (workflow_dispatch) [46073368879](https://github.com/NOI56/PostDeeMobile/actions/runs/46073368879) ผ่านทั้ง Backend API และ Flutter Mobile บน `b00f7e12` ก่อน deploy
+  - ในเครื่องหลังรวม: API build ผ่าน และเทสต์ผ่านทั้งชุด ยกเว้นตัวที่รู้ว่ามักพังเมื่อเครื่องโหลดหนัก (`profilePlatformCatalog.test.ts`, `sentryFatal`/`sentryMonitoring`) ซึ่งรันแยกแล้วผ่าน; `flutter analyze` สะอาด และเทสต์แอปส่วนแคปชั่นและโพสต์ผ่าน 225 ข้อ
+- **Deploy:**
+  1. [`dep-dc5372t6e07s7398lg9g`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc5372t6e07s7398lg9g) Live 08:52:36 น. / 01:52:36 UTC แทน `dep-dc4u273l550s73ao1isg` (`c55af27e`) ยังเป็นโหมด `inline`
+  2. ตั้ง `AI_CAPTION_MEDIA_INPUT=url` (เจ้าของอนุมัติ เฉพาะ Staging) ทำให้ deploy ใหม่ [`dep-dc538fe1egvs73ads3sg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc538fe1egvs73ads3sg) ด้วย commit เดิม Live 08:55:34 น. / 01:55:34 UTC
+  - log ตอนเริ่มทั้งสองรอบ: "Social publishing startup: mode=enabled; publisher=postproxy; emptyBacklogGuard=not-enforced", "Social group cleanup startup: mode=dry_run", `AI caption slots {"slots":3,"source":"memory","memoryLimitMb":512}`; `Proxy chain shape` ได้ `resolved` 2 ตรงกับ `cf-connecting-ip` 2 และไม่พบ log error
+- **ตรวจหลัง deploy (ทั้งสองรอบ):** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` ที่ไม่มี token ได้ 401
+- **วิธีถอยโหมดลิงก์:** ลบ `AI_CAPTION_MEDIA_INPUT` หรือตั้งเป็น `inline` บน `postdee-api-staging` แล้วรอ deploy ใหม่ ไม่ต้องถอยโค้ด
+- **ยังไม่ได้พิสูจน์:**
+  - โหมดลิงก์กับแคปชั่นจริง ยังรอเจ้าของคิดแคปชั่นบนมือถือ 1 ครั้งแบบมาตรฐาน และ 1 ครั้งแบบฉลาดพิเศษ แล้วอ่าน `AI caption trace` ว่าได้ `mediaInput` เป็น `url` และ `outcome` เป็น `ok`
+  - ข้อความรอคิวของ PR #351 ยังไม่อยู่ในแอปที่ติดตั้งบน POCO (10280 = main `6eb06148`) ส่วนที่เปลี่ยนบนเซิร์ฟเวอร์ใช้กับแอปรุ่นนั้นได้เลย
+  - การคืนสิทธิ์เมื่อ YouTube เต็มลิมิตยังไม่เคยเจอจริง (มีเทสต์ครอบแล้ว); การใช้พร้อมกันหลายคนจริง; Production
+- **สถานะที่ทิ้งไว้:** ไม่ได้สร้างหรือติดตั้ง APK; ไม่แตะ Production (ไม่มี `AI_CAPTION_MEDIA_INPUT` จึงเป็น `inline`); environment variable ที่เปลี่ยนบน Staging มีเพียง `AI_CAPTION_MEDIA_INPUT`
+
 ## Deploy main `c55af27e` (AI แคปชั่นรอได้นานขึ้น 60/90 วินาที และดึงภาพนิ่งพร้อมกัน 4 ภาพ, PR #345 และ #346) — 28 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของบอกว่าลูกค้ารอได้นานกว่า 30 วินาที จึงให้เพิ่มเวลา (เลือก มาตรฐาน 60 วินาที / ฉลาดพิเศษ 90 วินาที) และก่อนหน้านั้นให้ทำให้การดึงภาพนิ่งเร็วขึ้น

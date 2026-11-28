@@ -148,6 +148,10 @@ void main() {
     }
     final malaysia = find.byKey(const ValueKey('phone-verification-country-MY'));
     await tester.scrollUntilVisible(malaysia, -40, scrollable: list);
+    // The list is long enough that scrolling back up can stop with the row
+    // at the very top edge; bring it fully into view before tapping.
+    await tester.ensureVisible(malaysia);
+    await tester.pumpAndSettle();
     await tester.tap(malaysia);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('phone-verification-country-sheet')),

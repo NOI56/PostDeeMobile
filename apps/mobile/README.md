@@ -54,6 +54,31 @@ all of its UI is private.
   channel sets, per-channel captions and schedules, the watermark, drafts,
   phone verification, buying plans and notification prompts.
 
+## UAE, Qatar, Kuwait and Sri Lanka join the launch countries (2026-11-29)
+
+- Owner decision 2026-11-29, after a second country check. In all four:
+  English works, Google Play sells subscriptions, all four platforms work, and
+  a small foreign provider needs no local registration or representative.
+- Phone verification now lists 17 countries:
+  - United Arab Emirates (+971): `05x` mobiles (050/052/054/055/056/058). The
+    leading `0` is dropped.
+  - Qatar (+974): 8-digit mobiles starting with 3, 5, 6 or 7.
+  - Kuwait (+965): 8-digit mobiles starting with 41, 5, 6 or 9.
+  - Sri Lanka (+94): `070`–`078` mobiles. The leading `0` is dropped.
+  They follow Australia and New Zealand in the picker, and a phone set to
+  those regions starts on that country. The long Vietnamese name of the UAE
+  wraps inside its picker row. The screen test now brings Malaysia fully into
+  view before tapping it, because the longer list can leave the row at the
+  sheet's top edge.
+- The in-app Privacy and Terms summaries name the four countries in Thai,
+  English, Vietnamese and Filipino, and so do the full drafts and the
+  generated API pages.
+- Outside the code, the same day:
+  - the three monthly Play subscriptions are offered in the four countries;
+  - the Firebase Production SMS policy allows them;
+  - the Production track country list waits for production access.
+
+
 ## Monthly billing only at launch (2026-11-29)
 
 - Owner decision: sell only monthly billing at launch. The yearly Google Play

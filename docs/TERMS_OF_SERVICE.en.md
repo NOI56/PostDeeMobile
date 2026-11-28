@@ -23,7 +23,7 @@ You must have the legal capacity to accept these Terms. If you use PostDee on be
 
 You must have reached the age of majority under the law of the country where you live, and you must be at least 18 years old (in Thailand, this means 20 years old). PostDee is not open to minors, and there is no process for asking a parent or guardian for consent. After you sign in, and before you start using the app, the app asks you once to confirm that you meet this age requirement. It does not ask for your date of birth and does not check any documents. You certify that your confirmation is true. If you do not confirm, the app signs you out and does not let you use the service.
 
-PostDee is available in Thailand, other ASEAN member countries, Australia and New Zealand, in each case where the app can be downloaded from the App Store or Google Play. The service is not yet available in other countries.
+PostDee is available in Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait and Sri Lanka, in each case where the app can be downloaded from the App Store or Google Play. The service is not yet available in other countries.
 
 ## 3. The PostDee service
 

@@ -182,7 +182,7 @@ Your rights under personal data protection law are to access and get a copy of y
 
 PostDee serves only people who have reached the age of majority under the law of the country where they live and who are at least 18 years old (in Thailand, 20 years old). We do not intend to collect data from minors, and there is no process for asking a parent or guardian for consent. The app asks users to confirm this age requirement once after sign-in, without asking for a date of birth, and records only the time of the confirmation with the account until the account is deleted. Anyone who says they do not meet the age requirement is signed out. If you believe a minor is using the service or has given us data, please tell us at `postdee.support@gmail.com` so we can look into it, and we will delete that account and data following the account deletion process in section 8, once service-side deletion is turned on.
 
-PostDee is available only in Thailand, other ASEAN member countries, Australia and New Zealand, in each case where the app can be downloaded from the App Store or Google Play.
+PostDee is available only in Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait and Sri Lanka, in each case where the app can be downloaded from the App Store or Google Play.
 
 ## 12. Changes to this policy
 

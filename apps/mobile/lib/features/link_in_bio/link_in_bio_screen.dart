@@ -128,6 +128,11 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
   bool _profileLoadFailed = false;
   bool _isLoading = false;
   bool _isBusy = false;
+  // A background re-check on a tab revisit, which never holds the editor.
+  bool _quietRefreshing = false;
+  // Bumped by every profile load, publish and unpublish, so a profile answer
+  // that a newer request already replaced cannot be applied late.
+  int _profileReadGeneration = 0;
   SubscriptionStatusResult? _subscription;
   Future<SubscriptionStatusResult?>? _subscriptionRequest;
   bool _subscriptionLoading = false;
@@ -354,7 +359,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
   @override
   void didUpdateWidget(covariant LinkInBioScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.isActive && widget.isActive) _loadProfile();
+    if (!oldWidget.isActive && widget.isActive) _loadProfile(quiet: true);
   }
 
   @override
@@ -566,8 +571,45 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       images: _images,
       cornerRadius: cornerRadius);
 
-  Future<void> _loadProfile() async {
+  LinkInBioDraft _profileDraft(LinkInBioProfileResult profile) => LinkInBioDraft(
+      storeName: profile.storeName,
+      slug: profile.slug,
+      autoUpdateFromScheduledPosts: false,
+      enabledLinkIds: profile.links.map((link) => link.id).toSet(),
+      customLinks: profile.links
+          .map((link) => LinkInBioCustomLink(
+              id: link.id,
+              title: link.title,
+              url: link.url,
+              category: link.category,
+              icon: link.icon,
+              font: link.font,
+              textColor: link.textColor,
+              buttonColor: link.buttonColor))
+          .toList(),
+      appearance: profile.appearance);
+
+  /// Everything a profile answer could write into the editor, including a
+  /// description longer than the limit, which does not count as an edit.
+  String get _editorSnapshot =>
+      '${_draftSignature(_draft)}\n${_descriptionController.text}';
+
+  Future<void> _loadProfile({bool quiet = false}) async {
     if (_isLoading || _isBusy) return;
+    // Once this screen has a confirmed answer, a tab revisit re-checks in the
+    // background: the editor stays usable and the last answer stays on
+    // screen. The first load, a load after a failure or an account change,
+    // and an uncertain publication still hold the editor until they answer.
+    if (quiet &&
+        _ownerStillCurrent &&
+        _hasLoadedDraft &&
+        _hasConfirmedProfile &&
+        !_profileLoadFailed &&
+        !_publicationUncertain) {
+      await _refreshProfileQuietly();
+      return;
+    }
+    _profileReadGeneration++;
     unawaited(_refreshSubscription(force: true));
     setState(() {
       _isLoading = true;
@@ -626,23 +668,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             _editVersion == 0 &&
             _editVersion == editVersion &&
             profile != null) {
-          _applyDraft(LinkInBioDraft(
-              storeName: profile.storeName,
-              slug: profile.slug,
-              autoUpdateFromScheduledPosts: false,
-              enabledLinkIds: profile.links.map((link) => link.id).toSet(),
-              customLinks: profile.links
-                  .map((link) => LinkInBioCustomLink(
-                      id: link.id,
-                      title: link.title,
-                      url: link.url,
-                      category: link.category,
-                      icon: link.icon,
-                      font: link.font,
-                      textColor: link.textColor,
-                      buttonColor: link.buttonColor))
-                  .toList(),
-              appearance: profile.appearance));
+          _applyDraft(_profileDraft(profile));
         }
         _synchronizeFreshStoreName();
       });
@@ -657,6 +683,45 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       }
     } finally {
       if (_ownerStillCurrent) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _refreshProfileQuietly() async {
+    if (_quietRefreshing) return;
+    _quietRefreshing = true;
+    final generation = ++_profileReadGeneration;
+    unawaited(_refreshSubscription(force: true, quiet: true));
+    setState(() => _errorMessage = null);
+    final editVersion = _editVersion;
+    final snapshot = _editorSnapshot;
+    try {
+      final profile =
+          await (widget.loadProfile ?? _apiClient.loadLinkInBioProfile)();
+      // A publish, unpublish or full load that started meanwhile owns the
+      // newer answer, so this one is dropped.
+      if (!_ownerStillCurrent || generation != _profileReadGeneration) return;
+      setState(() {
+        _profile = profile;
+        _hasConfirmedProfile = true;
+        _profileLoadFailed = false;
+        if (!_hasLocalDraft &&
+            _editVersion == 0 &&
+            _editVersion == editVersion &&
+            !_isBusy &&
+            _pendingDraftSaves == 0 &&
+            snapshot == _editorSnapshot &&
+            profile != null) {
+          _applyDraft(_profileDraft(profile));
+        }
+        _synchronizeFreshStoreName();
+      });
+      unawaited(_loadDraftImages());
+    } catch (_) {
+      // A failed background re-check keeps the last confirmed answer and the
+      // editor as they are, without an error over working content. The next
+      // visit or "check status" tries again.
+    } finally {
+      _quietRefreshing = false;
     }
   }
 
@@ -761,24 +826,34 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
   bool get _showsStatusRetry =>
       _publicationUncertain || (!_hasConfirmedProfile && !_isLoading);
 
-  Future<SubscriptionStatusResult?> _refreshSubscription({bool force = false}) {
+  /// A [quiet] read is a background re-check on a tab revisit: it joins a
+  /// read already in flight, so it never cancels an answer a publish or a
+  /// theme apply is waiting for, and it keeps the last known plan and theme
+  /// membership on screen until its own answer arrives.
+  Future<SubscriptionStatusResult?> _refreshSubscription(
+      {bool force = false, bool quiet = false}) {
     if (!_ownerStillCurrent) return Future.value(null);
     final pending = _subscriptionRequest;
-    if (!force && pending != null) return pending;
+    if ((!force || quiet) && pending != null) return pending;
     final generation = ++_subscriptionReadGeneration;
-    setState(() => _subscriptionLoading = true);
-    _themeMembership.value = false;
-    final request = _readSubscription(generation);
+    if (!quiet) {
+      setState(() => _subscriptionLoading = true);
+      _themeMembership.value = false;
+    }
+    final request = _readSubscription(generation, quiet: quiet);
     _subscriptionRequest = request;
     return request;
   }
 
-  Future<SubscriptionStatusResult?> _readSubscription(int generation) async {
+  Future<SubscriptionStatusResult?> _readSubscription(int generation,
+      {bool quiet = false}) async {
+    var ownerChanged = false;
     try {
       final value = await Future<SubscriptionStatusResult>.sync(
           widget.loadSubscription ?? _apiClient.loadCurrentSubscription);
       if (!_ownerStillCurrent || generation != _subscriptionReadGeneration) return null;
       if (value.userId != _ownerUserId) {
+        ownerChanged = true;
         throw StateError('Subscription owner changed');
       }
       setState(() {
@@ -787,7 +862,12 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       });
       return value;
     } catch (_) {
-      if (_ownerStillCurrent && generation == _subscriptionReadGeneration) {
+      // A failed background re-check keeps the last confirmed plan; publish
+      // and theme apply still make their own authoritative read.
+      final keepLastAnswer = quiet && !ownerChanged && _subscription != null;
+      if (_ownerStillCurrent &&
+          generation == _subscriptionReadGeneration &&
+          !keepLastAnswer) {
         setState(() {
           _subscription = null;
           _subscriptionFailed = true;
@@ -861,6 +941,9 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             textColor: link.textColor,
             buttonColor: link.buttonColor))
         .toList();
+    // A background profile answer read before this publish must not land
+    // after it and bring the older published state back.
+    _profileReadGeneration++;
     setState(() {
       _isBusy = true;
       _errorMessage = null;
@@ -1002,6 +1085,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         _publicationUncertain) {
       return;
     }
+    _profileReadGeneration++;
     setState(() {
       _isBusy = true;
       _errorMessage = null;

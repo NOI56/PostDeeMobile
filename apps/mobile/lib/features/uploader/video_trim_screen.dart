@@ -97,6 +97,10 @@ class VideoTrimScreen extends StatefulWidget {
 
 const _microsecondsPerSecond = 1000000;
 const _frameCount = 9;
+
+/// Stills made at the same time. One at a time filled the strip slowly; three
+/// leaves room for the preview and other video work running alongside.
+const _frameLoadLanes = 3;
 const _defaultFrameRate = 30.0;
 
 int _us(double seconds) => (seconds * _microsecondsPerSecond).round();
@@ -287,20 +291,31 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
                 isCurrent: () => !_disposed && _owner.isCurrent);
     final durationMs =
         math.max(0, (widget.sourceDurationSeconds * 1000).floor());
-    for (var i = 0; i < _frameCount; i++) {
-      if (_disposed || !_owner.isCurrent) return;
-      final timeMs = ((i + 0.5) / _frameCount * durationMs).round();
-      Uint8List? bytes;
-      try {
-        bytes = await source(widget.videoFile, timeMs);
-      } catch (_) {
-        bytes = null;
-      }
-      if (_disposed || !_owner.isCurrent || _ownerChanged) return;
-      if (bytes != null && bytes.isNotEmpty) {
-        setState(() => _frames[i] = bytes);
+    var next = 0;
+
+    // Each lane takes the next still in turn; every still lands in its own
+    // slot however the lanes finish, and a failed one stays a placeholder.
+    Future<void> lane() async {
+      while (next < _frameCount) {
+        if (_disposed || !_owner.isCurrent || _ownerChanged) return;
+        final i = next++;
+        final timeMs = ((i + 0.5) / _frameCount * durationMs).round();
+        Uint8List? bytes;
+        try {
+          bytes = await source(widget.videoFile, timeMs);
+        } catch (_) {
+          bytes = null;
+        }
+        if (_disposed || !_owner.isCurrent || _ownerChanged) return;
+        if (bytes != null && bytes.isNotEmpty) {
+          setState(() => _frames[i] = bytes);
+        }
       }
     }
+
+    await Future.wait([
+      for (var count = 0; count < _frameLoadLanes; count++) lane(),
+    ]);
   }
 
   // ---- Preview ------------------------------------------------------------

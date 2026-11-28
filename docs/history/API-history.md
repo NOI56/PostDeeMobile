@@ -15,6 +15,23 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Bounded upcoming list for Home's next-post card (2026-11-28, local candidate)
+
+`GET /posts?scheduled=true&upcoming=true` returns only the caller's waiting
+(`QUEUED`) posts scheduled at or after server time minus 2 minutes, earliest
+`scheduledAt` first, at most 10 (an explicit `limit` of 1-50 changes the cap).
+Home used to download the owner's whole scheduled history, finished posts
+included, each time it became visible, to show one card. Each post keeps the
+same fields as in the full list. The handler also reads platform results and
+the account-set lookup together instead of one after the other.
+
+- **Compatibility:** requests without `upcoming=true` are unchanged. An older
+  server ignores the parameter and returns the full scheduled list, which the
+  app still filters by status and time, so the app sends no `limit` with it.
+  `upcoming=true` with `pageSize` or `cursor` answers `400 INVALID_POST_PAGE`.
+- **Deployment:** no migration and no new index; either deploy order works,
+  and the saving starts once this API is deployed.
+
 ## iPhone return targets for connecting a channel (2026-11-28, local candidate)
 
 `POST /social-connections/:platform/connect` now also accepts

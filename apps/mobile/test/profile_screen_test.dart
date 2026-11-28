@@ -288,6 +288,94 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a hidden Account tab waits for its first visit to load server data',
+      (tester) async {
+    var channelLoads = 0;
+    final api = _FakeSocialApiClient(
+      connections: const [],
+      connectionsLoader: () async {
+        channelLoads++;
+        return const [];
+      },
+    );
+    await tester.pumpWidget(_hostProfile(apiClient: api, isActive: false));
+    await tester.pumpAndSettle();
+    expect(channelLoads, 0);
+    expect(api.subscriptionLoadCalls, 0);
+
+    // Coming back to the app while the tab was never shown sends nothing.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(channelLoads, 0);
+    expect(api.subscriptionLoadCalls, 0);
+
+    // The first visit loads both once.
+    await tester.pumpWidget(_hostProfile(apiClient: api));
+    await tester.pumpAndSettle();
+    expect(channelLoads, 1);
+    expect(api.subscriptionLoadCalls, 1);
+    expect(find.byKey(const ValueKey('profile-plan-free')), findsOneWidget);
+
+    // Later visits keep refreshing the plan as before.
+    await tester.pumpWidget(_hostProfile(apiClient: api, isActive: false));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_hostProfile(apiClient: api));
+    await tester.pumpAndSettle();
+    expect(channelLoads, 1);
+    expect(api.subscriptionLoadCalls, 2);
+
+    // A resume while the tab is shown still refreshes the plan.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(api.subscriptionLoadCalls, 3);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an account switch before the first visit loads the current account on that visit',
+      (tester) async {
+    final sessions = PostDeeAuthSessionStore.instance;
+    sessions.signIn(const AuthSession(userId: 'seller-a', idToken: 'a'));
+    addTearDown(sessions.clear);
+    final channelLoadsFor = <String?>[];
+    final planLoadsFor = <String?>[];
+    final api = _FakeSocialApiClient(
+      connections: const [],
+      connectionsLoader: () async {
+        channelLoadsFor.add(sessions.session.stableUserId);
+        return const [];
+      },
+      subscriptionLoader: () async {
+        planLoadsFor.add(sessions.session.stableUserId);
+        return _basicSubscription();
+      },
+    );
+    await tester.pumpWidget(_hostProfile(apiClient: api, isActive: false));
+    await tester.pumpAndSettle();
+
+    sessions.signOut();
+    await tester.pumpAndSettle();
+    sessions.signIn(const AuthSession(userId: 'seller-b', idToken: 'b'));
+    await tester.pumpAndSettle();
+    expect(channelLoadsFor, isEmpty);
+    expect(planLoadsFor, isEmpty);
+
+    await tester.pumpWidget(_hostProfile(apiClient: api));
+    await tester.pumpAndSettle();
+    expect(channelLoadsFor, ['seller-b']);
+    expect(planLoadsFor, ['seller-b']);
+
+    // Once visited, an account switch reloads at once, as before.
+    sessions.signIn(const AuthSession(userId: 'seller-c', idToken: 'c'));
+    await tester.pumpAndSettle();
+    expect(channelLoadsFor, ['seller-b', 'seller-c']);
+    expect(planLoadsFor, ['seller-b', 'seller-c']);
+    expect(tester.takeException(), isNull);
+  });
+
   test('social OAuth uses the native Android Custom Tab without url_launcher',
       () async {
     final connectUri = Uri.parse('https://www.tiktok.com/v2/auth/authorize');

@@ -400,7 +400,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       if (loader != null) {
         posts = await loader();
       } else {
-        final scheduled = await _apiClient.listScheduledPosts();
+        // Bounded read; an older server returns the full list, which
+        // _upcomingPost filters the same way.
+        final scheduled = await _apiClient.listUpcomingScheduledPosts();
         posts = scheduled
             .where((post) => post.userId == null || post.userId == owner)
             .map((post) => PostSummaryResult(

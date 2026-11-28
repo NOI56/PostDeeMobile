@@ -92,6 +92,7 @@ import 'publish_media_identity.dart';
 import 'publish_media_probe.dart';
 import 'publish_flow_localizations.dart';
 import 'publish_flow_screen.dart';
+import 'publish_progress_meter.dart';
 import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
 import 'publish_separate_schedule.dart';
@@ -166,6 +167,17 @@ typedef UploaderVideoUploader = Future<void> Function(
   UploadResult upload,
   File videoFile,
 );
+
+/// An [UploaderVideoUploader] that also reports the bytes it sends and the
+/// parts it sends again. An injected uploader of this shape gets the same
+/// callbacks as [PostDeeApiClient.uploadVideoFile]; a plain one counts as
+/// sent once it returns.
+typedef UploaderVideoProgressUploader = Future<void> Function(
+  UploadResult upload,
+  File videoFile, {
+  UploadProgressCallback? onProgress,
+  UploadRetryCallback? onRetry,
+});
 typedef UploaderPostCreator = Future<QueuedPostResult> Function(
     CreatePostRequest request);
 typedef UploaderPostRecovery = Future<QueuedPostResult?> Function(
@@ -180,6 +192,10 @@ typedef UploaderAudioExtractor = Future<AiEditAudioArtifact> Function(
     File source);
 typedef UploaderCaptionVisualProxyExtractor = Future<AiEditVisualProxyArtifact>
     Function(File source);
+/// The Smart caption preview that stops when [cancellation] is cancelled.
+typedef UploaderCancellableCaptionVisualProxyExtractor
+    = Future<AiEditVisualProxyArtifact> Function(
+        File source, AiEditVisualProxyCancellation cancellation);
 
 /// Matches the API's real-clip caption clip limit: Gemini takes media inline
 /// (base64) up to 20 MB, so a larger clip can never be captioned whole. Above
@@ -213,6 +229,13 @@ const aiCaptionQueueWaitMessage =
     'ตอนนี้มีคนใช้ AI เยอะ อาจรอนานกว่าปกติเล็กน้อย';
 const aiCaptionBusyMessage =
     'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต';
+/// The limit ran out while the phone was still preparing the clip, before
+/// anything was uploaded or requested, so the AI is not to blame and nothing
+/// was charged.
+const aiCaptionPhoneSlowSmartMessage =
+    'มือถือใช้เวลาเตรียมคลิปนานกว่าปกติ ลองใหม่อีกครั้ง หรือใช้โหมดมาตรฐาน ไม่เสียเครดิต';
+const aiCaptionPhoneSlowStandardMessage =
+    'มือถือใช้เวลาเตรียมคลิปนานกว่าปกติ ลองใหม่อีกครั้ง ไม่เสียเครดิต';
 const aiCaptionCancelledMessage = 'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ไม่เสียเครดิต';
 
 /// The note after a Cancel the server confirmed and charged for.
@@ -345,6 +368,7 @@ class _CaptionPreparation {
     required this.tier,
     required this.media,
     required Future<List<File>> frames,
+    this.previewCancellation,
   }) : _frames = frames {
     media.ignore();
     frames.ignore();
@@ -353,6 +377,8 @@ class _CaptionPreparation {
   final String sourcePath;
   final String tier;
   final Future<_PreparedCaptionMedia> media;
+  /// Stops this preparation's Smart preview encode when it is discarded.
+  final AiEditVisualProxyCancellation? previewCancellation;
   Future<List<File>>? _frames;
 
   Future<List<File>> get frames => _frames ?? Future.value(const <File>[]);
@@ -365,7 +391,9 @@ class _CaptionPreparation {
   }
 
   /// Deletes every temporary file this preparation made; never the clip.
+  /// A preview still encoding is stopped instead of finishing for nothing.
   Future<void> discard(File source) async {
+    previewCancellation?.cancel();
     try {
       final prepared = await media;
       if (prepared is _PreparedCaptionMediaReady && prepared.cleanup != null) {
@@ -563,14 +591,17 @@ _SavedUploadUse _savedUploadUse(
 
 /// The line shown while a file is prepared: [base] with the render's
 /// [percent] when known, which file of the send it is ([step], shown when
-/// the send makes more than one), and a note that a long clip can take
-/// minutes.
+/// the send makes more than one), which try it is when the phone renders
+/// it again another way ([attempt], from the second try; its percent starts
+/// again at 0), and a note that a long clip can take minutes.
 String _preparationProgressMessage(String base,
         {int? percent,
         ({int current, int total})? step,
+        ({int current, int total})? attempt,
         bool longClip = false}) =>
     '$base${percent == null ? '' : ' $percent%'}'
     '${step == null || step.total < 2 ? '' : ' · ขั้นที่ ${step.current}/${step.total}'}'
+    '${attempt == null || attempt.current < 2 ? '' : ' · ลองอีกแบบ ${attempt.current}/${attempt.total}'}'
     '${longClip ? ' · คลิปยาวอาจใช้เวลาหลายนาที' : ''}';
 
 /// Progress text while a destination's own copy is prepared ('เตรียม') or
@@ -694,6 +725,7 @@ class UploaderScreen extends StatefulWidget {
     this.extractFrames,
     this.extractCaptionAudio,
     this.extractCaptionVisualProxy,
+    this.extractCancellableCaptionVisualProxy,
     this.growthToolSettingsStore =
         const SharedPreferencesGrowthToolSettingsStore(),
     this.initialVideoPath,
@@ -825,6 +857,10 @@ class UploaderScreen extends StatefulWidget {
   // whole video. Injectable so tests don't touch the native FFmpeg plugin.
   final UploaderAudioExtractor? extractCaptionAudio;
   final UploaderCaptionVisualProxyExtractor? extractCaptionVisualProxy;
+  // Wins over [extractCaptionVisualProxy]; tests use it to see the preview
+  // encode cancelled.
+  final UploaderCancellableCaptionVisualProxyExtractor?
+      extractCancellableCaptionVisualProxy;
   final PostDeeGrowthToolSettingsStore growthToolSettingsStore;
 
   // Pre-fills the screen with an already-on-device clip (e.g. the editor's
@@ -1071,6 +1107,9 @@ class _UploaderScreenState extends State<UploaderScreen>
   // Set with the progress message; drives the caption field's wait art.
   AiCaptionWaitStage? _aiCaptionWaitStage;
   _CaptionPreparation? _captionPreparation;
+  // The latest Smart preview encode. A new one waits for it, so two whole-clip
+  // encodes never run side by side (a replaced one is cancelled first).
+  Future<void> _captionPreviewEncode = Future<void>.value();
 
   String get _effectiveCaptionTier =>
       _captionQuota?.smartTierEnabled == true ? _captionTier : captionTierStandard;
@@ -2558,7 +2597,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     final navigator = Navigator.of(context);
     DialogRoute<void>? progressRoute;
     ValueNotifier<ClipSplitProgressState>? progress;
-    var keptScreenOn = false;
+    PostDeeScreenAwakeHold? screenHold;
     try {
       final plan = await navigator.push<ClipSplitPlan>(MaterialPageRoute(
         builder: (_) => ClipSplitScreen(
@@ -2640,8 +2679,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         ),
       );
       unawaited(navigator.push(progressRoute));
-      keptScreenOn = true;
-      unawaited(PostDeeScreenAwake.set(true));
+      screenHold = PostDeeScreenAwake.hold();
 
       // Keep the entire current form, cover and original media in its existing
       // draft before opening any newly generated part. This never submits it.
@@ -2774,7 +2812,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       });
       _revealFormError();
     } finally {
-      if (keptScreenOn) unawaited(PostDeeScreenAwake.set(false));
+      screenHold?.release();
       if (progressRoute != null &&
           progressRoute.isActive &&
           navigator.mounted) {
@@ -4555,16 +4593,18 @@ class _UploaderScreenState extends State<UploaderScreen>
   // Standard sends a whole small clip or its audio; Smart sends a 480p preview
   // video with its audio for large clips. A failure is returned, not shown, so a
   // background preparation never puts an error on screen before the tap.
-  Future<_PreparedCaptionMedia> _prepareCaptionMedia(String tier) async {
+  Future<_PreparedCaptionMedia> _prepareCaptionMedia(String tier,
+      {required AiEditVisualProxyCancellation previewCancellation}) async {
     try {
-      return await _prepareCaptionMediaOrThrow(tier);
+      return await _prepareCaptionMediaOrThrow(tier, previewCancellation);
     } catch (_) {
       return const _PreparedCaptionMediaFailed(
           'เกิดข้อผิดพลาดระหว่างให้ AI คิดแคปชั่น');
     }
   }
 
-  Future<_PreparedCaptionMedia> _prepareCaptionMediaOrThrow(String tier) async {
+  Future<_PreparedCaptionMedia> _prepareCaptionMediaOrThrow(String tier,
+      AiEditVisualProxyCancellation previewCancellation) async {
     final localFilePath = _localFilePathController.text.trim();
     final localVideoFile = localFilePath.isEmpty ? null : File(localFilePath);
     final fileName = _fileNameController.text.trim().isNotEmpty
@@ -4608,7 +4648,8 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     // Smart watches a preview of the whole clip and never silently drops it.
     if (tier == captionTierSmart) {
-      return _prepareCaptionPreview(localVideoFile, smart: true);
+      return _prepareCaptionPreview(localVideoFile,
+          smart: true, cancellation: previewCancellation);
     }
 
     // A bigger clip could only ever get the template caption, so Standard
@@ -4620,7 +4661,8 @@ class _UploaderScreenState extends State<UploaderScreen>
     } on AiEditAudioExtractionException {
       // A silent clip can still contain useful visual evidence. Keep the
       // upload inside the API media budget instead of sending a doomed file.
-      return _prepareCaptionPreview(localVideoFile, smart: false);
+      return _prepareCaptionPreview(localVideoFile,
+          smart: false, cancellation: previewCancellation);
     }
     final audioSizeBytes = audio.file.lengthSync();
     if (audioSizeBytes > aiCaptionClipMaxBytes) {
@@ -4642,11 +4684,28 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   Future<_PreparedCaptionMedia> _prepareCaptionPreview(File source,
-      {required bool smart}) async {
+      {required bool smart,
+      required AiEditVisualProxyCancellation cancellation}) async {
     AiEditVisualProxyArtifact? proxy;
+    final previousEncode = _captionPreviewEncode;
+    final thisEncode = Completer<void>();
+    _captionPreviewEncode = thisEncode.future;
     try {
-      proxy = await (widget.extractCaptionVisualProxy ??
-          AiEditVisualProxyExtractor.captionPreview().extract)(source);
+      // A replaced preview was cancelled before this one began and stops at
+      // once; waiting for it keeps the phone on one whole-clip encode.
+      await previousEncode;
+      if (cancellation.isCancelled) {
+        throw const AiEditVisualProxyException(
+            AiEditVisualProxyFailure.cancelled);
+      }
+      final cancellable = widget.extractCancellableCaptionVisualProxy;
+      final legacy = widget.extractCaptionVisualProxy;
+      proxy = cancellable != null
+          ? await cancellable(source, cancellation)
+          : legacy != null
+              ? await legacy(source)
+              : await AiEditVisualProxyExtractor.captionPreview()
+                  .extract(source, cancellation: cancellation);
       final size = proxy.file.lengthSync();
       if (size < 1 || size > aiCaptionClipMaxBytes) {
         throw const AiEditVisualProxyException(
@@ -4671,6 +4730,8 @@ class _UploaderScreenState extends State<UploaderScreen>
               smartPreviewFailed: true)
           : const _PreparedCaptionMediaFailed(
               'เตรียมคลิปสำหรับ AI ไม่สำเร็จ ลองเลือกคลิปที่สั้นลงแล้วลองใหม่');
+    } finally {
+      thisEncode.complete();
     }
   }
 
@@ -4715,14 +4776,28 @@ class _UploaderScreenState extends State<UploaderScreen>
         current.tier == tier) {
       return;
     }
-    _replaceCaptionPreparation(_CaptionPreparation(
-      sourcePath: sourcePath,
-      tier: tier,
-      media: _prepareCaptionMedia(tier),
-      frames: current != null && current.sourcePath == sourcePath
+    // The old preview encode stops before a new one starts.
+    current?.previewCancellation?.cancel();
+    _replaceCaptionPreparation(_newCaptionPreparation(
+      sourcePath,
+      tier,
+      current != null && current.sourcePath == sourcePath
           ? current.takeFramesForReuse()
           : _prepareCaptionFrames(sourcePath),
     ));
+  }
+
+  _CaptionPreparation _newCaptionPreparation(
+      String sourcePath, String tier, Future<List<File>> frames) {
+    final previewCancellation = AiEditVisualProxyCancellation();
+    return _CaptionPreparation(
+      sourcePath: sourcePath,
+      tier: tier,
+      previewCancellation: previewCancellation,
+      media: _prepareCaptionMedia(tier,
+          previewCancellation: previewCancellation),
+      frames: frames,
+    );
   }
 
   void _replaceCaptionPreparation(_CaptionPreparation? next) {
@@ -4751,12 +4826,25 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (current != null) {
       unawaited(current.discard(_readSourceFile(current.sourcePath)));
     }
-    return _CaptionPreparation(
-      sourcePath: sourcePath,
-      tier: tier,
-      media: _prepareCaptionMedia(tier),
-      frames: reusedFrames ?? _prepareCaptionFrames(sourcePath),
-    );
+    return _newCaptionPreparation(
+        sourcePath, tier, reusedFrames ?? _prepareCaptionFrames(sourcePath));
+  }
+
+  // A generation that ran out of time while the phone was still preparing
+  // gives the preparation back, so a retry picks the preview up where it is
+  // instead of encoding the whole clip again. Anything else discards it.
+  void _returnCaptionPreparation(
+      _CaptionPreparation preparation, bool keepForRetry) {
+    if (keepForRetry &&
+        mounted &&
+        _captionPreparation == null &&
+        preparation.sourcePath == _localFilePathController.text.trim() &&
+        preparation.tier == _effectiveCaptionTier &&
+        preparation.previewCancellation?.isCancelled != true) {
+      _captionPreparation = preparation;
+      return;
+    }
+    unawaited(preparation.discard(File(preparation.sourcePath)));
   }
 
   Future<({String s3Key, bool isAudio})?> _uploadSelectedClipForAiCaption(
@@ -5268,6 +5356,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
 
     var quotaUpdated = false;
+    // True when the limit ran out while the phone was still preparing the
+    // clip: nothing was uploaded or requested yet, so nothing is charged.
+    var phoneStillPreparing = false;
     final quotaRequestId = ++_captionQuotaRequestId;
     setState(() {
       _isGeneratingCaption = true;
@@ -5283,6 +5374,10 @@ class _UploaderScreenState extends State<UploaderScreen>
       _aiCaptionWaitStage = AiCaptionWaitStage.preparing;
     });
 
+    // A screen that turns off sends the app to the background, and some
+    // Android skins pause it there, so the wait would stall. Held from the
+    // tap until the answer is in, whatever the outcome.
+    final screenHold = PostDeeScreenAwake.hold();
     try {
       await withinTimeLimit(_ensureCaptionStyleSlot());
       if (!stillCurrent()) return;
@@ -5347,8 +5442,18 @@ class _UploaderScreenState extends State<UploaderScreen>
       // stop before the next file and delete their local copies.
       var framesStopped = false;
       bool framesWanted() => !framesStopped && stillCurrent();
+      var mediaSettled = false;
+      unawaited(preparation.media.then((_) => mediaSettled = true,
+          onError: (Object _) => mediaSettled = true));
       try {
-        final prepared = await withinTimeLimit(preparation.media);
+        final _PreparedCaptionMedia prepared;
+        try {
+          prepared = await withinTimeLimit(preparation.media);
+        } on _CaptionTimeLimitException {
+          // Still on the phone: nothing was uploaded or requested yet.
+          phoneStillPreparing = !mediaSettled;
+          rethrow;
+        }
         if (!stillCurrent()) return;
         var frameKeys = Future<List<String>>.value(const <String>[]);
         if (prepared is _PreparedCaptionMediaReady) {
@@ -5368,9 +5473,11 @@ class _UploaderScreenState extends State<UploaderScreen>
         if (!stillCurrent()) return;
       } finally {
         framesStopped = true;
-        // Frames that never reached the upload step are deleted here.
+        // Frames that never reached the upload step are deleted here, unless
+        // a retry can still use the preparation the phone is finishing.
         if (!framesHandedOff) {
-          unawaited(preparation.discard(File(preparation.sourcePath)));
+          _returnCaptionPreparation(
+              preparation, phoneStillPreparing && stillCurrent());
         }
       }
       if (mounted) {
@@ -5505,6 +5612,9 @@ class _UploaderScreenState extends State<UploaderScreen>
             'คุณแก้ข้อความระหว่างที่ AI ทำงาน จึงเก็บข้อความที่คุณเขียนไว้');
         return;
       }
+      // The answer is in; choosing among the captions is the seller's own
+      // time, so the screen may sleep again as usual.
+      screenHold.release();
       await _reviewCaptionResult(generated, stillCurrent, textUnchanged);
     } on _ObsoleteCaptionException {
       // A stale inline source keeps its existing text and the contextual error.
@@ -5562,7 +5672,17 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
 
       setState(() {
-        _aiCaptionErrorMessage = aiCaptionBusyMessage;
+        if (phoneStillPreparing) {
+          // The phone, not the AI, used the time; the preview it is still
+          // making waits for the retry. Smart also offers Standard.
+          final smart = tier == captionTierSmart;
+          _aiCaptionErrorMessage = smart
+              ? aiCaptionPhoneSlowSmartMessage
+              : aiCaptionPhoneSlowStandardMessage;
+          _smartPreviewFailed = smart;
+        } else {
+          _aiCaptionErrorMessage = aiCaptionBusyMessage;
+        }
       });
     } catch (_) {
       if (!stillCurrent()) {
@@ -5573,6 +5693,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _aiCaptionErrorMessage = 'เกิดข้อผิดพลาดระหว่างให้ AI คิดแคปชั่น';
       });
     } finally {
+      screenHold.release();
       _endCaptionCancelWindow(cancellation);
       if (mounted && generation == _captionGeneration) {
         setState(() {
@@ -5701,20 +5822,22 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   /// Applies the watermark to [inputFile]. [isCancelled] stops the render
   /// promptly (the seller's Cancel or a changed owner); its percent shows in
-  /// the form and on the publishing screen ("กำลังใส่ลายน้ำวิดีโอ... 45%").
+  /// the form and on the publishing screen ("กำลังใส่ลายน้ำวิดีโอ... 45%"),
+  /// the main bar moving within [slice].
   Future<WatermarkedVideoResult> _applyAutoWatermark({
     required File inputFile,
     required String fileName,
     required bool Function() isCancelled,
     required _PublishProgressReport report,
+    required PublishRenderSlice slice,
     required void Function() ensureOwned,
   }) async {
     final watermarkVideo =
         widget.watermarkVideo ?? FfmpegWatermarkVideoProcessor().call;
     final progress = _renderProgress('กำลังใส่ลายน้ำวิดีโอ...',
         stage: PublishFlowStage.applyingWatermark,
-        start: 0.38,
-        span: 0.04,
+        start: slice.start,
+        span: slice.span,
         report: report,
         longClip: (_videoDurationSeconds ?? 0) > _longPreparationClipSeconds);
     try {
@@ -5724,6 +5847,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           fileName: fileName,
           isCancelled: isCancelled,
           onProgress: progress.onProgress,
+          onAttempt: progress.onAttempt,
         ),
       );
       _noteHdrToneMapSkipped(watermarked.hdrToneMapSkipped);
@@ -6898,9 +7022,13 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
     _isPreparingSubmission = true;
     if (mounted) setState(() {});
+    // Preparing and uploading can take minutes. A screen that turns off
+    // sends the app to the background, where some phones pause the work.
+    final screenHold = PostDeeScreenAwake.hold();
     try {
       return await _createPostWhileLocked(reportProgress, cancellation);
     } finally {
+      screenHold.release();
       _isPreparingSubmission = false;
       if (mounted) setState(() {});
     }
@@ -7046,20 +7174,26 @@ class _UploaderScreenState extends State<UploaderScreen>
     PublishCancellation? cancellation,
   ) async {
     // The bar never moves back, even when a retry or an extra file reports a
-    // stage that was already passed.
+    // stage that was already passed. Its budget is PublishProgressBudget:
+    // checks to 0.10, renders 0.10-0.45 split by the renders this post
+    // needs, the upload 0.45-0.88 by bytes, then cover, post and save.
     var reportedFraction = 0.0;
-    void report(PublishFlowStage stage, double fraction, {String? detail}) {
+    void report(PublishFlowStage stage, double fraction,
+        {String? detail, bool followsBytes = false}) {
       if (fraction > reportedFraction) reportedFraction = fraction;
       reportProgress?.call(
         PublishFlowProgress(
-            stage: stage, fraction: reportedFraction, detail: detail),
+            stage: stage,
+            fraction: reportedFraction,
+            detail: detail,
+            followsBytes: followsBytes),
       );
     }
 
     // The member may stop the attempt until the post request starts.
     bool cancelRequested() => cancellation?.isRequested ?? false;
 
-    report(PublishFlowStage.preparing, 0.08);
+    report(PublishFlowStage.preparing, PublishProgressBudget.preparing);
     _pendingStatusSheet = null;
     _pickVideoAfterStatus = false;
     _pendingInlineError = null;
@@ -7266,7 +7400,8 @@ class _UploaderScreenState extends State<UploaderScreen>
     try {
       final checkPublishingReadiness = widget.checkPublishingReadiness ??
           _apiClient.checkPublishingReadiness;
-      report(PublishFlowStage.checkingAvailability, 0.18);
+      report(PublishFlowStage.checkingAvailability,
+          PublishProgressBudget.checkingAvailability);
       ensureSubmissionStillOwned();
       await checkPublishingReadiness();
       ensureSubmissionStillOwned();
@@ -7274,7 +7409,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       await _checkSelectedChannelReadiness(submittedPlatforms);
       ensureSubmissionStillOwned();
 
-      report(PublishFlowStage.checkingPlan, 0.28);
+      report(PublishFlowStage.checkingPlan, PublishProgressBudget.checkingPlan);
       final subscription = await _loadSubscription();
       ensureSubmissionStillOwned();
       if (mounted) setState(() => _scheduleSubscription = subscription);
@@ -7500,6 +7635,10 @@ class _UploaderScreenState extends State<UploaderScreen>
           selectedCover = _coverResult;
         }
       } else if (cachedMedia == null) {
+        // The watermark, then this source's files (one render until
+        // _preparePublishFiles plans them) share the bar's render part.
+        final renderBudget = PublishRenderBudget()
+          ..expect((shouldApplyWatermark ? 1 : 0) + 1);
         if (shouldApplyWatermark) {
           if (!mounted) {
             return null;
@@ -7510,6 +7649,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             fileName: fileName,
             isCancelled: () => !submissionStillOwned() || cancelRequested(),
             report: report,
+            slice: renderBudget.next(),
             ensureOwned: ensureSubmissionStillOwned,
           );
           generatedWatermarkedVideo = watermarkedVideo;
@@ -7552,6 +7692,7 @@ class _UploaderScreenState extends State<UploaderScreen>
               .maximumSeconds,
           temporaries: generatedVideos,
           report: report,
+          budget: renderBudget,
           ensureOwned: ensureSubmissionStillOwned,
           isCancelled: () =>
               !submissionStillOwned() ||
@@ -7588,10 +7729,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         height = publishFiles.mainHeight ?? height;
         verifiedMedia = publishFiles.mainMedia;
         final rawCreateUpload = widget.createUpload ?? _apiClient.createUpload;
-        final rawUploadVideoFile = widget.uploadVideoFile ??
-            (UploadResult upload, File file) => _apiClient.uploadVideoFile(
-                upload, file,
-                isCancelled: cancelRequested);
         Future<UploadResult> createUpload(CreateUploadRequest request) async {
           ensureSubmissionStillOwned();
           final result = await rawCreateUpload(request);
@@ -7599,13 +7736,27 @@ class _UploaderScreenState extends State<UploaderScreen>
           return result;
         }
 
-        Future<void> uploadVideoFile(UploadResult upload, File file) async {
+        Future<void> uploadVideoFile(UploadResult upload, File file,
+            {UploadProgressCallback? onProgress,
+            UploadRetryCallback? onRetry}) async {
           ensureSubmissionStillOwned();
-          await rawUploadVideoFile(upload, file);
+          await _sendPublishFile(upload, file,
+              isCancelled: cancelRequested,
+              onProgress: onProgress,
+              onRetry: onRetry);
           ensureSubmissionStillOwned();
         }
 
-        report(PublishFlowStage.uploadingVideo, 0.5);
+        final copies = publishFiles.copies;
+        // Main and every own copy move the bar by their bytes together.
+        final mainUploadBytes =
+            _publishUploadBytes(uploadVideoFileForRequest, uploadSizeBytes);
+        final uploadMeter = _publishUploadMeter(report, [
+          mainUploadBytes,
+          for (final copy in copies)
+            _publishUploadBytes(copy.video.file, copy.video.sizeBytes),
+        ]);
+        uploadMeter.beginFile(mainUploadBytes);
         final upload = await createAndUploadFileWithRetry(
           request: CreateUploadRequest(
             fileName: uploadFileName,
@@ -7618,29 +7769,28 @@ class _UploaderScreenState extends State<UploaderScreen>
           ),
           file: uploadVideoFileForRequest,
           createUpload: createUpload,
-          uploadFile: uploadVideoFile,
+          uploadFile: (upload, file) => uploadVideoFile(upload, file,
+              onProgress: uploadMeter.progress,
+              onRetry: uploadMeter.retryPart),
           onRetry: () {
-            report(PublishFlowStage.retryingUpload, 0.55);
+            uploadMeter.restartFile();
             if (mounted) {
               setState(() {
-                _successMessage = 'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...';
+                _successMessage = publishUploadLinkExpiredNote;
               });
             }
           },
         );
+        uploadMeter.endFile();
         ensureSubmissionStillOwned();
         didUploadVideo = true;
         uploadedVideoS3Key = upload.videoS3Key;
-        final copies = publishFiles.copies;
-        report(PublishFlowStage.uploadingVideo, copies.isEmpty ? 0.72 : 0.6);
         final uploadedCopies = await _uploadPublishCopies(copies,
             createUpload: createUpload,
             uploadFile: uploadVideoFile,
             temporaries: generatedVideos,
             ensureOwned: ensureSubmissionStillOwned,
-            report: report,
-            startFraction: 0.6,
-            endFraction: 0.72);
+            meter: uploadMeter);
         platformVideoS3Keys.addAll(uploadedCopies.keys);
         platformVideoMetadata.addAll(uploadedCopies.metadata);
         for (final video in List.of(generatedVideos)) {
@@ -7676,7 +7826,8 @@ class _UploaderScreenState extends State<UploaderScreen>
               _successMessage = 'กำลังอัปโหลดหน้าปก...';
             });
           }
-          report(PublishFlowStage.uploadingCover, 0.8);
+          report(PublishFlowStage.uploadingCover,
+              PublishProgressBudget.uploadingCover);
           final coverLease = cover.retainTemporaryFiles();
           try {
             final coverUpload = await createAndUploadFileWithRetry(
@@ -7730,7 +7881,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
       }
       final createPost = widget.createPost ?? _apiClient.createPost;
-      report(PublishFlowStage.creatingPost, 0.9);
+      report(PublishFlowStage.creatingPost, PublishProgressBudget.creatingPost);
       ensureSubmissionStillOwned();
       // The clip is still on the phone: keep its still for the post's tile
       // now, so Home and the Calendar never download the clip for it.
@@ -7848,7 +7999,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           : separatePlan.allParts(_selectedPlatforms).length;
       final sentScheduled =
           scheduledAt != null || _separateSchedulesLater(separatePlan);
-      report(PublishFlowStage.finalizing, 0.96);
+      report(PublishFlowStage.finalizing, PublishProgressBudget.finalizing);
       final groupCheckpoint = _clipGroupAcceptedCheckpoint;
       if (groupCheckpoint != null) {
         if (post.videoS3Key != uploadedVideoS3Key) {

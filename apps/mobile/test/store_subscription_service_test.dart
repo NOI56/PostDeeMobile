@@ -788,6 +788,120 @@ void main() {
     expect(waitCalls, 2);
   });
 
+  group('progress stages', () {
+    test('a purchase reports confirmation only after the store returns',
+        () async {
+      final stages = <StoreSubscriptionStage>[];
+      final gateway = FakeRevenueCatBillingGateway(onPurchase: () async {
+        expect(stages, isEmpty);
+      });
+      final service = StoreSubscriptionService(
+        loadPurchaseSubscription: () async => _subscription(plan: 'BASIC'),
+        revenueCatGateway: gateway,
+        useRevenueCat: true,
+        prepareSubscriptionPurchase: () async {},
+        loadSubscription: () async => _subscription(plan: 'PRO'),
+      );
+
+      final result = await service.reportStages(
+          stages.add, () => service.startProSubscription());
+
+      expect(result.subscription.isPro, isTrue);
+      expect(stages, [StoreSubscriptionStage.confirmingPurchase]);
+    });
+
+    test('a canceled purchase reports no confirmation', () async {
+      final stages = <StoreSubscriptionStage>[];
+      final service = StoreSubscriptionService(
+        loadPurchaseSubscription: () async => _subscription(plan: 'BASIC'),
+        revenueCatGateway: FakeRevenueCatBillingGateway(
+          purchaseError: const StoreSubscriptionPurchaseCancelledException(),
+        ),
+        useRevenueCat: true,
+        prepareSubscriptionPurchase: () async {},
+        loadSubscription: () async => throw StateError('must not load'),
+      );
+
+      await expectLater(
+          service.reportStages(stages.add, () => service.startProSubscription()),
+          throwsA(isA<StoreSubscriptionPurchaseCancelledException>()));
+      expect(stages, isEmpty);
+    });
+
+    test('a native store purchase reports confirmation before verify',
+        () async {
+      final stages = <StoreSubscriptionStage>[];
+      final service = StoreSubscriptionService(
+        loadPurchaseSubscription: () async => _subscription(plan: 'BASIC'),
+        gateway: FakeStoreBillingGateway(
+          purchasePayload: const StorePurchasePayload.android(
+            productId: 'postdee_starter_monthly',
+            purchaseToken: 'android-purchase-token',
+          ),
+        ),
+        verifyPurchase: (request) async {
+          expect(stages, [StoreSubscriptionStage.confirmingPurchase]);
+          return _verifiedSubscription(request);
+        },
+      );
+
+      await service.reportStages(
+          stages.add, () => service.startStarterSubscription());
+      expect(stages, [StoreSubscriptionStage.confirmingPurchase]);
+    });
+
+    test('a restore reports the plan update after the store answers',
+        () async {
+      final stages = <StoreSubscriptionStage>[];
+      final gateway = FakeRevenueCatBillingGateway(onRestore: () async {
+        expect(stages, isEmpty);
+      });
+      final service = StoreSubscriptionService(
+        revenueCatGateway: gateway,
+        useRevenueCat: true,
+        loadSubscription: () async => _subscription(plan: 'PRO'),
+        resyncRevenueCatSubscription: () async {
+          expect(stages, [StoreSubscriptionStage.updatingRestoredPlan]);
+          return 'PRO';
+        },
+      );
+
+      await service.reportStages(stages.add, service.restoreSubscription);
+      expect(stages, [StoreSubscriptionStage.updatingRestoredPlan]);
+    });
+
+    test('a failing listener never changes the purchase result', () async {
+      final service = StoreSubscriptionService(
+        loadPurchaseSubscription: () async => _subscription(plan: 'BASIC'),
+        revenueCatGateway: FakeRevenueCatBillingGateway(),
+        useRevenueCat: true,
+        prepareSubscriptionPurchase: () async {},
+        loadSubscription: () async => _subscription(plan: 'PRO'),
+      );
+
+      final result = await service.reportStages(
+          (_) => throw StateError('listener failed'),
+          () => service.startProSubscription());
+      expect(result.subscription.isPro, isTrue);
+    });
+
+    test('a later call without a listener reports nothing', () async {
+      final stages = <StoreSubscriptionStage>[];
+      final service = StoreSubscriptionService(
+        loadPurchaseSubscription: () async => _subscription(plan: 'BASIC'),
+        revenueCatGateway: FakeRevenueCatBillingGateway(),
+        useRevenueCat: true,
+        prepareSubscriptionPurchase: () async {},
+        loadSubscription: () async => _subscription(plan: 'PRO'),
+        resyncRevenueCatSubscription: () async => 'PRO',
+      );
+
+      await service.reportStages(stages.add, service.restoreSubscription);
+      await service.startProSubscription();
+      expect(stages, [StoreSubscriptionStage.updatingRestoredPlan]);
+    });
+  });
+
   test('RevenueCat entitlement polling does not retry authentication errors',
       () async {
     var loadCalls = 0;
@@ -1099,6 +1213,27 @@ void main() {
           purchases.StoreReplacementMode.chargeProratedPrice);
       expect(result.changeTiming, SubscriptionChangeTiming.immediate);
       expect(result.subscription.plan, 'PRO');
+    });
+
+    test('plan changes report whether the store charged now', () async {
+      final up = fixture('STARTER');
+      up.sdk.customer = fakeCustomer(owner,
+          entitlements: [planEntitlement(starter, basePlan: 'monthly')]);
+      up.sdk.onPurchase = () async => up.setPlan('PRO');
+      final upStages = <StoreSubscriptionStage>[];
+      final upgrade = await up.service
+          .reportStages(upStages.add, () => up.service.startSubscription(pro));
+      expect(upgrade.changeTiming, SubscriptionChangeTiming.immediate);
+      expect(upStages, [StoreSubscriptionStage.confirmingPurchase]);
+
+      final down = fixture('PRO');
+      down.sdk.customer = fakeCustomer(owner,
+          entitlements: [planEntitlement(pro, basePlan: 'monthly')]);
+      final downStages = <StoreSubscriptionStage>[];
+      final downgrade = await down.service.reportStages(
+          downStages.add, () => down.service.startSubscription(starter));
+      expect(downgrade.changeTiming, SubscriptionChangeTiming.nextRenewal);
+      expect(downStages, [StoreSubscriptionStage.confirmingScheduledChange]);
     });
 
     test('a member paying only for extra sets can buy a plan again', () async {

@@ -1828,6 +1828,17 @@ typedef UploadFileSender = Future<void> Function(
   File file,
 );
 
+/// How much of one file [PostDeeApiClient.uploadVideoFile] has handed to the
+/// network: [sentBytes] of [totalBytes]. It goes back when a part (or a
+/// legacy single request) is sent again, by the bytes of that attempt.
+typedef UploadProgressCallback = void Function(int sentBytes, int totalBytes);
+
+/// A multipart part failed and is sent again: [attempt] (2 or later) of
+/// [maxAttempts] for [partNumber]. Its bytes were already taken back from
+/// the [UploadProgressCallback] count.
+typedef UploadRetryCallback = void Function(
+    int partNumber, int attempt, int maxAttempts);
+
 /// Thrown by [PostDeeApiClient.uploadVideoFile] when its `isCancelled` check
 /// asks it to stop. A multipart upload is checked before each part and is
 /// aborted on the server before this is thrown, so no half-finished upload
@@ -6406,25 +6417,55 @@ class PostDeeApiClient {
   /// [isCancelled] is read before each multipart part (and before a legacy
   /// single request starts). When it returns true the upload stops with
   /// [UploadCancelledException]; a part already on its way finishes first.
+  ///
+  /// [onProgress] counts the bytes written to the request as the file is
+  /// read, so a slow connection shows real movement; a failed part's bytes
+  /// are taken back before [onRetry] announces its next attempt. Neither
+  /// callback can stop or fail the upload.
   Future<void> uploadVideoFile(
     UploadResult upload,
     File videoFile, {
     bool Function()? isCancelled,
+    UploadProgressCallback? onProgress,
+    UploadRetryCallback? onRetry,
   }) async {
     if (upload.uploadProtocol == _multipartUploadProtocol) {
       await _uploadMultipartVideoFile(upload, videoFile,
-          isCancelled: isCancelled);
+          isCancelled: isCancelled, onProgress: onProgress, onRetry: onRetry);
       return;
     }
 
     if (isCancelled?.call() ?? false) throw const UploadCancelledException();
-    await _uploadLegacyVideoFile(upload, videoFile);
+    await _uploadLegacyVideoFile(upload, videoFile, onProgress: onProgress);
+  }
+
+  /// [videoFile]'s bytes from [start] to [end]; each chunk's size goes to
+  /// [sent] as the chunk is handed to the request.
+  Stream<List<int>> _countedFileStream(
+    File videoFile, {
+    int? start,
+    int? end,
+    required void Function(int chunkBytes) sent,
+  }) =>
+      videoFile.openRead(start, end).map((chunk) {
+        sent(chunk.length);
+        return chunk;
+      });
+
+  void _reportUploadProgress(
+      UploadProgressCallback? onProgress, int sentBytes, int totalBytes) {
+    if (onProgress == null) return;
+    try {
+      onProgress(sentBytes, totalBytes);
+    } catch (_) {/* A progress display must never stop an upload. */}
   }
 
   Future<void> _uploadMultipartVideoFile(
     UploadResult upload,
     File videoFile, {
     bool Function()? isCancelled,
+    UploadProgressCallback? onProgress,
+    UploadRetryCallback? onRetry,
   }) async {
     try {
       final partSizeBytes = upload.partSizeBytes;
@@ -6461,6 +6502,7 @@ class PostDeeApiClient {
       }
 
       final completedParts = <_CompletedMultipartPart>[];
+      _reportUploadProgress(onProgress, 0, fileSizeBytes);
       for (var partNumber = 1; partNumber <= partCount; partNumber += 1) {
         // Stopping here lets the catch below abort the server-side upload.
         if (isCancelled?.call() ?? false) {
@@ -6477,6 +6519,12 @@ class PostDeeApiClient {
             partNumber: partNumber,
             start: start,
             end: end,
+            // Earlier parts are done, so this part counts from [start].
+            onPartBytes: onProgress == null
+                ? null
+                : (partBytes) => _reportUploadProgress(
+                    onProgress, start + partBytes, fileSizeBytes),
+            onRetry: onRetry,
           ),
         );
       }
@@ -6499,8 +6547,19 @@ class PostDeeApiClient {
     required int partNumber,
     required int start,
     required int end,
+    void Function(int partBytes)? onPartBytes,
+    UploadRetryCallback? onRetry,
   }) async {
     for (var attempt = 0; attempt < _multipartPartMaxAttempts; attempt += 1) {
+      if (attempt > 0) {
+        // The failed attempt's bytes are sent again, so they no longer count.
+        onPartBytes?.call(0);
+        if (onRetry != null) {
+          try {
+            onRetry(partNumber, attempt + 1, _multipartPartMaxAttempts);
+          } catch (_) {/* A progress display must never stop an upload. */}
+        }
+      }
       try {
         final part = await _createMultipartPart(upload.id, partNumber);
         final expectedSizeBytes = end - start;
@@ -6517,6 +6576,7 @@ class PostDeeApiClient {
           videoFile: videoFile,
           start: start,
           end: end,
+          onPartBytes: onPartBytes,
         );
 
         return _CompletedMultipartPart(
@@ -6567,6 +6627,7 @@ class PostDeeApiClient {
     required File videoFile,
     required int start,
     required int end,
+    void Function(int partBytes)? onPartBytes,
   }) async {
     final expiresAt = part.uploadExpiresAt?.toUtc();
     if (expiresAt != null &&
@@ -6592,7 +6653,14 @@ class PostDeeApiClient {
       request
         ..contentLength = end - start
         ..bufferOutput = false;
-      await request.addStream(videoFile.openRead(start, end));
+      var partBytes = 0;
+      await request.addStream(onPartBytes == null
+          ? videoFile.openRead(start, end)
+          : _countedFileStream(videoFile, start: start, end: end,
+              sent: (chunkBytes) {
+              partBytes += chunkBytes;
+              onPartBytes(partBytes);
+            }));
       scope.checkActive();
 
       final response = await request.close();
@@ -6777,8 +6845,9 @@ class PostDeeApiClient {
 
   Future<void> _uploadLegacyVideoFile(
     UploadResult upload,
-    File videoFile,
-  ) async {
+    File videoFile, {
+    UploadProgressCallback? onProgress,
+  }) async {
     if (upload.uploadUrl == null) {
       return;
     }
@@ -6807,9 +6876,17 @@ class PostDeeApiClient {
         request.headers.set(header.key, header.value);
       }
 
-      request.contentLength = await videoFile.length();
+      final totalBytes = await videoFile.length();
+      request.contentLength = totalBytes;
       scope.checkActive();
-      await request.addStream(videoFile.openRead());
+      var sentBytes = 0;
+      _reportUploadProgress(onProgress, 0, totalBytes);
+      await request.addStream(onProgress == null
+          ? videoFile.openRead()
+          : _countedFileStream(videoFile, sent: (chunkBytes) {
+              sentBytes += chunkBytes;
+              _reportUploadProgress(onProgress, sentBytes, totalBytes);
+            }));
       scope.checkActive();
 
       final response = await request.close();

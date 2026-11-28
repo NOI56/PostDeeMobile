@@ -433,8 +433,23 @@ void main() {
         'Prepare',
         'Upload',
         'Queue',
-        'This percentage shows progress through the steps, not uploaded bytes.',
+        'While uploading, the percentage follows the data actually sent. At other times, it follows the steps.',
         'Keep this screen open while your post is prepared and sent. You cannot cancel until this step finishes.'
+      ]) {
+        await readable(tester, value);
+      }
+      // The upload's own line and caption read as fully as the steps.
+      fixture.reporters.last(const PublishFlowProgress(
+          stage: PublishFlowStage.retryingUpload,
+          fraction: .6,
+          followsBytes: true,
+          detail: 'อัปโหลดแล้ว 120 MB จาก 300 MB · '
+              'สัญญาณไม่เสถียร กำลังส่งใหม่ (ครั้งที่ 2 จาก 3)'));
+      await tester.pump();
+      for (final value in [
+        'Reconnecting upload',
+        'Uploaded 120 MB of 300 MB · Connection is unstable. Sending again (try 2 of 3)',
+        '60% · Progress by data sent',
       ]) {
         await readable(tester, value);
       }

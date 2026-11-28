@@ -72,6 +72,34 @@ void main() {
     expect(localizePublishFlowMessage(context, raw), raw);
   });
 
+  testWidgets('upload byte lines and retry notes translate piece by piece',
+      (tester) async {
+    final thai = await _context(tester, 'th');
+    const line = 'อัปโหลดแล้ว 120 MB จาก 300 MB · '
+        'สัญญาณไม่เสถียร กำลังส่งใหม่ (ครั้งที่ 2 จาก 3)';
+    expect(localizePublishFlowMessage(thai, line), line);
+
+    final context = await _context(tester, 'en');
+    expect(localizePublishFlowMessage(context, '45% · ความคืบหน้าตามข้อมูลที่ส่ง'),
+        '45% · Progress by data sent');
+    expect(localizePublishFlowMessage(context, 'อัปโหลดแล้ว 2.5 MB จาก 8.1 MB'),
+        'Uploaded 2.5 MB of 8.1 MB');
+    expect(localizePublishFlowMessage(context, line),
+        'Uploaded 120 MB of 300 MB · Connection is unstable. Sending again (try 2 of 3)');
+    expect(
+        localizePublishFlowMessage(context,
+            'อัปโหลดแล้ว 0.0 KB จาก 0.5 KB · ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...'),
+        'Uploaded 0.0 KB of 0.5 KB · The upload link expired. Retrying...');
+    // Anything else after the sizes, or mixed units, stays as it is.
+    for (final raw in [
+      'อัปโหลดแล้ว 120 MB จาก 300 MB · provider data',
+      'อัปโหลดแล้ว 120 KB จาก 300 MB',
+      'อัปโหลดแล้ว MB จาก 300 MB',
+    ]) {
+      expect(localizePublishFlowMessage(context, raw), raw);
+    }
+  });
+
   testWidgets('all fixed stage, rail, action and outcome copy is exact',
       (tester) async {
     final context = await _context(tester, 'en');
@@ -84,14 +112,15 @@ void main() {
       'กำลังสร้างคิวโพสต์': 'Creating post',
       'กำลังยืนยันรายการ': 'Finalizing post',
       'ความคืบหน้าตามขั้นตอน': 'Step progress',
+      'ความคืบหน้าตามข้อมูลที่ส่ง': 'Progress by data sent',
       'เตรียมข้อมูล': 'Prepare',
       'อัปโหลด': 'Upload',
       'สร้างคิว': 'Queue',
       'เสร็จแล้ว': 'Done',
       'กำลังทำ': 'In progress',
       'รอขั้นตอน': 'Waiting',
-      'เปอร์เซ็นต์นี้แสดงขั้นตอนงาน ไม่ใช่จำนวนไบต์ที่อัปโหลด':
-          'This percentage shows progress through the steps, not uploaded bytes.',
+      'ช่วงอัปโหลด เปอร์เซ็นต์ขยับตามข้อมูลที่ส่งจริง ช่วงอื่นขยับตามขั้นตอนงาน':
+          'While uploading, the percentage follows the data actually sent. At other times, it follows the steps.',
       'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล ยังยกเลิกไม่ได้จนจบขั้นตอน':
           'Keep this screen open while your post is prepared and sent. You cannot cancel until this step finishes.',
       'ยังยกเลิกไม่ได้ระหว่างส่งข้อมูล กรุณารอจนจบขั้นตอน':

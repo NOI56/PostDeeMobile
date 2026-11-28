@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/models/link_in_bio_appearance.dart';
 import '../../core/models/profile_template_catalog.generated.dart';
+import 'link_in_bio_composition_art.dart';
 import 'link_in_bio_draft_store.dart';
 import 'link_in_bio_preview_styles.dart';
 
@@ -400,12 +401,11 @@ class BioPremiumHeader extends StatelessWidget {
       ? KeyedSubtree(
           key: const ValueKey('link-in-bio-premium-custom-cover'),
           child: cover ?? const SizedBox.expand())
-      : Image.asset('assets/images/profile_decorations/${template.id}.png',
-          key: ValueKey('link-in-bio-premium-art-${template.id}'),
+      : BioDecorationImage(template.id,
+          imageKey: ValueKey('link-in-bio-premium-art-${template.id}'),
           fit: BoxFit.cover,
           width: double.infinity,
           height: double.infinity,
-          excludeFromSemantics: true,
           errorBuilder: (_, error, stack) => const SizedBox.expand());
 
   // Extends a child across the panel's side padding, like the page's bleed.

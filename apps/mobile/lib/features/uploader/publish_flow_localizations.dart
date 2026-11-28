@@ -27,7 +27,23 @@ String _localizePublishFlowMessage(BuildContext context, String message) {
   final fixed = _messages[message];
   if (fixed != null) return fixed;
   final progress = _whole(_progressPattern, message);
-  if (progress != null) return '${progress[1]}% · Step progress';
+  if (progress != null) {
+    return progress[2] == publishProgressByBytes
+        ? '${progress[1]}% · Progress by data sent'
+        : '${progress[1]}% · Step progress';
+  }
+  final uploaded = _whole(_uploadedPattern, message);
+  if (uploaded != null) {
+    final code = postDeeLanguageCode(context);
+    final bytes = translatePostDeeEnglish(code,
+        'Uploaded ${uploaded[1]} ${uploaded[2]} of ${uploaded[3]} ${uploaded[2]}');
+    final note = uploaded[4];
+    if (note == null) return bytes;
+    final localizedNote = _uploadNote(note);
+    return localizedNote == null
+        ? message
+        : '$bytes · ${translatePostDeeEnglish(code, localizedNote)}';
+  }
   final processing = _whole(_processingPattern, message);
   if (processing != null) return 'Processing ${_channels(processing[1]!)}';
   final body = _resultBody(context, message);
@@ -88,8 +104,39 @@ RegExpMatch? _whole(RegExp pattern, String message) {
       : null;
 }
 
-final _progressPattern =
-    RegExp(r'^(100|[1-9]?[0-9])% · ความคืบหน้าตามขั้นตอน$');
+/// The percent caption's basis while the bar moves by steps.
+const publishProgressBySteps = 'ความคืบหน้าตามขั้นตอน';
+
+/// The percent caption's basis while the bar moves by the bytes uploaded.
+const publishProgressByBytes = 'ความคืบหน้าตามข้อมูลที่ส่ง';
+
+/// Under the steps: what the percent follows, true in every stage.
+const publishProgressBasisNote =
+    'ช่วงอัปโหลด เปอร์เซ็นต์ขยับตามข้อมูลที่ส่งจริง ช่วงอื่นขยับตามขั้นตอนงาน';
+
+final _progressPattern = RegExp('^(100|[1-9]?[0-9])% · '
+    '(${RegExp.escape(publishProgressBySteps)}|'
+    '${RegExp.escape(publishProgressByBytes)})\$');
+
+/// "อัปโหลดแล้ว 120 MB จาก 300 MB", with a retry note after " · " (see
+/// publishUploadedBytesLine). Both sizes share one unit.
+final _uploadedPattern = RegExp(
+    r'^อัปโหลดแล้ว ([0-9]{1,6}(?:\.[0-9])?) (MB|KB) จาก ([0-9]{1,6}(?:\.[0-9])?) \2'
+    r'(?: · (.+))?$');
+final _uploadRetryPattern =
+    RegExp(r'^สัญญาณไม่เสถียร กำลังส่งใหม่ \(ครั้งที่ ([0-9]) จาก ([0-9])\)$');
+
+/// The English of an upload retry note, or null for any other text.
+String? _uploadNote(String note) {
+  final retry = _whole(_uploadRetryPattern, note);
+  if (retry != null) {
+    return 'Connection is unstable. Sending again (try ${retry[1]} of ${retry[2]})';
+  }
+  return note == 'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...'
+      ? 'The upload link expired. Retrying...'
+      : null;
+}
+
 final _processingPattern = RegExp(r'^กำลังดำเนินการสำหรับ ([0-6]) ช่องทาง$');
 final _deliveredPattern = RegExp(
     '^ส่ง ([0-6]) ช่องทางสำเร็จ · (${_outcomes.keys.map(RegExp.escape).join('|')})\$');
@@ -161,15 +208,16 @@ const _messages = <String, String>{
   'กำลังอัปโหลดหน้าปก': 'Uploading cover',
   'กำลังสร้างคิวโพสต์': 'Creating post',
   'กำลังยืนยันรายการ': 'Finalizing post',
-  'ความคืบหน้าตามขั้นตอน': 'Step progress',
+  publishProgressBySteps: 'Step progress',
+  publishProgressByBytes: 'Progress by data sent',
   'เตรียมข้อมูล': 'Prepare',
   'อัปโหลด': 'Upload',
   'สร้างคิว': 'Queue',
   'เสร็จแล้ว': 'Done',
   'กำลังทำ': 'In progress',
   'รอขั้นตอน': 'Waiting',
-  'เปอร์เซ็นต์นี้แสดงขั้นตอนงาน ไม่ใช่จำนวนไบต์ที่อัปโหลด':
-      'This percentage shows progress through the steps, not uploaded bytes.',
+  publishProgressBasisNote:
+      'While uploading, the percentage follows the data actually sent. At other times, it follows the steps.',
   'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล ยังยกเลิกไม่ได้จนจบขั้นตอน':
       'Keep this screen open while your post is prepared and sent. You cannot cancel until this step finishes.',
   'ยังยกเลิกไม่ได้ระหว่างส่งข้อมูล กรุณารอจนจบขั้นตอน':

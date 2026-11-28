@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../core/auth/auth_session.dart';
 import '../../core/network/postdee_api_client.dart';
+import '../../core/platform/postdee_screen_awake.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_draft_store.dart';
 import 'publish_draft.dart';
@@ -211,6 +212,9 @@ class ClipGroupSubmission {
       if (!allowStopRequested) await verifyInactiveReceipts();
     }
 
+    // Every clip is prepared and uploaded in turn, which can take many
+    // minutes; the screen stays on until the set stops, however it stops.
+    final screenHold = PostDeeScreenAwake.hold();
     try {
       guard();
       if (!_activeGroups.add(runKey)) {
@@ -377,6 +381,7 @@ class ClipGroupSubmission {
       report(ClipGroupSubmissionStage.stopped);
       return result(error: error, wasCancelled: wasCancelled);
     } finally {
+      screenHold.release();
       if (ownsRun) _activeGroups.remove(runKey);
     }
   }

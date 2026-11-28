@@ -316,6 +316,65 @@ void main() {
     expect(Directory('${fixture.path}/work').existsSync(), isFalse);
   });
 
+  group('an FFmpeg part made again', () {
+    /// FFmpeg takes its first range to [reached], fails it, and starts it
+    /// over as attempt 2, which reaches [retried] before the batch is made.
+    UploaderClipSegmenter retrying({double reached = .9, double retried = .3}) =>
+        (request) async {
+          final first = request.ranges.first.durationSeconds;
+          final total = request.ranges
+              .fold<double>(0, (sum, range) => sum + range.durationSeconds);
+          final held = reached * first / total;
+          void emit(double part, int attempt) =>
+              request.onPartProgress?.call(ClipSegmentProgress(
+                completedParts: 0,
+                totalParts: request.ranges.length,
+                partFraction: part,
+                overallFraction: held,
+                partAttempt: attempt,
+              ));
+          emit(reached, 1);
+          emit(0, 2);
+          emit(retried, 2);
+          return ffmpeg()(request);
+        };
+
+    test('the part percent starts over and the attempt reaches the display',
+        () async {
+      final progress = <ClipSegmentProgress>[];
+      await segmenter(ffmpegSegmenter: retrying())(request(
+          [_range(0, 0, 90), _range(1, 90, 180)],
+          onPartProgress: progress.add));
+      expect(
+          progress.map((update) =>
+              (update.completedParts, update.partFraction, update.partAttempt)),
+          containsAllInOrder([(0, .9, 1), (0, 0.0, 2), (0, .3, 2), (1, 0.0, 1)]));
+      expect(progress.every((update) => !update.methodChanged), isTrue);
+      expect(progress.last.partAttempt, 1);
+      for (var index = 1; index < progress.length; index++) {
+        expect(progress[index].overallFraction,
+            greaterThanOrEqualTo(progress[index - 1].overallFraction));
+      }
+    });
+
+    test('a piece made again shows its own percent from 0', () async {
+      final progress = <ClipSegmentProgress>[];
+      await segmenter(ffmpegSegmenter: retrying(reached: .8, retried: .5))(
+          request(_facebookAndYouTube, onPartProgress: progress.add));
+      expect(
+          progress
+              .where((update) => update.partAttempt == 2)
+              .map((update) => update.partFraction),
+          [0, .5]);
+      expect(progress.last.completedParts, 5);
+      expect(progress.last.partAttempt, 1);
+      for (var index = 1; index < progress.length; index++) {
+        expect(progress[index].overallFraction,
+            greaterThanOrEqualTo(progress[index - 1].overallFraction));
+      }
+    });
+  });
+
   group('copying without encoding', () {
     List<ClipSegmentRange> automatic() => [
           for (final range in _facebookAndYouTube)
@@ -572,6 +631,22 @@ void main() {
           (update) => update.completedParts == 0 && update.partFraction == 0,
           progress.indexWhere((update) => update.partFraction == .99));
       expect(restart, greaterThan(0));
+      // The drop is explained until the part is done, then cleared.
+      expect(progress[restart].methodChanged, isTrue);
+      expect(
+          progress
+              .take(restart)
+              .every((update) => !update.methodChanged),
+          isTrue);
+      expect(
+          progress
+              .where((update) => update.completedParts >= 1)
+              .every((update) => !update.methodChanged),
+          isTrue);
+      for (var index = 1; index < progress.length; index++) {
+        expect(progress[index].overallFraction,
+            greaterThanOrEqualTo(progress[index - 1].overallFraction));
+      }
       expect(progress.last.completedParts, 2);
     });
 

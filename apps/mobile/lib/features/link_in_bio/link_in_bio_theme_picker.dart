@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'link_in_bio_color_picker.dart' show BioOwnedModalScope;
+import 'link_in_bio_composition_art.dart' show BioDecorationDecodeScale;
 
 import '../../core/models/link_in_bio_appearance.dart';
 import '../../core/models/profile_template_catalog.generated.dart';
@@ -423,7 +424,10 @@ class BioTemplateSample extends StatelessWidget {
                                 child: Transform.scale(
                                     scale: constraints.maxWidth / 320,
                                     alignment: Alignment.topLeft,
-                                    child: SizedBox(
-                                        width: 320, child: page)))))))));
+                                    // Pictures decode for the small card.
+                                    child: BioDecorationDecodeScale(
+                                        scale: constraints.maxWidth / 320,
+                                        child: SizedBox(
+                                            width: 320, child: page))))))))));
   }
 }

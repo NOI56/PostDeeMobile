@@ -22,6 +22,23 @@ typedef SubscriptionPurchasePreparation = Future<void> Function();
 typedef BoundSubscriptionApiClientFactory = PostDeeApiClient Function(
     AuthSessionBinding sessionBinding);
 
+/// How far a running plan purchase or restore has got, so the screen that
+/// started it can say what is happening.
+enum StoreSubscriptionStage {
+  /// The store finished the payment; PostDee is confirming the new plan.
+  confirmingPurchase,
+
+  /// The store accepted a change that starts at the next renewal (nothing
+  /// is charged now); PostDee is confirming it.
+  confirmingScheduledChange,
+
+  /// The store answered a restore; PostDee is updating the plan.
+  updatingRestoredPlan,
+}
+
+typedef StoreSubscriptionStageListener = void Function(
+    StoreSubscriptionStage stage);
+
 PostDeeApiClient _createBoundSubscriptionApiClient(AuthSessionBinding binding) =>
     PostDeeApiClient(sessionBinding: binding);
 
@@ -563,6 +580,36 @@ class StoreSubscriptionService {
   _PendingSubscriptionConfirmation? _pendingConfirmation;
   bool Function()? _sessionValidator;
   var _sessionInvalidated = false;
+  StoreSubscriptionStageListener? _stageListener;
+
+  /// Runs [action], one purchase or restore call on this service, and
+  /// reports its [StoreSubscriptionStage]s to [listener]. Each operation
+  /// keeps the listener that was set when it started.
+  Future<T> reportStages<T>(
+    StoreSubscriptionStageListener listener,
+    Future<T> Function() action,
+  ) async {
+    final previous = _stageListener;
+    _stageListener = listener;
+    try {
+      return await action();
+    } finally {
+      if (identical(_stageListener, listener)) _stageListener = previous;
+    }
+  }
+
+  static void _reportStage(
+    StoreSubscriptionStageListener? listener,
+    StoreSubscriptionStage stage,
+  ) {
+    if (listener == null) return;
+    try {
+      listener(stage);
+    } catch (error) {
+      // Progress text must never change the result of a purchase.
+      debugPrint('Billing stage listener failed: ${error.runtimeType}');
+    }
+  }
 
   bool get supportsUnifiedRestore => _revenueCatGateway != null;
   bool get supportsBusinessSubscriptions =>
@@ -1022,7 +1069,9 @@ class StoreSubscriptionService {
       _startLegacyBusinessSubscription() async {
     _ensureBusinessBillingSupported();
     _ensureNoPendingPurchase();
-    return _runStoreOperation(_startBusinessSubscription);
+    final onStage = _stageListener;
+    return _runStoreOperation(
+        () => _startBusinessSubscription(onStage: onStage));
   }
 
   /// Buys, or changes to, one of the six paid products (Starter, Pro or
@@ -1037,6 +1086,7 @@ class StoreSubscriptionService {
   Future<StoreSubscriptionVerificationResult> startSubscription(
       String productId) async {
     _ensureSessionActive();
+    final onStage = _stageListener;
     final target = readSubscriptionProduct(productId);
     if (target == null) {
       throw _billingConfigurationError('subscription_product_unknown');
@@ -1064,6 +1114,7 @@ class StoreSubscriptionService {
           changeGateway,
           productId: targetProductId,
           targetPlan: target.plan,
+          onStage: onStage,
         ));
   }
 
@@ -1071,6 +1122,7 @@ class StoreSubscriptionService {
     RevenueCatSubscriptionChangeGateway changeGateway, {
     required String productId,
     required String targetPlan,
+    StoreSubscriptionStageListener? onStage,
   }) async {
     final business = targetPlan == 'BUSINESS';
     final operation = _captureOperation();
@@ -1125,6 +1177,7 @@ class StoreSubscriptionService {
     );
     _ensureOperationCurrent(operation);
     if (currentPlan == null || timing == SubscriptionChangeTiming.immediate) {
+      _reportStage(onStage, StoreSubscriptionStage.confirmingPurchase);
       return _confirmCompletedPurchase(
         productId: productId,
         operation: operation,
@@ -1136,6 +1189,7 @@ class StoreSubscriptionService {
       );
     }
     final scheduledFromPlan = currentPlan;
+    _reportStage(onStage, StoreSubscriptionStage.confirmingScheduledChange);
     return _confirmCompletedPurchase(
       productId: productId,
       operation: operation,
@@ -1215,7 +1269,8 @@ class StoreSubscriptionService {
     return subscription;
   }
 
-  Future<StoreSubscriptionVerificationResult> _startBusinessSubscription() async {
+  Future<StoreSubscriptionVerificationResult> _startBusinessSubscription(
+      {StoreSubscriptionStageListener? onStage}) async {
     _ensureBusinessProductConfigured();
     final operation = _captureOperation();
     await _ensureBusinessPurchaseAvailable(operation);
@@ -1239,6 +1294,7 @@ class StoreSubscriptionService {
     await (_revenueCatGateway as RevenueCatBusinessPurchaseGateway)
         .buyBusinessSubscription(businessProductId, expectedOldProductId: oldProductId);
     _ensureOperationCurrent(operation);
+    _reportStage(onStage, StoreSubscriptionStage.confirmingPurchase);
     return _confirmCompletedPurchase(
       productId: businessProductId,
       operation: operation,
@@ -1258,7 +1314,9 @@ class StoreSubscriptionService {
   Future<StoreSubscriptionVerificationResult>
       _startLegacyStarterSubscription() async {
     _ensureNoPendingPurchase();
-    return _runStoreOperation(_startStarterSubscription);
+    final onStage = _stageListener;
+    return _runStoreOperation(
+        () => _startStarterSubscription(onStage: onStage));
   }
 
   /// Legacy paths only: without a change-capable gateway a lower plan would
@@ -1277,8 +1335,8 @@ class StoreSubscriptionService {
     }
   }
 
-  Future<StoreSubscriptionVerificationResult>
-      _startStarterSubscription() async {
+  Future<StoreSubscriptionVerificationResult> _startStarterSubscription(
+      {StoreSubscriptionStageListener? onStage}) async {
     final operation = _captureOperation();
     final revenueCatGateway = _revenueCatGateway;
 
@@ -1288,6 +1346,7 @@ class StoreSubscriptionService {
         productId: starterProductId,
         expectedPlan: 'STARTER',
         operation: operation,
+        onStage: onStage,
       );
     }
 
@@ -1296,6 +1355,7 @@ class StoreSubscriptionService {
     await _ensureLowerPlanPurchaseAllowed(operation);
     final payload = await _gateway.buySubscription(starterProductId);
     _ensureOperationCurrent(operation);
+    _reportStage(onStage, StoreSubscriptionStage.confirmingPurchase);
 
     return _confirmCompletedPurchase(
       productId: starterProductId,
@@ -1314,10 +1374,12 @@ class StoreSubscriptionService {
   Future<StoreSubscriptionVerificationResult>
       _startLegacyProSubscription() async {
     _ensureNoPendingPurchase();
-    return _runStoreOperation(_startProSubscription);
+    final onStage = _stageListener;
+    return _runStoreOperation(() => _startProSubscription(onStage: onStage));
   }
 
-  Future<StoreSubscriptionVerificationResult> _startProSubscription() async {
+  Future<StoreSubscriptionVerificationResult> _startProSubscription(
+      {StoreSubscriptionStageListener? onStage}) async {
     final operation = _captureOperation();
     final revenueCatGateway = _revenueCatGateway;
 
@@ -1327,6 +1389,7 @@ class StoreSubscriptionService {
         productId: productId,
         expectedPlan: 'PRO',
         operation: operation,
+        onStage: onStage,
       );
     }
 
@@ -1335,6 +1398,7 @@ class StoreSubscriptionService {
     await _ensureLowerPlanPurchaseAllowed(operation);
     final payload = await _gateway.buySubscription(productId);
     _ensureOperationCurrent(operation);
+    _reportStage(onStage, StoreSubscriptionStage.confirmingPurchase);
 
     return _confirmCompletedPurchase(
       productId: productId,
@@ -1402,7 +1466,8 @@ class StoreSubscriptionService {
   }
 
   Future<StoreSubscriptionVerificationResult> restoreSubscription() async {
-    return _runStoreOperation(_restoreSubscription);
+    final onStage = _stageListener;
+    return _runStoreOperation(() => _restoreSubscription(onStage: onStage));
   }
 
   Future<StoreSubscriptionVerificationResult> restoreBusinessSubscription() async {
@@ -1418,7 +1483,8 @@ class StoreSubscriptionService {
       expectedPlan: 'BUSINESS', operation: operation);
   }
 
-  Future<StoreSubscriptionVerificationResult> _restoreSubscription() async {
+  Future<StoreSubscriptionVerificationResult> _restoreSubscription(
+      {StoreSubscriptionStageListener? onStage}) async {
     _ensureSessionActive();
     final operation = _captureOperation();
     final revenueCatGateway = _revenueCatGateway;
@@ -1433,6 +1499,7 @@ class StoreSubscriptionService {
     _ensureOperationCurrent(operation);
     await revenueCatGateway.restorePurchases();
     _ensureOperationCurrent(operation);
+    _reportStage(onStage, StoreSubscriptionStage.updatingRestoredPlan);
     final resyncedPlan = await _resyncRevenueCatForRestore(operation);
     final expectedProductsByPlan = {
       'BUSINESS': businessProductId,
@@ -1501,6 +1568,7 @@ class StoreSubscriptionService {
     required String productId,
     required String expectedPlan,
     required _BillingOperation operation,
+    StoreSubscriptionStageListener? onStage,
   }) async {
     _ensureOperationCurrent(operation);
     await _ensureRevenueCatAvailable(gateway);
@@ -1510,6 +1578,7 @@ class StoreSubscriptionService {
     await _ensureLowerPlanPurchaseAllowed(operation);
     await gateway.buySubscription(productId);
     _ensureOperationCurrent(operation);
+    _reportStage(onStage, StoreSubscriptionStage.confirmingPurchase);
 
     return _confirmCompletedPurchase(
       productId: productId,

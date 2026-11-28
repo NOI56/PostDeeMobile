@@ -147,8 +147,7 @@ void main() {
                           staticPreview: true)))));
       final paper = find.byWidgetPredicate((widget) =>
           widget is Image &&
-          widget.image is AssetImage &&
-          (widget.image as AssetImage).assetName ==
+          _assetName(widget.image) ==
               'assets/images/profile_decorations/paper.png');
       final panel = find.byKey(ValueKey(
           'link-in-bio-template-layout-${template.layout.header}-${template.layout.links}'));
@@ -182,8 +181,7 @@ void main() {
                         staticPreview: true)))));
     final forest = find.byWidgetPredicate((widget) =>
         widget is Image &&
-        widget.image is AssetImage &&
-        (widget.image as AssetImage).assetName ==
+        _assetName(widget.image) ==
             'assets/images/profile_decorations/forest.png');
     await render(appearance);
     expect(forest, findsOneWidget);
@@ -618,3 +616,10 @@ void main() {
     }
   }
 }
+
+/// The asset behind a decoration picture, which is decoded at its shown size.
+String? _assetName(ImageProvider image) => switch (image) {
+      ResizeImage(:final imageProvider) => _assetName(imageProvider),
+      AssetImage(:final assetName) => assetName,
+      _ => null,
+    };

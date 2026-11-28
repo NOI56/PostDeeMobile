@@ -315,6 +315,12 @@ extension _UploaderTrimSend on _UploaderScreenState {
     var baseFile = sourceFile;
     var baseFileName = fileName;
     var baseSizeBytes = sizeBytes;
+    // The watermark, the cuts (one render together) and each needed file
+    // (one render until its files are planned) share the bar's render part.
+    final renderBudget = PublishRenderBudget()
+      ..expect((applyWatermark ? 1 : 0) +
+          (needed.any((need) => need.range != null) ? 1 : 0) +
+          needed.length);
     if (applyWatermark) {
       ensureOwned();
       final watermarked = await _applyAutoWatermark(
@@ -322,6 +328,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
           fileName: fileName,
           isCancelled: isCancelled,
           report: report,
+          slice: renderBudget.next(),
           ensureOwned: ensureOwned);
       work.watermarked = watermarked;
       ensureOwned();
@@ -360,10 +367,11 @@ extension _UploaderTrimSend on _UploaderScreenState {
       }
       final segment = widget.segmentClip ?? FfmpegClipSegmenter().call;
       // The cuts' percent, as the preparation shows its own.
+      final slice = renderBudget.next();
       final progress = _renderProgress('กำลังตัดคลิป...',
           stage: PublishFlowStage.preparing,
-          start: 0.4,
-          span: 0.02,
+          start: slice.start,
+          span: slice.span,
           report: report,
           longClip: segmentRanges.fold<double>(
                   0,
@@ -438,6 +446,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
         tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
         temporaries: work.prepared,
         report: report,
+        budget: renderBudget,
         ensureOwned: ensureOwned,
         isCancelled: isCancelled,
         check: (platform, media) {
@@ -486,9 +495,6 @@ extension _UploaderTrimSend on _UploaderScreenState {
     }
 
     final rawCreateUpload = widget.createUpload ?? _apiClient.createUpload;
-    final rawUploadVideoFile = widget.uploadVideoFile ??
-        (UploadResult upload, File file) => _apiClient
-            .uploadVideoFile(upload, file, isCancelled: cancelRequested);
     Future<UploadResult> createUpload(CreateUploadRequest request) async {
       ensureOwned();
       final result = await rawCreateUpload(request);
@@ -496,18 +502,31 @@ extension _UploaderTrimSend on _UploaderScreenState {
       return result;
     }
 
-    Future<void> uploadVideoFile(UploadResult upload, File file) async {
+    Future<void> uploadVideoFile(UploadResult upload, File file,
+        {UploadProgressCallback? onProgress,
+        UploadRetryCallback? onRetry}) async {
       ensureOwned();
-      await rawUploadVideoFile(upload, file);
+      await _sendPublishFile(upload, file,
+          isCancelled: cancelRequested,
+          onProgress: onProgress,
+          onRetry: onRetry);
       ensureOwned();
     }
 
+    // Every file and own copy of the send move the bar by their bytes.
+    final uploadMeter = _publishUploadMeter(report, [
+      for (final prepared in files) ...[
+        _publishUploadBytes(prepared.file, prepared.sizeBytes),
+        for (final copy in prepared.copies)
+          _publishUploadBytes(copy.video.file, copy.video.sizeBytes),
+      ],
+    ]);
     final uploaded = <PublishDraftUploadedVideo>[];
     final byRange = <ChannelTrimRange?, PublishDraftUploadedVideo>{};
     for (var index = 0; index < files.length; index++) {
       final prepared = files[index];
-      report(
-          PublishFlowStage.uploadingVideo, 0.5 + 0.22 * index / files.length);
+      uploadMeter
+          .beginFile(_publishUploadBytes(prepared.file, prepared.sizeBytes));
       final upload = await createAndUploadFileWithRetry(
         request: CreateUploadRequest(
           fileName: prepared.fileName,
@@ -521,22 +540,22 @@ extension _UploaderTrimSend on _UploaderScreenState {
         ),
         file: prepared.file,
         createUpload: createUpload,
-        uploadFile: uploadVideoFile,
+        uploadFile: (upload, file) => uploadVideoFile(upload, file,
+            onProgress: uploadMeter.progress, onRetry: uploadMeter.retryPart),
         onRetry: () {
-          report(PublishFlowStage.retryingUpload, 0.55);
+          uploadMeter.restartFile();
           _updateChannelTrimState(
-              () => _successMessage = 'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...');
+              () => _successMessage = publishUploadLinkExpiredNote);
         },
       );
+      uploadMeter.endFile();
       ensureOwned();
       final copies = await _uploadPublishCopies(prepared.copies,
           createUpload: createUpload,
           uploadFile: uploadVideoFile,
           temporaries: work.prepared,
           ensureOwned: ensureOwned,
-          report: report,
-          startFraction: 0.5 + 0.22 * (index + 0.5) / files.length,
-          endFraction: 0.5 + 0.22 * (index + 1) / files.length);
+          meter: uploadMeter);
       final video = PublishDraftUploadedVideo(
         range: prepared.need.range,
         videoS3Key: upload.videoS3Key,
@@ -549,7 +568,6 @@ extension _UploaderTrimSend on _UploaderScreenState {
       uploaded.add(video);
       byRange[prepared.need.range] = video;
     }
-    report(PublishFlowStage.uploadingVideo, 0.72);
     try {
       await work.cleanup();
     } catch (_) {
@@ -565,7 +583,8 @@ extension _UploaderTrimSend on _UploaderScreenState {
           await _readCoverForUpload(videoFile: sourceFile, fileName: fileName);
       ensureOwned();
       _updateChannelTrimState(() => _successMessage = 'กำลังอัปโหลดหน้าปก...');
-      report(PublishFlowStage.uploadingCover, 0.8);
+      report(PublishFlowStage.uploadingCover,
+          PublishProgressBudget.uploadingCover);
       final coverLease = cover.retainTemporaryFiles();
       try {
         final coverUpload = await createAndUploadFileWithRetry(

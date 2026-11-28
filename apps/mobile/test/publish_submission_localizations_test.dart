@@ -440,6 +440,38 @@ void main() {
       }
     });
   }
+
+  // A render tried again another way names its try with its own percent.
+  for (final (code, expected) in const [
+    (
+      'th',
+      [
+        'กำลังเตรียมวิดีโอสำหรับ YouTube... 15% · ขั้นที่ 2/2 · ลองอีกแบบ 2/3',
+        'กำลังใส่ลายน้ำวิดีโอ... 0% · ลองอีกแบบ 2/2 · คลิปยาวอาจใช้เวลาหลายนาที',
+      ]
+    ),
+    (
+      'en',
+      [
+        'Preparing the video for YouTube... 15% · Step 2 of 2 · Trying another way (2 of 3)',
+        'Applying watermark... 0% · Trying another way (2 of 2) · Long videos can take several minutes.',
+      ]
+    ),
+  ]) {
+    testWidgets('$code localizes a render tried again another way',
+        (tester) async {
+      final context = await _context(tester, code);
+      const thai = [
+        'กำลังเตรียมวิดีโอสำหรับ YouTube... 15% · ขั้นที่ 2/2 · ลองอีกแบบ 2/3',
+        'กำลังใส่ลายน้ำวิดีโอ... 0% · ลองอีกแบบ 2/2 · คลิปยาวอาจใช้เวลาหลายนาที',
+      ];
+      for (var index = 0; index < thai.length; index++) {
+        expect(localizePublishSubmissionMessage(context, thai[index]),
+            expected[index],
+            reason: thai[index]);
+      }
+    });
+  }
 }
 
 const _knownMessages = <String, String>{

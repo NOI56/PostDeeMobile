@@ -1535,6 +1535,46 @@ void main() {
       await result.cleanupTemporaryFiles();
     });
 
+    test('an announced retry on the ladder counts its own render from 0',
+        () async {
+      final events = <String>[];
+      final result = await processor(
+        sourceVideo: compliant(fps: 60, codec: 'hevc'),
+        output: compliant(fps: 30, frames: 30),
+        timeout: const Duration(seconds: 5),
+        run: progressRun([
+          [.2, .6],
+          [.1, .3, .7, .9]
+        ], step: const Duration(milliseconds: 20)),
+        // The first render is refused (60 FPS output wanted, 30 measured).
+      ).call(TikTokVideoPreparationRequest(
+          inputFile: input,
+          fileName: 'a.mp4',
+          onProgress: (fraction) => events.add('$fraction'),
+          onAttempt: (attempt, maxAttempts) =>
+              events.add('try $attempt/$maxAttempts')));
+      expect(commands, hasLength(2));
+      final retry = events.indexWhere((event) => event.startsWith('try 2/'));
+      expect(retry, greaterThan(0), reason: '$events');
+      // At most the renders this spec's ladder allows, never fewer than 2.
+      expect(int.parse(events[retry].split('/').last),
+          inInclusiveRange(2, 5));
+      expect(events.where((event) => event.startsWith('try')), hasLength(1));
+      // The second render starts again at 0 right after it is announced.
+      expect(events[retry + 1], '0.0');
+      final first = events.sublist(0, retry).map(double.parse).toList();
+      final second = events.sublist(retry + 1).map(double.parse).toList();
+      expect(first.first, 0);
+      expect(first.last, lessThan(1));
+      for (final render in [first, second]) {
+        for (var i = 1; i < render.length; i++) {
+          expect(render[i], greaterThan(render[i - 1]));
+        }
+      }
+      expect(second.last, 1);
+      await result.cleanupTemporaryFiles();
+    });
+
     test('a timed-out copy is cancelled and the original sent', () async {
       final done = Completer<bool>();
       var cancellations = 0;

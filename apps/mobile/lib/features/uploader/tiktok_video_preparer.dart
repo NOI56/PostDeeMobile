@@ -60,6 +60,7 @@ class TikTokVideoPreparationRequest {
     this.uploadMaxBytes = publishUploadMaxBytes,
     this.remuxOnly = false,
     this.onProgress,
+    this.onAttempt,
   });
   final File inputFile;
   final String fileName;
@@ -90,13 +91,19 @@ class TikTokVideoPreparationRequest {
   final bool remuxOnly;
 
   /// How far this preparation is, from 0 to 1, from FFmpeg's progress
-  /// against the clip's duration. Called on the main isolate. It never goes
-  /// back: a retry in the ladder holds the reached value until the new
-  /// render passes it. It reaches 1 when an encoded file is ready (an HDR
-  /// source in [remuxOnly] mode included); a stream copy or an untouched
-  /// original reports nothing. Errors it throws are
-  /// ignored.
+  /// against the clip's duration. Called on the main isolate. Without
+  /// [onAttempt] it never goes back: a retry in the ladder holds the reached
+  /// value until the new render passes it. With [onAttempt], each new
+  /// render of the ladder starts again from 0 right after it is announced.
+  /// It reaches 1 when an encoded file is ready (an HDR source in
+  /// [remuxOnly] mode included); a stream copy or an untouched original
+  /// reports nothing. Errors it throws are ignored.
   final void Function(double fraction)? onProgress;
+
+  /// Called when the quality ladder renders the file again another way:
+  /// [attempt] (2 or later) of at most [maxAttempts] renders this file can
+  /// take. Called on the main isolate; errors it throws are ignored.
+  final void Function(int attempt, int maxAttempts)? onAttempt;
 }
 
 class TikTokPreparedVideoResult {
@@ -885,6 +892,23 @@ class FfmpegTikTokVideoPreparer {
     } catch (_) {/* A progress display must never stop preparation. */}
   }
 
+  void _announceAttempt(
+      TikTokVideoPreparationRequest request, int attempt, int maxAttempts) {
+    try {
+      request.onAttempt?.call(attempt, maxAttempts);
+    } catch (_) {/* A progress display must never stop preparation. */}
+  }
+
+  /// The most renders the ladder in [_renderVerified] can make from [spec]:
+  /// the first one, then one per step that applies to it.
+  static int _ladderRenders(
+          PublishVideoEncodeSpec spec, PublishVideoSource source) =>
+      1 +
+      (spec.maxVideoBitsPerSecond != null ? 1 : 0) +
+      (publishVideoSpecAt1080Class(spec, source) != null ? 1 : 0) +
+      (publishVideoSpecAtLowerFrameRate(spec, source) != null ? 1 : 0) +
+      (spec.toneMapHdr ? 1 : 0);
+
   Future<TikTokPreparedVideoResult> call(
       TikTokVideoPreparationRequest request) async {
     final requestedVariant = request.spec?.variant ?? PublishVideoVariant.main;
@@ -1191,11 +1215,20 @@ class FfmpegTikTokVideoPreparer {
     var rendered = false;
     // The last rendered attempt was refused only for a hard limit.
     var lastOverLimit = false;
-    // Progress never goes back across the ladder.
+    // Without onAttempt, progress never goes back across the ladder; with
+    // it, each new render is announced and counts again from 0.
     var reported = 0.0;
+    final announcesAttempts = request.onAttempt != null;
+    final maxRenders = announcesAttempts ? _ladderRenders(spec, source) : 0;
     _report(request, 0);
     while (true) {
       attemptNumber += 1;
+      if (attemptNumber > 1 && announcesAttempts) {
+        _announceAttempt(request, attemptNumber,
+            math.max(maxRenders, attemptNumber));
+        reported = 0;
+        _report(request, 0);
+      }
       // A retry writes its own file, so a timed-out session that outlives
       // its cancel never writes into the retry's output.
       final target = attemptNumber == 1

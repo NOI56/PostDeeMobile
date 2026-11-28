@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/billing/paywall_screen.dart';
 import 'package:postdee_mobile/features/billing/store_subscription_service.dart';
@@ -50,8 +52,8 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.text('Unrelated route'), findsOneWidget);
-      expect(find.textContaining('กำลังดำเนินการสั่งซื้อ'), findsNothing);
-      expect(find.textContaining('กำลังกู้คืนการซื้อ'), findsNothing);
+      expect(find.textContaining('กำลังเปิดหน้าชำระเงิน'), findsNothing);
+      expect(find.textContaining('กำลังตรวจสอบกับร้านค้า'), findsNothing);
       expect(find.textContaining('กำลังตรวจสอบการซื้อ'), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -520,7 +522,7 @@ void main() {
     );
     await tester.tap(find.text('สมัคร Pro'));
     await tester.pump();
-    expect(find.text('กำลังดำเนินการสั่งซื้อ...'), findsNothing);
+    expect(find.text('กำลังเปิดหน้าชำระเงิน...'), findsNothing);
     await tester.scrollUntilVisible(find.text('กำลังตรวจสอบแพ็กเกจปัจจุบัน...'), -250);
     expect(find.text('กำลังตรวจสอบแพ็กเกจปัจจุบัน...'), findsOneWidget);
 
@@ -730,11 +732,12 @@ void main() {
     expect(subscribe.hitTestable(), findsOneWidget);
     await tester.tap(subscribe);
     await tester.pump();
-    expect(find.text('กำลังดำเนินการสั่งซื้อ...'), findsOneWidget);
+    // The store returned the payment; only the receipt check is pending.
+    expect(find.text('ชำระเงินแล้ว กำลังยืนยันแพ็กเกจ...'), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pump();
-    expect(find.text('กำลังดำเนินการสั่งซื้อ...'), findsOneWidget);
+    expect(find.text('ชำระเงินแล้ว กำลังยืนยันแพ็กเกจ...'), findsOneWidget);
 
     purchase.complete(
       _verifiedSubscription(
@@ -748,6 +751,216 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('สมัคร Pro สำเร็จ'), findsOneWidget);
   });
+
+  group('progress text follows the purchase stage', () {
+    Widget app(StoreSubscriptionService service,
+            {String languageCode = 'th'}) =>
+        MaterialApp(
+          locale: Locale(languageCode),
+          localizationsDelegates: const [
+            PostDeeLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: PostDeeLocalizations.supportedLocales,
+          home: PaywallScreen(
+            service: service,
+            loadSubscription: () async => _subscription(plan: 'BASIC'),
+          ),
+        );
+
+    Future<void> tapAction(WidgetTester tester, Finder action) async {
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pump();
+    }
+
+    for (final english in [false, true]) {
+      testWidgets(
+          'purchase: opening, paid, then a do-not-buy-again note'
+          '${english ? ' (English)' : ''}', (tester) async {
+        tester.view.physicalSize = const Size(393, 1500);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        String text(String thai, String inEnglish) =>
+            english ? inEnglish : thai;
+        final storeSheet = Completer<void>();
+        final gateway = _StagedRevenueCatGateway(purchase: storeSheet.future);
+        var planArrived = false;
+        var resyncCalls = 0;
+        final service = StoreSubscriptionService(
+          revenueCatGateway: gateway,
+          useRevenueCat: true,
+          prepareSubscriptionPurchase: () async {},
+          loadPurchaseSubscription: () async => _subscription(plan: 'BASIC'),
+          loadSubscription: () async =>
+              _subscription(plan: planArrived ? 'PRO' : 'BASIC'),
+          resyncRevenueCatSubscription: () async {
+            resyncCalls += 1;
+            return 'BASIC';
+          },
+        );
+        await tester.pumpWidget(app(service, languageCode: english ? 'en' : 'th'));
+        await tester.pumpAndSettle();
+
+        await tapAction(
+            tester, find.text(text('สมัคร Pro', 'Subscribe Pro')));
+        final opening = text('กำลังเปิดหน้าชำระเงิน...', 'Opening payment...');
+        final paid = text('ชำระเงินแล้ว กำลังยืนยันแพ็กเกจ...',
+            'Payment received. Confirming your plan...');
+        final slow = text('อาจใช้เวลาสักครู่ ไม่ต้องกดซื้อซ้ำ',
+            "This can take a moment. Please don't buy again.");
+        expect(find.text(opening), findsOneWidget);
+        expect(gateway.purchaseCalls, 1);
+
+        // Back cannot close the dialog while the store sheet is open.
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(find.text(opening), findsOneWidget);
+
+        storeSheet.complete();
+        await tester.pump();
+        expect(find.text(opening), findsNothing);
+        expect(find.text(paid), findsOneWidget);
+        expect(find.text(slow), findsNothing);
+        // A purchase only polls; it never asks the server to resync.
+        expect(resyncCalls, 0);
+
+        await tester.pump(const Duration(seconds: 9));
+        expect(find.text(paid), findsOneWidget);
+        expect(find.text(slow), findsNothing);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text(paid), findsOneWidget);
+        expect(find.text(slow), findsOneWidget);
+
+        planArrived = true;
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(find.text(paid), findsNothing);
+        expect(find.text(slow), findsNothing);
+        expect(find.text(text('สมัคร Pro สำเร็จ', 'Subscribed to Pro')),
+            findsOneWidget);
+        expect(gateway.purchaseCalls, 1);
+        expect(resyncCalls, 0);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a quick confirmation never shows the note', (tester) async {
+      tester.view.physicalSize = const Size(393, 1500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final service = StoreSubscriptionService(
+        revenueCatGateway: _StagedRevenueCatGateway(),
+        useRevenueCat: true,
+        prepareSubscriptionPurchase: () async {},
+        loadPurchaseSubscription: () async => _subscription(plan: 'BASIC'),
+        loadSubscription: () async => _subscription(plan: 'PRO'),
+      );
+      await tester.pumpWidget(app(service));
+      await tester.pumpAndSettle();
+
+      await tapAction(tester, find.text('สมัคร Pro'));
+      await tester.pumpAndSettle();
+      expect(find.text('สมัคร Pro สำเร็จ'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 11));
+      expect(find.text('อาจใช้เวลาสักครู่ ไม่ต้องกดซื้อซ้ำ'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a canceled store sheet closes the dialog without a note',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 1500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final service = StoreSubscriptionService(
+        revenueCatGateway: _StagedRevenueCatGateway(
+          purchaseError: const StoreSubscriptionPurchaseCancelledException(),
+        ),
+        useRevenueCat: true,
+        prepareSubscriptionPurchase: () async {},
+        loadPurchaseSubscription: () async => _subscription(plan: 'BASIC'),
+        loadSubscription: () async => throw StateError('must not confirm'),
+      );
+      await tester.pumpWidget(app(service));
+      await tester.pumpAndSettle();
+
+      await tapAction(tester, find.text('สมัคร Pro'));
+      await tester.pumpAndSettle();
+      expect(find.text('กำลังเปิดหน้าชำระเงิน...'), findsNothing);
+      expect(find.text('ชำระเงินแล้ว กำลังยืนยันแพ็กเกจ...'), findsNothing);
+      await tester.pump(const Duration(seconds: 11));
+      expect(find.text('อาจใช้เวลาสักครู่ ไม่ต้องกดซื้อซ้ำ'), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('restore: checking the store, then updating the plan',
+        (tester) async {
+      tester.view.physicalSize = const Size(393, 1500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final storeRestore = Completer<void>();
+      final resync = Completer<String>();
+      final service = StoreSubscriptionService(
+        revenueCatGateway:
+            _StagedRevenueCatGateway(restore: storeRestore.future),
+        useRevenueCat: true,
+        loadSubscription: () async => _subscription(plan: 'PRO'),
+        resyncRevenueCatSubscription: () => resync.future,
+      );
+      await tester.pumpWidget(app(service));
+      await tester.pumpAndSettle();
+
+      await tapAction(tester, find.text('กู้คืนการซื้อ'));
+      expect(find.text('กำลังตรวจสอบกับร้านค้า...'), findsOneWidget);
+
+      storeRestore.complete();
+      await tester.pump();
+      expect(find.text('กำลังตรวจสอบกับร้านค้า...'), findsNothing);
+      expect(find.text('กำลังอัปเดตแพ็กเกจ...'), findsOneWidget);
+
+      resync.complete('PRO');
+      await tester.pumpAndSettle();
+      expect(find.text('กำลังอัปเดตแพ็กเกจ...'), findsNothing);
+      expect(find.text('กู้คืนการซื้อสำเร็จ'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
+/// A RevenueCat gateway whose store sheet and restore finish when the test
+/// says so.
+class _StagedRevenueCatGateway implements RevenueCatBillingGateway {
+  _StagedRevenueCatGateway({this.purchase, this.purchaseError, this.restore});
+
+  final Future<void>? purchase;
+  final Object? purchaseError;
+  final Future<void>? restore;
+  var purchaseCalls = 0;
+
+  @override
+  Future<bool> isAvailable() async => true;
+
+  @override
+  Future<List<StoreProductInfo>> queryProducts(Set<String> productIds) async =>
+      const [];
+
+  @override
+  Future<void> buySubscription(String productId) async {
+    purchaseCalls += 1;
+    await purchase;
+    if (purchaseError case final error?) throw error;
+  }
+
+  @override
+  Future<void> restorePurchases() async => restore;
 }
 
 StoreSubscriptionVerificationResult _verifiedSubscription(

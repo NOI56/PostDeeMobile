@@ -396,42 +396,60 @@ class _Progress {
   var _partFraction = 0.0;
   var _overall = 0.0;
   var _reportedParts = 0;
+  var _attempt = 1;
+  var _methodChanged = false;
 
-  /// Starts the display over from [completed] finished parts and [overall]
-  /// work when the split moves to the next engine. Without it the part the
+  /// Starts the current part's percent over from [completed] finished parts
+  /// when the split moves to the next engine. Without it the part the
   /// failed engine had reached 99% on stayed at 99% for the whole redo (seen
-  /// on a POCO M6 Pro: about 95 s with no visible change).
-  void restart({required int completed, required double overall}) {
+  /// on a POCO M6 Pro: about 95 s with no visible change). [methodChanged]
+  /// says a faster engine could not make the current part, so the display
+  /// can explain why its percent dropped; it clears once that part is done.
+  /// The overall work never goes back.
+  void restart(
+      {required int completed,
+      required double overall,
+      bool methodChanged = false}) {
     _completed = completed.clamp(0, total);
     _partFraction = 0;
-    _overall = overall.clamp(0.0, 1.0).toDouble();
-    report(_completed, 0, _overall);
+    _attempt = 1;
+    _methodChanged = methodChanged && _completed < total;
+    report(_completed, 0, overall);
   }
 
   /// Reports [completed] finished parts, the current part's [partFraction]
-  /// and [overall] work. Within one engine it never goes back; see
-  /// [restart].
-  void report(int completed, double partFraction, double overall) {
+  /// and [overall] work. The part percent goes back only when the current
+  /// part starts another [attempt] (see also [restart]); finished parts and
+  /// [overall] never go back.
+  void report(int completed, double partFraction, double overall,
+      {int attempt = 1}) {
     completed = completed.clamp(0, total);
     partFraction = partFraction.clamp(0.0, .99).toDouble();
-    if (completed < _completed ||
-        (completed == _completed && partFraction < _partFraction)) {
-      completed = _completed;
-      partFraction = _partFraction;
-    }
     if (completed > _completed) {
       _completed = completed;
       _partFraction = completed == total ? 0 : partFraction;
-    } else {
-      _partFraction = partFraction;
+      _attempt = attempt;
+      _methodChanged = false;
+    } else if (completed == _completed) {
+      if (attempt != _attempt) {
+        // The part is made again (or, for pieces, the next piece follows
+        // one that was): its percent starts over.
+        _attempt = attempt;
+        _partFraction = partFraction;
+      } else if (partFraction > _partFraction) {
+        _partFraction = partFraction;
+      }
     }
     _overall = math.max(_overall, overall.clamp(0.0, 1.0).toDouble());
+    final working = _completed < total;
     try {
       request.onPartProgress?.call(ClipSegmentProgress(
         completedParts: _completed,
         totalParts: total,
         partFraction: _partFraction,
         overallFraction: _overall,
+        partAttempt: working ? _attempt : 1,
+        methodChanged: working && _methodChanged,
       ));
     } catch (_) {/* A progress display must never stop the split. */}
     while (_reportedParts < _completed) {
@@ -678,6 +696,8 @@ class FastClipSegmenter {
     var transcodeParts = 0;
     var ffmpegParts = 0;
     var joinedParts = 0;
+    // Parts a faster engine tried and could not make.
+    final nativeFailed = <int>{};
     String? optimization;
     final plan = _nativeCut != null && isAndroid
         ? _planNative(request, source, ranges)
@@ -759,6 +779,7 @@ class FastClipSegmenter {
           final part = outcome.part;
           if (part == null) {
             if (fallbackReason == 'none') fallbackReason = outcome.reason;
+            nativeFailed.add(range.index);
             continue;
           }
           done[range.index] = part;
@@ -777,7 +798,8 @@ class FastClipSegmenter {
         final finished = done.length;
         progress.restart(
             completed: finished,
-            overall: totalSeconds > 0 ? doneSeconds / totalSeconds : 0);
+            overall: totalSeconds > 0 ? doneSeconds / totalSeconds : 0,
+            methodChanged: nativeFailed.contains(afterCopy.first.index));
         final stageSeconds = afterCopy.fold<double>(
             0, (sum, range) => sum + range.durationSeconds);
         final before = doneSeconds;
@@ -798,6 +820,9 @@ class FastClipSegmenter {
                   : 0),
         );
         done.addAll(made.parts);
+        nativeFailed.addAll(afterCopy
+            .map((range) => range.index)
+            .where((index) => !made.parts.containsKey(index)));
         transcodeParts += made.parts.length;
         joinedParts += made.joined;
         if (fallbackReason == 'none' && made.failure != null) {
@@ -815,17 +840,20 @@ class FastClipSegmenter {
         // A faster engine may have taken parts towards 99% before failing.
         progress.restart(
             completed: finished,
-            overall: totalSeconds > 0 ? doneSeconds / totalSeconds : 0);
+            overall: totalSeconds > 0 ? doneSeconds / totalSeconds : 0,
+            methodChanged: nativeFailed.contains(remaining.first.index));
         final stageSeconds = remaining.fold<double>(
             0, (sum, range) => sum + range.durationSeconds);
         final before = doneSeconds;
-        void stage(int completed, double partFraction, double fraction) =>
+        void stage(int completed, double partFraction, double fraction,
+                {int attempt = 1}) =>
             progress.report(
                 finished + completed,
                 partFraction,
                 totalSeconds > 0
                     ? (before + fraction * stageSeconds) / totalSeconds
-                    : 0);
+                    : 0,
+                attempt: attempt);
         final made = await _ffmpegStage(
           request: request,
           source: source,
@@ -1780,7 +1808,8 @@ class FastClipSegmenter {
     required Directory directory,
     required List<ClipSegmentBatchResult> batches,
     required String baseName,
-    required void Function(int completed, double partFraction, double fraction)
+    required void Function(int completed, double partFraction, double fraction,
+            {int attempt})
         onStage,
   }) async {
     String nameFor(ClipSegmentRange range) =>
@@ -1803,7 +1832,8 @@ class FastClipSegmenter {
         onPartProgress: (update) => onStage(
             completedBefore + update.completedParts,
             update.partFraction,
-            fractionBefore + update.overallFraction * fractionShare),
+            fractionBefore + update.overallFraction * fractionShare,
+            attempt: update.partAttempt),
       ));
       batches.add(batch);
       final byIndex = {for (final part in batch.parts) part.index: part};
@@ -1842,7 +1872,13 @@ class FastClipSegmenter {
         final fraction = update.overallFraction * (1 - joinShare);
         final virtual = fraction * remaining.length;
         final completed = math.min(remaining.length - 1, virtual.floor());
-        onStage(completed, virtual - completed, fraction);
+        // The overall fraction holds while a piece is made again, so the
+        // retried piece's own percent moves instead.
+        onStage(
+            completed,
+            update.partAttempt > 1 ? update.partFraction : virtual - completed,
+            fraction,
+            attempt: update.partAttempt);
       },
     ));
     batches.add(pieceBatch);

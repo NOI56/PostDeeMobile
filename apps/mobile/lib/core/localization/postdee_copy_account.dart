@@ -1474,6 +1474,30 @@ const accountUiTranslations = <String, (String, String)>{
     'Đang khôi phục giao dịch...',
     'Nire-restore ang mga pagbili...'
   ),
+  'Opening payment...': (
+    'Đang mở trang thanh toán...',
+    'Binubuksan ang bayaran...'
+  ),
+  'Payment received. Confirming your plan...': (
+    'Đã nhận thanh toán. Đang xác nhận gói...',
+    'Natanggap na ang bayad. Kinukumpirma ang plan mo...'
+  ),
+  'Confirming your plan...': (
+    'Đang xác nhận gói...',
+    'Kinukumpirma ang plan mo...'
+  ),
+  "This can take a moment. Please don't buy again.": (
+    'Việc này có thể mất một lúc. Vui lòng không mua lại.',
+    'Maaaring tumagal ito nang kaunti. Huwag nang bumili muli.'
+  ),
+  'Checking with the store...': (
+    'Đang kiểm tra với cửa hàng...',
+    'Sinusuri sa store...'
+  ),
+  'Updating your plan...': (
+    'Đang cập nhật gói...',
+    'Ina-update ang plan mo...'
+  ),
   'Buying credit pack...': (
     'Đang mua gói tín dụng...',
     'Binibili ang credit pack...'

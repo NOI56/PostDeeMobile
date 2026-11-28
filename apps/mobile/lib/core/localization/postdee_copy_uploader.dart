@@ -884,6 +884,16 @@ const uploaderUiTranslations = <String, (String, String)>{
     'AI đang bận. Nội dung không đổi. Thử lại — chưa dùng tín dụng.',
     'Abala ang AI ngayon. Hindi nagbago ang teksto mo. Subukan muli — walang nagamit na credit.'
   ),
+  'Your phone took longer than usual to prepare the clip. Try again or use Standard mode — no credits used.':
+      (
+    'Điện thoại mất nhiều thời gian hơn bình thường để chuẩn bị clip. Thử lại hoặc dùng chế độ Tiêu chuẩn — chưa dùng tín dụng.',
+    'Mas natagalan kaysa karaniwan ang phone mo sa paghahanda ng clip. Subukan muli o gamitin ang Standard mode — walang nagamit na credit.'
+  ),
+  'Your phone took longer than usual to prepare the clip. Try again — no credits used.':
+      (
+    'Điện thoại mất nhiều thời gian hơn bình thường để chuẩn bị clip. Thử lại — chưa dùng tín dụng.',
+    'Mas natagalan kaysa karaniwan ang phone mo sa paghahanda ng clip. Subukan muli — walang nagamit na credit.'
+  ),
   'Cancelled. Your text is unchanged — no credits used.': (
     'Đã hủy. Nội dung không đổi — chưa dùng tín dụng.',
     'Kinansela na. Hindi nagbago ang teksto mo — walang nagamit na credit.'
@@ -1806,6 +1816,27 @@ const _publishingCopy = <String, (String, String)>{
   'Creating post': ('Đang tạo bài đăng', 'Ginagawa ang post'),
   'Finalizing post': ('Đang hoàn tất bài đăng', 'Tinatapos ang post'),
   'Step progress': ('Tiến độ theo bước', 'Progreso ng hakbang'),
+  'Progress by data sent': (
+    'Tiến độ theo dữ liệu đã gửi',
+    'Progreso batay sa naipadalang data'
+  ),
+  'While uploading, the percentage follows the data actually sent. At other times, it follows the steps.':
+      (
+    'Khi tải lên, phần trăm đi theo lượng dữ liệu thực sự đã gửi. Những lúc khác, phần trăm đi theo các bước.',
+    'Habang nag-a-upload, sinusundan ng porsiyento ang data na talagang naipadala. Sa ibang pagkakataon, sinusundan nito ang mga hakbang.'
+  ),
+  'Uploaded {sent} of {total}': (
+    'Đã tải lên {sent}/{total}',
+    'Na-upload ang {sent} sa {total}'
+  ),
+  'Connection is unstable. Sending again (try {attempt} of {total})': (
+    'Kết nối không ổn định. Đang gửi lại (lần {attempt}/{total})',
+    'Hindi stable ang koneksyon. Ipinapadala ulit (subok {attempt} sa {total})'
+  ),
+  'Trying another way ({current} of {total})': (
+    'Đang thử cách khác ({current}/{total})',
+    'Sinusubukan ang ibang paraan ({current} sa {total})'
+  ),
   'Prepare': ('Chuẩn bị', 'Ihanda'),
   'Queue': ('Đưa vào hàng đợi', 'Ilagay sa pila'),
   'In progress': ('Đang thực hiện', 'Kasalukuyang ginagawa'),
@@ -1901,6 +1932,10 @@ const _publishingCopy = <String, (String, String)>{
   '{percent}% · Step progress': (
     '{percent}% · Tiến độ theo bước',
     '{percent}% · Progreso ng hakbang'
+  ),
+  '{percent}% · Progress by data sent': (
+    '{percent}% · Tiến độ theo dữ liệu đã gửi',
+    '{percent}% · Progreso batay sa naipadalang data'
   ),
   'Processing {count} channel': (
     'Đang xử lý {count} kênh',
@@ -2927,6 +2962,11 @@ const _clipCopy = <String, (String, String)>{
     'Đang cắt phần {part}/{total} · {percent}%',
     'Hinihiwa ang bahagi {part} sa {total} · {percent}%'
   ),
+  'Trying this part another way (attempt {attempt})': (
+    'Đang thử cắt phần này theo cách khác (lần {attempt})',
+    'Sinusubukang hatiin ang bahaging ito sa ibang paraan (ika-{attempt} na subok)'
+  ),
+  'Trying another way': ('Đang thử cách khác', 'Sinusubukan ang ibang paraan'),
   'Saving {count} draft': (
     'Đang lưu {count} bản nháp',
     'Sine-save ang {count} draft'

@@ -1192,4 +1192,14 @@ const commonUiTranslations = <String, (String, String)>{
     'Một kênh đã chọn đã đạt giới hạn bài đăng mỗi ngày. Hãy chọn thời gian khác.',
     'Naabot na ng isang napiling channel ang limitasyon ng post kada araw. Pumili ng ibang oras.'
   ),
+  // The web build cannot create posts yet (PostDeeLayout.webCanCreatePosts).
+  'Creating posts on the web is not available yet': (
+    'Chưa thể tạo bài đăng trên web',
+    'Hindi pa available ang paggawa ng post sa web'
+  ),
+  'For now, create and schedule posts in the mobile app. You can view your posts and channels on this website.':
+      (
+    'Hiện tại, hãy tạo và lên lịch bài đăng trong ứng dụng di động. Bạn có thể xem bài đăng và kênh của mình trên trang web này.',
+    'Sa ngayon, sa mobile app gumawa at mag-schedule ng post. Makikita mo ang iyong mga post at channel sa website na ito.'
+  ),
 };

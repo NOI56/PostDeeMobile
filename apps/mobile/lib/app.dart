@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/auth/firebase_bootstrap.dart';
 import 'core/config/app_config.dart';
+import 'core/layout/postdee_layout.dart';
 import 'core/localization/language_controller.dart';
 import 'core/localization/postdee_localizations.dart';
 import 'core/theme/app_theme.dart';
@@ -136,8 +137,16 @@ class _PostDeeAppState extends State<PostDeeApp> {
               ),
             );
           },
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
+          // On the web, pushed pages sit in a centred column instead of
+          // stretching across a desktop window; mobile themes are unchanged.
+          theme: PostDeeLayout.withWebPageFrames(
+            AppTheme.light,
+            background: () => AppTheme.screenBackground,
+          ),
+          darkTheme: PostDeeLayout.withWebPageFrames(
+            AppTheme.dark,
+            background: () => AppTheme.screenBackground,
+          ),
           themeMode: _themeController.themeMode,
           themeAnimationDuration: Duration.zero,
           locale: widget.locale ?? _languageController.locale,

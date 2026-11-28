@@ -169,6 +169,15 @@ every Firebase project that sends real SMS:
 3. Save, then send one OTP to an allowed number and confirm a number from a
    country outside the list is refused.
 
+Current state:
+
+- **Production (`postdee-3c163`):** "Allow" with exactly the 13 countries in
+  the table, set on 2026-11-28. Before that day it allowed Thailand only.
+  Firebase names Myanmar "Myanmar (Burma)". No real OTP has been sent to a
+  newly added country yet.
+- **Staging (`project-798caf7e-85b8-45e3-af7`):** "Allow" with an empty list.
+  It was not changed.
+
 To open or close a country, change the list in
 `phone_verification_countries.dart`, this table and the Firebase policy in the
 same change. Changing the policy is a Firebase setting and needs the owner's

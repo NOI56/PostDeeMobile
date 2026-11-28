@@ -14,6 +14,31 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## UAE, Qatar, Kuwait and Sri Lanka join the launch countries (2026-11-29, Mobile code, legal drafts and console settings)
+
+The owner added the United Arab Emirates, Qatar, Kuwait and Sri Lanka after a
+second check of easy countries. Each passed the same test as Australia and New
+Zealand: English works, Play sells subscriptions, all four platforms work, and
+there is no local registration or representative for a small foreign provider.
+
+The check also turned up:
+
+- Sri Lanka's PDPA starts on 2027-01-01 and asks for a published data
+  protection officer contact.
+- Bahrain, Türkiye, Nigeria and Kenya need registration or a local
+  representative, so they stay closed.
+
+Changed:
+
+- **Phone verification:** the app accepts +971, +974, +965 and +94 mobiles.
+- **Legal text:** the Thai and English Terms and Privacy drafts, the generated
+  API pages and the four-language in-app summaries name the countries.
+- **Play:** the monthly subscriptions sell in the four countries, for 14
+  countries in total.
+- **Firebase:** the Production SMS policy allows all 17 app countries.
+
+Record: `apps/mobile/README.md` and `docs/PRODUCTION.md`.
+
 ## Launch sells monthly billing only (2026-11-29, owner decision; legal text and docs)
 
 The owner worried that a later change to posting quotas (for example YouTube

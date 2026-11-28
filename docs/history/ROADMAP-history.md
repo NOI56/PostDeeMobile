@@ -14,6 +14,23 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Launch sells monthly billing only (2026-11-29, owner decision; legal text and docs)
+
+The owner worried that a later change to posting quotas (for example YouTube
+limits) or to the "unlimited" Business promise would upset members who had
+paid a year in advance. Decision: sell only monthly billing at launch, for
+all three paid plans, and review once there are 2–3 months of real usage.
+
+- **Play:** the yearly products stay created but inactive. Do not delete them,
+  because a product id can never be reused.
+- **Code:** neither the app nor the API changed. The paywall hides the yearly
+  switch while the store returns no yearly price.
+- **Legal text:** Terms section 8–9 (Thai and English), the generated API
+  pages and the four-language in-app summaries now say paid plans are billed
+  monthly and there is no yearly billing at the moment.
+
+Record: `docs/PRODUCTION.md`.
+
 ## Prices outside Thailand raised by 50 baht (2026-11-29, Production console settings)
 
 The owner raised every subscription price outside Thailand by 50 baht and kept

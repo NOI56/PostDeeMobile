@@ -186,7 +186,7 @@ Gói dịch vụ và thanh toán
 - PostDee cung cấp các gói Basic, Starter và Pro. Quyền lợi, hạn mức và giá áp dụng được hiển thị trong ứng dụng hoặc cửa hàng tại thời điểm mua. Business chỉ được cung cấp để mua khi bắt đầu mở bán.
 - Giao dịch mua được thực hiện qua Apple App Store hoặc Google Play. PostDee không trực tiếp nhận thông tin thẻ thanh toán.
 - Đăng ký có thể tự động gia hạn theo điều khoản của cửa hàng. Bạn có thể quản lý hoặc hủy đăng ký trong cài đặt tài khoản App Store hoặc Google Play.
-- Gói trả phí có thể thanh toán theo tháng hoặc theo năm, theo lựa chọn hiển thị trong ứng dụng. Gói năm được thu trước một lần cho 12 tháng và tự động gia hạn mỗi năm cho đến khi bạn hủy. Chuyển lên gói cao hơn có hiệu lực ngay; chuyển giữa thanh toán theo tháng và theo năm của cùng một gói, hoặc chuyển xuống gói thấp hơn, có hiệu lực khi kỳ đã thanh toán kết thúc.
+- Gói trả phí được thanh toán theo tháng. Hiện chưa có gói thanh toán theo năm. Chuyển lên gói cao hơn có hiệu lực ngay; chuyển xuống gói thấp hơn có hiệu lực khi kỳ đã thanh toán kết thúc.
 - Nếu số bộ tài khoản bạn được dùng giảm (ví dụ hủy các bộ đã mua thêm), các bộ vượt mức vẫn được kết nối nhưng bị khóa, không bị xóa. Bài đăng đã lên lịch cho bộ bị khóa sẽ không được gửi, và bộ đó dùng lại được khi bạn có đủ bộ.
 - Hiện không có thời gian dùng thử miễn phí qua App Store hoặc Google Play.
 - Hoàn tiền, thuế, kỳ thanh toán và giao dịch thu phí thất bại tuân theo quy định của cửa hàng và pháp luật áp dụng.
@@ -254,7 +254,7 @@ Mga plan at pagbabayad
 - May Basic, Starter, at Pro plan ang PostDee. Ang mga benepisyo, quota, at presyong nalalapat ay makikita sa app o store sa oras ng pagbili. Magiging available lang bilhin ang Business kapag sinimulan nang ibenta ito.
 - Sa Apple App Store o Google Play ginagawa ang mga pagbili. Hindi direktang tumatanggap ang PostDee ng detalye ng payment card.
 - Maaaring awtomatikong mag-renew ang subscription ayon sa mga tuntunin ng store. Maaari mong pamahalaan o kanselahin ang subscription sa mga setting ng App Store o Google Play account mo.
-- Maaaring bayaran ang mga bayad na plan nang buwanan o taunan, ayon sa ipinapakita ng app. Sinisingil nang isang beses at maaga ang taunang plan para sa 12 buwan, at awtomatiko itong nagre-renew bawat taon hangga't hindi mo kinakansela. Agad na nagkakabisa ang paglipat sa mas mataas na plan; ang paglipat sa pagitan ng buwanan at taunang singil ng parehong plan, o sa mas mababang plan, ay nagkakabisa kapag natapos ang panahong nabayaran mo na.
+- Buwanan ang singil ng mga bayad na plan. Wala pang taunang singil sa ngayon. Agad na nagkakabisa ang paglipat sa mas mataas na plan; ang paglipat sa mas mababang plan ay nagkakabisa kapag natapos ang panahong nabayaran mo na.
 - Kapag bumaba ang bilang ng account set na magagamit mo (halimbawa, kinansela mo ang mga set na binili mo), mananatiling konektado pero naka-lock ang mga sobrang set at hindi ito buburahin. Hindi ipapadala ang mga naka-schedule na post para sa naka-lock na set, at magagamit itong muli kapag sapat na ulit ang set mo.
 - Kasalukuyang walang libreng trial sa App Store o Google Play.
 - Ang refund, buwis, panahon ng pagsingil, at hindi nagtagumpay na singil ay sumusunod sa mga patakaran ng store at sa naaangkop na batas.

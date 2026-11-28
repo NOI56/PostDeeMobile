@@ -10,10 +10,10 @@ PhoneVerificationCountry _country(String iso) =>
 void main() {
   test(
       'launch countries are Thailand, the other ASEAN member states, '
-      'Australia and New Zealand', () {
+      'Australia, New Zealand, the UAE, Qatar, Kuwait and Sri Lanka', () {
     expect(phoneVerificationCountries.map((c) => c.isoCode).toList(), [
       'TH', 'BN', 'KH', 'ID', 'LA', 'MY', 'MM', 'PH', 'SG', 'TL', 'VN', //
-      'AU', 'NZ', //
+      'AU', 'NZ', 'AE', 'QA', 'KW', 'LK', //
     ]);
     expect(phoneVerificationCountries.first, same(thailandPhoneCountry));
   });
@@ -78,6 +78,16 @@ void main() {
     ('022 123 4567', 'NZ', '+64221234567', 'NZ'),
     ('027 1234 567', 'NZ', '+64271234567', 'NZ'),
     ('+64 21 123 456', 'SG', '+6421123456', 'NZ'),
+    ('050 123 4567', 'AE', '+971501234567', 'AE'),
+    ('058 123 4567', 'AE', '+971581234567', 'AE'),
+    ('+971 55 123 4567', 'TH', '+971551234567', 'AE'),
+    ('3312 3456', 'QA', '+97433123456', 'QA'),
+    ('+974 5512 3456', 'PH', '+97455123456', 'QA'),
+    ('5001 2345', 'KW', '+96550012345', 'KW'),
+    ('9912 3456', 'KW', '+96599123456', 'KW'),
+    ('+965 6612 3456', 'PH', '+96566123456', 'KW'),
+    ('071 234 5678', 'LK', '+94712345678', 'LK'),
+    ('+94 77 123 4567', 'TH', '+94771234567', 'LK'),
   ];
   for (final (input, selected, e164, detected) in accepted) {
     test('reads "$input" with $selected selected as $e164', () {
@@ -107,6 +117,18 @@ void main() {
     // New Zealand landline (09) and a short mobile.
     ('091234567', 'NZ'),
     ('021123', 'NZ'),
+    // UAE landline (04) and an unused 05 prefix.
+    ('041234567', 'AE'),
+    ('0511234567', 'AE'),
+    // Qatar landline (4) and a short mobile.
+    ('44123456', 'QA'),
+    ('3312345', 'QA'),
+    // Kuwait landline (2) and a long mobile.
+    ('22123456', 'KW'),
+    ('500123456', 'KW'),
+    // Sri Lanka landline (011) and a short mobile.
+    ('0112345678', 'LK'),
+    ('07123456', 'LK'),
   ];
   for (final (input, selected) in malformed) {
     test('rejects malformed "$input" for $selected', () {
@@ -139,6 +161,10 @@ void main() {
     expect(pick(const [Locale('ms', 'MY')], 'en').isoCode, 'MY');
     expect(pick(const [Locale('en', 'AU')], 'en').isoCode, 'AU');
     expect(pick(const [Locale('en', 'NZ')], 'th').isoCode, 'NZ');
+    expect(pick(const [Locale('ar', 'AE')], 'en').isoCode, 'AE');
+    expect(pick(const [Locale('ar', 'QA')], 'tl').isoCode, 'QA');
+    expect(pick(const [Locale('ar', 'KW')], 'en').isoCode, 'KW');
+    expect(pick(const [Locale('si', 'LK')], 'en').isoCode, 'LK');
     expect(pick(const [Locale('en', 'US'), Locale('vi', 'VN')], 'en').isoCode,
         'VN');
     expect(pick(const [Locale('th', 'TH')], 'vi').isoCode, 'TH');

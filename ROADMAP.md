@@ -435,8 +435,8 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   in-progress forms are preserved during language changes.
 - Schedules use UTC ISO-8601 and display/edit in the phone's local time zone.
 - Phone verification has a country picker limited to the launch countries
-  (Thailand, the other ASEAN member states, Australia and New Zealand). It
-  takes each country's local
+  (Thailand, the other ASEAN member states, Australia, New Zealand, the United
+  Arab Emirates, Qatar, Kuwait and Sri Lanka). It takes each country's local
   mobile format or a `+` number from one of them, shows that country's example
   and sends E.164; a `+` code from elsewhere is named as not open yet. Firebase's
   SMS region policy must allow the same list (`FIREBASE_SETUP.md`).
@@ -463,7 +463,12 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   of stores, payments and platform permissions still needs each market's checks.
 - Launch scope (owner decision, 2026-11-13): Thailand and the other ASEAN member
   states where the stores offer the app. On 2026-11-28 the owner added
-  Australia and New Zealand; no other region at launch. Google Play sells
+  Australia and New Zealand, and on 2026-11-29 the United Arab Emirates, Qatar,
+  Kuwait and Sri Lanka, after a second country check. That check found English
+  works, Play sells subscriptions there, all four platforms work, and a small
+  foreign provider needs no local registration or representative. Sri Lanka's
+  PDPA applies from 2027-01-01 and asks for a published data protection
+  officer contact. No other region at launch. Google Play sells
   subscriptions in neither Brunei nor Timor-Leste (they sit only in its "Rest
   of the world" group, free downloads only). Before Indonesia is switched on
   in the store, PSE registration with Komdigi must be settled; whether an

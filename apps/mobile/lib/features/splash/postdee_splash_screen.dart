@@ -17,11 +17,20 @@ import '../shared/postdee_system_bars.dart';
 /// login screen first. A hold that lasts past [slowNoticeDelay] shows one line
 /// saying sign-in is still running; once [holdOverdue] turns true a button
 /// calls [onStopWaiting], which ends the hold.
+///
+/// [child] is built as soon as no hold is on, while the opaque splash still
+/// covers it, so its screens start loading during the splash. Until the reveal
+/// it is not drawn and takes no taps, focus or screen-reader attention; it is
+/// never built while a hold that began before it is on. The reveal fades
+/// [child] in over the splash, then removes the splash; [child] keeps its
+/// state throughout. A screen [child] opens above this route while covered
+/// sits over the splash; if it still covers the gate when the reveal is due,
+/// the splash is removed at once so going back shows the app.
 class PostDeeSplashGate extends StatefulWidget {
   const PostDeeSplashGate({
     required this.child,
     super.key,
-    this.minimumDuration = const Duration(milliseconds: 1800),
+    this.minimumDuration = const Duration(milliseconds: 1000),
     this.holdWhile,
     this.holdOverdue,
     this.onStopWaiting,
@@ -39,16 +48,37 @@ class PostDeeSplashGate extends StatefulWidget {
   State<PostDeeSplashGate> createState() => _PostDeeSplashGateState();
 }
 
-class _PostDeeSplashGateState extends State<PostDeeSplashGate> {
+// The child is already built when it is revealed, so a short fade is enough
+// for a soft hand-off without delaying the moment the app is seen.
+const _revealDuration = Duration(milliseconds: 300);
+
+class _PostDeeSplashGateState extends State<PostDeeSplashGate>
+    with SingleTickerProviderStateMixin {
   Timer? _timer;
   Timer? _slowNoticeTimer;
+  late final AnimationController _reveal;
   bool _showSplash = true;
   bool _minimumElapsed = false;
   bool _slowNoticeDue = false;
+  // Whether the child has been built (it stays built from then on).
+  late bool _childStarted;
+  // Whether the reveal began: the child takes input and fades in.
+  bool _revealing = false;
+  // Whether another route covers the one this gate is in.
+  bool _routeCovered = false;
+
+  bool get _holding => widget.holdWhile?.value ?? false;
 
   @override
   void initState() {
     super.initState();
+    _childStarted = !_holding;
+    _reveal = AnimationController(vsync: this, duration: _revealDuration)
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted && _showSplash) {
+          setState(() => _showSplash = false);
+        }
+      });
     widget.holdWhile?.addListener(_updateSplash);
     widget.holdOverdue?.addListener(_handleOverdueChanged);
     _timer = Timer(widget.minimumDuration, () {
@@ -59,6 +89,15 @@ class _PostDeeSplashGateState extends State<PostDeeSplashGate> {
       if (!mounted || !_showSplash) return;
       setState(() => _slowNoticeDue = true);
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _routeCovered = ModalRoute.isCurrentOf(context) == false;
+    // A covered route does not animate, so a fade would wait and show for a
+    // frame on the way back; finish it instead.
+    if (_routeCovered && _revealing && _showSplash) _reveal.value = 1;
   }
 
   @override
@@ -81,15 +120,29 @@ class _PostDeeSplashGateState extends State<PostDeeSplashGate> {
 
   // Once the app is shown the splash never returns, even if a hold restarts.
   void _updateSplash() {
-    if (!mounted || !_showSplash || !_minimumElapsed) return;
-    if (widget.holdWhile?.value ?? false) return;
-    setState(() => _showSplash = false);
+    if (!mounted || !_showSplash || _revealing) return;
+    if (_holding) return;
+    if (!_minimumElapsed) {
+      // The sign-in state is settled: build the app under the splash.
+      if (!_childStarted) setState(() => _childStarted = true);
+      return;
+    }
+    setState(() {
+      _childStarted = true;
+      _revealing = true;
+    });
+    if (_routeCovered) {
+      _reveal.value = 1;
+    } else {
+      _reveal.forward();
+    }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
     _slowNoticeTimer?.cancel();
+    _reveal.dispose();
     widget.holdWhile?.removeListener(_updateSplash);
     widget.holdOverdue?.removeListener(_handleOverdueChanged);
     super.dispose();
@@ -110,21 +163,50 @@ class _PostDeeSplashGateState extends State<PostDeeSplashGate> {
             ? postDeeText(context, 'กำลังเข้าสู่ระบบ อินเทอร์เน็ตอาจช้า',
                 'Signing in. The internet may be slow.')
             : null;
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 450),
-      child: _showSplash
-          ? PostDeeSplashScreen(
-              key: const ValueKey('postdee-splash'),
-              message: message,
-              actionLabel: overdue
-                  ? postDeeText(context, 'ไปหน้าเข้าสู่ระบบ', 'Go to sign-in')
-                  : null,
-              onAction: overdue ? widget.onStopWaiting : null,
-            )
-          : KeyedSubtree(
-              key: const ValueKey('postdee-app'),
-              child: widget.child,
+    final hidden = !_revealing;
+    // The child sits above the splash, as the incoming page did before, so
+    // its own system bar style takes over when the reveal starts. Until then
+    // it is fully transparent, which also keeps it from being drawn.
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        if (_showSplash)
+          KeyedSubtree(
+            key: const ValueKey('postdee-splash-layer'),
+            child: IgnorePointer(
+              ignoring: _revealing,
+              child: ExcludeSemantics(
+                excluding: _revealing,
+                child: PostDeeSplashScreen(
+                  key: const ValueKey('postdee-splash'),
+                  message: message,
+                  actionLabel: overdue
+                      ? postDeeText(
+                          context, 'ไปหน้าเข้าสู่ระบบ', 'Go to sign-in')
+                      : null,
+                  onAction: overdue ? widget.onStopWaiting : null,
+                ),
+              ),
             ),
+          ),
+        if (_childStarted)
+          KeyedSubtree(
+            key: const ValueKey('postdee-app'),
+            child: FadeTransition(
+              opacity: _reveal,
+              child: IgnorePointer(
+                ignoring: hidden,
+                child: ExcludeSemantics(
+                  excluding: hidden,
+                  child: ExcludeFocus(
+                    excluding: hidden,
+                    child: widget.child,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

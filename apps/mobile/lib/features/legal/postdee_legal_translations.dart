@@ -69,7 +69,7 @@ Quyền của bạn
 - Bạn có thể khiếu nại với Văn phòng Ủy ban Bảo vệ Dữ liệu Cá nhân (PDPC) tại Thái Lan hoặc cơ quan bảo vệ dữ liệu tại quốc gia bạn sinh sống.
 
 Độ tuổi và quốc gia
-- PostDee chỉ dành cho người đã đủ tuổi thành niên theo pháp luật quốc gia nơi cư trú và ít nhất 18 tuổi, tại Thái Lan là 20 tuổi, và chỉ được cung cấp tại Thái Lan cùng các nước thành viên ASEAN khác nơi có thể tải ứng dụng từ App Store hoặc Google Play. Chúng tôi không có ý định thu thập dữ liệu của người chưa thành niên. Nếu phát hiện người chưa thành niên sử dụng dịch vụ, vui lòng báo qua email.
+- PostDee chỉ dành cho người đã đủ tuổi thành niên theo pháp luật quốc gia nơi cư trú và ít nhất 18 tuổi, tại Thái Lan là 20 tuổi, và chỉ được cung cấp tại Thái Lan, các nước thành viên ASEAN khác, Úc và New Zealand, ở những nơi có thể tải ứng dụng từ App Store hoặc Google Play. Chúng tôi không có ý định thu thập dữ liệu của người chưa thành niên. Nếu phát hiện người chưa thành niên sử dụng dịch vụ, vui lòng báo qua email.
 
 Thay đổi
 - Chúng tôi có thể cập nhật chính sách khi tính năng, nhà cung cấp hoặc pháp luật thay đổi và sẽ thông báo hợp lý về những thay đổi quan trọng.
@@ -138,7 +138,7 @@ Mga karapatan mo
 - Maaari kang magreklamo sa Office of the Personal Data Protection Committee (PDPC) sa Thailand o sa ahensiya ng proteksyon ng data sa bansang tinitirhan mo.
 
 Edad at mga bansa
-- Para lamang ang PostDee sa mga umabot na sa legal na edad ayon sa batas ng bansang tinitirhan nila at hindi bababa sa 18, o 20 sa Thailand, at available lamang ito sa Thailand at iba pang bansang kasapi ng ASEAN kung saan nada-download ang app mula sa App Store o Google Play. Hindi namin nilalayong mangolekta ng data mula sa mga menor de edad. Kung may makitang menor de edad na gumagamit ng serbisyo, ipaalam sa amin sa email.
+- Para lamang ang PostDee sa mga umabot na sa legal na edad ayon sa batas ng bansang tinitirhan nila at hindi bababa sa 18, o 20 sa Thailand, at available lamang ito sa Thailand, iba pang bansang kasapi ng ASEAN, Australia at New Zealand, kung saan nada-download ang app mula sa App Store o Google Play. Hindi namin nilalayong mangolekta ng data mula sa mga menor de edad. Kung may makitang menor de edad na gumagamit ng serbisyo, ipaalam sa amin sa email.
 
 Mga pagbabago
 - Maaari naming i-update ang patakarang ito kapag nagbago ang mga feature, provider, o batas, at magbibigay kami ng makatuwirang abiso para sa mahahalagang pagbabago.
@@ -153,7 +153,7 @@ const _termsVietnamese =
 Ai có thể sử dụng PostDee
 - Bạn phải đủ tuổi thành niên theo pháp luật quốc gia nơi cư trú và ít nhất 18 tuổi, tại Thái Lan là 20 tuổi. PostDee không dành cho người chưa thành niên, và ứng dụng sẽ yêu cầu bạn xác nhận điều này trước khi bắt đầu sử dụng.
 - Nếu sử dụng PostDee thay mặt cửa hàng, công ty hoặc người khác, bạn xác nhận có thẩm quyền đại diện cho họ.
-- PostDee được cung cấp tại Thái Lan và các nước thành viên ASEAN khác nơi có thể tải ứng dụng từ App Store hoặc Google Play. Hiện chưa cung cấp tại các quốc gia khác.
+- PostDee được cung cấp tại Thái Lan, các nước thành viên ASEAN khác, Úc và New Zealand, ở những nơi có thể tải ứng dụng từ App Store hoặc Google Play. Hiện chưa cung cấp tại các quốc gia khác.
 
 Tài khoản và bảo mật
 - Cung cấp thông tin chính xác, bảo vệ thiết bị, tài khoản đăng nhập và tài khoản mạng xã hội, không để người khác sử dụng phiên đăng nhập của bạn.
@@ -221,7 +221,7 @@ const _termsFilipino =
 Sino ang maaaring gumamit ng PostDee
 - Dapat umabot ka na sa legal na edad ayon sa batas ng bansang tinitirhan mo at hindi bababa sa 18, o 20 sa Thailand. Hindi bukas ang PostDee sa mga menor de edad, at hihilingin ng app na kumpirmahin mo ito bago ka magsimulang gumamit.
 - Kung ginagamit mo ang PostDee para sa tindahan, kumpanya, o ibang tao, kinukumpirma mong may pahintulot kang kumilos para sa kanila.
-- Available ang PostDee sa Thailand at iba pang bansang kasapi ng ASEAN kung saan nada-download ang app sa App Store o Google Play. Hindi pa ito bukas sa ibang bansa.
+- Available ang PostDee sa Thailand, iba pang bansang kasapi ng ASEAN, Australia at New Zealand, kung saan nada-download ang app sa App Store o Google Play. Hindi pa ito bukas sa ibang bansa.
 
 Account at seguridad
 - Magbigay ng tamang impormasyon, panatilihing ligtas ang device, sign-in account, at mga social account, at huwag hayaang gamitin ng iba ang session mo.

@@ -139,8 +139,9 @@ cd apps/mobile
 
 ## Phone verification countries (SMS region policy)
 
-Launch scope (owner decision 2026-11-13) is Thailand and the other ASEAN member
-states. The app's phone verification screen offers only these countries in its
+Launch scope is Thailand and the other ASEAN member states (owner decision
+2026-11-13), plus Australia and New Zealand (owner decision 2026-11-28). The
+app's phone verification screen offers only these countries in its
 country picker and refuses a typed `+` number from anywhere else
 (`apps/mobile/lib/features/auth/phone_verification_countries.dart`):
 
@@ -157,6 +158,8 @@ country picker and refuses a typed `+` number from anywhere else
 | Singapore | SG | +65 |
 | Timor-Leste | TL | +670 |
 | Vietnam | VN | +84 |
+| Australia | AU | +61 |
+| New Zealand | NZ | +64 |
 
 The app check runs on the phone and can be bypassed, so set the same list in
 every Firebase project that sends real SMS:
@@ -165,6 +168,15 @@ every Firebase project that sends real SMS:
 2. Choose "Allow" and select exactly the countries in the table.
 3. Save, then send one OTP to an allowed number and confirm a number from a
    country outside the list is refused.
+
+Current state:
+
+- **Production (`postdee-3c163`):** "Allow" with exactly the 13 countries in
+  the table, set on 2026-11-28. Before that day it allowed Thailand only.
+  Firebase names Myanmar "Myanmar (Burma)". No real OTP has been sent to a
+  newly added country yet.
+- **Staging (`project-798caf7e-85b8-45e3-af7`):** "Allow" with an empty list.
+  It was not changed.
 
 To open or close a country, change the list in
 `phone_verification_countries.dart`, this table and the Firebase policy in the

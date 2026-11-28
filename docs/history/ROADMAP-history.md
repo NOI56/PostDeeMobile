@@ -14,6 +14,64 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Prices outside Thailand raised by 50 baht (2026-11-29, Production console settings)
+
+The owner raised every subscription price outside Thailand by 50 baht and kept
+Thai prices unchanged. In Play, each base plan's nine non-Thai countries now
+take the Thai price plus 50 baht (monthly 249/349/449, yearly 2,040/3,040/4,040),
+which Google converts to local currency.
+
+- On a few yearly plans, Google's local price did not change, because 50 baht
+  is a small step and Google rounds to standard price points.
+- The yearly saving abroad grows to about 32%, against about 17% in Thailand.
+  The paywall works out its saving percentage from store prices, so the app
+  needs no change.
+- Every base plan is still inactive.
+
+Record: `docs/PRODUCTION.md`.
+
+## Australia and New Zealand in Play subscriptions and the Firebase SMS policy (2026-11-28, Production console settings)
+
+PR #366 was merged as main `a3dd88f0`. The owner then asked for the store and
+Firebase steps.
+
+- **Play subscriptions:** all six now include Australia and New Zealand, with
+  AUD/NZD prices that Google converted from the Thai prices. That makes 10
+  selling countries. Every base plan is still inactive.
+- **Firebase Production SMS policy:** it turned out to allow Thailand only. It
+  now allows exactly the 13 app countries.
+- **Still open:** the Production track country list, which stays locked until
+  production access (14 test days).
+
+Record: `docs/PRODUCTION.md`.
+
+## Australia and New Zealand join the launch countries (2026-11-28, Mobile code and legal drafts; store and Firebase steps open)
+
+The owner added Australia and New Zealand to the launch countries, after a
+check of which countries are easy to open. The check covered:
+
+- Google Play subscription support;
+- all four platforms working;
+- no local registration or representative needed for a small provider;
+- English is enough for users.
+
+Changed:
+
+- Phone verification accepts +61 and +64 mobiles.
+- Thai and English Terms and Privacy drafts, the generated API pages and the
+  four-language in-app summaries name both countries.
+- The same research found that Google Play sells subscriptions in neither
+  Brunei nor Timor-Leste, and that Indonesia needs PSE registration with
+  Komdigi first.
+
+Still open (owner):
+
+- the Firebase SMS region policy;
+- the Production track country list;
+- subscription availability with AUD/NZD prices.
+
+Record: `apps/mobile/README.md`.
+
 ## Phone verification limited to the launch countries (2026-11-15, Mobile code; Firebase policy not set)
 
 The owner asked phone verification to match the countries PostDee opens in.

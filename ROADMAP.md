@@ -11,6 +11,14 @@ Goal: make the first usable PostDee MVP work end to end.
 
 Core items:
 
+- Website from the same Flutter code (owner request 2026-11-28; same accounts,
+  data and rules as the app). Phase 1, view-only sign-in, channels, posts,
+  calendar, results and plan, is built (2026-11-29). Phase 2: create and
+  schedule posts from a computer (browser upload, AI caption, channel
+  connect return to the website; needs R2 bucket CORS that exposes `ETag`).
+  Phase 3: video tools (clip split, trim, cover frame) on the server or in
+  the browser, a web payment provider, and web notifications. Hosting,
+  domain and Production need the owner's approval.
 - Mobile UI refresh for a creator workflow that starts with Thai sellers and
   works for other countries, using PostDee light/dark palettes and the
   approved green creator UI.

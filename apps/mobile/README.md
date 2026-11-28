@@ -1,5 +1,60 @@
 # PostDee Mobile
 
+## Website, phase 1: view-only (2026-11-29)
+
+Branch `claude/web-phase1`. The owner asked for a website that is the same
+system as the app: sign in with the same account and see the same connected
+channels, posts, calendar and plan. The website is this Flutter app built
+with `flutter build web`; there is no second codebase. The look was approved
+from a mockup on 2026-11-28 (left sidebar on wide screens, same tokens).
+
+- **Server calls.** `PostDeeApiClient` is written on `dart:io` `HttpClient`,
+  which cannot open connections in a browser. On the web only,
+  `lib/core/network/browser_http_client.dart` implements that interface over
+  `package:http` (browser fetch), chosen by a conditional import
+  (`browser_http_client_factory*.dart`). Android and iOS keep `dart:io`.
+  Network failures become `SocketException`, so the existing messages apply.
+- **Layout.** `lib/core/layout/postdee_layout.dart` holds every web decision.
+  At 900 px and wider the shell shows `PostDeeWebSidebar` (wordmark, create
+  button, Home, Calendar, Store link, Account) instead of the bottom nav, and
+  the tabs sit in a 760 px column; `AppTheme.navClearance` drops the bottom
+  nav gap there. Narrow browser windows keep the phone layout. Pushed pages
+  are framed at 760 px through a web-only `PageTransitionsTheme`; sign-in,
+  age and onboarding at 480 px. Phones and tablets never take a web branch.
+- **What the website does not do yet.**
+  - Creating a post needs the phone's video tools. Every way into the
+    composer shows one notice (`PostDeeLayout.webCanCreatePosts = false`;
+    phase 2 flips it).
+  - Plans are sold only through the phone stores
+    (`PostDeeLayout.canBuyPlans`). The plans page keeps each plan's benefits,
+    has no subscribe, restore or price-retry button, says "see prices in the
+    mobile app", and says a plan bought in the app works on the website.
+  - The website keeps no local drafts (`BrowserPublishDraftStore`).
+- **Browser-safe start-up.** `dart:io` `Platform.is*` throws in a browser.
+  The FFmpeg job-history setup skips the web, and Apple sign-in and the
+  account-access revoker ask `runsOnAppleDevice()`
+  (`lib/core/platform/host_platform.dart`), which answers false on the web.
+- **Page shell.** `web/index.html` and `web/manifest.json` carry the PostDee
+  name, colours and a loading mark instead of the Flutter defaults.
+- **Checked** in a browser at 1280x800 and 390x844 against a local API with
+  mock sign-in: Home, Calendar, Store link, Account, Connections, All posts,
+  Post details and Plans load and show the account's data; the create notice
+  appears. A Staging build (`--dart-define-from-file=staging.local.json`)
+  shows the real sign-in screen; Google sign-in opens a Firebase popup.
+- **Not checked yet:** a real-account sign-in on the website (the owner signs
+  in), connecting a channel from the website, and hosting. The website is not
+  deployed anywhere. Hosting it, its domain, and any Production use need the
+  owner's approval.
+- **Local recipe.** `.claude/launch.json` (ignored) entries in the root
+  checkout: `postdee-web-api-mock` (API on port 4310, `AUTH_PROVIDER=mock`) and
+  `postdee-web-dev` (`flutter run -d web-server --web-port 5273` with
+  `API_BASE_URL=http://localhost:4310`, `ALLOW_LOCAL_MOCK_AUTH=true` and
+  `POSTDEE_MOCK_USER_ID=local-mock-user`; without the user id every call fails
+  with "ระบบบัญชีทดสอบยังไม่พร้อม"). Flutter draws the web page on a canvas.
+- No API change and no migration. The API already allows browser origins
+  (`cors()`), including the `Authorization`, `Content-Type`,
+  `X-Firebase-AppCheck` and `X-PostDee-Profile-Catalog` headers.
+
 ## Australia and New Zealand join the launch countries (2026-11-28)
 
 - Owner decision 2026-11-28: open Australia and New Zealand beside Thailand

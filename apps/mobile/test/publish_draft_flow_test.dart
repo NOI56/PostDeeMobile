@@ -13,6 +13,7 @@ import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
+import 'package:postdee_mobile/features/uploader/watermark_video_processor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/drafts_grid_test_actions.dart';
@@ -96,6 +97,102 @@ class _MemoryPublishDraftStore implements PublishDraftStore {
   }
 }
 
+/// Saves like [_MemoryPublishDraftStore] and keeps the cover, as the file
+/// store does. [savedRequests] lists only full saves; a receipt written in
+/// place, without copying or hashing the media again, lands in
+/// [receiptUpdates].
+class _ReceiptInPlaceStore extends _MemoryPublishDraftStore
+    implements PublishDraftUploadReceiptStore {
+  _ReceiptInPlaceStore([super.initial]);
+
+  /// Every in-place receipt asked for, written or declined.
+  final List<PublishDraftSaveRequest> receiptRequests = [];
+  final List<PublishDraftSaveRequest> receiptUpdates = [];
+  bool declineReceipts = false;
+
+  @override
+  Future<PublishDraft> saveDraft(PublishDraftSaveRequest request) async {
+    final saved = await super.saveDraft(request);
+    final image = request.coverImageFile;
+    return drafts[saved.id] = _copyDraft(
+      saved,
+      updatedAt: saved.updatedAt,
+      uploadedMedia: saved.uploadedMedia,
+      cover: image == null
+          ? null
+          : PublishDraftCover(
+              imagePath: image.path,
+              sizeBytes: image.lengthSync(),
+              design: request.coverDesign!,
+              durationMs: request.coverDurationMs,
+              sourceKind: request.coverSourceKind,
+              sourceImagePath: request.coverSourceImageFile?.path,
+              sourceImageName: request.coverSourceImageName,
+            ),
+    );
+  }
+
+  @override
+  Future<PublishDraft?> updateUploadReceipt(
+      PublishDraftSaveRequest request) async {
+    receiptRequests.add(request);
+    final current = drafts[request.id];
+    final receipt = request.uploadedMedia;
+    // Like the file store: only for the draft's own media files, when a
+    // full save would compute the saved fingerprint and keep the receipt.
+    if (declineReceipts ||
+        current == null ||
+        receipt == null ||
+        request.videoFile.path != current.videoPath ||
+        request.coverImageFile?.path != current.cover?.imagePath ||
+        testPublishMediaFingerprint(request) !=
+            current.mediaContentFingerprint ||
+        receipt.mediaContentFingerprint != current.mediaContentFingerprint) {
+      return null;
+    }
+    receiptUpdates.add(request);
+    return drafts[request.id] = _copyDraft(current,
+        updatedAt: request.updatedAt,
+        uploadedMedia: receipt,
+        cover: current.cover);
+  }
+}
+
+PublishDraft _copyDraft(
+  PublishDraft draft, {
+  required DateTime updatedAt,
+  required PublishDraftUploadedMedia? uploadedMedia,
+  required PublishDraftCover? cover,
+}) =>
+    PublishDraft(
+      version: draft.version,
+      id: draft.id,
+      ownerUserId: draft.ownerUserId,
+      submissionRequestId: draft.submissionRequestId,
+      createdAt: draft.createdAt,
+      updatedAt: updatedAt,
+      videoPath: draft.videoPath,
+      videoName: draft.videoName,
+      videoSizeBytes: draft.videoSizeBytes,
+      videoWidth: draft.videoWidth,
+      videoHeight: draft.videoHeight,
+      caption: draft.caption,
+      captionNeedsReview: draft.captionNeedsReview,
+      captionLanguage: draft.captionLanguage,
+      aiGuidance: draft.aiGuidance,
+      watermarkEnabled: draft.watermarkEnabled,
+      platformApiValues: draft.platformApiValues,
+      platformSettings: draft.platformSettings,
+      scheduledAt: draft.scheduledAt,
+      cover: cover,
+      mediaContentFingerprint: draft.mediaContentFingerprint,
+      uploadedMedia: uploadedMedia,
+      clipGroupId: draft.clipGroupId,
+      isClipGroupSource: draft.isClipGroupSource,
+      platformSchedulePlan: draft.platformSchedulePlan,
+      channelTrimPlan: draft.channelTrimPlan,
+    );
+
 String _testSubmissionRequestId(String seed) {
   final encoded = seed.codeUnits
       .map((value) => value.toRadixString(16).padLeft(2, '0'))
@@ -133,10 +230,12 @@ Widget _app({
   ValueChanged<QueuedPostResult>? onPostAccepted,
   DateTime Function()? now,
   Future<PickedVideoFile?> Function()? pickVideo,
+  UploaderWatermarkVideoProcessor? watermarkVideo,
 }) {
   return MaterialApp(
     home: Scaffold(
       body: UploaderScreen(
+        watermarkVideo: watermarkVideo,
         probePublishMedia: probeValidPublishMedia,
         loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
         draftStore: draftStore,
@@ -188,7 +287,12 @@ const _proSubscription = SubscriptionStatusResult(
   canUseAnalytics: true,
 );
 
-PublishDraft _readyDraft(File video, {String id = 'draft-ready'}) =>
+PublishDraft _readyDraft(
+  File video, {
+  String id = 'draft-ready',
+  bool watermarkEnabled = false,
+  PublishDraftCover? cover,
+}) =>
     PublishDraft(
       version: publishDraftManifestVersion,
       id: id,
@@ -203,8 +307,9 @@ PublishDraft _readyDraft(File video, {String id = 'draft-ready'}) =>
       videoHeight: 1920,
       caption: 'โพสต์จากฉบับร่าง',
       aiGuidance: '',
-      watermarkEnabled: false,
+      watermarkEnabled: watermarkEnabled,
       platformApiValues: const {'YOUTUBE_SHORTS'},
+      cover: cover,
     );
 
 Future<void> _openDraft(
@@ -1436,5 +1541,250 @@ void main() {
         _testSubmissionRequestId('draft-ready'));
     expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
     expect(store.deletedIds, ['draft-ready']);
+  });
+
+  group('upload receipt written in place', () {
+    /// Sends the ready draft once and returns its post request.
+    Future<CreatePostRequest> sendReadyDraft(
+      WidgetTester tester,
+      _MemoryPublishDraftStore store,
+      File video, {
+      UploaderWatermarkVideoProcessor? watermarkVideo,
+    }) async {
+      final posts = <CreatePostRequest>[];
+      var uploads = 0;
+      await tester.pumpWidget(_app(
+        video: video,
+        draftStore: store,
+        loadSubscription: () async => _proSubscription,
+        checkReadiness: () async {},
+        createUpload: (request) async {
+          uploads++;
+          return UploadResult(
+            id: 'upload-$uploads',
+            videoS3Key: 'uploads/$uploads-${request.fileName}',
+            storageProvider: 'mock',
+          );
+        },
+        uploadVideo: (_, __) async {},
+        createPost: (request) async {
+          posts.add(request);
+          return QueuedPostResult(
+            id: 'post-1',
+            videoS3Key: request.videoS3Key,
+            platforms: request.platforms,
+            status: 'QUEUED',
+          );
+        },
+        now: () => DateTime.utc(2026, 8, 11, 3),
+        watermarkVideo: watermarkVideo,
+      ));
+      await tester.pumpAndSettle();
+      await _openDraft(tester, 'draft-ready');
+      await _submitDraft(tester);
+      expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+      expect(posts, hasLength(1));
+      expect(store.deletedIds, ['draft-ready']);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      return posts.single;
+    }
+
+    /// Only the receipt and the time may differ from the send's first save.
+    void expectReceiptOnly(
+        PublishDraftSaveRequest receipt, PublishDraftSaveRequest first) {
+      expect(first.uploadedMedia, isNull);
+      expect(receipt.uploadedMedia, isNotNull);
+      expect(receipt.uploadedMedia!.mediaContentFingerprint,
+          testPublishMediaFingerprint(first));
+      expect(receipt.id, first.id);
+      expect(receipt.createdAt, first.createdAt);
+      expect(receipt.videoFile.path, first.videoFile.path);
+      expect(receipt.moveVideoFile, isFalse);
+      expect(receipt.videoName, first.videoName);
+      expect(receipt.caption, first.caption);
+      expect(receipt.aiGuidance, first.aiGuidance);
+      expect(receipt.captionLanguage, first.captionLanguage);
+      expect(receipt.watermarkEnabled, first.watermarkEnabled);
+      expect(receipt.platformApiValues, first.platformApiValues);
+      expect(receipt.platformSettings.toDraftJson(),
+          first.platformSettings.toDraftJson());
+      expect(receipt.scheduledAt, first.scheduledAt);
+      expect(receipt.coverImageFile?.path, first.coverImageFile?.path);
+      expect(receipt.coverDesign?.coverFrameTimeMs,
+          first.coverDesign?.coverFrameTimeMs);
+    }
+
+    testWidgets(
+        'a send saves the draft once in full and writes the receipt in '
+        'place, posting what two full saves posted', (tester) async {
+      final video = _videoFixture();
+      // A store without the in-place update keeps the full receipt save.
+      final fullSaves = _MemoryPublishDraftStore([_readyDraft(video)]);
+      final viaFullSaves = await sendReadyDraft(tester, fullSaves, video);
+      expect(fullSaves.savedRequests, hasLength(2));
+
+      final store = _ReceiptInPlaceStore([_readyDraft(video)]);
+      final post = await sendReadyDraft(tester, store, video);
+
+      expect(store.savedRequests, hasLength(1));
+      expect(store.receiptUpdates, hasLength(1));
+      expect(jsonEncode(post.toJson()), jsonEncode(viaFullSaves.toJson()));
+      final receipt = store.receiptUpdates.single;
+      expectReceiptOnly(receipt, store.savedRequests.single);
+      expect(receipt.uploadedMedia!.videoS3Key, post.videoS3Key);
+      expect(receipt.uploadedMedia!.mediaContentFingerprint,
+          post.mediaContentFingerprint);
+    });
+
+    testWidgets(
+        'a send with a cover writes the receipt in place with the draft '
+        'cover file; a declined update falls back to the full save',
+        (tester) async {
+      final video = _videoFixture();
+      final coverFile =
+          File('${video.parent.path}${Platform.pathSeparator}cover.jpg')
+            ..writeAsBytesSync([5, 6, 7, 8]);
+      final cover = PublishDraftCover(
+        imagePath: coverFile.path,
+        sizeBytes: 4,
+        design: const CoverDesign(coverFrameTimeMs: 1400),
+        durationMs: 8000,
+        sourceKind: CoverSourceKind.videoFrame,
+      );
+      final declining =
+          _ReceiptInPlaceStore([_readyDraft(video, cover: cover)])
+            ..declineReceipts = true;
+      final viaFullSaves = await sendReadyDraft(tester, declining, video);
+      expect(declining.receiptRequests, hasLength(1));
+      expect(declining.receiptUpdates, isEmpty);
+      expect(declining.savedRequests, hasLength(2));
+      expect(declining.savedRequests.last.uploadedMedia!.coverImageS3Key,
+          viaFullSaves.coverImageS3Key);
+
+      final store = _ReceiptInPlaceStore([_readyDraft(video, cover: cover)]);
+      final post = await sendReadyDraft(tester, store, video);
+
+      expect(store.savedRequests, hasLength(1));
+      expect(store.receiptUpdates, hasLength(1));
+      expect(jsonEncode(post.toJson()), jsonEncode(viaFullSaves.toJson()));
+      expect(post.coverImageS3Key, isNotNull);
+      expect(post.coverFrameTimeMs, 1400);
+      final receipt = store.receiptUpdates.single;
+      expectReceiptOnly(receipt, store.savedRequests.single);
+      expect(receipt.coverImageFile!.path, coverFile.path);
+      expect(receipt.uploadedMedia!.coverImageS3Key, post.coverImageS3Key);
+    });
+
+    testWidgets(
+        'a send with the watermark on writes the receipt in place; the '
+        'draft keeps the clip and only the upload carries the watermark',
+        (tester) async {
+      final video = _videoFixture();
+      final rendered = <File>[];
+      Future<WatermarkedVideoResult> watermark(
+          WatermarkVideoRequest request) async {
+        final file = File('${video.parent.path}${Platform.pathSeparator}'
+            'watermarked-${rendered.length}.mp4')
+          ..writeAsBytesSync(List<int>.filled(600, 7));
+        rendered.add(file);
+        return WatermarkedVideoResult(
+          file: file,
+          fileName: 'clip-watermarked.mp4',
+          sizeBytes: file.lengthSync(),
+          cleanup: () async {
+            if (file.existsSync()) file.deleteSync();
+          },
+        );
+      }
+
+      final declining = _ReceiptInPlaceStore(
+          [_readyDraft(video, watermarkEnabled: true)])
+        ..declineReceipts = true;
+      final viaFullSaves = await sendReadyDraft(tester, declining, video,
+          watermarkVideo: watermark);
+      final store =
+          _ReceiptInPlaceStore([_readyDraft(video, watermarkEnabled: true)]);
+      final post =
+          await sendReadyDraft(tester, store, video, watermarkVideo: watermark);
+
+      expect(rendered, hasLength(2));
+      expect(store.savedRequests, hasLength(1));
+      expect(store.receiptUpdates, hasLength(1));
+      expect(jsonEncode(post.toJson()), jsonEncode(viaFullSaves.toJson()));
+      final receipt = store.receiptUpdates.single;
+      expectReceiptOnly(receipt, store.savedRequests.single);
+      expect(receipt.watermarkEnabled, isTrue);
+      expect(receipt.videoFile.path, video.path);
+    });
+
+    testWidgets(
+        'after a lost response and a restart, the receipt written in place '
+        'is reused without uploading again', (tester) async {
+      final video = _videoFixture();
+      final store = _ReceiptInPlaceStore([_readyDraft(video)]);
+      final requests = <CreatePostRequest>[];
+      var uploads = 0;
+      Widget app(
+              Future<QueuedPostResult> Function(CreatePostRequest) createPost) =>
+          _app(
+            video: video,
+            draftStore: store,
+            loadSubscription: () async => _proSubscription,
+            checkReadiness: () async {},
+            createUpload: (_) async {
+              uploads++;
+              return UploadResult(
+                id: 'upload-$uploads',
+                videoS3Key: 'uploads/lost-$uploads.mp4',
+                storageProvider: 'mock',
+              );
+            },
+            uploadVideo: (_, __) async {},
+            createPost: createPost,
+          );
+
+      await tester.pumpWidget(app((request) async {
+        requests.add(request);
+        throw const SocketException('response lost after commit');
+      }));
+      await tester.pumpAndSettle();
+      await _openDraft(tester, 'draft-ready');
+      await _submitDraft(tester);
+
+      expect(requests, hasLength(1));
+      expect(store.savedRequests, hasLength(1));
+      expect(store.receiptUpdates, hasLength(1));
+      expect(store.drafts['draft-ready']!.uploadedMedia!.videoS3Key,
+          'uploads/lost-1.mp4');
+
+      // The app restarts: a new screen reads the draft and its receipt.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(app((request) async {
+        requests.add(request);
+        return QueuedPostResult(
+          id: 'post-1',
+          videoS3Key: request.videoS3Key,
+          platforms: request.platforms,
+          status: 'QUEUED',
+        );
+      }));
+      await tester.pumpAndSettle();
+      await _openDraft(tester, 'draft-ready');
+      await _submitDraft(tester);
+
+      expect(requests, hasLength(2));
+      expect(requests[1].clientRequestId, requests[0].clientRequestId);
+      expect(requests[1].videoS3Key, requests[0].videoS3Key);
+      expect(requests[1].mediaContentFingerprint,
+          requests[0].mediaContentFingerprint);
+      expect(uploads, 1);
+      // The saved upload is reused, so no receipt is saved again.
+      expect(store.receiptRequests, hasLength(1));
+      expect(store.savedRequests, hasLength(2));
+      expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+      expect(store.drafts, isEmpty);
+    });
   });
 }

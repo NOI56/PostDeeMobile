@@ -1,5 +1,25 @@
 # PostDee Staging
 
+## Deploy main `a8ccfab7` (เสียงแจ้งผลโพสต์: ส่ง `outcome` ใน push และขอเสียงแจ้งเตือนของเครื่อง, PR #362) — 28 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของอยากให้มีเสียง "ติ๊ง" ตอนส่งคลิปเสร็จ ตอนโพสต์ขึ้น และอีกเสียงตอนล้มเหลว เลือกเสียงจากตัวอย่างเอง (ติ๊งเดียวโน้ต C6 = สำเร็จ, โน้ตเดียวกันต่ำลงหนึ่งช่วง C5 = ต้องเข้าไปดู) แล้วสั่งให้ทำโดยใช้ Opus 5.5
+- **สิ่งที่เปลี่ยนบน API:**
+  - push `publish_result` มี `outcome` เพิ่มใน data (`PUBLISHED`, `PARTIAL_PUBLISHED` หรือ `FAILED`) ให้แอปที่เปิดอยู่เลือกเสียงได้ โดยไม่ต้องดึงโพสต์ใหม่; key เดิมไม่เปลี่ยน แอปรุ่นเก่าไม่สนใจ key ใหม่
+  - push ทุกประเภทขอเสียงแจ้งเตือนเริ่มต้นของเครื่อง (`android.notification.sound` และ `apns.payload.aps.sound` = `default`) ก่อนหน้านี้ iPhone แสดง push แบบไม่มีเสียง โหมดเงียบและห้ามรบกวนของเครื่องยังมีผลเหมือนเดิม
+- **สิ่งที่เปลี่ยนในแอป (ยังไม่มีใน APK ที่ติดตั้งเครื่องใด):** `PostDeeSounds` เล่นเสียงสำเร็จ/ล้มเหลวในหน้าส่งโพสต์และเมื่อ push ผลโพสต์เข้ามาตอนเปิดแอป; สวิตช์ บัญชี → "เสียงในแอป" (เปิดเป็นค่าเริ่มต้น ครบ th/en/vi/tl); Android เล่นผ่าน `ResultSounds.kt` (SoundPool ใช้ระดับเสียงแจ้งเตือน ไม่แย่งเสียงเพลง); `PARTIAL_PUBLISHED` เปลี่ยนจากสั่นแบบสำเร็จเป็นสั่นแบบล้มเหลว; iPhone ยังไม่มีตัวเล่นเสียงในแอป
+- **Migration:** ไม่มี ("51 migrations found", "No pending migrations to apply.")
+- **Source/CI:**
+  - main **`a8ccfab7cd5d0b909b5d1b2bf74f62883916c27f`** = merge PR #362 head `f85b4302` (feature `a0313ada` รวม main `a3eb8b15`) และ tree ของ `a8ccfab7` เท่ากับ `f85b4302` ทุกไฟล์
+  - CI ของ PR #362 [46119593554](https://github.com/NOI56/PostDeeMobile/actions/runs/46119593554) ผ่านทั้ง Backend API และ Flutter Mobile บน `f85b4302`
+  - ในเครื่อง: API ผ่าน 5,866 ตก 1 (`app.test.ts` เทสต์ Dot อ่านสัญญาณ Sentry; รันไฟล์นั้นซ้ำผ่าน 19/19 ทั้งบน branch และบน main ที่ไม่ได้แก้) `typecheck`, `build`, `prisma:validate` ผ่าน; `flutter analyze` สะอาด แอปทั้งชุดผ่าน 8,708 ข้าม 15 ตก 0
+  - ไฟล์ API ที่ต่างจาก `dd4c5f6b` (ที่ Staging รันก่อนหน้า) มีเพียง `apps/api/src/modules/notifications/` 5 ไฟล์ (`firebasePushSender.ts`, `publishNotifier.ts` และเทสต์)
+- **Deploy:** [`dep-dc58ofc9v7es739knhv0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc58ofc9v7es739knhv0) Live 15:11:11 น. / 08:11:11 UTC แทน `dep-dc57kb6i0phs73cn98hg` (`dd4c5f6b`)
+  - log ตอนเริ่ม: "Social publishing startup: mode=enabled; publisher=postproxy; emptyBacklogGuard=not-enforced", "Social group cleanup startup: mode=dry_run", `AI caption slots {"slots":3,"source":"memory","memoryLimitMb":512}` และไม่พบ log error
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` ที่ไม่มี token ได้ 401
+- **APK ที่เตรียมไว้ (ยังไม่ได้ติดตั้ง):** 10284 profile arm64 (`--build-number=8284 --split-per-abi`) SHA-256 `153e247ca9ded6eb5b9767933fca64c098ace68fa99c0b8aab87b75602312b53` จาก `f85b4302` (tree เดียวกับ main `a8ccfab7`) ไฟล์เสียงทั้งสองอยู่ใน APK แบบไม่บีบอัด
+- **ยังไม่ได้พิสูจน์:** เสียงบนมือถือจริง (ความดัง, เงียบเมื่อเปิดโหมดเงียบ/ห้ามรบกวน, เพลงจากแอปอื่นไม่หยุด); push ผลโพสต์จริงที่มี `outcome`; เสียงแจ้งเตือนบน iPhone
+- **สถานะที่ทิ้งไว้:** ไม่ได้ติดตั้ง APK บนเครื่องใด; ไม่แตะ Production; ไม่เปลี่ยน environment variable
+
 ## Deploy main `dd4c5f6b` (ลดเวลารอในแอป: หน้าแรกขอเฉพาะโพสต์ที่ยังรอเวลา, PR #359 และ #360 รวม #355, #357, #358) — 28 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของขอให้ตรวจว่าแอปควรปรับตรงไหนให้ใช้งานเร็วขึ้น แล้วสั่งให้เลือกข้อที่ดีและแก้เลย โดยให้ Opus 5.5 เป็นคนแก้

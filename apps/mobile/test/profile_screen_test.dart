@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
@@ -13,10 +14,12 @@ import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/profile/profile_screen.dart';
 import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
+import 'package:postdee_mobile/features/shared/postdee_sounds.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'support/connect_guide.dart';
 import 'support/line_break_expectations.dart';
+import 'support/sound_recorder.dart';
 
 void main() {
   setUp(() {
@@ -2177,6 +2180,123 @@ void main() {
 
     expect(find.text('ลบบัญชีถาวร'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('In-app sounds', () {
+    final row = find.byKey(const ValueKey('profile-result-sounds-row'));
+    final soundSwitch =
+        find.byKey(const ValueKey('profile-result-sounds-switch'));
+
+    Future<void> reveal(WidgetTester tester) async {
+      await tester.scrollUntilVisible(row, 250,
+          scrollable: find.byType(Scrollable).first, maxScrolls: 30);
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+    }
+
+    bool switchValue(WidgetTester tester) =>
+        tester.widget<Switch>(soundSwitch).value;
+
+    testWidgets('sits right after Display mode and starts on', (tester) async {
+      final sounds = recordSounds(tester);
+      await tester.pumpWidget(_hostProfile());
+      await tester.pumpAndSettle();
+      await reveal(tester);
+      expect(find.descendant(of: row, matching: find.text('เสียงในแอป')),
+          findsOneWidget);
+      expect(find.descendant(of: row, matching: find.byIcon(Icons.volume_up_outlined)),
+          findsOneWidget);
+      expect(switchValue(tester), isTrue);
+      final theme = tester.getRect(find.byKey(const ValueKey('profile-theme-row')));
+      final sound = tester.getRect(row);
+      final security = tester.getRect(find.text('ความปลอดภัย'));
+      expect(sound.top, greaterThanOrEqualTo(theme.bottom));
+      expect(sound.top - theme.bottom, lessThan(2),
+          reason: 'Only the row divider separates the two rows.');
+      expect(security.top, greaterThan(sound.bottom));
+      expect((sound.height - theme.height).abs(), lessThan(6),
+          reason: 'The switch row keeps the height of the rows around it.');
+      expect(sounds, isEmpty);
+    });
+
+    testWidgets('tapping the row turns sounds off silently and saves it',
+        (tester) async {
+      final sounds = recordSounds(tester);
+      await tester.pumpWidget(_hostProfile());
+      await tester.pumpAndSettle();
+      await reveal(tester);
+      await tester.tap(find.descendant(of: row, matching: find.text('เสียงในแอป')));
+      await tester.pumpAndSettle();
+      expect(switchValue(tester), isFalse);
+      final preferences = await SharedPreferences.getInstance();
+      expect(preferences.getBool(PostDeeSounds.enabledKey), isFalse);
+      expect(sounds, isEmpty);
+    });
+
+    testWidgets('turning the switch on plays one preview and saves it',
+        (tester) async {
+      final sounds = recordSounds(tester,
+          savedPreferences: {PostDeeSounds.enabledKey: false});
+      await tester.pumpWidget(_hostProfile());
+      await tester.pumpAndSettle();
+      await reveal(tester);
+      expect(switchValue(tester), isFalse,
+          reason: 'Opening Account reads the saved choice.');
+      await tester.tap(soundSwitch);
+      await tester.pumpAndSettle();
+      expect(switchValue(tester), isTrue);
+      final preferences = await SharedPreferences.getInstance();
+      expect(preferences.getBool(PostDeeSounds.enabledKey), isTrue);
+      expect(sounds, ['success']);
+
+      await tester.tap(soundSwitch);
+      await tester.pumpAndSettle();
+      expect(switchValue(tester), isFalse);
+      expect(preferences.getBool(PostDeeSounds.enabledKey), isFalse);
+      expect(sounds, ['success']);
+    });
+
+    testWidgets('the switch follows a change made elsewhere', (tester) async {
+      recordSounds(tester);
+      await tester.pumpWidget(_hostProfile());
+      await tester.pumpAndSettle();
+      await reveal(tester);
+      await PostDeeSounds.setEnabled(false);
+      await tester.pump();
+      expect(switchValue(tester), isFalse);
+    });
+
+    for (final (code, label) in [
+      ('th', 'เสียงในแอป'),
+      ('en', 'In-app sounds'),
+      ('vi', 'Âm thanh trong ứng dụng'),
+      ('tl', 'Mga tunog sa app'),
+    ]) {
+      testWidgets('$code row fits 360dp with 2x text', (tester) async {
+        tester.view.physicalSize = const Size(360, 740);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        recordSounds(tester);
+        await tester.pumpWidget(_hostProfile(
+            locale: Locale(code), textScaler: const TextScaler.linear(2)));
+        await tester.pumpAndSettle();
+        await reveal(tester);
+        expect(tester.takeException(), isNull);
+        final text = find.descendant(of: row, matching: find.text(label));
+        expect(text, findsOneWidget);
+        final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: text, matching: find.byType(RichText)));
+        expect(paragraph.didExceedMaxLines, isFalse);
+        final rowRect = tester.getRect(row);
+        final switchRect = tester.getRect(soundSwitch);
+        expect(switchRect.right, lessThanOrEqualTo(rowRect.right));
+        expect(switchRect.top, greaterThanOrEqualTo(rowRect.top));
+        expect(switchRect.bottom, lessThanOrEqualTo(rowRect.bottom));
+        expect(tester.getRect(text).right, lessThanOrEqualTo(switchRect.left));
+        expect(rowRect.height, greaterThanOrEqualTo(48));
+      });
+    }
   });
 }
 

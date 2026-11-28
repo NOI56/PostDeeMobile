@@ -103,6 +103,10 @@ export const createFirebasePushSender = ({
         result = await messaging.sendEachForMulticast({
           tokens,
           notification: { title, body },
+          // Ask for the device's default notification sound. Without it iOS
+          // shows the push silently; the phone's silent mode still applies.
+          android: { notification: { sound: 'default' } },
+          apns: { payload: { aps: { sound: 'default' } } },
           data
         });
       } catch (error) {

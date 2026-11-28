@@ -13,6 +13,7 @@ import 'package:postdee_mobile/features/uploader/publish_flow_screen.dart';
 
 import 'support/haptic_recorder.dart';
 import 'support/line_break_expectations.dart';
+import 'support/sound_recorder.dart';
 
 void _resumeMotionTest(WidgetTester tester) {
   final binding = tester.binding;
@@ -435,10 +436,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final status in ['QUEUED', 'PUBLISHING', 'PUBLISHED', 'PARTIAL_PUBLISHED']) {
-    testWidgets('an accepted $status post gives one success touch feedback',
+  for (final status in ['QUEUED', 'PUBLISHING', 'PUBLISHED']) {
+    testWidgets('an accepted $status post gives one success touch and sound',
         (tester) async {
       final haptics = recordHaptics(tester);
+      final sounds = recordSounds(tester);
       final operation = Completer<QueuedPostResult?>();
       await tester.pumpWidget(MaterialApp(
         home: PublishFlowScreen(
@@ -449,6 +451,7 @@ void main() {
       ));
       await tester.pump();
       expect(haptics, isEmpty);
+      expect(sounds, isEmpty);
 
       operation.complete(QueuedPostResult(
         id: 'post-haptic',
@@ -459,12 +462,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
       expect(haptics, ['HapticFeedbackType.mediumImpact']);
+      expect(sounds, ['success']);
     });
   }
 
-  for (final status in ['FAILED', 'UNKNOWN_REMOTE_STATE']) {
-    testWidgets('a $status post gives no success touch feedback', (tester) async {
+  for (final status in ['PARTIAL_PUBLISHED', 'FAILED']) {
+    testWidgets('a $status post gives one needs-attention touch and sound',
+        (tester) async {
       final haptics = recordHaptics(tester);
+      final sounds = recordSounds(tester);
       await tester.pumpWidget(MaterialApp(
         home: PublishFlowScreen(
           platforms: const [SocialPlatform.tiktok],
@@ -478,12 +484,39 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(haptics, isEmpty);
+      expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+      // HapticFeedback.vibrate() reaches the platform without an argument.
+      expect(haptics, [null]);
+      expect(sounds, ['failure']);
     });
   }
 
-  testWidgets('a failed post gives no success touch feedback', (tester) async {
+  testWidgets('an UNKNOWN_REMOTE_STATE post gives no touch or sound',
+      (tester) async {
     final haptics = recordHaptics(tester);
+    final sounds = recordSounds(tester);
+    await tester.pumpWidget(MaterialApp(
+      home: PublishFlowScreen(
+        platforms: const [SocialPlatform.tiktok],
+        isScheduled: false,
+        publish: (_) async => const QueuedPostResult(
+          id: 'post-unknown',
+          videoS3Key: 'uploads/video.mp4',
+          platforms: ['TIKTOK'],
+          status: 'UNKNOWN_REMOTE_STATE',
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+    expect(haptics, isEmpty);
+    expect(sounds, isEmpty);
+  });
+
+  testWidgets('a post that could not be sent gives one needs-attention touch '
+      'and sound', (tester) async {
+    final haptics = recordHaptics(tester);
+    final sounds = recordSounds(tester);
     await tester.pumpWidget(MaterialApp(
       home: PublishFlowScreen(
         platforms: const [SocialPlatform.tiktok],
@@ -493,12 +526,52 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('publish-flow-error')), findsOneWidget);
-    expect(haptics, isEmpty);
+    expect(haptics, [null]);
+    expect(sounds, ['failure']);
   });
 
-  testWidgets('a cancelled post gives no success touch feedback',
+  testWidgets('Try again that fails again sounds again after the 1500 ms wait',
       (tester) async {
     final haptics = recordHaptics(tester);
+    final sounds = recordSounds(tester);
+    var attempts = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: PublishFlowScreen(
+        platforms: const [SocialPlatform.tiktok],
+        isScheduled: false,
+        publish: (_) async {
+          attempts++;
+          throw const ApiException('network down');
+        },
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('publish-flow-error')), findsOneWidget);
+    expect(sounds, ['failure']);
+
+    // A quick second failure still gives touch feedback but no second sound.
+    await tester.tap(find.byKey(const ValueKey('publish-flow-retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(attempts, 2);
+    expect(find.byKey(const ValueKey('publish-flow-error')), findsOneWidget);
+    expect(haptics, [null, null]);
+    expect(sounds, ['failure']);
+
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.tap(find.byKey(const ValueKey('publish-flow-retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(attempts, 3);
+    expect(haptics, [null, null, null]);
+    expect(sounds, ['failure', 'failure']);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a cancelled post gives no touch or sound', (tester) async {
+    final haptics = recordHaptics(tester);
+    final sounds = recordSounds(tester);
     await tester.pumpWidget(MaterialApp(
       home: PublishFlowScreen(
         platforms: const [SocialPlatform.tiktok],
@@ -508,6 +581,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(haptics, isEmpty);
+    expect(sounds, isEmpty);
     expect(find.byKey(const ValueKey('publish-flow-done')), findsNothing);
   });
 
@@ -1641,6 +1715,8 @@ void main() {
 
     testWidgets('a late error after Cancel still leaves without an error view',
         (tester) async {
+      final haptics = recordHaptics(tester);
+      final sounds = recordSounds(tester);
       final cancellation = PublishCancellation();
       final step = Completer<void>();
       final results = await open(
@@ -1666,6 +1742,9 @@ void main() {
       expect(find.byKey(const ValueKey('publish-flow-error')), findsNothing);
       expect(results, [null]);
       expect(posting, findsNothing);
+      // The member chose to stop, so nothing calls for attention.
+      expect(haptics, isEmpty);
+      expect(sounds, isEmpty);
     });
 
     testWidgets('Cancel fits at 393dp with 200 percent text', (tester) async {

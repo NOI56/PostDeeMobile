@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -25,6 +26,7 @@ import '../shared/postdee_date_format.dart';
 import '../shared/postdee_rolling_count.dart';
 import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_sheet.dart';
+import '../shared/postdee_sounds.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../support/support_chat_screen.dart';
@@ -121,6 +123,12 @@ class _ProfileScreenState extends State<ProfileScreen>
   String _text(String thai, String english) =>
       _profileText(context, thai, english);
 
+  /// Saves the "In-app sounds" choice; turning it on plays one preview.
+  void _setResultSounds(bool value) {
+    unawaited(PostDeeSounds.setEnabled(value));
+    if (value) PostDeeSounds.success();
+  }
+
   String? get _currentAccountScope {
     final session = PostDeeAuthSessionStore.instance.session;
     if (!session.isSignedIn) return null;
@@ -136,6 +144,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (widget.isActive) _loadServerDataOnFirstVisit();
     _loadProfileDraft();
     _loadAiCaptionConsent();
+    unawaited(PostDeeSounds.load());
   }
 
   @override
@@ -830,6 +839,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     animation: Listenable.merge([
                       widget.languageController,
                       widget.themeController,
+                      PostDeeSounds.enabled,
                     ]),
                     builder: (context, _) {
                       final l10n = PostDeeLocalizations.of(context);
@@ -857,6 +867,20 @@ class _ProfileScreenState extends State<ProfileScreen>
                                   : _profileText(context, 'มืด', 'Dark'),
                             ),
                             onTap: () => _chooseTheme(motionContext),
+                          ),
+                          _ProfileMenuRow(
+                            key: const ValueKey('profile-result-sounds-row'),
+                            icon: Icons.volume_up_outlined,
+                            label: _profileText(
+                                context, 'เสียงในแอป', 'In-app sounds'),
+                            control: Switch.adaptive(
+                              key: const ValueKey(
+                                  'profile-result-sounds-switch'),
+                              value: PostDeeSounds.enabled.value,
+                              onChanged: _setResultSounds,
+                            ),
+                            onTap: () => _setResultSounds(
+                                !PostDeeSounds.enabled.value),
                           ),
                           _ProfileMenuRow(
                             icon: Icons.security_outlined,
@@ -1289,6 +1313,7 @@ class _ProfileMenuRow extends StatelessWidget {
     required this.label,
     this.detail,
     this.trailing,
+    this.control,
     this.onTap,
     super.key,
   });
@@ -1297,6 +1322,11 @@ class _ProfileMenuRow extends StatelessWidget {
   final String label;
   final String? detail;
   final Widget? trailing;
+
+  /// A switch that replaces the chevron. The row then only tints when
+  /// pressed, like other switch rows, and always keeps the switch beside
+  /// its label.
+  final Widget? control;
   final VoidCallback? onTap;
 
   @override
@@ -1309,14 +1339,19 @@ class _ProfileMenuRow extends StatelessWidget {
                 fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
             child: trailing!,
           );
-    return AccountUiPress(
-      enabled: onTap != null,
+    // The switch keeps its own motion setting inside a tint-only row.
+    final media = MediaQuery.of(context);
+    final row = AccountUiPress(
+      enabled: onTap != null && control == null,
       child: Semantics(
-        button: true,
+        button: control == null,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
+            // The switch's own 48 dp touch area replaces most of the
+            // vertical padding, so the row matches its neighbours' height.
+            padding: EdgeInsets.symmetric(
+                horizontal: 15, vertical: control == null ? 16 : 4),
             child: Row(
               children: [
                 Icon(icon, size: 21, color: AppTheme.textSecondary),
@@ -1359,14 +1394,21 @@ class _ProfileMenuRow extends StatelessWidget {
                     child: value,
                   ),
                 ],
-                const SizedBox(width: 6),
-                Icon(Icons.chevron_right, size: 20, color: AppTheme.textMuted),
+                if (control != null) ...[
+                  const SizedBox(width: 8),
+                  MediaQuery(data: media, child: control!),
+                ] else ...[
+                  const SizedBox(width: 6),
+                  Icon(Icons.chevron_right,
+                      size: 20, color: AppTheme.textMuted),
+                ],
               ],
             ),
           ),
         ),
       ),
     );
+    return control == null ? row : MergeSemantics(child: row);
   }
 }
 

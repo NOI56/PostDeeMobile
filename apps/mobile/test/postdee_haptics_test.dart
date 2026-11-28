@@ -19,6 +19,9 @@ Widget _app({bool reducedMotion = false}) => MaterialApp(
             TextButton(
                 onPressed: () => PostDeeHaptics.success(context),
                 child: const Text('Accepted')),
+            TextButton(
+                onPressed: () => PostDeeHaptics.failure(context),
+                child: const Text('Needs attention')),
           ]);
         })),
       ),
@@ -28,11 +31,23 @@ void main() {
   testWidgets('reduced motion suppresses touch feedback', (tester) async {
     final haptics = recordHaptics(tester);
     await tester.pumpWidget(_app(reducedMotion: true));
-    for (final label in ['Select', 'Create', 'Accepted']) {
+    for (final label in ['Select', 'Create', 'Accepted', 'Needs attention']) {
       await tester.tap(find.text(label));
       await tester.pump();
     }
     expect(haptics, isEmpty);
+  });
+
+  testWidgets('each moment sends its own touch feedback once', (tester) async {
+    final haptics = recordHaptics(tester);
+    await tester.pumpWidget(_app());
+    await tester.tap(find.text('Accepted'));
+    await tester.pump();
+    expect(haptics, ['HapticFeedbackType.mediumImpact']);
+    await tester.tap(find.text('Needs attention'));
+    await tester.pump();
+    // HapticFeedback.vibrate() reaches the platform without an argument.
+    expect(haptics, ['HapticFeedbackType.mediumImpact', null]);
   });
 
   for (final error in [
@@ -50,7 +65,7 @@ void main() {
       addTearDown(() =>
           messenger.setMockMethodCallHandler(SystemChannels.platform, null));
       await tester.pumpWidget(_app());
-      for (final label in ['Select', 'Create', 'Accepted']) {
+      for (final label in ['Select', 'Create', 'Accepted', 'Needs attention']) {
         await tester.tap(find.text(label));
         await tester.pump();
       }

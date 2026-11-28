@@ -45,7 +45,9 @@ void main() {
       final client = PostDeeApiClient(
           baseUrl: 'http://127.0.0.1:${server.port}',
           httpClient: delayed,
-          requestTimeout: const Duration(milliseconds: 200));
+          requestTimeout: const Duration(milliseconds: 200),
+          // One request's own deadline; the cold-start retry is tested apart.
+          coldStartReadRetryDelay: null);
       final expectation =
           expectLater(client.checkHealth(), throwsA(_timeoutError));
       await delayed.obtained.future;
@@ -89,6 +91,8 @@ void main() {
           baseUrl: 'http://127.0.0.1:${server.port}',
           httpClient: http,
           requestTimeout: const Duration(milliseconds: 350),
+          // One request's own deadline; the cold-start retry is tested apart.
+          coldStartReadRetryDelay: null,
         );
         final timedOut = expectLater(
             client.checkHealth().timeout(const Duration(seconds: 2)),

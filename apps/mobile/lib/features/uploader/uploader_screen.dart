@@ -229,6 +229,11 @@ const aiCaptionQueueWaitMessage =
     'ตอนนี้มีคนใช้ AI เยอะ อาจรอนานกว่าปกติเล็กน้อย';
 const aiCaptionBusyMessage =
     'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต';
+
+/// The API answers `503 AI_MEDIA_BUSY` (with `Retry-After: 1`) when every
+/// AI caption slot and its queue are full. Nothing was charged; it shows
+/// [aiCaptionBusyMessage], never the generic "PostDee is down" line.
+const _aiMediaBusyCode = 'AI_MEDIA_BUSY';
 /// The limit ran out while the phone was still preparing the clip, before
 /// anything was uploaded or requested, so the AI is not to blame and nothing
 /// was charged.
@@ -938,6 +943,10 @@ class _UploaderScreenState extends State<UploaderScreen>
   /// post included) was made without the HDR-to-SDR colour conversion, so
   /// the done view says the post may look paler.
   bool _hdrToneMapSkippedThisFlow = false;
+
+  /// The files a failed send prepared, kept between attempts so "Try again"
+  /// does not prepare them from the start (see [_KeptPublishPreparation]).
+  _KeptPublishPreparation? _keptPublishPreparation;
   void _noteHdrToneMapSkipped(bool skipped) {
     if (skipped) _hdrToneMapSkippedThisFlow = true;
   }
@@ -3032,8 +3041,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     final path = _localFilePathController.text.trim();
     if (path == _postQuotaClipPath) return;
     _postQuotaClipPath = path;
-    // Prepared caption media belongs to the previous clip.
+    // Prepared caption media and kept send files belong to the previous clip.
     _replaceCaptionPreparation(null);
+    _discardKeptPublishPreparation();
     _smartPreviewFailed = false;
     _postQuotaRequestId++;
     setState(() {
@@ -3154,6 +3164,13 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   void _handleCaptionQuotaSessionChanged() {
+    // Files a failed send kept for "Try again" never move to another account.
+    final keptFiles = _keptPublishPreparation;
+    if (keptFiles != null &&
+        keptFiles.key.owner.user !=
+            PostDeeAuthSessionStore.instance.session.stableUserId) {
+      _discardKeptPublishPreparation();
+    }
     if (_captionQuotaSession.isCurrent) return;
     final previousOwner = _captionQuotaSession.userId;
     _captionQuotaSession = PostDeeAuthSessionStore.instance.captureSession();
@@ -4221,6 +4238,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _clipSplitGeneration++;
     _captionSettingsChanges.dispose();
     _replaceCaptionPreparation(null);
+    _discardKeptPublishPreparation();
     WidgetsBinding.instance.removeObserver(this);
     PostDeeAuthSessionStore.instance
         .removeListener(_handleCaptionQuotaSessionChanged);
@@ -5646,6 +5664,9 @@ class _UploaderScreenState extends State<UploaderScreen>
           // The server refunds a timed-out request and a client that left.
           'CAPTION_GENERATION_TIMEOUT' || apiRequestTimeoutCode =>
             aiCaptionBusyMessage,
+          // Every AI slot and its queue were full (503): only the AI is
+          // busy, PostDee is not down, and nothing was charged.
+          _aiMediaBusyCode => aiCaptionBusyMessage,
           'AI_CAPTION_TIER_UNAVAILABLE' =>
             'โหมดฉลาดพิเศษยังใช้ไม่ได้ตอนนี้ ใช้โหมดมาตรฐานแทน ไม่เสียเครดิต',
           'UPLOAD_AI_CAPTION_VIDEO_INVALID' =>
@@ -6485,6 +6506,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   CoverEditorResult? _clearActiveDraftFormState() {
     // The next caption belongs to a new post, even from the same file.
     _lastLearnedCaptionEdit = null;
+    _discardKeptPublishPreparation();
     final keepReview = _clipCaptionComposer?.submittingReview == true &&
         _clipCaptionComposer!.owned;
     if (!keepReview) {
@@ -7396,6 +7418,14 @@ class _UploaderScreenState extends State<UploaderScreen>
         .resolvedForCaption(submittedDraft.caption);
     // Temporary files of a send with trimmed channels.
     final trimWork = _TrimSendWork();
+    // The whole clip's prepared files while some are still to be uploaded:
+    // a failure then keeps them for "Try again" (see the cleanup below).
+    _KeptPublishPreparation? keepForRetry;
+    final _PublishPreparationOwner preparationOwner = (
+      user: submittedSessionUserId,
+      draftOwner: submittedDraftOwnerUserId,
+      draftId: submittedDraftId,
+    );
 
     try {
       final checkPublishingReadiness = widget.checkPublishingReadiness ??
@@ -7592,8 +7622,10 @@ class _UploaderScreenState extends State<UploaderScreen>
       ));
 
       if (trimRanges != null) {
+        // A kept whole-clip set has another key, so this deletes it first.
         final trimmed = await _prepareTrimmedSend(
           work: trimWork,
+          keepOwner: preparationOwner,
           draft: submittedDraft,
           sourceFile: localVideoFile,
           fileName: fileName,
@@ -7635,11 +7667,57 @@ class _UploaderScreenState extends State<UploaderScreen>
           selectedCover = _coverResult;
         }
       } else if (cachedMedia == null) {
+        final tikTokMaxDurationSeconds = platformVideoDurationRule(
+                SocialPlatform.tiktok,
+                tikTokMaxDurationSeconds: isTikTokDirect
+                    ? directOptions!.creatorInfo.maxVideoPostDurationSec
+                    : null)!
+            .maximumSeconds;
+        final preparationKey = _publishPreparationKey(
+            owner: preparationOwner,
+            source: localVideoFile,
+            sourceFingerprint: mediaContentFingerprint,
+            sourceName: fileName,
+            watermark: shouldApplyWatermark,
+            tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
+            files: _wholeClipPreparationFiles(
+                planned: Set<SocialPlatform>.of(_selectedPlatforms),
+                sent: submittedPlatforms,
+                prepareTikTok: needsTikTokPreparation));
+        // Files a failed attempt made from these same inputs are sent again
+        // as they are; any other kept set is deleted before anything is made.
+        final reused = await _takeKeptPublishPreparation(preparationKey);
+        keepForRetry = reused;
         // The watermark, then this source's files (one render until
         // _preparePublishFiles plans them) share the bar's render part.
         final renderBudget = PublishRenderBudget()
-          ..expect((shouldApplyWatermark ? 1 : 0) + 1);
-        if (shouldApplyWatermark) {
+          ..expect(reused != null ? 0 : (shouldApplyWatermark ? 1 : 0) + 1);
+        if (reused != null) {
+          // Nothing is rendered again, so the bar passes the render part.
+          final watermarked = reused.watermarked;
+          if (watermarked != null) {
+            generatedWatermarkedVideo = watermarked;
+            uploadVideoFileForRequest = watermarked.file;
+            uploadFileName = watermarked.fileName;
+            uploadSizeBytes = watermarked.sizeBytes;
+            didApplyWatermark = true;
+          }
+          generatedVideos.addAll(reused.prepared);
+          _noteHdrToneMapSkipped(reused.hdrToneMapSkipped);
+          report(PublishFlowStage.preparing, PublishProgressBudget.rendersEnd);
+          final tikTok = reused.wholeClip!.tikTok;
+          if (tikTok != null) {
+            preparedDurationSeconds = tikTok.durationSeconds;
+            if (isTikTokDirect) {
+              requestSettings = requestSettings.copyWith(
+                  tiktokVideoDurationSeconds: tikTok.durationSeconds);
+              await _revalidateTikTokDirect(requestSettings,
+                  validateDuration: true);
+            }
+          }
+          ensureSubmissionStillOwned();
+        }
+        if (shouldApplyWatermark && reused == null) {
           if (!mounted) {
             return null;
           }
@@ -7677,19 +7755,14 @@ class _UploaderScreenState extends State<UploaderScreen>
         // Every file is made from the watermarked copy when a watermark is
         // on, so each destination's file carries it. Planned for every
         // channel of this post, sent now or earlier.
-        final publishFiles = await _preparePublishFiles(
+        final publishFiles = reused?.wholeClip ?? await _preparePublishFiles(
           source: uploadVideoFileForRequest,
           sourceName: uploadFileName,
           sourceIsOriginal: !didApplyWatermark,
           planned: Set<SocialPlatform>.of(_selectedPlatforms),
           sent: submittedPlatforms,
           prepareTikTok: needsTikTokPreparation,
-          tikTokMaxDurationSeconds: platformVideoDurationRule(
-                  SocialPlatform.tiktok,
-                  tikTokMaxDurationSeconds: isTikTokDirect
-                      ? directOptions!.creatorInfo.maxVideoPostDurationSec
-                      : null)!
-              .maximumSeconds,
+          tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
           temporaries: generatedVideos,
           report: report,
           budget: renderBudget,
@@ -7719,6 +7792,12 @@ class _UploaderScreenState extends State<UploaderScreen>
           _setTikTokVideoShapeStatus();
           return null;
         }
+        // Until every file is uploaded, a failure keeps them for a retry.
+        keepForRetry ??= _KeptPublishPreparation.of(
+            key: preparationKey,
+            watermarked: generatedWatermarkedVideo,
+            prepared: generatedVideos,
+            wholeClip: publishFiles);
         // TikTok's file or the remuxed original replaces the source; the
         // receipt's fingerprint stays the source's.
         uploadVideoFileForRequest = publishFiles.mainFile;
@@ -7790,9 +7869,12 @@ class _UploaderScreenState extends State<UploaderScreen>
             uploadFile: uploadVideoFile,
             temporaries: generatedVideos,
             ensureOwned: ensureSubmissionStillOwned,
-            meter: uploadMeter);
+            meter: uploadMeter,
+            keepUntilAllSent: keepForRetry != null);
         platformVideoS3Keys.addAll(uploadedCopies.keys);
         platformVideoMetadata.addAll(uploadedCopies.metadata);
+        // Every file is uploaded; the receipt saved below covers a retry.
+        keepForRetry = null;
         for (final video in List.of(generatedVideos)) {
           try {
             await _cleanupPreparedVideo(video);
@@ -7874,6 +7956,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
         selectedCover = _coverResult;
       } else {
+        // The saved upload is sent again; no kept file is needed.
+        await _takeKeptPublishPreparation(null);
         didApplyWatermark = shouldApplyWatermark;
         if (isTikTokDirect) {
           requestSettings = requestSettings.copyWith(
@@ -8232,6 +8316,18 @@ class _UploaderScreenState extends State<UploaderScreen>
       _setUploadStatus('เกิดข้อผิดพลาดระหว่างสร้างโพสต์');
       return null;
     } finally {
+      // Files made before the attempt failed, and not all uploaded yet, are
+      // kept for "Try again" with the same inputs. A cancel, another owner
+      // or a closed composer deletes them below with everything else.
+      final kept = keepForRetry ?? trimWork.keep;
+      if (kept != null && submissionStillOwned() && !cancelRequested()) {
+        _parkKeptPublishPreparation(kept);
+        generatedVideos.removeWhere(kept.prepared.contains);
+        if (identical(generatedWatermarkedVideo, kept.watermarked)) {
+          generatedWatermarkedVideo = null;
+        }
+        trimWork.release(kept);
+      }
       for (final preparedVideo in List.of(generatedVideos)) {
         try {
           await _cleanupPreparedVideo(preparedVideo);

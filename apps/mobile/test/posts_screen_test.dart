@@ -16,6 +16,55 @@ PostSummaryResult _post(String id, String status) => PostSummaryResult(
     status: status,
     createdAt: DateTime(2026, 10, 9));
 
+CalendarPostResult _page(String id, DateTime createdAt,
+        {String caption = '', String status = 'PUBLISHED'}) =>
+    CalendarPostResult(
+        id: id,
+        caption: caption.isEmpty ? 'Caption $id' : caption,
+        videoS3Key: 'uploads/$id.mp4',
+        platforms: const ['TIKTOK'],
+        status: status,
+        createdAt: createdAt);
+
+/// Pages of [total] posts, [size] per page, newest first, cursor = index.
+CalendarPostPage _pageOf(int total, int size, String? cursor,
+    {String Function(int index)? caption}) {
+  final start = cursor == null ? 0 : int.parse(cursor);
+  final end = start + size < total ? start + size : total;
+  return CalendarPostPage(posts: [
+    for (var i = start; i < end; i++)
+      _page('p$i', DateTime(2026, 10, 9).subtract(Duration(hours: i)),
+          caption: caption?.call(i) ?? '')
+  ], nextCursor: end < total ? '$end' : null);
+}
+
+/// Sends the app to the background and back in the order Flutter allows.
+Future<void> _leaveAndReturn(WidgetTester tester) async {
+  for (final state in const [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+  await tester.pump();
+}
+
+Future<void> _scrollPostsToTop(WidgetTester tester) async {
+  tester
+      .state<ScrollableState>(find
+          .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable))
+          .first)
+      .position
+      .jumpTo(0);
+  await tester.pumpAndSettle();
+}
+
 class _SinglePostClient extends PostDeeApiClient {
   int reads = 0;
   int historyLoads = 0;
@@ -225,6 +274,212 @@ void main() {
             matching: find.byIcon(Icons.error_outline)),
         findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('All posts refresh and paging', () {
+    testWidgets(
+        'resume within 60 s does not fetch; after 60 s it fetches and keeps the old list',
+        (tester) async {
+      var now = DateTime(2026, 10, 9, 12);
+      var loads = 0;
+      Completer<List<PostSummaryResult>>? pending;
+      await tester.pumpWidget(MaterialApp(
+          home: PostsScreen(
+              now: () => now,
+              loadPosts: () {
+                loads++;
+                if (loads == 1) return Future.value([_post('old', 'QUEUED')]);
+                pending = Completer<List<PostSummaryResult>>();
+                return pending!.future;
+              })));
+      await tester.pumpAndSettle();
+      expect(loads, 1);
+
+      now = now.add(const Duration(seconds: 59));
+      await _leaveAndReturn(tester);
+      expect(loads, 1, reason: 'A list read under 60 s ago is kept.');
+
+      now = now.add(const Duration(seconds: 2));
+      await _leaveAndReturn(tester);
+      expect(loads, 2);
+      // While the refresh runs the old row stays and no skeleton replaces it.
+      expect(find.text('Caption old'), findsOneWidget);
+      expect(find.byKey(const ValueKey('posts-loading')), findsNothing);
+
+      pending!.complete([_post('new', 'PUBLISHED')]);
+      await tester.pumpAndSettle();
+      expect(find.text('Caption new'), findsOneWidget);
+      expect(find.text('Caption old'), findsNothing);
+    });
+
+    testWidgets('a failed load is retried on resume even within 60 s',
+        (tester) async {
+      final now = DateTime(2026, 10, 9, 12);
+      var loads = 0;
+      await tester.pumpWidget(MaterialApp(
+          home: PostsScreen(
+              now: () => now,
+              loadPosts: () async {
+                loads++;
+                if (loads == 1) throw StateError('offline');
+                return [_post('back', 'PUBLISHED')];
+              })));
+      await tester.pumpAndSettle();
+      expect(loads, 1);
+      await _leaveAndReturn(tester);
+      await tester.pumpAndSettle();
+      expect(loads, 2);
+      expect(find.text('Caption back'), findsOneWidget);
+    });
+
+    testWidgets('reads only the first page, then the next one near the end',
+        (tester) async {
+      final cursors = <String?>[];
+      await tester.pumpWidget(MaterialApp(
+          home: PostsScreen(loadPostsPage: (cursor) async {
+        cursors.add(cursor);
+        return _pageOf(45, 20, cursor);
+      })));
+      await tester.pumpAndSettle();
+      expect(cursors, [null]);
+      expect(find.text('20+ โพสต์'), findsOneWidget);
+
+      await tester.dragUntilVisible(find.text('Caption p44'),
+          find.byType(CustomScrollView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(cursors, [null, '20', '40'],
+          reason: 'Each older page is read once, only when scrolled near.');
+      await _scrollPostsToTop(tester);
+      expect(find.text('45 โพสต์'), findsOneWidget);
+    });
+
+    testWidgets('a refresh re-reads only the pages already on screen',
+        (tester) async {
+      final cursors = <String?>[];
+      await tester.pumpWidget(MaterialApp(
+          home: PostsScreen(
+              apiClient: _SinglePostClient()..status = 'PUBLISHED',
+              loadPostsPage: (cursor) async {
+                cursors.add(cursor);
+                return _pageOf(200, 20, cursor);
+              })));
+      await tester.pumpAndSettle();
+      expect(cursors, [null]);
+      await tester.dragUntilVisible(find.text('Caption p19'),
+          find.byType(CustomScrollView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      final shown = [...cursors];
+      expect(shown.length, inInclusiveRange(2, 4),
+          reason: 'Scrolling reads a page or two, never the whole history.');
+      cursors.clear();
+
+      await tester.tap(find.text('Caption p19'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(cursors, shown);
+    });
+
+    testWidgets('a search reads older pages and finds an old post',
+        (tester) async {
+      final cursors = <String?>[];
+      await tester.pumpWidget(MaterialApp(
+          home: PostsScreen(loadPostsPage: (cursor) async {
+        cursors.add(cursor);
+        return _pageOf(60, 20, cursor,
+            caption: (i) => i == 55 ? 'Very old sale clip' : 'Clip $i');
+      })));
+      await tester.pumpAndSettle();
+      expect(cursors, [null]);
+
+      await tester.enterText(
+          find.byKey(const ValueKey('posts-search')), 'old sale');
+      await tester.pumpAndSettle();
+      expect(cursors, [null, '20', '40']);
+      expect(find.text('Very old sale clip'), findsOneWidget);
+      expect(find.text('1 โพสต์'), findsOneWidget);
+    });
+
+    testWidgets('a search shows a loading row, not "no match", while reading',
+        (tester) async {
+      final second = Completer<CalendarPostPage>();
+      await tester.pumpWidget(MaterialApp(
+          home: PostsScreen(loadPostsPage: (cursor) async {
+        if (cursor == null) return _pageOf(40, 20, null);
+        return second.future;
+      })));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('posts-search')), 'nothing like this');
+      await tester.pump();
+      expect(find.text('ไม่พบโพสต์ที่ตรงกับตัวกรอง'), findsNothing);
+      expect(find.byKey(const ValueKey('posts-loading-more')), findsOneWidget);
+      second.complete(_pageOf(40, 20, '20'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('posts-loading-more')), findsNothing);
+      expect(find.text('ไม่พบโพสต์ที่ตรงกับตัวกรอง'), findsOneWidget);
+    });
+
+    testWidgets('a failed older page keeps the rows and offers a retry',
+        (tester) async {
+      var fail = true;
+      await tester.pumpWidget(MaterialApp(
+          home: PostsScreen(loadPostsPage: (cursor) async {
+        if (cursor != null && fail) throw StateError('offline');
+        return _pageOf(30, 20, cursor);
+      })));
+      await tester.pumpAndSettle();
+      await tester.dragUntilVisible(find.text('Caption p19'),
+          find.byType(CustomScrollView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('posts-load-more-error')), findsOneWidget);
+      expect(find.text('Caption p19'), findsOneWidget);
+      fail = false;
+      final retry = find.descendant(
+          of: find.byKey(const ValueKey('posts-load-more-error')),
+          matching: find.text('ลองใหม่'));
+      await tester.ensureVisible(retry);
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byKey(const ValueKey('posts-load-more-error')),
+          matching: find.text('ลองใหม่')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('posts-load-more-error')), findsNothing);
+      await _scrollPostsToTop(tester);
+      expect(find.text('30 โพสต์'), findsOneWidget);
+    });
+
+    testWidgets('an account change clears the list and drops a pending page',
+        (tester) async {
+      final sessions = PostDeeAuthSessionStore.instance;
+      final original = sessions.session;
+      addTearDown(() => sessions.signIn(original));
+      sessions.signIn(AuthSession.authenticated(userId: 'owner-a', idToken: 'a'));
+      final second = Completer<CalendarPostPage>();
+      var reads = 0;
+      await tester.pumpWidget(MaterialApp(
+          home: PostsScreen(loadPostsPage: (cursor) async {
+        reads++;
+        if (cursor == null) return _pageOf(40, 20, null);
+        return second.future;
+      })));
+      await tester.pumpAndSettle();
+      await tester.dragUntilVisible(find.text('Caption p19'),
+          find.byType(CustomScrollView), const Offset(0, -300));
+      await tester.pump();
+      expect(reads, 2);
+
+      sessions.signIn(AuthSession.authenticated(userId: 'owner-b', idToken: 'b'));
+      await tester.pump();
+      expect(find.text('Caption p0'), findsNothing);
+      second.complete(_pageOf(40, 20, '20'));
+      await tester.pumpAndSettle();
+      expect(find.text('Caption p20'), findsNothing);
+      expect(find.byKey(const ValueKey('posts-loading-more')), findsNothing);
+      expect(find.text('บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์ใหม่'),
+          findsOneWidget);
+      expect(reads, 2);
+    });
   });
 
   testWidgets('a new filter fades the rows in within 150 ms and keeps them',

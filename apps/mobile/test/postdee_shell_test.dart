@@ -11,6 +11,7 @@ import 'package:postdee_mobile/core/localization/language_controller.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/models/caption_writing_style.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/core/theme/theme_controller.dart';
 import 'package:postdee_mobile/features/auth/firebase_account_access_revoker.dart';
@@ -2204,6 +2205,98 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the bell opens notifications while the permission check runs',
+      (tester) async {
+    final language = _signInShell();
+    final initialization = Completer<void>();
+    final gateway = _FakePushMessagingGateway()
+      ..initialization = initialization.future;
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      pushMessagingGateway: gateway,
+    )));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Notifications'));
+    await tester.pumpAndSettle();
+    expect(gateway.initializeCalls, 1);
+    expect(initialization.isCompleted, isFalse);
+    expect(find.byType(NotificationsScreen), findsOneWidget);
+
+    initialization.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsScreen), findsOneWidget);
+    expect(find.text('Could not connect to notifications. Please try again.'),
+        findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('repeat bell taps open only one notifications list',
+      (tester) async {
+    final language = _signInShell();
+    final initialization = Completer<void>();
+    final gateway = _FakePushMessagingGateway()
+      ..initialization = initialization.future;
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      pushMessagingGateway: gateway,
+    )));
+    await tester.pumpAndSettle();
+
+    final openNotifications =
+        tester.widget<HomeScreen>(find.byType(HomeScreen)).onOpenNotifications!;
+    openNotifications();
+    openNotifications();
+    await tester.pump();
+    openNotifications();
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsScreen, skipOffstage: false),
+        findsOneWidget);
+    expect(gateway.initializeCalls, 1);
+
+    initialization.complete();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsScreen, skipOffstage: false), findsNothing);
+
+    // Once closed, the bell opens the list again.
+    await tester.tap(find.bySemanticsLabel('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsScreen), findsOneWidget);
+    expect(gateway.initializeCalls, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a late permission failure for an old account shows no toast',
+      (tester) async {
+    final language = _signInShell();
+    final initialization = Completer<void>();
+    final gateway = _FakePushMessagingGateway()
+      ..initialization = initialization.future;
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      pushMessagingGateway: gateway,
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsScreen), findsOneWidget);
+
+    PostDeeAuthSessionStore.instance
+        .signIn(const AuthSession(userId: 'b', idToken: 'b'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsScreen, skipOffstage: false), findsNothing);
+    initialization.completeError(StateError('offline'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not connect to notifications. Please try again.'),
+        findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a team reply in the notification list opens the support chat',
       (tester) async {
     final language = _signInShell();
@@ -3760,15 +3853,139 @@ void main() {
     await tester.pumpAndSettle();
     tester.widget<ProfileScreen>(
         find.byType(ProfileScreen, skipOffstage: false)).onDeleteAccount();
-    await tester.pumpAndSettle();
+    // The progress dialog spins until the result, so pump fixed frames.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(deletes, 1);
     language.setLocale(const Locale('en'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Deleting your account'), findsOneWidget);
     result.completeError(StateError('opaque-delete-error'));
     await tester.pumpAndSettle();
     expect(find.text('Could not delete your account. Please try again.'),
         findsOneWidget);
     expect(find.textContaining('opaque-delete-error'), findsNothing);
+    expect(PostDeeAuthSessionStore.instance.session.isSignedIn, isTrue);
+    expect(find.byKey(const ValueKey('account-deletion-progress')),
+        findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('account deletion shows progress and keeps the screen on',
+      (tester) async {
+    final screenStates = <bool>[];
+    final originalSetter = PostDeeScreenAwake.setter;
+    PostDeeScreenAwake.resetHoldsForTest();
+    PostDeeScreenAwake.setter = (keepOn) async => screenStates.add(keepOn);
+    addTearDown(() {
+      PostDeeScreenAwake.setter = originalSetter;
+      PostDeeScreenAwake.resetHoldsForTest();
+    });
+    final language = _signInShell();
+    final result = Completer<void>();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      checkAccountDeletionReady: () async => true,
+      deleteAccount: () => result.future,
+      deleteLocalPublishDrafts: () async {},
+    )));
+    await tester.pumpAndSettle();
+    tester.widget<ProfileScreen>(
+        find.byType(ProfileScreen, skipOffstage: false)).onDeleteAccount();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final progress = find.byKey(const ValueKey('account-deletion-progress'));
+    expect(progress, findsOneWidget);
+    expect(find.text('Deleting your account'), findsOneWidget);
+    expect(
+        find.text(
+            'This may take a while. Please keep the app open until it finishes.'),
+        findsOneWidget);
+    expect(PostDeeScreenAwake.activeHolds, 1);
+    expect(screenStates, [true]);
+
+    // Neither Back nor a tap outside closes it while the deletion runs.
+    await tester.binding.handlePopRoute();
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(progress, findsOneWidget);
+
+    result.complete();
+    await tester.pumpAndSettle();
+    expect(progress, findsNothing);
+    expect(PostDeeScreenAwake.activeHolds, 0);
+    expect(screenStates, [true, false]);
+    expect(PostDeeAuthSessionStore.instance.session.isSignedIn, isFalse);
+    expect(find.text('Account deleted and signed out'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final timeout in <Object>[
+    const ApiException('private deadline',
+        code: apiRequestTimeoutCode, statusCode: 408),
+    TimeoutException('private deadline'),
+  ]) {
+    testWidgets('a deletion deadline after the request says it may still finish: '
+        '${timeout.runtimeType}', (tester) async {
+      final originalSetter = PostDeeScreenAwake.setter;
+      PostDeeScreenAwake.resetHoldsForTest();
+      PostDeeScreenAwake.setter = (_) async {};
+      addTearDown(() {
+        PostDeeScreenAwake.setter = originalSetter;
+        PostDeeScreenAwake.resetHoldsForTest();
+      });
+      final language = _signInShell();
+      var cleanupCalls = 0;
+      await tester.pumpWidget(_shellApp(PostDeeShell(
+        languageController: language,
+        uploaderDraftStore: _ShellDraftStore(),
+        checkAccountDeletionReady: () async => true,
+        deleteAccount: () async => throw timeout,
+        deleteLocalPublishDrafts: () async => cleanupCalls++,
+      )));
+      await tester.pumpAndSettle();
+      await _confirmEnglishAccountDeletion(tester);
+      expect(
+          find.text('Your account may still be being deleted. Please wait a '
+              'minute, then tap Delete account again to check.'),
+          findsOneWidget);
+      expect(find.textContaining('private'), findsNothing);
+      expect(find.byKey(const ValueKey('account-deletion-progress')),
+          findsNothing);
+      expect(PostDeeScreenAwake.activeHolds, 0);
+      // Nothing on the phone is cleared or signed out on an unknown result.
+      expect(cleanupCalls, 0);
+      expect(PostDeeAuthSessionStore.instance.session.stableUserId,
+          'firebase-user-shell');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a deadline before the delete request keeps the plain retry copy',
+      (tester) async {
+    final language = _signInShell();
+    var deletes = 0;
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      checkAccountDeletionReady: () async => throw const ApiException(
+          'private deadline',
+          code: apiRequestTimeoutCode,
+          statusCode: 408),
+      deleteAccount: () async => deletes++,
+      deleteLocalPublishDrafts: () async {},
+    )));
+    await tester.pumpAndSettle();
+    await _confirmEnglishAccountDeletion(tester);
+    expect(deletes, 0);
+    expect(find.textContaining('may still be being deleted'), findsNothing);
+    final snack = find.descendant(
+        of: find.byType(SnackBar), matching: find.byType(Text));
+    expect(snack, findsOneWidget);
+    expect(tester.widget<Text>(snack).data, isNot(contains('private')));
     expect(PostDeeAuthSessionStore.instance.session.isSignedIn, isTrue);
     expect(tester.takeException(), isNull);
   });

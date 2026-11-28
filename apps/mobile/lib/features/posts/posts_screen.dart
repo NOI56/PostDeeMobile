@@ -20,13 +20,28 @@ import 'post_detail_screen.dart';
 
 typedef PostsLoader = Future<List<PostSummaryResult>> Function();
 
+/// Reads one page of the owner's posts, newest created first. A null cursor
+/// reads the first page; a null `nextCursor` marks the last page.
+typedef PostsPageLoader = Future<CalendarPostPage> Function(String? cursor);
+
 enum _PostsLoadError { ownerChanged, loadFailed }
 
 /// Searchable owned activity, including both immediate and scheduled posts.
 class PostsScreen extends StatefulWidget {
   const PostsScreen(
-      {super.key, this.loadPosts, this.apiClient, this.onPostAgain});
+      {super.key,
+      this.loadPosts,
+      this.loadPostsPage,
+      this.apiClient,
+      this.onPostAgain,
+      this.now});
+
+  /// A complete-history loader. When set, it is used instead of pages.
   final PostsLoader? loadPosts;
+
+  /// Pages of the history; defaults to the paged API read.
+  final PostsPageLoader? loadPostsPage;
+  final DateTime Function()? now;
   final PostDeeApiClient? apiClient;
   final PostAgainHandler? onPostAgain;
 
@@ -35,6 +50,9 @@ class PostsScreen extends StatefulWidget {
 }
 
 class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
+  /// Coming back to the app re-reads the list only when it is older than this.
+  static const resumeRefreshAge = Duration(seconds: 60);
+
   late final _apiClient = widget.apiClient ?? PostDeeApiClient();
   final _sessions = PostDeeAuthSessionStore.instance;
   final _search = TextEditingController();
@@ -44,6 +62,13 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
   late String? _owner;
   int _generation = 0;
   bool _ownerInvalidated = false;
+  // Paging: the cursor of the next older page (null: everything is loaded)
+  // and how many pages are on screen, so a refresh re-reads only those.
+  String? _nextCursor;
+  int _loadedPages = 0;
+  bool _loadingMore = false;
+  bool _loadMoreFailed = false;
+  DateTime? _lastLoadedAt;
   String _status = 'ALL';
   String _platform = 'ALL';
   String _dateRange = 'ALL';
@@ -75,10 +100,30 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
-        (ModalRoute.of(context)?.isCurrent ?? true)) {
+        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        // A stuck first read (nothing loaded yet) is read again too.
+        _listIsStale) {
       unawaited(_load());
     }
   }
+
+  DateTime _now() => widget.now?.call() ?? DateTime.now();
+
+  bool get _listIsStale {
+    final loadedAt = _lastLoadedAt;
+    return loadedAt == null ||
+        _error != null ||
+        _now().difference(loadedAt) >= resumeRefreshAge;
+  }
+
+  bool get _paged => widget.loadPosts == null;
+
+  Future<CalendarPostPage> _readPage(String? cursor) =>
+      widget.loadPostsPage?.call(cursor) ??
+      _apiClient.listCalendarPostsPage(cursor: cursor);
+
+  static int _newestFirst(PostSummaryResult a, PostSummaryResult b) =>
+      b.createdAt.compareTo(a.createdAt);
 
   void _ownerChanged() {
     if (_owner == _sessions.session.stableUserId) return;
@@ -88,6 +133,11 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
     _search.clear();
     setState(() {
       _posts = const [];
+      _nextCursor = null;
+      _loadedPages = 0;
+      _loadingMore = false;
+      _loadMoreFailed = false;
+      _lastLoadedAt = null;
       _loading = false;
       _error = _PostsLoadError.ownerChanged;
     });
@@ -101,24 +151,56 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// Reads the list again. The rows already on screen stay there until the
+  /// new answer arrives; with pages, only the pages already shown are read.
   Future<void> _load() async {
     if (_ownerInvalidated || !mounted) return;
     final generation = ++_generation;
     final owner = _sessions.session.stableUserId;
+    bool stillCurrent() =>
+        mounted &&
+        generation == _generation &&
+        owner == _sessions.session.stableUserId;
     setState(() {
       _loading = true;
+      _loadingMore = false;
+      _loadMoreFailed = false;
       _error = null;
     });
+    var loaded = false;
     try {
-      final posts = await (widget.loadPosts?.call() ??
-          _apiClient.listRecentPosts(limit: 0));
-      if (!mounted ||
-          generation != _generation ||
-          owner != _sessions.session.stableUserId) {
-        return;
+      if (!_paged) {
+        final posts = await widget.loadPosts!();
+        if (!stillCurrent()) return;
+        setState(() {
+          _posts = [...posts]..sort(_newestFirst);
+          _nextCursor = null;
+          _loadedPages = 0;
+          _lastLoadedAt = _now();
+        });
+      } else {
+        final pages = _loadedPages < 1 ? 1 : _loadedPages;
+        final posts = <PostSummaryResult>[];
+        final ids = <String>{};
+        String? cursor;
+        var read = 0;
+        do {
+          final page = await _readPage(cursor);
+          if (!stillCurrent()) return;
+          for (final post in page.posts) {
+            if (ids.add(post.id)) posts.add(post);
+          }
+          cursor = page.nextCursor;
+          read++;
+        } while (cursor != null && read < pages);
+        setState(() {
+          _posts = posts..sort(_newestFirst);
+          _nextCursor = cursor;
+          _loadedPages = read;
+          _lastLoadedAt = _now();
+        });
       }
-      setState(() => _posts = [...posts]
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
+      loaded = true;
     } catch (_) {
       if (mounted && !_ownerInvalidated && generation == _generation) {
         setState(() => _error = _PostsLoadError.loadFailed);
@@ -128,6 +210,100 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
         setState(() => _loading = false);
       }
     }
+    if (loaded && stillCurrent()) _loadOlderForFilters();
+  }
+
+  /// Appends the next older page, for scrolling near the end or a search.
+  Future<void> _loadMore() async {
+    final cursor = _nextCursor;
+    if (!_paged ||
+        cursor == null ||
+        _loading ||
+        _loadingMore ||
+        _ownerInvalidated ||
+        !mounted) {
+      return;
+    }
+    final generation = _generation;
+    final owner = _sessions.session.stableUserId;
+    bool stillCurrent() =>
+        mounted &&
+        generation == _generation &&
+        owner == _sessions.session.stableUserId;
+    setState(() {
+      _loadingMore = true;
+      _loadMoreFailed = false;
+    });
+    var loaded = false;
+    try {
+      final page = await _readPage(cursor);
+      if (!stillCurrent()) return;
+      final ids = {for (final post in _posts) post.id};
+      setState(() {
+        _posts = [..._posts, ...page.posts.where((post) => ids.add(post.id))]
+          ..sort(_newestFirst);
+        _nextCursor = page.nextCursor;
+        _loadedPages++;
+      });
+      loaded = true;
+    } catch (_) {
+      if (stillCurrent()) setState(() => _loadMoreFailed = true);
+    } finally {
+      if (mounted && generation == _generation) {
+        setState(() => _loadingMore = false);
+      }
+    }
+    if (loaded && stillCurrent()) _loadOlderForFilters();
+  }
+
+  DateTime? get _dateRangeStart {
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day);
+    return switch (_dateRange) {
+      'TODAY' => today,
+      '7D' => today.subtract(const Duration(days: 6)),
+      '30D' => today.subtract(const Duration(days: 29)),
+      _ => null,
+    };
+  }
+
+  /// A search or filter looks through the whole history, so it keeps reading
+  /// older pages until the end (a date range stops once it is passed).
+  bool get _filtersNeedOlderPosts {
+    if (_search.text.trim().isNotEmpty ||
+        _status != 'ALL' ||
+        _platform != 'ALL') {
+      return true;
+    }
+    final start = _dateRangeStart;
+    if (start == null) return false;
+    final oldest = _posts.lastOrNull?.createdAt.toLocal();
+    return oldest == null || !oldest.isBefore(start);
+  }
+
+  bool get _searchingOlder =>
+      _paged &&
+      (_loadingMore ||
+          (_nextCursor != null && !_loadMoreFailed && _filtersNeedOlderPosts));
+
+  void _loadOlderForFilters() {
+    if (_nextCursor != null && !_loadMoreFailed && _filtersNeedOlderPosts) {
+      unawaited(_loadMore());
+    }
+  }
+
+  void _filtersChanged(VoidCallback change) {
+    setState(change);
+    _loadOlderForFilters();
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.metrics.axis == Axis.vertical &&
+        notification.metrics.extentAfter < 800 &&
+        !_loadMoreFailed) {
+      unawaited(_loadMore());
+    }
+    return false;
   }
 
   Future<void> _open(PostSummaryResult post) async {
@@ -153,14 +329,9 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
 
   List<PostSummaryResult> get _filteredPosts {
     final query = _search.text.trim().toLowerCase();
-    final now = DateTime.now();
+    final now = _now();
     final today = DateTime(now.year, now.month, now.day);
-    final start = switch (_dateRange) {
-      'TODAY' => today,
-      '7D' => today.subtract(const Duration(days: 6)),
-      '30D' => today.subtract(const Duration(days: 29)),
-      _ => null,
-    };
+    final start = _dateRangeStart;
     return _posts.where((post) {
       if (query.isNotEmpty &&
           !post.caption.toLowerCase().contains(query) &&
@@ -199,7 +370,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
         TextField(
             key: const ValueKey('posts-search'),
             controller: _search,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => _filtersChanged(() {}),
             decoration: InputDecoration(
               labelText: _text(
                   'ค้นหาแคปชั่นหรือรหัสโพสต์', 'Search caption or post ID'),
@@ -235,7 +406,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                 'FAILED': _text('ส่งไม่สำเร็จ', 'Failed'),
                 'UNCONFIRMED': _text('ผลยังไม่ยืนยัน', 'Delivery unconfirmed')
               },
-              onChanged: (value) => setState(() => _status = value),
+              onChanged: (value) => _filtersChanged(() => _status = value),
             ),
             _filterPill(
               key: const ValueKey('posts-platform-filter'),
@@ -251,7 +422,8 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                 ])
                   platform.apiValue: platform.label,
               },
-              onChanged: (value) => setState(() => _platform = value),
+              onChanged: (value) =>
+                  _filtersChanged(() => _platform = value),
             ),
             _filterPill(
               key: const ValueKey('posts-date-filter'),
@@ -263,7 +435,8 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                 '7D': _text('7 วันล่าสุด', 'Last 7 days'),
                 '30D': _text('30 วันล่าสุด', 'Last 30 days')
               },
-              onChanged: (value) => setState(() => _dateRange = value),
+              onChanged: (value) =>
+                  _filtersChanged(() => _dateRange = value),
             ),
           ],
         ),
@@ -329,10 +502,15 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final visible = _filteredPosts;
+    final searchingOlder = _searchingOlder;
+    final more = _paged && _nextCursor != null;
+    final count = visible.length;
     return Scaffold(
       appBar: AppBar(title: Text(_text('โพสต์ทั้งหมด', 'All posts'))),
       body: RefreshIndicator(
           onRefresh: _load,
+          child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
@@ -356,7 +534,9 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                               label: _text(
                                   'กำลังโหลดรายการโพสต์', 'Loading posts'),
                               child: const _PostsLoadingSkeleton())
-                        else if (visible.isEmpty && _error == null)
+                        else if (visible.isEmpty &&
+                            _error == null &&
+                            !searchingOlder)
                           PostDeeNotice(
                               icon: Icons.video_library_outlined,
                               message: _posts.isEmpty
@@ -364,10 +544,14 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                                   : _text('ไม่พบโพสต์ที่ตรงกับตัวกรอง',
                                       'No posts match your filters'),
                               color: AppTheme.accentCyanInk)
-                        else if (!_ownerInvalidated)
+                        else if (!_ownerInvalidated &&
+                            !(visible.isEmpty && searchingOlder))
+                          // "+" while older pages are not read yet.
                           Text(
-                              _text('${visible.length} โพสต์',
-                                  '${visible.length} post${visible.length == 1 ? '' : 's'}'),
+                              more
+                                  ? _text('$count+ โพสต์', '$count+ posts')
+                                  : _text('$count โพสต์',
+                                      '$count post${count == 1 ? '' : 's'}'),
                               style: AppTheme.captionText),
                         const SizedBox(height: AppTheme.spaceSm),
                       ]),
@@ -410,8 +594,50 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
+              if (!_ownerInvalidated &&
+                  _posts.isNotEmpty &&
+                  (_loadingMore || _loadMoreFailed))
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  sliver: SliverToBoxAdapter(
+                    child: _loadMoreFailed
+                        ? PostDeeNotice(
+                            key: const ValueKey('posts-load-more-error'),
+                            icon: Icons.cloud_off,
+                            message: _text(
+                                'โหลดโพสต์เก่าเพิ่มเติมไม่สำเร็จ',
+                                'Could not load older posts.'),
+                            color: Theme.of(context).colorScheme.error,
+                            actionLabel: _text('ลองใหม่', 'Try again'),
+                            onAction: () {
+                              setState(() => _loadMoreFailed = false);
+                              unawaited(_loadMore());
+                            })
+                        : Semantics(
+                            key: const ValueKey('posts-loading-more'),
+                            liveRegion: true,
+                            child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppTheme.accent)),
+                                  const SizedBox(width: AppTheme.spaceSm),
+                                  Flexible(
+                                    child: Text(
+                                        _text('กำลังโหลดโพสต์เก่าเพิ่มเติม',
+                                            'Loading older posts'),
+                                        style: AppTheme.captionText),
+                                  ),
+                                ]),
+                          ),
+                  ),
+                ),
             ],
-          )),
+          ))),
     );
   }
 }

@@ -697,6 +697,55 @@ void main() {
         findsOneWidget);
   });
 
+  group('every AI slot busy (503 AI_MEDIA_BUSY)', () {
+    const busy = ApiException(
+        'AI caption is busy right now. Please try again in a moment.',
+        statusCode: 503,
+        code: 'AI_MEDIA_BUSY');
+
+    testWidgets('says the AI is busy, not that PostDee is down',
+        (tester) async {
+      final gate = Completer<RealClipCaptionResult>();
+      final fixture = _Fixture(generatorGate: gate);
+      await tester.pumpWidget(fixture.app());
+      await _openAiCard(tester);
+      await _tapGenerate(tester, settle: false);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(fixture.requests, hasLength(1));
+      gate.completeError(busy);
+      await tester.pumpAndSettle();
+
+      expect(find.text(aiCaptionBusyMessage), findsOneWidget);
+      expect(find.text('ระบบ PostDee ไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง'),
+          findsNothing);
+      expect(PostDeeScreenAwake.activeHolds, 0);
+      // The seller can try again at once.
+      expect(_buttonLabel(tester), isNot('AI กำลังเขียนแคปชั่น'));
+    });
+
+    testWidgets('English says the AI is busy and no credits were used',
+        (tester) async {
+      final gate = Completer<RealClipCaptionResult>();
+      final fixture = _Fixture(generatorGate: gate);
+      await tester.pumpWidget(fixture.app(locale: const Locale('en')));
+      await _openAiCard(tester);
+      await _tapGenerate(tester, settle: false);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(fixture.requests, hasLength(1));
+      gate.completeError(busy);
+      await tester.pumpAndSettle();
+
+      expect(
+          find.text(
+              'AI is busy right now. Your text is unchanged. Try again — no credits used.'),
+          findsOneWidget);
+      expect(
+          find.text(
+              'PostDee is temporarily unavailable. Please try again later.'),
+          findsNothing);
+    });
+  });
+
   group('the phone preparing the Smart preview', () {
     _Fixture slowPreview() => _Fixture(
         videoSizeBytes: 20000000,

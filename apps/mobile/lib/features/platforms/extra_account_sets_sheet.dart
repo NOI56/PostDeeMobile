@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -124,6 +126,15 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
   bool _offerCheck = false;
   // More than one subscription in the store points to the store.
   bool _offerManage = false;
+  // A purchase started from this sheet is still running; its progress shows
+  // under the button instead of the unfinished-purchase notice.
+  bool _purchasing = false;
+  _PurchaseProgress _progress = _PurchaseProgress.openingPayment;
+  bool _slowConfirmation = false;
+  Timer? _slowTimer;
+
+  /// How long confirming may run before the do-not-buy-again note shows.
+  static const slowConfirmationDelay = Duration(seconds: 10);
 
   StoreExtraAccountSetsService get _service => widget.service;
 
@@ -134,6 +145,34 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _slowTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Follows the service's stage of the running purchase.
+  void _onPurchaseStage(StoreSubscriptionStage stage) {
+    if (!mounted || !_purchasing) return;
+    setState(() {
+      _progress = stage == StoreSubscriptionStage.confirmingScheduledChange
+          ? _PurchaseProgress.confirmingChange
+          : _PurchaseProgress.confirmingPayment;
+      _slowConfirmation = false;
+    });
+    _slowTimer?.cancel();
+    _slowTimer = Timer(slowConfirmationDelay, () {
+      if (mounted && _purchasing) setState(() => _slowConfirmation = true);
+    });
+  }
+
+  void _endPurchaseProgress() {
+    _slowTimer?.cancel();
+    _slowTimer = null;
+    _purchasing = false;
+    _slowConfirmation = false;
   }
 
   Future<void> _load({bool refresh = false}) async {
@@ -196,17 +235,25 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
       _message = null;
       _offerCheck = false;
       _offerManage = false;
+      _purchasing = true;
+      _progress = _PurchaseProgress.openingPayment;
+      _slowConfirmation = false;
     });
     try {
-      final result = await _service.purchase(boughtSets);
+      final result =
+          await _service.purchase(boughtSets, onStage: _onPurchaseStage);
+      _endPurchaseProgress();
       if (mounted) Navigator.of(context).pop(result);
       return;
     } on StoreSubscriptionPurchaseCancelledException {
       // The member closed the store's sheet; nothing to say.
+      _endPurchaseProgress();
     } on AuthSessionChangedException {
+      _endPurchaseProgress();
       if (mounted) Navigator.of(context).pop();
       return;
     } catch (error) {
+      _endPurchaseProgress();
       if (!mounted) return;
       if (_showFailure(error)) {
         // What is on sale changed; show it as it is now.
@@ -616,7 +663,8 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
 
   Widget _buildOffer(ExtraAccountSetsOffer offer) {
     final status = offer.status;
-    final pending = _service.hasPendingPurchase;
+    // While this sheet's own purchase runs, its progress text speaks for it.
+    final pending = _service.hasPendingPurchase && !_purchasing;
     final current = status.currentProduct;
     final shown = status.canBuy ? _shownProduct(status) : null;
     final canPress = !_busy &&
@@ -728,6 +776,10 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
                   ),
           ),
         ),
+        if (_purchasing) ...[
+          const SizedBox(height: AppTheme.spaceSm),
+          _buildPurchaseProgress(),
+        ],
       ],
       const SizedBox(height: AppTheme.spaceMd),
       Text(
@@ -753,12 +805,51 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
     );
   }
 
+  /// What the running purchase is doing, under the button, so the wait for
+  /// PostDee's confirmation never looks stuck.
+  Widget _buildPurchaseProgress() {
+    final lines = [
+      switch (_progress) {
+        _PurchaseProgress.openingPayment =>
+          _text('กำลังเปิดหน้าชำระเงิน...', 'Opening payment...'),
+        _PurchaseProgress.confirmingPayment => _text(
+            'ชำระเงินแล้ว กำลังยืนยันบัญชีที่ซื้อ...',
+            'Payment received. Confirming your accounts...'),
+        _PurchaseProgress.confirmingChange => _text(
+            'กำลังยืนยันการเปลี่ยนจำนวนบัญชี...',
+            'Confirming your account change...'),
+      },
+      if (_slowConfirmation)
+        _text('อาจใช้เวลาสักครู่ ไม่ต้องกดซื้อซ้ำ',
+            "This can take a moment. Please don't buy again."),
+    ];
+    return Semantics(
+      key: const ValueKey('extra-account-sets-progress'),
+      liveRegion: true,
+      child: Column(
+        children: [
+          for (final (index, line) in lines.indexed) ...[
+            if (index > 0) const SizedBox(height: AppTheme.spaceXs),
+            Text(
+              keepWordsTogether(line),
+              textAlign: TextAlign.center,
+              style: AppTheme.captionText,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   /// Buys the quantity on the stepper.
   Future<void> _buyShown(ExtraAccountSetsProduct shown) {
     _selected = shown.boughtSets;
     return _buy();
   }
 }
+
+/// The step of a purchase started from the sheet.
+enum _PurchaseProgress { openingPayment, confirmingPayment, confirmingChange }
 
 /// The stepper and the price lines in one card with a hairline divider.
 class _GroupCard extends StatelessWidget {

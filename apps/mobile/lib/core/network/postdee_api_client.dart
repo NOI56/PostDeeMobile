@@ -21,6 +21,24 @@ const idempotentPostFailedCode = 'IDEMPOTENT_POST_FAILED';
 const idempotencyKeyReusedCode = 'IDEMPOTENCY_KEY_REUSED';
 const apiRequestTimeoutCode = 'API_REQUEST_TIMEOUT';
 
+/// The client deadline for `DELETE /account`. The server answers only after
+/// all of its cleanup: up to 5 s waiting for the owner's running work, then
+/// removing queued posts, every connected social account at the publishing
+/// services (each call may take up to 30 s), all stored media, the database
+/// rows and the sign-in identity. That can take well over a minute on a slow
+/// service, so the ordinary 20 s deadline would report "too slow" while the
+/// deletion still runs. Each step is safe to repeat, so a retry after this
+/// deadline is still correct.
+const accountDeletionRequestTimeout = Duration(seconds: 120);
+
+/// The pause before a read-only request that met a sleeping server tries once
+/// more (see [PostDeeApiClient.coldStartReadRetryDelay]).
+const defaultColdStartReadRetryDelay = Duration(seconds: 2);
+
+/// How often an upload reads its `isCancelled` check while a request is on
+/// its way, so Cancel closes that request within about this long.
+const uploadCancelPollInterval = Duration(milliseconds: 200);
+
 class ApiException implements Exception {
   const ApiException(this.message,
       {this.statusCode,
@@ -1840,14 +1858,47 @@ typedef UploadRetryCallback = void Function(
     int partNumber, int attempt, int maxAttempts);
 
 /// Thrown by [PostDeeApiClient.uploadVideoFile] when its `isCancelled` check
-/// asks it to stop. A multipart upload is checked before each part and is
-/// aborted on the server before this is thrown, so no half-finished upload
-/// is left open.
+/// asks it to stop. The check is read before each part and while a request
+/// is on its way, which is then closed. A multipart upload is aborted on the
+/// server before this is thrown, so no half-finished upload is left open.
 class UploadCancelledException implements Exception {
   const UploadCancelledException();
 
   @override
   String toString() => 'UploadCancelledException';
+}
+
+// Turns a polled `isCancelled` check into a signal that fires once, so a
+// request on its way can be closed instead of waiting for its answer.
+class _UploadCancelWatch {
+  _UploadCancelWatch(this._isCancelled) {
+    _timer = Timer.periodic(uploadCancelPollInterval, (_) => check());
+  }
+
+  final bool Function() _isCancelled;
+  final _fired = Completer<void>();
+  Timer? _timer;
+
+  Future<void> get signal => _fired.future;
+
+  /// Reads the check now; true once it has asked to stop.
+  bool check() {
+    if (_fired.isCompleted) return true;
+    var cancelled = false;
+    try {
+      cancelled = _isCancelled();
+    } catch (_) {/* The checks before each part still report this. */}
+    if (cancelled) {
+      _fired.complete();
+      stop();
+    }
+    return cancelled;
+  }
+
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
 }
 
 /// Thrown when the caller's cancel signal closes a request before it answered.
@@ -5126,6 +5177,7 @@ class PostDeeApiClient {
     this.requestTimeout = const Duration(seconds: 20),
     this.aiRequestTimeout = const Duration(seconds: 120),
     this.uploadRequestTimeout = const Duration(seconds: 180),
+    this.coldStartReadRetryDelay = defaultColdStartReadRetryDelay,
     bool releaseMode = AppConfig.isReleaseBuild,
     bool enableFirebaseAuth = AppConfig.enableFirebaseAuth,
   })  : assert(requestTimeout > Duration.zero),
@@ -5150,6 +5202,17 @@ class PostDeeApiClient {
   final Duration requestTimeout;
   final Duration aiRequestTimeout;
   final Duration uploadRequestTimeout;
+
+  /// The pause before a read-only `GET` tries once more after it timed out
+  /// or could not connect, as happens while a just-deployed or sleeping
+  /// server wakes up; null never tries again. Only plain reads of the PostDee
+  /// API do this: never a request that changes something, an upload, an AI
+  /// operation, a billing or store call, or one with its own deadline or
+  /// cancel signal. An answer from the server (any status) is never retried
+  /// by this rule. The wait is at most two [requestTimeout]s plus this pause
+  /// (about 42 s by default) instead of one, and a changed sign-in between
+  /// the tries stops it with [AuthSessionChangedException].
+  final Duration? coldStartReadRetryDelay;
   HttpClient? _lazyHttpClient;
   HttpClient get _httpClient =>
       _customHttpClient ??
@@ -5703,8 +5766,12 @@ class PostDeeApiClient {
 
   /// Permanently deletes the signed-in user's account and all of their data.
   /// Backed by `DELETE /account`. Used by the profile account-deletion flow.
+  /// It waits up to [accountDeletionRequestTimeout] for the server's cleanup;
+  /// past that it throws an [ApiException] with [apiRequestTimeoutCode]
+  /// (status 408) while the server may still be finishing.
   Future<void> deleteAccount() async {
-    await _deleteJson('/account');
+    await _requestJson('DELETE', '/account',
+        ownTimeout: accountDeletionRequestTimeout);
   }
 
   /// Reads whether the signed-in member has confirmed the age requirement.
@@ -6415,8 +6482,12 @@ class PostDeeApiClient {
   /// Sends [videoFile] to the storage target described by [upload].
   ///
   /// [isCancelled] is read before each multipart part (and before a legacy
-  /// single request starts). When it returns true the upload stops with
-  /// [UploadCancelledException]; a part already on its way finishes first.
+  /// single request starts), before a failed part is tried again, and every
+  /// [uploadCancelPollInterval] while a request is on its way. When it returns
+  /// true the request on its way is closed at once, no further part or retry
+  /// starts, and the upload stops with [UploadCancelledException] (a multipart
+  /// upload is aborted on the server first). Once every part is sent, the
+  /// completion request runs to its end as before.
   ///
   /// [onProgress] counts the bytes written to the request as the file is
   /// read, so a slow connection shows real movement; a failed part's bytes
@@ -6436,7 +6507,16 @@ class PostDeeApiClient {
     }
 
     if (isCancelled?.call() ?? false) throw const UploadCancelledException();
-    await _uploadLegacyVideoFile(upload, videoFile, onProgress: onProgress);
+    final cancelWatch =
+        isCancelled == null ? null : _UploadCancelWatch(isCancelled);
+    try {
+      await _uploadLegacyVideoFile(upload, videoFile,
+          onProgress: onProgress, cancelSignal: cancelWatch?.signal);
+    } on ApiRequestCancelledException {
+      throw const UploadCancelledException();
+    } finally {
+      cancelWatch?.stop();
+    }
   }
 
   /// [videoFile]'s bytes from [start] to [end]; each chunk's size goes to
@@ -6467,6 +6547,8 @@ class PostDeeApiClient {
     UploadProgressCallback? onProgress,
     UploadRetryCallback? onRetry,
   }) async {
+    final cancelWatch =
+        isCancelled == null ? null : _UploadCancelWatch(isCancelled);
     try {
       final partSizeBytes = upload.partSizeBytes;
       final partCount = upload.partCount;
@@ -6525,10 +6607,13 @@ class PostDeeApiClient {
                 : (partBytes) => _reportUploadProgress(
                     onProgress, start + partBytes, fileSizeBytes),
             onRetry: onRetry,
+            cancelWatch: cancelWatch,
           ),
         );
       }
 
+      // Every part is sent: completion is not interrupted by a late cancel.
+      cancelWatch?.stop();
       await _completeMultipartUpload(upload, completedParts);
     } on _MultipartCompletionStillInProgress catch (pendingCompletion) {
       Error.throwWithStackTrace(
@@ -6538,6 +6623,8 @@ class PostDeeApiClient {
     } catch (_) {
       await _abortMultipartUpload(upload.id);
       rethrow;
+    } finally {
+      cancelWatch?.stop();
     }
   }
 
@@ -6549,9 +6636,14 @@ class PostDeeApiClient {
     required int end,
     void Function(int partBytes)? onPartBytes,
     UploadRetryCallback? onRetry,
+    _UploadCancelWatch? cancelWatch,
   }) async {
     for (var attempt = 0; attempt < _multipartPartMaxAttempts; attempt += 1) {
       if (attempt > 0) {
+        // A cancel during the failed attempt starts no retry.
+        if (cancelWatch?.check() ?? false) {
+          throw const UploadCancelledException();
+        }
         // The failed attempt's bytes are sent again, so they no longer count.
         onPartBytes?.call(0);
         if (onRetry != null) {
@@ -6561,7 +6653,8 @@ class PostDeeApiClient {
         }
       }
       try {
-        final part = await _createMultipartPart(upload.id, partNumber);
+        final part = await _createMultipartPart(upload.id, partNumber,
+            cancelSignal: cancelWatch?.signal);
         final expectedSizeBytes = end - start;
 
         if (part.partNumber != partNumber ||
@@ -6577,6 +6670,7 @@ class PostDeeApiClient {
           start: start,
           end: end,
           onPartBytes: onPartBytes,
+          cancelSignal: cancelWatch?.signal,
         );
 
         return _CompletedMultipartPart(
@@ -6584,6 +6678,11 @@ class PostDeeApiClient {
           etag: etag,
         );
       } catch (error) {
+        // Closed by Cancel, or failed after Cancel: stop without a retry.
+        if (error is ApiRequestCancelledException ||
+            (cancelWatch?.check() ?? false)) {
+          throw const UploadCancelledException();
+        }
         final canRetry = _isRetryableMultipartFailure(error);
         final hasAttemptRemaining = attempt + 1 < _multipartPartMaxAttempts;
         if (!canRetry || !hasAttemptRemaining) {
@@ -6597,11 +6696,14 @@ class PostDeeApiClient {
 
   Future<_MultipartUploadPart> _createMultipartPart(
     String uploadId,
-    int partNumber,
-  ) async {
-    final response = await _postJson(
+    int partNumber, {
+    Future<void>? cancelSignal,
+  }) async {
+    final response = await _requestJson(
+      'POST',
       '${_managedUploadPath(uploadId)}/parts/$partNumber',
-      const <String, Object?>{},
+      body: const <String, Object?>{},
+      cancelSignal: cancelSignal,
     );
     final rawPart = response['part'];
 
@@ -6628,6 +6730,7 @@ class PostDeeApiClient {
     required int start,
     required int end,
     void Function(int partBytes)? onPartBytes,
+    Future<void>? cancelSignal,
   }) async {
     final expiresAt = part.uploadExpiresAt?.toUtc();
     if (expiresAt != null &&
@@ -6688,7 +6791,7 @@ class PostDeeApiClient {
       }
 
       return etag;
-    });
+    }, cancelSignal: cancelSignal);
   }
 
   Future<void> _completeMultipartUpload(
@@ -6847,6 +6950,7 @@ class PostDeeApiClient {
     UploadResult upload,
     File videoFile, {
     UploadProgressCallback? onProgress,
+    Future<void>? cancelSignal,
   }) async {
     if (upload.uploadUrl == null) {
       return;
@@ -6906,7 +7010,7 @@ class PostDeeApiClient {
           code: isExpired ? _uploadUrlExpiredCode : null,
         );
       }
-    });
+    }, cancelSignal: cancelSignal);
   }
 
   Future<Map<String, Object?>> _postJson(
@@ -6927,11 +7031,69 @@ class PostDeeApiClient {
   Future<Map<String, Object?>> _deleteJson(String path) =>
       _requestJson('DELETE', path);
 
+  /// [timeout] can only shorten the usual deadline; [ownTimeout] replaces it
+  /// for a request whose server work is known to take longer.
   Future<Map<String, Object?>> _requestJson(
     String method,
     String path, {
     Map<String, Object?>? body,
     Duration? timeout,
+    Duration? ownTimeout,
+    Future<void>? cancelSignal,
+  }) async {
+    Future<Map<String, Object?>> once() => _requestJsonOnce(method, path,
+        body: body,
+        timeout: timeout,
+        ownTimeout: ownTimeout,
+        cancelSignal: cancelSignal);
+    final retryDelay = coldStartReadRetryDelay;
+    if (retryDelay == null ||
+        timeout != null ||
+        ownTimeout != null ||
+        cancelSignal != null ||
+        !_isColdStartRetryableRead(method, path)) {
+      return once();
+    }
+    try {
+      return await once();
+    } catch (error) {
+      if (!_isColdStartFailure(error)) rethrow;
+      // A changed sign-in never sends the second try.
+      _sessionBinding?.ensureCurrent();
+      await Future<void>.delayed(retryDelay);
+      _sessionBinding?.ensureCurrent();
+      return once();
+    }
+  }
+
+  // Plain reads only: uploads, AI work and billing or store calls never
+  // repeat by themselves.
+  static bool _isColdStartRetryableRead(String method, String path) {
+    if (method != 'GET') return false;
+    final resource = path.split('?').first.split('/').elementAtOrNull(1);
+    return !const {
+      'uploads',
+      'ai-edits',
+      'billing',
+      'subscriptions',
+      'analytics',
+    }.contains(resource);
+  }
+
+  // No answer came: the deadline passed or the connection failed. A status
+  // from the server (4xx or 5xx) is an answer and is never retried here.
+  static bool _isColdStartFailure(Object error) =>
+      (error is ApiException && error.code == apiRequestTimeoutCode) ||
+      error is SocketException ||
+      error is HttpException ||
+      error is HandshakeException;
+
+  Future<Map<String, Object?>> _requestJsonOnce(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    Duration? timeout,
+    Duration? ownTimeout,
     Future<void>? cancelSignal,
   }) {
     final isAiOperation = method == 'POST' &&
@@ -6943,9 +7105,11 @@ class PostDeeApiClient {
           '/captions/generate-from-clip',
         }.contains(path);
     final defaultTimeout = isAiOperation ? aiRequestTimeout : requestTimeout;
-    final effectiveTimeout = timeout != null && timeout > Duration.zero && timeout < defaultTimeout
-        ? timeout
-        : defaultTimeout;
+    final effectiveTimeout = ownTimeout != null && ownTimeout > Duration.zero
+        ? ownTimeout
+        : timeout != null && timeout > Duration.zero && timeout < defaultTimeout
+            ? timeout
+            : defaultTimeout;
     return _withRequestDeadline(effectiveTimeout, (scope) async {
       _ensureSecureApiTransport();
       final headers = await _authHeaders.load();

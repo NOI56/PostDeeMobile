@@ -185,6 +185,53 @@ void main() {
       expect(f.gateway.queries.single, {_id(2)});
     });
 
+    test('reports confirming once the store took the payment', () async {
+      final f = _Fixture();
+      f.server.refreshAnswers = [_status(), _status(paid: 2)];
+      final events = <String>[];
+      f.gateway.onPurchase = (_) async {
+        events.add('store');
+        return SubscriptionChangeTiming.immediate;
+      };
+      final service = f.service();
+      final result = await service.purchase(2, onStage: (stage) {
+        events.add('${stage.name}@${f.server.refreshes}');
+      });
+      expect(result.boughtSets, 2);
+      // Said once, after the store answered and before the first check.
+      expect(events, ['store', 'confirmingPurchase@0']);
+    });
+
+    test('a lower quantity reports a scheduled change, not a payment',
+        () async {
+      final f = _Fixture(_status(paid: 3));
+      f.gateway.onPurchase = (_) async => SubscriptionChangeTiming.nextRenewal;
+      final stages = <StoreSubscriptionStage>[];
+      final result = await f.service().purchase(1, onStage: stages.add);
+      expect(result.timing, SubscriptionChangeTiming.nextRenewal);
+      expect(stages, [StoreSubscriptionStage.confirmingScheduledChange]);
+    });
+
+    test('a cancelled store sheet reports no stage', () async {
+      final f = _Fixture();
+      f.gateway.onPurchase =
+          (_) async => throw const StoreSubscriptionPurchaseCancelledException();
+      final stages = <StoreSubscriptionStage>[];
+      await expectLater(f.service().purchase(2, onStage: stages.add),
+          throwsA(isA<StoreSubscriptionPurchaseCancelledException>()));
+      expect(stages, isEmpty);
+    });
+
+    test('a failing stage listener never changes the purchase', () async {
+      final f = _Fixture();
+      f.server.refreshAnswers = [_status(paid: 2)];
+      final result = await f
+          .service()
+          .purchase(2, onStage: (_) => throw StateError('listener'));
+      expect(result.boughtSets, 2);
+      expect(f.gateway.purchases, [(_id(2), null)]);
+    });
+
     test('more sets replace the billed product', () async {
       final f = _Fixture(_status(paid: 2));
       f.server.refreshAnswers = [_status(paid: 3)];

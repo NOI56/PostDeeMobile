@@ -192,7 +192,9 @@ class _TrackedWatermarkedVideoResult extends WatermarkedVideoResult {
 }
 
 void main() {
-  testWidgets('cleans watermark output after an upload error', (tester) async {
+  testWidgets(
+      'keeps watermark output for a retry after an upload error and cleans '
+      'it when the composer closes', (tester) async {
     final tempDirectory = Directory.systemTemp.createTempSync(
       'postdee-watermark-error-test-',
     );
@@ -289,10 +291,18 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey('publish-review-confirm')),
     );
+    await tester.pumpAndSettle();
+
+    expect(existedDuringUpload, isTrue);
+    // "Try again" sends this copy again instead of watermarking again.
+    expect(find.byKey(const ValueKey('publish-flow-retry')), findsOneWidget);
+    expect(watermarkResult.cleanupCalled, isFalse);
+    expect(watermarkedFile.existsSync(), isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     await tester.runAsync(() => _waitUntilDeleted(watermarkWorkingDirectory));
 
-    expect(existedDuringUpload, isTrue);
     expect(watermarkResult.cleanupCalled, isTrue);
     expect(watermarkWorkingDirectory.existsSync(), isFalse);
     expect(inputFile.existsSync(), isTrue);

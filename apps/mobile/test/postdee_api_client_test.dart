@@ -341,6 +341,8 @@ void main() {
       final client = PostDeeApiClient(
         baseUrl: 'http://${server.address.address}:${server.port}',
         requestTimeout: const Duration(milliseconds: 150),
+        // This checks one request's typed timeout, not the cold-start retry.
+        coldStartReadRetryDelay: null,
       );
       final result = client.loadTikTokPublishingOptions();
       final assertion = expectLater(

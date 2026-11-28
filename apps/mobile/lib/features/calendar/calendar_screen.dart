@@ -131,6 +131,10 @@ class _CalendarScreenState extends State<CalendarScreen>
   String? _sessionOwnerId;
   bool _loadInProgress = false;
   bool _reloadRequested = false;
+  // What the queued repeat of a running load should read: everything, or
+  // only posts active since [_reloadSince] (status polling).
+  bool _reloadFull = false;
+  DateTime? _reloadSince;
   Future<void>? _activeLoad;
   int _postMutationGeneration = 0;
   bool _appIsResumed = true;
@@ -140,6 +144,9 @@ class _CalendarScreenState extends State<CalendarScreen>
   late DateTime _visibleMonth;
   // Start of the oldest period the user has viewed; history loads back to it.
   late DateTime _historyStart;
+  // Start of the window the last successful full read covered; a period that
+  // starts before it is still loading (or failed) and has no posts to show.
+  DateTime? _loadedSince;
   DateTime? _selectedDay;
   String _platformFilter = 'all';
   // The member's account sets from the last good connections answer; null
@@ -299,6 +306,8 @@ class _CalendarScreenState extends State<CalendarScreen>
     _queuedRefreshTimer = null;
     _loadInProgress = false;
     _reloadRequested = false;
+    _reloadFull = false;
+    _reloadSince = null;
     _activeLoad = null;
     final now = _now();
     setState(() {
@@ -308,6 +317,7 @@ class _CalendarScreenState extends State<CalendarScreen>
       _selectedDay = null;
       _visibleMonth = DateTime(now.year, now.month);
       _historyStart = _initialHistoryStart(now);
+      _loadedSince = null;
       _hasLoaded = false;
       _isLoading = widget.isActive;
       _isRefreshing = false;
@@ -349,19 +359,35 @@ class _CalendarScreenState extends State<CalendarScreen>
 
   /// [readAccountSets] false skips the connections read for background
   /// re-reads of the posts (status polling, an older period).
+  /// [refreshSince] re-reads only the posts active since that time (status
+  /// polling of the visible month) and keeps the older months already shown.
   Future<void> _loadPosts(
-      {bool silent = false, bool readAccountSets = true}) async {
+      {bool silent = false,
+      bool readAccountSets = true,
+      DateTime? refreshSince}) async {
     if (_loadInProgress) {
+      if (refreshSince == null) {
+        _reloadFull = true;
+      } else {
+        final pending = _reloadSince;
+        _reloadSince = pending == null || refreshSince.isBefore(pending)
+            ? refreshSince
+            : pending;
+      }
       _reloadRequested = true;
       final activeLoad = _activeLoad;
       if (activeLoad != null) await activeLoad;
       return;
     }
     _loadInProgress = true;
+    _reloadFull = false;
+    _reloadSince = null;
 
     late final Future<void> load;
     load = _performLoadPosts(
-        silent: silent, readAccountSets: readAccountSets);
+        silent: silent,
+        readAccountSets: readAccountSets,
+        refreshSince: refreshSince);
     _activeLoad = load;
     try {
       await load;
@@ -371,7 +397,9 @@ class _CalendarScreenState extends State<CalendarScreen>
   }
 
   Future<void> _performLoadPosts(
-      {required bool silent, required bool readAccountSets}) async {
+      {required bool silent,
+      required bool readAccountSets,
+      DateTime? refreshSince}) async {
     final generation = _ownerGeneration;
     final sessionOwner = PostDeeAuthSessionStore.instance.session.stableUserId;
     final owner = _ownerId;
@@ -387,27 +415,64 @@ class _CalendarScreenState extends State<CalendarScreen>
     final accountSetsLoad = readAccountSets
         ? _loadAccountSets()
         : Future<({SocialConnectionList? sets})?>.value();
+    var firstPass = true;
     try {
       do {
+        // A repeat reads everything when any caller asked for everything.
+        final askedSince = firstPass
+            ? refreshSince
+            : _reloadFull
+                ? null
+                : _reloadSince;
+        firstPass = false;
+        _reloadFull = false;
+        _reloadSince = null;
         _reloadRequested = false;
         final mutationGeneration = _postMutationGeneration;
+        // A partial read needs a full window underneath it; otherwise (or
+        // with a complete-history loader) it reads the whole window.
+        final loadedSince = _loadedSince;
+        final partial =
+            askedSince != null && _loadsHistoryWindow && loadedSince != null;
+        final since = partial
+            ? (askedSince.isBefore(loadedSince) ? loadedSince : askedSince)
+            : _historyStart;
         try {
-          final posts = await _loadCalendarPosts();
+          final posts = await _loadCalendarPosts(since);
           final accountSets = await accountSetsLoad;
 
           if (!_loadStillOwned(generation, sessionOwner)) return;
           if (mutationGeneration != _postMutationGeneration) continue;
 
-          final sorted = posts
+          final owned = posts
               .where((post) =>
                   owner == null || post.userId == null || post.userId == owner)
-              .toList()
-            ..sort((left, right) =>
-                _calendarTimeFor(left).compareTo(_calendarTimeFor(right)));
+              .toList();
+          final List<CalendarPostResult> sorted;
+          if (partial) {
+            // Replace the refreshed part; keep earlier months as they were.
+            // A capped answer may be missing older rows, so it only adds.
+            final fresh = {for (final post in owned) post.id};
+            final capped = posts.length >=
+                PostDeeApiClient.calendarPostPageSize *
+                    PostDeeApiClient.calendarPostMaxPages;
+            sorted = [
+              for (final post in _posts)
+                if (!fresh.contains(post.id) &&
+                    (capped || !_isActiveSince(post, since)))
+                  post,
+              ...owned,
+            ];
+          } else {
+            sorted = owned;
+          }
+          sorted.sort((left, right) =>
+              _calendarTimeFor(left).compareTo(_calendarTimeFor(right)));
 
           setState(() {
             if (accountSets != null) _accountSets = accountSets.sets;
             _posts = sorted;
+            if (!partial) _loadedSince = since;
             _hasLoaded = true;
             _lastUpdated = _now();
             _loadError = null;
@@ -447,7 +512,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     }
   }
 
-  Future<List<CalendarPostResult>> _loadCalendarPosts() async {
+  Future<List<CalendarPostResult>> _loadCalendarPosts(DateTime since) async {
     final loader = widget.loadCalendarPosts;
     if (loader != null) return loader();
     final legacyLoader = widget.loadScheduledPosts;
@@ -457,8 +522,25 @@ class _CalendarScreenState extends State<CalendarScreen>
           .toList();
     }
     final historyLoader = widget.loadCalendarPostsSince;
-    if (historyLoader != null) return historyLoader(_historyStart);
-    return _apiClient.listCalendarPosts(activeSince: _historyStart);
+    if (historyLoader != null) return historyLoader(since);
+    return _apiClient.listCalendarPosts(activeSince: since);
+  }
+
+  /// The server's `activeSince` rule: created, scheduled or published at or
+  /// after [since].
+  static bool _isActiveSince(CalendarPostResult post, DateTime since) => [
+        post.createdAt,
+        post.scheduledAt,
+        post.publishedAt,
+      ].any((time) => time != null && !time.isBefore(since));
+
+  /// Whether the visible period's posts have arrived. False while an older
+  /// period is still loading or its read failed: it must not look empty.
+  bool get _periodCovered {
+    if (!_hasLoaded) return false;
+    if (!_loadsHistoryWindow) return true;
+    final since = _loadedSince;
+    return since != null && !_periodStart.isBefore(since);
   }
 
   CalendarConnectionsLoader? get _connectionsLoader =>
@@ -493,27 +575,64 @@ class _CalendarScreenState extends State<CalendarScreen>
 
   // Loads further back when the visible period starts before the loaded window,
   // after a day change or a week/month switch.
+  // Reopening a period whose earlier read failed tries it again.
   void _extendHistoryToVisiblePeriod() {
     final periodStart = _periodStart;
-    if (_loadsHistoryWindow && periodStart.isBefore(_historyStart)) {
-      _historyStart = periodStart;
+    final earlier = periodStart.isBefore(_historyStart);
+    if (_loadsHistoryWindow &&
+        (earlier || (_hasLoaded && !_periodCovered && !_loadInProgress))) {
+      if (earlier) _historyStart = periodStart;
       unawaited(_loadPosts(silent: true, readAccountSets: false));
+    } else if (!_loadInProgress) {
+      _syncQueuedRefresh(restart: false);
     }
   }
 
-  void _syncQueuedRefresh() {
-    _queuedRefreshTimer?.cancel();
-    _queuedRefreshTimer = null;
+  /// The months on screen: the visible month, or both months a week spans.
+  ({DateTime from, DateTime to}) get _visibleMonths {
+    final start = _periodStart;
+    final end = _periodEnd;
+    return (
+      from: DateTime(start.year, start.month),
+      to: DateTime(end.year, end.month + 1),
+    );
+  }
 
-    final hasPendingPost = _posts.any(_needsStatusRefresh);
-    if (!mounted || !_appIsResumed || !widget.isActive || !hasPendingPost) {
-      return;
+  /// Only queued or sending posts in the months on screen need polling.
+  bool get _visibleMonthsHavePendingPost {
+    if (!_periodCovered) return false;
+    final months = _visibleMonths;
+    return _posts.any((post) {
+      if (!_needsStatusRefresh(post)) return false;
+      final at = _calendarTimeFor(post);
+      return !at.isBefore(months.from) && at.isBefore(months.to);
+    });
+  }
+
+  /// Polls the visible months every 30 s while they hold a queued or sending
+  /// post. Other months refresh on a full read (pull to refresh, the tab or
+  /// the app opening again). [restart] false keeps a timer already running.
+  void _syncQueuedRefresh({bool restart = true}) {
+    final needed = mounted &&
+        _appIsResumed &&
+        widget.isActive &&
+        _visibleMonthsHavePendingPost;
+    if (!needed || restart) {
+      _queuedRefreshTimer?.cancel();
+      _queuedRefreshTimer = null;
     }
+    if (!needed || _queuedRefreshTimer != null) return;
 
     _queuedRefreshTimer = Timer(_queuedRefreshInterval, () {
       _queuedRefreshTimer = null;
-      if (mounted && _appIsResumed && widget.isActive) {
-        unawaited(_loadPosts(silent: true, readAccountSets: false));
+      if (mounted &&
+          _appIsResumed &&
+          widget.isActive &&
+          _visibleMonthsHavePendingPost) {
+        unawaited(_loadPosts(
+            silent: true,
+            readAccountSets: false,
+            refreshSince: _visibleMonths.from));
       }
     });
   }
@@ -1216,11 +1335,67 @@ class _CalendarScreenState extends State<CalendarScreen>
 
   bool get _motionEnabled => widget.isActive && _appIsResumed;
 
+  /// An older period whose posts have not arrived: a small loading row while
+  /// the read runs, an error with a retry when it failed. Never "no posts".
+  List<Widget> _buildPeriodLoading() {
+    final busy = _isLoading || _isRefreshing;
+    if (!busy) {
+      final reason = _errorMessage;
+      return [
+        PostDeeNotice(
+            key: const ValueKey('calendar-period-error'),
+            icon: Icons.error_outline,
+            message: reason == null
+                ? _text('โหลดโพสต์ช่วงนี้ไม่สำเร็จ กรุณาลองใหม่',
+                    'Could not load posts for this period. Please try again.')
+                : _text('โหลดโพสต์ช่วงนี้ไม่สำเร็จ\n$reason',
+                    'Could not load posts for this period.\n$reason'),
+            color: Theme.of(context).colorScheme.error,
+            actionLabel: _text('ลองใหม่', 'Try again'),
+            onAction: () =>
+                _loadPosts(silent: true, readAccountSets: false)),
+      ];
+    }
+    final label =
+        _text('กำลังโหลดโพสต์ช่วงนี้...', 'Loading posts for this period...');
+    return [
+      Semantics(
+        key: const ValueKey('calendar-period-loading'),
+        label: label,
+        liveRegion: true,
+        child: ExcludeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: AppTheme.accent),
+                ),
+                const SizedBox(width: AppTheme.spaceSm),
+                Expanded(
+                  child: Text(label,
+                      style: TextStyle(
+                          fontSize: AppTheme.fontCaption,
+                          color: AppTheme.textSecondary)),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              PostDeeSkeleton(height: 76, radius: 13, animate: _motionEnabled),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
   Widget _buildDayContent() => KeyedSubtree(
         // Keep only the current day/owner mounted, including during a fade.
         // Outgoing post controls must never remain actionable or readable.
         key: ValueKey(
-            'calendar-content-$_ownerGeneration-${_dayKey(_activeDay)}-$_platformFilter-$_hasLoaded-${_shownAccountSet ?? 'all'}'),
+            'calendar-content-$_ownerGeneration-${_dayKey(_activeDay)}-$_platformFilter-$_hasLoaded-$_periodCovered-${_shownAccountSet ?? 'all'}'),
         child: _CalendarDayTransition(
           key: const ValueKey('calendar-day-transition'),
           animate: _motionEnabled,
@@ -1504,7 +1679,7 @@ class _CalendarScreenState extends State<CalendarScreen>
   }
 
   Widget _buildPeriodSummary() {
-    if (!_hasLoaded) return const SizedBox.shrink();
+    if (!_periodCovered) return const SizedBox.shrink();
     final period = _visiblePosts.where((post) {
       final date = _calendarTimeFor(post);
       return !date.isBefore(_periodStart) &&
@@ -1603,6 +1778,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         ),
       ];
     }
+    if (_hasLoaded && !_periodCovered) return _buildPeriodLoading();
     final dayPosts = _dayPosts;
     final nextPostDay = dayPosts.isEmpty ? _nextPostDay : null;
     _coverPreviews.retain(dayPosts.map((post) => post.id));

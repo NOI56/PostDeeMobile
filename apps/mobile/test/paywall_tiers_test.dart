@@ -266,7 +266,7 @@ void main() {
       await _reveal(tester, balance);
       expect(
           find.text(
-              'Credits remaining: ${credits.$1} post units · ${credits.$2} AI caption credits'),
+              'Purchased credits left: ${credits.$1} post · ${credits.$2} AI'),
           findsOneWidget);
       expect(fixture.addons.queries, isEmpty);
       expect(fixture.addons.catalogReads, 1);
@@ -349,9 +349,9 @@ void main() {
         await tester.pumpAndSettle();
         for (final label in language == 'th'
             ? ['ตรวจสอบการซื้อแพ็กเติมอีกครั้ง', 'ขอความช่วยเหลือเรื่องการซื้อ',
-                'เครดิตคงเหลือ: โพสต์ 40 เครดิต · AI 25 เครดิต']
+                'เครดิตซื้อเพิ่มคงเหลือ: โพสต์ 40 · AI 25']
             : ['Check credit pack purchase again', 'Get purchase help',
-                'Credits remaining: 40 post units · 25 AI caption credits']) {
+                'Purchased credits left: 40 post · 25 AI']) {
           final target = find.text(label);
           await _reveal(tester, target);
           _readable(tester, target);

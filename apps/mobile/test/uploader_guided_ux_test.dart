@@ -341,7 +341,7 @@ void main() {
         tester
             .widget<Text>(_key('uploader-platform-account-INSTAGRAM_REELS'))
             .data,
-        contains('ยังยืนยัน'));
+        contains('ยังอ่านชื่อบัญชี'));
     expect(find.text('Facebook Reels'), findsOneWidget);
     expect(find.text('Facebook Page Video'), findsNothing);
     await _show(tester, _key('uploader-platform-INSTAGRAM_REELS'));
@@ -352,7 +352,7 @@ void main() {
     expect(_key('uploader-sticky-summary'), findsOneWidget);
     expect(_key('uploader-step-platforms'), findsOneWidget);
     expect(_key('publish-review-confirm'), findsNothing);
-    expect(find.textContaining('ยังยืนยันบัญชีหรือเพจปลายทางไม่ได้'), findsWidgets);
+    expect(find.textContaining('ยังตรวจไม่ได้ว่าจะโพสต์ลงบัญชีหรือเพจไหน'), findsWidgets);
     fixture.expectNoSubmission();
   });
 

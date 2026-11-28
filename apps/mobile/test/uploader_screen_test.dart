@@ -1016,13 +1016,13 @@ void main() {
       error: const ApiException('Paid plan required',
           statusCode: 402, code: 'PAID_PLAN_REQUIRED'),
       message:
-          'AI แคปชั่นใช้ได้ในแพ็กเกจ Starter หรือ Pro กรุณาตรวจสอบแพ็กเกจของคุณ',
+          'AI แคปชั่นใช้ได้ตั้งแต่แพ็กเกจ Starter ขึ้นไป',
       onUpload: false,
     ),
     (
       error: const ApiException('Monthly AI quota reached',
           statusCode: 429, code: 'AI_CAPTION_QUOTA_REACHED'),
-      message: 'ใช้โควตา AI แคปชั่นของเดือนนี้ครบแล้ว อัปเกรดแพ็กเกจได้ในหน้าเลือกแพ็กเกจ หรือรอรอบเดือนถัดไป',
+      message: 'เครดิต AI เดือนนี้หมดแล้ว อัปเกรดแพ็กเกจ หรือรอรอบเดือนถัดไป',
       onUpload: false,
     ),
     (
@@ -1855,7 +1855,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     await tester.pumpAndSettle();
 
     expect(didGenerateCaption, isFalse);
-    expect(find.text('เลือกคลิปก่อน แล้ว AI จะคิดแคปชั่นจากเสียงในคลิปนั้น'),
+    expect(find.text('เลือกคลิปก่อน แล้ว AI จะเขียนแคปชั่นจากภาพและเสียงในคลิป'),
         findsOneWidget);
   });
 
@@ -2456,7 +2456,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
 
     expect(subscriptionChecks, 1);
     expect(
-      find.text('ยืนยันเบอร์โทรก่อนโพสต์ฟรี 3 เครดิตต่อเดือน'),
+      find.text('ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้'),
       findsOneWidget,
     );
     expect(find.text('กำลังโพสต์...'), findsNothing);
@@ -2622,7 +2622,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     expect(find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
     expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
     expect(readinessChecks, 0);
-    expect(find.textContaining('กรุณารีเฟรชช่องทางหรือเชื่อมต่อใหม่'),
+    expect(find.textContaining('หรือเชื่อมต่ออีกครั้ง'),
         findsOneWidget);
   });
 
@@ -2841,7 +2841,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     expect(find.text(postCreditShortageMessage), findsOneWidget);
     expect(
         find.text(
-            'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'),
+            'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่'),
         findsNothing);
   });
 
@@ -2902,7 +2902,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     expect(find.text(postCreditShortageMessage), findsWidgets);
     expect(
         find.text(
-            'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'),
+            'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่'),
         findsNothing);
   });
 
@@ -3145,7 +3145,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
         await tester.pumpAndSettle();
         expect(
           find.text(
-            'บันทึกร่างในเครื่องแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา',
+            'บันทึกร่างในเครื่องแล้ว · ยังไม่โพสต์และไม่ใช้เครดิตโพสต์',
           ),
           findsOneWidget,
         );

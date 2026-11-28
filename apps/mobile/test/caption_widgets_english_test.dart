@@ -241,7 +241,7 @@ void main() {
             addonRemaining: 1))));
     expect(find.text('Monthly 0 / 1 credit', findRichText: true), findsOneWidget);
     expect(find.text('1 credit used'), findsOneWidget);
-    expect(find.text('+ 1 add-on credit'), findsOneWidget);
+    expect(find.text('+ 1 purchased credit'), findsOneWidget);
     await tester.pumpWidget(_app(const CaptionQuotaStrip(
         plan: 'BASIC',
         quota: RealClipCaptionQuota(
@@ -249,7 +249,7 @@ void main() {
             usedThisMonth: 7,
             remainingThisMonth: 0,
             addonRemaining: 8))));
-    expect(find.text('AI captions are available on Starter or Pro'),
+    expect(find.text('AI captions are available on Starter and above'),
         findsOneWidget);
     expect(find.textContaining('add-on'), findsNothing);
     expect(
@@ -316,9 +316,9 @@ void main() {
       await tester.pumpWidget(_app(_previewLauncher(captions, results.add,
           fallback: true, charged: charged)));
       await _tap(tester, find.text('Open preview'));
-      expect(find.text('Review fallback captions for all 4 channels'),
+      expect(find.text('Check the captions written without the video (all 4 channels)'),
           findsOneWidget);
-      expect(find.textContaining('No AI quota charged'),
+      expect(find.textContaining('No AI credits used'),
           charged ? findsNothing : findsOneWidget);
       for (final caption in captions.values) {
         expect(find.text(caption), findsOneWidget);
@@ -450,7 +450,7 @@ void main() {
       _readable(tester, find.text('46 AI credits left'));
       _readable(
           tester, find.text('Monthly 38 / 50 credits', findRichText: true));
-      _readable(tester, find.text('+ 8 add-on credits'));
+      _readable(tester, find.text('+ 8 purchased credits'));
       expect(tester.takeException(), isNull);
     });
 
@@ -476,11 +476,11 @@ void main() {
                 scale: 2));
             await _tap(tester, find.text('Open preview'));
             final title = fallback
-                ? 'Review fallback captions for ${count == 4 ? 'all 4 channels' : '1 channel'}'
+                ? 'Check the captions written without the video (${count == 4 ? 'all 4 channels' : '1 channel'})'
                 : 'AI captions for ${count == 4 ? 'all 4 channels' : '1 channel'}';
             _readable(tester, find.text(title));
             final body = fallback
-                ? 'AI could not analyze the video. Review the text for $count ${count == 1 ? 'channel' : 'channels'} before use.${charged ? '' : ' · No AI quota charged'}'
+                ? 'AI could not analyze the video. Review the text for $count ${count == 1 ? 'channel' : 'channels'} before use.${charged ? '' : ' · No AI credits used'}'
                 : 'You can edit after using these captions. Your original text stays until you tap Use.';
             _readable(tester, find.text(body));
             final captionArea = find.descendant(

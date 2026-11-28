@@ -36,7 +36,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
         PostDeeAuthSessionStore.instance.session.stableUserId != owner ||
         !PostDeeAuthSessionStore.instance.session.isSignedIn) {
       throw const ClipGroupDraftException(
-          'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่');
+          'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง');
     }
   }
 
@@ -56,7 +56,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
       final resolved = await _resolveDraftStore();
       _guardClipGroup(session, owner);
       if (resolved == null || resolved is! ClipGroupDraftStore) {
-        throw const ClipGroupDraftException('เปิดพื้นที่เก็บชุดคลิปไม่ได้');
+        throw const ClipGroupDraftException('เปิดพื้นที่เก็บชุดคลิปไม่ได้ กรุณาลองใหม่');
       }
       final PublishDraftStore store = resolved;
       final groupStore = resolved as ClipGroupDraftStore;
@@ -72,7 +72,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
         final current = await groupStore.loadClipGroup(groupId);
         _guardClipGroup(session, owner);
         if (current == null || current.ownerUserId != owner) {
-          throw const ClipGroupDraftException('เปิดชุดคลิปนี้ไม่ได้');
+          throw const ClipGroupDraftException('เปิดชุดคลิปนี้ไม่ได้ กรุณาเปิดจากหน้าฉบับร่างอีกครั้ง');
         }
         final saved = await store.listDrafts();
         _guardClipGroup(session, owner);
@@ -185,7 +185,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
             actual.uploadedMedia != null ||
             actual.ownerUserId != owner) {
           throw const ClipGroupDraftException(
-              'คลิปนี้เคยเริ่มส่งแล้ว กรุณาตรวจรายการเดิมก่อนแก้ไข');
+              'คลิปนี้เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนแก้ไข');
         }
         working = await _persistClipGroupEdits(
             store,
@@ -215,7 +215,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
         final member =
             current.items.where((item) => item.draftId == id).firstOrNull;
         if (member == null || member.isAccepted) {
-          throw const ClipGroupDraftException('รายการคลิปเปลี่ยนแล้ว');
+          throw const ClipGroupDraftException('รายการคลิปเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง');
         }
         working = await groupStore.saveClipGroup(
             current.copyWith(
@@ -296,7 +296,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
                 latest == null ||
                 latest.uploadedMedia != null) {
               throw const ClipGroupDraftException(
-                  'คลิปนี้เคยเริ่มส่งแล้ว กรุณาตรวจรายการเดิมก่อนแก้ไข');
+                  'คลิปนี้เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนแก้ไข');
             }
             if (section == ClipGroupEditSection.cover) {
               await _restoreDraft(latest);
@@ -305,7 +305,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
               await beforeMemberSave(latest.id, _captionController.text);
               final saved = await _persistCurrentDraft(showSavedMessage: false);
               if (saved == null) {
-                throw const ClipGroupDraftException('บันทึกหน้าปกไม่สำเร็จ');
+                throw const ClipGroupDraftException('บันทึกหน้าปกไม่สำเร็จ กรุณาลองใหม่');
               }
             } else {
               // The same editor is also embedded inline; this pushed route
@@ -361,8 +361,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
           _successMessage = working!.isComplete
               ? uploaderText(
                   context,
-                  'รับรายการครบทั้งชุดแล้ว ตรวจผลได้ในรายการโพสต์',
-                  'The entire set was accepted. Check the results in Posts.')
+                  'PostDee รับครบทั้งชุดแล้ว ดูผลการส่งได้ในรายการโพสต์',
+                  'PostDee has the whole set. See how each one went in Posts.')
               : uploaderText(
                   context,
                   'เก็บชุดคลิปไว้แล้ว เปิดทำต่อได้จากฉบับร่าง',
@@ -423,7 +423,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
       }
       if (draft.uploadedMedia != null && contextChanged) {
         throw const ClipGroupDraftException(
-            'คลิปนี้เคยเริ่มส่งแล้ว กรุณาตรวจรายการเดิมก่อนแก้ไข');
+            'คลิปนี้เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนแก้ไข');
       }
       final caption =
           item.usesSharedCaption ? proposed.sharedCaption : draft.caption;
@@ -473,7 +473,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
       for (final entry in reviewedBindings.entries) {
         if (_connectionBinding(entry.key) != entry.value) {
           throw const ClipGroupDraftException(
-              'บัญชีปลายทางเปลี่ยนแล้ว กรุณาตรวจช่องทางของชุดคลิปใหม่');
+              'บัญชีของช่องทางเปลี่ยนแล้ว กรุณาตรวจช่องทางของชุดคลิปอีกครั้ง');
         }
       }
     }
@@ -533,7 +533,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
         final draft = await store.loadDraft(item.draftId);
         guard();
         if (draft == null) {
-          throw const ClipGroupDraftException('ไม่พบคลิปบางรายการในชุด');
+          throw const ClipGroupDraftException('ไม่พบคลิปบางรายการในชุด กรุณาตรวจในหน้าฉบับร่าง');
         }
         if (draft.uploadedMedia != null) continue;
         if (subscription.requiresPhoneVerification) {
@@ -599,7 +599,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
             if (recovered != null) {
               if (recovered.videoS3Key != draft.uploadedMedia!.videoS3Key) {
                 throw const ClipGroupDraftException(
-                    'ข้อมูลรายการเดิมไม่ตรงกับคลิป กรุณาตรวจผลก่อนลองใหม่');
+                    'ยังยืนยันผลการส่งครั้งก่อนไม่ได้ ดูในรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ');
               }
               if (!const {
                 'QUEUED',
@@ -608,7 +608,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
                 'PARTIAL_PUBLISHED'
               }.contains(recovered.status.toUpperCase())) {
                 throw const ClipGroupDraftException(
-                    'พบรายการเดิมที่ยังส่งไม่สำเร็จ กรุณาตรวจรายละเอียดโพสต์');
+                    'การส่งครั้งก่อนยังไม่เสร็จ ดูรายละเอียดในรายการโพสต์');
               }
               await checkpoint(recovered);
               guard();
@@ -619,7 +619,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
             if (draft.scheduledAt != null &&
                 !draft.scheduledAt!.isAfter(widget.now())) {
               throw const ClipGroupDraftException(
-                  'ยังไม่พบรายการเดิม และเวลาส่งผ่านไปแล้ว กรุณาตรวจผลอีกครั้ง');
+                  'ยังยืนยันผลการส่งครั้งก่อนไม่ได้ ดูในรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ');
             }
             // An explicit Not Found may retry the exact stable request ID and
             // existing upload. Network/recovery errors never enter this path.
@@ -679,7 +679,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
               throw ClipGroupDraftException(_errorMessage ??
                   _pendingInlineError ??
                   _submissionInlineError ??
-                  'ส่งคลิปนี้ไม่สำเร็จ รายการที่เหลือยังอยู่ในชุด');
+                  'ส่งคลิปนี้ไม่สำเร็จ คลิปที่เหลือยังอยู่ในชุด');
             }
             return post;
           } finally {
@@ -718,7 +718,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
         _selectedPlatformWithoutIdentity != null ||
         _selectedPlatforms.length != group.effectivePlatformApiValues(item).length) {
       throw const ClipGroupDraftException(
-          'บางช่องทางในชุดคลิปยังไม่พร้อม กรุณาตรวจการเชื่อมต่อ');
+          'บางช่องทางในชุดคลิปยังไม่พร้อม กรุณาตรวจว่ายังเชื่อมช่องทางอยู่');
     }
     for (final platform in _selectedPlatforms.toList()) {
       final direct = platform == SocialPlatform.tiktok &&
@@ -744,7 +744,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
     final saved = await _persistCurrentDraft(showSavedMessage: false);
     guard();
     if (saved == null) {
-      throw const ClipGroupDraftException('บันทึกการตรวจคลิปไม่สำเร็จ');
+      throw const ClipGroupDraftException('บันทึกการตรวจคลิปไม่สำเร็จ กรุณาลองใหม่');
     }
     return _ClipGroupRuntimeReview(
       form: _formSnapshot,
@@ -765,7 +765,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
             .loadCurrentSubscription)();
     _guardClipGroup(session, session.userId!);
     if (value.userId != session.userId) {
-      throw const ClipGroupDraftException('ตรวจโควตาไม่สำเร็จ กรุณาลองใหม่');
+      throw const ClipGroupDraftException('ตรวจเครดิตโพสต์ไม่สำเร็จ กรุณาลองใหม่');
     }
     // Business has no monthly post limit, so nothing to check.
     if (value.unlimitedPosts) return;
@@ -775,11 +775,11 @@ extension _UploaderClipGroups on _UploaderScreenState {
             : value.remainingPostsThisMonth! +
                 (value.isPaid ? value.addonPostUnits : 0));
     if (value.userId != session.userId || available == null || available < 0) {
-      throw const ClipGroupDraftException('ตรวจโควตาไม่สำเร็จ กรุณาลองใหม่');
+      throw const ClipGroupDraftException('ตรวจเครดิตโพสต์ไม่สำเร็จ กรุณาลองใหม่');
     }
     if (available < units) {
       throw const ClipGroupDraftException(
-          'เครดิตโพสต์ไม่พอสำหรับรายการที่เหลือ');
+          'เครดิตโพสต์ไม่พอสำหรับคลิปที่เหลือ');
     }
   }
 
@@ -887,14 +887,14 @@ extension _UploaderClipGroups on _UploaderScreenState {
               child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(uploaderText(context, 'แก้คลิปในชุด', 'Edit clip in group'),
+              Text(uploaderText(context, 'แก้คลิปในชุด', 'Edit clip in set'),
                   style: Theme.of(context).textTheme.titleLarge),
               if (_selectedVideoName != null)
                 Text(_selectedVideoName!,
                     maxLines: 1, overflow: TextOverflow.ellipsis),
               Text(
-                  uploaderText(context, 'ช่องทางตามแผนแบ่งคลิป',
-                      'Destinations follow the split plan'),
+                  uploaderText(context, 'ช่องทางตามที่เลือกตอนแบ่งคลิป',
+                      'Channels were set when splitting'),
                   style: Theme.of(context).textTheme.bodySmall),
             ],
           )),
@@ -902,7 +902,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
               onPressed: _formBusy ? null : _requestExit,
               icon: const Icon(Icons.close),
               tooltip:
-                  uploaderText(context, 'กลับไปที่ชุดคลิป', 'Back to group')),
+                  uploaderText(context, 'กลับไปที่ชุดคลิป', 'Back to set')),
         ]),
       );
 
@@ -917,7 +917,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
                   ? null
                   : _saveClipGroupMemberAndClose,
               child: Text(uploaderText(
-                  context, 'บันทึกกลับเข้าชุด', 'Save and return to group')),
+                  context, 'บันทึกกลับเข้าชุด', 'Save and return to set')),
             )),
             const SizedBox(height: AppTheme.spaceSm),
             Text(uploaderText(context, 'บันทึกการแก้ไข ยังไม่ส่งโพสต์',

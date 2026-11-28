@@ -51,7 +51,7 @@ class PlatformSettingsScaffold extends StatelessWidget {
                     leading: SocialPlatformLogo(platform: platform, size: 34),
                     title: platform.label,
                     subtitle: displayName.trim().isEmpty
-                        ? localizeChannelMessage(context, 'ยังยืนยันบัญชีไม่ได้')
+                        ? localizeChannelMessage(context, 'ยังอ่านชื่อบัญชีไม่ได้')
                         : displayName,
                     closeLabel: localizeChannelMessage(context, 'ปิด'),
                     onClose: () => Navigator.of(context).pop(),

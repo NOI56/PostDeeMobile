@@ -21,10 +21,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _englishVisible = [
   'Getting started',
   'Choose the video you want to post.',
-  'Select the platforms you want to post to.',
-  'Publish now or schedule your post in the calendar.',
+  'Select the channels you want to post to.',
+  'Post now or schedule your post in the calendar.',
   'Frequently asked questions',
-  'How does the free posting quota work?',
+  'How do free post credits work?',
   'Can I schedule posts?',
   "Why can't I watch an older post's video in the app?",
   'Contact the team',
@@ -33,19 +33,19 @@ const _englishVisible = [
 ];
 
 const _englishAnswers = [
-  'The Basic plan includes 3 post units per month after you verify your '
-      'phone number. Each channel uses 1 post unit. For example, one video '
-      'sent to 3 channels uses 3 units.',
-  'Starter lets you schedule up to 14 days ahead, and Pro up to 30 days.',
+  'The Basic plan includes 3 post credits per month after you verify your '
+      'phone number. Each channel uses 1 credit. Example: one video sent to 3 '
+      'channels uses 3 credits.',
+  'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.',
   "PostDee deletes its copy of a post's video and cover about 7 days "
-      'after the post finished. The video on the platforms you posted '
+      'after the post finished. The video on the channels you posted '
       'to stays there. To post again, choose the clip from your phone.',
 ];
 
 const _thaiVisible = [
   'เริ่มต้นใช้งาน',
   'เลือกคลิปวิดีโอที่ต้องการโพสต์',
-  'เลือกแพลตฟอร์มที่จะโพสต์',
+  'เลือกช่องทางที่จะโพสต์',
   'โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน',
   'คำถามที่พบบ่อย',
   'เครดิตโพสต์ฟรีคิดอย่างไร?',
@@ -57,11 +57,11 @@ const _thaiVisible = [
 ];
 
 const _thaiAnswers = [
-  'แพ็กเกจ Basic ได้ 3 เครดิตต่อเดือนหลังยืนยันเบอร์ '
-      '1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต',
-  'Starter ล่วงหน้าได้ 14 วัน และ Pro 30 วัน',
+  'แพ็กเกจ Basic ได้ 3 เครดิตโพสต์ต่อเดือน (หลังยืนยันเบอร์โทร) · '
+      'ส่ง 1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต',
+  'ได้ เมื่อใช้แพ็กเกจแบบชำระเงิน: Starter ตั้งล่วงหน้าได้ 14 วัน · Pro และ Business 30 วัน (Basic ตั้งเวลาไม่ได้)',
   'ระบบลบสำเนาวิดีโอและหน้าปกของโพสต์ประมาณ 7 วันหลังโพสต์เสร็จ '
-      'วิดีโอบนแพลตฟอร์มที่โพสต์แล้วยังอยู่ตามเดิม '
+      'วิดีโอบนช่องทางที่โพสต์แล้วยังอยู่ตามเดิม '
       'ถ้าต้องการส่งใหม่ ให้เลือกคลิปจากเครื่องของคุณ',
 ];
 
@@ -396,7 +396,7 @@ void main() {
       expect(
           tester.getSemantics(find.byKey(const ValueKey('help-faq-0'))),
           isSemantics(
-              label: 'How does the free posting quota work?',
+              label: 'How do free post credits work?',
               isButton: true,
               hasExpandedState: true,
               isExpanded: false));

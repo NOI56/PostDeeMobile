@@ -139,7 +139,7 @@ void main() {
         expect(
             find.text(language == 'th'
                 ? 'เหลือ 348 เครดิตโพสต์'
-                : '348 post units left'),
+                : '348 post credits left'),
             findsOneWidget);
         expect(find.byKey(const ValueKey('home-addon-balance')), findsNothing);
         await _capture(tester, '$variant-home-credit');

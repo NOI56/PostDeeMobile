@@ -80,6 +80,6 @@ void main() {
     expect(draftSaveTimeTitle('today, 09:05', isGroup: false, thai: false),
         'Draft from today, 09:05');
     expect(draftSaveTimeTitle('today, 09:05', isGroup: true, thai: false),
-        'Clip group from today, 09:05');
+        'Clip set from today, 09:05');
   });
 }

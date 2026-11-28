@@ -114,7 +114,7 @@ void main() {
       )));
       expect(find.text('ตั้งเวลาแยกตามช่องทาง'), findsOneWidget);
       expect(find.text('แต่ละช่องทางเลือกวันและเวลาของตัวเองได้'),
-          findsOneWidget);
+          findsNothing);
       await tester.tap(find.byKey(_switchKey));
       await tester.pump();
       expect(changes, [true]);
@@ -168,7 +168,7 @@ void main() {
       expect(valueOf(tester, SocialPlatform.youtubeShorts),
           postDeeDateTime(later, languageCode: 'th', now: _now));
       expect(valueOf(tester, SocialPlatform.youtubeShorts), '15 พ.ย. · 18:30');
-      expect(valueOf(tester, SocialPlatform.instagramReels), 'ส่งแล้ว');
+      expect(valueOf(tester, SocialPlatform.instagramReels), 'PostDee รับแล้ว');
       expect(
           find.descendant(
               of: find.byKey(_rowKey(SocialPlatform.instagramReels)),
@@ -368,28 +368,28 @@ void main() {
     const cases = {
       'th': (
         title: 'ตั้งเวลาแยกตามช่องทาง',
-        sent: 'ส่งแล้ว',
+        sent: 'PostDee รับแล้ว',
         now: 'โพสต์เลย',
         sheet: 'เวลาโพสต์ · TikTok',
         confirm: 'ใช้เวลานี้',
       ),
       'en': (
         title: 'Schedule each channel separately',
-        sent: 'Sent',
+        sent: 'Received by PostDee',
         now: 'Post now',
         sheet: 'Post time · TikTok',
         confirm: 'Use this time',
       ),
       'vi': (
         title: 'Lên lịch riêng cho từng kênh',
-        sent: 'Đã gửi',
+        sent: 'PostDee đã nhận',
         now: 'Đăng ngay',
         sheet: 'Thời gian đăng · TikTok',
         confirm: 'Dùng thời gian này',
       ),
       'tl': (
         title: 'Hiwalay na iskedyul sa bawat channel',
-        sent: 'Naipadala',
+        sent: 'Natanggap ng PostDee',
         now: 'I-post ngayon',
         sheet: 'Oras ng pag-post · TikTok',
         confirm: 'Gamitin ang oras na ito',

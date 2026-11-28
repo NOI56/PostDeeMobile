@@ -36,14 +36,6 @@ class SecurityContent {
         'Social account connections are stored securely on the server.',
       ),
     ),
-    SecurityPoint(
-      icon: Icons.key_outlined,
-      text: SupportText(
-        'รหัสลับของระบบ AI อยู่ฝั่งเซิร์ฟเวอร์เท่านั้น ไม่อยู่ในแอป',
-        'AI service secret keys stay on the server and are never included '
-            'in the app.',
-      ),
-    ),
   ];
   static const closing = SupportText(
       'หากพบกิจกรรมที่น่าสงสัย ติดต่อ $postDeeSupportEmail',

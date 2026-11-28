@@ -7,11 +7,11 @@ const publishingUnavailableBeforeUploadMessage =
 const publishingUnavailableAfterUploadMessage =
     'ยังไม่ได้สร้างโพสต์ และไฟล์วิดีโออาจถูกอัปโหลดไว้ชั่วคราว กรุณาลองใหม่ภายหลัง';
 const publishingUnavailableActionMessage =
-    'ระบบรับงานโพสต์ยังไม่เปิดใช้งาน กรุณาลองใหม่ภายหลัง';
+    'ตอนนี้ยังส่งโพสต์ไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง';
 
 String getPublishingUnavailableActionMessage({String languageCode = 'th'}) =>
     postDeeTextForLocale(languageCode, publishingUnavailableActionMessage,
-        'Publishing is temporarily unavailable. Please try again later.');
+        'Posting is temporarily unavailable. Please try again later.');
 
 bool isPublishingUnavailable(ApiException error) =>
     error.code == socialPublishingUnavailableCode;

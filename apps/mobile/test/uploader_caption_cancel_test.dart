@@ -910,8 +910,8 @@ void main() {
     (
       const Locale('vi'),
       'Hủy',
-      'Đã hủy. Nội dung không đổi — chưa dùng tín dụng.',
-      'Đã hủy. Nội dung không đổi.'
+      'Đã hủy. Chú thích cũ vẫn giữ nguyên, chưa bị trừ lượt.',
+      'Đã hủy. Chú thích cũ vẫn giữ nguyên.'
     ),
     (
       const Locale('tl'),
@@ -960,12 +960,12 @@ void main() {
     ),
     (
       const Locale('vi'),
-      'Hủy bây giờ sẽ dùng 1 tín dụng',
-      'AI chưa viết xong chú thích của bạn. Nếu hủy, bạn sẽ không nhận được chú thích này và tín dụng không được hoàn lại.',
+      'Hủy bây giờ sẽ tốn 1 lượt AI',
+      'AI chưa viết xong chú thích của bạn. Nếu hủy, bạn sẽ không nhận được chú thích này và lượt đã dùng không được trả lại.',
       'Tiếp tục chờ',
-      'Hủy và dùng 1 tín dụng',
+      'Hủy và dùng 1 lượt AI',
       'Đang hủy...',
-      'Đã hủy. Nội dung không đổi. Đã dùng 1 tín dụng.'
+      'Đã hủy. Chú thích cũ vẫn giữ nguyên. Đã dùng 1 lượt AI.'
     ),
     (
       const Locale('tl'),

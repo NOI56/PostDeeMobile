@@ -36,7 +36,7 @@ void main() {
       'เปลี่ยนหน้าปก': 'Change cover',
       'ดูคลิป': 'Watch',
       'เลือกวิดีโอจากเครื่องก่อน': 'Choose a video from your device first.',
-      'โพสต์คงเหลือ': 'Post units remaining',
+      'เครดิตโพสต์คงเหลือ': 'Post credits remaining',
     }.entries) {
       expect(localizeUploaderMessage(context, entry.key), entry.value);
     }
@@ -86,8 +86,8 @@ void main() {
     const id = 'post-ร่างของฉัน-007';
     expect(
         localizeUploaderMessage(context,
-            'พบรายการเดิม: $id · ส่งสำเร็จ · ไม่ได้ส่งซ้ำ ร่างยังอยู่ในเครื่อง'),
-        'Original submission found: $id · Delivered · Not submitted again. The draft is still on this device.');
+            'โพสต์นี้ส่งไปก่อนแล้ว: $id · ส่งสำเร็จ · จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง'),
+        'This post was already sent earlier: $id · Sent · So it was not sent again. The draft is still on this device.');
   });
 
   testWidgets(
@@ -101,7 +101,7 @@ void main() {
       'ขั้นตอนที่ 1 จาก 5 · เลือกคลิป',
       'ขั้นตอนที่ 1 จาก 4 · ตรวจทาน',
       'ฉบับร่าง (name)',
-      'พบรายการเดิม: post-1 · unknown-status · ไม่ได้ส่งซ้ำ ร่างยังอยู่ในเครื่อง'
+      'โพสต์นี้ส่งไปก่อนแล้ว: post-1 · unknown-status · จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง'
     ]) {
       expect(localizeUploaderMessage(context, raw), raw);
     }
@@ -120,8 +120,8 @@ void main() {
       'ออกโดยไม่บันทึก': 'Leave without saving',
       'บันทึกแล้วออก': 'Save and exit',
       'ลบฉบับร่างนี้?': 'Delete this draft?',
-      'วิดีโอและหน้าปกที่เก็บไว้กับฉบับร่างนี้จะถูกลบจากพื้นที่ของแอป':
-          'The video and cover stored with this draft will be deleted from app storage.',
+      'สำเนาคลิปและหน้าปกในฉบับร่างนี้จะถูกลบ คลิปต้นฉบับในเครื่องของคุณยังอยู่':
+          'The copy of the video and cover kept in this draft will be deleted. The original video on your phone stays.',
       'ไฟล์วิดีโอที่เลือกมีข้อมูลไม่ครบ':
           'The selected video file is missing required information.',
       'เลือกวิดีโอจริงจากเครื่องก่อนเลือกหน้าปก':
@@ -130,16 +130,16 @@ void main() {
           'Could not save the draft. Check the free space on this device.',
       'บันทึกร่างในเครื่องไม่สำเร็จ':
           'Could not save the draft on this device.',
-      'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการฉบับร่างใหม่':
-          'Your account has changed. Please reopen Drafts.',
+      'คุณเข้าสู่ระบบ PostDee ด้วยบัญชีอื่นแล้ว กรุณาปิดแล้วเปิดรายการฉบับร่างอีกครั้ง':
+          "You're signed in to a different PostDee account now. Please reopen Drafts.",
       'กำลังอ่านความยาวคลิป...': 'Reading video duration...',
       'ยังอ่านความยาวคลิปไม่ได้ จะตรวจซ้ำก่อนส่ง':
           'Video duration is not available yet. It will be checked again before sending.',
-      'กำลังโหลดโควตาโพสต์...': 'Loading post quota...',
-      'โหลดโควตาโพสต์ไม่สำเร็จ': 'Could not load post quota.',
-      'โหลดโควตาโพสต์ใหม่': 'Reload post quota',
-      'ยืนยันเบอร์เพื่อใช้โควตาฟรี':
-          'Verify your phone number to use the free quota',
+      'กำลังโหลดเครดิตโพสต์...': 'Loading post credits...',
+      'โหลดเครดิตโพสต์ไม่สำเร็จ': 'Could not load post credits.',
+      'โหลดเครดิตโพสต์อีกครั้ง': 'Reload post credits',
+      'ยืนยันเบอร์เพื่อรับเครดิตโพสต์ฟรี':
+          'Verify your phone number to get free post credits',
     }.entries) {
       expect(localizeUploaderMessage(context, entry.key), entry.value);
     }
@@ -227,19 +227,19 @@ void main() {
     final context = await _context(tester, 'en');
     const id = 'opaque · prefix\nโพสต์คงเหลือ-007';
     for (final entry in const {
-      'รับรายการแล้ว กำลังรอส่ง': 'Accepted, waiting to send',
+      'PostDee รับแล้ว กำลังรอส่ง': 'Received by PostDee, waiting to send',
       'กำลังส่ง': 'Sending',
-      'ส่งสำเร็จ': 'Delivered',
-      'ส่งสำเร็จเพียงบางช่องทาง': 'Partially delivered',
+      'ส่งสำเร็จ': 'Sent',
+      'ส่งสำเร็จเพียงบางช่องทาง': 'Partially sent',
       'ส่งไม่สำเร็จ กรุณาตรวจรายละเอียดในรายการโพสต์':
           'Failed. Check the post details',
       'กรุณาตรวจสถานะในรายการโพสต์': 'Check the status in your posts',
     }.entries) {
       final raw =
-          'พบรายการเดิม: $id · ${entry.key} · ไม่ได้ส่งซ้ำ ร่างยังอยู่ในเครื่อง';
+          'โพสต์นี้ส่งไปก่อนแล้ว: $id · ${entry.key} · จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง';
       final translated = localizeUploaderMessage(context, raw);
       expect(translated,
-          'Original submission found: $id · ${entry.value} · Not submitted again. The draft is still on this device.');
+          'This post was already sent earlier: $id · ${entry.value} · So it was not sent again. The draft is still on this device.');
       expect(translated.contains('Published'), isFalse);
     }
   });

@@ -286,8 +286,8 @@ class UploaderAccountSetSelector extends StatelessWidget {
             ),
           const SizedBox(height: AppTheme.spaceXs),
           Text(
-              uploaderText(context, 'โพสต์หนึ่งลงได้บัญชีเดียว',
-                  'Each post goes to one account.'),
+              uploaderText(context, 'โพสต์หนึ่งส่งไปได้ 1 บัญชี พร้อมทุกช่องทางในบัญชีนั้น',
+                  'Each post goes to one account and all the channels in it.'),
               style: AppTheme.captionText),
         ],
       ),

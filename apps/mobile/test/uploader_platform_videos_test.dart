@@ -881,8 +881,8 @@ void main() {
 
       expect(harness.posts, hasLength(1), reason: _texts(tester));
       expect(
-          find.text('ข้อมูลในร่างเปลี่ยนจากคำขอเดิม ร่างยังอยู่ในเครื่อง '
-              'กรุณาตรวจปลายทางก่อนเริ่มรายการโพสต์ใหม่'),
+          find.text('ร่างนี้เปลี่ยนไปจากที่เคยส่ง ร่างยังอยู่ในเครื่อง '
+              'ตรวจช่องทางก่อนส่งอีกครั้ง'),
           findsWidgets,
           reason: _texts(tester));
       expect(find.byKey(const ValueKey('uploader-start-new-publish-attempt')),
@@ -997,7 +997,7 @@ void main() {
     expect(
         harness.preparedDirectories.every((dir) => !dir.existsSync()), isTrue);
     expect(harness.remuxDirectories.single.existsSync(), isFalse);
-    expect(find.text('ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง'), findsOneWidget);
+    expect(find.text('ยกเลิกการส่งแล้ว ฉบับร่างยังอยู่ในเครื่อง'), findsOneWidget);
     expect(harness.store.drafts[_draftId]!.uploadedMedia, isNull);
   });
 
@@ -1128,7 +1128,7 @@ void main() {
       final harness = await _harness(tester, _media(2160, 3840));
       harness.onExtra = (request) async {
         throw const TikTokVideoPreparationException(
-            'วิดีโอที่แปลงยังไม่ผ่านการตรวจภาพ เสียง หรือเฟรมเรต จึงหยุดก่อนอัปโหลด กรุณาเลือกวิดีโอใหม่หรือลองบนอุปกรณ์ที่รองรับ',
+            'แปลงวิดีโอแล้วภาพหรือเสียงไม่สมบูรณ์ จึงยังไม่อัปโหลด ลองเลือกวิดีโออื่นหรือใช้โทรศัพท์เครื่องอื่น',
             isOverPlatformLimit: true);
       };
       await harness.seed(platforms: platforms);
@@ -1219,7 +1219,7 @@ void main() {
         reason: _texts(tester));
     // Two renders share 10-45%: the copy's 60% stood at 38%, and the new
     // try goes on from there instead of back.
-    expect(find.text('39% · ความคืบหน้าตามขั้นตอน'), findsOneWidget,
+    expect(find.text('39%'), findsOneWidget,
         reason: _texts(tester));
     release.complete();
     await tester.pumpAndSettle();
@@ -1261,14 +1261,14 @@ void main() {
     // The remuxed main (512 bytes) and the 9:16 copy (257 bytes) together.
     expect(find.text('กำลังอัปโหลดวิดีโอ'), findsOneWidget);
     expect(detail(), 'อัปโหลดแล้ว 0.0 KB จาก 0.7 KB');
-    expect(find.text('45% · ความคืบหน้าตามข้อมูลที่ส่ง'), findsOneWidget);
+    expect(find.text('45%'), findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 300));
     progress!(256, 512);
     await tester.pump();
     expect(detail(), 'อัปโหลดแล้ว 0.2 KB จาก 0.7 KB');
     // 45% plus 43% of 256 of 769 bytes.
-    expect(find.text('59% · ความคืบหน้าตามข้อมูลที่ส่ง'), findsOneWidget,
+    expect(find.text('59%'), findsOneWidget,
         reason: _texts(tester));
 
     // The part failed: its bytes are taken back and the retry is shown,
@@ -1279,7 +1279,7 @@ void main() {
     expect(find.text('กำลังเชื่อมต่ออัปโหลดใหม่'), findsOneWidget);
     expect(detail(),
         'อัปโหลดแล้ว 0.0 KB จาก 0.7 KB · สัญญาณไม่เสถียร กำลังส่งใหม่ (ครั้งที่ 2 จาก 3)');
-    expect(find.text('59% · ความคืบหน้าตามข้อมูลที่ส่ง'), findsOneWidget);
+    expect(find.text('59%'), findsOneWidget);
 
     release.complete();
     await tester.pumpAndSettle();
@@ -1344,7 +1344,7 @@ void main() {
     expect(harness.prepares, isEmpty);
     expect(harness.uploads, isEmpty);
     expect(harness.posts, isEmpty);
-    expect(find.text('ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง'), findsOneWidget,
+    expect(find.text('ยกเลิกการส่งแล้ว ฉบับร่างยังอยู่ในเครื่อง'), findsOneWidget,
         reason: _texts(tester));
     expect(find.textContaining('ลายน้ำ'), findsNothing);
   });

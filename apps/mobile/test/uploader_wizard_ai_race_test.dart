@@ -434,7 +434,7 @@ void main() {
     await _show(
         tester, find.byKey(const ValueKey('uploader-ai-caption-fallback')));
     expect(find.textContaining('ข้อความเดิมยังอยู่'), findsOneWidget);
-    expect(find.textContaining('ไม่หักโควตา AI'), findsOneWidget);
+    expect(find.textContaining('ไม่ใช้เครดิต AI'), findsOneWidget);
     expect(_caption(tester), isEmpty);
     expect(fixture.postsCreated, 0);
   });

@@ -146,8 +146,7 @@ void main() {
     await _open(tester, fixture);
     expect(find.text('Saved on this device only'), findsOneWidget);
     expect(
-        find.text('Name changes are saved only on this device and are not '
-            'synced with your account or other devices.'),
+        find.text('Other devices still show the old name.'),
         findsOneWidget);
     expect(fixture.drafts.writes, isEmpty);
     await tester.enterText(

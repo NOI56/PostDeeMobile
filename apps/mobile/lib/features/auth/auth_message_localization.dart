@@ -93,23 +93,23 @@ const _authMessages = <String, (String, String)>{
     'หากอีเมลนี้มีบัญชี คุณจะได้รับลิงก์ตั้งรหัสผ่าน กรุณาตรวจสอบกล่องอีเมลและจดหมายขยะ',
     'If an account exists for this email, you will receive a password reset link. Check your inbox and spam folder.',
   ),
-  'Google could not access a sign-in credential on this device. Please try again, check your Google account in Android Settings, or sign in with email.':
+  'Google sign-in did not work on this device. Please try again, check your Google account in Android Settings, or sign in with email.':
       (
-    'Google ยังอ่านข้อมูลเข้าสู่ระบบบนอุปกรณ์นี้ไม่ได้ กรุณาลองใหม่ ตรวจสอบบัญชี Google ในการตั้งค่า Android หรือเข้าสู่ระบบด้วยอีเมล',
-    'Google could not access a sign-in credential on this device. Please try again, check your Google account in Android Settings, or sign in with email.',
+    'เข้าสู่ระบบด้วย Google บนเครื่องนี้ไม่สำเร็จ กรุณาลองใหม่ ตรวจสอบบัญชี Google ในการตั้งค่า Android หรือเข้าสู่ระบบด้วยอีเมล',
+    'Google sign-in did not work on this device. Please try again, check your Google account in Android Settings, or sign in with email.',
   ),
-  'Google sign-in could not continue because this device needs the Google account signed in again. Open Google Play or Android Settings, confirm the Google account, then try again.':
+  'This device needs you to sign in to your Google account again. Open Google Play or Android Settings, check the Google account, then try again.':
       (
     'อุปกรณ์นี้ต้องยืนยันบัญชี Google อีกครั้ง กรุณาเปิด Google Play หรือการตั้งค่า Android ตรวจสอบบัญชี Google แล้วลองใหม่',
-    'Google sign-in could not continue because this device needs the Google account signed in again. Open Google Play or Android Settings, confirm the Google account, then try again.',
+    'This device needs you to sign in to your Google account again. Open Google Play or Android Settings, check the Google account, then try again.',
   ),
   'Google sign-in was canceled. Please try again.': (
     'ยกเลิกการเข้าสู่ระบบด้วย Google แล้ว กรุณาลองอีกครั้ง',
     'Google sign-in was canceled. Please try again.',
   ),
-  'Google sign-in is not configured correctly. Please contact support.': (
-    'การตั้งค่าเข้าสู่ระบบด้วย Google ยังไม่ถูกต้อง กรุณาติดต่อทีมงาน',
-    'Google sign-in is not configured correctly. Please contact support.',
+  'Google sign-in is not working yet. Sign in with email or contact support.': (
+    'เข้าสู่ระบบด้วย Google ยังใช้ไม่ได้ กรุณาเข้าสู่ระบบด้วยอีเมล หรือติดต่อทีมงาน',
+    'Google sign-in is not working yet. Sign in with email or contact support.',
   ),
   'Google sign-in is not available right now. Please try again.': (
     'เข้าสู่ระบบด้วย Google ไม่พร้อมใช้งานในขณะนี้ กรุณาลองอีกครั้ง',

@@ -55,13 +55,13 @@ Widget guide(
 
 void main() {
   for (final (code, heading, draftMode, directMode) in const [
-    ('th', 'ความยาวคลิปที่แต่ละช่องทางรับได้', 'ส่งเป็นร่าง', 'โพสต์ตรง'),
-    ('en', 'Video length by channel', 'Send as draft', 'Direct post'),
-    ('vi', 'Thời lượng video cho từng kênh', 'Gửi bản nháp', 'Đăng trực tiếp'),
+    ('th', 'ความยาวคลิปที่แต่ละช่องทางรับได้', 'ส่งเป็นร่างใน TikTok', 'โพสต์ตรง'),
+    ('en', 'Video length by channel', 'Send as TikTok draft', 'Direct post'),
+    ('vi', 'Thời lượng video cho từng kênh', 'Gửi bản nháp TikTok', 'Đăng trực tiếp'),
     (
       'tl',
       'Haba ng video sa bawat channel',
-      'Ipadala bilang draft',
+      'Ipadala bilang TikTok draft',
       'Direktang post'
     ),
   ]) {
@@ -111,11 +111,11 @@ void main() {
       (tester) async {
     await tester.pumpWidget(guide(duration: 200));
     await tester.pumpAndSettle();
-    expect(find.text('ยาวเกิน 110 วินาที'), findsOneWidget);
-    expect(find.text('ยาวเกิน 20 วินาที'), findsOneWidget);
+    expect(find.text('ยาวเกินไป 110 วินาที'), findsOneWidget);
+    expect(find.text('ยาวเกินไป 20 วินาที'), findsOneWidget);
     // TikTok draft transfer and Instagram Reels both pass.
     expect(find.text('ผ่านเกณฑ์เวลา'), findsNWidgets(2));
-    expect(find.text('ส่งเป็นร่าง'), findsOneWidget);
+    expect(find.text('ส่งเป็นร่างใน TikTok'), findsOneWidget);
     expect(find.text('สูงสุด 600 วินาที'), findsOneWidget);
     // An unchecked Direct Post account adds nothing to a draft row.
     expect(find.textContaining('โพสต์ตรง'), findsNothing);
@@ -129,7 +129,7 @@ void main() {
       await tester.pumpWidget(
           guide(duration: 200, english: english, directPostAvailable: false));
       await tester.pumpAndSettle();
-      expect(find.text(english ? 'Send as draft' : 'ส่งเป็นร่าง'),
+      expect(find.text(english ? 'Send as TikTok draft' : 'ส่งเป็นร่างใน TikTok'),
           findsOneWidget);
       expect(find.text(english ? 'Up to 600 seconds' : 'สูงสุด 600 วินาที'),
           findsOneWidget);
@@ -146,7 +146,7 @@ void main() {
       (tester) async {
     await tester.pumpWidget(guide(duration: 200, tikTokMax: 180, direct: true));
     await tester.pumpAndSettle();
-    expect(find.text('ยาวเกิน 20 วินาที'), findsNWidgets(2));
+    expect(find.text('ยาวเกินไป 20 วินาที'), findsNWidgets(2));
     expect(find.text('รอตรวจบัญชี'), findsNothing);
     // The account, not PostDee's ceiling, sets this limit.
     expect(find.text('PostDee รองรับไม่เกิน 600 วินาที'), findsNothing);
@@ -156,7 +156,7 @@ void main() {
     expect(find.text('โพสต์ตรง'), findsOneWidget);
     expect(find.text('สูงสุด 600 วินาที'), findsOneWidget);
     expect(find.text('PostDee รองรับไม่เกิน 600 วินาที'), findsOneWidget);
-    expect(find.text('ยาวเกิน 1 วินาที'), findsOneWidget);
+    expect(find.text('ยาวเกินไป 1 วินาที'), findsOneWidget);
   });
 
   testWidgets('unknown Direct Post account never promises the transfer ceiling',
@@ -174,11 +174,11 @@ void main() {
       (tester) async {
     await tester.pumpWidget(guide(duration: 200, tikTokMax: 180));
     await tester.pumpAndSettle();
-    expect(find.text('ส่งเป็นร่าง'), findsOneWidget);
+    expect(find.text('ส่งเป็นร่างใน TikTok'), findsOneWidget);
     expect(find.text('สูงสุด 600 วินาที'), findsOneWidget);
     expect(find.text('โพสต์ตรง: สูงสุด 180 วินาที'), findsOneWidget);
     expect(find.text('ผ่านเกณฑ์เวลา'), findsNWidgets(2));
-    expect(find.text('ยาวเกิน 20 วินาที'), findsOneWidget); // Shorts only.
+    expect(find.text('ยาวเกินไป 20 วินาที'), findsOneWidget); // Shorts only.
   });
 
   for (final tikTokMax in [600, 3600]) {
@@ -268,9 +268,9 @@ void main() {
             of: find.byKey(const ValueKey('video-duration-FACEBOOK_REELS')),
             matching: find.byIcon(Icons.content_cut_rounded)),
         findsOneWidget);
-    expect(find.textContaining('ยาวเกิน 162'), findsNothing);
+    expect(find.textContaining('ยาวเกินไป 162'), findsNothing);
     // Shorts has no part and is still too long.
-    expect(statusOf('YOUTUBE_SHORTS', 'ยาวเกิน 72 วินาที'), findsOneWidget);
+    expect(statusOf('YOUTUBE_SHORTS', 'ยาวเกินไป 72 วินาที'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -291,7 +291,7 @@ void main() {
   testWidgets('without trimmed ranges the guide is unchanged', (tester) async {
     await tester.pumpWidget(guide(duration: 252));
     await tester.pumpAndSettle();
-    expect(statusOf('FACEBOOK_REELS', 'ยาวเกิน 162 วินาที'), findsOneWidget);
+    expect(statusOf('FACEBOOK_REELS', 'ยาวเกินไป 162 วินาที'), findsOneWidget);
     expect(find.byIcon(Icons.content_cut_rounded), findsNothing);
   });
 
@@ -317,7 +317,7 @@ void main() {
       expect(
           tester.getBottomLeft(trimToFit).dy,
           lessThan(tester
-              .getTopLeft(find.textContaining('ร่าง TikTok ต้องไปโพสต์ต่อ'))
+              .getTopLeft(find.textContaining('ร่างใน TikTok ต้องโพสต์ต่อในแอป TikTok'))
               .dy));
       // It is not the step's filled call to action.
       expect(tester.widget(trimToFit), isA<OutlinedButton>());

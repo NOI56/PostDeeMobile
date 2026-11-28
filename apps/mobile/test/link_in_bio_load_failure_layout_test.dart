@@ -14,9 +14,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'link_in_bio_test_navigation.dart';
 
 const _owner = 'load-failure-owner';
-const _profileFailure = 'โหลดสถานะหน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่';
+const _profileFailure = 'โหลดสถานะหน้าเว็บไม่สำเร็จ กรุณาลองใหม่';
 const _allowanceFailure =
-    'ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้ กรุณาลองใหม่ คุณยังแก้ไขฉบับร่างเดิมได้';
+    'ยังตรวจจำนวนลิงก์ที่เพิ่มได้ไม่สำเร็จ กรุณาลองใหม่ ระหว่างนี้ยังแก้ฉบับร่างได้';
 
 class _DraftStore implements LinkInBioDraftStore {
   LinkInBioDraft draft = const LinkInBioDraft(
@@ -118,7 +118,7 @@ void main() {
     });
 
     // The compact status line already says the status could not be checked.
-    expect(find.text('ยังตรวจสถานะเว็บไซต์ไม่ได้'), findsOneWidget);
+    expect(find.text('ยังตรวจสถานะหน้าเว็บไม่ได้'), findsOneWidget);
     expect(find.text(_profileFailure), findsNothing);
     // The links section keeps its own sentence (drafts stay editable) ...
     expect(find.text(_allowanceFailure), findsOneWidget);
@@ -126,7 +126,7 @@ void main() {
     expect(find.byKey(const ValueKey('link-in-bio-retry')), findsOneWidget);
     expect(find.byKey(const ValueKey('link-in-bio-retry-subscription')),
         findsNothing);
-    expect(find.text('ลองตรวจสอบสิทธิ์อีกครั้ง'), findsNothing);
+    expect(find.text('ตรวจอีกครั้ง'), findsNothing);
 
     final profileBefore = profileReads;
     final allowanceBefore = allowanceReads;

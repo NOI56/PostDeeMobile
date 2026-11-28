@@ -66,7 +66,7 @@ void main() {
             onChanged: (_) {}),
         language: 'en'));
     await tester.pumpAndSettle();
-    expect(find.text('3D · 20 templates'), findsOneWidget);
+    expect(find.text('3D · 20 themes'), findsOneWidget);
     expect(find.text('Mint clay'), findsOneWidget);
     for (final name in const [
       'Night chrome',
@@ -101,11 +101,11 @@ void main() {
         links: _links,
         onChanged: (value) => selected = value)));
     await tester.pumpAndSettle();
-    expect(find.text('เรียบง่าย · 20 แบบ'), findsOneWidget);
+    expect(find.text('เรียบง่าย · 20 ธีม'), findsOneWidget);
     await tester
         .tap(find.byKey(const ValueKey('link-in-bio-category-dimensional')));
     await tester.pumpAndSettle();
-    expect(find.text('3D · 20 แบบ'), findsOneWidget);
+    expect(find.text('3D · 20 ธีม'), findsOneWidget);
     expect(find.byType(BioTemplateSample), findsNWidgets(20));
     expect(selected, isNull);
     expect(
@@ -134,7 +134,7 @@ void main() {
         appearance: LinkInBioAppearance.forTemplate(_ids.last),
         onChanged: (_) => changes++)));
     await tester.pumpAndSettle();
-    expect(find.text('3D · 20 แบบ'), findsOneWidget);
+    expect(find.text('3D · 20 ธีม'), findsOneWidget);
     expect(find.byType(BioTemplateSample), findsNWidgets(20));
     expect(changes, 0);
     await tester

@@ -321,7 +321,7 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await _start(tester, find.text('Restore purchases'));
-    expect(find.text('Checking with the store...'), findsOneWidget);
+    expect(find.text('Checking with the app store...'), findsOneWidget);
     expect(fixture.callbacks, isEmpty);
     result.complete(_verified('STARTER'));
     await tester.pumpAndSettle();
@@ -431,17 +431,17 @@ void main() {
     }
 
     for (final messages in <String, String>{
-      'ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง':
-          'The store has a temporary problem. Please try again later.',
-      'เชื่อมต่อร้านค้าไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
-          'Could not connect to the store. Check your internet connection and try again.',
-      'ร้านค้ากำลังรอยืนยันการชำระเงิน กรุณาตรวจสอบรายการเดิมก่อนซื้อซ้ำ':
-          'Your payment is pending. Check the existing purchase before buying again.',
+      'ร้านค้าแอปมีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง':
+          'The app store has a temporary problem. Please try again later.',
+      'เชื่อมต่อร้านค้าแอปไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่':
+          'Could not connect to the app store. Check your internet connection and try again.',
+      'การชำระเงินครั้งก่อนยังรอยืนยัน อย่าซื้อซ้ำ กรุณาตรวจสอบการซื้ออีกครั้ง':
+          'Your last payment is still pending. Do not buy again. Check your purchase again.',
       'แพ็กเกจนี้ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง':
           'This plan is unavailable for purchase. Please try again later.',
-      'บัญชีหรืออุปกรณ์นี้ยังไม่อนุญาตให้ซื้อ กรุณาตรวจสอบการตั้งค่าร้านค้า':
-          'Purchases are not allowed for this account or device. Check your store settings.',
-      'มีสมาชิกแพ็กเกจนี้อยู่แล้ว กรุณากู้คืนการซื้อ':
+      'บัญชีหรืออุปกรณ์นี้ยังไม่อนุญาตให้ซื้อ กรุณาตรวจสอบการตั้งค่าร้านค้าแอป':
+          'Purchases are not allowed for this account or device. Check your app store settings.',
+      'คุณสมัครแพ็กเกจนี้อยู่แล้ว กรุณากดกู้คืนการซื้อ':
           'You already have this subscription. Restore your purchases.',
     }.entries) {
       testWidgets('$language billing error translates ${messages.value}', (tester) async {
@@ -488,14 +488,14 @@ void main() {
       'known subscription service error is translated without verification',
       (tester) async {
     fixture.service.buy = () async => throw const StoreSubscriptionException(
-        'ระบบสมาชิกยังไม่พร้อมสำหรับแอปเวอร์ชันนี้ กรุณาลองใหม่ภายหลัง');
+        'ตอนนี้ยังซื้อแพ็กเกจในแอปไม่ได้ กรุณาลองใหม่ภายหลัง');
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await _start(tester, find.text('Subscribe Pro'));
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'Subscriptions are unavailable for this app version. Please try again later.'),
+            'Plans cannot be bought in the app right now. Please try again later.'),
         findsOneWidget);
     expect(fixture.callbacks, isEmpty);
     expect(fixture.service.calls, ['pro']);
@@ -511,11 +511,11 @@ void main() {
       await tester.pumpAndSettle();
       final message = switch (state) {
         'store' =>
-          'The store result is not known yet. Check your previous purchase before buying again.',
+          'The result of your last purchase is not known yet. Do not buy again. Check your purchase again.',
         'acknowledgment' =>
-          'Your store has not finished the previous purchase. Check it before buying again.',
+          'Your last purchase is not finished yet. Do not buy again. Tap "Check purchase again".',
         _ =>
-          'Your store has processed the purchase, but PostDee could not confirm your plan yet. Check the purchase again without buying again.',
+          'The app store has processed your purchase, but PostDee has not confirmed your plan yet. Do not buy again. Check your purchase again.',
       };
       expect(find.text(message), findsOneWidget);
       expect(find.text('Check purchase again'), findsOneWidget);

@@ -13,7 +13,7 @@ String? postDeliveryOutcomeLabel(
     'PRIVATE' => isThai ? 'ส่วนตัว' : 'Private',
     'UNLISTED' => isThai ? 'ไม่แสดงในรายการ' : 'Unlisted',
     'LIVE' => isThai ? (compact ? 'เผยแพร่' : 'เผยแพร่แล้ว') : 'Published',
-    _ => isThai ? 'ผลยังไม่ยืนยัน' : 'Delivery unconfirmed',
+    _ => isThai ? 'ผลยังไม่ยืนยัน' : 'Result unknown',
   };
   return translatePostDeeEnglish(languageCode, label);
 }
@@ -72,7 +72,7 @@ String? _aggregatePostDeliveryOutcomeLabel(
   }
 
   if (hasUnconfirmedDeliveryOutcome(resultList)) {
-    return isThai ? 'ผลยังไม่ยืนยัน' : 'Delivery unconfirmed';
+    return isThai ? 'ผลยังไม่ยืนยัน' : 'Result unknown';
   }
 
   final outcomes = resultList

@@ -313,12 +313,12 @@ String _describeGoogleSignInFailure(GoogleSignInException error) {
 
   if (error.code == GoogleSignInExceptionCode.unknownError &&
       description.contains('no credential')) {
-    return 'Google could not access a sign-in credential on this device. Please try again, check your Google account in Android Settings, or sign in with email.';
+    return 'Google sign-in did not work on this device. Please try again, check your Google account in Android Settings, or sign in with email.';
   }
 
   if (error.code == GoogleSignInExceptionCode.canceled) {
     if (description.contains('reauth')) {
-      return 'Google sign-in could not continue because this device needs the Google account signed in again. Open Google Play or Android Settings, confirm the Google account, then try again.';
+      return 'This device needs you to sign in to your Google account again. Open Google Play or Android Settings, check the Google account, then try again.';
     }
 
     return 'Google sign-in was canceled. Please try again.';
@@ -326,7 +326,7 @@ String _describeGoogleSignInFailure(GoogleSignInException error) {
 
   if (error.code == GoogleSignInExceptionCode.clientConfigurationError ||
       error.code == GoogleSignInExceptionCode.providerConfigurationError) {
-    return 'Google sign-in is not configured correctly. Please contact support.';
+    return 'Google sign-in is not working yet. Sign in with email or contact support.';
   }
 
   return 'Google sign-in is not available right now. Please try again.';

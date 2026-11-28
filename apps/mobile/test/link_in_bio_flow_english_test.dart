@@ -151,7 +151,7 @@ void main() {
     await _tap(tester, 'link-in-bio-feature-shop');
     expect(fixture.drafts.value!.appearance.featuredLinkId, 'shop');
     await _tap(tester, 'link-in-bio-link-menu-shop');
-    expect(find.text('Remove featured promotion'), findsOneWidget);
+    expect(find.text('Stop featuring this link'), findsOneWidget);
     expect(find.text('Move up'), findsOneWidget);
     expect(find.text('Move down'), findsOneWidget);
     expect(find.text('Delete link'), findsWidgets);
@@ -266,7 +266,7 @@ void main() {
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
     await _tap(tester, 'link-in-bio-copy');
-    expect(find.text('Link copied. You can paste it in a chat or profile.'),
+    expect(find.text('Link copied. You can paste it in a chat or social profile.'),
         findsOneWidget);
     await _tap(tester, 'link-in-bio-open');
     expect(fixture.copied, ['https://store.example.com/p/live-shop']);
@@ -391,7 +391,7 @@ void main() {
     expect(_key('link-in-bio-link-sheet'), findsNothing);
     expect(
         find.text(
-            'Could not check your link allowance. Please try again. You can still edit your existing draft.'),
+            'Could not check how many links your plan allows. Please try again. You can still edit your draft.'),
         findsWidgets);
     final reads = fixture.subscriptionReads;
     await _tap(tester, 'link-in-bio-edit-shop');
@@ -430,7 +430,7 @@ void main() {
     await _tap(tester, 'link-in-bio-publish');
     expect(
         find.text(
-            'Your plan allows up to 2 active links. Disable extra links before publishing. Your existing data has been kept.'),
+            'Your plan shows up to 2 links. Hide the extra ones before publishing. All your links are kept.'),
         findsOneWidget);
     expect(fixture.publications, isEmpty);
     expect(fixture.drafts.value!.customLinks, hasLength(3));
@@ -478,7 +478,7 @@ void main() {
     await tester.pumpAndSettle();
     result.complete(_published());
     await tester.pumpAndSettle();
-    expect(find.text('Your account has changed. Please reopen Store link.'),
+    expect(find.text('You switched PostDee accounts. Please reopen Store link.'),
         findsOneWidget);
     expect(find.text('Published'), findsNothing);
     expect(_key('link-in-bio-public-url'), findsNothing);
@@ -501,7 +501,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_key('link-in-bio-link-sheet'), findsNothing);
     expect(find.text('private unsaved title'), findsNothing);
-    expect(find.text('Your account has changed. Please reopen Store link.'),
+    expect(find.text('You switched PostDee accounts. Please reopen Store link.'),
         findsOneWidget);
     expect(fixture.drafts.saves, isEmpty);
     expect(fixture.publications, isEmpty);
@@ -531,14 +531,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'โหลดรูปตัวอย่างไม่สำเร็จ กรุณาตรวจสถานะเว็บไซต์เพื่อลองใหม่'),
+            'โหลดรูปตัวอย่างไม่สำเร็จ เปิดเมนูแล้วกด “ตรวจสถานะหน้าเว็บ” เพื่อลองใหม่'),
         findsOneWidget);
     final reads = fixture.imageReads.length;
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'Could not load the preview image. Check website status to try again.'),
+            'Could not load the preview image. Open the menu and tap “Check website status” to try again.'),
         findsOneWidget);
     expect(fixture.imageReads, hasLength(reads));
     expect(fixture.drafts.value!.appearance.logoKey, imageKey);
@@ -556,14 +556,14 @@ void main() {
     await showBioStep(tester, 'info');
     await tester.enterText(_key('link-in-bio-store-name'), 'ร้านที่แก้ไข');
     await tester.pumpAndSettle();
-    expect(find.text('Unsaved changes'), findsOneWidget);
+    expect(find.text('Could not save the draft'), findsOneWidget);
     final saves = fixture.drafts.saves.length;
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
-    expect(find.text('มีการแก้ไขที่ยังไม่ได้บันทึก'), findsOneWidget);
+    expect(find.text('บันทึกร่างไม่สำเร็จ'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(find.text('Unsaved changes'), findsOneWidget);
+    expect(find.text('Could not save the draft'), findsOneWidget);
     expect(fixture.drafts.saves, hasLength(saves));
     fixture.drafts.error = null;
     await _tap(tester, 'link-in-bio-save-draft');

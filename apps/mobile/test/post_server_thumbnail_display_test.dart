@@ -115,8 +115,8 @@ Widget _failedDetail(PostSummaryResult post) => MaterialApp(
       ),
     );
 
-const _deletedThai = 'ลบไฟล์แล้ว';
-const _noticeThai = 'ลบไฟล์วิดีโอและหน้าปกในระบบแล้ว (เก็บไว้ 7 วันหลังโพสต์เสร็จ)';
+const _deletedThai = 'ลบสำเนาในแอปแล้ว';
+const _noticeThai = 'PostDee ลบสำเนาวิดีโอและหน้าปกของโพสต์นี้แล้ว (เก็บไว้ 7 วันหลังโพสต์เสร็จ)';
 final _notice = find.byKey(const ValueKey('post-detail-media-deleted'));
 const _unavailableThai = 'ตัวอย่างยังไม่พร้อม';
 final _deletedMessage =
@@ -273,8 +273,8 @@ void main() {
               .widget<Text>(
                   find.byKey(const ValueKey('post-detail-post-again-retention')))
               .data,
-          'ระบบเก็บไฟล์คลิปไว้ถึงประมาณ $date (7 วันหลังโพสต์เสร็จ) '
-          'เก็บคลิปต้นฉบับไว้ในเครื่องด้วย');
+          'PostDee เก็บสำเนาคลิปไว้ถึงประมาณ $date (7 วันหลังโพสต์เสร็จ) '
+          'คลิปที่โพสต์แล้วไม่หาย เก็บคลิปต้นฉบับไว้ในเครื่องด้วย');
       expect(_notice, findsNothing);
       expect(find.byKey(const ValueKey('post-detail-post-again-media-deleted')),
           findsNothing);
@@ -298,7 +298,7 @@ void main() {
                 .widget<Text>(find
                     .byKey(const ValueKey('post-detail-post-again-retention')))
                 .data,
-            'ระบบเก็บไฟล์คลิปไว้ 7 วันหลังโพสต์เสร็จ เก็บคลิปต้นฉบับไว้ในเครื่องด้วย');
+            'PostDee เก็บสำเนาคลิปไว้ 7 วันหลังโพสต์เสร็จ คลิปที่โพสต์แล้วไม่หาย เก็บคลิปต้นฉบับไว้ในเครื่องด้วย');
         await tester.pumpWidget(const SizedBox.shrink());
       }
     });
@@ -343,12 +343,12 @@ void main() {
 
     test('every new line has Vietnamese and Filipino copy', () {
       for (final english in [
-        'Files removed',
+        'App copy removed',
         'Video and cover files were removed from PostDee (kept for 7 days after the post finished).',
         'Watch it on the posted channels below.',
         'Watch the original clip on the phone you sent it from.',
         'You can post again by choosing the original clip from your phone.',
-        'PostDee keeps this video for 7 days after the post finished. Keep the original clip on your phone.',
+        'PostDee keeps its copy of this video for 7 days after posting. Your posted videos stay up. Keep the original clip on your phone.',
       ]) {
         for (final code in ['vi', 'tl']) {
           final translated = translatePostDeeEnglish(code, english);
@@ -357,12 +357,12 @@ void main() {
       }
       expect(
           translatePostDeeEnglish('vi',
-              'PostDee keeps this video until about 25 thg 11 2026 (7 days after the post finished). Keep the original clip on your phone.'),
-          'PostDee giữ video này đến khoảng 25 thg 11 2026 (7 ngày sau khi bài đăng hoàn tất). Hãy giữ clip gốc trên điện thoại.');
+              'PostDee keeps its copy of this video until about 25 thg 11 2026 (7 days after posting). Your posted videos stay up. Keep the original clip on your phone.'),
+          'PostDee giữ bản sao video này đến khoảng 25 thg 11 2026 (7 ngày sau khi đăng xong). Video đã đăng vẫn còn nguyên. Hãy giữ video gốc trên điện thoại.');
       expect(
           translatePostDeeEnglish('tl',
-              'PostDee keeps this video until about 25 Nob 2026 (7 days after the post finished). Keep the original clip on your phone.'),
-          'Itinatago ng PostDee ang video na ito hanggang mga 25 Nob 2026 (7 araw matapos makumpleto ang post). Itago ang orihinal na clip sa phone mo.');
+              'PostDee keeps its copy of this video until about 25 Nob 2026 (7 days after posting). Your posted videos stay up. Keep the original clip on your phone.'),
+          'Itinatago ng PostDee ang kopya nito ng video hanggang mga 25 Nob 2026 (7 araw matapos ang post). Hindi nawawala ang na-post na video. Itago ang orihinal na clip sa phone mo.');
     });
   });
 

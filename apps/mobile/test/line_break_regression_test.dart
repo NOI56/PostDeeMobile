@@ -186,7 +186,7 @@ void main() {
       expectWordOnOneLine(tester, body, 'นิติภาวะ');
     });
 
-    testWidgets('notifications device note keeps ใช้งาน together',
+    testWidgets('notifications device note keeps แจ้งเตือน together',
         (tester) async {
       await _useView(tester, _small);
       await tester.pumpWidget(_app(
@@ -201,13 +201,8 @@ void main() {
       await _settle(tester);
       expectWordOnOneLine(
           tester,
-          findDisplayText('รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้'),
-          'ใช้งาน');
-      // Holding one compound must not push the break into a neighbour.
-      expectWordOnOneLine(
-          tester,
-          findDisplayText('รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้'),
-          'รอบ');
+          findDisplayText('แสดงเฉพาะแจ้งเตือนที่เครื่องนี้ได้รับตั้งแต่เปิดแอป'),
+          'แจ้งเตือน');
     });
 
     testWidgets('connections keep channel names and handles whole',

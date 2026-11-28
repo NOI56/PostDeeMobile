@@ -32,8 +32,8 @@ class ClipSplitPrompt extends StatelessWidget {
     final detail = needsSubmissionRecovery
         ? uploaderText(
             context,
-            'ตรวจรายการโพสต์เดิมก่อนแบ่ง เพื่อป้องกันการสร้างรายการซ้ำ',
-            'Check the existing submission before splitting to avoid duplicate posts.')
+            'เคยเริ่มส่งคลิปนี้แล้ว ดูรายการโพสต์ก่อนแบ่ง จะได้ไม่โพสต์ซ้ำ',
+            'This video was already being sent. Check your post list before splitting, so nothing is posted twice.')
         : uploaderText(
             context,
             'แบ่งคลิปยาวเป็นหลายตอน แล้วโพสต์ทุกช่องทางได้ในครั้งเดียว ตั้งแคปชั่นและเวลาได้เหมือนเดิม',

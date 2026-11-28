@@ -245,8 +245,8 @@ void main() {
       expect(
           label,
           contains(language == 'th'
-              ? 'ขณะนี้ใช้ธีมเรียบง่ายชั่วคราว'
-            : 'Using Minimal temporarily.'));
+              ? 'ตอนนี้ใช้ธีมเรียบง่ายจนกว่าจะสมัครแพ็กเกจ'
+            : 'Using Minimal until you subscribe.'));
       expect(_preview(tester).templateId, isNull);
       expect(fixture.drafts.value.appearance.templateId, _premium);
       expect(fixture.drafts.writes, 0);
@@ -264,7 +264,7 @@ void main() {
               .widget<FilledButton>(_key('link-in-bio-template-use'))
               .onPressed,
           isNull);
-      expect(find.text(language == 'th' ? 'ธีมสำหรับสมาชิก' : 'Member theme'),
+      expect(find.text(language == 'th' ? 'ธีมนี้ต้องสมัครแพ็กเกจ' : 'This theme needs a paid plan'),
           findsWidgets);
       expect(fixture.drafts.value.appearance.templateId, isNull);
       expect(fixture.drafts.writes, 0);
@@ -369,7 +369,7 @@ void main() {
     await tapBioControl(tester, 'link-in-bio-publish');
     expect(fixture.publications, 0);
     expect(fixture.drafts.value.appearance.toJson(), changed.toJson());
-    expect(find.textContaining('ธีมสำหรับสมาชิก'), findsWidgets);
+    expect(find.textContaining('สมัคร Starter, Pro หรือ Business เพื่อใช้ธีมนี้'), findsWidgets);
   });
 
   testWidgets('return from plans refreshes the locked premium preview',

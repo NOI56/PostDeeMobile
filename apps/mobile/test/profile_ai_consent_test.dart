@@ -110,7 +110,7 @@ void main() {
     final store = _MemoryConsentStore(const ['owner-a', 'owner-b']);
     await pumpProfile(tester, store);
     expect(rowText('AI caption consent'), findsOneWidget);
-    expect(rowText('Allowed'), findsOneWidget);
+    expect(rowText('Consent given'), findsOneWidget);
 
     await tester.tap(find.byKey(_row));
     await tester.pumpAndSettle();
@@ -121,7 +121,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.agreed, {'owner-b'});
-    expect(rowText('Not allowed'), findsOneWidget);
+    expect(rowText('Not given yet'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -134,14 +134,14 @@ void main() {
         find.byKey(const ValueKey('ai-caption-consent-withdraw-cancel')));
     await tester.pumpAndSettle();
     expect(store.agreed, {'owner-a'});
-    expect(rowText('Allowed'), findsOneWidget);
+    expect(rowText('Consent given'), findsOneWidget);
   });
 
   testWidgets('agreeing from the Account page saves without a caption',
       (tester) async {
     final store = _MemoryConsentStore();
     await pumpProfile(tester, store);
-    expect(rowText('Not allowed'), findsOneWidget);
+    expect(rowText('Not given yet'), findsOneWidget);
 
     await tester.tap(find.byKey(_row));
     await tester.pumpAndSettle();
@@ -152,7 +152,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.agreed, {'owner-a'});
-    expect(rowText('Allowed'), findsOneWidget);
+    expect(rowText('Consent given'), findsOneWidget);
   });
 
   testWidgets('a failed withdrawal says so and keeps showing Allowed',
@@ -166,6 +166,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Could not withdraw consent. Please try again.'),
         findsOneWidget);
-    expect(rowText('Allowed'), findsOneWidget);
+    expect(rowText('Consent given'), findsOneWidget);
   });
 }

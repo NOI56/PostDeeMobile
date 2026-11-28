@@ -76,7 +76,7 @@ void main() {
     expect(find.text('รายเดือน 38 / 50 เครดิต', findRichText: true),
         findsOneWidget);
     expect(find.text('ใช้ไป 12 เครดิต'), findsOneWidget);
-    expect(find.text('+ เครดิตเติม 8 เครดิต'), findsOneWidget);
+    expect(find.text('+ เครดิตซื้อเพิ่ม 8 เครดิต'), findsOneWidget);
 
     locale.value = const Locale('en');
     await tester.pumpAndSettle();
@@ -155,7 +155,7 @@ void main() {
     ));
     expect(find.text('รายเดือน 0 / 50 เครดิต', findRichText: true),
         findsOneWidget);
-    expect(find.text('+ เครดิตเติม 8 เครดิต'), findsOneWidget);
+    expect(find.text('+ เครดิตซื้อเพิ่ม 8 เครดิต'), findsOneWidget);
     expect(find.text('เหลือ 8 เครดิต AI'), findsOneWidget);
     expect(
         tester
@@ -180,7 +180,7 @@ void main() {
     expect(find.text('Business'), findsOneWidget);
     expect(find.text('รายเดือน 0 / 220 เครดิต', findRichText: true),
         findsOneWidget);
-    expect(find.text('+ เครดิตเติม 8 เครดิต'), findsOneWidget);
+    expect(find.text('+ เครดิตซื้อเพิ่ม 8 เครดิต'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -222,8 +222,8 @@ void main() {
         find.text('รายเดือน 0 / 0 เครดิต', findRichText: true), findsOneWidget);
     expect(find.text('เหลือ 0 เครดิต AI'), findsOneWidget);
     expect(find.text('ใช้ไป 7 เครดิต'), findsOneWidget);
-    expect(find.text('AI แคปชั่นใช้ได้ใน Starter หรือ Pro'), findsOneWidget);
-    expect(find.textContaining('เครดิตเติม'), findsNothing);
+    expect(find.text('AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป'), findsOneWidget);
+    expect(find.textContaining('เครดิตซื้อเพิ่ม'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -268,7 +268,7 @@ void main() {
         themeMode: themeMode,
       ));
       expect(find.text('Basic'), findsOneWidget);
-      expect(find.text('AI แคปชั่นใช้ได้ใน Starter หรือ Pro'), findsOneWidget);
+      expect(find.text('AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

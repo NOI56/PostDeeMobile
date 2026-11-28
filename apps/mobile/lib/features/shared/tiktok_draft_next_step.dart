@@ -65,18 +65,18 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(_text('เผยแพร่ต่อใน TikTok', 'Continue in TikTok'),
+            Text(_text('เผยแพร่ต่อใน TikTok', 'Finish posting in TikTok'),
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
             const SizedBox(height: 8),
             Text(
               _text(
-                  'การส่งเป็นร่างยังไม่ใช่การเผยแพร่ให้ผู้ชม '
+                  'คลิปอยู่ใน TikTok เป็นร่างแล้ว แต่ยังไม่มีใครเห็น '
                       'เปิดแอป TikTok ด้วยบัญชีที่เชื่อมต่อ ไปที่ Inbox แล้วแตะการแจ้งเตือน '
-                      'เพื่อตรวจ แก้ไข และยืนยันเผยแพร่ด้วยตนเอง',
-                  'A draft is not published to viewers. Open the TikTok app '
-                      'with your connected account, go to Inbox, and tap the notification '
-                      'to review, edit, and publish it yourself.'),
+                      'เพื่อตรวจ แก้ไข และกดโพสต์เอง',
+                  'Your video is in TikTok as a draft. Nobody can see it yet. '
+                      'Open the TikTok app with your connected account, go to Inbox, '
+                      'and tap the notification to review, edit and post it yourself.'),
               style: TextStyle(
                   fontSize: AppTheme.fontLabel, height: 1.5, color: AppTheme.textSecondary),
             ),

@@ -294,10 +294,10 @@ void main() {
           : 'minimal';
       expect(
           find.text(switch (category) {
-            'dimensional' => '3D · 20 แบบ',
-            'cartoon' => 'การ์ตูน · 20 แบบ',
-            'premium' => 'พรีเมียม · 20 แบบ',
-            _ => 'เรียบง่าย · 20 แบบ',
+            'dimensional' => '3D · 20 ธีม',
+            'cartoon' => 'การ์ตูน · 20 ธีม',
+            'premium' => 'พรีเมียม · 20 ธีม',
+            _ => 'เรียบง่าย · 20 ธีม',
           }),
           findsOneWidget);
       expect(find.byType(ChoiceChip), findsNWidgets(4));

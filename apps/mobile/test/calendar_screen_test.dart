@@ -1782,7 +1782,7 @@ void main() {
 
     expect(rescheduleCalls, 1);
     expect(
-      find.text('ระบบรับงานโพสต์ยังไม่เปิดใช้งาน กรุณาลองใหม่ภายหลัง'),
+      find.text('ตอนนี้ยังส่งโพสต์ไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง'),
       findsOneWidget,
     );
   });

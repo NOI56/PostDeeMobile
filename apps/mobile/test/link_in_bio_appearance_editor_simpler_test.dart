@@ -114,7 +114,7 @@ void main() {
     await _tap(tester, 'link-in-bio-effect-background');
     await _tap(tester, 'link-in-bio-effect-featured');
     // Find the established sticky apply control rather than saving to a server.
-    await tester.tap(find.text('ใช้แบบนี้กับฉบับร่าง'));
+    await tester.tap(find.text('ใช้กับฉบับร่าง'));
     await tester.pumpAndSettle();
     expect(result?.themeId, 'minimal');
     expect(result?.templateId, 'minimal-white-editorial');
@@ -134,7 +134,7 @@ void main() {
     await _openEditor(tester);
     // Minimal, 3D, Cartoon and Luxury / Premium.
     expect(find.byType(ChoiceChip), findsNWidgets(4));
-    expect(find.text('เรียบง่าย · 20 แบบ'), findsOneWidget);
+    expect(find.text('เรียบง่าย · 20 ธีม'), findsOneWidget);
     expect(find.byKey(const ValueKey('link-in-bio-legacy-themes')), findsNothing);
     expect(find.byKey(const ValueKey('link-in-bio-template-grid')),
         findsOneWidget);

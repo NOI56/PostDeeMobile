@@ -211,7 +211,10 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
         context,
         platform == SocialPlatform.youtubeShorts
             ? 'คำอธิบาย YouTube'
-            : 'แคปชั่น ${platform.shortLabel}');
+            : platform == SocialPlatform.instagramReels
+                // Facebook posts Reels too, so the Thai label names Instagram.
+                ? 'แคปชั่น Instagram'
+                : 'แคปชั่น ${platform.shortLabel}');
     return InputDecoration(
       labelText: largeText ? null : label,
       label: largeText ? Text(label, softWrap: true) : null,
@@ -446,7 +449,7 @@ class PlatformCaptionPreviewSheet extends StatelessWidget {
                       title: localizeCaptionMessage(
                           context,
                           isFallback
-                              ? 'ตรวจข้อความสำรอง${count == 4 ? countLabel : ' $countLabel'}'
+                              ? 'ตรวจแคปชั่นที่เขียนโดยไม่ได้ดูคลิป $countLabel'
                               : 'แคปชั่นจาก AI $countLabel'),
                       closeLabel: localizeCaptionMessage(context, 'กลับไปเขียนเอง'),
                       onClose: () => Navigator.pop(context, false),
@@ -456,7 +459,7 @@ class PlatformCaptionPreviewSheet extends StatelessWidget {
                       child: CaptionText(
                           isFallback
                               ? 'AI วิเคราะห์คลิปไม่สำเร็จ กรุณาตรวจข้อความ $count ช่องทางก่อนใช้'
-                                  '${charged ? '' : ' · ไม่หักโควตา AI'}'
+                                  '${charged ? '' : ' · ไม่ใช้เครดิต AI'}'
                               : 'เลือกใช้แล้วแก้ต่อได้ ข้อความเดิมจะยังอยู่จนกดใช้',
                           style: TextStyle(color: AppTheme.textSecondary)),
                     ),

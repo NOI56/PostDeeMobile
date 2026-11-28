@@ -330,7 +330,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(verified, isNull);
     expect(find.text('ยืนยันเบอร์เรียบร้อย'), findsNothing);
-    expect(find.textContaining('บัญชีเปลี่ยน'), findsOneWidget);
+    expect(find.textContaining('บัญชีที่เข้าสู่ระบบเปลี่ยน'), findsOneWidget);
   });
   test('local mock verification returns a stable demo user id', () async {
     final session = await DevMockPhoneVerification.confirmCode(

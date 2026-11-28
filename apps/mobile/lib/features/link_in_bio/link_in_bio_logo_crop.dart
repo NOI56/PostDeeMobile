@@ -184,7 +184,7 @@ class _LinkInBioLogoCropDialogState extends State<LinkInBioLogoCropDialog> {
               width: 320,
               child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(linkInBioText(context, 'ลากรูปเพื่อจัดตำแหน่ง จีบหรือเลื่อนแถบเพื่อซูม',
+                Text(linkInBioText(context, 'ลากรูปเพื่อจัดตำแหน่ง ใช้สองนิ้วหรือเลื่อนแถบเพื่อซูม',
                     'Drag to reposition. Pinch or use the slider to zoom.'),
                     textAlign: TextAlign.center),
                 const SizedBox(height: 20),

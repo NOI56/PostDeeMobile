@@ -364,7 +364,7 @@ void main() {
         findsNothing);
     expect(
         find.text(
-            'Opens in a supported app or trusted system browser. PostDee does not receive your password. When finished, return to PostDee, then refresh the status.'),
+            'You sign in on the platform\'s own page. PostDee never sees your password.'),
         findsOneWidget);
     expect(find.byTooltip('Refresh connection status'), findsOneWidget);
     _expectEnglish(tester);
@@ -642,7 +642,7 @@ void main() {
 
   for (final errorCase in const {
     'SOCIAL_ACCOUNT_ALREADY_LINKED':
-        'This social account is linked to another PostDee account. Disconnect it from the original account first, or choose a different social account.',
+        'This social account is linked to another PostDee account. Disconnect it there first, or choose a different social account.',
     'SOCIAL_CONNECTION_ATTEMPT_INVALID':
         'This connection request has expired or has already been used. Connect the channel again.',
     'SOCIAL_CONNECTION_ATTEMPT_EXPIRED':
@@ -686,7 +686,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'This social account is linked to another PostDee account. Disconnect it from the original account first, or choose a different social account.'),
+            'This social account is linked to another PostDee account. Disconnect it there first, or choose a different social account.'),
         findsOneWidget);
     expect(api.reads, 1);
     expect(api.refreshes, 1);
@@ -735,7 +735,7 @@ void main() {
       })));
       await tester.pumpAndSettle();
       await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
-      expect(find.text('This connection link is not safe. Please try again.'),
+      expect(find.text('Could not open the connection page. Please try again.'),
           findsOneWidget);
       expect(launches, 0);
       expect(api.connects, ['TIKTOK']);
@@ -772,7 +772,7 @@ void main() {
       await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
       expect(
           find.text(
-              'Could not start a secure connection. Try again, or ask the administrator to update the system.'),
+              'Could not start the connection. Try again or contact support.'),
           findsOneWidget);
       expect(launches, 0);
       expect(api.connects, ['TIKTOK']);

@@ -11,7 +11,7 @@ import 'package:postdee_mobile/features/posts/posts_screen.dart';
 
 const _missing =
     'This post was not found in your account. It may have been canceled or removed.';
-const _failed = 'Could not load this post. Please try again when connected.';
+const _failed = 'Could not load this post. Please try again when you are online.';
 const _ownerChanged = 'Your account has changed. Reopen Post details.';
 
 Widget _app(Widget child,
@@ -120,7 +120,7 @@ void main() {
     );
     await tester.pumpWidget(_app(loader, locale: const Locale('th')));
     await tester.pumpAndSettle();
-    expect(find.text('โหลดโพสต์ไม่สำเร็จ กรุณาลองใหม่เมื่อเชื่อมต่อได้'),
+    expect(find.text('โหลดโพสต์ไม่สำเร็จ กรุณาลองใหม่เมื่อมีอินเทอร์เน็ต'),
         findsOneWidget);
     expect(reads, 1);
     await tester.pumpWidget(_app(loader));

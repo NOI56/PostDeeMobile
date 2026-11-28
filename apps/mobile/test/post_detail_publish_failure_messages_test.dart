@@ -37,11 +37,20 @@ const _prepared = (
 );
 const _media = (
   'The video could not be processed for publishing. Export the video again before trying again.',
-  'ระบบประมวลผลคลิปนี้เพื่อโพสต์ไม่ได้ กรุณาส่งออกวิดีโอใหม่ก่อนลองอีกครั้ง'
+  'PostDee เตรียมคลิปนี้เพื่อโพสต์ไม่ได้ บันทึกคลิปใหม่จากแอปตัดต่อ แล้วลองอีกครั้ง'
+);
+// The English the app shows for server reasons it words in its own way.
+const _mediaShown = (
+  'PostDee could not prepare this video for posting. Save it again from your editing app, then try again.',
+  'PostDee เตรียมคลิปนี้เพื่อโพสต์ไม่ได้ บันทึกคลิปใหม่จากแอปตัดต่อ แล้วลองอีกครั้ง'
+);
+const _unconfirmedShown = (
+  'The result could not be confirmed. Check the channel before trying again.',
+  'ยังยืนยันผลการโพสต์ไม่ได้ กรุณาตรวจสอบช่องทางนี้ก่อนลองใหม่ เพื่อป้องกันโพสต์ซ้ำ'
 );
 const _lost = (
   'This post was not sent. Post it again.',
-  'โพสต์นี้ยังไม่ได้ส่ง กรุณาโพสต์อีกครั้ง'
+  'โพสต์นี้ไม่ได้ถูกส่ง กรุณาโพสต์อีกครั้ง'
 );
 // YouTube refused the upload because an upload limit was reached; the API
 // returns the channel's post credit with it.
@@ -54,8 +63,8 @@ const _unconfirmed = (
   'ยังยืนยันผลการโพสต์ไม่ได้ กรุณาตรวจสอบช่องทางนี้ก่อนลองใหม่ เพื่อป้องกันโพสต์ซ้ำ'
 );
 const _reconnect = (
-  'Not sent: this account must be connected again. Reconnect it on Connect channels, then post again.',
-  'ยังไม่ได้ส่ง: บัญชีนี้ต้องเชื่อมต่อใหม่ เชื่อมต่อบัญชีอีกครั้งในหน้าเชื่อมต่อช่องทาง แล้วโพสต์อีกครั้ง'
+  'Not sent: this account needs to be connected again. Reconnect it on the Connect channels screen, then post again.',
+  'ไม่ได้ส่ง: บัญชีนี้หลุดการเชื่อมต่อ เชื่อมต่ออีกครั้งในหน้า "เชื่อมต่อช่องทาง" แล้วส่งใหม่'
 );
 const _generic = (
   'Publishing to this platform failed. Please try again later.',
@@ -124,7 +133,8 @@ void main() {
     for (final english in [
       for (final copy in _known.values) copy.$1,
       _prepared.$1,
-      _media.$1,
+      _mediaShown.$1,
+      _unconfirmedShown.$1,
       _lost.$1,
       _youTubeLimit.$1,
       _reconnect.$1,
@@ -186,7 +196,7 @@ void main() {
             'FACEBOOK_REELS': 'Something the app does not know yet.',
           },
           language);
-      for (final copy in [_prepared, _media, _unconfirmed]) {
+      for (final copy in [_prepared, _mediaShown, _unconfirmedShown]) {
         expect(find.text('${_reason(language)}: ${_copy(language, copy)}'),
             findsOneWidget);
       }

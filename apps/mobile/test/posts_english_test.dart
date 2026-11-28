@@ -264,7 +264,7 @@ void main() {
           _post(id: 'failed', status: 'FAILED'),
         ])));
     await tester.pumpAndSettle();
-    await _selectFilter(tester, 'posts-status-filter', 'Queued / Sending');
+    await _selectFilter(tester, 'posts-status-filter', 'Waiting / Sending');
     expect(find.text('2 posts'), findsOneWidget);
     expect(_row('queued'), findsOneWidget);
     expect(_row('sending'), findsOneWidget);
@@ -411,7 +411,7 @@ void main() {
     'PARTIAL_PUBLISHED': 'Partially delivered',
     'PUBLISHING': 'Sending',
     'FAILED': 'Failed',
-    'QUEUED': 'Queued',
+    'QUEUED': 'Waiting to send',
   }.entries) {
     testWidgets('English All posts keeps ${entry.key} status distinct',
         (tester) async {
@@ -436,7 +436,8 @@ void main() {
     expect(find.descendant(of: _row('later'), matching: find.text('Scheduled')),
         findsOneWidget);
     expect(
-        find.descendant(of: _row('immediate'), matching: find.text('Queued')),
+        find.descendant(
+            of: _row('immediate'), matching: find.text('Waiting to send')),
         findsOneWidget);
     _expectEnglishInterface(tester);
   });
@@ -446,7 +447,7 @@ void main() {
     'PRIVATE': 'Private',
     'UNLISTED': 'Unlisted',
     'LIVE': 'Published',
-    'FUTURE_PROVIDER_OUTCOME': 'Delivery unconfirmed',
+    'FUTURE_PROVIDER_OUTCOME': 'Result unknown',
   }.entries) {
     testWidgets('English All posts preserves ${entry.key} delivery meaning',
         (tester) async {
@@ -516,7 +517,7 @@ void main() {
           _post(id: 'failed', status: 'FAILED'),
         ])));
     await tester.pumpAndSettle();
-    await _selectFilter(tester, 'posts-status-filter', 'Delivery unconfirmed');
+    await _selectFilter(tester, 'posts-status-filter', 'Result unknown');
     expect(find.text('1 post'), findsOneWidget);
     expect(_row('unconfirmed'), findsOneWidget);
     expect(_row('ordinary-success'), findsNothing);
@@ -588,7 +589,7 @@ void main() {
     });
     await tester.pumpWidget(_app(posts));
     await tester.pumpAndSettle();
-    await _selectFilter(tester, 'posts-status-filter', 'Queued / Sending');
+    await _selectFilter(tester, 'posts-status-filter', 'Waiting / Sending');
     await tester.enterText(
         find.byKey(const ValueKey('posts-search')), 'เสื้อใหม่');
     await tester.pump();
@@ -601,7 +602,7 @@ void main() {
     await tester.pumpWidget(_app(posts));
     await tester.pumpAndSettle();
     expect(find.text('All posts'), findsOneWidget);
-    expect(find.text('Queued / Sending'), findsOneWidget);
+    expect(find.text('Waiting / Sending'), findsOneWidget);
     expect(find.text(caption), findsOneWidget);
     expect(find.text('1 post'), findsOneWidget);
     expect(
@@ -665,7 +666,7 @@ void main() {
           dark: dark));
       await tester.pumpAndSettle();
       for (final option in const {
-        'posts-status-filter': 'Delivery unconfirmed',
+        'posts-status-filter': 'Result unknown',
         'posts-platform-filter': 'Instagram Reels',
         'posts-date-filter': 'Last 30 days',
       }.entries) {

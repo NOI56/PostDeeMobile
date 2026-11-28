@@ -179,7 +179,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
   String get _draftStatusText => _pendingDraftSaves > 0
       ? 'กำลังบันทึกร่างในเครื่อง...'
       : _draftSaveFailed
-          ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
+          ? 'บันทึกร่างไม่สำเร็จ'
           : _savedDraftSignature == _draftSignature(_draft)
               ? 'บันทึกร่างในเครื่องแล้ว'
               : 'ฉบับร่างยังไม่ได้บันทึก';
@@ -200,7 +200,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     if (error is ApiException &&
         error.code != 'LINK_IN_BIO_IMAGE_NOT_FOUND' &&
         (error.statusCode == 404 || error.statusCode == 405)) {
-      return 'ระบบคุ้มครองรูปแบบร่างยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง';
+      return 'ยังบันทึกรูปของฉบับร่างไม่ได้ กรุณาลองใหม่ภายหลัง';
     }
     return linkInBioErrorMessage(error, fallbackMessage: fallbackMessage,
         maxProfileLinks: _subscription?.maxProfileLinks);
@@ -452,7 +452,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       _addingLink = false;
       _noticeMessage = null;
       _noticeSuccess = false;
-      _errorMessage = 'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง';
+      _errorMessage = 'คุณสลับบัญชี PostDee แล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง';
     });
   }
 
@@ -499,7 +499,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       } catch (_) {
         if (_ownerStillCurrent) {
           setState(() => _errorMessage =
-              'โหลดรูปตัวอย่างไม่สำเร็จ กรุณาตรวจสถานะเว็บไซต์เพื่อลองใหม่');
+              'โหลดรูปตัวอย่างไม่สำเร็จ เปิดเมนูแล้วกด “ตรวจสถานะหน้าเว็บ” เพื่อลองใหม่');
         }
       } finally {
         _loadingImages.remove(key);
@@ -648,7 +648,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             if (_ownerStillCurrent) {
               setState(() => _errorMessage = _draftErrorMessage(error,
                   fallbackMessage:
-                      'ยังคุ้มครองรูปแบบร่างไม่ได้ กรุณาลองใหม่ก่อนเปลี่ยนรูป'));
+                      'ยังบันทึกรูปของฉบับร่างไม่ได้ กรุณาลองใหม่ก่อนเปลี่ยนรูป'));
             }
           }
         }
@@ -769,7 +769,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     try {
       final saved = await _persistDraft(_draft, _editVersion);
       if (!_ownerStillCurrent || !saved) return false;
-      _message('บันทึกร่างในเครื่องแล้ว ยังไม่ได้อัปเดตเว็บไซต์');
+      _message('บันทึกร่างในเครื่องแล้ว ยังไม่ได้อัปเดตหน้าเว็บ');
       return true;
     } catch (_) {
       if (_ownerStillCurrent) {
@@ -784,7 +784,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
   String? _publishValidation() {
     final draft = _draft;
     if (_descriptionController.text.length > 280) {
-      return 'คำแนะนำร้านยาวเกิน 280 ตัวอักษร';
+      return 'ข้อความแนะนำร้านยาวเกิน 280 ตัวอักษร';
     }
     if (draft.storeName.isEmpty || draft.storeName.length > 80) {
       return 'กรอกชื่อร้าน 1–80 ตัวอักษร';
@@ -793,9 +793,9 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       return 'ชื่อ URL ต้องเป็น a-z, 0-9 หรือขีดกลางภายในชื่อ ความยาว 3–40 ตัวอักษร';
     }
     if (_activeLinks.isEmpty) {
-      return 'เพิ่มและเปิดใช้งานอย่างน้อย 1 ลิงก์ก่อนเผยแพร่';
+      return 'เพิ่มลิงก์และแสดงอย่างน้อย 1 ลิงก์ก่อนเผยแพร่';
     }
-    if (_activeLinks.length > 50) return 'เปิดใช้ได้สูงสุด 50 ลิงก์';
+    if (_activeLinks.length > 50) return 'แสดงได้สูงสุด 50 ลิงก์';
     if (_appearance.background.mode == 'image' &&
         _appearance.background.imageKey == null) {
       return 'เพิ่มภาพพื้นหลัง หรือเปลี่ยนพื้นหลังเป็นสีเดียวก่อนเผยแพร่';
@@ -812,13 +812,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
   }
 
   static const _subscriptionUnavailable =
-      'ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้ กรุณาลองใหม่ คุณยังแก้ไขฉบับร่างเดิมได้';
+      'ยังตรวจจำนวนลิงก์ที่เพิ่มได้ไม่สำเร็จ กรุณาลองใหม่ ระหว่างนี้ยังแก้ฉบับร่างได้';
 
   /// The generic profile-status load failure. The compact status line already
   /// says the status could not be checked, so this sentence is not repeated
   /// in red; a message naming a specific cause still shows.
   static const _profileLoadFailure =
-      'โหลดสถานะหน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่';
+      'โหลดสถานะหน้าเว็บไม่สำเร็จ กรุณาลองใหม่';
 
   /// Whether the "check status again" retry is on screen. It reloads the
   /// profile and re-runs the link-allowance check, so the links section
@@ -886,7 +886,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
   }
 
   static const _themeMembershipRequired =
-      'ธีมสำหรับสมาชิก · สมัคร Starter, Pro หรือ Business เพื่อใช้ธีมนี้';
+      'สมัคร Starter, Pro หรือ Business เพื่อใช้ธีมนี้';
 
   Future<bool> _checkThemeApplication(LinkInBioAppearance value,
       {bool allowRetainedStyle = false}) async {
@@ -910,7 +910,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
   }
 
   String _additionLimitMessage(int limit) =>
-      'แพ็กเกจนี้เพิ่มได้สูงสุด $limit ลิงก์ รวมลิงก์ที่ปิดไว้ หากต้องการเพิ่ม ให้ลบลิงก์เดิมหรืออัปเกรดแพ็กเกจ';
+      'แพ็กเกจนี้เพิ่มได้สูงสุด $limit ลิงก์ รวมลิงก์ที่ซ่อนไว้ หากต้องการเพิ่ม ให้ลบลิงก์เดิมหรืออัปเกรดแพ็กเกจ';
 
   Future<String?> _checkAdditionAllowed() async {
     final subscription = await _refreshSubscription();
@@ -966,7 +966,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       }
       if (links.length > subscription.maxProfileLinks) {
         throw ApiException(
-            'แพ็กเกจนี้เปิดใช้ได้สูงสุด ${subscription.maxProfileLinks} ลิงก์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่');
+            'แพ็กเกจนี้แสดงได้สูงสุด ${subscription.maxProfileLinks} ลิงก์ กรุณาซ่อนลิงก์ที่เกินก่อนเผยแพร่ ลิงก์ทั้งหมดยังอยู่');
       }
       if (!await _persistDraft(draft, _editVersion)) {
         throw const ApiException('บันทึกร่างไม่สำเร็จ กรุณาลองใหม่');
@@ -1024,7 +1024,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
               'เผยแพร่แล้ว แต่บันทึกร่างในเครื่องไม่สำเร็จ กรุณาบันทึกร่างอีกครั้ง');
         }
       }
-      _message('เผยแพร่หน้าโปรไฟล์แล้ว คัดลอกลิงก์ส่งให้ลูกค้าได้',
+      _message('เผยแพร่หน้าเว็บแล้ว คัดลอกลิงก์ส่งให้ลูกค้าได้',
           success: true);
     } catch (error) {
       if (!_ownerStillCurrent) return;
@@ -1047,7 +1047,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                     : linkInBioErrorMessage(error,
                         maxProfileLinks: _subscription?.maxProfileLinks,
                         fallbackMessage:
-                            'เผยแพร่หน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่');
+                            'เผยแพร่หน้าเว็บไม่สำเร็จ กรุณาลองใหม่');
       });
       if (error is ApiException &&
           (error.code == 'LINK_IN_BIO_LINK_LIMIT_EXCEEDED' ||
@@ -1065,7 +1065,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => _ownedModal(context, AlertDialog(
-              title: const LinkInBioText('หยุดเผยแพร่หน้าโปรไฟล์?'),
+              title: const LinkInBioText('หยุดเผยแพร่หน้าเว็บ?'),
               content: const LinkInBioText(
                   'ลูกค้าจะเปิดลิงก์หน้านี้ไม่ได้จนกว่าจะเผยแพร่อีกครั้ง ฉบับร่างของคุณยังอยู่'),
               actions: [
@@ -1134,7 +1134,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
           (text) =>
               Clipboard.setData(ClipboardData(text: text)))(url.toString());
       _showLinkCopied();
-      _message('คัดลอกลิงก์แล้ว วางในแชตหรือหน้าโปรไฟล์ได้เลย');
+      _message('คัดลอกลิงก์แล้ว วางในแชตหรือโปรไฟล์โซเชียลได้เลย');
     } catch (_) {
       _message('คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่');
     }
@@ -1147,10 +1147,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       final opened = await (widget.openLink ??
           (uri) => launchUrl(uri, mode: LaunchMode.externalApplication))(url);
       if (!opened) {
-        _message('เปิดเว็บไซต์ไม่สำเร็จ กรุณาคัดลอกลิงก์แล้วเปิดในเบราว์เซอร์');
+        _message('เปิดหน้าเว็บไม่สำเร็จ กรุณาคัดลอกลิงก์แล้วเปิดในเบราว์เซอร์');
       }
     } catch (_) {
-      _message('เปิดเว็บไซต์ไม่สำเร็จ กรุณาลองใหม่');
+      _message('เปิดหน้าเว็บไม่สำเร็จ กรุณาลองใหม่');
     }
   }
 
@@ -1252,7 +1252,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         return;
       }
       if (_activeLinks.length >= subscription.maxProfileLinks) {
-        _message('แพ็กเกจนี้เปิดใช้ได้สูงสุด ${subscription.maxProfileLinks} ลิงก์ กรุณาปิดลิงก์อื่นก่อน');
+        _message('แพ็กเกจนี้แสดงได้สูงสุด ${subscription.maxProfileLinks} ลิงก์ กรุณาซ่อนลิงก์อื่นก่อน');
         return;
       }
     }
@@ -1474,7 +1474,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                   key: const ValueKey('link-in-bio-open'),
                   onPressed: _canEdit ? _openPublicUrl : null,
                   icon: const Icon(Icons.open_in_new, size: 16),
-                  label: const LinkInBioText('เปิดเว็บไซต์'))),
+                  label: const LinkInBioText('เปิดหน้าเว็บ'))),
         ]),
       ],
       const SizedBox(height: 16),
@@ -1499,7 +1499,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       const SizedBox(height: 24),
       Row(children: [
         Expanded(
-            child: LinkInBioText('ลิงก์ของร้าน',
+            child: LinkInBioText('ลิงก์ในหน้าเว็บ',
                 style: TextStyle(
                     fontSize: AppTheme.fontHeading,
                     fontWeight: FontWeight.w700,
@@ -1513,7 +1513,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       ]),
       if (_subscriptionLoading)
         const Padding(padding: EdgeInsets.only(top: 8),
-            child: LinkInBioText('กำลังตรวจสอบสิทธิ์ลิงก์...')),
+            child: LinkInBioText('กำลังตรวจจำนวนลิงก์ที่เพิ่มได้...')),
       if (_subscriptionFailed) ...[
         const SizedBox(height: 8),
         const LinkInBioText(_subscriptionUnavailable),
@@ -1521,16 +1521,16 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
           Align(alignment: Alignment.centerLeft, child: TextButton.icon(
               key: const ValueKey('link-in-bio-retry-subscription'),
               onPressed: _canEdit && !_subscriptionLoading ? _refreshSubscription : null,
-              icon: const Icon(Icons.refresh), label: const LinkInBioText('ลองตรวจสอบสิทธิ์อีกครั้ง'))),
+              icon: const Icon(Icons.refresh), label: const LinkInBioText('ตรวจอีกครั้ง'))),
       ] else if (_subscription != null) ...[
         const SizedBox(height: 8),
         Text(linkInBioText(context,
-            'เปิดใช้ ${_activeLinks.length}/${_subscription!.maxProfileLinks} ลิงก์ • รวมลิงก์ที่ปิดไว้เมื่อนับสิทธิ์เพิ่ม',
-            '${_activeLinks.length}/${_subscription!.maxProfileLinks} active links • Hidden links count toward your allowance when adding links.')),
+            'แสดงอยู่ ${_activeLinks.length}/${_subscription!.maxProfileLinks} ลิงก์ • ลิงก์ที่ซ่อนไว้ก็นับรวมในจำนวนที่เพิ่มได้',
+            "${_activeLinks.length}/${_subscription!.maxProfileLinks} links shown • Hidden links also count toward your plan's limit.")),
         if (_customLinks.length > _subscription!.maxProfileLinks)
           Text(linkInBioText(context,
-              'เก็บลิงก์เดิมทั้งหมดไว้แล้ว ครั้งถัดไปเปิดใช้ได้สูงสุด ${_subscription!.maxProfileLinks} ลิงก์ก่อนเผยแพร่ใหม่ หน้าเว็บเดิมยังคงอยู่',
-              'All existing links have been kept. Enable up to ${_subscription!.maxProfileLinks} links before publishing again. Your existing website is unchanged.')),
+              'ลิงก์ทั้งหมดยังอยู่ แพ็กเกจนี้แสดงได้สูงสุด ${_subscription!.maxProfileLinks} ลิงก์ กรุณาซ่อนลิงก์ที่เกินก่อนเผยแพร่อีกครั้ง หน้าเว็บที่เผยแพร่ไว้ยังเหมือนเดิม',
+              'All your links are kept. Your plan shows up to ${_subscription!.maxProfileLinks} links: hide the extra ones before you publish again. Your live website stays as it is.')),
       ],
       const SizedBox(height: 12),
       if (_customLinks.isEmpty)
@@ -1624,7 +1624,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 style: TextStyle(fontSize: AppTheme.fontCaption, color: color))),
           ]),
           const SizedBox(height: 4),
-          LinkInBioText('เผยแพร่อีกครั้งเพื่ออัปเดตหน้าเว็บจริง',
+          LinkInBioText('เผยแพร่เพื่อให้ลูกค้าเห็นการแก้ไข',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
         ]));
@@ -1727,7 +1727,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                   decoration: _infoInputDecoration('ร้านของคุณขายอะไร มีอะไรน่าสนใจ'),
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   validator: (value) => (value ?? '').length > 280
-                      ? 'คำแนะนำร้านยาวเกิน 280 ตัวอักษร' : null,
+                      ? 'ข้อความแนะนำร้านยาวเกิน 280 ตัวอักษร' : null,
                   errorBuilder: (context, error) => LinkInBioText(error,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.error)),
@@ -1764,7 +1764,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                     child: Icon(Icons.link, size: 18, color: AppTheme.accentCyanInk)),
                 trailing: LinkInBioText(_urlExpanded ? 'ย่อ' : 'แก้ไข',
                     style: TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.accentCyanInk)),
-                title: LinkInBioText('ลิงก์ร้านของคุณ',
+                title: LinkInBioText('ที่อยู่หน้าเว็บของร้าน',
                     key: const ValueKey('link-in-bio-url-settings'),
                     style: TextStyle(fontSize: AppTheme.fontBody, fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimary)),
@@ -1814,7 +1814,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                     value: 'feature',
                     enabled: _enabledLinkIds.contains(link.id),
                     child: LinkInBioText(_appearance.featuredLinkId == link.id
-                        ? 'ยกเลิกโปรโมชันเด่น'
+                        ? 'เลิกตั้งเป็นโปรโมชันเด่น'
                         : 'เลือกเป็นโปรโมชันเด่น')),
                 PopupMenuItem(
                     key: ValueKey('link-in-bio-move-up-${link.id}'),
@@ -1977,7 +1977,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 key: const ValueKey('link-in-bio-refresh'),
                 value: 'refresh',
                 enabled: !_isLoading && !_isBusy,
-                child: const LinkInBioText('ตรวจสถานะเว็บไซต์')),
+                child: const LinkInBioText('ตรวจสถานะหน้าเว็บ')),
             if (_profile?.isPublished == true && !_publicationUncertain)
               PopupMenuItem(
                   key: const ValueKey('link-in-bio-unpublish'),
@@ -2018,7 +2018,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (_step == 2) ...[
-                    LinkInBioText('บันทึกเป็นฉบับร่าง ต้องเผยแพร่เพื่ออัปเดตเว็บจริง',
+                    LinkInBioText('บันทึกลงฉบับร่างเท่านั้น ต้องเผยแพร่เพื่ออัปเดตหน้าเว็บจริง',
                         key: const ValueKey('link-in-bio-decoration-publish-hint'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -2078,8 +2078,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                                     : _step == 1
                                         ? 'ตรวจและเผยแพร่'
                                         : (_profile?.isPublished ?? false)
-                                            ? 'อัปเดตหน้าเว็บไซต์'
-                                            : 'เผยแพร่หน้าเว็บไซต์',
+                                            ? 'อัปเดต'
+                                            : 'เผยแพร่',
                                 textAlign: TextAlign.center))),
                     flex: primaryFlex),
               ]));
@@ -2117,7 +2117,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 ? 'เผยแพร่แล้ว'
                 : publication == false
                     ? 'ยังไม่ได้เผยแพร่'
-                    : 'ยังตรวจสถานะเว็บไซต์ไม่ได้';
+                    : 'ยังตรวจสถานะหน้าเว็บไม่ได้';
     final scrollDetails = MediaQuery.sizeOf(context).width < 560 &&
         MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
     // Publication and draft state share one line so the editor shows a
@@ -2264,7 +2264,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                                                 padding:
                                                     EdgeInsets.only(bottom: 12),
                                                 child: LinkInBioText(
-                                                    'มีการแก้ไขที่ยังไม่ได้เผยแพร่ เว็บไซต์ยังใช้ข้อมูลที่เผยแพร่ครั้งล่าสุด')),
+                                                    'มีการแก้ไขที่ยังไม่เผยแพร่ ลูกค้ายังเห็นหน้าเดิม')),
                                           if (_profile?.isPublished == true &&
                                               _slugController.text.trim() !=
                                                   _profile!.slug)

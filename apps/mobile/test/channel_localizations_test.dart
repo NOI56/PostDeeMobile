@@ -41,8 +41,8 @@ void main() {
     final context = await _context(tester, language: 'en');
     expect(
         localizeChannelMessage(context, 'บันทึกการตั้งค่า'), 'Save settings');
-    expect(localizeChannelMessage(context, 'ยังยืนยันบัญชีไม่ได้'),
-        'Account not confirmed');
+    expect(localizeChannelMessage(context, 'ยังอ่านชื่อบัญชีไม่ได้'),
+        "Couldn't read the account name yet");
     expect(localizeChannelMessage(context, 'เลือกผู้ที่สามารถดูวิดีโอ TikTok'),
         'Choose who can view this TikTok video.');
     expect(localizeChannelMessage(context, 'เพิ่มชื่อวิดีโอ YouTube'),
@@ -90,14 +90,14 @@ void main() {
       (tester) async {
     final context = await _context(tester, language: 'en');
     expect(
-        localizeChannelMessage(context, 'TikTok: ต้องเชื่อมบัญชีใหม่ก่อนโพสต์'),
+        localizeChannelMessage(context, 'TikTok: ต้องเชื่อมบัญชีนี้อีกครั้งก่อนโพสต์'),
         'TikTok: Reconnect this account before posting');
     expect(
         localizeChannelMessage(context,
             'บัญชี Facebook Reels เปลี่ยนแล้ว กรุณารีเฟรชช่องทางและตรวจทานใหม่'),
         'The Facebook Reels account has changed. Refresh channels and review your settings again.');
     for (final raw in [
-      'My store: ต้องเชื่อมบัญชีใหม่ก่อนโพสต์',
+      'My store: ต้องเชื่อมบัญชีนี้อีกครั้งก่อนโพสต์',
       'TikTok: provider supplied detail',
       'บัญชี ร้านของฉัน เปลี่ยนแล้ว กรุณารีเฟรชช่องทางและตรวจทานใหม่'
     ]) {
@@ -121,8 +121,8 @@ void main() {
         'Could not load remembered settings. Open channel settings to review them first.');
     expect(
         localizeChannelMessage(
-            context, 'ตรวจสิทธิ์เผยแพร่ไม่สำเร็จ กรุณารีเฟรชช่องทางก่อนโพสต์'),
-        'Could not check publishing permissions. Refresh channels before posting.');
+            context, 'ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กด “ตรวจอีกครั้ง” ก่อนโพสต์'),
+        "Couldn't check whether posting is allowed. Tap “Check again” before posting.");
   });
   testWidgets('policy fallback translates only the two actual public URLs',
       (tester) async {

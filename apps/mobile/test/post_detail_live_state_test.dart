@@ -200,9 +200,9 @@ void main() {
         .ensureVisible(find.byKey(const ValueKey('post-detail-review-TIKTOK')));
     await tester.tap(find.byKey(const ValueKey('post-detail-review-TIKTOK')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('ตรวจสอบช่องทางก่อนสร้างโพสต์ใหม่'),
+    expect(find.textContaining('ตรวจช่องทางนี้ก่อนส่งใหม่'),
         findsOneWidget);
-    expect(find.textContaining('ช่องทางที่ส่งสำเร็จแล้วจะไม่ถูกส่งซ้ำ'),
+    expect(find.textContaining('ถ้าเลือกช่องทางที่สำเร็จแล้วอีก จะมีโพสต์ซ้ำ'),
         findsOneWidget);
     expect(api.writes, 0);
   });

@@ -173,7 +173,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(_app(
       const PostDeePublishingBadge(
-        label: 'Delivery unconfirmed',
+        label: 'Result unknown',
         background: Color(0xFFE7F7EE),
         foreground: Color(0xFF137A47),
         icon: Icons.help_outline,
@@ -184,7 +184,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     final paragraph =
-        tester.renderObject<RenderParagraph>(find.text('Delivery unconfirmed'));
+        tester.renderObject<RenderParagraph>(find.text('Result unknown'));
     expect(paragraph.didExceedMaxLines, isFalse);
     expect(
         paragraph.size.height,
@@ -202,7 +202,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(_app(
       const PostDeePublishingBadge(
-        label: 'Delivery unconfirmed',
+        label: 'Result unknown',
         background: Color(0xFFE7F7EE),
         foreground: Color(0xFF137A47),
         icon: Icons.help_outline,
@@ -215,7 +215,7 @@ void main() {
         lessThanOrEqualTo(190));
     expect(
         tester
-            .renderObject<RenderParagraph>(find.text('Delivery unconfirmed'))
+            .renderObject<RenderParagraph>(find.text('Result unknown'))
             .didExceedMaxLines,
         isTrue);
     expect(tester.takeException(), isNull);
@@ -456,8 +456,8 @@ void main() {
       'PUBLISHED': 'Published',
       'FAILED': 'Failed',
       'PUBLISHING': 'Sending',
-      'PENDING': 'Pending',
-      'UNRECOGNIZED': 'Delivery unconfirmed',
+      'PENDING': 'Waiting to send',
+      'UNRECOGNIZED': 'Result unknown',
     }.entries) {
       expect(
         postPlatformDeliveryLabel(_result(status: entry.key),
@@ -470,7 +470,7 @@ void main() {
       'PRIVATE': 'Private',
       'UNLISTED': 'Unlisted',
       'LIVE': 'Published',
-      'NEW_PROVIDER_OUTCOME': 'Delivery unconfirmed',
+      'NEW_PROVIDER_OUTCOME': 'Result unknown',
     }.entries) {
       expect(
         postPlatformDeliveryLabel(

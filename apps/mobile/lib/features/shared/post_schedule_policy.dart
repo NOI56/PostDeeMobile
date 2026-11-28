@@ -103,6 +103,6 @@ String? _postScheduleApiErrorMessage(ApiException error,
     return '$actionสูงสุด $days วัน กรุณาเลือกเวลาใหม่';
   }
   return languageCode == 'th'
-      ? 'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน และ Pro 30 วัน กรุณาเลือกเวลาใหม่'
-      : 'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.';
+      ? 'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน · Pro และ Business 30 วัน กรุณาเลือกเวลาใหม่'
+      : 'Starter can schedule up to 14 days ahead, Pro and Business up to 30 days. Choose another time.';
 }

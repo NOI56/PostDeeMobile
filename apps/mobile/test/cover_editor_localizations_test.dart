@@ -59,7 +59,7 @@ void main() {
       expect(localizeCoverEditorMessage(context, removed), removed);
     }
     expect(
-        localizeCoverEditorMessage(context, 'ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก'),
+        localizeCoverEditorMessage(context, 'ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก กรุณาเลือกวิดีโออีกครั้ง'),
         'Video file not found. Choose your video again.');
   });
 
@@ -86,26 +86,26 @@ void main() {
         'vi': 'Instagram Reels: Dùng khung hình đã chọn làm bìa',
         'tl': 'Instagram Reels: Gamit ang napiling frame bilang cover',
       },
-      'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ส่งเป็นร่างให้เลือกปกใน TikTok': {
-        'en': 'TikTok: Direct post uses the selected frame; for a draft, '
-            'choose the cover in TikTok',
-        'vi': 'TikTok: Đăng trực tiếp dùng khung hình đã chọn; với bản nháp, '
-            'hãy chọn bìa trong TikTok',
+      'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok': {
+        'en': 'TikTok: Direct post uses the selected frame; for a TikTok '
+            'draft, choose the cover in TikTok',
+        'vi': 'TikTok: Đăng trực tiếp dùng khung hình đã chọn; với bản nháp '
+            'TikTok, hãy chọn bìa trong TikTok',
         'tl': 'TikTok: Ginagamit ng direktang post ang napiling frame; sa '
-            'draft, piliin ang cover sa TikTok',
+            'TikTok draft, piliin ang cover sa TikTok',
       },
       'YouTube Shorts: เลือกหน้าปกในแอป YouTube': {
         'en': 'YouTube Shorts: Choose the cover in the YouTube app',
         'vi': 'YouTube Shorts: Chọn ảnh bìa trong ứng dụng YouTube',
         'tl': 'YouTube Shorts: Piliin ang cover sa YouTube app',
       },
-      'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างให้เลือกปกใน TikTok': {
-        'en': 'TikTok uses this frame for a direct post. For a draft, choose '
-            'the cover in TikTok.',
-        'vi': 'TikTok dùng khung hình này khi đăng trực tiếp. Với bản nháp, '
-            'hãy chọn bìa trong TikTok.',
+      'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok': {
+        'en': 'TikTok uses this frame for a direct post. For a TikTok draft, '
+            'choose the cover in TikTok.',
+        'vi': 'TikTok dùng khung hình này khi đăng trực tiếp. Với bản nháp '
+            'TikTok, hãy chọn bìa trong TikTok.',
         'tl': 'Ginagamit ng TikTok ang frame na ito sa direktang post. Sa '
-            'draft, piliin ang cover sa TikTok.',
+            'TikTok draft, piliin ang cover sa TikTok.',
       },
     };
     String localize(BuildContext context, String thai) {
@@ -144,7 +144,7 @@ void main() {
       (tester) async {
     final context = await _context(tester, 'en');
     for (final entry in const {
-      'เลื่อนเลือกภาพจากคลิป': 'Choose a frame from your video',
+      'เลื่อนเลือกภาพจากคลิป': 'Slide to choose a frame from your video',
       'ภาพตัวอย่างจะเปลี่ยนตามตำแหน่งเวลา แล้วใช้ภาพนั้นเป็นหน้าปก':
           'Move the slider to preview a frame, then use it as your cover.',
       'กำลังสร้างหน้าปก...': 'Creating cover...',
@@ -186,7 +186,7 @@ void main() {
     for (final raw in [
       'codec error: สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
       'ไม่พบรูปหน้าปก กรุณาเลือกรูปใหม่ (provider detail)',
-      'native error\nไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก',
+      'native error\nไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก กรุณาเลือกวิดีโออีกครั้ง',
       'แต่งหน้าปก.mp4',
       '/ร้านของฉัน/สีข้อความ.png',
       'ลดวันนี้เท่านั้น 🎉',

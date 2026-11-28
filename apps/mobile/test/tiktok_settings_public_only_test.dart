@@ -186,7 +186,7 @@ void main() {
     expect(find.byKey(_inbox), findsOneWidget);
     expect(find.byKey(_direct), findsOneWidget);
     expect(find.byKey(_noCaption), findsOneWidget);
-    expect(find.text('แคปชั่นจะไม่ถูกส่งไปกับร่าง เขียนแคปชั่นในแอป TikTok ตอนโพสต์'),
+    expect(find.text('แคปชั่นจะไม่ถูกส่งไปกับร่างใน TikTok เขียนแคปชั่นในแอป TikTok ตอนโพสต์'),
         findsOneWidget);
     await _tap(tester, find.byKey(_direct));
     expect(find.byKey(_noCaption), findsNothing,
@@ -221,21 +221,21 @@ void main() {
       'Everyone',
       'Direct posts to TikTok are always public.',
       'By posting, you agree to TikTok’s Music Usage Confirmation.',
-      'The caption is not sent with the draft. Write it in the TikTok app when you post.'
+      'The caption is not sent with the TikTok draft. Write it in the TikTok app when you post.'
     ),
     (
       const Locale('vi'),
       'Mọi người',
       'Bài đăng trực tiếp lên TikTok luôn ở chế độ công khai.',
       'Khi đăng, bạn đồng ý với bản Xác nhận sử dụng nhạc của TikTok.',
-      'Chú thích sẽ không được gửi kèm bản nháp. Hãy viết chú thích trong ứng dụng TikTok khi đăng.'
+      'Chú thích sẽ không được gửi kèm bản nháp TikTok. Hãy viết chú thích trong ứng dụng TikTok khi đăng.'
     ),
     (
       const Locale('tl'),
       'Lahat',
       'Laging pampubliko ang mga direktang post sa TikTok.',
       'Sa pag-post, sumasang-ayon ka sa Kumpirmasyon sa Paggamit ng Musika ng TikTok.',
-      'Hindi kasama ang caption sa draft. Isulat ito sa TikTok app kapag nag-post ka.'
+      'Hindi kasama ang caption sa TikTok draft. Isulat ito sa TikTok app kapag nag-post ka.'
     ),
   ]) {
     testWidgets('the new lines are translated (${locale.languageCode})',

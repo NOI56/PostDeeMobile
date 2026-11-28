@@ -339,7 +339,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
         SwitchListTile.adaptive(
             key: const ValueKey('link-in-bio-effect-featured'),
             contentPadding: EdgeInsets.zero,
-            title: Text(linkInBioText(context, 'ปุ่มเด่นขยับเบา ๆ', 'Gently animate the featured button')),
+            title: Text(linkInBioText(context, 'ปุ่มโปรโมชันเด่นขยับเบา ๆ', 'Gently animate the featured promotion')),
             value: _value.effects.featured,
             onChanged: (value) => _change(_value.copyWith(
                 effects: _value.effects.copyWith(featured: value)))),
@@ -488,7 +488,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                       _change(_value.copyWith(featuredLabel: value));
                     }
                   }),
-              Text(linkInBioText(context, 'เลือกลิงก์เด่นได้จากเมนูของลิงก์', 'Choose a featured link from its link menu')),
+              Text(linkInBioText(context, 'ตั้งโปรโมชันเด่นได้จากเมนูของแต่ละลิงก์', "Set the featured promotion from a link's menu")),
             ],
             icon: Icons.star_border),
       ];
@@ -545,7 +545,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                           Expanded(
                               child: Text(
                                   widget.showThemePicker
-                                      ? linkInBioText(context, 'ตกแต่งหน้าโปรไฟล์', 'Customize profile page')
+                                      ? linkInBioText(context, 'ตกแต่งหน้าเว็บ', 'Customize website')
                                       : linkInBioText(context, 'ตกแต่งเพิ่มเติม', 'More customization'),
                                   style: AppTheme.sectionTitle)),
                           BioUiPress(
@@ -572,8 +572,8 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                                       _preview(),
                                       if (_styleLocked)
                                         Text(linkInBioText(context,
-                                            'ธีมเดิมถูกเก็บไว้ สมัครสมาชิกเพื่อปรับรูปแบบ ระหว่างนี้ยังแก้ข้อความและรูปได้',
-                                            'Your original theme is saved. Subscribe to edit its style. You can still edit text and images.'),
+                                            'ธีมเดิมยังเก็บไว้ให้ สมัครแพ็กเกจเพื่อกลับมาใช้ ตอนนี้ยังแก้ข้อความและรูปได้',
+                                            'Your theme is kept. Subscribe to a paid plan to use it again. You can still edit text and images.'),
                                             key: const ValueKey('link-in-bio-premium-style-locked')),
                                       const SizedBox(height: 16),
                                       if (widget.showThemePicker) ...[
@@ -628,6 +628,6 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                                         'link-in-bio-decoration-done'),
                                     onPressed: _uploading || _applying ? null : _apply,
                                     child:
-                                        Text(linkInBioText(context, 'ใช้แบบนี้กับฉบับร่าง', 'Apply to draft')))))),
+                                        Text(linkInBioText(context, 'ใช้กับฉบับร่าง', 'Apply to draft')))))),
                   ])))));
 }

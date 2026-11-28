@@ -138,7 +138,7 @@ class ClipSplitDraftService {
       _checkpoint(request);
       if (existing.any((draft) => draft.ownerUserId != request.ownerUserId)) {
         throw ClipSplitDraftException(
-            'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดฉบับร่างใหม่',
+            'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดฉบับร่างอีกครั้ง',
             isCancelled: true);
       }
       final reserved = existing.map((draft) => draft.id).toSet();
@@ -273,7 +273,7 @@ class ClipSplitDraftService {
         _checkpoint(request);
         if (saved.id != id || saved.ownerUserId != request.ownerUserId) {
           throw ClipSplitDraftException(
-              'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดฉบับร่างใหม่',
+              'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดฉบับร่างอีกครั้ง',
               isCancelled: true);
         }
         drafts.add(saved);

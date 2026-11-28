@@ -23,8 +23,6 @@ const _englishTexts = [
   'Email and Google sign-in are handled by an external authentication '
       'service. The app does not store your password.',
   'Social account connections are stored securely on the server.',
-  'AI service secret keys stay on the server and are never included in the '
-      'app.',
   'If you notice suspicious activity, contact postdee.support@gmail.com.',
   'Chat with the team',
 ];
@@ -34,7 +32,6 @@ const _thaiTexts = [
   'การเข้าสู่ระบบด้วยอีเมลหรือ Google จัดการผ่านบริการยืนยันตัวตนภายนอก '
       'และแอปไม่เก็บรหัสผ่านของคุณ',
   'การเชื่อมต่อบัญชีโซเชียลถูกเก็บอย่างปลอดภัยบนเซิร์ฟเวอร์',
-  'รหัสลับของระบบ AI อยู่ฝั่งเซิร์ฟเวอร์เท่านั้น ไม่อยู่ในแอป',
   'หากพบกิจกรรมที่น่าสงสัย ติดต่อ postdee.support@gmail.com',
   'แชทกับทีมงาน',
 ];
@@ -285,7 +282,6 @@ void main() {
     for (final icon in [
       Icons.lock_outline,
       Icons.link_outlined,
-      Icons.key_outlined,
     ]) {
       expect(find.byIcon(icon), findsOneWidget);
     }

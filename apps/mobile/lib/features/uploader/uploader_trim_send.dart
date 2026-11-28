@@ -270,7 +270,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
       // combined post, which may already have reached the server under this
       // draft's request id; per-channel posts could send a channel twice.
       throw const ApiException(
-          'ข้อมูลในร่างเปลี่ยนจากคำขอเดิม ร่างยังอยู่ในเครื่อง กรุณาตรวจปลายทางก่อนเริ่มรายการโพสต์ใหม่',
+          'ร่างนี้เปลี่ยนไปจากที่เคยส่ง ร่างยังอยู่ในเครื่อง ตรวจช่องทางก่อนส่งอีกครั้ง',
           statusCode: 409,
           code: idempotencyKeyReusedCode);
     }
@@ -299,8 +299,8 @@ extension _UploaderTrimSend on _UploaderScreenState {
         if (problem != null) {
           throw ApiException(
               media == null
-                  ? 'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลตรวจคลิป '
-                      'เก็บร่างไว้แล้ว กรุณาตรวจรายการโพสต์ก่อนเริ่มรายการใหม่'
+                  ? 'ร่างนี้มีการอัปโหลดครั้งก่อนที่ยังไม่เสร็จ '
+                      'ร่างยังอยู่ ดูรายการโพสต์ก่อนส่งอีกครั้ง จะได้ไม่โพสต์ซ้ำ'
                   : problem.message,
               statusCode: 400,
               code: problem.code);

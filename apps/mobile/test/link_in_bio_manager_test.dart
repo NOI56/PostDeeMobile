@@ -121,7 +121,7 @@ void main() {
           return _profile();
         }));
     final done = find.byKey(const ValueKey('link-in-bio-done'));
-    const hint = 'บันทึกเป็นฉบับร่าง ต้องเผยแพร่เพื่ออัปเดตเว็บจริง';
+    const hint = 'บันทึกลงฉบับร่างเท่านั้น ต้องเผยแพร่เพื่ออัปเดตหน้าเว็บจริง';
     await showBioStep(tester, 'info');
     expect(find.descendant(of: done, matching: find.text('เสร็จสิ้น')), findsOneWidget);
     expect(find.text(hint), findsNothing);
@@ -218,7 +218,7 @@ void main() {
             loadProfile: () async => null,
             onBack: () => backs++));
     await _tap(tester, 'link-in-bio-toggle-shop');
-    expect(find.text('มีการแก้ไขที่ยังไม่ได้บันทึก'), findsOneWidget);
+    expect(find.text('บันทึกร่างไม่สำเร็จ'), findsOneWidget);
     expect(store.saved.enabledLinkIds, {'shop'});
     await _tap(tester, 'link-in-bio-back');
     expect(backs, 0);

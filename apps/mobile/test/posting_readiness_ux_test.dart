@@ -186,7 +186,7 @@ void main() {
           find.descendant(
               of: notice,
               matching: find.text(
-                  'คลิปแนวนอนโพสต์ได้ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ')),
+                  'โพสต์คลิปแนวนอนได้ · สำหรับ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ')),
           findsOneWidget);
       expect(tester.widget<PostDeeNotice>(notice).subtle, isTrue);
       expect(find.textContaining('โพสต์ไม่ได้'), findsNothing);
@@ -211,7 +211,7 @@ void main() {
           find.descendant(
               of: notice,
               matching: find
-                  .text('คลิปนี้ไม่ใช่ 9:16 Facebook จะเติมแถบดำให้อัตโนมัติ')),
+                  .text('คลิปนี้ไม่ใช่ 9:16 · สำหรับ Facebook จะเติมแถบดำให้อัตโนมัติ')),
           findsOneWidget);
     });
 
@@ -223,8 +223,8 @@ void main() {
       ),
       (
         'vi',
-        'Có thể đăng video ngang. Facebook và YouTube sẽ tự thêm viền đen phía trên và dưới.',
-        'Video này không phải 9:16. Facebook sẽ tự thêm viền đen.'
+        'Có thể đăng video ngang. Bản gửi lên Facebook và YouTube sẽ được tự động thêm viền đen trên và dưới.',
+        'Video này không phải 9:16. Bản gửi lên Facebook sẽ được tự động thêm viền đen.'
       ),
       (
         'tl',

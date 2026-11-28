@@ -209,7 +209,7 @@ void main() {
   for (final (locale, attempt, anotherWay) in [
     (
       const Locale('th'),
-      'กำลังลองตัดตอนนี้อีกแบบ (ครั้งที่ 2)',
+      'กำลังลองตัดอีกแบบ (ครั้งที่ 2)',
       'กำลังลองอีกวิธี'
     ),
     (

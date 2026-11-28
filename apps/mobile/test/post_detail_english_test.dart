@@ -272,7 +272,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('post-detail-publish-now')));
     await tester.pumpAndSettle();
-    expect(find.text('Publish now?'), findsOneWidget);
+    expect(find.text('Post now?'), findsOneWidget);
     expect(
         find.text(
             'This post will be sent to all selected channels immediately.'),
@@ -309,7 +309,7 @@ void main() {
 
   for (final item in const {
     'PUBLISHED': 'Delivered',
-    'QUEUED': 'Queued',
+    'QUEUED': 'Waiting to send',
     'PUBLISHING': 'Sending',
     'PARTIAL_PUBLISHED': 'Partially delivered',
     'FAILED': 'Failed',
@@ -337,7 +337,7 @@ void main() {
     'PRIVATE': 'Private',
     'UNLISTED': 'Unlisted',
     'LIVE': 'Published',
-    'FUTURE_PROVIDER_OUTCOME': 'Delivery unconfirmed',
+    'FUTURE_PROVIDER_OUTCOME': 'Result unknown',
   }.entries) {
     testWidgets(
         'English detail preserves ${item.key} outcomes and safe actions',
@@ -464,7 +464,7 @@ void main() {
           deliveryOutcome: 'FUTURE_PROVIDER_OUTCOME'),
     ]))));
     await tester.pumpAndSettle();
-    expect(find.text('Delivery unconfirmed'), findsWidgets);
+    expect(find.text('Result unknown'), findsWidgets);
     expect(
         tester
             .widget<PostDeePublishingMotion>(
@@ -550,7 +550,7 @@ void main() {
     expect(find.text('Failed'), findsOneWidget);
     expect(
         find.text(
-            'Reason: Publishing to this platform failed. Please try again later.'),
+            'Reason: Could not post to this channel. Please try again later.'),
         findsOneWidget);
     expect(find.byKey(const ValueKey('post-detail-open-analytics')),
         findsNothing);
@@ -684,7 +684,7 @@ void main() {
     await tester.pumpAndSettle();
     await _openConfirmation(tester, cancel: true);
     expect(find.text('Cancel this post?'), findsOneWidget);
-    expect(find.text('The scheduled post will be removed from the queue.'),
+    expect(find.text('This post will not be sent and will leave your calendar.'),
         findsOneWidget);
     expect(_dialogText('Cancel post'), findsOneWidget);
     await _tap(tester, _dialogText('No'));
@@ -715,7 +715,7 @@ void main() {
       expect(api.reads.length, readsBefore);
       await tester.pumpWidget(_app(detail));
       await tester.pumpAndSettle();
-      expect(find.text(cancel ? 'Cancel this post?' : 'Publish now?'),
+      expect(find.text(cancel ? 'Cancel this post?' : 'Post now?'),
           findsOneWidget);
       expect(api.reads.length, readsBefore);
       await _tap(tester, _dialogText('No'));
@@ -746,7 +746,7 @@ void main() {
               ))));
       await _tap(tester, find.text('Open detail'));
       await _openConfirmation(tester, cancel: cancel);
-      await _tap(tester, _dialogText(cancel ? 'Cancel post' : 'Publish now'));
+      await _tap(tester, _dialogText(cancel ? 'Cancel post' : 'Post now'));
       expect(changed, isTrue);
       expect(cancel ? api.canceled : api.published, [_id]);
       expect(cancel ? api.published : api.canceled, isEmpty);
@@ -764,7 +764,7 @@ void main() {
     await tester.pumpWidget(_app(_detail(post, api: api)));
     await tester.pumpAndSettle();
     await _openConfirmation(tester);
-    await _tap(tester, _dialogText('Publish now'));
+    await _tap(tester, _dialogText('Post now'));
     expect(find.text('Sending...'), findsOneWidget);
     final button = find.descendant(
         of: find.byKey(const ValueKey('post-detail-publish-now')),
@@ -780,7 +780,7 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
     expect(
-        find.text('Could not publish now. Please try again.'), findsOneWidget);
+        find.text('Could not post now. Please try again.'), findsOneWidget);
     expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
     expect(api.published, [_id]);
     expect(api.canceled, isEmpty);
@@ -800,7 +800,7 @@ void main() {
       PostDeeAuthSessionStore.instance.signIn(
           const AuthSession(userId: 'new-confirm-owner', idToken: 'new-token'));
       await tester.pumpAndSettle();
-      await _tap(tester, _dialogText(cancel ? 'Cancel post' : 'Publish now'));
+      await _tap(tester, _dialogText(cancel ? 'Cancel post' : 'Post now'));
       expect(find.text('Your account has changed. Reopen Post details.'),
           findsOneWidget);
       expect(api.published, isEmpty);
@@ -822,23 +822,23 @@ void main() {
       error: const ApiException('provider diagnostic',
           code: publishQueueUnavailableCode),
       message:
-          'The posting queue is temporarily unavailable. Please try again later.'
+          'Posting is temporarily unavailable. Please try again later.'
     ),
     (
       label: 'unavailable publishing',
       error: const ApiException('provider diagnostic',
           code: socialPublishingUnavailableCode),
-      message: 'Publishing is temporarily unavailable. Please try again later.'
+      message: 'Posting is temporarily unavailable. Please try again later.'
     ),
     (
       label: 'other API failure',
       error: const ApiException('provider diagnostic'),
-      message: 'Could not publish now. Please try again.'
+      message: 'Could not post now. Please try again.'
     ),
     (
       label: 'unexpected failure',
       error: StateError('provider diagnostic'),
-      message: 'Could not publish now. Please try again.'
+      message: 'Could not post now. Please try again.'
     ),
   ]) {
     testWidgets(
@@ -849,7 +849,7 @@ void main() {
       await tester.pumpWidget(_app(_detail(post, api: api)));
       await tester.pumpAndSettle();
       await _openConfirmation(tester);
-      await _tap(tester, _dialogText('Publish now'));
+      await _tap(tester, _dialogText('Post now'));
       expect(find.text(errorCase.message), findsOneWidget);
       expect(find.textContaining('provider diagnostic'), findsNothing);
       expect(api.published, [_id]);
@@ -891,9 +891,9 @@ void main() {
         'FAILED' =>
           'The post status has changed. Showing the latest information.',
         'QUEUED' =>
-          'This post is still scheduled. Cancellation is not confirmed.',
+          'Not canceled. This post is still scheduled and will be sent. Please try again.',
         _ =>
-          'Cancellation is not confirmed. Check the status again when you are connected.',
+          'Could not check if this post was canceled. It may still be sent. Refresh when you are online.',
       };
       expect(find.text(message), findsOneWidget);
       expect(api.canceled, [_id]);
@@ -909,6 +909,15 @@ void main() {
     });
   }
 
+  // Server reasons, and the English the app shows for each.
+  const shownReasons = {
+    'Publishing to this platform failed. Please try again later.':
+        'Could not post to this channel. Please try again later.',
+    'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.':
+        'TikTok did not accept this video file (frame rate). Save it again from your editing app, then try again.',
+    'Publishing result could not be confirmed. Check the platform before trying again.':
+        'The result could not be confirmed. Check the channel before trying again.',
+  };
   for (final message in const [
     'Publishing to this platform failed. Please try again later.',
     'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.',
@@ -931,8 +940,9 @@ void main() {
       final api = _Client(post);
       await tester.pumpWidget(_app(_detail(post, api: api)));
       await tester.pumpAndSettle();
-      expect(find.text('Reason: $message'), findsOneWidget);
-      expect(find.text('Review this channel'), findsOneWidget);
+      expect(find.text('Reason: ${shownReasons[message] ?? message}'),
+          findsOneWidget);
+      expect(find.text('How to check this channel'), findsOneWidget);
       expect(api.published, isEmpty);
       expect(api.canceled, isEmpty);
       _expectEnglish(tester);
@@ -953,10 +963,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'Reason: Your paid plan expired before the scheduled time, so this post was not sent. Renew Starter or Pro and create a new post.'),
+            'Reason: Your paid plan expired before the scheduled time, so this post was not sent. Renew your plan and create a new post.'),
         findsOneWidget);
     expect(find.textContaining('PAID_PLAN_REQUIRED'), findsNothing);
-    expect(find.text('Review this channel'), findsNothing);
+    expect(find.text('How to check this channel'), findsNothing);
     _expectEnglish(tester);
   });
 
@@ -969,23 +979,23 @@ void main() {
     await tester.pumpWidget(_app(detail));
     await tester.pumpAndSettle();
     await _tap(tester, find.byKey(const ValueKey('post-detail-review-TIKTOK')));
-    expect(find.text('Review TikTok'), findsOneWidget);
+    expect(find.text('Check TikTok before posting again'), findsOneWidget);
     expect(
-        find.textContaining('Check this channel before creating a new post.'),
+        find.textContaining('Check this channel before posting again.'),
         findsOneWidget);
     expect(
         find.textContaining(
-            'This review does not send your video. Successful channels will not be sent again.'),
+            'Nothing is sent from this screen. Choosing a channel that already succeeded creates a duplicate.'),
         findsOneWidget);
     expect(find.text('Check connections'), findsOneWidget);
     final before = api.reads.length;
     await tester.pumpWidget(_app(detail, locale: const Locale('th')));
     await tester.pumpAndSettle();
-    expect(find.text('ทบทวน TikTok'), findsOneWidget);
+    expect(find.text('ตรวจ TikTok ก่อนส่งใหม่'), findsOneWidget);
     expect(api.reads.length, before);
     await tester.pumpWidget(_app(detail));
     await tester.pumpAndSettle();
-    expect(find.text('Review TikTok'), findsOneWidget);
+    expect(find.text('Check TikTok before posting again'), findsOneWidget);
     await _tap(tester, find.text('Got it'));
     expect(api.published, isEmpty);
     expect(api.canceled, isEmpty);
@@ -1027,7 +1037,7 @@ void main() {
     try {
       await tester.pumpWidget(_app(_detail(post, api: api)));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel(RegExp(r'\bView submitted video\b')),
+      expect(find.bySemanticsLabel(RegExp(r"\bView this post's video\b")),
           findsWidgets);
       await _tap(tester, find.byKey(const ValueKey('post-detail-preview')));
       expect(api.reads, [true]);
@@ -1242,7 +1252,7 @@ void main() {
         _expectReadable(
             tester,
             find.text(status == 'UNCONFIRMED'
-                ? 'Delivery unconfirmed'
+                ? 'Result unknown'
                 : 'Partially delivered'));
         _expectEnglish(tester);
       });
@@ -1261,14 +1271,14 @@ void main() {
           .pumpWidget(_app(_detail(post, api: api), dark: dark, scale: 2));
       await tester.pumpAndSettle();
       _expectReadable(tester, find.text('Scheduled 27 Oct 2026 · 18:05'));
-      _expectReadable(tester, find.text('Publish now'));
+      _expectReadable(tester, find.text('Post now'));
       _expectEnglish(tester);
       for (final cancel in [false, true]) {
         await _openConfirmation(tester, cancel: cancel);
-        expect(find.text(cancel ? 'Cancel this post?' : 'Publish now?'),
+        expect(find.text(cancel ? 'Cancel this post?' : 'Post now?'),
             findsOneWidget);
         _expectReadable(
-            tester, _dialogText(cancel ? 'Cancel post' : 'Publish now'));
+            tester, _dialogText(cancel ? 'Cancel post' : 'Post now'));
         _expectReadable(tester, _dialogText('No'));
         _expectEnglish(tester);
         await _tap(tester, _dialogText('No'));
@@ -1301,8 +1311,8 @@ void main() {
       await tester.pumpAndSettle();
       await _tap(
           tester, find.byKey(const ValueKey('post-detail-review-TIKTOK')));
-      expect(find.text('Review TikTok'), findsOneWidget);
-      _expectReadable(tester, find.text('Review TikTok'));
+      expect(find.text('Check TikTok before posting again'), findsOneWidget);
+      _expectReadable(tester, find.text('Check TikTok before posting again'));
       _expectReadable(tester, find.text('Check connections'));
       _expectReadable(tester, find.text('Got it'));
       _expectEnglish(tester);

@@ -231,18 +231,18 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     if (_quotaFailed) {
       return _text(
           'ยังตรวจเครดิตโพสต์ไม่ได้ เก็บร่างและตรวจคลิปต่อได้ จะตรวจอีกครั้งก่อนส่ง',
-          'Post units could not be checked yet. You can prepare and save drafts; they will be checked again before sending.');
+          'Your post credits could not be checked yet. You can prepare and save drafts; the credits are checked again before sending.');
     }
     if (quota == null) return null;
     if (quota.requiresPhoneVerification) {
       return _text(
           'ยืนยันเบอร์โทรก่อนส่งจริง เก็บร่างและตรวจคลิปต่อได้โดยยังไม่ใช้เครดิตโพสต์',
-          'Verify your phone before sending. You can prepare and save drafts without using post units.');
+          'Verify your phone before sending. You can prepare and save drafts without using post credits.');
     }
     if (!_hasEnough(quota)) {
       return _text(
-          'เครดิตโพสต์ยังไม่พอสำหรับการส่งใหม่ เก็บร่างและตรวจคลิปต่อได้โดยยังไม่ใช้เครดิตโพสต์',
-          'There are not enough units for new submissions yet. You can prepare and save drafts without using post units.');
+          'เครดิตโพสต์ยังไม่พอ เก็บร่างและตรวจคลิปต่อได้โดยไม่ใช้เครดิตโพสต์',
+          'Not enough post credits yet. You can still prepare and save drafts without using any.');
     }
     if (!quota.canSchedule) {
       return _text(
@@ -431,8 +431,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         }
         _dirty = false;
         if (feedback) {
-          _message = _text('บันทึกทั้งชุดเป็นฉบับร่างแล้ว · ยังไม่ใช้โควตา',
-              'The entire set is saved as a draft · No post units used');
+          _message = _text('เก็บทั้งชุดเป็นฉบับร่างแล้ว · ยังไม่ใช้เครดิตโพสต์',
+              'The entire set is saved as a draft · No post credits used');
         }
       });
       return true;
@@ -535,7 +535,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
               title: Text(
                   _text('กลับไปใช้แคปชั่นหลัก?', 'Use the shared caption?')),
               content: Text(_text(
-                  'ข้อความเฉพาะคลิปนี้จะถูกแทนที่ด้วยแคปชั่นหลักของชุด',
+                  'แคปชั่นเฉพาะคลิปนี้จะถูกแทนที่ด้วยแคปชั่นหลัก',
                   'This clip’s custom caption will be replaced by the shared caption.')),
               actions: [
                 TextButton(
@@ -600,7 +600,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           postScheduleLimitForPlan(subscription.plan) == null) {
         setState(() => _error = _text(
             'แพ็กเกจนี้ยังตั้งเวลาไม่ได้ เลือกส่งทันทีหรือดูแพ็กเกจ',
-            'Scheduling is unavailable on this plan. Send now or review your plan.'));
+            'Scheduling is not available on this plan. Send now or see plans.'));
         return false;
       }
       setState(() {
@@ -774,8 +774,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     if (_group.deliveryMode != ClipGroupDeliveryMode.scheduled) return null;
     if (!_pending.any((item) => !_hasReceipt(item))) return null;
     if (_subscription == null) {
-      return _text('ตรวจสอบแพ็กเกจก่อนยืนยันตั้งเวลา',
-          'Verify your plan before confirming schedules.');
+      return _text('ยังโหลดข้อมูลแพ็กเกจไม่ได้ กรุณาลองอีกครั้งก่อนยืนยันตั้งเวลา',
+          'Your plan has not loaded yet. Try again before confirming the schedule.');
     }
     for (final item in _pending.where((item) => !_hasReceipt(item))) {
       final at = item.scheduledAt;
@@ -883,12 +883,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
 
   String? _confirmationError() {
     if (!_owned) {
-      return _text('บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่',
+      return _text('บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
           'Your account changed. Reopen this set.');
     }
     if (_missing) {
-      return _text('ไม่พบคลิปร่างบางรายการ กรุณาตรวจร่างก่อนส่ง',
-          'Some member drafts are missing. Check Drafts before submitting.');
+      return _text('ไม่พบบางคลิปในชุดนี้ กรุณาตรวจฉบับร่างก่อนส่ง',
+          'Some clips of this set are missing. Check Drafts before sending.');
     }
     final caption = _captionProblem();
     if (caption != null) return caption;
@@ -896,16 +896,16 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     if (schedule != null) return schedule;
     if (_freshUnits > 0) {
       if (_quota == null) {
-        return _text('ตรวจโควตาไม่สำเร็จ กรุณาลองใหม่ก่อนส่ง',
-            'Could not verify post units. Retry before submitting.');
+        return _text('ตรวจเครดิตโพสต์ไม่สำเร็จ กรุณาลองใหม่ก่อนส่ง',
+            'Could not check your post credits. Please try again before sending.');
       }
       if (_quota!.requiresPhoneVerification) {
-        return _text('ยืนยันเบอร์โทรก่อนใช้โควตาโพสต์ฟรี',
-            'Verify your phone before using free post units.');
+        return _text('ยืนยันเบอร์โทรก่อนใช้เครดิตโพสต์ฟรี',
+            'Verify your phone before using free post credits.');
       }
       if (!_hasEnough(_quota!)) {
-        return _text('เครดิตโพสต์ไม่พอสำหรับรายการที่เหลือ',
-            'Not enough post units for the remaining items.');
+        return _text('เครดิตโพสต์ไม่พอสำหรับคลิปที่เหลือ',
+            'Not enough post credits for the remaining clips.');
       }
     }
     return null;
@@ -972,8 +972,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         _error = result.remaining > 0
             ? _failureMessage(
                 _text(
-                    'ยังมีรายการที่ไม่สำเร็จ ตรวจรายการเดิมก่อนลองส่งส่วนที่เหลือ',
-                    'Some items remain. Check existing submissions before retrying the remaining items.'),
+                    'บางคลิปส่งไม่สำเร็จ ดูในรายการโพสต์ก่อนส่งส่วนที่เหลือ',
+                    'Some did not go through. Check your post list before sending the rest.'),
                 result.error)
             : null;
       });
@@ -1026,7 +1026,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
               ? null
               : AppBar(
                   title: Text(_result
-                      ? _text('ผลการส่งทั้งชุด', 'Set submission results')
+                      ? _text('ผลการส่งทั้งชุด', 'Results for this set')
                       : titles[_stage]),
                   leading: BackButton(
                       onPressed: _actionBusy || _navigating ? null : _back)),
@@ -1093,7 +1093,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                     ],
                                     if (!_owned)
                                       _notice(_text(
-                                          'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่',
+                                          'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
                                           'Your account changed. Reopen this set.')),
                                     if (_earlyReadinessNotice
                                         case final message?) ...[
@@ -1156,8 +1156,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                       ],
                                       Text(
                                           _text(
-                                              'เวลาในเครื่อง · แต่ละคลิปเปลี่ยนวันและเวลาได้แยกกัน',
-                                              'Device local time · Each clip has its own date and time'),
+                                              'เวลาตามนาฬิกาของเครื่องนี้',
+                                              'Times follow this phone’s clock'),
                                           style: TextStyle(
                                               color: AppTheme.textSecondary)),
                                     ] else ...[
@@ -1166,8 +1166,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                         const SizedBox(height: AppTheme.spaceMd)
                                       ],
                                       Text(_text(
-                                          'การยืนยันนี้ครอบคลุมแคปชั่นทุกคลิปที่แสดง และยังต้องผ่านการตรวจปลายทางและสิทธิ์ของแต่ละคลิป',
-                                          'This confirms the captions shown for every clip. Each item still passes its destination and permission checks.')),
+                                          'ยืนยันแคปชั่นของทุกคลิปที่แสดง ก่อนส่งแต่ละคลิป PostDee จะตรวจบัญชีและสิทธิ์ของช่องทางอีกครั้ง',
+                                          'This confirms the captions shown for every clip. Before each clip is sent, PostDee checks the channel account and its permissions again.')),
                                       if (confirmation != null) ...[
                                         const SizedBox(
                                             height: AppTheme.spaceMd),
@@ -1227,7 +1227,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     Expanded(
                         child: Center(
                             child: Text(_text(
-                                'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่',
+                                'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
                                 'Your account changed. Reopen this set.'))))
                   else ...[
                     Expanded(
@@ -1305,8 +1305,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: AppTheme.spaceSm),
         Text(
-            _text('ใช้กับคลิปที่ไม่ได้แก้แยก · ข้อความที่แก้แยกจะยังอยู่',
-                'Applies to clips without a custom caption. Custom captions stay unchanged.'),
+            _text('ใช้กับคลิปที่ไม่มีแคปชั่นเฉพาะคลิป',
+                'Applies to clips without a custom caption.'),
             style: TextStyle(color: AppTheme.textSecondary)),
         const SizedBox(height: AppTheme.spaceMd),
         if (widget.sharedCaptionEditorBuilder != null)
@@ -1328,8 +1328,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         if (_hasUnresolved) ...[
           const SizedBox(height: AppTheme.spaceSm),
           Text(_text(
-              'มีรายการที่เคยเริ่มส่งแล้ว ตรวจผลเดิมก่อนเปลี่ยนแคปชั่นหลัก',
-              'Some items already started submitting. Check their results before changing the shared caption.')),
+              'มีคลิปที่เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนเปลี่ยนแคปชั่นหลัก',
+              'Some clips were already being sent. Check your post list before changing the shared caption.')),
         ],
       ]);
 
@@ -1346,7 +1346,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           const SizedBox(height: AppTheme.spaceSm),
           Text(
               _text(
-                  'ตรวจแคปชั่นที่ใช้ร่วมกันและข้อความที่แก้แยก ก่อนยืนยันทั้งชุด',
+                  'ตรวจแคปชั่นหลักและแคปชั่นเฉพาะคลิปก่อนยืนยันทั้งชุด',
                   'Review the shared and custom captions before confirming the set.'),
               style: TextStyle(color: AppTheme.textSecondary)),
         ],
@@ -1385,8 +1385,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       else if (draft == null)
         _notice(_text('ไม่พบคลิปในเครื่อง', 'Local clip unavailable'))
       else if (_hasReceipt(item))
-        _notice(_text('เคยเริ่มส่งแล้ว · จะตรวจรายการเดิมก่อน เพื่อไม่ส่งซ้ำ',
-            'Submission started · Existing request will be checked to avoid duplicates'))
+        _notice(_text('เคยเริ่มส่งแล้ว · จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
+            'Sending started before · We check first so it is not sent twice'))
       else
         Text(
             item.usesSharedCaption
@@ -1455,12 +1455,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
               if (_confirmationError() case final message?)
                 PostDeeNotice(message: message),
               if (_checking)
-                Text(_text('กำลังตรวจโควตา...', 'Checking post units...')),
+                Text(_text('กำลังตรวจเครดิตโพสต์...', 'Checking post credits...')),
               if (_quotaFailed)
                 TextButton(
                     onPressed: _actionBusy ? null : _loadQuota,
                     child:
-                        Text(_text('ตรวจโควตาใหม่', 'Retry post unit check'))),
+                        Text(_text('ตรวจอีกครั้ง', 'Check again'))),
             ],
           ]);
 
@@ -1544,8 +1544,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     }
     final (note, tone) = item.isAccepted
         ? (
-            _text('รับรายการแล้ว · จะไม่ส่งซ้ำ',
-                'Accepted · Will not submit again'),
+            _text('PostDee รับแล้ว · ไม่ต้องส่งอีก',
+                'Received by PostDee · No need to send again'),
             ClipGroupPartNoteTone.accepted
           )
         : draft == null
@@ -1555,8 +1555,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
               )
             : _hasReceipt(item)
                 ? (
-                    _text('จะตรวจรายการเดิมก่อนส่งอีกครั้ง',
-                        'The existing request will be checked before retrying.'),
+                    _text('จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
+                        'We check first so it is not sent twice.'),
                     ClipGroupPartNoteTone.quiet
                   )
                 : (null, ClipGroupPartNoteTone.quiet);
@@ -1639,7 +1639,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 child: _owned
                     ? _partDetails(item, sheetContext)
                     : Text(_text(
-                        'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่',
+                        'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
                         'Your account changed. Reopen this set.')),
               ),
             ),
@@ -1728,7 +1728,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                   subtle: true,
                   icon: Icons.flash_on_outlined,
                   message: _text(
-                      'ส่งทันทีหลังยืนยัน', 'Send after confirmation')),
+                      'ส่งทันทีหลังยืนยัน', 'Sends as soon as you confirm')),
             const SizedBox(height: AppTheme.spaceLg),
             Divider(height: 1, color: AppTheme.borderSoft),
             const SizedBox(height: AppTheme.spaceLg),
@@ -1774,11 +1774,11 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     icon: const Icon(Icons.image_outlined),
                     label: Text(_text('หน้าปก', 'Cover')))),
             if (item.isAccepted)
-              Text(_text('รับรายการแล้ว · จะไม่ส่งซ้ำ',
-                  'Accepted · Will not submit again')),
+              Text(_text('PostDee รับแล้ว · ไม่ต้องส่งอีก',
+                  'Received by PostDee · No need to send again')),
             if (_hasReceipt(item))
-              Text(_text('จะตรวจรายการเดิมก่อนส่งอีกครั้ง',
-                  'The existing request will be checked before retrying.')),
+              Text(_text('จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
+                  'We check first so it is not sent twice.')),
           ] else
             _confirmCard(item),
         ]);
@@ -1869,14 +1869,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             enabled: !_hasUnresolved && _owned && !_actionBusy,
             value: ClipGroupDeliveryMode.scheduled,
             title: Text(
-                _text('ตั้งเวลาแยกแต่ละคลิป', 'Schedule each clip separately')),
-            subtitle: Text(_text('แต่ละคลิปเลือกวันและเวลาต่างกันได้',
-                'Choose a different date and time for each clip.'))),
+                _text('ตั้งเวลาแยกแต่ละคลิป', 'Schedule each clip separately'))),
         RadioListTile<ClipGroupDeliveryMode>(
             key: const ValueKey('clip-group-mode-immediate'),
             enabled: !_hasUnresolved && _owned && !_actionBusy,
             value: ClipGroupDeliveryMode.immediate,
-            title: Text(_text('ส่งทั้งหมดทันที', 'Send all now'))),
+            title: Text(_text('โพสต์ทั้งหมดเลย', 'Post all now'))),
       ])));
   Widget _scheduleCard(ClipGroupItem item) {
     final date = _dates[item.draftId];
@@ -1891,7 +1889,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       if (item.isAccepted)
         Text(_acceptedTime(item))
       else if (_group.deliveryMode == ClipGroupDeliveryMode.immediate)
-        Text(_text('ส่งทันทีหลังยืนยัน', 'Send after confirmation')),
+        Text(_text('ส่งทันทีหลังยืนยัน', 'Sends as soon as you confirm')),
       Wrap(spacing: AppTheme.spaceSm, runSpacing: AppTheme.spaceSm, children: [
         PostDeePressFeedback(child: OutlinedButton(
             key: ValueKey('clip-group-date-${item.draftId}'),
@@ -1917,7 +1915,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   }
 
   String _acceptedTime(ClipGroupItem item) => item.acceptedScheduledAt == null
-      ? _text('รับรายการส่งทันทีแล้ว', 'Immediate submission accepted')
+      ? _text('PostDee รับแล้ว · ส่งทันที', 'Received by PostDee · Sending now')
       : clipGroupDateTime(context, item.acceptedScheduledAt!);
   Widget _confirmCard(ClipGroupItem item) {
     final draft = _drafts[item.draftId];
@@ -1949,7 +1947,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       Text(item.isAccepted
           ? _acceptedTime(item)
           : at == null
-              ? _text('ส่งทันที', 'Send now')
+              ? _text('โพสต์เลย', 'Post now')
               : clipGroupDateTime(context, at)),
       const SizedBox(height: AppTheme.spaceSm),
       for (final platform in _platforms(item)) ...[
@@ -1957,7 +1955,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         Text(
             widget.connectionDisplayNames[platform]?.trim().isNotEmpty == true
                 ? widget.connectionDisplayNames[platform]!
-                : _text('ยังยืนยันบัญชีไม่ได้', 'Account not verified yet'),
+                : _text('ยังอ่านชื่อบัญชีไม่ได้',
+                    "Couldn't read the account name yet"),
             style: TextStyle(color: AppTheme.textSecondary)),
         if (draft != null) ...[
           Text(draft.platformSettings
@@ -1974,26 +1973,26 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       ],
       if (item.isAccepted)
         Text(_text(
-            'รับรายการแล้ว · จะไม่ส่งซ้ำ', 'Accepted · Will not submit again')),
+            'PostDee รับแล้ว · ไม่ต้องส่งอีก', 'Received by PostDee · No need to send again')),
       if (_hasReceipt(item))
-        Text(_text('จะตรวจรายการเดิมก่อนส่งอีกครั้ง',
-            'The existing request will be checked before retrying.')),
+        Text(_text('จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
+            'We check first so it is not sent twice.')),
     ]));
   }
 
   List<Widget> _resultWidgets() => [
         Text(
             _group.isComplete
-                ? _text('รับรายการครบทั้งชุดแล้ว',
-                    'All items in this set were accepted')
-                : _text('ผลแยกแต่ละรายการ', 'Results for each item'),
+                ? _text('PostDee รับครบทั้งชุดแล้ว',
+                    'PostDee has the whole set')
+                : _text('ผลของแต่ละตอน', 'Results for each part'),
             key: const ValueKey('clip-group-result'),
             style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: AppTheme.spaceMd),
         Text(
             _text(
-                'นี่คือผลที่บันทึกเมื่อรับรายการ ยังไม่ใช่การยืนยันว่าผู้ชมเห็นคลิปครบทุกช่องทาง ดูสถานะล่าสุดและขั้นตอนต่อไปในรายละเอียดโพสต์',
-                'These are saved submission receipts, not confirmation that every video is public. Open post details for the latest status and next steps.'),
+                'PostDee รับคลิปเหล่านี้แล้ว แต่ยังไม่ได้ยืนยันว่าขึ้นครบทุกช่องทาง ดูสถานะล่าสุดในรายละเอียดโพสต์',
+                'PostDee has these clips. That does not mean they are live on every channel yet. Open post details for the latest status.'),
             style: TextStyle(color: AppTheme.textSecondary)),
         const SizedBox(height: AppTheme.spaceMd),
         for (final item in _group.activeItems) ...[
@@ -2030,8 +2029,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                 'View status and next steps')),
                           ),
                         ])
-                  : Text(_text('ยังไม่รับรายการ · ตรวจผลเดิมก่อนลองใหม่',
-                      'Not accepted yet · Check existing submissions before retrying'))),
+                  : Text(_text('PostDee ยังไม่ได้รับ · ดูรายการโพสต์ก่อนลองใหม่',
+                      'Not received by PostDee yet · Check your post list before trying again'))),
         ],
       ];
 
@@ -2092,8 +2091,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             : null,
       ),
       const SizedBox(height: AppTheme.spaceXs),
-      Text(_text('รับรายการแล้ว ${progress.completed}/${progress.total}',
-          '${progress.completed}/${progress.total} items accepted')),
+      Text(_text('PostDee รับแล้ว ${progress.completed}/${progress.total}',
+          'Received by PostDee: ${progress.completed}/${progress.total}')),
       Text(
           _text('เปิดหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล',
               'Keep this screen open while clips are prepared and submitted.'),
@@ -2124,29 +2123,29 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                           style: TextStyle(color: AppTheme.textSecondary)),
                     if (_pending.isNotEmpty && _quota?.unlimitedPosts != true)
                       Text(
-                          _text('ส่งใหม่ใช้ $_freshUnits เครดิตโพสต์',
-                              'New submissions use $_freshUnits post units'),
+                          _text('ครั้งนี้ใช้ $_freshUnits เครดิตโพสต์',
+                              'This send uses $_freshUnits post credits'),
                           style: Theme.of(context).textTheme.titleMedium),
                     if (_hasUnresolved && _quota?.unlimitedPosts != true)
                       Text(
                           _text(
-                              'รายการเดิมที่รับแล้วไม่หักซ้ำ หากยังไม่รับอาจใช้เครดิตเมื่อส่งใหม่',
-                              'Existing accepted requests are not charged again; retries may use post units if not accepted yet.'),
+                              'คลิปที่ PostDee รับแล้วไม่ใช้เครดิตโพสต์ซ้ำ คลิปที่ยังไม่ได้รับอาจใช้เครดิตโพสต์เมื่อส่งอีกครั้ง',
+                              'Clips PostDee already has use no more post credits. Clips it has not received may use post credits when you send again.'),
                           style: TextStyle(color: AppTheme.textSecondary)),
                     if (_checking && _pending.isNotEmpty)
-                      Text(_text('กำลังตรวจโควตา...', 'Checking post units...'))
+                      Text(_text('กำลังตรวจเครดิตโพสต์...', 'Checking post credits...'))
                     else if (_quota != null && _pending.isNotEmpty)
                       Text(
                           _quota!.unlimitedPosts
                               ? _text('โพสต์ไม่จำกัด', 'Unlimited posts')
-                              : _text('คงเหลือ ${_available(_quota!)} เครดิต',
-                                  '${_available(_quota!)} units available'),
+                              : _text('คงเหลือ ${_available(_quota!)} เครดิตโพสต์',
+                                  '${_available(_quota!)} post credits left'),
                           style: TextStyle(color: AppTheme.textSecondary))
                     else if (_quotaFailed && _pending.isNotEmpty)
                       TextButton(
                           onPressed: _actionBusy ? null : _loadQuota,
                           child: Text(
-                              _text('ตรวจโควตาใหม่', 'Retry post unit check'))),
+                              _text('ตรวจอีกครั้ง', 'Check again'))),
                     const SizedBox(height: AppTheme.spaceSm),
                     if (_result)
                       PostDeePressFeedback(child: FilledButton(
@@ -2161,8 +2160,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                           child: Text(_pending.isEmpty
                               ? _text(
                                   'กลับไปเลือกคลิป', 'Back to video selection')
-                              : _text('ตรวจรายการที่เหลือ',
-                                  'Review remaining items'))))
+                              : _text('ตรวจคลิปที่เหลือ',
+                                  'Review the remaining clips'))))
                     else if (_stage < 2)
                       PostDeePressFeedback(child: FilledButton(
                           key: const ValueKey('clip-group-next'),
@@ -2195,16 +2194,16 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                               child: Text(
                                   _hasUnresolved
                                       ? _text(
-                                          'ตรวจรายการเดิมและส่งส่วนที่เหลือ',
-                                          'Check existing requests and send remaining items')
+                                          'ส่งส่วนที่เหลือ',
+                                          'Send the rest')
                                       : _group.deliveryMode ==
                                               ClipGroupDeliveryMode.scheduled
                                           ? _text(
-                                              'ยืนยันตั้งเวลา ${_pending.length} รายการ',
-                                              'Confirm ${_pending.length} scheduled items')
+                                              'ยืนยันตั้งเวลา ${_pending.length} ตอน',
+                                              'Confirm and schedule ${_pending.length} parts')
                                           : _text(
-                                              'ยืนยันส่ง ${_pending.length} รายการ',
-                                              'Confirm ${_pending.length} submissions'),
+                                              'ยืนยันส่ง ${_pending.length} ตอน',
+                                              'Confirm and send ${_pending.length} parts'),
                                   textAlign: TextAlign.center)))),
                     if (!_result)
                       TextButton(
@@ -2213,8 +2212,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                               ? null
                               : () => _save(feedback: true),
                           child: Text(
-                              _text('เก็บชุดคลิปไว้ในเครื่อง',
-                                  'Save this set on this device'),
+                              _text('เก็บร่างทั้งชุด',
+                                  'Save the set as a draft'),
                               textAlign: TextAlign.center)),
                   ]))));
   Widget _notice(String message) => Text(message,
@@ -2302,7 +2301,7 @@ class _ClipGroupCaptionDialogState extends State<_ClipGroupCaptionDialog> {
                       labelText: clipGroupText(context, 'แคปชั่น', 'Caption')))
               : Text(clipGroupText(
                   context,
-                  'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่',
+                  'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
                   'Your account changed. Reopen this set.')),
           actions: [
             TextButton(

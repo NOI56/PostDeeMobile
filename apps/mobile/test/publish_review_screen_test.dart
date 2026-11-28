@@ -135,10 +135,10 @@ void main() {
       );
       expect(
         find.text(
-            '${share ? 'Reels + ฟีด' : 'Reels อย่างเดียว'} · เผยแพร่ตามบัญชี'),
+            share ? 'Reels + ฟีด' : 'Reels อย่างเดียว'),
         findsOneWidget,
       );
-      expect(find.textContaining('Instagram ไม่มี Private รายโพสต์'),
+      expect(find.textContaining('Instagram ตั้งเป็นส่วนตัวรายโพสต์ไม่ได้'),
           findsOneWidget);
       expect(find.byKey(const ValueKey('publish-review-youtube-notice')),
           findsNothing);
@@ -327,7 +327,7 @@ void main() {
     );
     expect(outcome, contains('ส่งเข้าร่างเวลา'));
     expect(outcome, contains('Facebook Page'));
-    expect(outcome, contains('ส่งออกจริงและใช้โควตาโพสต์'));
+    expect(outcome, contains('ส่งไปจริงและใช้เครดิตโพสต์'));
     expect(outcome, isNot(contains('เผยแพร่เวลา')));
     expect(publishReviewPlatformLabel(SocialPlatform.facebookReels),
         'Facebook Reels');
@@ -411,7 +411,7 @@ void main() {
       (tester) async {
     await pumpSummary(tester, platforms: const []);
     expect(
-      find.text('ยังไม่ได้เลือกช่องทาง กรุณากลับไปเลือกช่องทางก่อนโพสต์'),
+      find.text('ยังไม่ได้เลือกช่องทาง กลับไปเลือกก่อนโพสต์'),
       findsOneWidget,
     );
     expect(find.textContaining('ของบางช่องทางไม่ได้'), findsNothing);
@@ -423,7 +423,7 @@ void main() {
     );
     expect(
       find.text(
-          'ยังยืนยันรูปแบบเผยแพร่ของบางช่องทางไม่ได้ กรุณากลับไปเลือกช่องทางใหม่'),
+          'ยังตรวจรูปแบบเผยแพร่ของบางช่องทางไม่ได้ กรุณากลับไปเลือกช่องทางอีกครั้ง'),
       findsOneWidget,
     );
     expect(find.textContaining('ยังไม่ได้เลือกช่องทาง'), findsNothing);
@@ -538,7 +538,7 @@ void main() {
     expect(find.text('ปิด · TikTok ไม่รับลายน้ำ PostDee'), findsNothing);
     expect(find.byIcon(Icons.branding_watermark_outlined), findsNothing);
     expect(find.textContaining('ส่งเข้าร่างเวลา'), findsOneWidget);
-    expect(find.textContaining('ส่งออกจริงและใช้โควตาโพสต์'), findsOneWidget);
+    expect(find.textContaining('ส่งไปจริงและใช้เครดิตโพสต์'), findsOneWidget);
   });
 
   testWidgets('review hides watermark details even when watermark is enabled',
@@ -754,9 +754,9 @@ void main() {
       find.textContaining('ส่งเป็นร่างเข้า TikTok'),
       findsOneWidget,
     );
-    expect(find.textContaining('ส่งออกจริงและใช้โควตาโพสต์'), findsNWidgets(2));
+    expect(find.textContaining('ส่งไปจริงและใช้เครดิตโพสต์'), findsNWidgets(2));
     expect(find.text('ส่วนตัว (Private)'), findsOneWidget);
-    expect(find.text('Reels + ฟีด · เผยแพร่ตามบัญชี'), findsOneWidget);
+    expect(find.text('Reels + ฟีด'), findsOneWidget);
     expect(find.text('Facebook Reels'), findsOneWidget);
     expect(find.text('@seller'), findsOneWidget);
     expect(find.text('PostDee Channel'), findsOneWidget);
@@ -821,7 +821,7 @@ void main() {
       ),
     );
 
-    expect(find.text('ยังไม่พร้อมโพสต์ตรง'), findsOneWidget);
+    expect(find.text('ตั้งค่า TikTok ยังไม่ครบ'), findsOneWidget);
     final confirm = tester.widget<FilledButton>(
       find.byKey(const ValueKey('publish-review-confirm')),
     );
@@ -892,7 +892,7 @@ void main() {
     expect(find.text('ยังไม่ทราบรูปแบบเผยแพร่'), findsOneWidget);
     expect(
       find.text(
-        'ยังยืนยันรูปแบบเผยแพร่ของบางช่องทางไม่ได้ กรุณากลับไปเลือกช่องทางใหม่',
+        'ยังตรวจรูปแบบเผยแพร่ของบางช่องทางไม่ได้ กรุณากลับไปเลือกช่องทางอีกครั้ง',
       ),
       findsOneWidget,
     );
@@ -917,8 +917,8 @@ void main() {
       ),
     );
 
-    expect(find.text('ยังยืนยันบัญชีปลายทางไม่ได้'), findsOneWidget);
-    expect(find.textContaining('รีเฟรชหรือเชื่อมต่อใหม่'), findsOneWidget);
+    expect(find.text('ยังตรวจบัญชีของช่องทางนี้ไม่ได้'), findsOneWidget);
+    expect(find.textContaining('รีเฟรชหรือเชื่อมต่ออีกครั้ง'), findsOneWidget);
     final confirm = tester.widget<FilledButton>(
       find.byKey(const ValueKey('publish-review-confirm')),
     );
@@ -1016,9 +1016,9 @@ void main() {
         SocialPlatform.facebookReels: facebookAt.toUtc(),
       });
       expect(outcomeOf(tester, SocialPlatform.facebookReels),
-          'ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · Facebook Page · ส่งออกจริงและใช้โควตาโพสต์');
+          'ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · Facebook Page · ส่งไปจริงและใช้เครดิตโพสต์');
       expect(outcomeOf(tester, SocialPlatform.tiktok),
-          'ส่งเป็นร่างเข้า TikTok · ส่งออกจริงและใช้โควตาโพสต์');
+          'ส่งเป็นร่างเข้า TikTok · ส่งไปจริงและใช้เครดิตโพสต์');
       expect(find.byKey(const ValueKey('publish-review-unknown-outcome')),
           findsNothing);
     });
@@ -1029,7 +1029,7 @@ void main() {
         SocialPlatform.facebookReels: null,
       });
       expect(outcomeOf(tester, SocialPlatform.facebookReels),
-          'เก็บเป็นร่างบนเพจ · ส่งออกจริงและใช้โควตาโพสต์');
+          'เก็บเป็นร่างบนเพจ Facebook · ส่งไปจริงและใช้เครดิตโพสต์');
       expect(outcomeOf(tester, SocialPlatform.tiktok),
           startsWith('ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · TikTok'));
     });

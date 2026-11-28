@@ -388,8 +388,8 @@ void main() {
     await fixture.mount(tester);
     await revealVideoEnglishControl(
         tester, find.byKey(const ValueKey('uploader-post-quota-strip')));
-    expect(find.text('240 post units left'), findsOneWidget);
-    expect(find.text('· 1 unit per channel'), findsOneWidget);
+    expect(find.text('240 post credits left'), findsOneWidget);
+    expect(find.text('· 1 credit per channel'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(fixture.quotaReads, 1);
     expect(fixture.picks, 0);
@@ -782,7 +782,7 @@ void main() {
 
       await tapVideoEnglishControl(tester, 'uploader-save-draft-button');
 
-      expect(find.text('รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยบันทึกร่าง'),
+      expect(find.text('รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยบันทึกฉบับร่าง'),
           findsOneWidget);
       expect(fixture.store.savedRequests, isEmpty);
       preparing.clip.cancel();
@@ -905,15 +905,15 @@ void main() {
     await fixture.mount(tester);
     await revealVideoEnglishControl(
         tester, find.byKey(const ValueKey('uploader-post-quota-retry')));
-    expect(find.text('โหลดโควตาโพสต์ไม่สำเร็จ'), findsOneWidget);
+    expect(find.text('โหลดเครดิตโพสต์ไม่สำเร็จ'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(find.text('Could not load post quota.'), findsOneWidget);
-    expect(find.byTooltip('Reload post quota'), findsOneWidget);
+    expect(find.text('Could not load post credits.'), findsOneWidget);
+    expect(find.byTooltip('Reload post credits'), findsOneWidget);
     expect(fixture.quotaReads, 1);
     fixture.quotaError = null;
     await tapVideoEnglishControl(tester, 'uploader-post-quota-retry');
-    expect(find.text('240 post units left'), findsOneWidget);
+    expect(find.text('240 post credits left'), findsOneWidget);
     expect(fixture.quotaReads, 2);
     expect(fixture.picks, 0);
     expect(tester.takeException(), isNull);
@@ -948,8 +948,8 @@ void main() {
     await tester.pumpAndSettle();
     await revealVideoEnglishControl(
         tester, find.byKey(const ValueKey('uploader-post-quota-strip')));
-    expect(find.text('3 post units left'), findsOneWidget);
-    expect(find.text('240 post units left'), findsNothing);
+    expect(find.text('3 post credits left'), findsOneWidget);
+    expect(find.text('240 post credits left'), findsNothing);
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
     expect(fixture.quotaReads, 2);
@@ -981,13 +981,13 @@ void main() {
       expect(find.text(paid ? 'Pro' : 'Basic'), findsOneWidget);
       if (paid) {
         // Spendable add-ons count in the one total: 240 monthly + 40.
-        expect(find.text('280 post units left'), findsOneWidget);
+        expect(find.text('280 post credits left'), findsOneWidget);
       } else {
         // Basic never counts retained add-ons as spendable.
-        expect(find.text('2 post units left'), findsOneWidget);
+        expect(find.text('2 post credits left'), findsOneWidget);
         expect(find.textContaining('42'), findsNothing);
         expect(
-            find.text('Verify your phone to get 3 free post units per month'),
+            find.text('Verify your phone to get 3 free post credits per month'),
             findsOneWidget);
       }
       expect(fixture.quota.addonPostUnits, 40);
@@ -1077,8 +1077,8 @@ void main() {
       for (final text in [
         'Choose video',
         'Choose a video',
-        '240 post units left',
-        '· 1 unit per channel',
+        '240 post credits left',
+        '· 1 credit per channel',
         'Choose a video first',
         'Next: Caption'
       ]) {
@@ -1099,8 +1099,8 @@ void main() {
       expect(find.text('Drafts on this device').hitTestable(), findsOneWidget);
       expect(find.byTooltip('Close'), findsOneWidget);
       for (final text in [
-        'Kept on this device only. Not uploaded, and no credits used.',
-        'No drafts on this device yet',
+        'Kept on this phone only · No post credits used',
+        'No drafts yet',
       ]) {
         expectVideoEnglishReadable(tester, find.text(text));
         expect(find.text(text).hitTestable(), findsOneWidget);
@@ -1116,8 +1116,8 @@ void main() {
       await tester.tap(storageToggle);
       await tester.pumpAndSettle();
       for (final text in [
-        'Not uploaded, not sent to platforms, and no quota used.',
-        'The app copies your video and cover into app storage on this device. Drafts do not sync across devices and may be included in system backups.',
+        'Not uploaded, not sent anywhere, and no post credits used.',
+        "Drafts keep a copy of your video and cover on this phone only. They do not appear on other devices and may be included in the phone's backup.",
       ]) {
         await Scrollable.ensureVisible(tester.element(find.text(text)),
             alignment: 0.5);
@@ -1162,7 +1162,7 @@ void main() {
       await tapVideoEnglishControl(tester, 'uploader-close');
       for (final text in [
         'Keep this post?',
-        'Save a local draft to continue later. This does not send to social platforms or use post units.',
+        'Save a draft on this phone to finish later. Nothing is sent and no post credits are used.',
         'Keep editing',
         'Leave without saving',
         'Save and exit'

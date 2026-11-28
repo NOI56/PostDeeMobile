@@ -188,11 +188,11 @@ void main() {
     expect(find.textContaining('PUBLISHED'), findsNothing);
     expect(find.textContaining('FAILED'), findsNothing);
     expect(find.text('Queued'), findsOneWidget);
-    expect(find.text('Delivery completed'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Delivery failed'), 150,
+    expect(find.text('Sent'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Not sent'), 150,
         scrollable: find.byType(Scrollable).first);
-    expect(find.text('Delivery failed'), findsOneWidget);
-    expect(find.textContaining('not confirmation that every video is public'),
+    expect(find.text('Not sent'), findsOneWidget);
+    expect(find.textContaining('does not mean they are live on every channel'),
         findsOneWidget);
     await _tap(tester, 'clip-group-view-post-full');
     expect(fixture.opened, ['post-full']);
@@ -281,7 +281,7 @@ void main() {
     await fixture.mount(tester);
     expect(_key('clip-group-readiness-notice'), findsOneWidget);
     expect(find.textContaining('ยืนยันเบอร์โทร'), findsWidgets);
-    expect(find.text('เก็บชุดคลิปไว้ในเครื่อง'), findsOneWidget);
+    expect(find.text('เก็บร่างทั้งชุด'), findsOneWidget);
     expect(tester.widget<FilledButton>(_key('clip-group-next')).onPressed,
         isNotNull);
     await _tap(tester, 'clip-group-save');
@@ -296,11 +296,11 @@ void main() {
     final fixture = _Fixture()..english = true;
     fixture.seed(receipt: true);
     await fixture.mount(tester);
-    expect(find.text('New submissions use 2 post units'), findsOneWidget);
+    expect(find.text('This send uses 2 post credits'), findsOneWidget);
     expect(
-        find.textContaining('Existing accepted requests are not charged again'),
+        find.textContaining('Clips PostDee already has use no more post credits'),
         findsOneWidget);
-    expect(find.textContaining('may use post units if not accepted yet'),
+    expect(find.textContaining('may use post credits when you send again'),
         findsOneWidget);
     expect(fixture.submissions, 0);
     expect(tester.takeException(), isNull);

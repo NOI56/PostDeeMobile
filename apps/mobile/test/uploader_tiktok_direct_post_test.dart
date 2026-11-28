@@ -739,7 +739,7 @@ void main() {
     expect(store.drafts[draft.id]!.uploadedMedia, same(receipt));
     expect(
         store.drafts[draft.id]!.submissionRequestId, draft.submissionRequestId);
-    expect(find.textContaining('ยังไม่มีข้อมูลระยะเวลา'), findsWidgets);
+    expect(find.textContaining('ยังไม่พร้อมสำหรับ TikTok'), findsWidgets);
   });
 
   testWidgets('a Direct render without duration proof cannot upload',

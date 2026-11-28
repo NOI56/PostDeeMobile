@@ -266,7 +266,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
         ];
       });
       _showChannelPresetMessage(_channelPresetSavedMessage(
-          'บันทึกชุด “{name}” แล้ว', 'Saved “{name}”', created));
+          'บันทึกชุดช่องทาง “{name}” แล้ว', 'Channel set “{name}” saved', created));
     } catch (error) {
       if (!mounted || !_channelPresetOwnerCurrent) return;
       if (error is ApiException &&
@@ -313,8 +313,8 @@ extension _UploaderChannelPresets on _UploaderScreenState {
         await _changeChannelPreset(
           () => _channelPresetApi.update(preset.id,
               name: name, channels: preset.channels),
-          doneThai: 'อัปเดตชุด “{name}” แล้ว',
-          doneEnglish: 'Updated “{name}”',
+          doneThai: 'อัปเดตชุดช่องทาง “{name}” แล้ว',
+          doneEnglish: 'Channel set “{name}” updated',
         );
       case ChannelPresetAction.replace:
         final channels = _currentChannelPresetChannels;
@@ -322,8 +322,8 @@ extension _UploaderChannelPresets on _UploaderScreenState {
         await _changeChannelPreset(
           () => _channelPresetApi.update(preset.id,
               name: preset.name, channels: channels),
-          doneThai: 'อัปเดตชุด “{name}” แล้ว',
-          doneEnglish: 'Updated “{name}”',
+          doneThai: 'อัปเดตชุดช่องทาง “{name}” แล้ว',
+          doneEnglish: 'Channel set “{name}” updated',
           savedChannels: true,
         );
       case ChannelPresetAction.delete:
@@ -334,7 +334,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
             icon: Icons.delete_outline_rounded,
             iconColor: colors.error,
             iconTint: colors.error.withValues(alpha: 0.12),
-            title: _channelPresetText('ลบชุด “{name}” ไหม', 'Delete “{name}”?',
+            title: _channelPresetText('ลบชุดช่องทาง “{name}” ไหม', 'Delete channel set “{name}”?',
                 {'name': preset.name}),
             body: _channelPresetText(
                 'ช่องทางที่เชื่อมไว้และโพสต์ต่าง ๆ ยังอยู่เหมือนเดิม',
@@ -350,8 +350,8 @@ extension _UploaderChannelPresets on _UploaderScreenState {
             return null;
           },
           removedId: preset.id,
-          doneThai: 'ลบชุด “{name}” แล้ว',
-          doneEnglish: 'Deleted “{name}”',
+          doneThai: 'ลบชุดช่องทาง “{name}” แล้ว',
+          doneEnglish: 'Channel set “{name}” deleted',
           doneName: preset.name,
         );
     }

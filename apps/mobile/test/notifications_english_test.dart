@@ -80,7 +80,7 @@ void main() {
     await tester.pumpAndSettle();
     for (final label in [
       'Notifications',
-      'Received on this device during this session',
+      'Only notifications this phone received since you opened the app',
       'View all posts',
       'No notifications',
       'Post delivery results received on this device will appear here.',
@@ -387,7 +387,7 @@ void main() {
       await tester.pumpAndSettle();
       for (final label in [
         'Notifications',
-        'Received on this device during this session',
+        'Only notifications this phone received since you opened the app',
         'View all posts',
         'No notifications',
         'Post delivery results received on this device will appear here.',

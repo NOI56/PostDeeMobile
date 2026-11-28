@@ -316,7 +316,7 @@ void main() {
       (tester) async {
     final fixture = _Fixture();
     await _mount(tester, fixture);
-    final manage = find.text('จัดการสมาชิก');
+    final manage = find.text('จัดการแพ็กเกจที่สมัคร');
     await _show(tester, manage);
     final bounds = tester.getRect(_feedback(manage));
     final gesture =

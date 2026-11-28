@@ -24,7 +24,7 @@ String _separatePastTimeMessage(SocialPlatform platform) =>
     'เวลาของ ${platform.label} ผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย';
 
 String _separatePartialPrefix(int done, int total) =>
-    'รับรายการแล้ว $done จาก $total ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง';
+    'PostDee รับแล้ว $done จาก $total ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง';
 
 /// "Schedule each channel separately" for the single-clip flow: one post per
 /// channel, sharing one upload. Clip sets schedule per clip elsewhere and
@@ -413,14 +413,14 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
         _blockedSubmissionDraftIds.add(draftId);
         _recoveredPost = (postId: post.id, draftId: draftId, session: session);
         _successMessage = null;
-        _errorMessage = _withSeparatePartialPrefix('รายการเดิมส่งไม่สำเร็จ '
-            'เปิดรายละเอียดเพื่อตรวจสิ่งที่ต้องแก้ ร่างและข้อมูลอัปโหลดยังอยู่');
+        _errorMessage = _withSeparatePartialPrefix('โพสต์ที่เคยส่งไม่สำเร็จ '
+            'เปิดรายละเอียดเพื่อดูสิ่งที่ต้องแก้ ร่างและข้อมูลอัปโหลดยังอยู่');
       });
       return false;
     }
     if (!_acceptedPostStatuses.contains(postStatus)) {
       _setUploadStatus(
-        'ระบบตอบสถานะโพสต์ที่ยังยืนยันไม่ได้ กรุณาตรวจรายการโพสต์ก่อนลองใหม่',
+        'ยังไม่แน่ใจว่าโพสต์นี้ส่งไปแล้วหรือยัง ดูรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ',
       );
       return false;
     }
@@ -631,8 +631,8 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       if (unaccepted) _blockedSubmissionDraftIds.add(draft.id);
       _recoveredPost =
           (postId: recovered.id, draftId: draft.id, session: session);
-      _successMessage = 'พบรายการเดิม $found จาก ${parts.length} ช่องทาง · '
-          'ไม่ได้ส่งซ้ำ ร่างยังอยู่ในเครื่อง';
+      _successMessage = 'ส่งไปก่อนแล้ว $found จาก ${parts.length} ช่องทาง · '
+          'จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง';
     });
   }
 

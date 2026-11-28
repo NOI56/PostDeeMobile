@@ -104,7 +104,7 @@ class PostQuotaStrip extends StatelessWidget {
         uploaderText(
             context,
             'ยืนยันเบอร์โทรเพื่อรับโพสต์ฟรี $limit เครดิตต่อเดือน',
-            'Verify your phone to get $limit free post ${limit == 1 ? 'unit' : 'units'} per month'),
+            'Verify your phone to get $limit free post ${limit == 1 ? 'credit' : 'credits'} per month'),
         key: const ValueKey('uploader-post-quota-phone-gate'),
         style: hideNumbers
             ? secondaryStyle?.copyWith(
@@ -114,14 +114,14 @@ class PostQuotaStrip extends StatelessWidget {
               )
             : secondaryStyle);
     final unitHint = Text(
-        uploaderText(context, '· ช่องทางละ 1 เครดิต', '· 1 unit per channel'),
+        uploaderText(context, '· ช่องทางละ 1 เครดิต', '· 1 credit per channel'),
         key: const ValueKey('uploader-post-quota-unit-hint'),
         style: secondaryStyle);
     // The total rolls to a new balance while the strip stays on screen.
     final total = PostDeeRollingCount(
         value: available,
         text: (n) => uploaderText(context, 'เหลือ $n เครดิตโพสต์',
-            '$n post ${n == 1 ? 'unit' : 'units'} left'),
+            '$n post ${n == 1 ? 'credit' : 'credits'} left'),
         textKey: const ValueKey('uploader-post-quota-total'),
         style: secondaryStyle?.copyWith(
           color: AppTheme.textPrimary,

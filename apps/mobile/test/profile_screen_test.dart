@@ -37,6 +37,7 @@ void main() {
       final languageRow = find.byKey(const ValueKey('profile-language-row'));
       await tester.scrollUntilVisible(languageRow, 350);
       await tester.ensureVisible(languageRow);
+      await tester.pumpAndSettle();
       await tester.tap(languageRow);
       await tester.pumpAndSettle();
       final sheet = find.byKey(const ValueKey('profile-setting-sheet'));
@@ -63,7 +64,7 @@ void main() {
     // The answer sits behind its collapsed question on the Help page.
     await tester.tap(find.byKey(const ValueKey('help-faq-0')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('3 เครดิตต่อเดือน'), findsOneWidget);
+    expect(find.textContaining('3 เครดิตโพสต์ต่อเดือน'), findsOneWidget);
     expect(find.textContaining('1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต'), findsOneWidget);
     expect(find.textContaining('3 ครั้งต่อเดือน'), findsNothing);
   });
@@ -74,14 +75,14 @@ void main() {
     await tester.pumpWidget(_hostProfile(
       launchSubscriptionManagement: (uri) async { launched = uri; return true; }));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('จัดการสมาชิก'), 300);
-    await tester.ensureVisible(find.text('จัดการสมาชิก'));
+    await tester.scrollUntilVisible(find.text('จัดการแพ็กเกจที่สมัคร'), 300);
+    await tester.ensureVisible(find.text('จัดการแพ็กเกจที่สมัคร'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('จัดการสมาชิก'));
+    await tester.tap(find.text('จัดการแพ็กเกจที่สมัคร'));
     await tester.pumpAndSettle();
     expect(launched, isNull);
-    expect(find.text('เลือกร้านค้าที่สมัคร'), findsOneWidget);
-    expect(find.textContaining('ร้านค้าบนเครื่องนี้'), findsOneWidget);
+    expect(find.text('เลือกร้านค้าแอปที่สมัคร'), findsOneWidget);
+    expect(find.textContaining('ร้านค้าแอปบนเครื่องนี้'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('manage-subscription-app-store')));
     await tester.pumpAndSettle();
     expect(launched.toString(), 'https://apps.apple.com/account/subscriptions');
@@ -142,16 +143,16 @@ void main() {
     await tester.scrollUntilVisible(toggle, 250);
     await tester.ensureVisible(toggle);
     await tester.pumpAndSettle();
-    expect(find.textContaining('โควตารายเดือนเริ่มรอบใหม่'), findsNothing);
+    expect(find.textContaining('เครดิตรายเดือนเริ่มรอบใหม่'), findsNothing);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     final localReset = DateTime.utc(2026, 11, 1).toLocal();
     expect(
         find.textContaining(
-            'โควตารายเดือนเริ่มรอบใหม่ ${postDeeDateTime(localReset, languageCode: 'th')}'),
+            'เครดิตรายเดือนเริ่มรอบใหม่ ${postDeeDateTime(localReset, languageCode: 'th')}'),
         findsOneWidget);
-    expect(find.textContaining('(เวลาท้องถิ่น)'), findsOneWidget);
-    expect(find.text('เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้โควตารายเดือนก่อน'), findsOneWidget);
+    expect(find.textContaining('(เวลาท้องถิ่น)'), findsNothing);
+    expect(find.text('เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้เครดิตรายเดือนก่อน'), findsOneWidget);
   });
 
   testWidgets('account quota separates monthly allowance from the purchased balance', (tester) async {
@@ -164,7 +165,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('ซื้อเพิ่ม: โพสต์ 100 · AI 50'), 200);
     expect(find.text('เหลือ 348 เครดิตโพสต์'), findsOneWidget);
-    expect(find.text('รายเดือน 248 / 250'), findsOneWidget);
+    expect(find.text('รายเดือน เหลือ 248 จาก 250'), findsOneWidget);
     expect(find.text('ซื้อเพิ่ม: โพสต์ 100 · AI 50'), findsOneWidget);
     expect(find.textContaining('โพสต์ได้รวม'), findsNothing);
   });
@@ -1650,7 +1651,7 @@ void main() {
       Uri.parse('https://www.tiktok.com/v2/auth/authorize'),
     );
     expect(
-      find.textContaining('PostDee ไม่ได้รับรหัสผ่านของคุณ'),
+      find.textContaining('PostDee ไม่เห็นรหัสผ่านของคุณ'),
       findsOneWidget,
     );
   });
@@ -1829,7 +1830,7 @@ void main() {
 
     expect(launchCalled, isFalse);
     expect(
-      find.text('ลิงก์เชื่อมบัญชีไม่ปลอดภัย กรุณาลองใหม่อีกครั้ง'),
+      find.text('เปิดหน้าเชื่อมต่อไม่ได้ กรุณาลองใหม่อีกครั้ง'),
       findsOneWidget,
     );
   });
@@ -2087,7 +2088,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byKey(const ValueKey('delete-account-confirm-sheet')),
-          matching: find.text('จัดการสมาชิก'),
+          matching: find.text('จัดการแพ็กเกจที่สมัคร'),
         ),
       );
       await tester.pump();

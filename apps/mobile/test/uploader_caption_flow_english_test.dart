@@ -170,7 +170,7 @@ void main() {
         .widget<Text>(find.descendant(of: notice, matching: find.byType(Text)))
         .data!;
     expect(text, contains('original text is unchanged'));
-    expect(text, contains('No AI quota charged'));
+    expect(text, contains('No AI credits used'));
     expect(find.byKey(const ValueKey('uploader-caption-review-notice')),
         findsNothing);
     expect(fixture.styles.saves, isEmpty);
@@ -197,7 +197,7 @@ void main() {
         .widget<Text>(find.descendant(of: notice, matching: find.byType(Text)))
         .data!;
     expect(text, contains('clearer speech or visuals'));
-    expect(text, contains('No AI quota charged'));
+    expect(text, contains('No AI credits used'));
     expect(
         find.byKey(const ValueKey('uploader-shared-ai-preview')), findsNothing);
   });
@@ -291,7 +291,7 @@ void main() {
     await _advanced(tester, const ['TIKTOK']);
     await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
     expect(find.text('ข้อความสำรองของผู้ให้บริการ'), findsNothing);
-    expect(find.textContaining('No AI quota charged'), findsOneWidget);
+    expect(find.textContaining('No AI credits used'), findsOneWidget);
     expect(await _value(tester, 'uploader-caption-TIKTOK'), 'ข้อความของลูกค้า');
     final notice = find.byKey(const ValueKey('uploader-ai-caption-fallback'));
     await revealCaptionEnglishControl(tester, notice);
@@ -300,7 +300,7 @@ void main() {
             .widget<Text>(
                 find.descendant(of: notice, matching: find.byType(Text)))
             .data,
-        contains('No AI quota charged'));
+        contains('No AI credits used'));
     expect(fixture.styles.saves, isEmpty);
     expect(tester.takeException(), isNull);
   });
@@ -401,7 +401,7 @@ void main() {
     await tapCaptionEnglishControl(tester, 'uploader-ai-style-tone-friendly');
     await tapCaptionEnglishControl(tester, 'uploader-ai-style-length-short');
     await _type(
-        tester, 'uploader-ai-guidance-field', 'คำแนะนำเพิ่มเติม (ถ้ามี)');
+        tester, 'uploader-ai-guidance-field', 'บอก AI เพิ่มเติม (ถ้ามี)');
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
     fixture.language.value = const Locale('en');
@@ -415,7 +415,7 @@ void main() {
     });
     await tapCaptionEnglishControl(tester, 'ai-caption-target-TIKTOK');
     await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
-    expect(fixture.requests.single.guidance, 'คำแนะนำเพิ่มเติม (ถ้ามี)');
+    expect(fixture.requests.single.guidance, 'บอก AI เพิ่มเติม (ถ้ามี)');
     expect(fixture.requests.single.writingStyle!.tone.value, 'friendly');
     expect(fixture.requests.single.writingStyle!.length.value, 'short');
     expect(tester.takeException(), isNull);

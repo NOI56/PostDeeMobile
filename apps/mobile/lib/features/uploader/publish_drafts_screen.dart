@@ -252,8 +252,8 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
         content: Text([
           uploaderText(
               dialogContext,
-              'วิดีโอและหน้าปกของร่างที่เลือกจะถูกลบจากเครื่องนี้ และกู้คืนไม่ได้',
-              'The videos and covers of the selected drafts will be deleted from this phone. This cannot be undone.'),
+              'ร่างที่เลือกจะถูกลบ รวมถึงสำเนาวิดีโอและหน้าปกที่ PostDee เก็บไว้ กู้คืนไม่ได้ · คลิปในแกลเลอรีของคุณยังอยู่',
+              'The selected drafts will be deleted, with the video copies and covers PostDee keeps for them. This cannot be undone. The clips in your gallery stay.'),
           if (hasClipSet)
             uploaderText(
                 dialogContext,
@@ -398,12 +398,12 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
                     _entries.isEmpty
                         ? uploaderText(
                             context,
-                            'เก็บในเครื่องนี้เท่านั้น ยังไม่อัปโหลดและไม่ใช้เครดิต',
-                            'Kept on this device only. Not uploaded, and no credits used.')
+                            'เก็บในเครื่องนี้เท่านั้น · ยังไม่ใช้เครดิตโพสต์',
+                            'Kept on this phone only · No post credits used')
                         : uploaderText(
                             context,
-                            'เก็บในเครื่องนี้เท่านั้น ยังไม่อัปโหลดและไม่ใช้เครดิต · ใช้พื้นที่ประมาณ $storage',
-                            'Kept on this device only. Not uploaded, and no credits used. About $storage used on this phone.'),
+                            'เก็บในเครื่องนี้เท่านั้น · ยังไม่ใช้เครดิตโพสต์ · ใช้พื้นที่ประมาณ $storage',
+                            'Kept on this phone only · No post credits used · About $storage of storage'),
                     key: const ValueKey('publish-drafts-storage'),
                     style: AppTheme.labelText
                         .copyWith(color: AppTheme.textSecondary),
@@ -421,7 +421,7 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
                         Icon(Icons.video_library_outlined,
                             size: 40, color: AppTheme.textMuted),
                         const SizedBox(height: AppTheme.spaceMd),
-                        const UploaderText('ยังไม่มีฉบับร่างในเครื่อง',
+                        const UploaderText('ยังไม่มีฉบับร่าง',
                             textAlign: TextAlign.center),
                       ],
                     ),

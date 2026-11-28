@@ -201,7 +201,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
             tiktokMusicUsageConfirmed: false,
             tiktokBrandedContentPolicyConfirmed: false,
             tiktokCreatorInfoRevision: null);
-        _error = 'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok ใหม่';
+        _error = 'บัญชีหรือโพสต์นี้เปลี่ยนแล้ว กรุณาปิดแล้วเปิดการตั้งค่า TikTok อีกครั้ง';
       });
     }
   }
@@ -344,7 +344,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
               TikTokSettingsSelection(chosen, direct ? _options : null))
           : null,
       validationMessage: !widget.isCurrent()
-          ? 'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok ใหม่'
+          ? 'บัญชีหรือโพสต์นี้เปลี่ยนแล้ว กรุณาปิดแล้วเปิดการตั้งค่า TikTok อีกครั้ง'
           : direct
               ? _error ?? validation
               : null,
@@ -387,7 +387,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
         if (!direct)
           PlatformSettingsSection(
               title: 'ตั้งค่าต่อใน TikTok',
-              description: 'ส่งออกจริงและใช้โควตาโพสต์',
+              description: 'คลิปจะถูกส่งเข้า TikTok จริง และใช้เครดิตโพสต์',
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -402,9 +402,9 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
                           icon: Icons.info_outline,
                           message: channelText(
                               context,
-                              'แคปชั่นจะไม่ถูกส่งไปกับร่าง '
+                              'แคปชั่นจะไม่ถูกส่งไปกับร่างใน TikTok '
                                   'เขียนแคปชั่นในแอป TikTok ตอนโพสต์',
-                              'The caption is not sent with the draft. '
+                              'The caption is not sent with the TikTok draft. '
                                   'Write it in the TikTok app when you post.')),
                     ],
                   ])),
@@ -449,7 +449,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
                         initialValue: _settings.tiktokPrivacyLevel,
                         decoration: InputDecoration(
                             labelText: largeText ? null : localizeChannelMessage(context, 'ใครดูวิดีโอนี้ได้'),
-                            hintText: localizeChannelMessage(context, 'เลือกการมองเห็น')),
+                            hintText: localizeChannelMessage(context, 'เลือกว่าใครดูได้')),
                         items: info.privacyLevelOptions
                             .map((value) => DropdownMenuItem(
                                 value: value,
@@ -524,7 +524,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
                       if (_settings.tiktokPrivacyLevel ==
                           TikTokPrivacyLevel.selfOnly)
                         const ChannelText(
-                            'เนื้อหาที่มีผู้สนับสนุนตั้งเป็นเฉพาะฉันไม่ได้ เลือกผู้ชมอื่นก่อน'),
+                            'ถ้าเลือก “โปรโมตแบรนด์ของบุคคลอื่น” จะตั้งเป็นเฉพาะฉันไม่ได้ เปลี่ยน “ใครดูได้” ก่อน'),
                       if (_settings.tiktokBrandContentToggle)
                         const ChannelText(
                             'วิดีโอนี้จะแสดงป้าย Paid partnership / มีผู้สนับสนุน')
@@ -583,7 +583,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
                           child: const ChannelText('อ่านนโยบาย Branded Content')),
                     ],
                     const ChannelText(
-                        'TikTok อาจใช้เวลาประมวลผลหลายนาที ผลเผยแพร่ขึ้นอยู่กับการมองเห็นที่เลือก'),
+                        'หลังส่ง TikTok อาจใช้เวลาหลายนาทีกว่าคลิปจะขึ้นบนโปรไฟล์'),
                   ])),
         ],
       ]),

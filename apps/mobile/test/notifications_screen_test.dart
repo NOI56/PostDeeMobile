@@ -143,10 +143,10 @@ void main() {
       ),
     );
 
-    expect(findDisplayText('รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้'),
+    expect(findDisplayText('แสดงเฉพาะแจ้งเตือนที่เครื่องนี้ได้รับตั้งแต่เปิดแอป'),
         findsOneWidget);
     expect(
-      find.text('เมื่อได้รับผลการเผยแพร่โพสต์บนอุปกรณ์นี้ จะแสดงที่นี่'),
+      find.text('ผลการส่งโพสต์ที่เครื่องนี้ได้รับจะแสดงที่นี่'),
       findsOneWidget,
     );
     expect(find.textContaining('คลิปมาแรง'), findsNothing);
@@ -171,7 +171,7 @@ void main() {
 
     expect(find.text('โพสต์เผยแพร่แล้ว'), findsOneWidget);
     expect(find.text('ลงครบทุกแพลตฟอร์ม'), findsOneWidget);
-    expect(findDisplayText('รายการที่ได้รับบนอุปกรณ์นี้ในรอบการใช้งานนี้'),
+    expect(findDisplayText('แสดงเฉพาะแจ้งเตือนที่เครื่องนี้ได้รับตั้งแต่เปิดแอป'),
         findsOneWidget);
     expect(find.byIcon(Icons.notifications_off_outlined), findsNothing);
   });

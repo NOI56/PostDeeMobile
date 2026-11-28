@@ -209,7 +209,7 @@ void main() {
     'PRIVATE': 'Private',
     'UNLISTED': 'Unlisted',
     'LIVE': 'Published',
-    'FUTURE_PROVIDER_OUTCOME': 'Delivery unconfirmed',
+    'FUTURE_PROVIDER_OUTCOME': 'Result unknown',
   }.entries) {
     testWidgets('English calendar keeps ${entry.key} delivery distinct',
         (tester) async {
@@ -280,7 +280,7 @@ void main() {
               )
             ])));
     await tester.pumpAndSettle();
-    expect(find.text('Delivery unconfirmed'), findsOneWidget);
+    expect(find.text('Result unknown'), findsOneWidget);
     final motion = find
         .ancestor(
           of: find.byKey(const ValueKey('calendar-post-english-calendar-post')),

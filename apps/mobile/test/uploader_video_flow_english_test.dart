@@ -105,8 +105,7 @@ void main() {
     tester.state<ScrollableState>(videoEnglishMainScroll).position.jumpTo(0);
     await tester.pumpAndSettle();
     expect(
-        find.text('Draft saved on this device · Nothing uploaded or posted, '
-            'and no quota used.'),
+        find.text('Draft saved on this phone · Not posted, no post credits used'),
         findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -166,13 +165,13 @@ void main() {
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
     expect(find.text('เก็บโพสต์นี้ไว้ไหม?'), findsOneWidget);
-    expect(find.text('เก็บร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้เครดิตโพสต์'),
+    expect(find.text('เก็บเป็นฉบับร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้เครดิตโพสต์'),
         findsOneWidget);
     expect(find.text('บันทึกแล้วออก'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(find.text('Keep this post?'), findsOneWidget);
-    expect(find.text('Save a local draft to continue later. This does not send to social platforms or use post units.'),
+    expect(find.text('Save a draft on this phone to finish later. Nothing is sent and no post credits are used.'),
         findsOneWidget);
     await _dialogAction(tester, 'Keep editing');
 
@@ -485,7 +484,7 @@ void main() {
         find.byKey(const ValueKey('uploader-open-drafts')));
     expect(openDrafts.onPressed, isNotNull);
     await tapVideoEnglishControl(tester, 'uploader-open-drafts');
-    expect(find.text('No drafts on this device yet'), findsOneWidget);
+    expect(find.text('No drafts yet'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -560,7 +559,7 @@ void main() {
     load.complete(saved);
     await tester.pumpAndSettle();
 
-    expect(find.text('Your account has changed. Please reopen Drafts.'),
+    expect(find.text("You're signed in to a different PostDee account now. Please reopen Drafts."),
         findsOneWidget);
     expect(find.text('คลิปบัญชีก่อนหน้า.mp4'), findsNothing);
     expect(find.byKey(const ValueKey('uploader-video-preview-open')),
@@ -610,16 +609,16 @@ void main() {
       expect(find.text('Drafts on this device').hitTestable(), findsOneWidget);
       // The tile is named by its caption for screen readers.
       expect(draftGridTileLabel(tester, saved.id), _savedVideoTileLabel('ร้าน'));
-      const header = 'Kept on this device only. Not uploaded, and no credits '
-          'used. About < 1 MB used on this phone.';
+      const header = 'Kept on this phone only · No post credits used · '
+          'About < 1 MB of storage';
       expectVideoEnglishReadable(tester, find.text(header));
       expect(find.text(header).hitTestable(), findsOneWidget);
       // The storage disclosure sits behind its toggle at the bottom.
       await tapVideoEnglishControl(tester, 'uploader-drafts-storage-toggle');
       for (final label in [
-        'Not uploaded, not sent to platforms, and no quota used.',
-        'The app copies your video and cover into app storage on this device. '
-            'Drafts do not sync across devices and may be included in system backups.',
+        'Not uploaded, not sent anywhere, and no post credits used.',
+        "Drafts keep a copy of your video and cover on this phone only. "
+            "They do not appear on other devices and may be included in the phone's backup.",
       ]) {
         await revealVideoEnglishControl(tester, find.text(label));
         expectVideoEnglishReadable(tester, find.text(label));
@@ -635,8 +634,8 @@ void main() {
 
       for (final label in [
         'Delete this draft?',
-        'The videos and covers of the selected drafts will be deleted from '
-            'this phone. This cannot be undone.',
+        'The selected drafts will be deleted, with the video copies and covers '
+            'PostDee keeps for them. This cannot be undone. The clips in your gallery stay.',
         'Cancel',
         'Delete',
       ]) {

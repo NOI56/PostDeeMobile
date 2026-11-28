@@ -534,7 +534,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
           _rangeProblem = trimText(
               context,
               'ช่วงนี้ยังใช้กับ ${platform.label} ไม่ได้ ลองปรับอีกครั้ง',
-              'This part does not fit ${platform.label} yet. Adjust it and try again.');
+              'This section does not fit ${platform.label} yet. Adjust it and try again.');
         });
         return;
       }
@@ -568,7 +568,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         title: Text(
-          trimText(context, 'เลือกช่วงคลิป', 'Choose video part'),
+          trimText(context, 'เลือกช่วงคลิป', 'Choose video section'),
           style: AppTheme.sectionTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -585,7 +585,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
                 key: const ValueKey('video-trim-owner-changed'),
                 message: trimText(
                     context,
-                    'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่',
+                    'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง',
                     'Your account has changed. Reopen the video.'),
               ),
               const SizedBox(height: AppTheme.spaceLg),
@@ -653,7 +653,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
                     formatTrimTime(_nudged(VideoTrimEdge.end, -1).endSeconds),
               ),
               windowSemantics: VideoTrimStripSemantics(
-                label: trimText(context, 'ช่วงที่เลือก', 'Selected part'),
+                label: trimText(context, 'ช่วงที่เลือก', 'Selected section'),
                 value: _windowValue(range),
                 onIncrease: _nudge(VideoTrimEdge.window, 1),
                 onDecrease: _nudge(VideoTrimEdge.window, -1),
@@ -720,7 +720,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
               onPressed: _ownerChanged ? null : _confirm,
               child: PostDeeOneLine(
                   child:
-                      Text(trimText(context, 'ใช้ช่วงนี้', 'Use this part'))),
+                      Text(trimText(context, 'ใช้ช่วงนี้', 'Use this section'))),
             ),
           ),
         ),
@@ -743,7 +743,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
         message: keepWordsTogether(trimText(
             context,
             'ยังเปิดตัวอย่างคลิปไม่ได้ เลือกช่วงจากภาพด้านล่างได้เลย',
-            'Could not open the preview. You can still choose the part from the frames below.')),
+            'Could not open the preview. You can still choose the section from the frames below.')),
       );
     }
     final player = _previewReady ? controller : null;
@@ -784,7 +784,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
                             tooltip: trimText(
                                 context,
                                 playing ? 'หยุดตัวอย่าง' : 'เล่นช่วงนี้',
-                                playing ? 'Pause preview' : 'Play this part'),
+                                playing ? 'Pause preview' : 'Play this section'),
                             style: IconButton.styleFrom(
                               backgroundColor:
                                   Colors.black.withValues(alpha: 0.55),
@@ -826,7 +826,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
         onChanged: _editable && (_canShare || _samePart) ? _setSamePart : null,
         title: Text(
           keepWordsTogether(trimText(context, 'ใช้ช่วงเดียวกันทุกช่องทาง',
-              'Use the same part for every channel')),
+              'Use the same section for every channel')),
           style: AppTheme.bodyText,
         ),
         subtitle: _canShare
@@ -835,7 +835,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
                 keepWordsTogether(trimText(
                     context,
                     'ช่องทางเหล่านี้ใช้ช่วงเดียวกันไม่ได้',
-                    'These channels cannot share one part.')),
+                    'These channels cannot share one section.')),
                 style: AppTheme.captionText
                     .copyWith(color: AppTheme.textSecondary),
               ),

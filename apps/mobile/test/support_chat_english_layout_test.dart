@@ -229,7 +229,7 @@ void main() {
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.light));
 
   for (final (code, helper, handoff) in [
-    ('vi', 'Trợ lý AI', 'Trao đổi với đội ngũ'),
+    ('vi', 'Trợ lý AI', 'Gặp nhân viên hỗ trợ'),
     ('tl', 'AI helper', 'Kausapin ang team'),
   ]) {
     for (final dark in [false, true]) {
@@ -421,7 +421,7 @@ void main() {
       f.loadError = null;
       await tester.tap(find.bySemanticsLabel('Retry'));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Message the team'), findsOneWidget);
+      expect(find.bySemanticsLabel('Type a message'), findsOneWidget);
       expect(tester.widget<IconButton>(_key('support-chat-send')).onPressed,
           isNull);
       f.sendError = StateError('fake send failure');

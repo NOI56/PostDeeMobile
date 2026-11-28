@@ -58,12 +58,12 @@ void main() {
         'Post to 4 channels');
     expect(
         localizeReviewMessage(
-            context, 'ส่งเป็นร่างเข้า TikTok · ส่งออกจริงและใช้โควตาโพสต์'),
-        'Send as draft to TikTok · Sends the video and uses your post quota.');
+            context, 'ส่งเป็นร่างเข้า TikTok · ส่งไปจริงและใช้เครดิตโพสต์'),
+        'Send as draft to TikTok · This really sends the video and uses your post credits.');
     expect(
         localizeReviewMessage(context,
-            'ส่งเข้าร่างเวลา 30 ต.ค. 09:05 น. · Facebook Page · ส่งออกจริงและใช้โควตาโพสต์'),
-        'Send to drafts on 30 Oct at 09:05 · Facebook Page · Sends the post and uses your post quota.');
+            'ส่งเข้าร่างเวลา 30 ต.ค. 09:05 น. · Facebook Page · ส่งไปจริงและใช้เครดิตโพสต์'),
+        'Send to drafts on 30 Oct at 09:05 · Facebook Page · This really sends the post and uses your post credits.');
     expect(
         localizeReviewMessage(
             context, 'โพสต์ตรง · เฉพาะฉัน · TikTok อาจประมวลผลหลายนาที'),
@@ -81,7 +81,7 @@ void main() {
       'ชื่อวิดีโอ: พรีวิว',
       'provider: พรีวิว',
       'โพสต์ไปยัง 4 ช่องทาง\n',
-      'ส่งเป็นร่างเข้า ร้านของฉัน · ส่งออกจริงและใช้โควตาโพสต์',
+      'ส่งเป็นร่างเข้า ร้านของฉัน · ส่งไปจริงและใช้เครดิตโพสต์',
       'สำหรับเด็ก: ข้อมูลร้าน'
     ]) {
       expect(localizeReviewMessage(context, raw), raw);
@@ -122,8 +122,8 @@ void main() {
     final context = await _context(tester, 'en');
     expect(
         localizeReviewMessage(
-            context, 'ยืนยันเบอร์โทรก่อนโพสต์ฟรี 3 เครดิตต่อเดือน'),
-        'Verify your phone number before using the 3 free post units per month.');
+            context, 'ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้'),
+        'Verify your phone number to use your 3 free post credits each month.');
   });
   testWidgets('draft readiness accepts only an exact finite platform list',
       (tester) async {

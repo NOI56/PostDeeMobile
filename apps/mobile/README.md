@@ -62,8 +62,20 @@ API or data change.
   preview). Android (`ResultSounds.kt`) uses a `SoundPool` with
   notification-event audio attributes and no audio focus, so the phone's
   silent, vibrate and Do Not Disturb modes silence it and other apps' music
-  keeps playing. iOS has no native handler yet, so the app stays silent there
-  in the foreground; pushes now ask for the default sound on both platforms.
+  keeps playing. Pushes now ask for the default sound on both platforms.
+- iOS player (added the same day): the Runner's `ResultSounds` plugin
+  (`ios/Runner/AppDelegate.swift`) answers the same channel and plays the
+  sounds through System Sound Services. The Ring/Silent switch always
+  silences a system sound, other apps' music keeps playing, and the volume is
+  the ringer and alerts volume. It never reads or changes the app's audio
+  session, which video_player sets to `.playback` for the video preview. Each
+  sound is created on its first play. It answers `false` for an unknown sound
+  or a file that cannot be opened, and never throws. The Runner project
+  bundles the two Android `res/raw` WAV files by reference
+  (`project.pbxproj`, `sourceTree = SOURCE_ROOT`), so the sound bytes exist
+  only once in the repository. `test/postdee_sounds_test.dart` checks that
+  registration and the bundled files. Checked by the macOS iOS build only;
+  playback on a real iPhone, including silent mode, is not verified.
 - New string "เสียงในแอป" / "In-app sounds" / "Âm thanh trong ứng dụng" /
   "Mga tunog sa app". Deploy the API for `outcome`; an older API simply gives
   no foreground push sound.

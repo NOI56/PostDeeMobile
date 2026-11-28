@@ -1,3 +1,4 @@
+import AudioToolbox
 import AuthenticationServices
 import Flutter
 import UIKit
@@ -16,6 +17,84 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SocialConnectAuthSession") {
       SocialConnectAuthSession.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ResultSounds") {
+      ResultSounds.register(with: registrar)
+    }
+  }
+}
+
+/// Short result sounds (lib/features/shared/postdee_sounds.dart): one ting
+/// for success, one low tone when something needs attention.
+///
+/// System Sound Services plays them, not AVAudioPlayer. A system sound is
+/// always silenced by the Ring/Silent switch, mixes with other apps' music
+/// and plays at the ringer and alerts volume, whatever the app's shared audio
+/// session is. video_player sets that session to `.playback` (audible in
+/// silent mode) for the video preview, so a session-based player would ring
+/// through silent mode or, by changing the category, change the preview's
+/// sound. Nothing here reads or changes the audio session.
+///
+/// A sound must never crash or block the app, so every failure answers false
+/// instead of throwing. Method calls arrive on the main thread, and the sound
+/// IDs are only used there.
+final class ResultSounds: NSObject, FlutterPlugin {
+  private static let channelName = "com.postdee.postdee_mobile/result_sounds"
+
+  // The Runner bundles Android's res/raw files (see project.pbxproj), so
+  // both platforms play the same bytes from tool/make_result_sounds.mjs.
+  private static let resourceNames = [
+    "success": "post_result_success",
+    "failure": "post_result_failure",
+  ]
+
+  // kAudioServicesNoError.
+  private static let noError: OSStatus = 0
+
+  // Sound name to its system sound, created on its first play.
+  private var soundIds: [String: SystemSoundID] = [:]
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: channelName, binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(ResultSounds(), channel: channel)
+  }
+
+  deinit {
+    for soundId in soundIds.values {
+      AudioServicesDisposeSystemSoundID(soundId)
+    }
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "play" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let arguments = call.arguments as? [String: Any]
+    result(play(arguments?["sound"] as? String))
+  }
+
+  /// True when the sound was handed to the system. It plays asynchronously,
+  /// and silent mode mutes it without telling the app.
+  private func play(_ sound: String?) -> Bool {
+    guard let sound = sound, let soundId = soundId(for: sound) else { return false }
+    AudioServicesPlaySystemSoundWithCompletion(soundId, nil)
+    return true
+  }
+
+  private func soundId(for sound: String) -> SystemSoundID? {
+    if let soundId = soundIds[sound] { return soundId }
+    guard let name = Self.resourceNames[sound],
+      let url = Bundle.main.url(forResource: name, withExtension: "wav")
+    else {
+      return nil
+    }
+    var soundId: SystemSoundID = 0
+    // A failure is not remembered: the next play simply tries again.
+    guard AudioServicesCreateSystemSoundID(url as CFURL, &soundId) == Self.noError else {
+      return nil
+    }
+    soundIds[sound] = soundId
+    return soundId
   }
 }
 

@@ -19,6 +19,8 @@
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		5D1C0A0B2F00000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5D1C0A0B2F00000000000002 /* PrivacyInfo.xcprivacy */; };
+		5D1C0A0B2F00000000000010 /* post_result_success.wav in Resources */ = {isa = PBXBuildFile; fileRef = 5D1C0A0B2F00000000000011 /* post_result_success.wav */; };
+		5D1C0A0B2F00000000000012 /* post_result_failure.wav in Resources */ = {isa = PBXBuildFile; fileRef = 5D1C0A0B2F00000000000013 /* post_result_failure.wav */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -69,6 +71,8 @@
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5D1C0A0B2F00000000000002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5D1C0A0B2F00000000000003 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
+		5D1C0A0B2F00000000000011 /* post_result_success.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; name = post_result_success.wav; path = ../android/app/src/main/res/raw/post_result_success.wav; sourceTree = SOURCE_ROOT; };
+		5D1C0A0B2F00000000000013 /* post_result_failure.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; name = post_result_failure.wav; path = ../android/app/src/main/res/raw/post_result_failure.wav; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -133,6 +137,8 @@
 				9A7B6C5D4E3F201122334402 /* InfoPlist.strings */,
 				5D1C0A0B2F00000000000002 /* PrivacyInfo.xcprivacy */,
 				5D1C0A0B2F00000000000003 /* Runner.entitlements */,
+				5D1C0A0B2F00000000000011 /* post_result_success.wav */,
+				5D1C0A0B2F00000000000013 /* post_result_failure.wav */,
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
@@ -249,6 +255,8 @@
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 				5D1C0A0B2F00000000000001 /* PrivacyInfo.xcprivacy in Resources */,
+				5D1C0A0B2F00000000000010 /* post_result_success.wav in Resources */,
+				5D1C0A0B2F00000000000012 /* post_result_failure.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -35,8 +35,14 @@ export const createCaptionRequestTrace = (base: {
   let logged = false;
 
   return {
-    mediaReady: (mediaBytes: number, frames: number) => {
-      Object.assign(details, { mediaMs: at(), mediaBytes, frames });
+    // Time spent waiting for a media slot (0 when one was free).
+    slotWaited: (waitedMs: number) => {
+      details.slotWaitMs = waitedMs;
+    },
+    // `mediaInput` says whether the clip went inline or as a link
+    // (AI_CAPTION_MEDIA_INPUT); older callers leave it out.
+    mediaReady: (mediaBytes: number, frames: number, mediaInput?: 'inline' | 'url') => {
+      Object.assign(details, { mediaMs: at(), mediaBytes, frames, ...(mediaInput ? { mediaInput } : {}) });
     },
     providerStarted: () => {
       details.providerStartMs = at();

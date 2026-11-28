@@ -7,7 +7,7 @@ import { createSubscriptionStore, type SubscriptionPlan } from '../subscriptions
 import { captionClientResponseMarginMs, registerCaptionRoutes } from './captionRoutes.js';
 import { generateLocalAffiliateCaption, generateLocalRealClipCaption } from './captionService.js';
 import { createInMemoryRealClipCaptionUsageStore } from './captionUsageStore.js';
-import type { RealClipCaptionGenerateInput } from './realClipCaptionProvider.js';
+import { realClipMediaSize, type RealClipCaptionGenerateInput } from './realClipCaptionProvider.js';
 
 const platforms = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'];
 const userId = 'tier-owner';
@@ -233,7 +233,7 @@ describe('caption tiers: visual evidence', () => {
     expect(response.body.isFallback).toBeUndefined();
     const input = generate.mock.calls[0]![0];
     expect(input.frames).toHaveLength(3);
-    const total = input.audio.data.length + input.frames!.reduce((sum, frame) => sum + frame.data.length, 0);
+    const total = realClipMediaSize(input.audio) + input.frames!.reduce((sum, frame) => sum + frame.data.length, 0);
     expect(total).toBeLessThanOrEqual(realClipCaptionClipMaxBytes);
   });
 

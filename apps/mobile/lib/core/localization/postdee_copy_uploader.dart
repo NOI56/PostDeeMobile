@@ -964,6 +964,10 @@ const uploaderUiTranslations = <String, (String, String)>{
     'AI đang viết chú thích',
     'Sinusulat ng AI ang caption mo'
   ),
+  'Many people are using AI right now, so this may take a little longer.': (
+    'Hiện có nhiều người đang dùng AI nên có thể mất thêm chút thời gian.',
+    'Maraming gumagamit ng AI ngayon, kaya baka medyo matagalan ito.'
+  ),
   'Could not prepare the video for AI. Choose a shorter video and try again.': (
     'Không chuẩn bị được video cho AI. Chọn video ngắn hơn rồi thử lại.',
     'Hindi maihanda ang video para sa AI. Pumili ng mas maikli at subukan muli.'

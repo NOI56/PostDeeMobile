@@ -4227,12 +4227,16 @@ AI caption trace {"tier":"smart","mode":"AUDIO_WITH_FRAMES","channels":1,"status
   `seller_cancelled` (409 after `POST /captions/generate-from-clip/cancel`,
   2026-11-16), `media_error`, `media_busy`, `quota_reached`, or `error`.
 - **Timing:** `totalMs` from the route start; `mediaMs` when the clip and frames
-  were downloaded; `providerStartMs` when Gemini work began. Request and model
+  were downloaded (or the clip's link checked, `mediaInput: "url"`, 2026-11-28);
+  `providerStartMs` when Gemini work began. Request and model
   `atMs` values count from `providerStartMs`.
 - **Budget (2026-11-27):** `deadlineMs` is the time this request was given;
   `clientTimeoutMs` (whole milliseconds) appears when the app sent how long it
   still waits. A `timeout` with a small `deadlineMs` means the app spent most
-  of its limit before the request arrived.
+  of its limit before the request arrived. Since 2026-11-28 `slotWaitMs` is
+  how long the request waited for an AI media slot (0 when one was free); a
+  rising `slotWaitMs` or many `media_busy` outcomes mean
+  `AI_CAPTION_MAX_CONCURRENT` is too low for the traffic.
 - **`requests`:** every Gemini call, with its `stage` (`evidence`, `write`,
   `audit`) and a short `result` (`ok`, `http_429`, `stage_timeout`, `aborted`,
   `network_error`, `bad_response`, `empty`).
@@ -4456,17 +4460,44 @@ audio-only mode.
   that sends `audioS3Key`; older APIs reject it with `400`. Older mobile builds
   keep working against this API unchanged.
   At most `AI_CAPTION_MAX_CONCURRENT` (default two, configurable since
-  2026-11-17; default three since 2026-11-28) clip-caption requests per API instance hold media at once; extra
+  2026-11-17; since 2026-11-28 sized from the instance memory when unset) clip-caption requests per API instance hold media at once; extra
   requests get `503` with `code: "AI_MEDIA_BUSY"` and `Retry-After: 1`, after
   the quota pre-check but before any download or quota reservation.
   Since 2026-11-18 an extra request first waits up to 10 seconds for a slot,
   first come first served (at most 50 waiting per instance), and answers
   `AI_MEDIA_BUSY` only if none frees. The wait counts against the request's own
-  time budget (25 s Standard, 50 s Smart); a waiting request holds no media and
+  time budget (55 s Standard, 85 s Smart since 2026-11-28); a waiting request holds no media and
   has reserved no credits. A request that times out while waiting answers
   `504 CAPTION_GENERATION_TIMEOUT` uncharged; a closed connection releases its
   place; a seller cancel while waiting follows the existing cancel rule (the
   confirmed price is charged, as for any cancel before the AI starts).
+- **Waiting for a media slot (2026-11-28, load review).** With two slots and
+  6-13 s of AI work, a request that waited for a slot could take it with too
+  little of the app's time left, run the AI and still time out. Now a request
+  waits only while the AI work could still finish afterwards: at least 10 s
+  (Standard) or 20 s (Smart) of its deadline must remain, otherwise a full
+  queue answers `AI_MEDIA_BUSY` at once, uncharged. An app that sends
+  `clientTimeoutMs` (every current build) may use all of its remaining time
+  up to that point for the queue instead of the fixed 10 s; requests without
+  it keep the 10 s cap. A request that finds a free slot still starts at once
+  whatever its time. No request field, status or charge changes.
+- **Clip as a link (`AI_CAPTION_MEDIA_INPUT`, 2026-11-28, off by default).**
+  `inline` (default) downloads the clip and sends its bytes, as before.
+  `url` sends Gemini the clip's signed storage link as `fileData`
+  (`{ mimeType, fileUri }`) and Gemini fetches it itself (Gemini accepts
+  public or signed HTTPS links up to 15 MB per file; not the Gemini 2.0
+  family). Before sending, the API reads one byte of the object
+  (`Range: bytes=0-0`) to apply the same checks as a download: the content
+  type for the media kind (`415 AI_CAPTION_MEDIA_TYPE_INVALID` /
+  `AI_CAPTION_FRAME_INVALID`) and the 15 MB clip limit (`AI_MEDIA_TOO_LARGE`,
+  the same template fallback or `413` as before); a store that does not say
+  the size fails the request. Still frames stay inline. Measured with Node's
+  fetch against a local server: about 8 MB per request with ten frames,
+  against about 80 MB inline. No request, response, charge or migration
+  change; the caption trace adds `mediaInput` (`inline` or `url`), never the
+  link. Not yet verified against Gemini with an R2 link: turn it on in
+  Staging first. If Gemini cannot fetch the link the caption falls back to
+  the uncharged template, as for any provider error.
 - Admission follow-up (2026-10-30, local implementation): the same two-slot
   budget covers the legacy transcription fallback as well as Gemini. Once
   admitted, Gemini atomically reserves the existing caption-credit cost before
@@ -6744,7 +6775,8 @@ separately as `purchasedPlan` (see that route and
 | `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS` | `16000` | The same for Smart, which reads video |
 | `CAPTION_GENERATION_TIMEOUT_MS` | `25000` | Standard server deadline (minimum 8000; hedge must be 3 s shorter) |
 | `CAPTION_SMART_GENERATION_TIMEOUT_MS` | `50000` | Smart server deadline |
-| `AI_CAPTION_MAX_CONCURRENT` | `3` | Clip-caption requests that may hold media at once per API instance (1–16); extra requests get `503 AI_MEDIA_BUSY`. Default `3` since 2026-11-28: a request with a 15 MB clip and ten frames was measured at about 80 MB while the primary and backup models both send it (about 187 MB before the evidence body was built once as bytes), so `3` fits a 512 MB instance and about `15` a 2 GB one |
+| `AI_CAPTION_MAX_CONCURRENT` | unset (sized from memory) | Clip-caption requests that may hold media at once per API instance (1–16); extra requests get `503 AI_MEDIA_BUSY`. Since 2026-11-28, when unset the API sizes it at startup from the container memory limit Node reports: (limit − 250 MB) ÷ 80 MB, at least 1 and at most 16, so 3 on a 512 MB instance and 16 on 2 GB; 3 when the limit cannot be read. A request with a 15 MB clip and ten frames was measured at about 80 MB while the primary and backup models both send it. Startup logs `AI caption slots` with `slots` and `source` (`memory`, `setting` or `fallback`). Setting the key overrides the sizing |
+| `AI_CAPTION_MEDIA_INPUT` | `inline` | `inline` downloads the clip and sends its bytes to Gemini; `url` sends its signed storage link for Gemini to fetch (about 8 MB per request instead of about 80 MB). Any other value stops startup. Off until verified on Staging (2026-11-28) |
 | `PUBLISH_MAX_CONCURRENT` | `4` | Posts the in-process publish scheduler publishes at once (1–32). Protects the publishing provider; a waiting publish holds no database connection |
 | `AI_CAPTION_SMART_ENABLED` | `false` | Offers and accepts Smart captions; Staging only until approved |
 | `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. With `SOCIAL_PUBLISHER=postproxy` it governs public-only Direct Post through PostProxy the same way (since 2026-11-23). Inbox drafts are unaffected |

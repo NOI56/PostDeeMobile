@@ -40,9 +40,10 @@ import {
 import type {
   GeneratedRealClipCaption,
   RealClipCaptionProvider,
+  RealClipMediaLink,
   RealClipMediaPart
 } from './realClipCaptionProvider.js';
-import { CaptionInsufficientEvidenceError } from './realClipCaptionProvider.js';
+import { CaptionInsufficientEvidenceError, realClipMediaSize } from './realClipCaptionProvider.js';
 import { createCaptionRequestTrace } from './captionTrace.js';
 
 // Matches the AI_CAPTION_MAX_CONCURRENT default (see ServerConfig).
@@ -67,6 +68,14 @@ export const defaultSmartCaptionGenerationTimeoutMs = 85_000;
 export const captionClientResponseMarginMs = 3_000;
 const readCaptionClientTimeoutMs = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+// The least time a generation needs once it holds a media slot (Standard AI
+// work takes about 6-13 s). A request waits for a slot only while this much
+// of its time would still be left, so it never takes a slot for work it
+// cannot finish; otherwise a full queue answers AI_MEDIA_BUSY, uncharged.
+// An app that says how long it waits (`clientTimeoutMs`) may wait for a slot
+// as long as that allows; others keep the default wait (load review,
+// 2026-11-28).
+export const captionMinimumWorkMs: Record<RealClipCaptionTier, number> = { standard: 10_000, smart: 20_000 };
 
 type CaptionInterruptionReason = 'timeout' | 'disconnected' | 'seller_cancelled';
 const captionInterruptionMessages: Record<CaptionInterruptionReason, string> = {
@@ -83,6 +92,7 @@ class CaptionRequestInterruptedError extends Error {
 
 const createCaptionRequestDeadline = (response: Response, timeoutMs: number) => {
   const controller = new AbortController();
+  const startedAt = Date.now();
   const abort = (reason: CaptionInterruptionReason) => {
     if (controller.signal.aborted) return false;
     controller.abort(new CaptionRequestInterruptedError(reason));
@@ -100,6 +110,7 @@ const createCaptionRequestDeadline = (response: Response, timeoutMs: number) => 
   return {
     signal: controller.signal,
     dispose,
+    remainingMs: () => timeoutMs - (Date.now() - startedAt),
     // Only a generation still running can be cancelled: a time limit or a
     // closed connection that came first keeps its refund.
     cancelBySeller: () => !response.headersSent && abort('seller_cancelled'),
@@ -365,6 +376,9 @@ export const registerCaptionRoutes = (
     smartCaptionGenerationTimeoutMs?: number;
     // Smart captions stay hidden and rejected until an operator enables them.
     smartCaptionsEnabled?: boolean;
+    // Given only with AI_CAPTION_MEDIA_INPUT=url: the clip goes to Gemini as
+    // a signed link instead of downloaded bytes. Frames stay inline.
+    linkClipMedia?: (videoS3Key: string, options?: AiMediaFetchOptions) => Promise<RealClipMediaLink>;
   } = {}
 ) => {
   const smartCaptionsEnabled = options.smartCaptionsEnabled ?? false;
@@ -395,15 +409,15 @@ export const registerCaptionRoutes = (
       else activeMediaRequests -= 1;
     };
   };
-  // Resolves with the slot's release, or undefined when none frees within the
-  // wait. Rejects with the signal's reason if the request ends while waiting.
-  const acquireMediaSlot = (signal: AbortSignal): Promise<(() => void) | undefined> => {
+  // Resolves with the slot's release, or undefined when none frees within
+  // `waitMs`. Rejects with the signal's reason if the request ends while waiting.
+  const acquireMediaSlot = (signal: AbortSignal, waitMs: number): Promise<(() => void) | undefined> => {
     signal.throwIfAborted();
     if (activeMediaRequests < maxConcurrentMediaRequests) {
       activeMediaRequests += 1;
       return Promise.resolve(createMediaSlotRelease());
     }
-    if (mediaSlotWaitMs === 0 || mediaSlotWaiters.length >= maxMediaSlotWaiters) return Promise.resolve(undefined);
+    if (waitMs <= 0 || mediaSlotWaiters.length >= maxMediaSlotWaiters) return Promise.resolve(undefined);
     return new Promise((resolve, reject) => {
       const leaveQueue = () => {
         clearTimeout(timer);
@@ -413,7 +427,7 @@ export const registerCaptionRoutes = (
       };
       const grant = () => { leaveQueue(); resolve(createMediaSlotRelease()); };
       const onAbort = () => { leaveQueue(); reject(signal.reason); };
-      const timer = setTimeout(() => { leaveQueue(); resolve(undefined); }, mediaSlotWaitMs);
+      const timer = setTimeout(() => { leaveQueue(); resolve(undefined); }, waitMs);
       signal.addEventListener('abort', onAbort, { once: true });
       mediaSlotWaiters.push(grant);
     });
@@ -784,6 +798,17 @@ export const registerCaptionRoutes = (
     const trace = createCaptionRequestTrace({ tier: captionTier, mode, channels: validation.request.platforms?.length ?? 1,
       deadlineMs: generationTimeoutMs, ...(clientTimeoutMs === undefined ? {} : { clientTimeoutMs: Math.floor(clientTimeoutMs) }) });
     response.once('close', () => trace.log(response.statusCode, response.writableFinished));
+    // A full queue is waited out only while the AI work could still finish
+    // afterwards. An app that sent its time may use all of it for the queue;
+    // without it the default wait still caps the queue.
+    const takeMediaSlot = async () => {
+      const latestUseful = deadline.remainingMs() - captionMinimumWorkMs[captionTier];
+      const waitMs = clientTimeoutMs === undefined ? Math.min(mediaSlotWaitMs, latestUseful) : latestUseful;
+      const waitStartedAt = Date.now();
+      const release = await acquireMediaSlot(deadline.signal, waitMs);
+      trace.slotWaited(Date.now() - waitStartedAt);
+      return release;
+    };
     const handleInterruption = async (error: unknown) => {
       if (!(error instanceof CaptionRequestInterruptedError)) return false;
       trace.setOutcome(error.reason === 'disconnected' ? 'client_closed' : error.reason);
@@ -866,7 +891,7 @@ export const registerCaptionRoutes = (
       if (realClipCaptionProvider && fetchClipMedia) {
         // Primary path: Gemini listens to the clip (Starter) and also looks at
         // selected frames (Pro) to write the caption — no Whisper here.
-        const releaseMediaSlot = await acquireMediaSlot(deadline.signal);
+        const releaseMediaSlot = await takeMediaSlot();
         if (!releaseMediaSlot) {
           trace.setOutcome('media_busy');
           refusedBeforeWork = true;
@@ -881,11 +906,15 @@ export const registerCaptionRoutes = (
               return;
             }
 
-            const audio = await deadline.run(() => fetchClipMedia(validation.request.videoS3Key, {
+            const clipOptions: AiMediaFetchOptions = {
               kind: validation.request.mediaKind ?? 'video',
               maxBytes: realClipCaptionClipMaxBytes,
               signal: deadline.signal
-            })).catch((error: unknown) => {
+            };
+            const linkClip = options.linkClipMedia;
+            const audio = await deadline.run<RealClipMediaPart | RealClipMediaLink>(() => linkClip
+              ? linkClip(validation.request.videoS3Key, clipOptions)
+              : fetchClipMedia(validation.request.videoS3Key, clipOptions)).catch((error: unknown) => {
               // A legacy full video this large was always rejected by Gemini and
               // fell back to the template; keep that outcome without the download.
               // Beyond the general AI media limit it stays a 413 as before.
@@ -909,7 +938,7 @@ export const registerCaptionRoutes = (
               // All media goes inline (base64) and Gemini rejects requests over
               // 20 MB, so frames only use what the main media leaves. A frame
               // that does not fit is dropped; it never fails the caption.
-              const remainingBytes = realClipCaptionClipMaxBytes - audio.data.length;
+              const remainingBytes = realClipCaptionClipMaxBytes - realClipMediaSize(audio);
               const downloaded = remainingBytes <= 0 ? [] : await deadline.run(() => Promise.all(
                 validation.request.selectedFrameKeys.map((key) =>
                   fetchClipMedia(key, {
@@ -922,11 +951,12 @@ export const registerCaptionRoutes = (
                   })
                 )
               ));
-              frames = fitFramesToInlineBudget(downloaded, audio.data.length);
+              frames = fitFramesToInlineBudget(downloaded, realClipMediaSize(audio));
             }
             trace.mediaReady(
-              audio.data.length + (frames ?? []).reduce((total, frame) => total + frame.data.length, 0),
-              frames?.length ?? 0
+              realClipMediaSize(audio) + (frames ?? []).reduce((total, frame) => total + frame.data.length, 0),
+              frames?.length ?? 0,
+              linkClip ? 'url' : 'inline'
             );
             trace.providerStarted();
 
@@ -979,7 +1009,7 @@ export const registerCaptionRoutes = (
       } else if (transcriptionProvider) {
         // Legacy path: transcription -> local template.
         let transcript;
-        const releaseMediaSlot = await acquireMediaSlot(deadline.signal);
+        const releaseMediaSlot = await takeMediaSlot();
         if (!releaseMediaSlot) {
           trace.setOutcome('media_busy');
           refusedBeforeWork = true;

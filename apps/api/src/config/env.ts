@@ -168,12 +168,19 @@ export type ServerConfig = {
   publishMaxConcurrent: number;
   /**
    * AI caption requests that may hold clip media at once on one instance
-   * (AI_CAPTION_MAX_CONCURRENT, 1-16, default 3). Measured 2026-11-28: a
-   * request with a 15 MB clip and ten frames holds about 80 MB while the
-   * primary and backup models both send it (about 55 MB with one), so 3 fits
-   * a 512 MB instance and about 15 a 2 GB one.
+   * (AI_CAPTION_MAX_CONCURRENT, 1-16). Unset (the default since 2026-11-28),
+   * the app sizes it from the instance's memory limit: about 80 MB per
+   * request, so 3 on a 512 MB instance and 16 on a 2 GB one; 3 when the
+   * limit cannot be read (captionCapacity.ts). Setting it overrides that.
    */
-  aiCaptionMaxConcurrent: number;
+  aiCaptionMaxConcurrent?: number;
+  /**
+   * How the clip reaches Gemini (AI_CAPTION_MEDIA_INPUT, default inline):
+   * `inline` downloads it and sends its bytes; `url` sends a signed storage
+   * link Gemini fetches itself, so the server holds no clip bytes. Still
+   * frames stay inline either way.
+   */
+  aiCaptionMediaInput: 'inline' | 'url';
   aiCaptionSmartEnabled: boolean;
   /** Offers and accepts member-chosen TikTok Direct Post; off until the TikTok audit is approved. */
   tikTokDirectPostEnabled: boolean;
@@ -673,6 +680,16 @@ const readAppCheckMode = (env: EnvSource): AppCheckMode => {
   return value;
 };
 
+const readAiCaptionMediaInput = (env: EnvSource): ServerConfig['aiCaptionMediaInput'] => {
+  const value = readOptional(env, 'AI_CAPTION_MEDIA_INPUT') ?? 'inline';
+
+  if (value !== 'inline' && value !== 'url') {
+    throw new Error('AI_CAPTION_MEDIA_INPUT must be inline or url');
+  }
+
+  return value;
+};
+
 // Firebase app ids have the shape 1:<project number>:<android|ios|web>:<hex>.
 // Checking it catches a package name or bundle id pasted by mistake.
 const firebaseAppIdPattern = /^\d+:\d+:(?:android|ios|web):[0-9a-f]+$/i;
@@ -1032,7 +1049,10 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     captionGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_GENERATION_TIMEOUT_MS', 55_000),
     captionSmartGenerationTimeoutMs: readPositiveInteger(env, 'CAPTION_SMART_GENERATION_TIMEOUT_MS', 85_000),
     publishMaxConcurrent: readBoundedPositiveInteger(env, 'PUBLISH_MAX_CONCURRENT', 4, 32),
-    aiCaptionMaxConcurrent: readBoundedPositiveInteger(env, 'AI_CAPTION_MAX_CONCURRENT', 3, 16),
+    // Unset: the app sizes it from the instance memory (captionCapacity.ts).
+    aiCaptionMaxConcurrent: readOptional(env, 'AI_CAPTION_MAX_CONCURRENT') === undefined
+      ? undefined : readBoundedPositiveInteger(env, 'AI_CAPTION_MAX_CONCURRENT', 3, 16),
+    aiCaptionMediaInput: readAiCaptionMediaInput(env),
     aiCaptionSmartEnabled: readBoolean(env, 'AI_CAPTION_SMART_ENABLED', false),
     tikTokDirectPostEnabled: readBoolean(env, 'TIKTOK_DIRECT_POST_ENABLED', false),
     socialMultiAccountEnabled: readBoolean(env, 'SOCIAL_MULTI_ACCOUNT_ENABLED', false),

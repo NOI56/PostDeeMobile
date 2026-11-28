@@ -38,6 +38,7 @@ class _Copy {
     required this.preparingClip,
     required this.sending,
     required this.writing,
+    required this.queue,
     required this.wait,
     required this.cancelling,
   });
@@ -45,6 +46,9 @@ class _Copy {
   final String preparingClip;
   final String sending;
   final String writing;
+
+  /// Past the mode's usual time, while the request still waits.
+  final String queue;
   final String wait;
   final String cancelling;
 }
@@ -54,24 +58,30 @@ const _copies = <String, _Copy>{
       preparingClip: 'กำลังเตรียมคลิปให้ AI',
       sending: 'กำลังส่งคลิปให้ AI',
       writing: 'AI กำลังเขียนแคปชั่น',
+      queue: 'ตอนนี้มีคนใช้ AI เยอะ อาจรอนานกว่าปกติเล็กน้อย',
       wait: 'รอสักครู่',
       cancelling: 'กำลังยกเลิก...'),
   'en': _Copy(
       preparingClip: 'Preparing your clip for the AI',
       sending: 'Sending your clip to the AI',
       writing: 'AI is writing your caption',
+      queue:
+          'Many people are using AI right now, so this may take a little longer.',
       wait: 'Please wait a moment',
       cancelling: 'Cancelling...'),
   'vi': _Copy(
       preparingClip: 'Đang chuẩn bị video cho AI',
       sending: 'Đang gửi video đến AI',
       writing: 'AI đang viết chú thích',
+      queue:
+          'Hiện có nhiều người đang dùng AI nên có thể mất thêm chút thời gian.',
       wait: 'Vui lòng đợi một chút',
       cancelling: 'Đang hủy...'),
   'tl': _Copy(
       preparingClip: 'Inihahanda ang clip para sa AI',
       sending: 'Ipinapadala ang clip sa AI',
       writing: 'Sinusulat ng AI ang caption mo',
+      queue: 'Maraming gumagamit ng AI ngayon, kaya baka medyo matagalan ito.',
       wait: 'Maghintay sandali',
       cancelling: 'Kinakansela...'),
 };
@@ -320,6 +330,30 @@ void main() {
       } else {
         _expectNoThai(tester, language);
       }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        '[$language] past the usual time the button and bar say the AI is in '
+        'demand until the time limit ends', (tester) async {
+      final fixture = _Fixture()..uploadGate = Completer<void>();
+      await _openCaptionStep(tester, fixture, language);
+      await _startGenerating(tester);
+      await _reachWritingStage(tester, fixture);
+      expect(_buttonLabel(tester), copy.writing);
+      // The request was sent within a second of the tap, so a full usual
+      // time later Standard's usual time is over and the note shows instead.
+      await tester.pump(aiCaptionUsualTime(captionTierStandard));
+      expect(_buttonLabel(tester), copy.queue);
+      expect(_barText(tester), copy.queue);
+      expect(_rowMessage(tester), copy.wait);
+      if (language != 'th') _expectNoThai(tester, language);
+
+      await tester.pump(aiCaptionStandardTimeLimit);
+      await tester.pumpAndSettle();
+      expect(find.byKey(_indicator), findsNothing);
+      expect(_allTexts(tester).where((text) => text.contains(copy.queue)),
+          isEmpty);
       expect(tester.takeException(), isNull);
     });
 

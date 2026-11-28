@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -430,6 +431,89 @@ void main() {
     }
     expect(tester.takeException(), isNull);
     await h.close();
+  });
+
+  testWidgets('stills load three at a time and each lands in its own slot',
+      (tester) async {
+    final h = VideoTrimHarness(tester);
+    final pending = <int, Completer<Uint8List?>>{};
+    var inFlight = 0;
+    var maxInFlight = 0;
+    await h.open(frameSource: (file, timeMs) {
+      inFlight++;
+      maxInFlight = math.max(maxInFlight, inFlight);
+      final answer = Completer<Uint8List?>();
+      pending[timeMs] = answer;
+      return answer.future.whenComplete(() => inFlight--);
+    });
+    expect(pending, hasLength(3));
+    expect(inFlight, 3);
+
+    // Answer the newest request first each time, so stills finish out of
+    // order and must still land in the slot of their own time.
+    final answered = <int>{};
+    while (answered.length < pending.length) {
+      final timeMs = pending.keys.where((t) => !answered.contains(t)).last;
+      answered.add(timeMs);
+      pending[timeMs]!.complete(videoTrimTestPng);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    expect(pending, hasLength(9));
+    expect(maxInFlight, 3);
+    final times = pending.keys.toList()..sort();
+    expect(times.first, lessThan(20000));
+    expect(times.last, greaterThan(230000));
+    for (var i = 0; i < 9; i++) {
+      expect(h.key('video-trim-frame-$i'), findsOneWidget, reason: 'still $i');
+    }
+    expect(tester.takeException(), isNull);
+    await h.close();
+  });
+
+  testWidgets('one failing still leaves only its own slot empty',
+      (tester) async {
+    final h = VideoTrimHarness(tester);
+    // The fifth still (index 4) sits at the middle of the 252 s clip.
+    const failingTimeMs = 126000;
+    var requests = 0;
+    await h.open(frameSource: (file, timeMs) async {
+      requests++;
+      if (timeMs == failingTimeMs) throw StateError('no still');
+      return videoTrimTestPng;
+    });
+    await tester.pumpAndSettle();
+
+    expect(requests, 9);
+    for (var i = 0; i < 9; i++) {
+      expect(h.key('video-trim-frame-$i'), i == 4 ? findsNothing : findsOneWidget,
+          reason: 'still $i');
+    }
+    expect(h.key('video-trim-frame-placeholder-4'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await h.close();
+  });
+
+  testWidgets('closing the screen mid-load starts no further stills',
+      (tester) async {
+    final h = VideoTrimHarness(tester);
+    final pending = <Completer<Uint8List?>>[];
+    await h.open(frameSource: (file, timeMs) {
+      final answer = Completer<Uint8List?>();
+      pending.add(answer);
+      return answer.future;
+    });
+    expect(pending, hasLength(3));
+
+    await h.close();
+    for (final answer in pending.toList()) {
+      answer.complete(videoTrimTestPng);
+      await tester.pump();
+    }
+
+    expect(pending, hasLength(3));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the preview plays only the chosen part and loops it',

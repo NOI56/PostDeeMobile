@@ -23,6 +23,12 @@ enum PostDeeAppCheckProvider {
 typedef PostDeeAppCheckActivator = Future<void> Function(
     PostDeeAppCheckProvider provider);
 
+/// Switches the App Check SDK on with the given providers.
+typedef PostDeeAppCheckSdkActivator = Future<void> Function({
+  required AndroidAppCheckProvider providerAndroid,
+  required AppleAppCheckProvider providerApple,
+});
+
 /// Picks the provider for [platform] and build mode, or null where the app
 /// does not use App Check (web and desktop).
 PostDeeAppCheckProvider? selectPostDeeAppCheckProvider({
@@ -79,6 +85,18 @@ class PostDeeAppCheck {
   @visibleForTesting
   static DateTime Function() clock = DateTime.now;
 
+  @visibleForTesting
+  static PostDeeAppCheckSdkActivator activateSdk = _activateSdk;
+
+  static Future<void> _activateSdk({
+    required AndroidAppCheckProvider providerAndroid,
+    required AppleAppCheckProvider providerApple,
+  }) =>
+      FirebaseAppCheck.instance.activate(
+        providerAndroid: providerAndroid,
+        providerApple: providerApple,
+      );
+
   /// True once [activatePostDeeAppCheck] succeeded; until then no token is
   /// requested, so builds without Firebase never touch App Check.
   static bool get isActive => _isActive;
@@ -98,6 +116,17 @@ class PostDeeAppCheck {
     } on TimeoutException {
       return null;
     }
+  }
+
+  /// Starts the shared token lookup in the background so the first API
+  /// requests find it running (or answered) instead of starting it. Never
+  /// waits and never throws: a failed lookup only starts the usual pause. Does
+  /// nothing while App Check is off or paused.
+  static void warmUp() {
+    if (!_isActive) return;
+    final pausedUntil = _pausedUntil;
+    if (pausedUntil != null && clock().isBefore(pausedUntil)) return;
+    unawaited(_inFlight ??= _lookUp());
   }
 
   static Future<String?> _lookUp() async {
@@ -133,6 +162,7 @@ class PostDeeAppCheck {
     _failures = 0;
     readToken = () => FirebaseAppCheck.instance.getToken();
     clock = DateTime.now;
+    activateSdk = _activateSdk;
   }
 }
 
@@ -161,16 +191,19 @@ class PostDeeAppCheck {
   }
 }
 
-/// Switches App Check on with [provider].
+/// Switches App Check on with [provider], then starts the first token lookup
+/// in the background so it overlaps the splash screen instead of holding up
+/// the first API requests.
 Future<void> activatePostDeeAppCheck(
   PostDeeAppCheckProvider provider, {
   String debugToken = AppConfig.appCheckDebugToken,
 }) async {
   final providers =
       postDeeAppCheckSdkProviders(provider, debugToken: debugToken);
-  await FirebaseAppCheck.instance.activate(
+  await PostDeeAppCheck.activateSdk(
     providerAndroid: providers.android,
     providerApple: providers.apple,
   );
   PostDeeAppCheck._isActive = true;
+  PostDeeAppCheck.warmUp();
 }

@@ -25,7 +25,8 @@ import {
   maxDuePostsPerPoll,
   normalizePlatformVideoS3Keys,
   postFileStorageKeys,
-  postStorageKeys
+  postStorageKeys,
+  selectUpcomingPosts
 } from './postStore.js';
 import { normalizePersistedPlatformSettings } from './platformSettings.js';
 import { normalizePersistedPlatformTargets } from './platformTargets.js';
@@ -102,7 +103,7 @@ type PostDelegate = {
       userId?: string;
       status?: PrismaPostStatus;
       publishProvider?: null;
-      scheduledAt?: null | { not: null } | { gte?: Date; lte: Date };
+      scheduledAt?: null | { not: null } | { gte?: Date; lte: Date } | { gte: Date };
       createdAt?: { gte: Date; lt: Date };
       OR?:
         | Array<{ scheduledAt: null } | { scheduledAt: { lte: Date } }>
@@ -630,6 +631,16 @@ export const createPrismaPostRepository = ({
       posts,
       ...(rows.length > limit && last ? { next: { createdAt: last.createdAt, id: last.id } } : {})
     };
+  },
+  listUpcoming: async ({ userId, scheduledFrom, limit }) => {
+    // No orderBy/take in SQL on purpose: with ORDER BY scheduledAt + LIMIT,
+    // PostgreSQL may walk the global (status, scheduledAt, id) index across
+    // every owner, which is slow for an owner with few upcoming posts. This
+    // filter reads only this owner's waiting future rows; sort and cut here.
+    const rows = await prisma.post.findMany({
+      where: { userId, status: 'QUEUED', scheduledAt: { gte: new Date(scheduledFrom) } }
+    });
+    return selectUpcomingPosts(rows.map(mapPost), { userId, scheduledFrom, limit });
   },
   findOwned: async ({ postId, userId }) => {
     const persisted = await prisma.post.findFirst({ where: { id: postId, userId } });

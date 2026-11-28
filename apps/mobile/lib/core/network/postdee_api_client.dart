@@ -6091,6 +6091,25 @@ class PostDeeApiClient {
         .toList();
   }
 
+  /// Home's next-post card: only the owner's waiting future posts, earliest
+  /// first. An older server ignores `upcoming` and returns the full scheduled
+  /// list, so callers must still filter by status and time. No `limit` on
+  /// purpose: an older server would apply it to the newest-created posts.
+  Future<List<ScheduledPostResult>> listUpcomingScheduledPosts() async {
+    final response = await _getJson('/posts?scheduled=true&upcoming=true');
+    final posts = response['posts'];
+
+    if (posts is! List<dynamic>) {
+      throw const ApiException(
+          'Scheduled posts response is missing posts data');
+    }
+
+    return posts
+        .map((post) =>
+            ScheduledPostResult.fromJson(post as Map<String, Object?>))
+        .toList();
+  }
+
   /// Reads one authenticated owner's post without downloading their history.
   /// A generic route 404 (for example before the API is deployed) is not absence.
   Future<PostSummaryResult?> getPostById(String postId,

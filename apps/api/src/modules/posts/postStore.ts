@@ -355,6 +355,10 @@ export type PostStore = {
     // Calendar window: keep posts created, scheduled or published at/after it.
     activeSince?: string;
   }) => Promise<{ posts: QueuedPost[]; next?: PostPageCursor }>;
+  // Home's next-post card: one owner's QUEUED posts scheduled at/after
+  // `scheduledFrom`, earliest first, at most `limit`. Without it the route
+  // filters the owner's full scheduled list the same way.
+  listUpcoming?: (input: { userId: string; scheduledFrom: string; limit: number }) => Promise<QueuedPost[]>;
   // Direct owner-scoped reads must not scan or return another owner's history.
   findOwned: (input: { postId: string; userId: string }) => Promise<QueuedPost | undefined>;
   // Global aggregate only: used by the opt-in real-publisher activation guard.
@@ -464,6 +468,23 @@ export type PostStore = {
   // goes out now). A superset; the check reads each post's own time. Without
   // it the routes read the owner's whole list.
   listForPlatformDailyLimit?: (input: { userId: string; from: string; to: string }) => Promise<PlatformDailyLimitPost[]>;
+};
+
+// PostStore.listUpcoming's rule, shared by every store and by the route for a
+// store without it: the owner's QUEUED posts scheduled at/after
+// `scheduledFrom`, earliest first (id breaks ties), at most `limit`.
+export const selectUpcomingPosts = (
+  candidates: QueuedPost[],
+  { userId, scheduledFrom, limit }: { userId: string; scheduledFrom: string; limit: number }
+): QueuedPost[] => {
+  const from = Date.parse(scheduledFrom);
+  return candidates
+    .filter((post) => post.userId === userId && post.status === 'QUEUED' &&
+      post.scheduledAt !== undefined && Date.parse(post.scheduledAt) >= from)
+    .sort((left, right) =>
+      Date.parse(left.scheduledAt ?? '') - Date.parse(right.scheduledAt ?? '') ||
+      (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
+    .slice(0, limit);
 };
 
 export const isValidPlatform = (value: unknown): value is Platform =>
@@ -607,6 +628,7 @@ export const createPostStore = ({
         ...(ordered.length > limit && last ? { next: { createdAt: last.createdAt, id: last.id } } : {})
       };
     },
+    listUpcoming: async (input) => selectUpcomingPosts(posts, input),
     findOwned: async ({ postId, userId }) => posts.find((post) => post.id === postId && post.userId === userId),
     // PostProxy holds its own posts' schedule, so they are never a backlog
     // the in-process publisher would send.

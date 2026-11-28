@@ -50,8 +50,10 @@ class PhoneVerificationCountry {
 
 /// Countries whose phone numbers may receive the verification SMS.
 ///
-/// Launch scope (owner decision 2026-11-13): Thailand and the other ASEAN
-/// member states. Thailand is first because it is the starting market.
+/// Launch scope: Thailand and the other ASEAN member states (owner decision
+/// 2026-11-13), plus Australia and New Zealand (owner decision 2026-11-28).
+/// Thailand is first because it is the starting market; Australia and New
+/// Zealand follow the ASEAN group.
 /// Firebase Authentication's SMS region policy must allow the same list
 /// (see FIREBASE_SETUP.md); open or close a country in both places together.
 final thailandPhoneCountry = PhoneVerificationCountry(
@@ -174,6 +176,28 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     filipinoName: 'Vietnam',
     example: '0912345678',
     mobilePattern: r'[35789]\d{8}',
+    trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'AU',
+    dialCode: '61',
+    thaiName: 'ออสเตรเลีย',
+    englishName: 'Australia',
+    vietnameseName: 'Úc',
+    filipinoName: 'Australia',
+    example: '0412345678',
+    mobilePattern: r'4\d{8}',
+    trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'NZ',
+    dialCode: '64',
+    thaiName: 'นิวซีแลนด์',
+    englishName: 'New Zealand',
+    vietnameseName: 'New Zealand',
+    filipinoName: 'New Zealand',
+    example: '0211234567',
+    mobilePattern: r'2\d{7,9}',
     trunkPrefix: '0',
   ),
 ]);

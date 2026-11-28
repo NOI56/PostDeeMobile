@@ -17,9 +17,19 @@ abstract final class PostDeeLayout {
   /// Column of the sign-in, age and onboarding screens on the web.
   static const webPreShellMaxWidth = 480.0;
 
-  /// Creating a post needs the phone's video tools, which the web build
-  /// does not have yet. The phase that brings them flips this one value.
-  static const webCanCreatePosts = false;
+  /// Content width of the website's create-post page, which puts its form
+  /// and its preview side by side.
+  static const webComposerMaxWidth = 1080.0;
+
+  /// Route name of the website's create-post page. The web page frame gives
+  /// this one route [webComposerMaxWidth] instead of [webContentMaxWidth].
+  static const webComposerRouteName = '/create-post/web';
+
+  /// The website creates posts with its own page (`WebComposerScreen`),
+  /// because the phone's composer needs video tools a browser does not have.
+  /// False sends every way into the composer to the "use the mobile app"
+  /// notice again.
+  static const webCanCreatePosts = true;
 
   /// Lets a widget test take the web branches on the test VM (or force the
   /// mobile ones). Reset it to null in a tear-down.
@@ -107,7 +117,9 @@ class PostDeeWebFrame extends StatelessWidget {
 }
 
 /// A normal page transition whose page, unless it is the first route, sits
-/// in a [PostDeeWebFrame]. Used on the web only (see
+/// in a [PostDeeWebFrame] ([PostDeeLayout.webContentMaxWidth] wide, or
+/// [PostDeeLayout.webComposerMaxWidth] for the route named
+/// [PostDeeLayout.webComposerRouteName]). Used on the web only (see
 /// [PostDeeLayout.withWebPageFrames]) so pushed screens stop stretching
 /// across a desktop window without editing each route.
 class PostDeeWebPageTransitionsBuilder extends PageTransitionsBuilder {
@@ -132,7 +144,10 @@ class PostDeeWebPageTransitionsBuilder extends PageTransitionsBuilder {
     final page = route.isFirst
         ? child
         : PostDeeWebFrame(
-            maxWidth: PostDeeLayout.webContentMaxWidth,
+            maxWidth:
+                route.settings.name == PostDeeLayout.webComposerRouteName
+                    ? PostDeeLayout.webComposerMaxWidth
+                    : PostDeeLayout.webContentMaxWidth,
             decoration: background(),
             child: child,
           );

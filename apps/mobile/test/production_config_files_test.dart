@@ -579,7 +579,10 @@ void main() {
     expect(contents, contains('bool isReleaseMode = kReleaseMode'));
     expect(contents, contains("isReleaseMode ? 'android' : 'android-staging'"));
     expect(contents, contains("isReleaseMode ? 'ios' : 'ios-staging'"));
-    expect(contents, contains('socialConnectReturnTarget()'));
+    // The screen passes only the website flag (so web tests can override
+    // it); the build mode keeps its kReleaseMode default.
+    expect(contents, contains('socialConnectReturnTarget(isWeb: isWeb)'));
+    expect(contents, isNot(contains('isReleaseMode: ')));
     expect(contents, isNot(contains('kDebugMode')));
 
     final kotlin = await socialConnectReturn.readAsString();

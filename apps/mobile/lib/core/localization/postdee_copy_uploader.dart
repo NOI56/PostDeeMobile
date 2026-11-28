@@ -1,6 +1,7 @@
 /// App-owned create-post copy. Values are Vietnamese and Filipino (Tagalog).
 /// Placeholders preserve customer input and platform names without translating it.
 const uploaderUiTranslations = <String, (String, String)>{
+  ..._webComposerCopy,
   ..._draftsGridCopy,
   ..._channelCopy,
   ..._channelPresetCopy,
@@ -3723,4 +3724,200 @@ const _draftsGridCopy = <String, (String, String)>{
     'Bộ clip, {count} clip',
     'Clip set, {count} clip'
   ),
+};
+
+/// The website's create-post page (`features/web_composer`), 2026-11-29.
+const _webComposerCopy = <String, (String, String)>{
+  'Choose a video file from your computer': (
+    'Chọn tệp video từ máy tính',
+    'Pumili ng video file mula sa computer'
+  ),
+  'MP4 or MOV, up to 500 MB': (
+    'MP4 hoặc MOV, tối đa 500 MB',
+    'MP4 o MOV, hanggang 500 MB'
+  ),
+  'This browser cannot preview the video, but you can still post it.': (
+    'Trình duyệt này không xem trước được video, nhưng bạn vẫn đăng được.',
+    'Hindi ma-preview ng browser na ito ang video, pero puwede mo pa rin itong i-post.'
+  ),
+  'The preview appears after you choose a video.': (
+    'Bản xem trước sẽ hiện sau khi bạn chọn video.',
+    'Lalabas ang preview pagkapili mo ng video.'
+  ),
+  'Pause': ('Tạm dừng', 'I-pause'),
+  'Play': ('Phát', 'I-play'),
+  'Could not choose the video. Please try again.': (
+    'Không chọn được video. Vui lòng thử lại.',
+    'Hindi napili ang video. Subukan ulit.'
+  ),
+  'Only MP4 or MOV files can be posted. Choose another file.': (
+    'Chỉ đăng được tệp MP4 hoặc MOV. Hãy chọn tệp khác.',
+    'MP4 o MOV file lang ang puwedeng i-post. Pumili ng ibang file.'
+  ),
+  'This file is larger than 500 MB. Choose a smaller file.': (
+    'Tệp này lớn hơn 500 MB. Hãy chọn tệp nhỏ hơn.',
+    'Lampas sa 500 MB ang file na ito. Pumili ng mas maliit na file.'
+  ),
+  'This file has no video in it. Choose another file.': (
+    'Tệp này không có video. Hãy chọn tệp khác.',
+    'Walang video sa file na ito. Pumili ng ibang file.'
+  ),
+  'The browser could not read this video. Try another MP4 file.': (
+    'Trình duyệt không đọc được video này. Hãy thử tệp MP4 khác.',
+    'Hindi mabasa ng browser ang video na ito. Subukan ang ibang MP4 file.'
+  ),
+  'You can trim it in the mobile app.': (
+    'Bạn có thể cắt video trong ứng dụng di động.',
+    'Puwede mo itong i-trim sa mobile app.'
+  ),
+  'Choose a video first, then let AI write the caption.': (
+    'Hãy chọn video trước, rồi để AI viết chú thích.',
+    'Pumili muna ng video, saka hayaan ang AI na sumulat ng caption.'
+  ),
+  'AI captions on the website work for MP4 clips up to 13.5 MB for now. Use the mobile app for bigger clips.':
+      (
+    'Hiện tại, chú thích AI trên trang web chỉ dùng được cho clip MP4 tối đa 13,5 MB. Với clip lớn hơn, hãy dùng ứng dụng di động.',
+    'Sa ngayon, gumagana ang AI caption sa website para sa MP4 clip na hanggang 13.5 MB. Gamitin ang mobile app para sa mas malalaking clip.'
+  ),
+  'Sending the clip to AI': (
+    'Đang gửi clip cho AI',
+    'Ipinapadala ang clip sa AI'
+  ),
+  'AI is writing the caption': (
+    'AI đang viết chú thích',
+    'Isinusulat ng AI ang caption'
+  ),
+  'You edited the text while AI was working, so your text was kept.': (
+    'Bạn đã sửa nội dung khi AI đang làm việc, nên nội dung của bạn được giữ lại.',
+    'Binago mo ang text habang gumagana ang AI, kaya itinabi ang isinulat mo.'
+  ),
+  'AI captions are available on Starter and higher plans.': (
+    'Chú thích AI có trong gói Starter trở lên.',
+    'Available ang AI caption sa Starter at mas mataas na plan.'
+  ),
+  'You have used this month’s AI credits. Wait for next month or upgrade your plan in the mobile app.':
+      (
+    'Bạn đã dùng hết tín dụng AI của tháng này. Hãy chờ sang tháng sau hoặc nâng cấp gói trong ứng dụng di động.',
+    'Nagamit mo na ang AI credit ngayong buwan. Hintayin ang susunod na buwan o i-upgrade ang plan sa mobile app.'
+  ),
+  'AI could not write the caption. Please try again.': (
+    'AI chưa viết được chú thích. Vui lòng thử lại.',
+    'Hindi naisulat ng AI ang caption. Subukan ulit.'
+  ),
+  'Choose the posting date and time.': (
+    'Hãy chọn ngày và giờ đăng.',
+    'Piliin ang petsa at oras ng pag-post.'
+  ),
+  'Choose a video before posting.': (
+    'Hãy chọn video trước khi đăng.',
+    'Pumili ng video bago mag-post.'
+  ),
+  'Reading the video...': ('Đang đọc video...', 'Binabasa ang video...'),
+  'Choose at least one channel.': (
+    'Hãy chọn ít nhất 1 kênh.',
+    'Pumili ng kahit 1 channel.'
+  ),
+  'Set up TikTok before posting.': (
+    'Hãy thiết lập TikTok trước khi đăng.',
+    'I-set up ang TikTok bago mag-post.'
+  ),
+  'Set up YouTube Shorts before posting.': (
+    'Hãy thiết lập YouTube Shorts trước khi đăng.',
+    'I-set up ang YouTube Shorts bago mag-post.'
+  ),
+  'Not enough post credits: this post needs {count}, you have {available}.':
+      (
+    'Không đủ tín dụng đăng: bài này cần {count}, bạn còn {available}.',
+    'Kulang ang post credit: kailangan ng post na ito ng {count}, may {available} ka.'
+  ),
+  'Verify your phone number in the mobile app first to post on the free plan.':
+      (
+    'Hãy xác minh số điện thoại trong ứng dụng di động trước để đăng bằng gói miễn phí.',
+    'I-verify muna ang phone number mo sa mobile app para makapag-post sa free plan.'
+  ),
+  'Upload stopped. Press Post to start again.': (
+    'Đã dừng tải lên. Nhấn Đăng để bắt đầu lại.',
+    'Itinigil ang pag-upload. Pindutin ang I-post para magsimula ulit.'
+  ),
+  'Direct posting to TikTok is not available right now. Open the TikTok settings again.':
+      (
+    'Hiện chưa đăng trực tiếp lên TikTok được. Hãy mở lại cài đặt TikTok.',
+    'Hindi pa puwede ang direct post sa TikTok ngayon. Buksan ulit ang TikTok settings.'
+  ),
+  'This post was already sent. Check Calendar before creating a new post.': (
+    'Bài này đã được gửi. Hãy kiểm tra Lịch trước khi tạo bài mới.',
+    'Naipadala na ang post na ito. Tingnan ang Kalendaryo bago gumawa ng bagong post.'
+  ),
+  'Could not send the post. Please try again.': (
+    'Không gửi được bài đăng. Vui lòng thử lại.',
+    'Hindi naipadala ang post. Subukan ulit.'
+  ),
+  'Leave this page?': ('Rời khỏi trang này?', 'Aalis sa page na ito?'),
+  'The video and caption you added will be lost. The website does not keep drafts.':
+      (
+    'Video và chú thích bạn đã thêm sẽ mất. Trang web không lưu bản nháp.',
+    'Mawawala ang video at caption na idinagdag mo. Hindi nagtatago ng draft ang website.'
+  ),
+  'Leave': ('Rời đi', 'Umalis'),
+  'Loading channels': ('Đang tải kênh', 'Nilo-load ang mga channel'),
+  'Could not load your channels.': (
+    'Không tải được các kênh của bạn.',
+    'Hindi na-load ang iyong mga channel.'
+  ),
+  'Reconnect this account before posting.': (
+    'Hãy kết nối lại tài khoản này trước khi đăng.',
+    'Ikonekta ulit ang account na ito bago mag-post.'
+  ),
+  'Not connected': ('Chưa kết nối', 'Hindi pa nakakonekta'),
+  'Ready · Direct post': (
+    'Sẵn sàng · Đăng trực tiếp',
+    'Handa na · Direct post'
+  ),
+  'Ready · Send as draft': (
+    'Sẵn sàng · Gửi dạng bản nháp',
+    'Handa na · Ipadala bilang draft'
+  ),
+  'Needs setup before posting': (
+    'Cần thiết lập trước khi đăng',
+    'Kailangang i-set up bago mag-post'
+  ),
+  'Ready': ('Sẵn sàng', 'Handa na'),
+  'Using saved settings': (
+    'Đang dùng cài đặt đã lưu',
+    'Ginagamit ang naka-save na settings'
+  ),
+  'Using default settings': (
+    'Đang dùng cài đặt mặc định',
+    'Ginagamit ang default na settings'
+  ),
+  'Set up': ('Thiết lập', 'I-set up'),
+  'Write a caption for this post': (
+    'Viết chú thích cho bài đăng này',
+    'Sumulat ng caption para sa post na ito'
+  ),
+  'Let AI write it': ('Để AI viết', 'Ipasulat sa AI'),
+  'Posting time': ('Thời gian đăng', 'Oras ng pag-post'),
+  'Time': ('Thời gian', 'Oras'),
+  'Post credits used': ('Tín dụng đăng sẽ dùng', 'Post credit na gagamitin'),
+  'Schedule post': ('Lên lịch đăng', 'I-schedule ang post'),
+  'Post': ('Đăng', 'I-post'),
+  'View in Calendar': ('Xem trong Lịch', 'Tingnan sa Kalendaryo'),
+  'Uploading video {percent}%': (
+    'Đang tải video lên {percent}%',
+    'Ina-upload ang video {percent}%'
+  ),
+  'Sending the post': ('Đang gửi bài đăng', 'Ipinapadala ang post'),
+  'Getting the post ready': (
+    'Đang chuẩn bị bài đăng',
+    'Inihahanda ang post'
+  ),
+  'Sending to {channels}. See how it goes in Calendar.': (
+    'Đang gửi đến {channels}. Xem kết quả trong Lịch.',
+    'Ipinapadala sa {channels}. Tingnan ang resulta sa Kalendaryo.'
+  ),
+  'Will post on {when} to {channels}.': (
+    'Sẽ đăng vào {when} lên {channels}.',
+    'Ipo-post sa {when} sa {channels}.'
+  ),
+  'Create another post': ('Tạo bài đăng khác', 'Gumawa ng isa pang post'),
 };

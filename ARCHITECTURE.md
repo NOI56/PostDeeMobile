@@ -285,6 +285,16 @@ Current mobile pieces:
   the installed Staging APK; its production URI had no handler in the Staging-only
   installation. Real provider/browser handoff, Open App confirmation and cold
   callback remain unverified.
+- Result sounds: `PostDeeSounds` (`features/shared/postdee_sounds.dart`)
+  calls the channel `com.postdee.postdee_mobile/result_sounds` (`play` with
+  `sound: success|failure`) fire-and-forget. Android answers it with
+  `ResultSounds.kt` (a `SoundPool` with notification-event attributes and no
+  audio focus). iOS answers it with the Runner's `ResultSounds` plugin
+  (`ios/Runner/AppDelegate.swift`), which uses System Sound Services, so the
+  Ring/Silent switch silences it and the shared audio session that
+  video_player sets is left alone. Both play the same two WAV files from
+  `android/app/src/main/res/raw`, which the iOS Runner project bundles by
+  reference. iOS playback is not checked on a real iPhone.
 - RevenueCat purchase/restore integration for Starter, Pro and Business, each
   monthly or yearly, with webhooks and authenticated server resync; direct
   store verification remains a monthly-only legacy path.

@@ -77,7 +77,7 @@ abstract final class PostDeeSounds {
     } on PlatformException {
       // Optional feedback must never interrupt the action.
     } on MissingPluginException {
-      // iOS and tests have no native player yet.
+      // Tests and platforms without the native player.
     } catch (_) {
       // Nothing about a result sound may surface as an error.
     }

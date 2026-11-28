@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/shared/postdee_sounds.dart';
@@ -149,5 +151,44 @@ void main() {
     PostDeeSounds.success();
     await tester.pump();
     expect(sounds, ['success', 'success']);
+  });
+
+  group('iOS Runner', () {
+    String read(String path) => File(path).readAsStringSync();
+
+    test('registers a result-sound player on the same channel', () {
+      final source = read('ios/Runner/AppDelegate.swift');
+      expect(source, contains('"${PostDeeSounds.channel.name}"'));
+      expect(source, contains('registrar(forPlugin: "ResultSounds")'));
+      expect(source, contains('ResultSounds.register(with: registrar)'));
+      expect(source, contains('call.method == "play"'));
+      expect(source, contains('"success": "post_result_success"'));
+      expect(source, contains('"failure": "post_result_failure"'));
+      // System sounds follow the Ring/Silent switch and mix with other
+      // apps' music whatever the app's shared audio session is.
+      expect(source, contains('import AudioToolbox'));
+      expect(source, contains('AudioServicesCreateSystemSoundID('));
+      expect(source, contains('AudioServicesPlaySystemSoundWithCompletion('));
+      // video_player owns that session for the video preview.
+      for (final sessionCall in ['AVAudioSession', 'setCategory']) {
+        expect(source, isNot(contains(sessionCall)), reason: sessionCall);
+      }
+    });
+
+    test('bundles the Android sound files instead of a second copy', () {
+      final project = read('ios/Runner.xcodeproj/project.pbxproj');
+      final resources = RegExp(
+              r'97C146EC1CF9000F007C117D /\* Resources \*/ = \{([\s\S]*?)\n\s*\};')
+          .firstMatch(project)!
+          .group(1)!;
+      for (final name in ['post_result_success', 'post_result_failure']) {
+        expect(resources, contains('$name.wav in Resources'), reason: name);
+        final path = '../android/app/src/main/res/raw/$name.wav';
+        expect(project, contains('path = $path; sourceTree = SOURCE_ROOT;'),
+            reason: name);
+        // SOURCE_ROOT is the ios folder that holds Runner.xcodeproj.
+        expect(File('ios/$path').existsSync(), isTrue, reason: name);
+      }
+    });
   });
 }

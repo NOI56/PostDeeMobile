@@ -14,6 +14,21 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## iPhone result sounds (2026-11-28, local candidate)
+
+- `ios/Runner/AppDelegate.swift` registers a `ResultSounds` plugin on the
+  implicit engine. It answers `com.postdee.postdee_mobile/result_sounds`
+  (`play`, `sound: success|failure`), which until now had a handler only on
+  Android, and plays through System Sound Services
+  (`AudioServicesCreateSystemSoundID`, created on first play). It never
+  changes the shared audio session, which video_player sets to `.playback`.
+- The Runner's Copy Bundle Resources phase bundles
+  `android/app/src/main/res/raw/post_result_success.wav` and
+  `post_result_failure.wav` by reference (`sourceTree = SOURCE_ROOT`) rather
+  than keeping a second copy.
+- No API, schema or push change; on the Dart side only a comment changed.
+  Checked by the macOS iOS build only; no real-iPhone check.
+
 ## iPhone in-app connect sheet (2026-11-28, local candidate)
 
 - `ios/Runner/AppDelegate.swift` registers a `SocialConnectAuthSession`

@@ -784,6 +784,7 @@ void main() {
       await _reveal(tester, find.text('Terms of service'));
       for (final label in [
         'Settings and help',
+        'In-app sounds',
         'Security',
         'Help',
         'Privacy policy',

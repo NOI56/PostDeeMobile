@@ -949,4 +949,129 @@ void main() {
       isA<DisabledPushMessagingGateway>(),
     );
   });
+
+  group('result sounds', () {
+    const signedIn = AuthSession(userId: 'owner', idToken: 'owner-token');
+
+    Future<({FakeFirebaseMessagingClient client, List<String> sounds,
+            PostDeeNotificationCenter center})>
+        start({bool permissionGranted = true}) async {
+      final client =
+          FakeFirebaseMessagingClient(permissionGranted: permissionGranted);
+      final center = PostDeeNotificationCenter();
+      final sounds = <String>[];
+      final gateway = FirebasePushMessagingGateway(
+        client: client,
+        center: center,
+        sessionStore: PostDeeAuthSessionStore(initialSession: signedIn),
+        playSuccessSound: () => sounds.add('success'),
+        playFailureSound: () => sounds.add('failure'),
+      );
+      addTearDown(gateway.dispose);
+      await gateway.start();
+      return (client: client, sounds: sounds, center: center);
+    }
+
+    PushNotificationMessage result(String? outcome,
+            {String userId = 'owner',
+            String? type = 'publish_result',
+            String title = 'Your post went out'}) =>
+        PushNotificationMessage(
+            title: title,
+            body: 'TikTok',
+            postId: 'post-1',
+            userId: userId,
+            type: type,
+            outcome: outcome);
+
+    for (final (outcome, sound) in [
+      ('PUBLISHED', 'success'),
+      ('PARTIAL_PUBLISHED', 'failure'),
+      ('FAILED', 'failure'),
+    ]) {
+      test('a $outcome result received while open plays $sound', () async {
+        final s = await start();
+        s.client.foreground.add(result(outcome));
+        await Future<void>.delayed(Duration.zero);
+        expect(s.sounds, [sound]);
+        expect(s.center.items, hasLength(1));
+      });
+    }
+
+    for (final outcome in [null, '', 'QUEUED', 'SOMETHING_NEW']) {
+      test('a result with outcome "$outcome" plays nothing', () async {
+        final s = await start();
+        s.client.foreground.add(result(outcome));
+        await Future<void>.delayed(Duration.zero);
+        expect(s.sounds, isEmpty);
+        expect(s.center.items, hasLength(1));
+      });
+    }
+
+    test('a result tapped to open the app plays nothing', () async {
+      final s = await start();
+      s.client.opened.add(result('PUBLISHED'));
+      s.client.opened.add(result('FAILED'));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.sounds, isEmpty);
+      expect(s.center.items, hasLength(2));
+    });
+
+    test('any other push type plays nothing', () async {
+      final s = await start();
+      s.client.foreground.add(result('PUBLISHED', type: supportReplyPushType));
+      s.client.foreground.add(result('FAILED', type: null));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.sounds, isEmpty);
+      expect(s.center.items, hasLength(2));
+    });
+
+    test("another account's push plays nothing", () async {
+      final s = await start();
+      s.client.foreground.add(result('PUBLISHED', userId: 'someone-else'));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.sounds, isEmpty);
+      expect(s.center.items, isEmpty);
+    });
+
+    test('no notification permission plays nothing', () async {
+      final s = await start(permissionGranted: false);
+      s.client.foreground.add(result('PUBLISHED'));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.sounds, isEmpty);
+      expect(s.center.items, isEmpty);
+    });
+
+    test('an empty push that is not listed plays nothing', () async {
+      final s = await start();
+      s.client.foreground.add(const PushNotificationMessage(
+          title: ' ',
+          body: '',
+          userId: 'owner',
+          type: 'publish_result',
+          outcome: 'PUBLISHED'));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.sounds, isEmpty);
+      expect(s.center.items, isEmpty);
+    });
+
+    test('an FCM publish result keeps its outcome from the data payload', () {
+      final message = pushNotificationMessageFromRemote(const RemoteMessage(
+        notification: RemoteNotification(title: 'Done', body: 'TikTok'),
+        data: {
+          'userId': 'owner',
+          'postId': 'post-1',
+          'type': 'publish_result',
+          'outcome': 'PARTIAL_PUBLISHED',
+        },
+      ));
+      expect(message.outcome, 'PARTIAL_PUBLISHED');
+      expect(message.type, 'publish_result');
+      expect(
+          pushNotificationMessageFromRemote(
+                  const RemoteMessage(data: {'type': 'publish_result'}))
+              .outcome,
+          isNull);
+    });
+  });
 }

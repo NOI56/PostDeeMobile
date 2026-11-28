@@ -15,6 +15,25 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Publish-result outcome and default push sound (2026-11-28, local candidate)
+
+`publish_result` push data now also carries `outcome`: `PUBLISHED`,
+`PARTIAL_PUBLISHED` or `FAILED` (the existing publish outcome, as a string), so
+an open app can play its success or needs-attention sound without fetching the
+post. The other data keys (`postId`, `type`, `userId`) are unchanged. Every
+push, of every type, now asks for the device's default notification sound
+(`android: { notification: { sound: "default" } }` and
+`apns: { payload: { aps: { sound: "default" } } }`). Before this the FCM
+message carried only `notification: { title, body }` and `data`, so an iPhone
+showed it silently. The phone's silent and Do Not Disturb modes still apply.
+
+- **Compatibility:** additive. Older app builds ignore the new `outcome` key;
+  the app treats a missing or unknown `outcome` from an older server as no
+  outcome. Delivery, dead-token cleanup, error reporting and the sender's
+  return contract are unchanged.
+- **Deployment:** no new environment variable, no route change and no
+  migration; deployment order between the API and the app does not matter.
+
 ## Bounded upcoming list for Home's next-post card (2026-11-28, local candidate)
 
 `GET /posts?scheduled=true&upcoming=true` returns only the caller's waiting

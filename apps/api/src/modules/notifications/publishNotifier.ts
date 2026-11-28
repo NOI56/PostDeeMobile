@@ -113,7 +113,8 @@ export const createPublishNotifier = ({
       deviceTokenStore,
       pushSender,
       messageForLanguage: language => messageForOutcome(outcome, language),
-      data: { postId, userId, type: 'publish_result' }
+      // `outcome` lets an open app pick its result sound; older builds ignore it.
+      data: { postId, userId, type: 'publish_result', outcome }
     });
   }
 });

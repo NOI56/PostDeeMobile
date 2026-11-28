@@ -2423,8 +2423,13 @@ such as `messaging/mismatched-credential` or `app/invalid-credential`,
 `initialization` when the sender cannot start, or `other` for any missing or
 unrecognized code. Provider messages are never forwarded.
 
-Publish-result pushes include `data: { postId, type: "publish_result", userId }`,
-using the same owner as device-token selection. Mobile clears its in-app list
+Publish-result pushes include
+`data: { postId, type: "publish_result", userId, outcome }`, using the same
+owner as device-token selection. `outcome` (since 2026-11-28) is the finished
+post's result as a string: `PUBLISHED`, `PARTIAL_PUBLISHED` or `FAILED`. A
+client may use it to react without fetching the post, for example to play a
+success or needs-attention sound while the app is open; a client must treat a
+missing or unknown value as "no outcome" because older servers do not send it. Mobile clears its in-app list
 on session transitions and accepts only exact matching recipient UIDs. Old
 recipientless messages are ignored. Existing token rotation, authenticated
 `DELETE /devices` unregistration and cold-start tap handling are retained.
@@ -2434,12 +2439,16 @@ background notifications; that lifecycle still needs runtime verification.
 Every push is sent once per language group of the recipient's devices: Thai,
 English, Vietnamese or Filipino/Tagalog for `th`, `en`, `vi` or `tl`; an older
 device with no stored language retains Thai. Delivery and dead-token
-cleanup run separately per group. `data` always carries `userId` (the
-recipient) and `type`:
+cleanup run separately per group. Every push also asks the device for its
+default notification sound (`android.notification.sound` and
+`apns.payload.aps.sound` set to `"default"`, since 2026-11-28; before that an
+iPhone showed these pushes silently). The phone's own silent, vibrate and Do
+Not Disturb settings still decide whether it is heard. `data` always carries
+`userId` (the recipient) and `type`:
 
 | `type` | Recipient and extra data |
 | --- | --- |
-| `publish_result` | The post's owner; adds `postId` |
+| `publish_result` | The post's owner; adds `postId` and `outcome` (`PUBLISHED`, `PARTIAL_PUBLISHED` or `FAILED`) |
 | `support_reply` | The member, after a team reply is first stored; no chat text |
 | `support_new_message` | Each configured owner and viewer administrator with a registered device; no member identity or text |
 | `social_connection_moved` | The previous holder after `POST /social-connections/transfer`; adds `platform`, never names the new owner |

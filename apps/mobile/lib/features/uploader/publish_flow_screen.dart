@@ -17,6 +17,7 @@ import '../shared/postdee_haptics.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_sounds.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_success_mark.dart';
@@ -284,9 +285,14 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
         _post = post;
       });
       // A recovered response can describe a failed or unconfirmed old post.
-      if (const {'QUEUED', 'PUBLISHING', 'PUBLISHED', 'PARTIAL_PUBLISHED'}
-          .contains(post.status.toUpperCase())) {
+      final status = post.status.toUpperCase();
+      if (const {'QUEUED', 'PUBLISHING', 'PUBLISHED'}.contains(status)) {
         PostDeeHaptics.success(context);
+        PostDeeSounds.success();
+      } else if (const {'PARTIAL_PUBLISHED', 'FAILED'}.contains(status)) {
+        // Some channel failed, so the member has to look.
+        PostDeeHaptics.failure(context);
+        PostDeeSounds.failure();
       }
     } catch (error) {
       if (!mounted || attempt != _publishAttempt) return;
@@ -301,6 +307,8 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
         _isPublishing = false;
         _publishError = error;
       });
+      PostDeeHaptics.failure(context);
+      PostDeeSounds.failure();
     }
   }
 

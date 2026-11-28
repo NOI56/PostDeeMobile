@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/auth/firebase_bootstrap.dart';
 import '../../core/config/app_config.dart';
+import '../shared/postdee_sounds.dart';
 import 'push_messaging_gateway.dart';
 import 'push_notification.dart';
 
@@ -17,6 +18,7 @@ class PushNotificationMessage {
     this.postId,
     this.userId,
     this.type,
+    this.outcome,
   });
 
   final String title;
@@ -26,7 +28,13 @@ class PushNotificationMessage {
 
   /// The data `type`, such as `publish_result` or [supportReplyPushType].
   final String? type;
+
+  /// A `publish_result` push's data `outcome`: `PUBLISHED`,
+  /// `PARTIAL_PUBLISHED` or `FAILED`. Older servers do not send it.
+  final String? outcome;
 }
+
+const _publishResultPushType = 'publish_result';
 
 /// Maps an FCM message to the app's plain push message.
 PushNotificationMessage pushNotificationMessageFromRemote(
@@ -42,6 +50,7 @@ PushNotificationMessage pushNotificationMessageFromRemote(
     postId: text('postId'),
     userId: text('userId'),
     type: text('type'),
+    outcome: text('outcome'),
   );
 }
 
@@ -81,6 +90,8 @@ class FirebasePushMessagingGateway
     void Function(String postId)? onOpenPost,
     void Function()? onOpenSupportChat,
     void Function()? onOpenConnectChannels,
+    void Function()? playSuccessSound,
+    void Function()? playFailureSound,
     Duration operationTimeout = const Duration(seconds: 5),
     Duration initializeTimeout = const Duration(seconds: 10),
     Duration permissionPromptTimeout = const Duration(minutes: 2),
@@ -98,6 +109,8 @@ class FirebasePushMessagingGateway
         _onOpenPost = onOpenPost,
         _onOpenSupportChat = onOpenSupportChat,
         _onOpenConnectChannels = onOpenConnectChannels,
+        _playSuccessSound = playSuccessSound ?? PostDeeSounds.success,
+        _playFailureSound = playFailureSound ?? PostDeeSounds.failure,
         _operationTimeout = operationTimeout,
         _initializeTimeout = initializeTimeout,
         _permissionPromptTimeout = permissionPromptTimeout,
@@ -118,6 +131,8 @@ class FirebasePushMessagingGateway
   final void Function(String postId)? _onOpenPost;
   final void Function()? _onOpenSupportChat;
   final void Function()? _onOpenConnectChannels;
+  final void Function() _playSuccessSound;
+  final void Function() _playFailureSound;
   final Duration _operationTimeout;
   final Duration _initializeTimeout;
   final Duration _permissionPromptTimeout;
@@ -410,7 +425,10 @@ class FirebasePushMessagingGateway
       type: message.type,
     );
     _center.add(notification);
-    if (!opened) return;
+    if (!opened) {
+      _playResultSound(message);
+      return;
+    }
     final postId = message.postId?.trim();
     if (postId != null && postId.isNotEmpty) {
       _onOpenPost?.call(postId);
@@ -418,6 +436,18 @@ class FirebasePushMessagingGateway
       _onOpenSupportChat?.call();
     } else if (notification.opensConnectChannels) {
       _onOpenConnectChannels?.call();
+    }
+  }
+
+  /// A delivery result that arrives while the app is open sounds once; a tap
+  /// that opened the app already got the phone's own notification sound.
+  void _playResultSound(PushNotificationMessage message) {
+    if (message.type != _publishResultPushType) return;
+    switch (message.outcome?.trim().toUpperCase()) {
+      case 'PUBLISHED':
+        _playSuccessSound();
+      case 'PARTIAL_PUBLISHED' || 'FAILED':
+        _playFailureSound();
     }
   }
 

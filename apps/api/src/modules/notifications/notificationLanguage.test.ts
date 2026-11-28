@@ -12,7 +12,7 @@ const cases = [
       createPublishNotifier({ deviceTokenStore, pushSender }).notifyPublishResult({ userId: 'member', postId: 'post', outcome: 'PUBLISHED' }),
     thai: { title: 'ส่งคลิปสำเร็จ', body: 'ระบบส่งคลิปไปยังช่องทางที่เลือกเรียบร้อยแล้ว แตะเพื่อดูผลลัพธ์' },
     english: { title: 'Video delivered', body: 'Your video was sent to the selected channels. Tap to view the result.' },
-    data: { userId: 'member', postId: 'post', type: 'publish_result' }
+    data: { userId: 'member', postId: 'post', type: 'publish_result', outcome: 'PUBLISHED' }
   },
   {
     name: 'support reply',
@@ -102,6 +102,6 @@ describe('English publish templates', () => {
     await createPublishNotifier({ deviceTokenStore: store, pushSender: { send } })
       .notifyPublishResult({ userId: 'member', postId: 'post', outcome });
     expect(send).toHaveBeenCalledWith({ tokens: ['english'], title, body,
-      data: { userId: 'member', postId: 'post', type: 'publish_result' } });
+      data: { userId: 'member', postId: 'post', type: 'publish_result', outcome } });
   });
 });

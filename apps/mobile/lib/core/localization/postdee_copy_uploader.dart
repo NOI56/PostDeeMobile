@@ -3745,7 +3745,7 @@ const _webComposerCopy = <String, (String, String)>{
   ),
   'You have used this month’s AI credits. Wait for next month or upgrade your plan in the mobile app.':
       (
-    'Bạn đã dùng hết tín dụng AI của tháng này. Hãy chờ sang tháng sau hoặc nâng cấp gói trong ứng dụng di động.',
+    'Bạn đã dùng hết lượt AI của tháng này. Hãy chờ sang tháng sau hoặc nâng cấp gói trong ứng dụng di động.',
     'Nagamit mo na ang AI credit ngayong buwan. Hintayin ang susunod na buwan o i-upgrade ang plan sa mobile app.'
   ),
   'AI could not write the caption. Please try again.': (
@@ -3775,7 +3775,7 @@ const _webComposerCopy = <String, (String, String)>{
   ),
   'Not enough post credits: this post needs {count}, you have {available}.':
       (
-    'Không đủ tín dụng đăng: bài này cần {count}, bạn còn {available}.',
+    'Không đủ lượt đăng: bài này cần {count}, bạn còn {available}.',
     'Kulang ang post credit: kailangan ng post na ito ng {count}, may {available} ka.'
   ),
   'Verify your phone number in the mobile app first to post on the free plan.':
@@ -3846,7 +3846,7 @@ const _webComposerCopy = <String, (String, String)>{
   'Let AI write it': ('Để AI viết', 'Ipasulat sa AI'),
   'Posting time': ('Thời gian đăng', 'Oras ng pag-post'),
   'Time': ('Thời gian', 'Oras'),
-  'Post credits used': ('Tín dụng đăng sẽ dùng', 'Post credit na gagamitin'),
+  'Post credits used': ('Lượt đăng sẽ dùng', 'Post credit na gagamitin'),
   'Schedule post': ('Lên lịch đăng', 'I-schedule ang post'),
   'Post': ('Đăng', 'I-post'),
   'View in Calendar': ('Xem trong Lịch', 'Tingnan sa Kalendaryo'),

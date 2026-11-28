@@ -31,6 +31,11 @@ abstract final class PostDeeLayout {
   /// Whether the composer may open in this build.
   static bool get canCreatePosts => !isWeb || webCanCreatePosts;
 
+  /// Plans are sold through the phone stores only. The website shows what
+  /// each plan includes and sends buying to the app; a plan bought there
+  /// applies to the same account on the website.
+  static bool get canBuyPlans => !isWeb;
+
   /// Web with room for the sidebar layout. Never true on a phone or tablet.
   static bool isWideWeb(double availableWidth) =>
       isWeb && availableWidth >= wideWebMinWidth;

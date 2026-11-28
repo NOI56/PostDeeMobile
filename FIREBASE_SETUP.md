@@ -279,8 +279,10 @@ real users.
   `apps/mobile/lib/core/auth/firebase_web_options.dart`; Staging website builds
   (`POSTDEE_STAGING_BUILD=true`) use it. Its authorized domains include
   `app.postdee.link` and `postdee-web-staging.pages.dev`. The same two domains
-  were first added to the Production project by mistake that day; remove them
-  there only with the owner's OK (they let nothing sign in by themselves).
+  were first added to the Production project by mistake that day and removed
+  again on the owner's OK; Production keeps only its original four
+  (`localhost`, its `firebaseapp.com` and `web.app` hosts, and
+  `postdee-api.onrender.com`).
 
 ## Local Development Mode
 

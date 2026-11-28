@@ -8,9 +8,12 @@ PhoneVerificationCountry _country(String iso) =>
     phoneVerificationCountries.singleWhere((c) => c.isoCode == iso);
 
 void main() {
-  test('launch countries are Thailand and the other ASEAN member states', () {
+  test(
+      'launch countries are Thailand, the other ASEAN member states, '
+      'Australia and New Zealand', () {
     expect(phoneVerificationCountries.map((c) => c.isoCode).toList(), [
       'TH', 'BN', 'KH', 'ID', 'LA', 'MY', 'MM', 'PH', 'SG', 'TL', 'VN', //
+      'AU', 'NZ', //
     ]);
     expect(phoneVerificationCountries.first, same(thailandPhoneCountry));
   });
@@ -68,6 +71,13 @@ void main() {
     ('09 1234 5678', 'MM', '+95912345678', 'MM'),
     ('712 3456', 'BN', '+6737123456', 'BN'),
     ('+670 7723 4567', 'TH', '+67077234567', 'TL'),
+    ('0412 345 678', 'AU', '+61412345678', 'AU'),
+    ('412 345 678', 'AU', '+61412345678', 'AU'),
+    ('+61 412 345 678', 'TH', '+61412345678', 'AU'),
+    ('021 123 4567', 'NZ', '+64211234567', 'NZ'),
+    ('022 123 4567', 'NZ', '+64221234567', 'NZ'),
+    ('027 1234 567', 'NZ', '+64271234567', 'NZ'),
+    ('+64 21 123 456', 'SG', '+6421123456', 'NZ'),
   ];
   for (final (input, selected, e164, detected) in accepted) {
     test('reads "$input" with $selected selected as $e164', () {
@@ -91,6 +101,12 @@ void main() {
     ('08123456', 'SG'),
     ('0712 3456', 'BN'),
     ('0812345678', 'PH'),
+    // Australian landline (02) and a short mobile.
+    ('0212345678', 'AU'),
+    ('041234567', 'AU'),
+    // New Zealand landline (09) and a short mobile.
+    ('091234567', 'NZ'),
+    ('021123', 'NZ'),
   ];
   for (final (input, selected) in malformed) {
     test('rejects malformed "$input" for $selected', () {
@@ -121,6 +137,8 @@ void main() {
             deviceLocales: device, languageCode: language);
 
     expect(pick(const [Locale('ms', 'MY')], 'en').isoCode, 'MY');
+    expect(pick(const [Locale('en', 'AU')], 'en').isoCode, 'AU');
+    expect(pick(const [Locale('en', 'NZ')], 'th').isoCode, 'NZ');
     expect(pick(const [Locale('en', 'US'), Locale('vi', 'VN')], 'en').isoCode,
         'VN');
     expect(pick(const [Locale('th', 'TH')], 'vi').isoCode, 'TH');

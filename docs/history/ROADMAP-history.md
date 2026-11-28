@@ -14,6 +14,33 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Australia and New Zealand join the launch countries (2026-11-28, Mobile code and legal drafts; store and Firebase steps open)
+
+The owner added Australia and New Zealand to the launch countries, after a
+check of which countries are easy to open. The check covered:
+
+- Google Play subscription support;
+- all four platforms working;
+- no local registration or representative needed for a small provider;
+- English is enough for users.
+
+Changed:
+
+- Phone verification accepts +61 and +64 mobiles.
+- Thai and English Terms and Privacy drafts, the generated API pages and the
+  four-language in-app summaries name both countries.
+- The same research found that Google Play sells subscriptions in neither
+  Brunei nor Timor-Leste, and that Indonesia needs PSE registration with
+  Komdigi first.
+
+Still open (owner):
+
+- the Firebase SMS region policy;
+- the Production track country list;
+- subscription availability with AUD/NZD prices.
+
+Record: `apps/mobile/README.md`.
+
 ## Phone verification limited to the launch countries (2026-11-15, Mobile code; Firebase policy not set)
 
 The owner asked phone verification to match the countries PostDee opens in.

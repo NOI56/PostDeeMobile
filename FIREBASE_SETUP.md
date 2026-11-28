@@ -139,8 +139,9 @@ cd apps/mobile
 
 ## Phone verification countries (SMS region policy)
 
-Launch scope (owner decision 2026-11-13) is Thailand and the other ASEAN member
-states. The app's phone verification screen offers only these countries in its
+Launch scope is Thailand and the other ASEAN member states (owner decision
+2026-11-13), plus Australia and New Zealand (owner decision 2026-11-28). The
+app's phone verification screen offers only these countries in its
 country picker and refuses a typed `+` number from anywhere else
 (`apps/mobile/lib/features/auth/phone_verification_countries.dart`):
 
@@ -157,6 +158,8 @@ country picker and refuses a typed `+` number from anywhere else
 | Singapore | SG | +65 |
 | Timor-Leste | TL | +670 |
 | Vietnam | VN | +84 |
+| Australia | AU | +61 |
+| New Zealand | NZ | +64 |
 
 The app check runs on the phone and can be bypassed, so set the same list in
 every Firebase project that sends real SMS:

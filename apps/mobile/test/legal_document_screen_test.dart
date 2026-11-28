@@ -191,6 +191,31 @@ void main() {
     test('states the age rule and launch countries (section 11)', () {
       expect(thai, contains('อายุไม่ต่ำกว่า 18 ปี (ในประเทศไทยคือ 20 ปีบริบูรณ์)'));
       expect(english, contains('at least 18 (20 in Thailand)'));
+      expect(thai,
+          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย และนิวซีแลนด์'));
+      expect(english, contains(
+          'Thailand, other ASEAN member countries, Australia and New Zealand'));
+    });
+  });
+
+  // Owner decision 2026-11-28: Australia and New Zealand open beside
+  // Thailand and ASEAN. Every summary language must name them.
+  group('launch countries include Australia and New Zealand', () {
+    for (final title in ['Privacy policy', 'Terms of service']) {
+      test('$title names them in Vietnamese and Filipino', () {
+        expect(postDeeLegalBody(title, 'vi'),
+            contains('Thái Lan, các nước thành viên ASEAN khác, Úc và New Zealand'));
+        expect(postDeeLegalBody(title, 'tl'), contains(
+            'Thailand, iba pang bansang kasapi ng ASEAN, Australia at New Zealand'));
+        expect(postDeeLegalBody(title, 'fil'), postDeeLegalBody(title, 'tl'));
+      });
+    }
+
+    test('the terms summary names them in Thai and English', () {
+      expect(PostDeeLegalDocuments.termsOfService.body,
+          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย และนิวซีแลนด์'));
+      expect(PostDeeLegalDocuments.termsOfService.englishBody, contains(
+          'Thailand, other ASEAN member countries, Australia and New Zealand'));
     });
   });
 

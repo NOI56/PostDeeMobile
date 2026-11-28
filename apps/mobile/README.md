@@ -1,5 +1,23 @@
 # PostDee Mobile
 
+## Australia and New Zealand join the launch countries (2026-11-28)
+
+- Owner decision 2026-11-28: open Australia and New Zealand beside Thailand
+  and the other ASEAN member states.
+- Phone verification now lists 13 countries. Australia (+61) takes mobile
+  numbers `04xx xxx xxx`, and New Zealand (+64) takes `02x` mobiles. Both
+  drop the leading `0` and come after the ASEAN group in the picker. A phone
+  set to an Australian or New Zealand region starts on that country.
+- The in-app Privacy and Terms summaries name both countries in Thai, English,
+  Vietnamese and Filipino. So do the full drafts in `docs/` and the generated
+  API pages (`npm run legal:generate`). Document version stays 1.0, because
+  only the country list changed.
+- Still needed outside the code:
+  - add +61 and +64 to the Firebase SMS region policy, once that policy is set;
+  - tick both countries in the Play Console Production track;
+  - make the six subscriptions available there with AUD/NZD prices.
+  No API behaviour change and no migration.
+
 ## Motion round 3: six more places (2026-11-28)
 
 Branch `claude/motion-round3`. The owner asked where the app still lacked

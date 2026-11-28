@@ -357,6 +357,30 @@ List<ClipSegmentRange>? clipSplitPiecesFor(
   return _ticks(inside.last.endSeconds) == end ? inside : null;
 }
 
+/// How many source frames Media3 turns into one picture of a part, or null
+/// when it cannot make the part at all.
+///
+/// Media3's frame dropper keeps the frame nearest each step of its target
+/// rate, which in effect keeps every n-th frame: 120 FPS becomes 60, but
+/// 40 FPS stays 40 (asking for 30 keeps every frame) and 70 FPS stays 70.
+/// So a source up to 60 FPS keeps all its frames (1), a faster one keeps
+/// every n-th frame when that lands between 54 and 60.5 FPS, and any other
+/// rate (70, 90, 100 or 144 FPS) is left to FFmpeg (null).
+int? clipNativeFrameStep(double? fps) {
+  if (fps == null || fps <= _maxPartFps) return 1;
+  final step = (fps / 60).round();
+  final rate = fps / step;
+  return rate <= _maxPartFps && rate >= .9 * 60 ? step : null;
+}
+
+/// The highest average frame rate a part may have (platforms take 60).
+const _maxPartFps = 60.5;
+
+/// How far a source's video rate may exceed the encode rate and still be
+/// copied: a CapCut export at 8.05 Mbps against 8 Mbps took 82 s to encode
+/// on a POCO M6 Pro and about 12 s to copy.
+const clipSplitCopyBitrateAllowance = 1.1;
+
 /// How Media3 may make this split's parts, decided from the source alone.
 class _NativePlan {
   const _NativePlan({
@@ -367,7 +391,7 @@ class _NativePlan {
     required this.frameRate,
     required this.videoBitsPerSecond,
     required this.sourceBitsPerSecond,
-    required this.dropFrames,
+    required this.frameStep,
   });
 
   final bool copy;
@@ -379,7 +403,10 @@ class _NativePlan {
   final int frameRate;
   final int videoBitsPerSecond;
   final int? sourceBitsPerSecond;
-  final bool dropFrames;
+
+  /// Media3 keeps every [frameStep]-th source frame ([clipNativeFrameStep]).
+  final int frameStep;
+  bool get dropFrames => frameStep > 1;
 
   ClipSplitEngine? get first => copy
       ? ClipSplitEngine.copy
@@ -953,6 +980,7 @@ class FastClipSegmenter {
     final container = source.container?.split(',') ?? const <String>[];
     final mp4 = container.contains('mp4') || container.contains('mov');
     final audioOk = !source.hasAudio || source.audioCodec == 'aac';
+    final step = clipNativeFrameStep(fps);
     var reason = 'none';
     bool fail(String why) {
       if (reason == 'none') reason = why;
@@ -963,17 +991,20 @@ class FastClipSegmenter {
     // tone-mapping differs between phones.
     final transcode = (!isHdr || fail('hdr')) &&
         ((codec == 'h264' || codec == 'hevc') || fail('codec')) &&
-        (mp4 || fail('container'));
+        (mp4 || fail('container')) &&
+        (step != null || fail('fps'));
     // A copied part keeps the source's bitrate, so copy only when that is
-    // no more than what an encode would use; a heavier source is encoded to
-    // the recommended rate instead, as before.
+    // about what an encode would use (an export a little over the rate is
+    // copied: encoding it again costs time and quality for nothing); a
+    // heavier source is encoded to the recommended rate instead, as before.
     final copy = transcode &&
         (codec == 'h264' || fail('copy_codec')) &&
         ((size.width == upright.width && size.height == upright.height) ||
             fail('copy_size')) &&
         ((fps != null && fps <= 60.5 && (fps - frameRate).abs() <= 1) ||
             fail('copy_fps')) &&
-        ((sourceRate != null && sourceRate <= bitrate) ||
+        ((sourceRate != null &&
+                sourceRate <= bitrate * clipSplitCopyBitrateAllowance) ||
             fail('copy_bitrate')) &&
         (audioOk || fail('copy_audio'));
     if (!transcode && !copy) {
@@ -985,7 +1016,7 @@ class FastClipSegmenter {
         frameRate: frameRate,
         videoBitsPerSecond: bitrate,
         sourceBitsPerSecond: sourceRate,
-        dropFrames: false,
+        frameStep: 1,
       );
     }
     return _NativePlan(
@@ -996,7 +1027,7 @@ class FastClipSegmenter {
       frameRate: frameRate,
       videoBitsPerSecond: bitrate,
       sourceBitsPerSecond: sourceRate,
-      dropFrames: fps != null && fps > frameRate + 1,
+      frameStep: step ?? 1,
     );
   }
 
@@ -1330,20 +1361,45 @@ class FastClipSegmenter {
     if (media.width != wantWidth || media.height != wantHeight) {
       return fail('size want ${wantWidth}x$wantHeight, $summary');
     }
+    Future<int?> sourceFramesIn(double start, double seconds) async {
+      try {
+        return await _bounded(
+            () => _countFrames(request.inputFile.path, start, seconds),
+            probeTimeout,
+            request,
+            () async {});
+      } on ClipSegmentException {
+        rethrow;
+      } catch (_) {
+        return null;
+      }
+    }
+
     // Media3 keeps the source's own timing (variable on phones: 58.2-59.4
-    // FPS averages from 60 FPS recordings), dropping only what is above the
-    // part's rate, so an encoded part sits between 90% of the slower of the
-    // two and the part's rate.
-    final fpsMatches = fps != null &&
+    // FPS averages from 60 FPS recordings) and keeps every n-th frame
+    // ([clipNativeFrameStep]), so an encoded part holds at least 90% of
+    // the source's rate over that step: a 40 FPS source stays 40 FPS.
+    var fpsMatches = fps != null &&
+        fps <= _maxPartFps &&
         (copy
             ? source.fps != null &&
                 (fps - source.fps!).abs() <= math.max(1.0, source.fps! * .03)
-            : fps <= plan.frameRate + .5 &&
-                fps >=
-                    .9 *
-                        math.min(source.fps ?? plan.frameRate.toDouble(),
-                            plan.frameRate.toDouble())) &&
-        fps <= 60.5;
+            : true);
+    if (fpsMatches && !copy) {
+      final average =
+          (source.fps ?? plan.frameRate.toDouble()) / plan.frameStep;
+      if (fps < .9 * average) {
+        // A variable-rate source can be slower in one part than on average
+        // (a screen recording idles at low rates: 21 FPS in a part of a
+        // 35 FPS one), so the part is compared with the source's own frame
+        // count for its range instead.
+        final frames =
+            await sourceFramesIn(range.startSeconds, range.durationSeconds);
+        fpsMatches = frames != null &&
+            frames > 0 &&
+            fps * duration >= .9 * frames / plan.frameStep;
+      }
+    }
     if (!fpsMatches) return fail('frame rate, $summary');
     if (container == null || !container.contains('mp4')) {
       return fail('container, $summary');
@@ -1361,24 +1417,15 @@ class FastClipSegmenter {
     var minimumDecoded = math.max(1, expectedFrames - 2);
     if (!streamCopy) {
       final window = math.min(duration, 2.0);
-      int? sourceFrames;
-      try {
-        sourceFrames = await _bounded(
-            () => _countFrames(
-                request.inputFile.path, range.startSeconds, window),
-            probeTimeout,
-            request,
-            () async {});
-      } on ClipSegmentException {
-        rethrow;
-      } catch (_) {
-        sourceFrames = null;
-      }
+      final sourceFrames = await sourceFramesIn(range.startSeconds, window);
       if (sourceFrames == null || sourceFrames <= 0) {
         return fail('source frame count unreadable, $summary');
       }
-      // Frames above the part's rate are dropped on purpose (FrameDropEffect).
-      final expected = math.min(sourceFrames, (window * plan.frameRate).ceil());
+      // Frames above the part's rate are dropped on purpose (FrameDropEffect);
+      // otherwise every source frame is kept.
+      final expected = plan.dropFrames
+          ? math.min(sourceFrames, (window * plan.frameRate).ceil())
+          : sourceFrames;
       minimumDecoded = math.max(1, expected - 2);
     }
     if (decoded == null || decoded < minimumDecoded) {
@@ -1948,7 +1995,9 @@ class FastClipSegmenter {
       double frameRate,
       ClipSegmentRange range,
       int sizeBytes,
-      {double frameRateTolerance = .05}) {
+      {double frameRateTolerance = .05,
+      double? slowest,
+      double? fastest}) {
     final media = probe.metadata;
     if (!_validMetadata(media)) return false;
     final duration = media.durationSeconds!;
@@ -1962,7 +2011,9 @@ class FastClipSegmenter {
         media.width == first.width &&
         media.height == first.height &&
         fps != null &&
-        (fps - frameRate).abs() <= frameRateTolerance &&
+        fps >= (slowest ?? frameRate) - frameRateTolerance &&
+        fps <= (fastest ?? frameRate) + frameRateTolerance &&
+        fps <= _maxPartFps &&
         container != null &&
         container.contains('mp4') &&
         media.hasAudio == source.hasAudio &&
@@ -1992,6 +2043,11 @@ class FastClipSegmenter {
   }) async {
     final first = members.first.metadata;
     final frameRate = first.fps;
+    // Media3 pieces (the looser tolerance) keep the source's own timing, so
+    // pieces of a variable-rate source may differ by more than that (a
+    // screen recording idles in one piece and moves in the next); only
+    // their size and codec must match.
+    final sourceTimed = frameRateTolerance > .05;
     // Pieces encoded at different settings (a step down during the batch)
     // cannot be joined without encoding again.
     if (frameRate == null ||
@@ -2000,9 +2056,12 @@ class FastClipSegmenter {
             member.metadata.height != first.height ||
             member.metadata.videoCodec != first.videoCodec ||
             member.metadata.fps == null ||
-            (member.metadata.fps! - frameRate).abs() > frameRateTolerance)) {
+            (!sourceTimed &&
+                (member.metadata.fps! - frameRate).abs() >
+                    frameRateTolerance))) {
       return null;
     }
+    final rates = [for (final member in members) member.metadata.fps!];
     final separator = Platform.pathSeparator;
     final id = 'joined-${DateTime.now().microsecondsSinceEpoch}-${_nextId++}';
     final list = File('${directory.path}$separator$id.txt');
@@ -2013,9 +2072,18 @@ class FastClipSegmenter {
     }
 
     try {
+      // Each piece starts at its planned place. Without a duration the concat
+      // demuxer used each file's longest stream, and a Media3 piece's sound
+      // runs about 15 ms past its picture, so the picture moved later at
+      // every seam (sound 48 ms early after the second piece on a POCO M6
+      // Pro).
       await list.writeAsString([
         'ffconcat version 1.0',
-        for (final member in members) _concatPath(member.file.path),
+        for (final member in members) ...[
+          _concatPath(member.file.path),
+          'duration '
+              '${(member.endSeconds - member.startSeconds).toStringAsFixed(6)}',
+        ],
         '',
       ].join('\n'));
       final hasAudio = source.hasAudio;
@@ -2040,6 +2108,11 @@ class FastClipSegmenter {
         if (hasAudio) ...['-map', '1:a:0'],
         '-c:v',
         'copy',
+        // The demuxer also moves the picture by each piece's earliest sound
+        // (a Media3 piece's sound starts 33 ms early), so the picture is
+        // moved back to start at 0, presentation and decode times together.
+        '-bsf:v',
+        'setts=ts=TS-STARTPTS',
         // AAC sound is copied from the source for the part's own range: one
         // continuous track, no seam between pieces and no encode (encoding
         // it took most of a 13-20 s join on a POCO M6 Pro). Other codecs
@@ -2048,8 +2121,9 @@ class FastClipSegmenter {
           ...(source.audioCodec == 'aac'
               ? ['-c:a', 'copy']
               : ['-c:a', 'aac', '-b:a', '192k']),
-        '-t',
-        range.durationSeconds.toStringAsFixed(6),
+        // No output limit: the pieces end the picture and the sound input's
+        // own range ends the sound. A limit on the output applied before the
+        // move back and dropped the last picture.
         output.path,
       ];
       bool succeeded;
@@ -2068,7 +2142,9 @@ class FastClipSegmenter {
       final probe = await _probeFile(request, output.path);
       if (probe == null ||
           !_joinedPartValid(probe, source, first, frameRate, range, sizeBytes,
-              frameRateTolerance: math.max(.05, frameRateTolerance))) {
+              frameRateTolerance: math.max(.05, frameRateTolerance),
+              slowest: rates.reduce(math.min),
+              fastest: rates.reduce(math.max))) {
         await discard();
         return null;
       }

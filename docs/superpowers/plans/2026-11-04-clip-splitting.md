@@ -1,5 +1,46 @@
 # Local clip splitting from the clip step — 2026-11-04
 
+## Frame rates, joined-part sync and near-rate copies (2026-11-28)
+
+A clip-type test matrix on the POCO M6 Pro (APK 10280, main 6eb06148) found
+three problems:
+
+- **31-55 FPS sources were made twice.** Media3's frame dropper keeps the
+  frame nearest each step of its target, which in effect keeps every n-th
+  frame: asked for 30 FPS, a 40 FPS camera clip kept all 40, failed the
+  "part rate + 0.5" check, and FFmpeg redid the split (176.6 s for 155 s of
+  video; the owner's 39 FPS clip looked stopped). A 35 FPS variable-rate
+  screen recording came out at 20.7 FPS in one part (it idles at low rates
+  there) and failed the "90% of the slower rate" check. Now
+  `clipNativeFrameStep` decides the step: sources up to 60.5 FPS keep every
+  frame (no frame dropping is asked for), faster ones keep every n-th frame
+  when that lands between 54 and 60.5 FPS (120 -> 60, 240 -> 60), and other
+  rates (70, 90, 100, 144 FPS) skip Media3 with skip code `fps`. An encoded
+  part may average up to 60.5 FPS; one under 90% of the source rate is
+  compared with the source's own frame count for its whole range, and the
+  first-two-seconds count is no longer capped at the part rate when no frame
+  is dropped. Media3 pieces of a variable-rate source join when their rates
+  differ; the joined rate must sit between the slowest and fastest piece.
+- **Joined parts had sound ahead of picture.** The concat list gave no
+  durations, so the demuxer used each file's longest stream: a Media3 piece's
+  sound starts 33 ms early and runs about 15 ms past its picture, so the
+  picture started 33 ms late and moved later at each seam (sound 33-48 ms
+  early on flash-and-beep test clips), and the output `-t` then cut the last
+  picture. Each piece now gets a `duration` line with its planned length,
+  `-bsf:v setts=ts=TS-STARTPTS` moves the picture back to 0 (presentation and
+  decode times together, safe with B-frames), and the output limit is gone
+  (the sound input's own range ends the sound). On a PC the same pieces
+  joined with sound and picture 0 ms apart and no frame lost.
+- **Copying stopped just over the encode rate.** A CapCut export at
+  8.05 Mbps against the 8 Mbps encode rate was encoded (82 s) instead of
+  copied (about 12 s). Sources up to 10% over the rate
+  (`clipSplitCopyBitrateAllowance`) are now copied; the upload-size check
+  still applies to copied parts.
+
+Trade-off: a 31-55 FPS part keeps its own rate, so a TikTok post of it is
+prepared at send time, as a variable-rate 60 FPS phone part already is
+(TikTok's untouched upload needs an exact target rate).
+
 ## Split stuck at 99% on 60 FPS phone clips (2026-11-28)
 
 The owner saw a split sit at 99%. On their 2:18 recording (stored 1920x1080

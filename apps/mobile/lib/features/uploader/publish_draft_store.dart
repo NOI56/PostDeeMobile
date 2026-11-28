@@ -53,11 +53,24 @@ abstract interface class PublishDraftSchedulePlanStore {
   });
 }
 
+/// Stores that can write a draft's upload receipt without copying or
+/// re-hashing its media, when that gives exactly the draft a full save of
+/// the same request would give. Callers fall back to a full
+/// [PublishDraftStore.saveDraft] when a store lacks this or returns null.
+abstract interface class PublishDraftUploadReceiptStore {
+  /// Writes [request]'s upload receipt and `updatedAt` in place. Returns null
+  /// when the draft is missing, has another manifest version, or a full save
+  /// of [request] would change anything else: other media files, another
+  /// fingerprint, or any other field.
+  Future<PublishDraft?> updateUploadReceipt(PublishDraftSaveRequest request);
+}
+
 class FilePublishDraftStore
     implements
         PublishDraftStore,
         PublishDraftClipGroupMembershipStore,
         PublishDraftSchedulePlanStore,
+        PublishDraftUploadReceiptStore,
         ClipGroupDraftStore,
         ClipGroupDraftRollbackStore {
   FilePublishDraftStore({
@@ -86,6 +99,13 @@ class FilePublishDraftStore
   final Future<void> Function()? _beforePromotion;
   final Future<void> Function(Directory directory)? _deleteDraftDirectory;
   static final Map<String, Future<void>> _operationTails = {};
+
+  /// The fingerprint this store last computed for each draft, and whether
+  /// the cover image was hashed into it. Whether a cover digest went in
+  /// changes the fingerprint, so a saved fingerprint equal to this one was
+  /// made the same way.
+  final Map<String, ({String fingerprint, bool includesCover})>
+      _hashedFingerprints = {};
   late final _clipGroups = FileClipGroupDraftRepository(
     rootDirectory: _rootDirectory,
     ownerUserId: _ownerUserId,
@@ -228,15 +248,144 @@ class FilePublishDraftStore
             'Draft could not be validated after its schedule plan changed.',
       );
 
+  @override
+  Future<PublishDraft?> updateUploadReceipt(PublishDraftSaveRequest request) {
+    late Map<String, Object?> replacement;
+    return _updateManifestInPlace(
+      request.id,
+      updatedAt: request.updatedAt,
+      accept: (current, manifest) {
+        final built = _receiptOnlyManifest(request, current, manifest);
+        if (built == null) return false;
+        replacement = built;
+        return true;
+      },
+      // Exactly the manifest a full save of [request] writes.
+      change: (manifest) => manifest
+        ..clear()
+        ..addAll(replacement),
+      invalidMessage:
+          'Draft could not be validated after its upload receipt changed.',
+    );
+  }
+
+  /// The manifest a full save of [request] would write over [current], or
+  /// null unless that save would change only the upload receipt and
+  /// `updatedAt`: [request] names the draft's own video and cover files, so
+  /// their copies would be byte-identical; this store hashed those files for
+  /// the saved fingerprint with the same watermark choice and the same use
+  /// of the cover, so it would compute that fingerprint again; the receipt
+  /// is bound to it; and every other field is as saved.
+  Map<String, Object?>? _receiptOnlyManifest(
+    PublishDraftSaveRequest request,
+    PublishDraft current,
+    Map<String, Object?> saved,
+  ) {
+    final receipt = request.uploadedMedia;
+    final fingerprint = current.mediaContentFingerprint;
+    final hashed = _hashedFingerprints[request.id];
+    if (receipt == null ||
+        fingerprint == null ||
+        hashed == null ||
+        hashed.fingerprint != fingerprint ||
+        receipt.mediaContentFingerprint != fingerprint ||
+        request.moveVideoFile ||
+        !_isSamePath(request.videoFile.path, current.videoPath) ||
+        (request.coverImageFile == null) != (request.coverDesign == null)) {
+      return null;
+    }
+    Map<String, Object?>? cover;
+    final coverImage = request.coverImageFile;
+    if (coverImage != null) {
+      final savedCover = current.cover;
+      final savedCoverJson = saved['cover'];
+      final source = request.coverSourceImageFile;
+      final savedSource = savedCover?.sourceImagePath;
+      final savedSourceSize =
+          savedCoverJson is Map ? savedCoverJson['sourceImageSizeBytes'] : null;
+      if (savedCover == null ||
+          !_isSamePath(coverImage.path, savedCover.imagePath) ||
+          (source == null) != (savedSource == null) ||
+          (source != null &&
+              (!_isSamePath(source.path, savedSource!) ||
+                  savedSourceSize is! int))) {
+        return null;
+      }
+      cover = _coverManifest(
+        request,
+        // Checked against the files when the draft was read above.
+        sizeBytes: savedCover.sizeBytes,
+        sourceImageSizeBytes: source == null ? null : savedSourceSize as int,
+      );
+    }
+    if ((_fingerprintUsesCover(request) && cover != null) !=
+        hashed.includesCover) {
+      return null;
+    }
+    final manifest = _manifestFor(
+      request,
+      videoSizeBytes: current.videoSizeBytes,
+      cover: cover,
+      mediaContentFingerprint: fingerprint,
+    );
+    if (!manifest.containsKey('uploadedMedia')) return null;
+    final Object? written;
+    try {
+      written = jsonDecode(jsonEncode(manifest));
+    } on JsonUnsupportedObjectError {
+      return null;
+    }
+    const receiptKeys = {'uploadedMedia', 'updatedAt'};
+    bool isOther(String key) => !receiptKeys.contains(key);
+    if (written is! Map ||
+        !_sameJson(
+          {
+            for (final entry in written.entries)
+              if (isOther(entry.key as String)) entry.key: entry.value,
+          },
+          {
+            for (final entry in saved.entries)
+              if (isOther(entry.key)) entry.key: entry.value,
+          },
+        )) {
+      return null;
+    }
+    return manifest;
+  }
+
+  static bool _isSamePath(String a, String b) =>
+      File(a).absolute.path == File(b).absolute.path;
+
+  /// Whether two decoded JSON values hold the same data, in any key order.
+  static bool _sameJson(Object? a, Object? b) {
+    if (a is Map && b is Map) {
+      return a.length == b.length &&
+          a.entries.every((entry) =>
+              b.containsKey(entry.key) && _sameJson(entry.value, b[entry.key]));
+    }
+    if (a is List && b is List) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!_sameJson(a[i], b[i])) return false;
+      }
+      return true;
+    }
+    return a == b;
+  }
+
   /// Changes a few manifest keys plus `updatedAt` and nothing else, so the
   /// video, covers, upload receipt and media fingerprint stay as they are.
-  /// Null when the draft is missing or needs a full save.
+  /// Null when the draft is missing or needs a full save, including when
+  /// [accept], given the saved draft and manifest before anything is
+  /// written, says so.
   Future<PublishDraft?> _updateManifestInPlace(
     String draftId, {
     required DateTime updatedAt,
     required void Function(Map<String, Object?> manifest) change,
     required String invalidMessage,
     void Function()? validate,
+    bool Function(PublishDraft current, Map<String, Object?> manifest)?
+        accept,
   }) =>
       Future.sync(() => _runSerialized(draftId, () async {
             _validateId(draftId);
@@ -253,7 +402,9 @@ class FilePublishDraftStore
             final previous = await manifestFile.readAsString();
             final manifest = Map<String, Object?>.from(
               jsonDecode(previous) as Map,
-            )..['updatedAt'] = updatedAt.toUtc().toIso8601String();
+            );
+            if (accept != null && !accept(current, manifest)) return null;
+            manifest['updatedAt'] = updatedAt.toUtc().toIso8601String();
             change(manifest);
             // Replace it by rename so a reader never sees a partly written
             // manifest.
@@ -360,8 +511,7 @@ class FilePublishDraftStore
     final media = Directory(_join(next.path, 'media'));
     await media.create(recursive: true);
 
-    final videoRelativePath =
-        'media/video${_safeExtension(request.videoFile.path, '.mp4')}';
+    final videoRelativePath = _videoRelativePath(request);
     final videoTarget = File(_resolveRelative(next, videoRelativePath).path);
     if (request.moveVideoFile) {
       try {
@@ -377,41 +527,26 @@ class FilePublishDraftStore
 
     Map<String, Object?>? cover;
     if (request.coverImageFile != null) {
-      final coverRelativePath =
-          'media/cover${_safeExtension(request.coverImageFile!.path, '.jpg')}';
-      final coverTarget = File(_resolveRelative(next, coverRelativePath).path);
+      final coverTarget =
+          File(_resolveRelative(next, _coverRelativePath(request)).path);
       await request.coverImageFile!.copy(coverTarget.path);
 
-      String? sourceRelativePath;
       int? sourceSizeBytes;
       if (request.coverSourceImageFile != null) {
-        sourceRelativePath =
-            'media/cover-source${_safeExtension(request.coverSourceImageFile!.path, '.png')}';
-        final sourceTarget =
-            File(_resolveRelative(next, sourceRelativePath).path);
+        final sourceTarget = File(
+            _resolveRelative(next, _coverSourceRelativePath(request)!).path);
         await request.coverSourceImageFile!.copy(sourceTarget.path);
         sourceSizeBytes = await sourceTarget.length();
       }
 
-      cover = {
-        'imageRelativePath': coverRelativePath,
-        'sizeBytes': await coverTarget.length(),
-        'durationMs': request.coverDurationMs,
-        'sourceKind': request.coverSourceKind.name,
-        'sourceImageRelativePath': sourceRelativePath,
-        'sourceImageSizeBytes': sourceSizeBytes,
-        'sourceImageName': request.coverSourceImageName,
-        'design': _coverDesignToJson(request.coverDesign!),
-      };
+      cover = _coverManifest(
+        request,
+        sizeBytes: await coverTarget.length(),
+        sourceImageSizeBytes: sourceSizeBytes,
+      );
     }
 
-    final platforms = request.platformApiValues.toList()..sort();
-    // Keep historical non-Meta upload receipts bound to their original digest.
-    // A new request has no receipt and includes the chosen image on all channels.
-    final usesCover = request.uploadedMedia == null ||
-        request.uploadedMedia!.coverImageS3Key != null ||
-        platforms.any(
-            (value) => value == 'INSTAGRAM_REELS' || value == 'FACEBOOK_REELS');
+    final usesCover = _fingerprintUsesCover(request);
     final mediaContentFingerprint = await publishMediaContentFingerprint(
       videoFile: videoTarget,
       watermarkEnabled: request.watermarkEnabled,
@@ -419,6 +554,69 @@ class FilePublishDraftStore
           ? _resolveRelative(next, cover['imageRelativePath']! as String)
           : null,
     );
+    // Lets this draft's upload receipt be written in place later without
+    // hashing these files again (see updateUploadReceipt).
+    _hashedFingerprints[request.id] = (
+      fingerprint: mediaContentFingerprint,
+      includesCover: usesCover && cover != null,
+    );
+    return _manifestFor(
+      request,
+      videoSizeBytes: videoSizeBytes,
+      cover: cover,
+      mediaContentFingerprint: mediaContentFingerprint,
+    );
+  }
+
+  String _videoRelativePath(PublishDraftSaveRequest request) =>
+      'media/video${_safeExtension(request.videoFile.path, '.mp4')}';
+
+  String _coverRelativePath(PublishDraftSaveRequest request) =>
+      'media/cover${_safeExtension(request.coverImageFile!.path, '.jpg')}';
+
+  String? _coverSourceRelativePath(PublishDraftSaveRequest request) =>
+      request.coverSourceImageFile == null
+          ? null
+          : 'media/cover-source${_safeExtension(request.coverSourceImageFile!.path, '.png')}';
+
+  /// The manifest's cover entry for [request]'s cover, whose copies hold
+  /// [sizeBytes] and [sourceImageSizeBytes] bytes.
+  Map<String, Object?> _coverManifest(
+    PublishDraftSaveRequest request, {
+    required int sizeBytes,
+    required int? sourceImageSizeBytes,
+  }) =>
+      {
+        'imageRelativePath': _coverRelativePath(request),
+        'sizeBytes': sizeBytes,
+        'durationMs': request.coverDurationMs,
+        'sourceKind': request.coverSourceKind.name,
+        'sourceImageRelativePath': _coverSourceRelativePath(request),
+        'sourceImageSizeBytes': sourceImageSizeBytes,
+        'sourceImageName': request.coverSourceImageName,
+        'design': _coverDesignToJson(request.coverDesign!),
+      };
+
+  /// Whether [request]'s fingerprint hashes its cover image, when it has one.
+  static bool _fingerprintUsesCover(PublishDraftSaveRequest request) =>
+      // Keep historical non-Meta upload receipts bound to their original
+      // digest. A new request has no receipt and includes the chosen image on
+      // all channels.
+      request.uploadedMedia == null ||
+      request.uploadedMedia!.coverImageS3Key != null ||
+      request.platformApiValues.any(
+          (value) => value == 'INSTAGRAM_REELS' || value == 'FACEBOOK_REELS');
+
+  /// The manifest a full save writes for [request], once its video copy
+  /// holds [videoSizeBytes] bytes and its media hash to
+  /// [mediaContentFingerprint].
+  Map<String, Object?> _manifestFor(
+    PublishDraftSaveRequest request, {
+    required int videoSizeBytes,
+    required Map<String, Object?>? cover,
+    required String mediaContentFingerprint,
+  }) {
+    final platforms = request.platformApiValues.toList()..sort();
     final uploadedMedia = request.uploadedMedia;
     final submissionRequestId = _buildSubmissionRequestId(request.id);
     return {
@@ -454,7 +652,7 @@ class FilePublishDraftStore
       'createdAt': request.createdAt.toUtc().toIso8601String(),
       'updatedAt': request.updatedAt.toUtc().toIso8601String(),
       'videoName': request.videoName,
-      'videoRelativePath': videoRelativePath,
+      'videoRelativePath': _videoRelativePath(request),
       'videoSizeBytes': videoSizeBytes,
       'videoWidth': request.videoWidth,
       'videoHeight': request.videoHeight,

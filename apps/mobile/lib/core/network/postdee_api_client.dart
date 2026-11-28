@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../auth/auth_session.dart';
 import '../auth/postdee_app_check.dart';
 import '../config/app_config.dart';
@@ -5213,10 +5215,37 @@ class PostDeeApiClient {
   /// (about 42 s by default) instead of one, and a changed sign-in between
   /// the tries stops it with [AuthSessionChangedException].
   final Duration? coldStartReadRetryDelay;
-  HttpClient? _lazyHttpClient;
+
+  // Instances without an injected client share one HttpClient (and so one
+  // pool of warm connections) per requestTimeout, which stays its connect
+  // timeout. Connections carry no identity: every request sets its own
+  // Authorization and App Check headers. Nothing may ever close a shared
+  // client; each request is aborted on its own by its _ApiRequestScope.
+  static final Map<Duration, ({HttpOverrides? overrides, HttpClient client})>
+      _sharedHttpClients = {};
+
   HttpClient get _httpClient =>
-      _customHttpClient ??
-      (_lazyHttpClient ??= _createHttpClientSafe(requestTimeout));
+      _customHttpClient ?? _sharedHttpClient(requestTimeout);
+
+  static HttpClient _sharedHttpClient(Duration connectionTimeout) {
+    // A client made under other HttpOverrides (a test's fake network) is
+    // never reused; the app itself always runs without overrides.
+    final overrides = HttpOverrides.current;
+    final shared = _sharedHttpClients[connectionTimeout];
+    if (shared != null && identical(shared.overrides, overrides)) {
+      return shared.client;
+    }
+    final client = _createHttpClientSafe(connectionTimeout);
+    _sharedHttpClients[connectionTimeout] =
+        (overrides: overrides, client: client);
+    return client;
+  }
+
+  /// Forgets the shared clients so the next request creates a new one. It
+  /// never closes them: requests that another test started keep running and
+  /// their idle connections close on Dart's own idle timeout.
+  @visibleForTesting
+  static void resetSharedHttpClientsForTesting() => _sharedHttpClients.clear();
 
   static HttpClient _createHttpClientSafe(Duration connectionTimeout) {
     try {

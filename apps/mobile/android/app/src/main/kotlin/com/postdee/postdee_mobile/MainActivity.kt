@@ -15,6 +15,7 @@ class MainActivity : FlutterActivity() {
     private var clipPicker: ClipPicker? = null
     private var clipCutter: ClipCutter? = null
     private var fileDigest: FileDigest? = null
+    private var resultSounds: ResultSounds? = null
 
     companion object {
         private const val SECURE_CUSTOM_TABS_CHANNEL =
@@ -46,6 +47,7 @@ class MainActivity : FlutterActivity() {
         // pending cut is answered as cancelled and its partial file deleted.
         clipCutter?.cancelAll()
         fileDigest?.dispose()
+        resultSounds?.dispose()
         super.onDestroy()
     }
 
@@ -70,6 +72,12 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             FileDigest.CHANNEL,
         ).setMethodCallHandler(digest::onMethodCall)
+        val sounds = ResultSounds(this)
+        resultSounds = sounds
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ResultSounds.CHANNEL,
+        ).setMethodCallHandler(sounds::onMethodCall)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             SECURE_CUSTOM_TABS_CHANNEL,

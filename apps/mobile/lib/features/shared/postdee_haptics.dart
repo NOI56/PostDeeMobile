@@ -19,6 +19,10 @@ abstract final class PostDeeHaptics {
   static void success(BuildContext context) =>
       _send(context, HapticFeedback.mediumImpact);
 
+  /// A post that failed, or went out to only some channels.
+  static void failure(BuildContext context) =>
+      _send(context, HapticFeedback.vibrate);
+
   static void _send(BuildContext context, Future<void> Function() feedback) {
     if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) return;
     unawaited(_tryFeedback(feedback));

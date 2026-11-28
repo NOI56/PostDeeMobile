@@ -39,6 +39,35 @@ API or data change.
   frames at rest. Not seen on a device; offline renders only, on the owner's
   machine under `E:\PostDeeWork\motion-round3-renders` (not in git).
 
+## Result sounds (2026-11-28, local candidate)
+
+- Owner request: a short sound when a clip finishes sending, when a post goes
+  out, and when either fails. The owner picked the sounds from rendered
+  samples: one marimba-like "ting" (C6) for success and the same note an
+  octave lower (C5) when something needs attention. Both are original,
+  synthesized by `tool/make_result_sounds.mjs`, which reproduces
+  `android/app/src/main/res/raw/post_result_success.wav` and
+  `post_result_failure.wav` byte for byte.
+- When: the publish flow plays success for an accepted `QUEUED`,
+  `PUBLISHING` or `PUBLISHED` post and the failure tone for
+  `PARTIAL_PUBLISHED`, `FAILED` or a send error (not after Cancel). A
+  `publish_result` push that arrives while the app is open plays by its new
+  `outcome` data value; a missing or unknown value, a tapped push and every
+  other push type play nothing. `PARTIAL_PUBLISHED` now gives the new failure
+  haptic (`PostDeeHaptics.failure`) instead of the success haptic.
+- `PostDeeSounds` (`lib/features/shared/postdee_sounds.dart`) calls the
+  channel `com.postdee.postdee_mobile/result_sounds` fire-and-forget, never
+  plays the same sound twice within 1.5 s, and follows Account → "เสียงในแอป"
+  (key `postdee_result_sounds_enabled`, on by default; turning it on plays a
+  preview). Android (`ResultSounds.kt`) uses a `SoundPool` with
+  notification-event audio attributes and no audio focus, so the phone's
+  silent, vibrate and Do Not Disturb modes silence it and other apps' music
+  keeps playing. iOS has no native handler yet, so the app stays silent there
+  in the foreground; pushes now ask for the default sound on both platforms.
+- New string "เสียงในแอป" / "In-app sounds" / "Âm thanh trong ứng dụng" /
+  "Mga tunog sa app". Deploy the API for `outcome`; an older API simply gives
+  no foreground push sound.
+
 ## Calendar per account set (2026-11-27, local candidate)
 
 - Owner request: with several account sets ("บัญชี 1 / 2 / 3"), the Calendar

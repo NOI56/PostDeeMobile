@@ -110,6 +110,8 @@ describe('Firebase push sender', () => {
     expect(firebase.sendEachForMulticast).toHaveBeenCalledWith({
       tokens: message.tokens,
       notification: { title: message.title, body: message.body },
+      android: { notification: { sound: 'default' } },
+      apns: { payload: { aps: { sound: 'default' } } },
       data: message.data
     });
   });

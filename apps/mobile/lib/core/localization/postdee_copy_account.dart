@@ -870,6 +870,7 @@ const accountUiTranslations = <String, (String, String)>{
   'Display mode': ('Chế độ hiển thị', 'Display mode'),
   'Light': ('Sáng', 'Maliwanag'),
   'Dark': ('Tối', 'Madilim'),
+  'In-app sounds': ('Âm thanh trong ứng dụng', 'Mga tunog sa app'),
   'Help': ('Trợ giúp', 'Tulong'),
   'Security': ('Bảo mật', 'Seguridad'),
   'Privacy Policy': ('Chính sách quyền riêng tư', 'Patakaran sa privacy'),

@@ -12,7 +12,8 @@ describe('publish notifier', () => {
     await createPublishNotifier({ deviceTokenStore, pushSender: { send } })
       .notifyPublishResult({ userId: 'owner-a', postId: 'private-a', outcome: 'PUBLISHED' });
     expect(send).toHaveBeenCalledWith(expect.objectContaining({
-      tokens: ['token-a'], data: { postId: 'private-a', type: 'publish_result', userId: 'owner-a' }
+      tokens: ['token-a'],
+      data: { postId: 'private-a', type: 'publish_result', userId: 'owner-a', outcome: 'PUBLISHED' }
     }));
   });
 
@@ -37,9 +38,21 @@ describe('publish notifier', () => {
       tokens: ['t1', 't2'],
       title: 'ส่งคลิปสำเร็จ',
       body: 'ระบบส่งคลิปไปยังช่องทางที่เลือกเรียบร้อยแล้ว แตะเพื่อดูผลลัพธ์',
-      data: { postId: 'p1', userId: 'u1', type: 'publish_result' }
+      data: { postId: 'p1', userId: 'u1', type: 'publish_result', outcome: 'PUBLISHED' }
     });
   });
+
+  it.each(['PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED'] as const)(
+    'carries the %s outcome in the push data', async (outcome) => {
+      const deviceTokenStore = createInMemoryDeviceTokenStore();
+      await deviceTokenStore.register({ userId: 'u1', token: 't1' });
+      const send = vi.fn(async () => undefined);
+      await createPublishNotifier({ deviceTokenStore, pushSender: { send } })
+        .notifyPublishResult({ userId: 'u1', postId: 'p1', outcome });
+      expect(send).toHaveBeenCalledWith(expect.objectContaining({
+        data: { postId: 'p1', userId: 'u1', type: 'publish_result', outcome }
+      }));
+    });
 
   it('uses partial-success copy for PARTIAL_PUBLISHED', async () => {
     const deviceTokenStore = createInMemoryDeviceTokenStore();

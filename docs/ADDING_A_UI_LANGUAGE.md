@@ -62,9 +62,10 @@ customers cannot pick it.
 5. **Legal summaries:** add the in-app Privacy and Terms summaries for the
    language in `features/legal/postdee_legal_translations.dart`. Until then
    the English summary is shown.
-6. **Phone countries:** add the country names in the language in
-   `features/auth/phone_verification_countries.dart`. A missing name falls
-   back to English.
+6. **Phone countries:** add the country names in the language (`moreNames`)
+   in `features/auth/phone_verification_countries.dart`. A missing name falls
+   back to English. If the language belongs to a launch country, also map it
+   in `defaultPhoneVerificationCountry` (as Vietnamese -> Vietnam).
 7. **Notifications screen:** `socialConnectionMovedCopy` in
    `features/notifications/notifications_screen.dart` re-words one server
    push per language; add the language there or it shows English.

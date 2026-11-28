@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_text.dart';
 import 'package:postdee_mobile/core/localization/postdee_ui_languages.dart';
+import 'package:postdee_mobile/features/auth/phone_verification_countries.dart';
+import 'package:postdee_mobile/features/legal/postdee_legal_translations.dart';
 import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 
 /// Step 0 of adding interface languages (2026-11-29): one registry of
@@ -114,7 +116,7 @@ void main() {
       });
     }
 
-    test('lookups keep their old values and fall back to English', () {
+    test('date lookups keep their old values and fall back to English', () {
       expect(postDeeShortMonths('fil'), postDeeFilipinoMonthsShort);
       expect(postDeeShortMonths('ja'), postDeeEnglishMonthsShort);
       expect(postDeeFullMonths('th').first, 'มกราคม');
@@ -123,6 +125,54 @@ void main() {
       expect(postDeeWeekdayLabels('tl'),
           ['Lun', 'Mar', 'Miy', 'Huw', 'Biy', 'Sab', 'Lin']);
       expect(postDeeWeekdayLabels('ja').first, 'Mon');
+    });
+  });
+
+  group('legal summaries', () {
+    test('every selectable language other than Thai and English has both',
+        () {
+      for (final language in postDeeUiLanguages) {
+        if (!language.selectable || language.code == 'th' ||
+            language.code == 'en') {
+          continue;
+        }
+        for (final title in ['Privacy policy', 'Terms of service']) {
+          expect(postDeeLegalBody(title, language.code), isNotNull,
+              reason: '${language.code} $title');
+        }
+      }
+      expect(postDeeLegalBodiesByLanguage.keys, everyElement(isIn(codes)));
+    });
+
+    test('aliases resolve and other languages keep the original document', () {
+      expect(postDeeLegalBody('Terms of service', 'fil'),
+          postDeeLegalBody('Terms of service', 'tl'));
+      for (final code in ['th', 'en', 'ja']) {
+        expect(postDeeLegalBody('Privacy policy', code), isNull, reason: code);
+      }
+      expect(postDeeLegalBody('Some other document', 'vi'), isNull);
+    });
+  });
+
+  group('phone country names', () {
+    test('every country names itself in every selectable language', () {
+      for (final country in phoneVerificationCountries) {
+        for (final language in postDeeUiLanguages) {
+          if (!language.selectable) continue;
+          expect(country.names[language.code]?.trim(), isNotEmpty,
+              reason: '${country.isoCode} ${language.code}');
+        }
+        expect(country.names.keys, everyElement(isIn(codes)),
+            reason: country.isoCode);
+      }
+    });
+
+    test('lookups keep their old values and fall back to English', () {
+      final vietnam = phoneVerificationCountryByIso('VN')!;
+      expect(vietnam.nameFor('vi'), 'Việt Nam');
+      expect(vietnam.nameFor('fil'), 'Vietnam');
+      expect(vietnam.nameFor('th'), 'เวียดนาม');
+      expect(vietnam.nameFor('ja'), 'Vietnam');
     });
   });
 }

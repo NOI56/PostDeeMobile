@@ -399,12 +399,12 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
               value: _status,
               options: {
                 'ALL': _text('ทุกสถานะ', 'All statuses'),
-                'PENDING': _text('รอส่ง / กำลังส่ง', 'Queued / Sending'),
+                'PENDING': _text('รอส่ง / กำลังส่ง', 'Waiting / Sending'),
                 'PUBLISHED': _text('ส่งสำเร็จ', 'Delivered'),
                 'PARTIAL_PUBLISHED':
                     _text('สำเร็จบางช่องทาง', 'Partially delivered'),
                 'FAILED': _text('ส่งไม่สำเร็จ', 'Failed'),
-                'UNCONFIRMED': _text('ผลยังไม่ยืนยัน', 'Delivery unconfirmed')
+                'UNCONFIRMED': _text('ผลยังไม่ยืนยัน', 'Result unknown')
               },
               onChanged: (value) => _filtersChanged(() => _status = value),
             ),
@@ -969,8 +969,8 @@ class _PostDetailLoaderScreenState extends State<PostDetailLoaderScreen> {
                                   'Your account has changed. Reopen Post details.')
                               : _loadFailed
                                   ? _text(
-                                      'โหลดโพสต์ไม่สำเร็จ กรุณาลองใหม่เมื่อเชื่อมต่อได้',
-                                      'Could not load this post. Please try again when connected.')
+                                      'โหลดโพสต์ไม่สำเร็จ กรุณาลองใหม่เมื่อมีอินเทอร์เน็ต',
+                                      'Could not load this post. Please try again when you are online.')
                                   : _text(
                                       'ไม่พบโพสต์นี้ในบัญชีที่ใช้งาน อาจถูกยกเลิกหรือถูกนำออก',
                                       'This post was not found in your account. It may have been canceled or removed.'),

@@ -123,8 +123,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Home'), findsWidgets);
-    expect(find.text('Could not check package'), findsOneWidget);
-    expect(find.text('Basic package'), findsNothing);
+    expect(find.text('Could not check plan'), findsOneWidget);
+    expect(find.text('Basic plan'), findsNothing);
     expect(find.text('AI editing'), findsNothing);
     expect(find.text('Views this month'), findsNothing);
     expect(find.text('Likes this month'), findsNothing);
@@ -134,13 +134,13 @@ void main() {
     expect(find.text('Store link'), findsNWidgets(2));
     expect(find.text('Latest posts'), findsOneWidget);
     expect(find.text('View all'), findsNothing);
-    expect(find.text('Pro package'), findsNothing);
+    expect(find.text('Pro plan'), findsNothing);
     expect(find.text('23 days left'), findsNothing);
     expect(find.text('+12% from last week'), findsNothing);
     expect(find.text('Posted today 2'), findsNothing);
     expect(find.text('Published'), findsNothing);
     expect(find.text('Processing'), findsNothing);
-    expect(find.text('Queued'), findsNothing);
+    expect(find.text('Waiting to send'), findsNothing);
     expect(
       find.byKey(const ValueKey('home-latest-posts-empty')),
       findsNothing,

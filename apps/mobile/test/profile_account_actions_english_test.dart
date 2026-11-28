@@ -29,20 +29,21 @@ const _paid = SubscriptionStatusResult(
     canUseAiCaptions: true,
     canUseAnalytics: true);
 const _deleteWarning =
-    'Your account data on PostDee services will be permanently '
-    'deleted. Drafts and files on this device, including system backups, may '
-    'remain. To remove them, delete drafts before deleting your account, or clear '
-    'app data and manage backups separately.';
+    'This cannot be undone. Your PostDee account data is permanently deleted, '
+    'scheduled posts are canceled and connected channels are disconnected. '
+    'Drafts and files on this device (and device backups) may remain; delete '
+    'drafts yourself or clear the app data.';
 const _knownCredits =
-    'You have purchased credits remaining: 70 post units · 25 '
-    'AI caption credits. These credits cannot be used after account deletion. '
+    'You have purchased credits left: 70 post credits · 25 '
+    'AI credits. These credits cannot be used after account deletion. '
     'Review them before confirming.';
 const _unknownCredits = 'Any purchased credits remaining cannot be used after '
     'account deletion. Check your balance before confirming.';
 const _storeWarning =
     'Deleting your PostDee account does not cancel Starter/Pro '
-    'subscriptions purchased through the App Store or Google Play. To stop '
-    'renewal, cancel your subscription in the store before deleting your account.';
+    'subscriptions or extra accounts purchased through the App Store or Google '
+    'Play. To stop renewal, cancel them in the app store before deleting your '
+    'account.';
 
 class _Api extends PostDeeApiClient {
   Future<SubscriptionStatusResult> Function()? subscription;
@@ -175,19 +176,19 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Manage subscription'));
-    expect(find.text('Choose your subscription store'), findsOneWidget);
+    expect(find.text('Choose your app store'), findsOneWidget);
     expect(
-        find.text('Choose the store you paid through, even if you now use a '
-            'different device. You can review your subscription before canceling it.'),
+        find.text(
+            'Choose where you paid, even if you now use a different kind of phone.'),
         findsOneWidget);
-    expect(find.text('Store on this device'), findsOneWidget);
+    expect(find.text('App store on this device'), findsOneWidget);
     expect(find.byKey(const ValueKey('manage-subscription-google-play')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('manage-subscription-app-store')),
         findsOneWidget);
     expect(opened, isEmpty);
     await _tap(tester, find.byTooltip('Close'));
-    expect(find.text('Choose your subscription store'), findsNothing);
+    expect(find.text('Choose your app store'), findsNothing);
     expect(opened, isEmpty);
     expect(fixture.deletions, 0);
   });
@@ -201,8 +202,9 @@ void main() {
     await tester.pumpAndSettle();
     await _tap(tester, _delete());
     expect(find.text('Deleting your PostDee account does not cancel Business '
-        'subscriptions purchased through the App Store or Google Play. To stop '
-        'renewal, cancel your subscription in the store before deleting your account.'),
+        'subscriptions or extra accounts purchased through the App Store or '
+        'Google Play. To stop renewal, cancel them in the app store before '
+        'deleting your account.'),
         findsOneWidget);
     expect(fixture.deletions, 0);
     expect(fixture.signOuts, 0);
@@ -243,7 +245,7 @@ void main() {
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Manage subscription'));
     expect(manages, 1);
-    expect(find.text('Choose your subscription store'), findsNothing);
+    expect(find.text('Choose your app store'), findsNothing);
   });
 
   for (final throws in [false, true]) {
@@ -474,7 +476,7 @@ void main() {
     };
     await tester.pumpWidget(fixture.app(languageCode: 'th'));
     await tester.pumpAndSettle();
-    await _tap(tester, find.text('จัดการสมาชิก'));
+    await _tap(tester, find.text('จัดการแพ็กเกจที่สมัคร'));
     await _tap(
         tester, find.byKey(const ValueKey('manage-subscription-app-store')));
     await tester.pumpWidget(fixture.app());

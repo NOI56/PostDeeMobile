@@ -44,7 +44,7 @@ String channelPresetAppliedMessage(
     plan.platforms.isEmpty
         ? _filled(context, 'ยังใช้ช่องทางในชุด “{name}” ไม่ได้ตอนนี้',
             'No channel in “{name}” can be used right now', {'name': presetName})
-        : _filled(context, 'ใช้ชุด “{name}” แล้ว', 'Applied “{name}”',
+        : _filled(context, 'ใช้ชุดช่องทาง “{name}” แล้ว', 'Channel set “{name}” applied',
             {'name': presetName}),
   ];
   List<SocialPlatform> left(ChannelPresetSkipReason reason) => [

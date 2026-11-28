@@ -329,7 +329,7 @@ void main() {
           (error) => error.message,
           'message',
           allOf(
-            contains('Google account signed in again'),
+            contains('sign in to your Google account again'),
             contains('Google Play'),
           ),
         ),
@@ -367,7 +367,7 @@ void main() {
           isA<AuthUnavailableException>().having(
             (error) => error.message,
             'message',
-            'Google could not access a sign-in credential on this device. Please try again, check your Google account in Android Settings, or sign in with email.',
+            'Google sign-in did not work on this device. Please try again, check your Google account in Android Settings, or sign in with email.',
           ),
         ),
       );

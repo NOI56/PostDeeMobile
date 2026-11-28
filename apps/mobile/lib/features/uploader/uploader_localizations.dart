@@ -92,10 +92,10 @@ String _localizeUploaderMessage(BuildContext context, String message) {
   if (duration != null) return duration;
   final recovered = _wholeMatch(
       RegExp(
-          r'^พบรายการเดิม: ([\s\S]+) · (รับรายการแล้ว กำลังรอส่ง|กำลังส่ง|ส่งสำเร็จ|ส่งสำเร็จเพียงบางช่องทาง|ส่งไม่สำเร็จ กรุณาตรวจรายละเอียดในรายการโพสต์|กรุณาตรวจสถานะในรายการโพสต์) · ไม่ได้ส่งซ้ำ ร่างยังอยู่ในเครื่อง$'),
+          r'^(?:โพสต์นี้ส่งไปก่อนแล้ว|พบรายการเดิม): ([\s\S]+) · (PostDee รับแล้ว กำลังรอส่ง|รับรายการแล้ว กำลังรอส่ง|กำลังส่ง|ส่งสำเร็จ|ส่งสำเร็จเพียงบางช่องทาง|ส่งไม่สำเร็จ กรุณาตรวจรายละเอียดในรายการโพสต์|กรุณาตรวจสถานะในรายการโพสต์) · (?:จึงไม่ส่งซ้ำ|ไม่ได้ส่งซ้ำ) ร่างยังอยู่ในเครื่อง$'),
       message);
   if (recovered != null) {
-    return 'Original submission found: ${recovered[1]} · ${translatePostDeeEnglish(postDeeLanguageCode(context), _recoveryStatuses[recovered[2]]!)} · Not submitted again. The draft is still on this device.';
+    return 'This post was already sent earlier: ${recovered[1]} · ${translatePostDeeEnglish(postDeeLanguageCode(context), _recoveryStatuses[recovered[2]]!)} · So it was not sent again. The draft is still on this device.';
   }
   final separate = _separateScheduleMessage(context, message);
   if (separate != null) return separate;
@@ -113,9 +113,9 @@ final _channelLabels =
 final _separatePastTime = RegExp(
     '^เวลาของ ($_channelLabels) ผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย\$');
 final _separatePartial = RegExp(
-    r'^รับรายการแล้ว (\d+) จาก (\d+) ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · ([\s\S]+)$');
+    r'^(?:PostDee รับแล้ว|รับรายการแล้ว) (\d+) จาก (\d+) ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · ([\s\S]+)$');
 final _separateRecovered = RegExp(
-    r'^พบรายการเดิม (\d+) จาก (\d+) ช่องทาง · ไม่ได้ส่งซ้ำ ร่างยังอยู่ในเครื่อง$');
+    r'^(?:ส่งไปก่อนแล้ว|พบรายการเดิม) (\d+) จาก (\d+) ช่องทาง · (?:จึงไม่ส่งซ้ำ|ไม่ได้ส่งซ้ำ) ร่างยังอยู่ในเครื่อง$');
 
 /// Separate per-channel posting copy. Only known channel names and counts are
 /// accepted as values; the failure cause after the partial prefix is itself
@@ -127,7 +127,7 @@ String? _separateScheduleMessage(BuildContext context, String message) {
   }
   final recovered = _wholeMatch(_separateRecovered, message);
   if (recovered != null) {
-    return 'Original submission found for ${recovered[1]} of ${recovered[2]} channels · Not submitted again. The draft is still on this device.';
+    return 'Already sent earlier for ${recovered[1]} of ${recovered[2]} channels · So it was not sent again. The draft is still on this device.';
   }
   final partial = _wholeMatch(_separatePartial, message);
   if (partial == null) return null;
@@ -135,10 +135,10 @@ String? _separateScheduleMessage(BuildContext context, String message) {
   var cause = localizeUploaderMessage(context, partial[3]!);
   if (_thaiScript.hasMatch(cause)) {
     cause = translatePostDeeEnglish(languageCode,
-        'An error occurred while sending your post. Check your connection and try again.');
+        'Something went wrong while sending your post. Check your internet and try again.');
   }
   final prefix = translatePostDeeEnglish(languageCode,
-      'Accepted ${partial[1]} of ${partial[2]} channels · The remaining channels were not sent');
+      'Received by PostDee: ${partial[1]} of ${partial[2]} channels · The other channels were not sent');
   return '$prefix · $cause';
 }
 
@@ -194,13 +194,16 @@ const _durationSuffixes = <String, String>{
       '. Deselect this channel or choose another video.',
   ' กรุณาตรวจรายการเดิมก่อนเริ่มรายการโพสต์ใหม่':
       '. Check the original submission before starting a new post request.',
+  ' กรุณาตรวจโพสต์เดิมก่อนส่งอีกครั้ง':
+      '. Check the earlier post before sending again.',
 };
 
 const _recoveryStatuses = <String, String>{
-  'รับรายการแล้ว กำลังรอส่ง': 'Accepted, waiting to send',
+  'PostDee รับแล้ว กำลังรอส่ง': 'Received by PostDee, waiting to send',
+  'รับรายการแล้ว กำลังรอส่ง': 'Received by PostDee, waiting to send',
   'กำลังส่ง': 'Sending',
-  'ส่งสำเร็จ': 'Delivered',
-  'ส่งสำเร็จเพียงบางช่องทาง': 'Partially delivered',
+  'ส่งสำเร็จ': 'Sent',
+  'ส่งสำเร็จเพียงบางช่องทาง': 'Partially sent',
   'ส่งไม่สำเร็จ กรุณาตรวจรายละเอียดในรายการโพสต์':
       'Failed. Check the post details',
   'กรุณาตรวจสถานะในรายการโพสต์': 'Check the status in your posts',
@@ -209,7 +212,7 @@ const _recoveryStatuses = <String, String>{
 const _englishMessages = <String, String>{
   'รอเตรียมคลิปให้เสร็จก่อน แล้วกดถัดไปอีกครั้ง':
       'Wait for the clip to finish preparing, then tap Next again.',
-  'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยบันทึกร่าง':
+  'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยบันทึกฉบับร่าง':
       'Wait for the clip to finish preparing, then save the draft.',
   'เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง':
       'Could not select the video. Please try again.',
@@ -217,9 +220,9 @@ const _englishMessages = <String, String>{
       'Could not read the video size. Choose another video.',
   'กรุณาอนุญาตให้ PostDee เข้าถึงรูปภาพและวิดีโอในการตั้งค่า แล้วลองใหม่':
       'Allow PostDee to access photos and videos in Settings, then try again.',
-  'เก็บร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้เครดิตโพสต์':
-      'Save a local draft to continue later. This does not send to social platforms or use post units.',
-  'ลงชื่อเข้าใช้ก่อนเก็บตอนที่แบ่งเป็นร่าง':
+  'เก็บเป็นฉบับร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้เครดิตโพสต์':
+      'Save a draft on this phone to finish later. Nothing is sent and no post credits are used.',
+  'ลงชื่อเข้าใช้ก่อน แล้วจึงเก็บคลิปที่แบ่งไว้เป็นฉบับร่าง':
       'Sign in before saving split parts as drafts.',
   'เปิดพื้นที่เก็บร่างไม่ได้ กรุณาลองอีกครั้ง':
       'Could not open draft storage. Please try again.',
@@ -276,23 +279,23 @@ const _englishMessages = <String, String>{
   'ออกโดยไม่บันทึก': 'Leave without saving',
   'บันทึกแล้วออก': 'Save and exit',
   'ฉบับร่างในเครื่อง': 'Drafts on this device',
-  'ยังไม่อัปโหลด ไม่ส่งไปแพลตฟอร์ม และไม่ใช้โควตา':
-      'Not uploaded, not sent to platforms, and no quota used.',
-  'แอปคัดลอกวิดีโอและหน้าปกไว้ในพื้นที่แอปของเครื่องนี้ ร่างไม่ซิงก์ข้ามอุปกรณ์ และอาจรวมอยู่ในข้อมูลสำรองของระบบ':
-      'The app copies your video and cover into app storage on this device. Drafts do not sync across devices and may be included in system backups.',
-  'ยังไม่มีฉบับร่างในเครื่อง': 'No drafts on this device yet',
+  'ยังไม่อัปโหลด ไม่ส่งไปโซเชียล และไม่ใช้เครดิตโพสต์':
+      'Not uploaded, not sent anywhere, and no post credits used.',
+  'ฉบับร่างเก็บสำเนาคลิปและหน้าปกไว้ในเครื่องนี้เท่านั้น เปิดจากเครื่องอื่นไม่ได้ และอาจถูกรวมในข้อมูลสำรองของเครื่อง':
+      "Drafts keep a copy of your video and cover on this phone only. They do not appear on other devices and may be included in the phone's backup.",
+  'ยังไม่มีฉบับร่าง': 'No drafts yet',
   'ลบฉบับร่าง': 'Delete draft',
   'ลบฉบับร่างนี้?': 'Delete this draft?',
-  'วิดีโอและหน้าปกที่เก็บไว้กับฉบับร่างนี้จะถูกลบจากพื้นที่ของแอป':
-      'The video and cover stored with this draft will be deleted from app storage.',
+  'สำเนาคลิปและหน้าปกในฉบับร่างนี้จะถูกลบ คลิปต้นฉบับในเครื่องของคุณยังอยู่':
+      'The copy of the video and cover kept in this draft will be deleted. The original video on your phone stays.',
   'ยกเลิก': 'Cancel',
   'ลบร่าง': 'Delete draft',
-  'โพสต์คงเหลือ': 'Post units remaining',
-  'กำลังโหลดโควตาโพสต์...': 'Loading post quota...',
-  'โหลดโควตาโพสต์ไม่สำเร็จ': 'Could not load post quota.',
-  'โหลดโควตาโพสต์ใหม่': 'Reload post quota',
-  'ยืนยันเบอร์เพื่อใช้โควตาฟรี':
-      'Verify your phone number to use the free quota',
+  'เครดิตโพสต์คงเหลือ': 'Post credits remaining',
+  'กำลังโหลดเครดิตโพสต์...': 'Loading post credits...',
+  'โหลดเครดิตโพสต์ไม่สำเร็จ': 'Could not load post credits.',
+  'โหลดเครดิตโพสต์อีกครั้ง': 'Reload post credits',
+  'ยืนยันเบอร์เพื่อรับเครดิตโพสต์ฟรี':
+      'Verify your phone number to get free post credits',
   'เลือกวิดีโอจากเครื่องก่อน': 'Choose a video from your device first.',
   'ไฟล์วิดีโอที่เลือกมีข้อมูลไม่ครบ':
       'The selected video file is missing required information.',
@@ -313,14 +316,14 @@ const _englishMessages = <String, String>{
       'Choose a video from this device before saving a draft.',
   'เวลาโพสต์ไม่ถูกต้อง กรุณาเลือกใหม่':
       'The posting time is invalid. Please choose it again.',
-  'บันทึกร่างในเครื่องแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา':
-      'Draft saved on this device · Nothing uploaded or posted, and no quota used.',
-  'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการฉบับร่างใหม่':
-      'Your account has changed. Please reopen Drafts.',
+  'บันทึกร่างในเครื่องแล้ว · ยังไม่โพสต์และไม่ใช้เครดิตโพสต์':
+      'Draft saved on this phone · Not posted, no post credits used',
+  'คุณเข้าสู่ระบบ PostDee ด้วยบัญชีอื่นแล้ว กรุณาปิดแล้วเปิดรายการฉบับร่างอีกครั้ง':
+      "You're signed in to a different PostDee account now. Please reopen Drafts.",
   'ไม่พบวิดีโอของฉบับร่างนี้ในเครื่อง':
       "This draft's video could not be found on this device.",
   'เปิดฉบับร่างแล้ว': 'Draft opened',
-  'ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง':
+  'ยกเลิกการส่งแล้ว ฉบับร่างยังอยู่ในเครื่อง':
       'Sending cancelled. Your draft is still on this device.',
   'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลยก่อนยืนยัน':
       'The previous time has passed. Choose a new time or Post now before confirming.',
@@ -331,28 +334,28 @@ const _englishMessages = <String, String>{
   'โหลดฉบับร่างในเครื่องไม่สำเร็จ': 'Could not load drafts on this device.',
   'ลบฉบับร่างไม่สำเร็จ': 'Could not delete the draft.',
   'ลบฉบับร่างแล้ว': 'Draft deleted',
-  'มีข้อมูลอัปโหลดของคำขอเดิม ตรวจผลการส่งได้โดยไม่อัปโหลดหรือส่งโพสต์ซ้ำ':
-      'Upload information from the original request is available. Check the result without uploading or submitting the post again.',
-  'กำลังตรวจผลการส่งเดิม...': 'Checking the original submission...',
-  'ตรวจผลการส่งเดิม': 'Check original submission',
+  'โพสต์นี้เคยอัปโหลดและกดส่งไว้แล้ว ตรวจผลครั้งก่อนได้เลย ไม่ต้องอัปโหลดหรือส่งซ้ำ':
+      'This post was already uploaded and sent once. Check that result first. No need to upload or send again.',
+  'กำลังตรวจผลครั้งก่อน...': 'Checking the earlier send...',
+  'ตรวจผลครั้งก่อน': 'Check the earlier send',
   'ดูโพสต์นี้': 'View this post',
-  'เริ่มรายการโพสต์ใหม่': 'Start a new post request',
-  'เริ่มรายการโพสต์ใหม่?': 'Start a new post request?',
-  'กรุณาตรวจหน้ารายการโพสต์และแพลตฟอร์มปลายทางก่อน เพราะรายการเดิมอาจถูกส่งไปแล้ว การเริ่มรายการใหม่อาจโพสต์ซ้ำได้':
-      'Check your post history and destination platforms first. The original request may already have been sent. Starting a new request may create duplicate posts.',
-  'ตรวจแล้ว เริ่มรายการใหม่': 'Checked. Start a new request',
-  'สร้างร่างสำหรับรายการโพสต์ใหม่แล้ว กรุณาตรวจทานก่อนโพสต์':
-      'A draft for a new post request has been created. Review it before posting.',
-  'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลระยะเวลาสำหรับ TikTok กรุณาตรวจรายการเดิมก่อนเริ่มรายการโพสต์ใหม่':
-      'This draft has an earlier upload without TikTok duration information. Check the original submission before starting a new post request.',
-  'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่ผ่านการเตรียมวิดีโอ TikTok กรุณาตรวจรายการโพสต์และปลายทางก่อนเริ่มรายการโพสต์ใหม่':
-      'This draft has an earlier upload that has not passed TikTok video preparation. Check your posts and destinations before starting a new post request.',
-  'ไม่พบข้อมูลการส่งเดิม ร่างยังอยู่ในเครื่อง':
-      'Original submission information was not found. The draft is still on this device.',
-  'ยังไม่พบรายการที่ระบบรับไว้ ร่างและข้อมูลอัปโหลดเดิมยังอยู่ ไม่ได้ส่งโพสต์ใหม่':
-      'No accepted submission was found yet. The draft and original upload information are still available. No new post was submitted.',
-  'ตรวจผลการส่งเดิมไม่สำเร็จ ร่างยังอยู่ในเครื่อง กรุณาลองใหม่':
-      'Could not check the original submission. The draft is still on this device. Please try again.',
+  'ส่งโพสต์นี้อีกครั้ง': 'Send this post again',
+  'ส่งโพสต์นี้อีกครั้ง?': 'Send this post again?',
+  'โพสต์เดิมอาจถูกส่งไปแล้ว ตรวจหน้ารายการโพสต์และแอปโซเชียลก่อน ถ้าส่งอีกครั้ง คลิปอาจขึ้นซ้ำ':
+      'The earlier post may already have gone out. Check your posts and the social apps first. Sending again may post the video twice.',
+  'ตรวจแล้ว ส่งอีกครั้ง': 'Checked. Send again',
+  'เตรียมฉบับร่างสำหรับส่งอีกครั้งแล้ว กรุณาตรวจทานก่อนโพสต์':
+      'A draft to send again is ready. Review it before posting.',
+  'คลิปที่อัปโหลดไว้ครั้งก่อนยังไม่พร้อมสำหรับ TikTok ตรวจโพสต์เดิมก่อนส่งอีกครั้ง':
+      'The video uploaded earlier is not ready for TikTok. Check the earlier post before sending again.',
+  'คลิปที่อัปโหลดไว้ครั้งก่อนยังเตรียมสำหรับ TikTok ไม่เสร็จ ตรวจโพสต์เดิมก่อนส่งอีกครั้ง':
+      'The video uploaded earlier has not finished preparing for TikTok. Check the earlier post before sending again.',
+  'ไม่พบข้อมูลโพสต์เดิม ฉบับร่างยังอยู่ในเครื่อง':
+      "The earlier post's details were not found. The draft is still on this device.",
+  'ยังไม่พบว่าโพสต์เดิมถูกส่ง ฉบับร่างและคลิปที่อัปโหลดไว้ยังอยู่ และยังไม่ได้ส่งโพสต์ใหม่':
+      "We can't find that the earlier post was sent. Your draft and uploaded video are still here. Nothing new was sent.",
+  'ตรวจผลครั้งก่อนไม่สำเร็จ ฉบับร่างยังอยู่ในเครื่อง กรุณาลองใหม่':
+      'Could not check the earlier send. The draft is still on this device. Please try again.',
   'ก่อนเริ่มโพสต์': 'Before you can post',
   'ยืนยันเบอร์โทร': 'Verify your phone number',
   'แพ็กเกจ Basic ต้องยืนยันก่อนโพสต์': 'Basic requires this before posting',

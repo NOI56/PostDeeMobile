@@ -85,9 +85,9 @@ void main() {
         error: ApiException('<html>private-provider-token</html>',
             statusCode: 400),
         retryable: false,
-        thai: 'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่',
-        english: 'An error occurred while sending your post. '
-            'Check your connection and try again.',
+        thai: 'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่',
+        english: 'Something went wrong while sending your post. '
+            'Check your internet and try again.',
       ),
     ]) {
       testWidgets(
@@ -181,11 +181,11 @@ void main() {
       (tester) async {
     final fixture = await _review(tester);
     await tapVideoEnglishControl(tester, 'publish-review-confirm');
-    expect(find.text('Post received'), findsOneWidget);
+    expect(find.text('PostDee has your post'), findsOneWidget);
     expect(fixture.posts, hasLength(1));
     await tapVideoEnglishControl(tester, 'publish-flow-finish');
     expect(
-        find.text('Post received for 1 channel, delivery in progress: '
+        find.text('Received by PostDee for 1 channel · Sending now: '
             'fake-review-post'),
         findsOneWidget);
     expect(fixture.posts, hasLength(1));
@@ -202,9 +202,9 @@ void main() {
         '<html>private-provider-token /data/merchant/video.mp4</html>',
         statusCode: 400);
     await tapVideoEnglishControl(tester, 'publish-review-confirm');
-    expect(find.text('Upload or publishing queue issue'), findsOneWidget);
-    const fallback = 'An error occurred while sending your post. '
-        'Check your connection and try again.';
+    expect(find.text('Upload or sending problem'), findsOneWidget);
+    const fallback = 'Something went wrong while sending your post. '
+        'Check your internet and try again.';
     expect(find.text(fallback), findsOneWidget);
     expect(find.textContaining('private-provider-token'), findsNothing);
     expect(find.textContaining('/data/merchant/'), findsNothing);
@@ -249,8 +249,8 @@ void main() {
       await tester.pumpAndSettle();
       for (final label in [
         'Publishing is currently unavailable',
-        'No post was created. The video may have been uploaded temporarily. '
-            'Try again later.',
+        'No post was created, so nothing is public. A copy of the video may '
+            'stay on our server for a short time. Try again later.',
         'OK'
       ]) {
         final text = find.text(label);

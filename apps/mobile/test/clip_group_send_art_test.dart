@@ -493,7 +493,7 @@ void main() {
               .value,
           '55%');
       semantics.dispose();
-      expect(find.text('รับรายการแล้ว 0/4'), findsOneWidget);
+      expect(find.text('PostDee รับแล้ว 0/4'), findsOneWidget);
       fixture.gate.complete(ClipGroupSubmissionResult(
           group: fixture.group, completed: 0, remaining: 4));
       await tester.pumpAndSettle();
@@ -549,7 +549,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.byKey(const ValueKey('clip-group-result')), findsOneWidget);
-      expect(find.text('รับรายการครบทั้งชุดแล้ว'), findsOneWidget);
+      expect(find.text('PostDee รับครบทั้งชุดแล้ว'), findsOneWidget);
       final mark = find.byKey(const ValueKey('clip-group-result-mark-p0'));
       expect(mark, findsOneWidget);
       expect(tester.getSize(mark), const Size.square(24));

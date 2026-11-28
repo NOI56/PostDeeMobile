@@ -26,7 +26,7 @@ const _allProducts = [
 const _owner = 'yearly-owner';
 
 const _changeReconciliationMessage =
-    'กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนเปลี่ยนแพ็กเกจ';
+    'กรุณากู้คืนการซื้อ หรือตรวจสอบแพ็กเกจที่สมัครไว้ในร้านค้าแอปที่ใช้ซื้อ ก่อนเปลี่ยนแพ็กเกจ';
 
 purchases.StoreProduct _storeProduct(String id, {bool basePlanIds = false}) {
   final yearly = id.endsWith('_yearly');
@@ -467,7 +467,7 @@ void main() {
           throwsA(isA<StoreSubscriptionException>().having(
               (error) => error.message,
               'message',
-              'ร้านค้ามีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง')));
+              'ร้านค้าแอปมีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง')));
       expect(f.sdk.changePurchases, [_proYearly]);
       expect(f.sdk.changes.single?.replacementMode,
           purchases.StoreReplacementMode.deferred);

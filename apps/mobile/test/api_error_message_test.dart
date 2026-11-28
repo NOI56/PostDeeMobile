@@ -48,7 +48,7 @@ void main() {
         apiErrorMessage(error,
             languageCode: 'th',
             fallbackMessage:
-                'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'),
+                'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่'),
         postCreditShortageMessage);
     expect(apiErrorMessage(error, languageCode: 'en'),
         postCreditShortageEnglishMessage);
@@ -64,7 +64,7 @@ void main() {
         apiErrorMessage(error,
             languageCode: 'th',
             fallbackMessage:
-                'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'),
+                'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่'),
         uploadMediaExpiredMessage);
     expect(apiErrorMessage(error, languageCode: 'en'),
         uploadMediaExpiredEnglishMessage);

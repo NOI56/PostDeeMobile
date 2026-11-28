@@ -84,7 +84,7 @@ void main() {
       'PRIVATE': 'Private',
       'UNLISTED': 'Unlisted',
       'LIVE': 'Published',
-      'SOMETHING_NEW': 'Delivery unconfirmed',
+      'SOMETHING_NEW': 'Result unknown',
     };
     for (final entry in labels.entries) {
       expect(

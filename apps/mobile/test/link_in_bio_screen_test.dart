@@ -52,7 +52,7 @@ void main() {
     PostDeeAuthSessionStore.instance.signIn(const AuthSession(userId: 'seller-a', idToken: 'new-a'));
     profile.complete(null);
     await tester.pumpAndSettle();
-    expect(find.text('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง'), findsOneWidget);
+    expect(find.text('คุณสลับบัญชี PostDee แล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -192,7 +192,7 @@ void main() {
             loadProfile: () async => throw const SocketException('offline'))));
     await tester.pumpAndSettle();
     expect(find.text('ยังไม่ได้เผยแพร่'), findsNothing);
-    expect(find.text('ยังตรวจสถานะเว็บไซต์ไม่ได้'), findsOneWidget);
+    expect(find.text('ยังตรวจสถานะหน้าเว็บไม่ได้'), findsOneWidget);
     expect(find.textContaining('ตรวจสอบอินเทอร์เน็ต'), findsOneWidget);
   });
 }

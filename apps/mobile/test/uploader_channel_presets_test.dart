@@ -389,7 +389,7 @@ void main() {
         'settings': {'mode': null, 'isAiGenerated': null},
       },
     ]);
-    expect(find.text('บันทึกชุด “ร้านหลัก” แล้ว'), findsOneWidget);
+    expect(find.text('บันทึกชุดช่องทาง “ร้านหลัก” แล้ว'), findsOneWidget);
     expect(_chipSelected(tester, 'new-1'), isTrue);
 
     // Changing the post afterwards no longer shows the set as chosen.
@@ -420,7 +420,7 @@ void main() {
 
     expect(_accountName(tester, 'INSTAGRAM_REELS'), '@insta_a');
     expect(
-        find.text('ใช้ชุด “ร้านหลัก” แล้ว · ยังไม่ได้เชื่อม: TikTok · '
+        find.text('ใช้ชุดช่องทาง “ร้านหลัก” แล้ว · ยังไม่ได้เชื่อม: TikTok · '
             'บัญชีที่บันทึกไว้ใช้ไม่ได้แล้ว: YouTube Shorts'),
         findsOneWidget);
     // Some channels were left out, so it is not shown as the exact set.
@@ -452,7 +452,7 @@ void main() {
     await _openChannels(tester, fixture);
     await _tap(tester, _key('uploader-channel-preset-p1'));
     expect(_chipSelected(tester, 'p1'), isTrue);
-    expect(find.text('ใช้ชุด “Reels” แล้ว'), findsOneWidget);
+    expect(find.text('ใช้ชุดช่องทาง “Reels” แล้ว'), findsOneWidget);
     expect(_accountName(tester, 'INSTAGRAM_REELS'), '@insta_a');
   });
 
@@ -540,7 +540,7 @@ void main() {
       final fixture = _Fixture(api);
       await _openChannels(tester, fixture);
       await _tap(tester, _key('uploader-channel-preset-old'));
-      expect(find.text('ใช้ชุด “เก่า” แล้ว'), findsOneWidget);
+      expect(find.text('ใช้ชุดช่องทาง “เก่า” แล้ว'), findsOneWidget);
       expect(_chipSelected(tester, 'old'), isTrue);
 
       await _tap(tester, _key('uploader-platform-settings-YOUTUBE_SHORTS'));
@@ -643,7 +643,7 @@ void main() {
       final fixture = _Fixture(api);
       await _openChannels(tester, fixture);
       await _tap(tester, _key('uploader-channel-preset-old'));
-      expect(find.text('ใช้ชุด “เก่า” แล้ว'), findsOneWidget);
+      expect(find.text('ใช้ชุดช่องทาง “เก่า” แล้ว'), findsOneWidget);
       expect(_chipSelected(tester, 'old'), isTrue);
 
       await _tap(tester, _key('uploader-platform-settings-INSTAGRAM_REELS'));
@@ -682,7 +682,7 @@ void main() {
       expect(_key('uploader-account-set-selector-2'), findsOneWidget);
       expect(_accountName(tester, 'INSTAGRAM_REELS'), '@insta_b');
       expect(_accountName(tester, 'FACEBOOK_REELS'), 'Second Page');
-      expect(find.text('ใช้ชุด “ร้านสอง” แล้ว'), findsOneWidget);
+      expect(find.text('ใช้ชุดช่องทาง “ร้านสอง” แล้ว'), findsOneWidget);
       expect(_chipSelected(tester, 'p2'), isTrue);
 
       await goToUploaderStep(tester, 3);
@@ -719,7 +719,7 @@ void main() {
       expect(_key('uploader-account-set-selector-1'), findsOneWidget);
       expect(_accountName(tester, 'INSTAGRAM_REELS'), '@insta_a');
       expect(
-          find.text('ใช้ชุด “เก่า” แล้ว · '
+          find.text('ใช้ชุดช่องทาง “เก่า” แล้ว · '
               'บัญชีที่บันทึกไว้ใช้ไม่ได้แล้ว: Facebook Reels'),
           findsOneWidget);
 
@@ -780,7 +780,7 @@ void main() {
       await _tap(tester, _key('uploader-channel-preset-p1'));
       expect(_key('uploader-account-set-card'), findsNothing);
       expect(
-          find.text('ใช้ชุด “ร้านหลัก” แล้ว · '
+          find.text('ใช้ชุดช่องทาง “ร้านหลัก” แล้ว · '
               'บัญชีที่บันทึกไว้ใช้ไม่ได้แล้ว: Facebook Reels'),
           findsOneWidget);
 
@@ -824,7 +824,7 @@ void main() {
     await _tap(tester, _key('uploader-channel-presets-manage'));
     await _tap(tester, _key('channel-preset-actions-p1'));
     await _tap(tester, _key('channel-preset-action-delete'));
-    expect(find.text('ลบชุด “ร้านใหม่” ไหม'), findsOneWidget);
+    expect(find.text('ลบชุดช่องทาง “ร้านใหม่” ไหม'), findsOneWidget);
     await tester.tap(find.text('ลบ').last);
     await tester.pumpAndSettle();
     expect(api.deleted, ['p1']);
@@ -846,7 +846,7 @@ void main() {
     await _openChannels(tester, fixture);
 
     await _tap(tester, _key('uploader-channel-preset-p1'));
-    expect(find.text('ใช้ชุด “Reels” แล้ว'), findsOneWidget);
+    expect(find.text('ใช้ชุดช่องทาง “Reels” แล้ว'), findsOneWidget);
 
     // Renaming another set keeps the notice.
     await _tap(tester, _key('uploader-channel-presets-manage'));
@@ -854,7 +854,7 @@ void main() {
     await _tap(tester, _key('channel-preset-action-rename'));
     await tester.enterText(_key('channel-preset-name-field'), 'Pages');
     await _tap(tester, _key('channel-preset-name-save'));
-    expect(find.text('ใช้ชุด “Reels” แล้ว'), findsOneWidget);
+    expect(find.text('ใช้ชุดช่องทาง “Reels” แล้ว'), findsOneWidget);
 
     // Renaming the applied set drops the notice with the old name.
     await _tap(tester, _key('uploader-channel-presets-manage'));
@@ -866,7 +866,7 @@ void main() {
 
     // Applying again, then deleting it, drops the notice too.
     await _tap(tester, _key('uploader-channel-preset-p1'));
-    expect(find.text('ใช้ชุด “Reels 2” แล้ว'), findsOneWidget);
+    expect(find.text('ใช้ชุดช่องทาง “Reels 2” แล้ว'), findsOneWidget);
     await _tap(tester, _key('uploader-channel-presets-manage'));
     await _tap(tester, _key('channel-preset-actions-p1'));
     await _tap(tester, _key('channel-preset-action-delete'));
@@ -928,7 +928,7 @@ void main() {
 
     // The fifth set still applies.
     await _tap(tester, _key('uploader-channel-preset-p5'));
-    expect(find.text('ใช้ชุด “ชุด 5” แล้ว'), findsOneWidget);
+    expect(find.text('ใช้ชุดช่องทาง “ชุด 5” แล้ว'), findsOneWidget);
     expect(_chipSelected(tester, 'p5'), isTrue);
 
     // The manager lists every set without "5 of 3".
@@ -1014,7 +1014,7 @@ void main() {
       await _openChannels(tester, fixture);
 
       await _tap(tester, _key('uploader-channel-preset-tt'));
-      expect(find.text('ใช้ชุด “TikTok ตรง” แล้ว · $_tiktokLineTh'),
+      expect(find.text('ใช้ชุดช่องทาง “TikTok ตรง” แล้ว · $_tiktokLineTh'),
           findsOneWidget);
       // Information only: one quiet line, not a warning box.
       expect(_notice(tester).subtle, isTrue);
@@ -1026,7 +1026,7 @@ void main() {
         'connectionId': 'tt1',
         'settings': {'mode': 'directPost'},
       });
-      expect(find.text('บันทึกชุด “บันทึก 1” แล้ว\n$_tiktokLineTh'),
+      expect(find.text('บันทึกชุดช่องทาง “บันทึก 1” แล้ว\n$_tiktokLineTh'),
           findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -1048,7 +1048,7 @@ void main() {
       await _tap(tester, _key('channel-preset-actions-ig'));
       await _tap(tester, _key('channel-preset-action-replace'));
       expect(api.updated.single.$3.single.settings, {'mode': 'directPost'});
-      expect(find.text('อัปเดตชุด “Reels” แล้ว\n$_tiktokLineTh'),
+      expect(find.text('อัปเดตชุดช่องทาง “Reels” แล้ว\n$_tiktokLineTh'),
           findsOneWidget);
 
       // Renaming keeps the channels as they were: nothing new to say.
@@ -1057,7 +1057,7 @@ void main() {
       await _tap(tester, _key('channel-preset-action-rename'));
       await tester.enterText(_key('channel-preset-name-field'), 'TikTok');
       await _tap(tester, _key('channel-preset-name-save'));
-      expect(find.text('อัปเดตชุด “TikTok” แล้ว'), findsOneWidget);
+      expect(find.text('อัปเดตชุดช่องทาง “TikTok” แล้ว'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -1074,7 +1074,7 @@ void main() {
       await _openChannels(tester, fixture);
       await _tap(tester, _key('uploader-channel-preset-tt'));
       expect(
-          find.text('ใช้ชุด “ร้านหลัก” แล้ว · '
+          find.text('ใช้ชุดช่องทาง “ร้านหลัก” แล้ว · '
               'บัญชีที่บันทึกไว้ใช้ไม่ได้แล้ว: Facebook Reels · $_tiktokLineTh'),
           findsOneWidget);
       expect(_notice(tester).subtle, isFalse);
@@ -1091,11 +1091,11 @@ void main() {
       final fixture = _Fixture(api)..connect(_withTikTok());
       await _openChannels(tester, fixture);
       await _tap(tester, _key('uploader-channel-preset-tt'));
-      expect(find.text('ใช้ชุด “ร่าง TikTok” แล้ว'), findsOneWidget);
+      expect(find.text('ใช้ชุดช่องทาง “ร่าง TikTok” แล้ว'), findsOneWidget);
       expect(_notice(tester).subtle, isTrue);
       await _saveSuggested(tester);
       expect(api.created.single.$2.single.settings, {'mode': 'inboxDraft'});
-      expect(find.text('บันทึกชุด “บันทึก 1” แล้ว'), findsOneWidget);
+      expect(find.text('บันทึกชุดช่องทาง “บันทึก 1” แล้ว'), findsOneWidget);
       expect(find.textContaining('ตามกฎของ TikTok'), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -1111,7 +1111,7 @@ void main() {
       await _openChannels(tester, fixture);
       await _tap(tester, _key('uploader-channel-preset-tt'));
       // The post goes to TikTok as a draft: nothing to choose in PostDee.
-      expect(find.text('ใช้ชุด “TikTok ตรง” แล้ว'), findsOneWidget);
+      expect(find.text('ใช้ชุดช่องทาง “TikTok ตรง” แล้ว'), findsOneWidget);
       expect(find.textContaining('ตามกฎของ TikTok'), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -1184,25 +1184,25 @@ void main() {
     (
       'en',
       'Saved channel sets',
-      'Applied “Reels”',
-      'Applied “TikTok”',
-      'Saved “Channel set 1”',
+      'Channel set “Reels” applied',
+      'Channel set “TikTok” applied',
+      'Channel set “Channel set 1” saved',
       "TikTok: choose who can view and interactions for every clip (TikTok's rules)",
     ),
     (
       'vi',
       'Bộ kênh đã lưu',
-      'Đã áp dụng “Reels”',
-      'Đã áp dụng “TikTok”',
-      'Đã lưu “Bộ kênh 1”',
+      'Đã áp dụng bộ kênh “Reels”',
+      'Đã áp dụng bộ kênh “TikTok”',
+      'Đã lưu bộ kênh “Bộ kênh 1”',
       'TikTok: chọn ai có thể xem và tương tác cho mỗi video (quy định của TikTok)',
     ),
     (
       'tl',
       'Mga naka-save na set ng channel',
-      'Nailapat ang “Reels”',
-      'Nailapat ang “TikTok”',
-      'Na-save ang “Set ng channel 1”',
+      'Nailapat ang set ng channel na “Reels”',
+      'Nailapat ang set ng channel na “TikTok”',
+      'Na-save ang set ng channel na “Set ng channel 1”',
       'TikTok: piliin kung sino ang makakapanood at interactions sa bawat clip (patakaran ng TikTok)',
     ),
   ]) {

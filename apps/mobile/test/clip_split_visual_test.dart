@@ -166,8 +166,8 @@ void main() {
       expect(find.byType(ClipSplitScreen), findsOneWidget);
       expect(
           findDisplayText(mode.english
-              ? 'Uses 7 post units when every part is posted'
-              : 'ใช้ 7 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+              ? 'Posting every part uses 7 post credits in total'
+              : 'ถ้าโพสต์ครบทุกตอน ใช้รวม 7 เครดิตโพสต์'),
           findsOneWidget);
       await _capture(tester, 'clip-split-${mode.name}-plan');
 

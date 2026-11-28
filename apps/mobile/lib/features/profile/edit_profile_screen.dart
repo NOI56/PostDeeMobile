@@ -61,7 +61,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(_text(
-            'ระบบอัปโหลดรูปโปรไฟล์กำลังเตรียมเชื่อมต่อกับบัญชีจริง',
+            'ยังเปลี่ยนรูปโปรไฟล์ไม่ได้',
             'Profile photo uploads are not available yet.')),
       ),
     );
@@ -319,8 +319,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: 3),
                     Text(
                       _text(
-                          'ชื่อที่แก้จะใช้เฉพาะในเครื่องนี้ และยังไม่ซิงก์กับบัญชีหรืออุปกรณ์อื่น',
-                          'Name changes are saved only on this device and are not synced with your account or other devices.'),
+                          'เครื่องอื่นจะยังเห็นชื่อเดิม',
+                          'Other devices still show the old name.'),
                       style: TextStyle(
                         fontSize: AppTheme.fontCaption,
                         height: 1.5,

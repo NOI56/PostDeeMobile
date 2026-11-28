@@ -50,7 +50,7 @@ String? linkInBioLinkError(String title, String url) {
     return 'กรอกชื่อปุ่ม 1–80 ตัวอักษร';
   }
   if (!isSafeLinkInBioDestination(url)) {
-    return 'ใช้ URL เต็มที่ขึ้นต้นด้วย https:// หรือ http:// และไม่มีชื่อผู้ใช้หรือรหัสผ่าน หรือใช้ mailto:อีเมล / tel:เบอร์โทร';
+    return 'ใส่ลิงก์ที่ขึ้นต้นด้วย https:// หรือ http:// อีเมล หรือเบอร์โทร (ตัวเลข 7–15 หลัก ไม่เว้นวรรคหรือขีด)';
   }
   return null;
 }

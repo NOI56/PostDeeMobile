@@ -531,7 +531,7 @@ void main() {
       expect(
           find.descendant(
               of: _key('video-duration-FACEBOOK_REELS'),
-              matching: find.text('ยาวเกิน 162 วินาที')),
+              matching: find.text('ยาวเกินไป 162 วินาที')),
           findsOneWidget);
       expect(_key('video-duration-part-FACEBOOK_REELS'), findsNothing);
       expect(_key('video-duration-trim-to-fit'), findsOneWidget);
@@ -713,7 +713,7 @@ void main() {
       expect(
           find.descendant(
               of: _key('video-duration-YOUTUBE_SHORTS'),
-              matching: find.text('ยาวเกิน 72 วินาที')),
+              matching: find.text('ยาวเกินไป 72 วินาที')),
           findsOneWidget);
 
       // Only Shorts still needs a part.
@@ -939,10 +939,10 @@ void main() {
         'Không kiểm tra được video gốc. Hãy chọn lại video.',
         'Hindi masuri ang orihinal na video. Piliin muli ang video.',
       ),
-      'คลิปที่แบ่งยังไม่ผ่านการตรวจสอบ กรุณาลองอีกครั้ง': (
-        'The prepared video did not pass the checks. Please try again.',
-        'Video đã chuẩn bị chưa vượt qua bước kiểm tra. Vui lòng thử lại.',
-        'Hindi pumasa sa pagsusuri ang inihandang video. Pakisubukan muli.',
+      'ไฟล์ที่แบ่งออกมาไม่สมบูรณ์ กรุณาลองอีกครั้ง': (
+        'The cut video came out faulty. Please try again.',
+        'Video sau khi cắt bị lỗi. Vui lòng thử lại.',
+        'May sira ang nahating video. Subukan muli.',
       ),
     };
     for (final locale in ['th', 'en', 'vi', 'tl']) {

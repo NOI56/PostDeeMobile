@@ -486,7 +486,7 @@ void main() {
     expect(
         find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
     expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
-    expect(find.textContaining('ยังยืนยันบัญชีหรือเพจปลายทางไม่ได้'),
+    expect(find.textContaining('ยังตรวจไม่ได้ว่าจะโพสต์ลงบัญชีหรือเพจไหน'),
         findsOneWidget);
     calls.expectNoSubmission();
   });

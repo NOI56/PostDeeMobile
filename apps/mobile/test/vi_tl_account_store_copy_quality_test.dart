@@ -4,31 +4,31 @@ import 'package:postdee_mobile/core/localization/postdee_text.dart';
 void main() {
   test('credit balances name both units, including before account deletion',
       () {
-    const balance = 'Credits remaining: 123 post units · 45 AI caption credits';
+    const balance = 'Purchased credits left: 123 post · 45 AI';
     const deletion =
-        'You have purchased credits remaining: 123 post units · 45 AI caption credits. These credits cannot be used after account deletion. Review them before confirming.';
+        'You have purchased credits left: 123 post credits · 45 AI credits. These credits cannot be used after account deletion. Review them before confirming.';
     for (final code in ['vi', 'tl', 'fil']) {
       for (final source in [balance, deletion]) {
         final text = translatePostDeeEnglish(code, source);
         expect(
             text,
             contains(
-                code == 'vi' ? '123 tín dụng đăng bài' : '123 post credit'));
+                code == 'vi' ? '123 lượt đăng' : '123 post'));
         expect(
-            text, contains(code == 'vi' ? '45 tín dụng AI' : '45 AI credit'));
+            text, contains(code == 'vi' ? '45 lượt AI' : '45 AI'));
       }
       expect(
           translatePostDeeEnglish(code, deletion),
           contains(code == 'vi'
               ? 'sau khi xóa tài khoản'
-              : 'matapos tanggalin ang account'));
+              : 'matapos i-delete ang account'));
     }
   });
 
   test('scheduling limits describe future days rather than days before today',
       () {
     const source =
-        'Starter lets you schedule up to 14 days ahead, and Pro up to 30 days.';
+        'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.';
     final vietnamese = translatePostDeeEnglish('vi', source);
     expect(vietnamese, contains('14 ngày tới'));
     expect(vietnamese, contains('30 ngày tới'));

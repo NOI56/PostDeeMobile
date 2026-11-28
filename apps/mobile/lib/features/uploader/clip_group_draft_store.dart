@@ -95,10 +95,10 @@ class FileClipGroupDraftRepository
         try {
           validateClipGroupDraft(group);
         } on FormatException {
-          throw const ClipGroupDraftException('ข้อมูลชุดคลิปไม่ถูกต้อง');
+          throw const ClipGroupDraftException('ข้อมูลชุดคลิปไม่ถูกต้อง กรุณาเปิดจากหน้าฉบับร่างอีกครั้ง');
         }
         if (group.ownerUserId != _owner) {
-          throw const ClipGroupDraftException('ชุดคลิปนี้เป็นของบัญชีอื่น');
+          throw const ClipGroupDraftException('ชุดคลิปนี้เป็นของบัญชี PostDee อื่น กรุณาเข้าสู่ระบบด้วยบัญชีนั้น');
         }
         final current = await _recover(group.id);
         if ((expectedRevision == null && current != null) ||
@@ -122,12 +122,12 @@ class FileClipGroupDraftRepository
           // resurrect the removed account directory after its source vanished.
           if (!await _hasOwnedSource(group.sourceDraftId, group.id)) {
             throw const ClipGroupDraftException(
-                'ไม่พบฉบับร่างต้นฉบับของชุดคลิป');
+                'ไม่พบฉบับร่างต้นฉบับของชุดคลิป กรุณาตรวจในหน้าฉบับร่าง');
           }
           for (final item in group.items) {
             if (!await _hasCompatibleMember(item.draftId, group.id)) {
               throw const ClipGroupDraftException(
-                  'ฉบับร่างเป็นส่วนหนึ่งของชุดคลิปอื่น');
+                  'ฉบับร่างเป็นส่วนหนึ่งของชุดคลิปอื่น กรุณาเปิดหน้าฉบับร่างอีกครั้ง');
             }
           }
         }
@@ -136,13 +136,13 @@ class FileClipGroupDraftRepository
           if (!_sameSelection(current, group) &&
               !await _canChangeSelection(current)) {
             throw const ClipGroupDraftException(
-                'คลิปนี้เคยเริ่มส่งแล้ว กรุณาตรวจรายการเดิมก่อนแก้ไข');
+                'คลิปนี้เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนแก้ไข');
           }
         }
         final saved = group.copyWith(revision: (current?.revision ?? 0) + 1);
         final encoded = jsonEncode(saved.toJson());
         if (utf8.encode(encoded).length > 262144) {
-          throw const ClipGroupDraftException('ข้อมูลชุดคลิปมีขนาดใหญ่เกินไป');
+          throw const ClipGroupDraftException('ชุดคลิปนี้มีข้อความมากเกินไป ลองย่อแคปชั่นแล้วบันทึกอีกครั้ง');
         }
         await _root.create(recursive: true);
         final target = _file(saved.id);
@@ -151,7 +151,7 @@ class FileClipGroupDraftRepository
         await _remove(next);
         await next.writeAsString(encoded, flush: true);
         if (await _read(next, saved.id) == null) {
-          throw const ClipGroupDraftException('บันทึกชุดคลิปไม่สำเร็จ');
+          throw const ClipGroupDraftException('บันทึกชุดคลิปไม่สำเร็จ กรุณาลองใหม่');
         }
         var rotated = false;
         try {
@@ -265,13 +265,13 @@ class FileClipGroupDraftRepository
   Future<void> _validateRoot() async {
     _validateBoundary();
     if (_owner.trim().isEmpty) {
-      throw const ClipGroupDraftException('บัญชีไม่ถูกต้อง');
+      throw const ClipGroupDraftException('ยืนยันบัญชีไม่ได้ กรุณาเข้าสู่ระบบอีกครั้ง');
     }
     for (final path in [_ownerRoot.path, _root.path]) {
       final type = await FileSystemEntity.type(path, followLinks: false);
       if (type != FileSystemEntityType.notFound &&
           type != FileSystemEntityType.directory) {
-        throw const ClipGroupDraftException('พื้นที่ชุดคลิปไม่ปลอดภัย');
+        throw const ClipGroupDraftException('เปิดที่เก็บฉบับร่างไม่ได้ กรุณาเปิดหน้าฉบับร่างอีกครั้ง');
       }
     }
   }
@@ -334,7 +334,7 @@ class FileClipGroupDraftRepository
             previous.items.any((item) => item.isAccepted)) ||
         (previous.isComplete &&
             previous.captionContext != next.captionContext)) {
-      throw const ClipGroupDraftException('สมาชิกชุดคลิปเปลี่ยนแล้ว');
+      throw const ClipGroupDraftException('คลิปในชุดเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง');
     }
     for (var i = 0; i < previous.items.length; i++) {
       final old = previous.items[i];
@@ -344,7 +344,7 @@ class FileClipGroupDraftRepository
               (old.acceptedPostId != item.acceptedPostId ||
                   old.acceptedScheduledAt != item.acceptedScheduledAt))) {
         throw const ClipGroupDraftException(
-            'เปลี่ยนรายการโพสต์ที่รับแล้วไม่ได้');
+            'แก้คลิปที่ PostDee รับแล้วไม่ได้ ดูในรายการโพสต์');
       }
     }
   }
@@ -385,7 +385,7 @@ class FileClipGroupDraftRepository
 
   void _validateId(String id) {
     if (!isValidClipGroupId(id)) {
-      throw const ClipGroupDraftException('รหัสชุดคลิปไม่ถูกต้อง');
+      throw const ClipGroupDraftException('ไม่พบชุดคลิปนี้ กรุณาเปิดหน้าฉบับร่างอีกครั้ง');
     }
   }
 
@@ -395,7 +395,7 @@ class FileClipGroupDraftRepository
     final type = await FileSystemEntity.type(file.path, followLinks: false);
     if (type == FileSystemEntityType.notFound) return;
     if (type != FileSystemEntityType.file) {
-      throw const ClipGroupDraftException('ไฟล์ชุดคลิปไม่ปลอดภัย');
+      throw const ClipGroupDraftException('อ่านไฟล์ชุดคลิปไม่ได้ กรุณาเปิดหน้าฉบับร่างอีกครั้ง');
     }
     await file.delete();
   }

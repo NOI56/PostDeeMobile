@@ -736,8 +736,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         case apiRequestTimeoutCode:
         case 'AI_MEDIA_BUSY':
           return _t(
-              'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต',
-              'AI is busy right now. Your text is unchanged. Try again — no credits used.');
+              'AI ยังไม่ว่างตอนนี้ ครั้งนี้ไม่เสียเครดิต ข้อความเดิมยังอยู่ กรุณาลองใหม่',
+              'AI is busy right now. No credits were used this time. Your text is unchanged. Please try again.');
         case 'UPLOAD_AI_CAPTION_VIDEO_INVALID':
           return _t(
               'แคปชั่น AI บนเว็บใช้ได้กับไฟล์ MP4 ไม่เกิน 13.5 MB ตอนนี้ คลิปที่ใหญ่กว่านี้ใช้แอปมือถือได้',

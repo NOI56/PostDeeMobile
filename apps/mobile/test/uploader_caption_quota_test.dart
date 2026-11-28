@@ -435,9 +435,9 @@ void main() {
     expect(
         find.text('รายเดือน 0 / 0 เครดิต', findRichText: true), findsOneWidget);
     expect(find.text('ใช้ไป 7 เครดิต'), findsOneWidget);
-    expect(find.text('AI แคปชั่นใช้ได้ใน Starter หรือ Pro'), findsOneWidget);
+    expect(find.text('AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป'), findsOneWidget);
     expect(find.text('Starter/Pro'), findsNothing);
-    expect(find.textContaining('เครดิตเติม'), findsNothing);
+    expect(find.textContaining('เครดิตซื้อเพิ่ม'), findsNothing);
     expect(find.textContaining('เครดิตไม่พอ'), findsNothing);
     expect(uploads, 0);
     expect(generations, 0);
@@ -503,8 +503,8 @@ void main() {
     expect(find.text('เหลือ 0 เครดิต AI'), findsOneWidget);
     expect(
         find.text('รายเดือน 0 / 0 เครดิต', findRichText: true), findsOneWidget);
-    expect(find.text('AI แคปชั่นใช้ได้ใน Starter หรือ Pro'), findsOneWidget);
-    expect(find.textContaining('เครดิตเติม'), findsNothing);
+    expect(find.text('AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป'), findsOneWidget);
+    expect(find.textContaining('เครดิตซื้อเพิ่ม'), findsNothing);
     expect(find.textContaining('เครดิตไม่พอ'), findsNothing);
     expect(
         find.descendant(

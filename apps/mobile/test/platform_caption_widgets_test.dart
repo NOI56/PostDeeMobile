@@ -187,9 +187,9 @@ void main() {
       fallback: true,
       charged: false,
     ));
-    expect(find.text('ตรวจข้อความสำรอง 1 ช่องทาง'), findsOneWidget);
+    expect(find.text('ตรวจแคปชั่นที่เขียนโดยไม่ได้ดูคลิป 1 ช่องทาง'), findsOneWidget);
     expect(find.textContaining('1 ช่องทาง'), findsNWidgets(2));
-    expect(find.textContaining('ไม่หักโควตา AI'), findsOneWidget);
+    expect(find.textContaining('ไม่ใช้เครดิต AI'), findsOneWidget);
   });
 
   testWidgets('charged fallback does not promise a quota refund',
@@ -201,8 +201,8 @@ void main() {
       },
       fallback: true,
     ));
-    expect(find.text('ตรวจข้อความสำรอง 2 ช่องทาง'), findsOneWidget);
-    expect(find.textContaining('ไม่หักโควตา AI'), findsNothing);
+    expect(find.text('ตรวจแคปชั่นที่เขียนโดยไม่ได้ดูคลิป 2 ช่องทาง'), findsOneWidget);
+    expect(find.textContaining('ไม่ใช้เครดิต AI'), findsNothing);
   });
 
   testWidgets('empty preview cannot apply an empty caption set',

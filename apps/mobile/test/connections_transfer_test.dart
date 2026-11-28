@@ -132,7 +132,7 @@ void main() {
 
     await _connectAndReturn(tester);
 
-    expect(find.text('ย้าย TikTok มาที่บัญชีนี้?'), findsOneWidget);
+    expect(find.text('ย้าย TikTok มาที่บัญชี PostDee นี้?'), findsOneWidget);
     expect(
         find.text(
             'บัญชี TikTok นี้เชื่อมกับบัญชี PostDee อื่นอยู่ ถ้าย้ายมาที่นี่ บัญชีเดิมจะโพสต์ลงช่องทางนี้ไม่ได้ และโพสต์ TikTok ที่ตั้งเวลาไว้ในบัญชีเดิมจะถูกยกเลิก'),
@@ -144,7 +144,7 @@ void main() {
     expect(api.transferNonces, [_nonce]);
     expect(find.byKey(const ValueKey('profile-platform-disconnect-TIKTOK')),
         findsOneWidget);
-    await _expectSnackBar(tester, 'ย้าย TikTok มาที่บัญชีนี้แล้ว');
+    await _expectSnackBar(tester, 'ย้าย TikTok มาที่บัญชี PostDee นี้แล้ว');
     expect(find.byKey(const ValueKey('profile-platform-disconnect-TIKTOK')),
         findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -157,7 +157,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await _connectAndReturn(tester);
-    expect(find.text('Move TikTok to this account?'), findsOneWidget);
+    expect(find.text('Move TikTok to this PostDee account?'), findsOneWidget);
     expect(find.text('Move here'), findsOneWidget);
 
     await _tap(tester, find.byKey(const ValueKey('transfer-cancel')));
@@ -181,10 +181,10 @@ void main() {
 
     await _connectAndReturn(tester);
 
-    expect(find.text('ย้าย TikTok มาที่บัญชีนี้?'), findsNothing);
+    expect(find.text('ย้าย TikTok มาที่บัญชี PostDee นี้?'), findsNothing);
     expect(
         find.text(
-            'บัญชีช่องทางนี้เชื่อมกับบัญชี PostDee อื่นแล้ว กรุณาตัดการเชื่อมต่อจากบัญชีเดิมก่อน หรือเลือกบัญชีช่องทางอื่น'),
+            'บัญชีโซเชียลนี้เชื่อมกับบัญชี PostDee อื่นแล้ว ตัดการเชื่อมต่อจากบัญชีนั้นก่อน หรือเลือกบัญชีโซเชียลอื่น'),
         findsOneWidget);
   });
 

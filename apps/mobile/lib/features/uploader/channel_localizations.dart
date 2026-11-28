@@ -144,18 +144,18 @@ const _privacy = {
   'เฉพาะฉัน': 'Only me',
 };
 const _readiness = {
-  'สิทธิ์เผยแพร่พร้อม · ตรวจแล้ว': 'Publishing permissions verified',
-  'เชื่อมต่อแล้ว · ยังยืนยันสิทธิ์เผยแพร่ไม่ได้':
-      'Connected · Publishing permissions not verified',
-  'ต้องเชื่อมบัญชีใหม่ก่อนโพสต์': 'Reconnect this account before posting',
-  'สิทธิ์เผยแพร่ไม่ครบ กรุณาเชื่อมบัญชีใหม่':
-      'Publishing permissions are missing. Reconnect this account.',
-  'ช่องทางนี้ไม่ได้เชื่อมต่อ กรุณาเชื่อมใหม่':
+  'พร้อมโพสต์ · ตรวจแล้ว': 'Ready to post · checked',
+  'เชื่อมต่อแล้ว · ยังตรวจไม่ได้ว่าโพสต์ได้':
+      "Connected · can't confirm posting yet",
+  'ต้องเชื่อมบัญชีนี้อีกครั้งก่อนโพสต์': 'Reconnect this account before posting',
+  'บัญชีนี้ยังไม่อนุญาตให้ PostDee โพสต์ กรุณาเชื่อมบัญชีนี้อีกครั้ง':
+      "This account hasn't allowed PostDee to post. Connect it again.",
+  'ช่องทางนี้ไม่ได้เชื่อมต่อ กรุณาเชื่อมอีกครั้ง':
       'This channel is not connected. Reconnect it.',
-  'ยังตรวจสิทธิ์ไม่ได้ กรุณาลองใหม่':
-      'Could not check publishing permissions. Try again.',
-  'ยังตรวจสิทธิ์ไม่ได้ กรุณารีเฟรชช่องทาง':
-      'Could not check publishing permissions. Refresh channels.',
+  'ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กรุณาลองใหม่':
+      "Couldn't check whether posting is allowed. Please try again.",
+  'ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กด “ตรวจอีกครั้ง”':
+      "Couldn't check whether posting is allowed. Tap “Check again”.",
 };
 const _messages = <String, String>{
   tikTokDirectPostClosedMessage:
@@ -179,11 +179,11 @@ const _messages = <String, String>{
       'Settings applied to this video, but they could not be remembered for next time.',
   'โหลดค่าที่จำไว้ไม่สำเร็จ กรุณาเปิดตั้งค่าช่องทางเพื่อตรวจสอบก่อน':
       'Could not load remembered settings. Open channel settings to review them first.',
-  'ตรวจสิทธิ์เผยแพร่ไม่สำเร็จ กรุณารีเฟรชช่องทางก่อนโพสต์':
-      'Could not check publishing permissions. Refresh channels before posting.',
+  'ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กด “ตรวจอีกครั้ง” ก่อนโพสต์':
+      "Couldn't check whether posting is allowed. Tap “Check again” before posting.",
   'ตรวจสอบความพร้อมของช่องทางไม่สำเร็จ กรุณาลองอีกครั้ง':
       'Could not check channel readiness. Please try again.',
-  'บัญชีหรือคลิปเปลี่ยนแล้ว กรุณาเปิดการตั้งค่าใหม่':
+  'บัญชีหรือคลิปเปลี่ยนแล้ว กรุณาปิดแล้วเปิดการตั้งค่าอีกครั้ง':
       'The account or video has changed. Reopen settings.',
   'กำลังโหลดค่าที่จำไว้': 'Loading remembered settings',
   'โหลดค่าที่จำไว้ไม่สำเร็จ ตั้งค่าสำหรับคลิปนี้ได้ตามปกติ':
@@ -193,15 +193,15 @@ const _messages = <String, String>{
   'ปิด': 'Close',
   'ยกเลิก': 'Cancel',
   'บันทึกการตั้งค่า': 'Save settings',
-  'ยังยืนยันบัญชีไม่ได้': 'Account not confirmed',
+  'ยังอ่านชื่อบัญชีไม่ได้': "Couldn't read the account name yet",
   'กำลังตรวจสอบช่องทาง': 'Checking channels...',
   'กำลังตรวจสอบช่องทาง...': 'Checking channels...',
   'ตรวจสอบช่องทางไม่ได้ ลองใหม่': 'Could not check channels. Try again.',
   'ยังไม่ได้เชื่อมต่อช่องทาง': 'No channels connected',
   'กรุณารอผลการตรวจสอบสถานะช่องทาง':
       'Please wait while channel status is checked.',
-  'ยังยืนยันสถานะบัญชีไม่ได้ กรุณาลองใหม่ก่อนโพสต์':
-      'Account status is not confirmed. Try again before posting.',
+  'ยังตรวจบัญชีที่เชื่อมไว้ไม่ได้ กรุณาลองใหม่ก่อนโพสต์':
+      "Couldn't check your connected accounts yet. Try again before posting.",
   'เชื่อมต่อบัญชีโซเชียลก่อนเริ่มโพสต์':
       'Connect your social accounts before posting.',
   'เลือกเฉพาะช่องทางที่ต้องการโพสต์รอบนี้':
@@ -209,7 +209,7 @@ const _messages = <String, String>{
   'โหลดช่องทางที่เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่':
       'Could not check connected channels. Please try again.',
   'ลองใหม่': 'Try again',
-  'ตรวจสิทธิ์อีกครั้ง': 'Recheck publishing permissions',
+  'ตรวจอีกครั้ง': 'Check again',
   'เลือกทั้งหมด': 'Select all',
   'เลือกทั้งหมดที่รองรับ': 'Select all supported',
   'ล้างทั้งหมด': 'Clear all',
@@ -218,8 +218,8 @@ const _messages = <String, String>{
       'Checking connected channels. Please wait.',
   'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน':
       'Connect and select at least 1 channel first.',
-  'ยังยืนยันบัญชีหรือเพจปลายทางไม่ได้ กรุณารีเฟรชช่องทางหรือเชื่อมต่อใหม่':
-      'The destination account or Page is not confirmed. Refresh channels or reconnect it.',
+  'ยังตรวจไม่ได้ว่าจะโพสต์ลงบัญชีหรือเพจไหน กด “ตรวจอีกครั้ง” หรือเชื่อมต่ออีกครั้ง':
+      "Couldn't check which account or Page this goes to. Tap “Check again” or connect it again.",
   'ร่างใน TikTok': 'TikTok draft',
   'ต้องตั้งค่าโพสต์ตรง': 'Set up Direct post',
   'ต้องตั้งค่า': 'Settings required',
@@ -238,8 +238,8 @@ const _messages = <String, String>{
   'เลือกเผยแพร่หรือร่างบนเพจ': 'Choose publishing or a Page draft',
   'โพสต์วิดีโอขึ้น Shopee Video': 'Post a video to Shopee Video',
   'โพสต์วิดีโอขึ้น Lazada Video': 'Post a video to Lazada Video',
-  'เปิดการตั้งค่า TikTok เพื่อเลือกการมองเห็นและยืนยันก่อนโพสต์':
-      'Open TikTok settings to choose visibility and confirm before posting.',
+  'ตั้งค่า TikTok ในหน้านี้ก่อนโพสต์: เลือกว่าใครดูได้ แล้วยืนยัน':
+      'Set up TikTok here before posting: choose who can view, then confirm.',
   'ตั้งค่า YouTube ให้ครบก่อนโพสต์':
       'Complete YouTube settings before posting.',
   'เลือกว่าจะเผยแพร่หรือเก็บเป็นร่างบนเพจก่อน':
@@ -247,16 +247,16 @@ const _messages = <String, String>{
   'ตั้งค่า Instagram ให้ครบก่อนโพสต์':
       'Complete Instagram settings before posting.',
   'ช่องทางนี้ยังไม่พร้อมให้โพสต์': 'This channel is not ready for posting yet.',
-  'จำได้เฉพาะวิธีส่ง ส่วนใครดูได้ การโต้ตอบ และการยืนยันต่าง ๆ บันทึกไม่ได้ ต้องเลือกเองทุกคลิปตามกฎของ TikTok':
-      "Only the sending method is remembered. Who can view, interactions and confirmations can't be saved; TikTok's rules require choosing them for every clip.",
-  'เมื่อบันทึก จะจำการมองเห็น กลุ่มผู้ชม และคำตอบเรื่อง AI ให้ช่องนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป':
-      'Saving remembers visibility, audience and the AI answer for this channel on this device. Check that the AI answer matches each clip.',
-  'เมื่อบันทึก จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ให้บัญชีนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป':
-      'Saving remembers sharing to feed and the AI answer for this account on this device. Check that the AI answer matches each clip.',
-  'เมื่อบันทึก จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ให้เพจนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป':
-      'Saving remembers the publishing method and the AI answer for this Page on this device. Check that the AI answer matches each clip.',
-  'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok ใหม่':
-      'Your account has changed. Reopen TikTok settings.',
+  'จำได้เฉพาะวิธีส่ง · ใครดูได้ การโต้ตอบ และการยืนยัน ต้องเลือกทุกคลิปตามกฎของ TikTok':
+      "Only the sending method is remembered. TikTok's rules require choosing who can view, interactions and confirmations for every clip.",
+  'บันทึกแล้วเครื่องนี้จะจำใครดูได้ คำตอบเรื่องเนื้อหาสำหรับเด็ก และคำตอบเรื่อง AI ของช่องนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป':
+      'This device remembers who can view, the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.',
+  'บันทึกแล้วเครื่องนี้จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ของบัญชีนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป':
+      'This device remembers sharing to feed and the AI answer for this account. Check the AI answer for every clip.',
+  'บันทึกแล้วเครื่องนี้จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ของเพจนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป':
+      'This device remembers the publishing method and the AI answer for this Page. Check the AI answer for every clip.',
+  'บัญชีหรือโพสต์นี้เปลี่ยนแล้ว กรุณาปิดแล้วเปิดการตั้งค่า TikTok อีกครั้ง':
+      'The account or this post has changed. Close and reopen TikTok settings.',
   'โหลดตัวเลือก TikTok ล่าสุดไม่สำเร็จ กรุณาลองใหม่':
       'Could not load the latest TikTok options. Please try again.',
   'รอข้อมูลบัญชี TikTok ล่าสุดก่อนตั้งค่าโพสต์ตรง':
@@ -269,13 +269,13 @@ const _messages = <String, String>{
   'ส่งเป็นร่างเข้า TikTok': 'Send as draft to TikTok',
   'โพสต์ตรง': 'Direct post',
   'ตั้งค่าต่อใน TikTok': 'Continue in TikTok',
-  'ส่งออกจริงและใช้โควตาโพสต์':
-      'This sends the video and uses your post quota.',
+  'คลิปจะถูกส่งเข้า TikTok จริง และใช้เครดิตโพสต์':
+      'The video is sent to TikTok and uses a post credit.',
   'วิดีโอจะถูกส่งเข้า TikTok Inbox ให้คุณเปิด TikTok เพื่อตรวจ แก้ไข และยืนยันเผยแพร่ต่อ':
       'Your video will be sent to TikTok Inbox. Open TikTok to review, edit, and confirm publishing it.',
   'ผู้ชมและการโต้ตอบ': 'Viewers and interactions',
   'ใครดูวิดีโอนี้ได้': 'Who can view this video',
-  'เลือกการมองเห็น': 'Choose visibility',
+  'เลือกว่าใครดูได้': 'Choose who can view',
   'อนุญาตความคิดเห็น': 'Allow comments',
   'อนุญาต Duet': 'Allow Duet',
   'อนุญาต Stitch': 'Allow Stitch',
@@ -283,8 +283,8 @@ const _messages = <String, String>{
   'เนื้อหาเชิงพาณิชย์': 'Commercial content',
   'โปรโมตแบรนด์ของฉัน': 'Promote my brand',
   'โปรโมตแบรนด์ของบุคคลอื่น': 'Promote another brand',
-  'เนื้อหาที่มีผู้สนับสนุนตั้งเป็นเฉพาะฉันไม่ได้ เลือกผู้ชมอื่นก่อน':
-      'Sponsored content cannot use Only me. Choose another audience first.',
+  'ถ้าเลือก “โปรโมตแบรนด์ของบุคคลอื่น” จะตั้งเป็นเฉพาะฉันไม่ได้ เปลี่ยน “ใครดูได้” ก่อน':
+      '“Promote another brand” cannot be used with Only me. Change who can view first.',
   'วิดีโอนี้จะแสดงป้าย Paid partnership / มีผู้สนับสนุน':
       'This video will show a Paid partnership label.',
   'วิดีโอนี้จะแสดงป้ายเนื้อหาโปรโมต':
@@ -299,20 +299,20 @@ const _messages = <String, String>{
   'ฉันยอมรับนโยบาย Branded Content ของ TikTok':
       'I accept TikTok’s Branded Content Policy.',
   'อ่านนโยบาย Branded Content': 'Read Branded Content Policy',
-  'TikTok อาจใช้เวลาประมวลผลหลายนาที ผลเผยแพร่ขึ้นอยู่กับการมองเห็นที่เลือก':
-      'TikTok may take several minutes to process the video. Publishing visibility depends on your selected audience.',
+  'หลังส่ง TikTok อาจใช้เวลาหลายนาทีกว่าคลิปจะขึ้นบนโปรไฟล์':
+      'After sending, TikTok may take a few minutes before the video shows on your profile.',
   'บัญชี TikTok นี้ไม่อนุญาต': 'This TikTok account does not allow this.',
   'เลือกผู้ที่สามารถดูวิดีโอ TikTok': 'Choose who can view this TikTok video.',
   'ตรวจสอบบัญชี TikTok และตัวเลือกการโพสต์อีกครั้ง':
       'Recheck the TikTok account and publishing options.',
-  'ยืนยันข้อกำหนดการใช้เพลง TikTok':
-      'Confirm TikTok’s Music Usage Confirmation.',
-  'เนื้อหาที่มีผู้สนับสนุนไม่สามารถตั้งเป็นเฉพาะฉันได้':
-      'Sponsored content cannot use Only me.',
-  'ยืนยันนโยบายเนื้อหาที่มีผู้สนับสนุน TikTok':
-      'Confirm TikTok’s Branded Content Policy.',
-  'บัญชี TikTok ไม่รองรับผู้ชมที่เลือก กรุณาเลือกใหม่':
-      'This TikTok account does not support your selected audience. Choose again.',
+  'ยอมรับเงื่อนไขการใช้เพลงของ TikTok ก่อน':
+      'Accept TikTok’s Music Usage Confirmation first.',
+  'ถ้าเลือก “โปรโมตแบรนด์ของบุคคลอื่น” จะตั้งเป็นเฉพาะฉันไม่ได้':
+      '“Promote another brand” cannot be used with Only me.',
+  'ยอมรับนโยบาย Branded Content ของ TikTok ก่อน':
+      'Accept TikTok’s Branded Content Policy first.',
+  'บัญชี TikTok นี้ไม่รองรับ “ใครดูได้” ที่เลือกไว้ กรุณาเลือกอีกครั้ง':
+      'This TikTok account does not support the “who can view” choice you made. Choose again.',
   'บัญชี TikTok ปิดการโต้ตอบที่เลือก กรุณาตรวจสอบใหม่':
       'This TikTok account has disabled a selected interaction. Review your choices.',
   'ตรวจสอบความยาววิดีโอให้ตรงกับข้อจำกัดบัญชี TikTok':
@@ -339,7 +339,7 @@ const _messages = <String, String>{
   'AI ตั้งชื่อนี้จากคลิป': 'AI wrote this title from your clip.',
   'เว้นว่างเพื่อใช้ชื่อที่ AI ตั้ง': 'Leave blank to use the title AI wrote.',
   'ใช้ชื่อที่ AI ตั้ง': 'Use AI title',
-  'การมองเห็น': 'Visibility',
+  'ใครดูได้': 'Who can view',
   'ส่วนตัว (Private)': 'Private',
   'ไม่เป็นสาธารณะ (Unlisted)': 'Unlisted',
   'สาธารณะ (Public)': 'Public',
@@ -354,8 +354,8 @@ const _messages = <String, String>{
   'หมายถึงภาพหรือเสียงที่ AI สร้างหรือดัดแปลงให้ดูเหมือนจริง ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ':
       "Images or audio that AI created or changed to look real. Using AI only to write the caption doesn't count.",
   'การเผยแพร่ Reels': 'Reels publishing',
-  'เผยแพร่ไปยังบัญชีที่แสดงด้านบน Instagram ไม่มี Private รายโพสต์ในช่องทางนี้':
-      'Publish to the account shown above. Instagram does not offer per-post Private visibility through this channel.',
+  'โพสต์ไปยังบัญชีที่แสดงด้านบน · ตั้งให้เป็นส่วนตัวเฉพาะคลิปนี้ไม่ได้ คนที่เห็นบัญชีนี้จะเห็นคลิป':
+      'Publishes to the account shown above. This Reel cannot be made private on its own: anyone who can see the account will see it.',
   'แชร์ Reels ไปยังฟีด': 'Share Reels to feed',
   'ปิดเพื่อแสดงเฉพาะใน Reels': 'Turn off to show only in Reels.',
   'วิธีเผยแพร่บนเพจ': 'Page publishing',
@@ -363,8 +363,8 @@ const _messages = <String, String>{
       'Send as Facebook Reels to the Page shown above.',
   'เผยแพร่บนเพจ': 'Publish to Page',
   'เก็บเป็นร่างบนเพจ': 'Save as Page draft',
-  'ส่งออกจริงและใช้โควตาโพสต์ · เปิด Facebook เพื่อเผยแพร่ต่อ ต่างจากบันทึกร่างใน PostDee':
-      'This sends the post and uses your post quota. Open Facebook to publish it. This is different from saving a draft in PostDee.',
+  'คลิปจะถูกส่งไปเพจ Facebook จริง และใช้เครดิตโพสต์ · เปิด Facebook เพื่อเผยแพร่ต่อ · ไม่ใช่ฉบับร่างใน PostDee':
+      'The video is sent to your Facebook Page and uses a post credit. Open Facebook to publish it. This is not a PostDee draft.',
   'ช่องทางนี้ยังไม่รองรับการโพสต์':
       'Posting is not supported for this channel yet.',
   'การเปิดเผยเนื้อหา AI': 'AI content disclosure',

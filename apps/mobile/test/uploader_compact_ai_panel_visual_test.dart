@@ -137,8 +137,8 @@ void main() {
         for (final label in locale == 'th'
             ? ['มาตรฐาน · 1 เครดิต/ครั้ง', 'ฉลาดพิเศษ · 2 เครดิต/ครั้ง']
             : [
-                'Standard · 1 credit/generation',
-                'Smart · 2 credits/generation'
+                'Standard · 1 credit per use',
+                'Smart · 2 credits per use'
               ]) {
           final text = find.text(label);
           await tester.ensureVisible(text);

@@ -135,7 +135,7 @@ typedef UploaderCaptionGenerator = Future<CaptionResult> Function(
 /// otherwise [fallback].
 String captionStyleSaveErrorMessage(Object error, {required String fallback}) =>
     error is ApiException && error.code == 'CAPTION_STYLE_SLOT_LIMIT'
-        ? 'เก็บสไตล์แยกตามบัญชีและภาษาได้สูงสุด 30 ชุด'
+        ? 'บันทึกไม่ได้ เก็บสไตล์ครบ 30 ชุดแล้ว (นับแยกตามบัญชีและภาษา)'
         : fallback;
 
 /// What AI wrote, kept for learning while the seller edits it: the shared
@@ -230,7 +230,7 @@ Duration aiCaptionUsualTime(String tier) => tier == captionTierSmart
 const aiCaptionQueueWaitMessage =
     'ตอนนี้มีคนใช้ AI เยอะ อาจรอนานกว่าปกติเล็กน้อย';
 const aiCaptionBusyMessage =
-    'AI ยังไม่ว่างตอนนี้ ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง ไม่เสียเครดิต';
+    'AI ยังไม่ว่างตอนนี้ ครั้งนี้ไม่เสียเครดิต ข้อความเดิมยังอยู่ กรุณาลองใหม่';
 
 /// The API answers `503 AI_MEDIA_BUSY` (with `Retry-After: 1`) when every
 /// AI caption slot and its queue are full. Nothing was charged; it shows
@@ -240,9 +240,9 @@ const _aiMediaBusyCode = 'AI_MEDIA_BUSY';
 /// anything was uploaded or requested, so the AI is not to blame and nothing
 /// was charged.
 const aiCaptionPhoneSlowSmartMessage =
-    'มือถือใช้เวลาเตรียมคลิปนานกว่าปกติ ลองใหม่อีกครั้ง หรือใช้โหมดมาตรฐาน ไม่เสียเครดิต';
+    'มือถือใช้เวลาเตรียมคลิปนานกว่าปกติ ครั้งนี้ไม่เสียเครดิต ลองใหม่อีกครั้ง หรือใช้โหมดมาตรฐาน';
 const aiCaptionPhoneSlowStandardMessage =
-    'มือถือใช้เวลาเตรียมคลิปนานกว่าปกติ ลองใหม่อีกครั้ง ไม่เสียเครดิต';
+    'มือถือใช้เวลาเตรียมคลิปนานกว่าปกติ ครั้งนี้ไม่เสียเครดิต กรุณาลองใหม่';
 const aiCaptionCancelledMessage = 'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ไม่เสียเครดิต';
 
 /// The note after a Cancel the server confirmed and charged for.
@@ -426,18 +426,18 @@ typedef UploaderSocialReadinessLoader
 String _channelReadinessLabel(SocialPublishingConnectionReadiness? readiness,
         {bool legacy = false}) =>
     switch (readiness?.state) {
-      SocialPublishingState.ready => 'สิทธิ์เผยแพร่พร้อม · ตรวจแล้ว',
+      SocialPublishingState.ready => 'พร้อมโพสต์ · ตรวจแล้ว',
       SocialPublishingState.connected =>
-        'เชื่อมต่อแล้ว · ยังยืนยันสิทธิ์เผยแพร่ไม่ได้',
-      SocialPublishingState.reconnectRequired => 'ต้องเชื่อมบัญชีใหม่ก่อนโพสต์',
+        'เชื่อมต่อแล้ว · ยังตรวจไม่ได้ว่าโพสต์ได้',
+      SocialPublishingState.reconnectRequired => 'ต้องเชื่อมบัญชีนี้อีกครั้งก่อนโพสต์',
       SocialPublishingState.permissionMissing =>
-        'สิทธิ์เผยแพร่ไม่ครบ กรุณาเชื่อมบัญชีใหม่',
+        'บัญชีนี้ยังไม่อนุญาตให้ PostDee โพสต์ กรุณาเชื่อมบัญชีนี้อีกครั้ง',
       SocialPublishingState.notConnected =>
-        'ช่องทางนี้ไม่ได้เชื่อมต่อ กรุณาเชื่อมใหม่',
-      SocialPublishingState.unavailable => 'ยังตรวจสิทธิ์ไม่ได้ กรุณาลองใหม่',
+        'ช่องทางนี้ไม่ได้เชื่อมต่อ กรุณาเชื่อมอีกครั้ง',
+      SocialPublishingState.unavailable => 'ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กรุณาลองใหม่',
       null => legacy
-          ? 'เชื่อมต่อแล้ว · ยังยืนยันสิทธิ์เผยแพร่ไม่ได้'
-          : 'ยังตรวจสิทธิ์ไม่ได้ กรุณารีเฟรชช่องทาง',
+          ? 'เชื่อมต่อแล้ว · ยังตรวจไม่ได้ว่าโพสต์ได้'
+          : 'ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กด “ตรวจอีกครั้ง”',
     };
 typedef UploaderTikTokOptionsLoader = Future<TikTokPublishingOptionsResult>
     Function();
@@ -452,17 +452,17 @@ typedef UploaderTikTokAccountOptionsLoader
 /// (owner decisions 2026-11-15).
 String _platformMemoryMessage(SocialPlatform platform) => switch (platform) {
       SocialPlatform.tiktok =>
-        'จำได้เฉพาะวิธีส่ง ส่วนใครดูได้ การโต้ตอบ และการยืนยันต่าง ๆ '
-            'บันทึกไม่ได้ ต้องเลือกเองทุกคลิปตามกฎของ TikTok',
+        'จำได้เฉพาะวิธีส่ง · ใครดูได้ การโต้ตอบ และการยืนยัน '
+            'ต้องเลือกทุกคลิปตามกฎของ TikTok',
       SocialPlatform.youtubeShorts =>
-        'เมื่อบันทึก จะจำการมองเห็น กลุ่มผู้ชม และคำตอบเรื่อง AI '
-            'ให้ช่องนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
+        'บันทึกแล้วเครื่องนี้จะจำใครดูได้ คำตอบเรื่องเนื้อหาสำหรับเด็ก '
+            'และคำตอบเรื่อง AI ของช่องนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป',
       SocialPlatform.instagramReels =>
-        'เมื่อบันทึก จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ให้บัญชีนี้'
-            'บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
+        'บันทึกแล้วเครื่องนี้จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI '
+            'ของบัญชีนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป',
       SocialPlatform.facebookReels =>
-        'เมื่อบันทึก จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ให้เพจนี้'
-            'บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
+        'บันทึกแล้วเครื่องนี้จะจำวิธีเผยแพร่และคำตอบเรื่อง AI '
+            'ของเพจนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป',
       _ => '',
     };
 
@@ -1328,7 +1328,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() {
         _clipGroupCaptionContextInvalid = true;
         _aiCaptionErrorMessage =
-            'ข้อมูลชุดคลิปเปลี่ยนแล้ว ข้อความเดิมยังอยู่ กรุณาเปิดชุดคลิปใหม่';
+            'ข้อมูลชุดคลิปเปลี่ยนแล้ว ข้อความเดิมยังอยู่ กรุณาปิดแล้วเปิดชุดคลิปนี้อีกครั้ง';
       });
     }
     return valid;
@@ -2332,7 +2332,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         error = 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
       } else if (_selectedPlatformWithoutIdentity != null) {
         error =
-            'ยังยืนยันบัญชีหรือเพจปลายทางไม่ได้ กรุณารีเฟรชช่องทางหรือเชื่อมต่อใหม่';
+            'ยังตรวจไม่ได้ว่าจะโพสต์ลงบัญชีหรือเพจไหน กด “ตรวจอีกครั้ง” หรือเชื่อมต่ออีกครั้ง';
       } else if (_selectedDurationProblem case final problem?) {
         error = '${problem.message} กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่';
       } else if (_postTextValidationError() case final message?) {
@@ -2496,7 +2496,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                   scrollable: MediaQuery.textScalerOf(dialogContext).scale(14) > 20,
                   title: const UploaderText('เก็บโพสต์นี้ไว้ไหม?'),
                   content: const UploaderText(
-                      'เก็บร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้เครดิตโพสต์'),
+                      'เก็บเป็นฉบับร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้เครดิตโพสต์'),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(dialogContext, 'cancel'),
@@ -2627,7 +2627,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (owner == null ||
           !PostDeeAuthSessionStore.instance.session.isSignedIn) {
         setState(() =>
-            _errorMessage = 'ลงชื่อเข้าใช้ก่อนเก็บตอนที่แบ่งเป็นร่าง');
+            _errorMessage = 'ลงชื่อเข้าใช้ก่อน แล้วจึงเก็บคลิปที่แบ่งไว้เป็นฉบับร่าง');
         return;
       }
 
@@ -2663,12 +2663,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                   Text(value.savingSource
                       ? uploaderText(
                           dialogContext,
-                          'กำลังเก็บต้นฉบับเป็นร่าง · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา',
-                          'Saving the original as a draft · No upload, posts or post units used')
+                          'กำลังเก็บต้นฉบับเป็นฉบับร่าง · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์',
+                          'Saving the original as a draft · Nothing uploaded or posted, no post credits used')
                       : uploaderText(
                           dialogContext,
-                          'ต้นฉบับเก็บเป็นร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา',
-                          'Original saved as a draft · No upload, posts or post units used')),
+                          'เก็บต้นฉบับเป็นฉบับร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์',
+                          'Original saved as a draft · Nothing uploaded or posted, no post credits used')),
                   const SizedBox(height: AppTheme.spaceMd),
                   PostDeePressFeedback(child: OutlinedButton(
                     key: const ValueKey('uploader-clip-split-cancel'),
@@ -3918,7 +3918,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         readinessError = apiErrorMessage(error,
             languageCode: 'th',
             fallbackMessage:
-                'ตรวจสิทธิ์เผยแพร่ไม่สำเร็จ กรุณารีเฟรชช่องทางก่อนโพสต์');
+                'ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กด “ตรวจอีกครั้ง” ก่อนโพสต์');
       }
       if (!isCurrent()) return;
 
@@ -4007,7 +4007,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _showMissingConnectionIdentityError() {
     setState(() {
       _errorMessage =
-          'ยังยืนยันบัญชีหรือเพจปลายทางไม่ได้ กรุณารีเฟรชช่องทางหรือเชื่อมต่อใหม่';
+          'ยังตรวจไม่ได้ว่าจะโพสต์ลงบัญชีหรือเพจไหน กด “ตรวจอีกครั้ง” หรือเชื่อมต่ออีกครั้ง';
       _successMessage = null;
     });
   }
@@ -4063,11 +4063,11 @@ class _UploaderScreenState extends State<UploaderScreen>
         message: width > height
             ? uploaderText(
                 context,
-                'คลิปแนวนอนโพสต์ได้ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ',
+                'โพสต์คลิปแนวนอนได้ · สำหรับ Facebook และ YouTube จะเติมแถบดำบนล่างให้อัตโนมัติ',
                 'Landscape videos can be posted. Facebook and YouTube get black bars above and below automatically.')
             : uploaderText(
                 context,
-                'คลิปนี้ไม่ใช่ 9:16 Facebook จะเติมแถบดำให้อัตโนมัติ',
+                'คลิปนี้ไม่ใช่ 9:16 · สำหรับ Facebook จะเติมแถบดำให้อัตโนมัติ',
                 'This video is not 9:16. Facebook gets black bars added automatically.'),
         icon: Icons.info_outline_rounded,
         subtle: true,
@@ -5075,7 +5075,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     final message = caption.fallbackReason == 'INSUFFICIENT_EVIDENCE'
         ? 'AI ยังจับเนื้อหาคลิปได้ไม่พอ ลองใช้คลิปที่มีเสียงพูดหรือภาพชัดเจนขึ้น ข้อความเดิมยังอยู่'
         : 'AI วิเคราะห์คลิปไม่สำเร็จ ข้อความเดิมยังอยู่ ลองใหม่ได้ภายหลัง';
-    return '$message${caption.quota.charged ? '' : ' · ไม่หักโควตา AI'}';
+    return '$message${caption.quota.charged ? '' : ' · ไม่ใช้เครดิต AI'}';
   }
 
   String _formatRealClipCaption(RealClipCaptionResult result) {
@@ -5279,7 +5279,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (requestedPlatforms.length > 1 &&
         _captionQuota?.perGenerationPricing != true) {
       setState(() => _aiCaptionErrorMessage =
-          'ระบบยังไม่พร้อมใช้เครดิตต่อครั้ง กรุณาลองโหลดโควตาอีกครั้ง');
+          'ยังโหลดข้อมูลเครดิต AI ไม่ครบ กรุณาโหลดอีกครั้งแล้วลองใหม่');
       return;
     }
     if (_captionQuota?.isPaid == true &&
@@ -5370,7 +5370,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (selectedVideoName.isEmpty) {
       setState(() {
         _aiCaptionErrorMessage =
-            'เลือกคลิปก่อน แล้ว AI จะคิดแคปชั่นจากเสียงในคลิปนั้น';
+            'เลือกคลิปก่อน แล้ว AI จะเขียนแคปชั่นจากภาพและเสียงในคลิป';
       });
       return;
     }
@@ -5656,11 +5656,11 @@ class _UploaderScreenState extends State<UploaderScreen>
         _aiCaptionErrorMessage = switch (error.code) {
           'PAID_PLAN_REQUIRED' ||
           'PRO_REQUIRED' =>
-            'AI แคปชั่นใช้ได้ในแพ็กเกจ Starter หรือ Pro กรุณาตรวจสอบแพ็กเกจของคุณ',
+            'AI แคปชั่นใช้ได้ตั้งแต่แพ็กเกจ Starter ขึ้นไป',
           'AI_CAPTION_QUOTA_REACHED' =>
             requiredCredits > 1
                 ? _insufficientCaptionCreditsMessage(requiredCredits, tier)
-                : 'ใช้โควตา AI แคปชั่นของเดือนนี้ครบแล้ว อัปเกรดแพ็กเกจได้ในหน้าเลือกแพ็กเกจ หรือรอรอบเดือนถัดไป',
+                : 'เครดิต AI เดือนนี้หมดแล้ว อัปเกรดแพ็กเกจ หรือรอรอบเดือนถัดไป',
           'AI_CAPTION_COST_CONFIRMATION_REQUIRED' =>
             'กรุณาอัปเดตแอปหรือตรวจสอบช่องทางที่เลือก แล้วลองสร้างแคปชั่นใหม่',
           // The server refunds a timed-out request and a client that left.
@@ -5670,7 +5670,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           // busy, PostDee is not down, and nothing was charged.
           _aiMediaBusyCode => aiCaptionBusyMessage,
           'AI_CAPTION_TIER_UNAVAILABLE' =>
-            'โหมดฉลาดพิเศษยังใช้ไม่ได้ตอนนี้ ใช้โหมดมาตรฐานแทน ไม่เสียเครดิต',
+            'โหมดฉลาดพิเศษยังใช้ไม่ได้ตอนนี้ ครั้งนี้ไม่เสียเครดิต ลองใช้โหมดมาตรฐานแทน',
           'UPLOAD_AI_CAPTION_VIDEO_INVALID' =>
             'อัปโหลดคลิปให้ AI ไม่สำเร็จ กรุณาเลือกไฟล์ MP4 ที่มีขนาดไม่เกินกำหนด',
           _ => apiErrorMessage(error,
@@ -5829,7 +5829,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     switch (platform) {
       case SocialPlatform.tiktok:
         return _platformSettings.tiktokValidationMessage ??
-            'เปิดการตั้งค่า TikTok เพื่อเลือกการมองเห็นและยืนยันก่อนโพสต์';
+            'ตั้งค่า TikTok ในหน้านี้ก่อนโพสต์: เลือกว่าใครดูได้ แล้วยืนยัน';
       case SocialPlatform.youtubeShorts:
         return _resolvedPlatformSettings.youtubeValidationMessage ??
             'ตั้งค่า YouTube ให้ครบก่อนโพสต์';
@@ -6147,10 +6147,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const UploaderText('เริ่มรายการโพสต์ใหม่?'),
+        title: const UploaderText('ส่งโพสต์นี้อีกครั้ง?'),
         content: const UploaderText(
-          'กรุณาตรวจหน้ารายการโพสต์และแพลตฟอร์มปลายทางก่อน '
-          'เพราะรายการเดิมอาจถูกส่งไปแล้ว การเริ่มรายการใหม่อาจโพสต์ซ้ำได้',
+          'โพสต์เดิมอาจถูกส่งไปแล้ว ตรวจหน้ารายการโพสต์และแอปโซเชียลก่อน '
+          'ถ้าส่งอีกครั้ง คลิปอาจขึ้นซ้ำ',
         ),
         actions: [
           TextButton(
@@ -6160,7 +6160,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           PostDeePressFeedback(child: FilledButton(
             key: const ValueKey('publish-new-attempt-confirm'),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const UploaderText('ตรวจแล้ว เริ่มรายการใหม่'),
+            child: const UploaderText('ตรวจแล้ว ส่งอีกครั้ง'),
           )),
         ],
       ),
@@ -6196,7 +6196,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
     setState(() {
       _successMessage =
-          'สร้างร่างสำหรับรายการโพสต์ใหม่แล้ว กรุณาตรวจทานก่อนโพสต์';
+          'เตรียมฉบับร่างสำหรับส่งอีกครั้งแล้ว กรุณาตรวจทานก่อนโพสต์';
     });
   }
 
@@ -6213,7 +6213,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       // The draft would keep the previous clip, or none, without this one.
       if (showSavedMessage && mounted) {
         setState(() {
-          _errorMessage = 'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยบันทึกร่าง';
+          _errorMessage = 'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยบันทึกฉบับร่าง';
           _successMessage = null;
         });
         _revealFormError();
@@ -6404,7 +6404,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _coverResult = persistedCover;
         _drafts = projectClipGroupDrafts(drafts, _clipGroupRecords.values);
         _successMessage = showSavedMessage
-            ? 'บันทึกร่างในเครื่องแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้โควตา'
+            ? 'บันทึกร่างในเครื่องแล้ว · ยังไม่โพสต์และไม่ใช้เครดิตโพสต์'
             : null;
         _savedFormSnapshot = _formSnapshot;
         // A managed copy has the same media intent; its local path may change.
@@ -6461,11 +6461,11 @@ class _UploaderScreenState extends State<UploaderScreen>
       final id = _activeDraftId;
       if (id != null) _blockedSubmissionDraftIds.add(id);
       _errorMessage = needsDurationProof
-          ? 'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลระยะเวลาสำหรับ TikTok กรุณาตรวจรายการเดิมก่อนเริ่มรายการโพสต์ใหม่'
+          ? 'คลิปที่อัปโหลดไว้ครั้งก่อนยังไม่พร้อมสำหรับ TikTok ตรวจโพสต์เดิมก่อนส่งอีกครั้ง'
           : durationProblem != null
-              ? '${durationProblem.message} กรุณาตรวจรายการเดิมก่อนเริ่มรายการโพสต์ใหม่'
-              : 'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่ผ่านการเตรียมวิดีโอ TikTok '
-                  'กรุณาตรวจรายการโพสต์และปลายทางก่อนเริ่มรายการโพสต์ใหม่';
+              ? '${durationProblem.message} กรุณาตรวจโพสต์เดิมก่อนส่งอีกครั้ง'
+              : 'คลิปที่อัปโหลดไว้ครั้งก่อนยังเตรียมสำหรับ TikTok ไม่เสร็จ '
+                  'ตรวจโพสต์เดิมก่อนส่งอีกครั้ง';
       _successMessage = null;
     });
     _setUploadStatus(_errorMessage!);
@@ -6512,7 +6512,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _showDraftOwnerChangedError() {
     if (!mounted) return;
     setState(() {
-      _errorMessage = 'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการฉบับร่างใหม่';
+      _errorMessage = 'คุณเข้าสู่ระบบ PostDee ด้วยบัญชีอื่นแล้ว กรุณาปิดแล้วเปิดรายการฉบับร่างอีกครั้ง';
       _successMessage = null;
     });
   }
@@ -7095,7 +7095,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       final receipt = draft?.uploadedMedia;
       if (draft == null || receipt == null) {
         setState(
-            () => _errorMessage = 'ไม่พบข้อมูลการส่งเดิม ร่างยังอยู่ในเครื่อง');
+            () => _errorMessage = 'ไม่พบข้อมูลโพสต์เดิม ฉบับร่างยังอยู่ในเครื่อง');
         return;
       }
       final platforms = draft.platformApiValues
@@ -7178,7 +7178,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           return;
         }
         final status = switch (post.status.toUpperCase()) {
-          'QUEUED' => 'รับรายการแล้ว กำลังรอส่ง',
+          'QUEUED' => 'PostDee รับแล้ว กำลังรอส่ง',
           'PUBLISHING' => 'กำลังส่ง',
           'PUBLISHED' => 'ส่งสำเร็จ',
           'PARTIAL_PUBLISHED' => 'ส่งสำเร็จเพียงบางช่องทาง',
@@ -7188,7 +7188,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _blockedSubmissionDraftIds.add(draftId);
         _recoveredPost = (postId: post.id, draftId: draftId,
             session: recoverySession);
-        _successMessage = 'พบรายการเดิม: ${post.id} · $status · ไม่ได้ส่งซ้ำ '
+        _successMessage = 'โพสต์นี้ส่งไปก่อนแล้ว: ${post.id} · $status · จึงไม่ส่งซ้ำ '
             'ร่างยังอยู่ในเครื่อง';
       });
     } catch (error) {
@@ -7196,7 +7196,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() => _errorMessage = apiErrorMessage(error,
           languageCode: 'th',
           fallbackMessage:
-              'ตรวจผลการส่งเดิมไม่สำเร็จ ร่างยังอยู่ในเครื่อง กรุณาลองใหม่'));
+              'ตรวจผลครั้งก่อนไม่สำเร็จ ฉบับร่างยังอยู่ในเครื่อง กรุณาลองใหม่'));
     } finally {
       if (mounted) setState(() => _isRecoveringSubmission = false);
       if (isCurrent() && recoverySession.isCurrent) {
@@ -7331,7 +7331,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _scheduledAtController.text.trim().isNotEmpty &&
         scheduledAt == null) {
       setState(() {
-        _errorMessage = 'เวลาตั้งโพสต์ต้องเป็นรูปแบบ ISO ที่ถูกต้อง';
+        _errorMessage = 'เวลาตั้งโพสต์ไม่ถูกต้อง กรุณาเลือกใหม่';
         _successMessage = null;
       });
       return null;
@@ -7501,7 +7501,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
 
         setState(() {
-          _errorMessage = 'ยืนยันเบอร์โทรก่อนโพสต์ฟรี 3 เครดิตต่อเดือน';
+          _errorMessage = 'ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้';
         });
         return null;
       }
@@ -7624,8 +7624,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
       if (storedUse == _SavedUploadUse.unverified) {
         throw const ApiException(
-            'ร่างนี้มีไฟล์อัปโหลดเดิมที่ยังไม่มีข้อมูลตรวจคลิป '
-            'เก็บร่างไว้แล้ว กรุณาตรวจรายการโพสต์ก่อนเริ่มรายการใหม่',
+            'ร่างนี้มีการอัปโหลดครั้งก่อนที่ยังไม่เสร็จ '
+            'ร่างยังอยู่ ดูรายการโพสต์ก่อนส่งอีกครั้ง จะได้ไม่โพสต์ซ้ำ',
             statusCode: 400,
             code: 'PUBLISH_MEDIA_UNVERIFIED');
       }
@@ -8104,7 +8104,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (groupCheckpoint != null) {
         if (post.videoS3Key != uploadedVideoS3Key) {
           throw const ClipGroupDraftException(
-              'ข้อมูลโพสต์ที่ตอบกลับไม่ตรงกับคลิป กรุณาตรวจรายการเดิม');
+              'ยังยืนยันผลการส่งครั้งก่อนไม่ได้ ดูในรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ');
         }
         await groupCheckpoint(post);
         ensureSubmissionStillOwned();
@@ -8182,12 +8182,12 @@ class _UploaderScreenState extends State<UploaderScreen>
 
       setState(() {
         final watermarkText = didApplyWatermark ? 'ใส่ลายน้ำแล้ว · ' : '';
-        final replayText = post.idempotentReplay ? 'พบรายการเดิม · ' : '';
+        final replayText = post.idempotentReplay ? publishReplayPrefix : '';
         final statusText = switch (postStatus) {
           'PUBLISHING' => 'กำลังส่ง',
           'PUBLISHED' => 'ส่งสำเร็จ',
           'PARTIAL_PUBLISHED' => 'ส่งสำเร็จเพียงบางช่องทาง',
-          _ => 'รับรายการ $sentChannels ช่องทางแล้ว กำลังส่ง',
+          _ => 'PostDee รับโพสต์สำหรับ $sentChannels ช่องทางแล้ว กำลังส่ง',
         };
         _successMessage =
             '$watermarkText$replayText$statusText: ${post.id}$draftCleanupWarning';
@@ -8278,8 +8278,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         setState(() => _blockedSubmissionDraftIds.add(submittedDraftId));
         _setUploadStatus(
           error.code == idempotentPostFailedCode
-              ? 'รายการโพสต์เดิมจบด้วยสถานะล้มเหลว ร่างยังอยู่ในเครื่อง กรุณาตรวจปลายทางก่อนเริ่มรายการโพสต์ใหม่'
-              : 'ข้อมูลในร่างเปลี่ยนจากคำขอเดิม ร่างยังอยู่ในเครื่อง กรุณาตรวจปลายทางก่อนเริ่มรายการโพสต์ใหม่',
+              ? 'โพสต์ครั้งก่อนส่งไม่สำเร็จ ร่างยังอยู่ในเครื่อง ตรวจช่องทางก่อนส่งอีกครั้ง'
+              : 'ร่างนี้เปลี่ยนไปจากที่เคยส่ง ร่างยังอยู่ในเครื่อง ตรวจช่องทางก่อนส่งอีกครั้ง',
         );
       } else {
         _setUploadStatus(postScheduleApiErrorMessage(error,
@@ -8287,7 +8287,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             apiErrorMessage(error,
                 languageCode: 'th',
                 fallbackMessage:
-                    'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่'));
+                    'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่'));
         if (error.code == socialAccountLockedCode ||
             error.code == socialAccountReconnectRequiredCode ||
             error.code == accountSetInvalidCode ||
@@ -8396,7 +8396,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (mounted) {
       setState(() {
         _errorMessage = null;
-        _successMessage = 'ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง';
+        _successMessage = 'ยกเลิกการส่งแล้ว ฉบับร่างยังอยู่ในเครื่อง';
       });
       _revealFormError();
     }
@@ -8457,7 +8457,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       icon: Icons.cloud_off_rounded,
       iconColor: AppTheme.danger,
       iconTint: AppTheme.statusProblemBackground,
-      title: 'อัปโหลด/คิวโพสต์ขัดข้อง',
+      title: 'อัปโหลดหรือส่งโพสต์ไม่สำเร็จ',
       body: message,
       primaryLabel: 'กลับไปตรวจสอบ',
       secondaryLabel: null,
@@ -8471,19 +8471,19 @@ class _UploaderScreenState extends State<UploaderScreen>
         ? apiErrorMessage(ApiException(message),
             languageCode: postDeeLanguageCode(context),
             fallbackMessage:
-                'An error occurred while sending your post. Check your connection and try again.')
+                'Something went wrong while sending your post. Check your internet and try again.')
         : localized;
     return ensureNoticeLanguage(safe,
         postDeeLanguageCode(context),
-        'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่',
-        'An error occurred while sending your post. Check your connection and try again.');
+        'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่',
+        'Something went wrong while sending your post. Check your internet and try again.');
   }
 
   String _localizeReadinessError(BuildContext context, String message) =>
       ensureNoticeLanguage(localizeUploaderMessage(context, message),
           postDeeLanguageCode(context),
-          'ตรวจสิทธิ์เผยแพร่ไม่สำเร็จ กรุณารีเฟรชช่องทางก่อนโพสต์',
-          'Could not check publishing permissions. Refresh channels before posting.');
+          'ยังตรวจไม่ได้ว่าโพสต์ได้ไหม กด “ตรวจอีกครั้ง” ก่อนโพสต์',
+          "Couldn't check whether posting is allowed. Tap “Check again” before posting.");
 
   PostDeeStatusSheetData _localizeSubmissionStatus(
           BuildContext context, PostDeeStatusSheetData data) =>
@@ -8595,7 +8595,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                           displayName:
                               _connectionDetails[platform]?.displayName ?? '',
                           child: const ChannelText(
-                              'บัญชีหรือคลิปเปลี่ยนแล้ว กรุณาเปิดการตั้งค่าใหม่'));
+                              'บัญชีหรือคลิปเปลี่ยนแล้ว กรุณาปิดแล้วเปิดการตั้งค่าอีกครั้ง'));
                     }
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return PlatformSettingsScaffold(
@@ -8942,8 +8942,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                             if (_activeDraftUploadedMedia != null) ...[
                               PostDeeNotice(
                                   message: localizeUploaderMessage(context,
-                                      'มีข้อมูลอัปโหลดของคำขอเดิม '
-                                      'ตรวจผลการส่งได้โดยไม่อัปโหลดหรือส่งโพสต์ซ้ำ'),
+                                      'โพสต์นี้เคยอัปโหลดและกดส่งไว้แล้ว '
+                                      'ตรวจผลครั้งก่อนได้เลย ไม่ต้องอัปโหลดหรือส่งซ้ำ'),
                                   icon: Icons.history_rounded),
                               Align(
                                   alignment: Alignment.centerLeft,
@@ -8956,8 +8956,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                       icon: const Icon(
                                           Icons.manage_search_rounded),
                                       label: UploaderText(_isRecoveringSubmission
-                                          ? 'กำลังตรวจผลการส่งเดิม...'
-                                          : 'ตรวจผลการส่งเดิม'))),
+                                          ? 'กำลังตรวจผลครั้งก่อน...'
+                                          : 'ตรวจผลครั้งก่อน'))),
                               const SizedBox(height: 8),
                             ],
                             if (_errorMessage != null &&
@@ -9228,8 +9228,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 icon: Icons.info_outline,
                                 subtle: true,
                                 message: localizeReviewMessage(context,
-                                    'ระหว่างเตรียมและส่งข้อมูล กรุณาเปิดแอปหน้านี้ไว้ '
-                                    'ยังยกเลิกไม่ได้จนจบขั้นตอน'),
+                                    'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ขั้นตอนนี้ยังยกเลิกไม่ได้'),
                               ),
                               const SizedBox(height: 10),
                             ],
@@ -9397,7 +9396,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(uploaderText(context, 'ตอนที่แบ่งไว้', 'Prepared clips'),
+          Text(uploaderText(context, 'คลิปที่แบ่งไว้', 'Split parts'),
               style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: AppTheme.spaceSm),
           for (final item in composer.group.items)
@@ -9409,8 +9408,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                   .map((platform) => platform.label).join(' · ')),
             ),
           Text(uploaderText(context,
-              'ชุดนี้แบ่งคลิปไว้แล้ว หากต้องการเปลี่ยนต้นฉบับ ให้สร้างโพสต์ใหม่',
-              'This set already has prepared clips. Create a new post to change the original video.'),
+              'ชุดคลิปนี้แบ่งคลิปไว้แล้ว หากต้องการเปลี่ยนต้นฉบับ ให้สร้างโพสต์ใหม่',
+              'This set is already split into parts. To use a different original video, create a new post.'),
               style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
@@ -9642,7 +9641,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       return PostDeeNotice(
           key: const ValueKey('clip-group-shared-caption-source-error'),
           message: uploaderText(context,
-              'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่',
+              'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
               'Your account changed. Reopen this clip set.'),
           icon: Icons.error_outline);
     }
@@ -9795,7 +9794,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   Widget _buildPostQuota() {
     if (_isLoadingPostQuota) {
-      return UploaderText('กำลังโหลดโควตาโพสต์...',
+      return UploaderText('กำลังโหลดเครดิตโพสต์...',
           key: const ValueKey('uploader-post-quota-loading'),
           style: Theme.of(context)
               .textTheme
@@ -9805,7 +9804,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (_postQuotaLoadFailed) {
       return Row(children: [
         Expanded(
-          child: UploaderText('โหลดโควตาโพสต์ไม่สำเร็จ',
+          child: UploaderText('โหลดเครดิตโพสต์ไม่สำเร็จ',
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
@@ -9813,7 +9812,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         ),
         IconButton(
           key: const ValueKey('uploader-post-quota-retry'),
-          tooltip: localizeUploaderMessage(context, 'โหลดโควตาโพสต์ใหม่'),
+          tooltip: localizeUploaderMessage(context, 'โหลดเครดิตโพสต์อีกครั้ง'),
           onPressed: _loadPostQuota,
           icon: const Icon(Icons.refresh_rounded),
         ),
@@ -9886,7 +9885,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             child: reviewController != null
                 ? Text(reviewController.isComplete
                     ? uploaderText(context, 'เสร็จแล้ว', 'Done')
-                    : uploaderText(context, 'ยืนยันส่งโพสต์', 'Confirm posts'),
+                    : uploaderText(context, 'ยืนยันส่งโพสต์', 'Confirm and send'),
                     textAlign: TextAlign.center)
                 : UploaderText(
               _formBusy
@@ -9924,8 +9923,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                 child: UploaderText(
                     reviewController != null
                         ? uploaderText(context,
-                            'ส่งใหม่ใช้ ${reviewController.freshUnits} เครดิตโพสต์',
-                            'New submissions use ${reviewController.freshUnits} post units')
+                            'ครั้งนี้ใช้ ${reviewController.freshUnits} เครดิตโพสต์',
+                            'This send uses ${reviewController.freshUnits} post credits')
                         : _formBusy
                         ? 'กำลังดำเนินการ...'
                         : _currentStep == 0
@@ -9963,7 +9962,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                 key: const ValueKey('uploader-start-new-publish-attempt'),
                 onPressed: _formBusy ? null : _startNewSubmissionAttempt,
                 icon: const Icon(Icons.add_circle_outline_rounded),
-                label: const UploaderText('เริ่มรายการโพสต์ใหม่'))),
+                label: const UploaderText('ส่งโพสต์นี้อีกครั้ง'))),
           LayoutBuilder(builder: (context, constraints) {
             final stackActions = _currentStep > 0 &&
                 constraints.maxWidth < 400 &&
@@ -10797,7 +10796,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                               : isLoadingConnections
                                   ? 'กรุณารอผลการตรวจสอบสถานะช่องทาง'
                                   : hasConnectionError
-                                      ? 'ยังยืนยันสถานะบัญชีไม่ได้ กรุณาลองใหม่ก่อนโพสต์'
+                                      ? 'ยังตรวจบัญชีที่เชื่อมไว้ไม่ได้ กรุณาลองใหม่ก่อนโพสต์'
                                       : connectedPlatforms.isEmpty
                                           ? accountSetEmptyMessage ??
                                               'เชื่อมต่อบัญชีโซเชียลก่อนเริ่มโพสต์'
@@ -10853,7 +10852,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                 key: const ValueKey('uploader-refresh-publishing-readiness'),
                 onPressed: isLoadingConnections ? null : onRetryConnections,
                 icon: const Icon(Icons.refresh, size: 17),
-                label: const ChannelText('ตรวจสิทธิ์อีกครั้ง'),
+                label: const ChannelText('ตรวจอีกครั้ง'),
               )),
         if (unavailableDraftPlatforms.isNotEmpty && !draftChannelsInStatus) ...[
           const SizedBox(height: 8),
@@ -11154,7 +11153,7 @@ class _PlatformRow extends StatelessWidget {
                             const SizedBox(height: 1),
                             Text(
                               identity == null || identity.isEmpty
-                                  ? localizeChannelMessage(context, 'ยังยืนยันบัญชีไม่ได้')
+                                  ? localizeChannelMessage(context, 'ยังอ่านชื่อบัญชีไม่ได้')
                                   : identity,
                               key: ValueKey(
                                   'uploader-platform-account-${platform.apiValue}'),
@@ -11518,7 +11517,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                         initialValue: current.youtubeVisibility,
                         decoration: InputDecoration(
                             labelText: localizeChannelMessage(
-                                context, 'การมองเห็น')),
+                                context, 'ใครดูได้')),
                         items: const [
                           DropdownMenuItem(
                             value: YouTubeVisibility.private,
@@ -11624,8 +11623,8 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
           children: [
             PlatformSettingsSection(
                 title: 'การเผยแพร่ Reels',
-                description: 'เผยแพร่ไปยังบัญชีที่แสดงด้านบน '
-                    'Instagram ไม่มี Private รายโพสต์ในช่องทางนี้',
+                description: 'โพสต์ไปยังบัญชีที่แสดงด้านบน · ตั้งให้เป็นส่วนตัวเฉพาะคลิปนี้ไม่ได้ '
+                    'คนที่เห็นบัญชีนี้จะเห็นคลิป',
                 child: SwitchListTile(
                   key: const ValueKey('uploader-instagram-share-to-feed'),
                   contentPadding: EdgeInsets.zero,
@@ -11671,8 +11670,8 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                         _SettingsChoiceButton(
                           key: const ValueKey('uploader-facebook-page-draft'),
                           label: 'เก็บเป็นร่างบนเพจ',
-                          subtitle: 'ส่งออกจริงและใช้โควตาโพสต์ · เปิด Facebook '
-                              'เพื่อเผยแพร่ต่อ ต่างจากบันทึกร่างใน PostDee',
+                          subtitle: 'คลิปจะถูกส่งไปเพจ Facebook จริง และใช้เครดิตโพสต์ · '
+                              'เปิด Facebook เพื่อเผยแพร่ต่อ · ไม่ใช่ฉบับร่างใน PostDee',
                           isSelected: current.facebookPublishMode ==
                               FacebookPublishMode.pageDraft,
                           onPressed: () => setState(
@@ -11903,7 +11902,7 @@ class _CaptionInstructionsField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const label = 'คำแนะนำเพิ่มเติม (ถ้ามี)';
+    const label = 'บอก AI เพิ่มเติม (ถ้ามี)';
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
     return Column(
       mainAxisSize: MainAxisSize.min,

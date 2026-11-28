@@ -191,7 +191,7 @@ void main() {
         tester.widget<RotationTransition>(orbit).turns.value, isNot(firstTurn));
     await tester.pump(const Duration(seconds: 12));
     expect(attempts, 1);
-    expect(find.text('55% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('55%'), findsOneWidget);
     expect(
       tester
           .widget<LinearProgressIndicator>(
@@ -259,7 +259,7 @@ void main() {
       expect(tester.widget<RotationTransition>(orbit).turns.value, stoppedTurn);
       expect(tester.binding.hasScheduledFrame, isFalse);
       expect(attempts, 1);
-      expect(find.text('5% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+      expect(find.text('5%'), findsOneWidget);
       if (mode == 'background') {
         _resumeMotionTest(tester);
         await tester.pump();
@@ -330,7 +330,7 @@ void main() {
           reason: '$stage must report the actual state of ${stepKeys[step]}.',
         );
       }
-      expect(find.text('55% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+      expect(find.text('55%'), findsOneWidget);
     }
     operation.complete(const QueuedPostResult(
       id: 'scheduled-stages',
@@ -616,7 +616,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('กำลังอัปโหลดวิดีโอ'), findsOneWidget);
-    expect(find.text('55% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('55%'), findsOneWidget);
     expect(find.text('กำลังดำเนินการสำหรับ 2 ช่องทาง'), findsOneWidget);
     expect(
       tester
@@ -638,9 +638,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
-    expect(find.text('รับรายการแล้ว'), findsOneWidget);
+    expect(find.text('PostDee รับโพสต์แล้ว'), findsOneWidget);
     expect(
-      find.text('ระบบรับรายการ 2 ช่องทางแล้ว กำลังส่ง'),
+      find.text('PostDee รับโพสต์สำหรับ 2 ช่องทางแล้ว กำลังส่ง'),
       findsOneWidget,
     );
     expect(find.text('โพสต์สำเร็จ!'), findsNothing);
@@ -686,7 +686,7 @@ void main() {
       if (status == 'FAILED') {
         expect(find.text('ส่งไม่สำเร็จ'), findsOneWidget);
         expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
-        expect(find.text('รับรายการแล้ว'), findsNothing);
+        expect(find.text('PostDee รับโพสต์แล้ว'), findsNothing);
       }
       final detail = find.byKey(const ValueKey('publish-flow-view-post'));
       await tester.ensureVisible(detail);
@@ -720,7 +720,7 @@ void main() {
     await tester.tap(detail);
     await tester.pumpAndSettle();
     expect(opened, isEmpty);
-    expect(find.textContaining('บัญชีที่ใช้งานเปลี่ยนแล้ว'), findsOneWidget);
+    expect(find.textContaining('บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว'), findsOneWidget);
   });
 
   for (final testCase in const [
@@ -738,7 +738,7 @@ void main() {
       status: 'PARTIAL_PUBLISHED',
       title: 'ส่งสำเร็จบางช่องทาง',
       body:
-          'ส่งสำเร็จเพียงบางช่องทาง กรุณาเปิดรายละเอียดเพื่อตรวจช่องทางที่ไม่สำเร็จ',
+          'ส่งสำเร็จบางช่องทาง เปิดรายละเอียดเพื่อดูว่าช่องทางไหนไม่สำเร็จ',
     ),
   ]) {
     testWidgets('shows truthful ${testCase.status} replay outcome',
@@ -762,7 +762,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(testCase.title), findsOneWidget);
-      expect(find.text('พบรายการเดิม · ${testCase.body}'), findsOneWidget);
+      expect(find.text('โพสต์นี้ส่งไปก่อนแล้ว · ${testCase.body}'), findsOneWidget);
       expect(find.text('ส่งเข้าคิวแล้ว'), findsNothing);
     });
   }
@@ -795,7 +795,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ส่งเป็นร่างแล้ว'), findsWidgets);
-    expect(find.textContaining('ส่งออกจริงและใช้โควตาโพสต์'), findsOneWidget);
+    expect(find.textContaining('ใช้เครดิตโพสต์แล้ว'), findsOneWidget);
     expect(find.byKey(const ValueKey('tiktok-draft-next-step')), findsOneWidget);
     expect(find.text('เผยแพร่ต่อใน TikTok'), findsOneWidget);
     expect(find.textContaining('Inbox'), findsOneWidget);
@@ -838,7 +838,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ส่งสำเร็จบางช่องทาง'), findsOneWidget);
-    expect(find.textContaining('ส่งสำเร็จเพียงบางช่องทาง'), findsOneWidget);
+    expect(find.textContaining('ช่องทางไหนไม่สำเร็จ'), findsOneWidget);
     expect(find.textContaining('TikTok · ส่งเป็นร่างแล้ว'), findsOneWidget);
     expect(find.byKey(const ValueKey('tiktok-draft-next-step')), findsOneWidget);
   });
@@ -871,7 +871,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ผลยังไม่ยืนยัน'), findsOneWidget);
-    expect(find.textContaining('ยังยืนยันรูปแบบปลายทางไม่ได้'), findsOneWidget);
+    expect(find.textContaining('ยังบอกไม่ได้ว่าโพสต์ขึ้นแบบไหน'), findsOneWidget);
     expect(find.text('ส่งสำเร็จ'), findsNothing);
     expect(_successMark, findsNothing,
         reason: 'An unconfirmed result must not land like a success.');
@@ -1008,7 +1008,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('กำลังเตรียมข้อมูล'), findsOneWidget);
-    expect(find.text('5% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('5%'), findsOneWidget);
 
     reportProgress(
       const PublishFlowProgress(
@@ -1018,7 +1018,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('กำลังตรวจสอบแพ็กเกจ'), findsOneWidget);
-    expect(find.text('28% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('28%'), findsOneWidget);
 
     reportProgress(
       const PublishFlowProgress(
@@ -1028,7 +1028,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('กำลังสร้างคิวโพสต์'), findsOneWidget);
-    expect(find.text('90% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('90%'), findsOneWidget);
 
     operation.complete(
       const QueuedPostResult(
@@ -1154,7 +1154,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(SingleChildScrollView), findsOneWidget);
-    expect(find.text('5% · ความคืบหน้าตามขั้นตอน'), findsOneWidget);
+    expect(find.text('5%'), findsOneWidget);
 
     operation.complete(
       const QueuedPostResult(
@@ -1309,7 +1309,7 @@ void main() {
 
   group('error note', () {
     const note =
-        'รับรายการแล้ว 1 จาก 3 ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ';
+        'PostDee รับแล้ว 1 จาก 3 ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ';
     const noteKey = ValueKey('publish-flow-error-note');
 
     Future<void> pumpFailure(WidgetTester tester,
@@ -1401,7 +1401,7 @@ void main() {
       expect(reads, greaterThan(0));
       // Under the result line, above the finish button, in the warning tone.
       expect(tester.getTopLeft(find.byKey(noteKey)).dy,
-          greaterThan(tester.getTopLeft(find.text('รับรายการแล้ว')).dy));
+          greaterThan(tester.getTopLeft(find.text('PostDee รับโพสต์แล้ว')).dy));
       expect(
           tester.getTopLeft(find.byKey(noteKey)).dy,
           lessThan(tester
@@ -1422,7 +1422,7 @@ void main() {
       expect(find.byKey(noteKey), findsNothing);
       await pumpDone(tester, readDoneNote: () => '  ');
       expect(find.byKey(noteKey), findsNothing);
-      expect(find.text('รับรายการแล้ว'), findsOneWidget);
+      expect(find.text('PostDee รับโพสต์แล้ว'), findsOneWidget);
     });
 
     testWidgets('the note is localized on the done view', (tester) async {
@@ -1450,12 +1450,11 @@ void main() {
     Finder inSheet(String text) =>
         find.descendant(of: sheet, matching: find.text(text));
     const availableNotice =
-        'กรุณาเปิดแอปหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล '
-        'ยกเลิกได้จนกว่าระบบจะเริ่มสร้างโพสต์';
-    const committedNotice = 'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ '
-        'กรุณาเปิดแอปหน้านี้ไว้จนจบขั้นตอน';
+        'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์';
+    const committedNotice =
+        'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ เปิดหน้านี้ไว้จนเสร็จ';
     const committedBack =
-        'ระบบเริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนจบขั้นตอน';
+        'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนเสร็จ';
 
     // The publishing view loops its activity motion, so wait by time.
     Future<void> wait(WidgetTester tester) async {
@@ -1554,7 +1553,7 @@ void main() {
 
       await tester.tap(cancelButton);
       await wait(tester);
-      await tester.tap(inSheet('ส่งต่อ'));
+      await tester.tap(inSheet('ส่งโพสต์ต่อ'));
       await wait(tester);
 
       expect(sheet, findsNothing);

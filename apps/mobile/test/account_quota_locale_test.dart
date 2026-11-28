@@ -6,12 +6,12 @@ void main() {
       'Vietnamese quota copy prioritizes the monthly allowance without implying rollover',
       () {
     const shortCopy =
-        'Purchased credits do not expire · Monthly quota is used first';
+        'Purchased credits do not expire · Monthly credits are used first';
     const fullCopy = '$shortCopy · No automatic renewal';
     for (final message in [shortCopy, fullCopy]) {
       final translated = translatePostDeeEnglish('vi', message);
-      expect(translated, contains('Tín dụng mua thêm không hết hạn'));
-      expect(translated, contains('Ưu tiên dùng hạn mức hằng tháng'));
+      expect(translated, contains('Lượt mua thêm không hết hạn'));
+      expect(translated, contains('Ưu tiên dùng lượt hằng tháng'));
       expect(translated, isNot(contains('tháng trước')));
       expect(translatePostDeeEnglish('en', message), message);
     }

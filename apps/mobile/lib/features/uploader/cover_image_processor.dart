@@ -381,7 +381,7 @@ class FfmpegCoverImageProcessor {
 
   Future<CoverEditorResult> call(CoverImageRequest request) async {
     if (!await request.videoFile.exists()) {
-      throw const CoverImageException('ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก');
+      throw const CoverImageException('ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก กรุณาเลือกวิดีโออีกครั้ง');
     }
 
     final sourceImageFile = request.sourceImageFile;

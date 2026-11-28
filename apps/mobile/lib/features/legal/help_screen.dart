@@ -21,29 +21,31 @@ class HelpContent {
     SupportText(
         'เลือกคลิปวิดีโอที่ต้องการโพสต์', 'Choose the video you want to post.'),
     SupportText(
-        'เลือกแพลตฟอร์มที่จะโพสต์', 'Select the platforms you want to post to.'),
+        'เลือกช่องทางที่จะโพสต์', 'Select the channels you want to post to.'),
     SupportText('โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน',
-        'Publish now or schedule your post in the calendar.'),
+        'Post now or schedule your post in the calendar.'),
   ];
 
   static const faqTitle = SupportText('คำถามที่พบบ่อย', 'Frequently asked questions');
   static const faq = [
     HelpQuestion(
       question: SupportText('เครดิตโพสต์ฟรีคิดอย่างไร?',
-          'How does the free posting quota work?'),
+          'How do free post credits work?'),
       answer: SupportText(
-        'แพ็กเกจ Basic ได้ 3 เครดิตต่อเดือนหลังยืนยันเบอร์ '
-            '1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต',
-        'The Basic plan includes 3 post units per month after you verify '
-            'your phone number. Each channel uses 1 post unit. For example, '
-            'one video sent to 3 channels uses 3 units.',
+        'แพ็กเกจ Basic ได้ 3 เครดิตโพสต์ต่อเดือน (หลังยืนยันเบอร์โทร) · '
+            'ส่ง 1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต',
+        'The Basic plan includes 3 post credits per month after you verify '
+            'your phone number. Each channel uses 1 credit. Example: one '
+            'video sent to 3 channels uses 3 credits.',
       ),
     ),
     HelpQuestion(
       question: SupportText('ตั้งเวลาโพสต์ได้ไหม?', 'Can I schedule posts?'),
       answer: SupportText(
-        'Starter ล่วงหน้าได้ 14 วัน และ Pro 30 วัน',
-        'Starter lets you schedule up to 14 days ahead, and Pro up to 30 days.',
+        'ได้ เมื่อใช้แพ็กเกจแบบชำระเงิน: Starter ตั้งล่วงหน้าได้ 14 วัน · '
+            'Pro และ Business 30 วัน (Basic ตั้งเวลาไม่ได้)',
+        'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business '
+            'up to 30 days. Basic cannot schedule.',
       ),
     ),
     // Matches the 7-day file deletion in the in-app privacy summary.
@@ -52,10 +54,10 @@ class HelpContent {
           "Why can't I watch an older post's video in the app?"),
       answer: SupportText(
         'ระบบลบสำเนาวิดีโอและหน้าปกของโพสต์ประมาณ 7 วันหลังโพสต์เสร็จ '
-            'วิดีโอบนแพลตฟอร์มที่โพสต์แล้วยังอยู่ตามเดิม '
+            'วิดีโอบนช่องทางที่โพสต์แล้วยังอยู่ตามเดิม '
             'ถ้าต้องการส่งใหม่ ให้เลือกคลิปจากเครื่องของคุณ',
         "PostDee deletes its copy of a post's video and cover about 7 days "
-            'after the post finished. The video on the platforms you posted '
+            'after the post finished. The video on the channels you posted '
             'to stays there. To post again, choose the clip from your phone.',
       ),
     ),

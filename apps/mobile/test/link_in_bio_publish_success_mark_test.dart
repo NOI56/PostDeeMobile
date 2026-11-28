@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'link_in_bio_test_navigation.dart';
 
-const _published = 'เผยแพร่หน้าโปรไฟล์แล้ว คัดลอกลิงก์ส่งให้ลูกค้าได้';
+const _published = 'เผยแพร่หน้าเว็บแล้ว คัดลอกลิงก์ส่งให้ลูกค้าได้';
 const _markKey = ValueKey('link-in-bio-publish-success-mark');
 final _mark = find.byKey(_markKey);
 
@@ -145,7 +145,7 @@ void main() {
     await tester.tap(copy);
     await tester.pump();
     expect(copied, 'https://api.example.com/p/mina-shop');
-    expect(find.text('คัดลอกลิงก์แล้ว วางในแชตหรือหน้าโปรไฟล์ได้เลย'),
+    expect(find.text('คัดลอกลิงก์แล้ว วางในแชตหรือโปรไฟล์โซเชียลได้เลย'),
         findsOneWidget);
     expect(_mark, findsNothing);
     await tester.pumpAndSettle();
@@ -216,7 +216,7 @@ void main() {
     await tester.pumpWidget(_app(publish: () async => _profile()));
     await tester.pumpAndSettle();
     await tapBioControl(tester, 'link-in-bio-save-draft');
-    expect(find.text('บันทึกร่างในเครื่องแล้ว ยังไม่ได้อัปเดตเว็บไซต์'),
+    expect(find.text('บันทึกร่างในเครื่องแล้ว ยังไม่ได้อัปเดตหน้าเว็บ'),
         findsOneWidget);
     expect(find.byType(PostDeeSuccessMark), findsNothing);
   });

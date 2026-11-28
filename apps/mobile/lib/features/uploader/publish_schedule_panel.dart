@@ -268,8 +268,8 @@ class PublishSchedulePanel extends StatelessWidget {
           Text(
             reviewText(
                 context,
-                'การตั้งเวลาใช้ Starter หรือ Pro · เก็บร่างในเครื่องไว้ก่อนได้',
-                'Scheduling needs Starter or Pro. You can save a local draft first.'),
+                'ตั้งเวลาได้ในแพ็กเกจ Starter ขึ้นไป · เก็บร่างไว้ก่อนได้',
+                'Scheduling is on Starter and above. You can save a draft for now.'),
             key: ValueKey('$keyPrefix-schedule-access-hint'),
             style: Theme.of(context).textTheme.bodySmall,
           ),

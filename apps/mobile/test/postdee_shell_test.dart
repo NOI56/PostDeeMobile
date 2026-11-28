@@ -926,7 +926,7 @@ void main() {
       videoPath: '/not-present/clip.mp4',
       videoName: 'clip.mp4',
       videoSizeBytes: 128,
-      caption: 'ร่างที่บันทึกไว้',
+      caption: 'ร่างที่บันทึกในเครื่องนี้',
       aiGuidance: '',
       watermarkEnabled: false,
       platformApiValues: const {},
@@ -1428,16 +1428,16 @@ void main() {
       expect(subscriptionLoads,
           loadsBeforeComposer + (origin == 'Calendar' ? 0 : 1));
       if (origin == 'Home') {
-        expect(find.text('Basic package'), findsOneWidget);
-        expect(find.text('0 post units left'), findsOneWidget);
-        expect(find.text('Pro package'), findsNothing);
+        expect(find.text('Basic plan'), findsOneWidget);
+        expect(find.text('0 post credits left'), findsOneWidget);
+        expect(find.text('Pro plan'), findsNothing);
       } else if (origin == 'Account') {
         expect(find.byKey(const ValueKey('profile-plan-free')), findsOneWidget);
-        expect(find.textContaining('Monthly 0 / 3'), findsOneWidget);
-        expect(find.text('Pro package', skipOffstage: false), findsOneWidget);
+        expect(find.textContaining('Monthly: 0 of 3 left'), findsOneWidget);
+        expect(find.text('Pro plan', skipOffstage: false), findsOneWidget);
       } else {
         expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 3);
-        expect(find.text('Pro package', skipOffstage: false), findsOneWidget);
+        expect(find.text('Pro plan', skipOffstage: false), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
     });
@@ -1470,8 +1470,8 @@ void main() {
       },
     )));
     await tester.pumpAndSettle();
-    expect(find.text('Basic package'), findsOneWidget);
-    expect(find.text('0 post units left'), findsOneWidget);
+    expect(find.text('Basic plan'), findsOneWidget);
+    expect(find.text('0 post credits left'), findsOneWidget);
 
     await tester.tap(_referenceNavButton('Account'));
     await tester.pumpAndSettle();
@@ -1488,7 +1488,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('profile-plan-free')), findsOneWidget);
-    expect(find.textContaining('Monthly 0 / 3'), findsOneWidget);
+    expect(find.textContaining('Monthly: 0 of 3 left'), findsOneWidget);
 
     final loadsBeforePaywall = loadedPlans.length;
     await tester.tap(viewPlans);
@@ -1510,13 +1510,13 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('profile-plan-pro')), findsOneWidget);
-    expect(find.textContaining('Monthly 247 / 250'), findsOneWidget);
+    expect(find.textContaining('Monthly: 247 of 250 left'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-plan-free')), findsNothing);
 
     await tester.tap(_referenceNavButton('Home'));
     await tester.pumpAndSettle();
-    expect(find.text('Pro package'), findsOneWidget);
-    expect(find.text('247 post units left'), findsOneWidget);
+    expect(find.text('Pro plan'), findsOneWidget);
+    expect(find.text('247 post credits left'), findsOneWidget);
 
     backend = const SubscriptionStatusResult(
       userId: 'firebase-user-shell',
@@ -1531,12 +1531,12 @@ void main() {
     await tester.tap(_referenceNavButton('Account'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('profile-plan-free')), findsOneWidget);
-    expect(find.textContaining('Monthly 2 / 3'), findsOneWidget);
+    expect(find.textContaining('Monthly: 2 of 3 left'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-plan-pro')), findsNothing);
     await tester.tap(_referenceNavButton('Home'));
     await tester.pumpAndSettle();
-    expect(find.text('Basic package'), findsOneWidget);
-    expect(find.text('2 post units left'), findsOneWidget);
+    expect(find.text('Basic plan'), findsOneWidget);
+    expect(find.text('2 post credits left'), findsOneWidget);
     expect(loadedPlans, containsAll(['FREE', 'PRO', 'BASIC']));
     expect(PostDeeAuthSessionStore.instance.session.stableUserId,
         'firebase-user-shell');
@@ -3451,7 +3451,7 @@ void main() {
       expect(find.text('Post once. Sell everywhere.'), findsOneWidget);
       expect(
         find.text(
-          'Account deleted, but some data remains on this device. Please clear app data.',
+          'Account deleted, but some data is still on this phone. Uninstall the app to remove it.',
         ),
         findsOneWidget,
       );
@@ -3747,7 +3747,7 @@ void main() {
 
     expect(
       find.text(
-        'Sign out and sign in again, then delete your account within 5 minutes.',
+        'For your safety, sign in again before deleting: sign out, sign in, then tap Delete account within 5 minutes.',
       ),
       findsOneWidget,
     );

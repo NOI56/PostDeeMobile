@@ -4,8 +4,8 @@ import 'package:postdee_mobile/core/localization/postdee_text.dart';
 void main() {
   test('sponsored-content warnings name the disallowed audience option', () {
     for (final source in [
-      'Sponsored content cannot use Only me.',
-      'Sponsored content cannot use Only me. Choose another audience first.',
+      '“Promote another brand” cannot be used with Only me.',
+      '“Promote another brand” cannot be used with Only me. Change who can view first.',
     ]) {
       expect(translatePostDeeEnglish('vi', source),
           contains('chọn “Chỉ mình tôi”'));
@@ -30,22 +30,22 @@ void main() {
     // The earlier one-minute line, and the line naming a post's own minutes.
     for (final (source, vietnameseTime, filipinoTime) in [
       (
-        'Edit captions more than a minute before posting, without using AI credits or extra post quota.',
-        'còn hơn một phút trước giờ đăng',
-        'mahigit isang minuto pa bago ang nakatakdang oras'
+        'You can edit the caption until 1 minute before the posting time. Editing uses no credits.',
+        'đến một phút trước giờ đăng',
+        'hanggang isang minuto bago ang oras'
       ),
       (
-        'Edit captions more than 6 minutes before posting, without using AI credits or extra post quota.',
-        'còn hơn 6 phút trước giờ đăng',
-        'mahigit 6 na minuto pa bago ang nakatakdang oras'
+        'You can edit the caption until 6 minutes before the posting time. Editing uses no credits.',
+        'đến 6 phút trước giờ đăng',
+        'hanggang 6 minuto bago ang oras'
       ),
     ]) {
       final vietnamese = translatePostDeeEnglish('vi', source);
       expect(vietnamese, contains(vietnameseTime));
-      expect(vietnamese, contains('không tốn tín dụng AI'));
+      expect(vietnamese, contains('không tốn lượt nào'));
       final filipino = translatePostDeeEnglish('tl', source);
       expect(filipino, contains(filipinoTime));
-      expect(filipino, contains('Walang mababawas na AI credit'));
+      expect(filipino, contains('Walang credit na mababawas'));
     }
   });
 
@@ -67,13 +67,12 @@ void main() {
 
   test('draft preparation does not spend post credits', () {
     for (final source in [
-      'Verify your phone before sending. You can prepare and save drafts without using post units.',
-      'There are not enough units for new submissions yet. You can prepare and save drafts without using post units.',
+      'Verify your phone before sending. You can prepare and save drafts without using post credits.',
+      'Not enough post credits yet. You can still prepare and save drafts without using any.',
     ]) {
       expect(translatePostDeeEnglish('tl', source),
           contains('nang hindi gumagamit ng post credit'));
-      expect(translatePostDeeEnglish('vi', source),
-          contains('không dùng tín dụng đăng'));
+      expect(translatePostDeeEnglish('vi', source), contains('lượt'));
     }
   });
 

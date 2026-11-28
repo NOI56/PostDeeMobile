@@ -428,7 +428,7 @@ void main() {
       ..profileError = StateError('offline');
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
-    expect(find.text('ยังตรวจสถานะเว็บไซต์ไม่ได้'), findsOneWidget);
+    expect(find.text('ยังตรวจสถานะหน้าเว็บไม่ได้'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(find.text('Could not check website status'), findsOneWidget);
@@ -491,12 +491,12 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('link-in-bio-link-url')),
         'javascript:alert(1)');
     await _tap(tester, 'link-in-bio-link-save');
-    expect(find.textContaining('ใช้ URL เต็ม'), findsOneWidget);
+    expect(find.textContaining('ใส่ลิงก์ที่ขึ้นต้นด้วย'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'Use a full https:// or http:// URL without a username or password, or use mailto:email / tel:phone.'),
+            'Enter a link starting with https:// or http://, an email, or a phone number (7–15 digits, no spaces or dashes).'),
         findsOneWidget);
     expect(
         tester
@@ -775,7 +775,7 @@ void main() {
       await _tap(tester, 'link-in-bio-link-save');
       expect(tester.takeException(), isNull);
       const invalidUrl =
-          'Use a full https:// or http:// URL without a username or password, or use mailto:email / tel:phone.';
+          'Enter a link starting with https:// or http://, an email, or a phone number (7–15 digits, no spaces or dashes).';
       await showBioControl(tester, find.text(invalidUrl));
       _readable(tester, find.text(invalidUrl));
       expect(fixture.drafts.value!.customLinks, isEmpty);
@@ -789,7 +789,7 @@ void main() {
       await showBioStep(tester, 'review');
       for (final label in [
         'Review and publish',
-        'Publish website',
+        'Publish',
         'Back to links'
       ]) {
         await showBioControl(tester, find.text(label));

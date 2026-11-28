@@ -291,7 +291,7 @@ void main() {
           find.text(_copy(
               language,
               'บัญชีที่เลือกต้องเชื่อมต่อใหม่ก่อนโพสต์ เชื่อมต่อบัญชีนี้อีกครั้งในหน้าเชื่อมต่อช่องทาง แล้วลองอีกครั้ง',
-              'The chosen account must be connected again before posting. Reconnect it on Connect channels, then try again.')),
+              'The chosen account must be connected again before posting. Reconnect it on the Connect channels screen, then try again.')),
           findsWidgets);
       expect(find.textContaining('raw provider text'), findsNothing);
       expect(find.textContaining('SOCIAL_ACCOUNT_RECONNECT_REQUIRED'),

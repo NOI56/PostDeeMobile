@@ -69,8 +69,8 @@ void main() {
         await _tap(tester, 'link-in-bio-category-premium');
         expect(
             find.text(language == 'th'
-                ? 'พรีเมียม · 20 แบบ'
-                : 'Premium · 20 templates'),
+                ? 'พรีเมียม · 20 ธีม'
+                : 'Premium · 20 themes'),
             findsOneWidget);
         final templates = profileTemplates
             .where((item) => item.category == 'premium')
@@ -148,7 +148,7 @@ void main() {
                         LinkInBioAppearance.forTemplate('luxury-gold-seal'),
                     onChanged: results.add)))));
     await tester.pumpAndSettle();
-    expect(find.text('เรียบง่าย · 20 แบบ'), findsOneWidget);
+    expect(find.text('เรียบง่าย · 20 ธีม'), findsOneWidget);
     expect(_key('link-in-bio-category-luxury'), findsNothing);
     await _tap(tester, 'link-in-bio-category-premium');
     expect(_key('link-in-bio-template-luxury-gold-seal'), findsNothing);

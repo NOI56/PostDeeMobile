@@ -220,7 +220,7 @@ void main() {
       ..gateway.prices = {1: 'THB 99.00', 2: 'THB 188.00'};
     await h.open(tester);
 
-    expect(find.text('ซื้อบัญชีเพิ่ม'), findsOneWidget);
+    expect(find.text('ซื้อบัญชีเพิ่ม (รายเดือน)'), findsOneWidget);
     expect(_key('extra-account-sets-summary'), findsOneWidget);
     expect(findDisplayText('4 บัญชี: มากับแพ็กเกจ 2 + ซื้อเพิ่ม 2'),
         findsOneWidget);
@@ -241,7 +241,7 @@ void main() {
     // No store price: shown as such and not buyable; the top is reached.
     await _tap(tester, _key('extra-account-sets-increase'));
     expect(_textIn(tester, _key('extra-account-sets-total')),
-        contains('ยังไม่มีราคาในร้านค้า'));
+        contains('ยังโหลดราคาไม่ได้'));
     expect(_buyButton(tester).onPressed, isNull);
     expect(_stepButton(tester, 'increase').onPressed, isNull);
     // No amount is written by the app itself.
@@ -451,7 +451,7 @@ void main() {
 
   for (final (reason, thai) in [
     ('BASIC_PLAN', 'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้'),
-    ('TRIAL_ONLY', 'ช่วงทดลองใช้ยังซื้อบัญชีเพิ่มไม่ได้'),
+    ('TRIAL_ONLY', 'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้'),
     ('AT_MAXIMUM', 'คุณมีครบ 10 บัญชีแล้ว'),
   ]) {
     testWidgets('$reason explains why nothing is on sale', (tester) async {
@@ -466,9 +466,9 @@ void main() {
   }
 
   for (final (code, title, perMonth, subscribe) in [
-    ('en', 'Buy more accounts', 'PRICE-1/month', 'Subscribe'),
-    ('vi', 'Mua thêm tài khoản', 'PRICE-1/tháng', 'Đăng ký'),
-    ('tl', 'Bumili ng dagdag na account', 'PRICE-1/buwan', 'Mag-subscribe'),
+    ('en', 'Buy more accounts (monthly)', 'PRICE-1/month', 'Subscribe'),
+    ('vi', 'Mua thêm tài khoản (theo tháng)', 'PRICE-1/tháng', 'Đăng ký'),
+    ('tl', 'Bumili ng dagdag na account (buwanan)', 'PRICE-1/buwan', 'Mag-subscribe'),
   ]) {
     testWidgets('$code copy', (tester) async {
       final h = _Harness(_status());
@@ -479,8 +479,9 @@ void main() {
       expect(find.text(subscribe), findsOneWidget);
       final all = _textIn(tester, _key('extra-account-sets-sheet'));
       expect(all, isNot(matches(RegExp(
-          r'postproxy|postpeer|revenuecat|google play|app store',
+          r'postproxy|postpeer|revenuecat|google play',
           caseSensitive: false))));
+      expect(all, isNot(contains('App Store')));
       expect(all, isNot(matches(RegExp(r'\bsets?\b'))));
       if (code != 'en') {
         expect(all, isNot(contains('Renews every month')));

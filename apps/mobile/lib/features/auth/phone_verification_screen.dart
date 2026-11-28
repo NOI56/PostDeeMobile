@@ -165,7 +165,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
       _codeController.clear();
       _step = _PhoneStep.enterPhone;
       _isLoading = false;
-      _errorMessage = 'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้ายืนยันเบอร์อีกครั้ง';
+      _errorMessage = 'บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้ายืนยันเบอร์อีกครั้ง';
     });
   }
 
@@ -309,7 +309,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
         return;
       }
       if (!_screenSession.isCurrent) {
-        _showError('บัญชีเปลี่ยน กรุณาเปิดหน้ายืนยันเบอร์อีกครั้ง');
+        _showError('บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้ายืนยันเบอร์อีกครั้ง');
         return;
       }
 
@@ -466,20 +466,11 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           ),
           const SizedBox(height: 15),
           _PhoneVerificationText(
-            'ยืนยันเบอร์เพื่อปลดล็อกโพสต์ฟรี',
+            'ยืนยันเบอร์เพื่อรับโพสต์ฟรี 3 เครดิต/เดือน',
             style: TextStyle(
               fontSize: AppTheme.fontHeading,
               fontWeight: FontWeight.w700,
               color: AppTheme.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 7),
-          _PhoneVerificationText(
-            'แพ็กเกจ Basic ต้องยืนยันเบอร์โทรก่อนใช้สิทธิ์โพสต์ฟรี 3 เครดิตต่อเดือน',
-            style: TextStyle(
-              fontSize: AppTheme.fontLabel,
-              height: 1.5,
-              color: AppTheme.textSecondary,
             ),
           ),
           const SizedBox(height: AppTheme.spaceLg),
@@ -889,9 +880,8 @@ const _englishPhoneVerificationMessages = <String, String>{
   'ยืนยันเบอร์โทร': 'Verify phone number',
   'เบอร์โทร': 'Phone number',
   'รหัส OTP': 'OTP code',
-  'ยืนยันเบอร์เพื่อปลดล็อกโพสต์ฟรี': 'Verify your phone to unlock free posting',
-  'แพ็กเกจ Basic ต้องยืนยันเบอร์โทรก่อนใช้สิทธิ์โพสต์ฟรี 3 เครดิตต่อเดือน':
-      'The Basic plan requires phone verification before you can use its 3 free post units per month.',
+  'ยืนยันเบอร์เพื่อรับโพสต์ฟรี 3 เครดิต/เดือน':
+      'Verify your phone to get 3 free post credits a month',
   'กำลังส่งรหัส...': 'Sending code...',
   'ส่งรหัส OTP': 'Send OTP',
   'กรอกรหัส OTP': 'Enter OTP',
@@ -907,10 +897,12 @@ const _englishPhoneVerificationMessages = <String, String>{
       'Check the mobile number and the selected country, then try again.',
   phoneVerificationUnsupportedCountryMessage:
       'Numbers from this country are not supported yet. Choose a country from the list.',
+  'บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้ายืนยันเบอร์อีกครั้ง':
+      'The signed-in account has changed. Please reopen phone verification.',
   'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้ายืนยันเบอร์อีกครั้ง':
-      'Your account has changed. Please reopen phone verification.',
+      'The signed-in account has changed. Please reopen phone verification.',
   'บัญชีเปลี่ยน กรุณาเปิดหน้ายืนยันเบอร์อีกครั้ง':
-      'Your account has changed. Please reopen phone verification.',
+      'The signed-in account has changed. Please reopen phone verification.',
   'คำขอยืนยันหมดอายุ กรุณาส่งรหัสอีกครั้ง':
       'The verification request has expired. Please send a new code.',
   'ส่งรหัส OTP ไม่สำเร็จ': 'Could not send OTP.',

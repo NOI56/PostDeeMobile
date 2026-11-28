@@ -154,7 +154,7 @@ class _WebPlatformSettingsSheetState extends State<WebPlatformSettingsSheet> {
               key: const ValueKey('web-composer-youtube-visibility'),
               initialValue: current.youtubeVisibility,
               decoration: InputDecoration(
-                  labelText: localizeChannelMessage(context, 'การมองเห็น')),
+                  labelText: localizeChannelMessage(context, 'ใครดูได้')),
               items: const [
                 DropdownMenuItem(
                     value: YouTubeVisibility.private,
@@ -215,8 +215,8 @@ class _WebPlatformSettingsSheetState extends State<WebPlatformSettingsSheet> {
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PlatformSettingsSection(
             title: 'การเผยแพร่ Reels',
-            description: 'เผยแพร่ไปยังบัญชีที่แสดงด้านบน '
-                'Instagram ไม่มี Private รายโพสต์ในช่องทางนี้',
+            description: 'โพสต์ไปยังบัญชีที่แสดงด้านบน · ตั้งให้เป็นส่วนตัวเฉพาะคลิปนี้ไม่ได้ '
+                'คนที่เห็นบัญชีนี้จะเห็นคลิป',
             child: SwitchListTile(
               key: const ValueKey('web-composer-instagram-share-to-feed'),
               contentPadding: EdgeInsets.zero,

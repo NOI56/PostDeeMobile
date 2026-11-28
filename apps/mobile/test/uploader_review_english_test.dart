@@ -266,7 +266,7 @@ void main() {
     await fixture.mount(tester);
     expect(
         find.text(
-            'ระหว่างเตรียมและส่งข้อมูล กรุณาเปิดแอปหน้านี้ไว้ ยังยกเลิกไม่ได้จนจบขั้นตอน'),
+            'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ขั้นตอนนี้ยังยกเลิกไม่ได้'),
         findsOneWidget);
     final connections = fixture.connectionReads;
     final readiness = fixture.readinessReads;
@@ -274,7 +274,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'Keep this screen open while your post is being prepared and sent. You cannot cancel until this step finishes.'),
+            'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.'),
         findsOneWidget);
     await revealReviewEnglishSummary(tester);
     expect(find.text('แคปชั่นลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
@@ -476,13 +476,13 @@ void main() {
         requiresPhoneVerification: true);
     await tapVideoEnglishControl(tester, 'publish-review-confirm');
     expect(find.byType(PublishFlowScreen), findsNothing);
-    expect(find.text('ยืนยันเบอร์โทรก่อนโพสต์ฟรี 3 เครดิตต่อเดือน'),
+    expect(find.text('ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้'),
         findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'Verify your phone number before using the 3 free post units per month.'),
+            'Verify your phone number to use your 3 free post credits each month.'),
         findsOneWidget);
     expect(fixture.subscriptionReads, 1);
     expect(fixture.availabilityChecks, 1);
@@ -548,12 +548,12 @@ void main() {
     ];
     await fixture.mount(tester);
     expect(
-        find.text('The destination account or Page is not confirmed. '
-            'Refresh channels or reconnect it.'),
+        find.text("Couldn't check which account or Page this goes to. "
+            'Tap “Check again” or connect it again.'),
         findsOneWidget);
     await revealVideoEnglishControl(
         tester, find.byKey(const ValueKey('uploader-platform-account-TIKTOK')));
-    expect(find.text('Account not confirmed'), findsOneWidget);
+    expect(find.text("Couldn't read the account name yet"), findsOneWidget);
     expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
     expect(find.byType(PublishReviewSummary), findsNothing);
     expect(fixture.store.savedRequests, isEmpty);
@@ -673,7 +673,7 @@ void main() {
       await fixture.seed();
       await fixture.mount(tester);
       await reviewEnglishReadable(tester,
-          'Keep this screen open while your post is being prepared and sent. You cannot cancel until this step finishes.');
+          'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.');
       await reviewEnglishReadable(tester, 'แคปชั่นลูกค้าต้องคงเดิม #สินค้า');
       await reviewEnglishReadable(tester, 'Preview');
       await reviewEnglishReadable(tester, 'Post to 4 channels');

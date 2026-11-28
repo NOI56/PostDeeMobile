@@ -72,11 +72,11 @@ String _localizeReviewMessage(BuildContext context, String message) {
       return 'Direct post · ${translated(privacy.value)} · TikTok may take several minutes to process.';
     }
   }
-  const quota = ' · ส่งออกจริงและใช้โควตาโพสต์';
+  const quota = ' · ส่งไปจริงและใช้เครดิตโพสต์';
   for (final destination in ['TikTok', 'Facebook Page']) {
     final suffix = destination == 'TikTok'
-        ? 'Sends the video and uses your post quota.'
-        : 'Sends the post and uses your post quota.';
+        ? 'This really sends the video and uses your post credits.'
+        : 'This really sends the post and uses your post credits.';
     if (message == 'ส่งเป็นร่างเข้า $destination$quota') {
       return 'Send as draft to $destination · ${translated(suffix)}';
     }
@@ -157,8 +157,8 @@ const _detailLabels = {
 const _messages = <String, String>{
   'ตรวจข้อมูลและเลือกเวลาที่ต้องการโพสต์':
       'Review your details and choose when to post.',
-  'ระหว่างเตรียมและส่งข้อมูล กรุณาเปิดแอปหน้านี้ไว้ ยังยกเลิกไม่ได้จนจบขั้นตอน':
-      'Keep this screen open while your post is being prepared and sent. You cannot cancel until this step finishes.',
+  'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ขั้นตอนนี้ยังยกเลิกไม่ได้':
+      'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.',
   'แก้แคปชั่น': 'Edit caption',
   'แก้ช่องทาง': 'Edit channels',
   'ยังไม่ได้เลือกคลิป': 'No video selected',
@@ -172,8 +172,8 @@ const _messages = <String, String>{
       'The previous time has passed. Choose a new time or Post now before confirming.',
   'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย':
       'The previous time has passed. Choose a new time or Post now.',
-  'ยืนยันเบอร์โทรก่อนโพสต์ฟรี 3 เครดิตต่อเดือน':
-      'Verify your phone number before using the 3 free post units per month.',
+  'ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้':
+      'Verify your phone number to use your 3 free post credits each month.',
   'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน และ Pro 30 วัน กรุณาเลือกเวลาใหม่':
       'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.',
   'ตรวจสอบช่องทางไม่ได้': 'Could not check channels',
@@ -194,27 +194,27 @@ const _messages = <String, String>{
   'แก้ไข': 'Edit',
   'กำหนดเวลา': 'Schedule',
   'โพสต์ทันที': 'Post now',
-  'ยังไม่พร้อมโพสต์ตรง': 'Direct post is not ready',
+  'ตั้งค่า TikTok ยังไม่ครบ': 'TikTok settings are incomplete',
   'ตั้งค่า YouTube ยังไม่ครบ': 'YouTube settings are incomplete',
   'ส่วนตัว (Private)': 'Private',
   'ไม่เป็นสาธารณะ (Unlisted)': 'Unlisted',
   'สาธารณะ (Public)': 'Public',
-  'Reels + ฟีด · เผยแพร่ตามบัญชี': 'Reels + feed · Uses account settings',
-  'Reels อย่างเดียว · เผยแพร่ตามบัญชี': 'Reels only · Uses account settings',
+  'Reels + ฟีด': 'Reels + feed',
+  'Reels อย่างเดียว': 'Reels only',
   'เผยแพร่บนเพจ': 'Publish to Page',
-  'เก็บเป็นร่างบนเพจ · ส่งออกจริงและใช้โควตาโพสต์':
-      'Save as Page draft · Sends the post and uses your post quota.',
+  'เก็บเป็นร่างบนเพจ Facebook · ส่งไปจริงและใช้เครดิตโพสต์':
+      'Save as a draft on your Facebook Page · It is really sent and uses your post credits.',
   'ตั้งค่า Facebook ยังไม่ครบ': 'Facebook settings are incomplete',
-  'ยังยืนยันบัญชีปลายทางไม่ได้': 'Destination account not confirmed',
-  'ยังไม่ทราบรูปแบบเผยแพร่': 'Publishing method not confirmed',
-  'Instagram ไม่มี Private รายโพสต์ วิดีโอจะเผยแพร่ตามบัญชีที่เชื่อม':
-      'Instagram does not offer per-post Private visibility. The video will use your connected account’s visibility.',
-  'ยังไม่ได้เลือกช่องทาง กรุณากลับไปเลือกช่องทางก่อนโพสต์':
+  'ยังตรวจบัญชีของช่องทางนี้ไม่ได้': 'Could not check this channel’s account yet',
+  'ยังไม่ทราบรูปแบบเผยแพร่': 'Publishing method not known yet',
+  'Instagram ตั้งเป็นส่วนตัวรายโพสต์ไม่ได้ ถ้าบัญชีเป็นสาธารณะ ทุกคนจะเห็นวิดีโอนี้':
+      'Instagram cannot make a single post private. If your account is public, everyone can see this video.',
+  'ยังไม่ได้เลือกช่องทาง กลับไปเลือกก่อนโพสต์':
       'No channels selected. Go back and choose channels before posting.',
-  'ยังยืนยันบัญชีหรือเพจปลายทางของบางช่องทางไม่ได้ กรุณารีเฟรชหรือเชื่อมต่อใหม่':
-      'Some destination accounts or Pages are not confirmed. Refresh channels or reconnect them.',
-  'ยังยืนยันรูปแบบเผยแพร่ของบางช่องทางไม่ได้ กรุณากลับไปเลือกช่องทางใหม่':
-      'The publishing method for some channels is not confirmed. Go back and review your channels.',
+  'ยังตรวจบัญชีหรือเพจของบางช่องทางไม่ได้ กรุณารีเฟรชหรือเชื่อมต่ออีกครั้ง':
+      'Could not check the account or Page for some channels yet. Refresh channels or reconnect them.',
+  'ยังตรวจรูปแบบเผยแพร่ของบางช่องทางไม่ได้ กรุณากลับไปเลือกช่องทางอีกครั้ง':
+      'Could not check how some channels will publish. Go back and choose the channels again.',
   'เมื่อกดยืนยันโพสต์หรือตั้งเวลา คุณรับรองว่าเนื้อหาที่อัปโหลดเป็นไปตามข้อกำหนดการให้บริการ YouTube รวมถึงกฎชุมชน โปรดอย่าละเมิดลิขสิทธิ์หรือความเป็นส่วนตัวของผู้อื่น':
       'By confirming a post or schedule, you certify that your uploaded content complies with YouTube’s Terms of Service and Community Guidelines. Respect other people’s copyright and privacy.',
   'อ่านข้อกำหนด YouTube': 'Read YouTube terms',
@@ -233,10 +233,10 @@ const _messages = <String, String>{
   'ยังแสดงปกไม่ได้': 'Could not display the cover',
   'ข้อมูลพรีวิว': 'Preview information',
   'หัวใจและความคิดเห็นเป็นภาพตัวอย่าง':
-      'Hearts and comments are part of the preview.',
+      'Hearts and comments here are samples only.',
   'ปิด': 'Close',
-  'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างให้เลือกปกใน TikTok':
-      'TikTok uses this frame for a direct post. For a draft, choose the cover in TikTok.',
+  'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok':
+      'TikTok uses this frame for a direct post. For a TikTok draft, choose the cover in TikTok.',
   'ภาพปกนี้ไม่ได้ส่งเป็นภาพย่อ YouTube':
       'This cover is not sent as a YouTube thumbnail.',
   'Facebook อาจใช้เฟรมอื่นเป็นภาพปก':
@@ -248,8 +248,8 @@ const _messages = <String, String>{
       'Instagram Reels: Uses the selected frame as the cover',
   'Facebook Reels: การแสดงหน้าปกขึ้นอยู่กับ Facebook':
       'Facebook Reels: Cover display depends on Facebook',
-  'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ส่งเป็นร่างให้เลือกปกใน TikTok':
-      'TikTok: Direct post uses the selected frame; for a draft, choose the cover in TikTok',
+  'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok':
+      'TikTok: Direct post uses the selected frame; for a TikTok draft, choose the cover in TikTok',
   'YouTube Shorts: เลือกหน้าปกในแอป YouTube':
       'YouTube Shorts: Choose the cover in the YouTube app',
   'ตั้งเวลาโพสต์': 'Post timing',

@@ -298,7 +298,7 @@ void main() {
     harness = _Harness([]);
     await _open(tester, harness);
     expect(find.byKey(const ValueKey('publish-drafts-empty')), findsOneWidget);
-    expect(find.text('ยังไม่มีฉบับร่างในเครื่อง'), findsOneWidget);
+    expect(find.text('ยังไม่มีฉบับร่าง'), findsOneWidget);
     expect(find.byKey(_select), findsNothing);
   });
 

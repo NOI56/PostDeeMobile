@@ -1078,8 +1078,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
         context,
         message: localDraftCleanupFailed
             ? deletionText(
-                'ลบบัญชีแล้ว แต่ลบข้อมูลในเครื่องไม่ครบ กรุณาล้างข้อมูลแอป',
-                'Account deleted, but some data remains on this device. Please clear app data.',
+                'ลบบัญชีแล้ว แต่ยังมีข้อมูลค้างในเครื่อง ให้ลบแอปออกจากเครื่องเพื่อล้างข้อมูลที่เหลือ',
+                'Account deleted, but some data is still on this phone. Uninstall the app to remove it.',
               )
             : deletionText('ลบบัญชีและออกจากระบบแล้ว',
                 'Account deleted and signed out'),
@@ -1131,8 +1131,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
             'Your data was deleted, but sign-in access could not be closed. Please try deleting your account again.',
           ),
         'ACCOUNT_REAUTHENTICATION_REQUIRED' => deletionText(
-            'กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่ จากนั้นลบบัญชีภายใน 5 นาที',
-            'Sign out and sign in again, then delete your account within 5 minutes.',
+            'เพื่อความปลอดภัย ต้องเข้าสู่ระบบใหม่ก่อนลบบัญชี: ออกจากระบบ เข้าใหม่ แล้วกดลบบัญชีภายใน 5 นาที',
+            'For your safety, sign in again before deleting: sign out, sign in, then tap Delete account within 5 minutes.',
           ),
         _ => deletionError(error),
       };

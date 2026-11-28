@@ -159,7 +159,7 @@ void _expectEnglishChrome(WidgetTester tester) {
   expect(find.text('Chat with the team'), findsOneWidget);
   expect(
       tester.widget<TextField>(_key('support-chat-input')).decoration!.hintText,
-      'Message the team');
+      'Type a message');
   expect(find.byTooltip('Send'), findsOneWidget);
 }
 
@@ -185,7 +185,7 @@ void main() {
     await f.mount(tester);
     await tester.enterText(_key('support-chat-input'), draft);
     for (final (code, label, disclaimer, handoff) in [
-      ('vi', 'Trợ lý AI', 'AI có thể trả lời sai', 'Trao đổi với đội ngũ'),
+      ('vi', 'Trợ lý AI', 'AI có thể trả lời sai', 'Gặp nhân viên hỗ trợ'),
       ('tl', 'AI helper', 'maaaring magkamali ang AI', 'Kausapin ang team'),
       ('th', 'ผู้ช่วย AI', 'AI อาจตอบผิดได้', 'ขอคุยกับทีมงาน'),
       ('en', 'AI helper', 'AI can be wrong', 'Talk to the team'),
@@ -266,7 +266,7 @@ void main() {
       f.chat.loadError = null;
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
-      expect(find.text('Have a problem or question? Tell the team.'),
+      expect(find.text('Have a problem or question? Ask here.'),
           findsOneWidget);
       expect(find.text(failure.message), findsNothing);
       await f.close(tester);
@@ -300,7 +300,7 @@ void main() {
     gate.complete(f.chat.snapshot());
     await tester.pumpAndSettle();
     expect(_key('support-chat-loading'), findsNothing);
-    expect(find.text('Have a problem or question? Tell the team.'),
+    expect(find.text('Have a problem or question? Ask here.'),
         findsOneWidget);
     expect(
         find.textContaining('The PostDee team replies here and notifies you.'),
@@ -510,7 +510,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ส่งไม่ออก'), findsNothing);
     expect(_key('support-chat-send-error'), findsNothing);
-    expect(find.text('Have a problem or question? Tell the team.'),
+    expect(find.text('Have a problem or question? Ask here.'),
         findsOneWidget);
     expect(f.chat.sent, [(id: 'client-0', body: 'ส่งไม่ออก')]);
     await f.close(tester);

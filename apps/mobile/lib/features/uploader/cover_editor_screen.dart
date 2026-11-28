@@ -246,8 +246,6 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 116),
             children: [
-              _sectionLabel('เลือกเฟรมหน้าปกจากคลิป'),
-              const SizedBox(height: 12),
               _buildPreview(),
               const SizedBox(height: 12),
               CoverEditorText(
@@ -257,15 +255,6 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                   color: AppTheme.textPrimary,
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 3),
-              CoverEditorText(
-                'ภาพตัวอย่างจะเปลี่ยนตามตำแหน่งเวลา แล้วใช้ภาพนั้นเป็นหน้าปก',
-                style: TextStyle(
-                  color: AppTheme.textMuted,
-                  fontSize: 11.5,
-                  height: 1.35,
                 ),
               ),
               const SizedBox(height: 8),
@@ -481,16 +470,6 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
           ],
         ),
       );
-
-  Widget _sectionLabel(String label) => CoverEditorText(
-        label,
-        style: TextStyle(
-          color: AppTheme.textPrimary,
-          fontSize: 13,
-          fontWeight: FontWeight.w800,
-        ),
-      );
-
 }
 
 class CoverPlatformCapabilityNotice extends StatelessWidget {
@@ -519,7 +498,7 @@ class CoverPlatformCapabilityNotice extends StatelessWidget {
       if (visiblePlatforms.contains(SocialPlatform.facebookReels))
         'Facebook Reels: การแสดงหน้าปกขึ้นอยู่กับ Facebook',
       if (visiblePlatforms.contains(SocialPlatform.tiktok))
-        'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ส่งเป็นร่างให้เลือกปกใน TikTok',
+        'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok',
       if (visiblePlatforms.contains(SocialPlatform.youtubeShorts))
         'YouTube Shorts: เลือกหน้าปกในแอป YouTube',
     ];

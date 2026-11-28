@@ -34,7 +34,7 @@ String coverRemainingTime(BuildContext context, int seconds) =>
 const _messages = <String, String>{
   'เลือกหน้าปก': 'Choose cover',
   'เลือกเฟรมหน้าปกจากคลิป': 'Choose a cover frame',
-  'เลื่อนเลือกภาพจากคลิป': 'Choose a frame from your video',
+  'เลื่อนเลือกภาพจากคลิป': 'Slide to choose a frame from your video',
   'ภาพตัวอย่างจะเปลี่ยนตามตำแหน่งเวลา แล้วใช้ภาพนั้นเป็นหน้าปก':
       'Move the slider to preview a frame, then use it as your cover.',
   'กำลังสร้างหน้าปก...': 'Creating cover...',
@@ -43,7 +43,7 @@ const _messages = <String, String>{
       'Video preview is unavailable. You can still choose a time and create a cover.',
   'สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
       'Could not create the cover. Try again.',
-  'ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก':
+  'ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก กรุณาเลือกวิดีโออีกครั้ง':
       'Video file not found. Choose your video again.',
   'ไม่พบรูปหน้าปก กรุณาเลือกรูปใหม่':
       'Cover image not found. Choose another image.',

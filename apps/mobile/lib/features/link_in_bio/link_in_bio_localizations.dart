@@ -34,22 +34,22 @@ String _localizeLinkInBioMessage(BuildContext context, String message) {
   final translated = _englishMessages[message];
   if (translated != null) return translated;
   final addition = RegExp(
-    r'^แพ็กเกจนี้เพิ่มได้สูงสุด (\d+) ลิงก์ รวมลิงก์ที่ปิดไว้ หากต้องการเพิ่ม ให้ลบลิงก์เดิมหรืออัปเกรดแพ็กเกจ$',
+    r'^แพ็กเกจนี้เพิ่มได้สูงสุด (\d+) ลิงก์ รวมลิงก์ที่ซ่อนไว้ หากต้องการเพิ่ม ให้ลบลิงก์เดิมหรืออัปเกรดแพ็กเกจ$',
   ).firstMatch(message);
   if (addition != null) {
     return 'Your plan allows up to ${addition[1]} links, including hidden links. Delete an existing link or upgrade your plan to add another.';
   }
   final publishLimit = RegExp(
-    r'^แพ็กเกจนี้เปิดใช้ได้สูงสุด (\d+) ลิงก์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่$',
+    r'^แพ็กเกจนี้แสดงได้สูงสุด (\d+) ลิงก์ กรุณาซ่อนลิงก์ที่เกินก่อนเผยแพร่ ลิงก์ทั้งหมดยังอยู่$',
   ).firstMatch(message);
   if (publishLimit != null) {
-    return 'Your plan allows up to ${publishLimit[1]} active links. Disable extra links before publishing. Your existing data has been kept.';
+    return 'Your plan shows up to ${publishLimit[1]} links. Hide the extra ones before publishing. All your links are kept.';
   }
   final enableLimit = RegExp(
-    r'^แพ็กเกจนี้เปิดใช้ได้สูงสุด (\d+) ลิงก์ กรุณาปิดลิงก์อื่นก่อน$',
+    r'^แพ็กเกจนี้แสดงได้สูงสุด (\d+) ลิงก์ กรุณาซ่อนลิงก์อื่นก่อน$',
   ).firstMatch(message);
   if (enableLimit != null) {
-    return 'Your plan allows up to ${enableLimit[1]} active links. Disable another link first.';
+    return 'Your plan shows up to ${enableLimit[1]} links. Hide another link first.';
   }
   return message;
 }
@@ -68,10 +68,10 @@ String linkInBioErrorMessage(Object error,
     // These exact app-owned validation messages are also thrown locally before
     // publishing. Keep their guidance while rejecting unknown provider text.
     if (const {
-          'ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้ กรุณาลองใหม่ คุณยังแก้ไขฉบับร่างเดิมได้',
+          'ยังตรวจจำนวนลิงก์ที่เพิ่มได้ไม่สำเร็จ กรุณาลองใหม่ ระหว่างนี้ยังแก้ฉบับร่างได้',
           'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่',
         }.contains(error.message) ||
-        RegExp(r'^แพ็กเกจนี้เปิดใช้ได้สูงสุด \d+ ลิงก์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่$')
+        RegExp(r'^แพ็กเกจนี้แสดงได้สูงสุด \d+ ลิงก์ กรุณาซ่อนลิงก์ที่เกินก่อนเผยแพร่ ลิงก์ทั้งหมดยังอยู่$')
             .hasMatch(error.message)) {
       return error.message;
     }
@@ -80,8 +80,8 @@ String linkInBioErrorMessage(Object error,
         final serverLimit = RegExp(r'สูงสุด (\d+) ลิงก์').firstMatch(error.message);
         final limit = int.tryParse(serverLimit?.group(1) ?? '') ?? maxProfileLinks;
         return limit == null
-            ? 'แพ็กเกจนี้เปิดใช้ลิงก์เกินสิทธิ์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่'
-            : 'แพ็กเกจนี้เปิดใช้ได้สูงสุด $limit ลิงก์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่';
+            ? 'ลิงก์ที่แสดงอยู่เกินจำนวนที่แพ็กเกจให้ กรุณาซ่อนบางลิงก์ก่อนเผยแพร่ ลิงก์ทั้งหมดยังอยู่'
+            : 'แพ็กเกจนี้แสดงได้สูงสุด $limit ลิงก์ กรุณาซ่อนลิงก์ที่เกินก่อนเผยแพร่ ลิงก์ทั้งหมดยังอยู่';
       case 'LINK_IN_BIO_INVALID_INPUT':
         return 'กรุณาตรวจชื่อร้าน ชื่อ URL และลิงก์ให้ถูกต้อง แล้วลองเผยแพร่อีกครั้ง';
       case 'LINK_IN_BIO_APPEARANCE_CONFLICT':
@@ -89,7 +89,7 @@ String linkInBioErrorMessage(Object error,
       case 'LINK_IN_BIO_IMAGE_INVALID':
         return 'รูปที่เลือกไม่พร้อมใช้งาน กรุณาอัปโหลดรูปอีกครั้ง';
       case 'LINK_IN_BIO_DRAFT_IMAGES_INVALID':
-        return 'ข้อมูลรูปแบบร่างไม่ถูกต้อง กรุณาเลือกรูปอีกครั้ง';
+        return 'รูปในฉบับร่างใช้ไม่ได้ กรุณาเลือกรูปอีกครั้ง';
       case 'LINK_IN_BIO_IMAGE_NOT_FOUND':
         return 'ไม่พบรูปภาพ กรุณาอัปโหลดรูปอีกครั้ง';
     }
@@ -129,64 +129,67 @@ class LinkInBioText extends StatelessWidget {
 }
 
 const _englishMessages = <String, String>{
-  'แพ็กเกจนี้เปิดใช้ลิงก์เกินสิทธิ์ กรุณาปิดลิงก์ส่วนเกินก่อนเผยแพร่ ข้อมูลเดิมยังอยู่':
-      'Your plan has too many active links. Disable extra links before publishing. Your existing data has been kept.',
+  'ลิงก์ที่แสดงอยู่เกินจำนวนที่แพ็กเกจให้ กรุณาซ่อนบางลิงก์ก่อนเผยแพร่ ลิงก์ทั้งหมดยังอยู่':
+      'More links are shown than your plan allows. Hide some before publishing. All your links are kept.',
   'กรุณาตรวจชื่อร้าน ชื่อ URL และลิงก์ให้ถูกต้อง แล้วลองเผยแพร่อีกครั้ง':
       'Check the store name, URL name and links, then try publishing again.',
   'รูปแบบหน้าเว็บเปลี่ยนไป กรุณาโหลดข้อมูลล่าสุดก่อนเผยแพร่':
       'The website appearance changed. Load the latest version before publishing.',
   'รูปที่เลือกไม่พร้อมใช้งาน กรุณาอัปโหลดรูปอีกครั้ง':
       'The selected image is unavailable. Please upload it again.',
+  'รูปในฉบับร่างใช้ไม่ได้ กรุณาเลือกรูปอีกครั้ง':
+      "An image in your draft can't be used. Please choose it again.",
+  // The server also sends this older wording for the same code.
   'ข้อมูลรูปแบบร่างไม่ถูกต้อง กรุณาเลือกรูปอีกครั้ง':
-      'The draft image data is invalid. Please select the image again.',
+      "An image in your draft can't be used. Please choose it again.",
   'ไม่พบรูปภาพ กรุณาอัปโหลดรูปอีกครั้ง':
       'The image could not be found. Please upload it again.',
-  'ธีมสำหรับสมาชิก · สมัคร Starter, Pro หรือ Business เพื่อใช้ธีมนี้':
-      'Member theme · Subscribe to Starter, Pro or Business to use this theme.',
+  'สมัคร Starter, Pro หรือ Business เพื่อใช้ธีมนี้':
+      'Subscribe to Starter, Pro or Business to use this theme.',
   'กำลังบันทึกร่างในเครื่อง...': 'Saving draft on this device...',
-  'มีการแก้ไขที่ยังไม่ได้บันทึก': 'Unsaved changes',
+  'บันทึกร่างไม่สำเร็จ': 'Could not save the draft',
   'บันทึกร่างในเครื่องแล้ว': 'Draft saved on this device',
   'ฉบับร่างยังไม่ได้บันทึก': 'Draft not saved yet',
-  'ระบบคุ้มครองรูปแบบร่างยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง':
-      'Draft image protection is not available yet. Please try again later.',
+  'ยังบันทึกรูปของฉบับร่างไม่ได้ กรุณาลองใหม่ภายหลัง':
+      "Could not save your draft's images yet. Please try again later.",
   'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่':
       'Could not save the draft. Please try again.',
-  'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง':
-      'Your account has changed. Please reopen Store link.',
-  'โหลดรูปตัวอย่างไม่สำเร็จ กรุณาตรวจสถานะเว็บไซต์เพื่อลองใหม่':
-      'Could not load the preview image. Check website status to try again.',
-  'ยังคุ้มครองรูปแบบร่างไม่ได้ กรุณาลองใหม่ก่อนเปลี่ยนรูป':
-      'Could not protect draft images yet. Please try again before changing an image.',
-  'โหลดสถานะหน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่':
+  'คุณสลับบัญชี PostDee แล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง':
+      'You switched PostDee accounts. Please reopen Store link.',
+  'โหลดรูปตัวอย่างไม่สำเร็จ เปิดเมนูแล้วกด “ตรวจสถานะหน้าเว็บ” เพื่อลองใหม่':
+      'Could not load the preview image. Open the menu and tap “Check website status” to try again.',
+  'ยังบันทึกรูปของฉบับร่างไม่ได้ กรุณาลองใหม่ก่อนเปลี่ยนรูป':
+      "Could not save your draft's images yet. Please try again before changing an image.",
+  'โหลดสถานะหน้าเว็บไม่สำเร็จ กรุณาลองใหม่':
       'Could not load website status. Please try again.',
-  'บันทึกร่างในเครื่องแล้ว ยังไม่ได้อัปเดตเว็บไซต์':
+  'บันทึกร่างในเครื่องแล้ว ยังไม่ได้อัปเดตหน้าเว็บ':
       'Draft saved on this device. The website has not been updated.',
-  'คำแนะนำร้านยาวเกิน 280 ตัวอักษร':
-      'Your store description must be no longer than 280 characters.',
+  'ข้อความแนะนำร้านยาวเกิน 280 ตัวอักษร':
+      'Store description: 280 characters max.',
   'กรอกชื่อร้าน 1–80 ตัวอักษร': 'Enter a store name with 1–80 characters.',
   'ชื่อ URL ต้องเป็น a-z, 0-9 หรือขีดกลางภายในชื่อ ความยาว 3–40 ตัวอักษร':
       'Use 3–40 characters for the URL name: a–z, 0–9 and hyphens between words.',
-  'เพิ่มและเปิดใช้งานอย่างน้อย 1 ลิงก์ก่อนเผยแพร่':
-      'Add and enable at least one link before publishing.',
-  'เปิดใช้ได้สูงสุด 20 ลิงก์': 'You can enable up to 20 links.',
-  'เปิดใช้ได้สูงสุด 50 ลิงก์': 'You can enable up to 50 links.',
+  'เพิ่มลิงก์และแสดงอย่างน้อย 1 ลิงก์ก่อนเผยแพร่':
+      'Add a link and show at least one before publishing.',
+  'แสดงได้สูงสุด 20 ลิงก์': 'You can show up to 20 links.',
+  'แสดงได้สูงสุด 50 ลิงก์': 'You can show up to 50 links.',
   'เพิ่มภาพพื้นหลัง หรือเปลี่ยนพื้นหลังเป็นสีเดียวก่อนเผยแพร่':
       'Add a background image or choose a solid background before publishing.',
   'ข้อมูลลิงก์ไม่ถูกต้อง กรุณาลบแล้วเพิ่มใหม่':
       'This link is invalid. Please remove it and add it again.',
-  'ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้ กรุณาลองใหม่ คุณยังแก้ไขฉบับร่างเดิมได้':
-      'Could not check your link allowance. Please try again. You can still edit your existing draft.',
+  'ยังตรวจจำนวนลิงก์ที่เพิ่มได้ไม่สำเร็จ กรุณาลองใหม่ ระหว่างนี้ยังแก้ฉบับร่างได้':
+      'Could not check how many links your plan allows. Please try again. You can still edit your draft.',
   'เผยแพร่แล้ว แต่บันทึกร่างในเครื่องไม่สำเร็จ กรุณาบันทึกร่างอีกครั้ง':
       'Published, but the draft could not be saved on this device. Please save the draft again.',
-  'เผยแพร่หน้าโปรไฟล์แล้ว คัดลอกลิงก์ส่งให้ลูกค้าได้':
+  'เผยแพร่หน้าเว็บแล้ว คัดลอกลิงก์ส่งให้ลูกค้าได้':
       'Website published. You can copy the link and share it with customers.',
   'ชื่อ URL นี้มีคนใช้แล้ว กรุณาเลือกชื่อใหม่':
       'This URL name is already taken. Please choose another.',
   'ยังไม่ทราบผลการเผยแพร่ กรุณาตรวจสถานะก่อนลองอีกครั้ง':
       'The publishing result is unknown. Check website status before trying again.',
-  'เผยแพร่หน้าโปรไฟล์ไม่สำเร็จ กรุณาลองใหม่':
+  'เผยแพร่หน้าเว็บไม่สำเร็จ กรุณาลองใหม่':
       'Could not publish the website. Please try again.',
-  'หยุดเผยแพร่หน้าโปรไฟล์?': 'Unpublish this website?',
+  'หยุดเผยแพร่หน้าเว็บ?': 'Unpublish this website?',
   'ลูกค้าจะเปิดลิงก์หน้านี้ไม่ได้จนกว่าจะเผยแพร่อีกครั้ง ฉบับร่างของคุณยังอยู่':
       'Customers will not be able to open this website until you publish it again. Your draft will be kept.',
   'ยกเลิก': 'Cancel',
@@ -195,13 +198,13 @@ const _englishMessages = <String, String>{
       'Website unpublished. Your draft has been kept.',
   'ยังไม่ทราบผลการหยุดเผยแพร่ กรุณาตรวจสถานะก่อนลองอีกครั้ง':
       'The unpublishing result is unknown. Check website status before trying again.',
-  'คัดลอกลิงก์แล้ว วางในแชตหรือหน้าโปรไฟล์ได้เลย':
-      'Link copied. You can paste it in a chat or profile.',
+  'คัดลอกลิงก์แล้ว วางในแชตหรือโปรไฟล์โซเชียลได้เลย':
+      'Link copied. You can paste it in a chat or social profile.',
   'คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่':
       'Could not copy the link. Please try again.',
-  'เปิดเว็บไซต์ไม่สำเร็จ กรุณาคัดลอกลิงก์แล้วเปิดในเบราว์เซอร์':
+  'เปิดหน้าเว็บไม่สำเร็จ กรุณาคัดลอกลิงก์แล้วเปิดในเบราว์เซอร์':
       'Could not open the website. Copy the link and open it in your browser.',
-  'เปิดเว็บไซต์ไม่สำเร็จ กรุณาลองใหม่':
+  'เปิดหน้าเว็บไม่สำเร็จ กรุณาลองใหม่':
       'Could not open the website. Please try again.',
   'ตัวอย่างก่อนเผยแพร่': 'Preview before publishing',
   'ปิดตัวอย่าง': 'Close preview',
@@ -211,19 +214,19 @@ const _englishMessages = <String, String>{
   'ตั้งชื่อและ URL ในข้อมูลร้าน': 'Set your store name and URL in Store info',
   'คัดลอกลิงก์': 'Copy link',
   'คัดลอกแล้ว': 'Copied',
-  'เปิดเว็บไซต์': 'Open website',
+  'เปิดหน้าเว็บ': 'Open website',
   'ข้อมูลร้าน': 'Store info',
   'ตกแต่ง': 'Customize',
   'ดูตัวอย่าง': 'Preview',
   'เพิ่มลิงก์': 'Add link',
-  'ลิงก์ของร้าน': 'Store links',
-  'กำลังตรวจสอบสิทธิ์ลิงก์...': 'Checking your link allowance...',
-  'ลองตรวจสอบสิทธิ์อีกครั้ง': 'Check link allowance again',
+  'ลิงก์ในหน้าเว็บ': 'Links on your website',
+  'กำลังตรวจจำนวนลิงก์ที่เพิ่มได้...': 'Checking how many links your plan allows...',
+  'ตรวจอีกครั้ง': 'Check again',
   'เพิ่มลิงก์แรกของร้าน': 'Add your store\'s first link',
   'เช่น ร้านค้า สินค้า หรือช่องทางติดต่อ':
       'For example, a store, product or contact link.',
-  'เผยแพร่อีกครั้งเพื่ออัปเดตหน้าเว็บจริง':
-      'Publish again to update your live website.',
+  'เผยแพร่เพื่อให้ลูกค้าเห็นการแก้ไข':
+      'Publish to show your changes to customers.',
   'โลโก้ร้าน': 'Store logo',
   'รูปที่ลูกค้าเห็นบนหน้าเว็บ': 'The image customers see on your website',
   'เพิ่มโลโก้': 'Add logo',
@@ -238,13 +241,13 @@ const _englishMessages = <String, String>{
       'What does your store sell? What makes it special?',
   'ย่อ': 'Collapse',
   'แก้ไข': 'Edit',
-  'ลิงก์ร้านของคุณ': 'Your store link',
+  'ที่อยู่หน้าเว็บของร้าน': 'Your website address',
   'ตั้งชื่อ URL ร้าน': 'Choose your store URL',
   'ชื่อ URL': 'URL name',
   'a-z, 0-9 และขีดกลาง ความยาว 3–40 ตัวอักษร':
       '3–40 characters: a–z, 0–9 and hyphens',
   'ตัวเลือกลิงก์': 'Link options',
-  'ยกเลิกโปรโมชันเด่น': 'Remove featured promotion',
+  'เลิกตั้งเป็นโปรโมชันเด่น': 'Stop featuring this link',
   'เลือกเป็นโปรโมชันเด่น': 'Set as featured promotion',
   'เลื่อนขึ้น': 'Move up',
   'เลื่อนลง': 'Move down',
@@ -259,27 +262,27 @@ const _englishMessages = <String, String>{
   'แก้ไขข้อมูลร้านและ URL': 'Edit store info and URL',
   'ตัวเลือกเพิ่มเติม': 'More options',
   'บันทึกร่าง': 'Save draft',
-  'ตรวจสถานะเว็บไซต์': 'Check website status',
-  'บันทึกเป็นฉบับร่าง ต้องเผยแพร่เพื่ออัปเดตเว็บจริง':
-      'Saved as a draft. Publish to update your live website.',
+  'ตรวจสถานะหน้าเว็บ': 'Check website status',
+  'บันทึกลงฉบับร่างเท่านั้น ต้องเผยแพร่เพื่ออัปเดตหน้าเว็บจริง':
+      'This saves to your draft only. Publish to update your live website.',
   'บันทึกแล้วกลับ': 'Save and return',
   'เสร็จสิ้น': 'Done',
   'กลับไปที่ลิงก์': 'Back to links',
   'กำลังดำเนินการ...': 'Please wait...',
   'ตรวจและเผยแพร่': 'Review and publish',
-  'อัปเดตหน้าเว็บไซต์': 'Update website',
-  'เผยแพร่หน้าเว็บไซต์': 'Publish website',
+  'อัปเดต': 'Update',
+  'เผยแพร่': 'Publish',
   'ยังไม่ทราบผล กรุณาตรวจสถานะ': 'Result unknown. Check website status.',
   'กำลังตรวจสถานะ...': 'Checking website status...',
   'เผยแพร่แล้ว': 'Published',
   'ยังไม่ได้เผยแพร่': 'Not published',
-  'ยังตรวจสถานะเว็บไซต์ไม่ได้': 'Could not check website status',
+  'ยังตรวจสถานะหน้าเว็บไม่ได้': 'Could not check website status',
   'กลับ': 'Back',
   'ตกแต่งหน้าเว็บ': 'Customize website',
   'ลิงก์ร้าน': 'Store link',
   'ตรวจสถานะอีกครั้ง': 'Check status again',
-  'มีการแก้ไขที่ยังไม่ได้เผยแพร่ เว็บไซต์ยังใช้ข้อมูลที่เผยแพร่ครั้งล่าสุด':
-      'You have unpublished changes. Your website still shows the last published version.',
+  'มีการแก้ไขที่ยังไม่เผยแพร่ ลูกค้ายังเห็นหน้าเดิม':
+      'You have unpublished changes. Customers still see the old page.',
   'เมื่อเผยแพร่ชื่อ URL ใหม่ ลิงก์เดิมจะเปิดไม่ได้ ต้องส่งลิงก์ใหม่ให้ลูกค้า':
       'Publishing a new URL name will make the old link unavailable. Share the new link with your customers.',
   'แก้ไขลิงก์': 'Edit link',
@@ -303,8 +306,8 @@ const _englishMessages = <String, String>{
   'สีพื้นปุ่มนี้': 'Button background color',
   'บันทึกลิงก์': 'Save link',
   'กรอกชื่อปุ่ม 1–80 ตัวอักษร': 'Enter a button label with 1–80 characters.',
-  'ใช้ URL เต็มที่ขึ้นต้นด้วย https:// หรือ http:// และไม่มีชื่อผู้ใช้หรือรหัสผ่าน หรือใช้ mailto:อีเมล / tel:เบอร์โทร':
-      'Use a full https:// or http:// URL without a username or password, or use mailto:email / tel:phone.',
+  'ใส่ลิงก์ที่ขึ้นต้นด้วย https:// หรือ http:// อีเมล หรือเบอร์โทร (ตัวเลข 7–15 หลัก ไม่เว้นวรรคหรือขีด)':
+      'Enter a link starting with https:// or http://, an email, or a phone number (7–15 digits, no spaces or dashes).',
   'ส่งอีเมล': 'Send email',
   'โทรหาร้าน': 'Call the store',
   'เลือกรูปที่มีขนาดไม่เกิน 20 MB': 'Choose an image no larger than 20 MB.',

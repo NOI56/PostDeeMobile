@@ -261,11 +261,7 @@ void main() {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
     await _open(tester, fixture);
-    expect(
-        find.text('Verify your phone to unlock free posting'), findsOneWidget);
-    expect(
-        find.text(
-            'The Basic plan requires phone verification before you can use its 3 free post units per month.'),
+    expect(find.text('Verify your phone to get 3 free post credits a month'),
         findsOneWidget);
     final phone =
         tester.widget<TextField>(_key('phone-verification-phone-field'));
@@ -519,7 +515,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('ยืนยันเบอร์โทร'), findsOneWidget);
-    expect(find.text('ยืนยันเบอร์เพื่อปลดล็อกโพสต์ฟรี'), findsOneWidget);
+    expect(find.text('ยืนยันเบอร์เพื่อรับโพสต์ฟรี 3 เครดิต/เดือน'), findsOneWidget);
     expect(find.text('ส่งรหัส OTP'), findsOneWidget);
     await _request(tester, '081234');
     expect(find.text(phoneVerificationNumberMessage), findsOneWidget);
@@ -568,8 +564,7 @@ void main() {
       expect(find.byType(BackButton), findsOneWidget);
       _readable(tester, find.text('Verify phone number'));
       for (final label in [
-        'Verify your phone to unlock free posting',
-        'The Basic plan requires phone verification before you can use its 3 free post units per month.',
+        'Verify your phone to get 3 free post credits a month',
         'Phone number',
         'Send OTP',
         _phoneHelper,

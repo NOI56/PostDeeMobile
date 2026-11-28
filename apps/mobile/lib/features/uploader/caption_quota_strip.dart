@@ -147,13 +147,13 @@ class CaptionQuotaStrip extends StatelessWidget {
               Text(
                   captionText(
                       context,
-                      '+ เครดิตเติม ${quota.addonRemaining} เครดิต',
-                      '+ ${quota.addonRemaining} add-on ${quota.addonRemaining == 1 ? 'credit' : 'credits'}'),
+                      '+ เครดิตซื้อเพิ่ม ${quota.addonRemaining} เครดิต',
+                      '+ ${quota.addonRemaining} purchased ${quota.addonRemaining == 1 ? 'credit' : 'credits'}'),
                   style: secondaryStyle),
             ],
             if (plan.toUpperCase() == 'BASIC') ...[
               const SizedBox(height: 4),
-              CaptionText('AI แคปชั่นใช้ได้ใน Starter หรือ Pro',
+              CaptionText('AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป',
                   key: const ValueKey('uploader-ai-caption-quota-access-hint'),
                   style: secondaryStyle),
             ],

@@ -620,9 +620,9 @@ void main() {
     expect(await _rowValue(tester, _facebook), _at(_evening));
 
     expect(await _outcome(tester, _tiktok),
-        'ส่งเป็นร่างเข้า TikTok · ส่งออกจริงและใช้โควตาโพสต์');
+        'ส่งเป็นร่างเข้า TikTok · ส่งไปจริงและใช้เครดิตโพสต์');
     expect(await _outcome(tester, _facebook),
-        'ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · Facebook Page · ส่งออกจริงและใช้โควตาโพสต์');
+        'ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · Facebook Page · ส่งไปจริงและใช้เครดิตโพสต์');
     expect(_stickySummary(tester), 'ตั้งเวลาแยก 3 ช่องทาง');
     expect(harness.store.savedRequests, isEmpty);
     expect(harness.uploads, isEmpty);
@@ -751,7 +751,7 @@ void main() {
                 of: find.byKey(const ValueKey('publish-flow-error-note')),
                 matching: find.byType(Text)))
             .data,
-        'รับรายการแล้ว 1 จาก 3 ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ');
+        'PostDee รับแล้ว 1 จาก 3 ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ');
     final stored = harness.store.drafts[_draftId]!.platformSchedulePlan!;
     expect(stored.submissionStarted, isTrue);
     expect(stored.acceptedPostIds, {_tiktok: 'post-TIKTOK'});
@@ -759,15 +759,15 @@ void main() {
     final status = await _leaveFlowAndReadStatus(tester);
     expect(
         status,
-        contains('รับรายการแล้ว 1 จาก 3 ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · '
+        contains('PostDee รับแล้ว 1 จาก 3 ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · '
             'ระบบ PostDee ไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง'));
     expect(
-        find.textContaining('รับรายการแล้ว 1 จาก 3 ช่องทาง'), findsOneWidget);
+        find.textContaining('PostDee รับแล้ว 1 จาก 3 ช่องทาง'), findsOneWidget);
 
     // Reopen the draft later: TikTok stays sent and the mode stays locked.
     await harness.mount(tester);
     await _openReview(tester);
-    expect(await _rowValue(tester, _tiktok), 'ส่งแล้ว');
+    expect(await _rowValue(tester, _tiktok), 'PostDee รับแล้ว');
     expect(_switch(tester).onChanged, isNull);
     await _confirm(tester);
     expect(harness.uploads, hasLength(1));
@@ -874,7 +874,7 @@ void main() {
     final status = await _leaveFlowAndReadStatus(tester);
     expect(
         status,
-        contains('รับรายการแล้ว 1 จาก 3 ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · '
+        contains('PostDee รับแล้ว 1 จาก 3 ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · '
             'Instagram Reels โพสต์ได้วันละไม่เกิน 50 โพสต์ต่อบัญชี '
             'ตามที่ Instagram กำหนด ลองเลือกเวลาอื่น'));
     expect(tester.takeException(), isNull);
@@ -898,7 +898,7 @@ void main() {
     expect(harness.posts.map((request) => request.clientRequestId),
         ['$base:TIKTOK']);
     final status = await _leaveFlowAndReadStatus(tester);
-    expect(status, contains('รับรายการแล้ว 1 จาก 3 ช่องทาง'));
+    expect(status, contains('PostDee รับแล้ว 1 จาก 3 ช่องทาง'));
 
     harness.store.failPlanUpdate = null;
     await _confirm(tester);
@@ -962,8 +962,8 @@ void main() {
     final status = await _leaveFlowAndReadStatus(tester);
     expect(
         status,
-        contains('รับรายการแล้ว 1 จาก 3 ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · '
-            'ข้อมูลในร่างเปลี่ยนจากคำขอเดิม'));
+        contains('PostDee รับแล้ว 1 จาก 3 ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · '
+            'ร่างนี้เปลี่ยนไปจากที่เคยส่ง'));
     expect(harness.posts, hasLength(2));
     expect(_confirmButton(tester).onPressed, isNull);
 
@@ -1051,7 +1051,7 @@ void main() {
         'เวลาของ Instagram Reels ผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย';
     expect(find.text(message), findsOneWidget);
     expect(find.textContaining('เวลาของ TikTok'), findsNothing);
-    expect(await _rowValue(tester, _tiktok), 'ส่งแล้ว');
+    expect(await _rowValue(tester, _tiktok), 'PostDee รับแล้ว');
     await _confirm(tester);
     expect(find.text(message), findsOneWidget);
     expect(find.byKey(const ValueKey('publish-flow-posting')), findsNothing);
@@ -1100,7 +1100,7 @@ void main() {
     final plan = harness.store.drafts[_draftId]!.platformSchedulePlan!;
     expect(plan.acceptedPostIds, {_tiktok: 'found-tiktok'});
     expect(
-        find.text('พบรายการเดิม 1 จาก 2 ช่องทาง · ไม่ได้ส่งซ้ำ ร่างยังอยู่ในเครื่อง'),
+        find.text('ส่งไปก่อนแล้ว 1 จาก 2 ช่องทาง · จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง'),
         findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-start-new-publish-attempt')),
         findsNothing);
@@ -1212,36 +1212,36 @@ void main() {
 
   group('copy in every interface language', () {
     const cause =
-        'ข้อมูลในร่างเปลี่ยนจากคำขอเดิม ร่างยังอยู่ในเครื่อง กรุณาตรวจปลายทางก่อนเริ่มรายการโพสต์ใหม่';
+        'ร่างนี้เปลี่ยนไปจากที่เคยส่ง ร่างยังอยู่ในเครื่อง ตรวจช่องทางก่อนส่งอีกครั้ง';
     const causeEnglish =
-        'The draft has changed from the original request. The draft is still on this device. Check the destinations before starting a new post request.';
+        'This draft changed since the earlier send. The draft is still on this device. Check your channels before sending again.';
     const thai = [
       'เวลาของ Instagram Reels ผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย',
-      'รับรายการแล้ว 1 จาก 3 ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · $cause',
+      'PostDee รับแล้ว 1 จาก 3 ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · $cause',
       'ตั้งเวลาแยก 3 ช่องทาง',
-      'พบรายการเดิม 1 จาก 2 ช่องทาง · ไม่ได้ส่งซ้ำ ร่างยังอยู่ในเครื่อง',
+      'ส่งไปก่อนแล้ว 1 จาก 2 ช่องทาง · จึงไม่ส่งซ้ำ ร่างยังอยู่ในเครื่อง',
     ];
     final expected = <String, List<String>>{
       'th': thai,
       'en': [
         'The time for Instagram Reels has passed. Choose a new time or Post now.',
-        'Accepted 1 of 3 channels · The remaining channels were not sent · $causeEnglish',
+        'Received by PostDee: 1 of 3 channels · The other channels were not sent · $causeEnglish',
         'Schedule 3 channels separately',
-        'Original submission found for 1 of 2 channels · Not submitted again. The draft is still on this device.',
+        'Already sent earlier for 1 of 2 channels · So it was not sent again. The draft is still on this device.',
       ],
       'vi': [
         'Thời gian của Instagram Reels đã qua. Chọn giờ mới hoặc Đăng ngay.',
-        'Đã nhận 1/3 kênh · Các kênh còn lại chưa được gửi · '
+        'PostDee đã nhận 1/3 kênh · Các kênh còn lại chưa được gửi · '
             '${translatePostDeeEnglish('vi', causeEnglish)}',
         'Lên lịch riêng cho 3 kênh',
-        'Đã tìm thấy lần gửi gốc cho 1/2 kênh · Không gửi lại. Bản nháp vẫn trên thiết bị này.',
+        'Đã gửi trước đó cho 1/2 kênh · Nên không gửi lại. Bản nháp vẫn trên thiết bị này.',
       ],
       'tl': [
         'Lumipas na ang oras ng Instagram Reels. Pumili ng bagong oras o I-post ngayon.',
-        'Natanggap ang 1 sa 3 channel · Hindi pa naipapadala ang natitirang mga channel · '
+        'Natanggap ng PostDee ang 1 sa 3 channel · Hindi pa naipapadala ang iba · '
             '${translatePostDeeEnglish('tl', causeEnglish)}',
         'I-iskedyul nang hiwalay ang 3 channel',
-        'Nahanap ang orihinal na submission para sa 1 sa 2 channel · Hindi ipinadala muli. Nasa device pa ang draft.',
+        'Naipadala na dati sa 1 sa 2 channel · Kaya hindi na ipinadala ulit. Nasa device pa ang draft.',
       ],
     };
     for (final entry in expected.entries) {
@@ -1255,12 +1255,12 @@ void main() {
     }
 
     for (final entry in const {
-      'th': 'รับรายการแล้ว 2 จาก 3 ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ',
+      'th': 'PostDee รับแล้ว 2 จาก 3 ช่องทาง · ลองอีกครั้งจะส่งเฉพาะช่องทางที่เหลือ',
       'en':
-          'Accepted 2 of 3 channels · Trying again sends only the remaining channels',
-      'vi': 'Đã nhận 2/3 kênh · Thử lại sẽ chỉ gửi các kênh còn lại',
+          'Received by PostDee: 2 of 3 channels · Trying again sends only the remaining channels',
+      'vi': 'PostDee đã nhận 2/3 kênh · Thử lại sẽ chỉ gửi các kênh còn lại',
       'tl':
-          'Natanggap ang 2 sa 3 channel · Sa muling pagsubok, ang natitirang mga channel lang ang ipapadala',
+          'Natanggap ng PostDee ang 2 sa 3 channel · Sa muling pagsubok, ang natitirang mga channel lang ang ipapadala',
     }.entries) {
       testWidgets('${entry.key} renders the publishing screen retry note',
           (tester) async {
@@ -1275,9 +1275,9 @@ void main() {
       final context = await _languageContext(tester, 'en');
       expect(
           localizeUploaderMessage(context,
-              'รับรายการแล้ว 1 จาก 2 ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · ข้อความดิบจากระบบ'),
-          'Accepted 1 of 2 channels · The remaining channels were not sent · '
-          'An error occurred while sending your post. Check your connection and try again.');
+              'PostDee รับแล้ว 1 จาก 2 ช่องทาง · ช่องทางที่เหลือยังไม่ได้ส่ง · ข้อความดิบจากระบบ'),
+          'Received by PostDee: 1 of 2 channels · The other channels were not sent · '
+          'Something went wrong while sending your post. Check your internet and try again.');
       // A channel name outside the known list is not app copy.
       const unknown = 'เวลาของ ร้านฉัน ผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย';
       expect(localizeUploaderMessage(context, unknown), unknown);

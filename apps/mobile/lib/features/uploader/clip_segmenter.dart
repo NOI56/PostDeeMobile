@@ -891,7 +891,7 @@ class FfmpegClipSegmenter {
             // The encoder overshot Instagram's hard limit.
             if (triedLowerBitrate) {
               throw const ClipSegmentException(
-                  'คลิปที่แบ่งยังไม่ผ่านการตรวจสอบ กรุณาลองอีกครั้ง');
+                  'ไฟล์ที่แบ่งออกมาไม่สมบูรณ์ กรุณาลองอีกครั้ง');
             }
             triedLowerBitrate = true;
             bitratePercent = publishVideoOverLimitBitratePercent;
@@ -914,7 +914,7 @@ class FfmpegClipSegmenter {
           }
           throw rendered
               ? const ClipSegmentException(
-                  'คลิปที่แบ่งยังไม่ผ่านการตรวจสอบ กรุณาลองอีกครั้ง')
+                  'ไฟล์ที่แบ่งออกมาไม่สมบูรณ์ กรุณาลองอีกครั้ง')
               : _failed;
         }
         await _checkSource(request.inputFile, original);

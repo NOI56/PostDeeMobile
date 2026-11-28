@@ -674,7 +674,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                     Text(
                         draft.clipGroupId != null
                             ? _text('ชุดคลิปที่บันทึกไว้', 'Saved clip group')
-                            : _text('ร่างที่บันทึกไว้',
+                            : _text('ร่างที่บันทึกในเครื่องนี้',
                                 'Saved draft on this device'),
                         key: draft.clipGroupId != null
                             ? const ValueKey('home-saved-clip-group')
@@ -796,7 +796,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             const SizedBox(height: 5),
             Text(
                 _text('เชื่อมบัญชีสำหรับโพสต์บนโซเชียล',
-                    'Connect your accounts to publish'),
+                    'Connect your accounts to post'),
                 style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
           ] else ...[
             const SizedBox(height: 6),

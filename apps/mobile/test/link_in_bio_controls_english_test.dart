@@ -184,7 +184,7 @@ void main() {
             child: BioThemePicker(
                 hasPremiumThemeAccess: true,
                 appearance: const LinkInBioAppearance(), onChanged: (_) {})));
-    expect(find.text('Minimal · 20 templates'), findsOneWidget);
+    expect(find.text('Minimal · 20 themes'), findsOneWidget);
   });
 
   testWidgets('English crop dialog shows a readable image failure',
@@ -561,8 +561,8 @@ void main() {
       _readable(tester, 'Apply to draft');
       await _tap(tester, _key('link-in-bio-decoration-effects'));
       await tester
-          .ensureVisible(find.text('Gently animate the featured button'));
-      _readable(tester, 'Gently animate the featured button');
+          .ensureVisible(find.text('Gently animate the featured promotion'));
+      _readable(tester, 'Gently animate the featured promotion');
       await _tap(tester, _key('link-in-bio-decoration-featured'));
       await tester.ensureVisible(_key('link-in-bio-featured-label'));
       _readable(tester, 'Featured promotion heading');

@@ -108,7 +108,7 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Latest posts'), findsOneWidget);
     expect(find.text('No posts yet'), findsOneWidget);
-    expect(find.text('3 post units left'), findsOneWidget);
+    expect(find.text('3 post credits left'), findsOneWidget);
     expect(find.bySemanticsLabel('Notifications'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'^User account\b')), findsOneWidget);
     _expectEnglishInterface(tester);
@@ -120,7 +120,7 @@ void main() {
     'PARTIAL_PUBLISHED': 'Partially delivered',
     'PUBLISHING': 'Sending',
     'FAILED': 'Failed',
-    'QUEUED': 'Queued',
+    'QUEUED': 'Waiting to send',
   }.entries) {
     testWidgets(
         'English Home translates ${entry.key} without changing sending state',
@@ -141,7 +141,7 @@ void main() {
     'PRIVATE': 'Private',
     'UNLISTED': 'Unlisted',
     'LIVE': 'Published',
-    'FUTURE_PROVIDER_OUTCOME': 'Delivery unconfirmed',
+    'FUTURE_PROVIDER_OUTCOME': 'Result unknown',
   }.entries) {
     testWidgets('English Home keeps ${entry.key} delivery distinct',
         (tester) async {
@@ -206,7 +206,7 @@ void main() {
               )
             ])));
     await tester.pumpAndSettle();
-    expect(find.text('Delivery unconfirmed'), findsOneWidget);
+    expect(find.text('Result unknown'), findsOneWidget);
     expect(
         tester
             .widget<PostDeePublishingMotion>(
@@ -255,8 +255,8 @@ void main() {
       await tester
           .pumpWidget(_app(_home(subscription: () async => throw error)));
       await tester.pumpAndSettle();
-      expect(find.text('Could not check package'), findsOneWidget);
-      expect(find.text('Basic package'), findsNothing);
+      expect(find.text('Could not check plan'), findsOneWidget);
+      expect(find.text('Basic plan'), findsNothing);
       expect(find.byKey(const ValueKey('home-plan-retry')), findsOneWidget);
       _expectEnglishInterface(tester);
     });

@@ -15,9 +15,9 @@ const storeUiTranslations = <String, (String, String)>{
   'Effects': ('Hiệu ứng', 'Mga effect'),
   'Animated background': ('Nền chuyển động', 'Gumagalaw na background'),
   'Fade in links': ('Liên kết hiện dần', 'Unti-unting pagpapakita ng mga link'),
-  'Gently animate the featured button': (
-    'Thêm chuyển động nhẹ cho nút nổi bật',
-    'Banayad na paggalaw ng tampok na button'
+  'Gently animate the featured promotion': (
+    'Chuyển động nhẹ cho khuyến mãi nổi bật',
+    'Bahagyang gumagalaw ang tampok na promo'
   ),
   'Floating stickers': ('Nhãn dán nổi', 'Mga lumulutang na sticker'),
   'None': ('Không có', 'Wala'),
@@ -29,7 +29,7 @@ const storeUiTranslations = <String, (String, String)>{
     'I-preview ang mga galaw sa itaas at i-on o i-off ang bawat effect.'
   ),
   'Images and background': ('Hình ảnh và nền', 'Mga larawan at background'),
-  'Store description': ('Mô tả cửa hàng', 'Paglalarawan ng tindahan'),
+  'Store description': ('Giới thiệu cửa hàng', 'Paglalarawan ng tindahan'),
   'Background style': ('Kiểu nền', 'Estilo ng background'),
   'Solid color': ('Một màu', 'Solid na kulay'),
   'Gradient': ('Chuyển màu', 'Gradient'),
@@ -62,19 +62,15 @@ const storeUiTranslations = <String, (String, String)>{
     'Tiêu đề khuyến mãi không được dài quá 40 ký tự.',
     'Hindi dapat lumampas sa 40 character ang pamagat ng promo.'
   ),
-  'Choose a featured link from its link menu': (
-    'Chọn liên kết nổi bật từ menu liên kết',
-    'Pumili ng featured link mula sa menu nito'
-  ),
-  'Customize profile page': (
-    'Tùy chỉnh trang hồ sơ',
-    'I-customize ang profile page'
+  "Set the featured promotion from a link's menu": (
+    'Đặt khuyến mãi nổi bật từ menu của từng liên kết',
+    'Itakda ang tampok na promo mula sa menu ng isang link'
   ),
   'More customization': ('Tùy chỉnh thêm', 'Higit pang customization'),
-  'Your original theme is saved. Subscribe to edit its style. You can still edit text and images.':
+  'Your theme is kept. Subscribe to a paid plan to use it again. You can still edit text and images.':
       (
-    'Giao diện ban đầu đã được lưu. Đăng ký gói để chỉnh kiểu giao diện. Bạn vẫn có thể sửa chữ và hình ảnh.',
-    'Naka-save ang orihinal na theme. Mag-subscribe para baguhin ang estilo nito. Maaari mo pa ring i-edit ang teksto at mga larawan.'
+    'Giao diện cũ vẫn được giữ. Đăng ký gói trả phí để dùng lại. Bạn vẫn sửa được chữ và hình ảnh.',
+    'Naka-save pa ang dati mong theme. Mag-subscribe sa paid plan para magamit ulit ito. Puwede mo pa ring i-edit ang text at mga larawan.'
   ),
   'Choose a starting theme': (
     'Chọn giao diện khởi đầu',
@@ -106,26 +102,27 @@ const storeUiTranslations = <String, (String, String)>{
     'Tạo trang cửa hàng bằng PostDee',
     'Gumawa ng pahina ng tindahan gamit ang PostDee'
   ),
-  'Draft image protection is not available yet. Please try again later.': (
-    'Chưa thể bảo vệ ảnh bản nháp. Vui lòng thử lại sau.',
-    'Hindi pa available ang proteksyon ng larawan sa draft. Subukan muli mamaya.'
+  "Could not save your draft's images yet. Please try again later.": (
+    'Chưa lưu được ảnh của bản nháp. Vui lòng thử lại sau.',
+    'Hindi pa ma-save ang mga larawan ng draft. Subukan muli mamaya.'
   ),
-  'Could not load the preview image. Check website status to try again.': (
-    'Không thể tải ảnh xem trước. Hãy kiểm tra trạng thái trang web để thử lại.',
-    'Hindi ma-load ang preview image. Tingnan ang status ng website para subukan muli.'
-  ),
-  'Could not protect draft images yet. Please try again before changing an image.':
+  'Could not load the preview image. Open the menu and tap “Check website status” to try again.':
       (
-    'Chưa thể bảo vệ ảnh bản nháp. Vui lòng thử lại trước khi đổi ảnh.',
-    'Hindi pa maprotektahan ang mga larawan sa draft. Subukan muli bago magpalit ng larawan.'
+    'Không thể tải ảnh xem trước. Mở menu và nhấn “Kiểm tra trạng thái trang web” để thử lại.',
+    'Hindi ma-load ang preview image. Buksan ang menu at i-tap ang “Suriin ang status ng website” para subukan muli.'
   ),
-  'You can enable up to 20 links.': (
-    'Bạn có thể bật tối đa 20 liên kết.',
-    'Maaari mong i-enable ang hanggang 20 link.'
+  "Could not save your draft's images yet. Please try again before changing an image.":
+      (
+    'Chưa lưu được ảnh của bản nháp. Vui lòng thử lại trước khi đổi ảnh.',
+    'Hindi pa ma-save ang mga larawan ng draft. Subukan muli bago magpalit ng larawan.'
   ),
-  'You can enable up to 50 links.': (
-    'Bạn có thể bật tối đa 50 liên kết.',
-    'Maaari mong i-enable ang hanggang 50 link.'
+  'You can show up to 20 links.': (
+    'Bạn có thể hiện tối đa 20 liên kết.',
+    'Hanggang 20 link ang puwede mong ipakita.'
+  ),
+  'You can show up to 50 links.': (
+    'Bạn có thể hiện tối đa 50 liên kết.',
+    'Hanggang 50 link ang puwede mong ipakita.'
   ),
   'Add a background image or choose a solid background before publishing.': (
     'Thêm ảnh nền hoặc chọn nền một màu trước khi xuất bản.',
@@ -154,10 +151,10 @@ const storeUiTranslations = <String, (String, String)>{
     'Nhập nhãn nút gồm 1–80 ký tự.',
     'Maglagay ng label ng button na may 1–80 character.'
   ),
-  'Use a full https:// or http:// URL without a username or password, or use mailto:email / tel:phone.':
+  'Enter a link starting with https:// or http://, an email, or a phone number (7–15 digits, no spaces or dashes).':
       (
-    'Dùng URL https:// hoặc http:// đầy đủ không chứa tên đăng nhập hay mật khẩu, hoặc dùng mailto:email / tel:phone.',
-    'Gumamit ng buong https:// o http:// URL na walang username o password, o gamitin ang mailto:email / tel:phone.'
+    'Nhập liên kết bắt đầu bằng https:// hoặc http://, email hoặc số điện thoại (7–15 chữ số, không có dấu cách hay gạch nối).',
+    'Maglagay ng link na nagsisimula sa https:// o http://, email, o numero ng telepono (7–15 digit, walang space o gitling).'
   ),
   'Choose an image no larger than 20 MB.': (
     'Chọn ảnh không lớn hơn 20 MB.',
@@ -388,7 +385,7 @@ const storeUiTranslations = <String, (String, String)>{
   ),
   'Adjust logo': ('Điều chỉnh logo', 'Ayusin ang logo'),
   'Drag to reposition. Pinch or use the slider to zoom.': (
-    'Kéo để đổi vị trí. Chụm hoặc tách hai ngón tay, hay dùng thanh trượt để thu phóng.',
+    'Kéo để đổi vị trí. Dùng hai ngón tay hoặc thanh trượt để thu phóng.',
     'I-drag para ilipat. I-pinch ang larawan o gamitin ang slider para mag-zoom.'
   ),
   'Zoom {scale}×': ('Thu phóng {scale}×', 'Zoom {scale}×'),
@@ -409,49 +406,49 @@ const storeUiTranslations = <String, (String, String)>{
     'Đã xóa “{label}” khỏi bản nháp.',
     'Inalis ang “{label}” sa draft.'
   ),
-  '{count}/{limit} active links • Hidden links count toward your allowance when adding links.':
+  "{count}/{limit} links shown • Hidden links also count toward your plan's limit.":
       (
-    '{count}/{limit} liên kết đang bật • Khi thêm liên kết, liên kết ẩn vẫn được tính vào hạn mức.',
-    '{count}/{limit} aktibong link • Kasama ang mga nakatagong link sa limitasyon kapag nagdaragdag ng link.'
+    '{count}/{limit} liên kết đang hiện • Liên kết ẩn cũng được tính vào giới hạn của gói.',
+    '{count}/{limit} link ang nakikita • Kasama sa limit ng plan ang mga nakatagong link.'
   ),
-  'All existing links have been kept. Enable up to {limit} links before publishing again. Your existing website is unchanged.':
+  'All your links are kept. Your plan shows up to {limit} links: hide the extra ones before you publish again. Your live website stays as it is.':
       (
-    'Tất cả liên kết cũ vẫn được giữ. Bật tối đa {limit} liên kết trước khi xuất bản lại. Trang web hiện tại không thay đổi.',
-    'Napanatili ang lahat ng dating link. Mag-enable ng hanggang {limit} link bago muling i-publish. Hindi nagbago ang kasalukuyang website.'
+    'Tất cả liên kết vẫn được giữ. Gói của bạn hiển thị tối đa {limit} liên kết: hãy ẩn bớt trước khi xuất bản lại. Trang web đang hoạt động không thay đổi.',
+    'Nandito pa ang lahat ng link mo. Hanggang {limit} link lang ang maipapakita sa plan mo: itago ang sobra bago mag-publish ulit. Walang nagbago sa live na website.'
   ),
   'Reorder {label}': (
     'Đổi thứ tự {label}',
     'Ayusin ang pagkakasunod ng {label}'
   ),
   'Show link {label}': ('Hiện liên kết {label}', 'Ipakita ang link na {label}'),
-  'Member theme': ('Giao diện thành viên', 'Theme para sa miyembro'),
+  'This theme needs a paid plan': (
+    'Giao diện này cần gói trả phí',
+    'Kailangan ng paid plan para sa theme na ito'
+  ),
   'Preview this theme. Subscribe to Starter, Pro or Business to apply it.': (
     'Xem trước giao diện này. Đăng ký Starter, Pro hoặc Business để áp dụng.',
     'I-preview ang theme na ito. Mag-subscribe sa Starter, Pro o Business para mailapat ito.'
   ),
-  'Check membership again': (
-    'Kiểm tra lại gói thành viên',
-    'Tingnan muli ang membership'
-  ),
-  'View membership plans': (
-    'Xem gói thành viên',
-    'Tingnan ang mga membership plan'
-  ),
-  '{name} · {count} templates': (
-    '{name} · {count} mẫu',
-    '{name} · {count} template'
+  'Check my plan again': ('Kiểm tra lại gói', 'I-check ulit ang plan'),
+  'View plans': ('Xem các gói', 'Tingnan ang mga plan'),
+  '{name} · {count} themes': (
+    '{name} · {count} giao diện',
+    '{name} · {count} theme'
   ),
   'Thumbnails are examples. Tap to preview your store before choosing.': (
     'Ảnh thu nhỏ chỉ là ví dụ. Nhấn để xem trước cửa hàng trước khi chọn.',
     'Mga halimbawa ang thumbnail. Pindutin para i-preview ang tindahan bago pumili.'
   ),
-  'Saved {theme} · Using Minimal temporarily.': (
-    'Đã lưu {theme} · Tạm dùng Tối giản.',
-    'Naka-save ang {theme} · Pansamantalang ginagamit ang Minimalist.'
+  '{theme} is kept · Using Minimal until you subscribe.': (
+    '{theme} vẫn được giữ · Dùng Tối giản cho đến khi bạn đăng ký gói.',
+    'Naka-save pa ang {theme} · Minimalist muna hanggang mag-subscribe ka.'
   ),
   'Currently using {theme}': (
     'Đang dùng {theme}',
     'Kasalukuyang ginagamit ang {theme}'
   ),
   'Preview before applying': ('Xem trước khi áp dụng', 'I-preview bago ilapat'),
+  // Review-step footer buttons; the screen title already names the website.
+  'Update': ('Cập nhật', 'I-update'),
+  'Publish': ('Xuất bản', 'I-publish'),
 };

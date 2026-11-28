@@ -227,7 +227,7 @@ void main() {
       'Video details',
       'Title shown on YouTube Shorts',
       'Customize YouTube title',
-      'Visibility',
+      'Who can view',
       'Only you and people you explicitly share with can watch this video.',
       'Audience and content',
       'Is this video made for kids?',
@@ -288,7 +288,7 @@ void main() {
       'Publish to Page',
       'Save as Page draft',
       'Send as Facebook Reels to the Page shown above.',
-      'This sends the post and uses your post quota. Open Facebook to publish it. This is different from saving a draft in PostDee.',
+      'The video is sent to your Facebook Page and uses a post credit. Open Facebook to publish it. This is not a PostDee draft.',
       'Choose Publish to Page or Save as Page draft before saving.'
     ]) {
       expect(find.text(text), findsOneWidget);
@@ -425,28 +425,28 @@ void main() {
       'คลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม?',
       'หมายถึงภาพหรือเสียงที่ AI สร้างหรือดัดแปลงให้ดูเหมือนจริง ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ',
       'ตอบว่าคลิปนี้มีภาพหรือเสียงที่ทำด้วย AI ให้ดูเหมือนจริงไหม',
-      'เมื่อบันทึก จะจำการมองเห็น กลุ่มผู้ชม และคำตอบเรื่อง AI ให้ช่องนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
+      'บันทึกแล้วเครื่องนี้จะจำใครดูได้ คำตอบเรื่องเนื้อหาสำหรับเด็ก และคำตอบเรื่อง AI ของช่องนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป',
     ),
     (
       'en',
       'Does this clip have AI-made images or audio that look real?',
       "Images or audio that AI created or changed to look real. Using AI only to write the caption doesn't count.",
       'Answer whether this clip has AI-made images or audio that look real.',
-      'Saving remembers visibility, audience and the AI answer for this channel on this device. Check that the AI answer matches each clip.',
+      'This device remembers who can view, the made-for-kids answer and the AI answer for this channel. Check the AI answer for every clip.',
     ),
     (
       'vi',
       'Video này có hình ảnh hoặc âm thanh do AI tạo trông như thật không?',
       'Là hình ảnh hoặc âm thanh do AI tạo hoặc chỉnh sửa để trông như thật. Chỉ dùng AI để viết chú thích thì không tính.',
       'Hãy trả lời video này có hình ảnh hoặc âm thanh do AI tạo trông như thật không.',
-      'Khi lưu, quyền xem, đối tượng và câu trả lời về AI của kênh được ghi nhớ trên thiết bị. Hãy kiểm tra câu trả lời về AI có đúng với từng video không.',
+      'Thiết bị này ghi nhớ ai có thể xem, câu trả lời về nội dung cho trẻ em và câu trả lời về AI của kênh này. Hãy kiểm tra câu trả lời về AI cho mỗi video.',
     ),
     (
       'tl',
       'May larawan o audio ba sa clip na ito na gawa ng AI at mukhang totoo?',
       'Ito ang mga larawan o audio na ginawa o binago ng AI para magmukhang totoo. Hindi kasama ang paggamit ng AI para lang isulat ang caption.',
       'Sagutin kung may larawan o audio sa clip na ito na gawa ng AI at mukhang totoo.',
-      'Kapag nag-save ka, tatandaan ng app sa device na ito ang visibility, audience at sagot tungkol sa AI para sa channel na ito. Tiyaking tugma ang sagot tungkol sa AI sa bawat clip.',
+      'Tatandaan ng device na ito kung sino ang makakapanood, ang sagot kung para sa bata, at ang sagot tungkol sa AI para sa channel na ito. Suriin ang sagot tungkol sa AI sa bawat clip.',
     ),
   ]) {
     testWidgets('YouTube AI question reads in $code without a tick',
@@ -486,62 +486,62 @@ void main() {
     (
       'TIKTOK',
       'th',
-      'จำได้เฉพาะวิธีส่ง ส่วนใครดูได้ การโต้ตอบ และการยืนยันต่าง ๆ บันทึกไม่ได้ ต้องเลือกเองทุกคลิปตามกฎของ TikTok',
+      'จำได้เฉพาะวิธีส่ง · ใครดูได้ การโต้ตอบ และการยืนยัน ต้องเลือกทุกคลิปตามกฎของ TikTok',
     ),
     (
       'TIKTOK',
       'en',
-      "Only the sending method is remembered. Who can view, interactions and confirmations can't be saved; TikTok's rules require choosing them for every clip.",
+      "Only the sending method is remembered. TikTok's rules require choosing who can view, interactions and confirmations for every clip.",
     ),
     (
       'TIKTOK',
       'vi',
-      'Chỉ ghi nhớ cách gửi. Ai có thể xem, tương tác và các xác nhận không thể lưu; quy định của TikTok yêu cầu chọn lại cho mỗi video.',
+      'Chỉ ghi nhớ cách gửi. Theo quy định của TikTok, phải chọn ai có thể xem, tương tác và các xác nhận cho mỗi video.',
     ),
     (
       'TIKTOK',
       'tl',
-      'Ang paraan ng pagpapadala lang ang naaalala. Hindi mase-save kung sino ang makakapanood, interactions at mga kumpirmasyon; ayon sa patakaran ng TikTok, kailangang piliin ang mga ito sa bawat clip.',
+      'Ang paraan ng pagpapadala lang ang naaalala. Ayon sa patakaran ng TikTok, kailangang piliin sa bawat clip kung sino ang makakapanood, ang interactions at mga kumpirmasyon.',
     ),
     (
       'INSTAGRAM_REELS',
       'th',
-      'เมื่อบันทึก จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ให้บัญชีนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
+      'บันทึกแล้วเครื่องนี้จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI ของบัญชีนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป',
     ),
     (
       'INSTAGRAM_REELS',
       'en',
-      'Saving remembers sharing to feed and the AI answer for this account on this device. Check that the AI answer matches each clip.',
+      'This device remembers sharing to feed and the AI answer for this account. Check the AI answer for every clip.',
     ),
     (
       'INSTAGRAM_REELS',
       'vi',
-      'Khi lưu, tùy chọn chia sẻ lên bảng tin và câu trả lời về AI của tài khoản này được ghi nhớ trên thiết bị. Hãy kiểm tra câu trả lời về AI có đúng với từng video không.',
+      'Thiết bị này ghi nhớ tùy chọn chia sẻ lên bảng tin và câu trả lời về AI của tài khoản này. Hãy kiểm tra câu trả lời về AI cho mỗi video.',
     ),
     (
       'INSTAGRAM_REELS',
       'tl',
-      'Kapag nag-save ka, tatandaan ng app sa device na ito kung ibabahagi sa feed ang Reels at ang sagot tungkol sa AI para sa account na ito. Tiyaking tugma ang sagot tungkol sa AI sa bawat clip.',
+      'Tatandaan ng device na ito kung ibabahagi sa feed at ang sagot tungkol sa AI para sa account na ito. Suriin ang sagot tungkol sa AI sa bawat clip.',
     ),
     (
       'FACEBOOK_REELS',
       'th',
-      'เมื่อบันทึก จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ให้เพจนี้บนเครื่องนี้ ตรวจว่าคำตอบเรื่อง AI ตรงกับแต่ละคลิป',
+      'บันทึกแล้วเครื่องนี้จะจำวิธีเผยแพร่และคำตอบเรื่อง AI ของเพจนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป',
     ),
     (
       'FACEBOOK_REELS',
       'en',
-      'Saving remembers the publishing method and the AI answer for this Page on this device. Check that the AI answer matches each clip.',
+      'This device remembers the publishing method and the AI answer for this Page. Check the AI answer for every clip.',
     ),
     (
       'FACEBOOK_REELS',
       'vi',
-      'Khi lưu, cách đăng và câu trả lời về AI của Trang được ghi nhớ trên thiết bị này. Hãy kiểm tra câu trả lời về AI có đúng với từng video không.',
+      'Thiết bị này ghi nhớ cách đăng và câu trả lời về AI của Trang này. Hãy kiểm tra câu trả lời về AI cho mỗi video.',
     ),
     (
       'FACEBOOK_REELS',
       'tl',
-      'Kapag nag-save ka, tatandaan ng app sa device na ito ang paraan ng pag-publish at ang sagot tungkol sa AI para sa Page na ito. Tiyaking tugma ang sagot tungkol sa AI sa bawat clip.',
+      'Tatandaan ng device na ito ang paraan ng pag-publish at ang sagot tungkol sa AI para sa Page na ito. Suriin ang sagot tungkol sa AI sa bawat clip.',
     ),
   ]) {
     testWidgets('$platform remember line reads in $code', (tester) async {

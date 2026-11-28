@@ -475,7 +475,7 @@ void main() {
       (tester) async {
     final fixture = _Fixture()..plan = 'BASIC';
     await _mount(tester, fixture);
-    expect(find.text('Scheduling needs Starter or Pro. You can save a local draft first.'),
+    expect(find.text('Scheduling is on Starter and above. You can save a draft for now.'),
         findsOneWidget);
     await _later(tester);
     expect(

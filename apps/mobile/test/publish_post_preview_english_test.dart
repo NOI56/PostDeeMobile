@@ -167,7 +167,7 @@ void main() {
     expect(find.text('Cover selected in PostDee'), findsOneWidget);
     expect(
         find.text(
-            'TikTok uses this frame for a direct post. For a draft, choose the cover in TikTok.'),
+            'TikTok uses this frame for a direct post. For a TikTok draft, choose the cover in TikTok.'),
         findsOneWidget);
     expect(find.text('Watch video'), findsOneWidget);
     started.value = true;

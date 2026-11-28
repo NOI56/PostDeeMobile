@@ -237,7 +237,7 @@ void main() {
     addTearDown(fixture.dispose);
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
-    expect(find.text('ยังตรวจสถานะเว็บไซต์ไม่ได้'), findsOneWidget);
+    expect(find.text('ยังตรวจสถานะหน้าเว็บไม่ได้'), findsOneWidget);
 
     fixture.profileError = null;
     final gate = Completer<LinkInBioProfileResult?>();
@@ -291,9 +291,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(fixture.profileLoads, 2);
     expect(find.text('เผยแพร่แล้ว'), findsOneWidget);
-    expect(find.text('ยังตรวจสถานะเว็บไซต์ไม่ได้'), findsNothing);
+    expect(find.text('ยังตรวจสถานะหน้าเว็บไม่ได้'), findsNothing);
     expect(find.textContaining('ตรวจสอบอินเทอร์เน็ต'), findsNothing);
-    expect(find.textContaining('ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้'), findsNothing);
+    expect(find.textContaining('ยังตรวจจำนวนลิงก์ที่เพิ่มได้ไม่สำเร็จ'), findsNothing);
     expect(_key('link-in-bio-retry'), findsNothing);
     expect(_reviewEnabled(tester), isTrue);
 
@@ -323,7 +323,7 @@ void main() {
     await tester.enterText(_key('link-in-bio-store-name'), 'ร้านใหม่');
     await tester.pumpAndSettle();
     await showBioStep(tester, 'links');
-    expect(find.text('มีการแก้ไขที่ยังไม่ได้เผยแพร่ เว็บไซต์ยังใช้ข้อมูลที่เผยแพร่ครั้งล่าสุด'),
+    expect(find.text('มีการแก้ไขที่ยังไม่เผยแพร่ ลูกค้ายังเห็นหน้าเดิม'),
         findsOneWidget);
 
     final gate = Completer<LinkInBioProfileResult?>();
@@ -332,7 +332,7 @@ void main() {
     await tapBioControl(tester, 'link-in-bio-publish');
     expect(fixture.publications, 1);
     await showBioStep(tester, 'links');
-    expect(find.text('มีการแก้ไขที่ยังไม่ได้เผยแพร่ เว็บไซต์ยังใช้ข้อมูลที่เผยแพร่ครั้งล่าสุด'),
+    expect(find.text('มีการแก้ไขที่ยังไม่เผยแพร่ ลูกค้ายังเห็นหน้าเดิม'),
         findsNothing);
 
     // The answer was read before the publish finished; it must not bring
@@ -340,7 +340,7 @@ void main() {
     gate.complete(_profile('ร้านเดิม'));
     fixture.profileGate = null;
     await tester.pumpAndSettle();
-    expect(find.text('มีการแก้ไขที่ยังไม่ได้เผยแพร่ เว็บไซต์ยังใช้ข้อมูลที่เผยแพร่ครั้งล่าสุด'),
+    expect(find.text('มีการแก้ไขที่ยังไม่เผยแพร่ ลูกค้ายังเห็นหน้าเดิม'),
         findsNothing);
     expect(find.text('เผยแพร่แล้ว'), findsOneWidget);
     await showBioStep(tester, 'info');

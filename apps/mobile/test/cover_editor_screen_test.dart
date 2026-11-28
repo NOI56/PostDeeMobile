@@ -130,7 +130,7 @@ void main() {
         findsOneWidget);
     expect(
         find.textContaining(
-            'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ส่งเป็นร่างให้เลือกปกใน TikTok'),
+            'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok'),
         findsOneWidget);
     expect(find.textContaining('YouTube Shorts: เลือกหน้าปกในแอป YouTube'),
         findsOneWidget);

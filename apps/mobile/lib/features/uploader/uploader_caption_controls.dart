@@ -696,7 +696,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
 
   Widget _buildCaptionQuotaStatus(BuildContext context) {
     if (_isLoadingCaptionQuota) {
-      return const CaptionText('กำลังโหลดโควตา...',
+      return const CaptionText('กำลังโหลดเครดิต AI...',
           key: ValueKey('uploader-ai-quota-loading'));
     }
     if (_captionQuotaLoadFailed ||
@@ -705,11 +705,11 @@ extension _UploaderCaptionControls on _UploaderScreenState {
       return Row(children: [
         Expanded(
             child: CaptionText(_captionQuotaLoadFailed
-                ? 'โหลดโควตาไม่สำเร็จ'
-                : 'ระบบยังไม่พร้อมใช้เครดิตต่อครั้ง กรุณาลองโหลดโควตาอีกครั้ง')),
+                ? 'โหลดเครดิต AI ไม่สำเร็จ'
+                : 'ยังโหลดข้อมูลเครดิต AI ไม่ครบ กรุณาโหลดอีกครั้งแล้วลองใหม่')),
         IconButton(
           key: const ValueKey('uploader-ai-quota-retry'),
-          tooltip: localizeCaptionMessage(context, 'โหลดโควตาอีกครั้ง'),
+          tooltip: localizeCaptionMessage(context, 'โหลดเครดิต AI อีกครั้ง'),
           onPressed: _captionControlsBusy ? null : _loadCaptionQuota,
           icon: const Icon(Icons.refresh),
         ),

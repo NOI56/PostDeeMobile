@@ -86,8 +86,8 @@ void main() {
         'เตรียมคลิปสำหรับ AI ไม่สำเร็จ ลองเลือกคลิปที่สั้นลงแล้วลองใหม่'),
         'Could not prepare the video for AI. Choose a shorter video and try again.');
     expect(localizeCaptionMessage(context,
-        'AI ยังจับเนื้อหาคลิปได้ไม่พอ ลองใช้คลิปที่มีเสียงพูดหรือภาพชัดเจนขึ้น ข้อความเดิมยังอยู่ · ไม่หักโควตา AI'),
-        'AI could not identify enough content. Try a video with clearer speech or visuals. Your original text is unchanged. · No AI quota charged');
+        'AI ยังจับเนื้อหาคลิปได้ไม่พอ ลองใช้คลิปที่มีเสียงพูดหรือภาพชัดเจนขึ้น ข้อความเดิมยังอยู่ · ไม่ใช้เครดิต AI'),
+        'AI could not identify enough content. Try a video with clearer speech or visuals. Your original text is unchanged. · No AI credits used');
     expect(localizeCaptionMessage(context,
         'AI ใช้เวลานานเกินไป ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง'),
         'AI took too long. Your original text is unchanged. Please try again.');
@@ -317,12 +317,10 @@ void main() {
         'Hindi ma-load ang estilo ng pagsulat mo. Tingnan ang koneksyon mo at '
             'subukan muli.',
       ],
-      'เก็บสไตล์แยกตามบัญชีและภาษาได้สูงสุด 30 ชุด': [
-        'You can keep separate styles for up to 30 account and language pairs.',
-        'Bạn có thể lưu phong cách riêng cho tối đa 30 cặp tài khoản và ngôn '
-            'ngữ.',
-        'Puwede kang magtago ng hiwalay na estilo para sa hanggang 30 pares ng '
-            'account at wika.',
+      'บันทึกไม่ได้ เก็บสไตล์ครบ 30 ชุดแล้ว (นับแยกตามบัญชีและภาษา)': [
+        "Couldn't save. You already have 30 saved styles (one per account and language).",
+        'Chưa lưu được. Bạn đã có đủ 30 phong cách (mỗi tài khoản và ngôn ngữ một phong cách).',
+        'Hindi na-save. May 30 naka-save na estilo ka na (isa bawat account at wika).',
       ],
       'ปักหมุดตัวอย่างนี้': [
         'Pin this example',
@@ -407,12 +405,12 @@ void main() {
       (tester) async {
     final context = await _context(tester, 'en');
     for (final entry in const {
-      'มาตรฐาน · 1 เครดิต/ครั้ง': 'Standard · 1 credit/generation',
-      'ฉลาดพิเศษ · 2 เครดิต/ครั้ง': 'Smart · 2 credits/generation',
+      'มาตรฐาน · 1 เครดิต/ครั้ง': 'Standard · 1 credit per use',
+      'ฉลาดพิเศษ · 2 เครดิต/ครั้ง': 'Smart · 2 credits per use',
       'สร้างแคปชั่น · 1 เครดิต': 'Generate captions · 1 credit',
       'สร้างแคปชั่น · 2 เครดิต': 'Generate captions · 2 credits',
       'คิดเครดิตต่อครั้ง ไม่ว่ากี่ช่องทาง':
-          'Credits are charged per generation, for any number of channels.',
+          'Credits are counted per use, however many channels you pick.',
       'เครดิตไม่พอ ต้องใช้ 1 เครดิต เติมเครดิตแล้วลองใหม่':
           'Not enough credits. 1 credit required. Add credits and try again.',
       'เครดิตไม่พอ ต้องใช้ 2 เครดิต เติมเครดิตแล้วลองใหม่':
@@ -431,24 +429,24 @@ void main() {
       final channels = '$count ${count == '1' ? 'channel' : 'channels'}';
       expect(localizeCaptionMessage(context, 'แคปชั่นจาก AI $count ช่องทาง'),
           'AI captions for $channels');
-      expect(localizeCaptionMessage(context, 'ตรวจข้อความสำรอง $count ช่องทาง'),
-          'Review fallback captions for $channels');
+      expect(localizeCaptionMessage(context, 'ตรวจแคปชั่นที่เขียนโดยไม่ได้ดูคลิป $count ช่องทาง'),
+          'Check the captions written without the video ($channels)');
       expect(localizeCaptionMessage(context, 'ใช้ $count แคปชั่น'),
           'Use $count ${count == '1' ? 'caption' : 'captions'}');
     }
     expect(localizeCaptionMessage(context, 'แคปชั่นจาก AI ทั้ง 4 ช่องทาง'),
         'AI captions for all 4 channels');
-    expect(localizeCaptionMessage(context, 'ตรวจข้อความสำรองทั้ง 4 ช่องทาง'),
-        'Review fallback captions for all 4 channels');
+    expect(localizeCaptionMessage(context, 'ตรวจแคปชั่นที่เขียนโดยไม่ได้ดูคลิป ทั้ง 4 ช่องทาง'),
+        'Check the captions written without the video (all 4 channels)');
     expect(localizeCaptionMessage(context, 'ใช้ทั้ง 4 แคปชั่น'),
         'Use all 4 captions');
     const raw = 'AI วิเคราะห์คลิปไม่สำเร็จ กรุณาตรวจข้อความ 2 ช่องทางก่อนใช้';
     expect(localizeCaptionMessage(context, raw),
         'AI could not analyze the video. Review the text for 2 channels before use.');
-    expect(localizeCaptionMessage(context, '$raw · ไม่หักโควตา AI'),
-        'AI could not analyze the video. Review the text for 2 channels before use. · No AI quota charged');
-    expect(localizeCaptionMessage(context, 'unknown · ไม่หักโควตา AI'),
-        'unknown · ไม่หักโควตา AI');
+    expect(localizeCaptionMessage(context, '$raw · ไม่ใช้เครดิต AI'),
+        'AI could not analyze the video. Review the text for 2 channels before use. · No AI credits used');
+    expect(localizeCaptionMessage(context, 'unknown · ไม่ใช้เครดิต AI'),
+        'unknown · ไม่ใช้เครดิต AI');
   });
 
   testWidgets(
@@ -464,8 +462,8 @@ void main() {
           'AI did not return captions for all selected channels. Please try again later.',
       'ให้ AI คิดแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
           'AI could not write a caption. Please try again.',
-      'AI วิเคราะห์คลิปไม่สำเร็จ แคปชั่นนี้เป็นข้อความสำรอง กรุณาตรวจและแก้ไขก่อนใช้ · ไม่หักโควตา AI':
-          'AI could not analyze the video. This is fallback text. Review and edit it before use. · No AI quota charged',
+      'AI ดูคลิปไม่สำเร็จ แคปชั่นนี้เขียนโดยไม่ได้ดูคลิป อาจไม่ตรงกับคลิป ตรวจและแก้ก่อนใช้ · ไม่ใช้เครดิต AI':
+          'AI could not watch the video. This caption was written without it and may not match. Check and edit it before use. · No AI credits used',
     }.entries) {
       expect(localizeCaptionMessage(context, entry.key), entry.value);
     }

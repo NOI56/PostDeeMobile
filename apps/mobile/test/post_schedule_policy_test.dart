@@ -27,7 +27,7 @@ void main() {
     expect(getSchedulePlanSummary(languageCode: 'en'),
         'Starter: schedule up to 14 days ahead · Pro: 30 days');
     expect(getPublishingUnavailableActionMessage(languageCode: 'en'),
-        'Publishing is temporarily unavailable. Please try again later.');
+        'Posting is temporarily unavailable. Please try again later.');
     expect(getSchedulePaidPlanMessage(), schedulePaidPlanMessage);
     expect(getScheduleSubscriptionUnavailableMessage(),
         scheduleSubscriptionUnavailableMessage);
@@ -59,7 +59,7 @@ void main() {
             const ApiException('up to 99 days',
                 code: 'SCHEDULE_LIMIT_EXCEEDED'),
             languageCode: 'en'),
-        'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.');
+        'Starter can schedule up to 14 days ahead, Pro and Business up to 30 days. Choose another time.');
     expect(
         postScheduleApiErrorMessage(
             const ApiException('paid', code: 'PAID_PLAN_REQUIRED'),
@@ -142,7 +142,7 @@ void main() {
     expect(
         postScheduleApiErrorMessage(
             const ApiException('unexpected', code: 'SCHEDULE_LIMIT_EXCEEDED')),
-        'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน และ Pro 30 วัน กรุณาเลือกเวลาใหม่');
+        'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน · Pro และ Business 30 วัน กรุณาเลือกเวลาใหม่');
     expect(
         postScheduleApiErrorMessage(const ApiException('paid plan',
             statusCode: 402, code: 'PAID_PLAN_REQUIRED')),

@@ -144,7 +144,7 @@ void main() {
         );
         await expectLater(starter ? service.startStarterSubscription() : service.startProSubscription(),
           throwsA(isA<StoreSubscriptionException>().having((e) => e.message, 'message',
-            'ระบบสมาชิกยังไม่พร้อมสำหรับแอปเวอร์ชันนี้ กรุณาลองใหม่ภายหลัง')));
+            'ตอนนี้ยังซื้อแพ็กเกจในแอปไม่ได้ กรุณาลองใหม่ภายหลัง')));
         expect(gateway.purchaseCalls, 0);
         expect(loads, 0);
         expect(service.hasPendingConfirmation, isFalse);
@@ -491,7 +491,7 @@ void main() {
         throwsA(isA<StoreSubscriptionException>().having(
             (error) => error.message,
             'message',
-            'บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่')));
+            'บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง')));
     await Future<void>.delayed(Duration.zero);
     sessionStore.signIn(
         AuthSession.authenticated(userId: 'owner-b', idToken: 'token-b'));
@@ -648,7 +648,7 @@ void main() {
         throwsA(isA<StoreSubscriptionException>().having(
           (error) => error.message,
           'message',
-          'ร้านค้าดำเนินการซื้อแล้ว แต่ PostDee ยังยืนยันแพ็กเกจไม่ได้ กรุณาตรวจสอบการซื้ออีกครั้งโดยไม่ต้องซื้อซ้ำ',
+          'ร้านค้าแอปรับการซื้อแล้ว แต่ PostDee ยังยืนยันแพ็กเกจไม่ได้ อย่าซื้อซ้ำ กรุณาตรวจสอบการซื้ออีกครั้ง',
         )),
       );
     }
@@ -983,7 +983,7 @@ void main() {
         isA<StoreSubscriptionException>().having(
           (error) => error.message,
           'message',
-          'ไม่พบรายการสมาชิกที่กู้คืนได้ในบัญชีนี้',
+          'ไม่พบการซื้อที่กู้คืนได้',
         ),
       ),
     );
@@ -999,23 +999,23 @@ void main() {
     (
       code: 'REVENUECAT_RESYNC_NOT_CONFIGURED',
       statusCode: 501,
-      expectedMessage: 'ระบบกู้คืนสมาชิกยังตั้งค่าไม่เสร็จ กรุณาลองใหม่ภายหลัง',
+      expectedMessage: 'ตอนนี้ยังกู้คืนการซื้อไม่ได้ กรุณาลองใหม่ภายหลัง',
     ),
     (
       code: 'REVENUECAT_ENTITLEMENT_NOT_MAPPED',
       statusCode: 409,
       expectedMessage:
-          'พบรายการสมาชิกแล้ว แต่แพ็กเกจยังเชื่อมกับระบบไม่ถูกต้อง กรุณาติดต่อทีม PostDee',
+          'พบการซื้อของคุณแล้ว แต่ยังเปิดแพ็กเกจให้ไม่ได้ กรุณาติดต่อทีม PostDee',
     ),
     (
       code: 'REVENUECAT_RESYNC_FAILED',
       statusCode: 502,
-      expectedMessage: 'เชื่อมต่อระบบสมาชิกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+      expectedMessage: 'ตรวจสอบแพ็กเกจที่สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
     ),
     (
       code: null,
       statusCode: 501,
-      expectedMessage: 'ระบบกู้คืนสมาชิกยังตั้งค่าไม่เสร็จ กรุณาลองใหม่ภายหลัง',
+      expectedMessage: 'ตอนนี้ยังกู้คืนการซื้อไม่ได้ กรุณาลองใหม่ภายหลัง',
     ),
   ];
 

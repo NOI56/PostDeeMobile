@@ -620,7 +620,7 @@ usable and never expire); every plan may post at most 15 posts per connected
 account per platform in any rolling 24 hours, and at most 5 TikTok inbox
 drafts within those. API details: "Package rules (2026-11-24)" in `API.md`.
 
-| Tier | Monthly | Yearly (owner decision 2026-11-14) | Main Value | Intended Limits |
+| Tier | Monthly | Yearly (built 2026-11-14; not on sale at launch, see below) | Main Value | Intended Limits |
 | --- | ---: | ---: | --- | --- |
 | Basic | Free | — | Try posting and publish a profile page | Phone verification required for 3 real-time test posts per month; one profile page with up to 2 links |
 | Starter | 199 THB/month | 1,990 THB/year | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, scheduling up to 14 days ahead, calendar, auto watermark, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
@@ -629,7 +629,21 @@ drafts within those. API details: "Package rules (2026-11-24)" in `API.md`.
 
 Package rules:
 
-- Yearly billing: every paid plan has a yearly option next to the monthly one
+- **Launch sells monthly billing only (owner decision 2026-11-29).** The
+  yearly products stay created but inactive in Google Play, and they must not
+  be deleted: Google never lets a product id be reused.
+  - Reason: if a quota or rule has to change (for example platform posting
+    limits or AI costs), monthly members get the new rule within 30 days, but
+    yearly members would keep the old promise for up to 12 months. Prices are
+    also still moving, and yearly plan changes have not been tested on a real
+    store.
+  - Review: once there are 2–3 months of real usage.
+  - App and API: both keep full yearly support, so no code change is needed.
+    The paywall hides the Monthly / Yearly switch while the store returns no
+    yearly price.
+  - Legal text: the Terms (section 8) and the in-app summaries say paid plans
+    are billed monthly and there is no yearly billing at the moment.
+- Yearly billing (built 2026-11-14, not on sale at launch): every paid plan has a yearly option next to the monthly one
   (`postdee_<plan>_yearly`, same RevenueCat entitlement as the monthly
   product). The yearly reference price is 10 × monthly, about 17% off ("two
   months free"); the app computes the saving from the two store prices and

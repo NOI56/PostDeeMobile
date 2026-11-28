@@ -184,12 +184,12 @@ void main() {
           findsOneWidget);
       expect(find.text('ใช้ไป 12 เครดิต'), findsOneWidget);
       expect(find.text('Starter/Pro'), findsNothing);
-      expect(find.textContaining('เครดิตเติม'), findsNothing);
+      expect(find.textContaining('เครดิตซื้อเพิ่ม'), findsNothing);
       expect(find.textContaining('เครดิตไม่พอ'), findsNothing);
       if (!paid) {
         expect(find.text('Basic'), findsOneWidget);
         expect(
-            find.text('AI แคปชั่นใช้ได้ใน Starter หรือ Pro'), findsOneWidget);
+            find.text('AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป'), findsOneWidget);
       }
       if (mode.advanced) {
         // Basic sees the package path instead of a credit price.

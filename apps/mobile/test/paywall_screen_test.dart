@@ -71,7 +71,7 @@ void main() {
     await tester.pump();
     completion.completeError(const AuthSessionChangedException());
     await tester.pumpAndSettle();
-    expect(find.text('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่'), findsOneWidget);
+    expect(find.text('บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง'), findsOneWidget);
     expect(find.text('กำลังตรวจสอบการซื้อ...'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -130,7 +130,7 @@ void main() {
     subscription.complete(_subscription(plan: 'PRO'));
     await tester.pumpAndSettle();
     expect(find.text('แพ็กเกจปัจจุบัน'), findsNothing);
-    expect(find.text('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าแพ็กเกจใหม่'), findsOneWidget);
+    expect(find.text('บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง'), findsOneWidget);
   });
 
   testWidgets('unsupported preparation displays a Thai error before store purchase', (tester) async {
@@ -157,7 +157,7 @@ void main() {
     expect(subscribe.hitTestable(), findsOneWidget);
     await tester.tap(subscribe);
     await tester.pumpAndSettle();
-    expect(find.text('ระบบสมาชิกยังไม่พร้อมสำหรับแอปเวอร์ชันนี้ กรุณาลองใหม่ภายหลัง'), findsOneWidget);
+    expect(find.text('ตอนนี้ยังซื้อแพ็กเกจในแอปไม่ได้ กรุณาลองใหม่ภายหลัง'), findsOneWidget);
     expect(gateway.purchaseCalls, 0);
     expect(confirmationCalls, 0);
     expect(find.text('สมัคร Pro สำเร็จ'), findsNothing);
@@ -209,7 +209,7 @@ void main() {
     )));
     await tester.pumpAndSettle();
     for (final entry in {'Basic': 2, 'Starter': 7, 'Pro': 20}.entries) {
-      final allowance = find.text('ลิงก์ร้านสูงสุด ${entry.value} ลิงก์');
+      final allowance = find.text('หน้าลิงก์ร้าน: ใส่ได้ ${entry.value} ลิงก์');
       await tester.scrollUntilVisible(allowance, 250,
         scrollable: find.byType(Scrollable).first);
       final card = find.ancestor(of: allowance, matching: find.byWidgetPredicate(
@@ -919,11 +919,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await tapAction(tester, find.text('กู้คืนการซื้อ'));
-      expect(find.text('กำลังตรวจสอบกับร้านค้า...'), findsOneWidget);
+      expect(find.text('กำลังตรวจสอบกับร้านค้าแอป...'), findsOneWidget);
 
       storeRestore.complete();
       await tester.pump();
-      expect(find.text('กำลังตรวจสอบกับร้านค้า...'), findsNothing);
+      expect(find.text('กำลังตรวจสอบกับร้านค้าแอป...'), findsNothing);
       expect(find.text('กำลังอัปเดตแพ็กเกจ...'), findsOneWidget);
 
       resync.complete('PRO');

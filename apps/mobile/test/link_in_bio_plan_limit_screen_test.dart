@@ -272,7 +272,7 @@ void main() {
     await showBioStep(tester, 'review');
     await tapBioControl(tester, 'link-in-bio-publish');
     expect(publications, 0);
-    expect(find.textContaining('ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้'), findsWidgets);
+    expect(find.textContaining('ยังตรวจจำนวนลิงก์ที่เพิ่มได้ไม่สำเร็จ'), findsWidgets);
     fail = false;
     await tapBioControl(tester, 'link-in-bio-publish');
     expect(publications, 1);
@@ -306,7 +306,7 @@ void main() {
     await showBioStep(tester, 'review');
     await tapBioControl(tester, 'link-in-bio-publish');
     expect(publications, 0);
-    expect(find.textContaining('เปิดใช้ได้สูงสุด 2 ลิงก์'), findsWidgets);
+    expect(find.textContaining('แสดงได้สูงสุด 2 ลิงก์'), findsWidgets);
     await showBioStep(tester, 'links');
     await _toggle(tester, 'link-2');
     await showBioStep(tester, 'review');
@@ -370,7 +370,7 @@ void main() {
         .signIn(const AuthSession(userId: 'seller-b', idToken: 'other'));
     pending.complete(_subscription('PRO'));
     await tester.pumpAndSettle();
-    expect(find.text('บัญชีเปลี่ยนแล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง'),
+    expect(find.text('คุณสลับบัญชี PostDee แล้ว กรุณาเปิดหน้าลิงก์ร้านอีกครั้ง'),
         findsOneWidget);
     expect(find.text('2/20'), findsNothing);
     final add = tester

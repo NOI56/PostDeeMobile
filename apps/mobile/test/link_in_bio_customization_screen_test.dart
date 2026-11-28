@@ -143,12 +143,12 @@ void main() {
     (
       '404',
       const ApiException('Request failed', statusCode: 404),
-      'ระบบคุ้มครองรูปแบบร่างยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง'
+      'ยังบันทึกรูปของฉบับร่างไม่ได้ กรุณาลองใหม่ภายหลัง'
     ),
     (
       '405',
       const ApiException('Request failed', statusCode: 405),
-      'ระบบคุ้มครองรูปแบบร่างยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง'
+      'ยังบันทึกรูปของฉบับร่างไม่ได้ กรุณาลองใหม่ภายหลัง'
     ),
     (
       'network',
@@ -183,7 +183,7 @@ void main() {
       expect(find.text(message), findsOneWidget);
       expect((await store.loadDraft())!.storeName, _draft.storeName);
       expect((await store.loadDraft())!.appearance.logoKey, _imageKey);
-      expect(find.text('มีการแก้ไขที่ยังไม่ได้บันทึก'), findsOneWidget);
+      expect(find.text('บันทึกร่างไม่สำเร็จ'), findsOneWidget);
     });
   }
 
@@ -357,7 +357,7 @@ void main() {
     await showBioStep(tester, 'info');
     await _chooseLogoAndConfirm(tester);
     expect((await store.loadDraft())!.appearance.logoKey, _imageKey);
-    expect(find.text('มีการแก้ไขที่ยังไม่ได้บันทึก'), findsOneWidget);
+    expect(find.text('บันทึกร่างไม่สำเร็จ'), findsOneWidget);
     fail = false;
     await _tap(tester, 'link-in-bio-save-draft');
     expect((await store.loadDraft())!.appearance.logoKey, replacement);
@@ -384,7 +384,7 @@ void main() {
     final button = find.byKey(const ValueKey('link-in-bio-decoration-done'));
     expect(tester.getBottomRight(button).dy, lessThanOrEqualTo(380));
     await _tap(tester, 'link-in-bio-decoration-done');
-    expect(find.text('ใช้แบบนี้กับฉบับร่าง'), findsNothing);
+    expect(find.text('ใช้กับฉบับร่าง'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -401,7 +401,7 @@ void main() {
     await showBioControl(tester, description);
     await tester.enterText(description, '😀' * 150);
     await tester.pumpAndSettle();
-    expect(find.text('คำแนะนำร้านยาวเกิน 280 ตัวอักษร'), findsOneWidget);
+    expect(find.text('ข้อความแนะนำร้านยาวเกิน 280 ตัวอักษร'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.enterText(description, 'ข้อความที่ใช้ได้');
     FocusManager.instance.primaryFocus?.unfocus();
@@ -472,7 +472,7 @@ void main() {
     await _tap(tester, 'link-in-bio-save-draft');
     final saved = (await store.loadDraft())!;
     expect(saved.appearance.toJson(), appearance.toJson());
-    expect(find.textContaining('มีการแก้ไขที่ยังไม่ได้เผยแพร่'), findsNothing);
+    expect(find.textContaining('มีการแก้ไขที่ยังไม่เผยแพร่'), findsNothing);
   });
 
   testWidgets('visual picker sets a button color without entering a hex code',
@@ -555,10 +555,10 @@ void main() {
     expect(sent, isNull);
     await _tap(tester, 'link-in-bio-publish');
     expect(sent?.templateId, 'minimal-white-editorial');
-    expect(find.textContaining('มีการแก้ไขที่ยังไม่ได้เผยแพร่'), findsNothing);
+    expect(find.textContaining('มีการแก้ไขที่ยังไม่เผยแพร่'), findsNothing);
     await selectBioTemplate(tester, 'minimal-mono-pair');
     expect(
-        find.textContaining('มีการแก้ไขที่ยังไม่ได้เผยแพร่'), findsOneWidget);
+        find.textContaining('มีการแก้ไขที่ยังไม่เผยแพร่'), findsOneWidget);
     await _tap(tester, 'link-in-bio-done');
     expect((await store.loadDraft())!.appearance.templateId, 'minimal-mono-pair');
     expect(sent?.templateId, 'minimal-white-editorial');

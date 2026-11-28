@@ -462,7 +462,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(harness.posts, isEmpty);
-    expect(find.text('ยกเลิกการส่งแล้ว ร่างยังอยู่ในเครื่อง'), findsOneWidget);
+    expect(find.text('ยกเลิกการส่งแล้ว ฉบับร่างยังอยู่ในเครื่อง'), findsOneWidget);
     expect(harness.madeLeft, isEmpty);
     expect(PostDeeScreenAwake.activeHolds, 0);
     expect(tester.takeException(), isNull);

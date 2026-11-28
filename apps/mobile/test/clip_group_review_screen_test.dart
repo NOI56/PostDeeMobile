@@ -469,7 +469,7 @@ void main() {
         find.descendant(
             of: sheet,
             matching:
-                find.text('บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปใหม่')),
+                find.text('บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง')),
         findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('clip-group-parts-close')));
     await tester.pumpAndSettle();
@@ -683,7 +683,7 @@ void main() {
       (tester) async {
     await mount(tester);
     expect(find.byKey(const ValueKey('clip-group-review')), findsOneWidget);
-    expect(find.text('ส่งใหม่ใช้ 3 เครดิตโพสต์'), findsOneWidget);
+    expect(find.text('ครั้งนี้ใช้ 3 เครดิตโพสต์'), findsOneWidget);
     expect(submitted, 0);
     await tap(tester, 'clip-group-next');
     expect(submitted, 0);
@@ -838,10 +838,10 @@ void main() {
     await tap(tester, 'clip-group-next');
     await tap(tester, 'clip-group-next');
     await tap(tester, 'clip-group-confirm');
-    await tester.tap(find.text('ตรวจรายการที่เหลือ'));
+    await tester.tap(find.text('ตรวจคลิปที่เหลือ'));
     await tester.pumpAndSettle();
-    expect(find.text('ตรวจรายการเดิมและส่งส่วนที่เหลือ'), findsOneWidget);
-    expect(find.text('ยืนยันส่ง 1 รายการ'), findsNothing);
+    expect(find.text('ส่งส่วนที่เหลือ'), findsOneWidget);
+    expect(find.text('ยืนยันส่ง 1 ตอน'), findsNothing);
   });
   // Business has no monthly post limit since 2026-11-24: null counts never
   // block the set, and the review names unlimited posts.
@@ -862,7 +862,7 @@ void main() {
     expect(find.text('โพสต์ไม่จำกัด', skipOffstage: false), findsOneWidget);
     expect(find.textContaining('เครดิตโพสต์ไม่พอ', skipOffstage: false),
         findsNothing);
-    expect(find.textContaining('ส่งใหม่ใช้', skipOffstage: false),
+    expect(find.textContaining('ครั้งนี้ใช้', skipOffstage: false),
         findsNothing);
     await tap(tester, 'clip-group-confirm');
     expect(submitted, 1);
@@ -921,7 +921,7 @@ void main() {
             completed: 0,
             remaining: 3,
             error: const ClipGroupDraftException(
-                'เครดิตโพสต์ไม่พอสำหรับรายการที่เหลือ')));
+                'เครดิตโพสต์ไม่พอสำหรับคลิปที่เหลือ')));
     await tap(tester, 'clip-group-next');
     await tap(tester, 'clip-group-next');
     await tap(tester, 'clip-group-confirm');
@@ -929,22 +929,22 @@ void main() {
         const Offset(0, -2000), 5000);
     await tester.pumpAndSettle();
     expect(
-        find.textContaining('Not enough post units for the remaining items.'),
+        find.textContaining('Not enough post credits for the remaining clips.'),
         findsOneWidget);
     expect(find.textContaining('เครดิตโพสต์ไม่พอ'), findsNothing);
     final context = tester.element(find.byType(ClipGroupReviewScreen));
     expect(clipGroupErrorText(context, StateError('private implementation')),
-        'Could not complete this set. Check existing submissions before retrying.');
+        'Could not complete this set. Check your post list before trying again, so nothing is posted twice.');
     expect(
         clipGroupErrorText(
             context, const ClipGroupDraftException('ข้อความที่ยังไม่มีคำแปล')),
-        'Could not complete this set. Check existing submissions before retrying.');
+        'Could not complete this set. Check your post list before trying again, so nothing is posted twice.');
     expect(
         clipGroupErrorText(
             context,
             const PublishDraftValidationException(
-                'ร่างนี้เคยเริ่มส่งแล้ว กรุณาตรวจผลรายการเดิมก่อนแก้ไข')),
-        'This draft already started submitting. Check its existing request before editing.');
+                'ร่างนี้เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนแก้ไข')),
+        'This draft was already being sent. Check your post list before editing.');
     expect(
         clipGroupErrorText(context,
             const ApiException('private provider response', statusCode: 503)),

@@ -19,12 +19,11 @@ const trimUiTranslations = <String, (String, String)>{
     'Magagamit ng {channels} ang buong video'
   ),
   'Trim automatically': ('Tự động cắt', 'Awtomatikong i-trim'),
-  'Keeps the start of the video up to each limit; the extra at the end is cut.':
-      (
-    'Giữ phần đầu video vừa với giới hạn của từng kênh; phần dư ở cuối sẽ bị cắt.',
-    'Itinatabi ang simula ng video hanggang sa limit ng bawat channel; puputulin ang sobra sa dulo.'
+  'Keeps the start and cuts the extra at the end.': (
+    'Giữ phần đầu, cắt phần dư ở cuối.',
+    'Pinapanatili ang simula, pinuputol ang sobra sa dulo.'
   ),
-  'Choose the part yourself': ('Tự chọn đoạn', 'Ikaw ang pumili ng bahagi'),
+  'Choose the section yourself': ('Tự chọn đoạn', 'Ikaw ang pumili ng range'),
   'Split into parts instead': (
     'Chia thành nhiều phần',
     'Hatiin na lang sa mga bahagi'
@@ -40,13 +39,13 @@ const trimUiTranslations = <String, (String, String)>{
     'I-trim ang video para umakma'
   ),
   'How to trim': ('Cách cắt', 'Paano i-trim'),
-  'Slide to pick the part you want to post.': (
+  'Slide to pick the section you want to post.': (
     'Kéo để chọn đoạn bạn muốn đăng.',
-    'I-slide para piliin ang bahaging gusto mong i-post.'
+    'I-slide para piliin ang range na gusto mong i-post.'
   ),
 
   // Trimmer screen.
-  'Choose video part': ('Chọn đoạn video', 'Pumili ng bahagi ng video'),
+  'Choose video section': ('Chọn đoạn video', 'Pumili ng range ng video'),
   'Your account has changed. Reopen the video.': (
     'Tài khoản đã thay đổi. Mở lại video.',
     'Nagbago ang account. Buksan muli ang video.'
@@ -61,7 +60,7 @@ const trimUiTranslations = <String, (String, String)>{
   ),
   'Start point': ('Điểm bắt đầu', 'Simula'),
   'End point': ('Điểm kết thúc', 'Dulo'),
-  'Selected part': ('Đoạn đã chọn', 'Napiling bahagi'),
+  'Selected section': ('Đoạn đã chọn', 'Napiling range'),
   'Move start 1 frame earlier': (
     'Lùi điểm bắt đầu 1 khung hình',
     'Iurong pabalik ang simula nang 1 frame'
@@ -78,25 +77,25 @@ const trimUiTranslations = <String, (String, String)>{
     'Đẩy điểm kết thúc tới 1 khung hình',
     'Iusog pasulong ang dulo nang 1 frame'
   ),
-  'This part does not fit {channel} yet. Adjust it and try again.': (
-    'Đoạn này chưa phù hợp với {channel}. Hãy điều chỉnh rồi thử lại.',
-    'Hindi pa akma ang bahaging ito sa {channel}. Ayusin ito at subukan muli.'
+  'This section does not fit {channel} yet. Adjust it and try again.': (
+    'Đoạn này chưa phù hợp với {channel}. Điều chỉnh rồi thử lại.',
+    'Hindi pa pasok sa {channel} ang range na ito. Ayusin ito at subukan muli.'
   ),
-  'Use this part': ('Dùng đoạn này', 'Gamitin ang bahaging ito'),
-  'Could not open the preview. You can still choose the part from the frames below.':
-      (
+  'Use this section': ('Dùng đoạn này', 'Gamitin ang range na ito'),
+  'Could not open the preview. You can still choose the section from the frames below.': (
     'Không mở được bản xem trước. Bạn vẫn có thể chọn đoạn từ các khung hình bên dưới.',
-    'Hindi mabuksan ang preview. Maaari ka pa ring pumili ng bahagi mula sa mga frame sa ibaba.'
+    'Hindi mabuksan ang preview. Maaari ka pa ring pumili ng range mula sa mga frame sa ibaba.'
   ),
   'Pause preview': ('Tạm dừng xem trước', 'I-pause ang preview'),
   'Play this part': ('Phát đoạn này', 'I-play ang bahaging ito'),
-  'Use the same part for every channel': (
+  'Play this section': ('Phát đoạn này', 'I-play ang range na ito'),
+  'Use the same section for every channel': (
     'Dùng cùng một đoạn cho mọi kênh',
-    'Gamitin ang parehong bahagi sa bawat channel'
+    'Gamitin ang parehong range sa bawat channel'
   ),
-  'These channels cannot share one part.': (
+  'These channels cannot share one section.': (
     'Các kênh này không thể dùng chung một đoạn.',
-    'Hindi puwedeng gumamit ng iisang bahagi ang mga channel na ito.'
+    'Hindi puwedeng gumamit ng iisang range ang mga channel na ito.'
   ),
 
   // Create-post wizard: clip step guide, channel rows and review.
@@ -118,10 +117,9 @@ const trimUiTranslations = <String, (String, String)>{
     'Gửi đoạn {start}–{end} ({length})',
     'Ipapadala ang {start}–{end} ({length})'
   ),
-  'The cover frame is outside this part; the nearest frame in the part is used.':
-      (
+  'The cover frame is outside this section; the nearest frame in the section is used.': (
     'Khung ảnh bìa nằm ngoài đoạn đã cắt; sẽ dùng khung hình gần nhất trong đoạn.',
-    'Nasa labas ng bahaging ito ang frame ng cover; gagamitin ang pinakamalapit na frame sa bahagi.'
+    'Nasa labas ng range na ito ang frame ng cover; gagamitin ang pinakamalapit na frame sa range.'
   ),
 
   // Sending a trimmed part.
@@ -145,8 +143,8 @@ const trimUiTranslations = <String, (String, String)>{
     'Không kiểm tra được video gốc. Hãy chọn lại video.',
     'Hindi masuri ang orihinal na video. Piliin muli ang video.'
   ),
-  'The prepared video did not pass the checks. Please try again.': (
-    'Video đã chuẩn bị chưa vượt qua bước kiểm tra. Vui lòng thử lại.',
-    'Hindi pumasa sa pagsusuri ang inihandang video. Pakisubukan muli.'
+  'The cut video came out faulty. Please try again.': (
+    'Video sau khi cắt bị lỗi. Vui lòng thử lại.',
+    'May sira ang nahating video. Subukan muli.'
   ),
 };

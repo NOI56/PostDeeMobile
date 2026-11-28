@@ -186,7 +186,7 @@ void main() {
         (5.125, 175.125));
     await tester.pumpAndSettle();
     await closeParts(tester);
-    expect(findDisplayText('ใช้ 4 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+    expect(findDisplayText('ถ้าโพสต์ครบทุกตอน ใช้รวม 4 เครดิตโพสต์'),
         findsOneWidget);
 
     expect(confirmed, isNull);
@@ -249,7 +249,7 @@ void main() {
         scale: 1.7,
         preview: (part) async => previews.add(part),
         onResult: (plan) => confirmed = plan);
-    expect(findDisplayText('ใช้ 64 เครดิตโพสต์ เมื่อโพสต์ครบทุกตอน'),
+    expect(findDisplayText('ถ้าโพสต์ครบทุกตอน ใช้รวม 64 เครดิตโพสต์'),
         findsOneWidget);
     await openParts(tester, SocialPlatform.facebookReels);
     expect(_key('clip-split-parts-sheet'), findsOneWidget);

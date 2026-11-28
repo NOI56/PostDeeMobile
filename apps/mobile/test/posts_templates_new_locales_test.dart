@@ -117,11 +117,11 @@ void main() {
   for (final (code, reason) in [
     (
       'vi',
-      'Gói trả phí đã hết hạn trước giờ đăng, nên bài đăng này chưa được gửi. Gia hạn Starter hoặc Pro rồi tạo bài đăng mới.'
+      'Gói trả phí đã hết hạn trước giờ đăng, nên bài đăng này đã không được gửi. Gia hạn gói rồi tạo bài đăng mới.'
     ),
     (
       'tl',
-      'Nag-expire ang bayad mong plan bago ang oras ng pag-post, kaya hindi naipadala ang post na ito. I-renew ang Starter o Pro at gumawa ng bagong post.'
+      'Nag-expire ang bayad mong plan bago ang oras ng pag-post, kaya hindi naipadala ang post na ito. I-renew ang plan mo at gumawa ng bagong post.'
     ),
   ]) {
     testWidgets(

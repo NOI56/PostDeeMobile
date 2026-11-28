@@ -117,7 +117,7 @@ void main() {
     expect(publications, 0);
     expect(store.draft.customLinks.length, 1);
     expect(store.saves, 0);
-    expect(find.textContaining('ยังตรวจสอบสิทธิ์ลิงก์ไม่ได้'), findsWidgets);
+    expect(find.textContaining('ยังตรวจจำนวนลิงก์ที่เพิ่มได้ไม่สำเร็จ'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -166,7 +166,7 @@ void main() {
     expect(store.draft.enabledLinkIds.intersection({'link-1', 'link-2'}).length,
         1);
     expect(store.draft.customLinks.length, 3);
-    expect(find.textContaining('เปิดใช้ได้สูงสุด 2 ลิงก์'), findsWidgets);
+    expect(find.textContaining('แสดงได้สูงสุด 2 ลิงก์'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

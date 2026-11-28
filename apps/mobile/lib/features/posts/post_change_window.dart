@@ -60,10 +60,10 @@ int postCaptionEditorLeadMinutes(PostChangeRules? rules) {
 (String, String) postCaptionEditorIntro(PostChangeRules? rules) {
   final minutes = postCaptionEditorLeadMinutes(rules);
   return (
-    'แก้แคปชั่นได้ก่อนเวลาโพสต์มากกว่า $minutes นาที โดยไม่ใช้เครดิต AI หรือโควต้าโพสต์เพิ่ม',
+    'แก้แคปชั่นได้จนถึง $minutes นาทีก่อนเวลาโพสต์ ไม่เสียเครดิตเพิ่ม',
     minutes == 1
-        ? 'Edit captions more than a minute before posting, without using AI credits or extra post quota.'
-        : 'Edit captions more than $minutes minutes before posting, without using AI credits or extra post quota.',
+        ? 'You can edit the caption until 1 minute before the posting time. Editing uses no credits.'
+        : 'You can edit the caption until $minutes minutes before the posting time. Editing uses no credits.',
   );
 }
 

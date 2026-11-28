@@ -367,16 +367,15 @@ class _ProfileScreenState extends State<ProfileScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PostDeeSheetHeader(
-              title: _profileText(sheetContext, 'เลือกร้านค้าที่สมัคร',
-                  'Choose your subscription store')),
+              title: _profileText(sheetContext, 'เลือกร้านค้าแอปที่สมัคร',
+                  'Choose your app store')),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text(
                 _profileText(
                     sheetContext,
-                    'เลือกตามร้านค้าที่เคยชำระเงิน แม้ตอนนี้จะใช้เครื่องคนละระบบ '
-                        'คุณตรวจสอบรายการได้ก่อนยกเลิกสมาชิก',
-                    'Choose the store you paid through, even if you now use a different device. You can review your subscription before canceling it.'),
+                    'เลือกร้านค้าแอปที่คุณเคยจ่ายเงิน แม้ตอนนี้จะใช้เครื่องอีกระบบ',
+                    'Choose where you paid, even if you now use a different kind of phone.'),
                 style: AppTheme.bodyText.copyWith(color: AppTheme.textSecondary)),
           ),
           for (final choice in [
@@ -396,8 +395,8 @@ class _ProfileScreenState extends State<ProfileScreen>
               contentPadding: const EdgeInsets.symmetric(horizontal: 20),
               title: Text(choice.name),
               subtitle: choice.current
-                  ? Text(_profileText(sheetContext, 'ร้านค้าบนเครื่องนี้',
-                      'Store on this device'))
+                  ? Text(_profileText(sheetContext, 'ร้านค้าแอปบนเครื่องนี้',
+                      'App store on this device'))
                   : null,
               trailing: const Icon(Icons.open_in_new),
               onTap: () => Navigator.of(sheetContext).pop(choice.id),
@@ -424,10 +423,10 @@ class _ProfileScreenState extends State<ProfileScreen>
         SnackBar(
           // App Store guideline 2.3.10: iPhone copy names only Apple's store.
           content: Text(Theme.of(context).platform == TargetPlatform.iOS
-              ? _text('เปิดหน้าจัดการสมาชิกไม่ได้ กรุณาเปิดจากการตั้งค่า App Store',
+              ? _text('เปิดหน้าจัดการแพ็กเกจที่สมัครไม่ได้ กรุณาเปิดจากการตั้งค่า App Store',
                   'Could not open subscription management. Open it from your App Store settings.')
               : _text(
-                  'เปิดหน้าจัดการสมาชิกไม่ได้ กรุณาเปิดจาก App Store หรือ Google Play',
+                  'เปิดหน้าจัดการแพ็กเกจที่สมัครไม่ได้ กรุณาเปิดจาก App Store หรือ Google Play',
                   'Could not open subscription management. Open it from the App Store or Google Play.')),
         ),
       );
@@ -646,11 +645,10 @@ class _ProfileScreenState extends State<ProfileScreen>
         ? savedDisplayName
         : session.isSignedIn
             ? session.displayLabel
-            : _text('ยังไม่ได้เชื่อมบัญชี', 'Account not connected');
+            : _text('ยังไม่ได้เข้าสู่ระบบ', 'Not signed in');
     final accountEmail = session.email?.trim();
     final accountDetail = accountEmail == null || accountEmail.isEmpty
-        ? _text('เชื่อมอีเมลก่อนใช้งานจริง',
-            'Connect your email before using live features.')
+        ? _text('ไม่มีอีเมล', 'No email')
         : accountEmail;
     final phoneVerified = _subscription?.phoneVerified ?? false;
     // While the channel count failed, the retry card below the row explains
@@ -824,7 +822,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                       ),
                       _ProfileMenuRow(
                         icon: Icons.credit_card_outlined,
-                        label: _text('จัดการสมาชิก', 'Manage subscription'),
+                        label: _text('จัดการแพ็กเกจที่สมัคร', 'Manage subscription'),
                         onTap: widget.onManageSubscription ??
                             _openSubscriptionManagement,
                       ),
@@ -916,9 +914,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 ? null
                                 : Text(_aiCaptionConsent!
                                     ? _profileText(
-                                        context, 'ยินยอมแล้ว', 'Allowed')
+                                        context, 'ยินยอมแล้ว', 'Consent given')
                                     : _profileText(context, 'ยังไม่ยินยอม',
-                                        'Not allowed')),
+                                        'Not given yet')),
                             onTap: _manageAiCaptionConsent,
                           ),
                           _ProfileMenuRow(
@@ -1446,7 +1444,7 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
       'CANCELED' ||
       'CANCELLED' =>
         _profileText(context, 'ยกเลิกแล้ว', 'Canceled'),
-      _ => _profileText(context, 'ตรวจสอบสถานะในหน้าจัดการสมาชิก',
+      _ => _profileText(context, 'ตรวจสอบสถานะในหน้าจัดการแพ็กเกจที่สมัคร',
           'Check status in Manage subscription'),
     };
     final remaining = subscription.remainingPostsThisMonth;
@@ -1478,8 +1476,8 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
     final details = <Widget>[
       if (monthlyKnown)
         Text(
-          _profileText(context, '1 เครดิต = โพสต์ 1 ช่องทาง',
-              '1 unit = 1 post to 1 channel'),
+          _profileText(context, '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง',
+              '1 post credit = 1 post to 1 channel'),
           key: const ValueKey('profile-plan-unit-hint'),
           style: detailStyle,
         ),
@@ -1487,15 +1485,15 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
         Text(
             _profileText(
                 context,
-                'เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้โควตารายเดือนก่อน',
-                'Purchased credits do not expire · Monthly quota is used first'),
+                'เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้เครดิตรายเดือนก่อน',
+                'Purchased credits do not expire · Monthly credits are used first'),
             style: detailStyle),
       if (reset != null)
         Text(
             _profileText(
                 context,
-                'โควตารายเดือนเริ่มรอบใหม่ ${postDeeDateTime(reset, languageCode: 'th')} (เวลาท้องถิ่น)',
-                'Monthly quota resets on ${postDeeDateTime(reset, languageCode: postDeeLanguageCode(context))} (local time)'),
+                'เครดิตรายเดือนเริ่มรอบใหม่ ${postDeeDateTime(reset, languageCode: 'th')}',
+                'Monthly credits reset on ${postDeeDateTime(reset, languageCode: postDeeLanguageCode(context))}'),
             style: detailStyle),
     ];
     final detailsLabel =
@@ -1581,7 +1579,7 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                     _profileText(
                         context,
                         'ยืนยันเบอร์โทรเพื่อรับโพสต์ฟรี $limit เครดิตต่อเดือน',
-                        'Verify your phone to get $limit free post units per month'),
+                        'Verify your phone to get $limit free post credits per month'),
                     key: const ValueKey('profile-plan-credits-headline'),
                     style: secondaryStyle,
                   ),
@@ -1601,7 +1599,7 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                   PostDeeRollingCount(
                     value: headlineUnits,
                     text: (units) => _profileText(context,
-                        'เหลือ $units เครดิตโพสต์', '$units post units left'),
+                        'เหลือ $units เครดิตโพสต์', '$units post credits left'),
                     textKey: const ValueKey('profile-plan-credits-headline'),
                     style: TextStyle(
                       fontSize: AppTheme.fontBody,
@@ -1628,7 +1626,7 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                         semanticsLabel: _profileText(
                             context,
                             'เครดิตโพสต์รายเดือนเหลือ $remaining จาก $limit เครดิต',
-                            'Monthly post units remaining: $remaining of $limit'),
+                            'Monthly post credits left: $remaining of $limit'),
                         semanticsValue: '${(monthlyShare * 100).round()}%',
                       ),
                     ),
@@ -1636,12 +1634,12 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                   const SizedBox(height: 6),
                   Text(
                     reset == null
-                        ? _profileText(context, 'รายเดือน $remaining / $limit',
-                            'Monthly $remaining / $limit')
+                        ? _profileText(context, 'รายเดือน เหลือ $remaining จาก $limit',
+                            'Monthly: $remaining of $limit left')
                         : _profileText(
                             context,
-                            'รายเดือน $remaining / $limit · เริ่มรอบใหม่ ${postDeeDate(reset, languageCode: 'th', withYear: false)}',
-                            'Monthly $remaining / $limit · resets ${postDeeDate(reset, languageCode: postDeeLanguageCode(context), withYear: false)}'),
+                            'รายเดือน เหลือ $remaining จาก $limit · เริ่มรอบใหม่ ${postDeeDate(reset, languageCode: 'th', withYear: false)}',
+                            'Monthly: $remaining of $limit left · resets ${postDeeDate(reset, languageCode: postDeeLanguageCode(context), withYear: false)}'),
                     key: const ValueKey('profile-plan-monthly-line'),
                     style: secondaryStyle,
                   ),
@@ -1664,7 +1662,7 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                         _profileText(
                             context,
                             'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro',
-                            'Your credits are retained and become usable with Starter or Pro'),
+                            'Your credits are kept. You can use them with Starter or Pro.'),
                         style: detailStyle),
                   ],
                 ],
@@ -1847,11 +1845,11 @@ class _DeleteAccountButton extends StatelessWidget {
                   Text(
                     _profileText(
                         sheetContext,
-                        'ระบบจะลบข้อมูลบัญชีที่อยู่บนบริการของ PostDee อย่างถาวร '
-                            'ฉบับร่างและไฟล์ในเครื่องนี้ รวมถึงสำเนาสำรองของระบบ '
-                            'อาจยังคงอยู่ หากต้องการลบ ให้ลบฉบับร่างก่อนลบบัญชี '
-                            'หรือล้างข้อมูลแอปและจัดการข้อมูลสำรองแยกต่างหาก',
-                        'Your account data on PostDee services will be permanently deleted. Drafts and files on this device, including system backups, may remain. To remove them, delete drafts before deleting your account, or clear app data and manage backups separately.'),
+                        'ลบแล้วกู้คืนไม่ได้ ข้อมูลบัญชี PostDee จะถูกลบถาวร '
+                            'โพสต์ที่ตั้งเวลาไว้จะถูกยกเลิก และช่องทางที่เชื่อมไว้จะถูกตัดการเชื่อมต่อ '
+                            'ฉบับร่างและไฟล์ในเครื่องนี้ (รวมถึงข้อมูลสำรองของเครื่อง) อาจยังอยู่ '
+                            'ให้ลบฉบับร่างเองหรือล้างข้อมูลแอป',
+                        'This cannot be undone. Your PostDee account data is permanently deleted, scheduled posts are canceled and connected channels are disconnected. Drafts and files on this device (and device backups) may remain; delete drafts yourself or clear the app data.'),
                     style: TextStyle(
                       fontSize: AppTheme.fontLabel,
                       height: 1.55,
@@ -1867,7 +1865,7 @@ class _DeleteAccountButton extends StatelessWidget {
                             sheetContext,
                             'คุณมีเครดิตซื้อเพิ่มคงเหลือ: โพสต์ ${subscription!.addonPostUnits} เครดิต · AI ${subscription!.addonAiCaptions} เครดิต '
                                 'หลังลบบัญชีจะใช้เครดิตเหล่านี้ไม่ได้ กรุณาตรวจสอบก่อนยืนยัน',
-                            'You have purchased credits remaining: ${subscription!.addonPostUnits} post units · ${subscription!.addonAiCaptions} AI caption credits. These credits cannot be used after account deletion. Review them before confirming.')
+                            'You have purchased credits left: ${subscription!.addonPostUnits} post credits · ${subscription!.addonAiCaptions} AI credits. These credits cannot be used after account deletion. Review them before confirming.')
                         : _profileText(
                             sheetContext,
                             'หากมีเครดิตซื้อเพิ่มคงเหลือ หลังลบบัญชีจะใช้เครดิตเหล่านี้ไม่ได้ '
@@ -1901,29 +1899,29 @@ class _DeleteAccountButton extends StatelessWidget {
                                 ? (subscription?.isBusiness == true
                                     ? _profileText(
                                         sheetContext,
-                                        'การลบบัญชี PostDee ไม่ได้ยกเลิกแพ็กเกจ Business '
+                                        'การลบบัญชี PostDee ไม่ได้ยกเลิกแพ็กเกจ Business และบัญชีที่ซื้อเพิ่ม '
                                             'ที่ซื้อผ่าน App Store หรือร้านค้าแอปอื่น หากไม่ต้องการต่ออายุ '
-                                            'กรุณายกเลิกสมาชิกในร้านค้าก่อนลบบัญชี',
-                                        'Deleting your PostDee account does not cancel Business subscriptions purchased through the App Store or another app store. To stop renewal, cancel your subscription in the store before deleting your account.')
+                                            'กรุณายกเลิกในร้านค้าแอปก่อนลบบัญชี',
+                                        'Deleting your PostDee account does not cancel Business subscriptions or extra accounts purchased through the App Store or another app store. To stop renewal, cancel them in the app store before deleting your account.')
                                     : _profileText(
                                         sheetContext,
-                                        'การลบบัญชี PostDee ไม่ได้ยกเลิกแพ็กเกจ Starter/Pro '
+                                        'การลบบัญชี PostDee ไม่ได้ยกเลิกแพ็กเกจ Starter/Pro และบัญชีที่ซื้อเพิ่ม '
                                             'ที่ซื้อผ่าน App Store หรือร้านค้าแอปอื่น หากไม่ต้องการให้ต่ออายุ '
-                                            'กรุณายกเลิกสมาชิกในร้านค้าก่อนลบบัญชี',
-                                        'Deleting your PostDee account does not cancel Starter/Pro subscriptions purchased through the App Store or another app store. To stop renewal, cancel your subscription in the store before deleting your account.'))
+                                            'กรุณายกเลิกในร้านค้าแอปก่อนลบบัญชี',
+                                        'Deleting your PostDee account does not cancel Starter/Pro subscriptions or extra accounts purchased through the App Store or another app store. To stop renewal, cancel them in the app store before deleting your account.'))
                                 : subscription?.isBusiness == true
                                 ? _profileText(
                                     sheetContext,
-                                    'การลบบัญชี PostDee ไม่ได้ยกเลิกแพ็กเกจ Business '
+                                    'การลบบัญชี PostDee ไม่ได้ยกเลิกแพ็กเกจ Business และบัญชีที่ซื้อเพิ่ม '
                                         'ที่ซื้อผ่าน App Store หรือ Google Play หากไม่ต้องการต่ออายุ '
-                                        'กรุณายกเลิกสมาชิกในร้านค้าก่อนลบบัญชี',
-                                    'Deleting your PostDee account does not cancel Business subscriptions purchased through the App Store or Google Play. To stop renewal, cancel your subscription in the store before deleting your account.')
+                                        'กรุณายกเลิกใน App Store หรือ Google Play ก่อนลบบัญชี',
+                                    'Deleting your PostDee account does not cancel Business subscriptions or extra accounts purchased through the App Store or Google Play. To stop renewal, cancel them in the app store before deleting your account.')
                                 : _profileText(
                                     sheetContext,
-                                    'การลบบัญชี PostDee ไม่ได้ยกเลิกแพ็กเกจ Starter/Pro '
+                                    'การลบบัญชี PostDee ไม่ได้ยกเลิกแพ็กเกจ Starter/Pro และบัญชีที่ซื้อเพิ่ม '
                                         'ที่ซื้อผ่าน App Store หรือ Google Play หากไม่ต้องการให้ต่ออายุ '
-                                        'กรุณายกเลิกสมาชิกในร้านค้าก่อนลบบัญชี',
-                                    'Deleting your PostDee account does not cancel Starter/Pro subscriptions purchased through the App Store or Google Play. To stop renewal, cancel your subscription in the store before deleting your account.'),
+                                        'กรุณายกเลิกใน App Store หรือ Google Play ก่อนลบบัญชี',
+                                    'Deleting your PostDee account does not cancel Starter/Pro subscriptions or extra accounts purchased through the App Store or Google Play. To stop renewal, cancel them in the app store before deleting your account.'),
                             style: TextStyle(
                               fontSize: AppTheme.fontCaption,
                               height: 1.45,
@@ -1946,7 +1944,7 @@ class _DeleteAccountButton extends StatelessWidget {
                           await onManageSubscription();
                         },
                         icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                        label: Text(_profileText(sheetContext, 'จัดการสมาชิก',
+                        label: Text(_profileText(sheetContext, 'จัดการแพ็กเกจที่สมัคร',
                             'Manage subscription')),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppTheme.accentCyanInk,

@@ -30,9 +30,9 @@ const _phrases = <(String, String, String, String)>[
   ),
   (
     'ตรวจข้อความเดิมและเลือกใช้แคปชั่นเดียวกันทุกตอนก่อนไปต่อ',
-    'Review the original captions and choose one caption per channel before continuing.',
-    'Xem lại các chú thích gốc và chọn một chú thích cho mỗi kênh trước khi tiếp tục.',
-    'Suriin ang mga orihinal na caption at pumili ng isang caption para sa bawat channel bago magpatuloy.'
+    'Review the original captions and choose to use one caption for every part before continuing.',
+    'Xem lại các chú thích gốc và chọn dùng một chú thích cho mọi phần trước khi tiếp tục.',
+    'Suriin ang mga orihinal na caption at piliing gumamit ng iisang caption sa lahat ng bahagi bago magpatuloy.'
   ),
   (
     'ใช้แคปชั่นหน้านี้กับทุกตอน',
@@ -44,13 +44,13 @@ const _phrases = <(String, String, String, String)>[
     'ใช้แคปชั่นร่วม',
     'Use shared caption',
     'Dùng chú thích chung',
-    'Gamitin ang caption para sa buong set'
+    'Gamitin ang caption ng set'
   ),
   (
     'ยืนยันส่งโพสต์',
-    'Confirm posts',
-    'Xác nhận gửi bài đăng',
-    'Kumpirmahin ang pagpapadala ng mga post'
+    'Confirm and send',
+    'Xác nhận và gửi',
+    'Kumpirmahin at ipadala'
   ),
   // After a split whose parts were cut without the HDR colour conversion.
   (

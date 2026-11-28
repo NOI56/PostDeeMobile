@@ -488,7 +488,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ทำโพสต์ต่อ'), findsOneWidget);
-    expect(find.text('ร่างที่บันทึกไว้'), findsOneWidget);
+    expect(find.text('ร่างที่บันทึกในเครื่องนี้'), findsOneWidget);
     expect(find.text('แคปชั่น newest'), findsOneWidget);
     expect(find.text('แคปชั่น foreign'), findsNothing);
     await _tap(tester, 'home-resume-draft');
@@ -544,7 +544,7 @@ void main() {
 
     await tester.pumpWidget(_app(section(), locale: const Locale('en')));
     await tester.pumpAndSettle();
-    expect(find.text('Clip group from today, 14:20'), findsOneWidget);
+    expect(find.text('Clip set from today, 14:20'), findsOneWidget);
   });
 
   testWidgets('a draft caption still wins over the save time', (tester) async {
@@ -610,7 +610,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ชุดคลิปที่บันทึกไว้'), findsNothing);
     expect(find.text('แคปชั่น unrelated'), findsOneWidget);
-    expect(find.text('ร่างที่บันทึกไว้'), findsOneWidget);
+    expect(find.text('ร่างที่บันทึกในเครื่องนี้'), findsOneWidget);
     await _tap(tester, 'home-resume-draft');
     expect(resumed, same(unrelated));
   });

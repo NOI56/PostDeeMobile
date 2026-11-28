@@ -279,7 +279,7 @@ class _ClipSplitPartScreenState extends State<ClipSplitPartScreen> {
                   key: const ValueKey('clip-split-range-error'),
                   message: clipSplitText(
                       context,
-                      'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปใหม่',
+                      'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง',
                       'Your account has changed. Reopen the video.'),
                 ),
                 const SizedBox(height: AppTheme.spaceLg),
@@ -338,7 +338,7 @@ class _ClipSplitPartScreenState extends State<ClipSplitPartScreen> {
                         _time(_nudged(VideoTrimEdge.end, -1)?.$2 ?? _end),
                   ),
                   windowSemantics: VideoTrimStripSemantics(
-                    label: trimText(context, 'ช่วงที่เลือก', 'Selected part'),
+                    label: trimText(context, 'ช่วงที่เลือก', 'Selected section'),
                     value: _window(null),
                     onIncrease: _nudge(VideoTrimEdge.window, 1),
                     onDecrease: _nudge(VideoTrimEdge.window, -1),
@@ -408,7 +408,7 @@ class _ClipSplitPartScreenState extends State<ClipSplitPartScreen> {
                   message: keepWordsTogether(clipSplitText(
                       context,
                       'ใช้ช่วงเวลานี้กับทุกช่องทางที่เลือก',
-                      'Apply this range to every selected channel.')),
+                      'Apply this section to every selected channel.')),
                 ),
               ],
               if (_problem != null && owned) ...[
@@ -436,7 +436,7 @@ class _ClipSplitPartScreenState extends State<ClipSplitPartScreen> {
                 onPressed: _editable ? _save : null,
                 child: PostDeeOneLine(
                     child:
-                        Text(trimText(context, 'ใช้ช่วงนี้', 'Use this part'))),
+                        Text(trimText(context, 'ใช้ช่วงนี้', 'Use this section'))),
               ),
             ),
           ),
@@ -487,7 +487,7 @@ class _ClipSplitPartScreenState extends State<ClipSplitPartScreen> {
                       child: IconButton.filled(
                         key: const ValueKey('clip-split-range-preview'),
                         tooltip: clipSplitText(
-                            context, 'ดูตัวอย่างตอนนี้', 'Preview this part'),
+                            context, 'ดูตัวอย่างตอนที่เลือก', 'Preview this part'),
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.black.withValues(alpha: 0.55),
                           foregroundColor: Colors.white,

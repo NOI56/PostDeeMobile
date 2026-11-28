@@ -127,7 +127,7 @@ void main() {
             child: const Text('merchant supplied content')),
         onResult: (_) {})));
     await _tap(tester, find.text('Open settings'));
-    expect(find.text('Account not confirmed'), findsOneWidget);
+    expect(find.text("Couldn't read the account name yet"), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('Save settings'), findsOneWidget);
     expect(find.byTooltip('Close'), findsOneWidget);
@@ -436,7 +436,7 @@ void main() {
     await tester.pump();
     pending.complete(_options());
     await tester.pumpAndSettle();
-    expect(find.text('Your account has changed. Reopen TikTok settings.'),
+    expect(find.text('The account or this post has changed. Close and reopen TikTok settings.'),
         findsOneWidget);
     expect(find.byKey(_privacy), findsNothing);
     expect(tester.widget<FilledButton>(find.byKey(_save)).onPressed, isNull);

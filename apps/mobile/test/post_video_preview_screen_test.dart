@@ -521,7 +521,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: PostVideoPreviewScreen.network(
       videoUrl: url,
-      videoName: 'คลิปที่ส่งแล้ว',
+      videoName: 'คลิปของโพสต์นี้',
     )));
     await tester.pumpAndSettle();
     expect(platform.sources.single.sourceType, DataSourceType.network);
@@ -804,7 +804,7 @@ void main() {
     await _settleNativeDisposal(tester);
     expect(platform.disposeCounts, {1: 1});
 
-    await tester.tap(find.text('ลองเปิดคลิปอีกครั้ง'));
+    await tester.tap(find.text('ลองอีกครั้ง'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('fake-preview-video-2')), findsOneWidget);
     expect(platform.sources, hasLength(2));
@@ -825,7 +825,7 @@ void main() {
     await tester.pump(const Duration(seconds: 16));
     await tester.pump();
     expect(find.text('ยังเปิดคลิปไม่ได้'), findsOneWidget);
-    await tester.tap(find.text('ลองเปิดคลิปอีกครั้ง'));
+    await tester.tap(find.text('ลองอีกครั้ง'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('fake-preview-video-2')), findsOneWidget);
 
@@ -899,7 +899,7 @@ void main() {
     expect(find.text('ยังเปิดคลิปไม่ได้'), findsOneWidget);
     expect(platform.disposeCounts, {1: 1});
 
-    await tester.tap(find.text('ลองเปิดคลิปอีกครั้ง'));
+    await tester.tap(find.text('ลองอีกครั้ง'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('fake-preview-video-2')), findsOneWidget);
     expect(platform.played, [1]);
@@ -1037,7 +1037,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
           home: PostVideoPreviewScreen.network(
         videoUrl: Uri.parse('https://private-media.test/owned-video'),
-        videoName: 'คลิปที่ส่งแล้ว',
+        videoName: 'คลิปของโพสต์นี้',
       )));
       await tester.pumpAndSettle();
       expect(platform.sources.single.sourceType, DataSourceType.network);

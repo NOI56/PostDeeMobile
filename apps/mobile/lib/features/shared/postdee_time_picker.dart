@@ -280,7 +280,7 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 12)),
                   child: Text(
-                      _text('ใช้เวลา $_formattedTime', 'Use $_formattedTime'),
+                      _text('ตั้งเป็น $_formattedTime', 'Use $_formattedTime'),
                       textAlign: TextAlign.center),
                 ));
                 final stack = constraints.maxWidth < 300 &&

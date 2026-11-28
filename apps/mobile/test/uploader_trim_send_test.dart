@@ -731,8 +731,8 @@ void main() {
     expect(harness.segments, isEmpty);
     // The draft keeps its receipt and now needs an explicit new attempt.
     expect(
-        find.text('ข้อมูลในร่างเปลี่ยนจากคำขอเดิม ร่างยังอยู่ในเครื่อง '
-            'กรุณาตรวจปลายทางก่อนเริ่มรายการโพสต์ใหม่'),
+        find.text('ร่างนี้เปลี่ยนไปจากที่เคยส่ง ร่างยังอยู่ในเครื่อง '
+            'ตรวจช่องทางก่อนส่งอีกครั้ง'),
         findsWidgets,
         reason: _texts(tester));
     expect(_key('uploader-start-new-publish-attempt'), findsOneWidget);

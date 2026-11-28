@@ -304,13 +304,15 @@ void main() {
     expect(_key('connect-guide-sheet'), findsOneWidget);
   });
 
-  testWidgets('the guide and security note say "this tab" on the web',
+  testWidgets('the guide says "this tab" on the web',
       (tester) async {
     final api = _Api(_allOff());
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
 
-    expect(_textContaining('กลับมาที่แท็บนี้'), findsOneWidget);
+    // The security note names no app or tab on any platform since the
+    // 2026-11-29 wording pass, so only the guide changes on the web.
+    expect(_textContaining('ไม่เห็นรหัสผ่านของคุณ'), findsOneWidget);
     expect(_textContaining('กลับเข้า PostDee'), findsNothing);
 
     await _tap(tester, _key('profile-platform-connect-TIKTOK'));
@@ -345,7 +347,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(_textContaining('กลับเข้า PostDee'), findsOneWidget);
+    expect(_textContaining('ไม่เห็นรหัสผ่านของคุณ'), findsOneWidget);
     expect(_textContaining('แท็บ'), findsNothing);
     await _tap(tester, _key('profile-platform-connect-TIKTOK'));
     expect(_stepText(tester, 1), contains('หน้าเชื่อมต่อจะเปิดขึ้นมา'));
@@ -423,7 +425,6 @@ void main() {
       'Finish the steps in the new tab, then come back to this tab. PostDee checks the connection for you.',
       'Waiting for TikTok to connect',
       'Done connecting',
-      'Opens in a new browser tab. PostDee does not receive your password. When finished, come back to this tab.',
     ];
     for (final message in english) {
       for (final code in ['vi', 'tl']) {

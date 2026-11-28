@@ -192,7 +192,7 @@ void main() {
     fixture.report(PublishFlowStage.uploadingVideo, .55);
     await tester.pump();
     expect(find.text('Uploading video'), findsOneWidget);
-    expect(find.text('55% · Step progress'), findsOneWidget);
+    expect(find.text('55%'), findsOneWidget);
     expect(
         tester
             .widget<LinearProgressIndicator>(
@@ -213,7 +213,7 @@ void main() {
     expect(find.text('Could not send post'), findsOneWidget);
     expect(
         find.text(
-            'An error occurred while sending your post. Check your connection and try again.'),
+            'Something went wrong while sending your post. Check your internet and try again.'),
         findsOneWidget);
     expect(find.textContaining('raw private adapter'), findsNothing);
     expect(find.text('Try again'), findsOneWidget);
@@ -227,8 +227,8 @@ void main() {
     addTearDown(fixture.dispose);
     addTearDown(() => fixture.close(tester));
     await fixture.mount(tester);
-    expect(find.text('Post received'), findsOneWidget);
-    expect(find.text('Post received for 2 channels. Delivery is in progress.'),
+    expect(find.text('PostDee has your post'), findsOneWidget);
+    expect(find.text('PostDee has your post for 2 channels and is sending it now.'),
         findsOneWidget);
     expect(find.text('View this post'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
@@ -277,7 +277,7 @@ void main() {
         await mount(tester, PublishEnglishFixture()..scheduled = true);
     expect(find.text('Post scheduled'), findsOneWidget);
     expect(
-        find.text('Scheduled post received for 2 channels.'), findsOneWidget);
+        find.text('PostDee has your scheduled post for 2 channels.'), findsOneWidget);
     expect(find.text('Post sent'), findsNothing);
     expect(fixture.attempts, 1);
   });
@@ -291,7 +291,7 @@ void main() {
       (PublishFlowStage.preparing, 'Preparing post', .08),
       (
         PublishFlowStage.checkingAvailability,
-        'Checking publishing service',
+        'Checking readiness',
         .18
       ),
       (PublishFlowStage.checkingPlan, 'Checking plan', .28),
@@ -312,7 +312,7 @@ void main() {
                   find.byKey(const ValueKey('publish-flow-progress')))
               .value,
           stage.$3);
-      expect(find.text('${(stage.$3 * 100).round()}% · Step progress'),
+      expect(find.text('${(stage.$3 * 100).round()}%'),
           findsOneWidget);
     }
     expect(
@@ -365,7 +365,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Uploading cover'), findsOneWidget);
     expect(find.text('Processing 2 channels'), findsOneWidget);
-    expect(find.text('65% · Step progress'), findsOneWidget);
+    expect(find.text('65%'), findsOneWidget);
     expect(fixture.attempts, 1);
     expect(fixture.reporters, hasLength(1));
   });
@@ -387,10 +387,10 @@ void main() {
       (tester) async {
     final fixture =
         await mount(tester, PublishEnglishFixture()..bareMaterialApp = true);
-    expect(find.text('รับรายการแล้ว'), findsOneWidget);
+    expect(find.text('PostDee รับโพสต์แล้ว'), findsOneWidget);
     expect(find.text('เสร็จสิ้น'), findsOneWidget);
     expect(find.text('ดูโพสต์นี้'), findsOneWidget);
-    expect(find.text('Post received'), findsNothing);
+    expect(find.text('PostDee has your post'), findsNothing);
     expect(fixture.attempts, 1);
   });
 
@@ -427,14 +427,13 @@ void main() {
       fixture.report(PublishFlowStage.checkingAvailability, .18);
       await tester.pump();
       for (final value in [
-        'Checking publishing service',
+        'Checking readiness',
         'Processing 2 channels',
-        '18% · Step progress',
+        '18%',
         'Prepare',
         'Upload',
         'Queue',
-        'While uploading, the percentage follows the data actually sent. At other times, it follows the steps.',
-        'Keep this screen open while your post is prepared and sent. You cannot cancel until this step finishes.'
+        'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.'
       ]) {
         await readable(tester, value);
       }
@@ -449,7 +448,7 @@ void main() {
       for (final value in [
         'Reconnecting upload',
         'Uploaded 120 MB of 300 MB · Connection is unstable. Sending again (try 2 of 3)',
-        '60% · Progress by data sent',
+        '60%',
       ]) {
         await readable(tester, value);
       }
@@ -470,7 +469,7 @@ void main() {
             ..error = StateError('fake adapter unavailable'));
       for (final value in [
         'Could not send post',
-        'An error occurred while sending your post. Check your connection and try again.',
+        'Something went wrong while sending your post. Check your internet and try again.',
         'Try again',
         'Go back and check'
       ]) {
@@ -503,9 +502,9 @@ void main() {
             ..post = draft());
       for (final value in [
         'Sent as draft',
-        'Sent as a draft to 1 channel · Data was sent and post quota was used.',
-        'Continue in TikTok',
-        'A draft is not published to viewers. Open the TikTok app with your connected account, go to Inbox, and tap the notification to review, edit, and publish it yourself.',
+        'Sent to 1 channel as a draft inside that app · Post credits were used.',
+        'Finish posting in TikTok',
+        'Your video is in TikTok as a draft. Nobody can see it yet. Open the TikTok app with your connected account, go to Inbox, and tap the notification to review, edit and post it yourself.',
         'Open TikTok',
         'This button may open a website. If it does, open the TikTok app yourself. This does not send your video again.',
         'View this post',

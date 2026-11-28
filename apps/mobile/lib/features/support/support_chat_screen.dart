@@ -418,10 +418,10 @@ class _SupportChatScreenState extends State<SupportChatScreen>
         Text(
           key: const ValueKey('support-chat-intro'),
           _botActive
-              ? _text('ผู้ช่วย AI ตอบให้ทันทีจากข้อมูลของ PostDee และสถานะระบบล่าสุด (AI อาจตอบผิดได้) · '
-                      'ถ้าต้องการให้ทีมงานช่วยดู กด "ขอคุยกับทีมงาน" · ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
-                  , 'The AI helper answers right away from PostDee information and the latest system status (AI can be wrong). '
-                      'Tap "Talk to the team" to get help from the team. Never send passwords, OTP codes or card details.')
+              ? _text('ผู้ช่วย AI ตอบทันที (AI อาจตอบผิดได้) · '
+                      'อยากคุยกับคน กด "ขอคุยกับทีมงาน" · ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
+                  , 'The AI helper answers right away (AI can be wrong). '
+                      'Tap "Talk to the team" for a person. Never send passwords, OTP codes or card details.')
               : _text('ทีมงาน PostDee จะตอบกลับในแชทนี้ และแจ้งเตือนเมื่อมีคำตอบ · '
                       'ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลบัตร'
                   , 'The PostDee team replies here and notifies you. '
@@ -437,7 +437,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
             child: Text(
-              _text('มีปัญหาหรือคำถาม พิมพ์บอกทีมงานได้เลย', 'Have a problem or question? Tell the team.'),
+              _text('มีปัญหาหรือคำถาม พิมพ์ถามได้เลย', 'Have a problem or question? Ask here.'),
               key: const ValueKey('support-chat-empty'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: AppTheme.fontBody, color: AppTheme.textSecondary),
@@ -549,7 +549,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                     keyboardType: TextInputType.multiline,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: InputDecoration(
-                      hintText: _text('พิมพ์ข้อความถึงทีมงาน', 'Message the team'),
+                      hintText: _text('พิมพ์ข้อความ', 'Type a message'),
                       counterText: '',
                       isDense: true,
                     ),

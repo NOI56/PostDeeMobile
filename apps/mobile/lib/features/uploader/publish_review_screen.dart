@@ -25,10 +25,10 @@ String? publishReviewOutcomeFor(
     case SocialPlatform.tiktok:
       return switch (settings.tiktokPublishMode) {
         TikTokPublishMode.inboxDraft =>
-          '${_providerDraftTimingLabel(scheduledAt, destination: 'TikTok')} · ส่งออกจริงและใช้โควตาโพสต์',
+          '${_providerDraftTimingLabel(scheduledAt, destination: 'TikTok')} · ส่งไปจริงและใช้เครดิตโพสต์',
         TikTokPublishMode.directPost => settings.canSubmit(platform)
             ? 'โพสต์ตรง · ${tikTokPrivacyLabel(settings.tiktokPrivacyLevel!)} · TikTok อาจประมวลผลหลายนาที'
-            : 'ยังไม่พร้อมโพสต์ตรง',
+            : 'ตั้งค่า TikTok ยังไม่ครบ',
       };
     case SocialPlatform.youtubeShorts:
       if (!settings.canSubmit(platform)) return 'ตั้งค่า YouTube ยังไม่ครบ';
@@ -38,12 +38,12 @@ String? publishReviewOutcomeFor(
         YouTubeVisibility.public => 'สาธารณะ (Public)',
       };
     case SocialPlatform.instagramReels:
-      return '${settings.instagramShareToFeed ? 'Reels + ฟีด' : 'Reels อย่างเดียว'} · เผยแพร่ตามบัญชี';
+      return settings.instagramShareToFeed ? 'Reels + ฟีด' : 'Reels อย่างเดียว';
     case SocialPlatform.facebookReels:
       return switch (settings.facebookPublishMode) {
         FacebookPublishMode.publish => 'เผยแพร่บนเพจ',
         FacebookPublishMode.pageDraft =>
-          '${scheduledAt == null ? 'เก็บเป็นร่างบนเพจ' : _providerDraftTimingLabel(scheduledAt, destination: 'Facebook Page')} · ส่งออกจริงและใช้โควตาโพสต์',
+          '${scheduledAt == null ? 'เก็บเป็นร่างบนเพจ Facebook' : _providerDraftTimingLabel(scheduledAt, destination: 'Facebook Page')} · ส่งไปจริงและใช้เครดิตโพสต์',
         null => 'ตั้งค่า Facebook ยังไม่ครบ',
       };
     case SocialPlatform.shopeeVideo:
@@ -469,10 +469,10 @@ class PublishReviewSummary extends StatelessWidget {
                 Expanded(
                   child: ReviewText(
                     platforms.isEmpty
-                        ? 'ยังไม่ได้เลือกช่องทาง กรุณากลับไปเลือกช่องทางก่อนโพสต์'
+                        ? 'ยังไม่ได้เลือกช่องทาง กลับไปเลือกก่อนโพสต์'
                         : hasMissingConnectionIdentity
-                            ? 'ยังยืนยันบัญชีหรือเพจปลายทางของบางช่องทางไม่ได้ กรุณารีเฟรชหรือเชื่อมต่อใหม่'
-                            : 'ยังยืนยันรูปแบบเผยแพร่ของบางช่องทางไม่ได้ กรุณากลับไปเลือกช่องทางใหม่',
+                            ? 'ยังตรวจบัญชีหรือเพจของบางช่องทางไม่ได้ กรุณารีเฟรชหรือเชื่อมต่ออีกครั้ง'
+                            : 'ยังตรวจรูปแบบเผยแพร่ของบางช่องทางไม่ได้ กรุณากลับไปเลือกช่องทางอีกครั้ง',
                     style: TextStyle(
                       fontSize: AppTheme.fontCaption,
                       height: 1.4,
@@ -733,7 +733,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
                 ] else ...[
                   const SizedBox(height: 1),
                   ReviewText(
-                    'ยังยืนยันบัญชีปลายทางไม่ได้',
+                    'ยังตรวจบัญชีของช่องทางนี้ไม่ได้',
                     style: TextStyle(
                       fontSize: AppTheme.fontMicro,
                       fontWeight: FontWeight.w600,
@@ -775,7 +775,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
                 if (platform == SocialPlatform.instagramReels) ...[
                   const SizedBox(height: 5),
                   ReviewText(
-                    'Instagram ไม่มี Private รายโพสต์ วิดีโอจะเผยแพร่ตามบัญชีที่เชื่อม',
+                    'Instagram ตั้งเป็นส่วนตัวรายโพสต์ไม่ได้ ถ้าบัญชีเป็นสาธารณะ ทุกคนจะเห็นวิดีโอนี้',
                     style: TextStyle(
                       fontSize: AppTheme.fontCaption,
                       height: 1.4,

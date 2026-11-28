@@ -52,7 +52,7 @@ void main() {
       ),
     ));
     expect(opened, isEmpty);
-    expect(find.textContaining('ยังไม่ใช่การเผยแพร่ให้ผู้ชม'), findsOneWidget);
+    expect(find.textContaining('แต่ยังไม่มีใครเห็น'), findsOneWidget);
     expect(find.textContaining('Inbox'), findsOneWidget);
     expect(find.textContaining('อาจเปิดเป็นเว็บไซต์'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('tiktok-draft-open')));
@@ -136,11 +136,11 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('Continue in TikTok'), findsOneWidget);
+    expect(find.text('Finish posting in TikTok'), findsOneWidget);
     expect(
-        find.text('A draft is not published to viewers. Open the TikTok app '
-            'with your connected account, go to Inbox, and tap the notification '
-            'to review, edit, and publish it yourself.'),
+        find.text('Your video is in TikTok as a draft. Nobody can see it yet. '
+            'Open the TikTok app with your connected account, go to Inbox, '
+            'and tap the notification to review, edit and post it yourself.'),
         findsOneWidget);
     expect(
         find.text('This button may open a website. If it does, open the TikTok '
@@ -208,7 +208,7 @@ void main() {
     expect(calls, 1);
     await tester.pumpWidget(app('en'));
     await tester.pumpAndSettle();
-    expect(find.text('Continue in TikTok'), findsOneWidget);
+    expect(find.text('Finish posting in TikTok'), findsOneWidget);
     expect(
         find.text('Could not open TikTok. Open the TikTok app yourself '
             'and check Inbox.'),
@@ -272,7 +272,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Continue in TikTok'), findsOneWidget);
+      expect(find.text('Finish posting in TikTok'), findsOneWidget);
       final button = find.byKey(const ValueKey('tiktok-draft-open'));
       await tester.ensureVisible(button);
       await tester.pumpAndSettle();

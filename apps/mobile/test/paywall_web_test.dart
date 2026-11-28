@@ -118,7 +118,7 @@ void main() {
     expect(find.text('กู้คืนการซื้อ'), findsNothing);
     // A store that never answers on the web is not a failure to retry.
     expect(_key('paywall-price-error'), findsNothing);
-    expect(find.text('ตรวจราคาในร้านค้า'), findsNothing);
+    expect(find.text('ยังโหลดราคาไม่ได้'), findsNothing);
     expect(find.text('ดูราคาในแอปมือถือ'), findsWidgets);
   });
 

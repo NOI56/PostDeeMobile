@@ -859,17 +859,17 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         if (ownSet != null) {
           final label = _setLabel(ownSet);
           return _text(
-              'บัญชีช่องทางนี้เชื่อมอยู่ใน $label ของคุณแล้ว บัญชีหนึ่งอยู่ได้ทีละชุดเท่านั้น ตัดการเชื่อมต่อจาก $label ก่อน หรือเลือกบัญชีช่องทางอื่น',
-              'This social account is already connected in your $label. It can be in one account set at a time. Disconnect it from $label first, or choose a different social account.');
+              'บัญชีโซเชียลนี้เชื่อมอยู่ใน $label ของคุณแล้ว และเชื่อมได้ทีละที่เท่านั้น ตัดการเชื่อมต่อจาก $label ก่อน หรือเลือกบัญชีโซเชียลอื่น',
+              'This social account is already connected in your $label. It can be connected in only one place at a time. Disconnect it from $label first, or choose a different social account.');
         }
         if (place != null) {
           return _text(
-              'บัญชีช่องทางนี้ยังเชื่อมอยู่ที่อื่น เช่น ชุดบัญชีอื่นของคุณหรือบัญชี PostDee อื่น ตัดการเชื่อมต่อจากที่นั่นก่อน หรือเลือกบัญชีช่องทางอื่น ถ้าไม่ได้เชื่อมไว้ที่ไหนเลย กรุณาติดต่อทีมงาน',
-              'This social account is still connected somewhere else, such as another of your account sets or another PostDee account. Disconnect it there first, or choose a different social account. If it is not connected anywhere, please contact support.');
+              'บัญชีโซเชียลนี้เชื่อมอยู่ที่อื่นแล้ว (บัญชีอื่นของคุณ หรือบัญชี PostDee อื่น) ตัดการเชื่อมต่อที่นั่นก่อน หรือเลือกบัญชีโซเชียลอื่น หาไม่เจอให้ติดต่อทีมงาน',
+              'This social account is already connected elsewhere (another of your accounts or another PostDee account). Disconnect it there first or choose another. If you cannot find it, contact support.');
         }
         return _text(
-            'บัญชีช่องทางนี้เชื่อมกับบัญชี PostDee อื่นแล้ว กรุณาตัดการเชื่อมต่อจากบัญชีเดิมก่อน หรือเลือกบัญชีช่องทางอื่น',
-            'This social account is linked to another PostDee account. Disconnect it from the original account first, or choose a different social account.');
+            'บัญชีโซเชียลนี้เชื่อมกับบัญชี PostDee อื่นแล้ว ตัดการเชื่อมต่อจากบัญชีนั้นก่อน หรือเลือกบัญชีโซเชียลอื่น',
+            'This social account is linked to another PostDee account. Disconnect it there first, or choose a different social account.');
       case 'SOCIAL_CONNECTION_ATTEMPT_INVALID':
       case 'SOCIAL_CONNECTION_ATTEMPT_EXPIRED':
         return _text(
@@ -887,8 +887,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             'This account cannot be moved here. Please contact support.');
       case 'SOCIAL_ACCOUNT_SET_LOCKED':
         return _text(
-            'บัญชีนี้เกินแพ็กเกจ จึงเชื่อมช่องทางเพิ่มไม่ได้ เลือกใช้บัญชีนี้แทนบัญชีอื่นก่อน',
-            'This account is over your plan, so you cannot connect channels to it. Use this account instead of another first.');
+            'บัญชีนี้ล็อกอยู่ จึงเชื่อมช่องทางเพิ่มไม่ได้ เลือกใช้บัญชีนี้แทนบัญชีอื่นก่อน',
+            'This account is locked, so you cannot connect channels to it. Use this account instead of another first.');
       case 'SOCIAL_ACCOUNT_SET_INVALID':
       case 'SOCIAL_ACCOUNT_SETS_INVALID':
         return _accountSetsChangedMessage;
@@ -949,8 +949,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       );
       if (!_operationIsCurrent(generation, owner)) return;
       if (!isTrustedSocialConnectUrl(link.connectUrl, platform)) {
-        _showMessage(_text('ลิงก์เชื่อมบัญชีไม่ปลอดภัย กรุณาลองใหม่อีกครั้ง',
-            'This connection link is not safe. Please try again.'));
+        _showMessage(_text('เปิดหน้าเชื่อมต่อไม่ได้ กรุณาลองใหม่อีกครั้ง',
+            'Could not open the connection page. Please try again.'));
         return;
       }
       final nonce = link.nonce;
@@ -960,8 +960,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           expiresAt == null ||
           !expiresAt.isAfter(DateTime.now())) {
         _showMessage(_text(
-            'เริ่มเชื่อมต่ออย่างปลอดภัยไม่ได้ กรุณาลองใหม่ หรือติดต่อผู้ดูแลให้อัปเดตระบบ',
-            'Could not start a secure connection. Try again, or ask the administrator to update the system.'));
+            'เริ่มเชื่อมต่อไม่ได้ กรุณาลองใหม่ หรือติดต่อทีมงาน',
+            'Could not start the connection. Try again or contact support.'));
         return;
       }
       _pendingConnectNonce = nonce;
@@ -1401,8 +1401,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           scrollable: true,
           title: Text(_connectionsText(
               dialogContext,
-              'ย้าย ${platform.label} มาที่บัญชีนี้?',
-              'Move ${platform.label} to this account?')),
+              'ย้าย ${platform.label} มาที่บัญชี PostDee นี้?',
+              'Move ${platform.label} to this PostDee account?')),
           content: Text(_connectionsText(
               dialogContext,
               'บัญชี ${platform.label} นี้เชื่อมกับบัญชี PostDee อื่นอยู่ '
@@ -1449,8 +1449,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         _markIfJustConnected(platform, wasConnected);
       });
       widget.onConnectionsChanged?.call(_reportedConnectedCount);
-      _showMessage(_text('ย้าย ${platform.label} มาที่บัญชีนี้แล้ว',
-          'Moved ${platform.label} to this account.'));
+      _showMessage(_text('ย้าย ${platform.label} มาที่บัญชี PostDee นี้แล้ว',
+          'Moved ${platform.label} to this PostDee account.'));
     } on ApiException catch (error) {
       if (!_operationIsCurrent(generation, owner)) return;
       _clearConnectAttempt();
@@ -1530,7 +1530,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       await _loadConnections();
     } catch (_) {
       if (!_operationIsCurrent(generation, owner)) return;
-      _showMessage(_text('ยกเลิกการเชื่อมไม่สำเร็จ ลองใหม่อีกครั้ง',
+      _showMessage(_text('ตัดการเชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง',
           'Could not disconnect. Please try again.'));
     } finally {
       if (_operationIsCurrent(generation, owner)) {
@@ -1544,8 +1544,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   }
 
   String get _accountSetsChangedMessage => _text(
-      'ข้อมูลบัญชีเปลี่ยนไปแล้ว กรุณารีเฟรชแล้วลองอีกครั้ง',
-      'Your accounts have changed. Refresh and try again.');
+      'รายการบนหน้านี้ไม่เป็นปัจจุบัน กรุณารีเฟรชแล้วลองอีกครั้ง',
+      'This list is out of date. Refresh and try again.');
 
   String get _accountSetNameInvalidMessage => _text(
       'ใช้ชื่อนี้ไม่ได้ ใช้ข้อความธรรมดาไม่เกิน $socialAccountSetNameMaxLength ตัวอักษร',
@@ -1580,10 +1580,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           context: context,
           sets: active,
           title: _text(
-              'เลือกบัญชีที่จะสลับออก', 'Choose which account to swap out'),
+              'เลือกบัญชีที่จะพักไว้', 'Choose which account to pause'),
           subtitle: _text(
-              'บัญชีที่สลับออกยังเชื่อมอยู่ แต่จะโพสต์ไม่ได้จนกว่าจะเลือกกลับมาใช้',
-              'The swapped-out account stays connected but cannot post until you choose it again.'),
+              'บัญชีที่พักไว้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้ และโพสต์ที่ตั้งเวลาไว้จะไม่ถูกส่ง จนกว่าจะเลือกกลับมาใช้',
+              'The paused account stays connected, but it cannot post and its scheduled posts will not be sent until you choose it again.'),
           keyPrefix: 'profile-account-set-swap',
         );
         if (!_operationIsCurrent(generation, owner)) return;
@@ -1957,7 +1957,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         footer: AccountSetSheetFooter(
           key: const ValueKey('profile-account-set-manage'),
           label: _text('ครบ $max บัญชีแล้ว · จัดการการซื้อ',
-              'All $max accounts · Manage purchase'),
+              'You have all $max accounts · Manage purchase'),
           icon: Icons.settings_outlined,
         ),
         action: () async {
@@ -1974,8 +1974,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       return (
         footer: AccountSetSheetFooter(
           key: const ValueKey('profile-account-set-subscribe'),
-          label: _text('สมัครแพ็กเกจเพื่อซื้อบัญชีเพิ่ม',
-              'Subscribe to a plan to buy more accounts'),
+          label: _text('สมัคร Starter ขึ้นไปเพื่อซื้อบัญชีเพิ่ม',
+              'Subscribe to Starter or higher to buy more accounts'),
           icon: Icons.workspace_premium_outlined,
           enabled: _busyPlatform == null,
         ),
@@ -2073,7 +2073,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     // While extra accounts are on sale the card also offers to buy one.
     final canAdd = _canAddSet;
     final title = hasAccounts
-        ? _text('บัญชีนี้เกินแพ็กเกจ', 'This account is over your plan')
+        ? _text('บัญชีนี้ล็อกอยู่ เพราะเกินจำนวนในแพ็กเกจ',
+            'This account is locked: your plan covers fewer accounts')
         : canAdd
             ? _text('ซื้อบัญชีเพิ่มเพื่อใช้บัญชีนี้',
                 'Buy another account to use this one')
@@ -2081,11 +2082,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     final body = hasAccounts
         ? canAdd
             ? _text(
-                'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะซื้อบัญชีเพิ่ม หรือเลือกใช้บัญชีนี้แทนบัญชีอื่น',
-                'Its channels stay connected but cannot post until you buy another account or use this account instead of another.')
+                'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้ และโพสต์ที่ตั้งเวลาไว้จะไม่ถูกส่ง จนกว่าจะซื้อบัญชีเพิ่ม หรือเลือกใช้บัญชีนี้แทนบัญชีอื่น',
+                'Its channels stay connected, but they cannot post and scheduled posts will not be sent until you buy another account or use this account instead of another.')
             : _text(
-                'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้จนกว่าจะเลือกใช้บัญชีนี้แทนบัญชีอื่น',
-                'Its channels stay connected but cannot post until you use this account instead of another.')
+                'ช่องทางในบัญชีนี้ยังเชื่อมอยู่ แต่โพสต์ไม่ได้ และโพสต์ที่ตั้งเวลาไว้จะไม่ถูกส่ง จนกว่าจะเลือกใช้บัญชีนี้แทนบัญชีอื่น',
+                'Its channels stay connected, but they cannot post and scheduled posts will not be sent until you use this account instead of another.')
         : canAdd
             ? _text(
                 'ซื้อบัญชีเพิ่มเพื่อเชื่อม TikTok, YouTube, Instagram และ Facebook อีกบัญชี',
@@ -2185,20 +2186,20 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           if (inactiveShown) continue;
           inactiveShown = true;
           texts.add(_text(
-              'ช่องทางที่เชื่อมไว้จะถูกยกเลิกการเชื่อมต่อตั้งแต่ $date เพราะไม่ได้ใช้ PostDee มาสักพัก ใช้งานแอปต่อเพื่อเก็บไว้',
-              "Your connected channels will be disconnected from $date because PostDee wasn't used for a while. Keep using the app to keep them."));
+              'ช่องทางที่เชื่อมไว้จะถูกตัดการเชื่อมต่อตั้งแต่ $date เพราะไม่ได้ใช้ PostDee มาสักพัก ใช้งานแอปต่อเพื่อเก็บไว้',
+              "Your connected channels will be disconnected on $date because PostDee wasn't used for a while. Keep using the app to keep them."));
         case SocialAccountSetCleanupReason.setLocked:
           texts.add(_text(
-              'ช่องทางใน $setName จะถูกยกเลิกการเชื่อมต่อตั้งแต่ $date เพราะเกินจำนวนที่แพ็กเกจปัจจุบันใช้ได้ ต่ออายุแพ็กเกจเพื่อเก็บไว้',
-              'Channels in $setName will be disconnected from $date because the account is beyond what your plan includes. Renew your plan to keep them.'));
+              'ช่องทางใน $setName จะถูกตัดการเชื่อมต่อตั้งแต่ $date เพราะเกินจำนวนที่แพ็กเกจปัจจุบันใช้ได้ ต่ออายุแพ็กเกจเพื่อเก็บไว้',
+              'Channels in $setName will be disconnected on $date because this account is locked under your current plan. Renew your plan to keep them.'));
         case SocialAccountSetCleanupReason.connectionsUnhealthy:
           texts.add(_text(
-              'ช่องทางใน $setName หลุดการเชื่อมต่อ และจะถูกนำออกตั้งแต่ $date เชื่อมต่อใหม่เพื่อเก็บไว้',
-              'Channels in $setName lost their connection and will be removed from $date. Reconnect them to keep this account.'));
+              'ช่องทางใน $setName หลุดการเชื่อมต่อ และจะถูกนำออกตั้งแต่ $date เชื่อมต่ออีกครั้งเพื่อเก็บไว้',
+              'Channels in $setName lost their connection and will be removed on $date. Reconnect them to keep them.'));
         case SocialAccountSetCleanupReason.extraSetEnded:
           texts.add(_text(
-              'ช่องทางใน $setName จะถูกยกเลิกการเชื่อมต่อตั้งแต่ $date เพราะบัญชีที่ซื้อเพิ่มสิ้นสุดแล้ว ซื้อบัญชีเพิ่มอีกครั้งเพื่อเก็บไว้',
-              'Channels in $setName will be disconnected from $date because the extra account you bought has ended. Buy it again to keep them.'));
+              'ช่องทางใน $setName จะถูกตัดการเชื่อมต่อตั้งแต่ $date เพราะบัญชีที่ซื้อเพิ่มสิ้นสุดแล้ว ซื้อบัญชีเพิ่มอีกครั้งเพื่อเก็บไว้',
+              'Channels in $setName will be disconnected on $date because the extra account you bought has ended. Buy it again to keep them.'));
       }
     }
     return texts;
@@ -2219,8 +2220,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       notices.add(PostDeeNotice(
         key: const ValueKey('connections-extra-sets-billing-issue'),
         message: keepWordsTogether(_text(
-            'ร้านค้าเก็บเงินค่าบัญชีที่ซื้อเพิ่มไม่สำเร็จ กรุณาอัปเดตวิธีชำระเงินในร้านค้า เพื่อให้บัญชีเหล่านี้ใช้ต่อได้',
-            'The store could not take the payment for your extra accounts. Update your payment method in the store to keep them.')),
+            'ร้านค้าแอปเก็บเงินค่าบัญชีที่ซื้อเพิ่มไม่สำเร็จ กรุณาอัปเดตวิธีชำระเงินในร้านค้าแอป เพื่อให้บัญชีเหล่านี้ใช้ต่อได้',
+            'The app store could not take the payment for your extra accounts. Update your payment method there to keep them.')),
         icon: Icons.credit_card_off_outlined,
         color: AppTheme.warning,
         actionLabel: manageLabel,
@@ -2234,8 +2235,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       notices.add(PostDeeNotice(
         key: const ValueKey('connections-extra-sets-paid-on-basic'),
         message: keepWordsTogether(_text(
-            'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม ${status.paidSets} บัญชี แต่แพ็กเกจ Basic ใช้บัญชีที่ซื้อเพิ่มไม่ได้ สมัครแพ็กเกจเพื่อใช้ต่อ หรือยกเลิกในร้านค้า',
-            'You still pay for ${status.paidSets} extra accounts, but the Basic plan cannot use them. Subscribe to a plan to use them, or cancel in the store.')),
+            'คุณยังจ่ายค่าบัญชีที่ซื้อเพิ่ม ${status.paidSets} บัญชี แต่แพ็กเกจ Basic ใช้บัญชีที่ซื้อเพิ่มไม่ได้ สมัคร Starter ขึ้นไปเพื่อใช้ต่อ หรือยกเลิกในร้านค้าแอป',
+            'You still pay for ${status.paidSets} extra accounts, but the Basic plan cannot use them. Subscribe to Starter or higher to use them, or cancel in the app store.')),
         icon: Icons.info_outline,
         color: AppTheme.warning,
         actionLabel: manageLabel,
@@ -2245,8 +2246,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       notices.add(PostDeeNotice(
         key: const ValueKey('connections-extra-sets-above-max'),
         message: keepWordsTogether(_text(
-            'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม ${status.paidSets} บัญชี แต่ใช้ได้ ${status.boughtSets} บัญชี เพราะมีได้สูงสุด ${status.maxSets} บัญชี ลดจำนวนได้ในร้านค้า',
-            'You pay for ${status.paidSets} extra accounts but can use ${status.boughtSets}, because the most is ${status.maxSets} accounts. You can lower the number in the store.')),
+            'คุณจ่ายค่าบัญชีที่ซื้อเพิ่ม ${status.paidSets} บัญชี แต่ใช้ได้ ${status.boughtSets} บัญชี เพราะมีได้สูงสุด ${status.maxSets} บัญชี ลดจำนวนได้ในร้านค้าแอป',
+            'You pay for ${status.paidSets} extra accounts but can use ${status.boughtSets}, because the maximum is ${status.maxSets} accounts. You can lower the number in the app store.')),
         icon: Icons.info_outline,
         color: AppTheme.warning,
         actionLabel: manageLabel,
@@ -2518,15 +2519,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      // The website has no app to return to: the page opens
-                      // in a new tab and the seller comes back to this one.
-                      PostDeeLayout.isWeb
-                          ? _text(
-                              'เปิดในแท็บใหม่ของเบราว์เซอร์ PostDee ไม่ได้รับรหัสผ่านของคุณ เมื่อเสร็จให้กลับมาที่แท็บนี้',
-                              'Opens in a new browser tab. PostDee does not receive your password. When finished, come back to this tab.')
-                          : _text(
-                              'เปิดด้วยแอปที่รองรับ หรือเบราว์เซอร์ที่ระบบเชื่อถือ PostDee ไม่ได้รับรหัสผ่านของคุณ เมื่อเสร็จให้กลับเข้า PostDee แล้วรีเฟรชสถานะได้',
-                              'Opens in a supported app or trusted system browser. PostDee does not receive your password. When finished, return to PostDee, then refresh the status.'),
+                      _text(
+                          'คุณเข้าสู่ระบบในหน้าของแพลตฟอร์มเอง PostDee ไม่เห็นรหัสผ่านของคุณ',
+                          'You sign in on the platform\'s own page. PostDee never sees your password.'),
                       style: AppTheme.captionText,
                     ),
                   ],
@@ -2690,7 +2685,7 @@ class _AccountSetRenameSheetState extends State<_AccountSetRenameSheet> {
                       key: const ValueKey('account-set-rename-reset'),
                       onPressed: () =>
                           Navigator.of(context).pop(const _SetNameChoice(null)),
-                      child: Text(text('ใช้ชื่อเดิม', 'Use the default name')),
+                      child: Text(text('ใช้ชื่อเริ่มต้น', 'Use the default name')),
                     ),
                   ],
                 ],

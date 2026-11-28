@@ -243,8 +243,8 @@ void main() {
       await tester.tap(buy);
       await tester.pumpAndSettle();
       expect(find.text(language == 'th'
-          ? 'กรุณากู้คืนการซื้อ หรือตรวจสอบสมาชิกเดิมในร้านค้าที่สมัครไว้ก่อนสมัคร Business'
-          : 'Restore purchases or check your existing subscription in the original store before subscribing to Business.'),
+          ? 'กรุณากู้คืนการซื้อ หรือตรวจสอบแพ็กเกจที่สมัครไว้ในร้านค้าแอปที่ใช้ซื้อ ก่อนสมัคร Business'
+          : 'Restore purchases or check your current subscription in the app store you used before subscribing to Business.'),
           findsOneWidget);
       expect(fixture.billing.operations, ['business']);
       expect(fixture.callbacks, isEmpty);
@@ -295,12 +295,12 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await _reveal(tester, find.text('Business'));
-    expect(find.text('Unlimited multi-channel posts'), findsOneWidget);
-    expect(find.text('Each account can post up to 15 times a day per platform'),
+    expect(find.text('Unlimited posts'), findsOneWidget);
+    expect(find.text('Each social account can post up to 15 times a day'),
         findsOneWidget);
     expect(find.text('400 multi-channel post units/month'), findsNothing);
-    expect(find.text('Up to 50 store links'), findsOneWidget);
-    expect(find.text('AI captions from audio + images: 220 credits/month'),
+    expect(find.text('Store link page: up to 50 links'), findsOneWidget);
+    expect(find.text('AI captions: 220 credits/month'),
         findsOneWidget);
     expect(find.text('€10,99/month'), findsOneWidget);
     expect(
@@ -524,17 +524,17 @@ void main() {
         for (final label in language == 'th'
             ? [
                 'Business',
-                'โพสต์หลายช่องทางไม่จำกัด',
-                'แต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์ต่อช่องทาง',
-                'ลิงก์ร้านสูงสุด 50 ลิงก์',
-                'AI แคปชั่นจากเสียง + ภาพ 220 เครดิต/เดือน'
+                'โพสต์ไม่จำกัด',
+                'บัญชีโซเชียลแต่ละบัญชีโพสต์ได้วันละไม่เกิน 15 โพสต์',
+                'หน้าลิงก์ร้าน: ใส่ได้ 50 ลิงก์',
+                'AI แคปชั่น 220 เครดิต/เดือน'
               ]
             : [
                 'Business',
-                'Unlimited multi-channel posts',
-                'Each account can post up to 15 times a day per platform',
-                'Up to 50 store links',
-                'AI captions from audio + images: 220 credits/month'
+                'Unlimited posts',
+                'Each social account can post up to 15 times a day',
+                'Store link page: up to 50 links',
+                'AI captions: 220 credits/month'
               ]) {
           await _reveal(tester, find.text(label));
           expect(find.text(label), findsOneWidget);

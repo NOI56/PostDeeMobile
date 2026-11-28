@@ -487,7 +487,7 @@ void main() {
   });
 
   for (final (locale, note) in const [
-    ('en', 'You can choose now. It applies once you subscribe to a package.'),
+    ('en', 'You can choose now. It applies once you subscribe to a plan.'),
     ('vi', 'Bạn có thể chọn trước. Lựa chọn sẽ được dùng khi bạn đăng ký gói.'),
     (
       'tl',
@@ -678,8 +678,8 @@ void main() {
     await tester.pumpWidget(fixture.app(locale: const Locale('en')));
     await _openAiCard(tester);
     await _reveal(tester, _smartChip);
-    expect(find.text('Standard · 1 credit/generation'), findsOneWidget);
-    expect(find.text('Smart · 2 credits/generation'), findsOneWidget);
+    expect(find.text('Standard · 1 credit per use'), findsOneWidget);
+    expect(find.text('Smart · 2 credits per use'), findsOneWidget);
     expect(
         find.text(
             'AI listens to your clip and looks at its frames, usually with a result within 30 seconds.'),
@@ -693,7 +693,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'AI is busy right now. Your text is unchanged. Try again — no credits used.'),
+            'AI is busy right now. No credits were used this time. Your text is unchanged. Please try again.'),
         findsOneWidget);
   });
 
@@ -737,7 +737,7 @@ void main() {
 
       expect(
           find.text(
-              'AI is busy right now. Your text is unchanged. Try again — no credits used.'),
+              'AI is busy right now. No credits were used this time. Your text is unchanged. Please try again.'),
           findsOneWidget);
       expect(
           find.text(
@@ -807,7 +807,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
           find.text('Your phone took longer than usual to prepare the clip. '
-              'Try again or use Standard mode — no credits used.'),
+              'No credits were used this time. Try again or use Standard mode.'),
           findsOneWidget);
       expect(fixture.requests, isEmpty);
     });

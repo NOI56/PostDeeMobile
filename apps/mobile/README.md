@@ -41,10 +41,36 @@ from a mockup on 2026-11-28 (left sidebar on wide screens, same tokens).
   Post details and Plans load and show the account's data; the create notice
   appears. A Staging build (`--dart-define-from-file=staging.local.json`)
   shows the real sign-in screen; Google sign-in opens a Firebase popup.
+- **Firebase project per build.** `firebase_web_options.dart` picks the web
+  app by `POSTDEE_STAGING_BUILD`: "PostDee Web Staging" in the Staging project
+  (`project-798caf7e-85b8-45e3-af7`, created 2026-11-29) or "PostDee Web" in
+  Production (`postdee-3c163`). The first Staging upload still used the
+  Production project; the Staging API only accepts Staging tokens.
+- **Staging website (2026-11-29, owner OK "เตรียมเลย").** Cloudflare Pages
+  project `postdee-web-staging` in the account that holds `postdee.link`,
+  served at `https://app.postdee.link` (proxied CNAME to
+  `postdee-web-staging.pages.dev`) and `https://postdee-web-staging.pages.dev`.
+  Both hosts are authorized domains in the Staging Firebase project.
+  - Build: `flutter build web --release --no-pub
+    --dart-define-from-file=<root>/apps/mobile/staging.local.json
+    --dart-define=SENTRY_DSN= --dart-define=POSTDEE_STAGING_BUILD=true`
+    (Sentry stays off on the web for now; the STAGING strip shows).
+  - Upload folder: `build/web` plus a `_headers` file with
+    `X-Robots-Tag: noindex, nofollow`, `X-Content-Type-Options: nosniff`,
+    `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`
+    and `Cache-Control: no-cache` (Flutter web file names carry no version, so
+    browsers must re-check them or keep an old app for hours). The zone's
+    Browser Cache TTL is "Respect Existing Headers" for the same reason;
+    `app` is the zone's only proxied host.
+  - Deploy: `wrangler pages deploy <folder> --project-name postdee-web-staging
+    --branch main --commit-hash <sha> --commit-dirty false` (run the npx cache
+    copy with `node .../wrangler/bin/wrangler.js` on Windows; `npx.cmd`
+    breaks on the arguments). Wrangler signs in once per machine with
+    `wrangler login --device --scopes account:read user:read pages:write`;
+    the owner approves in the Cloudflare dashboard.
 - **Not checked yet:** a real-account sign-in on the website (the owner signs
-  in), connecting a channel from the website, and hosting. The website is not
-  deployed anywhere. Hosting it, its domain, and any Production use need the
-  owner's approval.
+  in) and connecting a channel from the website. Production hosting and a
+  Production domain need the owner's approval.
 - **Local recipe.** `.claude/launch.json` (ignored) entries in the root
   checkout: `postdee-web-api-mock` (API on port 4310, `AUTH_PROVIDER=mock`) and
   `postdee-web-dev` (`flutter run -d web-server --web-port 5273` with

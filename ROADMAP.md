@@ -17,8 +17,9 @@ Core items:
   schedule posts from a computer (browser upload, AI caption, channel
   connect return to the website; needs R2 bucket CORS that exposes `ETag`).
   Phase 3: video tools (clip split, trim, cover frame) on the server or in
-  the browser, a web payment provider, and web notifications. Hosting,
-  domain and Production need the owner's approval.
+  the browser, a web payment provider, and web notifications. Staging is
+  hosted at `app.postdee.link` (Cloudflare Pages, 2026-11-29); a Production
+  website and its domain need the owner's approval.
 - Mobile UI refresh for a creator workflow that starts with Thai sellers and
   works for other countries, using PostDee light/dark palettes and the
   approved green creator UI.

@@ -274,6 +274,13 @@ real users.
   its SHA-1 and SHA-256 in the Staging Firebase project.
 - The admin console's `ADMIN_FIREBASE_WEB_CONFIG` must point to the same Firebase
   project as the API it runs on.
+- Website (2026-11-29): the Staging project has a second web app, "PostDee Web
+  Staging", whose public settings are in
+  `apps/mobile/lib/core/auth/firebase_web_options.dart`; Staging website builds
+  (`POSTDEE_STAGING_BUILD=true`) use it. Its authorized domains include
+  `app.postdee.link` and `postdee-web-staging.pages.dev`. The same two domains
+  were first added to the Production project by mistake that day; remove them
+  there only with the owner's OK (they let nothing sign in by themselves).
 
 ## Local Development Mode
 

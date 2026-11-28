@@ -1,5 +1,20 @@
 # PostDee Staging
 
+## เว็บไซต์ Staging ที่ `app.postdee.link` (Cloudflare Pages, ระยะที่ 1 ดูข้อมูลอย่างเดียว, PR #369) — 29 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของอยากให้มีเว็บที่ใช้บัญชีเดียวกับแอป และสั่ง "เตรียมเลย" สำหรับ Staging บน Cloudflare Pages ที่ `app.postdee.link`
+- **ที่ตั้ง:** Cloudflare Pages โปรเจกต์ `postdee-web-staging` (บัญชีเดียวกับโซน `postdee.link`) production branch `main`; DNS `app` CNAME → `postdee-web-staging.pages.dev` แบบ proxied; custom domain active ใบรับรองออกแล้ว ใช้ได้ทั้ง `https://app.postdee.link` และ `https://postdee-web-staging.pages.dev`
+- **Source:** branch `claude/web-phase1` commit `9a26f1a7` (PR #369 ยังไม่ merge ตอนอัปโหลด ซึ่งมี main `e41993a0` อยู่แล้ว); เว็บนี้ไม่ใช้ API ใหม่ จึงไม่ต้อง deploy API
+- **Build:** `flutter build web --release` ด้วย `staging.local.json` + `POSTDEE_STAGING_BUILD=true` + `SENTRY_DSN=` (ว่าง); ชี้ API Staging `postdee-api-staging.onrender.com`; ไฟล์ `_headers` ใส่ `noindex`, `nosniff`, `X-Frame-Options: DENY` และ `Cache-Control: no-cache`
+- **Deploy ล่าสุด:** `9d0044b5` (deployment id ขึ้นต้นด้วยค่านี้) สำเร็จ; ก่อนหน้านั้นมี 3 รอบระหว่างแก้ (`69c9ac5a`, `a89c6c23`, `f77bb203`)
+- **Firebase:** สร้างเว็บแอป "PostDee Web Staging" ในโปรเจกต์ Staging และเพิ่ม authorized domains `app.postdee.link`, `postdee-web-staging.pages.dev` ในโปรเจกต์ Staging (ผ่าน Chrome ของเจ้าของ ตามที่เจ้าของเลือก)
+  - **ผิดพลาดที่ต้องรู้:** ตอนแรกผมเพิ่มสองโดเมนนี้ในโปรเจกต์ Production (`postdee-3c163`) ด้วย เพราะไฟล์ตั้งค่าเว็บเดิมชี้ Production และรอบอัปโหลดแรก (`69c9ac5a`, `a89c6c23`) ก็ยังชี้ Production อยู่ แก้แล้วใน commit `9a26f1a7`; โดเมนสองตัวใน Production ยังอยู่ รอเจ้าของตัดสินใจว่าจะลบ
+- **Cloudflare zone:** ตั้ง Browser Cache TTL ของโซน `postdee.link` เป็น "Respect Existing Headers" (เดิม 4 ชั่วโมง) เพื่อให้เบราว์เซอร์ดึงเว็บเวอร์ชันใหม่ทันทีหลังอัปโหลด; host ที่ผ่าน proxy ในโซนนี้มีแค่ `app` ส่วนลิงก์ร้านที่ `postdee.link` เป็น DNS only จึงไม่ได้รับผล
+- **สิทธิ์อัปโหลด:** เครื่องนี้ล็อกอิน Wrangler ด้วยสิทธิ์ `account:read user:read pages:write` เท่านั้น (เจ้าของกด Allow เอง)
+- **ตรวจแล้ว:** `/`, `main.dart.js` และ `canvaskit.wasm` ตอบ 200 ทั้งสองโดเมนพร้อม header ที่ตั้งไว้; หน้าเข้าสู่ระบบขึ้นพร้อมแถบ STAGING ไม่มี error ใน console; Firebase ที่ใช้คือโปรเจกต์ Staging และปุ่ม Google เปิด popup ของ `project-798caf7e-85b8-45e3-af7.firebaseapp.com`
+- **ยังไม่ได้พิสูจน์:** ล็อกอินด้วยบัญชีจริงบนเว็บ (เจ้าของต้องกดเอง), การเชื่อมช่องทางจากเว็บ, เว็บบนมือถือจริง
+- **สถานะที่ทิ้งไว้:** ไม่แตะ Production API หรือ environment ใดบน Render; ไม่มีเว็บ Production
+
 ## Deploy main `a8ccfab7` (เสียงแจ้งผลโพสต์: ส่ง `outcome` ใน push และขอเสียงแจ้งเตือนของเครื่อง, PR #362) — 28 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของอยากให้มีเสียง "ติ๊ง" ตอนส่งคลิปเสร็จ ตอนโพสต์ขึ้น และอีกเสียงตอนล้มเหลว เลือกเสียงจากตัวอย่างเอง (ติ๊งเดียวโน้ต C6 = สำเร็จ, โน้ตเดียวกันต่ำลงหนึ่งช่วง C5 = ต้องเข้าไปดู) แล้วสั่งให้ทำโดยใช้ Opus 5.5

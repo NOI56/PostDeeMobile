@@ -166,7 +166,9 @@ Current mobile pieces:
   and page frames (`core/layout/postdee_layout.dart`,
   `features/shell/postdee_web_sidebar.dart`), and guards that keep the web out
   of the composer (`webCanCreatePosts`), store billing (`canBuyPlans`) and
-  on-device drafts. Phones and tablets never take a web branch.
+  on-device drafts. Phones and tablets never take a web branch. The web
+  Firebase app follows `POSTDEE_STAGING_BUILD` (Staging or Production
+  project). Staging is served by Cloudflare Pages at `app.postdee.link`.
 - Home dashboard prioritizes a saved-draft/new-post action, with compact
   subscription status, supported-channel connections, the next future queued
   post, recent posts and store-link publication state. Monthly views/likes

@@ -159,6 +159,16 @@ apps/mobile
 Current mobile pieces:
 
 - Light and dark Flutter themes; light is the current default.
+- The same app builds as a website (`flutter build web`, phase 1 view-only
+  since 2026-11-29). It calls the same API with the same Firebase accounts.
+  Web-only pieces: a `dart:io` `HttpClient` adapter over browser fetch
+  (`core/network/browser_http_client*.dart`), the wide-screen sidebar shell
+  and page frames (`core/layout/postdee_layout.dart`,
+  `features/shell/postdee_web_sidebar.dart`), and guards that keep the web out
+  of the composer (`webCanCreatePosts`), store billing (`canBuyPlans`) and
+  on-device drafts. Phones and tablets never take a web branch. The web
+  Firebase app follows `POSTDEE_STAGING_BUILD` (Staging or Production
+  project). Staging is served by Cloudflare Pages at `app.postdee.link`.
 - Home dashboard prioritizes a saved-draft/new-post action, with compact
   subscription status, supported-channel connections, the next future queued
   post, recent posts and store-link publication state. Monthly views/likes

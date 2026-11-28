@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 
 import '../auth/auth_session.dart';
 import '../auth/postdee_app_check.dart';
@@ -14,6 +14,7 @@ import '../models/caption_writing_style.dart';
 import '../models/link_in_bio_appearance.dart';
 import '../models/profile_template_catalog.generated.dart';
 import '../monitoring/postdee_sentry_monitoring.dart';
+import 'browser_http_client_factory.dart';
 
 const socialPublishingUnavailableCode = 'SOCIAL_PUBLISHING_UNAVAILABLE';
 const platformSettingsUnsupportedCode = 'PLATFORM_SETTINGS_UNSUPPORTED';
@@ -5249,7 +5250,9 @@ class PostDeeApiClient {
 
   static HttpClient _createHttpClientSafe(Duration connectionTimeout) {
     try {
-      return HttpClient()..connectionTimeout = connectionTimeout;
+      // dart:io cannot open connections in a browser; send through fetch.
+      final client = kIsWeb ? createBrowserHttpClient() : HttpClient();
+      return client..connectionTimeout = connectionTimeout;
     } catch (_) {
       throw const ApiException(
           'Network requests are not supported on this platform without a custom client.');

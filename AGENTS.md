@@ -199,6 +199,9 @@ Location: `apps/mobile`
 Current Stack:
 
 - Flutter mobile app with light/dark themes (light is the default)
+- The same code builds as a website (phase 1 view-only; wide screens use a left
+  sidebar instead of the bottom navigation, creating posts and buying plans
+  stay in the mobile app)
 - Bottom navigation: Home, Calendar, Create post, Store link, and Account
 - Full-screen create-post flow with AI captions (Automatic or a chosen output
   language), saved channel sets on the channels step

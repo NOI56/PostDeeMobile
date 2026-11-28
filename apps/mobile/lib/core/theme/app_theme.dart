@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../layout/postdee_layout.dart';
 import '../motion/postdee_press_feedback.dart';
 
 class AppTheme {
@@ -150,10 +151,19 @@ class AppTheme {
   /// system navigation inset), which is taller with 3-button navigation
   /// (about 48) than with gestures; a fixed [navOverlap] left the end of each
   /// tab under the nav on those phones.
-  static double navClearance(BuildContext context) => math.max(
-        navOverlap,
-        MediaQuery.paddingOf(context).bottom + navClearanceGap,
-      );
+  ///
+  /// The wide web shell has a sidebar instead of the floating nav and says so
+  /// through [PostDeeNavClearanceScope]; there the clearance is only the
+  /// normal bottom gutter. Android and iOS never place that scope.
+  static double navClearance(BuildContext context) {
+    if (!PostDeeNavClearanceScope.hasFloatingNavOf(context)) {
+      return MediaQuery.paddingOf(context).bottom + spaceXl;
+    }
+    return math.max(
+      navOverlap,
+      MediaQuery.paddingOf(context).bottom + navClearanceGap,
+    );
+  }
 
   static const brandGradient = LinearGradient(
     begin: Alignment.centerLeft,

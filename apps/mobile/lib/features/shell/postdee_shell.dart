@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/auth/firebase_bootstrap.dart';
 import '../../core/config/app_config.dart';
+import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/language_controller.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/postdee_api_client.dart';
@@ -48,6 +49,7 @@ import '../shared/postdee_haptics.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_system_bars.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../splash/postdee_splash_screen.dart';
@@ -65,6 +67,7 @@ import '../uploader/publish_draft_store_factory.dart';
 import '../uploader/publish_media_probe.dart';
 import '../uploader/tiktok_video_preparer.dart';
 import '../uploader/video_picker_service.dart';
+import 'postdee_web_sidebar.dart';
 
 // The light "Sign in with Google" button from Google's branding guidelines
 // (developers.google.com/identity/branding-guidelines). Brand values, not
@@ -161,6 +164,11 @@ class _PostDeeShellState extends State<PostDeeShell> {
   final Set<MaterialPageRoute<void>> _notificationRoutes = {};
   late AuthSessionBinding _notificationSession;
   int _linkSessionGeneration = 0;
+  bool _isWebCreateNoticeOpen = false;
+
+  // Moves the tabs between the narrow and wide web layouts when the browser
+  // window is resized, so open tabs keep their state. Unused on mobile.
+  final GlobalKey _webTabsKey = GlobalKey(debugLabel: 'postdee-web-tabs');
 
   // null = still loading; the main shell shows meanwhile so the flow never
   // blocks startup. true only on a genuine first run.
@@ -670,6 +678,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
       String? initialCaption,
       Set<String> initialPlatformApiValues = const {},
       PlatformPublishSettings? initialPlatformSettings}) async {
+    // Every way into the composer (create buttons, Calendar, resume draft,
+    // post again) comes through here, so the web build stops them once.
+    if (!PostDeeLayout.canCreatePosts) {
+      await _showWebCreateUnavailable();
+      return;
+    }
     if (!mounted ||
         _composerRoute != null ||
         _isHomeConnectionsOpen ||
@@ -734,6 +748,31 @@ class _PostDeeShellState extends State<PostDeeShell> {
           _composerOwnerUserId = null;
         });
       }
+    }
+  }
+
+  Future<void> _showWebCreateUnavailable() async {
+    if (!mounted || _isWebCreateNoticeOpen) return;
+    _isWebCreateNoticeOpen = true;
+    try {
+      await showPostDeeStatusSheet(
+        context,
+        data: PostDeeStatusSheetData(
+          icon: Icons.smartphone_rounded,
+          iconColor: AppTheme.accentCyanInk,
+          iconTint: AppTheme.mint,
+          title: postDeeText(context, 'สร้างโพสต์บนเว็บยังไม่เปิดใช้',
+              'Creating posts on the web is not available yet'),
+          body: keepWordsTogether(postDeeText(
+              context,
+              'ตอนนี้สร้างและตั้งเวลาโพสต์ได้ในแอปมือถือ ส่วนโพสต์และช่องทางของคุณดูได้จากเว็บนี้',
+              'For now, create and schedule posts in the mobile app. You can view your posts and channels on this website.')),
+          primaryLabel: postDeeText(context, 'ตกลง', 'OK'),
+          secondaryLabel: null,
+        ),
+      );
+    } finally {
+      _isWebCreateNoticeOpen = false;
     }
   }
 
@@ -1166,16 +1205,16 @@ class _PostDeeShellState extends State<PostDeeShell> {
       animation: _authController,
       builder: (context, _) {
         if (!_authController.session.isSignedIn) {
-          return _LoginGate(controller: _authController);
+          return _framePreShell(_LoginGate(controller: _authController));
         }
 
         final ageConfirmation = _buildAgeConfirmation();
-        if (ageConfirmation != null) return ageConfirmation;
+        if (ageConfirmation != null) return _framePreShell(ageConfirmation);
 
         if (_showOnboarding == true) {
-          return OnboardingFlow(
+          return _framePreShell(OnboardingFlow(
               onFinished: _finishOnboarding,
-              onLocaleChanged: widget.languageController.setLocale);
+              onLocaleChanged: widget.languageController.setLocale));
         }
 
         return _buildMainShell(context);
@@ -1183,7 +1222,78 @@ class _PostDeeShellState extends State<PostDeeShell> {
     );
   }
 
+  /// On the web the sign-in, age and onboarding screens keep a phone-sized
+  /// column instead of stretching across a desktop window.
+  Widget _framePreShell(Widget screen) {
+    if (!PostDeeLayout.isWeb) return screen;
+    return PostDeeWebFrame(
+      key: const ValueKey('web-pre-shell-frame'),
+      maxWidth: PostDeeLayout.webPreShellMaxWidth,
+      decoration: AppTheme.screenBackground,
+      child: screen,
+    );
+  }
+
+  Widget _buildTabs() => PostDeeFadeThrough(
+        index: _selectedIndex,
+        fadeKey: const ValueKey('postdee-tab-fade'),
+        child: IndexedStack(
+          index: _selectedIndex,
+          children: _buildScreens(),
+        ),
+      );
+
   Widget _buildMainShell(BuildContext context) {
+    if (!PostDeeLayout.isWeb) return _buildMobileShell(context, _buildTabs());
+    final wide = PostDeeLayout.isWideWeb(MediaQuery.sizeOf(context).width);
+    final tabs = KeyedSubtree(
+      key: _webTabsKey,
+      child: PostDeeNavClearanceScope(
+        hasFloatingNav: !wide,
+        child: _buildTabs(),
+      ),
+    );
+    return wide
+        ? _buildWideWebShell(context, tabs)
+        : _buildMobileShell(context, tabs);
+  }
+
+  /// Desktop-width web: a sidebar in place of the bottom nav and the tabs in
+  /// a centred column, so content does not stretch across the window.
+  Widget _buildWideWebShell(BuildContext context, Widget tabs) {
+    final l10n = PostDeeLocalizations.of(context);
+    return DecoratedBox(
+      decoration: AppTheme.screenBackground,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PostDeeWebSidebar(
+                currentIndex: _selectedIndex,
+                onHome: () => _selectNavTab(0),
+                onCalendar: () => _selectNavTab(3),
+                onCreate: () => _selectNavTab(2),
+                onLinkInBio: () => _selectNavTab(1),
+                onProfile: () => _selectNavTab(5),
+                l10n: l10n,
+              ),
+              Expanded(
+                child: PostDeeWebFrame(
+                  key: const ValueKey('web-content-frame'),
+                  maxWidth: PostDeeLayout.webContentMaxWidth,
+                  child: tabs,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMobileShell(BuildContext context, Widget tabs) {
     final l10n = PostDeeLocalizations.of(context);
 
     return DecoratedBox(
@@ -1198,14 +1308,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
           bottom: false,
           // The incoming tab fades in instead of cutting; tab state and
           // the bottom nav are untouched.
-          child: PostDeeFadeThrough(
-            index: _selectedIndex,
-            fadeKey: const ValueKey('postdee-tab-fade'),
-            child: IndexedStack(
-              index: _selectedIndex,
-              children: _buildScreens(),
-            ),
-          ),
+          child: tabs,
         ),
         bottomNavigationBar: _PostDeeBottomNav(
           currentIndex: _selectedIndex,

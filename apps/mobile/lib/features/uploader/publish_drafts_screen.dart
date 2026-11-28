@@ -7,7 +7,9 @@ import '../../core/theme/app_theme.dart';
 import '../home/home_draft_thumbnail.dart';
 import '../shared/post_thumbnail_store.dart';
 import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_spring_motion.dart';
 import 'clip_group_draft_list.dart';
 import 'draft_storage_disclosure.dart';
 import 'publish_draft_label.dart';
@@ -86,11 +88,108 @@ String formatDraftStorage(int bytes) {
   return '< 1 MB';
 }
 
-class _PublishDraftsScreenState extends State<PublishDraftsScreen> {
+/// The grid's cross-axis count and spacing, shared with the tile motion.
+const _gridColumns = 3;
+const _gridSpacing = 4.0;
+
+class _PublishDraftsScreenState extends State<PublishDraftsScreen>
+    with TickerProviderStateMixin {
   late List<ClipGroupDraftListEntry> _entries = List.of(widget.entries);
   bool _selecting = false;
   final _selected = <String>{};
   bool _deleting = false;
+
+  /// While deleted drafts fade out, the grid still draws them in their old
+  /// cells; [_entries] already holds only the drafts that are left.
+  List<ClipGroupDraftListEntry>? _leavingGrid;
+  Set<String> _leavingIds = const {};
+
+  /// The cell each remaining draft slides from once the deleted ones left.
+  Map<String, int> _slideFrom = const {};
+  late final AnimationController _leave;
+  late final AnimationController _slide;
+
+  List<ClipGroupDraftListEntry> get _grid => _leavingGrid ?? _entries;
+
+  @override
+  void initState() {
+    super.initState();
+    _leave = AnimationController(
+        vsync: this, duration: PostDeeMotion.stateChange);
+    _slide = AnimationController(
+        vsync: this, duration: PostDeeMotion.stateChange);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!postDeeMotionAllowed(context)) _settleGridMotion();
+  }
+
+  @override
+  void dispose() {
+    _leave.dispose();
+    _slide.dispose();
+    super.dispose();
+  }
+
+  /// Ends any running tile motion at once, showing the grid as it is.
+  void _settleGridMotion() {
+    _leave
+      ..stop()
+      ..value = 0;
+    _slide
+      ..stop()
+      ..value = 0;
+    _leavingGrid = null;
+    _leavingIds = const {};
+    _slideFrom = const {};
+  }
+
+  /// Fades the drafts that were just deleted out of their cells, then
+  /// slides the ones left into their new places. The deletion itself has
+  /// already happened; this only eases the drawing.
+  void _animateRemoval(
+      List<ClipGroupDraftListEntry> before, Set<String> gone) {
+    if (gone.isEmpty || !postDeeMotionAllowed(context)) return;
+    final now = {for (final entry in _entries) _entryId(entry): entry};
+    final known = before.map(_entryId).toSet();
+    _leavingIds = gone;
+    _leavingGrid = [
+      for (final entry in before)
+        if (gone.contains(_entryId(entry)))
+          entry
+        else if (now[_entryId(entry)] case final current?)
+          current,
+      for (final entry in _entries)
+        if (!known.contains(_entryId(entry))) entry,
+    ];
+    _leave.forward(from: 0).whenCompleteOrCancel(() {
+      final shown = _leavingGrid;
+      if (!mounted || _leave.value < 1 || shown == null) return;
+      final from = <String, int>{};
+      for (var index = 0; index < shown.length; index++) {
+        final id = _entryId(shown[index]);
+        if (_leavingIds.contains(id)) continue;
+        final to = _entries.indexWhere((entry) => _entryId(entry) == id);
+        if (to >= 0 && to != index) from[id] = index;
+      }
+      setState(() {
+        _leave.value = 0;
+        _leavingGrid = null;
+        _leavingIds = const {};
+        _slideFrom = from;
+      });
+      if (from.isEmpty) return;
+      _slide.forward(from: 0).whenCompleteOrCancel(() {
+        if (!mounted || _slide.value < 1) return;
+        setState(() {
+          _slide.value = 0;
+          _slideFrom = const {};
+        });
+      });
+    });
+  }
 
   bool get _allSelected =>
       _entries.isNotEmpty && _selected.length == _entries.length;
@@ -194,7 +293,14 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen> {
     if (!mounted || result == null) return;
     final done = result;
     setState(() {
+      final before = List.of(_entries);
+      _settleGridMotion();
       _entries = List.of(done.entries);
+      final kept = _entries.map(_entryId).toSet();
+      _animateRemoval(before, {
+        for (final entry in before)
+          if (!kept.contains(_entryId(entry))) _entryId(entry),
+      });
       final left = _entries.map(_entryId).toSet();
       _selected.removeWhere((id) => !left.contains(id));
       if (done.failed == 0) {
@@ -304,7 +410,7 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen> {
                   ),
                 ),
               ),
-              if (_entries.isEmpty)
+              if (_grid.isEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
                     key: const ValueKey('publish-drafts-empty'),
@@ -327,32 +433,54 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen> {
                   sliver: SliverGrid(
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      mainAxisSpacing: 4,
-                      crossAxisSpacing: 4,
+                      crossAxisCount: _gridColumns,
+                      mainAxisSpacing: _gridSpacing,
+                      crossAxisSpacing: _gridSpacing,
                       childAspectRatio: 9 / 16,
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
-                        final entry = _entries[index];
-                        return _DraftTile(
-                          entry: entry,
-                          selecting: _selecting,
-                          selected: _selected.contains(_entryId(entry)),
-                          savedLabel: draftSavedAtLabel(entry.updatedAt,
-                              now: widget.now(),
-                              thai: thai,
-                              languageCode: languageCode),
-                          thumbnail: (widget.thumbnailBuilder ??
-                              _defaultThumbnail)(context, entry),
-                          onTap: () =>
-                              _selecting ? _toggle(entry) : _open(entry),
-                          onLongPress: () => _selecting
-                              ? _toggle(entry)
-                              : _startSelecting(entry),
+                        final entry = _grid[index];
+                        final id = _entryId(entry);
+                        final leaving = _leavingIds.contains(id);
+                        // Keyed by draft, so a tile keeps its cover while
+                        // it moves to another cell.
+                        return _DraftTileMotion(
+                          key: ValueKey('publish-draft-motion-$id'),
+                          leave: _leave,
+                          leaving: leaving,
+                          slide: _slide,
+                          slideFrom: _slideFrom[id],
+                          index: index,
+                          child: _DraftTile(
+                            entry: entry,
+                            // A leaving tile keeps the look it was deleted in.
+                            selecting: leaving || _selecting,
+                            selected: leaving || _selected.contains(id),
+                            savedLabel: draftSavedAtLabel(entry.updatedAt,
+                                now: widget.now(),
+                                thai: thai,
+                                languageCode: languageCode),
+                            thumbnail: (widget.thumbnailBuilder ??
+                                _defaultThumbnail)(context, entry),
+                            onTap: () =>
+                                _selecting ? _toggle(entry) : _open(entry),
+                            onLongPress: () => _selecting
+                                ? _toggle(entry)
+                                : _startSelecting(entry),
+                          ),
                         );
                       },
-                      childCount: _entries.length,
+                      childCount: _grid.length,
+                      findChildIndexCallback: (key) {
+                        if (key is! ValueKey<String>) return null;
+                        const prefix = 'publish-draft-motion-';
+                        if (!key.value.startsWith(prefix)) return null;
+                        final id = key.value.substring(prefix.length);
+                        final index =
+                            _grid.indexWhere((entry) => _entryId(entry) == id);
+                        return index < 0 ? null : index;
+                      },
                     ),
                   ),
                 ),
@@ -420,6 +548,70 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen> {
     return HomeDraftThumbnail(
       key: ValueKey('publish-draft-still-${draft.id}/${draft.videoPath}'),
       videoPath: draft.videoPath,
+    );
+  }
+}
+
+/// Paints one grid tile leaving or moving. A [leaving] tile fades and
+/// shrinks a little with [leave] and takes no taps; a tile with [slideFrom]
+/// starts drawn over that cell and slides into its own [index] with
+/// [slide]. Only the painting moves, never the grid's layout, and at rest
+/// it adds no layer.
+class _DraftTileMotion extends StatelessWidget {
+  const _DraftTileMotion({
+    super.key,
+    required this.leave,
+    required this.leaving,
+    required this.slide,
+    required this.slideFrom,
+    required this.index,
+    required this.child,
+  });
+
+  final Animation<double> leave;
+  final bool leaving;
+  final Animation<double> slide;
+  final int? slideFrom;
+  final int index;
+  final Widget child;
+
+  static const _shrink = .08;
+
+  Offset _cellOffset(int from, Size size, TextDirection direction) {
+    final columns = (from % _gridColumns) - (index % _gridColumns);
+    final rows = (from ~/ _gridColumns) - (index ~/ _gridColumns);
+    final dx = columns * (size.width + _gridSpacing);
+    return Offset(direction == TextDirection.rtl ? -dx : dx,
+        rows * (size.height + _gridSpacing));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final direction = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) => AnimatedBuilder(
+        animation: Listenable.merge([leave, slide]),
+        child: IgnorePointer(
+          ignoring: leaving,
+          child: ExcludeSemantics(excluding: leaving, child: child),
+        ),
+        builder: (context, child) {
+          final out =
+              leaving ? PostDeeMotion.exit.transform(leave.value) : 0.0;
+          final from = slideFrom;
+          final offset = from == null
+              ? Offset.zero
+              : _cellOffset(from, constraints.biggest, direction) *
+                  (1 - PostDeeMotion.enter.transform(slide.value));
+          return Transform.translate(
+            offset: offset,
+            child: Transform.scale(
+              scale: 1 - _shrink * out,
+              child: PostDeeFade(opacity: 1 - out, child: child),
+            ),
+          );
+        },
+      ),
     );
   }
 }

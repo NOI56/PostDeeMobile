@@ -268,9 +268,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a deleted draft tile leaves the grid at once', (tester) async {
-    // Motion stays on: the grid has no leave animation, so even then the
-    // deleted tile is gone on the frame after the delete finishes.
+  testWidgets('a deleted draft tile fades out of the grid', (tester) async {
+    // Motion stays on: the deleted tile fades in its cell without taking
+    // taps, then leaves the grid; the delete itself is not delayed.
     final fixture = VideoEnglishFixture(reduceMotion: false);
     final removed =
         _draft(fixture.makeVideo('removed.mp4'), id: 'removed', caption: 'ลบ');
@@ -292,13 +292,16 @@ void main() {
         reason: 'The draft is deleted when confirmed.');
     await tester.pump();
     await tester.pump();
+    expect(draftGridTile('removed').hitTestable(), findsNothing,
+        reason: 'A leaving tile takes no taps.');
+    expect(find.byType(PostDeeRowPresence), findsNothing);
+    expect(draftGridTile('kept'), findsOneWidget);
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('publish-draft-removed'),
         skipOffstage: false), findsNothing);
     expect(find.byKey(const ValueKey('publish-draft-tile-removed'),
         skipOffstage: false), findsNothing);
-    expect(find.byType(PostDeeRowPresence), findsNothing);
     expect(draftGridTile('kept'), findsOneWidget);
-    await tester.pumpAndSettle();
     expect(fixture.store.drafts.keys, ['kept']);
     expect(tester.takeException(), isNull);
   });

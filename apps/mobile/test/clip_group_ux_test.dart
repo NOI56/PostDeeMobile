@@ -10,6 +10,7 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_localizations.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_review_screen.dart';
+import 'package:postdee_mobile/features/uploader/clip_group_send_art.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_submission.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 
@@ -237,11 +238,24 @@ void main() {
         fraction: .4));
     await tester.pump();
     expect(find.text('กำลังอัปโหลดคลิป · ตอน 1/2'), findsOneWidget);
+    // A measured value moves the active clip's tile instead of the bar; the
+    // status line still reads the value out.
+    expect(_key('clip-group-stage-progress'), findsNothing);
     expect(
         tester
-            .widget<LinearProgressIndicator>(_key('clip-group-stage-progress'))
+            .widget<ClipGroupSendTile>(find.byKey(ClipGroupSendArt.tileKey(0)))
+            .active,
+        isTrue);
+    expect(
+        tester
+            .widget<Semantics>(find
+                .ancestor(
+                    of: _key('clip-group-progress-label'),
+                    matching: find.byType(Semantics))
+                .first)
+            .properties
             .value,
-        .4);
+        '40%');
     fixture.submissionGate!.complete(ClipGroupSubmissionResult(
         group: fixture.group, completed: 0, remaining: 3));
     await tester.pumpAndSettle();

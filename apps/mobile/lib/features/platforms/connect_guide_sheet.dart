@@ -5,6 +5,8 @@ import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
+import '../shared/postdee_spring_motion.dart';
+import 'connect_guide_art.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
 
@@ -32,7 +34,11 @@ Future<bool> showConnectGuideSheet({
 }
 
 /// The sheet body of [showConnectGuideSheet]; public for its tests.
-class ConnectGuideSheet extends StatelessWidget {
+///
+/// Once the sheet has finished opening, its picture plays once on one clock
+/// ([ConnectGuideBeat]) and the step numbers light in turn. Reduced motion
+/// or a muted ticker show the settled picture at once.
+class ConnectGuideSheet extends StatefulWidget {
   const ConnectGuideSheet({
     super.key,
     required this.platform,
@@ -41,6 +47,76 @@ class ConnectGuideSheet extends StatelessWidget {
 
   final SocialPlatform platform;
   final bool returnsAutomatically;
+
+  @override
+  State<ConnectGuideSheet> createState() => _ConnectGuideSheetState();
+}
+
+class _ConnectGuideSheetState extends State<ConnectGuideSheet>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _beat =
+      AnimationController(vsync: this, duration: ConnectGuideBeat.total);
+
+  /// The sheet route's own opening animation, while the beat waits for it.
+  Animation<double>? _opening;
+  bool _started = false;
+
+  SocialPlatform get platform => widget.platform;
+  bool get returnsAutomatically => widget.returnsAutomatically;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!postDeeMotionAllowed(context)) {
+      _settle();
+      return;
+    }
+    if (_started) return;
+    final opening = ModalRoute.of(context)?.animation;
+    if (identical(opening, _opening)) return;
+    _stopWaiting();
+    if (opening == null || opening.isCompleted) {
+      _start();
+    } else {
+      _opening = opening..addStatusListener(_onOpeningStatus);
+    }
+  }
+
+  void _onOpeningStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted) return;
+    if (postDeeMotionAllowed(context)) {
+      _start();
+    } else {
+      _settle();
+    }
+  }
+
+  void _stopWaiting() {
+    _opening?.removeStatusListener(_onOpeningStatus);
+    _opening = null;
+  }
+
+  void _start() {
+    _stopWaiting();
+    if (_started) return;
+    _started = true;
+    _beat.forward(from: 0);
+  }
+
+  /// The settled picture with nothing running.
+  void _settle() {
+    _stopWaiting();
+    _started = true;
+    _beat.stop();
+    _beat.value = 1;
+  }
+
+  @override
+  void dispose() {
+    _stopWaiting();
+    _beat.dispose();
+    super.dispose();
+  }
 
   String _text(BuildContext context, String thai, String english) =>
       postDeeText(context, thai, english);
@@ -92,11 +168,17 @@ class ConnectGuideSheet extends StatelessWidget {
               closeKey: const ValueKey('connect-guide-close'),
               onClose: () => Navigator.of(context).pop(false),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppTheme.spaceLg, 0, AppTheme.spaceLg, AppTheme.spaceSm),
+              child: ConnectGuideArt(platform: platform, beat: _beat),
+            ),
             for (var index = 0; index < steps.length; index++)
               _GuideStep(
                 key: ValueKey('connect-guide-step-${index + 1}'),
                 number: index + 1,
                 text: steps[index],
+                beat: _beat,
               ),
             const SizedBox(height: AppTheme.spaceMd),
             Padding(
@@ -118,12 +200,20 @@ class ConnectGuideSheet extends StatelessWidget {
 }
 
 class _GuideStep extends StatelessWidget {
-  const _GuideStep({super.key, required this.number, required this.text});
+  const _GuideStep({
+    super.key,
+    required this.number,
+    required this.text,
+    required this.beat,
+  });
 
   static const double _markSize = 28;
 
   final int number;
   final String text;
+
+  /// The guide's clock; the number lights in its turn (paint only).
+  final Animation<double> beat;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -133,16 +223,27 @@ class _GuideStep extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ExcludeSemantics(
-              child: Container(
-                width: _markSize,
-                height: _markSize,
-                alignment: Alignment.center,
-                decoration:
-                    BoxDecoration(color: AppTheme.mint, shape: BoxShape.circle),
-                child: Text('$number',
-                    style: AppTheme.labelText.copyWith(
-                        color: AppTheme.accentCyanInk,
-                        fontWeight: FontWeight.w600)),
+              child: AnimatedBuilder(
+                animation: beat,
+                builder: (context, _) {
+                  final light = ConnectGuideBeat.stepLightAt(
+                      number - 1, ConnectGuideBeat.msAt(beat.value));
+                  return Container(
+                    key: ValueKey('connect-guide-step-$number-mark'),
+                    width: _markSize,
+                    height: _markSize,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                        color: Color.lerp(
+                            AppTheme.mint, AppTheme.actionBackground, light),
+                        shape: BoxShape.circle),
+                    child: Text('$number',
+                        style: AppTheme.labelText.copyWith(
+                            color: Color.lerp(AppTheme.accentCyanInk,
+                                AppTheme.onDarkPrimary, light),
+                            fontWeight: FontWeight.w600)),
+                  );
+                },
               ),
             ),
             const SizedBox(width: AppTheme.spaceMd),

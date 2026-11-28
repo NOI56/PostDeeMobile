@@ -12,6 +12,7 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_motion.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
@@ -90,6 +91,10 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
 
   /// The last part removed in the open parts sheet, so it can be put back.
   _RemovedPart? _lastRemoval;
+
+  /// Bumped when the parts change for any reason other than removing a part
+  /// or undoing that, so only those two ease their rows in and out.
+  int _partsMotionEpoch = 0;
 
   List<SocialPlatform> get _available => _platformOrder
       .where(
@@ -259,6 +264,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     _update(() {
       _mode = same ? ClipSplitMode.sameParts : ClipSplitMode.affectedChannels;
       _lastRemoval = null;
+      _partsMotionEpoch++;
       _retainCompatibleRanges();
     });
   }
@@ -268,6 +274,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     _update(() {
       selected ? _selected.add(platform) : _selected.remove(platform);
       _lastRemoval = null;
+      _partsMotionEpoch++;
       _retainCompatibleRanges();
     });
   }
@@ -281,6 +288,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
           : _segmentOverrides.remove(platform);
       _rangeNotice = null;
       _lastRemoval = null;
+      _partsMotionEpoch++;
     });
   }
 
@@ -372,6 +380,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
       }
       _rangeNotice = null;
       _lastRemoval = null;
+      _partsMotionEpoch++;
     });
   }
 
@@ -915,13 +924,48 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                 padding: const EdgeInsets.fromLTRB(
                     20, 0, AppTheme.spaceSm, AppTheme.spaceLg),
                 children: [
-                  for (var index = 0;
-                      index < channel.segments.length;
-                      index++) ...[
-                    if (index > 0)
-                      Divider(height: 1, color: AppTheme.borderSoft),
-                    _partRow(channel, index),
-                  ],
+                  // A removed part collapses and one put back opens again;
+                  // any other change to the parts redraws them at once.
+                  PostDeeAnimatedRows<_PartSlot>(
+                    key: ValueKey('clip-split-parts-motion-$_partsMotionEpoch'),
+                    items: [
+                      for (var index = 0;
+                          index < channel.segments.length;
+                          index++)
+                        _PartSlot(channel.segments[index], index),
+                    ],
+                    idOf: (part) => (
+                      _ticks(part.segment.startSeconds),
+                      _ticks(part.segment.endSeconds),
+                    ),
+                    builder: (context, slots) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var position = 0;
+                            position < slots.length;
+                            position++)
+                          PostDeeRowPresence.of(
+                            slots[position],
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (position > 0)
+                                  Divider(
+                                      height: 1, color: AppTheme.borderSoft),
+                                slots[position].leaving
+                                    ? _partRow(channel,
+                                        slots[position].item.index,
+                                        leaving: slots[position].item.segment)
+                                    : _partRow(
+                                        channel, slots[position].item.index),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                   if (_hasGaps(channel)) ...[
                     const SizedBox(height: AppTheme.spaceSm),
                     PostDeeNotice(
@@ -958,8 +1002,13 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     );
   }
 
-  Widget _partRow(ClipSplitChannelPlan channel, int index) {
-    final segment = channel.segments[index];
+  /// One part's row. A [leaving] row draws the part that was just removed
+  /// while it collapses: it keeps its old number, has no keys and does
+  /// nothing when tapped.
+  Widget _partRow(ClipSplitChannelPlan channel, int index,
+      {ClipSplitSegment? leaving}) {
+    final segment = leaving ?? channel.segments[index];
+    final current = leaving == null;
     final duration = widget.sourceDurationSeconds;
     final middle = (segment.startSeconds + segment.endSeconds) / 2;
     final range =
@@ -970,7 +1019,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     final number = index + 1;
     // The last part stays: a channel that should get nothing is unticked
     // under "Choose channels" instead.
-    final removable = channel.segments.length > 1;
+    final removable = !current || channel.segments.length > 1;
     final removeLabel = _mode == ClipSplitMode.sameParts
         ? clipSplitText(context, 'ลบตอน $number จากทุกช่องทาง',
             'Remove part $number from every channel')
@@ -986,29 +1035,41 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
         final actions =
             Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
           TextButton.icon(
-            key: ValueKey('clip-split-range-$index'),
-            onPressed: _locked ? null : () => _editRange(channel, index),
+            key: current ? ValueKey('clip-split-range-$index') : null,
+            onPressed: _locked
+                ? null
+                : () {
+                    if (current) _editRange(channel, index);
+                  },
             icon: const Icon(Icons.tune_rounded, size: 18),
             label: Text(clipSplitText(context, 'ปรับ', 'Adjust')),
           ),
           if (removable)
             IconButton(
-              key: ValueKey('clip-split-remove-$index'),
+              key: current ? ValueKey('clip-split-remove-$index') : null,
               tooltip: removeLabel,
               color: AppTheme.textSecondary,
-              onPressed: _locked ? null : () => _removePart(channel, index),
+              onPressed: _locked
+                  ? null
+                  : () {
+                      if (current) _removePart(channel, index);
+                    },
               icon: const Icon(Icons.delete_outline_rounded),
             ),
         ]);
         return Row(children: [
           _ClipStill(
-            key: ValueKey('clip-split-preview-$index'),
+            key: current ? ValueKey('clip-split-preview-$index') : null,
             frames: _frames,
             position: duration > 0 ? middle / duration : 0,
             width: 48,
             height: 72,
             tooltip: previewLabel,
-            onTap: _locked || !_canPreview ? null : () => _preview(segment),
+            onTap: _locked || !_canPreview
+                ? null
+                : () {
+                    if (current) _preview(segment);
+                  },
           ),
           const SizedBox(width: AppTheme.spaceMd),
           Expanded(
@@ -1066,6 +1127,14 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
           ]),
         ),
       );
+}
+
+/// A part as the parts list draws it: its range and its place in the list.
+class _PartSlot {
+  const _PartSlot(this.segment, this.index);
+
+  final ClipSplitSegment segment;
+  final int index;
 }
 
 class _RemovedPart {

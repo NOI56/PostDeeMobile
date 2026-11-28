@@ -1,5 +1,44 @@
 # PostDee Mobile
 
+## Motion round 3: six more places (2026-11-28)
+
+Branch `claude/motion-round3`. The owner asked where the app still lacked
+motion, looked at a now-versus-proposed sample of six places
+(`D:\PostDeeMobile\artifacts\motion-samples-2026-11-28` on the owner's
+machine, not in git) and asked for all six. The connect guide picture is a
+fourth "Moving art" place; the rest are state feedback. Rules are in the
+`postdee-ui-design` skill. New tokens: `PostDeeMotion.attentionPulse`
+(1500 ms), `inputShake` (380 ms) and `linkDraw` (700 ms). No new wording, no
+API or data change.
+
+- **Clip-set send (1).** While a clip set is sent, the review footer shows one
+  tile per clip (`lib/features/uploader/clip_group_send_art.dart`): accepted
+  clips turn solid with a check, the active clip fills with the real reported
+  progress, and the thin bar only runs for stages that report no fraction.
+  When a send made the whole set accepted, each accepted row's icon lands as a
+  small success mark.
+- **SMS code (2).** The OTP field is drawn as six boxes over the same hidden
+  text field (`lib/features/auth/phone_code_boxes.dart`); a refused code
+  shakes once and marks the boxes red until edited, and the error line keeps
+  its room so the confirm button no longer jumps.
+- **Caption-settings guide (3).** The dim and bubble fade in, and two rings
+  pulse around the settings button until it is tapped
+  (`lib/features/uploader/caption_settings_guide_layer.dart`).
+- **Connect guide (4).** A small picture joins PostDee's mark to the channel's
+  logo once when the sheet opens, while the three step numbers light in turn
+  (`lib/features/platforms/connect_guide_art.dart`).
+- **Extra account sets (5).** A purchase that took effect now shows a dialog
+  with the success mark and the existing "ตอนนี้มี N บัญชีแล้ว" sentence instead
+  of a plain message; a change for the next renewal keeps the plain message.
+  The account count does not roll: the screen hides that line while it reloads.
+- **Small state changes (6).** Removing a clip-split part, deleting drafts,
+  reading a notification, choosing a channel on Create post, switching post
+  now / schedule, and switching Monthly / Yearly prices now change smoothly
+  instead of in one frame.
+- Reduced motion shows every settled state at once, and nothing schedules
+  frames at rest. Not seen on a device; offline renders only, on the owner's
+  machine under `E:\PostDeeWork\motion-round3-renders` (not in git).
+
 ## Calendar per account set (2026-11-27, local candidate)
 
 - Owner request: with several account sets ("บัญชี 1 / 2 / 3"), the Calendar

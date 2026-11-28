@@ -445,6 +445,8 @@ void main() {
     expect(find.text('ตอนนี้มี 5 บัญชีแล้ว'), findsOneWidget);
     expect(api.listCalls, calls + 1);
     expect(findDisplayText('ใช้อยู่ 1 จาก 5 บัญชี'), findsOneWidget);
+    // The result is a dialog with the success mark; OK closes it.
+    await _tap(tester, _key('profile-extra-sets-success-ok'));
     await _openPicker(tester);
     expect(_key('profile-account-set-5'), findsOneWidget);
     expect(tester.takeException(), isNull);

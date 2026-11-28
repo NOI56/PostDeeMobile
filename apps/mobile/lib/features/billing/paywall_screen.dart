@@ -10,7 +10,9 @@ import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../legal/legal_document_screen.dart';
+import '../shared/postdee_motion.dart' show PostDeeFade, PostDeeMotion;
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_spring_motion.dart' show postDeeMotionAllowed;
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_success_mark.dart';
 import 'store_subscription_service.dart';
@@ -1215,6 +1217,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       ) ...[
                         _PlanCard(
                           plan: plans[index],
+                          period: _effectivePeriod,
                           showRecommended: !plans[index].isCurrent &&
                               plans[index].id == emphasis.recommendedPlanId,
                           isPrimary:
@@ -1518,10 +1521,15 @@ class _PlanCard extends StatelessWidget {
     required this.onSubscribe,
     this.showRecommended = false,
     this.isPrimary = false,
+    this.period = SubscriptionBillingPeriod.monthly,
   });
 
   final _PlanOption plan;
   final VoidCallback? onSubscribe;
+
+  /// The billing period [plan]'s price is shown for; a change cross-fades
+  /// the price lines (see [_PaywallPriceSwap]).
+  final SubscriptionBillingPeriod period;
 
   /// Shows the recommended badge and accent border (see [paywallPlanEmphasis]).
   final bool showRecommended;
@@ -1578,6 +1586,13 @@ class _PlanCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
+          _PaywallPriceSwap(
+            period: period,
+            content: (plan.price, plan.priceDetail),
+            child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
           _PaywallText(
             plan.price,
             key: ValueKey('paywall-price-${plan.id}'),
@@ -1603,6 +1618,9 @@ class _PlanCard extends StatelessWidget {
               ),
             ),
           ],
+          ],
+            ),
+          ),
           const SizedBox(height: 13),
           for (final feature in plan.features)
             Padding(
@@ -1686,6 +1704,116 @@ class _PlanCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Cross-fades a plan's price lines in place when the seller switches
+/// Monthly / Yearly: the old lines leave upward over
+/// [PostDeeMotion.stateExit] while the new ones arrive from just below over
+/// [PostDeeMotion.stateChange]. The box follows the new lines, so nothing
+/// around it moves more than their real size difference. Only a [period]
+/// change that also changes [content] plays; the first build, prices
+/// arriving from the store, a plan refresh and reduced motion simply show
+/// the new lines. The leaving copy takes no taps and is hidden from screen
+/// readers.
+class _PaywallPriceSwap extends StatefulWidget {
+  const _PaywallPriceSwap({
+    required this.period,
+    required this.content,
+    required this.child,
+  });
+
+  final SubscriptionBillingPeriod period;
+  final Object? content;
+  final Widget child;
+
+  @override
+  State<_PaywallPriceSwap> createState() => _PaywallPriceSwapState();
+}
+
+class _PaywallPriceSwapState extends State<_PaywallPriceSwap>
+    with SingleTickerProviderStateMixin {
+  static const _travel = 6.0;
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: PostDeeMotion.stateChange,
+    value: 1,
+  );
+  Widget? _leaving;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!postDeeMotionAllowed(context)) _settle();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PaywallPriceSwap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!postDeeMotionAllowed(context)) {
+      _settle();
+      return;
+    }
+    if (widget.period == oldWidget.period ||
+        widget.content == oldWidget.content) {
+      return;
+    }
+    _leaving = oldWidget.child;
+    _controller.forward(from: 0).whenCompleteOrCancel(() {
+      if (!mounted || _controller.value < 1) return;
+      setState(() => _leaving = null);
+    });
+  }
+
+  void _settle() {
+    _controller.stop();
+    _controller.value = 1;
+    _leaving = null;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) {
+          final t = _controller.value;
+          final arrive = PostDeeMotion.enter.transform(t);
+          final exitShare = PostDeeMotion.stateExit.inMicroseconds /
+              PostDeeMotion.stateChange.inMicroseconds;
+          final leave =
+              PostDeeMotion.exit.transform((t / exitShare).clamp(0.0, 1.0));
+          final leaving = _leaving;
+          return Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              Transform.translate(
+                offset: Offset(0, _travel * (1 - arrive)),
+                child: PostDeeFade(opacity: arrive, child: child),
+              ),
+              if (leaving != null && t < 1)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: Transform.translate(
+                        offset: Offset(0, -_travel * leave),
+                        child: PostDeeFade(opacity: 1 - leave, child: leaving),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
 }
 
 class _PlanBadge extends StatelessWidget {

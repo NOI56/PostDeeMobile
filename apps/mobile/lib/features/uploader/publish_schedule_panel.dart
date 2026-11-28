@@ -4,7 +4,9 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_spring_motion.dart' show postDeeMotionAllowed;
 import 'review_localizations.dart';
 
 class _ScheduleDayOption {
@@ -276,27 +278,109 @@ class PublishSchedulePanel extends StatelessWidget {
           const SizedBox(height: AppTheme.spaceXs),
           separateBody!,
         ],
-        if (separateBody == null && scheduledBody != null && hasSchedule) ...[
-          const SizedBox(height: AppTheme.spaceXs),
-          scheduledBody!,
-        ],
-        if (separateBody == null &&
-            scheduledBody == null &&
-            !hasSchedule &&
-            selectedDate != null) ...[
-          const SizedBox(height: 10),
-          Text(
-            reviewText(
-                context,
-                'วันที่จากปฏิทิน: ${_formatDate(context, selectedDate!)} · กดตั้งเวลาเพื่อเลือกเวลา',
-                'Calendar date: ${_formatDate(context, selectedDate!)} · Tap Schedule to choose a time.'),
-            key: ValueKey('$keyPrefix-calendar-date-hint'),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppTheme.textSecondary,
+        // The mode-dependent parts open and close with the shared row
+        // collapse, so the content below slides instead of jumping. The
+        // first build (and a restored draft) shows them as they are.
+        PostDeeAnimatedRows<_SchedulePart>(
+          items: [
+            if (separateBody == null && scheduledBody != null && hasSchedule)
+              _SchedulePart.scheduledBody,
+            if (separateBody == null &&
+                scheduledBody == null &&
+                !hasSchedule &&
+                selectedDate != null)
+              _SchedulePart.calendarHint,
+            if (separateBody == null && scheduledBody == null && hasSchedule)
+              _SchedulePart.pickers,
+          ],
+          idOf: (part) => part,
+          builder: (context, slots) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final slot in slots)
+                PostDeeRowPresence.of(
+                  slot,
+                  key: ValueKey(slot.id),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: switch (slot.item) {
+                      _SchedulePart.scheduledBody => [
+                          const SizedBox(height: AppTheme.spaceXs),
+                          scheduledBody ?? const SizedBox.shrink(),
+                        ],
+                      _SchedulePart.calendarHint => [
+                          if (selectedDate != null) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              reviewText(
+                                  context,
+                                  'วันที่จากปฏิทิน: ${_formatDate(context, selectedDate!)} · กดตั้งเวลาเพื่อเลือกเวลา',
+                                  'Calendar date: ${_formatDate(context, selectedDate!)} · Tap Schedule to choose a time.'),
+                              key: ValueKey('$keyPrefix-calendar-date-hint'),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                    color: AppTheme.textSecondary,
+                                  ),
+                            ),
+                          ],
+                        ],
+                      _SchedulePart.pickers => _buildPickers(
+                          context, quickSelectedDay, hasCustomTime),
+                    },
+                  ),
                 ),
+            ],
           ),
-        ],
-        if (separateBody == null && scheduledBody == null && hasSchedule) ...[
+        ),
+        const SizedBox(height: AppTheme.spaceSm),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.public,
+              size: 16,
+              color: AppTheme.textSecondary,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    switch (schedulePlan) {
+                      'STARTER' => localizeReviewMessage(context,
+                          'แพ็กเกจ Starter ตั้งเวลาล่วงหน้าได้สูงสุด 14 วัน'),
+                      'PRO' => localizeReviewMessage(context,
+                          'แพ็กเกจ Pro ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
+                      'BUSINESS' => localizeReviewMessage(context,
+                          'แพ็กเกจ Business ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
+                      _ => getSchedulePlanSummary(
+                          languageCode: postDeeLanguageCode(context)),
+                    },
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppTheme.textSecondary,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _buildPickers(
+    BuildContext context,
+    _ScheduleDayOption? quickSelectedDay,
+    bool hasCustomTime,
+  ) {
+    return [
+        ...[
           const SizedBox(height: 10),
           if (selectedDate != null && selectedTime != null)
             DecoratedBox(
@@ -410,44 +494,12 @@ class PublishSchedulePanel extends StatelessWidget {
             ],
           ),
         ],
-        const SizedBox(height: AppTheme.spaceSm),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.public,
-              size: 16,
-              color: AppTheme.textSecondary,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    switch (schedulePlan) {
-                      'STARTER' => localizeReviewMessage(context,
-                          'แพ็กเกจ Starter ตั้งเวลาล่วงหน้าได้สูงสุด 14 วัน'),
-                      'PRO' => localizeReviewMessage(context,
-                          'แพ็กเกจ Pro ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
-                      'BUSINESS' => localizeReviewMessage(context,
-                          'แพ็กเกจ Business ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
-                      _ => getSchedulePlanSummary(
-                          languageCode: postDeeLanguageCode(context)),
-                    },
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppTheme.textSecondary,
-                        ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
+    ];
   }
 }
+
+/// The parts of [PublishSchedulePanel] that open and close with its mode.
+enum _SchedulePart { scheduledBody, calendarHint, pickers }
 
 /// One choice pill of the schedule picker (a day, a time or a spacing).
 class PublishSchedulePickerChip extends StatelessWidget {
@@ -533,7 +585,15 @@ class _ScheduleModeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
+    // The fill and outline cross-fade between the two looks; the mode itself
+    // has already changed, so a tap is never held back.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: isSelected ? 1 : 0),
+      duration: postDeeMotionAllowed(context)
+          ? PostDeeMotion.stateChange
+          : Duration.zero,
+      curve: PostDeeMotion.enter,
+      builder: (context, selected, _) => ConstrainedBox(
       key: testKey,
       constraints: const BoxConstraints(minHeight: 48),
       child: PostDeePressFeedback(child: OutlinedButton.icon(
@@ -548,12 +608,16 @@ class _ScheduleModeButton extends StatelessWidget {
             fontSize: AppTheme.fontCaption,
             fontWeight: FontWeight.w700,
           ),
-          backgroundColor: isSelected ? AppTheme.mint : null,
+          backgroundColor: selected == 0
+              ? null
+              : AppTheme.mint.withValues(alpha: AppTheme.mint.a * selected),
           side: BorderSide(
-            color: isSelected ? AppTheme.selectedOutline : AppTheme.border,
+            color: Color.lerp(
+                AppTheme.border, AppTheme.selectedOutline, selected)!,
           ),
         ),
       )),
+      ),
     );
   }
 }

@@ -40,6 +40,7 @@ import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
+import '../shared/postdee_motion.dart' show PostDeeMotion;
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_time_picker.dart';
@@ -49,6 +50,7 @@ import '../shared/publishing_availability.dart';
 import 'ai_caption_wait_art.dart';
 import 'clip_frame_extractor.dart';
 import 'uploader_collapsing_header.dart';
+import 'uploader_channel_tile_motion.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_context.dart';
 import 'clip_group_draft_store.dart';
@@ -10001,11 +10003,13 @@ class _UploaderDecorationTransition extends StatefulWidget {
     required this.decoration,
     required this.animate,
     required this.child,
+    this.duration = const Duration(milliseconds: 160),
   });
 
   final BoxDecoration decoration;
   final bool animate;
   final Widget child;
+  final Duration duration;
 
   @override
   State<_UploaderDecorationTransition> createState() =>
@@ -10016,7 +10020,7 @@ class _UploaderDecorationTransitionState
     extends State<_UploaderDecorationTransition>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 160), value: 1);
+      vsync: this, duration: widget.duration, value: 1);
   late final Animation<double> _progress =
       _controller.drive(CurveTween(curve: Curves.easeOutCubic));
   late DecorationTween _decoration =
@@ -11113,6 +11117,7 @@ class _PlatformRow extends StatelessWidget {
       selected: isSelected,
       child: _UploaderDecorationTransition(
         animate: animate,
+        duration: PostDeeMotion.stateChange,
         decoration: BoxDecoration(
           color: isSelected
               ? AppTheme.accent.withValues(alpha: 0.10)
@@ -11127,7 +11132,7 @@ class _PlatformRow extends StatelessWidget {
                 onTap: blockedReason != null && !isSelected
                     ? onTrim
                     : () => onChanged(!isSelected),
-                child: Padding(
+                child: UploaderChannelTapArea(child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   child: Row(
@@ -11222,8 +11227,10 @@ class _PlatformRow extends StatelessWidget {
                       ),
                       const SizedBox(width: 10),
                       ExcludeSemantics(
-                        child: Icon(
-                            isSelected
+                        child: UploaderChannelTileMark(
+                            selected: isSelected,
+                            animate: animate,
+                            icon: isSelected
                                 ? Icons.check_circle_rounded
                                 : trimmable
                                     ? Icons.content_cut_rounded
@@ -11237,7 +11244,7 @@ class _PlatformRow extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )),
               ),
             ),
             if (trimLabel != null && onEditTrim != null)

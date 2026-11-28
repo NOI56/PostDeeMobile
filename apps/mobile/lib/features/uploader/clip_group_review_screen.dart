@@ -14,6 +14,7 @@ import '../shared/postdee_date_format.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
+import '../shared/postdee_success_mark.dart';
 import '../shared/postdee_time_picker.dart';
 import '../platforms/social_platform.dart';
 import '../posts/posts_screen.dart';
@@ -21,6 +22,7 @@ import 'clip_group_draft.dart';
 import 'clip_group_caption_chrome.dart';
 import 'clip_group_localizations.dart';
 import 'clip_group_review_parts.dart';
+import 'clip_group_send_art.dart';
 import 'clip_group_submission.dart';
 import 'clip_split_localizations.dart';
 import 'platform_publish_preflight.dart';
@@ -158,6 +160,18 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   String? _error;
   String? _message;
   ClipGroupSubmissionProgress? _progress;
+
+  /// Clips the running send reported as accepted; [_group] only learns them
+  /// when the send returns.
+  final _acceptedThisRun = <String>{};
+
+  /// The whole set became accepted through a send that finished while this
+  /// screen was open, so its result rows land with the success mark.
+  bool _justCompleted = false;
+
+  /// Result rows whose success mark already played, so a row rebuilt after
+  /// scrolling away shows the settled mark.
+  final _successMarksPlayed = <String>{};
   bool _controllerNotificationPending = false;
 
   /// Rebuilds an open part sheet, which lives in its own route, whenever this
@@ -932,10 +946,21 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       _busy = true;
       _error = null;
       _message = null;
+      _acceptedThisRun.clear();
+      _justCompleted = false;
     });
     try {
       final result = await widget.onSubmit(_group, (progress) {
-        if (mounted && _owned) setState(() => _progress = progress);
+        if (mounted && _owned) {
+          setState(() {
+            _progress = progress;
+            final id = progress.itemDraftId;
+            if (progress.stage == ClipGroupSubmissionStage.accepted &&
+                id != null) {
+              _acceptedThisRun.add(id);
+            }
+          });
+        }
       });
       if (!mounted || !_owned) return;
       _checkReturnedGroup(result.group);
@@ -943,6 +968,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         _group = result.group;
         _syncDrafts();
         _result = true;
+        _justCompleted = result.remaining == 0 && result.group.isComplete;
         _error = result.remaining > 0
             ? _failureMessage(
                 _text(
@@ -1973,9 +1999,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         for (final item in _group.activeItems) ...[
           ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(item.isAccepted
-                  ? Icons.check_circle_outline
-                  : Icons.pending_outlined),
+              leading: item.isAccepted && _justCompleted && _group.isComplete
+                  ? _ArrivedSuccessMark(
+                      id: item.draftId, played: _successMarksPlayed)
+                  : Icon(item.isAccepted
+                      ? Icons.check_circle_outline
+                      : Icons.pending_outlined),
               title: Text(
                   '${_label(item)} · ${_platforms(item).map((p) => p.label).join(' · ')}'),
               subtitle: item.isAccepted
@@ -2024,15 +2053,44 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         .firstOrNull;
     final activity = clipGroupActivityText(context, progress);
     final fraction = progress.fraction;
+    final value = fraction != null && fraction.isFinite
+        ? fraction.clamp(0.0, 1.0).toDouble()
+        : null;
+    final clips = _group.activeItems;
+    final accepted = {
+      for (final clip in clips)
+        if (clip.isAccepted || _acceptedThisRun.contains(clip.draftId))
+          clip.draftId,
+    };
+    final working = progress.stage != ClipGroupSubmissionStage.accepted &&
+        progress.stage != ClipGroupSubmissionStage.done &&
+        progress.stage != ClipGroupSubmissionStage.stopped;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(item == null ? activity : '$activity · ${_label(item)}',
-          key: const ValueKey('clip-group-progress-label')),
+      ClipGroupSendArt(
+        clipIds: [for (final clip in clips) clip.draftId],
+        acceptedIds: accepted,
+        activeId: working ? progress.itemDraftId : null,
+        fraction: value,
+      ),
+      const SizedBox(height: AppTheme.spaceSm),
+      // With a measured value the active tile is the one moving indicator,
+      // so the value is read out here instead of from the bar.
+      Semantics(
+        container: true,
+        value: value == null ? null : '${(value * 100).round()}%',
+        child: Text(item == null ? activity : '$activity · ${_label(item)}',
+            key: const ValueKey('clip-group-progress-label')),
+      ),
       const SizedBox(height: AppTheme.spaceXs),
-      LinearProgressIndicator(
-          key: const ValueKey('clip-group-stage-progress'),
-          value: fraction != null && fraction.isFinite
-              ? fraction.clamp(0.0, 1.0)
-              : null),
+      // The bar keeps its slot either way so the footer never changes height.
+      SizedBox(
+        height: _progressBarHeight,
+        child: value == null
+            ? const LinearProgressIndicator(
+                key: ValueKey('clip-group-stage-progress'),
+                minHeight: _progressBarHeight)
+            : null,
+      ),
       const SizedBox(height: AppTheme.spaceXs),
       Text(_text('รับรายการแล้ว ${progress.completed}/${progress.total}',
           '${progress.completed}/${progress.total} items accepted')),
@@ -2161,6 +2219,32 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                   ]))));
   Widget _notice(String message) => Text(message,
       style: TextStyle(color: Theme.of(context).colorScheme.error));
+}
+
+/// Height of the set's progress bar slot (Material's default bar height).
+const _progressBarHeight = 4.0;
+
+/// A result row's mark for a set that just became fully accepted: the
+/// success mark plays the first time row [id] is built and is settled on any
+/// later build of a new row (after scrolling away), so it plays once.
+class _ArrivedSuccessMark extends StatefulWidget {
+  const _ArrivedSuccessMark({required this.id, required this.played});
+  final String id;
+  final Set<String> played;
+  @override
+  State<_ArrivedSuccessMark> createState() => _ArrivedSuccessMarkState();
+}
+
+class _ArrivedSuccessMarkState extends State<_ArrivedSuccessMark> {
+  late final bool _animate = widget.played.add(widget.id);
+  @override
+  Widget build(BuildContext context) => PostDeeSuccessMark(
+        key: ValueKey('clip-group-result-mark-${widget.id}'),
+        // The size of the static icon it replaces, so the row keeps its
+        // layout.
+        size: 24,
+        animate: _animate,
+      );
 }
 
 class _KeepSharedCaptionEditorAlive extends StatefulWidget {

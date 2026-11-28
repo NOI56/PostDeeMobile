@@ -5,7 +5,9 @@ import '../../core/theme/app_theme.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
 import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_spring_motion.dart';
 import 'push_notification.dart';
 
 class NotificationItem {
@@ -297,50 +299,131 @@ class _NotificationSessionNotice extends StatelessWidget {
   }
 }
 
-class _NotificationTile extends StatelessWidget {
+class _NotificationTile extends StatefulWidget {
   const _NotificationTile({required this.item, this.onTap});
 
   final NotificationItem item;
   final VoidCallback? onTap;
 
   @override
+  State<_NotificationTile> createState() => _NotificationTileState();
+}
+
+class _NotificationTileState extends State<_NotificationTile>
+    with SingleTickerProviderStateMixin {
+  /// 1 while the row looks unread; runs to 0 when it is read on screen.
+  late final AnimationController _unread = AnimationController(
+    vsync: this,
+    duration: PostDeeMotion.stateChange,
+    value: widget.item.isUnread ? 1 : 0,
+  );
+
+  NotificationItem get item => widget.item;
+
+  /// The same notification as before, not another one reusing this row.
+  bool _sameNotification(NotificationItem old, NotificationItem next) {
+    final source = old.sourceNotification;
+    if (source != null || next.sourceNotification != null) {
+      return identical(source, next.sourceNotification);
+    }
+    return old.title == next.title &&
+        old.body == next.body &&
+        old.time == next.time;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!postDeeMotionAllowed(context)) _settle();
+  }
+
+  @override
+  void didUpdateWidget(covariant _NotificationTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final wasUnread = oldWidget.item.isUnread;
+    if (wasUnread == item.isUnread) return;
+    if (wasUnread &&
+        _sameNotification(oldWidget.item, item) &&
+        postDeeMotionAllowed(context)) {
+      _unread.reverse(from: 1);
+    } else {
+      _settle();
+    }
+  }
+
+  void _settle() {
+    _unread.stop();
+    _unread.value = item.isUnread ? 1 : 0;
+  }
+
+  @override
+  void dispose() {
+    _unread.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.4;
-    final title = Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        if (item.isUnread) ...[
-          Container(
-            width: 8,
-            height: 8,
-            decoration: const BoxDecoration(
-              color: AppTheme.accent,
-              shape: BoxShape.circle,
+    // Read rows have no marker slot; while a row is read on screen the
+    // marker shrinks out and the title moves into its place.
+    final title = AnimatedBuilder(
+      animation: _unread,
+      builder: (context, _) {
+        final shown = PostDeeMotion.enter.transform(_unread.value);
+        final unread = shown > 0;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (unread)
+              ClipRect(
+                clipBehavior: shown < 1 ? Clip.hardEdge : Clip.none,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: shown,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Transform.scale(
+                      scale: shown,
+                      child: PostDeeFade(
+                        key: const ValueKey('notifications-unread-marker'),
+                        opacity: shown,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: AppTheme.accent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                  ]),
+                ),
+              ),
+            Expanded(
+              child: Text(
+                item.title,
+                maxLines: largeText ? null : 1,
+                overflow: largeText ? null : TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppTheme.fontLabel,
+                  fontWeight: shown >= .5 ? FontWeight.w700 : FontWeight.w600,
+                  color: Color.lerp(
+                      AppTheme.textSecondary, AppTheme.textPrimary, shown),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 7),
-        ],
-        Expanded(
-          child: Text(
-            item.title,
-            maxLines: largeText ? null : 1,
-            overflow: largeText ? null : TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: AppTheme.fontLabel,
-              fontWeight: item.isUnread ? FontWeight.w700 : FontWeight.w600,
-              color:
-                  item.isUnread ? AppTheme.textPrimary : AppTheme.textSecondary,
-            ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
     final time = Text(
       item.time,
       style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted),
     );
     return PostDeePressFeedback(child: InkWell(
-      onTap: onTap,
+      onTap: widget.onTap,
       borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       child: Container(
         padding: const EdgeInsets.all(14),

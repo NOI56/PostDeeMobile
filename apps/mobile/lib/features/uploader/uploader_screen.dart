@@ -6253,8 +6253,12 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
+  /// [uploadReceiptOnly]: the send's receipt step, where only the upload
+  /// receipt changed since the send saved the draft. A store that can prove
+  /// that writes it in place instead of copying and hashing the clip again.
   Future<PublishDraft?> _persistCurrentDraftWhileLocked({
     required bool showSavedMessage,
+    bool uploadReceiptOnly = false,
   }) async {
     if (_isClipGroupSharedCaption) return null;
     final preserveTikTokConsent =
@@ -6325,7 +6329,15 @@ class _UploaderScreenState extends State<UploaderScreen>
         ..._selectedPlatforms,
         ..._draftUnavailablePlatforms,
       };
-      final saved = await store.saveDraft(
+      // A store that declines, or cannot update in place, gets the full save.
+      final receiptStore =
+          uploadReceiptOnly && store is PublishDraftUploadReceiptStore
+              ? store as PublishDraftUploadReceiptStore
+              : null;
+      Future<PublishDraft> save(PublishDraftSaveRequest request) async =>
+          await receiptStore?.updateUploadReceipt(request) ??
+          await store.saveDraft(request);
+      final saved = await save(
         PublishDraftSaveRequest(
           id: draftId,
           createdAt: createdAt,
@@ -7946,8 +7958,10 @@ class _UploaderScreenState extends State<UploaderScreen>
           platformVideoS3Keys: Map.unmodifiable(platformVideoS3Keys),
           platformVideoMetadata: Map.unmodifiable(platformVideoMetadata),
         );
-        final savedReceipt =
-            await _persistCurrentDraftWhileLocked(showSavedMessage: false);
+        // Only the receipt changed since the send saved the draft, so a store
+        // may write it in place; the checks below hold for either save.
+        final savedReceipt = await _persistCurrentDraftWhileLocked(
+            showSavedMessage: false, uploadReceiptOnly: true);
         ensureSubmissionStillOwned();
         if (savedReceipt?.uploadedMedia?.mediaContentFingerprint !=
                 mediaContentFingerprint ||

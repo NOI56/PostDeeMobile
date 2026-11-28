@@ -124,4 +124,125 @@ void main() {
     expect(await PostDeeAppCheck.currentToken(), 'slow-token');
     expect(reads, 1);
   });
+
+  group('warm-up after activation', () {
+    late int sdkActivations;
+
+    setUp(() {
+      PostDeeAppCheck.resetForTest();
+      PostDeeAppCheck.clock = () => now;
+      sdkActivations = 0;
+      PostDeeAppCheck.activateSdk = ({
+        required providerAndroid,
+        required providerApple,
+      }) async {
+        sdkActivations++;
+      };
+    });
+
+    test('a successful activation starts one token lookup without waiting',
+        () async {
+      final answer = Completer<String?>();
+      PostDeeAppCheck.readToken = () {
+        reads++;
+        return answer.future;
+      };
+
+      // The activation finishes although the lookup has not answered yet.
+      await activatePostDeeAppCheck(PostDeeAppCheckProvider.debug,
+          debugToken: '');
+
+      expect(sdkActivations, 1);
+      expect(PostDeeAppCheck.isActive, isTrue);
+      expect(reads, 1);
+      answer.complete('warm-token');
+    });
+
+    test('a request during the warm-up shares its lookup', () async {
+      final answer = Completer<String?>();
+      PostDeeAppCheck.readToken = () {
+        reads++;
+        return answer.future;
+      };
+
+      await activatePostDeeAppCheck(PostDeeAppCheckProvider.debug,
+          debugToken: '');
+      final request = PostDeeAppCheck.currentToken();
+      answer.complete(' warm-token ');
+
+      expect(await request, 'warm-token');
+      expect(reads, 1);
+    });
+
+    test('a failed activation asks for no token', () async {
+      PostDeeAppCheck.activateSdk = ({
+        required providerAndroid,
+        required providerApple,
+      }) async {
+        throw Exception('App Check unavailable');
+      };
+      PostDeeAppCheck.readToken = () async {
+        reads++;
+        return 'token';
+      };
+
+      await expectLater(
+        activatePostDeeAppCheck(PostDeeAppCheckProvider.debug, debugToken: ''),
+        throwsException,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(PostDeeAppCheck.isActive, isFalse);
+      expect(reads, 0);
+    });
+
+    test('the warm-up does nothing while App Check is off', () async {
+      PostDeeAppCheck.readToken = () async {
+        reads++;
+        return 'token';
+      };
+
+      PostDeeAppCheck.warmUp();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(reads, 0);
+    });
+
+    test('a failed warm-up pauses lookups like a failed request', () async {
+      PostDeeAppCheck.readToken = () async {
+        reads++;
+        throw Exception('App attestation failed');
+      };
+
+      await activatePostDeeAppCheck(PostDeeAppCheckProvider.debug,
+          debugToken: '');
+      await Future<void>.delayed(Duration.zero);
+      expect(reads, 1);
+
+      // Within the first pause no request asks again.
+      now = now.add(const Duration(seconds: 59));
+      expect(await PostDeeAppCheck.currentToken(), isNull);
+      expect(reads, 1);
+
+      now = now.add(const Duration(seconds: 2));
+      expect(await PostDeeAppCheck.currentToken(), isNull);
+      expect(reads, 2);
+    });
+
+    test('the warm-up respects a pause that is already running', () async {
+      PostDeeAppCheck.resetForTest(active: true);
+      PostDeeAppCheck.clock = () => now;
+      PostDeeAppCheck.readToken = () async {
+        reads++;
+        throw Exception('offline');
+      };
+      expect(await PostDeeAppCheck.currentToken(), isNull);
+      expect(reads, 1);
+
+      PostDeeAppCheck.warmUp();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(reads, 1);
+    });
+  });
 }

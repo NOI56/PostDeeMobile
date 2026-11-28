@@ -64,7 +64,8 @@ import {
   type QueuedPost,
   isValidPlatform,
   isPostCaptionEditWindowOpen,
-  postCaptionEditWindowMs
+  postCaptionEditWindowMs,
+  selectUpcomingPosts
 } from './postStore.js';
 import { isValidYoutubeTitle, normalizePersistedPlatformSettings, readEffectivePlatformCaption, readPlatformSettings, type PlatformSettings } from './platformSettings.js';
 import { readCaptionStorageIssue, readPlatformCaptionIssue } from './platformCaptionValidation.js';
@@ -537,6 +538,12 @@ export const postCoverUploadPolicy = {
 // of one upload).
 const maxDailyLimitCheckPosts = 50;
 
+// GET /posts?scheduled=true&upcoming=true: posts answered without a limit,
+// and how far back a post still counts as upcoming (small clock differences
+// between the app and the server).
+const defaultUpcomingPostLimit = 10;
+const upcomingPostClockToleranceMs = 2 * 60 * 1000;
+
 // The app's still is a 288x512 JPEG of about 20-40 KB.
 export const postThumbnailUploadPolicy = {
   acceptedContentTypes: ['image/jpeg'] as const,
@@ -694,6 +701,16 @@ export const registerPostRoutes = (
       console.error('Account set lookup for posts failed:', error);
       return undefined;
     }
+  };
+
+  // Home's next-post card. A store without the bounded read gets the same
+  // answer from the owner's full scheduled list.
+  const listUpcomingPosts = async (userId: string, limit: number) => {
+    const scheduledFrom = new Date(now().getTime() - upcomingPostClockToleranceMs).toISOString();
+    const input = { userId, scheduledFrom, limit };
+    return store.listUpcoming
+      ? store.listUpcoming(input)
+      : selectUpcomingPosts(await store.list({ userId, scheduledOnly: true }), input);
   };
 
   // The post a mutation answers with, change rules included. A PostProxy
@@ -866,10 +883,25 @@ export const registerPostRoutes = (
       });
       return;
     }
+    const scheduledOnly = request.query.scheduled === 'true';
+    // Opt-in Home read (scheduled=true&upcoming=true): only the owner's
+    // waiting posts from a little before now, earliest first, bounded.
+    // Without it the legacy list below is unchanged; older servers ignore it.
+    const upcomingOnly = scheduledOnly && request.query.upcoming === 'true';
+    if (upcomingOnly && pageRequest) {
+      response.status(400).json({
+        status: 'error',
+        code: 'INVALID_POST_PAGE',
+        message: 'upcoming does not combine with pageSize or cursor'
+      });
+      return;
+    }
 
     response.setHeader('Cache-Control', 'private, no-store');
-    const scheduledOnly = request.query.scheduled === 'true';
     const isLimitedList = includeMedia || parsedLimit !== undefined;
+    const upcomingPosts = upcomingOnly
+      ? await listUpcomingPosts(authUser.id, Math.min(parsedLimit ?? defaultUpcomingPostLimit, 50))
+      : undefined;
     const postPage = pageRequest
       ? await store.listPage({
           userId: authUser.id,
@@ -879,26 +911,29 @@ export const registerPostRoutes = (
           ...(pageRequest.activeSince ? { activeSince: pageRequest.activeSince } : {})
         })
       : undefined;
-    let posts = (postPage?.posts ?? await store.list({
+    let posts = (upcomingPosts ?? postPage?.posts ?? await store.list({
       userId: authUser.id,
       scheduledOnly,
       ...(isLimitedList ? { limit: Math.min(parsedLimit ?? 50, 50) } : {})
     })).filter((post) => post.userId === authUser.id);
     // Bound the optional preview work before signing any private objects.
     // Legacy lists keep their existing ordering and complete result set.
-    if (isLimitedList) {
+    // The upcoming list is already bounded and keeps its schedule order.
+    if (isLimitedList && !upcomingPosts) {
       posts = [...posts]
         .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
         .slice(0, Math.min(parsedLimit ?? 50, 50));
     }
     const ownedPostIds = new Set(posts.map((post) => post.id));
-    const platformResults = platformPublishStore.listForPostIds
-      ? (await platformPublishStore.listForPostIds([...ownedPostIds])).filter((result) =>
-          ownedPostIds.has(result.postId)
-        )
-      : [];
+    // Independent reads: run together. The account-set read never throws.
+    const [platformResults, accountSetLookup] = await Promise.all([
+      platformPublishStore.listForPostIds
+        ? platformPublishStore.listForPostIds([...ownedPostIds]).then((results) =>
+            results.filter((result) => ownedPostIds.has(result.postId)))
+        : Promise.resolve<RecordedPlatformPublish[]>([]),
+      loadAccountSetLookup(authUser.id, posts)
+    ]);
     const resultsByPostId = new Map<string, RecordedPlatformPublish[]>();
-    const accountSetLookup = await loadAccountSetLookup(authUser.id, posts);
 
     for (const result of platformResults) {
       const existingResults = resultsByPostId.get(result.postId) ?? [];

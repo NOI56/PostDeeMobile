@@ -251,6 +251,52 @@ describe('createPrismaPostRepository', () => {
     });
   });
 
+  it('lists one owner\'s upcoming posts without ordering or limiting in SQL', async () => {
+    const row = (id: string, scheduledAt: string) => ({
+      id,
+      userId: 'seller-1',
+      caption: id,
+      videoS3Key: `uploads/${id}.mp4`,
+      selectedPlatforms: ['TIKTOK'],
+      scheduledAt: new Date(scheduledAt),
+      status: 'QUEUED',
+      createdAt: new Date('2026-06-01T00:00:00.000Z')
+    });
+    const findMany = vi.fn().mockResolvedValue([
+      row('third', '2026-06-07T12:00:00.000Z'),
+      row('first', '2026-06-07T10:00:00.000Z'),
+      row('fourth', '2026-06-07T13:00:00.000Z'),
+      row('second', '2026-06-07T11:00:00.000Z')
+    ]);
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture({ post: { findMany } }) });
+
+    const posts = await repository.listUpcoming!({
+      userId: 'seller-1', scheduledFrom: '2026-06-07T09:58:00.000Z', limit: 3
+    });
+
+    expect(posts.map((post) => post.id)).toEqual(['first', 'second', 'third']);
+    expect(posts[0]).toEqual({
+      id: 'first',
+      userId: 'seller-1',
+      caption: 'first',
+      videoS3Key: 'uploads/first.mp4',
+      platforms: ['TIKTOK'],
+      scheduledAt: '2026-06-07T10:00:00.000Z',
+      status: 'QUEUED',
+      createdAt: '2026-06-01T00:00:00.000Z'
+    });
+    // ORDER BY + LIMIT could make PostgreSQL walk the global (status,
+    // scheduledAt, id) index; the filter alone stays on this owner's rows.
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'seller-1',
+        status: 'QUEUED',
+        scheduledAt: { gte: new Date('2026-06-07T09:58:00.000Z') }
+      }
+    });
+  });
+
   it('creates queued posts in Prisma', async () => {
     const createdAt = new Date('2026-06-01T00:00:00.000Z');
     const scheduledAt = new Date('2026-06-02T10:00:00.000Z');

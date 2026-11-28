@@ -1638,6 +1638,25 @@ not sign media URLs. Optional query parameters:
 | `pageSize=<1-100>` | Since 2026-10-24: return one cursor page, newest created first (`createdAt` desc, then `id` desc), and add `nextCursor` |
 | `cursor=<nextCursor>` | Continue after the page that returned this cursor; `pageSize` defaults to 50 when omitted |
 | `activeSince=<RFC 3339 time>` | Since 2026-10-25, paging only: keep posts created, scheduled or published at or after this time. Calendar passes the start of the oldest period it shows; pass the same value on every page |
+| `upcoming=true` | Since 2026-11-28, with `scheduled=true` only: return just the caller's waiting (`QUEUED`) posts scheduled at or after server time minus 2 minutes, earliest `scheduledAt` first, at most 10 (see "Upcoming posts" below) |
+
+Upcoming posts (2026-11-28, local candidate): Home's next-post card requests
+`scheduled=true&upcoming=true` instead of the owner's whole scheduled history.
+Published, partly published, failed, sending, cancelled and post-now posts are
+left out. The 2-minute allowance covers small clock differences; clients still
+compare `scheduledAt` with their own clock. An explicit `limit` of 1-50 changes
+the cap (larger values are held at 50; invalid values return
+`400 INVALID_POST_LIMIT`), `includeMedia=true` still adds preview URLs, and
+combining it with `pageSize`/`cursor` returns `400 INVALID_POST_PAGE`. Each post
+has exactly the same fields as in the full list, and there is no `nextCursor`.
+`upcoming=true` without `scheduled=true` is ignored. Requests without
+`upcoming=true` are unchanged. An older server ignores the unknown parameter
+and returns the full scheduled list, which the app filters itself, so the app
+sends no `limit` with it (an older server would apply `limit` to the newest
+created posts instead). No migration; deploy order does not matter, though the
+saving needs this API. The Postgres read filters on the owner, status and
+`scheduledAt` without `ORDER BY`/`LIMIT` and sorts in the API, so it cannot
+walk the global `(status, scheduledAt, id)` index across every owner.
 
 Cursor pages (2026-10-24) let Calendar read history in bounded requests. A
 paged response adds `"nextCursor": "<opaque string>"`, or `null` on the last

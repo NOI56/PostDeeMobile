@@ -113,6 +113,11 @@ class _ProfileScreenState extends State<ProfileScreen>
   var _aiCaptionConsentLoadGeneration = 0;
   var _isAiCaptionConsentBusy = false;
 
+  /// Whether the tab has been shown yet. The shell builds every tab at start,
+  /// so a hidden Account tab waits for its first visit before it asks the
+  /// server for channels and the plan, instead of competing with Home.
+  var _hasBeenActive = false;
+
   String _text(String thai, String english) =>
       _profileText(context, thai, english);
 
@@ -128,8 +133,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     WidgetsBinding.instance.addObserver(this);
     _accountScope = _currentAccountScope;
     PostDeeAuthSessionStore.instance.addListener(_handleSessionChanged);
-    _loadConnectedCount();
-    _loadSubscription();
+    if (widget.isActive) _loadServerDataOnFirstVisit();
     _loadProfileDraft();
     _loadAiCaptionConsent();
   }
@@ -145,8 +149,20 @@ class _ProfileScreenState extends State<ProfileScreen>
   void didUpdateWidget(covariant ProfileScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.isActive && widget.isActive) {
-      _loadSubscription();
+      if (_hasBeenActive) {
+        _loadSubscription();
+      } else {
+        _loadServerDataOnFirstVisit();
+      }
     }
+  }
+
+  /// Loads the connected channels and the plan once, on the first visit, for
+  /// the account signed in at that moment.
+  void _loadServerDataOnFirstVisit() {
+    _hasBeenActive = true;
+    _loadConnectedCount();
+    _loadSubscription();
   }
 
   @override
@@ -176,8 +192,12 @@ class _ProfileScreenState extends State<ProfileScreen>
       });
       if (scope != null) {
         _loadProfileDraft();
-        _loadConnectedCount();
-        _loadSubscription();
+        // Before the first visit the server data waits for that visit, which
+        // then loads it for the account signed in at that time.
+        if (_hasBeenActive) {
+          _loadConnectedCount();
+          _loadSubscription();
+        }
         _loadAiCaptionConsent();
       }
     } else {

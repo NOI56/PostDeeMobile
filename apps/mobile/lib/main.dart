@@ -44,9 +44,17 @@ Future<void> _startPostDee(bool sentryEnabled) async {
   // loading the clip each time, and a sent post's still is uploaded as its
   // server thumbnail. Widget tests leave this off.
   enablePostThumbnailUploads(store: PostThumbnailStore.instance);
-  await PostDeeThemeController.instance.loadSavedThemeMode();
-  await PostDeeLanguageController.instance.loadSavedLocale();
-  final firebaseBootstrapResult = await initializeFirebaseForPostDee();
+  // The saved theme, the saved language and Firebase do not depend on each
+  // other, so they load together: the first frame waits for the slowest one,
+  // not for all three in a row. Both settings are still in place before
+  // runApp, and a failure still stops start-up as before.
+  final firebaseBootstrap = initializeFirebaseForPostDee();
+  await Future.wait<void>([
+    PostDeeThemeController.instance.loadSavedThemeMode(),
+    PostDeeLanguageController.instance.loadSavedLocale(),
+    firebaseBootstrap,
+  ]);
+  final firebaseBootstrapResult = await firebaseBootstrap;
   await configurePostDeeFirebaseMonitoring(
     firebaseBootstrapResult: firebaseBootstrapResult,
     enableDartCrashReporting: !sentryEnabled,

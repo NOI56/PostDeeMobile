@@ -796,6 +796,24 @@ void main() {
     expect(calendarOpened, 1);
   });
 
+  testWidgets(
+      'shows the earliest future post from the bounded upcoming list',
+      (tester) async {
+    // The upcoming list starts two minutes before server time, earliest
+    // first, so it can still hold a post that is already due here.
+    await tester.pumpWidget(_app(_section(
+      loadScheduledPosts: () async => [
+        _post('just-due', -1),
+        _post('earliest', 15),
+        _post('later', 45),
+      ],
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('โพสต์ earliest'), findsOneWidget);
+    expect(find.text('โพสต์ just-due'), findsNothing);
+    expect(find.text('โพสต์ later'), findsNothing);
+  });
+
   testWidgets('pending sources never look like empty or zero data',
       (tester) async {
     final drafts = Completer<List<PublishDraft>>();

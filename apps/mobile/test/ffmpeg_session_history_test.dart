@@ -20,4 +20,31 @@ void main() {
   test('desktop runs skip the native call', () async {
     await expectLater(keepRunningFfmpegJobsFindable(), completes);
   });
+
+  test('a phone raises the history to the app size', () async {
+    final sizes = <int>[];
+    await keepRunningFfmpegJobsFindable(
+      isWeb: false,
+      isPhone: () => true,
+      setHistorySize: (size) async => sizes.add(size),
+    );
+    expect(sizes, [ffmpegSessionHistorySize]);
+  });
+
+  test('the website never asks dart:io for the platform', () async {
+    // In a browser Platform.isAndroid throws, which showed up as an uncaught
+    // start-up error on the first web run (2026-11-28).
+    var askedForPlatform = false;
+    var calledNative = false;
+    await keepRunningFfmpegJobsFindable(
+      isWeb: true,
+      isPhone: () {
+        askedForPlatform = true;
+        return true;
+      },
+      setHistorySize: (_) async => calledNative = true,
+    );
+    expect(askedForPlatform, isFalse);
+    expect(calledNative, isFalse);
+  });
 }

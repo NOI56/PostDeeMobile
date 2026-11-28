@@ -1396,6 +1396,16 @@ const accountUiTranslations = <String, (String, String)>{
     'Kiểm tra giá trong cửa hàng',
     'Tingnan ang presyo sa store'
   ),
+  // The website cannot sell plans (PostDeeLayout.canBuyPlans).
+  'See prices in the mobile app': (
+    'Xem giá trong ứng dụng di động',
+    'Tingnan ang presyo sa mobile app'
+  ),
+  'Subscribe or change your plan in the mobile app. Your plan works on this website too.':
+      (
+    'Hãy đăng ký hoặc đổi gói trong ứng dụng di động. Gói của bạn cũng dùng được trên trang web này.',
+    'Mag-subscribe o magpalit ng plan sa mobile app. Gumagana rin ang plan mo sa website na ito.'
+  ),
   'Checking current plan...': (
     'Đang kiểm tra gói hiện tại...',
     'Sinusuri ang kasalukuyang plan...'

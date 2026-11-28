@@ -18,21 +18,57 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Upload one video, then post or schedule it to your social channels from one place.">
+  <meta name="theme-color" content="#0E9F6E">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="postdee_mobile">
+  <meta name="apple-mobile-web-app-title" content="PostDee">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>postdee_mobile</title>
+  <title>PostDee</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    /* Shown while the app code downloads, so the first seconds are the
+       PostDee page colour and mark instead of a blank white window. */
+    html, body { height: 100%; margin: 0; background: #F2F5F2; }
+    #postdee-loading {
+      position: fixed; inset: 0; display: flex;
+      align-items: center; justify-content: center;
+    }
+    #postdee-loading img { width: 96px; height: 96px; }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #0E1411; }
+    }
+  </style>
 </head>
 <body>
+  <div id="postdee-loading" aria-hidden="true">
+    <img src="icons/Icon-192.png" alt="">
+  </div>
+  <script>
+    (function () {
+      function hideLoading() {
+        var loading = document.getElementById('postdee-loading');
+        if (loading) loading.remove();
+      }
+      // The app's view joins the page right before it paints. Removing the
+      // mark then keeps it from showing over the first screen; the page
+      // colour fills the short gap. First-frame stays as a fallback.
+      var observer = new MutationObserver(function () {
+        if (document.querySelector('flutter-view')) {
+          hideLoading();
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body, { childList: true });
+      window.addEventListener('flutter-first-frame', hideLoading);
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

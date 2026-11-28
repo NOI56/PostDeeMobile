@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
@@ -570,7 +571,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
     super.dispose();
   }
 
+  // The website has no store to quote from; the app shows the real price.
+  static const _webPriceLabel = 'ดูราคาในแอปมือถือ';
+
   String _price(String productId) {
+    if (!PostDeeLayout.canBuyPlans) return _webPriceLabel;
     final price = _products[productId]?.price.trim();
     if (price != null && price.isNotEmpty) {
       return _paywallText(context, '$price/เดือน', '$price/month');
@@ -584,6 +589,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   /// The billed yearly amount, shown in the same place and style as the
   /// monthly price.
   String _yearlyPrice(String planId) {
+    if (!PostDeeLayout.canBuyPlans) return _webPriceLabel;
     final price = _yearlyProductFor(planId)?.price.trim();
     if (price != null) return _paywallText(context, '$price/ปี', '$price/year');
     return _isYearlyPriceLoading ? 'กำลังโหลดราคา...' : 'ตรวจราคาในร้านค้า';
@@ -1206,6 +1212,18 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           color: AppTheme.textSecondary,
                         ),
                       ),
+                    if (!PostDeeLayout.canBuyPlans)
+                      Padding(
+                        padding:
+                            const EdgeInsets.only(bottom: AppTheme.spaceMd),
+                        child: PostDeeNotice(
+                          key: const ValueKey('paywall-web-buy-in-app'),
+                          subtle: true,
+                          icon: Icons.smartphone_rounded,
+                          message: _paywallMessage(context,
+                              'สมัครหรือเปลี่ยนแพ็กเกจได้ในแอปมือถือ แพ็กเกจที่สมัครไว้ใช้บนเว็บนี้ได้เลย'),
+                        ),
+                      ),
                     if (showsPeriodSwitch) ...[
                       _buildPeriodSwitch(),
                       const SizedBox(height: AppTheme.spaceMd),
@@ -1222,6 +1240,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                               plans[index].id == emphasis.recommendedPlanId,
                           isPrimary:
                               plans[index].id == emphasis.primaryPlanId,
+                          showsSubscribe: PostDeeLayout.canBuyPlans,
                           onSubscribe: _canStartPlan(plans[index].id)
                               ? () => _subscribe(plans[index])
                               : null,
@@ -1271,7 +1290,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       ),
                     ],
                     const SizedBox(height: 16),
-                    if (_priceLoadFailed)
+                    if (_priceLoadFailed && PostDeeLayout.canBuyPlans)
                       TextButton(
                         key: const ValueKey('paywall-price-error'),
                         onPressed:
@@ -1280,7 +1299,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
                             : _reloadPrices,
                         child: const _PaywallText('โหลดราคาจากร้านค้าอีกครั้ง'),
                       ),
-                    if (_showsBusinessPlan && _businessPriceLoadFailed)
+                    if (_showsBusinessPlan &&
+                        _businessPriceLoadFailed &&
+                        PostDeeLayout.canBuyPlans)
                       TextButton(
                         key: const ValueKey('paywall-business-price-error'),
                         onPressed:
@@ -1289,7 +1310,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
                                 : _loadBusinessPrice,
                         child: const _PaywallText('โหลดราคา Business อีกครั้ง'),
                       ),
-                    if (_service.supportsUnifiedRestore) ...[
+                    if (_service.supportsUnifiedRestore &&
+                        PostDeeLayout.canBuyPlans) ...[
                       ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 48),
                         child: PostDeePressFeedback(child: OutlinedButton.icon(
@@ -1522,10 +1544,15 @@ class _PlanCard extends StatelessWidget {
     this.showRecommended = false,
     this.isPrimary = false,
     this.period = SubscriptionBillingPeriod.monthly,
+    this.showsSubscribe = true,
   });
 
   final _PlanOption plan;
   final VoidCallback? onSubscribe;
+
+  /// False on the website, which cannot sell plans; the card then lists
+  /// what the plan includes without a button.
+  final bool showsSubscribe;
 
   /// The billing period [plan]'s price is shown for; a change cross-fades
   /// the price lines (see [_PaywallPriceSwap]).
@@ -1665,7 +1692,7 @@ class _PlanCard extends StatelessWidget {
                 ),
               ),
             ),
-          if (!plan.isCurrent && plan.id != 'basic') ...[
+          if (showsSubscribe && !plan.isCurrent && plan.id != 'basic') ...[
             const SizedBox(height: 7),
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
@@ -2022,6 +2049,9 @@ const _englishPaywallMessages = <String, String>{
       'Choose the plan that fits how you post',
   'กำลังโหลดราคา...': 'Loading prices...',
   'ตรวจราคาในร้านค้า': 'Check prices in the store',
+  'ดูราคาในแอปมือถือ': 'See prices in the mobile app',
+  'สมัครหรือเปลี่ยนแพ็กเกจได้ในแอปมือถือ แพ็กเกจที่สมัครไว้ใช้บนเว็บนี้ได้เลย':
+      'Subscribe or change your plan in the mobile app. Your plan works on this website too.',
   'กำลังตรวจสอบแพ็กเกจปัจจุบัน...': 'Checking current plan...',
   'โหลดแพ็กเกจปัจจุบันไม่สำเร็จ กรุณาลองใหม่ก่อนสมัคร หรือกู้คืนการซื้อเดิม':
       'Could not load your current plan. Try again before subscribing, or restore your previous purchase.',

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit_config.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// How many FFmpegKit jobs stay findable by id.
 ///
@@ -16,9 +17,21 @@ const ffmpegSessionHistorySize = 200;
 /// Raises the FFmpegKit job history once at start-up. Phones only, since the
 /// native library does not run in desktop tests; a failure keeps the
 /// library's default and never blocks the app.
-Future<void> keepRunningFfmpegJobsFindable() async {
-  if (!(Platform.isAndroid || Platform.isIOS)) return;
+///
+/// The website has no FFmpegKit, and in a browser even asking `dart:io` which
+/// platform this is throws, so the web check comes before the platform check.
+Future<void> keepRunningFfmpegJobsFindable({
+  bool isWeb = kIsWeb,
+  bool Function()? isPhone,
+  Future<void> Function(int size)? setHistorySize,
+}) async {
+  if (isWeb) return;
+  if (!(isPhone ?? _isPhone)()) return;
   try {
-    await FFmpegKitConfig.setSessionHistorySize(ffmpegSessionHistorySize);
+    await (setHistorySize ?? FFmpegKitConfig.setSessionHistorySize)(
+      ffmpegSessionHistorySize,
+    );
   } catch (_) {}
 }
+
+bool _isPhone() => Platform.isAndroid || Platform.isIOS;

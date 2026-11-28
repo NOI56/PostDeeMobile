@@ -73,4 +73,42 @@ void main() {
     expect(paths.any((path) => path.contains('firebase/user:a')), isFalse);
     expect(paths.any((path) => path.contains('firebase/user:b')), isFalse);
   });
+
+  test('the website keeps no drafts and never asks for an app folder',
+      () async {
+    // A browser has no app folder; asking for one made Home show a storage
+    // error instead of an empty drafts card (first web run, 2026-11-28).
+    var askedForFolder = false;
+    final store = await createPublishDraftStoreForSession(
+      sessionStore: PostDeeAuthSessionStore(
+        initialSession: AuthSession.authenticated(
+          userId: 'firebase/user:a',
+          idToken: 'token-a',
+        ),
+      ),
+      loadSupportDirectory: () async {
+        askedForFolder = true;
+        return root;
+      },
+      isWeb: true,
+    );
+
+    expect(askedForFolder, isFalse);
+    expect(store, isA<BrowserPublishDraftStore>());
+    expect(await store!.listDrafts(), isEmpty);
+    expect(await store.loadDraft('any'), isNull);
+    await store.deleteDraft('any');
+    await store.deleteAllDrafts();
+    expect(await root.list().toList(), isEmpty);
+  });
+
+  test('a signed-out website visitor still gets no store', () async {
+    final store = await createPublishDraftStoreForSession(
+      sessionStore: PostDeeAuthSessionStore(),
+      loadSupportDirectory: () async => root,
+      isWeb: true,
+    );
+
+    expect(store, isNull);
+  });
 }

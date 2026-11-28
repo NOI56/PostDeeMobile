@@ -1,5 +1,24 @@
 # PostDee Staging
 
+## Deploy main `dd4c5f6b` (ลดเวลารอในแอป: หน้าแรกขอเฉพาะโพสต์ที่ยังรอเวลา, PR #359 และ #360 รวม #355, #357, #358) — 28 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของขอให้ตรวจว่าแอปควรปรับตรงไหนให้ใช้งานเร็วขึ้น แล้วสั่งให้เลือกข้อที่ดีและแก้เลย โดยให้ Opus 5.5 เป็นคนแก้
+- **สิ่งที่เปลี่ยนบน API (PR #359):**
+  - `GET /posts?scheduled=true&upcoming=true` ส่งเฉพาะโพสต์ `QUEUED` ของเจ้าของบัญชีที่ตั้งเวลาไว้ตั้งแต่เวลาเซิร์ฟเวอร์ลบ 2 นาที เรียงจากเร็วสุด สูงสุด 10 รายการ (`limit` 1–50 เปลี่ยนได้) หน้าแรกใช้ทำการ์ด "โพสต์ถัดไป" แทนการดึงโพสต์ตั้งเวลาทั้งประวัติ
+  - คำขอที่ไม่มี `upcoming=true` ทำงานเหมือนเดิม; แอปรุ่นเก่ายังใช้ได้ และแอปใหม่กับเซิร์ฟเวอร์เก่าก็ยังใช้ได้เพราะแอปกรองเองอยู่แล้ว
+  - ตัวจัดการ `GET /posts` อ่านผลการโพสต์และชุดบัญชีพร้อมกันแทนทีละอย่าง
+- **สิ่งที่เปลี่ยนในแอป (ยังไม่มีใน APK ใด):** แท็บลิงก์ร้านไม่ล็อกตอนกลับเข้าแท็บ, แท็บบัญชีโหลดเมื่อเปิดดูครั้งแรก, แถบภาพหน้าตัดคลิปโหลดทีละ 3 ภาพ, ขั้นตอนเปิดแอปทำพร้อมกัน (PR #359); หน้าโลโก้ขั้นต่ำ 1.0 วินาทีและสร้างหน้าแรกไว้ใต้หน้าโลโก้, ใช้การเชื่อมต่อร่วมกันทั้งแอป, ตอนกดโพสต์คัดลอกและตรวจคลิปรอบเดียว (PR #360) และงานของ PR #355, #357, #358 จากเซสชันอื่น
+- **Migration:** ไม่มี ("51 migrations found", "No pending migrations to apply.")
+- **Source/CI:**
+  - main **`dd4c5f6b808384d80bf08a44faa679b51393b74c`** = merge PR #360 ต่อจาก #359 (`68d6091f`)
+  - CI ของ PR #360 [46114975064](https://github.com/NOI56/PostDeeMobile/actions/runs/46114975064) ผ่านทั้ง Backend API และ Flutter Mobile บน `44e12252` ซึ่งมี main `68d6091f` อยู่แล้ว และ tree ของ `dd4c5f6b` เท่ากับ `44e12252` ทุกไฟล์
+  - ไฟล์ API ที่ต่างจาก `b00f7e12` (ที่ Staging รันก่อนหน้า) มีเพียง `apps/api/src/modules/posts/` 5 ไฟล์ของ PR #359
+- **Deploy:** [`dep-dc57kb6i0phs73cn98hg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc57kb6i0phs73cn98hg) Live 13:53:58 น. / 06:53:58 UTC แทน `dep-dc538fe1egvs73ads3sg` (`b00f7e12`)
+  - log ตอนเริ่ม: "Social publishing startup: mode=enabled; publisher=postproxy; emptyBacklogGuard=not-enforced", "Social group cleanup startup: mode=dry_run", `AI caption slots {"slots":3,"source":"memory","memoryLimitMb":512}`; `Proxy chain shape` ได้ `resolved` 2 ตรงกับ `cf-connecting-ip` 2 และไม่พบ log error
+- **ตรวจหลัง deploy:** `GET /health` 200; `GET /ready` 200 พร้อม database และ queue `ok` และ `Cache-Control: no-store`; `GET /posts` และ `GET /posts?scheduled=true&upcoming=true` ที่ไม่มี token ได้ 401
+- **ยังไม่ได้พิสูจน์:** การเรียก `upcoming=true` ด้วยบัญชีจริงบน Staging (มีเทสต์ทั้ง memory store และ fake Prisma แต่ยังไม่ได้รันกับฐานข้อมูลจริง); เวลาที่เร็วขึ้นบนมือถือจริง
+- **สถานะที่ทิ้งไว้:** ไม่ได้สร้างหรือติดตั้ง APK; ไม่แตะ Production; ไม่เปลี่ยน environment variable (`AI_CAPTION_MEDIA_INPUT=url` ยังอยู่บน Staging ตามรอบก่อน)
+
 ## Deploy main `b00f7e12` (รองรับคนใช้พร้อมกันมากขึ้น: คืนสิทธิ์โพสต์เมื่อ YouTube เต็มลิมิต แคปชั่นใช้หน่วยความจำน้อยลง รอคิวตามเวลาที่เหลือ จำนวนงานตามหน่วยความจำ และเปิดโหมดลิงก์, PR #348, #349, #351–#354) — 28 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของถามว่าถ้ามีคนใช้พร้อมกันเยอะ (คิดแคปชั่นและโพสต์พร้อมกัน) จุดไหนยังมีปัญหา แล้วสั่งแก้ทีละข้อ และอนุมัติให้เปิด `AI_CAPTION_MEDIA_INPUT=url` บน Staging เท่านั้นเพื่อทดสอบ

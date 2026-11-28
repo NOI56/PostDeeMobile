@@ -214,6 +214,35 @@ void main() {
             cancel: () async {}),
         run: (arguments) async {
           joins.add(arguments);
+          // Cutting a part's last picture back to its range keeps everything
+          // else, and the shortened file then replaces the part.
+          final trim = RegExp(r'min\(DURATION\\,([0-9.]+)/TB')
+              .firstMatch(arguments.join(' '));
+          if (trim != null) {
+            final part = arguments[arguments.indexOf('-i') + 1];
+            final before = outputs[part]!;
+            final media = before.metadata;
+            final after = ClipSegmentProbeResult(
+              metadata: PublishMediaMetadata(
+                durationSeconds: double.parse(trim.group(1)!),
+                width: media.width,
+                height: media.height,
+                sizeBytes: media.sizeBytes,
+                hasAudio: media.hasAudio,
+                videoCodec: media.videoCodec,
+                audioCodec: media.audioCodec,
+                fps: media.fps,
+                container: media.container,
+                videoBitRate: media.videoBitRate,
+              ),
+              decodedPrefixFrameCount: before.decodedPrefixFrameCount,
+            );
+            File(arguments.last).writeAsBytesSync([4, 3, 2, 1]);
+            outputs[arguments.last] = after;
+            outputs[part] = after;
+            return ClipSegmentTask(
+                result: Future.value(true), cancel: () async {});
+          }
           // A join's list is read now: it is deleted once the join has run.
           final list = arguments.contains('concat')
               ? File(arguments[arguments.indexOf('-i') + 1]).readAsStringSync()
@@ -904,6 +933,69 @@ void main() {
       expect(ffmpegCalls, isEmpty);
       expect(batch.parts, hasLength(2));
       expect(reports.single.transcodeParts, 2);
+    });
+
+    test('a part ending in a slow stretch has its last picture cut back',
+        () async {
+      // Media3 writes the last picture with the gap before it, so a part
+      // ending in a 10 FPS stretch ran 84 ms past its range (POCO M6 Pro).
+      source =
+          _meta(duration: 150, fps: 35, videoBitRate: 20000000, sizeBytes: 3);
+      final batch = await segmenter(
+        nativeCut: (request) async {
+          final started = await sourceTimed((_) => 35)(request);
+          final made = await started.task.result;
+          final before = outputs[request.outputPath]!;
+          outputs[request.outputPath] = ClipSegmentProbeResult(
+            metadata: _meta(
+                duration: before.metadata.durationSeconds! + .084,
+                fps: 35,
+                videoBitRate: 8000000),
+            decodedPrefixFrameCount: before.decodedPrefixFrameCount,
+          );
+          return NativeClipCutTask(
+              task: ClipSegmentTask(
+                  result: Future.value(made), cancel: () async {}),
+              progress: () async => null);
+        },
+        sourceFrames: (start, seconds) => (seconds * 35).round(),
+      )(request([_range(0, 0, 75), _range(1, 75, 150)]));
+      expect(ffmpegCalls, isEmpty);
+      final trims = joins.where((command) =>
+          command.contains('setts=duration=min(DURATION\\,75.000000/TB-PTS)'));
+      expect(trims, hasLength(2));
+      expect(trims.first, containsAllInOrder(['-c', 'copy']));
+      expect(
+          batch.parts.map((part) => part.metadata.durationSeconds), [75, 75]);
+      expect(reports.single.transcodeParts, 2);
+    });
+
+    test('a part far past its range is not cut back', () async {
+      source =
+          _meta(duration: 150, fps: 35, videoBitRate: 20000000, sizeBytes: 3);
+      await segmenter(
+        nativeCut: (request) async {
+          final started = await sourceTimed((_) => 35)(request);
+          final made = await started.task.result;
+          final before = outputs[request.outputPath]!;
+          outputs[request.outputPath] = ClipSegmentProbeResult(
+            metadata: _meta(
+                duration: before.metadata.durationSeconds! + 1.5,
+                fps: 35,
+                videoBitRate: 8000000),
+            decodedPrefixFrameCount: before.decodedPrefixFrameCount,
+          );
+          return NativeClipCutTask(
+              task: ClipSegmentTask(
+                  result: Future.value(made), cancel: () async {}),
+              progress: () async => null);
+        },
+        sourceFrames: (start, seconds) => (seconds * 35).round(),
+      )(request([_range(0, 0, 75), _range(1, 75, 150)]));
+      expect(joins.where((command) => command.join(' ').contains('DURATION')),
+          isEmpty);
+      expect(ffmpegCalls, hasLength(1));
+      expect(reports.single.diagnostics, contains(contains('duration')));
     });
 
     test('a hardware part missing frames of its range is not used', () async {

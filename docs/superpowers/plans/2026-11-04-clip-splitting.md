@@ -21,6 +21,13 @@ three problems:
   first-two-seconds count is no longer capped at the part rate when no frame
   is dropped. Media3 pieces of a variable-rate source join when their rates
   differ; the joined rate must sit between the slowest and fastest piece.
+  On APK 10282 the screen recording's last part then failed its length
+  check: Media3 writes a part's last picture with the gap before it, so a
+  part ending in a 10 FPS stretch ran 84 ms past its range (the draft store
+  allows 58 ms). A Media3 part up to 1 s past its range now has only its
+  last picture's time cut back by a stream copy
+  (`-bsf:v setts=duration=min(DURATION,<range>/TB-PTS)`, every picture
+  kept).
 - **Joined parts had sound ahead of picture.** The concat list gave no
   durations, so the demuxer used each file's longest stream: a Media3 piece's
   sound starts 33 ms early and runs about 15 ms past its picture, so the

@@ -376,6 +376,11 @@ int? clipNativeFrameStep(double? fps) {
 /// The highest average frame rate a part may have (platforms take 60).
 const _maxPartFps = 60.5;
 
+/// How far past its range a Media3 part may run and still have its last
+/// picture cut back ([FastClipSegmenter._trimLastPicture]); anything longer
+/// is not a held picture and fails the part's length check.
+const _maxLastPictureHoldSeconds = 1.0;
+
 /// How far a source's video rate may exceed the encode rate and still be
 /// copied: a CapCut export at 8.05 Mbps against 8 Mbps took 82 s to encode
 /// on a POCO M6 Pro and about 12 s to copy.
@@ -1319,6 +1324,53 @@ class FastClipSegmenter {
     );
   }
 
+  /// Cuts the last picture of a Media3 part back to [seconds], keeping every
+  /// picture and the sound, by a stream copy that replaces [output].
+  ///
+  /// Media3 writes a part's last picture with the gap before it, so a part
+  /// that ends in a slow stretch of a variable-rate source (a screen
+  /// recording at 10 FPS) ran 84 ms past its range on a POCO M6 Pro and
+  /// failed the length check here and in the draft store.
+  Future<bool> _trimLastPicture(
+      ClipSegmentRequest request, File output, double seconds) async {
+    final trimmed = File('${output.path}.trim.mp4');
+    Future<void> discard() => _delete(trimmed);
+    try {
+      final succeeded = await _bounded(
+          () => _run([
+                '-y',
+                '-i',
+                output.path,
+                '-map',
+                '0',
+                '-c',
+                'copy',
+                '-bsf:v',
+                'setts=duration=min(DURATION\\,'
+                    '${seconds.toStringAsFixed(6)}/TB-PTS)',
+                trimmed.path,
+              ]),
+          joinTimeout,
+          request,
+          discard);
+      if (!succeeded ||
+          !await trimmed.exists() ||
+          await trimmed.length() <= 0) {
+        await discard();
+        return false;
+      }
+      await output.delete();
+      await trimmed.rename(output.path);
+      return true;
+    } on ClipSegmentException {
+      await discard();
+      rethrow;
+    } catch (_) {
+      await discard();
+      return false;
+    }
+  }
+
   /// The output's probe when it is a usable part, and what was checked or
   /// which check failed (sizes, rates and codes only).
   Future<({ClipSegmentProbeResult? probe, String detail})> _verifyNative({
@@ -1333,10 +1385,21 @@ class FastClipSegmenter {
     ({ClipSegmentProbeResult? probe, String detail}) fail(String why) =>
         (probe: null, detail: 'check failed: $why');
     if (!await output.exists()) return fail('no file');
-    final sizeBytes = await output.length();
+    var sizeBytes = await output.length();
     if (sizeBytes <= 0) return fail('empty file');
-    final probe = await _probeFile(request, output.path);
+    var probe = await _probeFile(request, output.path);
     if (probe == null) return fail('probe');
+    final over = (probe.metadata.durationSeconds ?? 0) - range.durationSeconds;
+    var trimmed = '';
+    if (mode == NativeClipCutMode.transcode &&
+        over > _partDurationTolerance &&
+        over <= _maxLastPictureHoldSeconds &&
+        await _trimLastPicture(request, output, range.durationSeconds)) {
+      sizeBytes = await output.length();
+      probe = await _probeFile(request, output.path);
+      if (probe == null) return fail('probe after trim');
+      trimmed = ', last picture cut by ${over.toStringAsFixed(3)} s';
+    }
     final media = probe.metadata;
     if (!_validMetadata(media) || media.sizeBytes != sizeBytes) {
       return fail('metadata');
@@ -1356,7 +1419,7 @@ class FastClipSegmenter {
     final summary = '${media.videoCodec} ${media.width}x${media.height} '
         '${fps?.toStringAsFixed(3)} fps ${duration.toStringAsFixed(3)} s '
         '(want ${range.durationSeconds.toStringAsFixed(3)}) '
-        '$measured bps audio $audio decoded $decoded/$expectedFrames';
+        '$measured bps audio $audio decoded $decoded/$expectedFrames$trimmed';
     if (media.videoCodec != 'h264') return fail('codec, $summary');
     if (media.width != wantWidth || media.height != wantHeight) {
       return fail('size want ${wantWidth}x$wantHeight, $summary');

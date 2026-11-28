@@ -261,23 +261,30 @@ void main() {
       expect(english, contains('temporarily turned off'));
     });
 
-    test('states both billing periods and when plan changes start (section 8)',
+    test('states monthly-only billing and when plan changes start (section 8)',
         () {
-      // Since 2026-11-14 the draft offers monthly and yearly billing: a
-      // higher plan starts at once, a period switch or a lower plan at the
-      // end of the paid period.
-      expect(thai, contains('เลือกจ่ายได้ทั้งรายเดือนและรายปี'));
-      expect(thai, contains('เรียกเก็บล่วงหน้าครั้งเดียวสำหรับ 12 เดือน'));
+      // Owner decision 2026-11-29: launch sells monthly billing only, so the
+      // summary must not offer a yearly plan. A higher plan starts at once,
+      // a lower plan at the end of the paid period.
+      expect(thai, contains('คิดค่าบริการเป็นรายเดือน ขณะนี้ยังไม่มีแบบรายปี'));
+      expect(thai, isNot(contains('เลือกจ่ายได้ทั้งรายเดือนและรายปี')));
+      expect(thai, isNot(contains('12 เดือน')));
       expect(thai, contains('การเปลี่ยนเป็นแพ็กเกจที่สูงกว่ามีผลทันที'));
       expect(thai, contains('มีผลเมื่อรอบที่ชำระแล้วสิ้นสุด'));
-      expect(english, contains('Paid plans can be billed monthly or yearly'));
-      expect(english, contains('charged once in advance for 12 months'));
+      expect(english, contains(
+          'Paid plans are billed monthly. There is no yearly billing at the moment.'));
+      expect(english, isNot(contains('monthly or yearly')));
+      expect(english, isNot(contains('12 months')));
       expect(english, contains('Moving to a higher plan takes effect at once'));
       expect(english, contains('takes effect when your paid period ends'));
       expect(postDeeLegalBody('Terms of service', 'vi'),
-          contains('thanh toán theo tháng hoặc theo năm'));
+          contains('Gói trả phí được thanh toán theo tháng'));
+      expect(postDeeLegalBody('Terms of service', 'vi'),
+          isNot(contains('theo tháng hoặc theo năm')));
       expect(postDeeLegalBody('Terms of service', 'tl'),
-          contains('nang buwanan o taunan'));
+          contains('Buwanan ang singil ng mga bayad na plan'));
+      expect(postDeeLegalBody('Terms of service', 'tl'),
+          isNot(contains('buwanan o taunan')));
       // The summaries still name no price; prices come from the store.
       for (final body in [
         thai,

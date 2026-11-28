@@ -1,12 +1,12 @@
 {
-    "name": "postdee_mobile",
-    "short_name": "postdee_mobile",
+    "name": "PostDee",
+    "short_name": "PostDee",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#F2F5F2",
+    "theme_color": "#0E9F6E",
+    "description": "Upload one video, then post or schedule it to your social channels from one place.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

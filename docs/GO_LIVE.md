@@ -520,6 +520,10 @@ physical Android remain unverified.
 - `REVENUECAT_PRO_ENTITLEMENT_ID=pro`
 - `REVENUECAT_STARTER_PRODUCT_ID=postdee_starter_monthly`
 - `REVENUECAT_PRO_PRODUCT_ID=postdee_pro_monthly`
+- **Launch sells monthly billing only (owner decision 2026-11-29).** Leave
+  the Google Play `yearly` base plans inactive and do not create the App Store
+  yearly products until the owner reopens yearly. The steps below are kept
+  for that day.
 - Yearly products (2026-11-14): `postdee_starter_yearly`, `postdee_pro_yearly`
   and `postdee_business_yearly` map through the optional
   `REVENUECAT_STARTER_YEARLY_PRODUCT_ID`, `REVENUECAT_PRO_YEARLY_PRODUCT_ID` and

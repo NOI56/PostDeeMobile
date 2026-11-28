@@ -1008,6 +1008,12 @@ Current mobile pieces:
 
 - Light and dark Flutter themes (light is the current default)
 - Generated Android and iOS platform folders with app display name `PostDee`
+- A website built from the same code (`flutter build web`), phase 1 since
+  2026-11-29: sign in with the same account and view Home, Calendar, Store
+  link, Account, connected channels, posts and plans. Creating posts and
+  buying plans stay in the mobile app for now. Staging runs at
+  `https://app.postdee.link` (Cloudflare Pages); no Production website. See
+  "Website, phase 1" in `apps/mobile/README.md`.
 - One-time age confirmation after sign-in and before the first-run intro: a
   self-declaration that the member has reached the age of majority where they
   live and is at least 18, with no date of birth. It is remembered per account

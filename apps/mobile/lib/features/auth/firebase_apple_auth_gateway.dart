@@ -1,10 +1,9 @@
-import 'dart:io';
-
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 
 import '../../core/auth/auth_session.dart';
 import '../../core/auth/firebase_bootstrap.dart';
 import '../../core/config/app_config.dart';
+import '../../core/platform/host_platform.dart';
 import 'auth_controller.dart';
 import 'firebase_google_auth_gateway.dart' show FirebaseUserSnapshot;
 
@@ -136,8 +135,8 @@ AppleAuthGateway createAppleAuthGatewayFromConfig({
     );
   }
 
-  final supportsAppleDeletion = supportsNativeAppleTokenRevocation ??
-      (Platform.isIOS || Platform.isMacOS);
+  final supportsAppleDeletion =
+      supportsNativeAppleTokenRevocation ?? runsOnAppleDevice();
 
   if (!supportsAppleDeletion) {
     return const UnavailableAppleAuthGateway(

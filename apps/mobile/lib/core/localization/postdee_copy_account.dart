@@ -1361,6 +1361,16 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Loading prices...': ('Đang tải giá...', 'Naglo-load ng presyo...'),
   'Price not loaded': ('Chưa tải được giá', 'Hindi pa na-load ang presyo'),
+  // The website cannot sell plans (PostDeeLayout.canBuyPlans).
+  'See prices in the mobile app': (
+    'Xem giá trong ứng dụng di động',
+    'Tingnan ang presyo sa mobile app'
+  ),
+  'Subscribe or change your plan in the mobile app. Your plan works on this website too.':
+      (
+    'Hãy đăng ký hoặc đổi gói trong ứng dụng di động. Gói của bạn cũng dùng được trên trang web này.',
+    'Mag-subscribe o magpalit ng plan sa mobile app. Gumagana rin ang plan mo sa website na ito.'
+  ),
   'Checking current plan...': (
     'Đang kiểm tra gói hiện tại...',
     'Sinusuri ang kasalukuyang plan...'

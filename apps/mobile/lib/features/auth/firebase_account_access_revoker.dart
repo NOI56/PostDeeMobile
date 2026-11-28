@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 
 import '../../core/auth/firebase_bootstrap.dart';
 import '../../core/config/app_config.dart';
+import '../../core/platform/host_platform.dart';
 
 abstract class AccountAccessRevoker {
   Future<void> revokeBeforeAccountDeletion();
@@ -50,7 +49,7 @@ class FirebaseAccountAccessPackageClient
       false;
 
   @override
-  bool get supportsAppleTokenRevocation => Platform.isIOS || Platform.isMacOS;
+  bool get supportsAppleTokenRevocation => runsOnAppleDevice();
 
   @override
   Future<String?> requestAppleAuthorizationCode() async {

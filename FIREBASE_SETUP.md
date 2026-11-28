@@ -140,8 +140,9 @@ cd apps/mobile
 ## Phone verification countries (SMS region policy)
 
 Launch scope is Thailand and the other ASEAN member states (owner decision
-2026-11-13), plus Australia and New Zealand (owner decision 2026-11-28). The
-app's phone verification screen offers only these countries in its
+2026-11-13), Australia and New Zealand (owner decision 2026-11-28), and the
+United Arab Emirates, Qatar, Kuwait and Sri Lanka (owner decision
+2026-11-29). The app's phone verification screen offers only these countries in its
 country picker and refuses a typed `+` number from anywhere else
 (`apps/mobile/lib/features/auth/phone_verification_countries.dart`):
 
@@ -160,6 +161,10 @@ country picker and refuses a typed `+` number from anywhere else
 | Vietnam | VN | +84 |
 | Australia | AU | +61 |
 | New Zealand | NZ | +64 |
+| United Arab Emirates | AE | +971 |
+| Qatar | QA | +974 |
+| Kuwait | KW | +965 |
+| Sri Lanka | LK | +94 |
 
 The app check runs on the phone and can be bypassed, so set the same list in
 every Firebase project that sends real SMS:
@@ -171,10 +176,11 @@ every Firebase project that sends real SMS:
 
 Current state:
 
-- **Production (`postdee-3c163`):** "Allow" with exactly the 13 countries in
-  the table, set on 2026-11-28. Before that day it allowed Thailand only.
-  Firebase names Myanmar "Myanmar (Burma)". No real OTP has been sent to a
-  newly added country yet.
+- **Production (`postdee-3c163`):** "Allow" with exactly the 17 countries in
+  the table. The first 13 were set on 2026-11-28 (before that day it allowed
+  Thailand only), and the UAE, Qatar, Kuwait and Sri Lanka were added on
+  2026-11-29. Firebase names Myanmar "Myanmar (Burma)". No real OTP has been
+  sent to a newly added country yet.
 - **Staging (`project-798caf7e-85b8-45e3-af7`):** "Allow" with an empty list.
   It was not changed.
 

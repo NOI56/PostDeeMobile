@@ -51,9 +51,10 @@ class PhoneVerificationCountry {
 /// Countries whose phone numbers may receive the verification SMS.
 ///
 /// Launch scope: Thailand and the other ASEAN member states (owner decision
-/// 2026-11-13), plus Australia and New Zealand (owner decision 2026-11-28).
-/// Thailand is first because it is the starting market; Australia and New
-/// Zealand follow the ASEAN group.
+/// 2026-11-13), Australia and New Zealand (owner decision 2026-11-28), and
+/// the United Arab Emirates, Qatar, Kuwait and Sri Lanka (owner decision
+/// 2026-11-29). Thailand is first because it is the starting market; the
+/// later countries follow the ASEAN group in the order they were opened.
 /// Firebase Authentication's SMS region policy must allow the same list
 /// (see FIREBASE_SETUP.md); open or close a country in both places together.
 final thailandPhoneCountry = PhoneVerificationCountry(
@@ -198,6 +199,48 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     filipinoName: 'New Zealand',
     example: '0211234567',
     mobilePattern: r'2\d{7,9}',
+    trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'AE',
+    dialCode: '971',
+    thaiName: 'สหรัฐอาหรับเอมิเรตส์',
+    englishName: 'United Arab Emirates',
+    vietnameseName: 'Các Tiểu vương quốc Ả Rập Thống nhất',
+    filipinoName: 'United Arab Emirates',
+    example: '0501234567',
+    mobilePattern: r'5[024568]\d{7}',
+    trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'QA',
+    dialCode: '974',
+    thaiName: 'กาตาร์',
+    englishName: 'Qatar',
+    vietnameseName: 'Qatar',
+    filipinoName: 'Qatar',
+    example: '33123456',
+    mobilePattern: r'[3567]\d{7}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'KW',
+    dialCode: '965',
+    thaiName: 'คูเวต',
+    englishName: 'Kuwait',
+    vietnameseName: 'Kuwait',
+    filipinoName: 'Kuwait',
+    example: '50012345',
+    mobilePattern: r'(?:41|[569]\d)\d{6}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'LK',
+    dialCode: '94',
+    thaiName: 'ศรีลังกา',
+    englishName: 'Sri Lanka',
+    vietnameseName: 'Sri Lanka',
+    filipinoName: 'Sri Lanka',
+    example: '0712345678',
+    mobilePattern: r'7[0-8]\d{7}',
     trunkPrefix: '0',
   ),
 ]);

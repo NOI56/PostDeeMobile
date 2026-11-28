@@ -285,6 +285,35 @@ void main() {
   });
 
   testWidgets(
+      'a busy AI (503 AI_MEDIA_BUSY) keeps the shared text and says the AI '
+      'is busy, not that PostDee is down', (tester) async {
+    final gate = Completer<RealClipCaptionResult>();
+    final fixture = _Fixture()..aiGate = gate.future;
+    fixture.onBusy = (busy) => fixture.enabled.value = !busy;
+    await _mount(tester, fixture);
+    await _tap(tester, 'uploader-ai-generate-button');
+    expect(fixture.requests, hasLength(1));
+    gate.completeError(const ApiException(
+        'AI caption is busy right now. Please try again in a moment.',
+        statusCode: 503,
+        code: 'AI_MEDIA_BUSY'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text(
+            'AI is busy right now. Your text is unchanged. Try again — no credits used.'),
+        findsOneWidget);
+    expect(
+        find.text('PostDee is temporarily unavailable. Please try again later.'),
+        findsNothing);
+    expect(fixture.shared.text, 'Shared seller text');
+    expect(_key('uploader-shared-ai-preview'), findsNothing);
+    expect(fixture.busy.last, isFalse);
+    expect(fixture.enabled.value, isTrue);
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
       'editing text during final async validation keeps it until explicit Apply',
       (tester) async {
     final gate = Completer<bool>();

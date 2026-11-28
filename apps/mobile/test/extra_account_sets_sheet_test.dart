@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,6 +62,9 @@ class _Gateway
   SubscriptionChangeTiming timing = SubscriptionChangeTiming.immediate;
   final bought = <String>[];
 
+  /// Holds the store's answer while set.
+  Completer<void>? purchaseGate;
+
   @override
   Future<bool> isAvailable() async => true;
 
@@ -87,6 +92,7 @@ class _Gateway
   Future<SubscriptionChangeTiming> purchaseExtraAccountSets(String productId,
       {required String? expectedCurrentProductId}) async {
     bought.add(productId);
+    await purchaseGate?.future;
     return timing;
   }
 }
@@ -96,6 +102,9 @@ class _Harness {
 
   ExtraAccountSetsStatus status;
   ExtraAccountSetsStatus? afterRefresh;
+
+  /// Holds every refresh while set.
+  Completer<void>? refreshGate;
   final gateway = _Gateway();
   final launched = <Uri>[];
   late final service = StoreExtraAccountSetsService(
@@ -103,7 +112,10 @@ class _Harness {
     billingEnabled: true,
     supportsPlatform: true,
     loadStatus: () async => status,
-    refreshStatus: () async => status = afterRefresh ?? status,
+    refreshStatus: () async {
+      await refreshGate?.future;
+      return status = afterRefresh ?? status;
+    },
     preparePurchase: () async {},
     wait: (_) async {},
     confirmationAttempts: 2,
@@ -303,6 +315,98 @@ void main() {
     expect(h.gateway.bought, [_id(1)]);
     expect(h.result?.timing, SubscriptionChangeTiming.immediate);
     expect(h.result?.status.accountSetLimit, 3);
+  });
+
+  testWidgets('a purchase says what it is doing while PostDee confirms it',
+      (tester) async {
+    final h = _Harness(_status())..afterRefresh = _status(paid: 1);
+    final store = h.gateway.purchaseGate = Completer<void>();
+    final refresh = h.refreshGate = Completer<void>();
+    await h.open(tester);
+    expect(_key('extra-account-sets-progress'), findsNothing);
+    final buy = _key('extra-account-sets-buy');
+    await tester.ensureVisible(buy);
+    await tester.pumpAndSettle();
+    await tester.tap(buy);
+    await tester.pump();
+    await tester.pump();
+    expect(_textIn(tester, _key('extra-account-sets-progress')),
+        'กำลังเปิดหน้าชำระเงิน...');
+    expect(_buyButton(tester).onPressed, isNull);
+
+    store.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(_textIn(tester, _key('extra-account-sets-progress')),
+        'ชำระเงินแล้ว กำลังยืนยันบัญชีที่ซื้อ...');
+    // The running purchase is not shown as an unfinished one.
+    expect(_key('extra-account-sets-pending'), findsNothing);
+    expect(_buyButton(tester).onPressed, isNull);
+
+    await tester.pump(const Duration(seconds: 9));
+    expect(find.textContaining('ไม่ต้องกดซื้อซ้ำ'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    expect(_textIn(tester, _key('extra-account-sets-progress')),
+        contains('อาจใช้เวลาสักครู่ ไม่ต้องกดซื้อซ้ำ'));
+
+    refresh.complete();
+    await tester.pumpAndSettle();
+    expect(h.closed, isTrue);
+    expect(h.result?.boughtSets, 1);
+    expect(h.gateway.bought, [_id(1)]);
+  });
+
+  testWidgets('English progress names a lower quantity as a change',
+      (tester) async {
+    final h = _Harness(_status(paid: 3));
+    h.gateway.timing = SubscriptionChangeTiming.nextRenewal;
+    final refresh = h.refreshGate = Completer<void>();
+    await h.open(tester, locale: const Locale('en'));
+    await _stepTo(tester, 1);
+    final buy = _key('extra-account-sets-buy');
+    await tester.ensureVisible(buy);
+    await tester.pumpAndSettle();
+    await tester.tap(buy);
+    await tester.pump();
+    await tester.pump();
+    expect(_textIn(tester, _key('extra-account-sets-progress')),
+        'Confirming your account change...');
+    expect(find.textContaining('Payment received'), findsNothing);
+    await tester.pump(const Duration(seconds: 11));
+    expect(_textIn(tester, _key('extra-account-sets-progress')),
+        contains("This can take a moment. Please don't buy again."));
+    refresh.complete();
+    await tester.pumpAndSettle();
+    expect(h.closed, isTrue);
+    expect(h.result?.timing, SubscriptionChangeTiming.nextRenewal);
+  });
+
+  testWidgets('English opening text, and an unconfirmed purchase ends it',
+      (tester) async {
+    final h = _Harness(_status());
+    final store = h.gateway.purchaseGate = Completer<void>();
+    final refresh = h.refreshGate = Completer<void>();
+    await h.open(tester, locale: const Locale('en'));
+    final buy = _key('extra-account-sets-buy');
+    await tester.ensureVisible(buy);
+    await tester.pumpAndSettle();
+    await tester.tap(buy);
+    await tester.pump();
+    await tester.pump();
+    expect(_textIn(tester, _key('extra-account-sets-progress')),
+        'Opening payment...');
+    store.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(_textIn(tester, _key('extra-account-sets-progress')),
+        'Payment received. Confirming your accounts...');
+    // PostDee never counts the sets in this check.
+    refresh.complete();
+    await tester.pumpAndSettle();
+    expect(h.closed, isFalse);
+    expect(_key('extra-account-sets-progress'), findsNothing);
+    expect(_key('extra-account-sets-pending'), findsOneWidget);
+    expect(_buyButton(tester).onPressed, isNull);
   });
 
   testWidgets('an unconfirmed purchase offers a check, never a second buy',

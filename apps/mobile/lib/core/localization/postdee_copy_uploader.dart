@@ -29,6 +29,7 @@ const uploaderUiTranslations = <String, (String, String)>{
   'Change video': ('Đổi video', 'Palitan ang video'),
   'Choose cover': ('Chọn ảnh bìa', 'Pumili ng cover'),
   'Change cover': ('Đổi ảnh bìa', 'Palitan ang cover'),
+  'Loading video...': ('Đang tải video...', 'Nilo-load ang video...'),
   'Watch': ('Xem', 'Panoorin'),
   'Choose a video first': ('Chọn video trước', 'Pumili muna ng video'),
   'Video selected': ('Đã chọn video', 'Napili na ang video'),

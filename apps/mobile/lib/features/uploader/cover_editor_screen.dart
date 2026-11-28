@@ -65,6 +65,8 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
   Duration? _pendingSeek;
   int _durationMs = 0;
   bool _videoReady = false;
+  // The motion preview could not open; the preview offers a retry.
+  bool _videoFailed = false;
   bool _isSaving = false;
   String? _errorMessage;
   late CoverDesign _design;
@@ -107,9 +109,14 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
     });
   }
 
+  static const _previewUnavailableMessage =
+      'ยังเปิดภาพเคลื่อนไหวไม่ได้ แต่ยังเลือกเวลาและสร้างหน้าปกได้';
+
   Future<void> _initializeVideo() async {
+    final previous = _videoController;
     final controller = VideoPlayerController.file(widget.videoFile);
     _videoController = controller;
+    if (previous != null) unawaited(previous.dispose());
     try {
       await controller.initialize();
       await controller.setLooping(true);
@@ -134,13 +141,24 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
         _design = _design.copyWith(coverFrameTimeMs: frameTimeMs);
       });
     } catch (_) {
-      if (mounted) {
+      if (mounted && identical(_videoController, controller)) {
         setState(() {
-          _errorMessage =
-              'ยังเปิดภาพเคลื่อนไหวไม่ได้ แต่ยังเลือกเวลาและสร้างหน้าปกได้';
+          _videoFailed = true;
+          _errorMessage = _previewUnavailableMessage;
         });
       }
     }
+  }
+
+  /// Opens the motion preview again after it failed. The chosen frame time
+  /// stays as it is.
+  void _retryVideo() {
+    if (!_videoFailed) return;
+    setState(() {
+      _videoFailed = false;
+      if (_errorMessage == _previewUnavailableMessage) _errorMessage = null;
+    });
+    unawaited(_initializeVideo());
   }
 
   void _selectFrame(Duration position) {
@@ -359,8 +377,8 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                       ),
                     )
                   else
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
+                    DecoratedBox(
+                      decoration: const BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
@@ -368,11 +386,9 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                         ),
                       ),
                       child: Center(
-                        child: Icon(
-                          Icons.video_file_outlined,
-                          size: 44,
-                          color: Colors.white54,
-                        ),
+                        child: _videoFailed
+                            ? _buildPreviewFailed()
+                            : _buildPreviewLoading(),
                       ),
                     ),
                   Positioned(
@@ -411,6 +427,60 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
       ),
     );
   }
+
+  /// Shown until the player has the first frame, so a large clip does not
+  /// look stuck.
+  Widget _buildPreviewLoading() => const Padding(
+        key: ValueKey('cover-preview-loading'),
+        padding: EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox.square(
+              dimension: 28,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: Colors.white70,
+              ),
+            ),
+            SizedBox(height: 12),
+            CoverEditorText(
+              'กำลังโหลดวิดีโอ...',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: AppTheme.fontCaption,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  /// The preview could not open. The notice under the timeline explains it;
+  /// here the member can try again.
+  Widget _buildPreviewFailed() => Padding(
+        key: const ValueKey('cover-preview-failed'),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.video_file_outlined,
+              size: 44,
+              color: Colors.white54,
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              key: const ValueKey('cover-preview-retry'),
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: _retryVideo,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const CoverEditorText('ลองใหม่'),
+            ),
+          ],
+        ),
+      );
 
   Widget _sectionLabel(String label) => CoverEditorText(
         label,

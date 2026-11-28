@@ -15,6 +15,18 @@ class _TrimSendWork {
   ClipSegmentBatchResult? segments;
   final List<TikTokPreparedVideoResult> prepared = [];
 
+  /// This send's prepared files while some are still to be uploaded: a
+  /// failure then keeps them for "Try again" (see [_KeptPublishPreparation]).
+  _KeptPublishPreparation? keep;
+
+  /// Hands [kept]'s files over to the screen, so [cleanup] leaves them.
+  void release(_KeptPublishPreparation kept) {
+    prepared.removeWhere(kept.prepared.contains);
+    if (identical(segments, kept.segments)) segments = null;
+    if (identical(watermarked, kept.watermarked)) watermarked = null;
+    keep = null;
+  }
+
   /// Tries every file before reporting the first failure.
   Future<void> cleanup() async {
     Object? failure;
@@ -210,6 +222,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
         bool appliedWatermark,
       })> _prepareTrimmedSend({
     required _TrimSendWork work,
+    _PublishPreparationOwner? keepOwner,
     required PublishDraft draft,
     required File sourceFile,
     required String fileName,
@@ -301,6 +314,23 @@ extension _UploaderTrimSend on _UploaderScreenState {
     }
 
     final needed = assignment.needed;
+    // Files a failed attempt made for these same parts are sent again as
+    // they are; any other kept set is deleted before anything is made.
+    final keepKey = needed.isEmpty
+        ? null
+        : _publishPreparationKey(
+            owner: keepOwner,
+            source: sourceFile,
+            sourceFingerprint: mediaContentFingerprint,
+            sourceName: fileName,
+            watermark: applyWatermark,
+            tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
+            files: _trimPreparationFiles(needed,
+                width: width,
+                height: height,
+                displayWidth: draft.videoWidth,
+                displayHeight: draft.videoHeight));
+    final reused = await _takeKeptPublishPreparation(keepKey);
     if (needed.isEmpty) {
       return (
         files: Map<SocialPlatform, PublishDraftUploadedVideo>.of(
@@ -314,14 +344,33 @@ extension _UploaderTrimSend on _UploaderScreenState {
 
     var baseFile = sourceFile;
     var baseFileName = fileName;
-    var baseSizeBytes = sizeBytes;
+    var baseSizeBytes = reused?.baseSizeBytes ?? sizeBytes;
     // The watermark, the cuts (one render together) and each needed file
     // (one render until its files are planned) share the bar's render part.
     final renderBudget = PublishRenderBudget()
-      ..expect((applyWatermark ? 1 : 0) +
-          (needed.any((need) => need.range != null) ? 1 : 0) +
-          needed.length);
-    if (applyWatermark) {
+      ..expect(reused != null
+          ? 0
+          : (applyWatermark ? 1 : 0) +
+              (needed.any((need) => need.range != null) ? 1 : 0) +
+              needed.length);
+    if (reused != null) {
+      // Nothing is cut or rendered again, so the bar passes the render part.
+      work
+        ..watermarked = reused.watermarked
+        ..segments = reused.segments
+        ..keep = reused
+        ..prepared.addAll(reused.prepared);
+      _noteHdrToneMapSkipped(reused.hdrToneMapSkipped);
+      report(PublishFlowStage.preparing, PublishProgressBudget.rendersEnd);
+      final tikTok = reused.tikTok;
+      if (tikTokDirect && tikTok != null) {
+        requestSettings = requestSettings.copyWith(
+            tiktokVideoDurationSeconds: tikTok.seconds);
+        await _revalidateTikTokDirect(requestSettings, validateDuration: true);
+      }
+      ensureOwned();
+    }
+    if (applyWatermark && reused == null) {
       ensureOwned();
       final watermarked = await _applyAutoWatermark(
           inputFile: sourceFile,
@@ -337,16 +386,18 @@ extension _UploaderTrimSend on _UploaderScreenState {
       baseSizeBytes = watermarked.sizeBytes;
     }
 
-    final files = <_TrimPreparedFile>[];
+    final files = <_TrimPreparedFile>[...?reused?.trimFiles];
     for (final need in needed) {
-      if (need.range == null) {
+      if (need.range == null && reused == null) {
         files
             .add(_TrimPreparedFile(need, file: baseFile, fileName: baseFileName)
               ..width = width
               ..height = height);
       }
     }
-    final cuts = needed.where((need) => need.range != null).toList();
+    final cuts = reused != null
+        ? const <ChannelTrimSendFile>[]
+        : needed.where((need) => need.range != null).toList();
     if (cuts.isNotEmpty) {
       ensureOwned();
       final segmentRanges = <ClipSegmentRange>[];
@@ -430,7 +481,9 @@ extension _UploaderTrimSend on _UploaderScreenState {
     // padded 9:16 for a landscape part sent to Facebook or YouTube, a
     // 1080p-class copy for Instagram). Each outgoing file is measured and
     // checked before any upload.
-    for (final prepared in files) {
+    ({double? seconds})? preparedTikTok;
+    for (final prepared
+        in reused == null ? files : const <_TrimPreparedFile>[]) {
       final need = prepared.need;
       final publishFiles = await _preparePublishFiles(
         source: prepared.file,
@@ -462,6 +515,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
           }
         },
         afterTikTok: (result) async {
+          preparedTikTok = (seconds: result.durationSeconds);
           if (!tikTokDirect) return;
           requestSettings = requestSettings.copyWith(
               tiktokVideoDurationSeconds: result.durationSeconds);
@@ -493,6 +547,15 @@ extension _UploaderTrimSend on _UploaderScreenState {
         ..durationSeconds ??= publishFiles.mainMedia?.durationSeconds
         ..copies = publishFiles.copies;
     }
+    // Until every file is uploaded, a failure keeps them for a retry.
+    work.keep ??= _KeptPublishPreparation.of(
+        key: keepKey,
+        watermarked: work.watermarked,
+        prepared: work.prepared,
+        segments: work.segments,
+        trimFiles: files,
+        baseSizeBytes: baseSizeBytes,
+        tikTok: preparedTikTok);
 
     final rawCreateUpload = widget.createUpload ?? _apiClient.createUpload;
     Future<UploadResult> createUpload(CreateUploadRequest request) async {
@@ -555,7 +618,8 @@ extension _UploaderTrimSend on _UploaderScreenState {
           uploadFile: uploadVideoFile,
           temporaries: work.prepared,
           ensureOwned: ensureOwned,
-          meter: uploadMeter);
+          meter: uploadMeter,
+          keepUntilAllSent: work.keep != null);
       final video = PublishDraftUploadedVideo(
         range: prepared.need.range,
         videoS3Key: upload.videoS3Key,
@@ -568,6 +632,8 @@ extension _UploaderTrimSend on _UploaderScreenState {
       uploaded.add(video);
       byRange[prepared.need.range] = video;
     }
+    // Every file is uploaded; the receipt saved below covers a retry.
+    work.keep = null;
     try {
       await work.cleanup();
     } catch (_) {

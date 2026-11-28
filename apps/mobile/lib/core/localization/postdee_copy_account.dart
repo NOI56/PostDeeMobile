@@ -665,6 +665,18 @@ const accountUiTranslations = <String, (String, String)>{
     'Không thể cập nhật. Hiển thị dữ liệu trước.\n{error}',
     'Hindi ma-update. Ipinapakita ang dating data.\n{error}'
   ),
+  'Loading posts for this period...': (
+    'Đang tải bài đăng của khoảng thời gian này...',
+    'Naglo-load ng mga post para sa panahong ito...'
+  ),
+  'Could not load posts for this period. Please try again.': (
+    'Không tải được bài đăng của khoảng thời gian này. Vui lòng thử lại.',
+    'Hindi ma-load ang mga post para sa panahong ito. Subukan muli.'
+  ),
+  'Could not load posts for this period.\n{error}': (
+    'Không tải được bài đăng của khoảng thời gian này.\n{error}',
+    'Hindi ma-load ang mga post para sa panahong ito.\n{error}'
+  ),
   'Could not update. Showing data from {time}.\n{error}': (
     'Không thể cập nhật. Hiển thị dữ liệu từ {time}.\n{error}',
     'Hindi ma-update. Ipinapakita ang data mula {time}.\n{error}'
@@ -1481,6 +1493,14 @@ const accountUiTranslations = <String, (String, String)>{
   'Payment received. Confirming your plan...': (
     'Đã nhận thanh toán. Đang xác nhận gói...',
     'Natanggap na ang bayad. Kinukumpirma ang plan mo...'
+  ),
+  'Payment received. Confirming your accounts...': (
+    'Đã nhận thanh toán. Đang xác nhận tài khoản...',
+    'Natanggap na ang bayad. Kinukumpirma ang mga account mo...'
+  ),
+  'Confirming your account change...': (
+    'Đang xác nhận thay đổi số tài khoản...',
+    'Kinukumpirma ang pagbabago sa mga account mo...'
   ),
   'Confirming your plan...': (
     'Đang xác nhận gói...',

@@ -356,6 +356,82 @@ void main() {
     expect(fixture.native.played, isEmpty);
   });
 
+  testWidgets('the preview says it is loading until the first frame is ready',
+      (tester) async {
+    final pending = Completer<void>();
+    final fixture = CoverEnglishFixture();
+    fixture.native.firstCreationGate = pending;
+    addTearDown(fixture.dispose);
+    addTearDown(() => fixture.close(tester));
+    await fixture.mount(tester, settle: false);
+    await tester.pump(const Duration(milliseconds: 400));
+    final loading = find.byKey(const ValueKey('cover-preview-loading'));
+    expect(loading, findsOneWidget);
+    expect(
+        find.descendant(
+            of: loading, matching: find.byType(CircularProgressIndicator)),
+        findsOneWidget);
+    expect(find.text('Loading video...'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cover-preview-retry')), findsNothing);
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(loading, findsNothing);
+    expect(find.text('Loading video...'), findsNothing);
+  });
+
+  testWidgets('a failed preview offers a retry that opens the video again',
+      (tester) async {
+    final value = CoverEnglishFixture();
+    value.native.failFirstInitialization = true;
+    final fixture = await mount(tester, value);
+    const unavailable =
+        'Video preview is unavailable. You can still choose a time and create a cover.';
+    expect(find.byKey(const ValueKey('cover-preview-loading')), findsNothing);
+    expect(find.byKey(const ValueKey('cover-preview-failed')), findsOneWidget);
+    await revealCoverEnglish(tester, find.text(unavailable));
+    expect(find.text(unavailable), findsOneWidget);
+    final frame = find.byKey(const ValueKey('cover-frame-slider'));
+    await revealCoverEnglish(tester, frame);
+    tester.widget<Slider>(frame).onChanged!(6000);
+    tester.widget<Slider>(frame).onChangeEnd!(6000);
+    await tester.pump();
+
+    await tapCoverEnglish(tester, 'cover-preview-retry');
+    expect(fixture.native.sources, hasLength(2));
+    expect(find.byKey(const ValueKey('cover-preview-failed')), findsNothing);
+    expect(find.byKey(const ValueKey('cover-preview-loading')), findsNothing);
+    expect(find.text(unavailable), findsNothing);
+    await revealCoverEnglish(tester, frame);
+    expect(tester.widget<Slider>(frame).value, 6000);
+    expect(fixture.requests, isEmpty);
+  });
+
+  testWidgets('Thai preview loading and retry copy', (tester) async {
+    final pending = Completer<void>();
+    final fixture = CoverEnglishFixture(locale: const Locale('th'));
+    fixture.native.firstCreationGate = pending;
+    addTearDown(fixture.dispose);
+    addTearDown(() => fixture.close(tester));
+    await fixture.mount(tester, settle: false);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('กำลังโหลดวิดีโอ...'), findsOneWidget);
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('กำลังโหลดวิดีโอ...'), findsNothing);
+
+    final failing = CoverEnglishFixture(locale: const Locale('th'));
+    failing.native.failFirstInitialization = true;
+    await fixture.close(tester);
+    addTearDown(failing.dispose);
+    addTearDown(() => failing.close(tester));
+    await failing.mount(tester);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('cover-preview-retry')),
+            matching: find.text('ลองใหม่')),
+        findsOneWidget);
+  });
+
   testWidgets('cover error box takes its colours from the theme tokens in dark',
       (tester) async {
     final value = CoverEnglishFixture(dark: true);
@@ -380,9 +456,13 @@ void main() {
       'choosing a frame during native initialization does not create another '
       'player', (tester) async {
     final pending = Completer<void>();
-    final value = CoverEnglishFixture();
-    value.native.firstCreationGate = pending;
-    final fixture = await mount(tester, value);
+    final fixture = CoverEnglishFixture();
+    fixture.native.firstCreationGate = pending;
+    addTearDown(fixture.dispose);
+    addTearDown(() => fixture.close(tester));
+    // The loading spinner keeps animating while the player is held.
+    await fixture.mount(tester, settle: false);
+    await tester.pump(const Duration(milliseconds: 400));
     final frame = find.byKey(const ValueKey('cover-frame-slider'));
     await revealCoverEnglish(tester, frame);
     tester.widget<Slider>(frame).onChanged!(5000);

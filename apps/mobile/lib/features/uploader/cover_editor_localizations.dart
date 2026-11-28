@@ -50,6 +50,8 @@ const _messages = <String, String>{
   'สร้างภาพหน้าปกไม่สำเร็จ กรุณาลองเลือกเฟรมหรือรูปใหม่':
       'Could not create the cover image. Choose another frame or image.',
   'ตำแหน่งวิดีโอ': 'Video position',
+  'กำลังโหลดวิดีโอ...': 'Loading video...',
+  'ลองใหม่': 'Try again',
 };
 
 class CoverEditorText extends StatelessWidget {

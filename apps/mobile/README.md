@@ -932,6 +932,34 @@ move, all from one set of tokens, `PostDeeMotion` in
   - Store-link decoration art decodes at the size it is shown
     (`BioDecorationImage`), so the theme picker no longer decodes ~20
     full-size PNGs at once.
+- **Fewer frozen-looking waits, round 2 (2026-11-28):**
+  - Cancel during an upload closes the part on its way within about 0.2 s
+    (`_UploadCancelWatch`) instead of waiting for it, then aborts the
+    multipart upload as before.
+  - A plain read (`GET`, not uploads, AI, billing or store calls) that timed
+    out or could not connect tries once more after 2 s
+    (`coldStartReadRetryDelay`), so a server that is waking up answers the
+    second try; an answer with any status is never retried.
+    `DELETE /account` waits up to `accountDeletionRequestTimeout` (120 s).
+  - `503 AI_MEDIA_BUSY` from captions shows the AI-busy text, not "PostDee is
+    down".
+  - "ลองใหม่" after a failed send reuses the files the phone already
+    prepared when the draft fingerprint, channels, watermark, trims and owner
+    are unchanged (`_KeptPublishPreparation`, one set at most); they are
+    deleted after the upload, on close or clear, a new clip or another account.
+  - The bell opens the notifications list at once and ignores extra taps; the
+    permission check runs alongside it.
+  - Account deletion shows a progress dialog, keeps the screen on, and a
+    timeout after the request was sent says the deletion may still be running.
+  - Startup shows "กำลังเข้าสู่ระบบ อินเทอร์เน็ตอาจช้า" after 5 s; at 30 s it
+    offers "ไปหน้าเข้าสู่ระบบ" instead of dropping a still signed-in seller on
+    the sign-in screen, and a restore that finishes later opens Home.
+  - Calendar periods show loading (or an error with retry) until their posts
+    arrive, and the 30 s refresh reads only the visible month while it has
+    queued or publishing posts. All posts reads 100 at a time
+    (`listCalendarPostsPage`) and refreshes on resume only after 60 s.
+  - Extra account set purchases and the cover picker show what they are
+    waiting for.
 - **Drafts grid (2026-11-18):** the composer's "ฉบับร่าง (N)" opens
   `PublishDraftsScreen` (`features/uploader/publish_drafts_screen.dart`), a
   full-screen 3-column grid of 9:16 covers (the on-phone still when there is no

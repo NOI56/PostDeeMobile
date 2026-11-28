@@ -46,6 +46,14 @@ const postUiTranslations = <String, (String, String)>{
   '{count} posts': ('{count} bài đăng', '{count} post'),
   'Video post': ('Bài đăng video', 'Video post'),
   'Loading posts': ('Đang tải bài đăng', 'Naglo-load ng mga post'),
+  'Loading older posts': (
+    'Đang tải bài đăng cũ hơn',
+    'Naglo-load ng mas lumang mga post'
+  ),
+  'Could not load older posts.': (
+    'Không tải được bài đăng cũ hơn.',
+    'Hindi ma-load ang mas lumang mga post.'
+  ),
   'Loading post details': (
     'Đang tải chi tiết bài đăng',
     'Naglo-load ng detalye ng post'

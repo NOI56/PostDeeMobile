@@ -284,7 +284,14 @@ class StoreExtraAccountSetsService {
 
   /// Buys [boughtSets] extra sets, or changes the current quantity to it.
   /// More sets count once PostDee confirms them; fewer start at renewal.
-  Future<ExtraAccountSetsPurchaseResult> purchase(int boughtSets) {
+  ///
+  /// [onStage] hears when the store has answered and PostDee starts
+  /// confirming: [StoreSubscriptionStage.confirmingPurchase] after a payment,
+  /// [StoreSubscriptionStage.confirmingScheduledChange] for a lower quantity
+  /// that starts at renewal. It only words progress; it never changes the
+  /// result.
+  Future<ExtraAccountSetsPurchaseResult> purchase(int boughtSets,
+      {StoreSubscriptionStageListener? onStage}) {
     _binding.ensureCurrent();
     if (hasPendingPurchase) {
       return Future.error(const StoreExtraAccountSetsException(
@@ -304,7 +311,7 @@ class StoreExtraAccountSetsService {
       return Future.error(const StoreExtraAccountSetsException(
           ExtraAccountSetsFailure.notAvailable));
     }
-    final starting = _purchase(gateway, productId, boughtSets);
+    final starting = _purchase(gateway, productId, boughtSets, onStage);
     _starting = starting;
     void clear() {
       if (identical(_starting, starting)) _starting = null;
@@ -334,6 +341,7 @@ class StoreExtraAccountSetsService {
     RevenueCatExtraAccountSetsGateway gateway,
     String productId,
     int boughtSets,
+    StoreSubscriptionStageListener? onStage,
   ) async {
     _ensureOnSale(await loadStatus(), productId, boughtSets);
 
@@ -369,7 +377,25 @@ class StoreExtraAccountSetsService {
     operation.then<void>((timing) => _settle(operation, timing: timing),
         onError: (Object error) => _settle(operation, error: error));
     await _awaitStoreOperation(operation);
+    _reportStage(
+        onStage,
+        _pending?.timing == SubscriptionChangeTiming.nextRenewal
+            ? StoreSubscriptionStage.confirmingScheduledChange
+            : StoreSubscriptionStage.confirmingPurchase);
     return _confirm(attempts: confirmationAttempts);
+  }
+
+  static void _reportStage(
+    StoreSubscriptionStageListener? listener,
+    StoreSubscriptionStage stage,
+  ) {
+    if (listener == null) return;
+    try {
+      listener(stage);
+    } catch (error) {
+      // Progress text must never change the result of a purchase.
+      debugPrint('Extra sets stage listener failed: ${error.runtimeType}');
+    }
   }
 
   /// Records the store's answer to [operation] once: a timing keeps the

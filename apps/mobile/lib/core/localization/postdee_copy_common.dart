@@ -409,6 +409,27 @@ const commonUiTranslations = <String, (String, String)>{
     'Đã xóa tài khoản và đăng xuất',
     'Natanggal na ang account at naka-sign out na'
   ),
+  'Deleting your account': (
+    'Đang xóa tài khoản của bạn',
+    'Tinatanggal ang account mo'
+  ),
+  'This may take a while. Please keep the app open until it finishes.': (
+    'Việc này có thể mất một lúc. Vui lòng giữ ứng dụng mở cho đến khi hoàn tất.',
+    'Maaaring matagal ito. Panatilihing bukas ang app hanggang matapos.'
+  ),
+  'Your account may still be being deleted. Please wait a minute, then tap Delete account again to check.': (
+    'Tài khoản của bạn có thể vẫn đang được xóa. Vui lòng đợi một phút, rồi nhấn Xóa tài khoản lần nữa để kiểm tra.',
+    'Maaaring tinatanggal pa ang account mo. Maghintay ng isang minuto, pagkatapos ay i-tap muli ang Tanggalin ang account para tingnan.'
+  ),
+  'Signing in. The internet may be slow.': (
+    'Đang đăng nhập. Mạng có thể đang chậm.',
+    'Nagsa-sign in. Maaaring mabagal ang internet.'
+  ),
+  'Still signing in. You can keep waiting or go to the sign-in screen.': (
+    'Vẫn đang đăng nhập. Bạn có thể tiếp tục chờ hoặc chuyển đến màn hình đăng nhập.',
+    'Nagsa-sign in pa rin. Puwede kang maghintay pa o pumunta sa screen ng pag-sign in.'
+  ),
+  'Go to sign-in': ('Đến trang đăng nhập', 'Pumunta sa sign-in'),
   'Apple did not return a verification code. Please try deleting your account again.':
       (
     'Apple chưa trả về mã xác minh. Vui lòng thử xóa lại tài khoản.',

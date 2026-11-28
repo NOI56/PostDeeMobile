@@ -57,7 +57,12 @@ class _PostDeeAppState extends State<PostDeeApp> {
 
   Widget _wrapWithSplash(Widget child) =>
       widget.showSplash
-          ? PostDeeSplashGate(holdWhile: sessionRestorePending, child: child)
+          ? PostDeeSplashGate(
+              holdWhile: sessionRestorePending,
+              holdOverdue: sessionRestoreOverdue,
+              onStopWaiting: stopWaitingForSessionRestore,
+              child: child,
+            )
           : child;
 
   @override

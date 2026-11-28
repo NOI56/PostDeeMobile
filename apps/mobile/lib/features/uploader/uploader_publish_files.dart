@@ -53,6 +53,168 @@ class _PublishFiles {
   final List<_PublishCopy> copies = [];
 }
 
+/// Who a kept set of prepared files belongs to: the signed-in account, the
+/// draft store's owner (null with an injected store) and the draft.
+typedef _PublishPreparationOwner = ({
+  String? user,
+  String? draftOwner,
+  String draftId,
+});
+
+/// Everything that decides the files a send prepares from its source: the
+/// owner, the source file (path, length and the draft's SHA-256 content
+/// fingerprint, which also covers the watermark choice and the cover), its
+/// name, the watermark, TikTok's duration limit, and [files], which names
+/// each file to make (its channels, so TikTok's preparation and each
+/// channel's quality and size, and each trimmed part). Two attempts with
+/// equal keys prepare the same files. A modified time is not used: every
+/// send saves the draft, which writes a fresh copy of the clip.
+typedef _PublishPreparationKey = ({
+  _PublishPreparationOwner owner,
+  String sourcePath,
+  int sourceBytes,
+  String sourceFingerprint,
+  String sourceName,
+  bool watermark,
+  int tikTokMaxDurationSeconds,
+  String files,
+});
+
+/// The files a send prepared and had not finished uploading when it failed.
+/// "Try again" with the same [key] uploads them again instead of preparing
+/// them from the start. The screen keeps at most one set, and only between
+/// attempts. It is deleted when the next send's key differs (before that
+/// send prepares anything), when the post needs no new files, when the
+/// composer is cleared or closed, when the clip or the account changes, and
+/// after a cancelled attempt. A set whose files were all uploaded is never
+/// kept: the draft's upload receipt covers the retry from then on.
+class _KeptPublishPreparation {
+  _KeptPublishPreparation._({
+    required this.key,
+    required this.watermarked,
+    required this.prepared,
+    required this.segments,
+    required this.wholeClip,
+    required this.trimFiles,
+    required this.baseSizeBytes,
+    required this.tikTok,
+    required Map<String, int> fileBytes,
+  }) : _fileBytes = fileBytes;
+
+  /// Keeps these files under [key], or returns null when there is no key or
+  /// a file cannot be read.
+  static _KeptPublishPreparation? of({
+    required _PublishPreparationKey? key,
+    WatermarkedVideoResult? watermarked,
+    Iterable<TikTokPreparedVideoResult> prepared = const [],
+    ClipSegmentBatchResult? segments,
+    _PublishFiles? wholeClip,
+    List<_TrimPreparedFile>? trimFiles,
+    int? baseSizeBytes,
+    ({double? seconds})? tikTok,
+  }) {
+    if (key == null) return null;
+    final files = <File>[
+      if (watermarked != null) watermarked.file,
+      for (final video in prepared) video.file,
+      ...?segments?.parts.map((part) => part.file),
+      if (wholeClip != null) ...[
+        wholeClip.mainFile,
+        for (final copy in wholeClip.copies) copy.video.file,
+      ],
+      for (final file in trimFiles ?? const <_TrimPreparedFile>[]) ...[
+        file.file,
+        for (final copy in file.copies) copy.video.file,
+      ],
+    ];
+    final fileBytes = <String, int>{};
+    try {
+      for (final file in files) {
+        fileBytes[file.path] = file.lengthSync();
+      }
+    } catch (_) {
+      return null;
+    }
+    return _KeptPublishPreparation._(
+      key: key,
+      watermarked: watermarked,
+      prepared: List.unmodifiable(prepared),
+      segments: segments,
+      wholeClip: wholeClip,
+      trimFiles: trimFiles == null ? null : List.unmodifiable(trimFiles),
+      baseSizeBytes: baseSizeBytes,
+      tikTok: tikTok,
+      fileBytes: fileBytes,
+    );
+  }
+
+  final _PublishPreparationKey key;
+  final WatermarkedVideoResult? watermarked;
+
+  /// TikTok's file, a remuxed main and each own copy.
+  final List<TikTokPreparedVideoResult> prepared;
+
+  /// A trimmed send's cuts.
+  final ClipSegmentBatchResult? segments;
+
+  /// A whole-clip send's files.
+  final _PublishFiles? wholeClip;
+
+  /// A trimmed send's files, one per needed part.
+  final List<_TrimPreparedFile>? trimFiles;
+
+  /// A trimmed send's base (the clip or its watermarked copy) size.
+  final int? baseSizeBytes;
+
+  /// The measured length of TikTok's prepared file, when one was made.
+  final ({double? seconds})? tikTok;
+
+  /// Each kept file's length when it was kept.
+  final Map<String, int> _fileBytes;
+
+  /// A kept file was made without the HDR-to-SDR colour conversion.
+  bool get hdrToneMapSkipped =>
+      (watermarked?.hdrToneMapSkipped ?? false) ||
+      (segments?.hdrToneMapSkipped ?? false) ||
+      prepared.any((video) => video.hdrToneMapSkipped);
+
+  /// Every kept file is still on the phone with the length it had.
+  bool get stillOnDisk {
+    try {
+      return _fileBytes.entries.every((entry) {
+        final file = File(entry.key);
+        return file.existsSync() && file.lengthSync() == entry.value;
+      });
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Deletes what the send made (never the seller's clip: a passthrough
+  /// result deletes nothing). Tries every file before reporting a failure.
+  Future<void> discard() async {
+    Object? failure;
+    for (final video in prepared) {
+      try {
+        await video.cleanupTemporaryFiles();
+      } catch (error) {
+        failure ??= error;
+      }
+    }
+    try {
+      await segments?.cleanupTemporaryFiles();
+    } catch (error) {
+      failure ??= error;
+    }
+    try {
+      await watermarked?.cleanupTemporaryFiles();
+    } catch (error) {
+      failure ??= error;
+    }
+    if (failure != null) throw failure;
+  }
+}
+
 /// Reports one publishing stage; [detail] is that stage's own line, such as
 /// a render's percent. [followsBytes] marks an upload update, whose fraction
 /// moves with the bytes sent.
@@ -194,6 +356,104 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       return injected(upload, file, onProgress: onProgress, onRetry: onRetry);
     }
     return injected(upload, file);
+  }
+
+  /// The key of the files a send of [source] would prepare, or null when
+  /// there is no [owner] or the source cannot be read (nothing is kept).
+  _PublishPreparationKey? _publishPreparationKey({
+    required _PublishPreparationOwner? owner,
+    required File source,
+    required String sourceFingerprint,
+    required String sourceName,
+    required bool watermark,
+    required int tikTokMaxDurationSeconds,
+    required String files,
+  }) {
+    if (owner == null || sourceFingerprint.isEmpty) return null;
+    try {
+      final stat = source.statSync();
+      if (stat.type != FileSystemEntityType.file) return null;
+      return (
+        owner: owner,
+        sourcePath: source.path,
+        sourceBytes: stat.size,
+        sourceFingerprint: sourceFingerprint,
+        sourceName: sourceName,
+        watermark: watermark,
+        tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
+        files: files,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// [platforms] in the app's channel order, as API values.
+  String _preparationPlatforms(Iterable<SocialPlatform> platforms) {
+    final chosen = platforms.toSet();
+    return [
+      for (final platform in SocialPlatform.values)
+        if (chosen.contains(platform)) platform.apiValue
+    ].join(',');
+  }
+
+  /// [_PublishPreparationKey.files] of a whole-clip send.
+  String _wholeClipPreparationFiles({
+    required Set<SocialPlatform> planned,
+    required Set<SocialPlatform> sent,
+    required bool prepareTikTok,
+  }) =>
+      'whole;planned=${_preparationPlatforms(planned)};'
+      'sent=${_preparationPlatforms(sent)};tiktok=$prepareTikTok';
+
+  /// [_PublishPreparationKey.files] of a trimmed send's [needed] files.
+  String _trimPreparationFiles(
+    List<ChannelTrimSendFile> needed, {
+    required int? width,
+    required int? height,
+    required int? displayWidth,
+    required int? displayHeight,
+  }) =>
+      [
+        'trim;size=${width}x$height;display=${displayWidth}x$displayHeight',
+        for (final need in needed)
+          '${need.range == null ? 'whole' : '${need.range!.startSeconds}-'
+              '${need.range!.endSeconds}'}:'
+              '${_preparationPlatforms(need.platforms)}',
+      ].join(';');
+
+  /// Takes the kept files for [key] for this attempt when every one is still
+  /// on the phone as it was kept. Any other kept set is deleted first, so
+  /// at most one attempt's files are ever on the phone.
+  Future<_KeptPublishPreparation?> _takeKeptPublishPreparation(
+      _PublishPreparationKey? key) async {
+    final kept = _keptPublishPreparation;
+    if (kept == null) return null;
+    _keptPublishPreparation = null;
+    if (key != null && kept.key == key && kept.stillOnDisk) return kept;
+    try {
+      await kept.discard();
+    } catch (_) {
+      // Best effort: the files are temporary and never sent.
+    }
+    return null;
+  }
+
+  /// Keeps [kept] after a failed attempt for "Try again"; any other kept set
+  /// is deleted.
+  void _parkKeptPublishPreparation(_KeptPublishPreparation kept) {
+    final previous = _keptPublishPreparation;
+    _keptPublishPreparation = kept;
+    if (previous != null && !identical(previous, kept)) {
+      unawaited(previous.discard().catchError((Object _) {}));
+    }
+  }
+
+  /// Deletes the kept files of a failed send, if any.
+  void _discardKeptPublishPreparation() {
+    final kept = _keptPublishPreparation;
+    _keptPublishPreparation = null;
+    if (kept != null) unawaited(kept.discard().catchError((Object _) {}));
   }
 
   /// [file]'s size for the upload bar, else [knownBytes].
@@ -563,7 +823,9 @@ extension _UploaderPublishFiles on _UploaderScreenState {
   /// Uploads every copy in [copies] after its main file, each moving
   /// [meter] by its bytes. Returns each destination's copy key and each
   /// key's metadata. A copy's temporary files go once it is uploaded;
-  /// [temporaries] keeps any that could not.
+  /// [temporaries] keeps any that could not. With [keepUntilAllSent] the
+  /// caller deletes them after the last upload instead, so a send that
+  /// fails part-way can keep the whole set for "Try again".
   Future<
       ({
         Map<String, String> keys,
@@ -576,6 +838,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     required List<TikTokPreparedVideoResult> temporaries,
     required void Function() ensureOwned,
     required PublishUploadMeter meter,
+    bool keepUntilAllSent = false,
   }) async {
     final keys = <String, String>{};
     final metadata = <String, PublishMediaMetadata>{};
@@ -610,6 +873,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         keys[platform.apiValue] = upload.videoS3Key;
       }
       metadata[upload.videoS3Key] = copy.media;
+      if (keepUntilAllSent) continue;
       try {
         await _cleanupPreparedVideo(video);
         temporaries.remove(video);

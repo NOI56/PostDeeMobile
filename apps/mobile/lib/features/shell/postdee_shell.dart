@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/auth/auth_session.dart';
@@ -11,6 +12,7 @@ import '../../core/localization/language_controller.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/network/api_error_message.dart';
+import '../../core/platform/postdee_screen_awake.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_controller.dart';
 import '../age_confirmation/age_confirmation_gate.dart';
@@ -360,7 +362,13 @@ class _PostDeeShellState extends State<PostDeeShell> {
     super.dispose();
   }
 
+  // The notifications list the bell opened, while it is open. Extra taps are
+  // ignored so a slow permission check can never stack several lists.
+  MaterialPageRoute<void>? _notificationsListRoute;
+
   void _openNotifications() {
+    final open = _notificationsListRoute;
+    if (open != null && open.isActive) return;
     unawaited(_openNotificationsAfterPermission());
   }
 
@@ -378,9 +386,40 @@ class _PostDeeShellState extends State<PostDeeShell> {
 
   Future<void> _openNotificationsAfterPermission() async {
     final binding = PostDeeAuthSessionStore.instance.captureSession();
-    // The bell asks again for anyone who has not allowed notifications yet,
-    // including sellers who later enabled them in system settings.
     final owner = _authController.session.stableUserId;
+    if (!mounted ||
+        !binding.isCurrent ||
+        !_authController.session.isSignedIn ||
+        owner != _authController.session.stableUserId) {
+      return;
+    }
+    final route = MaterialPageRoute<void>(
+      builder: (context) => NotificationsScreen(
+        onOpenPost: (postId) => unawaited(_openNotificationPost(postId)),
+        onOpenSupportChat: () => unawaited(_openNotificationSupportChat()),
+        onOpenConnectChannels: () => unawaited(_openHomeConnections()),
+        onPostAgain: _postAgain,
+      ),
+    );
+    _notificationsListRoute = route;
+    _notificationRoutes.add(route);
+    // The list opens at once. The permission check runs alongside it, so a
+    // slow network never leaves the bell looking dead; the system prompt may
+    // appear over the open list.
+    unawaited(_connectNotifications(binding));
+    try {
+      await Navigator.of(context).push<void>(route);
+    } finally {
+      _notificationRoutes.remove(route);
+      if (identical(_notificationsListRoute, route)) {
+        _notificationsListRoute = null;
+      }
+    }
+  }
+
+  // The bell asks again for anyone who has not allowed notifications yet,
+  // including sellers who later enabled them in system settings.
+  Future<void> _connectNotifications(AuthSessionBinding binding) async {
     try {
       // The gateway bounds its own work; a deadline here would also count the
       // time the user spends answering the system permission prompt.
@@ -400,23 +439,6 @@ class _PostDeeShellState extends State<PostDeeShell> {
         );
       }
     }
-    if (!mounted ||
-        !binding.isCurrent ||
-        !_authController.session.isSignedIn ||
-        owner != _authController.session.stableUserId) {
-      return;
-    }
-    final route = MaterialPageRoute<void>(
-      builder: (context) => NotificationsScreen(
-        onOpenPost: (postId) => unawaited(_openNotificationPost(postId)),
-        onOpenSupportChat: () => unawaited(_openNotificationSupportChat()),
-        onOpenConnectChannels: () => unawaited(_openHomeConnections()),
-        onPostAgain: _postAgain,
-      ),
-    );
-    _notificationRoutes.add(route);
-    await Navigator.of(context).push<void>(route);
-    _notificationRoutes.remove(route);
   }
 
   Future<void> _openNotificationPost(String postId) async {
@@ -459,6 +481,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
       if (route.isActive) route.navigator?.removeRoute(route);
     }
     _notificationRoutes.clear();
+    _notificationsListRoute = null;
   }
 
   void _openTemplates() {
@@ -741,6 +764,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
       PostDeeNotificationCenter.instance.clear();
       Navigator.of(context).popUntil((route) => route.isFirst);
       _notificationRoutes.clear();
+      _notificationsListRoute = null;
     }
     final route = _composerRoute;
     if (route == null ||
@@ -823,6 +847,22 @@ class _PostDeeShellState extends State<PostDeeShell> {
               final store = await createPublishDraftStoreForSession();
               return store?.deleteAllDrafts;
             })();
+    // From the confirm to the result: a progress dialog that cannot be closed,
+    // and the screen stays on so the phone does not pause the app meanwhile.
+    final screenAwake = PostDeeScreenAwake.hold();
+    final progress = _showAccountDeletionProgress(navigator);
+    // A deadline after DELETE /account was sent does not mean it failed: the
+    // server may still be finishing. Earlier steps change nothing.
+    var deleteRequestSent = false;
+    String? deletionTimeoutMessage(Object error) {
+      final timedOut = error is TimeoutException ||
+          (error is ApiException &&
+              (error.code == apiRequestTimeoutCode || error.statusCode == 408));
+      if (!deleteRequestSent || !timedOut) return null;
+      return deletionText(
+          'ระบบอาจยังลบบัญชีอยู่ กรุณารอสักครู่ แล้วกดลบบัญชีอีกครั้งเพื่อตรวจสอบ',
+          'Your account may still be being deleted. Please wait a minute, then tap Delete account again to check.');
+    }
 
     try {
       final identityAlreadyDeleted = await checkAccountDeletionReady();
@@ -832,6 +872,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
           operation: _accountAccessRevoker.revokeBeforeAccountDeletion);
       }
       deletionSession.ensureCurrent();
+      deleteRequestSent = true;
       await deleteAccount();
       deletionSession.ensureCurrent();
       try {
@@ -932,6 +973,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
     } on AuthSessionChangedException {
       // A late deletion result must not sign out or navigate a later account.
     } on AccountAccessRevocationException catch (error) {
+      _closeAccountDeletionProgress(progress);
       if (!deletionSession.isCurrent || !mounted) return;
       final message = switch (error.message) {
         'Apple ไม่ส่งรหัสยืนยัน กรุณาลองลบบัญชีอีกครั้ง' => deletionText(
@@ -947,8 +989,9 @@ class _PostDeeShellState extends State<PostDeeShell> {
       };
       messenger.showSnackBar(SnackBar(content: Text(message)));
     } on ApiException catch (error) {
+      _closeAccountDeletionProgress(progress);
       if (!deletionSession.isCurrent || !mounted) return;
-      final message = switch (error.code) {
+      final message = deletionTimeoutMessage(error) ?? switch (error.code) {
         'ACCOUNT_DELETION_UNAVAILABLE' => deletionText(
             'ระบบลบบัญชียังไม่พร้อม กรุณาลองใหม่ภายหลัง',
             'Account deletion is unavailable. Please try again later.',
@@ -981,14 +1024,52 @@ class _PostDeeShellState extends State<PostDeeShell> {
       };
       messenger.showSnackBar(SnackBar(content: Text(message)));
     } catch (error) {
+      _closeAccountDeletionProgress(progress);
       if (!deletionSession.isCurrent || !mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text(deletionError(error))),
+        SnackBar(
+            content: Text(
+                deletionTimeoutMessage(error) ?? deletionError(error))),
       );
     } finally {
+      _closeAccountDeletionProgress(progress);
+      screenAwake.release();
       if (mounted) {
         setState(() => _isDeletingAccount = false);
       }
+    }
+  }
+
+  DialogRoute<void> _showAccountDeletionProgress(NavigatorState navigator) {
+    final route = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      settings: const RouteSettings(name: '/account-deletion-progress'),
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: _AccountDeletionProgressDialog(),
+      ),
+    );
+    unawaited(navigator.push(route));
+    return route;
+  }
+
+  // Safe to call more than once and after the route already left (a finished
+  // deletion pops every route; an account change pops them as well).
+  void _closeAccountDeletionProgress(DialogRoute<void> route) {
+    void remove() {
+      final navigator = route.navigator;
+      if (navigator != null && navigator.mounted && route.isActive) {
+        navigator.removeRoute(route);
+      }
+    }
+
+    final phase = WidgetsBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.persistentCallbacks ||
+        phase == SchedulerPhase.transientCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => remove());
+    } else {
+      remove();
     }
   }
 
@@ -2252,6 +2333,67 @@ class _EmailSignInDialogState extends State<_EmailSignInDialog> {
               : submitLabel),
         )),
       ],
+    );
+  }
+}
+
+/// Shown from the delete confirmation until the result, so a deletion that
+/// takes a while never looks frozen. It cannot be closed by hand.
+class _AccountDeletionProgressDialog extends StatelessWidget {
+  const _AccountDeletionProgressDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      key: const ValueKey('account-deletion-progress'),
+      backgroundColor: AppTheme.glass,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+      ),
+      content: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: SizedBox.square(
+              dimension: 28,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                color: AppTheme.accent,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppTheme.spaceLg),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  postDeeText(context, 'กำลังลบบัญชี', 'Deleting your account'),
+                  style: TextStyle(
+                    fontSize: AppTheme.fontBody,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: AppTheme.spaceSm),
+                Text(
+                  postDeeText(
+                      context,
+                      'อาจใช้เวลาสักครู่ กรุณาเปิดแอปไว้จนกว่าจะเสร็จ',
+                      'This may take a while. Please keep the app open until it finishes.'),
+                  style: TextStyle(
+                    fontSize: AppTheme.fontLabel,
+                    height: 1.45,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

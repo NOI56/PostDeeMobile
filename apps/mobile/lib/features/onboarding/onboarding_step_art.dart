@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
+import '../../core/localization/postdee_ui_languages.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_clip_art.dart';
@@ -672,10 +673,13 @@ class _WeekCard extends StatelessWidget {
   static List<String> _weekdayInitials(BuildContext context) {
     final thai = onboardingUsesThai(context);
     final localeCode = Localizations.localeOf(context).languageCode;
-    final sundayFirst = (thai && localeCode == 'th') ||
-            localeCode == 'vi' ||
-            localeCode == 'tl' ||
-            localeCode == 'fil'
+    // Thai symbols only when the onboarding copy is Thai; English and any
+    // unregistered locale use the default English initials.
+    final language = postDeeUiLanguageFor(localeCode);
+    final useLocaleSymbols = language != null &&
+        language.code != 'en' &&
+        (language.code != 'th' || thai);
+    final sundayFirst = useLocaleSymbols
         ? MaterialLocalizations.of(context).narrowWeekdays
         : const DefaultMaterialLocalizations().narrowWeekdays;
     return [...sundayFirst.skip(1), sundayFirst.first];

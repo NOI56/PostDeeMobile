@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_text.dart';
+import '../../core/localization/postdee_ui_languages.dart';
 import '../../core/theme/app_theme.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
@@ -608,7 +609,8 @@ String _notificationsText(BuildContext context, String thai, String english) =>
   ];
   final received = (title: notification.title, body: notification.body);
   for (final template in templates) {
-    final variants = ['th', 'en', 'vi', 'tl'].map((code) => (
+    final variants = postDeeUiLanguages.map((language) => language.code).map(
+        (code) => (
           title: postDeeTextForLocale(
               code, template.thai.title, template.english.title),
           body: postDeeTextForLocale(

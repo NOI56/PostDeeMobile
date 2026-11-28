@@ -25,7 +25,7 @@ The owner wants PostDee to be usable in many countries, not only Thailand (decid
 Rules for every change:
 
 - Do not add Thailand-only assumptions: hard-coded THB amounts, `+66`-only phone handling, Bangkok time, Thai-only copy, or Thai-only legal wording. Where a Thai-specific default remains necessary, keep it replaceable and document it.
-- Every new user-visible string needs Thai, English, Vietnamese and Filipino/Tagalog. Keep text in localization helpers and the explicit app-owned copy catalogs so more languages can be added later; do not translate user-written content.
+- Every new user-visible string needs Thai, English, Vietnamese and Filipino/Tagalog (every selectable language in `apps/mobile/lib/core/localization/postdee_ui_languages.dart`). Keep text in localization helpers and the explicit app-owned copy catalogs; do not translate user-written content. To add an interface language, follow `docs/ADDING_A_UI_LANGUAGE.md`.
 - Show prices from App Store / Google Play product metadata. THB amounts in docs are Thailand reference prices, not the price in every country.
 - Store and send times in UTC (ISO-8601). Show and edit schedules in the user's local time zone.
 - Accept international phone numbers (E.164) from the open launch countries (Thailand, the other ASEAN member states, Australia and New Zealand, listed in `apps/mobile/lib/features/auth/phone_verification_countries.dart`), plus each country's local format through the screen's country picker. Firebase's SMS region policy must allow the same list (`FIREBASE_SETUP.md`); open or close a country in both places together.

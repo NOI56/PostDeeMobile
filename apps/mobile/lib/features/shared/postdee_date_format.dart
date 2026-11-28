@@ -5,6 +5,8 @@
 /// in both languages, with no Thai "น." suffix. Years are Gregorian.
 library;
 
+import '../../core/localization/postdee_ui_languages.dart';
+
 /// Short month names, index 0 = January.
 const List<String> postDeeThaiMonthsShort = [
   'ม.ค.',
@@ -47,12 +49,57 @@ const postDeeFilipinoMonthsShort = [
   'Hul', 'Ago', 'Set', 'Okt', 'Nob', 'Dis',
 ];
 
-List<String> postDeeShortMonths(String languageCode) => switch (languageCode) {
-  'th' => postDeeThaiMonthsShort,
-  'vi' => postDeeVietnameseMonthsShort,
-  'tl' || 'fil' => postDeeFilipinoMonthsShort,
-  _ => postDeeEnglishMonthsShort,
+/// Short month names per interface language (canonical codes). A language
+/// without an entry uses English; see `docs/ADDING_A_UI_LANGUAGE.md`.
+const Map<String, List<String>> postDeeShortMonthsByLanguage = {
+  'th': postDeeThaiMonthsShort,
+  'en': postDeeEnglishMonthsShort,
+  'vi': postDeeVietnameseMonthsShort,
+  'tl': postDeeFilipinoMonthsShort,
 };
+
+List<String> postDeeShortMonths(String languageCode) =>
+    postDeeShortMonthsByLanguage[postDeeCanonicalLanguageCode(languageCode)] ??
+    postDeeEnglishMonthsShort;
+
+/// Full month names per interface language (canonical codes), index 0 =
+/// January. Used by the Calendar month title.
+const Map<String, List<String>> postDeeFullMonthsByLanguage = {
+  'th': [
+    'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม',
+  ],
+  'en': [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ],
+  'vi': [
+    'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6',
+    'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12',
+  ],
+  'tl': [
+    'Enero', 'Pebrero', 'Marso', 'Abril', 'Mayo', 'Hunyo',
+    'Hulyo', 'Agosto', 'Setyembre', 'Oktubre', 'Nobyembre', 'Disyembre',
+  ],
+};
+
+List<String> postDeeFullMonths(String languageCode) =>
+    postDeeFullMonthsByLanguage[postDeeCanonicalLanguageCode(languageCode)] ??
+    postDeeFullMonthsByLanguage['en']!;
+
+/// Weekday labels per interface language (canonical codes), Monday first,
+/// as the Calendar grid shows them.
+const Map<String, List<String>> postDeeWeekdayLabelsByLanguage = {
+  'th': ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'],
+  'en': ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  'vi': ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
+  'tl': ['Lun', 'Mar', 'Miy', 'Huw', 'Biy', 'Sab', 'Lin'],
+};
+
+List<String> postDeeWeekdayLabels(String languageCode) =>
+    postDeeWeekdayLabelsByLanguage[
+        postDeeCanonicalLanguageCode(languageCode)] ??
+    postDeeWeekdayLabelsByLanguage['en']!;
 
 /// Date only. Thai: "12 พ.ย. 2026". English: "12 Nov 2026".
 ///

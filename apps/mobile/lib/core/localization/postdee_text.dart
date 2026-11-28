@@ -8,6 +8,7 @@ import 'postdee_copy_store.dart';
 import 'postdee_copy_posts.dart';
 import 'postdee_copy_trim.dart';
 import 'postdee_localizations.dart';
+import 'postdee_ui_languages.dart';
 
 String postDeeLanguageCode(BuildContext context) =>
     Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -27,15 +28,12 @@ String postDeeTextForLocale(String languageCode, String thai, String english) =>
 /// over a widget tree, customer captions, shop text, templates or chat messages.
 /// Unknown text stays byte-for-byte intact.
 String translatePostDeeEnglish(String languageCode, String message) {
-  final index = switch (languageCode) {
-    'vi' => 0,
-    'tl' || 'fil' => 1,
-    _ => -1,
-  };
-  if (index < 0) return message;
-  final direct = postDeeUiTranslations[message];
-  if (direct != null) return index == 0 ? direct.$1 : direct.$2;
-  for (final template in _templates) {
+  final code = postDeeCanonicalLanguageCode(languageCode);
+  final catalog = postDeeUiTranslationsByLanguage[code];
+  if (catalog == null) return message;
+  final direct = catalog[message];
+  if (direct != null) return direct;
+  for (final template in _templatesFor(code, catalog)) {
     final match = template.pattern.firstMatch(message);
     if (match == null || match.end != message.length) continue;
     final values = <String, String>{};
@@ -50,13 +48,15 @@ String translatePostDeeEnglish(String languageCode, String message) {
       values[name] = value;
     }
     if (!valid) continue;
-    final translated = index == 0 ? template.copy.$1 : template.copy.$2;
-    return translated.replaceAllMapped(
+    return template.copy.replaceAllMapped(
         _placeholder, (token) => values[token.group(1)] ?? token.group(0)!);
   }
   return message;
 }
 
+/// The Vietnamese and Filipino copy, stored as (Vietnamese, Filipino) pairs
+/// keyed by the English source. Its keys are also the master list of
+/// app-owned English messages that every other language translates.
 final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...accountUiTranslations,
   ...uploaderUiTranslations,
@@ -67,19 +67,55 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...commonUiTranslations,
 });
 
+/// English source -> translated copy, one catalog per interface language
+/// other than Thai (written inline at each call site) and English (the
+/// source). A language without a catalog, or a message missing from one,
+/// shows the English text.
+///
+/// To add a language, give it a `Map<String, String>` catalog here keyed by
+/// the same English messages; see `docs/ADDING_A_UI_LANGUAGE.md`.
+final Map<String, Map<String, String>> postDeeUiTranslationsByLanguage =
+    Map.unmodifiable({
+  'vi': _pairSide((pair) => pair.$1),
+  'tl': _pairSide((pair) => pair.$2),
+});
+
+Map<String, String> _pairSide(String Function((String, String) pair) side) =>
+    Map.unmodifiable({
+      for (final entry in postDeeUiTranslations.entries)
+        entry.key: side(entry.value),
+    });
+
+/// English messages of the master list that [languageCode] does not
+/// translate yet. Empty for a complete catalog; every message for a
+/// language without a catalog.
+List<String> postDeeMissingUiTranslations(String languageCode) {
+  final catalog =
+      postDeeUiTranslationsByLanguage[postDeeCanonicalLanguageCode(languageCode)];
+  return [
+    for (final english in postDeeUiTranslations.keys)
+      if (catalog == null || !catalog.containsKey(english)) english,
+  ];
+}
+
 final _placeholder = RegExp(r'\{([a-zA-Z][a-zA-Z0-9_]*)\}');
 
 class _CopyTemplate {
   _CopyTemplate(this.pattern, this.names, this.copy, this.specificity);
   final RegExp pattern;
   final List<String> names;
-  final (String, String) copy;
+  final String copy;
   final int specificity;
 }
 
-final _templates = () {
+final _templateCache = <String, List<_CopyTemplate>>{};
+
+List<_CopyTemplate> _templatesFor(String code, Map<String, String> catalog) =>
+    _templateCache[code] ??= _buildTemplates(catalog);
+
+List<_CopyTemplate> _buildTemplates(Map<String, String> catalog) {
   final result = <_CopyTemplate>[];
-  for (final entry in postDeeUiTranslations.entries) {
+  for (final entry in catalog.entries) {
     final tokens = _placeholder.allMatches(entry.key).toList();
     if (tokens.isEmpty) continue;
     final literal = entry.key.replaceAll(_placeholder, '');
@@ -103,4 +139,4 @@ final _templates = () {
   }
   result.sort((a, b) => b.specificity.compareTo(a.specificity));
   return result;
-}();
+}

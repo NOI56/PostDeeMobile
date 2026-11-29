@@ -1,5 +1,14 @@
 # PostDee Staging
 
+## เว็บไซต์ Staging แบบหน้าเว็บจริง (PR #379) — 29 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของบอกว่าเว็บเหมือนมือถือเกินไป อนุมัติแบบหน้าเว็บ 9 หน้า ("ใช้แบบนี้ เริ่มเลย")
+- **Source:** main `bd76ea63` (Merge PR #379) — build จาก worktree `claude/web-native-ui` ที่ tree เดียวกับ main (`2f1e880c`); build เหมือนเดิม (`staging.local.json`, `POSTDEE_STAGING_BUILD=true`, `SENTRY_DSN=` ว่าง) และ `_headers` เดิม
+- **Deploy:** Cloudflare Pages `postdee-web-staging` deployment `678f72cb`; `main.dart.js` บน `app.postdee.link` ตรงกับไฟล์ที่ build (SHA-256 ขึ้นต้น `38e998cd26f5175f`), `cache-control: no-cache`, `x-robots-tag: noindex, nofollow`; หน้าเข้าสู่ระบบแบบใหม่ขึ้นปกติ
+- **CI:** PR เขียวทั้งสองงานที่ `8f8f5144`; หลังรวม main `4f537451` รันชุดเทสต์มือถือทั้งหมดในเครื่องผ่าน แล้วสั่ง CI บน main หนึ่งรอบ (run `46242266967`)
+- **ไม่มี** การเปลี่ยน API, environment หรือ migration
+- **ยังไม่ได้พิสูจน์:** ล็อกอินบัญชีจริงบนเว็บแบบใหม่ (เจ้าของล็อกอินเอง), แท็บชุดบัญชีและการเชื่อมช่องทางด้วยข้อมูลจริง
+
 ## เว็บไซต์ Staging ระยะที่ 2: สร้างและตั้งเวลาโพสต์จากเว็บ (PR #375) — 29 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของสั่ง "เริ่มระยะที่ 2"

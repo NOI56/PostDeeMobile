@@ -842,6 +842,29 @@ Recommended order:
 - Keep Pro-only social/team tools scoped so editors can prepare work without
   seeing owner credentials or tokens.
 
+## Code Health Follow-ups (2026-11-29 check)
+
+Done from the 2026-11-29 code health check: retired AI editing code deleted
+(PR #382), iPhone screen-awake and native file digest (PR #380), and focused
+lint rules (Dart `unawaited_futures` and friends; API ESLint promise and bug
+rules, `npm run lint` in CI). Still open:
+
+- **Giant files.** `uploader_screen.dart` (plus its `part` files) and
+  `postdee_api_client.dart` are split gradually, one area at a time, when that
+  area is being changed anyway. No big-bang rewrite.
+- **iPhone native parity.** The fast clip cutter (Android Media3 `ClipCutter`)
+  and the native clip picker still have no Swift version; iPhone uses FFmpeg
+  and the plugin picker. Build them when a real iPhone is available to test,
+  before the iOS launch.
+- **Shared API contract (later).** Requests and responses are written by hand
+  in both the Dart client and the TypeScript routes. An OpenAPI document with
+  a generated Dart client would stop the two sides drifting apart.
+- **FFmpeg package watch (later).** `ffmpeg_kit_flutter_new_video` is a
+  community fork; on 2026-11-29 it was active (3.0.0 on 2026-11-20,
+  4.0.0-beta.1 on 2026-11-21) while PostDee pins 2.3.2. Upgrade as its own
+  task with device checks of clip split, watermark, AI caption audio and the
+  cover editor.
+
 ## App Store & Google Play Compliance
 
 To ensure the app passes store review guidelines, the following must be implemented before the first production release:

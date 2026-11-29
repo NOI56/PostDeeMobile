@@ -376,11 +376,11 @@ void main() {
     await fixture.mount(tester);
     expect(_nav, findsOneWidget);
     expect(find.byType(OnboardingFlow), findsNothing);
-    fixture.language.setLocale(const Locale('th'));
+    await fixture.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
     expect(_nav, findsOneWidget);
     expect(find.byType(OnboardingFlow), findsNothing);
-    fixture.language.setLocale(const Locale('en'));
+    await fixture.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     expect(_nav, findsOneWidget);
     expect(fixture.preferences.seenWrites, isEmpty);
@@ -399,9 +399,9 @@ void main() {
     expect(_nav, findsOneWidget);
     expect(fixture.preferences.seenWrites, hasLength(1));
     expect(fixture.preferences.values[_seenKey], isNull);
-    fixture.language.setLocale(const Locale('th'));
+    await fixture.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
-    fixture.language.setLocale(const Locale('en'));
+    await fixture.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     expect(_nav, findsOneWidget);
     expect(fixture.preferences.seenWrites, hasLength(1));

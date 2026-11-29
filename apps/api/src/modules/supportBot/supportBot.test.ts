@@ -46,7 +46,7 @@ describe('Dot data protection', () => {
     expect(faq).toContain('Starter, Pro and Business can be paid monthly or yearly');
     expect(faq).toContain('still reset every calendar month');
     expect(faq).not.toMatch(/THB|฿|\d[\d,]*\s*baht|revenuecat/i);
-    expect(faq).not.toMatch(/edit(or|ing)?|ตัดต่อ|subtitle/i);
+    expect(faq).not.toMatch(/\bedit(or|ing)?\b|ตัดต่อ|subtitle/i);
     // Any clip shape can be posted; the facts must not say only 9:16 works.
     expect(faq).not.toMatch(/vertical \(9:16\)|only 9:16|must be 9:16/i);
     expect(faq).toContain('Any orientation works');
@@ -235,7 +235,7 @@ describe('OpenAI support bot provider', () => {
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe('https://api.openai.com/v1/chat/completions');
     expect((init!.headers as Record<string, string>).Authorization).toBe('Bearer sk-test');
-    const body = JSON.parse(String(init!.body));
+    const body = JSON.parse(init!.body as string);
     expect(body).toMatchObject({ model: 'gpt-4o-mini', response_format: { type: 'json_object' }, max_tokens: 500 });
     expect(body.messages[0].content).toContain('TikTok ส่งช้า');
     expect(body.messages.slice(1)).toEqual([{ role: 'user', content: 'โพสต์ไม่ขึ้น' }, { role: 'assistant', content: '(ทีมงาน PostDee) ลองใหม่ค่ะ' }]);

@@ -799,6 +799,7 @@ export const createPostProxyPublishing = ({
       }
     };
     await Promise.all(Array.from({ length: Math.min(ownerLimit, owners.length) }, worker));
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- rethrows the first caught owner failure unchanged
     if (failure !== undefined) throw failure;
   };
 
@@ -1173,6 +1174,7 @@ export const createPostProxyPublishing = ({
       nextPurgeAtMs = nowMs() + postProxyWebhookPurgeIntervalMs;
       await step(purgeWebhookEventsOnce, 'webhookPurge', false);
     }
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- rethrows the first caught step failure unchanged
     if (failure !== undefined) throw failure;
   };
 

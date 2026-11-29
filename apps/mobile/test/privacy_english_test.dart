@@ -341,10 +341,10 @@ void main() {
     await f.open(tester);
     final route =
         ModalRoute.of(tester.element(find.byType(LegalDocumentScreen)));
-    f.language.setLocale(const Locale('th'));
+    await f.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
     expect(find.text(_thaiBody), findsOneWidget);
-    f.language.setLocale(const Locale('en'));
+    await f.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     _expectEnglish(tester);
     expect(ModalRoute.of(tester.element(find.byType(LegalDocumentScreen))),

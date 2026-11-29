@@ -63,6 +63,7 @@ describe('evidence request body', () => {
       if (body instanceof Uint8Array) evidenceBodies.push(body);
       // Both models stall on the evidence stage until the caption ends.
       return new Promise<never>((_resolve, reject) => {
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- mimics fetch rejecting with the abort reason
         init.signal?.addEventListener('abort', () => reject(init.signal!.reason), { once: true });
       });
     });

@@ -65,6 +65,7 @@ export const readSupportMessageId = (value: unknown) => {
 export const readSupportMessageBody = (value: unknown) => {
   if (typeof value !== 'string') throw new SupportChatError('SUPPORT_MESSAGE_INVALID', 400);
   const body = value.replace(/\r\n?/g, '\n').trim();
+  // eslint-disable-next-line no-control-regex -- rejects control characters in support messages
   if (!body || body.length > maxSupportMessageLength || /[\x00-\x09\x0b-\x1f\x7f]/.test(body)) {
     throw new SupportChatError('SUPPORT_MESSAGE_INVALID', 400);
   }

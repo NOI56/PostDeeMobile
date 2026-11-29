@@ -30,7 +30,7 @@ describe('Sentry signal source', () => {
     permalink: `https://postdee.sentry.io/issues/${shortId}/`, count: '12' });
   it('runs one read-only issue search per area and reports only areas with recent issues', async () => {
     const fetchImpl = vi.fn(async (url: string | URL | Request) => {
-      const query = new URL(String(url)).searchParams.get('query')!;
+      const query = new URL(url instanceof Request ? url.url : url).searchParams.get('query')!;
       const body = query.includes('platform:TIKTOK') ? [issue('API-1', '2026-10-28T02:50:00Z'), issue('API-2', '2026-10-28T02:58:00Z')]
         : query.includes('route:/uploads*') && !query.includes('!route') ? [issue('API-3', '2026-10-28T02:40:00Z')] : [];
       return new Response(JSON.stringify(body), { status: 200 });

@@ -180,6 +180,7 @@ Main verification commands:
 
 ```powershell
 cd apps/api
+npm.cmd run lint
 npm.cmd run test
 npm.cmd run build
 $env:DATABASE_URL='postgresql://postdee:postdee_password@localhost:5432/postdee?schema=public'; npm.cmd run prisma:validate

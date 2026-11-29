@@ -212,16 +212,16 @@ void main() {
     const copy = <String, List<String>>{
       'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป เก็บในเครื่องนี้เฉพาะบัญชีของคุณ '
           'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น': [
-        'Remembered when you edit an AI caption and tap Next. Saved on this '
+        ('Remembered when you edit an AI caption and tap Next. Saved on this '
             'device for your account only, and sent as examples to an external '
-            'AI provider each time you generate a caption.',
-        'Ghi nhớ khi bạn sửa chú thích AI và nhấn Tiếp theo. Chỉ lưu trên '
+            'AI provider each time you generate a caption.'),
+        ('Ghi nhớ khi bạn sửa chú thích AI và nhấn Tiếp theo. Chỉ lưu trên '
             'thiết bị này cho tài khoản của bạn, và được gửi làm ví dụ đến nhà '
-            'cung cấp AI bên ngoài mỗi lần bạn tạo chú thích.',
-        'Tatandaan ng app ang mga edit mo sa AI caption kapag na-tap mo ang '
+            'cung cấp AI bên ngoài mỗi lần bạn tạo chú thích.'),
+        ('Tatandaan ng app ang mga edit mo sa AI caption kapag na-tap mo ang '
             'Susunod. Sa device lang na ito ise-save ang mga iyon para sa '
             'account mo, at ipinapadala bilang halimbawa sa isang external na '
-            'AI provider tuwing gagawa ka ng caption.',
+            'AI provider tuwing gagawa ka ng caption.'),
       ],
       'จำสไตล์จากข้อความที่คุณแก้แล้ว (2/3)': [
         'Remembered your writing style (2/3)',
@@ -237,8 +237,8 @@ void main() {
       'แก้แคปชั่นที่ AI เขียนแล้วกดถัดไป ตัวอย่างจะขึ้นที่นี่': [
         'Edit an AI caption and tap Next. Your examples will appear here.',
         'Sửa chú thích AI rồi nhấn Tiếp theo. Ví dụ của bạn sẽ hiện ở đây.',
-        'I-edit ang AI caption at i-tap ang Susunod. Lalabas dito ang mga '
-            'halimbawa mo.',
+        ('I-edit ang AI caption at i-tap ang Susunod. Lalabas dito ang mga '
+            'halimbawa mo.'),
       ],
       'ปิดการจำอยู่ ตัวอย่างเหล่านี้จะไม่ถูกส่งให้ AI': [
         'Remembering is off. These examples are not sent to the AI.',
@@ -258,24 +258,24 @@ void main() {
       'ระบบจะตัดแฮชแท็ก ลิงก์ อีเมล และเบอร์โทรออกก่อนเก็บ': [
         'Hashtags, links, emails and phone numbers are removed before saving.',
         'Hashtag, liên kết, email và số điện thoại sẽ được xóa trước khi lưu.',
-        'Aalisin ang mga hashtag, link, email at numero ng telepono bago '
-            'i-save.',
+        ('Aalisin ang mga hashtag, link, email at numero ng telepono bago '
+            'i-save.'),
       ],
       'ไว้ทีหลัง': ['Not now', 'Để sau', 'Hindi ngayon'],
       'เพิ่มตัวอย่าง': ['Add example', 'Thêm ví dụ', 'Idagdag ang halimbawa'],
       'เก็บได้สูงสุด 3 ตัวอย่าง ลบตัวอย่างเดิมก่อนเพิ่มใหม่': [
         'You can keep up to 3 examples. Delete one to add another.',
         'Bạn có thể lưu tối đa 3 ví dụ. Hãy xóa một ví dụ để thêm ví dụ mới.',
-        'Hanggang 3 halimbawa lang ang maitatago. Magbura ng isa para '
-            'makapagdagdag.',
+        ('Hanggang 3 halimbawa lang ang maitatago. Magbura ng isa para '
+            'makapagdagdag.'),
       ],
       'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ หลังตัดแฮชแท็ก ลิงก์ อีเมล และเบอร์โทรออก': [
-        'Nothing is left to use as an example after removing hashtags, links, '
-            'emails and phone numbers.',
-        'Không còn nội dung nào để làm ví dụ sau khi xóa hashtag, liên kết, '
-            'email và số điện thoại.',
-        'Walang natirang magagamit na halimbawa matapos alisin ang mga '
-            'hashtag, link, email at numero ng telepono.',
+        ('Nothing is left to use as an example after removing hashtags, links, '
+            'emails and phone numbers.'),
+        ('Không còn nội dung nào để làm ví dụ sau khi xóa hashtag, liên kết, '
+            'email và số điện thoại.'),
+        ('Walang natirang magagamit na halimbawa matapos alisin ang mga '
+            'hashtag, link, email at numero ng telepono.'),
       ],
       'มีตัวอย่างนี้อยู่แล้ว': [
         'This example is already saved.',
@@ -284,38 +284,38 @@ void main() {
       ],
       'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป เก็บกับบัญชีของคุณเพื่อใช้ได้ทุกเครื่อง '
           'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น': [
-        'Remembered when you edit an AI caption and tap Next. Kept with your '
+        ('Remembered when you edit an AI caption and tap Next. Kept with your '
             'account so every phone can use it, and sent as examples to an '
-            'external AI provider each time you generate a caption.',
-        'Ghi nhớ khi bạn sửa chú thích AI và nhấn Tiếp theo. Được lưu cùng tài '
+            'external AI provider each time you generate a caption.'),
+        ('Ghi nhớ khi bạn sửa chú thích AI và nhấn Tiếp theo. Được lưu cùng tài '
             'khoản để dùng trên mọi điện thoại, và được gửi làm ví dụ đến nhà '
-            'cung cấp AI bên ngoài mỗi lần bạn tạo chú thích.',
-        'Tatandaan ng app ang mga edit mo sa AI caption kapag na-tap mo ang '
+            'cung cấp AI bên ngoài mỗi lần bạn tạo chú thích.'),
+        ('Tatandaan ng app ang mga edit mo sa AI caption kapag na-tap mo ang '
             'Susunod. Naka-save ito sa account mo para magamit sa anumang '
             'telepono, at ipinapadala bilang halimbawa sa isang external na AI '
-            'provider tuwing gagawa ka ng caption.',
+            'provider tuwing gagawa ka ng caption.'),
       ],
       'ปักหมุดครบ 3 อันแล้ว ระบบจะไม่จำข้อความใหม่จนกว่าจะเลิกปักหมุด': [
-        'All 3 examples are pinned. New edits are not remembered until you '
-            'unpin one.',
-        'Đã ghim đủ 3 ví dụ. Chỉnh sửa mới sẽ không được ghi nhớ cho đến khi '
-            'bạn bỏ ghim một ví dụ.',
-        "Naka-pin ang lahat ng 3 halimbawa. Hindi tatandaan ang mga bagong edit "
-            "hangga't hindi mo inaalis ang pin sa isa.",
+        ('All 3 examples are pinned. New edits are not remembered until you '
+            'unpin one.'),
+        ('Đã ghim đủ 3 ví dụ. Chỉnh sửa mới sẽ không được ghi nhớ cho đến khi '
+            'bạn bỏ ghim một ví dụ.'),
+        ("Naka-pin ang lahat ng 3 halimbawa. Hindi tatandaan ang mga bagong edit "
+            "hangga't hindi mo inaalis ang pin sa isa."),
       ],
       'ปิดการจำอยู่ เพิ่มตัวอย่างของคุณเองได้ด้านล่าง': [
         'Remembering is off. You can still add your own example below.',
         'Đang tắt ghi nhớ. Bạn vẫn có thể thêm ví dụ của mình bên dưới.',
-        'Naka-off ang pagtanda. Puwede ka pa ring magdagdag ng sarili mong '
-            'halimbawa sa ibaba.',
+        ('Naka-off ang pagtanda. Puwede ka pa ring magdagdag ng sarili mong '
+            'halimbawa sa ibaba.'),
       ],
       'เลิกปักหมุด': ['Unpin', 'Bỏ ghim', 'Alisin ang pin'],
       'โหลดสไตล์การเขียนไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่': [
-        'Could not load your writing style. Check your connection and try '
-            'again.',
+        ('Could not load your writing style. Check your connection and try '
+            'again.'),
         'Không tải được phong cách viết. Hãy kiểm tra kết nối rồi thử lại.',
-        'Hindi ma-load ang estilo ng pagsulat mo. Tingnan ang koneksyon mo at '
-            'subukan muli.',
+        ('Hindi ma-load ang estilo ng pagsulat mo. Tingnan ang koneksyon mo at '
+            'subukan muli.'),
       ],
       'บันทึกไม่ได้ เก็บสไตล์ครบ 30 ชุดแล้ว (นับแยกตามบัญชีและภาษา)': [
         "Couldn't save. You already have 30 saved styles (one per account and language).",

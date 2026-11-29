@@ -231,8 +231,8 @@ Future<ClipSegmentTask<int?>> _nativeFrameCount(
     '-select_streams',
     'v:0',
     '-read_intervals',
-    '${math.max(0.0, start - 2).toStringAsFixed(3)}%'
-        '${(start + seconds + .5).toStringAsFixed(3)}',
+    ('${math.max(0.0, start - 2).toStringAsFixed(3)}%'
+        '${(start + seconds + .5).toStringAsFixed(3)}'),
     '-show_entries',
     'packet=pts_time,flags:format=start_time',
     '-of',
@@ -638,13 +638,13 @@ class FastClipSegmenter {
       final file =
           File('${support.path}${Platform.pathSeparator}clip-split-debug.log');
       final lines = [
-        '${DateTime.now().toIso8601String()} engine=${report.firstEngine.name}'
+        ('${DateTime.now().toIso8601String()} engine=${report.firstEngine.name}'
             ' copy=${report.copyParts} transcode=${report.transcodeParts}'
             ' ffmpeg=${report.ffmpegParts} joined=${report.joinedParts}'
             ' skip=${report.skipReason} fallback=${report.fallbackReason}'
             ' ok=${report.succeeded}'
             ' elapsed=${(report.elapsed.inMilliseconds / 1000).toStringAsFixed(1)} s'
-            ' video=${report.splitSeconds.toStringAsFixed(1)} s',
+            ' video=${report.splitSeconds.toStringAsFixed(1)} s'),
         for (final line in report.diagnostics) '  $line',
       ];
       var previous = await file.exists() ? await file.readAsString() : '';
@@ -739,12 +739,12 @@ class FastClipSegmenter {
     var fallbackReason = 'none';
     final firstEngine = plan?.first ?? ClipSplitEngine.ffmpeg;
     final diagnostics = <String>[
-      'source ${source.videoCodec} ${source.width}x${source.height} '
+      ('source ${source.videoCodec} ${source.width}x${source.height} '
           '${source.fps?.toStringAsFixed(2)} fps '
           '${PublishVideoSource.fromMediaMetadata(source)?.estimatedVideoBitsPerSecond} bps '
           '${source.durationSeconds?.toStringAsFixed(2)} s, '
           '${ranges.length} parts, plan copy=${plan?.copy} '
-          'transcode=${plan?.transcode} skip=$skipReason',
+          'transcode=${plan?.transcode} skip=$skipReason'),
     ];
     final baseName = _baseName(request.fileName);
 
@@ -1346,8 +1346,8 @@ class FastClipSegmenter {
                 '-c',
                 'copy',
                 '-bsf:v',
-                'setts=duration=min(DURATION\\,'
-                    '${seconds.toStringAsFixed(6)}/TB-PTS)',
+                ('setts=duration=min(DURATION\\,'
+                    '${seconds.toStringAsFixed(6)}/TB-PTS)'),
                 trimmed.path,
               ]),
           joinTimeout,
@@ -2144,8 +2144,8 @@ class FastClipSegmenter {
         'ffconcat version 1.0',
         for (final member in members) ...[
           _concatPath(member.file.path),
-          'duration '
-              '${(member.endSeconds - member.startSeconds).toStringAsFixed(6)}',
+          ('duration '
+              '${(member.endSeconds - member.startSeconds).toStringAsFixed(6)}'),
         ],
         '',
       ].join('\n'));

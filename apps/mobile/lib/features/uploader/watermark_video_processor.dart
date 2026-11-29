@@ -402,10 +402,10 @@ class FfmpegWatermarkVideoProcessor {
       '-i',
       watermarkPath,
       '-filter_complex',
-      '[0:v]fps=${spec.frameRate}$scale$toneMap[base];'
+      ('[0:v]fps=${spec.frameRate}$scale$toneMap[base];'
           '$_watermarkOverlay'
           '[base][wm]overlay=W-w-32:H-h-32:format=auto,'
-          'format=yuv420p$sdr[v]',
+          'format=yuv420p$sdr[v]'),
       '-map',
       '[v]',
       '-map',
@@ -651,8 +651,8 @@ class FfmpegWatermarkVideoProcessor {
       '-i',
       watermarkPath,
       '-filter_complex',
-      '$_watermarkOverlay[0:v][wm]overlay=W-w-32:H-h-32:format=auto'
-          '${sourceIsHdr ? ',$publishSdrColorFilter' : ''}[v]',
+      ('$_watermarkOverlay[0:v][wm]overlay=W-w-32:H-h-32:format=auto'
+          '${sourceIsHdr ? ',$publishSdrColorFilter' : ''}[v]'),
       '-map',
       '[v]',
       '-map',

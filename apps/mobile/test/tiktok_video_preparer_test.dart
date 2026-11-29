@@ -1401,7 +1401,8 @@ void main() {
         final times = timesPerRun[math.min(run, timesPerRun.length - 1)];
         final finishes =
             completes == null || completes[math.min(run, completes.length - 1)];
-        () async {
+        // Writes fake progress in the background, like a running render.
+        unawaited(() async {
           for (final seconds in times) {
             if (done.isCompleted) return;
             progress.writeAsStringSync(
@@ -1414,7 +1415,7 @@ void main() {
             File(arguments.last).writeAsBytesSync([3, 2, 1, 4]);
             done.complete(true);
           }
-        }();
+        }());
         return TikTokVideoTask(
             result: done.future,
             cancel: () async {

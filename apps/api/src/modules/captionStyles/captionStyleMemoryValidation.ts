@@ -52,7 +52,7 @@ export const cleanCaptionStyleExample = (value: string): string => {
 
   return text
     .split('\n')
-    .map((line) => line.replace(/[ \t ]+/g, ' ').trim())
+    .map((line) => line.replace(/[ \t\u00a0]+/g, ' ').trim())
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -61,6 +61,7 @@ export const cleanCaptionStyleExample = (value: string): string => {
 const captionLanguagePattern = /^(auto|[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?)$/;
 const accountSetPathPattern = /^(?:[1-9]|10)$/;
 // PostgreSQL cannot store U+0000 or a lone surrogate in a JSON column.
+// eslint-disable-next-line no-control-regex -- PostgreSQL JSON cannot store U+0000
 const unstorableTextPattern = /\u0000|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 const readEnum = <T extends string>(value: unknown, values: readonly T[], field: string): ParseResult<T> =>

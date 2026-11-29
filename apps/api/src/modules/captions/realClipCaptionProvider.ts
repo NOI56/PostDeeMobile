@@ -705,7 +705,8 @@ const enforceGeneratedPreferences = (
     // Keep ordinary digits/prices and Thai combining marks. Keycap emoji lose
     // only their enclosing mark, so e.g. 1️⃣ still retains its numeric meaning.
     const withoutEmoji = (text: string) => text
-      .replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\uFE0F\u200D\u20E3]/gu, '')
+      // Each joiner, variation selector and keycap mark is removed on its own.
+      .replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}]|\uFE0F|\u200D|\u20E3/gu, '')
       .replace(/[ \t]{2,}/gu, ' ').trim();
     result.caption = withoutEmoji(result.caption);
     result.captionOptions = result.captionOptions.map(withoutEmoji).filter(Boolean);
@@ -809,6 +810,7 @@ const withSignal = async <T>(operation: Promise<T>, signal: AbortSignal): Promis
   signal.throwIfAborted();
   let onAbort: () => void = () => {};
   const aborted = new Promise<never>((_resolve, reject) => {
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- forwards the abort reason unchanged
     onAbort = () => reject(signal.reason);
     signal.addEventListener('abort', onAbort, { once: true });
   });
@@ -1072,12 +1074,14 @@ export const createGeminiRealClipCaptionProvider = ({
         backupRun.abort(new CaptionProviderError('Another caption model finished first'));
         outcome();
       };
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- forwards the abort reason unchanged
       const onAbort = () => settle(() => reject(signal.reason));
       signal.addEventListener('abort', onAbort, { once: true });
 
       const finishIfBothFailed = () => {
         if (running.primary || running.backup || (!backupStarted && failures.primary === undefined)) return;
         const finalError = [failures.primary, failures.backup].find(isFinalCaptionError);
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- forwards a model failure unchanged
         settle(() => reject(finalError ?? failures.backup ?? failures.primary));
       };
 
@@ -1114,6 +1118,7 @@ export const createGeminiRealClipCaptionProvider = ({
           if (settled) return;
           failures.primary = error;
           if (isFinalCaptionError(error)) {
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- forwards a model failure unchanged
             settle(() => reject(error));
             return;
           }

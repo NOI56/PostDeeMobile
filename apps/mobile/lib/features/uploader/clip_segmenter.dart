@@ -802,8 +802,8 @@ class FfmpegClipSegmenter {
                       '0:a?',
                       '-vf',
                       [
-                        'fps=$attemptFrameRate,'
-                            'scale=${size.width}:${size.height}',
+                        ('fps=$attemptFrameRate,'
+                            'scale=${size.width}:${size.height}'),
                         if (attemptToneMap) publishHdrToneMapFilter,
                         if (isHdr) publishSdrColorFilter,
                       ].join(','),

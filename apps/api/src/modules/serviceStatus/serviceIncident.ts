@@ -27,6 +27,7 @@ const invalid = () => new AdminError('ADMIN_INCIDENT_INVALID', 400);
 const readText = (value: unknown, max: number, allowNewlines: boolean) => {
   if (typeof value !== 'string') throw invalid();
   const text = value.trim();
+  // eslint-disable-next-line no-control-regex -- rejects control characters in incident text
   const control = allowNewlines ? /[\x00-\x09\x0b-\x1f\x7f]/ : /[\x00-\x1f\x7f]/;
   if (text.length < 3 || text.length > max || control.test(text)) throw invalid();
   return text;

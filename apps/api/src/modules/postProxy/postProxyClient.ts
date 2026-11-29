@@ -289,6 +289,7 @@ export const createPostProxyClient = ({
   const sanitizeMessage = (value: string): string =>
     value
       .split(key).join('[redacted]')
+      // eslint-disable-next-line no-control-regex -- strips control characters from provider errors
       .replace(/[\u0000-\u001f\u007f]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()

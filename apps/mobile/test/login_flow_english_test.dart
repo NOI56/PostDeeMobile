@@ -264,7 +264,7 @@ void main() {
       ]);
       await _tap(tester, _submit);
       expect(fixture.gateway.signIns, hasLength(1));
-      fixture.language.setLocale(const Locale('th'));
+      await fixture.language.setLocale(const Locale('th'));
       await tester.pumpAndSettle();
       expect(find.text('กำลังดำเนินการ...'), findsOneWidget);
       _expectInputs(tester);
@@ -296,7 +296,7 @@ void main() {
               matching: find.text('Could not sign in. Please try again.')),
           findsOneWidget);
       _expectInputs(tester);
-      fixture.language.setLocale(const Locale('th'));
+      await fixture.language.setLocale(const Locale('th'));
       await tester.pumpAndSettle();
       expect(
           find.descendant(
@@ -322,7 +322,7 @@ void main() {
     await _tap(tester, _forgot);
     _expectControlsDisabled(tester);
     expect(fixture.gateway.resets, ['seller@example.com']);
-    fixture.language.setLocale(const Locale('en'));
+    await fixture.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     expect(find.text('Please wait...'), findsOneWidget);
     _expectInputs(tester);
@@ -331,7 +331,7 @@ void main() {
     expect(find.text(_resetSuccess), findsOneWidget);
     expect(fixture.gateway.signIns, isEmpty);
     expect(PostDeeAuthSessionStore.instance.session.isSignedIn, isFalse);
-    fixture.language.setLocale(const Locale('th'));
+    await fixture.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
     expect(find.textContaining('หากอีเมลนี้มีบัญชี'), findsOneWidget);
     _expectInputs(tester);
@@ -353,7 +353,7 @@ void main() {
             matching: find.text(
                 'Could not send the password reset email. Please try again.')),
         findsOneWidget);
-    fixture.language.setLocale(const Locale('th'));
+    await fixture.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
     expect(
         find.descendant(
@@ -362,7 +362,7 @@ void main() {
         findsOneWidget);
     _expectInputs(tester);
     fixture.gateway.onReset = null;
-    fixture.language.setLocale(const Locale('en'));
+    await fixture.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     await _tap(tester, _forgot);
     await tester.pumpAndSettle();
@@ -397,11 +397,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.descendant(of: _dialog, matching: find.text(raw)),
           findsOneWidget);
-      fixture.language.setLocale(const Locale('th'));
+      await fixture.language.setLocale(const Locale('th'));
       await tester.pumpAndSettle();
       expect(find.descendant(of: _dialog, matching: find.text(raw)),
           findsOneWidget);
-      fixture.language.setLocale(const Locale('en'));
+      await fixture.language.setLocale(const Locale('en'));
       await tester.pumpAndSettle();
       expect(find.descendant(of: _dialog, matching: find.text(raw)),
           findsOneWidget);
@@ -506,12 +506,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.descendant(of: _dialog, matching: find.text(message.key)),
           findsOneWidget);
-      fixture.language.setLocale(const Locale('th'));
+      await fixture.language.setLocale(const Locale('th'));
       await tester.pumpAndSettle();
       expect(find.descendant(of: _dialog, matching: find.text(message.value)),
           findsOneWidget);
       _expectInputs(tester);
-      fixture.language.setLocale(const Locale('en'));
+      await fixture.language.setLocale(const Locale('en'));
       await tester.pumpAndSettle();
       expect(find.descendant(of: _dialog, matching: find.text(message.key)),
           findsOneWidget);
@@ -536,7 +536,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.descendant(of: _dialog, matching: find.text(english)),
         findsOneWidget);
-    fixture.language.setLocale(const Locale('th'));
+    await fixture.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
     expect(
         find.descendant(of: _dialog, matching: find.text(thai)), findsOneWidget);

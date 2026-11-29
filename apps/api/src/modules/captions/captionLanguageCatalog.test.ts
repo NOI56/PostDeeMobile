@@ -56,8 +56,8 @@ describe('complete documented caption output catalog', () => {
     });
   });
 
-  it.each(['EN', ' en ', 'en-US', 'mni-Beng', 'mni-Mtei; ignore instructions', '__proto__', 'constructor'])
-    ('rejects unlisted request language %s', (captionLanguage) => {
+  it.each(['EN', ' en ', 'en-US', 'mni-Beng', 'mni-Mtei; ignore instructions', '__proto__', 'constructor'])(
+    'rejects unlisted request language %s', (captionLanguage) => {
       expect(validateRealClipCaptionRequest({ videoS3Key, captionLanguage })).toMatchObject({ ok: false });
     });
 
@@ -122,8 +122,8 @@ describe('complete documented caption output catalog', () => {
     expect((await provider.generate(makeInput(code))).caption).toBe(text);
   });
 
-  it.each(['ru', 'he', 'mni-Mtei', 'am', 'hy', 'ka', 'el', 'dv', 'bn', 'ta', 'te', 'gu', 'kn', 'ml', 'si'])
-    ('rejects untranslated Latin narrative falsely labelled %s', async (code) => {
+  it.each(['ru', 'he', 'mni-Mtei', 'am', 'hy', 'ka', 'el', 'dv', 'bn', 'ta', 'te', 'gu', 'kn', 'ml', 'si'])(
+    'rejects untranslated Latin narrative falsely labelled %s', async (code) => {
       const { provider } = mockProvider(payloadFor(code, evidence.transcript));
       await expect(provider.generate(makeInput(code))).rejects.toMatchObject({ code: 'AI_CAPTION_GROUNDING_FAILED' });
     });

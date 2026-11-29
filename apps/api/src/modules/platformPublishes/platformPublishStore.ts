@@ -152,6 +152,7 @@ const maxProviderLastErrorLength = 500;
 
 // Provider text is internal: one line, bounded.
 export const sanitizeProviderLastError = (value: string | undefined): string | undefined => {
+  // eslint-disable-next-line no-control-regex -- strips control characters from provider errors
   const normalized = value?.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
   return normalized ? normalized.slice(0, maxProviderLastErrorLength) : undefined;
 };

@@ -617,8 +617,8 @@ void main() {
       await tapVideoEnglishControl(tester, 'uploader-drafts-storage-toggle');
       for (final label in [
         'Not uploaded, not sent anywhere, and no post credits used.',
-        "Drafts keep a copy of your video and cover on this phone only. "
-            "They do not appear on other devices and may be included in the phone's backup.",
+        ("Drafts keep a copy of your video and cover on this phone only. "
+            "They do not appear on other devices and may be included in the phone's backup."),
       ]) {
         await revealVideoEnglishControl(tester, find.text(label));
         expectVideoEnglishReadable(tester, find.text(label));
@@ -634,8 +634,8 @@ void main() {
 
       for (final label in [
         'Delete this draft?',
-        'The selected drafts will be deleted, with the video copies and covers '
-            'PostDee keeps for them. This cannot be undone. The clips in your gallery stay.',
+        ('The selected drafts will be deleted, with the video copies and covers '
+            'PostDee keeps for them. This cannot be undone. The clips in your gallery stay.'),
         'Cancel',
         'Delete',
       ]) {

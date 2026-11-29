@@ -155,8 +155,8 @@ class FfmpegCalendarLegacyCoverFrame {
           '-frames:v',
           '1',
           '-vf',
-          'scale=$outputWidth:$outputHeight:force_original_aspect_ratio=increase,'
-              'crop=$outputWidth:$outputHeight',
+          ('scale=$outputWidth:$outputHeight:force_original_aspect_ratio=increase,'
+              'crop=$outputWidth:$outputHeight'),
           '-an',
           '-sn',
           '-dn',

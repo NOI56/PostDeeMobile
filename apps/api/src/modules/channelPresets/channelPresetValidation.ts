@@ -24,6 +24,7 @@ const hasExactKeys = (value: Record<string, unknown>, expectedKeys: readonly str
 const invalid = (message: string): { ok: false; message: string } => ({ ok: false, message });
 
 // U+0000-U+001F and U+007F.
+// eslint-disable-next-line no-control-regex -- rejects ASCII control characters in preset names
 const asciiControlPattern = /[\u0000-\u001F\u007F]/;
 // A high surrogate without a following low surrogate, or a low surrogate
 // without a preceding high one. PostgreSQL cannot store either.

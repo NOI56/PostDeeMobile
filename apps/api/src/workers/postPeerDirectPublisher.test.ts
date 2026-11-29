@@ -122,7 +122,7 @@ describe('TikTok explicit Direct Post worker', () => {
     const settings = directSettings();
     settings.TIKTOK = { ...settings.TIKTOK!, caption: 'TikTok destination text' };
     await fixture.publisher.publish({ ...publishInput(settings), caption: 'a'.repeat(2201) });
-    expect(JSON.parse(String(fixture.calls[0].init.body)).content).toBe('TikTok destination text');
+    expect(JSON.parse(fixture.calls[0].init.body as string).content).toBe('TikTok destination text');
     const denied = createFixture();
     settings.TIKTOK = { ...settings.TIKTOK!, caption: '😀'.repeat(1101) };
     await expect(denied.publisher.publish(publishInput(settings))).rejects.toMatchObject({ code: 'TIKTOK_CAPTION_TOO_LONG' });
@@ -142,14 +142,14 @@ describe('TikTok explicit Direct Post worker', () => {
     expect(result).toMatchObject({ status: 'PUBLISHED', deliveryOutcome: outcome });
     expect(readRequestedDeliveryOutcome({ platform: 'TIKTOK', platformSettings: settings })).toBe(outcome);
     expect(fixture.calls).toHaveLength(1);
-    expect(JSON.parse(String(fixture.calls[0].init.body))).toMatchObject({
+    expect(JSON.parse(fixture.calls[0].init.body as string)).toMatchObject({
       platforms: [{ accountId: target.accountId, platformSpecificData: {
         privacyLevel: privacy, draft: false,
         disableComment: true, disableDuet: true, disableStitch: true,
         brandContentToggle: false, brandOrganicToggle: false, isAigc: false
       } }]
     });
-    const data = JSON.parse(String(fixture.calls[0].init.body)).platforms[0].platformSpecificData;
+    const data = JSON.parse(fixture.calls[0].init.body as string).platforms[0].platformSpecificData;
     expect(data.musicUsageConfirmed).toBeUndefined();
     expect(data.brandedContentPolicyConfirmed).toBeUndefined();
     expect(data.videoDurationSeconds).toBeUndefined();
@@ -164,7 +164,7 @@ describe('TikTok explicit Direct Post worker', () => {
       brandedContentPolicyConfirmed: true
     });
     await fixture.publisher.publish(publishInput(settings));
-    expect(JSON.parse(String(fixture.calls[0].init.body)).platforms[0].platformSpecificData).toMatchObject({
+    expect(JSON.parse(fixture.calls[0].init.body as string).platforms[0].platformSpecificData).toMatchObject({
       disableComment: false, disableDuet: true, disableStitch: false,
       brandContentToggle: true, brandOrganicToggle: true, isAigc: true
     });

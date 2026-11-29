@@ -1231,15 +1231,15 @@ void main() {
       ],
       'vi': [
         'Thời gian của Instagram Reels đã qua. Chọn giờ mới hoặc Đăng ngay.',
-        'PostDee đã nhận 1/3 kênh · Các kênh còn lại chưa được gửi · '
-            '${translatePostDeeEnglish('vi', causeEnglish)}',
+        ('PostDee đã nhận 1/3 kênh · Các kênh còn lại chưa được gửi · '
+            '${translatePostDeeEnglish('vi', causeEnglish)}'),
         'Lên lịch riêng cho 3 kênh',
         'Đã gửi trước đó cho 1/2 kênh · Nên không gửi lại. Bản nháp vẫn trên thiết bị này.',
       ],
       'tl': [
         'Lumipas na ang oras ng Instagram Reels. Pumili ng bagong oras o I-post ngayon.',
-        'Natanggap ng PostDee ang 1 sa 3 channel · Hindi pa naipapadala ang iba · '
-            '${translatePostDeeEnglish('tl', causeEnglish)}',
+        ('Natanggap ng PostDee ang 1 sa 3 channel · Hindi pa naipapadala ang iba · '
+            '${translatePostDeeEnglish('tl', causeEnglish)}'),
         'I-iskedyul nang hiwalay ang 3 channel',
         'Naipadala na dati sa 1 sa 2 channel · Kaya hindi na ipinadala ulit. Nasa device pa ang draft.',
       ],

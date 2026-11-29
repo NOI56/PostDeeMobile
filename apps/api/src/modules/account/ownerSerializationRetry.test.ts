@@ -30,6 +30,7 @@ describe('owner serialization conflict retry', () => {
     vi.useFakeTimers();
     try {
       const operation = vi.fn(async () => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- mimics a Prisma error shape, not an Error
         if (operation.mock.calls.length === 1) throw conflict;
         return 'done';
       });
@@ -45,6 +46,7 @@ describe('owner serialization conflict retry', () => {
     { code: 'P2010', meta: { code: '23505', message: 'duplicate key' } }, { code: 'P2010' }
   ])(
     'does not retry other database failures: %j', async (error) => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- covers non-Error failures on purpose
       const operation = vi.fn(async () => { throw error; });
       await expect(retryOwnerSerializationConflict(operation)).rejects.toBe(error);
       expect(operation).toHaveBeenCalledTimes(1);

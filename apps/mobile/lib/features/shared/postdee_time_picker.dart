@@ -269,6 +269,12 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
                 final cancel = PostDeePressFeedback(child: OutlinedButton(
                   key: const ValueKey('postdee-time-cancel'),
                   onPressed: () => Navigator.of(context).pop(),
+                  // Same padding as the confirm button, so a longer word
+                  // ("Kanselahin") fits the narrow third without breaking.
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 12)),
                   child: Text(_text('ยกเลิก', 'Cancel'),
                       textAlign: TextAlign.center),
                 ));

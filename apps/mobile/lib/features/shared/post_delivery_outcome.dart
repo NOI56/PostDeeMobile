@@ -65,7 +65,9 @@ String? _aggregatePostDeliveryOutcomeLabel(
   if (publishedCount > 0 && failedCount > 0) {
     return isThai
         ? (compact ? 'ส่งบางส่วน' : 'ส่งสำเร็จบางช่องทาง')
-        : (compact ? 'Partially delivered' : 'Delivered to some channels');
+        // English has one short word for both sizes; the longer
+        // "Delivered to some channels" did not fit the Post details pill.
+        : 'Partially delivered';
   }
   if (resultList.isEmpty || publishedCount != resultList.length) {
     return null;

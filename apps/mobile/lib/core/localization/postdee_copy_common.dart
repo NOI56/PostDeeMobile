@@ -4,7 +4,7 @@ const commonUiTranslations = <String, (String, String)>{
   'Home': ('Trang chủ', 'Home'),
   'Calendar': ('Lịch', 'Kalendaryo'),
   'Create post': ('Tạo bài đăng', 'Gumawa ng post'),
-  'Store link': ('Liên kết cửa hàng', 'Link ng tindahan'),
+  'Store link': ('Link cửa hàng', 'Store link'),
   'Account': ('Tài khoản', 'Account'),
   'Profile': ('Hồ sơ', 'Profile'),
   'Profile link': ('Liên kết hồ sơ', 'Link ng profile'),

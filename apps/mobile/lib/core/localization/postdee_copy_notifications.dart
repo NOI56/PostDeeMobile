@@ -26,7 +26,7 @@ const notificationUiTranslations = <String, (String, String)>{
   ),
   'Video partially delivered': (
     'Đã gửi video đến một số kênh',
-    'Naipadala ang video sa ilang channel'
+    'Naipadala sa ilang channel'
   ),
   'Your video could not be sent to some channels. Tap for details.': (
     'Không thể gửi video đến một số kênh. Nhấn để xem chi tiết.',

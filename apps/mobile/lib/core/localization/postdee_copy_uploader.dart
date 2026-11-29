@@ -74,7 +74,7 @@ const uploaderUiTranslations = <String, (String, String)>{
   'Save and exit': ('Lưu và thoát', 'I-save at lumabas'),
   'Drafts on this device': (
     'Bản nháp trên thiết bị này',
-    'Mga draft sa device na ito'
+    'Mga draft sa device'
   ),
   'Not uploaded, not sent anywhere, and no post credits used.': (
     'Chưa tải lên, chưa gửi đi đâu và chưa dùng lượt đăng.',
@@ -1181,7 +1181,7 @@ const _channelCopy = <String, (String, String)>{
   'Everyone': ('Mọi người', 'Lahat'),
   'Friends who follow each other': (
     'Bạn bè theo dõi nhau',
-    'Magkaibigang sumusubaybay sa isa’t isa'
+    'Magkaibigang nagfo-follow'
   ),
   'Followers': ('Người theo dõi', 'Mga follower'),
   'Only me': ('Chỉ mình tôi', 'Ako lang'),
@@ -1426,7 +1426,7 @@ const _channelCopy = <String, (String, String)>{
   ),
   'Choose who can view': (
     'Chọn ai có thể xem',
-    'Piliin kung sino ang makakapanood'
+    'Piliin ang manonood'
   ),
   'Allow comments': ('Cho phép bình luận', 'Payagan ang komento'),
   'Allow Duet': ('Cho phép Duet', 'Payagan ang Duet'),
@@ -2878,7 +2878,7 @@ const _clipCopy = <String, (String, String)>{
   'Full video': ('Video đầy đủ', 'Buong video'),
   'Length {minutes} min': ('Dài {minutes} phút', 'Haba {minutes} min'),
   'Edit time range': ('Sửa khoảng thời gian', 'I-edit ang saklaw ng oras'),
-  'Preview this part': ('Xem trước phần này', 'I-preview ang bahaging ito'),
+  'Preview this part': ('Xem trước phần này', 'Silipin ang bahaging ito'),
   'Skipped ranges will not be included in the prepared clips.': (
     'Các đoạn bị bỏ qua sẽ không được đưa vào các video đã chuẩn bị.',
     'Hindi isasama sa mga nakahandang clip ang mga nilaktawang saklaw.'
@@ -3635,7 +3635,7 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
 /// The drafts grid: selection and deleting several drafts at once.
 const _draftsGridCopy = <String, (String, String)>{
   'Select': ('Chọn', 'Pumili'),
-  'Select none': ('Bỏ chọn tất cả', 'Alisin lahat ng pinili'),
+  'Select none': ('Bỏ chọn hết', 'I-unselect lahat'),
   'Draft': ('Bản nháp', 'Draft'),
   'Cancel selection': ('Hủy chọn', 'Kanselahin ang pagpili'),
   'Select drafts': ('Chọn bản nháp', 'Pumili ng mga draft'),

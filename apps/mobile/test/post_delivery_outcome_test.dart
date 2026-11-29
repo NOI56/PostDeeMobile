@@ -125,7 +125,7 @@ void main() {
     );
     expect(
       aggregatePostDeliveryOutcomeLabel(partial, languageCode: 'en'),
-      'Delivered to some channels',
+      'Partially delivered',
     );
 
     final mixed = [

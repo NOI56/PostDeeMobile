@@ -82,16 +82,17 @@ Before changing code:
 While changing code:
 
 5. Add or update regression tests first, then make the smallest related patch. Do not replace a complete file with a version from an older branch.
-6. Resolve merge conflicts by understanding and preserving the behavior from both sides. Never choose one side wholesale merely to make the conflict disappear.
-7. For schema, API, configuration, entitlement, or external-service changes, keep backward compatibility and document the required migration/deployment order.
+6. Do not grow the giant files (`uploader_screen.dart`, `postdee_api_client.dart` and the others listed in `apps/mobile/test/file_size_budget_test.dart`). Put new code in its own file or a part file beside it, and split an area out when you are changing it anyway; never split a whole file in one go. Lower a ceiling in that test when you shrink a listed file.
+7. Resolve merge conflicts by understanding and preserving the behavior from both sides. Never choose one side wholesale merely to make the conflict disappear.
+8. For schema, API, configuration, entitlement, or external-service changes, keep backward compatibility and document the required migration/deployment order.
 
 Before declaring the task complete:
 
-8. Run targeted tests and the relevant full test, build, lint, type-check, and schema validation suites. A targeted test alone is not sufficient for a cross-cutting change.
-9. Compare the final diff with the verified baseline. Check for unexpected deleted files, large unrelated rewrites, missing imports/routes/assets, changed feature flags, and lost capability wiring.
-10. Build and smoke-test the exact branch and environment intended for delivery. Verify the app package, API base URL, Firebase project, feature flags, account/entitlement state, and database migration state so an environment mismatch is not mistaken for a missing feature.
-11. Treat any unexplained regression, unexpected deletion, or unverified critical flow as incomplete work. Stop and report it instead of handing off or deploying.
-12. Summarize the baseline used, capabilities preserved, tests run, environment tested, migrations required, residual risks, and whether anything was not verified. Merging, pushing, and Staging deploys follow the Standing Delivery Authorization below; any other outward action still needs the user's authorization.
+9. Run targeted tests and the relevant full test, build, lint, type-check, and schema validation suites. A targeted test alone is not sufficient for a cross-cutting change.
+10. Compare the final diff with the verified baseline. Check for unexpected deleted files, large unrelated rewrites, missing imports/routes/assets, changed feature flags, and lost capability wiring.
+11. Build and smoke-test the exact branch and environment intended for delivery. Verify the app package, API base URL, Firebase project, feature flags, account/entitlement state, and database migration state so an environment mismatch is not mistaken for a missing feature.
+12. Treat any unexplained regression, unexpected deletion, or unverified critical flow as incomplete work. Stop and report it instead of handing off or deploying.
+13. Summarize the baseline used, capabilities preserved, tests run, environment tested, migrations required, residual risks, and whether anything was not verified. Merging, pushing, and Staging deploys follow the Standing Delivery Authorization below; any other outward action still needs the user's authorization.
 
 ## Standing Delivery Authorization
 

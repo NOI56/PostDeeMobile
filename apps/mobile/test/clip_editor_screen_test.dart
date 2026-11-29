@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -52,12 +53,25 @@ class _Harness {
   Completer<void>? exportGate;
   int picks = 0;
 
-  Future<void> open({String locale = 'th', bool canAdd = true}) async {
+  /// The composer's still, and a gate that holds the editor's own stills.
+  ImageProvider? poster;
+  Completer<void>? stillGate;
+
+  Future<void> open({
+    String locale = 'th',
+    bool canAdd = true,
+    double? deviceTouchSlop,
+  }) async {
     final previous = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = platform;
     addTearDown(() => VideoPlayerPlatform.instance = previous);
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
+    if (deviceTouchSlop != null) {
+      // Android reports its own (smaller) touch slop; scroll views use it.
+      tester.view.gestureSettings =
+          ui.GestureSettings(physicalTouchSlop: deviceTouchSlop);
+    }
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       locale: Locale(locale),
@@ -79,7 +93,12 @@ class _Harness {
                   ClipEditorRequest(
                     video: _video,
                     durationSeconds: 60,
-                    frameSource: (file, timeMs) async => _png,
+                    frameSource: (file, timeMs) async {
+                      final gate = stillGate;
+                      if (gate != null) await gate.future;
+                      return _png;
+                    },
+                    poster: poster,
                     readVideoMetadata: (path) async => const VideoDimensions(
                         width: 1920, height: 1080, durationSeconds: 15),
                     pickVideo: canAdd
@@ -294,6 +313,49 @@ void main() {
     expect(harness.pieceKeys, ['clip-editor-piece-p0']);
   });
 
+  testWidgets('the composer still fills the strip until stills load',
+      (tester) async {
+    // Pixel_8, 2026-11-29: the editor opened blank for 3-5 s.
+    final harness = _Harness(tester)
+      ..poster = MemoryImage(_png)
+      ..stillGate = Completer<void>();
+    await harness.open();
+    expect(harness.key('clip-editor-strip-poster'), findsWidgets);
+
+    harness.stillGate!.complete();
+    await tester.pumpAndSettle();
+    expect(harness.key('clip-editor-strip-poster'), findsNothing);
+  });
+
+  testWidgets('without a composer still the strip waits as before',
+      (tester) async {
+    final harness = _Harness(tester)..stillGate = Completer<void>();
+    await harness.open();
+    expect(harness.key('clip-editor-strip-poster'), findsNothing);
+    harness.stillGate!.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the editor follows the app theme, light and dark',
+      (tester) async {
+    // Owner 2026-11-29: the editor matches the app, not an always-black page.
+    addTearDown(() => AppTheme.applyThemeMode(ThemeMode.dark));
+    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+      AppTheme.applyThemeMode(mode);
+      final harness = _Harness(tester);
+      await harness.open();
+      final scaffold =
+          tester.widget<Scaffold>(harness.key('clip-editor-screen'));
+      expect(scaffold.backgroundColor, AppTheme.pitchBlack, reason: '$mode');
+      expect(
+          scaffold.backgroundColor,
+          mode == ThemeMode.light
+              ? const Color(0xFFF2F5F2)
+              : const Color(0xFF0E1411));
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('dragging the start handle trims the head', (tester) async {
     final harness = _Harness(tester);
     await harness.open();
@@ -306,6 +368,35 @@ void main() {
     expect(piece.endsWith('/ 1:00'), isFalse, reason: piece);
 
     await harness.tap('clip-editor-done');
+    final exported = harness.exports.single.pieces.single;
+    expect(exported.startSeconds, greaterThan(0));
+    expect(exported.endSeconds, 60);
+  });
+
+  testWidgets(
+      'with the phone touch slop the trim handles still win over the strip '
+      'scroll', (tester) async {
+    // Pixel_8, 2026-11-29: Android's slop (8 dp) let the strip scroll take
+    // every handle drag, because the handles used the default 18 px slop.
+    // A finger moves a few pixels per event, so the strip scroll reaches its
+    // 8 px slop before a handle using the default 18 px would; tester.drag
+    // jumps past both slops in one event and hides that.
+    final harness = _Harness(tester);
+    await harness.open(deviceTouchSlop: 8);
+    await harness.tapPieceUnderLine();
+
+    final gesture = await tester.startGesture(
+        tester.getCenter(harness.key('clip-editor-handle-start')));
+    for (var moved = 0; moved < 130; moved += 2) {
+      await gesture.moveBy(const Offset(2, 0));
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    await harness.tap('clip-editor-done');
+    expect(harness.exports, hasLength(1),
+        reason: 'the handle drag did not trim; the strip took it');
     final exported = harness.exports.single.pieces.single;
     expect(exported.startSeconds, greaterThan(0));
     expect(exported.endSeconds, 60);

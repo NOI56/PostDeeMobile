@@ -39,6 +39,16 @@ extension _UploaderClipEditor on _UploaderScreenState {
       final duration = _videoDurationSeconds;
       final name = _selectedVideoName ?? _fileNameController.text.trim();
       final open = widget.openClipEditor ?? showClipEditor;
+      final pickedThumbnail = _pickedThumbnailForSelectedClip;
+      final posterBytes = _videoPoster?.imageBytes;
+      final posterPath = _videoPoster?.localImagePath;
+      final ImageProvider? poster = pickedThumbnail != null
+          ? FileImage(File(pickedThumbnail))
+          : posterBytes != null
+              ? MemoryImage(posterBytes)
+              : posterPath != null
+                  ? FileImage(File(posterPath))
+                  : null;
       final result = await open(
         context,
         ClipEditorRequest(
@@ -55,6 +65,7 @@ extension _UploaderClipEditor on _UploaderScreenState {
           readVideoMetadata: widget.readVideoMetadata,
           frameSource: widget.trimFrameSource,
           ownerSession: session,
+          poster: poster,
         ),
       );
       if (result == null) return;

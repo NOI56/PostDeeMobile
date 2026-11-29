@@ -1641,10 +1641,30 @@ class _UploaderScreenState extends State<UploaderScreen>
     return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
   }
 
-  Widget _buildDurationWarnings() => Column(
+  /// "Reading the clip length..." or "could not read it yet", under the
+  /// clip details; empty once the length is known.
+  Widget _buildDurationStatus() =>
+      _videoDurationSeconds == null && _localFilePathController.text.isNotEmpty
+          ? Align(
+              alignment: Alignment.center,
+              child: UploaderText(
+                _isReadingVideoDuration
+                    ? 'กำลังอ่านความยาวคลิป...'
+                    : 'ยังอ่านความยาวคลิปไม่ได้ จะตรวจซ้ำก่อนส่ง',
+                key: const ValueKey('uploader-duration-status'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            )
+          : const SizedBox.shrink();
+
+  /// The length warnings, and with [includeStatus] the "reading the length"
+  /// line before them. The clip step shows that line with the clip details
+  /// and the warnings after the clip buttons.
+  Widget _buildDurationWarnings({bool includeStatus = true}) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_videoDurationSeconds == null &&
+          if (includeStatus &&
+              _videoDurationSeconds == null &&
               _localFilePathController.text.isNotEmpty)
             UploaderText(
               _isReadingVideoDuration
@@ -9096,8 +9116,34 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     textAlign: TextAlign.center),
                                 _buildAspectNotice(),
                                 if (_clipCaptionComposer == null)
-                                  _buildDurationWarnings(),
+                                  _buildDurationStatus(),
                                 const SizedBox(height: 6),
+                                // "ตัดต่อคลิป" gets its own full-width row
+                                // right under the clip: three buttons wrapped
+                                // it onto a third line, under the bottom bar
+                                // whenever a length warning was shown
+                                // (Pixel_8, 2026-11-29).
+                                if (_clipEditorAvailable) ...[
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: PostDeePressFeedback(
+                                        child: OutlinedButton.icon(
+                                            key: const ValueKey(
+                                                'uploader-clip-edit-button'),
+                                            onPressed:
+                                                _clipCaptionComposer == null &&
+                                                        !_formBusy
+                                                    ? () => unawaited(
+                                                        _openClipEditor())
+                                                    : null,
+                                            icon: const Icon(
+                                                Icons.content_cut_rounded,
+                                                size: 18),
+                                            label: const UploaderText(
+                                                'ตัดต่อคลิป'))),
+                                  ),
+                                  const SizedBox(height: AppTheme.spaceXs),
+                                ],
                                 Wrap(
                                     alignment: WrapAlignment.center,
                                     spacing: 8,
@@ -9121,19 +9167,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                                           label: UploaderText(_coverResult == null
                                               ? 'เลือกหน้าปก'
                                               : 'เปลี่ยนหน้าปก'))),
-                                      if (_clipEditorAvailable)
-                                        PostDeePressFeedback(child: OutlinedButton.icon(
-                                            key: const ValueKey(
-                                                'uploader-clip-edit-button'),
-                                            onPressed: _clipCaptionComposer == null &&
-                                                    !_formBusy
-                                                ? () => unawaited(_openClipEditor())
-                                                : null,
-                                            icon: const Icon(
-                                                Icons.content_cut_rounded,
-                                                size: 18),
-                                            label: const UploaderText('ตัดต่อคลิป'))),
                                     ]),
+                                if (_clipCaptionComposer == null)
+                                  _buildDurationWarnings(includeStatus: false),
                               ],
                               const SizedBox(height: 12),
                               _buildPostQuota(),

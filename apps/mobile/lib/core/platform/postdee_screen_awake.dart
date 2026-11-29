@@ -11,8 +11,9 @@ typedef ScreenAwakeSetter = Future<void> Function(bool keepOn);
 /// Clip splitting, preparing and uploading a post, and waiting for an AI
 /// caption can each take minutes. When the screen turns off, the app goes to
 /// the background and some Android skins (seen on HyperOS) pause it, so the
-/// work stalls until the seller comes back. Only Android has a native handler
-/// today; elsewhere this does nothing.
+/// work stalls until the seller comes back. Android (MainActivity.kt) and iOS
+/// (ScreenAwake in AppDelegate.swift) have a native handler; elsewhere this
+/// does nothing.
 class PostDeeScreenAwake {
   PostDeeScreenAwake._();
 
@@ -60,7 +61,7 @@ class PostDeeScreenAwake {
   }
 
   static Future<void> _platformSetter(bool keepOn) async {
-    if (!Platform.isAndroid) return;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
     await _channel
         .invokeMethod<void>('setKeepScreenOn', {'enabled': keepOn});
   }

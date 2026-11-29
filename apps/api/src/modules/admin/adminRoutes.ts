@@ -51,6 +51,7 @@ const readStorePageSlug = (value: unknown) => {
 };
 const readStorePageReason = (value: unknown) => {
   const reason = typeof value === 'string' ? value.trim() : '';
+  // eslint-disable-next-line no-control-regex -- rejects control characters in an admin reason
   if (reason.length < 3 || reason.length > 300 || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(reason) || reason.includes('@')) {
     throw new AdminError('ADMIN_STORE_PAGE_INVALID', 400);
   }
@@ -154,7 +155,9 @@ export const registerAdminConsole = (app: Express, options: Options) => {
       }
       const statuses = ['DRAFT', 'QUEUED', 'PUBLISHING', 'PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED'];
       const platforms = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'];
-      if ((b.status && !statuses.includes(String(b.status))) || (b.platform && !platforms.includes(String(b.platform)))) throw new AdminError('ADMIN_FILTER_INVALID', 400);
+      // Filters must be plain strings; String() of an array or object used to slip past this check.
+      if ((b.status && (typeof b.status !== 'string' || !statuses.includes(b.status))) ||
+          (b.platform && (typeof b.platform !== 'string' || !platforms.includes(b.platform)))) throw new AdminError('ADMIN_FILTER_INVALID', 400);
       if (b.reportScope !== undefined && !['ALL_ACCOUNTS', 'LATEST_TRIAL'].includes(b.reportScope as string)) {
         throw new AdminError('ADMIN_FILTER_INVALID', 400);
       }
@@ -168,7 +171,8 @@ export const registerAdminConsole = (app: Express, options: Options) => {
       const until = through ? new Date(through.getTime() + 86400000) : undefined;
       if (from && until && from >= until) throw new AdminError('ADMIN_FILTER_INVALID', 400);
       const result = await data.view(b.view as AdminView, { query: String(b.query ?? '').trim(), cursor: b.cursor as string | undefined,
-        status: b.status ? String(b.status) : undefined, platform: b.platform ? String(b.platform) : undefined, from, until,
+        status: typeof b.status === 'string' && b.status ? b.status : undefined,
+        platform: typeof b.platform === 'string' && b.platform ? b.platform : undefined, from, until,
         reportScope });
       if (b.csv === true) {
         if (b.view !== 'reports') throw new AdminError('ADMIN_EXPORT_INVALID', 400);

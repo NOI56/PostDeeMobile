@@ -22,6 +22,7 @@ type Plan = Record<string, Behavior | Behavior[]>;
 
 const delay = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
   const timer = setTimeout(resolve, ms);
+  // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- mimics a timer rejecting with the abort reason
   signal?.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
 });
 
@@ -40,6 +41,7 @@ const scriptedFetch = (plan: Plan) => {
     const entry = plan[model] ?? {};
     const behavior = Array.isArray(entry) ? entry[Math.min(index, entry.length - 1)] : entry;
     if (behavior.stall) await new Promise<never>((_resolve, reject) => {
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- mimics fetch rejecting with the abort reason
       init.signal?.addEventListener('abort', () => reject(init.signal!.reason), { once: true });
     });
     if (behavior.delayMs) await delay(behavior.delayMs, init.signal ?? undefined);

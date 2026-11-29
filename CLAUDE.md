@@ -55,6 +55,7 @@ PostDee ตั้งใจให้ใช้ได้หลายประเท
 
 ```powershell
 cd apps/api
+npm.cmd run lint     # ESLint (promise and bug rules)
 npm.cmd run test     # รันเทสต์
 npm.cmd run build    # build TypeScript
 $env:DATABASE_URL='postgresql://postdee:postdee_password@localhost:5432/postdee?schema=public'; npm.cmd run prisma:validate

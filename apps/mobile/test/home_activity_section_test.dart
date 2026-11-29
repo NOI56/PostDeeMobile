@@ -1120,7 +1120,7 @@ void main() {
     final second = key.currentState!.refresh();
     expect(identical(first, second), isTrue);
     bool? result;
-    first.then((value) => result = value);
+    unawaited(first.then((value) => result = value));
     drafts.complete([]);
     connections.complete([]);
     await tester.pump();

@@ -266,7 +266,7 @@ void main() {
     await tester.pumpAndSettle();
     await _reveal(tester, _key('profile-subscription-error'));
     expect(find.text('โหลดข้อมูลแพ็กเกจไม่สำเร็จ'), findsOneWidget);
-    f.language.setLocale(const Locale('en'));
+    await f.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     expect(find.text('Could not load plan'), findsOneWidget);
     await _reveal(tester, _key('profile-connections-error'));
@@ -514,7 +514,7 @@ void main() {
         findsOneWidget);
     expect(find.textContaining('2569'), findsNothing);
     _expectEnglish(tester);
-    f.language.setLocale(const Locale('th'));
+    await f.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
     expect(
         find.textContaining(
@@ -542,9 +542,9 @@ void main() {
       if (!belongsToOwner) {
         expect(find.text('Seller Profile'), findsOneWidget);
       }
-      f.language.setLocale(const Locale('th'));
+      await f.language.setLocale(const Locale('th'));
       await tester.pumpAndSettle();
-      f.language.setLocale(const Locale('en'));
+      await f.language.setLocale(const Locale('en'));
       await tester.pumpAndSettle();
       expect(find.text(name), belongsToOwner ? findsOneWidget : findsNothing);
       expect(find.text('Account and profile'), findsOneWidget);
@@ -666,12 +666,12 @@ void main() {
     await tester.pumpWidget(_app(f));
     await tester.pumpAndSettle();
     await _tap(tester, _key('profile-theme-row'));
-    f.language.setLocale(const Locale('th'));
+    await f.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
     expect(_sheetLabel('โหมดการแสดงผล'), findsOneWidget);
     expect(_sheetLabel('สว่าง'), findsOneWidget);
     expect(_sheetLabel('มืด'), findsOneWidget);
-    f.language.setLocale(const Locale('en'));
+    await f.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     expect(_sheetLabel('Display mode'), findsOneWidget);
     expect(_sheetLabel('Light'), findsOneWidget);

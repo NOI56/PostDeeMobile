@@ -846,7 +846,9 @@ describe('Prisma PostProxy connection state', () => {
       })
     ]);
 
-    const findUnique = prisma.socialConnectAttempt.findUnique as ReturnType<typeof vi.fn>;
+    const findUnique = prisma.socialConnectAttempt.findUnique as unknown as ReturnType<
+      typeof vi.fn<(args: { where: { userId_platform: { platform: string } } }) => Promise<unknown>>
+    >;
     findUnique.mockReset();
     findUnique.mockImplementation(async ({ where }: { where: { userId_platform: { platform: string } } }) =>
       where.userId_platform.platform === 'INSTAGRAM_REELS'

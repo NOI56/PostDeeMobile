@@ -276,7 +276,7 @@ describe('PostDee mock publishing flow', () => {
     const postPeerCalls: { body: { platforms?: Array<{ accountId?: string }> } }[] = [];
     vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
       postPeerCalls.push({
-        body: JSON.parse(String(init.body))
+        body: JSON.parse(init.body as string)
       });
       return {
         ok: true,

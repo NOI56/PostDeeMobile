@@ -225,9 +225,11 @@ void main() {
         });
     await tester.pumpWidget(_app(screen('first-manager')));
     await tester.pumpAndSettle();
-    Navigator.of(tester.element(find.byKey(const ValueKey('first-manager'))))
-        .push(
-            MaterialPageRoute<void>(builder: (_) => screen('second-manager')));
+    // The push future ends only when the route pops, so it is not awaited.
+    unawaited(
+        Navigator.of(tester.element(find.byKey(const ValueKey('first-manager'))))
+            .push(MaterialPageRoute<void>(
+                builder: (_) => screen('second-manager'))));
     await tester.pumpAndSettle();
     await showBioStep(tester, 'info');
     await _chooseLogoAndConfirm(tester);

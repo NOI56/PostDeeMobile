@@ -33,13 +33,13 @@ const _englishVisible = [
 ];
 
 const _englishAnswers = [
-  'The Basic plan includes 3 post credits per month after you verify your '
+  ('The Basic plan includes 3 post credits per month after you verify your '
       'phone number. Each channel uses 1 credit. Example: one video sent to 3 '
-      'channels uses 3 credits.',
+      'channels uses 3 credits.'),
   'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.',
-  "PostDee deletes its copy of a post's video and cover about 7 days "
+  ("PostDee deletes its copy of a post's video and cover about 7 days "
       'after the post finished. The video on the channels you posted '
-      'to stays there. To post again, choose the video from your phone.',
+      'to stays there. To post again, choose the video from your phone.'),
 ];
 
 const _thaiVisible = [
@@ -57,12 +57,12 @@ const _thaiVisible = [
 ];
 
 const _thaiAnswers = [
-  'แพ็กเกจ Basic ได้ 3 เครดิตโพสต์ต่อเดือน (หลังยืนยันเบอร์โทร) · '
-      'ส่ง 1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต',
+  ('แพ็กเกจ Basic ได้ 3 เครดิตโพสต์ต่อเดือน (หลังยืนยันเบอร์โทร) · '
+      'ส่ง 1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต'),
   'ได้ เมื่อใช้แพ็กเกจแบบชำระเงิน: Starter ตั้งล่วงหน้าได้ 14 วัน · Pro และ Business 30 วัน (Basic ตั้งเวลาไม่ได้)',
-  'PostDee ลบสำเนาคลิปและหน้าปกของโพสต์ประมาณ 7 วันหลังโพสต์เสร็จ '
+  ('PostDee ลบสำเนาคลิปและหน้าปกของโพสต์ประมาณ 7 วันหลังโพสต์เสร็จ '
       'คลิปบนช่องทางที่โพสต์แล้วยังอยู่ตามเดิม '
-      'ถ้าต้องการโพสต์อีกครั้ง ให้เลือกคลิปจากเครื่องของคุณ',
+      'ถ้าต้องการโพสต์อีกครั้ง ให้เลือกคลิปจากเครื่องของคุณ'),
 ];
 
 class _Api extends PostDeeApiClient {
@@ -323,10 +323,10 @@ void main() {
     await f.mount(tester);
     await f.open(tester);
     final route = ModalRoute.of(tester.element(find.byType(HelpScreen)));
-    f.language.setLocale(const Locale('th'));
+    await f.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
     await _expectThai(tester);
-    f.language.setLocale(const Locale('en'));
+    await f.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     await _expectEnglish(tester);
     expect(

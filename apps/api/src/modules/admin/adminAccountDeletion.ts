@@ -26,6 +26,7 @@ export const accountDeletionIntentHash = (c: Pick<AdminAccountDeletion, 'actorId
 // email address; the public deletion page promises none is kept.
 export const readAccountDeletionReason = (value: unknown): string => {
   const reason = typeof value === 'string' ? value.trim() : '';
+  // eslint-disable-next-line no-control-regex -- rejects control characters in an admin reason
   if (reason.length < 3 || reason.length > 500 || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(reason) || reason.includes('@')) {
     throw new AdminError('ADMIN_DELETION_INVALID', 400);
   }

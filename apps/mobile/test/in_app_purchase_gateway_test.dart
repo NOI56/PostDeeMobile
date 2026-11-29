@@ -24,6 +24,8 @@ PurchaseDetails _purchase({
     )..pendingCompletePurchase = true;
 
 class _NativeStore implements InAppPurchase {
+  // Each test closes it with addTearDown(store.events.close).
+  // ignore: close_sinks
   final events = StreamController<List<PurchaseDetails>>.broadcast();
   int buyCalls = 0;
   int completeCalls = 0;
@@ -232,8 +234,8 @@ void main() {
         store: store, purchaseTimeout: const Duration(milliseconds: 10));
     final result = gateway.buySubscription(_productId);
     var settled = false;
-    result.then<void>((_) => settled = true,
-        onError: (Object _, StackTrace __) => settled = true);
+    unawaited(result.then<void>((_) => settled = true,
+        onError: (Object _, StackTrace __) => settled = true));
     await Future<void>.delayed(const Duration(milliseconds: 30));
     expect(settled, isFalse);
     expect(store.events.hasListener, isTrue);
@@ -264,8 +266,8 @@ void main() {
     final gateway = InAppPurchaseStoreBillingGateway(store: store);
     final result = gateway.buySubscription(_productId);
     var settled = false;
-    result.then<void>((_) => settled = true,
-        onError: (Object _, StackTrace __) => settled = true);
+    unawaited(result.then<void>((_) => settled = true,
+        onError: (Object _, StackTrace __) => settled = true));
     await Future<void>.delayed(Duration.zero);
     store.events.addError(StateError('transport offline'));
     await Future<void>.delayed(Duration.zero);

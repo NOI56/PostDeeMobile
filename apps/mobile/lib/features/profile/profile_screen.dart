@@ -1085,7 +1085,11 @@ class _ProfileScreenState extends State<ProfileScreen>
           (value: locale, label: postDeeLanguageName(locale))];
       },
     );
-    if (locale != null && mounted) widget.languageController.setLocale(locale);
+    if (locale != null && mounted) {
+      // The locale applies at once; this waits only for the saved choice,
+      // whose storage errors setLocale already swallows (as theme does).
+      await widget.languageController.setLocale(locale);
+    }
   }
 
   Future<void> _chooseTheme(BuildContext motionContext) async {

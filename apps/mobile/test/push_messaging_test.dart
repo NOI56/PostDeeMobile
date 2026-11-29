@@ -20,8 +20,13 @@ class FakeFirebaseMessagingClient implements FirebaseMessagingClient {
   final PushNotificationMessage? initialMessage;
   Future<bool> Function()? permissionHandler;
   Future<String?> Function()? tokenHandler;
+  // In-memory streams of a fake that lives for one test; the gateway under
+  // test cancels its listeners, and nothing is left open across tests.
+  // ignore: close_sinks
   final foreground = StreamController<PushNotificationMessage>.broadcast();
+  // ignore: close_sinks
   final opened = StreamController<PushNotificationMessage>.broadcast();
+  // ignore: close_sinks
   final refreshed = StreamController<String>.broadcast();
   var permissionRequests = 0;
   var tokenDeletes = 0;

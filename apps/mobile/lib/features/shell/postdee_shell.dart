@@ -2104,6 +2104,7 @@ class _ReferenceNavButtonState extends State<_ReferenceNavButton>
     super.initState();
     // Initialize even for the center action, which never animates it.
     // Creating a previously unused ticker during disposal is unsafe.
+    // ignore: unnecessary_statements
     _selection;
   }
 

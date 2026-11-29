@@ -56,13 +56,13 @@ const _details = ValueKey('uploader-drafts-storage-details');
 
 const _storageThai = [
   'ยังไม่อัปโหลด ไม่ส่งไปโซเชียล และไม่ใช้เครดิตโพสต์',
-  'ฉบับร่างเก็บสำเนาคลิปและหน้าปกไว้ในเครื่องนี้เท่านั้น '
-      'เปิดจากเครื่องอื่นไม่ได้ และอาจถูกรวมในข้อมูลสำรองของเครื่อง',
+  ('ฉบับร่างเก็บสำเนาคลิปและหน้าปกไว้ในเครื่องนี้เท่านั้น '
+      'เปิดจากเครื่องอื่นไม่ได้ และอาจถูกรวมในข้อมูลสำรองของเครื่อง'),
 ];
 const _storageEnglish = [
   'Not uploaded, not sent anywhere, and no post credits used.',
-  "Drafts keep a copy of your video and cover on this phone only. "
-      "They do not appear on other devices and may be included in the phone's backup.",
+  ("Drafts keep a copy of your video and cover on this phone only. "
+      "They do not appear on other devices and may be included in the phone's backup."),
 ];
 
 Future<void> _mount(WidgetTester tester, VideoEnglishFixture fixture,

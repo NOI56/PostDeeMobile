@@ -5,6 +5,7 @@ import { profilePlatformCatalog } from './profilePlatformCatalog.generated.js';
 // Contact links intentionally support one recipient and no headers or dial extensions.
 // Keep validation shared by publication and automatic artwork selection.
 export const readLinkInBioUrl = (value: unknown): string | undefined => {
+  // eslint-disable-next-line no-control-regex -- rejects control characters in seller URLs
   if (typeof value !== 'string' || /[\u0000-\u001f\u007f]/.test(value)) return undefined;
   const url = value.trim();
   if (url.length > 2048 || /\s/.test(url)) return undefined;

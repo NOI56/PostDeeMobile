@@ -83,6 +83,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 export const readLinkInBioColor = (value: unknown) => typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value) ? value.toLowerCase() : undefined;
 const readImageKey = (value: unknown): string | null | undefined => {
   if (value === null) return null;
+  // eslint-disable-next-line no-control-regex -- rejects control characters in image keys
   if (typeof value !== 'string' || value.length < 1 || value.length > 512 || /[\s\u0000-\u001f\u007f\\]/.test(value) || value.startsWith('/') || value.includes(':')) return undefined;
   if (value.split('/').some((part) => !part || part === '.' || part === '..')) return undefined;
   return value;

@@ -28,6 +28,7 @@ export const applyTrialCommand = (previous: TrialAccess | null, c: TrialCommand,
   if (!['GRANT', 'EXTEND', 'REVOKE'].includes(c.action) ||
       !['STARTER', 'PRO', 'BUSINESS'].includes(c.plan) || ![7, 14, 30].includes(c.days) ||
       !Number.isSafeInteger(c.expectedVersion) || c.expectedVersion < 0 ||
+      // eslint-disable-next-line no-control-regex -- rejects control characters in an admin reason
       c.reason.trim().length < 3 || c.reason.length > 500 || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(c.reason)) {
     throw new AdminError('ADMIN_TRIAL_INVALID', 400);
   }

@@ -46,7 +46,6 @@ class PostDeeLocalizations {
             uploadSaveDraftAction: 'บันทึกร่าง',
             uploadDraftSavedMessage: 'บันทึกร่างไว้ในเครื่องแล้ว',
             captionTab: 'ปฏิทิน',
-            aiEditingTab: 'AI ตัดต่อ',
             linkInBioTab: 'ลิงก์โปรไฟล์',
             profileTab: 'โปรไฟล์',
             navigationHome: 'หน้าหลัก',
@@ -100,7 +99,6 @@ class PostDeeLocalizations {
             uploadSaveDraftAction: 'Save draft',
             uploadDraftSavedMessage: 'Draft saved on this device',
             captionTab: 'Calendar',
-            aiEditingTab: 'AI Edit',
             linkInBioTab: 'Profile link',
             profileTab: 'Profile',
             navigationHome: 'Home',
@@ -156,7 +154,6 @@ class PostDeeLocalizations {
             uploadSaveDraftAction: 'Lưu bản nháp',
             uploadDraftSavedMessage: 'Đã lưu bản nháp',
             captionTab: 'Lịch',
-            aiEditingTab: 'Biên tập AI',
             linkInBioTab: 'Liên kết hồ sơ',
             profileTab: 'Hồ sơ',
             navigationHome: 'Trang chủ',
@@ -210,7 +207,6 @@ class PostDeeLocalizations {
             uploadSaveDraftAction: '保存草稿',
             uploadDraftSavedMessage: '草稿已保存',
             captionTab: '日历',
-            aiEditingTab: 'AI 剪辑',
             linkInBioTab: '主页链接',
             profileTab: '我的',
             navigationHome: '首页',
@@ -263,7 +259,6 @@ class PostDeeLocalizations {
             uploadSaveDraftAction: 'Simpan draf',
             uploadDraftSavedMessage: 'Draf disimpan',
             captionTab: 'Kalender',
-            aiEditingTab: 'Edit AI',
             linkInBioTab: 'Tautan profil',
             profileTab: 'Profil',
             navigationHome: 'Beranda',
@@ -316,7 +311,6 @@ class PostDeeLocalizations {
             uploadSaveDraftAction: 'Simpan draf',
             uploadDraftSavedMessage: 'Draf disimpan',
             captionTab: 'Kalendar',
-            aiEditingTab: 'Edit AI',
             linkInBioTab: 'Pautan profil',
             profileTab: 'Profil',
             navigationHome: 'Utama',
@@ -370,7 +364,6 @@ class PostDeeLocalizations {
             uploadSaveDraftAction: 'I-save ang draft',
             uploadDraftSavedMessage: 'Na-save ang draft',
             captionTab: 'Kalendaryo',
-            aiEditingTab: 'AI Edit',
             linkInBioTab: 'Profile link',
             profileTab: 'Profile',
             navigationHome: 'Home',
@@ -423,7 +416,6 @@ class PostDeeLocalizations {
             uploadSaveDraftAction: '下書きを保存',
             uploadDraftSavedMessage: '下書きを保存しました',
             captionTab: 'カレンダー',
-            aiEditingTab: 'AI編集',
             linkInBioTab: 'プロフィールリンク',
             profileTab: 'プロフィール',
             navigationHome: 'ホーム',
@@ -477,7 +469,6 @@ class PostDeeLocalizations {
   String get uploadSaveDraftAction => _values.uploadSaveDraftAction;
   String get uploadDraftSavedMessage => _values.uploadDraftSavedMessage;
   String get captionTab => _values.captionTab;
-  String get aiEditingTab => _values.aiEditingTab;
   String get linkInBioTab => _values.linkInBioTab;
   String get profileTab => _values.profileTab;
   String get navigationHome => _values.navigationHome;
@@ -529,7 +520,6 @@ class _PostDeeLocalizedValues {
     required this.uploadSaveDraftAction,
     required this.uploadDraftSavedMessage,
     required this.captionTab,
-    required this.aiEditingTab,
     required this.linkInBioTab,
     required this.profileTab,
     required this.navigationHome,
@@ -579,7 +569,6 @@ class _PostDeeLocalizedValues {
   final String uploadSaveDraftAction;
   final String uploadDraftSavedMessage;
   final String captionTab;
-  final String aiEditingTab;
   final String linkInBioTab;
   final String profileTab;
   final String navigationHome;

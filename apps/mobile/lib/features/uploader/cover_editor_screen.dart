@@ -4,13 +4,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../core/media/video_duration_probe.dart';
 import '../../core/theme/app_theme.dart';
-import '../ai_editing/review_video_timeline.dart';
-import '../ai_editing/video_duration_probe.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'cover_editor_localizations.dart';
 import 'cover_image_processor.dart';
+import 'cover_video_timeline.dart';
 import 'review_localizations.dart';
 
 class CoverEditorRequest {

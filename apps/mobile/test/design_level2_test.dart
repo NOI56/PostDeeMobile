@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/models/link_in_bio_appearance.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
-import 'package:postdee_mobile/features/ai_editing/review_video_timeline.dart';
+import 'package:postdee_mobile/features/uploader/cover_video_timeline.dart';
 import 'package:postdee_mobile/features/link_in_bio/link_in_bio_theme_picker.dart';
 import 'package:postdee_mobile/features/onboarding/onboarding_flow.dart';
 import 'package:postdee_mobile/features/onboarding/onboarding_step_art.dart';

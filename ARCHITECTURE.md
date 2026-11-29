@@ -227,9 +227,8 @@ Current mobile pieces:
   30 seconds, displays terminal posts by their actual publish time, and opens
   completed results read-only.
 - Upload AI caption entry point after a video is selected.
-- AI video editing is retired and has no navigation entry since 2026-10-05.
-  Its accordion settings and locked beat-sync controls exist only in retained
-  compatibility code under `features/ai_editing`.
+- AI video editing is retired and has no navigation entry since 2026-10-05;
+  its code (`features/ai_editing`) was deleted on 2026-11-29.
 - AI captioning is gated by paid Starter/Pro status. Starter should use
   audio-only understanding from the selected clip; Pro can add selected visual
   frames.
@@ -382,7 +381,7 @@ Backend stack:
 - Firebase ID token verifier
 - Firebase Cloud Messaging (FCM) sender
 - Gemini caption provider with production provider/device verification remaining
-- ElevenLabs Scribe v2 transcription (available to the real-clip caption fallback); the Gemini AI auto-editing recipe flow is retired and its routes answer `410` unless `AI_EDITING_ENABLED=true`
+- ElevenLabs Scribe v2 transcription (available to the real-clip caption fallback); the Gemini AI auto-editing recipe flow is retired, its routes always answer `410`, and its code was deleted 2026-11-29
 - RevenueCat webhook and authenticated Restore/resync adapters
 - PostProxy client (`modules/postProxy`, with a test fake) and the signed `POST /webhooks/postproxy` receiver with `ProviderWebhookEvent` de-duplication (processed deliveries purged after 30 days)
 - PostProxy connections (`SOCIAL_PUBLISHER=postproxy`, local candidate): one PostProxy profile group per account set (`PostProxyProfileGroup`), connect/return/refresh/Facebook Page choice/transfer/disconnect/readiness/account-deletion in `modules/socialConnections/postProxyConnectionFlow.ts`; saved connections carry `provider` (`POSTPEER | POSTPROXY`), and rows of the inactive provider read as "reconnect needed"
@@ -448,9 +447,10 @@ This is a summary; `API.md` is the full route and payload contract.
 - `GET /queue/jobs`
 
 Retired compatibility routes: `/ai-edits/*` (including
-`POST /ai-edits/prepare`) return `410 AI_EDITING_RETIRED` unless the explicit
-rollback switch `AI_EDITING_ENABLED=true` is set. They are not current product
-features. The analytics compatibility route above always returns its retirement
+`POST /ai-edits/prepare`) always return `410 AI_EDITING_RETIRED`
+(`modules/aiEdits/aiEditRetirement.ts`); the editing code and the
+`AI_EDITING_ENABLED` rollback switch were deleted 2026-11-29. They are not current
+product features. The analytics compatibility route above always returns its retirement
 response after authentication.
 
 ## Module Layout
@@ -465,7 +465,7 @@ apps/api/src
   modules
     account
     admin
-    aiEdits
+    aiEdits        (retired: 410 router + usage history for account deletion)
     analytics
     auth
     billing
@@ -602,7 +602,7 @@ delivery visibility cannot be reconstructed.
 | Video storage | `VIDEO_STORAGE=mock`, `UPLOAD_PROTOCOL_MODE=legacy` | `VIDEO_STORAGE=r2`, with strict `UPLOAD_PROTOCOL_MODE=multipart` (Staging keeps `dual`) |
 | Captions | `CAPTION_PROVIDER=mock` | Real-clip caption provider using backend AI |
 | Caption usage | `CAPTION_USAGE_STORE=memory` | `CAPTION_USAGE_STORE=prisma` |
-| AI auto editing (retired; only with `AI_EDITING_ENABLED=true`) | `TRANSCRIPTION_PROVIDER=mock` | ElevenLabs Scribe v2 transcribes; `GEMINI_EDIT_PLAN_MODEL=gemini-3.5-flash-lite` plans from visual proxy/transcript with structured JSON and provider-default sampling (no explicit `temperature`); PostDee rules are the final fallback; FFmpeg export stays on mobile |
+| AI auto editing (retired; code deleted 2026-11-29) | `TRANSCRIPTION_PROVIDER=mock` | ElevenLabs Scribe v2 transcribes; `GEMINI_EDIT_PLAN_MODEL=gemini-3.5-flash-lite` plans from visual proxy/transcript with structured JSON and provider-default sampling (no explicit `temperature`); PostDee rules are the final fallback; FFmpeg export stays on mobile |
 | Auth | `AUTH_PROVIDER=mock` | `AUTH_PROVIDER=firebase` |
 | Billing | `BILLING_PROVIDER=mock` | `BILLING_PROVIDER=revenuecat` |
 | Social publishing | Local uses `mock`; initial Staging uses fail-closed `disabled` | `SOCIAL_PUBLISHER=postpeer` with per-user social connections and signed R2/S3 media URLs; `FACEBOOK_REELS` always requests Facebook Page Reels with `contentType: 'reel'`, preserving `PUBLISH` / `PAGE_DRAFT` and optional `isAiGenerated`, with no Page feed fallback; real-account E2E remains pending; shared `POSTPEER_*_ACCOUNT_ID` values are rejected in production; TikTok Direct Post is offered only when `TIKTOK_DIRECT_POST_ENABLED=true` (code default and Production `false`), enforced by the API routes and again by the publish worker |
@@ -1896,8 +1896,8 @@ Cleanup direction:
 ## AI Auto Editing With ElevenLabs + Gemini Flow (retired; history only)
 
 This flow was retired from the product on 2026-10-05, and its API routes answer
-`410 AI_EDITING_RETIRED` by default since 2026-10-24. It is kept here only to
-explain the retained compatibility code.
+`410 AI_EDITING_RETIRED` since 2026-10-24. Its code on both sides was
+deleted 2026-11-29; this section is history only.
 
 ```mermaid
 sequenceDiagram

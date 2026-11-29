@@ -2,7 +2,7 @@ import type { RequestHandler, Response, Router } from 'express';
 import type { MonthlyAddonStore } from '../billing/monthlyAddonStore.js';
 import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
 
-import type { TranscriptionProvider } from '../aiEdits/transcriptionProvider.js';
+import type { TranscriptionProvider } from '../transcription/transcriptionProvider.js';
 import { readAuthUser } from '../auth/authTypes.js';
 import {
   MediaDownloadError,

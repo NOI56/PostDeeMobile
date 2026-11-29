@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
-import 'package:postdee_mobile/features/ai_editing/ai_edit_audio_extractor.dart';
-import 'package:postdee_mobile/features/ai_editing/ai_edit_visual_proxy_extractor.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_visual_proxy_extractor.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,24 +38,24 @@ RealClipCaptionResult _generated() => RealClipCaptionResult.fromJson({
       },
     });
 
-AiEditAudioArtifact _audioFixture({int sizeBytes = 512}) {
+CaptionAudioArtifact _audioFixture({int sizeBytes = 512}) {
   final directory = Directory.systemTemp.createTempSync('caption-audio-');
   addTearDown(() {
     if (directory.existsSync()) directory.deleteSync(recursive: true);
   });
   final file = File('${directory.path}/postdee-ai-edit-audio.m4a')
     ..writeAsBytesSync(List.filled(sizeBytes, 7));
-  return AiEditAudioArtifact(file: file, workingDirectory: directory);
+  return CaptionAudioArtifact(file: file, workingDirectory: directory);
 }
 
-AiEditVisualProxyArtifact _proxyFixture({int sizeBytes = 512}) {
+CaptionVisualProxyArtifact _proxyFixture({int sizeBytes = 512}) {
   final directory = Directory.systemTemp.createTempSync('caption-proxy-');
   addTearDown(() {
     if (directory.existsSync()) directory.deleteSync(recursive: true);
   });
   final file = File('${directory.path}/caption-proxy.mp4')
     ..writeAsBytesSync(List.filled(sizeBytes, 7));
-  return AiEditVisualProxyArtifact(file: file, workingDirectory: directory);
+  return CaptionVisualProxyArtifact(file: file, workingDirectory: directory);
 }
 
 Future<void> _openAiCardForTest(WidgetTester tester) async {
@@ -86,7 +86,7 @@ void main() {
       })> generateWith(
     WidgetTester tester, {
     required UploaderAudioExtractor extractCaptionAudio,
-    Future<AiEditVisualProxyArtifact> Function(File)? extractCaptionVisualProxy,
+    Future<CaptionVisualProxyArtifact> Function(File)? extractCaptionVisualProxy,
     // Above the 15,000,000-byte Gemini inline budget by default.
     int videoSizeBytes = 20000000,
   }) async {
@@ -207,8 +207,8 @@ void main() {
     final proxy = _proxyFixture();
     final result = await generateWith(tester,
         extractCaptionAudio: (_) async =>
-            throw const AiEditAudioExtractionException(
-                AiEditAudioExtractionFailure.noAudioStream),
+            throw const CaptionAudioExtractionException(
+                CaptionAudioExtractionFailure.noAudioStream),
         extractCaptionVisualProxy: (_) async => proxy);
 
     expect(result.uploads.single.purpose, 'ai-caption-video');
@@ -224,8 +224,8 @@ void main() {
     final proxy = _proxyFixture(sizeBytes: 15000001);
     final result = await generateWith(tester,
         extractCaptionAudio: (_) async =>
-            throw const AiEditAudioExtractionException(
-                AiEditAudioExtractionFailure.noAudioStream),
+            throw const CaptionAudioExtractionException(
+                CaptionAudioExtractionFailure.noAudioStream),
         extractCaptionVisualProxy: (_) async => proxy);
     expect(result.uploads, isEmpty);
     expect(result.requests, isEmpty);
@@ -240,11 +240,11 @@ void main() {
       (tester) async {
     final result = await generateWith(tester,
         extractCaptionAudio: (_) async =>
-            throw const AiEditAudioExtractionException(
-                AiEditAudioExtractionFailure.ffmpegFailed),
+            throw const CaptionAudioExtractionException(
+                CaptionAudioExtractionFailure.ffmpegFailed),
         extractCaptionVisualProxy: (_) async =>
-            throw const AiEditVisualProxyException(
-                AiEditVisualProxyFailure.ffmpegFailed));
+            throw const CaptionVisualProxyException(
+                CaptionVisualProxyFailure.ffmpegFailed));
     expect(result.uploads, isEmpty);
     expect(result.requests, isEmpty);
     expect(

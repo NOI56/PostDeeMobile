@@ -146,10 +146,15 @@ describe('readServerConfig', () => {
     expect(() => readServerConfig({ TIKTOK_DIRECT_POST_ENABLED: 'yes' }))
       .toThrow('TIKTOK_DIRECT_POST_ENABLED must be true or false');
   });
-  it('keeps retired AI video editing disabled unless the rollback switch is set', () => {
-    expect(readServerConfig({}).aiEditingEnabled).toBe(false);
-    expect(readServerConfig({ AI_EDITING_ENABLED: 'true' }).aiEditingEnabled).toBe(true);
-    expect(() => readServerConfig({ AI_EDITING_ENABLED: 'yes' })).toThrow('AI_EDITING_ENABLED must be true or false');
+  it('ignores the removed AI video editing settings instead of rejecting them', () => {
+    const config = readServerConfig({
+      AI_EDITING_ENABLED: 'yes',
+      EDIT_PLAN_PROVIDER: 'groq',
+      GEMINI_EDIT_PLAN_MODEL: 'gemini-2.5-flash'
+    });
+    expect(config).not.toHaveProperty('aiEditingEnabled');
+    expect(config).not.toHaveProperty('editPlanProvider');
+    expect(config).not.toHaveProperty('geminiEditPlanModel');
   });
   it('isolates paid subscriptions in production by default and requires an explicit sandbox setting', () => {
     expect(readServerConfig({}).revenueCatSubscriptionEnvironment).toBe('PRODUCTION');
@@ -296,11 +301,7 @@ describe('readServerConfig', () => {
       whisperModel: 'whisper-1',
       elevenLabsTranscriptionModel: 'scribe_v2',
       elevenLabsTranscriptionKeyterms: [],
-      editPlanProvider: 'mock',
-      openAiEditPlanModel: 'gpt-4o-mini',
-      geminiEditPlanModel: 'gemini-3.5-flash-lite',
       aiEditUsageStore: 'memory',
-      aiEditingEnabled: false,
       mockUserId: 'local-dev-user'
     });
   });
@@ -360,7 +361,6 @@ describe('readServerConfig', () => {
       CAPTION_PROVIDER: 'gemini',
       OPENAI_CAPTION_MODEL: 'gpt-4o-mini',
       GEMINI_CAPTION_MODEL: 'gemini-2.5-flash-lite',
-      GEMINI_EDIT_PLAN_MODEL: 'gemini-2.5-flash-lite',
       AUTH_PROVIDER: 'firebase',
       SOCIAL_PUBLISHER: 'postpeer',
       POSTPEER_API_KEY: 'postpeer-key',
@@ -426,7 +426,6 @@ describe('readServerConfig', () => {
       captionProvider: 'gemini',
       openAiCaptionModel: 'gpt-4o-mini',
       geminiCaptionModel: 'gemini-2.5-flash-lite',
-      geminiEditPlanModel: 'gemini-2.5-flash-lite',
       authProvider: 'firebase',
       socialPublisher: 'postpeer',
       postPeerApiKey: 'postpeer-key',
@@ -448,24 +447,10 @@ describe('readServerConfig', () => {
     });
   });
 
-  it('accepts Gemini as the edit planning provider', () => {
-    const config = readServerConfig({
-      EDIT_PLAN_PROVIDER: 'gemini',
-      GEMINI_API_KEY: 'gemini-key',
-      GEMINI_EDIT_PLAN_MODEL: 'gemini-2.5-flash'
-    });
-
-    expect(config.editPlanProvider).toBe('gemini');
-    expect(config.geminiEditPlanModel).toBe('gemini-2.5-flash');
-  });
-
-  it('rejects Groq as a runtime transcription or edit planning provider', () => {
+  it('rejects Groq as a runtime transcription provider', () => {
     expect(() =>
       readServerConfig({ TRANSCRIPTION_PROVIDER: 'groq' })
     ).toThrow('TRANSCRIPTION_PROVIDER must be mock, openai, elevenlabs, or disabled');
-    expect(() =>
-      readServerConfig({ EDIT_PLAN_PROVIDER: 'groq' })
-    ).toThrow('EDIT_PLAN_PROVIDER must be mock, openai, or gemini');
   });
 
   it('rejects invalid Firebase account deletion flags', () => {

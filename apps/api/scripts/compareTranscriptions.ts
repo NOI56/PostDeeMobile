@@ -4,7 +4,7 @@ import {
   buildTranscriptionComparison,
   type TranscriptionBenchmarkObservation,
   validateSanitizedBenchmarkValue
-} from '../src/modules/aiEdits/transcriptionComparison.js';
+} from '../src/modules/transcription/transcriptionComparison.js';
 
 const readRequiredArgument = (name: string): string => {
   const index = process.argv.indexOf(name);

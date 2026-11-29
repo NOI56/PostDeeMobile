@@ -1230,7 +1230,6 @@ void main() {
     expect(find.text('/ 200 นาที'), findsNothing);
     expect(find.text('AI ตัดต่อ 200 นาที/เดือน', skipOffstage: false),
         findsNothing);
-    expect(apiClient.aiEditQuotaCalls, 0);
   });
 
   testWidgets('refreshes the profile plan after returning from the paywall',
@@ -2385,7 +2384,6 @@ class _FakeSocialApiClient extends PostDeeApiClient {
   final List<String> disconnectCalls = [];
   int refreshCalls = 0;
   int subscriptionLoadCalls = 0;
-  int aiEditQuotaCalls = 0;
 
   @override
   Future<SubscriptionStatusResult> loadCurrentSubscription() async {
@@ -2403,16 +2401,6 @@ class _FakeSocialApiClient extends PostDeeApiClient {
           canUseAiCaptions: false,
           canUseAnalytics: false,
         );
-  }
-
-  @override
-  Future<AiEditQuota> fetchAiEditQuota() async {
-    aiEditQuotaCalls += 1;
-    return const AiEditQuota(
-      limitMinutes: 200,
-      usedMinutes: 25,
-      remainingMinutes: 175,
-    );
   }
 
   @override

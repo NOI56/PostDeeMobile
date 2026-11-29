@@ -120,10 +120,11 @@ separately in `docs/STAGING.md`.
 The following notes describe retired compatibility code and historical test
 results, not current product capabilities or release requirements. Since
 2026-10-05 this flow is absent from mobile navigation and package marketing.
-Every `/ai-edits/*` request returns `410 AI_EDITING_RETIRED` unless the explicit
-rollback switch `AI_EDITING_ENABLED=true` is set. AI captions remain active;
-Upload reuses `AiEditAudioExtractor`, and the cover editor reuses
-`ReviewVideoTimeline` from the retained Mobile folder.
+Every `/ai-edits/*` request returns `410 AI_EDITING_RETIRED`. The editing code
+on both sides and the `AI_EDITING_ENABLED` rollback switch were deleted on
+2026-11-29. AI captions remain active; the audio and visual extraction they
+share lives in `apps/mobile/lib/features/uploader/caption_media/`, and the
+cover editor's timeline in `apps/mobile/lib/features/uploader/cover_video_timeline.dart`.
 
 - Both `render.yaml` and `render.staging.yaml` set
   `TRANSCRIPTION_PROVIDER=elevenlabs`, `EDIT_PLAN_PROVIDER=gemini`, and
@@ -1438,10 +1439,9 @@ Queue/storage scaffold switches:
 - `RATE_LIMIT_WINDOW_MS=60000` and `RATE_LIMIT_MAX_REQUESTS=300` cap anonymous requests per client address, and signed-in requests per account, per window; `RATE_LIMIT_ADDRESS_MAX_REQUESTS=3000` caps requests carrying a sign-in token, and separately store visitors, per address (a flood ceiling for shared mobile-network addresses). Exceeding a cap returns `429` with code `RATE_LIMITED` (`GET /health` is exempt). Auth and admin routes also have fixed per-address buckets; upload, store-link image, AI caption, social-connection, resync and support-chat routes have fixed per-account buckets (see Rate Limits in API.md).
 - `AWS_S3_UPLOAD_EXPIRES_SECONDS=900` controls how long legacy S3 signed upload URLs remain usable.
 - `CAPTION_PROVIDER=mock` uses the local Thai template; `CAPTION_PROVIDER=gemini` runs real-clip captions in two tiers (2026-11-08): Standard on `GEMINI_CAPTION_MODEL=gemini-2.5-flash-lite` (1 credit per generation) and Smart on `GEMINI_CAPTION_SMART_MODEL=gemini-3.5-flash-lite` (2 credits per generation, offered only when `AI_CAPTION_SMART_ENABLED=true`), both with `GEMINI_API_KEY`. A stalled or failing primary starts the hedged backup `GEMINI_CAPTION_FALLBACK_MODEL=gemini-3.1-flash-lite` (`GEMINI_CAPTION_HEDGE_DELAY_MS`, `GEMINI_CAPTION_SMART_HEDGE_DELAY_MS`); server deadlines are `CAPTION_GENERATION_TIMEOUT_MS` (25 s) and `CAPTION_SMART_GENERATION_TIMEOUT_MS` (50 s). If every model fails, the uncharged local template is returned. `CAPTION_PROVIDER=openai` remains available as a legacy path. See API.md, "Caption tiers, visual evidence and time limits".
-- `EDIT_PLAN_PROVIDER=gemini` is retained for retired AI editing and is used
-  only when `AI_EDITING_ENABLED=true`. It uses
-  `GEMINI_EDIT_PLAN_MODEL=gemini-3.5-flash-lite` for transcript and visual
-  planning with structured JSON and provider-default sampling.
+- `EDIT_PLAN_PROVIDER`, `GEMINI_EDIT_PLAN_MODEL`, `OPENAI_EDIT_PLAN_MODEL`
+  and `AI_EDITING_ENABLED` belonged to retired AI editing; the code that read
+  them was deleted 2026-11-29, so the API ignores them.
 - `TRANSCRIPTION_PROVIDER=mock` uses the local Thai transcript for AI caption
   language detection; `TRANSCRIPTION_PROVIDER=elevenlabs` calls Scribe v2 with
   `ELEVENLABS_API_KEY`, `ELEVENLABS_TRANSCRIPTION_MODEL`, and optional

@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
-import 'package:postdee_mobile/features/ai_editing/ai_edit_audio_extractor.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -42,14 +42,14 @@ RealClipCaptionResult _generated() => RealClipCaptionResult.fromJson({
       },
     });
 
-AiEditAudioArtifact _audioFixture() {
+CaptionAudioArtifact _audioFixture() {
   final directory = Directory.systemTemp.createTempSync('caption-audio-');
   addTearDown(() {
     if (directory.existsSync()) directory.deleteSync(recursive: true);
   });
   final file = File('${directory.path}/postdee-ai-edit-audio.m4a')
     ..writeAsBytesSync(List.filled(512, 7));
-  return AiEditAudioArtifact(file: file, workingDirectory: directory);
+  return CaptionAudioArtifact(file: file, workingDirectory: directory);
 }
 
 List<File> _frameFixtures(int count) {

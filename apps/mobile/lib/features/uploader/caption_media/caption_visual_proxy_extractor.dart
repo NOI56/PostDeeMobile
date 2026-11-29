@@ -1,0 +1,384 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit_config.dart';
+import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_session.dart';
+import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
+import 'package:flutter/foundation.dart';
+import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
+
+typedef CaptionVisualProxyFfmpegRunner = Future<bool> Function(
+  List<String> arguments,
+);
+
+/// Starts one FFmpeg job that can be stopped before it finishes.
+typedef CaptionVisualProxyFfmpegStarter = Future<CaptionVisualProxyFfmpegJob>
+    Function(List<String> arguments);
+
+/// Reads the largest gap between keyframes (seconds) near the start of the
+/// clip without decoding it, or null when it cannot tell.
+typedef CaptionVisualProxyKeyframeProbe = Future<double?> Function(File source);
+
+/// One running FFmpeg job: its result and a way to stop it early.
+class CaptionVisualProxyFfmpegJob {
+  const CaptionVisualProxyFfmpegJob({required this.result, required this.cancel});
+
+  final Future<bool> result;
+  final Future<void> Function() cancel;
+}
+
+/// Stops a preview that is no longer wanted. Once cancelled, [extract] stops
+/// its FFmpeg job, deletes what it made and throws
+/// [CaptionVisualProxyFailure.cancelled].
+class CaptionVisualProxyCancellation {
+  final Completer<void> _cancelled = Completer<void>();
+
+  bool get isCancelled => _cancelled.isCompleted;
+
+  Future<void> get whenCancelled => _cancelled.future;
+
+  void cancel() {
+    if (!_cancelled.isCompleted) _cancelled.complete();
+  }
+}
+
+/// The caption preview decodes only keyframes when they are at most this far
+/// apart. Phone cameras write one about every second; decoding only those
+/// still gives the 1 frame per second the AI watches, without decoding every
+/// frame in software (about 25 frames per second on a POCO M6 Pro).
+const captionPreviewMaxKeyframeGapSeconds = 1.2;
+
+/// How much of the clip the keyframe probe reads (packets only, no decoding).
+const captionPreviewKeyframeProbeSeconds = 20;
+
+enum CaptionVisualProxyFailure {
+  sourceMissing,
+  ffmpegFailed,
+  emptyOutput,
+  cancelled,
+}
+
+class CaptionVisualProxyException implements Exception {
+  const CaptionVisualProxyException(this.failure);
+
+  final CaptionVisualProxyFailure failure;
+
+  @override
+  String toString() => switch (failure) {
+        CaptionVisualProxyFailure.sourceMissing =>
+          'ไม่พบวิดีโอต้นฉบับสำหรับวิเคราะห์ภาพ',
+        CaptionVisualProxyFailure.ffmpegFailed =>
+          'สร้างวิดีโอตัวอย่างสำหรับวิเคราะห์ภาพไม่สำเร็จ',
+        CaptionVisualProxyFailure.emptyOutput =>
+          'วิดีโอตัวอย่างสำหรับวิเคราะห์ภาพใช้งานไม่ได้',
+        CaptionVisualProxyFailure.cancelled =>
+          'ยกเลิกการสร้างวิดีโอตัวอย่างแล้ว',
+      };
+}
+
+class CaptionVisualProxyArtifact {
+  CaptionVisualProxyArtifact({
+    required this.file,
+    required this.workingDirectory,
+  });
+
+  final File file;
+  final Directory workingDirectory;
+  Future<void>? _cleanupFuture;
+
+  Future<void> cleanup() => _cleanupFuture ??= _cleanupOnce();
+
+  Future<void> _cleanupOnce() async {
+    if (workingDirectory.existsSync()) {
+      workingDirectory.deleteSync(recursive: true);
+    }
+  }
+}
+
+class CaptionVisualProxyExtractor {
+  CaptionVisualProxyExtractor({
+    CaptionVisualProxyFfmpegRunner? runFfmpeg,
+    CaptionVisualProxyFfmpegStarter? startFfmpeg,
+    Future<Directory> Function()? createWorkingDirectory,
+  })  : _startFfmpeg = _resolveStarter(startFfmpeg, runFfmpeg),
+        _createWorkingDirectory = createWorkingDirectory ??
+            (() => Directory.systemTemp.createTemp('postdee-visual-proxy-')),
+        _probeKeyframeGap = null,
+        _videoFilter = 'fps=1,scale=360:-2',
+        _audioBitrate = '32k';
+
+  /// The preview the Smart AI caption mode watches: 1 frame per second with
+  /// the short side at 480 px, and mono audio at the caption M4A quality
+  /// (16 kHz, 64 kbps) so Smart never hears worse than Standard.
+  ///
+  /// When the clip's keyframes are close together it decodes only those
+  /// (see [captionPreviewMaxKeyframeGapSeconds]); otherwise every frame.
+  CaptionVisualProxyExtractor.captionPreview({
+    CaptionVisualProxyFfmpegRunner? runFfmpeg,
+    CaptionVisualProxyFfmpegStarter? startFfmpeg,
+    CaptionVisualProxyKeyframeProbe? probeKeyframeGap,
+    Future<Directory> Function()? createWorkingDirectory,
+  })  : _startFfmpeg = _resolveStarter(startFfmpeg, runFfmpeg),
+        _createWorkingDirectory = createWorkingDirectory ??
+            (() => Directory.systemTemp.createTemp('postdee-caption-preview-')),
+        // A test that fakes FFmpeg never reaches the native probe either.
+        _probeKeyframeGap = probeKeyframeGap ??
+            (runFfmpeg == null && startFfmpeg == null
+                ? _nativeLargestKeyframeGap
+                : null),
+        _videoFilter =
+            'fps=1,scale=480:480:force_original_aspect_ratio=increase:force_divisible_by=2',
+        _audioBitrate = '64k';
+
+  final CaptionVisualProxyFfmpegStarter _startFfmpeg;
+  final Future<Directory> Function() _createWorkingDirectory;
+  final CaptionVisualProxyKeyframeProbe? _probeKeyframeGap;
+  final String _videoFilter;
+  final String _audioBitrate;
+
+  static CaptionVisualProxyFfmpegStarter _resolveStarter(
+    CaptionVisualProxyFfmpegStarter? startFfmpeg,
+    CaptionVisualProxyFfmpegRunner? runFfmpeg,
+  ) {
+    if (startFfmpeg != null) return startFfmpeg;
+    if (runFfmpeg != null) {
+      return (arguments) async => CaptionVisualProxyFfmpegJob(
+          result: runFfmpeg(arguments), cancel: () async {});
+    }
+    return _startNativeFfmpeg;
+  }
+
+  Future<CaptionVisualProxyArtifact> extract(
+    File source, {
+    CaptionVisualProxyCancellation? cancellation,
+  }) async {
+    if (!await source.exists()) {
+      throw const CaptionVisualProxyException(
+        CaptionVisualProxyFailure.sourceMissing,
+      );
+    }
+
+    Directory? workingDirectory;
+    try {
+      _throwIfCancelled(cancellation);
+      workingDirectory = await _createWorkingDirectory();
+      final output = File(
+        '${workingDirectory.path}${Platform.pathSeparator}'
+        'postdee-ai-edit-visual-proxy.mp4',
+      );
+      final keyframesOnly = await _canDecodeKeyframesOnly(source);
+      _throwIfCancelled(cancellation);
+      var failure = await _encode(
+          _arguments(source, output, keyframesOnly: keyframesOnly),
+          output,
+          cancellation);
+      if (failure != null && keyframesOnly) {
+        // An unusual clip that fails with keyframes only still gets the
+        // full decode it always had.
+        if (await output.exists()) await output.delete();
+        failure = await _encode(
+            _arguments(source, output, keyframesOnly: false),
+            output,
+            cancellation);
+      }
+      if (failure != null) throw CaptionVisualProxyException(failure);
+
+      return CaptionVisualProxyArtifact(
+        file: output,
+        workingDirectory: workingDirectory,
+      );
+    } on CaptionVisualProxyException {
+      await _cleanupBestEffort(workingDirectory);
+      rethrow;
+    } catch (_) {
+      await _cleanupBestEffort(workingDirectory);
+      _throwIfCancelled(cancellation);
+      throw const CaptionVisualProxyException(
+        CaptionVisualProxyFailure.ffmpegFailed,
+      );
+    }
+  }
+
+  Future<bool> _canDecodeKeyframesOnly(File source) async {
+    final probe = _probeKeyframeGap;
+    if (probe == null) return false;
+    try {
+      final gap = await probe(source);
+      return gap != null &&
+          gap.isFinite &&
+          gap >= 0 &&
+          gap <= captionPreviewMaxKeyframeGapSeconds;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  List<String> _arguments(File source, File output,
+          {required bool keyframesOnly}) =>
+      [
+        '-y',
+        // A decoder option, so it must come before the input it applies to.
+        // The `:v` keeps it off the audio decoder.
+        if (keyframesOnly) ...['-skip_frame:v', 'nokey'],
+        '-i',
+        source.path,
+        '-vf',
+        _videoFilter,
+        '-c:v',
+        'mpeg4',
+        '-q:v',
+        '5',
+        '-pix_fmt',
+        'yuv420p',
+        '-ac',
+        '1',
+        '-ar',
+        '16000',
+        '-c:a',
+        'aac',
+        '-b:a',
+        _audioBitrate,
+        '-movflags',
+        '+faststart',
+        output.path,
+      ];
+
+  /// Null when FFmpeg succeeded and left a non-empty file.
+  Future<CaptionVisualProxyFailure?> _encode(List<String> arguments,
+      File output, CaptionVisualProxyCancellation? cancellation) async {
+    final job = await _startFfmpeg(arguments);
+    if (cancellation != null) {
+      unawaited(cancellation.whenCancelled
+          .then((_) => job.cancel())
+          .catchError((Object _) {}));
+    }
+    final succeeded = await job.result;
+    _throwIfCancelled(cancellation);
+    if (!succeeded) return CaptionVisualProxyFailure.ffmpegFailed;
+    if (!await output.exists() || await output.length() <= 0) {
+      return CaptionVisualProxyFailure.emptyOutput;
+    }
+    return null;
+  }
+}
+
+void _throwIfCancelled(CaptionVisualProxyCancellation? cancellation) {
+  if (cancellation?.isCancelled == true) {
+    throw const CaptionVisualProxyException(CaptionVisualProxyFailure.cancelled);
+  }
+}
+
+/// The largest keyframe gap in an ffprobe packet listing
+/// (`-show_entries packet=pts_time,flags -of json=c=1`), counting the stretch
+/// before the first keyframe and after the last one. Null when the listing
+/// has no keyframe.
+@visibleForTesting
+double? largestKeyframeGapSeconds(String probeOutput) {
+  final packetPattern = RegExp(r'\{[^{}]*\}');
+  final timePattern = RegExp(r'"pts_time"\s*:\s*"([^"]*)"');
+  final flagsPattern = RegExp(r'"flags"\s*:\s*"([^"]*)"');
+  final keyframes = <double>[];
+  double? first;
+  double? last;
+  for (final packet in packetPattern.allMatches(probeOutput)) {
+    final text = packet.group(0)!;
+    final time = double.tryParse(timePattern.firstMatch(text)?.group(1) ?? '');
+    if (time == null || !time.isFinite) continue;
+    first = first == null ? time : math.min(first, time);
+    last = last == null ? time : math.max(last, time);
+    if ((flagsPattern.firstMatch(text)?.group(1) ?? '').contains('K')) {
+      keyframes.add(time);
+    }
+  }
+  if (keyframes.isEmpty || first == null || last == null) return null;
+  keyframes.sort();
+  var gap = math.max(keyframes.first - first, last - keyframes.last);
+  for (var index = 1; index < keyframes.length; index++) {
+    gap = math.max(gap, keyframes[index] - keyframes[index - 1]);
+  }
+  return gap;
+}
+
+/// The keyframe probe's own time limit: reading packets takes well under a
+/// second, so a slower probe falls back to the full decode.
+const _keyframeProbeTimeLimit = Duration(seconds: 5);
+const _keyframeProbeMaxOutputLength = 1048576;
+
+Future<double?> _nativeLargestKeyframeGap(File source) async {
+  final session = await FFprobeSession.create([
+    '-v',
+    'error',
+    '-select_streams',
+    'v:0',
+    '-show_entries',
+    'packet=pts_time,flags',
+    '-read_intervals',
+    '%+$captionPreviewKeyframeProbeSeconds',
+    '-of',
+    'json=c=1',
+    '-i',
+    source.path,
+  ]);
+  final id = session.getSessionId();
+  Future<double?> read() async {
+    await FFmpegKitConfig.ffprobeExecute(session);
+    if (!ReturnCode.isSuccess(await session.getReturnCode())) return null;
+    final output = await session.getOutput();
+    if (output == null || output.length > _keyframeProbeMaxOutputLength) {
+      return null;
+    }
+    return largestKeyframeGapSeconds(output);
+  }
+
+  return read().timeout(_keyframeProbeTimeLimit, onTimeout: () {
+    if (id != null) unawaited(FFmpegKit.cancel(id).catchError((Object _) {}));
+    return null;
+  });
+}
+
+Future<CaptionVisualProxyFfmpegJob> _startNativeFfmpeg(
+    List<String> arguments) async {
+  final session = await FFmpegSession.create(arguments);
+  final id = session.getSessionId();
+  if (id == null) throw StateError('Missing visual proxy FFmpeg session');
+  // Await this session's own completion, as clip split does, so it can be
+  // cancelled by id while it runs.
+  final result = () async {
+    await FFmpegKitConfig.ffmpegExecute(session);
+    return _readNativeResult(session);
+  }();
+  return CaptionVisualProxyFfmpegJob(
+      result: result, cancel: () => FFmpegKit.cancel(id));
+}
+
+Future<bool> _readNativeResult(FFmpegSession session) async {
+  final ReturnCode? returnCode;
+  try {
+    returnCode = await session.getReturnCode();
+  } catch (error) {
+    // FFmpegKit had already dropped this job from its history (see
+    // keepRunningFfmpegJobsFindable), so its result cannot be read.
+    debugPrint('PostDee visual proxy FFmpeg result unreadable: $error');
+    return false;
+  }
+  if (ReturnCode.isSuccess(returnCode)) return true;
+  if (ReturnCode.isCancel(returnCode)) return false;
+  // FFmpegKit writes nothing to the device log by itself, which left a
+  // real-phone failure of the Smart preview (2026-11-27) without a cause.
+  // The tail of its own log names the failing step; it holds no clip content.
+  try {
+    final logs = await session.getAllLogsAsString() ?? '';
+    final tail = logs.length > 1500 ? logs.substring(logs.length - 1500) : logs;
+    debugPrint('PostDee visual proxy FFmpeg failed '
+        '(code ${returnCode?.getValue()}): $tail');
+  } catch (_) {}
+  return false;
+}
+
+Future<void> _cleanupBestEffort(Directory? directory) async {
+  if (directory != null && await directory.exists()) {
+    await directory.delete(recursive: true);
+  }
+}

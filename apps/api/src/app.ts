@@ -152,26 +152,14 @@ import {
   type PrismaPlatformPublishClient,
   createPrismaPlatformPublishRepository
 } from './modules/platformPublishes/prismaPlatformPublishRepository.js';
-import { registerAiEditRoutes } from './modules/aiEdits/aiEditRoutes.js';
+import { registerRetiredAiEditRoutes } from './modules/aiEdits/aiEditRetirement.js';
 import { createAiEditUsageStoreFromConfig } from './modules/aiEdits/aiEditUsageStoreFactory.js';
-import {
-  type EditPlanProvider,
-  createEditPlanProviderFromConfig
-} from './modules/aiEdits/editPlanProvider.js';
-import {
-  type VisualEditPlanProvider,
-  createVisualEditPlanProviderFromConfig
-} from './modules/aiEdits/visualEditPlanProvider.js';
-import {
-  type SoundEffectPlanProvider,
-  createSoundEffectPlanProviderFromConfig
-} from './modules/aiEdits/soundEffectPlanProvider.js';
 import type { PrismaAiEditUsageClient } from './modules/aiEdits/prismaAiEditUsageRepository.js';
 import {
   type FetchAudio,
   type TranscriptionProvider,
   createTranscriptionProviderFromConfig
-} from './modules/aiEdits/transcriptionProvider.js';
+} from './modules/transcription/transcriptionProvider.js';
 import { createPostStoreFromConfig } from './modules/posts/postStoreFactory.js';
 import { createPublishQueueFromConfig } from './modules/queue/publishQueueFactory.js';
 import { createOwnerAwarePublishQueue } from './modules/queue/ownerAwarePublishQueue.js';
@@ -345,9 +333,6 @@ type AppOptions = {
   captionGenerationTimeoutMs?: number;
   smartCaptionGenerationTimeoutMs?: number;
   transcriptionProvider?: TranscriptionProvider;
-  editPlanProvider?: EditPlanProvider;
-  soundEffectPlanProvider?: SoundEffectPlanProvider;
-  visualEditPlanProvider?: VisualEditPlanProvider;
   storePurchaseVerifier?: StorePurchaseVerifier;
   revenueCatSubscriberClient?: RevenueCatSubscriberClient;
   monthlyAddonStore?: MonthlyAddonStore;
@@ -738,7 +723,7 @@ export const createApp = (options: AppOptions = {}) => {
     maxRequests: 30
   });
   // Retired AI editing keeps its own address-keyed limit in front of the 410
-  // answer (or of the rollback routes), separate from AI captions.
+  // answer, separate from AI captions.
   const aiEditRateLimit = createRateLimitMiddleware({
     bucket: 'ai-edits',
     windowMs: 60 * 60 * 1000,
@@ -1166,39 +1151,9 @@ export const createApp = (options: AppOptions = {}) => {
     config,
     prisma: prismaClient
   });
-  if (config.aiEditingEnabled) {
-    const editPlanProvider =
-      options.editPlanProvider ?? createEditPlanProviderFromConfig({ config });
-    const soundEffectPlanProvider =
-      options.soundEffectPlanProvider ??
-      createSoundEffectPlanProviderFromConfig({ config });
-    const visualEditPlanProvider =
-      options.visualEditPlanProvider ??
-      createVisualEditPlanProviderFromConfig({ config });
-    registerAiEditRoutes(
-      router,
-      transcriptionProvider,
-      accountAwareAuthMiddleware,
-      subscriptionStore,
-      aiEditUsageStore,
-      editPlanProvider,
-      soundEffectPlanProvider,
-      videoStorage.deleteVideo,
-      visualEditPlanProvider,
-      fetchClipMedia,
-      userStore
-    );
-  } else {
-    // AI video editing was removed from the app. Answer every legacy route
-    // without reaching paid transcription or planning providers.
-    router.use('/ai-edits', (_request, response) => {
-      response.status(410).json({
-        status: 'error',
-        code: 'AI_EDITING_RETIRED',
-        message: 'AI video editing is no longer available.'
-      });
-    });
-  }
+  // AI video editing was removed from the app. Answer every legacy route
+  // without reaching paid transcription or planning providers.
+  registerRetiredAiEditRoutes(router);
   registerPostRoutes(
     router,
     postStore,

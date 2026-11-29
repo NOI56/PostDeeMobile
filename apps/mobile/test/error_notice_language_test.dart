@@ -64,8 +64,6 @@ void main() {
         .listSync(recursive: true)
         .whereType<File>()
         .where((file) => file.path.endsWith('.dart'))) {
-      // Retired editor compatibility code is outside this task's notice flows.
-      if (file.path.replaceAll('\\', '/').contains('/ai_editing/')) continue;
       if (unsafe.hasMatch(file.readAsStringSync())) failures.add(file.path);
     }
     expect(failures, isEmpty,

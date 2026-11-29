@@ -266,7 +266,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
         title: localizeCaptionMessage(
             context, 'ตั้งค่าแคปชั่นเพิ่มเติมได้ที่นี่'),
         message: localizeCaptionMessage(context,
-            'กดปุ่มนี้เพื่อเลือกภาษา สไตล์การเขียน และบอก AI ว่าอยากได้แคปชั่นแบบไหน'),
+            'เลือกภาษา สไตล์การเขียน และบอก AI ว่าอยากได้แคปชั่นแบบไหน'),
         buttonLabel: localizeCaptionMessage(context, 'ตั้งค่า AI แคปชั่น'),
         onOpenSettings: _openCaptionSettingsFromGuide,
       );
@@ -357,7 +357,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
     }
     if (mounted && quotedTier != _effectiveCaptionTier) {
       _updateCaptionState(() => _aiCaptionInfoMessage =
-          'การตั้งค่า AI เปลี่ยนแล้ว กรุณากดสร้างแคปชั่นอีกครั้ง');
+          'การตั้งค่า AI เปลี่ยนแล้ว กรุณากดให้ AI เขียนแคปชั่นอีกครั้ง');
       return;
     }
     if (mounted) await _generateAiCaption();
@@ -536,7 +536,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     CaptionText(
-                        'AI ยังทำแคปชั่นไม่เสร็จ ถ้ายกเลิก คุณจะไม่ได้แคปชั่นนี้ และไม่ได้เครดิตคืน',
+                        'AI ยังเขียนแคปชั่นไม่เสร็จ ถ้ายกเลิก คุณจะไม่ได้แคปชั่นนี้ และไม่ได้เครดิตคืน',
                         style: AppTheme.bodyText
                             .copyWith(color: AppTheme.textSecondary)),
                     const SizedBox(height: AppTheme.spaceLg),
@@ -670,7 +670,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
               localizeCaptionMessage(
                   context, _aiCaptionErrorMessage ?? _aiCaptionInfoMessage!),
               postDeeLanguageCode(context),
-              'ให้ AI คิดแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+              'AI เขียนแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
               'AI could not write a caption. Please try again.'),
           actionLabel: _smartPreviewFailed
               ? localizeCaptionMessage(context, 'ใช้โหมดมาตรฐานแทน')

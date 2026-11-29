@@ -368,7 +368,7 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
                           ? null
                           : () => s._emailAction(refresh: true),
                       child: Text(
-                          _text('ตรวจสอบการยืนยัน', 'Check verification')),
+                          _text('ฉันเปิดลิงก์แล้ว', "I've opened the link")),
                     ),
                   ],
                 )

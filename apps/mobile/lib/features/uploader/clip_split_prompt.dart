@@ -36,8 +36,8 @@ class ClipSplitPrompt extends StatelessWidget {
             'This video was already being sent. Check your post list before splitting, so nothing is posted twice.')
         : uploaderText(
             context,
-            'แบ่งคลิปยาวเป็นหลายตอน แล้วโพสต์ทุกช่องทางได้ในครั้งเดียว ตั้งแคปชั่นและเวลาได้เหมือนเดิม',
-            'Split a long video into short parts and post them to every channel at once, with captions and times set as usual.');
+            'แบ่งคลิปยาวเป็นหลายตอน แล้วตั้งโพสต์ทุกช่องทางได้ในรอบเดียว ตั้งแคปชั่นและเวลาได้เหมือนเดิม',
+            'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.');
     return PostDeePressFeedback(
       key: const ValueKey('uploader-clip-split-prompt'),
       child: Opacity(

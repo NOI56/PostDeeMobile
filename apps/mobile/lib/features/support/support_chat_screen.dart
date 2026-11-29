@@ -487,7 +487,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text(
-              _text('แจ้งทีมงานแล้ว ทีมงานจะตอบในแชทนี้โดยเร็วที่สุด ระหว่างนี้ถามผู้ช่วย AI ต่อได้', 'The team has been told and will reply here. Meanwhile you can keep asking the AI helper.'),
+              _text('แจ้งทีมงานแล้ว ทีมงานจะตอบในแชทนี้ ระหว่างนี้ถามผู้ช่วย AI ต่อได้', 'The team has been told and will reply here. Meanwhile you can keep asking the AI helper.'),
               key: const ValueKey('support-chat-handed-off'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.accentCyanInk),

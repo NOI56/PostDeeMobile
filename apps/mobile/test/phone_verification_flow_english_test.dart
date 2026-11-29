@@ -413,7 +413,7 @@ void main() {
       }
       expect(
           find.text(
-              'The verification request has expired. Please send a new code.'),
+              'The verification request has expired. Please request a new code.'),
           findsOneWidget);
       expect(fixture.callbacks, isEmpty);
       expect(fixture.results, isEmpty);
@@ -492,7 +492,7 @@ void main() {
       }
       expect(
           find.text(
-              'The verification request has expired. Please send a new code.'),
+              'The verification request has expired. Please request a new code.'),
           findsOneWidget);
       expect(fixture.callbacks, isEmpty);
       expect(fixture.sessions.session, same(_owner));

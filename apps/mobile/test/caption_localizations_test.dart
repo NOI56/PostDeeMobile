@@ -99,8 +99,8 @@ void main() {
     expect(localizeCaptionMessage(context, '7 ตัวอักษร'), '7 characters');
     expect(
         localizeCaptionMessage(
-            context, '10 / 5,000 ไบต์ · ชื่อคลิปตั้งในช่องทาง'),
-        '10 / 5,000 bytes · Set the video title in Channels');
+            context, 'ใช้ไป 10 / 5,000 · ชื่อคลิปตั้งในช่องทาง'),
+        '10 / 5,000 used · Set the video title in Channels');
   });
 
   testWidgets('Thai and unknown provider text stay unchanged', (tester) async {
@@ -132,7 +132,7 @@ void main() {
     expect(profile.style.tone.value, 'playful');
     expect(profile.style.examples, ['ตั้งค่าขั้นสูง', 'สไตล์การเขียน']);
     expect(localizeCaptionMessage(context, 'ตัวอย่างที่จำไว้ 2/3'),
-        'Remembered examples 2/3');
+        'Writing style examples 2/3');
   });
 
   testWidgets('clearer style choices are translated in every interface language',
@@ -269,13 +269,13 @@ void main() {
         'Hanggang 3 halimbawa lang ang maitatago. Magbura ng isa para '
             'makapagdagdag.',
       ],
-      'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ หลังตัดแฮชแท็ก ลิงก์ และเบอร์โทรออก': [
-        'Nothing is left to use as an example after removing hashtags, links '
-            'and phone numbers.',
-        'Không còn nội dung nào để làm ví dụ sau khi xóa hashtag, liên kết và '
-            'số điện thoại.',
+      'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ หลังตัดแฮชแท็ก ลิงก์ อีเมล และเบอร์โทรออก': [
+        'Nothing is left to use as an example after removing hashtags, links, '
+            'emails and phone numbers.',
+        'Không còn nội dung nào để làm ví dụ sau khi xóa hashtag, liên kết, '
+            'email và số điện thoại.',
         'Walang natirang magagamit na halimbawa matapos alisin ang mga '
-            'hashtag, link at numero ng telepono.',
+            'hashtag, link, email at numero ng telepono.',
       ],
       'มีตัวอย่างนี้อยู่แล้ว': [
         'This example is already saved.',
@@ -460,7 +460,7 @@ void main() {
           'You edited the text while AI was working. Your writing has been kept.',
       'ระบบ AI ยังส่งแคปชั่นไม่ครบช่องทางที่เลือก กรุณาลองใหม่ภายหลัง':
           'AI did not return captions for all selected channels. Please try again later.',
-      'ให้ AI คิดแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
+      'AI เขียนแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
           'AI could not write a caption. Please try again.',
       'AI ดูคลิปไม่สำเร็จ แคปชั่นนี้เขียนโดยไม่ได้ดูคลิป อาจไม่ตรงกับคลิป ตรวจและแก้ก่อนใช้ · ไม่ใช้เครดิต AI':
           'AI could not watch the video. This caption was written without it and may not match. Check and edit it before use. · No AI credits used',

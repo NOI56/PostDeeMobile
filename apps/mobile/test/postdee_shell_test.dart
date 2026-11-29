@@ -2197,7 +2197,7 @@ void main() {
     await tester.pump();
     initialization.completeError(StateError('opaque-notification-error'));
     await tester.pumpAndSettle();
-    expect(find.text('Could not connect to notifications. Please try again.'),
+    expect(find.text('Could not turn on notifications. Please try again.'),
         findsOneWidget);
     expect(find.textContaining('opaque-notification-error'), findsNothing);
     expect(gateway.initializeCalls, 1);
@@ -2227,7 +2227,7 @@ void main() {
     initialization.complete();
     await tester.pumpAndSettle();
     expect(find.byType(NotificationsScreen), findsOneWidget);
-    expect(find.text('Could not connect to notifications. Please try again.'),
+    expect(find.text('Could not turn on notifications. Please try again.'),
         findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -2292,7 +2292,7 @@ void main() {
     expect(find.byType(NotificationsScreen, skipOffstage: false), findsNothing);
     initialization.completeError(StateError('offline'));
     await tester.pumpAndSettle();
-    expect(find.text('Could not connect to notifications. Please try again.'),
+    expect(find.text('Could not turn on notifications. Please try again.'),
         findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -2353,7 +2353,7 @@ void main() {
     await tester.pump();
     initialization.completeError(StateError('offline'));
     await tester.pumpAndSettle();
-    expect(find.text('เชื่อมการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง'),
+    expect(find.text('เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง'),
         findsOneWidget);
     expect(gateway.initializeCalls, 1);
     expect(find.byType(NotificationsScreen), findsOneWidget);
@@ -2399,8 +2399,8 @@ void main() {
 
       expect(
           find.text(languageCode == 'th'
-              ? 'เชื่อมการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง'
-              : 'Could not connect to notifications. Please try again.'),
+              ? 'เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง'
+              : 'Could not turn on notifications. Please try again.'),
           findsOneWidget);
       expect(find.textContaining('opaque-notification-registration-error'),
           findsNothing);
@@ -2432,14 +2432,14 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Notifications'));
     // The first-time system prompt stays open longer than the app's budget.
     await tester.pump(const Duration(seconds: 30));
-    expect(find.text('Could not connect to notifications. Please try again.'),
+    expect(find.text('Could not turn on notifications. Please try again.'),
         findsNothing);
     answer.complete(true);
     await tester.pumpAndSettle();
 
     expect(registrations, 1);
     expect(find.byType(NotificationsScreen), findsOneWidget);
-    expect(find.text('Could not connect to notifications. Please try again.'),
+    expect(find.text('Could not turn on notifications. Please try again.'),
         findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -2477,9 +2477,9 @@ void main() {
     await tester.pumpAndSettle();
     initialization.completeError(StateError('offline'));
     await tester.pumpAndSettle();
-    expect(find.text('Could not connect to notifications. Please try again.'),
+    expect(find.text('Could not turn on notifications. Please try again.'),
         findsOneWidget);
-    expect(find.text('เชื่อมการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง'), findsNothing);
+    expect(find.text('เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง'), findsNothing);
     expect(gateway.initializeCalls, 1);
     expect(find.byType(NotificationsScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -3762,7 +3762,7 @@ void main() {
     (code: 'ACCOUNT_SOCIAL_CLEANUP_FAILED',
         text: 'Could not disconnect all channels. Your account has not been deleted. Please try again.'),
     (code: 'ACCOUNT_IDENTITY_DELETE_FAILED',
-        text: 'Your data was deleted, but sign-in access could not be closed. Please try deleting your account again.'),
+        text: 'Your data was deleted, but your sign-in could not be removed. Please tap Delete account again.'),
     (code: 'UNKNOWN_PROVIDER_CODE', text: 'Could not delete your account. Please try again.'),
   ]) {
     testWidgets('English deletion failure preserves the account: ${failure.code}',
@@ -3793,7 +3793,7 @@ void main() {
 
   for (final failure in [
     (raw: 'Apple ไม่ส่งรหัสยืนยัน กรุณาลองลบบัญชีอีกครั้ง',
-        text: 'Apple did not return a verification code. Please try deleting your account again.'),
+        text: 'Could not confirm with Apple. Please try deleting your account again.'),
     (raw: 'ถอนสิทธิ์ Sign in with Apple ไม่สำเร็จ บัญชียังไม่ถูกลบ กรุณาลองใหม่',
         text: 'Could not revoke Sign in with Apple access. Your account has not been deleted. Please try again.'),
     (raw: 'Unrecognized revocation detail', text: 'Could not delete your account. Please try again.'),

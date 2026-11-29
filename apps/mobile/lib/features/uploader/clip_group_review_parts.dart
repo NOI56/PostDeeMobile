@@ -570,8 +570,8 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
                   context, 'ตั้งเวลาทั้งชุด', 'Schedule the whole set'),
               subtitle: postDeeText(
                   context,
-                  'เติมเวลาให้ $count ตอนตามลำดับ · แก้ทีละตอนได้ภายหลัง',
-                  'Fills $count parts in order. You can still change any part afterwards.'),
+                  'เติมเวลาให้ $count ตอน · แก้ทีละตอนได้ภายหลัง',
+                  'Fills $count parts. You can change any part later.'),
               titleMaxLines: null,
               subtitleMaxLines: null,
               closeKey: const ValueKey('$_keyPrefix-close'),

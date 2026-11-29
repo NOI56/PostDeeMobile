@@ -1219,7 +1219,7 @@ class _DayPanel extends StatelessWidget {
                           horizontal: AppTheme.spaceSm),
                     ),
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: Text(postDeeText(context, 'สร้างโพสต์วันที่นี้',
+                    label: Text(postDeeText(context, 'สร้างโพสต์ในวันที่เลือก',
                         'Create post for this day')),
                   ),
               ],

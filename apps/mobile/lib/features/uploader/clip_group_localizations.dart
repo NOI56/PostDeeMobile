@@ -100,7 +100,7 @@ String clipGroupErrorText(BuildContext context, Object? error) {
     return clipGroupText(
         context,
         'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
-        'Your account changed. Reopen this set.');
+        'You switched PostDee accounts. Please reopen this set.');
   }
   if (error is ClipGroupSubmissionException) {
     final (thai, english) = switch (error.problem) {
@@ -177,7 +177,7 @@ final _knownValidationPattern = RegExp(
 
 const _clipGroupErrors = <String, String>{
   'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง':
-      'Your account changed. Reopen this set.',
+      'You switched PostDee accounts. Please reopen this set.',
   'เปิดพื้นที่เก็บชุดคลิปไม่ได้ กรุณาลองใหม่':
       'Could not open draft storage. Please try again.',
   'ไม่พบข้อมูลชุดคลิป กรุณาตรวจรายการฉบับร่าง':
@@ -251,6 +251,8 @@ const _clipGroupErrors = <String, String>{
 const _existingValidationMessages = {
   'เพิ่มแคปชั่นก่อนโพสต์',
   'แคปชั่น TikTok ต้องไม่เกิน 2,200 ตัวอักษร',
+  'บัญชีหรือตัวเลือก TikTok เปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok และยืนยันอีกครั้ง',
+  // Older wording that saved parts may still hold.
   'บัญชีหรือตัวเลือก TikTok เปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok และยืนยันใหม่',
   'บันทึกร่างไม่สำเร็จ ตรวจสอบพื้นที่ว่างในเครื่อง',
   'บันทึกร่างในเครื่องไม่สำเร็จ',

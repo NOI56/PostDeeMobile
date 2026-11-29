@@ -159,12 +159,13 @@ const _messages = <String, String>{
       'Publishing is temporarily unavailable. Please try again later.',
   'อัปโหลดหรือส่งโพสต์ไม่สำเร็จ': 'Upload or sending problem',
   'รับทราบ': 'OK',
-  'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้': 'TikTok cannot take this video shape',
+  'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้':
+      'TikTok cannot take a video this wide or tall',
   'ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920':
       'Use a vertical 9:16 video, such as 1080x1920.',
   'เลือกวิดีโอใหม่': 'Choose another video',
   'ปิด': 'Close',
-  'เลือกวิดีโอจริงจากเครื่องก่อนโพสต์': 'Choose a local video before posting.',
+  'เลือกวิดีโอจากเครื่องก่อนโพสต์': 'Choose a local video before posting.',
   'ไม่พบไฟล์วิดีโอในเครื่อง': 'The video file was not found on this device.',
   'ไฟล์วิดีโอไม่ถูกต้อง เลือกคลิปใหม่อีกครั้ง':
       'The video file is invalid. Choose another video.',
@@ -191,8 +192,8 @@ const _messages = <String, String>{
       'Could not read the video details. Nothing was uploaded. Try again or choose the video again.',
   'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...': 'The upload link expired. Retrying...',
   'กำลังอัปโหลดหน้าปก...': 'Uploading cover...',
-  'บันทึกข้อมูลอัปโหลดไม่สำเร็จ กรุณาลองใหม่':
-      'Could not save the upload information. Try again.',
+  'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่':
+      'Could not save the draft. Please try again.',
   // Cutting a channel's chosen part (uploader_trim_send.dart), including the
   // clip segmenter's own messages, which it passes on unchanged.
   'ตัดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่':
@@ -246,8 +247,4 @@ const _messages = <String, String>{
       'The converted video has a picture or sound problem, so it was not uploaded. Choose another video or try another phone.',
   'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่':
       'Could not prepare the video for TikTok. Nothing was uploaded. Try again.',
-  'ไม่พบไฟล์วิดีโอสำหรับใส่ลายน้ำ':
-      'The video file for watermarking was not found.',
-  'ใส่ลายน้ำแล้วแต่ไม่พบไฟล์ผลลัพธ์':
-      'The watermark was applied, but the output file was not found.',
 };

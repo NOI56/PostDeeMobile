@@ -181,18 +181,17 @@ const _messages = <String, String>{
   'ยังไม่ได้เชื่อมช่องทาง': 'No channels connected',
   'เลือกอย่างน้อย 1 ช่องทางก่อนเริ่มโพสต์':
       'Select at least 1 channel before posting.',
-  'ต้องเชื่อมอย่างน้อย 1 ช่องทางก่อนจึงจะเริ่มโพสต์ได้':
+  'เชื่อมอย่างน้อย 1 ช่องทางก่อนโพสต์':
       'Connect at least 1 channel before posting.',
   'ไปเชื่อมช่องทาง': 'Connect a channel',
   'ไว้ก่อน': 'Not now',
   'พรีวิว': 'Preview',
-  'พรีวิววิดีโอ': 'Preview video',
+  'ดูตัวอย่างคลิป': 'Preview video',
   'แคปชั่น': 'Caption',
   '(ไม่มีแคปชั่น)': '(No caption)',
   'ใช้แคปชั่นแยกตามช่องทางด้านล่าง':
       'Using separate captions for each channel below',
   'แก้ไข': 'Edit',
-  'กำหนดเวลา': 'Schedule',
   'โพสต์ทันที': 'Post now',
   'ตั้งค่า TikTok ยังไม่ครบ': 'TikTok settings are incomplete',
   'ตั้งค่า YouTube ยังไม่ครบ': 'YouTube settings are incomplete',
@@ -221,8 +220,8 @@ const _messages = <String, String>{
   'เปิดข้อกำหนด YouTube ไม่สำเร็จ ลองใหม่หรือเปิด m.youtube.com/terms ในเบราว์เซอร์':
       'Could not open YouTube terms. Try again or open m.youtube.com/terms in your browser.',
   'ดูคลิป': 'Watch video',
-  'ดูปก': 'View cover',
-  'ปกที่เลือกใน PostDee': 'Cover selected in PostDee',
+  'ดูหน้าปก': 'View cover',
+  'หน้าปกที่เลือกใน PostDee': 'Cover selected in PostDee',
   'ลายน้ำจริงจะถูกใส่ตอนส่งโพสต์':
       'The watermark will be added when the post is sent.',
   'ภาพตัวอย่างก่อนส่ง · หน้าตาจริงอาจต่างตามแพลตฟอร์ม':
@@ -235,20 +234,18 @@ const _messages = <String, String>{
   'หัวใจและความคิดเห็นเป็นภาพตัวอย่าง':
       'Hearts and comments here are samples only.',
   'ปิด': 'Close',
-  'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok':
+  'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างใน TikTok ให้เลือกหน้าปกใน TikTok':
       'TikTok uses this frame for a direct post. For a TikTok draft, choose the cover in TikTok.',
-  'ภาพปกนี้ไม่ได้ส่งเป็นภาพย่อ YouTube':
-      'This cover is not sent as a YouTube thumbnail.',
-  'Facebook อาจใช้เฟรมอื่นเป็นภาพปก':
+  'YouTube ไม่ใช้หน้าปกนี้ เลือกหน้าปกในแอป YouTube':
+      'YouTube does not use this cover. Choose the cover in the YouTube app.',
+  'Facebook อาจใช้เฟรมอื่นเป็นหน้าปก':
       'Facebook may use a different frame as the cover.',
-  'ภาพปกที่เลือกไว้ รูปแบบจริงอาจต่างตามแพลตฟอร์ม':
-      'Your selected cover. The final appearance may vary by platform.',
-  'การรองรับหน้าปก': 'Cover support',
+  'หน้าปกบนแต่ละช่องทาง': 'Covers on each channel',
   'Instagram Reels: ใช้เฟรมที่เลือกเป็นหน้าปก':
       'Instagram Reels: Uses the selected frame as the cover',
-  'Facebook Reels: การแสดงหน้าปกขึ้นอยู่กับ Facebook':
-      'Facebook Reels: Cover display depends on Facebook',
-  'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok':
+  'Facebook Reels: Facebook อาจใช้เฟรมอื่นเป็นหน้าปก':
+      'Facebook Reels: Facebook may use a different frame as the cover',
+  'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกหน้าปกใน TikTok':
       'TikTok: Direct post uses the selected frame; for a TikTok draft, choose the cover in TikTok',
   'YouTube Shorts: เลือกหน้าปกในแอป YouTube':
       'YouTube Shorts: Choose the cover in the YouTube app',

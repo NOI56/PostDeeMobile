@@ -39,12 +39,12 @@ const _englishAnswers = [
   'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.',
   "PostDee deletes its copy of a post's video and cover about 7 days "
       'after the post finished. The video on the channels you posted '
-      'to stays there. To post again, choose the clip from your phone.',
+      'to stays there. To post again, choose the video from your phone.',
 ];
 
 const _thaiVisible = [
   'เริ่มต้นใช้งาน',
-  'เลือกคลิปวิดีโอที่ต้องการโพสต์',
+  'เลือกคลิปที่ต้องการโพสต์',
   'เลือกช่องทางที่จะโพสต์',
   'โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน',
   'คำถามที่พบบ่อย',
@@ -60,9 +60,9 @@ const _thaiAnswers = [
   'แพ็กเกจ Basic ได้ 3 เครดิตโพสต์ต่อเดือน (หลังยืนยันเบอร์โทร) · '
       'ส่ง 1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต',
   'ได้ เมื่อใช้แพ็กเกจแบบชำระเงิน: Starter ตั้งล่วงหน้าได้ 14 วัน · Pro และ Business 30 วัน (Basic ตั้งเวลาไม่ได้)',
-  'ระบบลบสำเนาวิดีโอและหน้าปกของโพสต์ประมาณ 7 วันหลังโพสต์เสร็จ '
-      'วิดีโอบนช่องทางที่โพสต์แล้วยังอยู่ตามเดิม '
-      'ถ้าต้องการส่งใหม่ ให้เลือกคลิปจากเครื่องของคุณ',
+  'PostDee ลบสำเนาคลิปและหน้าปกของโพสต์ประมาณ 7 วันหลังโพสต์เสร็จ '
+      'คลิปบนช่องทางที่โพสต์แล้วยังอยู่ตามเดิม '
+      'ถ้าต้องการโพสต์อีกครั้ง ให้เลือกคลิปจากเครื่องของคุณ',
 ];
 
 class _Api extends PostDeeApiClient {

@@ -389,7 +389,7 @@ class FfmpegCoverImageProcessor {
         (sourceImageFile == null ||
             !await sourceImageFile.exists() ||
             await sourceImageFile.length() < 1)) {
-      throw const CoverImageException('ไม่พบรูปหน้าปก กรุณาเลือกรูปใหม่');
+      throw const CoverImageException('ไม่พบหน้าปก กรุณาเลือกรูปใหม่');
     }
 
     // Only a video frame can be HDR; an imported image is used as it is.
@@ -499,7 +499,7 @@ class FfmpegCoverImageProcessor {
           await outputFile.length() < 1 ||
           await outputFile.length() > maxCoverImageBytes) {
         throw const CoverImageException(
-          'สร้างภาพหน้าปกไม่สำเร็จ กรุณาลองเลือกเฟรมหรือรูปใหม่',
+          'สร้างหน้าปกไม่สำเร็จ กรุณาเลือกเฟรมหรือรูปอื่น',
         );
       }
 

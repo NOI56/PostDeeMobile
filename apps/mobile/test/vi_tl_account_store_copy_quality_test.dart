@@ -38,14 +38,6 @@ void main() {
     expect(translatePostDeeEnglish('en', source), source);
   });
 
-  test('account setup does not imply a live broadcast feature', () {
-    const source = 'Connect your email before using live features.';
-    expect(translatePostDeeEnglish('vi', source),
-        'Liên kết email trước khi bắt đầu sử dụng.');
-    expect(translatePostDeeEnglish('tl', source),
-        'Ikonekta ang email mo bago simulang gamitin ang app.');
-  });
-
   test(
       'pill in store customization describes button shape rather than medicine',
       () {

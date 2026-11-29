@@ -269,7 +269,7 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
                     const SizedBox(height: 7),
                     CaptionText(
                       platform == SocialPlatform.youtubeShorts
-                          ? '${utf8.encode((_controllers[platform]!.text).trim()).length} / 5,000 ไบต์ · ชื่อคลิปตั้งในช่องทาง'
+                          ? 'ใช้ไป ${utf8.encode((_controllers[platform]!.text).trim()).length} / 5,000 · ชื่อคลิปตั้งในช่องทาง'
                           : '${_controllers[platform]!.text.trim().length} ตัวอักษร',
                       style: TextStyle(
                           fontSize: AppTheme.fontCaption,

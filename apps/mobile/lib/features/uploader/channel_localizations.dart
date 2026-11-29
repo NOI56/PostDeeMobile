@@ -159,11 +159,11 @@ const _readiness = {
 };
 const _messages = <String, String>{
   tikTokDirectPostClosedMessage:
-      'Direct Post to TikTok is not open yet. Send this video to TikTok as a draft instead.',
+      'Direct Post to TikTok is not available yet. Send this video to TikTok as a draft instead.',
   tikTokDirectPostSwitchedMessage:
-      'Direct Post to TikTok is not open yet. This video will be sent to TikTok as a draft.',
+      'Direct Post to TikTok is not available yet. This video will be sent to TikTok as a draft.',
   tikTokDirectPostRefusedMessage:
-      'Direct Post to TikTok is not open yet, so this post was not sent. Send it to TikTok as a draft instead and try again.',
+      'Direct Post to TikTok is not available yet, so this post was not sent. Send it to TikTok as a draft instead and try again.',
   facebookPageDraftRefusedMessage:
       'Saving as a Facebook Page draft is not available right now, so this post was not sent. Choose Publish to Page and try again.',
   facebookPageDraftSwitchedMessage:
@@ -187,9 +187,9 @@ const _messages = <String, String>{
       'The account or video has changed. Reopen settings.',
   'กำลังโหลดค่าที่จำไว้': 'Loading remembered settings',
   'โหลดค่าที่จำไว้ไม่สำเร็จ ตั้งค่าสำหรับคลิปนี้ได้ตามปกติ':
-      'Could not load remembered settings. You can still configure this video.',
+      'Could not load remembered settings. You can still choose settings for this video.',
   'เลือกบัญชีปลายทางและตั้งค่าของแต่ละช่องทาง':
-      'Choose destination accounts and configure each channel.',
+      'Choose the accounts to post to and set up each channel.',
   'ปิด': 'Close',
   'ยกเลิก': 'Cancel',
   'บันทึกการตั้งค่า': 'Save settings',
@@ -198,8 +198,6 @@ const _messages = <String, String>{
   'กำลังตรวจสอบช่องทาง...': 'Checking channels...',
   'ตรวจสอบช่องทางไม่ได้ ลองใหม่': 'Could not check channels. Try again.',
   'ยังไม่ได้เชื่อมต่อช่องทาง': 'No channels connected',
-  'กรุณารอผลการตรวจสอบสถานะช่องทาง':
-      'Please wait while channel status is checked.',
   'ยังตรวจบัญชีที่เชื่อมไว้ไม่ได้ กรุณาลองใหม่ก่อนโพสต์':
       "Couldn't check your connected accounts yet. Try again before posting.",
   'เชื่อมต่อบัญชีโซเชียลก่อนเริ่มโพสต์':
@@ -211,9 +209,10 @@ const _messages = <String, String>{
   'ลองใหม่': 'Try again',
   'ตรวจอีกครั้ง': 'Check again',
   'เลือกทั้งหมด': 'Select all',
-  'เลือกทั้งหมดที่รองรับ': 'Select all supported',
+  'เลือกทั้งหมดที่รับคลิปนี้ได้': 'Select all that fit this clip',
   'ล้างทั้งหมด': 'Clear all',
   'ตั้งค่าช่องทาง': 'Channel settings',
+  'กรุณารอสักครู่': 'Please wait',
   'กำลังตรวจสอบช่องทางที่เชื่อมต่อ กรุณารอสักครู่':
       'Checking connected channels. Please wait.',
   'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน':
@@ -290,7 +289,7 @@ const _messages = <String, String>{
   'วิดีโอนี้จะแสดงป้ายเนื้อหาโปรโมต':
       'This video will show a promotional content label.',
   'เนื้อหา AI และสิทธิ์ใช้งาน': 'AI content and usage rights',
-  'เปิดเผย AI เมื่อภาพหรือเสียงในวิดีโอสร้างด้วย AI การช่วยคิดแคปชั่นอย่างเดียวไม่รวมอยู่ในข้อนี้':
+  'เปิดเผย AI เมื่อภาพหรือเสียงในวิดีโอสร้างด้วย AI ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ':
       'Disclose AI when images or audio in the video were created with AI. Using AI only to write a caption is not included.',
   'มีเนื้อหาที่สร้างโดย AI': 'Contains AI-generated content',
   'ฉันยืนยันสิทธิ์การใช้เพลงและยอมรับเงื่อนไขการใช้เพลงของ TikTok':
@@ -317,6 +316,9 @@ const _messages = <String, String>{
       'This TikTok account has disabled a selected interaction. Review your choices.',
   'ตรวจสอบความยาววิดีโอให้ตรงกับข้อจำกัดบัญชี TikTok':
       'Check that the video duration meets this TikTok account’s limit.',
+  'บัญชีหรือตัวเลือก TikTok เปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok และยืนยันอีกครั้ง':
+      'The TikTok account or options have changed. Reopen TikTok settings and confirm again.',
+  // Older wording; saved clip-set parts may still hold it.
   'บัญชีหรือตัวเลือก TikTok เปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok และยืนยันใหม่':
       'The TikTok account or options have changed. Reopen TikTok settings and confirm again.',
   'เพิ่มชื่อวิดีโอ YouTube': 'Add a YouTube video title.',
@@ -368,17 +370,18 @@ const _messages = <String, String>{
   'ช่องทางนี้ยังไม่รองรับการโพสต์':
       'Posting is not supported for this channel yet.',
   'การเปิดเผยเนื้อหา AI': 'AI content disclosure',
-  'หมายถึงภาพหรือเสียงในวิดีโอที่สร้างด้วย AI การใช้ AI ช่วยคิดแคปชั่นอย่างเดียวไม่รวมอยู่ในข้อนี้':
+  'หมายถึงภาพหรือเสียงในวิดีโอที่สร้างด้วย AI ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ':
       'This means images or audio in the video created with AI. Using AI only to write a caption is not included.',
   'วิดีโอนี้มีภาพหรือเสียงที่สร้างด้วย AI หรือไม่?':
       'Does this video contain AI-generated images or audio?',
   'ยังไม่ระบุ (ไม่บังคับ)': 'Not specified (optional)',
   'ล้างคำตอบ': 'Clear answer',
-  'ภาพปก': 'Cover',
-  'เปลี่ยนภาพปกได้ในขั้นตอนคลิป': 'Change the cover in the video step.',
-  'ยังไม่ได้เลือกปก · แพลตฟอร์มจะเลือกเฟรมจากวิดีโอ':
-      'No cover selected · The platform will choose a video frame.',
-  'ใช้ภาพปกที่เลือกไว้': 'Using your selected cover image',
+  'หน้าปก': 'Cover',
+  'เปลี่ยนหน้าปกได้ในขั้นตอน “เลือกคลิป”':
+      'Change the cover in the “Choose video” step.',
+  'ยังไม่ได้เลือกหน้าปก · ช่องทางนี้จะเลือกภาพจากคลิปให้เอง':
+      'No cover selected · This channel will pick a picture from the video.',
+  'ใช้หน้าปกที่เลือกไว้': 'Using your selected cover',
   'ใช่': 'Yes',
   'ไม่ใช่': 'No',
   'เลือกเผยแพร่หรือเก็บเป็นร่างบนเพจก่อนบันทึก':

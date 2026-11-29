@@ -32,10 +32,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(
           find.text(switch (language) {
-            'th' => 'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
-            'vi' => 'Đăng nhập chưa sẵn sàng. Vui lòng thử lại sau.',
-            'tl' => 'Hindi pa handa ang pag-sign in. Subukan muli mamaya.',
-            _ => 'Sign-in is not ready. Please try again later.',
+            'th' => 'ยังเข้าสู่ระบบไม่ได้ กรุณาลองใหม่ภายหลัง',
+            'vi' => 'Hiện chưa thể đăng nhập. Vui lòng thử lại sau.',
+            'tl' => 'Hindi pa makapag-sign in ngayon. Subukan muli mamaya.',
+            _ => 'Sign-in is not available right now. Please try again later.',
           }),
           findsOneWidget);
       expect(find.textContaining('Original error'), findsNothing);

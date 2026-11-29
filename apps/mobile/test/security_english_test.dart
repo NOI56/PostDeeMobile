@@ -20,18 +20,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _englishTexts = [
   'PostDee protects your account and data.',
-  'Email and Google sign-in are handled by an external authentication '
-      'service. The app does not store your password.',
-  'Social account connections are stored securely on the server.',
+  'The app does not store your password. Email and Google sign-in run '
+      'through a dedicated sign-in service.',
+  'Social account connections are stored securely.',
   'If you notice suspicious activity, contact postdee.support@gmail.com.',
   'Chat with the team',
 ];
 
 const _thaiTexts = [
   'PostDee ดูแลความปลอดภัยของบัญชีและข้อมูลของคุณ',
-  'การเข้าสู่ระบบด้วยอีเมลหรือ Google จัดการผ่านบริการยืนยันตัวตนภายนอก '
-      'และแอปไม่เก็บรหัสผ่านของคุณ',
-  'การเชื่อมต่อบัญชีโซเชียลถูกเก็บอย่างปลอดภัยบนเซิร์ฟเวอร์',
+  'แอปไม่เก็บรหัสผ่านของคุณ การเข้าสู่ระบบด้วยอีเมลหรือ Google '
+      'ดูแลโดยบริการเข้าสู่ระบบโดยเฉพาะ',
+  'การเชื่อมต่อบัญชีโซเชียลถูกเก็บอย่างปลอดภัย',
   'หากพบกิจกรรมที่น่าสงสัย ติดต่อ postdee.support@gmail.com',
   'แชทกับทีมงาน',
 ];

@@ -508,7 +508,7 @@ void main() {
     expect(find.byType(AppBar), findsNothing);
     expect(find.byType(ListView), findsNothing);
     expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
-    expect(find.text('กำหนดเวลา'), findsOneWidget);
+    expect(find.text('ตั้งเวลา'), findsOneWidget);
     expect(find.text('ลายน้ำร้าน'), findsNothing);
     expect(find.textContaining('ส่งเป็นร่างเข้า TikTok'), findsOneWidget);
   });
@@ -533,7 +533,7 @@ void main() {
       ),
     );
 
-    expect(find.text('กำหนดเวลา'), findsNothing);
+    expect(find.text('ตั้งเวลา'), findsNothing);
     expect(find.text('ลายน้ำร้าน'), findsNothing);
     expect(find.text('ปิด · TikTok ไม่รับลายน้ำ PostDee'), findsNothing);
     expect(find.byIcon(Icons.branding_watermark_outlined), findsNothing);
@@ -552,7 +552,7 @@ void main() {
 
     expect(find.text('ลายน้ำร้าน'), findsNothing);
     expect(find.byIcon(Icons.branding_watermark_outlined), findsNothing);
-    expect(find.text('กำหนดเวลา'), findsOneWidget);
+    expect(find.text('ตั้งเวลา'), findsOneWidget);
   });
 
   testWidgets('summary previews the clip while retaining platform editing',
@@ -591,7 +591,7 @@ void main() {
       expect(find.byKey(const ValueKey('publish-review-edit-caption')),
           findsNothing);
       expect(find.text('แก้ไข'), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'^พรีวิววิดีโอ')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^ดูตัวอย่างคลิป')), findsOneWidget);
       expect(tester.getTopLeft(preview).dy,
           greaterThanOrEqualTo(tester.getBottomLeft(thumbnail).dy));
       await tester.tap(preview);
@@ -961,7 +961,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('กำหนดเวลา'), findsOneWidget);
+    expect(find.text('ตั้งเวลา'), findsOneWidget);
     expect(find.text('ลายน้ำร้าน'), findsNothing);
     expect(
         find.byKey(const ValueKey('publish-review-confirm')), findsOneWidget);

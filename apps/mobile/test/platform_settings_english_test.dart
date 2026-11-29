@@ -264,7 +264,7 @@ void main() {
       'Share Reels to feed',
       'Turn off to show only in Reels.',
       'Cover',
-      'Change the cover in the video step.',
+      'Change the cover in the “Choose video” step.',
       'AI content disclosure',
       'Not specified (optional)'
     ]) {

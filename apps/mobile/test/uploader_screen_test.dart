@@ -1029,7 +1029,7 @@ void main() {
       error: const ApiException('Invalid AI caption video',
           statusCode: 400, code: 'UPLOAD_AI_CAPTION_VIDEO_INVALID'),
       message:
-          'อัปโหลดคลิปให้ AI ไม่สำเร็จ กรุณาเลือกไฟล์ MP4 ที่มีขนาดไม่เกินกำหนด',
+          'อัปโหลดคลิปให้ AI ไม่สำเร็จ ลองเลือกคลิป MP4 ที่ไฟล์เล็กลง',
       onUpload: true,
     ),
     (

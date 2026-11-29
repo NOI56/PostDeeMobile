@@ -256,7 +256,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('web-page-header')), findsOneWidget);
     expect(_plain(tester.widget<Text>(_key('web-page-title')).data!), 'ช่องทาง');
-    expect(_textContaining('เชื่อมแล้ว 1 จาก 4 ช่องทาง'), findsOneWidget);
+    expect(_textContaining('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
     // The phone screen's own title bar is not drawn.
     expect(find.byType(AppBar), findsNothing);
     for (final platform in _platforms) {
@@ -326,7 +326,7 @@ void main() {
     expect(_key('profile-platform-reconnect-INSTAGRAM_REELS'), findsOneWidget);
     expect(_key('profile-platform-disconnect-INSTAGRAM_REELS'), findsNothing);
     // It cannot post, so it is not counted.
-    expect(_textContaining('เชื่อมแล้ว 1 จาก 4 ช่องทาง'), findsOneWidget);
+    expect(_textContaining('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets('disconnect asks first, as on the phone', (tester) async {
@@ -374,7 +374,7 @@ void main() {
     expect(_inCard('TIKTOK', find.text('@new_shop')), findsOneWidget);
     expect(_key('profile-platform-connected-TIKTOK'), findsOneWidget);
     expect(_key('profile-platform-disconnect-TIKTOK'), findsOneWidget);
-    expect(_textContaining('เชื่อมแล้ว 1 จาก 4 ช่องทาง'), findsOneWidget);
+    expect(_textContaining('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets('Cancel on the wait forgets the attempt', (tester) async {

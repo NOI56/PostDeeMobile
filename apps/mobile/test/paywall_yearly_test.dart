@@ -810,7 +810,7 @@ void main() {
       await _expectButton(tester, 'pro', 'Switch to yearly');
       for (final note in [
         'Renews automatically every year until you cancel · Monthly credits still reset every month',
-        'Switching between monthly and yearly, or to a smaller plan, starts when your paid period ends · Upgrades apply at once',
+        'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends · Upgrades apply at once',
         'You pay the price your app store shows · Cancel renewal at any time in the App Store or Google Play',
       ]) {
         await _reveal(tester, find.text(note));
@@ -873,7 +873,7 @@ void main() {
                 of: _key('paywall-period-yearly'),
                 matching: find.text(vi
                     ? 'Theo năm · Tiết kiệm đến 17%'
-                    : 'Taunan · Makatipid ng hanggang 17%')),
+                    : 'Taunan · Tipid hanggang 17%')),
             findsOneWidget);
         expect(
             find.descendant(
@@ -896,12 +896,12 @@ void main() {
         for (final note in vi
             ? [
                 'Tự động gia hạn mỗi năm cho đến khi bạn hủy · Lượt hằng tháng vẫn được làm mới mỗi tháng',
-                'Chuyển giữa gói tháng và gói năm, hoặc xuống gói nhỏ hơn, sẽ bắt đầu khi kỳ đã thanh toán kết thúc · Nâng cấp có hiệu lực ngay',
+                'Chuyển giữa gói tháng và gói năm, hoặc xuống gói thấp hơn, sẽ bắt đầu khi kỳ đã thanh toán kết thúc · Nâng cấp có hiệu lực ngay',
                 'Bạn trả theo giá cửa hàng ứng dụng hiển thị · Có thể hủy gia hạn bất cứ lúc nào trong App Store hoặc Google Play',
               ]
             : [
                 'Awtomatikong nagre-renew bawat taon hanggang kanselahin mo · Nire-reset pa rin ang buwanang credit bawat buwan',
-                'Ang paglipat sa buwanan o taunan, o sa mas maliit na plan, ay magsisimula kapag natapos ang bayad na panahon · Agad na epektibo ang pag-upgrade',
+                'Ang paglipat sa buwanan o taunan, o sa mas mababang plan, ay magsisimula kapag natapos ang nabayaran mong billing period · Agad na epektibo ang pag-upgrade',
                 'Ang presyong ipinapakita ng app store ang babayaran mo · Maaaring kanselahin ang renewal anumang oras sa App Store o Google Play',
               ]) {
           await _reveal(tester, find.text(note));
@@ -916,7 +916,7 @@ void main() {
         expect(
             find.text(vi
                 ? 'Gói mới bắt đầu khi kỳ đã thanh toán hiện tại kết thúc. Trong thời gian đó, gói hiện tại vẫn hoạt động.'
-                : 'Magsisimula ang bagong plan kapag natapos ang kasalukuyang bayad na panahon. Hanggang doon, aktibo pa rin ang kasalukuyang plan.'),
+                : 'Magsisimula ang bagong plan kapag natapos ang nabayaran mong billing period. Hanggang doon, aktibo pa rin ang kasalukuyang plan.'),
             findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -938,7 +938,7 @@ void main() {
           'CHF 24.90/taon',
           'Average na CHF 2.08/buwan',
           'Makatipid ng 12% kumpara sa buwanan',
-          'Taunan · Makatipid ng hanggang 12%',
+          'Taunan · Tipid hanggang 12%',
           'Mag-subscribe sa Pro nang taunan',
         ),
       ]) {

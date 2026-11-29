@@ -127,7 +127,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
           PostDeePressFeedback(child: FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_TemplateExitAction.save),
-            child: Text(_text('บันทึกแล้วออก', 'Save and leave')),
+            child: Text(_text('บันทึกและออก', 'Save and leave')),
           )),
         ],
       ),
@@ -191,7 +191,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       setState(() {
         _errorMessage = apiErrorMessage(error,
             languageCode: _languageCode,
-            fallbackMessage: _text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+            fallbackMessage: _text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่',
                 'Could not load templates. Please try again.'));
       });
     } catch (error) {
@@ -202,7 +202,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       setState(() {
         _errorMessage = apiErrorMessage(error,
             languageCode: _languageCode,
-            fallbackMessage: _text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+            fallbackMessage: _text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่',
                 'Could not load templates. Please try again.'));
       });
     } finally {
@@ -267,7 +267,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
         _errorMessage = apiErrorMessage(error,
             languageCode: _languageCode,
             fallbackMessage: _text(
-                'บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+                'บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่',
                 'Could not save the template. Please try again.'));
       });
     } catch (error) {
@@ -279,7 +279,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
         _errorMessage = apiErrorMessage(error,
             languageCode: _languageCode,
             fallbackMessage: _text(
-                'บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+                'บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่',
                 'Could not save the template. Please try again.'));
       });
     } finally {
@@ -330,7 +330,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       setState(() {
         _errorMessage = apiErrorMessage(error,
             languageCode: _languageCode,
-            fallbackMessage: _text('ลบเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+            fallbackMessage: _text('ลบเทมเพลตไม่สำเร็จ กรุณาลองใหม่',
                 'Could not delete the template. Please try again.'));
       });
     }
@@ -474,8 +474,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
             message: ensureNoticeLanguage(
                 localizeApiErrorMessage(_errorMessage!, _languageCode),
                 _languageCode,
-                'ดำเนินการกับเทมเพลตไม่สำเร็จ กรุณาลองใหม่',
-                'Could not complete the template action. Please try again.'),
+                'ทำรายการไม่สำเร็จ กรุณาลองใหม่',
+                'Something went wrong. Please try again.'),
             color: Theme.of(context).colorScheme.error,
             icon: Icons.error_outline,
           ),
@@ -558,7 +558,7 @@ class _EmptyTemplateCard extends StatelessWidget {
           Text(
             _templateText(
                 context,
-                'บันทึกแคปชั่นที่ใช้บ่อยไว้ด้านบน\nแล้วหยิบมาใช้ตอนสร้างโพสต์ได้ทันที',
+                'บันทึกข้อความที่ใช้บ่อยไว้ด้านบน\nแล้วหยิบมาใส่แคปชั่นตอนสร้างโพสต์',
                 'Save text you use often above,\nthen add it when you create a post.'),
             textAlign: TextAlign.center,
             style: TextStyle(

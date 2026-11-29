@@ -148,7 +148,7 @@ void main() {
                     validationMessage: (_) => null)),
             locale: language)));
     await tester.pumpAndSettle();
-    expect(find.text('10 / 5,000 bytes · Set the video title in Channels'),
+    expect(find.text('10 / 5,000 used · Set the video title in Channels'),
         findsOneWidget);
     await tester.enterText(_field(SocialPlatform.tiktok), ' กก😀 ');
     await tester.pumpAndSettle();
@@ -419,7 +419,7 @@ void main() {
           await tester.pumpAndSettle();
           _readable(tester, find.text(label));
           final counter = platform == SocialPlatform.youtubeShorts
-              ? '0 / 5,000 bytes · Set the video title in Channels'
+              ? '0 / 5,000 used · Set the video title in Channels'
               : '0 characters';
           _readable(tester, find.text(counter));
         }
@@ -481,7 +481,7 @@ void main() {
             _readable(tester, find.text(title));
             final body = fallback
                 ? 'AI could not analyze the video. Review the text for $count ${count == 1 ? 'channel' : 'channels'} before use.${charged ? '' : ' · No AI credits used'}'
-                : 'You can edit after using these captions. Your original text stays until you tap Use.';
+                : 'You can still edit after you tap Use. Your original text stays until then.';
             _readable(tester, find.text(body));
             final captionArea = find.descendant(
                 of: find.byKey(const ValueKey('uploader-platform-ai-preview')),

@@ -169,14 +169,14 @@ void main() {
       expect(
           find.text(code == 'vi'
               ? 'Không thể lưu bản nháp. Vui lòng thử lại.'
-              : 'Hindi ma-save ang draft. Pakisubukang muli.'),
+              : 'Hindi ma-save ang draft. Subukan muli.'),
           findsOneWidget);
       expect(find.text(merchantText), findsOneWidget);
     });
 
     test('$code distinguishes live publishing from a platform draft', () {
       expect(postDeliveryOutcomeLabel('DRAFT', languageCode: code),
-          code == 'vi' ? 'Đã gửi dạng bản nháp' : 'Naipadala bilang draft');
+          code == 'vi' ? 'Đã gửi dạng nháp' : 'Ipinadalang draft');
       expect(postDeliveryOutcomeLabel('LIVE', languageCode: code),
           code == 'vi' ? 'Đã đăng' : 'Na-publish na');
       expect(

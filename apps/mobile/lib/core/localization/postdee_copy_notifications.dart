@@ -2,7 +2,10 @@ const notificationUiTranslations = <String, (String, String)>{
   'Notifications': ('Thông báo', 'Mga notification'),
   'Notification': ('Thông báo', 'Notification'),
   'Mark all as read': ('Đọc tất cả', 'Basahin lahat'),
-  'View all posts': ('Xem tất cả bài đăng', 'Tingnan ang lahat ng post'),
+  'View all posts': (
+    'Xem tất cả bài đăng',
+    'Lahat ng post'
+  ),
   'Only notifications this phone received since you opened the app': (
     'Chỉ gồm thông báo máy này nhận được từ khi mở ứng dụng',
     'Mga notification lang na natanggap ng phone na ito mula nang buksan ang app'

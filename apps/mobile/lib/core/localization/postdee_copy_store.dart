@@ -1,9 +1,9 @@
 /// Store-page controls and theme names; never merchant-written content.
 const storeUiTranslations = <String, (String, String)>{
   'Choose {label}': ('Chọn {label}', 'Piliin ang {label}'),
-  'Enter a color as #RRGGBB': (
-    'Nhập màu theo dạng #RRGGBB',
-    'Ilagay ang kulay bilang #RRGGBB'
+  'Enter a color code, e.g. #1A2B3C': (
+    'Nhập mã màu, ví dụ #1A2B3C',
+    'Maglagay ng color code, hal. #1A2B3C'
   ),
   'Use theme font': (
     'Dùng phông chữ của giao diện',
@@ -14,7 +14,7 @@ const storeUiTranslations = <String, (String, String)>{
   'Remove {label}': ('Xóa {label}', 'Alisin ang {label}'),
   'Effects': ('Hiệu ứng', 'Mga effect'),
   'Animated background': ('Nền chuyển động', 'Gumagalaw na background'),
-  'Fade in links': ('Liên kết hiện dần', 'Unti-unting pagpapakita ng mga link'),
+  'Fade in links': ('Liên kết hiện dần', 'Unti-unting lumalabas ang mga link'),
   'Gently animate the featured promotion': (
     'Chuyển động nhẹ cho khuyến mãi nổi bật',
     'Bahagyang gumagalaw ang tampok na promo'
@@ -24,16 +24,16 @@ const storeUiTranslations = <String, (String, String)>{
   'Hearts': ('Trái tim', 'Mga puso'),
   'Flowers': ('Hoa', 'Mga bulaklak'),
   'Sparkles': ('Lấp lánh', 'Mga kislap'),
-  'Preview animations above and turn each effect on or off.': (
-    'Xem trước chuyển động ở trên và bật hoặc tắt từng hiệu ứng.',
-    'I-preview ang mga galaw sa itaas at i-on o i-off ang bawat effect.'
+  'See each effect in the preview above.': (
+    'Xem hiệu ứng ở phần xem trước phía trên.',
+    'Makikita ang bawat effect sa preview sa itaas.'
   ),
   'Images and background': ('Hình ảnh và nền', 'Mga larawan at background'),
   'Store description': ('Giới thiệu cửa hàng', 'Paglalarawan ng tindahan'),
   'Background style': ('Kiểu nền', 'Estilo ng background'),
   'Solid color': ('Một màu', 'Solid na kulay'),
   'Gradient': ('Chuyển màu', 'Gradient'),
-  'Image with dimming': ('Ảnh phủ lớp tối', 'Larawang pinadilim'),
+  'Image': ('Hình ảnh', 'Larawan'),
   'Background color': ('Màu nền', 'Kulay ng background'),
   'Gradient end color': ('Màu cuối dải chuyển màu', 'Huling kulay ng gradient'),
   'Add a background image before publishing': (
@@ -42,7 +42,7 @@ const storeUiTranslations = <String, (String, String)>{
   ),
   'Background dimming {percent}%': (
     'Độ tối nền {percent}%',
-    'Pagpapadilim ng background: {percent}%'
+    'Dilim ng background: {percent}%'
   ),
   'Button colors and shape': (
     'Màu và hình dạng nút',
@@ -52,29 +52,25 @@ const storeUiTranslations = <String, (String, String)>{
   'Button shape': ('Hình dạng nút', 'Hugis ng button'),
   'Rounded': ('Bo góc', 'Bilog ang sulok'),
   'Pill': ('Bo tròn hai đầu', 'Hugis kapsula'),
-  'Square': ('Vuông', 'Parisukat'),
+  'Square corners': ('Góc vuông', 'Matulis ang sulok'),
   'Featured promotion': ('Khuyến mãi nổi bật', 'Tampok na promo'),
   'Featured promotion heading': (
     'Tiêu đề khuyến mãi nổi bật',
     'Pamagat ng tampok na promo'
   ),
-  'Your promotion heading must be no longer than 40 characters.': (
-    'Tiêu đề khuyến mãi không được dài quá 40 ký tự.',
-    'Hindi dapat lumampas sa 40 character ang pamagat ng promo.'
+  'Promotion heading: 40 characters max.': (
+    'Tiêu đề khuyến mãi: tối đa 40 ký tự.',
+    'Pamagat ng promo: hanggang 40 character.'
   ),
   "Set the featured promotion from a link's menu": (
     'Đặt khuyến mãi nổi bật từ menu của từng liên kết',
     'Itakda ang tampok na promo mula sa menu ng isang link'
   ),
-  'More customization': ('Tùy chỉnh thêm', 'Higit pang customization'),
+  'More customization': ('Tùy chỉnh thêm', 'Iba pang pag-customize'),
   'Your theme is kept. Subscribe to a paid plan to use it again. You can still edit text and images.':
       (
     'Giao diện cũ vẫn được giữ. Đăng ký gói trả phí để dùng lại. Bạn vẫn sửa được chữ và hình ảnh.',
     'Naka-save pa ang dati mong theme. Mag-subscribe sa paid plan para magamit ulit ito. Puwede mo pa ring i-edit ang text at mga larawan.'
-  ),
-  'Choose a starting theme': (
-    'Chọn giao diện khởi đầu',
-    'Pumili ng panimulang theme'
   ),
   'Changing the theme resets colors and fonts. Your text, images and links are kept.':
       (
@@ -143,12 +139,12 @@ const storeUiTranslations = <String, (String, String)>{
     'Không thể tải logo lên. Vui lòng thử lại. Ảnh trước vẫn được giữ.',
     'Hindi ma-upload ang logo. Subukan muli. Napanatili ang dating larawan.'
   ),
-  'The category must be no longer than 60 characters.': (
-    'Danh mục không được dài quá 60 ký tự.',
-    'Hindi dapat lumampas sa 60 character ang kategorya.'
+  'Category: 60 characters max.': (
+    'Danh mục: tối đa 60 ký tự.',
+    'Kategorya: hanggang 60 character.'
   ),
   'Enter a button label with 1–80 characters.': (
-    'Nhập nhãn nút gồm 1–80 ký tự.',
+    'Nhập tên nút gồm 1–80 ký tự.',
     'Maglagay ng label ng button na may 1–80 character.'
   ),
   'Enter a link starting with https:// or http://, an email, or a phone number (7–15 digits, no spaces or dashes).':
@@ -390,6 +386,7 @@ const storeUiTranslations = <String, (String, String)>{
   ),
   'Zoom {scale}×': ('Thu phóng {scale}×', 'Zoom {scale}×'),
   'Center': ('Căn giữa', 'Igitna'),
+  'Reset': ('Đặt lại', 'I-reset'),
   'Saving…': ('Đang lưu…', 'Sine-save…'),
   'Use this logo': ('Dùng logo này', 'Gamitin ang logo na ito'),
   'Choose a logo': ('Chọn logo', 'Pumili ng logo'),
@@ -398,6 +395,11 @@ const storeUiTranslations = <String, (String, String)>{
     'Maghanap ng app o bansa'
   ),
   'No matching logos': ('Không có logo phù hợp', 'Walang katugmang logo'),
+  // App-owned rows of the logo picker; brand names are never translated.
+  'Auto-detect from link': ('Tự nhận theo liên kết', 'Auto-detect mula sa link'),
+  'Link': ('Liên kết', 'Link'),
+  'Website': ('Trang web', 'Website'),
+  'Phone': ('Điện thoại', 'Telepono'),
   'Page preview. Scroll to see more.': (
     'Xem trước trang. Cuộn để xem thêm.',
     'Preview ng pahina. Mag-scroll para makakita pa.'
@@ -435,9 +437,9 @@ const storeUiTranslations = <String, (String, String)>{
     '{name} · {count} giao diện',
     '{name} · {count} theme'
   ),
-  'Thumbnails are examples. Tap to preview your store before choosing.': (
-    'Ảnh thu nhỏ chỉ là ví dụ. Nhấn để xem trước cửa hàng trước khi chọn.',
-    'Mga halimbawa ang thumbnail. Pindutin para i-preview ang tindahan bago pumili.'
+  'Tap a theme to preview it with your store.': (
+    'Nhấn vào giao diện để xem thử với cửa hàng của bạn.',
+    'I-tap ang theme para ma-preview sa tindahan mo.'
   ),
   '{theme} is kept · Using Minimal until you subscribe.': (
     '{theme} vẫn được giữ · Dùng Tối giản cho đến khi bạn đăng ký gói.',

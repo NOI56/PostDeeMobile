@@ -127,12 +127,14 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
     setState(() => _showCover = !_showCover);
   }
 
-  String _coverNote(SocialPlatform? platform) => switch (platform) {
+  // Instagram uses the chosen frame as it is, so it needs no note.
+  String? _coverNote(SocialPlatform? platform) => switch (platform) {
         SocialPlatform.tiktok =>
-          'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok',
-        SocialPlatform.youtubeShorts => 'ภาพปกนี้ไม่ได้ส่งเป็นภาพย่อ YouTube',
-        SocialPlatform.facebookReels => 'Facebook อาจใช้เฟรมอื่นเป็นภาพปก',
-        _ => 'ภาพปกที่เลือกไว้ รูปแบบจริงอาจต่างตามแพลตฟอร์ม',
+          'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างใน TikTok ให้เลือกหน้าปกใน TikTok',
+        SocialPlatform.youtubeShorts =>
+          'YouTube ไม่ใช้หน้าปกนี้ เลือกหน้าปกในแอป YouTube',
+        SocialPlatform.facebookReels => 'Facebook อาจใช้เฟรมอื่นเป็นหน้าปก',
+        _ => null,
       };
 
   Widget _header(PublishPostPreviewChannel? channel) {
@@ -181,14 +183,14 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
               icon: Icon(
                   _showCover ? Icons.play_circle_outline : Icons.image_outlined,
                   size: 18),
-              label: ReviewText(_showCover ? 'ดูคลิป' : 'ดูปก'),
+              label: ReviewText(_showCover ? 'ดูคลิป' : 'ดูหน้าปก'),
             ),
           ),
         if (_showCover) ...[
-          const ReviewText('ปกที่เลือกใน PostDee',
+          const ReviewText('หน้าปกที่เลือกใน PostDee',
               style: TextStyle(fontWeight: FontWeight.w600)),
-          ReviewText(_coverNote(channel?.platform),
-              style: Theme.of(context).textTheme.bodySmall),
+          if (_coverNote(channel?.platform) case final note?)
+            ReviewText(note, style: Theme.of(context).textTheme.bodySmall),
         ],
         if (widget.data.watermarkEnabled)
           ReviewText('ลายน้ำจริงจะถูกใส่ตอนส่งโพสต์',
@@ -358,7 +360,7 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
         key: const ValueKey('preview-cover-toggle'),
         onPressed: _toggleCover,
         tooltip:
-            localizeReviewMessage(context, _showCover ? 'ดูคลิป' : 'ดูปก'),
+            localizeReviewMessage(context, _showCover ? 'ดูคลิป' : 'ดูหน้าปก'),
         icon: Icon(
             _showCover ? Icons.play_circle_outline : Icons.image_outlined,
             color: Colors.white,
@@ -471,7 +473,7 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
                       child: _showCover
                           ? const Padding(
                               padding: EdgeInsets.only(left: 4),
-                              child: ReviewText('ปกที่เลือกใน PostDee',
+                              child: ReviewText('หน้าปกที่เลือกใน PostDee',
                                   style: TextStyle(
                                       color: Colors.white, fontSize: 12)),
                             )

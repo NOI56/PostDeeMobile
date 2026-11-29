@@ -9,11 +9,14 @@ String? postDeliveryOutcomeLabel(
   if (value == null) return null;
   final isThai = languageCode == 'th';
   final label = switch (value.trim().toUpperCase()) {
-    'DRAFT' => isThai ? 'ส่งเป็นร่างแล้ว' : 'Sent as draft',
+    'DRAFT' => isThai ? 'ส่งเป็นร่าง' : 'Sent as draft',
     'PRIVATE' => isThai ? 'ส่วนตัว' : 'Private',
-    'UNLISTED' => isThai ? 'ไม่แสดงในรายการ' : 'Unlisted',
+    // The short Thai word keeps the Home pill on one line.
+    'UNLISTED' => isThai
+        ? (compact ? 'ไม่สาธารณะ' : 'ไม่เป็นสาธารณะ')
+        : 'Unlisted',
     'LIVE' => isThai ? (compact ? 'เผยแพร่' : 'เผยแพร่แล้ว') : 'Published',
-    _ => isThai ? 'ผลยังไม่ยืนยัน' : 'Result unknown',
+    _ => isThai ? 'ไม่ทราบผล' : 'Result unknown',
   };
   return translatePostDeeEnglish(languageCode, label);
 }
@@ -67,14 +70,14 @@ String? _aggregatePostDeliveryOutcomeLabel(
         ? (compact ? 'ส่งบางส่วน' : 'ส่งสำเร็จบางช่องทาง')
         // English has one short word for both sizes; the longer
         // "Delivered to some channels" did not fit the Post details pill.
-        : 'Partially delivered';
+        : 'Partly delivered';
   }
   if (resultList.isEmpty || publishedCount != resultList.length) {
     return null;
   }
 
   if (hasUnconfirmedDeliveryOutcome(resultList)) {
-    return isThai ? 'ผลยังไม่ยืนยัน' : 'Result unknown';
+    return isThai ? 'ไม่ทราบผล' : 'Result unknown';
   }
 
   final outcomes = resultList
@@ -88,8 +91,8 @@ String? _aggregatePostDeliveryOutcomeLabel(
         compact: compact, languageCode: languageCode);
   }
   return isThai
-      ? (compact ? 'ส่งสำเร็จ' : 'ส่งสำเร็จหลายรูปแบบ')
-      : (compact ? 'Delivered' : 'Delivered with different visibility');
+      ? (compact ? 'ส่งสำเร็จ' : 'การมองเห็นต่างกัน')
+      : (compact ? 'Delivered' : 'Visibility differs');
 }
 
 bool isProviderDraftOutcome(String? value) =>

@@ -110,7 +110,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
   }
 
   static const _previewUnavailableMessage =
-      'ยังเปิดภาพเคลื่อนไหวไม่ได้ แต่ยังเลือกเวลาและสร้างหน้าปกได้';
+      'ยังเล่นคลิปตัวอย่างไม่ได้ แต่ยังเลือกเฟรมและสร้างหน้าปกได้';
 
   Future<void> _initializeVideo() async {
     final previous = _videoController;
@@ -222,7 +222,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+          _errorMessage = 'สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่';
         });
       }
     } finally {
@@ -496,9 +496,9 @@ class CoverPlatformCapabilityNotice extends StatelessWidget {
       if (visiblePlatforms.contains(SocialPlatform.instagramReels))
         'Instagram Reels: ใช้เฟรมที่เลือกเป็นหน้าปก',
       if (visiblePlatforms.contains(SocialPlatform.facebookReels))
-        'Facebook Reels: การแสดงหน้าปกขึ้นอยู่กับ Facebook',
+        'Facebook Reels: Facebook อาจใช้เฟรมอื่นเป็นหน้าปก',
       if (visiblePlatforms.contains(SocialPlatform.tiktok))
-        'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok',
+        'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกหน้าปกใน TikTok',
       if (visiblePlatforms.contains(SocialPlatform.youtubeShorts))
         'YouTube Shorts: เลือกหน้าปกในแอป YouTube',
     ];
@@ -524,12 +524,14 @@ class CoverPlatformCapabilityNotice extends StatelessWidget {
                 color: AppTheme.accentCyanInk,
               ),
               const SizedBox(width: 7),
-              ReviewText(
-                'การรองรับหน้าปก',
-                style: TextStyle(
-                  color: AppTheme.textPrimary,
-                  fontSize: compact ? 11.5 : 12.5,
-                  fontWeight: FontWeight.w800,
+              Flexible(
+                child: ReviewText(
+                  'หน้าปกบนแต่ละช่องทาง',
+                  style: TextStyle(
+                    color: AppTheme.textPrimary,
+                    fontSize: compact ? 11.5 : 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],

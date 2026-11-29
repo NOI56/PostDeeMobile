@@ -36,9 +36,9 @@ String _localizeCaptionMessage(BuildContext context, String message) {
     return '${characters[1]} ${characters[1] == '1' ? 'character' : 'characters'}';
   }
   final youtubeCount =
-      _whole(RegExp(r'^(\d+) / 5,000 ไบต์ · ชื่อคลิปตั้งในช่องทาง$'), message);
+      _whole(RegExp(r'^ใช้ไป (\d+) / 5,000 · ชื่อคลิปตั้งในช่องทาง$'), message);
   if (youtubeCount != null) {
-    return '${youtubeCount[1]} / 5,000 bytes · Set the video title in Channels';
+    return '${youtubeCount[1]} / 5,000 used · Set the video title in Channels';
   }
   final field =
       _whole(RegExp(r'^แคปชั่น (TikTok|YouTube|Instagram|Facebook)$'), message);
@@ -49,7 +49,7 @@ String _localizeCaptionMessage(BuildContext context, String message) {
       message);
   if (required != null) return 'Add a ${required[1]} caption before posting.';
   final examples = _whole(RegExp(r'^ตัวอย่างที่จำไว้ (\d+)/3$'), message);
-  if (examples != null) return 'Remembered examples ${examples[1]}/3';
+  if (examples != null) return 'Writing style examples ${examples[1]}/3';
   final learned =
       _whole(RegExp(r'^จำสไตล์จากข้อความที่คุณแก้แล้ว \(([1-3])/3\)$'), message);
   if (learned != null) {
@@ -167,8 +167,8 @@ const _englishMessages = <String, String>{
   'แคปชั่นหลัก': 'Main caption',
   'ตั้งค่า AI แคปชั่น': 'AI caption settings',
   'ตั้งค่าแคปชั่นเพิ่มเติมได้ที่นี่': 'Set up more caption options here',
-  'กดปุ่มนี้เพื่อเลือกภาษา สไตล์การเขียน และบอก AI ว่าอยากได้แคปชั่นแบบไหน':
-      'Tap this button to choose the language and writing style, and tell AI what kind of caption you want.',
+  'เลือกภาษา สไตล์การเขียน และบอก AI ว่าอยากได้แคปชั่นแบบไหน':
+      'Choose the language and writing style, and tell AI what kind of caption you want.',
   'ปิด': 'Close',
   'คิดเครดิตต่อครั้ง ไม่ว่ากี่ช่องทาง':
       'Credits are counted per use, however many channels you pick.',
@@ -176,7 +176,7 @@ const _englishMessages = <String, String>{
   'ฉลาดพิเศษ · 2 เครดิต/ครั้ง': 'Smart · 2 credits per use',
   'ยังโหลดข้อมูลเครดิต AI ไม่ครบ กรุณาโหลดอีกครั้งแล้วลองใหม่':
       "Your AI credit information hasn't loaded yet. Reload it, then try again.",
-  'การตั้งค่า AI เปลี่ยนแล้ว กรุณากดสร้างแคปชั่นอีกครั้ง':
+  'การตั้งค่า AI เปลี่ยนแล้ว กรุณากดให้ AI เขียนแคปชั่นอีกครั้ง':
       'AI settings changed. Please generate captions again.',
   'เปิดตัวช่วย AI': 'Open AI caption helper',
   'ใช้แคปชั่นแยกตามช่องทาง': 'Use separate captions by channel',
@@ -187,13 +187,9 @@ const _englishMessages = <String, String>{
   'ดูผล AI ที่สร้างไว้ · ไม่ใช้เครดิตเพิ่ม':
       'View saved AI results · No extra credits',
   'เลือกภาษาแคปชั่น': 'Choose caption language',
-  'ค้นหาชื่อภาษาหรือรหัสภาษา': 'Search languages or codes',
+  'ค้นหาภาษา': 'Search languages',
   'ล้างการค้นหา': 'Clear search',
-  'ใช้ภาษาตามเสียงหรือเนื้อหาในคลิป': 'Match the speech or content in the clip',
-  'ไม่พบภาษาที่ค้นหา ลองชื่อหรือรหัสภาษาอื่น':
-      'No languages found. Try another name or code.',
-  'คุณภาพของแคปชั่นอาจต่างกันตามภาษาและเนื้อหา':
-      'Caption quality may vary by language and content.',
+  'ไม่พบภาษานี้ ลองพิมพ์ชื่ออื่น': 'No languages found. Try another name.',
   'ภาษาแคปชั่น': 'Caption language',
   'อัตโนมัติ (ตามคลิป)': 'Auto (match clip)',
   'เลือกภาษาที่ให้ AI เขียนได้ แม้เสียงในคลิปเป็นอีกภาษา':
@@ -206,8 +202,6 @@ const _englishMessages = <String, String>{
       'Could not prepare the video for AI. Choose a shorter video and try again.',
   'AI ใช้เวลานานเกินไป ข้อความเดิมยังอยู่ ลองใหม่อีกครั้ง':
       'AI took too long. Your original text is unchanged. Please try again.',
-  'เขียนเอง หรือกดให้ AI ช่วยเมื่อพร้อม':
-      'Write your own caption, or let AI help when you are ready.',
   'ตั้งค่าขั้นสูง': 'Advanced settings',
   'เขียนเอง หรือเลือกช่องทางที่ต้องการให้ AI เขียน':
       'Write your own captions, or choose channels for AI to write for',
@@ -242,7 +236,7 @@ const _englishMessages = <String, String>{
       'Check the captions written without the video (all 4 channels)',
   'แคปชั่นจาก AI ทั้ง 4 ช่องทาง': 'AI captions for all 4 channels',
   'เลือกใช้แล้วแก้ต่อได้ ข้อความเดิมจะยังอยู่จนกดใช้':
-      'You can edit after using these captions. Your original text stays until you tap Use.',
+      'You can still edit after you tap Use. Your original text stays until then.',
   'เครดิต AI คงเหลือ': 'AI credits remaining',
   'AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป':
       'AI captions are available on Starter and above',
@@ -301,8 +295,8 @@ const _englishMessages = <String, String>{
   'เพิ่มตัวอย่าง': 'Add example',
   'เก็บได้สูงสุด 3 ตัวอย่าง ลบตัวอย่างเดิมก่อนเพิ่มใหม่':
       'You can keep up to 3 examples. Delete one to add another.',
-  'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ หลังตัดแฮชแท็ก ลิงก์ และเบอร์โทรออก':
-      'Nothing is left to use as an example after removing hashtags, links and phone numbers.',
+  'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ หลังตัดแฮชแท็ก ลิงก์ อีเมล และเบอร์โทรออก':
+      'Nothing is left to use as an example after removing hashtags, links, emails and phone numbers.',
   'มีตัวอย่างนี้อยู่แล้ว': 'This example is already saved.',
   'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป เก็บกับบัญชีของคุณเพื่อใช้ได้ทุกเครื่อง '
           'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น':
@@ -325,7 +319,7 @@ const _englishMessages = <String, String>{
   'บันทึกสไตล์': 'Save style',
   'กำลังบันทึกสไตล์...': 'Saving style...',
   'ยกเลิก': 'Cancel',
-  'จำรูปแบบข้อความไม่สำเร็จ กรุณาลองใหม่ภายหลัง':
+  'จำสไตล์การเขียนไม่สำเร็จ กรุณาลองใหม่ภายหลัง':
       'Could not remember your writing style. Please try again later.',
   'บันทึกสไตล์ไม่สำเร็จ กรุณาลองใหม่':
       'Could not save your style. Please try again.',
@@ -349,12 +343,13 @@ const _englishMessages = <String, String>{
   'กำลังเตรียมแคปชั่น...': 'Preparing captions...',
   'เลือกช่องทางให้ AI เขียน': 'Choose channels for AI',
   'เครดิต AI หมดแล้ว': 'No AI credits remaining',
-  'รอสักครู่': 'Please wait a moment',
+  'รอสักครู่': 'Please wait',
   'แคปชั่นพร้อมแล้ว ตรวจข้อความก่อนใช้':
       'Caption ready. Review the text before using it.',
   'ปรับสไตล์และสิ่งที่บอก AI': 'Customize style and instructions',
-  'เลือกช่องทางให้ AI เขียนก่อน': 'Choose channels for AI to write for first.',
-  'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยให้ AI คิดแคปชั่น':
+  'เลือกช่องทางให้ AI เขียนก่อน':
+      'First choose which channels AI should write for.',
+  'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยให้ AI เขียนแคปชั่น':
       'Wait for the clip to finish preparing, then ask AI for a caption.',
   'เลือกคลิปก่อน แล้ว AI จะเขียนแคปชั่นจากภาพและเสียงในคลิป':
       'Choose a video first. AI will write a caption from what it sees and hears.',
@@ -372,21 +367,21 @@ const _englishMessages = <String, String>{
       "This month's AI credits are used up. Upgrade your plan or wait for the next monthly reset.",
   'กรุณาอัปเดตแอปหรือตรวจสอบช่องทางที่เลือก แล้วลองสร้างแคปชั่นใหม่':
       'Update the app or check your selected channels, then try generating captions again.',
-  'อัปโหลดคลิปให้ AI ไม่สำเร็จ กรุณาเลือกไฟล์ MP4 ที่มีขนาดไม่เกินกำหนด':
-      'Could not upload the video for AI. Choose an MP4 file within the size limit.',
-  'ให้ AI คิดแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
+  'อัปโหลดคลิปให้ AI ไม่สำเร็จ ลองเลือกคลิป MP4 ที่ไฟล์เล็กลง':
+      'Could not upload the video for AI. Try a smaller MP4 video.',
+  'AI เขียนแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
       'AI could not write a caption. Please try again.',
-  'เกิดข้อผิดพลาดระหว่างให้ AI คิดแคปชั่น':
+  'เกิดข้อผิดพลาดระหว่างที่ AI เขียนแคปชั่น':
       'An error occurred while AI was writing a caption.',
-  'เลือกคลิปจริงจากเครื่องก่อนให้ AI คิดแคปชั่น':
-      'Choose a local video before asking AI to write a caption.',
+  'เลือกคลิปจากเครื่องก่อนให้ AI เขียนแคปชั่น':
+      'Choose a video from your phone before asking AI to write a caption.',
   'ไม่พบไฟล์วิดีโอในเครื่อง': 'The video file was not found on this device.',
-  'ไฟล์วิดีโอที่เลือกมีข้อมูลไม่ครบ':
-      'The selected video file is missing required information.',
+  'ไฟล์คลิปนี้ใช้ไม่ได้ ลองเลือกคลิปอื่น':
+      "This video file can't be used. Choose another video.",
   'คลิปยาวเกินไปสำหรับ AI แคปชั่น ลองตัดให้สั้นลงแล้วลองใหม่':
       'This video is too long for AI captions. Try a shorter video.',
-  'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...': 'The upload link expired. Retrying...',
-  'เชื่อมต่อ PostDee API ไม่ได้': 'Could not connect to PostDee.',
+  'กำลังลองอัปโหลดอีกครั้ง...': 'Retrying the upload...',
+  'เชื่อมต่อ PostDee ไม่ได้': 'Could not connect to PostDee.',
   'ดูแพ็กเกจเพื่อใช้ AI': 'See plans to use AI',
   // AI caption modes (Standard / Smart) and time limits.
   'โหมด AI': 'AI mode',
@@ -407,7 +402,7 @@ const _englishMessages = <String, String>{
   'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ไม่เสียเครดิต':
       'Cancelled. Your text is unchanged — no credits used.',
   'ยกเลิกแล้ว ข้อความเดิมยังอยู่': 'Cancelled. Your text is unchanged.',
-  'AI ยังทำแคปชั่นไม่เสร็จ ถ้ายกเลิก คุณจะไม่ได้แคปชั่นนี้ และไม่ได้เครดิตคืน':
+  'AI ยังเขียนแคปชั่นไม่เสร็จ ถ้ายกเลิก คุณจะไม่ได้แคปชั่นนี้ และไม่ได้เครดิตคืน':
       "The AI hasn't finished your caption. If you cancel, you won't get this caption and the credits are not returned.",
   'รอ AI ต่อ': 'Keep waiting',
   'กำลังยกเลิก...': 'Cancelling...',
@@ -418,7 +413,7 @@ const _englishMessages = <String, String>{
   'ใช้โหมดมาตรฐานแทน': 'Use Standard instead',
   'โหมดฉลาดพิเศษยังใช้ไม่ได้ตอนนี้ ครั้งนี้ไม่เสียเครดิต ลองใช้โหมดมาตรฐานแทน':
       'Smart mode is not available right now. No credits were used this time. Use Standard instead.',
-  'กำลังเตรียมวิดีโอให้ AI ดู': 'Preparing your video for the AI',
+  'กำลังเตรียมคลิปให้ AI ดู': 'Preparing your clip for the AI to watch',
   'กำลังเตรียมคลิปให้ AI': 'Preparing your clip for the AI',
   'กำลังส่งคลิปให้ AI': 'Sending your clip to the AI',
   'AI กำลังเขียนแคปชั่น': 'AI is writing your caption',

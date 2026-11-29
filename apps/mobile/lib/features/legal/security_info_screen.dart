@@ -23,17 +23,17 @@ class SecurityContent {
     SecurityPoint(
       icon: Icons.lock_outline,
       text: SupportText(
-        'การเข้าสู่ระบบด้วยอีเมลหรือ Google จัดการผ่านบริการยืนยันตัวตนภายนอก '
-            'และแอปไม่เก็บรหัสผ่านของคุณ',
-        'Email and Google sign-in are handled by an external authentication '
-            'service. The app does not store your password.',
+        'แอปไม่เก็บรหัสผ่านของคุณ การเข้าสู่ระบบด้วยอีเมลหรือ Google '
+            'ดูแลโดยบริการเข้าสู่ระบบโดยเฉพาะ',
+        'The app does not store your password. Email and Google sign-in run '
+            'through a dedicated sign-in service.',
       ),
     ),
     SecurityPoint(
       icon: Icons.link_outlined,
       text: SupportText(
-        'การเชื่อมต่อบัญชีโซเชียลถูกเก็บอย่างปลอดภัยบนเซิร์ฟเวอร์',
-        'Social account connections are stored securely on the server.',
+        'การเชื่อมต่อบัญชีโซเชียลถูกเก็บอย่างปลอดภัย',
+        'Social account connections are stored securely.',
       ),
     ),
   ];

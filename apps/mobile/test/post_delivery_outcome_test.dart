@@ -30,7 +30,7 @@ void main() {
           deliveryOutcome: 'DRAFT',
         ),
       ]),
-      'ส่งเป็นร่างแล้ว',
+      'ส่งเป็นร่าง',
     );
   });
 
@@ -72,8 +72,8 @@ void main() {
       deliveryOutcome: 'SOMETHING_NEW',
     );
 
-    expect(postDeliveryOutcomeLabel(unknown.deliveryOutcome), 'ผลยังไม่ยืนยัน');
-    expect(aggregatePostDeliveryOutcomeLabel([unknown]), 'ผลยังไม่ยืนยัน');
+    expect(postDeliveryOutcomeLabel(unknown.deliveryOutcome), 'ไม่ทราบผล');
+    expect(aggregatePostDeliveryOutcomeLabel([unknown]), 'ไม่ทราบผล');
     expect(isKnownDeliveryOutcome(unknown.deliveryOutcome), isFalse);
     expect(isPublishedDeliveryOutcome(unknown.deliveryOutcome), isFalse);
   });
@@ -121,11 +121,11 @@ void main() {
     expect(
       aggregatePostDeliveryOutcomeLabel(partial,
           compact: true, languageCode: 'en'),
-      'Partially delivered',
+      'Partly delivered',
     );
     expect(
       aggregatePostDeliveryOutcomeLabel(partial, languageCode: 'en'),
-      'Partially delivered',
+      'Partly delivered',
     );
 
     final mixed = [
@@ -147,7 +147,7 @@ void main() {
     );
     expect(
       aggregatePostDeliveryOutcomeLabel(mixed, languageCode: 'en'),
-      'Delivered with different visibility',
+      'Visibility differs',
     );
   });
 

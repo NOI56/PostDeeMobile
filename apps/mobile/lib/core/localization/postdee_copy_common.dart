@@ -154,13 +154,17 @@ const commonUiTranslations = <String, (String, String)>{
     'Bago sa PostDee? Gumawa ng account'
   ),
   'Please wait...': ('Vui lòng chờ...', 'Maghintay...'),
-  'Sign-in is not ready. Please try again later.': (
-    'Đăng nhập chưa sẵn sàng. Vui lòng thử lại sau.',
-    'Hindi pa handa ang pag-sign in. Subukan muli mamaya.'
+  'Sign-in is not available right now. Please try again later.': (
+    'Hiện chưa thể đăng nhập. Vui lòng thử lại sau.',
+    'Hindi pa makapag-sign in ngayon. Subukan muli mamaya.'
   ),
-  'Apple sign-in is not ready. Please try again later.': (
-    'Đăng nhập bằng Apple chưa sẵn sàng. Vui lòng thử lại sau.',
-    'Hindi pa handa ang pag-sign in gamit ang Apple. Subukan muli mamaya.'
+  'Apple sign-in is not available right now. Please try again later.': (
+    'Hiện chưa thể đăng nhập bằng Apple. Vui lòng thử lại sau.',
+    'Hindi pa available ang Apple sign-in ngayon. Subukan muli mamaya.'
+  ),
+  'Email sign-in is not available right now. Please try again later.': (
+    'Hiện chưa thể đăng nhập bằng email. Vui lòng thử lại sau.',
+    'Hindi pa available ang email sign-in ngayon. Subukan muli mamaya.'
   ),
   'Google sign-in is not supported on this device. Please sign in with email.':
       (
@@ -169,7 +173,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Enter a valid email address.': (
     'Nhập địa chỉ email hợp lệ.',
-    'Maglagay ng wastong email address.'
+    'Maglagay ng tamang email address.'
   ),
   'Your password must have at least 6 characters.': (
     'Mật khẩu phải có ít nhất 6 ký tự.',
@@ -212,7 +216,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'This account has been disabled. Please contact support.': (
     'Tài khoản này đã bị vô hiệu hóa. Vui lòng liên hệ hỗ trợ.',
-    'Na-disable ang account na ito. Makipag-ugnayan sa support.'
+    'Na-disable ang account na ito. Kontakin ang support.'
   ),
   'Too many attempts. Wait a moment and try again.': (
     'Thử quá nhiều lần. Vui lòng chờ một lát rồi thử lại.',
@@ -227,23 +231,9 @@ const commonUiTranslations = <String, (String, String)>{
     'Nếu email này có tài khoản, bạn sẽ nhận được liên kết đặt lại mật khẩu. Hãy kiểm tra hộp thư đến và thư rác.',
     'Kung may account ang email na ito, makakatanggap ka ng link para i-reset ang password. Tingnan ang inbox at spam folder.'
   ),
-  'Google could not access a sign-in credential on this device. Please try again, check your Google account in Android Settings, or sign in with email.':
-      (
-    'Google không thể truy cập thông tin đăng nhập trên thiết bị này. Hãy thử lại, kiểm tra tài khoản Google trong Cài đặt Android hoặc đăng nhập bằng email.',
-    'Hindi ma-access ng Google ang sign-in credential sa device na ito. Subukan muli, tingnan ang Google account sa Android Settings, o mag-sign in gamit ang email.'
-  ),
-  'Google sign-in could not continue because this device needs the Google account signed in again. Open Google Play or Android Settings, confirm the Google account, then try again.':
-      (
-    'Thiết bị này cần đăng nhập lại tài khoản Google. Hãy mở Google Play hoặc Cài đặt Android, xác nhận tài khoản Google rồi thử lại.',
-    'Kailangang mag-sign in muli sa Google account sa device na ito. Buksan ang Google Play o Android Settings, kumpirmahin ang Google account, at subukan muli.'
-  ),
-  'Google sign-in was canceled. Please try again.': (
-    'Đã hủy đăng nhập bằng Google. Vui lòng thử lại.',
-    'Nakansela ang Google sign-in. Subukan muli.'
-  ),
-  'Google sign-in is not configured correctly. Please contact support.': (
-    'Đăng nhập bằng Google chưa được thiết lập đúng. Vui lòng liên hệ hỗ trợ.',
-    'Hindi tama ang pagkaka-configure ng Google sign-in. Makipag-ugnayan sa support.'
+  'Google sign-in was canceled.': (
+    'Đã hủy đăng nhập bằng Google.',
+    'Nakansela ang Google sign-in.'
   ),
   'Google sign-in is not working yet. Sign in with email or contact support.': (
     'Chưa dùng được đăng nhập bằng Google. Hãy đăng nhập bằng email hoặc liên hệ hỗ trợ.',
@@ -260,46 +250,18 @@ const commonUiTranslations = <String, (String, String)>{
     'Hindi gumana ang Google sign-in sa device na ito. Subukan muli, tingnan ang Google account sa Android Settings, o mag-sign in gamit ang email.'
   ),
   'Google sign-in is not available right now. Please try again.': (
-    'Hiện không thể đăng nhập bằng Google. Vui lòng thử lại.',
-    'Hindi available ang Google sign-in ngayon. Subukan muli.'
+    'Hiện chưa thể đăng nhập bằng Google. Vui lòng thử lại.',
+    'Hindi pa available ang Google sign-in ngayon. Subukan muli.'
   ),
-  'Could not verify your Google sign-in. Please try again.': (
-    'Không thể xác minh đăng nhập Google. Vui lòng thử lại.',
-    'Hindi ma-verify ang Google sign-in mo. Subukan muli.'
-  ),
-  'Could not verify your account. Please try signing in again.': (
-    'Không thể xác minh tài khoản. Vui lòng đăng nhập lại.',
-    'Hindi ma-verify ang account mo. Subukang mag-sign in muli.'
-  ),
-  'Could not verify your sign-in. Please try again.': (
-    'Không thể xác minh đăng nhập. Vui lòng thử lại.',
-    'Hindi ma-verify ang pag-sign in mo. Subukan muli.'
-  ),
-  'Email sign-in is not available yet.': (
-    'Đăng nhập bằng email chưa khả dụng.',
-    'Hindi pa available ang email sign-in.'
-  ),
-  'Google sign-in is not available yet.': (
-    'Đăng nhập bằng Google chưa khả dụng.',
-    'Hindi pa available ang Google sign-in.'
-  ),
-  'Sign-in is not enabled. Please contact support.': (
-    'Đăng nhập chưa được bật. Vui lòng liên hệ hỗ trợ.',
-    'Hindi pa naka-enable ang pag-sign in. Makipag-ugnayan sa support.'
-  ),
-  'Sign-in is not ready. Please try again.': (
-    'Đăng nhập chưa sẵn sàng. Vui lòng thử lại.',
-    'Hindi pa handa ang pag-sign in. Subukan muli.'
-  ),
-  'Could not connect to notifications. Please try again.': (
-    'Không thể kết nối với dịch vụ thông báo. Vui lòng thử lại.',
-    'Hindi makakonekta sa serbisyo ng notification. Subukan muli.'
+  'Could not turn on notifications. Please try again.': (
+    'Không bật được thông báo. Vui lòng thử lại.',
+    'Hindi ma-on ang notification. Subukan muli.'
   ),
   'Verify phone number': (
     'Xác minh số điện thoại',
-    'I-verify ang numero ng telepono'
+    'I-verify ang phone number'
   ),
-  'Phone number': ('Số điện thoại', 'Numero ng telepono'),
+  'Phone number': ('Số điện thoại', 'Phone number'),
   'OTP code': ('Mã OTP', 'OTP code'),
   'Verify your phone to get 3 free post credits a month': (
     'Xác minh số điện thoại để nhận 3 lượt đăng miễn phí mỗi tháng',
@@ -314,7 +276,7 @@ const commonUiTranslations = <String, (String, String)>{
   'Change number': ('Đổi số', 'Palitan ang numero'),
   'Phone number verified': (
     'Đã xác minh số điện thoại',
-    'Na-verify na ang numero ng telepono'
+    'Na-verify na ang phone number'
   ),
   "You can now use your Basic plan's free posting allowance.": (
     'Bây giờ bạn có thể dùng lượt đăng miễn phí của gói Basic.',
@@ -339,9 +301,9 @@ const commonUiTranslations = <String, (String, String)>{
     'Tài khoản đăng nhập đã thay đổi. Vui lòng mở lại trang xác minh số điện thoại.',
     'Nagbago ang naka-sign in na account. Buksan muli ang phone verification.'
   ),
-  'The verification request has expired. Please send a new code.': (
-    'Yêu cầu xác minh đã hết hạn. Vui lòng gửi mã mới.',
-    'Nag-expire na ang verification request. Magpadala ng bagong code.'
+  'The verification request has expired. Please request a new code.': (
+    'Yêu cầu xác minh đã hết hạn. Vui lòng yêu cầu mã mới.',
+    'Nag-expire na ang verification request. Humingi ng bagong code.'
   ),
   'Could not send OTP.': ('Không thể gửi mã OTP.', 'Hindi maipadala ang OTP.'),
   'Could not verify the code.': (
@@ -379,7 +341,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Could not verify your phone number. Please try again.': (
     'Không thể xác minh số điện thoại. Vui lòng thử lại.',
-    'Hindi ma-verify ang numero ng telepono. Subukan muli.'
+    'Hindi ma-verify ang phone number. Subukan muli.'
   ),
   'A 6-digit code was sent to {phone}': (
     'Mã gồm 6 chữ số đã được gửi đến {phone}',
@@ -407,20 +369,20 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Could not delete your account. Please try again.': (
     'Không thể xóa tài khoản. Vui lòng thử lại.',
-    'Hindi matanggal ang account. Subukan muli.'
+    'Hindi ma-delete ang account. Subukan muli.'
   ),
   'Account deleted, but some data is still on this phone. Uninstall the app to remove it.':
       (
     'Đã xóa tài khoản nhưng vẫn còn dữ liệu trên máy. Hãy gỡ ứng dụng để xóa hết.',
-    'Natanggal na ang account pero may natitirang data sa phone. I-uninstall ang app para mabura ito.'
+    'Na-delete na ang account pero may natitirang data sa phone. I-uninstall ang app para mabura ito.'
   ),
   'Account deleted and signed out': (
     'Đã xóa tài khoản và đăng xuất',
-    'Natanggal na ang account at naka-sign out na'
+    'Na-delete na ang account at naka-sign out na'
   ),
   'Deleting your account': (
     'Đang xóa tài khoản của bạn',
-    'Tinatanggal ang account mo'
+    'Dine-delete ang account mo'
   ),
   'This may take a while. Please keep the app open until it finishes.': (
     'Việc này có thể mất một lúc. Vui lòng giữ ứng dụng mở cho đến khi hoàn tất.',
@@ -428,7 +390,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Your account may still be being deleted. Please wait a minute, then tap Delete account again to check.': (
     'Tài khoản của bạn có thể vẫn đang được xóa. Vui lòng đợi một phút, rồi nhấn Xóa tài khoản lần nữa để kiểm tra.',
-    'Maaaring tinatanggal pa ang account mo. Maghintay ng isang minuto, pagkatapos ay i-tap muli ang Tanggalin ang account para tingnan.'
+    'Maaaring dine-delete pa ang account mo. Maghintay ng isang minuto, pagkatapos ay i-tap muli ang I-delete ang account para tingnan.'
   ),
   'Signing in. The internet may be slow.': (
     'Đang đăng nhập. Mạng có thể đang chậm.',
@@ -439,28 +401,27 @@ const commonUiTranslations = <String, (String, String)>{
     'Nagsa-sign in pa rin. Puwede kang maghintay pa o pumunta sa screen ng pag-sign in.'
   ),
   'Go to sign-in': ('Đến trang đăng nhập', 'Pumunta sa sign-in'),
-  'Apple did not return a verification code. Please try deleting your account again.':
-      (
-    'Apple chưa trả về mã xác minh. Vui lòng thử xóa lại tài khoản.',
-    'Walang ibinalik na verification code ang Apple. Subukang tanggalin muli ang account.'
+  'Could not confirm with Apple. Please try deleting your account again.': (
+    'Không xác nhận được với Apple. Vui lòng thử xóa lại tài khoản.',
+    'Hindi makumpirma sa Apple. Subukang i-delete muli ang account.'
   ),
   'Could not revoke Sign in with Apple access. Your account has not been deleted. Please try again.':
       (
     'Không thể thu hồi quyền Đăng nhập bằng Apple. Tài khoản chưa bị xóa. Vui lòng thử lại.',
-    'Hindi maalis ang access ng Sign in with Apple. Hindi pa natatanggal ang account. Subukan muli.'
+    'Hindi maalis ang access ng Sign in with Apple. Hindi pa na-delete ang account. Subukan muli.'
   ),
   'Account deletion is unavailable. Please try again later.': (
     'Tính năng xóa tài khoản chưa khả dụng. Vui lòng thử lại sau.',
-    'Hindi available ang pagtanggal ng account. Subukan muli mamaya.'
+    'Hindi available ang pag-delete ng account. Subukan muli mamaya.'
   ),
   'Video deletion is unavailable. Please try again later.': (
     'Tính năng xóa video chưa khả dụng. Vui lòng thử lại sau.',
-    'Hindi available ang pagtanggal ng video. Subukan muli mamaya.'
+    'Hindi available ang pag-delete ng video. Subukan muli mamaya.'
   ),
   'Could not delete your videos. Your account still exists. Please try again.':
       (
     'Không thể xóa video. Tài khoản của bạn vẫn còn. Vui lòng thử lại.',
-    'Hindi matanggal ang mga video. Nananatili ang account mo. Subukan muli.'
+    'Hindi ma-delete ang mga video. Nananatili ang account mo. Subukan muli.'
   ),
   'Channel disconnection is unavailable. Please try again later.': (
     'Chưa thể ngắt kết nối các kênh. Vui lòng thử lại sau.',
@@ -469,17 +430,16 @@ const commonUiTranslations = <String, (String, String)>{
   'Could not disconnect all channels. Your account has not been deleted. Please try again.':
       (
     'Không thể ngắt kết nối tất cả các kênh. Tài khoản chưa bị xóa. Vui lòng thử lại.',
-    'Hindi madiskonekta ang lahat ng channel. Hindi pa natatanggal ang account. Subukan muli.'
+    'Hindi madiskonekta ang lahat ng channel. Hindi pa na-delete ang account. Subukan muli.'
   ),
-  'Your data was deleted, but sign-in access could not be closed. Please try deleting your account again.':
-      (
-    'Dữ liệu đã được xóa nhưng chưa thể thu hồi quyền đăng nhập. Vui lòng thử xóa lại tài khoản.',
-    'Natanggal na ang data pero hindi pa maalis ang access sa pag-sign in. Subukang tanggalin muli ang account.'
+  'Your data was deleted, but your sign-in could not be removed. Please tap Delete account again.': (
+    'Dữ liệu đã được xóa nhưng chưa xóa được thông tin đăng nhập. Hãy nhấn Xóa tài khoản lần nữa.',
+    'Na-delete na ang data pero hindi pa maalis ang sign-in mo. I-tap muli ang I-delete ang account.'
   ),
   'For your safety, sign in again before deleting: sign out, sign in, then tap Delete account within 5 minutes.':
       (
     'Để bảo mật, hãy đăng nhập lại trước khi xóa: đăng xuất, đăng nhập lại, rồi nhấn Xóa tài khoản trong vòng 5 phút.',
-    'Para sa seguridad, mag-sign in muli bago mag-delete: mag-sign out, mag-sign in, saka i-tap ang Tanggalin ang account sa loob ng 5 minuto.'
+    'Para sa seguridad, mag-sign in muli bago mag-delete: mag-sign out, mag-sign in, saka i-tap ang I-delete ang account sa loob ng 5 minuto.'
   ),
   'Connect channels': ('Kết nối kênh', 'Ikonekta ang mga channel'),
   'Please sign in again to check your channels.': (
@@ -511,7 +471,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'This account cannot be moved here. Please contact support.': (
     'Không thể chuyển tài khoản này đến đây. Vui lòng liên hệ hỗ trợ.',
-    'Hindi mailipat dito ang account na ito. Makipag-ugnayan sa support.'
+    'Hindi mailipat dito ang account na ito. Kontakin ang support.'
   ),
   'Could not verify this connection. Connect the channel again.': (
     'Không thể xác minh kết nối này. Hãy kết nối lại kênh.',
@@ -549,7 +509,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Sign in to Facebook and choose the Page PostDee posts to': (
     'Đăng nhập Facebook và chọn Trang mà PostDee sẽ đăng lên',
-    'Mag-sign in sa Facebook at piliin ang Page na pagpo-post-an ng PostDee'
+    'Mag-sign in sa Facebook at piliin ang Page na pagpo-postan ng PostDee'
   ),
   'PostDee comes back on its own when you are done': (
     'Khi xong, PostDee sẽ tự mở lại',
@@ -605,7 +565,7 @@ const commonUiTranslations = <String, (String, String)>{
     'Chuyển {platform} đến tài khoản PostDee này?',
     'Ilipat ang {platform} sa PostDee account na ito?'
   ),
-  'This {platform} account is connected to another PostDee account. If you move it here, that account can no longer post to it, and its scheduled {platform} posts will be cancelled.':
+  'This {platform} account is connected to another PostDee account. If you move it here, that account can no longer post to it, and its scheduled {platform} posts will be canceled.':
       (
     'Tài khoản {platform} này đang kết nối với tài khoản PostDee khác. Nếu chuyển đến đây, tài khoản cũ sẽ không thể đăng lên đó và các bài {platform} đã lên lịch của tài khoản cũ sẽ bị hủy.',
     'Nakakonekta ang {platform} account na ito sa ibang PostDee account. Kapag inilipat mo ito rito, hindi na makakapag-post sa social account na ito ang dating PostDee account, at makakansela ang mga naka-iskedyul nitong {platform} post.'
@@ -750,7 +710,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Verify your phone to get {count} free post unit per month': (
     'Xác minh số điện thoại để nhận {count} lượt đăng miễn phí mỗi tháng',
-    'I-verify ang numero ng telepono para makakuha ng {count} libreng post credit bawat buwan'
+    'I-verify ang phone number para makakuha ng {count} libreng post credit bawat buwan'
   ),
   'Verify your phone to get {count} free post credit per month': (
     'Xác minh số điện thoại để nhận {count} lượt đăng miễn phí mỗi tháng',
@@ -758,7 +718,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Verify your phone to get {count} free post units per month': (
     'Xác minh số điện thoại để nhận {count} lượt đăng miễn phí mỗi tháng',
-    'I-verify ang numero ng telepono para makakuha ng {count} libreng post credit bawat buwan'
+    'I-verify ang phone number para makakuha ng {count} libreng post credit bawat buwan'
   ),
   '{count} post unit left': (
     'Còn {count} lượt đăng',
@@ -772,7 +732,7 @@ const commonUiTranslations = <String, (String, String)>{
     'Còn {count} lượt đăng',
     '{count} post credit ang natitira'
   ),
-  'today': ('hôm nay', 'ngayon'),
+  'today': ('hôm nay', 'ngayong araw'),
   'Clip set from {time}': ('Bộ video từ {time}', 'Clip set mula {time}'),
   'Draft from {time}': ('Bản nháp từ {time}', 'Draft mula {time}'),
   'Direct post: account check pending': (
@@ -805,7 +765,7 @@ const commonUiTranslations = <String, (String, String)>{
     'Trong giới hạn thời gian',
     'Pasok sa limitasyon ng oras'
   ),
-  'PostDee ceiling: {seconds} seconds': (
+  'PostDee limit: {seconds} seconds': (
     'Giới hạn PostDee: {seconds} giây',
     'Limitasyon ng PostDee: {seconds} segundo'
   ),
@@ -988,7 +948,7 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'This option is no longer available. Please choose again.': (
     'Lựa chọn này không còn nữa. Vui lòng chọn lại.',
-    'Hindi na available ang opsyong ito. Pumili ulit.'
+    'Hindi na available ang opsyong ito. Pumili muli.'
   ),
   'You already have this number of sets.': (
     'Bạn đã có số bộ này rồi.',

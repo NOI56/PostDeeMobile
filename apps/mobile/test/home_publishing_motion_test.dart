@@ -113,7 +113,7 @@ void main() {
     await tester.pumpWidget(_app(loader: () async => [_post()]));
     await _load(tester);
     expect(find.text('กำลังส่ง'), findsOneWidget);
-    expect(find.text('TikTok · ส่งเป็นร่างแล้ว'), findsOneWidget);
+    expect(find.text('TikTok · ส่งเป็นร่าง'), findsOneWidget);
     expect(find.text('Shorts · รอผล'), findsOneWidget);
     expect(
         find.byKey(const ValueKey('postdee-publishing-rail')), findsOneWidget);
@@ -194,7 +194,7 @@ void main() {
     await _load(tester);
     expect(tester.widget<Text>(find.text('คลิปของร้าน')).maxLines, 2);
     expect(find.text('TikTok · YouTube Shorts'), findsNothing);
-    expect(find.text('TikTok · ส่งเป็นร่างแล้ว'), findsOneWidget);
+    expect(find.text('TikTok · ส่งเป็นร่าง'), findsOneWidget);
     expect(find.text('Shorts · รอผล'), findsOneWidget);
     expect(find.textContaining('%'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -236,7 +236,7 @@ void main() {
         tester.widget<RotationTransition>(rotations.first).turns), isTrue);
     expect(clock.value, advanced);
     expect(reads, 1, reason: 'Activity must not repeat a network read or publish.');
-    expect(find.text('TikTok · ส่งเป็นร่างแล้ว'), findsOneWidget);
+    expect(find.text('TikTok · ส่งเป็นร่าง'), findsOneWidget);
     expect(find.text('Shorts · กำลังส่ง'), findsOneWidget);
     expect(find.textContaining('· ส่งไม่สำเร็จ'), findsOneWidget);
     expect(find.textContaining('· รอผล'), findsOneWidget);
@@ -253,7 +253,7 @@ void main() {
           status: 'PUBLISHED', deliveryOutcome: 'UNKNOWN'),
     ])]));
     await _load(tester);
-    expect(find.text('ผลยังไม่ยืนยัน'), findsOneWidget);
+    expect(find.text('ไม่ทราบผล'), findsOneWidget);
     expect(find.text('กำลังส่ง'), findsNothing);
     expect(find.byKey(const ValueKey('postdee-publishing-rail')), findsNothing);
     expect(tester.takeException(), isNull);
@@ -280,7 +280,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       expect(clock.value, 0);
       expect(find.text('กำลังส่ง'), findsOneWidget);
-      expect(find.text('TikTok · ส่งเป็นร่างแล้ว'), findsOneWidget);
+      expect(find.text('TikTok · ส่งเป็นร่าง'), findsOneWidget);
       expect(find.byKey(const ValueKey('postdee-publishing-rail')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -354,7 +354,7 @@ void main() {
         textScale: 2));
     await _load(tester);
     expect(find.text('กำลังส่ง'), findsOneWidget);
-    expect(find.text('TikTok · ส่งเป็นร่างแล้ว'), findsOneWidget);
+    expect(find.text('TikTok · ส่งเป็นร่าง'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

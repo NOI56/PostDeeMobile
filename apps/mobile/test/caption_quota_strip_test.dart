@@ -76,7 +76,7 @@ void main() {
     expect(find.text('รายเดือน 38 / 50 เครดิต', findRichText: true),
         findsOneWidget);
     expect(find.text('ใช้ไป 12 เครดิต'), findsOneWidget);
-    expect(find.text('+ เครดิตซื้อเพิ่ม 8 เครดิต'), findsOneWidget);
+    expect(find.text('+ เครดิตซื้อเพิ่ม 8'), findsOneWidget);
 
     locale.value = const Locale('en');
     await tester.pumpAndSettle();
@@ -155,7 +155,7 @@ void main() {
     ));
     expect(find.text('รายเดือน 0 / 50 เครดิต', findRichText: true),
         findsOneWidget);
-    expect(find.text('+ เครดิตซื้อเพิ่ม 8 เครดิต'), findsOneWidget);
+    expect(find.text('+ เครดิตซื้อเพิ่ม 8'), findsOneWidget);
     expect(find.text('เหลือ 8 เครดิต AI'), findsOneWidget);
     expect(
         tester
@@ -180,7 +180,7 @@ void main() {
     expect(find.text('Business'), findsOneWidget);
     expect(find.text('รายเดือน 0 / 220 เครดิต', findRichText: true),
         findsOneWidget);
-    expect(find.text('+ เครดิตซื้อเพิ่ม 8 เครดิต'), findsOneWidget);
+    expect(find.text('+ เครดิตซื้อเพิ่ม 8'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

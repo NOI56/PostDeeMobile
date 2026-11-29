@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/features/billing/paywall_screen.dart';
 import 'package:postdee_mobile/features/link_in_bio/link_in_bio_localizations.dart';
-import 'package:postdee_mobile/features/shared/growth_tool_detail_sheet.dart';
 
 void main() {
   for (final code in ['vi', 'tl']) {
@@ -29,13 +28,12 @@ void main() {
             'View all — merchant text',
           ]) {
             expect(localizeLinkInBioMessage(context, message), message);
-            expect(localizeGrowthToolMessage(context, message), message);
             expect(localizePaywallMessage(context, message), message);
           }
           expect(localizeLinkInBioMessage(context, 'ข้อมูลร้าน'),
               code == 'vi' ? 'Thông tin cửa hàng' : 'Info ng tindahan');
           expect(localizePaywallMessage(context, 'แพ็กเกจปัจจุบัน'),
-              code == 'vi' ? 'Gói hiện tại' : 'Kasalukuyang plan');
+              code == 'vi' ? 'Gói hiện tại' : 'Plan mo ngayon');
           return const SizedBox();
         }),
       ));

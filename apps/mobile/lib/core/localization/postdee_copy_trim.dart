@@ -25,7 +25,7 @@ const trimUiTranslations = <String, (String, String)>{
   ),
   'Choose the section yourself': ('Tự chọn đoạn', 'Ikaw ang pumili ng range'),
   'Split into parts instead': (
-    'Chia thành nhiều phần',
+    'Chia thành nhiều phần thay vì cắt',
     'Hatiin na lang sa mga bahagi'
   ),
   'Not now': ('Để sau', 'Hindi ngayon'),
@@ -36,7 +36,7 @@ const trimUiTranslations = <String, (String, String)>{
   'Close': ('Đóng', 'Isara'),
   'Trim video to fit': (
     'Cắt video cho vừa',
-    'I-trim ang video para umakma'
+    'I-trim ang video para magkasya'
   ),
   'How to trim': ('Cách cắt', 'Paano i-trim'),
   'Slide to pick the section you want to post.': (
@@ -46,9 +46,9 @@ const trimUiTranslations = <String, (String, String)>{
 
   // Trimmer screen.
   'Choose video section': ('Chọn đoạn video', 'Pumili ng range ng video'),
-  'Your account has changed. Reopen the video.': (
-    'Tài khoản đã thay đổi. Mở lại video.',
-    'Nagbago ang account. Buksan muli ang video.'
+  'You switched PostDee accounts. Please reopen the video.': (
+    'Bạn đã đổi tài khoản PostDee. Hãy mở lại video.',
+    'Nagpalit ka ng PostDee account. Buksan muli ang video.'
   ),
   'Start {start} · End {end}': (
     'Bắt đầu {start} · Kết thúc {end}',
@@ -104,10 +104,10 @@ const trimUiTranslations = <String, (String, String)>{
     'Đã cắt còn {length} ({start}–{end})',
     'Na-trim sa {length} ({start}–{end})'
   ),
-  'Edit part': ('Sửa đoạn', 'Baguhin ang bahagi'),
+  'Edit trim': ('Sửa đoạn cắt', 'I-edit ang trim'),
   'Tap to trim to fit': (
     'Chạm để cắt cho vừa',
-    'I-tap para i-trim nang umakma'
+    'I-tap para i-trim at magkasya'
   ),
   'Sends {start}–{end}': (
     'Gửi đoạn {start}–{end}',
@@ -129,7 +129,7 @@ const trimUiTranslations = <String, (String, String)>{
   ),
   'Could not prepare the video. Please try again.': (
     'Không chuẩn bị được video. Vui lòng thử lại.',
-    'Hindi maihanda ang video. Pakisubukan muli.'
+    'Hindi maihanda ang video. Subukan muli.'
   ),
   'The chosen times are invalid. Choose them again.': (
     'Thời điểm đã chọn không hợp lệ. Hãy chọn lại.',

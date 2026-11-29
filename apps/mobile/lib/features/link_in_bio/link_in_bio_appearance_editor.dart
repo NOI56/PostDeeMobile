@@ -87,7 +87,7 @@ class _BioColorFieldState extends State<BioColorField> {
               child: IconButton(
                   key: ValueKey(
                       '${(widget.key as ValueKey?)?.value ?? widget.label}-picker'),
-                  tooltip: linkInBioText(context, 'เลือกสี${widget.label}',
+                  tooltip: linkInBioText(context, 'เลือก${widget.label}',
                       'Choose ${localizeLinkInBioMessage(context, widget.label).toLowerCase()}'),
                   onPressed: _pickColor,
                   icon: const Icon(Icons.color_lens_outlined))),
@@ -106,7 +106,7 @@ class _BioColorFieldState extends State<BioColorField> {
       validator: (value) => (widget.allowEmpty && (value ?? '').isEmpty) ||
               validBioColor(value ?? '')
           ? null
-          : linkInBioText(context, 'กรอกสีแบบ #RRGGBB', 'Enter a color as #RRGGBB'),
+          : linkInBioText(context, 'กรอกรหัสสี เช่น #1A2B3C', 'Enter a color code, e.g. #1A2B3C'),
       onChanged: (value) {
         setState(() {});
         if (widget.allowEmpty && value.isEmpty) {
@@ -359,8 +359,8 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
             onChanged: (value) => _change(_value.copyWith(
                 effects: _value.effects.copyWith(stickers: value!)))),
         const SizedBox(height: 12),
-        Text(linkInBioText(context, 'ดูการเคลื่อนไหวในตัวอย่างด้านบน และเปิด–ปิดแต่ละลูกเล่นได้',
-            'Preview animations above and turn each effect on or off.'),
+        Text(linkInBioText(context, 'ดูผลได้ในตัวอย่างด้านบน',
+            'See each effect in the preview above.'),
             style: const TextStyle(fontSize: AppTheme.fontCaption)),
       ],
       icon: Icons.motion_photos_on_outlined);
@@ -393,7 +393,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                     DropdownMenuItem(value: 'solid', child: Text(linkInBioText(context, 'สีเดียว', 'Solid color'))),
                     DropdownMenuItem(value: 'gradient', child: Text(linkInBioText(context, 'ไล่สี', 'Gradient'))),
                     DropdownMenuItem(
-                        value: 'image', child: Text(linkInBioText(context, 'รูปภาพพร้อมปรับความมืด', 'Image with dimming')))
+                        value: 'image', child: Text(linkInBioText(context, 'รูปภาพ', 'Image')))
                   ],
                   onChanged: (mode) => _change(_value.copyWith(
                       background: _value.background.copyWith(mode: mode!)))),
@@ -408,7 +408,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                 const SizedBox(height: 10),
                 BioColorField(
                     key: const ValueKey('link-in-bio-gradient-color'),
-                    label: linkInBioText(context, 'สีปลายทาง', 'Gradient end color'),
+                    label: linkInBioText(context, 'สีที่สอง', 'Gradient end color'),
                     value: _value.background.gradientColor,
                     onChanged: (color) => _change(_value.copyWith(
                         background: _value.background
@@ -459,7 +459,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                     DropdownMenuItem(value: 'rounded', child: Text(linkInBioText(context, 'มุมมน', 'Rounded'))),
                     DropdownMenuItem(value: 'pill', child: Text(linkInBioText(context, 'โค้งเต็ม', 'Pill'))),
                     DropdownMenuItem(
-                        value: 'square', child: Text(linkInBioText(context, 'มุมเหลี่ยม', 'Square'))),
+                        value: 'square', child: Text(linkInBioText(context, 'มุมเหลี่ยม', 'Square corners'))),
                   ],
                   onChanged: (value) =>
                       _change(_value.copyWith(buttonRadius: value!))),
@@ -481,7 +481,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                               ? Text(linkInBioText(context, 'หัวข้อโปรโมชันเด่น', 'Featured promotion heading'), softWrap: true) : null),
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   validator: (value) => (value ?? '').length > 40
-                      ? linkInBioText(context, 'หัวข้อโปรโมชันยาวเกิน 40 ตัวอักษร', 'Your promotion heading must be no longer than 40 characters.')
+                      ? linkInBioText(context, 'หัวข้อโปรโมชันยาวเกิน 40 ตัวอักษร', 'Promotion heading: 40 characters max.')
                       : null,
                   onChanged: (value) {
                     if (value.length <= 40) {
@@ -577,7 +577,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                                             key: const ValueKey('link-in-bio-premium-style-locked')),
                                       const SizedBox(height: 16),
                                       if (widget.showThemePicker) ...[
-                                        Text(linkInBioText(context, 'เลือกธีมเริ่มต้น', 'Choose a starting theme'),
+                                        Text(linkInBioText(context, 'เลือกธีม', 'Choose a theme'),
                                             style: const TextStyle(
                                                 fontWeight: FontWeight.w700)),
                                         const SizedBox(height: 10),

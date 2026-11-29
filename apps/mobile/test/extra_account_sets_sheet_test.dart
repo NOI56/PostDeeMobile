@@ -452,7 +452,7 @@ void main() {
   for (final (reason, thai) in [
     ('BASIC_PLAN', 'แพ็กเกจ Basic ซื้อบัญชีเพิ่มไม่ได้'),
     ('TRIAL_ONLY', 'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้'),
-    ('AT_MAXIMUM', 'คุณมีครบ 10 บัญชีแล้ว'),
+    ('AT_MAXIMUM', 'ครบสูงสุด 10 บัญชีแล้ว'),
   ]) {
     testWidgets('$reason explains why nothing is on sale', (tester) async {
       final h = _Harness(_status(eligible: false, reason: reason));

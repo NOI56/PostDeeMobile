@@ -497,7 +497,7 @@ void main() {
       await _tap(tester, _key('calendar-add-post'));
       // The empty day's own action passes the same set.
       await _tap(tester, _key('calendar-day-2026-11-11'));
-      await _tap(tester, find.text('สร้างโพสต์วันที่นี้'));
+      await _tap(tester, find.text('สร้างโพสต์ในวันที่เลือก'));
       expect(calls.skip(1), [
         (DateTime(2026, 11, 12), 2),
         (DateTime(2026, 11, 11), 2),

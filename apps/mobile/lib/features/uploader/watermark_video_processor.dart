@@ -218,7 +218,8 @@ class FfmpegWatermarkVideoProcessor {
 
   Future<WatermarkedVideoResult> call(WatermarkVideoRequest request) async {
     if (!await request.inputFile.exists()) {
-      throw const WatermarkVideoException('ไม่พบไฟล์วิดีโอสำหรับใส่ลายน้ำ');
+      throw const WatermarkVideoException(
+          'ใส่ลายน้ำวิดีโอไม่สำเร็จ กรุณาลองใหม่');
     }
     _checkCancelled(request);
 
@@ -289,7 +290,8 @@ class FfmpegWatermarkVideoProcessor {
       }
 
       if (!await outputFile.exists()) {
-        throw const WatermarkVideoException('ใส่ลายน้ำแล้วแต่ไม่พบไฟล์ผลลัพธ์');
+        throw const WatermarkVideoException(
+            'ใส่ลายน้ำวิดีโอไม่สำเร็จ กรุณาลองใหม่');
       }
       _checkCancelled(request);
       progress.report(1);

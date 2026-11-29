@@ -904,7 +904,7 @@ const _englishPhoneVerificationMessages = <String, String>{
   'บัญชีเปลี่ยน กรุณาเปิดหน้ายืนยันเบอร์อีกครั้ง':
       'The signed-in account has changed. Please reopen phone verification.',
   'คำขอยืนยันหมดอายุ กรุณาส่งรหัสอีกครั้ง':
-      'The verification request has expired. Please send a new code.',
+      'The verification request has expired. Please request a new code.',
   'ส่งรหัส OTP ไม่สำเร็จ': 'Could not send OTP.',
   'ยืนยันรหัสไม่สำเร็จ': 'Could not verify the code.',
   'รหัส OTP ไม่ถูกต้อง (โหมดทดสอบใช้ 123456)':

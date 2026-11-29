@@ -254,7 +254,7 @@ void main() {
             SingleChildScrollView(
                 child: PublishReviewSummary(
                     videoName: 'พรีวิว.mp4',
-                    caption: 'กำหนดเวลา',
+                    caption: 'ตั้งเวลา',
                     platforms: const [SocialPlatform.tiktok],
                     connectionDisplayNames: const {
                       SocialPlatform.tiktok: 'โพสต์ทันที'
@@ -278,10 +278,10 @@ void main() {
     locale.value = const Locale('th');
     await tester.pumpAndSettle();
     expect(find.text('30 ต.ค. 2026 · 09:05'), findsOneWidget);
-    expect(find.text('กำหนดเวลา'), findsNWidgets(2));
+    expect(find.text('ตั้งเวลา'), findsNWidgets(2));
     locale.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(find.text('กำหนดเวลา'), findsOneWidget);
+    expect(find.text('ตั้งเวลา'), findsOneWidget);
     expect(find.text('โพสต์ทันที'), findsOneWidget);
     expect(at.toUtc().toIso8601String(), wire);
     expect(previews, 1);
@@ -297,7 +297,7 @@ void main() {
           SocialPlatform.tiktok: 'พรีวิว',
           SocialPlatform.youtubeShorts: 'โพสต์ทันที'
         },
-        youtubeTitle: 'กำหนดเวลา',
+        youtubeTitle: 'ตั้งเวลา',
         youtubeMadeForKids: false,
         youtubeContainsSyntheticMedia: true);
     final before = settings.toDraftJson();
@@ -314,7 +314,7 @@ void main() {
             scheduledAt: null,
             watermarkEnabled: false))));
     await tester.pumpAndSettle();
-    expect(find.text('Video title: กำหนดเวลา'), findsOneWidget);
+    expect(find.text('Video title: ตั้งเวลา'), findsOneWidget);
     expect(find.text('Made for kids: No'), findsOneWidget);
     expect(find.text('AI-made images or audio that look real: Yes'),
         findsOneWidget);
@@ -443,7 +443,7 @@ void main() {
           'Caption',
           'Preview',
           'Cover selected at 1.3 seconds',
-          'Cover support',
+          'Covers on each channel',
           'Post to 2 channels',
           'Edit',
           'Schedule',

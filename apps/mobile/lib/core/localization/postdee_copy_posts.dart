@@ -5,10 +5,6 @@ const postUiTranslations = <String, (String, String)>{
     'Hindi available ngayon ang direktang pag-post sa TikTok. Walang video na naipadala sa TikTok. Ipadala ito sa TikTok bilang draft sa halip.'
   ),
   'All posts': ('Tất cả bài đăng', 'Lahat ng post'),
-  'Your account has changed. Reopen All posts.': (
-    'Tài khoản đã thay đổi. Vui lòng mở lại Tất cả bài đăng.',
-    'Nagbago ang account mo. Buksan muli ang "Lahat ng post".'
-  ),
   'Could not load your posts. Please try again.': (
     'Không tải được bài đăng. Vui lòng thử lại.',
     'Hindi ma-load ang mga post mo. Subukan muli.'
@@ -17,19 +13,21 @@ const postUiTranslations = <String, (String, String)>{
     'Tìm chú thích hoặc mã bài đăng',
     'Hanapin ang caption o post ID'
   ),
-  'Clear search': ('Xóa tìm kiếm', 'I-clear ang paghahanap'),
+  'Clear search': ('Xóa tìm kiếm', 'I-clear ang search'),
   'Status': ('Trạng thái', 'Status'),
   'All statuses': ('Tất cả trạng thái', 'Lahat ng status'),
   'Waiting / Sending': ('Chờ gửi / Đang gửi', 'Nakapila / Ipinapadala'),
   'Delivered': ('Đã gửi', 'Naipadala'),
-  'Partially delivered': ('Đã gửi một phần', 'Bahagyang naipadala'),
+  'Partly delivered': ('Đã gửi một phần', 'Naipadala sa ilan'),
   'Failed': ('Gửi thất bại', 'Hindi naipadala'),
-  'Delivery unconfirmed': ('Không rõ kết quả', 'Hindi alam ang resulta'),
-  'Result unknown': ('Không rõ kết quả', 'Hindi alam ang resulta'),
+  'Result unknown': ('Không rõ kết quả', 'Hindi alam'),
   'Channel': ('Kênh', 'Channel'),
   'All channels': ('Tất cả kênh', 'Lahat ng channel'),
   'Created date': ('Ngày tạo', 'Petsa ng paggawa'),
-  'All dates': ('Tất cả ngày', 'Lahat ng petsa'),
+  'All dates': (
+    'Mọi thời gian',
+    'Lahat ng petsa'
+  ),
   'Last 7 days': ('7 ngày qua', 'Nakaraang 7 araw'),
   'Last 30 days': ('30 ngày qua', 'Nakaraang 30 araw'),
   'No posts yet': ('Chưa có bài đăng', 'Wala pang post'),
@@ -39,7 +37,10 @@ const postUiTranslations = <String, (String, String)>{
   ),
   '{count} post': ('{count} bài đăng', '{count} post'),
   '{count} posts': ('{count} bài đăng', '{count} post'),
-  'Video post': ('Bài đăng video', 'Video post'),
+  'Post (no caption)': (
+    'Bài đăng (không có chú thích)',
+    'Post (walang caption)'
+  ),
   'Loading posts': ('Đang tải bài đăng', 'Naglo-load ng mga post'),
   'Loading older posts': (
     'Đang tải bài đăng cũ hơn',
@@ -54,10 +55,6 @@ const postUiTranslations = <String, (String, String)>{
     'Naglo-load ng detalye ng post'
   ),
   'Post details': ('Chi tiết bài đăng', 'Detalye ng post'),
-  'Your account has changed. Reopen Post details.': (
-    'Tài khoản đã thay đổi. Vui lòng mở lại Chi tiết bài đăng.',
-    'Nagbago ang account mo. Buksan muli ang "Detalye ng post".'
-  ),
   'Could not load this post. Please try again when you are online.': (
     'Không tải được bài đăng này. Vui lòng thử lại khi có mạng.',
     'Hindi ma-load ang post na ito. Subukan muli kapag may internet na.'
@@ -140,6 +137,16 @@ const postUiTranslations = <String, (String, String)>{
     'Chú thích Facebook không được quá 63.206 ký tự. Rút ngắn chú thích trước khi đăng.',
     'Hindi puwedeng lumampas sa 63,206 character ang Facebook caption. Paikliin ito bago mag-post.'
   ),
+  'Instagram captions can have up to 2,200 characters. Shorten the caption before posting.':
+      (
+    'Chú thích Instagram tối đa 2.200 ký tự. Hãy rút gọn chú thích trước khi đăng.',
+    'Hanggang 2,200 character lang ang Instagram caption. Paikliin ito bago mag-post.'
+  ),
+  'Facebook captions can have up to 63,206 characters. Shorten the caption before posting.':
+      (
+    'Chú thích Facebook tối đa 63.206 ký tự. Hãy rút gọn chú thích trước khi đăng.',
+    'Hanggang 63,206 character lang ang Facebook caption. Paikliin ito bago mag-post.'
+  ),
   'Captions must not exceed {count} characters. Shorten the caption before posting.':
       (
     'Chú thích không được quá {count} ký tự. Rút ngắn chú thích trước khi đăng.',
@@ -189,15 +196,6 @@ const postUiTranslations = <String, (String, String)>{
     'Chưa kiểm tra được bài đăng đã hủy hay chưa. Bài đăng vẫn có thể được gửi. Hãy làm mới khi có mạng.',
     'Hindi matiyak kung nakansela ang post. Maaari pa rin itong maipadala. I-refresh kapag may internet na.'
   ),
-  'This post is no longer in the list. It may have been canceled or removed.': (
-    'Bài đăng này không còn trong danh sách. Bài đăng có thể đã bị hủy hoặc xóa.',
-    'Wala na ang post na ito sa listahan. Maaaring nakansela o naalis na ito.'
-  ),
-  'This post has started sending and cannot be removed from the queue. Check its latest status.':
-      (
-    'Bài đăng đã bắt đầu gửi và không thể xóa khỏi hàng đợi. Kiểm tra trạng thái mới nhất.',
-    'Nagsimula nang ipadala ang post at hindi na ito maaalis sa pila. Tingnan ang pinakabagong status.'
-  ),
   'The post status has changed. Showing the latest information.': (
     'Trạng thái bài đăng đã thay đổi. Đang hiển thị thông tin mới nhất.',
     'Nagbago ang status ng post. Ipinapakita ang pinakabagong impormasyon.'
@@ -236,23 +234,21 @@ const postUiTranslations = <String, (String, String)>{
     'Xem video trên các kênh đã đăng bên dưới.',
     'Panoorin ito sa mga na-post na channel sa ibaba.'
   ),
-  'Watch the original clip on the phone you sent it from.': (
-    'Xem clip gốc trên điện thoại bạn đã dùng để gửi.',
-    'Panoorin ang orihinal na clip sa phone na ginamit mo sa pagpapadala.'
+  'Watch the original video on the phone you sent it from.': (
+    'Xem video gốc trên điện thoại bạn đã dùng để gửi.',
+    'Panoorin ang orihinal na video sa phone na ginamit mo sa pagpapadala.'
   ),
-  'You can post again by choosing the original clip from your phone.': (
-    'Bạn có thể đăng lại bằng cách chọn lại clip gốc từ điện thoại.',
-    'Puwede kang mag-post muli sa pagpili ulit ng orihinal na clip mula sa phone mo.'
+  'You can post again by choosing the original video from your phone.': (
+    'Bạn có thể đăng lại bằng cách chọn lại video gốc từ điện thoại.',
+    'Puwede kang mag-post muli sa pagpili ulit ng orihinal na video mula sa phone mo.'
   ),
-  'PostDee keeps its copy of this video for 7 days after posting. Your posted videos stay up. Keep the original clip on your phone.':
-      (
+  'PostDee keeps its copy of this video for 7 days after posting. Your posted videos stay up. Keep the original video on your phone.': (
     'PostDee giữ bản sao video này 7 ngày sau khi đăng xong. Video đã đăng vẫn còn nguyên. Hãy giữ video gốc trên điện thoại.',
-    'Itinatago ng PostDee ang kopya nito ng video nang 7 araw matapos ang post. Hindi nawawala ang na-post na video. Itago ang orihinal na clip sa phone mo.'
+    'Itinatago ng PostDee ang kopya nito ng video nang 7 araw matapos ang post. Hindi nawawala ang na-post na video. Itago ang orihinal na video sa phone mo.'
   ),
-  'PostDee keeps its copy of this video until about {date} (7 days after posting). Your posted videos stay up. Keep the original clip on your phone.':
-      (
+  'PostDee keeps its copy of this video until about {date} (7 days after posting). Your posted videos stay up. Keep the original video on your phone.': (
     'PostDee giữ bản sao video này đến khoảng {date} (7 ngày sau khi đăng xong). Video đã đăng vẫn còn nguyên. Hãy giữ video gốc trên điện thoại.',
-    'Itinatago ng PostDee ang kopya nito ng video hanggang mga {date} (7 araw matapos ang post). Hindi nawawala ang na-post na video. Itago ang orihinal na clip sa phone mo.'
+    'Itinatago ng PostDee ang kopya nito ng video hanggang mga {date} (7 araw matapos ang post). Hindi nawawala ang na-post na video. Itago ang orihinal na video sa phone mo.'
   ),
   "View this post's video": (
     'Xem video của bài đăng này',
@@ -296,14 +292,14 @@ const postUiTranslations = <String, (String, String)>{
   'Delete this template?': ('Xóa mẫu này?', 'Tanggalin ang template na ito?'),
   'Could not delete the template. Please try again.': (
     'Không xóa được mẫu. Vui lòng thử lại.',
-    'Hindi mabura ang template. Subukan muli.'
+    'Hindi matanggal ang template. Subukan muli.'
   ),
   'Templates': ('Mẫu', 'Mga template'),
   'Copy link': ('Sao chép liên kết', 'Kopyahin ang link'),
   'Check again': ('Kiểm tra lại', 'Suriin muli'),
   'Keep editing': ('Tiếp tục chỉnh sửa', 'Ituloy ang pag-edit'),
   'No': ('Không', 'Hindi'),
-  'Got it': ('Đã hiểu', 'Naiintindihan ko'),
+  'Got it': ('Đã hiểu', 'OK'),
   'Refresh': ('Làm mới', 'I-refresh'),
   'Saving...': ('Đang lưu...', 'Sine-save...'),
   'Sending...': ('Đang gửi...', 'Ipinapadala...'),
@@ -320,9 +316,9 @@ const postUiTranslations = <String, (String, String)>{
   ),
   'Save template': ('Lưu mẫu', 'I-save ang template'),
   'Loading templates...': ('Đang tải mẫu...', 'Nilo-load ang mga template...'),
-  'Could not complete the template action. Please try again.': (
-    'Không thực hiện được thao tác với mẫu. Vui lòng thử lại.',
-    'Hindi makumpleto ang aksyon sa template. Subukan muli.'
+  'Something went wrong. Please try again.': (
+    'Đã xảy ra lỗi. Vui lòng thử lại.',
+    'Nagkaproblema. Subukan muli.'
   ),
   'Saved templates': ('Mẫu đã lưu', 'Mga naka-save na template'),
   'No saved templates yet': (
@@ -333,7 +329,7 @@ const postUiTranslations = <String, (String, String)>{
     'Lưu văn bản thường dùng ở trên,\nrồi thêm vào khi tạo bài đăng.',
     'I-save sa itaas ang tekstong madalas mong gamitin,\nat idagdag ito kapag gumagawa ng post.'
   ),
-  'Delete template': ('Xóa mẫu', 'Burahin ang template'),
+  'Delete template': ('Xóa mẫu', 'Tanggalin ang template'),
   'Edit caption': ('Sửa chú thích', 'I-edit ang caption'),
   'Save caption': ('Lưu chú thích', 'I-save ang caption'),
   'Caption saved': ('Đã lưu chú thích', 'Na-save ang caption'),
@@ -366,9 +362,9 @@ const postUiTranslations = <String, (String, String)>{
     'Bài đăng đã thay đổi. Tải thông tin mới nhất trước khi sửa lại.',
     'Nagbago ang post. I-load ang pinakabagong impormasyon bago mag-edit muli.'
   ),
-  'Caption editing is not available yet. Please try again later.': (
-    'Tính năng sửa chú thích chưa sẵn sàng. Vui lòng thử lại sau.',
-    'Hindi pa available ang pag-edit ng caption. Subukan muli mamaya.'
+  'Caption editing is not available right now. Please try again later.': (
+    'Hiện chưa sửa được chú thích. Vui lòng thử lại sau.',
+    'Hindi pa ma-edit ang caption ngayon. Subukan muli mamaya.'
   ),
   'The caption does not meet the channel rules. Check the text and try again.':
       (
@@ -383,9 +379,9 @@ const postUiTranslations = <String, (String, String)>{
     'Không tải được bài đăng. Vui lòng thử lại.',
     'Hindi ma-load ang post. Subukan muli.'
   ),
-  'Your account changed. Open the post again from your current account.': (
-    'Tài khoản đã thay đổi. Mở lại bài đăng từ tài khoản hiện tại.',
-    'Nagbago ang account mo. Buksan muli ang post mula sa kasalukuyang account.'
+  'You are now signed in with another account. Open this screen again.': (
+    'Bạn đã đăng nhập bằng tài khoản khác. Hãy mở lại màn hình này.',
+    'Naka-sign in ka na sa ibang account. Buksan muli ang screen na ito.'
   ),
   'Load latest': ('Tải bản mới nhất', 'I-load ang pinakabago'),
   'Discard changes?': ('Bỏ thay đổi?', 'Alisin ang mga pagbabago?'),

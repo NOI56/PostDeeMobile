@@ -235,7 +235,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
       final names = reset.map((platform) => platform.label).join(' · ');
       _rangeNotice = clipSplitText(
           context,
-          'คืนช่วงเวลา $names เป็นอัตโนมัติ เพราะวิธีแบ่งหรือข้อกำหนดเปลี่ยน กรุณาตรวจอีกครั้ง',
+          'คืนช่วงเวลาของ $names เป็นอัตโนมัติ เพราะวิธีแบ่งหรือข้อกำหนดเปลี่ยน กรุณาตรวจอีกครั้ง',
           '$names ranges were reset to automatic because the split mode or limits changed. Review them again.');
     }
   }
@@ -442,7 +442,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                   message: clipSplitText(
                       context,
                       'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง',
-                      'Your account has changed. Reopen the video.')),
+                      'You switched PostDee accounts. Please reopen the video.')),
               const SizedBox(height: AppTheme.spaceLg),
             ],
             _channelCard(plan),

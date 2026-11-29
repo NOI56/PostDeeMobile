@@ -3,7 +3,7 @@ import '../platforms/social_platform.dart';
 import 'platform_publish_defaults_store.dart';
 import 'platform_publish_settings.dart';
 
-/// Saved channel presets ("บันทึก 1", "บันทึก 2", ...): a member saves the
+/// Saved channel presets ("ชุดช่องทาง 1", "ชุดช่องทาง 2", ...): a member saves the
 /// channels, the account per channel and the reusable channel settings of a
 /// post on their account, then applies them to a later post in one tap.
 ///

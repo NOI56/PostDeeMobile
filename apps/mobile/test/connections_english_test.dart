@@ -906,7 +906,7 @@ void main() {
 
   for (final dark in [false, true]) {
     testWidgets(
-        'English all-four Awaiting status labels fit 320dp 2x ${dark ? 'dark' : 'light'} mode',
+        'English all-four Checking labels fit 320dp 2x ${dark ? 'dark' : 'light'} mode',
         (tester) async {
       tester.view.physicalSize = const Size(320, 900);
       tester.view.devicePixelRatio = 1;
@@ -924,7 +924,7 @@ void main() {
         _readable(
             tester,
             find.descendant(
-                of: action, matching: find.text('Awaiting status')));
+                of: action, matching: find.text('Checking...')));
         expect(tester.widget<OutlinedButton>(action).onPressed, isNull);
       }
       _expectEnglish(tester);

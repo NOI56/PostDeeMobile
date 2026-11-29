@@ -214,7 +214,7 @@ class _LinkInBioLogoCropDialogState extends State<LinkInBioLogoCropDialog> {
                           : () =>
                               _updateCrop(1, _imageSize.center(Offset.zero)),
                       icon: const Icon(Icons.center_focus_strong),
-                      label: Text(linkInBioText(context, 'กลับตรงกลาง', 'Center'))),
+                      label: Text(linkInBioText(context, 'รีเซ็ต', 'Reset'))),
                 ],
                 if (_error != null)
                   Text(localizeLinkInBioMessage(context, _error!),

@@ -28,7 +28,7 @@ String _postPlatformDeliveryLabel(
     'PUBLISHED' => postDeliveryOutcomeLabel(result.deliveryOutcome,
             languageCode: languageCode) ??
         (isThai ? 'เผยแพร่แล้ว' : 'Published'),
-    _ => isThai ? 'ผลยังไม่ยืนยัน' : 'Result unknown',
+    _ => isThai ? 'ไม่ทราบผล' : 'Result unknown',
   };
 }
 

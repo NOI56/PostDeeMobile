@@ -85,7 +85,7 @@ void main() {
     expect(_guideButton.hitTestable(), findsOneWidget);
     expect(find.text('Set up more caption options here'), findsOneWidget);
     expect(
-        find.text('Tap this button to choose the language and writing style, '
+        find.text('Choose the language and writing style, '
             'and tell AI what kind of caption you want.'),
         findsOneWidget);
     // The copy sits on the real button, and nothing else can be tapped.
@@ -178,17 +178,17 @@ void main() {
     (
       'th',
       'ตั้งค่าแคปชั่นเพิ่มเติมได้ที่นี่',
-      'กดปุ่มนี้เพื่อเลือกภาษา สไตล์การเขียน และบอก AI ว่าอยากได้แคปชั่นแบบไหน'
+      'เลือกภาษา สไตล์การเขียน และบอก AI ว่าอยากได้แคปชั่นแบบไหน'
     ),
     (
       'vi',
       'Thiết lập thêm cho chú thích tại đây',
-      'Nhấn nút này để chọn ngôn ngữ và phong cách viết, và cho AI biết bạn muốn chú thích như thế nào.'
+      'Chọn ngôn ngữ, phong cách viết và cho AI biết bạn muốn chú thích như thế nào.'
     ),
     (
       'tl',
       'Mag-set ng iba pang opsyon ng caption dito',
-      'I-tap ang button na ito para pumili ng wika at estilo ng pagsulat, at sabihin sa AI kung anong klaseng caption ang gusto mo.'
+      'Pumili ng wika at estilo ng pagsulat, at sabihin sa AI kung anong klaseng caption ang gusto mo.'
     ),
   ]) {
     testWidgets('the guide speaks $code', (tester) async {

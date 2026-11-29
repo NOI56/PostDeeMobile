@@ -892,12 +892,12 @@ void main() {
     const switchedThai =
         'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ คลิปนี้จะส่งเป็นร่างเข้า TikTok';
     const switchedEnglish =
-        'Direct Post to TikTok is not open yet. This video will be sent to TikTok as a draft.';
+        'Direct Post to TikTok is not available yet. This video will be sent to TikTok as a draft.';
     const refusedThai =
         'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ จึงยังไม่ได้ส่งโพสต์นี้ '
         'ส่งเป็นร่างเข้า TikTok แทนแล้วลองอีกครั้ง';
     const refusedEnglish =
-        'Direct Post to TikTok is not open yet, so this post was not sent. '
+        'Direct Post to TikTok is not available yet, so this post was not sent. '
         'Send it to TikTok as a draft instead and try again.';
     const directPostSettings = PlatformPublishSettings(
         tiktokPublishMode: TikTokPublishMode.directPost,
@@ -975,7 +975,7 @@ void main() {
         'Chưa mở tính năng đăng trực tiếp lên TikTok. Video này sẽ được gửi vào bản nháp TikTok.',
         'Bản nháp TikTok'),
       ('tl',
-        'Hindi pa bukas ang direktang pag-post sa TikTok. Ipapadala ang video bilang draft sa TikTok.',
+        'Hindi pa available ang direktang pag-post sa TikTok. Ipapadala ang video bilang draft sa TikTok.',
         'Draft sa TikTok'),
     ]) {
       testWidgets('$code preserves the closed Direct Post guard and caption',
@@ -1029,7 +1029,7 @@ void main() {
         await tapSetting(tester, 'mode-direct');
         expect(
             find.text(english
-                ? 'Direct Post to TikTok is not open yet. Send this video to TikTok as a draft instead.'
+                ? 'Direct Post to TikTok is not available yet. Send this video to TikTok as a draft instead.'
                 : 'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ ส่งคลิปนี้เป็นร่างเข้า TikTok แทน'),
             findsOneWidget);
         expect(find.byKey(const ValueKey('uploader-tiktok-options-retry')),

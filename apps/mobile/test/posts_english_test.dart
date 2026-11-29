@@ -349,7 +349,7 @@ void main() {
       PostDeeAuthSessionStore.instance.signIn(const AuthSession(
           userId: 'different-posts-owner', idToken: 'other-fixture-token'));
       await tester.pump();
-      expect(find.text('Your account has changed. Reopen All posts.'),
+      expect(find.text('You are now signed in with another account. Open this screen again.'),
           findsOneWidget);
       expect(find.byKey(const ValueKey('posts-search')), findsNothing);
       expect(find.text('Try again'), findsNothing);
@@ -362,14 +362,14 @@ void main() {
       expect(find.text('Prior owner private caption'), findsNothing);
       expect(find.text('Could not load your posts. Please try again.'),
           findsNothing);
-      expect(find.text('Your account has changed. Reopen All posts.'),
+      expect(find.text('You are now signed in with another account. Open this screen again.'),
           findsOneWidget);
       await tester.drag(find.byType(CustomScrollView), const Offset(0, 350));
       await tester.pumpAndSettle();
       expect(reads, 1);
       await tester.pumpWidget(_app(posts, locale: const Locale('th')));
       await tester.pumpAndSettle();
-      expect(find.text('บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์ใหม่'),
+      expect(find.text('คุณเข้าสู่ระบบด้วยบัญชีอื่นแล้ว กรุณาเปิดหน้านี้อีกครั้ง'),
           findsOneWidget);
       expect(reads, 1);
     });
@@ -408,7 +408,7 @@ void main() {
 
   for (final entry in const {
     'PUBLISHED': 'Delivered',
-    'PARTIAL_PUBLISHED': 'Partially delivered',
+    'PARTIAL_PUBLISHED': 'Partly delivered',
     'PUBLISHING': 'Sending',
     'FAILED': 'Failed',
     'QUEUED': 'Waiting to send',
@@ -494,9 +494,9 @@ void main() {
           ])
         ])));
     await tester.pumpAndSettle();
-    expect(find.text('Partially delivered'), findsOneWidget);
+    expect(find.text('Partly delivered'), findsOneWidget);
     expect(find.text('Sent as draft'), findsNothing);
-    await _selectFilter(tester, 'posts-status-filter', 'Partially delivered');
+    await _selectFilter(tester, 'posts-status-filter', 'Partly delivered');
     expect(find.text('1 post'), findsOneWidget);
     expect(_row('english-post'), findsOneWidget);
     _expectEnglishInterface(tester);
@@ -558,7 +558,7 @@ void main() {
           _post(caption: '', createdAt: _created.toUtc()),
         ])));
     await tester.pumpAndSettle();
-    expect(find.text('Video post'), findsOneWidget);
+    expect(find.text('Post (no caption)'), findsOneWidget);
     expect(find.text('27 Oct 2026 · 18:05'), findsOneWidget);
     expect(find.textContaining('2569'), findsNothing);
     _expectEnglishInterface(tester);
@@ -622,7 +622,7 @@ void main() {
         locale: const Locale('th')));
     await tester.pumpAndSettle();
     expect(find.text('โพสต์ทั้งหมด'), findsOneWidget);
-    expect(find.text('โพสต์วิดีโอ'), findsOneWidget);
+    expect(find.text('โพสต์ (ไม่มีแคปชั่น)'), findsOneWidget);
     expect(find.text('ส่งสำเร็จ'), findsOneWidget);
     expect(find.text('27 ต.ค. 2026 · 18:05'), findsOneWidget);
     expect(find.text('1 โพสต์'), findsOneWidget);

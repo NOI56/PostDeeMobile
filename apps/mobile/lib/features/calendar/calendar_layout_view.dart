@@ -93,7 +93,7 @@ class CalendarLayoutView {
   /// The set the calendar shows, or null while it shows every post.
   final int? shownAccountSet;
 
-  /// Refresh progress for screen readers ("กำลังอัปเดต · ข้อมูลเดิมยังแสดงอยู่").
+  /// Refresh progress for screen readers ("กำลังอัปเดต…").
   final String updateStatus;
 
   /// The phone's error notice with its retry (stale data or a failed first

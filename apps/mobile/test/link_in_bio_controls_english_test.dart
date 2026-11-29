@@ -166,6 +166,26 @@ void main() {
     expect(find.text('Auto-detect from link'), findsOneWidget);
   });
 
+  for (final (language, auto, phone) in [
+    ('vi', 'Tự nhận theo liên kết', 'Điện thoại'),
+    ('tl', 'Auto-detect mula sa link', 'Telepono'),
+  ]) {
+    testWidgets('$language platform picker translates app-owned rows only',
+        (tester) async {
+      final fixture = _Fixture(language: language);
+      await _mount(tester, fixture,
+          BioPlatformPicker(selected: 'auto', onSelected: (_) {}));
+      expect(find.text(auto), findsOneWidget);
+      expect(find.text('Auto-detect from link'), findsNothing);
+      await tester.enterText(_key('bio-platform-search'), phone);
+      await tester.pumpAndSettle();
+      expect(_key('bio-platform-option-phone'), findsOneWidget);
+      await tester.enterText(_key('bio-platform-search'), 'youtube');
+      await tester.pumpAndSettle();
+      expect(find.text('YouTube'), findsOneWidget);
+    });
+  }
+
   testWidgets('English appearance editor labels its groups', (tester) async {
     final fixture = _Fixture();
     await _mount(tester, fixture, _editor());
@@ -288,10 +308,10 @@ void main() {
                 onChanged: changes.add)));
     await tester.enterText(find.byType(TextFormField), '#bad');
     await tester.pumpAndSettle();
-    expect(find.text('Enter a color as #RRGGBB'), findsOneWidget);
+    expect(find.text('Enter a color code, e.g. #1A2B3C'), findsOneWidget);
     fixture.locale.value = const Locale('th');
     await tester.pumpAndSettle();
-    expect(find.text('กรอกสีแบบ #RRGGBB'), findsOneWidget);
+    expect(find.text('กรอกรหัสสี เช่น #1A2B3C'), findsOneWidget);
     expect(
         tester
             .widget<TextFormField>(find.byType(TextFormField))
@@ -470,8 +490,8 @@ void main() {
         home: Scaffold(
             body: BioPlatformPicker(selected: 'auto', onSelected: (_) {}))));
     expect(find.text('เลือกโลโก้'), findsOneWidget);
-    expect(find.text('เลือกจากลิงก์อัตโนมัติ'), findsOneWidget);
-    expect(bioPlatformLabel('auto'), 'เลือกจากลิงก์อัตโนมัติ');
+    expect(find.text('อัตโนมัติตามลิงก์'), findsOneWidget);
+    expect(bioPlatformLabel('auto'), 'อัตโนมัติตามลิงก์');
     expect(bioPlatformLabel('phone'), 'โทรศัพท์');
     expect(bioPlatformLabel('youtube'), 'YouTube');
   });

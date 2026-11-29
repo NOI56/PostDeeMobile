@@ -492,7 +492,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
           store: store, draft: draft, ensureOwned: ensureOwned);
       if (saved?.platformSchedulePlan?.submissionStarted != true) {
         throw const PublishDraftValidationException(
-            'บันทึกข้อมูลอัปโหลดไม่สำเร็จ กรุณาลองใหม่');
+            'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่');
       }
     }
     QueuedPostResult? last;
@@ -544,7 +544,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
           store: store, draft: draft, ensureOwned: ensureOwned);
       if (saved?.platformSchedulePlan?.isAccepted(part.platform) != true) {
         throw const PublishDraftValidationException(
-            'บันทึกข้อมูลอัปโหลดไม่สำเร็จ กรุณาลองใหม่');
+            'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่');
       }
     }
     return (post: last, accepted: true);

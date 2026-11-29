@@ -694,7 +694,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
             mapEquals(savedVideos[video.videoS3Key]!.platformVideoS3Keys,
                 video.platformVideoS3Keys))) {
       throw const PublishDraftValidationException(
-          'บันทึกข้อมูลอัปโหลดไม่สำเร็จ กรุณาลองใหม่');
+          'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่');
     }
     return (
       files: {

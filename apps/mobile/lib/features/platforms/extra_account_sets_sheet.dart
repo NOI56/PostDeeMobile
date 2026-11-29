@@ -371,8 +371,8 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
             'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้ สมัคร Starter ขึ้นไปก่อน',
             'A plan you have not paid for cannot buy more accounts. Subscribe to Starter or higher first.'),
         ExtraAccountSetsIneligibleReason.atMaximum => _text(
-            'คุณมีครบ ${status.maxSets} บัญชีแล้ว',
-            'You already have the most accounts: ${status.maxSets}.'),
+            'ครบสูงสุด ${status.maxSets} บัญชีแล้ว',
+            'You have the maximum: ${status.maxSets} accounts.'),
         _ => _unavailableText,
       };
 
@@ -524,7 +524,7 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
       if (index == products.length - 1 && shown.totalSets >= status.maxSets)
         Text(
             keepWordsTogether(_text('ครบสูงสุด ${status.maxSets} บัญชีแล้ว',
-                'That is the most: ${status.maxSets} accounts.')),
+                'You have the maximum: ${status.maxSets} accounts.')),
             key: const ValueKey('extra-account-sets-at-max'),
             style:
                 AppTheme.captionText.copyWith(color: AppTheme.textSecondary)),

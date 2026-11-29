@@ -9,8 +9,8 @@ String localizeAuthMessage(BuildContext context, String message) {
   if (message.startsWith(
       'Firebase Auth is enabled but Firebase is not configured.')) {
     return postDeeText(context,
-        'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
-        'Sign-in is not ready. Please try again later.');
+        'ยังเข้าสู่ระบบไม่ได้ กรุณาลองใหม่ภายหลัง',
+        'Sign-in is not available right now. Please try again later.');
   }
   final apiMessage = localizeApiErrorMessage(message, postDeeLanguageCode(context));
   final translated = _authMessages[apiMessage];
@@ -20,17 +20,19 @@ String localizeAuthMessage(BuildContext context, String message) {
 }
 
 const _authMessages = <String, (String, String)>{
+  // One wording for "sign-in does not work right now"; the keys are the
+  // messages the setup code and sign-in services produce.
   'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง': (
-    'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
-    'Sign-in is not ready. Please try again later.',
+    'ยังเข้าสู่ระบบไม่ได้ กรุณาลองใหม่ภายหลัง',
+    'Sign-in is not available right now. Please try again later.',
   ),
   'Apple Sign-In is not configured yet': (
-    'เข้าสู่ระบบด้วย Apple ยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง',
-    'Apple sign-in is not ready. Please try again later.',
+    'ยังเข้าสู่ระบบด้วย Apple ไม่ได้ กรุณาลองใหม่ภายหลัง',
+    'Apple sign-in is not available right now. Please try again later.',
   ),
   'Firebase Auth is enabled but not initialized.': (
-    'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
-    'Sign-in is not ready. Please try again later.',
+    'ยังเข้าสู่ระบบไม่ได้ กรุณาลองใหม่ภายหลัง',
+    'Sign-in is not available right now. Please try again later.',
   ),
   'Google Sign-In authenticate is not supported on this platform': (
     'เข้าสู่ระบบด้วย Google บนอุปกรณ์นี้ไม่ได้ กรุณาเข้าสู่ระบบด้วยอีเมล',
@@ -103,44 +105,46 @@ const _authMessages = <String, (String, String)>{
     'อุปกรณ์นี้ต้องยืนยันบัญชี Google อีกครั้ง กรุณาเปิด Google Play หรือการตั้งค่า Android ตรวจสอบบัญชี Google แล้วลองใหม่',
     'This device needs you to sign in to your Google account again. Open Google Play or Android Settings, check the Google account, then try again.',
   ),
-  'Google sign-in was canceled. Please try again.': (
-    'ยกเลิกการเข้าสู่ระบบด้วย Google แล้ว กรุณาลองอีกครั้ง',
-    'Google sign-in was canceled. Please try again.',
+  'Google sign-in was canceled.': (
+    'ยกเลิกการเข้าสู่ระบบด้วย Google แล้ว',
+    'Google sign-in was canceled.',
   ),
   'Google sign-in is not working yet. Sign in with email or contact support.': (
     'เข้าสู่ระบบด้วย Google ยังใช้ไม่ได้ กรุณาเข้าสู่ระบบด้วยอีเมล หรือติดต่อทีมงาน',
     'Google sign-in is not working yet. Sign in with email or contact support.',
   ),
   'Google sign-in is not available right now. Please try again.': (
-    'เข้าสู่ระบบด้วย Google ไม่พร้อมใช้งานในขณะนี้ กรุณาลองอีกครั้ง',
+    'ยังเข้าสู่ระบบด้วย Google ไม่ได้ กรุณาลองใหม่',
     'Google sign-in is not available right now. Please try again.',
   ),
+  // The sign-in finished without an answer the app can use; the member can
+  // only sign in again, so all three say so.
   'Google Sign-In did not return an ID token': (
-    'ยังไม่ได้รับข้อมูลยืนยันจาก Google กรุณาลองเข้าสู่ระบบอีกครั้ง',
-    'Could not verify your Google sign-in. Please try again.',
+    'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+    'Could not sign in. Please try again.',
   ),
   'Firebase Auth did not return a signed-in user': (
-    'ยังยืนยันบัญชีไม่ได้ กรุณาลองเข้าสู่ระบบอีกครั้ง',
-    'Could not verify your account. Please try signing in again.',
+    'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+    'Could not sign in. Please try again.',
   ),
   'Firebase Auth did not return an ID token': (
-    'ยังไม่ได้รับข้อมูลยืนยันบัญชี กรุณาลองเข้าสู่ระบบอีกครั้ง',
-    'Could not verify your sign-in. Please try again.',
+    'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+    'Could not sign in. Please try again.',
   ),
   'Email sign-in is not configured yet': (
-    'เข้าสู่ระบบด้วยอีเมลยังไม่พร้อมใช้งาน',
-    'Email sign-in is not available yet.',
+    'ยังเข้าสู่ระบบด้วยอีเมลไม่ได้ กรุณาลองใหม่ภายหลัง',
+    'Email sign-in is not available right now. Please try again later.',
   ),
   'Firebase Google Sign-In is not configured yet': (
-    'เข้าสู่ระบบด้วย Google ยังไม่พร้อมใช้งาน',
-    'Google sign-in is not available yet.',
+    'ยังเข้าสู่ระบบด้วย Google ไม่ได้ กรุณาลองใหม่',
+    'Google sign-in is not available right now. Please try again.',
   ),
   'Firebase Auth is disabled. Enable Firebase Auth for sign-in.': (
-    'ระบบเข้าสู่ระบบยังไม่เปิดใช้งาน กรุณาติดต่อทีมงาน',
-    'Sign-in is not enabled. Please contact support.',
+    'ยังเข้าสู่ระบบไม่ได้ กรุณาลองใหม่ภายหลัง',
+    'Sign-in is not available right now. Please try again later.',
   ),
   'Firebase Auth is not initialized': (
-    'ระบบเข้าสู่ระบบยังไม่พร้อมใช้งาน กรุณาลองอีกครั้ง',
-    'Sign-in is not ready. Please try again.',
+    'ยังเข้าสู่ระบบไม่ได้ กรุณาลองใหม่ภายหลัง',
+    'Sign-in is not available right now. Please try again later.',
   ),
 };

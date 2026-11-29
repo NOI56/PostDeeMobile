@@ -1456,7 +1456,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                   'และโพสต์ ${platform.label} ที่ตั้งเวลาไว้ในบัญชีเดิมจะถูกยกเลิก',
               'This ${platform.label} account is connected to another PostDee account. '
                   'If you move it here, that account can no longer post to it, '
-                  'and its scheduled ${platform.label} posts will be cancelled.')),
+                  'and its scheduled ${platform.label} posts will be canceled.')),
           actions: [
             TextButton(
                 key: const ValueKey('transfer-cancel'),
@@ -1751,7 +1751,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         key: ValueKey('profile-platform-status-unknown-${platform.apiValue}'),
         onPressed: null,
         style: _actionStyle,
-        child: Text(_text('รอสถานะ', 'Awaiting status')),
+        // Still loading: say the app is checking. After a failed check the
+        // status stays unknown until the member refreshes.
+        child: Text(_loading
+            ? _text('กำลังตรวจ...', 'Checking...')
+            : _text('รอสถานะ', 'Awaiting status')),
       ));
     }
 

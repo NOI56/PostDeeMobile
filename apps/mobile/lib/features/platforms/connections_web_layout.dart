@@ -123,8 +123,8 @@ class _ConnectionsWebLayout extends StatelessWidget {
             : s._statusError != null
                 ? _text(context, 'ตรวจสอบช่องทางไม่ได้',
                     'Could not verify channels')
-                : _text(context, 'เชื่อมแล้ว $count จาก $total ช่องทาง',
-                    'Connected $count of $total channels');
+                : _text(context, 'เชื่อมต่อแล้ว $count/$total ช่องทาง',
+                    'Connected $count/$total channels');
     return Text(
       keepWordsTogether(text),
       key: const ValueKey('web-channels-summary'),

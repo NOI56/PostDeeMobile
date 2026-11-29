@@ -108,12 +108,12 @@ String webPostTimeLabel(PostSummaryResult post,
   return postDeeDateTime(reference, languageCode: languageCode, now: now);
 }
 
-/// A post's caption on one line, or "Video post" without one.
+/// A post's caption on one line, or "Post (no caption)" without one.
 String webPostTitle(BuildContext context, PostSummaryResult post) {
   final caption =
       post.captionPreview.trim().replaceAll(RegExp(r'\s*\n\s*'), ' ');
   return caption.isEmpty
-      ? postDeeText(context, 'โพสต์วิดีโอ', 'Video post')
+      ? postDeeText(context, 'โพสต์ (ไม่มีแคปชั่น)', 'Post (no caption)')
       : caption;
 }
 

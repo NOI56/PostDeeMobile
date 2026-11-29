@@ -131,14 +131,14 @@ void main() {
       'ลองหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่':
           'Too many attempts. Wait a moment and try again.',
       'Email sign-in is not configured yet':
-          'Email sign-in is not available yet.',
+          'Email sign-in is not available right now. Please try again later.',
     };
     final thai = await _context(tester, 'th');
     for (final entry in english.entries) {
       expect(
           localizeAuthMessage(thai, entry.key),
           entry.key.startsWith('Email')
-              ? 'เข้าสู่ระบบด้วยอีเมลยังไม่พร้อมใช้งาน'
+              ? 'ยังเข้าสู่ระบบด้วยอีเมลไม่ได้ กรุณาลองใหม่ภายหลัง'
               : entry.key);
     }
     final en = await _context(tester, 'en');

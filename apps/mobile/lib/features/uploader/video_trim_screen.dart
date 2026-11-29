@@ -586,7 +586,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
                 message: trimText(
                     context,
                     'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง',
-                    'Your account has changed. Reopen the video.'),
+                    'You switched PostDee accounts. Please reopen the video.'),
               ),
               const SizedBox(height: AppTheme.spaceLg),
             ],

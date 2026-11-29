@@ -8,7 +8,7 @@ import 'package:postdee_mobile/features/posts/post_detail_screen.dart';
 
 const _messages = {
   'Video cleanup failed. Please try again later.':
-      'เตรียมวิดีโอไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
+      'เตรียมคลิปไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
   'Captions must not exceed 12000 characters. Shorten the caption before posting.':
       'แคปชั่นต้องไม่เกิน 12000 ตัวอักษร กรุณาย่อแคปชั่นก่อนโพสต์',
   'YouTube descriptions cannot contain < or >. Edit the caption before posting.':
@@ -16,9 +16,9 @@ const _messages = {
   'YouTube descriptions must not exceed 5000 UTF-8 bytes. Shorten the caption before posting.':
       'แคปชั่นยาวเกินที่ YouTube รับได้ กรุณาย่อแคปชั่นก่อนโพสต์',
   'Instagram captions must not exceed 2200 characters. Shorten the caption before posting.':
-      'แคปชั่น Instagram ต้องไม่เกิน 2,200 ตัวอักษร',
+      'แคปชั่น Instagram ยาวได้ไม่เกิน 2,200 ตัวอักษร กรุณาย่อแคปชั่นก่อนโพสต์',
   'Facebook captions must not exceed 63206 characters. Shorten the caption before posting.':
-      'แคปชั่น Facebook ต้องไม่เกิน 63,206 ตัวอักษร',
+      'แคปชั่น Facebook ยาวได้ไม่เกิน 63,206 ตัวอักษร กรุณาย่อแคปชั่นก่อนโพสต์',
   'A new public failure reason.':
       'โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
 };
@@ -29,6 +29,10 @@ const _englishShown = {
       'Could not prepare the video. Please try again later.',
   'YouTube descriptions must not exceed 5000 UTF-8 bytes. Shorten the caption before posting.':
       'The caption is too long for YouTube. Shorten it before posting.',
+  'Instagram captions must not exceed 2200 characters. Shorten the caption before posting.':
+      'Instagram captions can have up to 2,200 characters. Shorten the caption before posting.',
+  'Facebook captions must not exceed 63206 characters. Shorten the caption before posting.':
+      'Facebook captions can have up to 63,206 characters. Shorten the caption before posting.',
 };
 
 Widget _app(String language, String message) => MaterialApp(

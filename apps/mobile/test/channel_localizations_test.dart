@@ -52,11 +52,11 @@ void main() {
       (tester) async {
     const english = {
       tikTokDirectPostClosedMessage:
-          'Direct Post to TikTok is not open yet. Send this video to TikTok as a draft instead.',
+          'Direct Post to TikTok is not available yet. Send this video to TikTok as a draft instead.',
       tikTokDirectPostSwitchedMessage:
-          'Direct Post to TikTok is not open yet. This video will be sent to TikTok as a draft.',
+          'Direct Post to TikTok is not available yet. This video will be sent to TikTok as a draft.',
       tikTokDirectPostRefusedMessage:
-          'Direct Post to TikTok is not open yet, so this post was not sent. Send it to TikTok as a draft instead and try again.',
+          'Direct Post to TikTok is not available yet, so this post was not sent. Send it to TikTok as a draft instead and try again.',
     };
     var context = await _context(tester, language: 'th');
     for (final thai in english.keys) {

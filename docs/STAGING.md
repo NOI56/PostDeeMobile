@@ -1,5 +1,14 @@
 # PostDee Staging
 
+## เว็บไซต์ Staging ระยะที่ 2: สร้างและตั้งเวลาโพสต์จากเว็บ (PR #375) — 29 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของสั่ง "เริ่มระยะที่ 2"
+- **R2:** เจ้าของอนุญาตให้ตั้ง CORS ที่ถัง `postdee-staging` (กฎ `postdee-website-uploads`: PUT จาก `https://app.postdee.link`, `https://postdee-web-staging.pages.dev`, `http://localhost:5273`, header `content-type`, เปิด `ETag`) ถัง Production `postdee` ไม่แตะและไม่มี CORS
+- **Source:** branch `claude/web-phase2` commit `7a1f5ced` (มี main `22a60c68` อยู่แล้ว, PR #375 ยังไม่ merge ตอนอัปโหลด); build เหมือนระยะที่ 1 (`staging.local.json`, `POSTDEE_STAGING_BUILD=true`, `SENTRY_DSN=` ว่าง) และ `_headers` เดิม
+- **Deploy:** Cloudflare Pages `postdee-web-staging` deployment `57e06fa9` แทนเวอร์ชันระยะที่ 1; ตรวจ `main.dart.js` มีหน้าสร้างโพสต์ใหม่ และ `cache-control: no-cache`; หน้าเข้าสู่ระบบขึ้นไม่มี error ใน console
+- **ไม่มี** การเปลี่ยน API, environment หรือ migration
+- **ยังไม่ได้พิสูจน์:** อัปโหลดเข้า R2 และสร้างโพสต์จริงจากเว็บ (ต้องให้เจ้าของล็อกอิน), เชื่อมช่องทางจากเว็บในเบราว์เซอร์จริง
+
 ## เว็บไซต์ Staging ที่ `app.postdee.link` (Cloudflare Pages, ระยะที่ 1 ดูข้อมูลอย่างเดียว, PR #369) — 29 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของอยากให้มีเว็บที่ใช้บัญชีเดียวกับแอป และสั่ง "เตรียมเลย" สำหรับ Staging บน Cloudflare Pages ที่ `app.postdee.link`

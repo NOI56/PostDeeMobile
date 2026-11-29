@@ -67,6 +67,8 @@ import '../uploader/publish_draft_store_factory.dart';
 import '../uploader/publish_media_probe.dart';
 import '../uploader/tiktok_video_preparer.dart';
 import '../uploader/video_picker_service.dart';
+import '../web_composer/web_composer_gateway.dart';
+import '../web_composer/web_composer_screen.dart';
 import 'postdee_web_sidebar.dart';
 
 // The light "Sign in with Google" button from Google's branding guidelines
@@ -690,6 +692,18 @@ class _PostDeeShellState extends State<PostDeeShell> {
         !_authController.session.isSignedIn) {
       return;
     }
+    if (PostDeeLayout.isWeb) {
+      // The website keeps no drafts, so a draft asked for from Home opens an
+      // empty page.
+      await _openWebComposer(
+        initialScheduleDate: initialScheduleDate,
+        initialAccountSet: initialAccountSet,
+        initialCaption: initialCaption,
+        initialPlatformApiValues: initialPlatformApiValues,
+        initialPlatformSettings: initialPlatformSettings,
+      );
+      return;
+    }
 
     late final MaterialPageRoute<void> route;
     route = MaterialPageRoute<void>(
@@ -749,6 +763,67 @@ class _PostDeeShellState extends State<PostDeeShell> {
         });
       }
     }
+  }
+
+  /// The website's create-post page, framed wider than other pushed pages.
+  /// It pops `true` once the server accepted a post: Calendar reloads, and
+  /// Home reloads as it becomes the active tab again, as after the phone's
+  /// composer finishes.
+  Future<void> _openWebComposer({
+    DateTime? initialScheduleDate,
+    int? initialAccountSet,
+    String? initialCaption,
+    Set<String> initialPlatformApiValues = const {},
+    PlatformPublishSettings? initialPlatformSettings,
+  }) async {
+    var openCalendar = false;
+    final owner = _authController.session.stableUserId;
+    final route = MaterialPageRoute<bool>(
+      settings: const RouteSettings(name: PostDeeLayout.webComposerRouteName),
+      builder: (context) => DecoratedBox(
+        decoration: AppTheme.screenBackground,
+        child: WebComposerScreen(
+          gateway: ApiWebComposerGateway(
+            loadConnections: widget.loadSocialConnections,
+            loadSubscription: widget.loadSubscription,
+            createUpload: widget.createUpload,
+            createPost: widget.createPost,
+          ),
+          initialScheduleDate: initialScheduleDate,
+          initialAccountSet: initialAccountSet,
+          initialCaption: initialCaption,
+          initialPlatformApiValues: initialPlatformApiValues,
+          initialPlatformSettings: initialPlatformSettings,
+          onOpenCalendar: () => openCalendar = true,
+        ),
+      ),
+    );
+    setState(() {
+      _composerRoute = route;
+      _composerOwnerUserId = owner;
+    });
+    bool? posted;
+    try {
+      posted = await Navigator.of(context).push<bool>(route);
+    } finally {
+      if (mounted && identical(_composerRoute, route)) {
+        setState(() {
+          _composerRoute = null;
+          _composerOwnerUserId = null;
+        });
+      }
+    }
+    // An account change closes the page without a result.
+    if (posted != true ||
+        !mounted ||
+        !_authController.session.isSignedIn ||
+        owner != _authController.session.stableUserId) {
+      return;
+    }
+    setState(() {
+      _calendarRefreshToken += 1;
+      _selectedIndex = openCalendar ? 3 : 0;
+    });
   }
 
   Future<void> _showWebCreateUnavailable() async {

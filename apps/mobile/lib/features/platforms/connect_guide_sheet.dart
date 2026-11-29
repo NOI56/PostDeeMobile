@@ -18,16 +18,21 @@ import 'social_platform_logo.dart';
 /// back to PostDee by itself (Android's Custom Tab or the iPhone's in-app
 /// sign-in sheet, with a return link); elsewhere the last step asks them to
 /// come back.
+///
+/// [opensInBrowserTab] is true on the website, where the page opens in a new
+/// browser tab and the seller comes back to this tab, not to an app.
 Future<bool> showConnectGuideSheet({
   required BuildContext context,
   required SocialPlatform platform,
   required bool returnsAutomatically,
+  bool opensInBrowserTab = false,
 }) async {
   final continued = await showPostDeeSheet<bool>(
     context: context,
     builder: (_) => ConnectGuideSheet(
       platform: platform,
       returnsAutomatically: returnsAutomatically,
+      opensInBrowserTab: opensInBrowserTab,
     ),
   );
   return continued ?? false;
@@ -43,10 +48,15 @@ class ConnectGuideSheet extends StatefulWidget {
     super.key,
     required this.platform,
     required this.returnsAutomatically,
+    this.opensInBrowserTab = false,
   });
 
   final SocialPlatform platform;
   final bool returnsAutomatically;
+
+  /// Words the steps for the website: a new tab opens and the seller comes
+  /// back to this one ([showConnectGuideSheet]).
+  final bool opensInBrowserTab;
 
   @override
   State<ConnectGuideSheet> createState() => _ConnectGuideSheetState();
@@ -63,6 +73,7 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
 
   SocialPlatform get platform => widget.platform;
   bool get returnsAutomatically => widget.returnsAutomatically;
+  bool get opensInBrowserTab => widget.opensInBrowserTab;
 
   @override
   void didChangeDependencies() {
@@ -141,14 +152,23 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
 
   @override
   Widget build(BuildContext context) {
+    // A browser tab has no app to come back to, so the website names the
+    // tabs instead of PostDee.
     final steps = [
-      _text(context, 'หน้าเชื่อมต่อจะเปิดขึ้นมา', 'A connection page opens'),
+      opensInBrowserTab
+          ? _text(context, 'หน้าเชื่อมต่อจะเปิดในแท็บใหม่',
+              'A connection page opens in a new tab')
+          : _text(context, 'หน้าเชื่อมต่อจะเปิดขึ้นมา', 'A connection page opens'),
       _approveStep(context),
-      returnsAutomatically
-          ? _text(context, 'เสร็จแล้ว PostDee จะเปิดกลับมาเอง',
-              'PostDee comes back on its own when you are done')
-          : _text(context, 'เสร็จแล้วกลับมาที่ PostDee',
-              'When you are done, come back to PostDee'),
+      if (opensInBrowserTab)
+        _text(context, 'เสร็จแล้วกลับมาที่แท็บนี้',
+            'When you are done, come back to this tab')
+      else if (returnsAutomatically)
+        _text(context, 'เสร็จแล้ว PostDee จะเปิดกลับมาเอง',
+            'PostDee comes back on its own when you are done')
+      else
+        _text(context, 'เสร็จแล้วกลับมาที่ PostDee',
+            'When you are done, come back to PostDee'),
     ];
     return SafeArea(
       top: false,
@@ -198,6 +218,95 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
     );
   }
 }
+
+/// Website only: the connection link is ready, and the seller opens it in a
+/// new tab with their own tap. Browsers block a tab opened later than the
+/// click that asked for it (after the guide and the link request), so
+/// [onOpen] must open the tab synchronously, before anything is awaited.
+/// Returns true when the seller tapped open, false when they closed the
+/// sheet.
+Future<bool> showConnectWebOpenSheet({
+  required BuildContext context,
+  required SocialPlatform platform,
+  required VoidCallback onOpen,
+}) async {
+  final opened = await showPostDeeSheet<bool>(
+    context: context,
+    builder: (_) => ConnectWebOpenSheet(platform: platform, onOpen: onOpen),
+  );
+  return opened ?? false;
+}
+
+/// The sheet body of [showConnectWebOpenSheet]; public for its tests.
+class ConnectWebOpenSheet extends StatelessWidget {
+  const ConnectWebOpenSheet({
+    super.key,
+    required this.platform,
+    required this.onOpen,
+  });
+
+  final SocialPlatform platform;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    String text(String thai, String english) =>
+        postDeeText(context, thai, english);
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        key: const ValueKey('connect-web-open-sheet'),
+        padding: const EdgeInsets.only(bottom: AppTheme.spaceLg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PostDeeSheetHeader(
+              title: text('เชื่อมบัญชี ${platform.label}',
+                  'Connect your ${platform.label} account'),
+              leading:
+                  ExcludeSemantics(child: SocialPlatformLogo(platform: platform)),
+              titleMaxLines: null,
+              closeKey: const ValueKey('connect-web-open-close'),
+              onClose: () => Navigator.of(context).pop(false),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppTheme.spaceLg, 0, AppTheme.spaceLg, AppTheme.spaceMd),
+              child: Text(
+                keepWordsTogether(connectWebReturnHint(context)),
+                style: AppTheme.bodyText,
+              ),
+            ),
+            Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
+              child: PostDeePressFeedback(
+                child: FilledButton.icon(
+                  key: const ValueKey('connect-web-open'),
+                  onPressed: () {
+                    // Opens the tab inside this click; see the sheet's note.
+                    onOpen();
+                    Navigator.of(context).pop(true);
+                  },
+                  icon: const Icon(Icons.open_in_new),
+                  label: Text(text('เปิดหน้าเชื่อมต่อ', 'Open the connection page')),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What the seller does after the website opened the connection tab. Shared
+/// by the open sheet and the Connections screen's wait, so both say the same.
+String connectWebReturnHint(BuildContext context) => postDeeText(
+    context,
+    'ทำขั้นตอนในแท็บใหม่ให้เสร็จ แล้วกลับมาที่แท็บนี้ ระบบจะตรวจการเชื่อมต่อให้เอง',
+    'Finish the steps in the new tab, then come back to this tab. PostDee checks the connection for you.');
 
 class _GuideStep extends StatelessWidget {
   const _GuideStep({

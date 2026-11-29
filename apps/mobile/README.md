@@ -6,7 +6,7 @@
   but customers cannot pick it yet (`selectable: false`). Thai, English,
   Vietnamese and Filipino are unchanged.
 - App copy:
-  - `core/localization/postdee_copy_ja.dart` translates all 2,530 app-owned
+  - `core/localization/postdee_copy_ja.dart` translates all 2,596 app-owned
     English messages (style: です・ます).
   - It is registered as `'ja'` in `postDeeUiTranslationsByLanguage`.
   - The translation is model-assisted. It has not been reviewed by a native
@@ -42,6 +42,60 @@
     legal line, and a check under the Specified Commercial Transactions Act.
   - These need the owner's decisions.
 
+## Website, phase 2: create and schedule posts (2026-11-29)
+
+Branch `claude/web-phase2`. The website now creates posts. It is a separate
+page built for the browser, `lib/features/web_composer/`, not the phone
+composer: `uploader_screen.dart` needs FFmpeg, `dart:io` files, the draft
+store and Android channels at about ten points on its send path, and almost
+all of its UI is private.
+
+- **Page.** `WebComposerScreen` (route `PostDeeLayout.webComposerRouteName`,
+  framed at 1080 px instead of 760). Wide windows: video, channels, caption
+  and time on the left; a 9:16 preview, summary, the one primary button and
+  the credit line on the right. Narrow: one column. Header: close and
+  "สร้างโพสต์"; no draft button (the website keeps no drafts). Leaving with a
+  picked file or text asks first.
+- **Video.** The browser file chooser takes MP4 or MOV up to 500 MB
+  (`web_video_file.dart`). Length and size come from the browser's video
+  element (`VideoPlayerController.networkUrl` on the `blob:` URL); a file the
+  browser cannot read is refused, because channel limits and TikTok need the
+  length. A channel the clip is too long for cannot be chosen and says why.
+  There is no trimming, splitting, cover frame or per-channel copy on the
+  website; the original file is sent.
+- **Channels and settings.** Connected channels are switch rows; others offer
+  "เชื่อมต่อ" (opens Connections). TikTok uses the phone's
+  `TikTokPublishingSettingsSheet` and must be set before posting; YouTube,
+  Instagram and Facebook use `web_platform_settings_sheet.dart` with the same
+  `PlatformPublishSettings` model (Facebook posts to the Page; no draft).
+  Account sets use `AccountSetSelectorTile`.
+- **Caption.** One shared caption with the platform limits. "ให้ AI ช่วยเขียน"
+  works for MP4 clips up to `aiCaptionWholeClipMaxBytes` (13.5 MB): the clip is
+  uploaded with purpose `ai-caption-video` and deleted after use. Bigger clips
+  or MOV files get a one-line note, because the server reads at most 15 MB and
+  the browser cannot extract audio or frames.
+- **Send.** Upload through `XFileUploadSource` and `uploadVideoSource`
+  (multipart, one 16 MiB part at a time, progress per part, cancel), then
+  `createPost` with explicit settings for every selected channel. The request
+  id lives for the page, and a finished upload is reused on retry. Success
+  shows `PostDeeSuccessMark` with "ดูในปฏิทิน" and "สร้างโพสต์ใหม่".
+- **Upload source.** `lib/core/network/upload_source.dart` (`UploadSource`,
+  `FileUploadSource`, `XFileUploadSource`); `uploadVideoFile` and
+  `createAndUploadFileWithRetry` now delegate to the source versions, so the
+  phone and the website share one upload implementation.
+- **Connect from the website.** Connections opens the provider's page in a new
+  tab from the seller's own click ("เปิดหน้าเชื่อมต่อ"), then checks the attempt
+  when the tab is visible again or on "เชื่อมต่อเสร็จแล้ว"; the guide says
+  "this tab". No API change.
+- **Storage.** R2 bucket `postdee-staging` has a CORS rule
+  (`postdee-website-uploads`): PUT from `https://app.postdee.link`,
+  `https://postdee-web-staging.pages.dev` and `http://localhost:5273`, header
+  `content-type`, exposes `ETag`. The Production bucket has none; a Production
+  website needs the same rule there first.
+- **Not on the website yet:** trimming and splitting, cover frames, saved
+  channel sets, per-channel captions and schedules, the watermark, drafts,
+  phone verification, buying plans and notification prompts.
+
 ## One interface-language registry, ready for more languages (2026-11-29)
 
 - Owner request: prepare the app for Japanese and then Indonesian. This is
@@ -69,6 +123,7 @@
   selectable language must have complete copy, dates, legal summaries and
   country names.
 
+
 ## UAE, Qatar, Kuwait and Sri Lanka join the launch countries (2026-11-29)
 
 - Owner decision 2026-11-29, after a second country check. In all four:
@@ -92,6 +147,7 @@
   - the three monthly Play subscriptions are offered in the four countries;
   - the Firebase Production SMS policy allows them;
   - the Production track country list waits for production access.
+
 
 ## Monthly billing only at launch (2026-11-29)
 
@@ -127,9 +183,8 @@ from a mockup on 2026-11-28 (left sidebar on wide screens, same tokens).
   are framed at 760 px through a web-only `PageTransitionsTheme`; sign-in,
   age and onboarding at 480 px. Phones and tablets never take a web branch.
 - **What the website does not do yet.**
-  - Creating a post needs the phone's video tools. Every way into the
-    composer shows one notice (`PostDeeLayout.webCanCreatePosts = false`;
-    phase 2 flips it).
+  - Creating a post: phase 2 (above) turned `webCanCreatePosts` on; the
+    old notice remains only as the path for that switch set to false.
   - Plans are sold only through the phone stores
     (`PostDeeLayout.canBuyPlans`). The plans page keeps each plan's benefits,
     has no subscribe, restore or price-retry button, says "see prices in the

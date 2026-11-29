@@ -4,7 +4,7 @@ const commonUiTranslations = <String, (String, String)>{
   'Home': ('Trang chủ', 'Home'),
   'Calendar': ('Lịch', 'Kalendaryo'),
   'Create post': ('Tạo bài đăng', 'Gumawa ng post'),
-  'Store link': ('Liên kết cửa hàng', 'Link ng tindahan'),
+  'Store link': ('Link cửa hàng', 'Store link'),
   'Account': ('Tài khoản', 'Account'),
   'Profile': ('Hồ sơ', 'Profile'),
   'Profile link': ('Liên kết hồ sơ', 'Link ng profile'),
@@ -558,6 +558,32 @@ const commonUiTranslations = <String, (String, String)>{
   'When you are done, come back to PostDee': (
     'Khi xong, hãy quay lại PostDee',
     'Kapag tapos na, bumalik sa PostDee'
+  ),
+  // Connecting on the website: the page opens in a new browser tab.
+  'A connection page opens in a new tab': (
+    'Trang kết nối sẽ mở trong thẻ mới',
+    'Magbubukas ang connection page sa bagong tab'
+  ),
+  'When you are done, come back to this tab': (
+    'Khi xong, hãy quay lại thẻ này',
+    'Kapag tapos na, bumalik sa tab na ito'
+  ),
+  'Open the connection page': (
+    'Mở trang kết nối',
+    'Buksan ang connection page'
+  ),
+  'Finish the steps in the new tab, then come back to this tab. PostDee checks the connection for you.':
+      (
+    'Hoàn tất các bước trong thẻ mới, rồi quay lại thẻ này. PostDee sẽ tự kiểm tra kết nối.',
+    'Tapusin ang mga hakbang sa bagong tab, saka bumalik sa tab na ito. Kusang susuriin ng PostDee ang koneksyon.'
+  ),
+  'Waiting for {platform} to connect': (
+    'Đang chờ kết nối {platform}',
+    'Hinihintay ang pagkonekta ng {platform}'
+  ),
+  'Done connecting': (
+    'Đã kết nối xong',
+    'Tapos na ang pagkonekta'
   ),
   '{platform} is now connected': (
     'Đã kết nối {platform}',

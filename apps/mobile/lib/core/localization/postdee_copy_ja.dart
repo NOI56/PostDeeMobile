@@ -865,8 +865,8 @@ const japaneseUiTranslations = <String, String>{
       '非表示',
   'Button label':
       'ボタンのラベル',
-  'Leave blank to use a label from the link':
-      '空欄にするとリンクからラベルを作成します',
+  'Leave blank to use the link\'s name':
+      '空欄にするとリンクの名前を使います',
   'Link or contact':
       'リンクまたは連絡先',
   'Paste a website link, email address or phone number':
@@ -1287,6 +1287,126 @@ const japaneseUiTranslations = <String, String>{
       '未同意',
   'Could not withdraw consent. Please try again.':
       '同意を撤回できませんでした。もう一度お試しください。',
+  'Choose a video file from your computer':
+      'パソコンから動画ファイルを選んでください',
+  'MP4 or MOV, up to 500 MB':
+      'MP4またはMOV、500 MBまで',
+  'This browser cannot preview the video, but you can still post it.':
+      'このブラウザでは動画をプレビューできませんが、投稿はできます。',
+  'The preview appears after you choose a video.':
+      '動画を選ぶとプレビューが表示されます。',
+  'Pause':
+      '一時停止',
+  'Play':
+      '再生',
+  'Could not choose the video. Please try again.':
+      '動画を選べませんでした。もう一度お試しください。',
+  'Only MP4 or MOV files can be posted. Choose another file.':
+      '投稿できるのはMP4またはMOVファイルのみです。別のファイルを選んでください。',
+  'This file is larger than 500 MB. Choose a smaller file.':
+      'このファイルは500 MBを超えています。小さいファイルを選んでください。',
+  'This file has no video in it. Choose another file.':
+      'このファイルには動画が含まれていません。別のファイルを選んでください。',
+  'The browser could not read this video. Try another MP4 file.':
+      'ブラウザでこの動画を読み込めませんでした。別のMP4ファイルをお試しください。',
+  'You can trim it in the mobile app.':
+      'トリミングはモバイルアプリで行えます。',
+  'Choose a video first, then let AI write the caption.':
+      '先に動画を選んでから、AIにキャプションを書いてもらいましょう。',
+  'AI captions on the website work for MP4 clips up to 13.5 MB for now. Use the mobile app for bigger clips.':
+      'Webサイトでは現在、AIキャプションは13.5 MBまでのMP4クリップに対応しています。それより大きいクリップはモバイルアプリをご利用ください。',
+  'Sending the clip to AI':
+      'クリップをAIに送信中',
+  'AI is writing the caption':
+      'AIがキャプションを作成中',
+  'You edited the text while AI was working, so your text was kept.':
+      'AIの作業中にテキストが編集されたため、あなたのテキストをそのまま残しました。',
+  'AI captions are available on Starter and higher plans.':
+      'AIキャプションはStarter以上のプランで利用できます。',
+  'You have used this month’s AI credits. Wait for next month or upgrade your plan in the mobile app.':
+      '今月のAIクレジットを使い切りました。来月までお待ちいただくか、モバイルアプリでプランをアップグレードしてください。',
+  'AI could not write the caption. Please try again.':
+      'AIがキャプションを作成できませんでした。もう一度お試しください。',
+  'Choose the posting date and time.':
+      '投稿日時を選んでください。',
+  'Choose a video before posting.':
+      '投稿する前に動画を選んでください。',
+  'Reading the video...':
+      '動画を読み込み中...',
+  'Choose at least one channel.':
+      'チャンネルを1つ以上選んでください。',
+  'Set up TikTok before posting.':
+      '投稿する前にTikTokを設定してください。',
+  'Set up YouTube Shorts before posting.':
+      '投稿する前にYouTube Shortsを設定してください。',
+  'Not enough post credits: this post needs {count}, you have {available}.':
+      '投稿クレジットが足りません：この投稿には{count}必要ですが、残りは{available}です。',
+  'Verify your phone number in the mobile app first to post on the free plan.':
+      '無料プランで投稿するには、先にモバイルアプリで電話番号を認証してください。',
+  'Upload stopped. Press Post to start again.':
+      'アップロードを停止しました。もう一度始めるには「投稿」を押してください。',
+  'Direct posting to TikTok is not available right now. Open the TikTok settings again.':
+      '現在、TikTokへの直接投稿は利用できません。TikTokの設定をもう一度開いてください。',
+  'This post was already sent. Check Calendar before creating a new post.':
+      'この投稿はすでに送信されています。新しい投稿を作成する前にカレンダーを確認してください。',
+  'Could not send the post. Please try again.':
+      '投稿を送信できませんでした。もう一度お試しください。',
+  'Leave this page?':
+      'このページを離れますか？',
+  'The video and caption you added will be lost. The website does not keep drafts.':
+      '追加した動画とキャプションは失われます。Webサイトには下書きが保存されません。',
+  'Leave':
+      '離れる',
+  'Loading channels':
+      'チャンネルを読み込み中',
+  'Could not load your channels.':
+      'チャンネルを読み込めませんでした。',
+  'Reconnect this account before posting.':
+      '投稿する前にこのアカウントを再連携してください。',
+  'Not connected':
+      '未連携',
+  'Ready · Direct post':
+      '準備完了 · 直接投稿',
+  'Ready · Send as draft':
+      '準備完了 · 下書きとして送信',
+  'Needs setup before posting':
+      '投稿前に設定が必要です',
+  'Ready':
+      '準備完了',
+  'Using saved settings':
+      '保存した設定を使用中',
+  'Using default settings':
+      'デフォルト設定を使用中',
+  'Set up':
+      '設定する',
+  'Write a caption for this post':
+      'この投稿のキャプションを書く',
+  'Let AI write it':
+      'AIに書いてもらう',
+  'Posting time':
+      '投稿日時',
+  'Time':
+      '時刻',
+  'Post credits used':
+      '使用する投稿クレジット',
+  'Schedule post':
+      '予約投稿する',
+  'Post':
+      '投稿',
+  'View in Calendar':
+      'カレンダーで見る',
+  'Uploading video {percent}%':
+      '動画をアップロード中 {percent}%',
+  'Sending the post':
+      '投稿を送信中',
+  'Getting the post ready':
+      '投稿を準備中',
+  'Sending to {channels}. See how it goes in Calendar.':
+      '{channels}に送信中です。結果はカレンダーで確認できます。',
+  'Will post on {when} to {channels}.':
+      '{when}に{channels}へ投稿します。',
+  'Create another post':
+      '別の投稿を作成',
   'Select':
       '選択',
   'Select none':
@@ -4707,6 +4827,18 @@ const japaneseUiTranslations = <String, String>{
       '完了するとPostDeeに自動で戻ります',
   'When you are done, come back to PostDee':
       '完了したらPostDeeに戻ってください',
+  'A connection page opens in a new tab':
+      '連携ページが新しいタブで開きます',
+  'When you are done, come back to this tab':
+      '完了したら、このタブに戻ってください',
+  'Open the connection page':
+      '連携ページを開く',
+  'Finish the steps in the new tab, then come back to this tab. PostDee checks the connection for you.':
+      '新しいタブで手順を完了してから、このタブに戻ってください。連携はPostDeeが自動で確認します。',
+  'Waiting for {platform} to connect':
+      '{platform}の連携を待っています',
+  'Done connecting':
+      '連携が完了しました',
   '{platform} is now connected':
       '{platform}を連携しました',
   'Could not connect your account. Please try again.':

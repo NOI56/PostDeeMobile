@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/layout/postdee_layout.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -383,6 +384,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   bool _isDisconnectConfirmationOpen = false;
   bool _isTransferConfirmationOpen = false;
   bool _isFacebookPageSheetOpen = false;
+  // The website's "open the connection page" sheet is waiting for the seller.
+  bool _isWebOpenSheetOpen = false;
   // While the API is still finishing a just-connected account (for Facebook,
   // reading its Pages), the screen checks again on its own a few times and
   // shows that it is waiting.
@@ -395,6 +398,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   String? _pendingConnectNonce;
   DateTime? _pendingConnectExpiresAt;
   SocialPlatform? _pendingConnectPlatform;
+  // Website only: the seller opened the connection page in a new tab. Every
+  // return to this tab checks the attempt until it is finished or cancelled,
+  // because a seller who looks back before finishing is common in a browser.
+  bool _webConnectWaiting = false;
   String? _ownerUserId;
   // The row whose check pops in when it next appears: set only when the
   // seller's own connect attempt or account move turns that row connected,
@@ -450,9 +457,16 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     super.dispose();
   }
 
+  /// Whether the website waits for the seller to come back from the
+  /// connection tab ([_webConnectWaiting]) for an attempt that still exists.
+  bool get _webAwaitingReturn =>
+      _webConnectWaiting && _pendingConnectNonce != null;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_waitingForOAuthReturn) return;
+    // On the web, Flutter reports the tab losing focus or being hidden as
+    // inactive/hidden and coming back as resumed, so the same path works.
+    if (!_waitingForOAuthReturn && !_webAwaitingReturn) return;
     // The iPhone's sheet opens over PostDee: the system "Sign in" prompt
     // before it, or leaving the app while it is open, is not the seller
     // coming back. Only the sheet closing is ([_handleSheetClosed]).
@@ -509,6 +523,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _isDisconnectConfirmationOpen = false;
       _isTransferConfirmationOpen = false;
       _isFacebookPageSheetOpen = false;
+      _isWebOpenSheetOpen = false;
       _isSetSheetOpen = false;
       _loading = false;
       _statusFailure = _ConnectionStatusFailure.ownerChanged;
@@ -790,7 +805,35 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     _pendingConnectNonce = null;
     _pendingConnectExpiresAt = null;
     _pendingConnectPlatform = null;
+    _webConnectWaiting = false;
     _stopPendingRetries();
+  }
+
+  /// Opens the website's connection tab. Called inside the seller's tap, so
+  /// the browser does not treat it as an unrequested pop-up.
+  Future<bool> _launchConnectTab(Uri uri) {
+    final customLauncher = widget.launchConnectUrl;
+    return customLauncher != null
+        ? customLauncher(uri)
+        : launchUrl(uri, webOnlyWindowName: '_blank');
+  }
+
+  /// "เชื่อมต่อเสร็จแล้ว" on the website: the same check as coming back to
+  /// the tab, for a browser that reported no focus change.
+  void _webConnectDone() {
+    if (!_webAwaitingReturn) return;
+    _waitingForOAuthReturn = false;
+    _leftAppForOAuth = false;
+    _pendingOAuthRefresh = true;
+    _drainOAuthRefresh();
+  }
+
+  /// Cancel on the website's wait: forget the attempt, so no return checks it.
+  void _cancelWebConnect() {
+    _waitingForOAuthReturn = false;
+    _leftAppForOAuth = false;
+    _pendingOAuthRefresh = false;
+    setState(_clearConnectAttempt);
   }
 
   void _stopPendingRetries() {
@@ -873,7 +916,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   Future<void> _connect(SocialPlatform platform) async {
     if (_actionsLocked) return;
-    final returnTarget = socialConnectReturnTarget();
+    final isWeb = PostDeeLayout.isWeb;
+    final returnTarget = socialConnectReturnTarget(isWeb: isWeb);
     // Say what is about to happen before anything is requested, so closing
     // the guide leaves no connection link or attempt behind.
     final guideGeneration = _operationGeneration;
@@ -882,6 +926,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       context: context,
       platform: platform,
       returnsAutomatically: returnTarget != null,
+      opensInBrowserTab: isWeb,
     );
     if (!continued ||
         !_operationIsCurrent(guideGeneration, guideOwner) ||
@@ -922,18 +967,55 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _pendingConnectNonce = nonce;
       _pendingConnectExpiresAt = expiresAt;
       _pendingConnectPlatform = platform;
-      _waitingForOAuthReturn = true;
-      _leftAppForOAuth = false;
-      final customLauncher = widget.launchConnectUrl;
-      final launched = customLauncher != null
-          ? await customLauncher(link.connectUri)
-          : await launchSocialConnectUrl(
-              link.connectUri,
-              platform: platform,
-              returnTarget: acceptedReturnTarget,
-              launchAuthSession: _authSession.launch,
-              canContinue: () => _operationIsCurrent(generation, owner),
-            );
+      final bool launched;
+      if (isWeb) {
+        // The guide and the link request ran after the seller's Connect
+        // tap, so a tab opened now could be blocked as a pop-up. Ask for one
+        // more tap that opens it directly.
+        if (!mounted) return;
+        Future<bool>? opening;
+        setState(() => _isWebOpenSheetOpen = true);
+        final bool tapped;
+        try {
+          tapped = await showConnectWebOpenSheet(
+            context: context,
+            platform: platform,
+            onOpen: () {
+              if (!_operationIsCurrent(generation, owner)) return;
+              // Set before the tab opens: the blur it causes follows at once.
+              _waitingForOAuthReturn = true;
+              _leftAppForOAuth = false;
+              _webConnectWaiting = true;
+              opening = _launchConnectTab(link.connectUri);
+            },
+          );
+        } finally {
+          if (mounted) setState(() => _isWebOpenSheetOpen = false);
+        }
+        if (!_operationIsCurrent(generation, owner)) return;
+        final started = opening;
+        if (!tapped || started == null) {
+          // Closed before opening the page: nothing to wait for.
+          _waitingForOAuthReturn = false;
+          _leftAppForOAuth = false;
+          _clearConnectAttempt();
+          return;
+        }
+        launched = await started;
+      } else {
+        _waitingForOAuthReturn = true;
+        _leftAppForOAuth = false;
+        final customLauncher = widget.launchConnectUrl;
+        launched = customLauncher != null
+            ? await customLauncher(link.connectUri)
+            : await launchSocialConnectUrl(
+                link.connectUri,
+                platform: platform,
+                returnTarget: acceptedReturnTarget,
+                launchAuthSession: _authSession.launch,
+                canContinue: () => _operationIsCurrent(generation, owner),
+              );
+      }
       if (!_operationIsCurrent(generation, owner)) return;
       if (!launched) {
         _waitingForOAuthReturn = false;
@@ -1666,9 +1748,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
               fontWeight: FontWeight.w600,
             ),
       ),
-      // No spinner behind the transfer question or the Page list; they are
-      // waiting for the user.
-      icon: busy && !_isTransferConfirmationOpen && !_isFacebookPageSheetOpen
+      // No spinner behind the transfer question, the Page list or the
+      // website's open step; they are waiting for the user.
+      icon: busy &&
+              !_isTransferConfirmationOpen &&
+              !_isFacebookPageSheetOpen &&
+              !_isWebOpenSheetOpen
           ? SizedBox.square(
               dimension: 16,
               child: CircularProgressIndicator(
@@ -2192,6 +2277,57 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     return notices;
   }
 
+  /// The website's wait for the connection tab: what to do there, a way to
+  /// check now when no tab change was reported, and a way to stop waiting.
+  Widget _buildWebConnectWait(SocialPlatform platform) {
+    final checking = _loading || _busyPlatform != null || _finishingConnection;
+    return DecoratedBox(
+      key: const ValueKey('connections-web-waiting'),
+      decoration: BoxDecoration(
+        color: AppTheme.glass,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.spaceLg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              keepWordsTogether(_text('รอเชื่อมต่อ ${platform.label}',
+                  'Waiting for ${platform.label} to connect')),
+              style: AppTheme.bodyStrong,
+            ),
+            const SizedBox(height: AppTheme.spaceXs),
+            Text(keepWordsTogether(connectWebReturnHint(context)),
+                style: AppTheme.labelText),
+            const SizedBox(height: AppTheme.spaceMd),
+            Wrap(
+              spacing: AppTheme.spaceSm,
+              runSpacing: AppTheme.spaceSm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                PostDeePressFeedback(
+                  child: FilledButton(
+                    key: const ValueKey('connections-web-done'),
+                    onPressed: checking ? null : _webConnectDone,
+                    child: Text(
+                        _text('เชื่อมต่อเสร็จแล้ว', 'Done connecting')),
+                  ),
+                ),
+                TextButton(
+                  key: const ValueKey('connections-web-cancel'),
+                  onPressed: _loading ? null : _cancelWebConnect,
+                  child: Text(_text('ยกเลิก', 'Cancel')),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final platforms = connectablePlatforms.toList();
@@ -2318,6 +2454,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
               label: Text(_text('ลองใหม่', 'Try again')),
             ),
           ),
+        ],
+        if (_webAwaitingReturn && _pendingConnectPlatform != null) ...[
+          const SizedBox(height: AppTheme.spaceMd),
+          _buildWebConnectWait(_pendingConnectPlatform!),
         ],
         if (selectedSet != null && selectedSet.locked) ...[
           const SizedBox(height: AppTheme.spaceMd),

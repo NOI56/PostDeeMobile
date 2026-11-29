@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -52,12 +53,21 @@ class _Harness {
   Completer<void>? exportGate;
   int picks = 0;
 
-  Future<void> open({String locale = 'th', bool canAdd = true}) async {
+  Future<void> open({
+    String locale = 'th',
+    bool canAdd = true,
+    double? deviceTouchSlop,
+  }) async {
     final previous = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = platform;
     addTearDown(() => VideoPlayerPlatform.instance = previous);
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
+    if (deviceTouchSlop != null) {
+      // Android reports its own (smaller) touch slop; scroll views use it.
+      tester.view.gestureSettings =
+          ui.GestureSettings(physicalTouchSlop: deviceTouchSlop);
+    }
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       locale: Locale(locale),
@@ -306,6 +316,35 @@ void main() {
     expect(piece.endsWith('/ 1:00'), isFalse, reason: piece);
 
     await harness.tap('clip-editor-done');
+    final exported = harness.exports.single.pieces.single;
+    expect(exported.startSeconds, greaterThan(0));
+    expect(exported.endSeconds, 60);
+  });
+
+  testWidgets(
+      'with the phone touch slop the trim handles still win over the strip '
+      'scroll', (tester) async {
+    // Pixel_8, 2026-11-29: Android's slop (8 dp) let the strip scroll take
+    // every handle drag, because the handles used the default 18 px slop.
+    // A finger moves a few pixels per event, so the strip scroll reaches its
+    // 8 px slop before a handle using the default 18 px would; tester.drag
+    // jumps past both slops in one event and hides that.
+    final harness = _Harness(tester);
+    await harness.open(deviceTouchSlop: 8);
+    await harness.tapPieceUnderLine();
+
+    final gesture = await tester.startGesture(
+        tester.getCenter(harness.key('clip-editor-handle-start')));
+    for (var moved = 0; moved < 130; moved += 2) {
+      await gesture.moveBy(const Offset(2, 0));
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    await harness.tap('clip-editor-done');
+    expect(harness.exports, hasLength(1),
+        reason: 'the handle drag did not trim; the strip took it');
     final exported = harness.exports.single.pieces.single;
     expect(exported.startSeconds, greaterThan(0));
     expect(exported.endSeconds, 60);

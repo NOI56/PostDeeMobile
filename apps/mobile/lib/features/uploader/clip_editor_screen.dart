@@ -1521,6 +1521,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
               HorizontalDragGestureRecognizer.new,
               (recognizer) {
                 recognizer
+                  // Same slop as the strip's scroll view (the phone's own),
+                  // so the handle, deeper in the hit test, wins the drag.
+                  ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
                   ..dragStartBehavior = DragStartBehavior.down
                   ..onStart = ((_) => _trimStarted(start))
                   ..onUpdate =

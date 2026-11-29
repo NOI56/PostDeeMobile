@@ -193,6 +193,7 @@ const fallbackCaptionLanguage = (request: RealClipCaptionRequest) => {
     case 'en': return 'ภาษาอังกฤษ';
     case 'vi': return 'ภาษาเวียดนาม';
     case 'tl': return 'ภาษาฟิลิปปินส์';
+    case 'ja': return 'ภาษาญี่ปุ่น';
     default: return 'ภาษาไทย';
   }
 };

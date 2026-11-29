@@ -40,7 +40,8 @@ void main() {
     expect(_country('TH').nameFor('en'), 'Thailand');
     expect(_country('VN').nameFor('vi'), 'Việt Nam');
     expect(_country('PH').nameFor('fil'), 'Pilipinas');
-    expect(_country('MY').nameFor('ja'), 'Malaysia');
+    expect(_country('MY').nameFor('ja'), 'マレーシア');
+    expect(_country('MY').nameFor('id'), 'Malaysia');
   });
 
   test('every hint example is a valid number of its own country', () {

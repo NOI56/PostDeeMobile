@@ -8,14 +8,16 @@ import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 
 /// Step 0 of adding interface languages (2026-11-29): one registry of
 /// languages and per-language tables with an English fallback. These tests
-/// pin today's four languages to their old behaviour and guard the rules a
-/// new language must follow (docs/ADDING_A_UI_LANGUAGE.md).
+/// pin the four selectable languages to their old behaviour and guard the
+/// rules a new language must follow (docs/ADDING_A_UI_LANGUAGE.md).
+/// Japanese is registered but hidden; its own checks live in
+/// japanese_ui_copy_test.dart.
 void main() {
   final codes = [for (final language in postDeeUiLanguages) language.code];
 
   group('registry', () {
     test('lists the four selectable languages in picker order', () {
-      expect(codes, ['th', 'en', 'vi', 'tl']);
+      expect(codes, ['th', 'en', 'vi', 'tl', 'ja']);
       expect(postDeeUiLocales,
           const [Locale('th'), Locale('en'), Locale('vi'), Locale('tl')]);
     });
@@ -39,6 +41,7 @@ void main() {
       expect(normalizePostDeeUiLocale(null), isNull);
       expect(postDeeCanonicalLanguageCode('fil'), 'tl');
       expect(postDeeCanonicalLanguageCode('JA'), 'ja');
+      expect(postDeeCanonicalLanguageCode('KO'), 'ko');
       expect(postDeeLanguageName(const Locale('fil')), 'Filipino (Tagalog)');
       expect(postDeeLanguageName(const Locale('ja')), 'English');
     });
@@ -58,7 +61,7 @@ void main() {
 
     test('Thai, English and unknown languages keep the English source', () {
       const message = 'Channel set {number}';
-      for (final code in ['th', 'en', 'ja', 'xx']) {
+      for (final code in ['th', 'en', 'ko', 'xx']) {
         expect(translatePostDeeEnglish(code, 'Channel set 3'), 'Channel set 3',
             reason: code);
         expect(translatePostDeeEnglish(code, message), message, reason: code);
@@ -91,7 +94,7 @@ void main() {
     });
 
     test('a language without a catalog reports every message missing', () {
-      expect(postDeeMissingUiTranslations('ja'),
+      expect(postDeeMissingUiTranslations('ko'),
           postDeeUiTranslations.keys.toList());
       expect(postDeeMissingUiTranslations('vi'), isEmpty);
       expect(postDeeMissingUiTranslations('fil'), isEmpty);
@@ -118,13 +121,13 @@ void main() {
 
     test('date lookups keep their old values and fall back to English', () {
       expect(postDeeShortMonths('fil'), postDeeFilipinoMonthsShort);
-      expect(postDeeShortMonths('ja'), postDeeEnglishMonthsShort);
+      expect(postDeeShortMonths('ko'), postDeeEnglishMonthsShort);
       expect(postDeeFullMonths('th').first, 'มกราคม');
       expect(postDeeFullMonths('vi').last, 'Tháng 12');
-      expect(postDeeFullMonths('ja').first, 'January');
+      expect(postDeeFullMonths('ko').first, 'January');
       expect(postDeeWeekdayLabels('tl'),
           ['Lun', 'Mar', 'Miy', 'Huw', 'Biy', 'Sab', 'Lin']);
-      expect(postDeeWeekdayLabels('ja').first, 'Mon');
+      expect(postDeeWeekdayLabels('ko').first, 'Mon');
     });
   });
 
@@ -147,7 +150,7 @@ void main() {
     test('aliases resolve and other languages keep the original document', () {
       expect(postDeeLegalBody('Terms of service', 'fil'),
           postDeeLegalBody('Terms of service', 'tl'));
-      for (final code in ['th', 'en', 'ja']) {
+      for (final code in ['th', 'en', 'ko']) {
         expect(postDeeLegalBody('Privacy policy', code), isNull, reason: code);
       }
       expect(postDeeLegalBody('Some other document', 'vi'), isNull);
@@ -172,7 +175,7 @@ void main() {
       expect(vietnam.nameFor('vi'), 'Việt Nam');
       expect(vietnam.nameFor('fil'), 'Vietnam');
       expect(vietnam.nameFor('th'), 'เวียดนาม');
-      expect(vietnam.nameFor('ja'), 'Vietnam');
+      expect(vietnam.nameFor('ko'), 'Vietnam');
     });
   });
 }

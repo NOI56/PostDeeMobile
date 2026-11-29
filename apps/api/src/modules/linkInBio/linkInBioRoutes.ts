@@ -10,7 +10,7 @@ import { LinkInBioError, type LinkInBioLink, type LinkInBioProfile, type LinkInB
 import { linkInBioFonts, linkInBioIcons, normalizeStoredLinkInBioAppearance, readLinkInBioAppearance, readLinkInBioColor, type LinkInBioAppearance, type LinkInBioFont, type LinkInBioIcon } from './linkInBioAppearance.js';
 import { renderLinkInBioPage } from './linkInBioRenderer.js';
 import { linkInBioLocalizations, type LinkInBioLanguage } from './linkInBioLocalizations.js';
-import { APP_LANGUAGES, APP_LANGUAGE_ALIASES, canonicalAppLanguage } from '../shared/appLanguage.js';
+import { APP_LANGUAGE_ALIASES, canonicalAppLanguage } from '../shared/appLanguage.js';
 import { linkInBioPlatformLogoFiles } from './linkInBioPlatformLogos.js';
 import { readLinkInBioUrl } from './linkInBioDestinations.js';
 import { publicStoreLinkUrl } from './linkInBioPublicHost.js';
@@ -37,6 +37,9 @@ export type LinkInBioRouteOptions = {
 };
 
 const slugPattern = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// A wildcard range falls back only to the languages the store page offered
+// before Japanese; a visitor sees Japanese only after naming it.
+const wildcardPageLanguages: readonly LinkInBioLanguage[] = ['en', 'th', 'vi', 'tl'];
 const readPublicPageLanguage = (request: Request): LinkInBioLanguage => {
   const languageHeader = request.get('Accept-Language');
   let negotiationRequest = request;
@@ -74,7 +77,7 @@ const readPublicPageLanguage = (request: Request): LinkInBioLanguage => {
     }
     // Keep the existing wildcard fallback, including explicit q=0 exclusions.
     if (preference === '*') {
-      const candidates = [...APP_LANGUAGES, ...APP_LANGUAGE_ALIASES.keys()]
+      const candidates = [...wildcardPageLanguages, ...APP_LANGUAGE_ALIASES.keys()]
         .filter(value => !excluded.has(canonicalAppLanguage(value) ?? value));
       if (candidates.length === 0) return 'en';
       const fallback = negotiationRequest.acceptsLanguages(...candidates);

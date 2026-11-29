@@ -59,7 +59,8 @@ describe('app language as the final automatic caption fallback', () => {
 
   it.each([
     { supplied: 'th', normalized: 'th' }, { supplied: 'en', normalized: 'en' },
-    { supplied: 'en-US', normalized: 'en' }, { supplied: 'ja', normalized: 'en' },
+    { supplied: 'en-US', normalized: 'en' }, { supplied: 'ko', normalized: 'en' },
+    { supplied: 'ja-JP', normalized: 'ja' },
     { supplied: 'vi-VN', normalized: 'vi' }, { supplied: 'tl-PH', normalized: 'tl' },
     { supplied: 'fil-PH', normalized: 'tl' }
   ])('normalizes appLanguage $supplied through the HTTP route without changing caption cost', async ({ supplied, normalized }) => {

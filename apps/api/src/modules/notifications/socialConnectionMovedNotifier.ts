@@ -38,6 +38,13 @@ export const socialConnectionMovedMessage = (
         `Nakansela ang mga naka-iskedyul mong ${label} post. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahinang “Ikonekta ang mga channel”.`
     };
   }
+  if (language === 'ja') {
+    return {
+      title: `${label}アカウントが移動されました`,
+      body: `${label}アカウント${name ? `「${name}」` : ''}が別のPostDeeアカウントに連携されました。` +
+        `予約していた${label}の投稿はキャンセルされました。心当たりがない場合は、「チャンネルを連携」ページで再連携してください。`
+    };
+  }
   if (language === 'en') {
     return {
       title: `${label} account moved`,

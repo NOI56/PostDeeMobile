@@ -28,6 +28,9 @@ import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_time_picker.dart';
 import '../shared/publishing_availability.dart';
 import 'calendar_cover_preview_cache.dart';
+import 'calendar_layout_view.dart';
+
+export 'calendar_layout_view.dart';
 
 typedef ScheduledPostsLoader = Future<List<ScheduledPostResult>> Function();
 typedef CalendarPostsLoader = Future<List<CalendarPostResult>> Function();
@@ -48,6 +51,10 @@ typedef CalendarConnectionsLoader = Future<List<SocialConnectionResult>>
 /// set at a time, the set on screen (null: the composer's default set).
 typedef CalendarAddPostForAccountSet = void Function(
     DateTime date, int? accountSet);
+
+/// Draws the Calendar from [view] in place of the phone layout.
+typedef CalendarLayoutBuilder = Widget Function(
+    BuildContext context, CalendarLayoutView view);
 
 enum _CalendarPendingAction { checkingPlan, rescheduling, canceling }
 
@@ -74,6 +81,8 @@ class CalendarScreen extends StatefulWidget {
     this.now,
     this.loadSubscription,
     this.loadSocialConnections,
+    this.initialWeekView = true,
+    this.layoutBuilder,
   });
 
   final int refreshToken;
@@ -110,6 +119,16 @@ class CalendarScreen extends StatefulWidget {
   final ValueChanged<ScheduledPostResult>? onOpenPostDetail;
   final ValueChanged<CalendarPostResult>? onOpenCalendarPostDetail;
 
+  /// Whether the screen opens on the week (the phone) or the month. Read
+  /// once, when the screen is created.
+  final bool initialWeekView;
+
+  /// Draws the screen instead of the phone layout (the website's wide
+  /// Calendar page). Loading, refresh rules, account sets, filters and the
+  /// cover cache stay this screen's own, so both layouts behave the same;
+  /// null keeps the phone layout.
+  final CalendarLayoutBuilder? layoutBuilder;
+
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
 }
@@ -124,7 +143,7 @@ class _CalendarScreenState extends State<CalendarScreen>
   bool _isLoading = true;
   bool _hasLoaded = false;
   bool _isRefreshing = false;
-  bool _isWeekView = true;
+  late bool _isWeekView = widget.initialWeekView;
   DateTime? _lastUpdated;
   int _ownerGeneration = 0;
   String? _ownerId;
@@ -1248,6 +1267,13 @@ class _CalendarScreenState extends State<CalendarScreen>
 
   @override
   Widget build(BuildContext context) {
+    final layoutBuilder = widget.layoutBuilder;
+    if (layoutBuilder != null) {
+      return TickerMode(
+        enabled: _motionEnabled,
+        child: layoutBuilder(context, _layoutView()),
+      );
+    }
     final padding = MediaQuery.sizeOf(context).width <= 360 ? 8.0 : 16.0;
     return TickerMode(
       enabled: _motionEnabled,
@@ -1598,6 +1624,75 @@ class _CalendarScreenState extends State<CalendarScreen>
     );
   }
 
+  String _dayLabel(DateTime date, int count) {
+    final today = _isSameDay(date, _now().toLocal());
+    return _text(
+        '${_formatDate(date)}${today ? ' วันนี้' : ''} มี $count โพสต์',
+        '${_formatDate(date)}${today ? ' Today' : ''}, ${_postCount(count)}');
+  }
+
+  /// The state [CalendarScreen.layoutBuilder] draws. Covers are kept for the
+  /// selected day only, as the phone keeps them for its day list.
+  CalendarLayoutView _layoutView() {
+    final covered = _periodCovered;
+    final dayPosts =
+        _hasLoaded && covered ? _dayPosts : const <CalendarPostResult>[];
+    _coverPreviews.retain(dayPosts.map((post) => post.id));
+    final now = _now().toLocal();
+    final busy = _isLoading || _isRefreshing;
+    final counts = _dayCounts;
+    final shown = _shownAccountSet;
+    final accountSets =
+        shown == null ? const <SocialAccountSet>[] : _calendarAccountSets;
+    return CalendarLayoutView(
+      today: DateTime(now.year, now.month, now.day),
+      selectedDay: _activeDay,
+      isWeekView: _isWeekView,
+      periodStart: _periodStart,
+      periodEnd: _periodEnd,
+      platformFilter: _platformFilter,
+      isLoading: _isLoading && !_hasLoaded,
+      isBusy: busy,
+      hasLoaded: _hasLoaded,
+      periodCovered: covered,
+      posts: _visiblePosts,
+      displayTimeOf: _calendarTimeFor,
+      dayLabel: (day) => _dayLabel(day, counts[_dayKey(day)] ?? 0),
+      periodSummary: _periodSummaryText,
+      nextPostDay: dayPosts.isEmpty && covered ? _nextPostDay : null,
+      selectedDayIsPast: _isPastDay,
+      accountSets: accountSets,
+      shownAccountSet: shown,
+      updateStatus: _updateStatus,
+      // An older period's failed read has its own notice (periodStatus).
+      errorNotice: _errorMessage == null || (_hasLoaded && !covered)
+          ? null
+          : _buildErrorNotice(),
+      periodStatus: _hasLoaded && !covered
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _buildPeriodLoading(),
+            )
+          : null,
+      cover: (post, width) => _CalendarPostCover(
+          post: post, previews: _coverPreviews, width: width),
+      selectDay: _selectDay,
+      changePeriod: _changePeriod,
+      showWeek: (week) {
+        if (week == _isWeekView) return;
+        setState(() => _isWeekView = week);
+        _extendHistoryToVisiblePeriod();
+      },
+      filterByPlatform: (platform) =>
+          setState(() => _platformFilter = platform),
+      showToday: () => _selectDay(_now().toLocal()),
+      refresh: busy ? null : () => unawaited(_loadPosts()),
+      chooseAccountSet: shown == null
+          ? null
+          : () => unawaited(_openAccountSetPicker(accountSets, shown)),
+    );
+  }
+
   Widget _dayCell(DateTime date, Map<String, int> counts) {
     final selected = _isSameDay(date, _activeDay);
     final count = counts[_dayKey(date)] ?? 0;
@@ -1607,9 +1702,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     return Semantics(
       key: ValueKey(
           'calendar-day-${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}'),
-      label: _text(
-          '${_formatDate(date)}${today ? ' วันนี้' : ''} มี $count โพสต์',
-          '${_formatDate(date)}${today ? ' Today' : ''}, ${_postCount(count)}'),
+      label: _dayLabel(date, count),
       button: true,
       selected: selected,
       onTap: () => _selectDay(date),
@@ -1668,7 +1761,16 @@ class _CalendarScreenState extends State<CalendarScreen>
   }
 
   Widget _buildPeriodSummary() {
-    if (!_periodCovered) return const SizedBox.shrink();
+    final summary = _periodSummaryText;
+    if (summary == null) return const SizedBox.shrink();
+    return Text(summary,
+        key: const ValueKey('calendar-period-summary'),
+        style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary));
+  }
+
+  /// "เดือนนี้ 3 โพสต์ · รอส่ง 1", or null while the period is not covered.
+  String? get _periodSummaryText {
+    if (!_periodCovered) return null;
     final period = _visiblePosts.where((post) {
       final date = _calendarTimeFor(post);
       return !date.isBefore(_periodStart) &&
@@ -1695,10 +1797,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         : (current
             ? _text('เดือนนี้', 'This month')
             : _text('เดือนที่เลือก', 'Selected month'));
-    return Text(
-        '$label ${_postCount(period.length)} · ${_text('รอส่ง', 'Waiting to send')} $queued${review > 0 ? ' · ${_text('ต้องตรวจสอบ', 'Needs review')} $review' : ''}',
-        key: const ValueKey('calendar-period-summary'),
-        style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary));
+    return '$label ${_postCount(period.length)} · ${_text('รอส่ง', 'Waiting to send')} $queued${review > 0 ? ' · ${_text('ต้องตรวจสอบ', 'Needs review')} $review' : ''}';
   }
 
   Widget _buildPlatformFilter() {
@@ -1739,6 +1838,22 @@ class _CalendarScreenState extends State<CalendarScreen>
     );
   }
 
+  /// The failed read, with "showing previous data" once something loaded.
+  Widget _buildErrorNotice() => PostDeeNotice(
+      key: const ValueKey('calendar-error'),
+      icon: Icons.error_outline,
+      message: _hasLoaded
+          ? _lastUpdated == null
+              ? _text('อัปเดตไม่สำเร็จ กำลังแสดงข้อมูลเดิม\n$_errorMessage',
+                  'Could not update. Showing previous data.\n$_errorMessage')
+              : _text(
+                  'อัปเดตไม่สำเร็จ กำลังแสดงข้อมูลเดิมจาก ${_formatTime(_lastUpdated!)}\n$_errorMessage',
+                  'Could not update. Showing data from ${_formatTime(_lastUpdated!)}.\n$_errorMessage')
+          : _errorMessage!,
+      color: Theme.of(context).colorScheme.error,
+      actionLabel: _text('ลองใหม่', 'Try again'),
+      onAction: _loadPosts);
+
   List<Widget> _buildDaySection(BuildContext context) {
     if (_isLoading && !_hasLoaded) {
       return [
@@ -1773,20 +1888,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     _coverPreviews.retain(dayPosts.map((post) => post.id));
     return [
       if (_errorMessage != null) ...[
-        PostDeeNotice(
-            key: const ValueKey('calendar-error'),
-            icon: Icons.error_outline,
-            message: _hasLoaded
-                ? _lastUpdated == null
-                    ? _text('อัปเดตไม่สำเร็จ กำลังแสดงข้อมูลเดิม\n$_errorMessage',
-                        'Could not update. Showing previous data.\n$_errorMessage')
-                    : _text(
-                        'อัปเดตไม่สำเร็จ กำลังแสดงข้อมูลเดิมจาก ${_formatTime(_lastUpdated!)}\n$_errorMessage',
-                        'Could not update. Showing data from ${_formatTime(_lastUpdated!)}.\n$_errorMessage')
-                : _errorMessage!,
-            color: Theme.of(context).colorScheme.error,
-            actionLabel: _text('ลองใหม่', 'Try again'),
-            onAction: _loadPosts),
+        _buildErrorNotice(),
         const SizedBox(height: 10),
       ],
       if (_hasLoaded) ...[
@@ -2385,18 +2487,20 @@ class _DayPostRow extends StatelessWidget {
 }
 
 class _CalendarPostCover extends StatelessWidget {
-  const _CalendarPostCover({required this.post, required this.previews});
+  const _CalendarPostCover(
+      {required this.post, required this.previews, this.width = 48});
 
   final CalendarPostResult post;
   final CalendarCoverPreviewCache previews;
+  final double width;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
         key: ValueKey('calendar-post-cover-${post.id}'),
         borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: SizedBox(
-          width: 48,
-          height: 48 * 16 / 9,
+          width: width,
+          height: width * 16 / 9,
           child: FutureBuilder<CalendarCoverPreview?>(
             key: ValueKey((
               previews,

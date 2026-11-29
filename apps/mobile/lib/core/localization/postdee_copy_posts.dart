@@ -425,4 +425,39 @@ const postUiTranslations = <String, (String, String)>{
     'Không gửi được: gói của bạn không bao gồm tài khoản này. Hãy nâng cấp hoặc chuyển sang dùng tài khoản này trong mục "Kết nối kênh", rồi đăng lại.',
     'Hindi naipadala: hindi sakop ng plan mo ang account na ito. Mag-upgrade, o lumipat sa account na ito sa screen na "Ikonekta ang mga channel", saka mag-post muli.'
   ),
+  // The website's Home and All posts pages (2026-11-29).
+  'Load older posts': ('Tải bài đăng cũ hơn', 'I-load ang mas lumang mga post'),
+  'No posts waiting': ('Không có bài đăng chờ gửi', 'Walang post na nakapila'),
+  'Next: {time}': ('Tiếp theo: {time}', 'Susunod: {time}'),
+  'Delivered in the last 7 days': (
+    'Đã gửi trong 7 ngày qua',
+    'Naipadala sa nakaraang 7 araw'
+  ),
+  'On 1 channel': ('Trên 1 kênh', 'Sa 1 channel'),
+  'On {count} channels': ('Trên {count} kênh', 'Sa {count} channel'),
+  'Failed in the last 7 days': (
+    'Gửi thất bại trong 7 ngày qua',
+    'Hindi naipadala sa nakaraang 7 araw'
+  ),
+  'Open to see why': ('Mở để xem lý do', 'Buksan para makita kung bakit'),
+  'No failed posts': ('Không có bài đăng gửi thất bại', 'Walang post na hindi naipadala'),
+  'Connected channels': ('Kênh đã kết nối', 'Mga nakakonektang channel'),
+  'All channels connected': ('Đã kết nối đủ các kênh', 'Nakakonekta na ang lahat ng channel'),
+  'Could not load your post summary': (
+    'Không tải được tóm tắt bài đăng',
+    'Hindi ma-load ang buod ng mga post mo'
+  ),
+  'Could not update your post summary. Showing earlier numbers.': (
+    'Không cập nhật được tóm tắt bài đăng. Đang hiển thị số liệu trước đó.',
+    'Hindi ma-update ang buod ng mga post mo. Ipinapakita ang mga naunang bilang.'
+  ),
+  'Loading latest posts': ('Đang tải bài đăng mới nhất', 'Naglo-load ng mga pinakabagong post'),
+  'Up next': ('Sắp tới', 'Susunod'),
+  'No scheduled posts yet': ('Chưa có bài đăng đã lên lịch', 'Wala pang naka-iskedyul na post'),
+  'Not created yet': ('Chưa tạo', 'Hindi pa nagagawa'),
+  'Your store link is not published yet': (
+    'Link cửa hàng chưa được xuất bản',
+    'Hindi pa naka-publish ang Store link mo'
+  ),
+  'Edit store link': ('Sửa Link cửa hàng', 'I-edit ang Store link'),
 };

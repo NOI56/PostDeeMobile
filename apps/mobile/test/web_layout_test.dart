@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/web/web_home_page.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/layout/postdee_layout.dart';
 import 'package:postdee_mobile/core/localization/language_controller.dart';
@@ -146,16 +147,20 @@ void main() {
       ]) {
         expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
       }
-      expect(tester.getSize(_sidebar).width, 232);
+      // The approved desktop sidebar (2026-11-29): 248 px, a 44 px create
+      // button and 40 px rows, sized for a pointer.
+      expect(tester.getSize(_sidebar).width, 248);
       expect(
           tester.getSize(find.byKey(const ValueKey('web-nav-create'))).height,
-          48);
+          44);
       expect(tester.getSize(find.byKey(const ValueKey('web-nav-home'))).height,
-          greaterThanOrEqualTo(48));
-      // Tabs sit in the centred 760 px column right of the sidebar.
-      final home = tester.getRect(find.byType(HomeScreen));
-      expect(home.width, 760);
-      expect(home.center.dx, closeTo(232 + (1280 - 232) / 2, 1));
+          40);
+      // Home is its own browser page now, filling the content area beside
+      // the sidebar instead of a phone column.
+      expect(find.byType(HomeScreen), findsNothing);
+      final home = tester.getRect(find.byType(WebHomePage));
+      expect(home.left, 248);
+      expect(home.width, 1280 - 248);
       expect(tester.takeException(), isNull);
     });
 
@@ -235,7 +240,7 @@ void main() {
       _useWeb(true);
       _setScreen(tester, const Size(1280, 800));
       await _pumpShell(tester);
-      expect(AppTheme.navClearance(tester.element(find.byType(HomeScreen))),
+      expect(AppTheme.navClearance(tester.element(find.byType(WebHomePage))),
           AppTheme.spaceXl);
 
       tester.view.physicalSize = const Size(390, 844);
@@ -387,16 +392,18 @@ void main() {
   });
 
   group('screens before the shell', () {
-    testWidgets('the web sign-in screen sits in a 480 px column',
+    // A wide window has the split sign-in page instead
+    // (web_shell_frame_test.dart); a narrow one keeps the column.
+    testWidgets('the narrow web sign-in screen sits in a 480 px column',
         (tester) async {
       _useWeb(true);
-      _setScreen(tester, const Size(1280, 800));
+      _setScreen(tester, const Size(800, 800));
       await _pumpShell(tester, signedIn: false);
       final frame = find.byKey(const ValueKey('web-pre-shell-frame'));
       expect(frame, findsOneWidget);
       final signIn = tester.getRect(find.byType(Scaffold).first);
       expect(signIn.width, 480);
-      expect(signIn.center.dx, 640);
+      expect(signIn.center.dx, 400);
     });
 
     testWidgets('the mobile sign-in screen still fills the width',

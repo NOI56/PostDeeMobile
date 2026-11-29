@@ -453,4 +453,25 @@ const storeUiTranslations = <String, (String, String)>{
   // Review-step footer buttons; the screen title already names the website.
   'Update': ('Cập nhật', 'I-update'),
   'Publish': ('Xuất bản', 'I-publish'),
+  // The website's Store link page (editor tabs beside a live preview).
+  'Links ({count})': ('Liên kết ({count})', 'Mga link ({count})'),
+  'Theme and decoration': (
+    'Giao diện và trang trí',
+    'Theme at dekorasyon'
+  ),
+  'Edit your store link': (
+    'Chỉnh sửa Link cửa hàng',
+    'I-edit ang Store link mo'
+  ),
+  "Drag to reorder. Links that are off don't show on your store page.": (
+    'Kéo để sắp xếp. Liên kết đã tắt sẽ không hiện trên trang cửa hàng.',
+    'I-drag para ayusin ang pagkakasunod. Hindi lalabas sa store page ang mga link na naka-off.'
+  ),
+  'Store page preview on a phone': (
+    'Xem trước trang cửa hàng trên điện thoại',
+    'Preview ng store page sa phone'
+  ),
+  'Publish changes': ('Xuất bản thay đổi', 'I-publish ang mga pagbabago'),
+  // The website's plans page header ("Account / Plans").
+  'Plans': ('Gói', 'Mga plan'),
 };

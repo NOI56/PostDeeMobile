@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/layout/postdee_layout.dart';
 import '../../core/models/link_in_bio_appearance.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -14,6 +15,7 @@ import '../shared/postdee_copy_feedback.dart';
 import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_success_mark.dart';
+import '../web/web_page_header.dart';
 import 'link_in_bio_appearance_editor.dart';
 import 'link_in_bio_color_picker.dart' show BioOwnedModalScope;
 import 'link_in_bio_draft_store.dart';
@@ -28,6 +30,8 @@ import 'link_in_bio_publication_status.dart';
 import 'link_in_bio_ui_motion.dart';
 import 'link_in_bio_validation.dart';
 import 'link_in_bio_theme_access.dart';
+
+part 'link_in_bio_web_layout.dart';
 
 typedef LinkInBioProfileLoader = Future<LinkInBioProfileResult?> Function();
 typedef LinkInBioProfilePublisher = Future<LinkInBioProfileResult> Function({
@@ -70,6 +74,7 @@ class LinkInBioScreen extends StatefulWidget {
     this.loadImage,
     this.protectDraftImages,
     this.sessionStore,
+    this.webLayout = false,
   });
 
   final LinkInBioDraftStore? draftStore;
@@ -88,6 +93,12 @@ class LinkInBioScreen extends StatefulWidget {
   final LinkInBioImageLoader? loadImage;
   final LinkInBioDraftImageProtector? protectDraftImages;
   final PostDeeAuthSessionStore? sessionStore;
+
+  /// The wide website's two-pane page (editor tabs beside a live phone
+  /// preview, see `link_in_bio_web_layout.dart`) instead of the phone's
+  /// sections. The state, drafts, rules and messages are the same; false,
+  /// the default, is the phone screen.
+  final bool webLayout;
 
   @override
   State<LinkInBioScreen> createState() => _LinkInBioScreenState();
@@ -1630,7 +1641,9 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         ]));
   }
 
-  Widget _info() => Form(
+  /// [panels] false drops the bordered panels around the fields, for the
+  /// website, where the form already sits inside the editor card.
+  Widget _info({bool panels = true}) => Form(
       key: _infoForm,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
@@ -1685,8 +1698,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             ])),
         Container(
             key: const ValueKey('link-in-bio-info-fields-panel'),
-            padding: const EdgeInsets.all(16),
-            decoration: _infoPanelDecoration,
+            padding: panels ? const EdgeInsets.all(16) : EdgeInsets.zero,
+            decoration: panels ? _infoPanelDecoration : null,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               LinkInBioText('ชื่อร้าน', style: TextStyle(fontSize: AppTheme.fontBody,
                   fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
@@ -1741,8 +1754,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         const SizedBox(height: 16),
         Container(
             key: const ValueKey('link-in-bio-info-url-panel'),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: _infoPanelDecoration,
+            padding: panels
+                ? const EdgeInsets.symmetric(horizontal: 14)
+                : EdgeInsets.zero,
+            decoration: panels ? _infoPanelDecoration : null,
             child: ExpansionTile(
                 key: const ValueKey('link-in-bio-url-disclosure'),
                 controller: _urlSettings,
@@ -1887,11 +1902,14 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                                     color: AppTheme.textMuted, size: 22))))));
           }));
 
-  Widget _themeStep() =>
+  /// [showPreview] false leaves out the small preview above the gallery, for
+  /// the website, which shows the whole page beside the editor.
+  Widget _themeStep({bool showPreview = true}) =>
       // The app bar already names this step, so no second large title here.
       // Picking a theme is the main job; the extra settings follow the
       // gallery as a secondary action named like the sheet it opens.
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (showPreview) ...[
         BioPreviewViewport(
             height: (MediaQuery.sizeOf(context).height * .17)
                 .clamp(120.0, 150.0)
@@ -1899,6 +1917,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
             appearance: _effectiveAppearance,
             child: _draftPreview()),
         const SizedBox(height: 16),
+        ],
         BioOwnedModalScope(onOpened: _recordModal, child: BioThemePicker(
             hasPremiumThemeAccess: _themeMembership.value,
             premiumThemeAccess: _themeMembership,
@@ -2116,6 +2135,9 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 : publication == false
                     ? 'ยังไม่ได้เผยแพร่'
                     : 'ยังตรวจสถานะหน้าเว็บไม่ได้';
+    if (widget.webLayout) {
+      return _screenFrame(_webLayout(publication: publication, status: status));
+    }
     final scrollDetails = MediaQuery.sizeOf(context).width < 560 &&
         MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
     // Publication and draft state share one line so the editor shows a
@@ -2288,6 +2310,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                               ]))),
                   _footer(),
                 ])));
+    return _screenFrame(body);
+  }
+
+  /// What the phone and the web layout share around their content: leaving
+  /// waits for a running action and the draft save, and motion follows the
+  /// tab being active.
+  Widget _screenFrame(Widget body) {
     return PopScope(
         canPop: !widget.isActive ||
             (!_isBusy && _pendingDraftSaves == 0 && !_draftSaveFailed),

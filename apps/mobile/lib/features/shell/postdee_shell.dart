@@ -67,6 +67,16 @@ import '../uploader/publish_draft_store_factory.dart';
 import '../uploader/publish_media_probe.dart';
 import '../uploader/tiktok_video_preparer.dart';
 import '../uploader/video_picker_service.dart';
+import '../platforms/social_platform.dart';
+import '../platforms/social_platform_logo.dart';
+import '../web/web_account_page.dart';
+import '../web/web_calendar_page.dart';
+import '../web/web_channels_page.dart';
+import '../web/web_content_navigator.dart';
+import '../web/web_home_page.dart';
+import '../web/web_posts_page.dart';
+import '../web/web_shell_scope.dart';
+import '../web/web_store_link_page.dart';
 import '../web_composer/web_composer_gateway.dart';
 import '../web_composer/web_composer_screen.dart';
 import 'postdee_web_sidebar.dart';
@@ -168,9 +178,35 @@ class _PostDeeShellState extends State<PostDeeShell> {
   int _linkSessionGeneration = 0;
   bool _isWebCreateNoticeOpen = false;
 
-  // Moves the tabs between the narrow and wide web layouts when the browser
-  // window is resized, so open tabs keep their state. Unused on mobile.
-  final GlobalKey _webTabsKey = GlobalKey(debugLabel: 'postdee-web-tabs');
+  // ---- Website only; phones and tablets never read these.
+
+  // The content area beside the sidebar. One global key keeps it, and the
+  // pages pushed into it, across a resize between the wide and narrow
+  // layouts.
+  final GlobalKey<PostDeeWebContentNavigatorState> _webContentKey =
+      GlobalKey(debugLabel: 'postdee-web-content');
+
+  // Posts and Channels, the wide website's extra destinations. Null while
+  // one of the phone's tabs (`_selectedIndex`) is on screen.
+  WebDestination? _webExtraDestination;
+
+  // The phone screens a destination embeds keep one key in both layouts,
+  // so a resize keeps their state. Each key changes when the phone's
+  // ValueKey would (another account, a fresh Store link session).
+  final Map<WebDestination, (Object, GlobalKey)> _webPhoneScreenKeys = {};
+
+  // Account has no key on the phone, so it keeps one for the shell's life.
+  final GlobalKey _webProfileKey = GlobalKey(debugLabel: 'postdee-web-account');
+
+  // The latest plan the loaders returned, for the sidebar's plan line, with
+  // the account it belongs to.
+  (String, SubscriptionStatusResult)? _webSubscription;
+  String? _webSubscriptionRequestedFor;
+  bool _webSubscriptionCheckScheduled = false;
+
+  // Connect channels opened from Home, while open. On the website a sidebar
+  // tap can close it a moment before `_isHomeConnectionsOpen` catches up.
+  Route<void>? _homeConnectionsRoute;
 
   // null = still loading; the main shell shows meanwhile so the flow never
   // blocks startup. true only on a genuine first run.
@@ -292,9 +328,29 @@ class _PostDeeShellState extends State<PostDeeShell> {
     }
   }
 
+  /// [mobileKey] on phones and tablets; on the website the key that the
+  /// destination page gives the same screen, so a window resize across the
+  /// wide layout keeps the screen's state.
+  Key? _tabScreenKey(WebDestination destination, Key? mobileKey) =>
+      PostDeeLayout.isWeb ? _webPhoneScreenKey(destination) : mobileKey;
+
+  Key _webPhoneScreenKey(WebDestination destination) {
+    if (destination == WebDestination.account) return _webProfileKey;
+    final owner = _authController.session.stableUserId;
+    final Object identity = destination == WebDestination.storeLink
+        ? (owner, _linkSessionGeneration)
+        : (owner,);
+    final current = _webPhoneScreenKeys[destination];
+    if (current != null && current.$1 == identity) return current.$2;
+    final key = GlobalKey(debugLabel: 'postdee-web-${destination.name}');
+    _webPhoneScreenKeys[destination] = (identity, key);
+    return key;
+  }
+
   List<Widget> _buildScreens() => [
         HomeScreen(
-          key: ValueKey('home-${_authController.session.stableUserId}'),
+          key: _tabScreenKey(WebDestination.home,
+              ValueKey('home-${_authController.session.stableUserId}')),
           isActive: _selectedIndex == 0 &&
               _composerRoute == null &&
               !_isHomeConnectionsOpen,
@@ -317,14 +373,20 @@ class _PostDeeShellState extends State<PostDeeShell> {
           userName: _authController.session.displayName,
         ),
         LinkInBioScreen(
-          key: ValueKey((_authController.session.stableUserId, _linkSessionGeneration)),
+          key: _tabScreenKey(
+              WebDestination.storeLink,
+              ValueKey((
+                _authController.session.stableUserId,
+                _linkSessionGeneration
+              ))),
           onBack: () => _selectTab(0),
           embeddedInTab: true,
           isActive: _selectedIndex == 1,
         ),
         const SizedBox.shrink(),
         CalendarScreen(
-          key: ValueKey('calendar-${_authController.session.stableUserId}'),
+          key: _tabScreenKey(WebDestination.calendar,
+              ValueKey('calendar-${_authController.session.stableUserId}')),
           ownerUserId: _authController.session.stableUserId,
           refreshToken: _calendarRefreshToken,
           isActive: _selectedIndex == 3 && _composerRoute == null,
@@ -343,6 +405,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
         const SizedBox.shrink(),
         // Profile is the 5th nav tab per the design handoff (no pushed route).
         ProfileScreen(
+          key: _tabScreenKey(WebDestination.account, null),
           isActive: _selectedIndex == 5 && _composerRoute == null,
           loadSubscription: widget.loadSubscription,
           languageController: widget.languageController,
@@ -418,7 +481,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
     // appear over the open list.
     unawaited(_connectNotifications(binding));
     try {
-      await Navigator.of(context).push<void>(route);
+      await _pageNavigator.push<void>(route);
     } finally {
       _notificationRoutes.remove(route);
       if (identical(_notificationsListRoute, route)) {
@@ -462,7 +525,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
           PostDetailLoaderScreen(postId: postId, onPostAgain: _postAgain),
     );
     _notificationRoutes.add(route);
-    await Navigator.of(context).push<void>(route);
+    await _pageNavigator.push<void>(route);
     _notificationRoutes.remove(route);
   }
 
@@ -478,7 +541,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
       builder: (_) => const SupportChatScreen(),
     );
     _notificationRoutes.add(route);
-    await Navigator.of(context).push<void>(route);
+    await _pageNavigator.push<void>(route);
     _notificationRoutes.remove(route);
   }
 
@@ -495,7 +558,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
   }
 
   void _openTemplates() {
-    Navigator.of(context).push(
+    _pageNavigator.push(
       MaterialPageRoute<void>(
         builder: (context) {
           final l10n = PostDeeLocalizations.of(context);
@@ -514,6 +577,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
     );
   }
 
+  /// Where the shell opens a page: the content area on the website (beside
+  /// the sidebar on a wide window), the app's navigator on phones.
+  NavigatorState get _pageNavigator =>
+      (PostDeeLayout.isWeb ? _webContentKey.currentState?.navigator : null) ??
+      Navigator.of(context);
+
   /// A tap on the bottom nav: touch feedback only for a real change.
   void _selectNavTab(int index) {
     if (index == 2) {
@@ -529,7 +598,175 @@ class _PostDeeShellState extends State<PostDeeShell> {
       unawaited(_openPostComposer());
       return;
     }
-    setState(() => _selectedIndex = index);
+    setState(() {
+      _selectedIndex = index;
+      _webExtraDestination = null;
+    });
+  }
+
+  // ------------------------------------------------------------- website
+
+  static int? _tabIndexOf(WebDestination destination) => switch (destination) {
+        WebDestination.home => 0,
+        WebDestination.storeLink => 1,
+        WebDestination.calendar => 3,
+        WebDestination.account => 5,
+        WebDestination.posts || WebDestination.channels => null,
+      };
+
+  static WebDestination _destinationOfTab(int index) => switch (index) {
+        1 => WebDestination.storeLink,
+        3 => WebDestination.calendar,
+        5 => WebDestination.account,
+        _ => WebDestination.home,
+      };
+
+  bool get _isWideWebShell =>
+      PostDeeLayout.isWideWeb(MediaQuery.sizeOf(context).width);
+
+  /// The destination on screen: one of the phone's tabs, or on a wide window
+  /// Posts or Channels.
+  WebDestination get _webDestination {
+    final extra = _webExtraDestination;
+    if (extra != null && _isWideWebShell) return extra;
+    return _destinationOfTab(_selectedIndex);
+  }
+
+  /// Shows [destination]. Pages pushed beside the sidebar close first; a page
+  /// that asks before leaving (the create-post page with a clip or caption)
+  /// asks, and the switch happens once it has closed.
+  void _openWebDestination(WebDestination destination) {
+    if (!mounted) return;
+    final content = _webContentKey.currentState;
+    if (content != null &&
+        !content.popUntil(null,
+            then: () => _openWebDestination(destination))) {
+      return;
+    }
+    final index = _tabIndexOf(destination);
+    if (index == null && !_isWideWebShell) {
+      // A narrow window has no sidebar row for these; open them as the phone
+      // does.
+      if (destination == WebDestination.channels) {
+        unawaited(_openHomeConnections());
+      } else {
+        unawaited(_pageNavigator.push<void>(MaterialPageRoute<void>(
+          builder: (_) => PostsScreen(onPostAgain: _postAgain),
+        )));
+      }
+      return;
+    }
+    if (destination != _webDestination) PostDeeHaptics.selection(context);
+    setState(() {
+      if (index != null) _selectedIndex = index;
+      _webExtraDestination = index == null ? destination : null;
+    });
+  }
+
+  /// The sidebar's create button. With the create-post page already open it
+  /// comes back to the front; otherwise pages beside the sidebar close (as a
+  /// destination switch does) and a new one opens.
+  void _openWebCreate() {
+    if (!mounted) return;
+    PostDeeHaptics.primary(context);
+    final content = _webContentKey.currentState;
+    final composer = _composerRoute;
+    if (composer != null && composer.isActive) {
+      content?.popUntil(composer);
+      return;
+    }
+    if (content != null && !content.popUntil(null, then: _openWebCreate)) {
+      return;
+    }
+    unawaited(_openPostComposer());
+  }
+
+  Future<void> _openWebComposerFromPage({
+    DateTime? date,
+    int? accountSet,
+    String? caption,
+    Set<String> platformApiValues = const {},
+    PlatformPublishSettings? platformSettings,
+  }) =>
+      _openPostComposer(
+        initialScheduleDate: date,
+        initialAccountSet: accountSet,
+        initialCaption: caption,
+        initialPlatformApiValues: platformApiValues,
+        initialPlatformSettings: platformSettings,
+      );
+
+  Future<T?> _pushWebPage<T extends Object?>(Route<T> route) =>
+      _pageNavigator.push<T>(route);
+
+  /// The website's subscription loader: the shell's own (or the API's, as
+  /// the phone screens fall back to), remembering the answer for the
+  /// sidebar's plan line.
+  Future<SubscriptionStatusResult> _loadWebSubscription() async {
+    final owner = _authController.session.stableUserId;
+    _webSubscriptionRequestedFor = owner;
+    final loader =
+        widget.loadSubscription ?? PostDeeApiClient().loadCurrentSubscription;
+    final result = await loader();
+    if (mounted &&
+        owner != null &&
+        owner == _authController.session.stableUserId &&
+        _authController.session.isSignedIn) {
+      _rememberWebSubscription(owner, result);
+    }
+    return result;
+  }
+
+  void _rememberWebSubscription(String owner, SubscriptionStatusResult result) {
+    void apply() {
+      if (!mounted || owner != _authController.session.stableUserId) return;
+      setState(() => _webSubscription = (owner, result));
+    }
+
+    // A loader can answer while a frame is being built; the sidebar then
+    // updates on the next one.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => apply());
+    } else {
+      apply();
+    }
+  }
+
+  Future<void> _refreshWebSubscription() async {
+    try {
+      await _loadWebSubscription();
+    } catch (_) {
+      // The sidebar keeps its last line; the screens show their own errors.
+    }
+  }
+
+  /// The sidebar shows the plan from the first frame of a wide window, even
+  /// when Home and Account already loaded theirs while the window was narrow.
+  void _ensureWebSubscription() {
+    if (_webSubscriptionCheckScheduled) return;
+    _webSubscriptionCheckScheduled = true;
+    // After the frame, so Home's own first read (through the same loader)
+    // counts and the plan is not asked for twice.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _webSubscriptionCheckScheduled = false;
+      final owner = _authController.session.stableUserId;
+      if (!mounted ||
+          owner == null ||
+          !_authController.session.isSignedIn ||
+          _webSubscription?.$1 == owner ||
+          _webSubscriptionRequestedFor == owner) {
+        return;
+      }
+      unawaited(_refreshWebSubscription());
+    });
+  }
+
+  SubscriptionStatusResult? get _currentWebSubscription {
+    final known = _webSubscription;
+    return known != null && known.$1 == _authController.session.stableUserId
+        ? known.$2
+        : null;
   }
 
   Future<List<PublishDraft>> _loadHomeDrafts() async {
@@ -652,15 +889,33 @@ class _PostDeeShellState extends State<PostDeeShell> {
         !_authController.session.isSignedIn) {
       return;
     }
-    setState(() => _isHomeConnectionsOpen = true);
+    // The wide website has a Channels page of its own; every way into
+    // Connect channels (Home's Manage, a notification) opens it.
+    if (_isWideWebShell) {
+      _openWebDestination(WebDestination.channels);
+      return;
+    }
+    final route = MaterialPageRoute<void>(
+      builder: (_) => const ConnectionsScreen(),
+    );
+    setState(() {
+      _isHomeConnectionsOpen = true;
+      _homeConnectionsRoute = route;
+    });
     try {
-      await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-        builder: (_) => const ConnectionsScreen(),
-      ));
+      await _pageNavigator.push<void>(route);
     } finally {
+      if (identical(_homeConnectionsRoute, route)) _homeConnectionsRoute = null;
       if (mounted) setState(() => _isHomeConnectionsOpen = false);
     }
   }
+
+  // On the website the sidebar can close Connect channels just before the
+  // create button opens the composer; the route itself is current then,
+  // while `_isHomeConnectionsOpen` is cleared a moment later.
+  bool get _homeConnectionsCoverHome => PostDeeLayout.isWeb
+      ? _homeConnectionsRoute?.isActive ?? false
+      : _isHomeConnectionsOpen;
 
   Future<void> _postAgain(PostAgainRequest request) async {
     if (!request.session.isCurrent ||
@@ -688,7 +943,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
     }
     if (!mounted ||
         _composerRoute != null ||
-        _isHomeConnectionsOpen ||
+        _homeConnectionsCoverHome ||
         !_authController.session.isSignedIn) {
       return;
     }
@@ -804,7 +1059,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
     });
     bool? posted;
     try {
-      posted = await Navigator.of(context).push<bool>(route);
+      posted = await _pageNavigator.push<bool>(route);
     } finally {
       if (mounted && identical(_composerRoute, route)) {
         setState(() {
@@ -820,10 +1075,11 @@ class _PostDeeShellState extends State<PostDeeShell> {
         owner != _authController.session.stableUserId) {
       return;
     }
-    setState(() {
-      _calendarRefreshToken += 1;
-      _selectedIndex = openCalendar ? 3 : 0;
-    });
+    setState(() => _calendarRefreshToken += 1);
+    // Pages the composer was opened over (Post details for "post again")
+    // close too, so the seller lands on the destination, not an old result.
+    _openWebDestination(
+        openCalendar ? WebDestination.calendar : WebDestination.home);
   }
 
   Future<void> _showWebCreateUnavailable() async {
@@ -877,6 +1133,9 @@ class _PostDeeShellState extends State<PostDeeShell> {
       _notificationOwnerUserId = owner;
       PostDeeNotificationCenter.instance.clear();
       Navigator.of(context).popUntil((route) => route.isFirst);
+      // The website's pages beside the sidebar belong to the old account too.
+      _webContentKey.currentState?.closeAllPages();
+      _webExtraDestination = null;
       _notificationRoutes.clear();
       _notificationsListRoute = null;
     }
@@ -900,8 +1159,13 @@ class _PostDeeShellState extends State<PostDeeShell> {
     });
   }
 
-  Future<void> _openCalendarPostDetail(CalendarPostResult post) async {
-    final changed = await Navigator.of(context).push<bool>(
+  Future<void> _openCalendarPostDetail(CalendarPostResult post) =>
+      _openPostDetail(post);
+
+  /// Post details for [post]; true when the post changed, after which
+  /// Calendar reloads.
+  Future<bool> _openPostDetail(PostSummaryResult post) async {
+    final changed = await _pageNavigator.push<bool>(
       MaterialPageRoute<bool>(
         builder: (context) => PostDetailScreen(
           post: post,
@@ -913,6 +1177,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
     if (changed == true && mounted) {
       setState(() => _calendarRefreshToken += 1);
     }
+    return changed == true;
   }
 
   Future<void> _handleDeleteAccount() async {
@@ -1056,6 +1321,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
       }
 
       navigator.popUntil((route) => route.isFirst);
+      _webContentKey.currentState?.closeAllPages();
       AuthSessionBinding? signedOutSession;
       try {
         final signOut = _authController.signOut(sessionBinding: deletionSession);
@@ -1280,6 +1546,11 @@ class _PostDeeShellState extends State<PostDeeShell> {
       animation: _authController,
       builder: (context, _) {
         if (!_authController.session.isSignedIn) {
+          // A wide browser window gets the split sign-in page; the narrow
+          // one keeps the phone column.
+          if (PostDeeLayout.isWideWeb(MediaQuery.sizeOf(context).width)) {
+            return _LoginGate(controller: _authController, webSplit: true);
+          }
           return _framePreShell(_LoginGate(controller: _authController));
         }
 
@@ -1320,23 +1591,114 @@ class _PostDeeShellState extends State<PostDeeShell> {
 
   Widget _buildMainShell(BuildContext context) {
     if (!PostDeeLayout.isWeb) return _buildMobileShell(context, _buildTabs());
-    final wide = PostDeeLayout.isWideWeb(MediaQuery.sizeOf(context).width);
-    final tabs = KeyedSubtree(
-      key: _webTabsKey,
-      child: PostDeeNavClearanceScope(
-        hasFloatingNav: !wide,
-        child: _buildTabs(),
-      ),
+    final wide = _isWideWebShell;
+    if (wide) _ensureWebSubscription();
+    // One content navigator in both layouts, so pages pushed in one survive
+    // a window resize into the other.
+    final content = PostDeeWebContentNavigator(
+      key: _webContentKey,
+      root: _buildWebContentRoot,
     );
-    return wide
-        ? _buildWideWebShell(context, tabs)
-        : _buildMobileShell(context, tabs);
+    return _buildWebShellScope(
+      wide: wide,
+      child: wide ? _buildWideWebShell(context, content) : content,
+    );
   }
 
-  /// Desktop-width web: a sidebar in place of the bottom nav and the tabs in
-  /// a centred column, so content does not stretch across the window.
-  Widget _buildWideWebShell(BuildContext context, Widget tabs) {
+  /// The content navigator's first page: the destinations beside the
+  /// sidebar on a wide window, the phone's bottom-nav shell on a narrow one.
+  Widget _buildWebContentRoot(BuildContext context) {
+    if (!WebShellScope.of(context).wide) {
+      return _buildMobileShell(
+        context,
+        PostDeeNavClearanceScope(hasFloatingNav: true, child: _buildTabs()),
+      );
+    }
+    final index = _webStackIndex(_webDestination);
+    return PostDeeNavClearanceScope(
+      hasFloatingNav: false,
+      child: PostDeeFadeThrough(
+        index: index,
+        fadeKey: const ValueKey('postdee-tab-fade'),
+        child: IndexedStack(
+          key: const ValueKey('web-destinations'),
+          index: index,
+          // The phone's tab indices, with the two unused slots (the create
+          // button and retired analytics) holding the website's extras.
+          children: const [
+            WebHomePage(),
+            WebStoreLinkPage(),
+            WebPostsPage(),
+            WebCalendarPage(),
+            WebChannelsPage(),
+            WebAccountPage(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static int _webStackIndex(WebDestination destination) =>
+      _tabIndexOf(destination) ??
+      (destination == WebDestination.posts ? 2 : 4);
+
+  Widget _buildWebShellScope({required bool wide, required Widget child}) {
+    final session = _authController.session;
+    return WebShellScope(
+      destination: _webDestination,
+      wide: wide,
+      ownerUserId: session.stableUserId,
+      displayName: session.displayName,
+      email: session.email,
+      subscription: _currentWebSubscription,
+      calendarRefreshToken: _calendarRefreshToken,
+      linkSessionGeneration: _linkSessionGeneration,
+      composerOpen: _composerRoute != null,
+      connectionsOpen: _isHomeConnectionsOpen,
+      isDeletingAccount: _isDeletingAccount,
+      languageController: widget.languageController,
+      themeController:
+          widget.themeController ?? PostDeeThemeController.instance,
+      loadSubscription: _loadWebSubscription,
+      loadRecentPosts: widget.loadRecentPosts,
+      loadHomeDrafts: _loadHomeDrafts,
+      loadHomeClipGroups: _loadHomeClipGroups,
+      loadHomeScheduledPosts:
+          widget.loadScheduledPosts == null ? null : _loadHomeScheduledPosts,
+      loadScheduledPosts: widget.loadScheduledPosts,
+      loadCalendarPosts: widget.loadCalendarPosts,
+      loadSocialConnections: widget.loadSocialConnections,
+      phoneScreenKey: _webPhoneScreenKey,
+      open: _openWebDestination,
+      openComposer: _openWebComposerFromPage,
+      resumeDraft: _resumeHomeDraft,
+      postAgain: _postAgain,
+      openPostDetail: _openPostDetail,
+      openPostDetailById: _openNotificationPost,
+      openNotifications: _openNotifications,
+      openConnections: () => unawaited(_openHomeConnections()),
+      openSupportChat: () => unawaited(_openNotificationSupportChat()),
+      openTemplates: _openTemplates,
+      pushPage: _pushWebPage,
+      refreshSubscription: _refreshWebSubscription,
+      deleteAccount: _handleDeleteAccount,
+      signOut: _authController.signOut,
+      sendEmailVerification: _authController.supportsEmailRecovery
+          ? _authController.sendEmailVerification
+          : null,
+      refreshEmailVerification: _authController.supportsEmailRecovery
+          ? _authController.refreshEmailVerification
+          : null,
+      runNativePhoneAuthOperation: _authController.runBoundNativeAuthOperation,
+      child: child,
+    );
+  }
+
+  /// Desktop-width web: the sidebar in place of the bottom nav and the
+  /// content area beside it, where destinations and pushed pages open.
+  Widget _buildWideWebShell(BuildContext context, Widget content) {
     final l10n = PostDeeLocalizations.of(context);
+    final session = _authController.session;
     return DecoratedBox(
       decoration: AppTheme.screenBackground,
       child: Scaffold(
@@ -1346,19 +1708,22 @@ class _PostDeeShellState extends State<PostDeeShell> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               PostDeeWebSidebar(
-                currentIndex: _selectedIndex,
-                onHome: () => _selectNavTab(0),
-                onCalendar: () => _selectNavTab(3),
-                onCreate: () => _selectNavTab(2),
-                onLinkInBio: () => _selectNavTab(1),
-                onProfile: () => _selectNavTab(5),
+                selected: _webDestination,
+                onDestination: _openWebDestination,
+                onCreate: _openWebCreate,
+                displayName: session.displayName,
+                email: session.email,
+                subscription: _currentWebSubscription,
                 l10n: l10n,
               ),
               Expanded(
+                // Pages size themselves from MediaQuery, so they are told the
+                // content area's width rather than the window's.
                 child: PostDeeWebFrame(
-                  key: const ValueKey('web-content-frame'),
-                  maxWidth: PostDeeLayout.webContentMaxWidth,
-                  child: tabs,
+                  key: const ValueKey('web-content-area'),
+                  maxWidth: double.infinity,
+                  alignment: AlignmentDirectional.topStart,
+                  child: content,
                 ),
               ),
             ],
@@ -1922,9 +2287,13 @@ class _ReferenceNavLabel extends StatelessWidget {
 }
 
 class _LoginGate extends StatelessWidget {
-  const _LoginGate({required this.controller});
+  const _LoginGate({required this.controller, this.webSplit = false});
 
   final PostDeeAuthController controller;
+
+  /// The wide website's sign-in: a mint panel about PostDee on the left and
+  /// the same sign-in card, buttons and links on the right.
+  final bool webSplit;
 
   @override
   Widget build(BuildContext context) {
@@ -1964,15 +2333,33 @@ class _LoginGate extends StatelessWidget {
     final emailLabel = postDeeText(context, 'เข้าสู่ระบบด้วยอีเมล', 'Sign in with email');
 
     return PostDeeSystemBars(child: Scaffold(
-      body: DecoratedBox(
+      body: _withWebPanel(DecoratedBox(
         decoration: AppTheme.screenBackground,
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(28, 32, 28, 40),
-              child: Column(
+              child: ConstrainedBox(
+                // The split page's form column; unbounded on the phone.
+                constraints: BoxConstraints(
+                    maxWidth: webSplit
+                        ? PostDeeWebMetrics.signInFormMaxWidth
+                        : double.infinity),
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // The split page's panel carries the brand and headline.
+                  if (webSplit) ...[
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.loginTitle,
+                        key: const ValueKey('web-sign-in-title'),
+                        style: AppTheme.screenTitle,
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.spaceXl),
+                  ] else ...[
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(
@@ -2040,6 +2427,7 @@ class _LoginGate extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 38),
+                  ],
                   // One flat card (hairline border, no shadow) with the
                   // security note as a plain row, per the card rules.
                   DecoratedBox(
@@ -2324,11 +2712,152 @@ class _LoginGate extends StatelessWidget {
                   ),
                 ],
               ),
+              ),
             ),
           ),
         ),
-      ),
+      )),
     ));
+  }
+
+  Widget _withWebPanel(Widget form) {
+    if (!webSplit) return form;
+    return Row(
+      key: const ValueKey('web-sign-in-split'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Expanded(child: _WebSignInPanel()),
+        Expanded(child: form),
+      ],
+    );
+  }
+}
+
+/// The left half of the wide website's sign-in page: what PostDee does, on
+/// the mint brand surface, beside the sign-in form.
+class _WebSignInPanel extends StatelessWidget {
+  const _WebSignInPanel();
+
+  static const _channels = [
+    SocialPlatform.tiktok,
+    SocialPlatform.youtubeShorts,
+    SocialPlatform.instagramReels,
+    SocialPlatform.facebookReels,
+  ];
+
+  static const _checkSize = 20.0;
+
+  @override
+  Widget build(BuildContext context) {
+    String text(String thai, String english) =>
+        postDeeText(context, thai, english);
+    // The wordmark's lettering is dark ink in one file and white in the
+    // other, as in the sidebar.
+    final logo = AppTheme.isLightMode
+        ? 'assets/images/brand/postdee_logo.png'
+        : 'assets/images/brand/postdee_logo_dark.png';
+    // The phone's two-line hero subtitle, as one paragraph.
+    final paragraph = keepWordsTogether(text(
+            'โพสต์วิดีโอเดียวไป TikTok, Shorts,\nReels และ Facebook พร้อมกัน',
+            'Post one video to TikTok, Shorts,\nReels and Facebook at once.')
+        .replaceAll('\n', ' '));
+    final benefits = [
+      text('ใช้บัญชีเดียวกับแอปมือถือ',
+          'Use the same account as the mobile app'),
+      text('ช่องทางและโพสต์ที่เคยทำตามมาครบ',
+          'Your channels and posts are all here'),
+      text('อัปโหลดคลิปจากคอมได้เลย',
+          'Upload clips straight from your computer'),
+    ];
+    return ColoredBox(
+      key: const ValueKey('web-sign-in-panel'),
+      color: AppTheme.mint,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(PostDeeWebMetrics.signInPanelPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Image.asset(
+                logo,
+                key: const ValueKey('web-sign-in-wordmark'),
+                height: PostDeeWebMetrics.sidebarWordmarkHeight,
+                semanticLabel: 'PostDee',
+              ),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ExcludeSemantics(
+                          child: Wrap(
+                            spacing: AppTheme.spaceMd,
+                            runSpacing: AppTheme.spaceMd,
+                            children: [
+                              for (final platform in _channels)
+                                SocialPlatformLogo(
+                                  platform: platform,
+                                  size: PostDeeWebMetrics.signInLogoSize,
+                                  flat: true,
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppTheme.spaceXl),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            keepWordsTogether(text('ลงครั้งเดียว ขายได้ทุกที่',
+                                'Post once. Sell everywhere.')),
+                            key: const ValueKey('web-sign-in-headline'),
+                            style: AppTheme.uiFont(
+                              fontSize: PostDeeWebMetrics.signInHeadlineSize,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.textPrimary,
+                            ).copyWith(height: 1.25),
+                          ),
+                        ),
+                        const SizedBox(height: AppTheme.spaceLg),
+                        Text(
+                          paragraph,
+                          key: const ValueKey('web-sign-in-paragraph'),
+                          style: AppTheme.uiFont(
+                            fontSize: AppTheme.fontHeading,
+                            color: AppTheme.textSecondary,
+                          ).copyWith(height: 1.5),
+                        ),
+                        const SizedBox(height: AppTheme.spaceXl),
+                        for (final benefit in benefits)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                                bottom: AppTheme.spaceMd),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(Icons.check_circle_rounded,
+                                    size: _checkSize,
+                                    color: AppTheme.accentCyanInk),
+                                const SizedBox(width: AppTheme.spaceMd),
+                                Expanded(
+                                  child: Text(keepWordsTogether(benefit),
+                                      style: AppTheme.bodyText),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

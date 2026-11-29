@@ -16,7 +16,9 @@ Core items:
   calendar, results and plan, is built (2026-11-29). Phase 2, create and
   schedule posts from a computer (browser upload of the original clip, AI
   caption for MP4 clips up to 13.5 MB, connect in a new tab), is built the
-  same day; the Staging R2 bucket allows website uploads.
+  same day; the Staging R2 bucket allows website uploads. Owner feedback the
+  same day ("the website looks too much like the phone") led to web-native
+  pages for wide windows: same system and rules, real web layout.
   Phase 3: video tools (clip split, trim, cover frame) on the server or in
   the browser, a web payment provider, and web notifications. Staging is
   hosted at `app.postdee.link` (Cloudflare Pages, 2026-11-29); a Production

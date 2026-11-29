@@ -1209,4 +1209,25 @@ const commonUiTranslations = <String, (String, String)>{
     'Hiện tại, hãy tạo và lên lịch bài đăng trong ứng dụng di động. Bạn có thể xem bài đăng và kênh của mình trên trang web này.',
     'Sa ngayon, sa mobile app gumawa at mag-schedule ng post. Makikita mo ang iyong mga post at channel sa website na ito.'
   ),
+  // The wide website's sign-in panel (2026-11-29).
+  'Use the same account as the mobile app': (
+    'Dùng cùng tài khoản với ứng dụng di động',
+    'Gamitin ang parehong account sa mobile app'
+  ),
+  'Your channels and posts are all here': (
+    'Kênh và bài đăng của bạn đều có ở đây',
+    'Nandito ang lahat ng iyong channel at post'
+  ),
+  'Upload clips straight from your computer': (
+    'Tải clip lên thẳng từ máy tính',
+    'Mag-upload ng clip mula mismo sa computer mo'
+  ),
+  // The wide website's Calendar names the selected day ("Saturday 28 Nov").
+  'Monday': ('Thứ Hai', 'Lunes'),
+  'Tuesday': ('Thứ Ba', 'Martes'),
+  'Wednesday': ('Thứ Tư', 'Miyerkules'),
+  'Thursday': ('Thứ Năm', 'Huwebes'),
+  'Friday': ('Thứ Sáu', 'Biyernes'),
+  'Saturday': ('Thứ Bảy', 'Sabado'),
+  'Sunday': ('Chủ nhật', 'Linggo'),
 };

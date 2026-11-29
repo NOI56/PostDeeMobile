@@ -1,10 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Opens the app's standard bottom sheet: app surface, drag handle, safe area.
+///
+/// In a wide browser window the same content opens as a centred dialog over
+/// the whole window instead (see [PostDeeWebSheetDialog]); phones, tablets
+/// and narrow browser windows keep the bottom sheet.
 Future<T?> showPostDeeSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -19,6 +26,19 @@ Future<T?> showPostDeeSheet<T>({
   Clip? clipBehavior,
   AnimationStyle? sheetAnimationStyle,
 }) {
+  if (PostDeeLayout.isWideWebWindow(context)) {
+    return showDialog<T>(
+      context: context,
+      // Over the sidebar too: a sheet's choice is a decision for the window.
+      useRootNavigator: true,
+      barrierDismissible: isDismissible,
+      routeSettings: routeSettings,
+      requestFocus: requestFocus,
+      animationStyle: sheetAnimationStyle,
+      builder: (dialogContext) =>
+          PostDeeWebSheetDialog(child: Builder(builder: builder)),
+    );
+  }
   return showModalBottomSheet<T>(
     context: context,
     builder: builder,
@@ -33,6 +53,87 @@ Future<T?> showPostDeeSheet<T>({
     requestFocus: requestFocus,
     clipBehavior: clipBehavior,
     sheetAnimationStyle: sheetAnimationStyle,
+  );
+}
+
+/// A bottom sheet's content as a centred dialog on the wide website: at most
+/// 560 px wide, the sheet surface with a 16 px radius and a hairline border,
+/// no drag handle. The content keeps its own [PostDeeSheetHeader] (title and
+/// close button) and scrolling, and is told the dialog's width as its
+/// screen width, as a sheet is told the phone's.
+class PostDeeWebSheetDialog extends StatelessWidget {
+  const PostDeeWebSheetDialog({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      key: const ValueKey('postdee-web-sheet-dialog'),
+      backgroundColor: AppTheme.glass,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.all(AppTheme.spaceXl),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        side: BorderSide(color: AppTheme.border),
+      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final width = math.min(
+            PostDeeWebMetrics.sheetDialogMaxWidth, constraints.maxWidth);
+        final media = MediaQuery.of(context);
+        return SizedBox(
+          width: width,
+          child: MediaQuery(
+            data: media.copyWith(size: Size(width, media.size.height)),
+            child: Padding(
+              // The room a drag handle leaves above a sheet's header.
+              padding: const EdgeInsets.only(top: AppTheme.spaceMd),
+              child: child,
+            ),
+          ),
+        );
+      }),
+    );
+  }
+}
+
+/// Opens a floating confirmation card (the family of
+/// `showPostDeeStatusSheet`): a transparent bottom sheet on phones, tablets
+/// and narrow browser windows, a centred dialog over the whole window on the
+/// wide website. [builder] draws the card, margins included.
+Future<T?> showPostDeeFloatingCard<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  Color? barrierColor,
+}) {
+  if (PostDeeLayout.isWideWebWindow(context)) {
+    return showDialog<T>(
+      context: context,
+      useRootNavigator: true,
+      barrierColor: barrierColor,
+      builder: (dialogContext) => Dialog(
+        key: const ValueKey('postdee-web-confirm-dialog'),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: EdgeInsets.zero,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+              maxWidth: PostDeeWebMetrics.confirmDialogMaxWidth),
+          child: Builder(builder: builder),
+        ),
+      ),
+    );
+  }
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: barrierColor,
+    builder: builder,
   );
 }
 

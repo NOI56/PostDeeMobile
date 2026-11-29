@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/language_controller.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
@@ -23,6 +24,8 @@ import '../platforms/connections_screen.dart';
 import '../shared/postdee_card.dart' show PostDeeSoftPill;
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_motion.dart';
 import '../shared/postdee_rolling_count.dart';
 import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_sheet.dart';
@@ -30,9 +33,12 @@ import '../shared/postdee_sounds.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../support/support_chat_screen.dart';
+import '../web/web_page_header.dart';
 import 'edit_profile_screen.dart';
 import 'profile_draft_store.dart';
 import 'profile_ui_motion.dart';
+
+part 'profile_web_layout.dart';
 
 /// Gap between the "Profile saved" toast and the tab bar below it.
 @visibleForTesting
@@ -63,6 +69,8 @@ class ProfileScreen extends StatefulWidget {
     this.onRefreshEmailVerification,
     this.onOpenSupportChat,
     this.aiCaptionConsentStore,
+    this.webLayout = false,
+    this.loadAiCaptionQuota,
     super.key,
   });
 
@@ -90,6 +98,16 @@ class ProfileScreen extends StatefulWidget {
   /// Where the AI caption data-sharing answer is kept; tests pass their own.
   final AiCaptionConsentStore? aiCaptionConsentStore;
 
+  /// Draws the website's Account page (a section list beside one card per
+  /// section) instead of the phone screen. The state and every action stay
+  /// the same. Only the wide website sets it.
+  final bool webLayout;
+
+  /// The AI credit balance for the website's plan card; defaults to the
+  /// caption credit check the create-post page uses. The phone layout never
+  /// reads it.
+  final Future<CaptionQuotaResult> Function()? loadAiCaptionQuota;
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -114,6 +132,13 @@ class _ProfileScreenState extends State<ProfileScreen>
   bool? _aiCaptionConsent;
   var _aiCaptionConsentLoadGeneration = 0;
   var _isAiCaptionConsentBusy = false;
+
+  // The website's plan card also shows AI credits; the phone screen does
+  // not read them.
+  CaptionQuotaResult? _aiQuota;
+  Object? _aiQuotaError;
+  var _isAiQuotaLoading = false;
+  var _aiQuotaLoadGeneration = 0;
 
   /// Whether the tab has been shown yet. The shell builds every tab at start,
   /// so a hidden Account tab waits for its first visit before it asks the
@@ -163,6 +188,13 @@ class _ProfileScreenState extends State<ProfileScreen>
       } else {
         _loadServerDataOnFirstVisit();
       }
+    } else if (!oldWidget.webLayout &&
+        widget.webLayout &&
+        _aiQuota == null &&
+        !_isAiQuotaLoading &&
+        (_subscription?.canUseAiCaptions ?? false)) {
+      // The window grew into the website's layout after the plan loaded.
+      unawaited(_loadAiCaptionQuota());
     }
   }
 
@@ -192,12 +224,16 @@ class _ProfileScreenState extends State<ProfileScreen>
       _connectedCountLoadGeneration += 1;
       _subscriptionLoadGeneration += 1;
       _aiCaptionConsentLoadGeneration += 1;
+      _aiQuotaLoadGeneration += 1;
       setState(() {
         _profileDraft = null;
         _subscription = null;
         _connectedCount = null;
         _isEmailActionBusy = false;
         _aiCaptionConsent = null;
+        _aiQuota = null;
+        _aiQuotaError = null;
+        _isAiQuotaLoading = false;
       });
       if (scope != null) {
         _loadProfileDraft();
@@ -276,10 +312,16 @@ class _ProfileScreenState extends State<ProfileScreen>
         key: const ValueKey('sign-out-confirm-dialog'),
         scrollable: true,
         title: Text(_profileText(dialogContext, 'ออกจากระบบไหม?', 'Sign out?')),
-        content: Text(_profileText(
-            dialogContext,
-            'ต้องเข้าสู่ระบบอีกครั้งเพื่อใช้งาน PostDee บนเครื่องนี้',
-            "You'll need to sign in again to use PostDee on this phone.")),
+        // A website sign-out ends the session in this browser, not on a phone.
+        content: Text(PostDeeLayout.isWeb
+            ? _profileText(
+                dialogContext,
+                'ต้องเข้าสู่ระบบอีกครั้งเพื่อใช้งาน PostDee ในเบราว์เซอร์นี้',
+                "You'll need to sign in again to use PostDee in this browser.")
+            : _profileText(
+                dialogContext,
+                'ต้องเข้าสู่ระบบอีกครั้งเพื่อใช้งาน PostDee บนเครื่องนี้',
+                "You'll need to sign in again to use PostDee on this phone.")),
         actions: [
           TextButton(
               key: const ValueKey('sign-out-cancel'),
@@ -451,6 +493,9 @@ class _ProfileScreenState extends State<ProfileScreen>
         _isSubscriptionLoading = false;
         _subscriptionLoadError = null;
       });
+      if (widget.webLayout && subscription.canUseAiCaptions) {
+        unawaited(_loadAiCaptionQuota());
+      }
     } on SocketException catch (error) {
       if (!mounted || loadGeneration != _subscriptionLoadGeneration) return;
       setState(() {
@@ -466,17 +511,61 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
   }
 
+  /// Reads the AI credit balance for the website's plan card. A failure
+  /// keeps the plan on screen and offers a retry in the AI column only.
+  Future<void> _loadAiCaptionQuota() async {
+    final generation = ++_aiQuotaLoadGeneration;
+    final scope = _currentAccountScope;
+    setState(() {
+      _isAiQuotaLoading = true;
+      _aiQuotaError = null;
+    });
+    try {
+      final loader =
+          widget.loadAiCaptionQuota ?? _apiClient.fetchAiCaptionQuota;
+      final quota = await loader();
+      if (!mounted ||
+          generation != _aiQuotaLoadGeneration ||
+          scope != _currentAccountScope) {
+        return;
+      }
+      setState(() {
+        _aiQuota = quota;
+        _isAiQuotaLoading = false;
+      });
+    } catch (error) {
+      if (!mounted ||
+          generation != _aiQuotaLoadGeneration ||
+          scope != _currentAccountScope) {
+        return;
+      }
+      setState(() {
+        _isAiQuotaLoading = false;
+        _aiQuotaError = error;
+      });
+    }
+  }
+
   Future<void> _openPaywall() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => PaywallScreen(
+    Widget paywall(BuildContext context, {String? webParentTitle}) =>
+        PaywallScreen(
           onAddonPurchased: () {
             if (mounted) _loadSubscription();
           },
           loadSubscription:
               widget.loadSubscription ?? _apiClient.loadCurrentSubscription,
-        ),
-      ),
+          webParentTitle: webParentTitle,
+        );
+    // The website account page opens Plans as a full-width page beside the
+    // sidebar, with this page in its breadcrumb.
+    final parentTitle = _profileText(
+        context, 'บัญชีและการตั้งค่า', 'Account and settings');
+    await Navigator.of(context).push(
+      widget.webLayout
+          ? PostDeeWebPageRoute<void>(
+              builder: (context) =>
+                  paywall(context, webParentTitle: parentTitle))
+          : MaterialPageRoute<void>(builder: (context) => paywall(context)),
     );
 
     if (mounted) {
@@ -639,6 +728,17 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.webLayout) {
+      return AccountUiMotionScope(
+        enabled: widget.isActive,
+        // The website places it straight in the content area, without the
+        // phone tab's Scaffold.
+        child: Material(
+          type: MaterialType.transparency,
+          child: _ProfileWebLayout(screen: this),
+        ),
+      );
+    }
     final session = PostDeeAuthSessionStore.instance.session;
     final savedDisplayName = _profileDraft?.displayName.trim();
     final accountName = savedDisplayName != null && savedDisplayName.isNotEmpty
@@ -1410,6 +1510,30 @@ class _ProfileMenuRow extends StatelessWidget {
   }
 }
 
+/// The plan's name as the plan cards show it.
+String _profilePlanName(
+        BuildContext context, SubscriptionStatusResult subscription) =>
+    switch (subscription.plan.toUpperCase()) {
+      'BASIC' || 'FREE' => 'Basic',
+      'STARTER' => 'Starter',
+      'PRO' => 'Pro',
+      'BUSINESS' => 'Business',
+      _ => _profileText(context, 'ไม่รู้จักแพ็กเกจนี้', 'Unknown plan'),
+    };
+
+/// A paid plan's status pill.
+String _profilePlanStatus(
+        BuildContext context, SubscriptionStatusResult subscription) =>
+    switch (subscription.status.toUpperCase()) {
+      'ACTIVE' => _profileText(context, 'ใช้งานอยู่', 'Active'),
+      'INACTIVE' => _profileText(context, 'ยังไม่เปิดใช้งาน', 'Inactive'),
+      'EXPIRED' => _profileText(context, 'หมดอายุ', 'Expired'),
+      'CANCELED' ||
+      'CANCELLED' =>
+        _profileText(context, 'ยกเลิกแล้ว', 'Canceled'),
+      _ => _profileText(context, 'ไม่ทราบสถานะ', 'Status unknown'),
+    };
+
 class _CurrentPlanCard extends StatefulWidget {
   const _CurrentPlanCard({required this.subscription, super.key});
 
@@ -1427,25 +1551,11 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
   Widget build(BuildContext context) {
     final subscription = widget.subscription;
     final plan = subscription.plan.toUpperCase();
-    final name = switch (plan) {
-      'BASIC' || 'FREE' => 'Basic',
-      'STARTER' => 'Starter',
-      'PRO' => 'Pro',
-      'BUSINESS' => 'Business',
-      _ => _profileText(context, 'ไม่รู้จักแพ็กเกจนี้', 'Unknown plan'),
-    };
+    final name = _profilePlanName(context, subscription);
     final isPaid = subscription.isPaid;
     final isBasic = plan == 'BASIC' || plan == 'FREE';
     final isActive = subscription.status.toUpperCase() == 'ACTIVE';
-    final status = switch (subscription.status.toUpperCase()) {
-      'ACTIVE' => _profileText(context, 'ใช้งานอยู่', 'Active'),
-      'INACTIVE' => _profileText(context, 'ยังไม่เปิดใช้งาน', 'Inactive'),
-      'EXPIRED' => _profileText(context, 'หมดอายุ', 'Expired'),
-      'CANCELED' ||
-      'CANCELLED' =>
-        _profileText(context, 'ยกเลิกแล้ว', 'Canceled'),
-      _ => _profileText(context, 'ไม่ทราบสถานะ', 'Status unknown'),
-    };
+    final status = _profilePlanStatus(context, subscription);
     final remaining = subscription.remainingPostsThisMonth;
     final limit = subscription.monthlyPostLimit;
     final monthlyKnown = remaining != null && limit != null;
@@ -1772,6 +1882,7 @@ class _DeleteAccountButton extends StatelessWidget {
     required this.onManageSubscription,
     required this.isDeleting,
     this.subscription,
+    this.webStyle = false,
   });
 
   final VoidCallback onDeleteAccount;
@@ -1779,17 +1890,18 @@ class _DeleteAccountButton extends StatelessWidget {
   final bool isDeleting;
   final SubscriptionStatusResult? subscription;
 
+  /// The website's compact red outlined button beside Sign out.
+  final bool webStyle;
+
   Future<void> _confirm(BuildContext context) async {
     final binding = PostDeeAuthSessionStore.instance.captureSession();
     final originTicker = TickerMode.getValuesNotifier(context);
     // A destructive confirmation is a floating card, the same family as
     // showPostDeeStatusSheet, not the standard list sheet with a drag handle.
-    final confirmed = await showModalBottomSheet<bool>(
+    // A centred dialog over the whole window on the wide website.
+    final confirmed = await showPostDeeFloatingCard<bool>(
       context: context,
-      backgroundColor: Colors.transparent,
       barrierColor: const Color(0xFF0A120E).withValues(alpha: 0.5),
-      useSafeArea: true,
-      isScrollControlled: true,
       builder: (sheetContext) => AccountUiOriginScope(
         originTicker: originTicker,
         child: Padding(
@@ -2029,6 +2141,25 @@ class _DeleteAccountButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final errorColor = AppTheme.danger;
+    if (webStyle) {
+      return AccountUiPress(
+        enabled: !isDeleting,
+        child: OutlinedButton(
+          key: const ValueKey('web-account-delete'),
+          onPressed: isDeleting ? null : () => _confirm(context),
+          style: _webButtonStyle.merge(OutlinedButton.styleFrom(
+            foregroundColor: errorColor,
+            side: BorderSide(color: errorColor.withValues(alpha: 0.35)),
+          )),
+          child: isDeleting
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(_profileText(context, 'ลบบัญชี', 'Delete account')),
+        ),
+      );
+    }
 
     return AccountUiPress(
       enabled: !isDeleting,

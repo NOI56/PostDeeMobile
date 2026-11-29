@@ -14,6 +14,19 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Interface-language registry, step 0 for Japanese and Indonesian (2026-11-29, Mobile and API code, no visible change)
+
+The owner chose Japanese first, then Indonesian (Indonesia waits for the
+Komdigi answer on PSE registration). Before either, the app gained:
+
+- one registry of interface languages;
+- per-language tables with an English fallback;
+- an API language list that a test keeps in step with the registry;
+- `docs/ADDING_A_UI_LANGUAGE.md`, a step-by-step checklist.
+
+The four existing languages read exactly as before. Record:
+`apps/mobile/README.md`.
+
 ## UAE, Qatar, Kuwait and Sri Lanka join the launch countries (2026-11-29, Mobile code, legal drafts and console settings)
 
 The owner added the United Arab Emirates, Qatar, Kuwait and Sri Lanka after a

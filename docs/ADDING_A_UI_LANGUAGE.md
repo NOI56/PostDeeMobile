@@ -1,0 +1,103 @@
+# Adding an interface language
+
+Status: written 2026-11-29 with "step 0" (one language registry and
+per-language tables with an English fallback). Planned next languages, in the
+owner's order: Japanese (`ja`), then Indonesian (`id`). See `ROADMAP.md`
+"Global Readiness Plan".
+
+The interface language is separate from the AI caption output language
+(`caption_language_catalog.generated.dart`), which already covers 109
+languages. This guide is only about the app's own screens, pushes and the
+public store page.
+
+## How it works
+
+- **One registry:** `apps/mobile/lib/core/localization/postdee_ui_languages.dart`
+  lists every interface language (`code`, `nativeName`, `aliases`,
+  `selectable`).
+  - **The picker:** it shows only selectable languages.
+  - **Startup:** phone preferences and saved choices normalize only to
+    selectable languages.
+  - **Per-language tables:** they are keyed by the canonical code, and a
+    language without an entry falls back to English.
+- **App copy:**
+  - Screens call `postDeeText(context, thai, english)`.
+  - Thai is written inline at the call site, and English is the source text.
+  - Every other language comes from a catalog in
+    `postDeeUiTranslationsByLanguage` (`core/localization/postdee_text.dart`),
+    keyed by the English message. `{placeholders}` are filled with the same
+    values.
+  - Vietnamese and Filipino are still stored as `(Vietnamese, Filipino)` pairs
+    in `postdee_copy_*.dart`. The pair map's keys are the master list of
+    app-owned English messages.
+  - A missing message shows English.
+- **API:** `APP_LANGUAGES` in `apps/api/src/modules/shared/appLanguage.ts`
+  must list the same codes and aliases as the app registry. An API test
+  reads the Dart registry to check this.
+
+## Steps
+
+Keep the new language `selectable: false` until every step below is done. A
+registered language that is not selectable can be translated and tested, but
+customers cannot pick it.
+
+### App
+
+1. **Registry:** add `PostDeeUiLanguage(code: 'xx', nativeName: '...',
+   selectable: false)`, plus `aliases` if phones send another code.
+2. **Copy catalog:** create `core/localization/postdee_copy_xx.dart` with
+   `const xxUiTranslations = <String, String>{ 'English message': 'translation', ... }`
+   and add `'xx': xxUiTranslations` to `postDeeUiTranslationsByLanguage`.
+   - `postDeeMissingUiTranslations('xx')` lists the messages still to
+     translate.
+   - Keep every `{placeholder}` name unchanged.
+   - Never translate customer content.
+3. **Legacy app-wide labels:** `postdee_localizations.dart` holds 48 older
+   labels per locale (Japanese, Indonesian, Malay and Chinese already have
+   some). Check them for the language and add it to `supportedLocales` if it
+   is missing.
+4. **Dates:** add the language to `postDeeShortMonthsByLanguage`,
+   `postDeeFullMonthsByLanguage` and `postDeeWeekdayLabelsByLanguage` in
+   `features/shared/postdee_date_format.dart`.
+5. **Legal summaries:** add the in-app Privacy and Terms summaries for the
+   language in `features/legal/postdee_legal_translations.dart`. Until then
+   the English summary is shown.
+6. **Phone countries:** add the country names in the language (`moreNames`)
+   in `features/auth/phone_verification_countries.dart`. A missing name falls
+   back to English. If the language belongs to a launch country, also map it
+   in `defaultPhoneVerificationCountry` (as Vietnamese -> Vietnam).
+7. **Notifications screen:** `socialConnectionMovedCopy` in
+   `features/notifications/notifications_screen.dart` re-words one server
+   push per language; add the language there or it shows English.
+8. **iOS:** declare the language in the bundle and Xcode localizations, and
+   translate the native permission strings (`ios_locale_config_test`).
+9. **Fonts and layout:**
+   - Anuphan covers Thai and Latin script. Japanese, Chinese and Korean fall
+     back to the system font, so check line breaks and button widths at 320
+     dp and 2x text.
+   - A right-to-left language (Arabic) needs a separate layout review.
+10. **Tests:** widget tests for the main flows in the new language, as
+    `test/*_english_test.dart` and `test/vietnamese_filipino_core_test.dart`
+    do. `test/ui_language_registry_test.dart` fails if a selectable language
+    has untranslated messages or missing date tables.
+
+### API (deploy before the app build that makes the language selectable)
+
+11. **Language list:** add the code (and aliases) to `APP_LANGUAGES` and
+    `APP_LANGUAGE_ALIASES`. TypeScript then points at every per-language copy
+    table that needs the language:
+    - push notifiers in `modules/notifications`;
+    - the public store page and its 404 in
+      `linkInBio/linkInBioLocalizations.ts`.
+12. **AI caption fallback:** check the UI-language fallback in
+    `modules/captions` (`captionAppLanguage`, `realClipCaptionProvider`
+    language names, `captionService` language profiles).
+
+### Store and operations
+
+13. **Play listing:** translate the store listing and screenshots.
+14. **Legal drafts:** check whether the market needs the full Terms and
+    Privacy in its language (see `docs/LEGAL_REVIEW_QUESTIONS.md`).
+15. **Support:** plan how support chat replies in the language.
+16. **Release:** set `selectable: true`, run the full mobile and API suites,
+    and check the app on a real device.

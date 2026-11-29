@@ -1,13 +1,25 @@
-/// Translations of the existing in-app legal drafts. Unknown documents and
-/// Thai/English are deliberately left to their original document content.
+import '../../core/localization/postdee_ui_languages.dart';
+
+/// Translations of the in-app legal summaries, per interface language
+/// (canonical codes), keyed by the document's English title. Thai and English
+/// keep their original document content, and a language without an entry
+/// shows English; see `docs/ADDING_A_UI_LANGUAGE.md`.
+const Map<String, Map<String, String>> postDeeLegalBodiesByLanguage = {
+  'vi': {
+    'Privacy policy': _privacyVietnamese,
+    'Terms of service': _termsVietnamese,
+  },
+  'tl': {
+    'Privacy policy': _privacyFilipino,
+    'Terms of service': _termsFilipino,
+  },
+};
+
+/// Unknown documents and Thai/English are deliberately left to their original
+/// document content.
 String? postDeeLegalBody(String englishTitle, String languageCode) =>
-    switch ((englishTitle, languageCode == 'fil' ? 'tl' : languageCode)) {
-      ('Privacy policy', 'vi') => _privacyVietnamese,
-      ('Privacy policy', 'tl') => _privacyFilipino,
-      ('Terms of service', 'vi') => _termsVietnamese,
-      ('Terms of service', 'tl') => _termsFilipino,
-      _ => null,
-    };
+    postDeeLegalBodiesByLanguage[postDeeCanonicalLanguageCode(languageCode)]
+        ?[englishTitle];
 
 const _privacyVietnamese =
     '''Bản tóm tắt chính sách này giải thích PostDee sử dụng thông tin gì, vì sao và ai nhận được thông tin khi bạn chọn video, viết chú thích bằng AI, kết nối tài khoản mạng xã hội, đăng hoặc lên lịch bài đăng, liên hệ đội ngũ hỗ trợ và quản lý gói dịch vụ.

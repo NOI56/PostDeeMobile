@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import '../../core/localization/postdee_ui_languages.dart';
+
 /// A country whose mobile numbers can verify a Basic account.
 class PhoneVerificationCountry {
   PhoneVerificationCountry({
@@ -12,6 +14,7 @@ class PhoneVerificationCountry {
     required this.example,
     required String mobilePattern,
     this.trunkPrefix,
+    this.moreNames = const {},
   }) : _mobile = RegExp('^(?:$mobilePattern)\$');
 
   /// ISO 3166-1 alpha-2 code, for example `TH`.
@@ -24,6 +27,20 @@ class PhoneVerificationCountry {
   final String englishName;
   final String vietnameseName;
   final String filipinoName;
+
+  /// The country's name in further interface languages, keyed by canonical
+  /// language code (for example `ja`). A language with no entry shows the
+  /// English name; see `docs/ADDING_A_UI_LANGUAGE.md`.
+  final Map<String, String> moreNames;
+
+  /// The name per interface language (canonical codes).
+  Map<String, String> get names => {
+        'th': thaiName,
+        'en': englishName,
+        'vi': vietnameseName,
+        'tl': filipinoName,
+        ...moreNames,
+      };
 
   /// A mobile number as it is dialled inside the country; the field hint.
   final String example;
@@ -40,12 +57,8 @@ class PhoneVerificationCountry {
 
   bool acceptsNationalNumber(String digits) => _mobile.hasMatch(digits);
 
-  String nameFor(String languageCode) => switch (languageCode) {
-        'th' => thaiName,
-        'vi' => vietnameseName,
-        'tl' || 'fil' => filipinoName,
-        _ => englishName,
-      };
+  String nameFor(String languageCode) =>
+      names[postDeeCanonicalLanguageCode(languageCode)] ?? englishName;
 }
 
 /// Countries whose phone numbers may receive the verification SMS.

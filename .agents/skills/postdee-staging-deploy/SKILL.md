@@ -12,7 +12,7 @@ description: Deploy an exact main commit of the PostDee API to the Render Stagin
 | `postdee-api-staging` | `render.staging.yaml` | `main` | Manual only (`autoDeployTrigger: "off"`) |
 | `postdee-api` (Production) | `render.yaml` | `main` | Manual only since 2026-11-17 (`autoDeployTrigger: "off"`); `[skip render]` on commits to `main` stays as a second guard |
 
-Find services by name with the Render tools (`list_services`, `get_service`) every time; do not reuse a remembered service ID or state. Production is out of scope here: never trigger, resume, or change it from this workflow, and keep `[skip render]` on commits to `main`.
+Find services by name with the Render tools (`list_services`, `get_service`) every time; do not reuse a remembered service ID or state. Production is out of scope here (see `postdee-production-release`): never trigger, resume, or change it from this workflow, and keep `[skip render]` on commits to `main`.
 
 The Staging website (Cloudflare Pages, `app.postdee.link`) is a separate target with its own skill, `postdee-web-deploy`.
 

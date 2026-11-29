@@ -50,6 +50,8 @@ The owner removed these from the product. Code, tests, the history files under `
 | Cover text and styling (text on the cover, font, weight, size, text/background colours, position) | Removed 2026-11-14 | The cover is one chosen video frame ("เลือกหน้าปก"), because most destinations cannot take a custom cover image (Instagram can, Facebook best effort, TikTok takes only a frame time, YouTube nothing). `CoverDesign` keeps its legacy text and style fields only so drafts saved by earlier builds still load; nothing draws them. |
 | Caption templates (saved reusable caption text) | Removed from customers 2026-11-15 | Nobody could create one after the Account shortcut was removed on 2026-10-08, so Create post no longer shows the "เทมเพลตแคปชั่น" panel and no plan lists templates as a benefit. `GET/POST/DELETE /templates`, the `Template` table and account-deletion cleanup stay so older installed builds keep working and stored rows are still deleted with the account. `apps/mobile/lib/features/templates/templates_screen.dart` and the API client methods remain as unreachable compatibility code; the privacy policy still lists templates because stored rows exist until account deletion. |
 
+The manual clip editor (`apps/mobile/lib/features/uploader/clip_editor_screen.dart`, added 2026-11-29) is a current feature, not the retired AI editor: it has no AI, subtitles, music or credits.
+
 The files under `docs/history/` and dated sections in the other docs are a history log. When they conflict with this table, this table wins. When a feature is retired or restored, update this table in the same change.
 
 ## How to work with this project
@@ -218,6 +220,10 @@ Current Stack:
 - App interface in Thai, English, Vietnamese and Filipino/Tagalog with a saved language preference
 - One-time age confirmation after sign-in and before onboarding: a self-declaration (age of majority where the member lives, at least 18; no date of birth), kept per account on the device and recorded through `/account/age-confirmation`
 - App telemetry and error reporting (`lib/core/monitoring`): Firebase Analytics and Crashlytics run only when Firebase is on (`ENABLE_FIREBASE_AUTH=true` and Firebase initialized); Sentry is opt-in through a `SENTRY_DSN` build define and then takes over Dart error reporting while Crashlytics keeps native crashes. This is app telemetry, not the retired social post analytics
+- Manual clip editor on the clip step (2026-11-29): add clips, trim the head
+  or tail, split, crop and delete pieces, with undo; no AI, text, music or
+  stickers. It opens right after a clip is picked (phones only) and makes one
+  new file on the phone; see `clip_editor_screen.dart`
 - AI video editing is retired; see Retired Features above
 
 Note: Use the workspace Flutter SDK at `.tools/flutter/bin/flutter.bat` in the root checkout (Flutter 3.44.1 / Dart 3.12.1, the version CI pins). It is gitignored, so a linked worktree does not contain it; find the root with `git rev-parse --path-format=absolute --git-common-dir`. A global `flutter` on `PATH` may be a different version. Do not claim `flutter analyze` or `flutter test` passed if they haven't been actually run.

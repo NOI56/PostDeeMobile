@@ -53,6 +53,22 @@ const messageForOutcome = (
       };
     }
   }
+  if (language === 'ja') {
+    switch (outcome) {
+      case 'PUBLISHED': return {
+        title: '動画を配信しました',
+        body: '選択したチャンネルに動画を送信しました。タップして結果を確認してください。'
+      };
+      case 'PARTIAL_PUBLISHED': return {
+        title: '一部のチャンネルに動画を配信しました',
+        body: '一部のチャンネルに動画を送信できませんでした。タップして詳細を確認してください。'
+      };
+      case 'FAILED': return {
+        title: '動画の配信に失敗しました',
+        body: '選択したチャンネルに動画を送信できませんでした。タップして詳細を確認してください。'
+      };
+    }
+  }
   if (language === 'en') {
     switch (outcome) {
       case 'PUBLISHED':

@@ -348,7 +348,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text(stored), findsNWidgets(2));
-    for (final language in ['en', 'id', 'ja']) {
+    for (final language in ['en', 'id', 'ms']) {
       locale.value = Locale(language);
       await tester.pumpAndSettle();
       expect(

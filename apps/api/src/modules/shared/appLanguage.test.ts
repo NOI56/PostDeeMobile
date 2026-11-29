@@ -5,7 +5,7 @@ import { APP_LANGUAGES, APP_LANGUAGE_ALIASES, canonicalAppLanguage, normalizeApp
 describe('app language normalization', () => {
   it.each([
     ['th', 'th'], ['en', 'en'], ['en-US', 'en'], ['TH-th', 'th'],
-    ['th_TH', 'th'], ['ja', 'en'], [' fr-FR ', 'en'], ['', 'en'],
+    ['th_TH', 'th'], ['ja', 'ja'], ['ja-JP', 'ja'], ['ko', 'en'], [' fr-FR ', 'en'], ['', 'en'],
     [undefined, null], [null, null], [42, 'en'],
     ['vi-VN', 'vi'], ['fil-PH', 'tl'], ['TL', 'tl'], ['constructor', 'en']
   ])('normalizes %s to %s', (input, expected) => {
@@ -15,7 +15,8 @@ describe('app language normalization', () => {
   it('maps bare codes and aliases, and nothing else', () => {
     expect(canonicalAppLanguage('fil')).toBe('tl');
     expect(canonicalAppLanguage('VI')).toBe('vi');
-    expect(canonicalAppLanguage('ja')).toBeNull();
+    expect(canonicalAppLanguage('JA')).toBe('ja');
+    expect(canonicalAppLanguage('ko')).toBeNull();
     expect(canonicalAppLanguage('*')).toBeNull();
   });
 });
@@ -27,7 +28,8 @@ describe('language registry stays in step with the app', () => {
       'utf8'
     );
     const registry = dart.slice(dart.indexOf('const postDeeUiLanguages'));
-    const entries = [...registry.matchAll(/PostDeeUiLanguage\(([\s\S]*?)\)(?=,\s*(?:PostDeeUiLanguage|\]))/g)]
+    // Comment lines between entries are allowed.
+    const entries = [...registry.matchAll(/PostDeeUiLanguage\(([\s\S]*?)\)(?=,\s*(?:\/\/[^\n]*\n\s*)*(?:PostDeeUiLanguage|\]))/g)]
       .map(match => match[1]);
     const appCodes = entries.map(entry => /code:\s*'([^']+)'/.exec(entry)?.[1]);
     const appAliases = entries.flatMap(entry => {

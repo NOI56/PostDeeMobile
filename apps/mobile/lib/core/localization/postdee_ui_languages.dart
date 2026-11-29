@@ -40,6 +40,8 @@ const postDeeUiLanguages = <PostDeeUiLanguage>[
   PostDeeUiLanguage(code: 'vi', nativeName: 'Tiếng Việt'),
   PostDeeUiLanguage(
       code: 'tl', nativeName: 'Filipino (Tagalog)', aliases: ['fil']),
+  // Japanese (2026-11-29): translated, not yet offered in the picker.
+  PostDeeUiLanguage(code: 'ja', nativeName: '日本語', selectable: false),
 ];
 
 /// The languages with complete feature copy and an entry in the app picker.

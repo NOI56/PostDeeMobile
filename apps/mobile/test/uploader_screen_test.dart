@@ -875,7 +875,7 @@ void main() {
     await tester.pump();
     await tester.tap(instagramSettings);
     await tester.pumpAndSettle();
-    expect(find.textContaining('ไม่มี Private รายโพสต์'), findsOneWidget);
+    expect(find.textContaining('ตั้งให้เป็นส่วนตัวเฉพาะคลิปนี้ไม่ได้'), findsOneWidget);
     expect(
       tester
           .widget<SwitchListTile>(

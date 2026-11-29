@@ -659,13 +659,18 @@ final _movedFilipinoTitle =
 final _movedFilipinoBody = RegExp(
     '^Ang ($_movedPlatformLabels) account mo(?: "(.*)")? ay nakakonekta na sa ibang PostDee account\\. '
     'Nakansela ang mga naka-iskedyul mong \\1 post\\. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahinang “Ikonekta ang mga channel”\\.\$');
+final _movedJapaneseTitle =
+    RegExp('^($_movedPlatformLabels)アカウントが移動されました\$');
+final _movedJapaneseBody = RegExp(
+    '^($_movedPlatformLabels)アカウント(?:「(.*)」)?が別のPostDeeアカウントに連携されました。'
+    '予約していた\\1の投稿はキャンセルされました。心当たりがない場合は、「チャンネルを連携」ページで再連携してください。\$');
 // Notices received before the copy revision must still switch languages.
 final _legacyMovedFilipinoBody = RegExp(
     '^Ang ($_movedPlatformLabels) account mo(?: "(.*)")? ay nakakonekta na sa ibang PostDee account\\. '
     'Nakansela ang mga naka-schedule mong \\1 post\\. Kung hindi ikaw ang gumawa nito, ikonekta itong muli sa pahina ng Ikonekta ang mga channel\\.\$');
 
 /// Translates the "social account moved" push (API
-/// `socialConnectionMovedNotifier`) between the four UI languages, keeping the
+/// `socialConnectionMovedNotifier`) between the UI languages, keeping the
 /// account name. Returns null for any other notification.
 @visibleForTesting
 ({String title, String body})? socialConnectionMovedCopy(
@@ -680,6 +685,7 @@ final _legacyMovedFilipinoBody = RegExp(
     (_movedVietnameseTitle, _movedVietnameseBody),
     (_movedFilipinoTitle, _movedFilipinoBody),
     (_movedFilipinoTitle, _legacyMovedFilipinoBody),
+    (_movedJapaneseTitle, _movedJapaneseBody),
   ]) {
     final candidateTitle = patterns.$1.firstMatch(received.title);
     final candidateBody = patterns.$2.firstMatch(received.body);
@@ -710,6 +716,14 @@ final _legacyMovedFilipinoBody = RegExp(
       body:
           'Tài khoản $label$quoted đã được kết nối với một tài khoản PostDee khác. '
           'Các bài đăng $label đã lên lịch của bạn đã bị hủy. Nếu bạn không thực hiện việc này, hãy kết nối lại tại trang Kết nối kênh.',
+    );
+  }
+  if (languageCode == 'ja') {
+    return (
+      title: '$labelアカウントが移動されました',
+      body: '$labelアカウント${name == null || name.trim().isEmpty ? '' : '「$name」'}'
+          'が別のPostDeeアカウントに連携されました。'
+          '予約していた$labelの投稿はキャンセルされました。心当たりがない場合は、「チャンネルを連携」ページで再連携してください。',
     );
   }
   if (languageCode == 'tl' || languageCode == 'fil') {

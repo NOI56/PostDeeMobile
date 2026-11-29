@@ -13,9 +13,10 @@ Core items:
 
 - Website from the same Flutter code (owner request 2026-11-28; same accounts,
   data and rules as the app). Phase 1, view-only sign-in, channels, posts,
-  calendar, results and plan, is built (2026-11-29). Phase 2: create and
-  schedule posts from a computer (browser upload, AI caption, channel
-  connect return to the website; needs R2 bucket CORS that exposes `ETag`).
+  calendar, results and plan, is built (2026-11-29). Phase 2, create and
+  schedule posts from a computer (browser upload of the original clip, AI
+  caption for MP4 clips up to 13.5 MB, connect in a new tab), is built the
+  same day; the Staging R2 bucket allows website uploads.
   Phase 3: video tools (clip split, trim, cover frame) on the server or in
   the browser, a web payment provider, and web notifications. Staging is
   hosted at `app.postdee.link` (Cloudflare Pages, 2026-11-29); a Production
@@ -491,6 +492,15 @@ Remaining gaps:
   - Step 0, one language registry with per-language tables and an English
     fallback, is done; adding a language follows
     `docs/ADDING_A_UI_LANGUAGE.md`.
+  - Japanese copy is complete but hidden (2026-11-29). This covers all
+    2,596 app messages, dates, legal summaries, country names, pushes and the
+    store page; see `apps/mobile/README.md`. Still open before it is
+    selectable:
+    - iOS localizations;
+    - a layout check;
+    - native review;
+    - the Japan market decisions (+81/SMS, JPY prices, legal line,
+      Specified Commercial Transactions Act).
   - Simplified Chinese is not planned (mainland China blocks Google Play and
     the four platforms). Traditional Chinese (Taiwan, Hong Kong), Brazilian
     Portuguese and Spanish come after a review of the first two.

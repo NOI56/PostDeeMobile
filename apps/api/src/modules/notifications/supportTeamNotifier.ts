@@ -7,7 +7,8 @@ const messageForLanguage = (language: AppLanguage) => ({
   en: { title: 'New message for the PostDee team', body: 'Open the admin console to read and reply.' },
   th: { title: 'มีข้อความใหม่ถึงทีมงาน PostDee', body: 'เปิดเว็บแอดมินเพื่ออ่านและตอบกลับ' },
   vi: { title: 'Có tin nhắn mới gửi đến đội ngũ PostDee', body: 'Mở trang quản trị để đọc và trả lời.' },
-  tl: { title: 'May bagong mensahe para sa PostDee team', body: 'Buksan ang admin console para basahin at sagutin.' }
+  tl: { title: 'May bagong mensahe para sa PostDee team', body: 'Buksan ang admin console para basahin at sagutin.' },
+  ja: { title: 'PostDeeチーム宛ての新しいメッセージ', body: '管理コンソールを開いて確認・返信してください。' }
 })[language];
 
 /** Notify allowlisted administrators on their own registered devices. */
@@ -36,7 +37,8 @@ const publishingPausedMessageForLanguage = (language: AppLanguage) => ({
   en: { title: 'PostDee publishing is paused', body: 'Waiting posts are kept and tried again. Check the publishing service.' },
   th: { title: 'การส่งโพสต์ของ PostDee หยุดชั่วคราว', body: 'โพสต์ที่รออยู่จะถูกเก็บไว้และลองส่งใหม่ กรุณาตรวจระบบส่งโพสต์' },
   vi: { title: 'PostDee tạm dừng đăng bài', body: 'Các bài đang chờ được giữ lại và sẽ thử lại. Hãy kiểm tra dịch vụ đăng bài.' },
-  tl: { title: 'Naka-pause ang pag-post ng PostDee', body: 'Itinatabi ang mga naghihintay na post at susubukan ulit. Tingnan ang publishing service.' }
+  tl: { title: 'Naka-pause ang pag-post ng PostDee', body: 'Itinatabi ang mga naghihintay na post at susubukan ulit. Tingnan ang publishing service.' },
+  ja: { title: 'PostDeeの投稿送信を一時停止しました', body: '待機中の投稿は保持され、再試行されます。投稿サービスを確認してください。' }
 })[language];
 
 // Alerts are at most this often per reason.

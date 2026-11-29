@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'postdee_copy_common.dart';
+import 'postdee_copy_ja.dart';
 import 'postdee_copy_notifications.dart';
 import 'postdee_copy_account.dart';
 import 'postdee_copy_uploader.dart';
@@ -78,6 +79,7 @@ final Map<String, Map<String, String>> postDeeUiTranslationsByLanguage =
     Map.unmodifiable({
   'vi': _pairSide((pair) => pair.$1),
   'tl': _pairSide((pair) => pair.$2),
+  'ja': japaneseUiTranslations,
 });
 
 Map<String, String> _pairSide(String Function((String, String) pair) side) =>

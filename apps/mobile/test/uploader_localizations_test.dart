@@ -289,7 +289,7 @@ void main() {
 
   testWidgets('non-Thai supported locales use English step-zero presentation',
       (tester) async {
-    for (final language in ['en', 'zh', 'id', 'ms', 'ja']) {
+    for (final language in ['en', 'zh', 'id', 'ms']) {
       final context = await _context(tester, language);
       expect(uploaderUsesThai(context), isFalse);
       expect(localizeUploaderMessage(context, 'สร้างโพสต์ใหม่'), 'Create post');

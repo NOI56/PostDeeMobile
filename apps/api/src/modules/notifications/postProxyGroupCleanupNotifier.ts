@@ -26,8 +26,12 @@ const maxSetNameLength = 40;
 
 const readSetLabel = (language: AppLanguage, setNumber: number, setName?: string) => {
   const name = setName?.trim();
-  if (name) return `"${name.length > maxSetNameLength ? `${name.slice(0, maxSetNameLength - 1)}…` : name}"`;
+  if (name) {
+    const shown = name.length > maxSetNameLength ? `${name.slice(0, maxSetNameLength - 1)}…` : name;
+    return language === 'ja' ? `「${shown}」` : `"${shown}"`;
+  }
   if (language === 'th') return `บัญชี ${setNumber}`;
+  if (language === 'ja') return `アカウント${setNumber}`;
   if (language === 'vi') return `Tài khoản ${setNumber}`;
   return `Account ${setNumber}`;
 };
@@ -54,6 +58,12 @@ const warningCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
         body: 'Matagal mo nang hindi nagagamit ang PostDee. Madidiskonekta ang mga nakakonekta mong channel sa loob ng ilang araw. Buksan ang app para manatili ang mga ito.'
       };
     }
+    if (language === 'ja') {
+      return {
+        title: '連携中のチャンネルが解除されます',
+        body: 'しばらくPostDeeをご利用いただいていないため、数日後に連携中のチャンネルが解除されます。連携を維持するにはアプリを開いてください。'
+      };
+    }
     return {
       title: 'ช่องทางที่เชื่อมไว้จะถูกยกเลิกการเชื่อมต่อ',
       body: 'คุณไม่ได้ใช้ PostDee มาสักพักแล้ว ช่องทางที่เชื่อมไว้จะถูกยกเลิกการเชื่อมต่อในอีกไม่กี่วัน เปิดแอปเพื่อเก็บไว้'
@@ -76,6 +86,12 @@ const warningCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
       return {
         title: `Madidiskonekta ang mga channel sa ${label}`,
         body: `Dagdag na set ang ${label} na hindi na-renew. Madidiskonekta ang mga nakakonekta nitong channel sa loob ng ilang araw. Magdagdag ulit ng set para manatili ang mga ito.`
+      };
+    }
+    if (language === 'ja') {
+      return {
+        title: `${label}のチャンネルの連携が解除されます`,
+        body: `${label}は更新されていない追加セットです。数日後に連携中のチャンネルが解除されます。維持するにはセットをもう一度追加してください。`
       };
     }
     return {
@@ -102,6 +118,12 @@ const warningCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
         body: `Lampas na ang ${label} sa kasama sa kasalukuyan mong plan. Madidiskonekta ang mga nakakonekta nitong channel sa loob ng ilang araw. I-renew ang plan mo para manatili ang mga ito.`
       };
     }
+    if (language === 'ja') {
+      return {
+        title: `${label}のチャンネルの連携が解除されます`,
+        body: `${label}は現在のプランに含まれる数を超えています。数日後に連携中のチャンネルが解除されます。維持するにはプランを更新してください。`
+      };
+    }
     return {
       title: `ช่องทางใน ${label} จะถูกยกเลิกการเชื่อมต่อ`,
       body: `${label} เกินจำนวนที่แพ็กเกจปัจจุบันใช้ได้ ช่องทางที่เชื่อมไว้จะถูกยกเลิกการเชื่อมต่อในอีกไม่กี่วัน ต่ออายุแพ็กเกจเพื่อเก็บไว้`
@@ -123,6 +145,12 @@ const warningCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
     return {
       title: `Nawalan ng koneksyon ang mga channel sa ${label}`,
       body: `Nawalan ng koneksyon ang mga channel na nakakonekta sa ${label} at aalisin ang mga ito sa loob ng ilang araw. Ikonekta muli ang mga ito para manatili ang set na ito.`
+    };
+  }
+  if (language === 'ja') {
+    return {
+      title: `${label}のチャンネルの連携が切れました`,
+      body: `${label}で連携していたチャンネルの連携が切れたため、数日後に削除されます。このセットを維持するには再連携してください。`
     };
   }
   return {
@@ -151,6 +179,12 @@ const removedCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
         body: 'Nadiskonekta ang mga nakakonekta mong channel dahil matagal nang hindi nagamit ang PostDee. Puwede kang kumonekta muli anumang oras sa pahinang "Ikonekta ang mga channel".'
       };
     }
+    if (language === 'ja') {
+      return {
+        title: 'チャンネルの連携が解除されました',
+        body: 'しばらくPostDeeが使われていなかったため、連携中のチャンネルが解除されました。「チャンネルを連携」ページからいつでも再連携できます。'
+      };
+    }
     return {
       title: 'ยกเลิกการเชื่อมต่อช่องทางแล้ว',
       body: 'ช่องทางที่เชื่อมไว้ถูกยกเลิกการเชื่อมต่อแล้ว เพราะไม่ได้ใช้ PostDee มาสักพัก เชื่อมต่อใหม่ได้ทุกเมื่อในหน้าเชื่อมต่อช่องทาง'
@@ -172,6 +206,12 @@ const removedCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
     return {
       title: `Nadiskonekta ang mga channel sa ${label}`,
       body: `Nadiskonekta ang mga channel na nakakonekta sa ${label}. Puwede kang kumonekta muli anumang oras sa pahinang "Ikonekta ang mga channel".`
+    };
+  }
+  if (language === 'ja') {
+    return {
+      title: `${label}のチャンネルの連携が解除されました`,
+      body: `${label}で連携していたチャンネルの連携が解除されました。「チャンネルを連携」ページからいつでも再連携できます。`
     };
   }
   return {

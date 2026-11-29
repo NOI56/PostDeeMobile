@@ -11624,8 +11624,8 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
           children: [
             PlatformSettingsSection(
                 title: 'การเผยแพร่ Reels',
-                description: 'เผยแพร่ไปยังบัญชีที่แสดงด้านบน '
-                    'Instagram ไม่มี Private รายโพสต์ในช่องทางนี้',
+                description: 'โพสต์ไปยังบัญชีที่แสดงด้านบน · ตั้งให้เป็นส่วนตัวเฉพาะคลิปนี้ไม่ได้ '
+                    'คนที่เห็นบัญชีนี้จะเห็นคลิป',
                 child: SwitchListTile(
                   key: const ValueKey('uploader-instagram-share-to-feed'),
                   contentPadding: EdgeInsets.zero,

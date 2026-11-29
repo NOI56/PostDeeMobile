@@ -71,7 +71,7 @@ void main() {
 
   testWidgets('legacy locales without feature copy retain English onboarding',
       (tester) async {
-    for (final language in ['en', 'zh', 'id', 'ms', 'ja']) {
+    for (final language in ['en', 'zh', 'id', 'ms']) {
       final context = await _context(tester, language);
       expect(onboardingUsesThai(context), isFalse);
       for (final entry in _messages.entries) {

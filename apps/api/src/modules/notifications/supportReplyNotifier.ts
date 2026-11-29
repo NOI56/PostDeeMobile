@@ -7,7 +7,8 @@ const messageForLanguage = (language: AppLanguage) => ({
   en: { title: 'The PostDee team replied', body: 'Tap to read the reply in your support chat.' },
   th: { title: 'ทีมงาน PostDee ตอบกลับแล้ว', body: 'แตะเพื่ออ่านคำตอบในแชทกับทีมงาน' },
   vi: { title: 'Đội ngũ PostDee đã trả lời', body: 'Nhấn để đọc câu trả lời trong cuộc trò chuyện hỗ trợ.' },
-  tl: { title: 'Sumagot ang PostDee team', body: 'I-tap para basahin ang sagot sa support chat mo.' }
+  tl: { title: 'Sumagot ang PostDee team', body: 'I-tap para basahin ang sagot sa support chat mo.' },
+  ja: { title: 'PostDeeチームから返信がありました', body: 'タップしてサポートチャットで返信を確認してください。' }
 })[language];
 
 /**

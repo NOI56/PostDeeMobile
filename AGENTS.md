@@ -158,6 +158,7 @@ Reusable workflows live in `.agents/skills/<name>/SKILL.md`, which Codex reads. 
 | `postdee-web-deploy` | Building and uploading the Staging website (Cloudflare Pages) |
 | `postdee-publish-e2e` | Controlled real-account publishing tests |
 | `postdee-release-check` | Go/no-go report before Production or a store release |
+| `postdee-production-release` | Owner-approved Production API deploy and Google Play release |
 
 When a helper script, service, or workflow that a skill describes changes, update the skill in the same change. Keep each pointer's `description` identical to its canonical skill.
 

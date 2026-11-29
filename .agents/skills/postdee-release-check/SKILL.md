@@ -82,3 +82,5 @@ There is no Production website. The Staging site (`postdee-web-deploy`) is not a
 | e.g. CI | pass / fail / not run / blocked | SHA, run link, command output | local / CI / Staging / device / Production |
 
 End with a verdict, **Ready** or **Not ready**, and the blockers in priority order. Anything not run is a gap to name, not a pass.
+
+After a Ready verdict, or the owner's decision to accept the listed risks, the release itself follows `postdee-production-release`, and each action still needs the owner's approval.

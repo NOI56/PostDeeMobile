@@ -238,6 +238,37 @@ Decisions made while reading the PostProxy outbox on main d677f03f:
   direct connections, and `POST /posts` checks TikTok Direct Post settings against the
   real creator info.
 
+## Step 4 design (mobile, 2026-11-29)
+
+Status 2026-11-29: step 4 built on `claude/tiktok-direct-mobile` (from main
+ad40881f), PR pending; no device or TikTok Sandbox check yet. Built as designed
+below. Notes: "privacy no longer offered" and "result could not be confirmed"
+reuse server messages the app already translated (`TikTok publishing options
+changed...`, `Publishing result could not be confirmed...`), so only the daily
+limit is a new result message. Any TikTok web authorize URL
+(`tiktok.com/v2/auth/authorize`) skips the installed-app step on Android and
+iPhone; no Kotlin change was needed (the Custom Tab is pinned to the browser
+package).
+
+The TikTok settings sheet from the PostPeer era already has the non-public-only mode
+TikTok's guidelines ask for (creator nickname, privacy list from creator info with no
+default, interaction toggles, commercial content, music confirmation), and the app
+already reads `directPostPublicOnly` / `inboxDraftCaptionIncluded`. Step 4 adds only:
+
+- **API:** `GET /social-connections/TIKTOK/publishing-options` adds
+  `privateOnlyUntilReview: true` for direct connections while `TIKTOK_APP_AUDITED` is not
+  `true` (absent otherwise), so the app can explain why only "Only me" is offered.
+- **Sheet notice:** with that flag, a short notice above the privacy picker: posts stay
+  visible only to the creator until TikTok approves PostDee, and TikTok needs the account
+  set to private meanwhile. Same look as the sheet's existing notices.
+- **Connect:** the TikTok authorize page (`https://www.tiktok.com/v2/auth/authorize/`)
+  opens in the in-app browser tab, never handed to the TikTok app (which would not return
+  to our callback), and the return to the app completes as for other platforms.
+- **Messages in every UI language** (registry in `docs/ADDING_A_UI_LANGUAGE.md`):
+  `SOCIAL_TIKTOK_PERMISSIONS_MISSING` on connect, and the new direct-publishing result
+  messages (TikTok daily posting limit, privacy no longer offered, result could not be
+  confirmed) wherever the app maps known server messages.
+
 ## Owner steps (cannot be done by Claude)
 
 - TikTok portal: add Login Kit + Content Posting API (Direct Post on), scopes, the Web

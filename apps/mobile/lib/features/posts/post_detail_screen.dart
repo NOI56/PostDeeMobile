@@ -666,6 +666,12 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         _text(
             'YouTube ถึงขีดจำกัดการอัปโหลดแล้ว คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ กรุณาลองใหม่ภายหลัง',
             message),
+      // PostDee's own TikTok app: TikTok refused because the account reached
+      // its daily posting limit (the post credit comes back).
+      "TikTok's daily posting limit for this account was reached, so this video was not posted. This is not a problem with your video. Try again tomorrow." =>
+        _text(
+            'บัญชีนี้โพสต์ TikTok ครบจำนวนต่อวันแล้ว คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ กรุณาลองใหม่พรุ่งนี้',
+            message),
       'Publishing to this platform failed. Please try again later.' =>
         _text('โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
             'Could not post to this channel. Please try again later.'),

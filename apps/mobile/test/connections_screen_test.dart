@@ -17,9 +17,11 @@ import 'support/line_break_expectations.dart';
 const _attemptNonce = 'abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE';
 
 SocialConnectLinkResult _connectLink(
-        {String? nonce = _attemptNonce, DateTime? expiresAt}) =>
+        {String? nonce = _attemptNonce,
+        DateTime? expiresAt,
+        String connectUrl = 'https://www.tiktok.com/v2/auth/authorize'}) =>
     SocialConnectLinkResult(
-      connectUrl: 'https://www.tiktok.com/v2/auth/authorize',
+      connectUrl: connectUrl,
       nonce: nonce,
       expiresAt: expiresAt ?? DateTime.now().add(const Duration(minutes: 15)),
     );
@@ -721,7 +723,12 @@ void main() {
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       await tester.pumpWidget(MaterialApp(
         home: ConnectionsScreen(
-          apiClient: _StatusApiClient(list: () async => const []),
+          // A publishing provider's connect page an installed app may take.
+          // TikTok's own sign-in page never goes to the TikTok app.
+          apiClient: _StatusApiClient(
+              list: () async => const [],
+              connect: (_) async => _connectLink(
+                  connectUrl: 'https://app.postproxy.dev/connect/tiktok')),
         ),
       ));
       await tester.pumpAndSettle();
@@ -740,6 +747,38 @@ void main() {
       expect(tester.takeException(), isNull);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
+
+  testWidgets(
+      "TikTok's own sign-in page opens in the in-app tab, never the TikTok app",
+      (tester) async {
+    _signIn('owner-a');
+    const channel = MethodChannel(
+      'com.postdee.postdee_mobile/secure_custom_tabs',
+    );
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    const authorize =
+        'https://www.tiktok.com/v2/auth/authorize/?client_key=k&state=s';
+    await tester.pumpWidget(MaterialApp(
+      home: ConnectionsScreen(
+        apiClient: _StatusApiClient(
+            list: () async => const [],
+            connect: (_) async => _connectLink(connectUrl: authorize)),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await _tapConnect(tester);
+    await tester.pump();
+    expect(calls.map((call) => call.method), ['launch']);
+    expect((calls.single.arguments as Map)['url'], authorize);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('owner switch discards a pending OAuth link before browser launch',
       (tester) async {

@@ -4473,6 +4473,8 @@ const japaneseUiTranslations = <String, String>{
       'アカウントを連携できませんでした。もう一度お試しください。',
   'Connecting accounts is temporarily unavailable. Please try again later.':
       'アカウントの連携は一時的に利用できません。しばらくしてからもう一度お試しください。',
+  'Allow every permission TikTok asks for, then connect again.':
+      'TikTokが求めるすべての権限を許可してから、もう一度連携してください。',
   'This connection request has expired. Connect the channel again.':
       'この連携リクエストは有効期限が切れました。もう一度チャンネルを連携してください。',
   'Move {platform} to this PostDee account?':
@@ -4785,6 +4787,8 @@ const japaneseUiTranslations = <String, String>{
       'この投稿を公開用に準備できませんでした。動画と投稿設定を確認してから、もう一度お試しください。',
   'The YouTube upload limit was reached, so this video was not posted. This is not a problem with your video. Try again later.':
       'YouTubeのアップロード上限に達したため、この動画は投稿されませんでした。動画に問題があるわけではありません。しばらくしてからもう一度お試しください。',
+  "TikTok's daily posting limit for this account was reached, so this video was not posted. This is not a problem with your video. Try again tomorrow.":
+      'このアカウントはTikTokの1日の投稿上限に達したため、この動画は投稿されませんでした。動画に問題があるわけではありません。明日もう一度お試しください。',
   'PostDee could not prepare this video for posting. Save it again from your editing app, then try again.':
       'PostDeeはこの動画を投稿用に準備できませんでした。編集アプリから保存し直してから、もう一度お試しください。',
   'Your connected channels will be disconnected on {date} because PostDee wasn\'t used for a while. Keep using the app to keep them.':
@@ -4801,6 +4805,8 @@ const japaneseUiTranslations = <String, String>{
       '投稿すると、TikTokの音楽使用に関する確認事項に同意したことになります。',
   'The caption is not sent with the TikTok draft. Write it in the TikTok app when you post.':
       'キャプションはTikTokの下書きと一緒に送信されません。投稿時にTikTokアプリで入力してください。',
+  'Until TikTok approves PostDee, posts are visible only to you, and your TikTok account must be set to private.':
+      'TikTokがPostDeeを承認するまで、投稿は自分だけが見られます。また、TikTokアカウントを非公開に設定しておく必要があります。',
   'Unlimited posts':
       '投稿数無制限',
   'Each social account can post up to 15 times a day':

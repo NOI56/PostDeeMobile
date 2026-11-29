@@ -58,6 +58,17 @@ const _youTubeLimit = (
   'The YouTube upload limit was reached, so this video was not posted. This is not a problem with your video. Try again later.',
   'YouTube ถึงขีดจำกัดการอัปโหลดแล้ว คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ กรุณาลองใหม่ภายหลัง'
 );
+// PostDee's own TikTok app: TikTok refused because the account reached its
+// daily posting limit; the API returns the channel's post credit with it.
+const _tikTokDailyLimit = (
+  "TikTok's daily posting limit for this account was reached, so this video was not posted. This is not a problem with your video. Try again tomorrow.",
+  'บัญชีนี้โพสต์ TikTok ครบจำนวนต่อวันแล้ว คลิปนี้จึงยังไม่ได้โพสต์ ไม่ใช่ปัญหาที่คลิปของคุณ กรุณาลองใหม่พรุ่งนี้'
+);
+// A chosen privacy TikTok no longer offers, and other settings TikTok refused.
+const _tikTokOptionsChanged = (
+  'TikTok publishing options changed. Review the account and publishing settings before trying again.',
+  'สิทธิ์หรือตัวเลือกการโพสต์ TikTok เปลี่ยนไป กรุณาเปิดการตั้งค่าช่องทางและทบทวนก่อนลองอีกครั้ง'
+);
 const _unconfirmed = (
   'Publishing result could not be confirmed. Check the platform before trying again.',
   'ยังยืนยันผลการโพสต์ไม่ได้ กรุณาตรวจสอบช่องทางนี้ก่อนลองใหม่ เพื่อป้องกันโพสต์ซ้ำ'
@@ -137,12 +148,13 @@ void main() {
       _unconfirmedShown.$1,
       _lost.$1,
       _youTubeLimit.$1,
+      _tikTokDailyLimit.$1,
       _reconnect.$1,
       socialAccountReconnectRequiredEnglishMessage,
       'Reconnect account',
       _refundedLine.$1,
     ]) {
-      for (final language in ['vi', 'tl']) {
+      for (final language in ['vi', 'tl', 'ja']) {
         final translated = translatePostDeeEnglish(language, english);
         expect(translated, isNot(english), reason: '$language: $english');
         expect(translated, isNot(contains('PostProxy')));
@@ -288,6 +300,33 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(ConnectionsScreen), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+  }
+
+  for (final language in ['th', 'en', 'vi', 'tl', 'ja']) {
+    testWidgets(
+        "$language: TikTok's daily limit and changed options from PostDee's own TikTok app",
+        (tester) async {
+      await _open(
+          tester,
+          {
+            'TIKTOK': _tikTokDailyLimit.$1,
+            'YOUTUBE_SHORTS': _tikTokOptionsChanged.$1,
+          },
+          language,
+          refunded: {'TIKTOK'});
+      for (final copy in [_tikTokDailyLimit, _tikTokOptionsChanged]) {
+        if (language != 'th' && language != 'en') {
+          expect(_copy(language, copy), isNot(copy.$1), reason: language);
+        }
+        expect(find.text('${_reason(language)}: ${_copy(language, copy)}'),
+            findsOneWidget);
+      }
+      expect(find.byKey(const ValueKey('post-detail-refunded-TIKTOK')),
+          findsOneWidget);
+      if (language == 'th') {
+        expect(find.textContaining('daily posting limit'), findsNothing);
       }
     });
   }

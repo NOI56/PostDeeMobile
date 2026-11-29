@@ -38,6 +38,7 @@ bool _sameTikTokChoices(
   final y = b.creatorInfo;
   return a.connectionId == b.connectionId &&
       a.creatorInfoRevision == b.creatorInfoRevision &&
+      a.privateOnlyUntilReview == b.privateOnlyUntilReview &&
       x.creatorUsername == y.creatorUsername &&
       x.creatorNickname == y.creatorNickname &&
       setEquals(x.privacyLevelOptions.toSet(), y.privacyLevelOptions.toSet()) &&
@@ -431,6 +432,24 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // TikTok accepts only private posts until it approves
+                    // PostDee, so "Only me" is the one audience offered.
+                    if (_options?.privateOnlyUntilReview == true) ...[
+                      PostDeeNotice(
+                          key: const ValueKey(
+                              'uploader-tiktok-private-until-review'),
+                          subtle: true,
+                          icon: Icons.info_outline,
+                          message: channelText(
+                              context,
+                              'ระหว่างที่ TikTok ยังไม่อนุมัติ PostDee '
+                                  'โพสต์จะเห็นได้เฉพาะคุณ '
+                                  'และต้องตั้งบัญชี TikTok เป็นบัญชีส่วนตัวไว้ก่อน',
+                              'Until TikTok approves PostDee, posts are '
+                                  'visible only to you, and your TikTok '
+                                  'account must be set to private.')),
+                      const SizedBox(height: 12),
+                    ],
                     if (publicOnly)
                       _publicAudience(context)
                     else ...[

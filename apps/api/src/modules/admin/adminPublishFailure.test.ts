@@ -19,3 +19,8 @@ it('translates every fixed PostProxy publishing message', async () => {
     expect(adminPublishFailure(message)).not.toBe(fallback);
   }
 });
+
+it('translates the direct TikTok daily posting limit message', async () => {
+  const { tikTokDailyPostLimitMessage } = await import('../tikTok/tikTokPublishing.js');
+  expect(adminPublishFailure(tikTokDailyPostLimitMessage)).not.toBe(adminPublishFailure(null));
+});

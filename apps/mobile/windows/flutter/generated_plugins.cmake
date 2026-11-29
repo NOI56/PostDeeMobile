@@ -5,8 +5,10 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   ffmpeg_kit_flutter_new_video
   file_selector_windows
+  firebase_app_check
   firebase_auth
   firebase_core
+  sentry_flutter
   url_launcher_windows
 )
 

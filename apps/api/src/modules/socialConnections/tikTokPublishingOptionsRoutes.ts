@@ -41,7 +41,8 @@ export const registerTikTokPublishingOptionsRoutes = (
      * TIKTOK_PUBLISHER=direct (with publisher 'postproxy'): TikTok accounts are
      * direct TikTok rows, and the options are TikTok's own creator info, read
      * with a fresh access token. While the app is not audited TikTok accepts
-     * only private posts, so only SELF_ONLY is offered.
+     * only private posts, so only SELF_ONLY is offered and the answer adds
+     * `privateOnlyUntilReview: true`.
      */
     direct?: DirectTikTokCreatorInfoReader;
     assertOwnerActive: (userId: string) => Promise<void>;
@@ -142,7 +143,16 @@ export const registerTikTokPublishingOptionsRoutes = (
               'TIKTOK_CONNECTION_CHANGED', 409, 'The connected TikTok account changed. Review the post again.'
             );
           }
-          return { value: { status: 'ok', connectionId: connection.id, creatorInfoRevision, creatorInfo } };
+          // Direct TikTok while the app is not audited: tells the app why
+          // only SELF_ONLY is offered. Absent otherwise, so other publishers'
+          // answers stay unchanged.
+          const privateOnlyUntilReview = directMode !== undefined && !directMode.appAudited;
+          return {
+            value: {
+              status: 'ok', connectionId: connection.id, creatorInfoRevision, creatorInfo,
+              ...(privateOnlyUntilReview ? { privateOnlyUntilReview: true } : {})
+            }
+          };
         } catch (error) {
           // This lookup only reads provider capabilities. Complete the lifetime
           // normally so a failed GET never retains a publish-uncertainty ticket.

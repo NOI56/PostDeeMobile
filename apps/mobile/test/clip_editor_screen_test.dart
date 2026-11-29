@@ -1,0 +1,444 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/uploader/clip_crop_screen.dart';
+import 'package:postdee_mobile/features/uploader/clip_edit_export.dart';
+import 'package:postdee_mobile/features/uploader/clip_edit_project.dart';
+import 'package:postdee_mobile/features/uploader/clip_editor_screen.dart';
+import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
+// Reuses video_player's existing platform fake; no native player is started.
+// ignore: depend_on_referenced_packages
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+import 'post_video_preview_english_test.dart' show PreviewEnglishPlatform;
+
+final _png = Uint8List.fromList(const [
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, //
+  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+]);
+
+const _video = PickedVideoFile(
+  name: 'clip.mp4',
+  path: 'clip-source.mp4',
+  sizeBytes: 4096,
+  width: 1080,
+  height: 1920,
+  durationSeconds: 60,
+);
+
+class _Harness {
+  _Harness(this.tester);
+
+  final WidgetTester tester;
+  final results = <ClipEditorResult?>[];
+  final exports = <ClipEditProject>[];
+  final crops = <ClipCropRequest>[];
+  final platform = PreviewEnglishPlatform()
+    ..duration = const Duration(seconds: 60);
+  ClipEditCrop? cropAnswer;
+  PickedVideoFile? pickAnswer;
+  Object? exportError;
+  Completer<void>? exportGate;
+  int picks = 0;
+
+  Future<void> open({String locale = 'th', bool canAdd = true}) async {
+    final previous = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      locale: Locale(locale),
+      supportedLocales: PostDeeLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        PostDeeLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      theme: AppTheme.light,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () async {
+                results.add(await showClipEditor(
+                  context,
+                  ClipEditorRequest(
+                    video: _video,
+                    durationSeconds: 60,
+                    frameSource: (file, timeMs) async => _png,
+                    readVideoMetadata: (path) async => const VideoDimensions(
+                        width: 1920, height: 1080, durationSeconds: 15),
+                    pickVideo: canAdd
+                        ? () async {
+                            picks++;
+                            return pickAnswer;
+                          }
+                        : null,
+                    openCrop: (context, request) async {
+                      crops.add(request);
+                      return cropAnswer;
+                    },
+                    exportClip: (request) async {
+                      exports.add(request.project);
+                      request.onProgress?.call(0.5);
+                      if (exportGate != null) await exportGate!.future;
+                      if (request.isCancelled?.call() ?? false) {
+                        throw const ClipEditExportException('stopped',
+                            isCancelled: true);
+                      }
+                      final error = exportError;
+                      if (error != null) throw error;
+                      return ClipEditExportResult(
+                        file: File('edited.mp4'),
+                        fileName: 'edited.mp4',
+                        sizeBytes: 2048,
+                        width: 1080,
+                        height: 1920,
+                        durationSeconds: request.project.durationSeconds,
+                      );
+                    },
+                  ),
+                ));
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+  }
+
+  Finder key(String value) => find.byKey(ValueKey(value));
+
+  Future<void> tap(String value) async {
+    await tester.tap(key(value));
+    await tester.pumpAndSettle();
+  }
+
+  String get time => tester.widget<Text>(key('clip-editor-time')).data!;
+
+  /// Slides the strip slowly (no fling) by [dx] pixels.
+  Future<void> slide(double dx) async {
+    final strip = tester.getRect(key('clip-editor-strip'));
+    final gesture =
+        await tester.startGesture(Offset(strip.left + 40, strip.center.dy));
+    const steps = 10;
+    for (var i = 0; i < steps; i++) {
+      await gesture.moveBy(Offset(dx / steps, 0));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+    await gesture.up();
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapPieceUnderLine() async {
+    final strip = tester.getRect(key('clip-editor-strip'));
+    await tester.tapAt(Offset(strip.center.dx, strip.center.dy));
+    await tester.pumpAndSettle();
+  }
+
+  Iterable<String> get pieceKeys => tester
+      .widgetList(find.byWidgetPredicate((widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>)
+              .value
+              .startsWith('clip-editor-piece-')))
+      .map((widget) => (widget.key! as ValueKey<String>).value);
+}
+
+void main() {
+  late AuthSession previous;
+  setUp(() {
+    final sessions = PostDeeAuthSessionStore.instance;
+    previous = sessions.session;
+    sessions.signIn(AuthSession.authenticated(
+        userId: 'editor-owner', idToken: 'editor-token'));
+  });
+  tearDown(() {
+    final sessions = PostDeeAuthSessionStore.instance;
+    previous.isSignedIn ? sessions.signIn(previous) : sessions.clear();
+  });
+
+  testWidgets('opens with the whole clip and moves on unchanged',
+      (tester) async {
+    final harness = _Harness(tester);
+    await harness.open();
+
+    expect(harness.key('clip-editor-screen'), findsOneWidget);
+    expect(harness.time, '0:00 / 1:00');
+    expect(harness.pieceKeys, ['clip-editor-piece-p0']);
+    expect(harness.key('clip-editor-tool-add'), findsOneWidget);
+    expect(harness.key('clip-editor-tool-split'), findsNothing);
+    expect(find.text('แตะคลิปในแถบเพื่อตัดหัวท้าย แยก ครอบตัด หรือลบ'),
+        findsOneWidget);
+
+    await harness.tap('clip-editor-done');
+    expect(harness.exports, isEmpty);
+    final result = harness.results.single!;
+    expect(result.edited, isFalse);
+    expect(result.video.path, _video.path);
+  });
+
+  testWidgets('tapping a clip shows its tools; one clip cannot be deleted',
+      (tester) async {
+    final harness = _Harness(tester);
+    await harness.open();
+
+    await harness.tapPieceUnderLine();
+    expect(harness.key('clip-editor-tool-deselect'), findsOneWidget);
+    expect(harness.key('clip-editor-tool-split'), findsOneWidget);
+    expect(harness.key('clip-editor-tool-crop'), findsOneWidget);
+    expect(harness.key('clip-editor-tool-delete'), findsOneWidget);
+    expect(harness.key('clip-editor-tool-add'), findsNothing);
+    expect(harness.key('clip-editor-handle-start'), findsOneWidget);
+    expect(find.text('คลิป 1 · ยาว 1:00.0'), findsOneWidget);
+    // The play line sits on the clip's first frame: too close to split.
+    expect(tester.getSemantics(harness.key('clip-editor-tool-split')),
+        isNot(matchesSemantics(isEnabled: true)));
+    expect(tester.getSemantics(harness.key('clip-editor-tool-delete')),
+        isNot(matchesSemantics(isEnabled: true)));
+
+    await harness.tap('clip-editor-tool-deselect');
+    expect(harness.key('clip-editor-tool-add'), findsOneWidget);
+    expect(harness.key('clip-editor-handle-start'), findsNothing);
+  });
+
+  testWidgets('split, delete, undo and redo', (tester) async {
+    final harness = _Harness(tester);
+    await harness.open();
+
+    await harness.slide(-120);
+    expect(harness.time, isNot('0:00 / 1:00'));
+    final cut = harness.time.split(' / ').first;
+    await harness.tapPieceUnderLine();
+    await harness.tap('clip-editor-tool-split');
+    expect(harness.pieceKeys, ['clip-editor-piece-p0', 'clip-editor-piece-p1']);
+    expect(harness.key('clip-editor-toast'), findsOneWidget);
+    expect(find.text('แยกคลิปแล้ว'), findsOneWidget);
+    // The second half is selected and can be deleted.
+    expect(
+        tester.getSemantics(harness.key('clip-editor-tool-delete')),
+        matchesSemantics(
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            label: 'ลบ'));
+
+    await harness.tap('clip-editor-tool-delete');
+    expect(harness.pieceKeys, ['clip-editor-piece-p0']);
+    // Only the part before the cut is left.
+    expect(harness.time, '$cut / $cut');
+
+    await harness.tap('clip-editor-undo');
+    expect(harness.pieceKeys, ['clip-editor-piece-p0', 'clip-editor-piece-p1']);
+    await harness.tap('clip-editor-undo');
+    expect(harness.pieceKeys, ['clip-editor-piece-p0']);
+    expect(harness.time.endsWith('/ 1:00'), isTrue);
+    await harness.tap('clip-editor-redo');
+    expect(harness.pieceKeys, ['clip-editor-piece-p0', 'clip-editor-piece-p1']);
+
+    await tester.pump(const Duration(seconds: 2));
+    await harness.tap('clip-editor-done');
+    expect(harness.exports.single.pieces, hasLength(2));
+    final result = harness.results.single!;
+    expect(result.edited, isTrue);
+    expect(result.video.path, 'edited.mp4');
+    expect(result.video.durationSeconds, 60);
+  });
+
+  testWidgets('adds a clip at the end', (tester) async {
+    final harness = _Harness(tester);
+    harness.pickAnswer = const PickedVideoFile(
+        name: 'second.mp4', path: 'second.mp4', sizeBytes: 10);
+    await harness.open();
+
+    await harness.tap('clip-editor-add');
+    expect(harness.picks, 1);
+    expect(harness.pieceKeys, ['clip-editor-piece-p0', 'clip-editor-piece-p2']);
+    expect(harness.time.endsWith('/ 1:15'), isTrue, reason: harness.time);
+    expect(find.text('เพิ่มคลิปแล้ว'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    await harness.tap('clip-editor-done');
+    final project = harness.exports.single;
+    expect(project.sources.map((source) => source.path),
+        ['clip-source.mp4', 'second.mp4']);
+    // The size and length were read for the added clip.
+    expect(project.sources.last.width, 1920);
+    expect(project.sources.last.durationSeconds, 15);
+  });
+
+  testWidgets('a cancelled pick adds nothing', (tester) async {
+    final harness = _Harness(tester);
+    await harness.open();
+    await harness.tap('clip-editor-tool-add');
+    expect(harness.picks, 1);
+    expect(harness.pieceKeys, ['clip-editor-piece-p0']);
+  });
+
+  testWidgets('dragging the start handle trims the head', (tester) async {
+    final harness = _Harness(tester);
+    await harness.open();
+    await harness.tapPieceUnderLine();
+
+    await tester.drag(
+        harness.key('clip-editor-handle-start'), const Offset(130, 0));
+    await tester.pumpAndSettle();
+    final piece = harness.time;
+    expect(piece.endsWith('/ 1:00'), isFalse, reason: piece);
+
+    await harness.tap('clip-editor-done');
+    final exported = harness.exports.single.pieces.single;
+    expect(exported.startSeconds, greaterThan(0));
+    expect(exported.endSeconds, 60);
+  });
+
+  testWidgets('crop applies to the selected clip', (tester) async {
+    final harness = _Harness(tester);
+    harness.cropAnswer = const ClipEditCrop(
+        left: 0,
+        top: 0.21875,
+        width: 1,
+        height: 0.5625,
+        ratio: ClipCropRatio.square);
+    await harness.open();
+    await harness.tapPieceUnderLine();
+    await harness.tap('clip-editor-tool-crop');
+
+    final request = harness.crops.single;
+    expect(request.videoFile.path, 'clip-source.mp4');
+    expect(request.sourceWidth, 1080);
+    expect(request.sourceHeight, 1920);
+    expect(request.title, 'ครอบตัด · คลิป 1');
+    expect(find.text('ครอบตัดแล้ว'), findsOneWidget);
+
+    final preview = tester.widget<AspectRatio>(find.ancestor(
+        of: harness.key('clip-editor-preview'),
+        matching: find.byType(AspectRatio)));
+    expect(preview.aspectRatio, closeTo(1, 1e-6));
+
+    await tester.pump(const Duration(seconds: 2));
+    await harness.tap('clip-editor-done');
+    expect(
+        harness.exports.single.pieces.single.effectiveCrop, harness.cropAnswer);
+  });
+
+  testWidgets('closing with edits asks first', (tester) async {
+    final harness = _Harness(tester);
+    await harness.open();
+    await harness.slide(-120);
+    await harness.tapPieceUnderLine();
+    await harness.tap('clip-editor-tool-split');
+    await tester.pump(const Duration(seconds: 2));
+
+    await harness.tap('clip-editor-close');
+    expect(find.text('ทิ้งการตัดต่อนี้ไหม'), findsOneWidget);
+    await harness.tap('clip-editor-keep-editing');
+    expect(harness.key('clip-editor-screen'), findsOneWidget);
+    expect(harness.results, isEmpty);
+
+    await harness.tap('clip-editor-close');
+    await harness.tap('clip-editor-discard');
+    expect(harness.key('clip-editor-screen'), findsNothing);
+    expect(harness.results.single, isNull);
+    expect(harness.exports, isEmpty);
+  });
+
+  testWidgets('closing without edits leaves at once', (tester) async {
+    final harness = _Harness(tester);
+    await harness.open();
+    await harness.tap('clip-editor-close');
+    expect(harness.results.single, isNull);
+  });
+
+  testWidgets('a failed export can be tried again', (tester) async {
+    final harness = _Harness(tester);
+    harness.exportError = const ClipEditExportException('failed');
+    await harness.open();
+    await harness.slide(-120);
+    await harness.tapPieceUnderLine();
+    await harness.tap('clip-editor-tool-split');
+    await tester.pump(const Duration(seconds: 2));
+
+    await harness.tap('clip-editor-done');
+    expect(harness.key('clip-editor-export-failed'), findsOneWidget);
+    expect(harness.results, isEmpty);
+
+    harness.exportError = null;
+    await harness.tap('clip-editor-export-retry');
+    expect(harness.exports, hasLength(2));
+    expect(harness.results.single!.edited, isTrue);
+  });
+
+  testWidgets('an export can be cancelled', (tester) async {
+    final harness = _Harness(tester);
+    harness.exportGate = Completer<void>();
+    await harness.open();
+    await harness.slide(-120);
+    await harness.tapPieceUnderLine();
+    await harness.tap('clip-editor-tool-split');
+    await tester.pump(const Duration(seconds: 2));
+
+    await tester.tap(harness.key('clip-editor-done'));
+    await tester.pump();
+    expect(find.text('กำลังเตรียมคลิป 50%'), findsOneWidget);
+    await tester.tap(harness.key('clip-editor-export-cancel'));
+    await tester.pump();
+    harness.exportGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(harness.key('clip-editor-export'), findsNothing);
+    expect(harness.key('clip-editor-screen'), findsOneWidget);
+    expect(harness.results, isEmpty);
+  });
+
+  testWidgets('shows English copy', (tester) async {
+    final harness = _Harness(tester);
+    await harness.open(locale: 'en');
+    expect(
+        find.text('Tap a clip in the strip to trim, split, crop or delete it'),
+        findsOneWidget);
+    expect(find.text('Add clip'), findsOneWidget);
+    await harness.tapPieceUnderLine();
+    expect(find.text('Deselect'), findsOneWidget);
+    expect(find.text('Split'), findsOneWidget);
+    expect(find.text('Crop'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+  });
+
+  testWidgets('without a picker there is nothing to add', (tester) async {
+    final harness = _Harness(tester);
+    await harness.open(canAdd: false);
+    expect(harness.key('clip-editor-tool-add'), findsNothing);
+    expect(harness.key('clip-editor-add'), findsNothing);
+  });
+
+  testWidgets('an account change closes the editor without a result',
+      (tester) async {
+    final harness = _Harness(tester);
+    await harness.open();
+    PostDeeAuthSessionStore.instance.signIn(AuthSession.authenticated(
+        userId: 'another-owner', idToken: 'another-token'));
+    await tester.pumpAndSettle();
+    expect(harness.key('clip-editor-screen'), findsNothing);
+    expect(harness.results, [null]);
+  });
+}

@@ -326,6 +326,14 @@ Recommended activation order:
 
 ## Mobile UI Direction
 
+Clip editor (2026-11-29): the owner asked for a phone video editor look when
+trimming or selecting (dark screen, big preview, play line in the middle of a
+scrolling frame strip, a white frame with handles on the selected clip, and
+icon tiles: Deselect, Split, Crop, Delete), with adding more clips and without
+text, music or stickers. It opens after a clip is picked. Still open: a
+device check of real exports (speed and memory with several 4K pieces), and
+giving the per-channel "เลือกช่วงคลิป" trim screen the same dark look.
+
 The current app uses the light theme by default and keeps dark theme support.
 The dated 2026-06-06 ultra-dark implementation checklist is a historical visual
 direction and is superseded wherever it conflicts with this light-default

@@ -22,10 +22,7 @@ const postUiTranslations = <String, (String, String)>{
   'All statuses': ('Tất cả trạng thái', 'Lahat ng status'),
   'Waiting / Sending': ('Chờ gửi / Đang gửi', 'Nakapila / Ipinapadala'),
   'Delivered': ('Đã gửi', 'Naipadala'),
-  'Partially delivered': (
-    'Đã gửi đến một số kênh',
-    'Naipadala sa ilang channel'
-  ),
+  'Partially delivered': ('Đã gửi một phần', 'Bahagyang naipadala'),
   'Failed': ('Gửi thất bại', 'Hindi naipadala'),
   'Delivery unconfirmed': ('Không rõ kết quả', 'Hindi alam ang resulta'),
   'Result unknown': ('Không rõ kết quả', 'Hindi alam ang resulta'),

@@ -4,9 +4,8 @@ import type { TikTokCreatorInfo } from '../socialConnections/postPeerTikTokClien
 
 /**
  * Typed adapter for PostDee's own TikTok for Developers app: Login Kit (OAuth
- * v2) and the Content Posting API (Direct Post, upload to inbox, status).
- * Not wired into connecting or publishing yet (TIKTOK_PUBLISHER=direct is
- * delivered in later steps).
+ * v2) and the Content Posting API (Direct Post, upload to inbox, chunk
+ * upload, status). Used only with TIKTOK_PUBLISHER=direct.
  *
  * - Access tokens live 2 hours, refresh tokens 180 days, and every refresh
  *   returns a NEW refresh token: the caller must store it each time.
@@ -71,6 +70,15 @@ export type TikTokPublishStatus = {
   publicPostIds: string[];
 };
 
+// One FILE_UPLOAD chunk: bytes `firstByte` .. `firstByte + chunk.length - 1`
+// of a `totalBytes` file, PUT to the init's upload URL.
+export type TikTokUploadChunkInput = {
+  uploadUrl: string;
+  chunk: Uint8Array;
+  firstByte: number;
+  totalBytes: number;
+};
+
 export type TikTokClient = {
   buildAuthorizeUrl: (input: { state: string; scopes: readonly TikTokScope[]; codeChallenge?: string }) => string;
   exchangeCode: (input: { code: string; codeVerifier?: string }) => Promise<TikTokTokenSet>;
@@ -85,6 +93,9 @@ export type TikTokClient = {
   }) => Promise<TikTokPublishInit>;
   initInboxUpload: (input: { accessToken: string; source: TikTokVideoSource }) => Promise<TikTokPublishInit>;
   fetchPublishStatus: (input: { accessToken: string; publishId: string }) => Promise<TikTokPublishStatus>;
+  // 206: TikTok wants more chunks; 201 (or 200): the file is complete. A 403
+  // means the upload URL expired (it lives 1 hour).
+  uploadChunk: (input: TikTokUploadChunkInput) => Promise<{ complete: boolean }>;
 };
 
 /**
@@ -234,6 +245,26 @@ const quotePostIds = (text: string): string =>
   text.replace(/("publicaly_available_post_id"\s*:\s*\[)([^\]]*)(\])/g, (_match, open: string, body: string, close: string) =>
     `${open}${body.replace(/(^|,)\s*(\d+)\s*(?=,|$)/g, '$1"$2"')}${close}`);
 
+// Checks one chunk's place in the file before it is sent.
+const readChunkRange = ({ chunk, firstByte, totalBytes }: Omit<TikTokUploadChunkInput, 'uploadUrl'>) => {
+  if (!(chunk instanceof Uint8Array) || chunk.byteLength === 0 ||
+      !Number.isSafeInteger(firstByte) || firstByte < 0 ||
+      !Number.isSafeInteger(totalBytes) || totalBytes <= 0 || totalBytes > maxVideoBytes ||
+      firstByte + chunk.byteLength > totalBytes) {
+    throw new RangeError('TikTok upload chunk is outside the file');
+  }
+  return { lastByte: firstByte + chunk.byteLength - 1 };
+};
+
+export const tikTokUploadChunkHeaders = (input: Omit<TikTokUploadChunkInput, 'uploadUrl'>): Record<string, string> => {
+  const { lastByte } = readChunkRange(input);
+  return {
+    'Content-Type': 'video/mp4',
+    'Content-Length': String(input.chunk.byteLength),
+    'Content-Range': `bytes ${input.firstByte}-${lastByte}/${input.totalBytes}`
+  };
+};
+
 export const createTikTokClient = ({
   clientKey,
   clientSecret,
@@ -242,6 +273,7 @@ export const createTikTokClient = ({
   authBaseUrl = 'https://www.tiktok.com',
   fetchImpl = fetch as unknown as TikTokFetch,
   timeoutMs = 30_000,
+  uploadTimeoutMs = 120_000,
   now = () => Date.now()
 }: {
   clientKey: string;
@@ -251,6 +283,8 @@ export const createTikTokClient = ({
   authBaseUrl?: string;
   fetchImpl?: TikTokFetch;
   timeoutMs?: number;
+  // One chunk PUT (at most ~20 MB).
+  uploadTimeoutMs?: number;
   now?: () => number;
 }): TikTokClient => {
   const key = typeof clientKey === 'string' ? clientKey.trim() : '';
@@ -262,16 +296,16 @@ export const createTikTokClient = ({
   const authRoot = authBaseUrl.replace(/\/+$/, '');
 
   const send = async (operation: string, url: string, init: {
-    method: 'GET' | 'POST';
+    method: 'GET' | 'POST' | 'PUT';
     headers: Record<string, string>;
-    body?: string;
-  }): Promise<{ response: FetchResponse; text: string }> => {
+    body?: string | Uint8Array;
+  }, requestTimeoutMs = timeoutMs): Promise<{ response: FetchResponse; text: string }> => {
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, Math.max(1, timeoutMs));
+    }, Math.max(1, requestTimeoutMs));
     try {
       try {
         const response = await fetchImpl(url, {
@@ -279,7 +313,7 @@ export const createTikTokClient = ({
           headers: init.headers,
           redirect: 'error',
           signal: controller.signal,
-          ...(init.body !== undefined ? { body: init.body } : {})
+          ...(init.body !== undefined ? { body: init.body as RequestInit['body'] } : {})
         });
         const text = await response.text();
         return { response, text };
@@ -603,6 +637,27 @@ export const createTikTokClient = ({
           ? ids.filter((id): id is string => typeof id === 'string' && /^\d{1,20}$/.test(id))
           : []
       };
+    },
+    uploadChunk: async ({ uploadUrl, chunk, firstByte, totalBytes }) => {
+      const operation = 'uploadChunk';
+      const url = typeof uploadUrl === 'string' ? uploadUrl.trim() : '';
+      if (!isHttpsUrl(url)) throw new TypeError('TikTok upload URL must be https');
+      const headers = tikTokUploadChunkHeaders({ chunk, firstByte, totalBytes });
+      // The upload URL is signed: it never reaches a log or an error.
+      const { response } = await send(operation, url, { method: 'PUT', headers, body: chunk }, uploadTimeoutMs);
+      if (response.status === 206) return { complete: false };
+      if (response.status === 201 || response.status === 200) return { complete: true };
+      throw new TikTokApiError({
+        operation,
+        status: response.status,
+        kind: response.status === 429 ? 'rate_limited'
+          : response.status === 408 || response.status >= 500 ? 'unavailable'
+            // The upload URL expired (1 hour) or was refused.
+            : response.status === 403 ? 'refused'
+              : 'validation',
+        ...(response.status === 403 ? { code: 'upload_url_refused' } : {}),
+        ...(response.status === 429 ? { retryAfterMs: parseRetryAfterMs(response.headers.get('retry-after'), now()) } : {})
+      });
     }
   };
 };

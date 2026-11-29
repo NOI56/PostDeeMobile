@@ -36,6 +36,7 @@ import {
 import type { SubscriptionPlan, SubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import type { ReadOwnerSocialAccountSetLimit } from '../subscriptions/socialAccountSetLimit.js';
 import type { AccountSetNumberLookup } from '../socialConnections/socialAccountTargets.js';
+import { isTikTokDirectAccountId } from '../socialConnections/socialConnectionProviders.js';
 import { maxSocialAccountSetsWithExtras } from '../billing/extraAccountSetCatalog.js';
 import type { UserStore } from '../users/userStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
@@ -587,6 +588,10 @@ export const registerPostRoutes = (
     // reschedules, publish now and cancels. Posts without publishProvider
     // never use it.
     postProxyPostSync?: PostProxyPostSync;
+    // TIKTOK_PUBLISHER=direct: the TikTok row of a POSTPROXY post bound to a
+    // direct TikTok account is delivered by PostDee's own TikTok runner
+    // (deliveryProvider 'TIKTOK') and waits for the post's time.
+    tikTokDirectDelivery?: boolean;
     // The account set that holds a connected account, for the daily
     // per-platform limit answer. Missing: the requested set, else null.
     readAccountSetNumber?: (input: { userId: string; platform: Platform; accountId: string }) => Promise<number | undefined>;
@@ -681,12 +686,20 @@ export const registerPostRoutes = (
     ...(post.platformTargets ? { platformTargets: post.platformTargets } : {})
   });
 
+  // True when the post's TikTok row goes to PostDee's own TikTok runner: a
+  // POSTPROXY post bound to a direct TikTok account (TIKTOK_PUBLISHER=direct).
+  const isTikTokDirectDelivery = (
+    post: { publishProvider?: PostPublishProvider; platforms: Platform[]; platformTargets?: PlatformTargets }
+  ) => options.tikTokDirectDelivery === true && post.publishProvider === 'POSTPROXY' &&
+    post.platforms.includes('TIKTOK') && isTikTokDirectAccountId(post.platformTargets?.TIKTOK?.accountId);
+
   const ensureProviderRows = async (post: QueuedPost) => {
     if (post.publishProvider !== 'POSTPROXY' || post.status !== 'QUEUED') return;
     const nowIso = now().toISOString();
     await platformPublishStore.provider?.ensurePending({
       postId: post.id, userId: post.userId, platforms: post.platforms, nextAttemptAt: nowIso,
-      dueAt: post.scheduledAt ?? nowIso
+      dueAt: post.scheduledAt ?? nowIso,
+      ...(isTikTokDirectDelivery(post) ? { tikTokDirect: true } : {})
     });
   };
 
@@ -1159,7 +1172,7 @@ export const registerPostRoutes = (
             response.status(409).json(socialAccountReconnectRequiredResponse);
             return;
           }
-          // Direct TikTok posting is not open yet (socialAccountTargets.ts).
+          // A TikTok refusal from the target lookup keeps its code.
           if (error instanceof TikTokPublishingError) {
             response.status(error.statusCode).json({ status: 'error', code: error.code, message: error.message });
             return;
@@ -1625,7 +1638,7 @@ export const registerPostRoutes = (
           response.status(409).json(socialAccountReconnectRequiredResponse);
           return;
         }
-        // Direct TikTok posting is not open yet (socialAccountTargets.ts).
+        // A TikTok refusal from the target lookup keeps its code.
         if (error instanceof TikTokPublishingError) {
           response.status(error.statusCode).json({ status: 'error', code: error.code, message: error.message });
           return;
@@ -1661,6 +1674,10 @@ export const registerPostRoutes = (
       ...(platformTargets ? { platformTargets } : {}),
       scheduledAt,
       ...(options.publishProvider ? { publishProvider: options.publishProvider } : {}),
+      ...(isTikTokDirectDelivery({
+        ...(options.publishProvider ? { publishProvider: options.publishProvider } : {}),
+        platforms, ...(platformTargets ? { platformTargets } : {})
+      }) ? { tikTokDirectDelivery: true } : {}),
       monthlyPostUnitLimit: monthlyPostLimit,
       ...(subscriptionPlan !== 'BASIC' && monthlyPostLimit !== null
         ? { includeMonthlyAddons: true } : {}),
@@ -1720,7 +1737,7 @@ export const registerPostRoutes = (
               response.status(409).json(socialAccountReconnectRequiredResponse);
               return;
             }
-            // Direct TikTok posting is not open yet (socialAccountTargets.ts).
+            // A TikTok refusal from the target lookup keeps its code.
             if (error instanceof TikTokPublishingError) {
               response.status(error.statusCode).json({ status: 'error', code: error.code, message: error.message });
               return;

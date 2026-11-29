@@ -1,6 +1,5 @@
 import { buildPlatformTarget, type PlatformTarget, type ResolveCurrentPlatformTarget } from '../posts/platformTargets.js';
 import type { Platform } from '../posts/postStore.js';
-import { TikTokPublishingError } from './postPeerTikTokClient.js';
 import { createSocialProviderRules, type SocialProviderRules } from './socialConnectionProviders.js';
 import {
   SocialAccountLockedError,
@@ -81,22 +80,17 @@ export const createSocialAccountTargetResolver = (
   return account ? buildPlatformTarget(account) : undefined;
 };
 
-// Direct TikTok posting is delivered in a later step. Until then a post to a
-// direct TikTok account is refused before anything is stored or charged.
-export const createTikTokPublishingUnavailableError = () => new TikTokPublishingError(
-  'TIKTOK_PUBLISHING_UNAVAILABLE', 503, 'TikTok direct publishing is not available.'
-);
-
 // SOCIAL_PUBLISHER=postproxy: the same lookup, but an account the provider
 // rules do not accept (saved through PostPeer, or with TIKTOK_PUBLISHER=direct
 // a TikTok account saved through PostProxy or without stored tokens) throws
-// SocialAccountReconnectRequiredError.
+// SocialAccountReconnectRequiredError. A direct TikTok account is a normal
+// target: its platform row goes to PostDee's own TikTok runner
+// (isTikTokDirectAccountId).
 export const createPostProxySocialAccountTargetResolver = (
   store: AccountTargetReader,
   rules: SocialProviderRules = createSocialProviderRules()
 ): ResolveCurrentPlatformTarget => async (input): Promise<PlatformTarget | undefined> => {
   const account = await findSocialAccountForTarget(store, input);
   if (account && !(await rules.isActive(account))) throw new SocialAccountReconnectRequiredError();
-  if (account && readConnectionProvider(account) === 'TIKTOK') throw createTikTokPublishingUnavailableError();
   return account ? buildPlatformTarget(account) : undefined;
 };

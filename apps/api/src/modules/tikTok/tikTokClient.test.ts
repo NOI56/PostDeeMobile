@@ -389,3 +389,45 @@ describe('planTikTokFileUpload', () => {
     expect(() => planTikTokFileUpload(4 * 1024 * mb + 1)).toThrow(RangeError);
   });
 });
+
+describe('TikTok chunk upload', () => {
+  const uploadUrl = 'https://open-upload.tiktokapis.test/video/?upload_id=UPLOAD_SECRET&upload_token=TOKEN_SECRET';
+
+  it('PUTs one chunk with its range headers and reads 206 / 201', async () => {
+    const { client, fetchImpl } = setup({ status: 206 }, { status: 201 });
+    await expect(client.uploadChunk({ uploadUrl, chunk: new Uint8Array(10), firstByte: 0, totalBytes: 15 }))
+      .resolves.toEqual({ complete: false });
+    await expect(client.uploadChunk({ uploadUrl, chunk: new Uint8Array(5), firstByte: 10, totalBytes: 15 }))
+      .resolves.toEqual({ complete: true });
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe(uploadUrl);
+    expect(init).toMatchObject({
+      method: 'PUT', redirect: 'error',
+      headers: { 'Content-Type': 'video/mp4', 'Content-Length': '10', 'Content-Range': 'bytes 0-9/15' }
+    });
+    expect(init.body).toBeInstanceOf(Uint8Array);
+    expect(fetchImpl.mock.calls[1]![1].headers).toMatchObject({ 'Content-Range': 'bytes 10-14/15' });
+  });
+
+  it('maps failures to kinds without the signed upload URL', async () => {
+    const { client } = setup({ status: 403 }, { status: 503 }, { status: 429, headers: { 'retry-after': '30' } }, { status: 400 });
+    const chunk = new Uint8Array(4);
+    const errors = [];
+    for (let index = 0; index < 4; index += 1) {
+      errors.push(await client.uploadChunk({ uploadUrl, chunk, firstByte: 0, totalBytes: 4 }).catch((error: unknown) => error));
+    }
+    expect(errors.map((error) => (error as TikTokApiError).kind)).toEqual(['refused', 'unavailable', 'rate_limited', 'validation']);
+    expect((errors[0] as TikTokApiError).code).toBe('upload_url_refused');
+    expect((errors[2] as TikTokApiError).retryAfterMs).toBe(30_000);
+    for (const error of errors) expect(String(error)).not.toMatch(/SECRET/);
+  });
+
+  it('refuses a plain-http URL or a chunk outside the file before sending', async () => {
+    const { client, fetchImpl } = setup();
+    await expect(client.uploadChunk({ uploadUrl: 'http://upload.test/x', chunk: new Uint8Array(1), firstByte: 0, totalBytes: 1 }))
+      .rejects.toThrow(TypeError);
+    await expect(client.uploadChunk({ uploadUrl, chunk: new Uint8Array(4), firstByte: 2, totalBytes: 4 }))
+      .rejects.toThrow(RangeError);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});

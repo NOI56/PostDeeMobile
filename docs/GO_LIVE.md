@@ -18,9 +18,10 @@ third-party accounts.
 **Google Play closed test needs Production (2026-11-24).** Play distributes only
 the release package `com.postdee.postdee_mobile`, which uses the Production
 Firebase project and API, so closed testers and the Google reviewer account run
-against Production. Both `postdee-api` and `postdee-postgres` are suspended. The
-ordered setup, with the owner decisions it needs, is in
-`docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`.
+against Production. Production (`postdee-api` and `postdee-postgres`) has been
+running since 2026-11-24; `docs/PRODUCTION.md` is the newest-first record of
+every Production change. The ordered setup, with the owner decisions it needs,
+is in `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`.
 
 ## Security integration gate (2026-10-13)
 
@@ -139,7 +140,7 @@ not requirements for shipping this replacement. AI captions remain active.
   build with the trusted-host check is installed. Activation, each step with
   the owner's approval:
   1. Attach `postdee.link` as a custom domain to the Render service that should
-     answer it (Staging first while Production is suspended).
+     answer it (Staging first, as done on 2026-11-16).
   2. In the domain's DNS zone add a CNAME `@` and a CNAME `www`, both pointing
      to that service's `*.onrender.com` name (Render's guide, checked
      2026-11-16; Render redirects `www` to the root), set to "DNS only" (not
@@ -216,7 +217,7 @@ user-owned PostPeer connections.
 | Video upload (Cloudflare R2) | ⚙️ ready | `VIDEO_STORAGE=r2` + R2 creds |
 | Auth (Firebase) | ⚙️ recorded Android Debug Staging Google pass; rerun current candidate; Production/iOS/Phone/physical-device tests remain | `AUTH_PROVIDER=firebase` + environment-specific project |
 | Account deletion | Staging real-service acceptance passed 2026-10-26 (in-app and admin paths) and 2026-11-14 (in-app UI on an emulator, recent-login guard, a real R2 object under the owner prefix removed); PostPeer cleanup with a connected social account not exercised; Staging switched on to stay on 2026-11-23 after a third in-app run passed (store page and logo gone, success only after identity removal; social provider cleanup still not exercised); Production switched on 2026-11-24 with the owner's approval (Blueprint and service; not yet proven on Production) | The cleanup saga, deletion authorization proof and durable PostgreSQL owner-operation drain (`ManagedOwnerOperation`/`ManagedOwnerDeletionRun`, migration 18) are Live on Staging since 2026-10-14. Since 2026-10-25 the saga also deletes the emptied PostPeer profile after disconnecting its integrations. Both services have `FIREBASE_AUTH_DELETE_ENABLED=true` (Staging 2026-11-23, Production 2026-11-24); a Production run with a throwaway account is Phase B of `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`. The public `GET /account-deletion` page (contact `postdee.support@gmail.com`) and the owner-only admin console deletion action for verified email requests (`POST /admin/api/account-deletions`, migration `20261026010000_admin_account_deletions`) were added on 2026-10-26 and share the same flag and saga. Late legacy signed-PUT uploads are closed in the Production Blueprint by strict `UPLOAD_PROTOCOL_MODE=multipart` (2026-10-25) |
-| Subscriptions (RevenueCat / App Store / Play) | ⚙️ recorded Test Store purchase + Restore/resync pass and prepared Play configuration/AAB; recheck provider/build state and rerun current candidate; real-store/device tests pending; yearly products (2026-11-14) exist in code and in the RevenueCat Test Store (USD 9.90 test price, entitlements attached, no offering), while Play Console and App Store Connect products and real-store sandbox tests are pending (section 5); since 2026-11-26 the Play merchant account exists and all six Play subscriptions (Starter, Pro and Business, monthly and yearly, 8 ASEAN countries) are created but not activated; RevenueCat has the Play products attached to their entitlements but no Play service-account credentials and no Production webhook yet (`docs/PRODUCTION.md`, 2026-11-26) | `BILLING_PROVIDER=revenuecat` + environment-specific webhook token + server REST key |
+| Subscriptions (RevenueCat / App Store / Play) | ⚙️ recorded Test Store purchase + Restore/resync pass and prepared Play configuration/AAB; recheck provider/build state and rerun current candidate; real-store/device tests pending; yearly products (2026-11-14) exist in code and in the RevenueCat Test Store (USD 9.90 test price, entitlements attached, no offering), while Play Console and App Store Connect products and real-store sandbox tests are pending (section 5); since 2026-11-26 the Play merchant account exists and all six Play subscriptions (Starter, Pro and Business, monthly and yearly) exist but no base plan is active, and launch sells monthly only (owner decision 2026-11-29; the yearly base plans stay inactive and are not deleted); the current sale countries and prices are in `docs/PRODUCTION.md`; RevenueCat has the Play products attached to their entitlements but no Play service-account credentials and no Production webhook yet (`docs/PRODUCTION.md`, 2026-11-26) | `BILLING_PROVIDER=revenuecat` + environment-specific webhook token + server REST key |
 | Durable queue / publish concurrency | current single-process path only; multi-instance/separate real worker blocked | BullMQ exists, but production scale also requires a database/Redis owner lease or transactional outbox/claim-and-drain boundary across API mutation, worker provider call, and account deletion |
 
 ## 1. Gemini caption (free key — easiest)

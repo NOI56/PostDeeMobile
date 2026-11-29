@@ -48,6 +48,7 @@ PostDee ตั้งใจให้ใช้ได้หลายประเท
 - **Chat with the user in Thai** — all conversation, explanations, and summaries should be in Thai.
 - **Write code, comments, docs, and commit messages in English.**
 - Keep explanations simple and clear — the user may not have a coding background.
+- The owner does not read code (2026-11-30): choose technical mechanisms yourself and ask only yes/no questions about outcomes, cost, risk, or timing. Full rule: `AGENTS.md`, "Language and Explanations".
 
 ## คำสั่งที่ใช้บ่อย
 

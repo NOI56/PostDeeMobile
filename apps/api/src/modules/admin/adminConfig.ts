@@ -16,6 +16,7 @@ export const readAdminConsoleConfig = (env: Record<string, string | undefined>):
   const ids = (value: string | undefined) => [...new Set((value ?? '').split(',').map(s => s.trim()).filter(Boolean))];
   const ownerUids = ids(env.ADMIN_OWNER_UIDS);
   const viewerUids = ids(env.ADMIN_VIEWER_UIDS);
+  // eslint-disable-next-line no-control-regex -- rejects control characters in configured admin UIDs
   if (!ownerUids.length || [...ownerUids, ...viewerUids].some(s => s.length > 128 || /[\s\x00-\x1f]/.test(s))) {
     throw new Error('Admin console requires explicit valid owner Firebase UIDs');
   }

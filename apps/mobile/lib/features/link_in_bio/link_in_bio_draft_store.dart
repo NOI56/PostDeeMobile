@@ -309,6 +309,8 @@ Future<T> withLinkInBioDraftMutationForUser<T>(
   } finally {
     release.complete();
     if (identical(_linkInBioDraftMutations[ownerUserId], queued)) {
+      // Only drops the map entry; the queued future is not left running.
+      // ignore: unawaited_futures
       _linkInBioDraftMutations.remove(ownerUserId);
     }
   }

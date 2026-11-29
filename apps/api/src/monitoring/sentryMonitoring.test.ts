@@ -23,7 +23,7 @@ describe('Sentry error monitoring', () => {
   it('never initializes the external SDK without a DSN', async () => {
     const initialize = vi.fn();
     const reporter = await createSentryMonitoring(undefined, { initialize });
-    reporter.capture(new Error('private'), { operation: 'worker.failure' });
+    await reporter.capture(new Error('private'), { operation: 'worker.failure' });
     expect(initialize).not.toHaveBeenCalled();
   });
 
@@ -178,7 +178,7 @@ describe('Sentry error monitoring', () => {
       sdk.addBreadcrumb({ message: 'private-signed-url' });
       const error = new Error('private-provider-message');
       error.stack = 'Error: private-provider-message\n    at privateCaption (/app/src/server.ts:12:3)';
-      reporter.capture(error, { operation: 'worker.failure' });
+      await reporter.capture(error, { operation: 'worker.failure' });
       await reporter.flush();
       expect(outbound).toHaveLength(1);
       expect(JSON.stringify(outbound)).not.toMatch(/private|secret|signed|example\.com/);

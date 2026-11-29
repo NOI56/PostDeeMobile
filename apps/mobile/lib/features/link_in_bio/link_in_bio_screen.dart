@@ -1370,7 +1370,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     if (widget.onBack != null) {
       widget.onBack!();
     } else if (mounted) {
-      Navigator.of(context).maybePop();
+      unawaited(Navigator.of(context).maybePop());
     }
   }
 

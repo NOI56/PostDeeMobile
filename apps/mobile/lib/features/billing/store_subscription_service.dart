@@ -832,10 +832,10 @@ class StoreSubscriptionService {
         }
       }
 
-      confirmation.then<void>(
+      unawaited(confirmation.then<void>(
         (_) => clearInFlight(),
         onError: (Object _, StackTrace __) => clearInFlight(),
-      );
+      ));
     }
 
     try {

@@ -249,8 +249,8 @@ void main() {
       await tester.pumpAndSettle();
       for (final label in [
         'Publishing is currently unavailable',
-        'No post was created, so nothing is public. A copy of the video may '
-            'stay on our server for a short time. Try again later.',
+        ('No post was created, so nothing is public. A copy of the video may '
+            'stay on our server for a short time. Try again later.'),
         'OK'
       ]) {
         final text = find.text(label);

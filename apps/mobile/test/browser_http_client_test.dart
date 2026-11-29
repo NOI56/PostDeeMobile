@@ -221,6 +221,7 @@ void main() {
     inner.answer.complete(http.StreamedResponse(lateBody.stream, 200));
     await pumpEventQueue();
     expect(cancelled, isTrue);
+    await lateBody.close();
   });
 
   test('abort before close never sends, and an unawaited abort is not '

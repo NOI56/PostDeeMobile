@@ -382,7 +382,7 @@ class FirebasePushMessagingGateway
       rotation = _client.deleteToken();
       _rotationFuture = rotation;
       final currentRotation = rotation;
-      rotation.then<void>((_) {
+      unawaited(rotation.then<void>((_) {
         if (!identical(_rotationFuture, currentRotation)) return;
         _rotationFuture = null;
         _needsTokenRotation = false;
@@ -390,7 +390,7 @@ class FirebasePushMessagingGateway
         if (!_disposed) unawaited(_scheduleSync());
       }, onError: (Object _, StackTrace __) {
         if (identical(_rotationFuture, currentRotation)) _rotationFuture = null;
-      });
+      }));
     }
     // Keep sharing an unfinished SDK delete after the UI deadline. Registering
     // a new owner is blocked until token rotation succeeds.

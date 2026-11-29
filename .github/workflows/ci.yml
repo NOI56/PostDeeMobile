@@ -137,6 +137,9 @@ jobs:
       - name: Test CI changed-area detector
         run: node --test ../../scripts/ci-changed-areas.test.mjs
 
+      - name: Lint
+        run: npm run lint
+
       - name: Run tests
         run: npm run test
 

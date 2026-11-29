@@ -68,6 +68,7 @@ export const cacheSupportBotSettings = (store: SupportBotSettingsStore,
 // Trims, removes control characters and fits the chat's message limit; an
 // empty reply becomes a handoff so the member is never left with nothing.
 export const normalizeBotAnswer = (answer: SupportBotAnswer, language: 'th' | 'en' = 'th'): SupportBotAnswer => {
+  // eslint-disable-next-line no-control-regex -- strips control characters from bot answers
   const reply = answer.reply.replace(/\r\n?/g, '\n').replace(/[\x00-\x09\x0b-\x1f\x7f]/g, '')
     .replace(/\n{3,}/g, '\n\n').trim();
   if (!reply) return { reply: language === 'th' ? botHandoffMessage : botHandoffMessageEnglish, handoff: true };

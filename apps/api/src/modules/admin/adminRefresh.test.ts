@@ -544,7 +544,7 @@ describe('administrator store page takedown', () => {
 
   it('sends the pasted page address and reason, then clears the form', async () => {
     const ui = await browser();
-    ui.controls.navigate('overview'); await flush();
+    await ui.controls.navigate('overview'); await flush();
     const slug = ui.document.app.querySelector(slugLabel)!; const reason = ui.document.app.querySelector(reasonLabel)!;
     slug.value = 'https://postdee-api.onrender.com/p/tea-shop'; await slug.emit('input');
     reason.value = 'scam links reported'; await reason.emit('input');
@@ -557,7 +557,7 @@ describe('administrator store page takedown', () => {
 
   it('asks for a reason before sending and is hidden from viewers', async () => {
     const ui = await browser();
-    ui.controls.navigate('overview'); await flush();
+    await ui.controls.navigate('overview'); await flush();
     const slug = ui.document.app.querySelector(slugLabel)!;
     slug.value = 'tea-shop'; await slug.emit('input');
     await ui.button('ปิดหน้าร้าน').click(); await flush();
@@ -565,7 +565,7 @@ describe('administrator store page takedown', () => {
     expect(ui.document.app.textContent).toContain('เหตุผล 3–300 ตัวอักษร');
 
     const viewer = await browser(member, 'VIEWER');
-    viewer.controls.navigate('overview'); await flush();
+    await viewer.controls.navigate('overview'); await flush();
     expect(viewer.document.app.querySelector(slugLabel)).toBeNull();
   });
 });

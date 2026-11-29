@@ -831,4 +831,56 @@ describe.skipIf(!databaseUrl).sequential('PostProxy publishing on real PostgreSQ
     expect(await counts(userId, postId)).toEqual({ posts: 0, rows: 0, groups: 0, connections: 0, attempts: 0 });
     expect(await counts(other, otherPostId)).toEqual({ posts: 1, rows: 2, groups: 1, connections: 1, attempts: 1 });
   });
+
+  it('direct TikTok rows: written due at the post time, read only by the TikTok runner, still given up', async () => {
+    const userId = await member('tiktok-direct-fixture');
+    const createdAt = new Date().toISOString();
+    const scheduledAt = new Date(Date.parse(createdAt) + hourMs).toISOString();
+    const created = await posts.createWithinMonthlyLimit({
+      userId, caption: 'Direct TikTok fixture', videoS3Key: `uploads/${userId}/${randomUUID()}/clip.mp4`,
+      platforms: ['TIKTOK', 'YOUTUBE_SHORTS'], scheduledAt, publishProvider: 'POSTPROXY', tikTokDirectDelivery: true,
+      monthlyPostUnitLimit: 100, now: createdAt
+    });
+    if (!created.ok) throw new Error('Fixture post was refused');
+    const postId = created.post.id;
+    expect(await rowOf(postId, 'TIKTOK')).toMatchObject({ deliveryProvider: 'TIKTOK' });
+    expect((await rowOf(postId, 'TIKTOK')).providerNextAttemptAt?.toISOString()).toBe(scheduledAt);
+    expect(await rowOf(postId, 'YOUTUBE_SHORTS')).toMatchObject({ deliveryProvider: null });
+
+    const due = new Date(Date.parse(scheduledAt) + minuteMs).toISOString();
+    // PostProxy's outbox takes YouTube only; the TikTok runner takes TikTok once due.
+    expect(mineOnly(await provider.listOutbox({ now: due, limit: 500 }), [postId]).map((row) => row.platform))
+      .toEqual(['YOUTUBE_SHORTS']);
+    expect(mineOnly(await provider.listTikTokOutbox({ now: createdAt, limit: 500 }), [postId])).toEqual([]);
+    expect(mineOnly(await provider.listTikTokOutbox({ now: due, limit: 500 }), [postId]))
+      .toEqual([expect.objectContaining({ platform: 'TIKTOK', userId, deliveryProvider: 'TIKTOK' })]);
+
+    // The schedule guard skips the TikTok row.
+    expect((await provider.listOwnerWaitingRows({ userId })).map((row) => row.platform)).toEqual(['YOUTUBE_SHORTS']);
+
+    const publishId = `v_pub_${randomUUID()}`;
+    await expect(provider.markAccepted({
+      postId, platform: 'TIKTOK', generation: 0, providerPostId: publishId, acceptedAt: due, nextCheckAt: due, dueAt: scheduledAt
+    })).resolves.toBe(true);
+    expect(mineOnly(await provider.listResultChecks({ now: due, limit: 500 }), [postId])).toEqual([]);
+    expect(mineOnly(await provider.listTikTokResultChecks({ now: due, limit: 500 }), [postId]))
+      .toEqual([expect.objectContaining({ platform: 'TIKTOK', providerPostId: publishId })]);
+    expect(await provider.findByProviderPostId(publishId)).toBeUndefined();
+
+    // A failed upload requeues it with the marker kept; only YouTube's owner is
+    // a guard owner for this post.
+    await expect(provider.requeue({ postId, platform: 'TIKTOK', expectedProviderPostId: publishId, nextAttemptAt: due }))
+      .resolves.toBe(true);
+    expect(await rowOf(postId, 'TIKTOK')).toMatchObject({ deliveryProvider: 'TIKTOK', providerGeneration: 1, providerPostId: null });
+    await provider.deletePending({ postId, platform: 'YOUTUBE_SHORTS', expectedProviderPostId: null });
+    const owners = await provider.listGuardOwners({
+      now: createdAt, dueBefore: new Date(Date.parse(scheduledAt) + hourMs).toISOString(), limit: 500
+    });
+    expect(owners).not.toContain(userId);
+
+    // Rollback safety: PostProxy's 24-hour give-up still reads it.
+    const pastCap = new Date(Date.parse(scheduledAt) + 25 * hourMs).toISOString();
+    expect(mineOnly(await provider.listOverdueOutbox({ dueBefore: pastCap, limit: 500 }), [postId]).map((row) => row.platform))
+      .toEqual(['TIKTOK']);
+  });
 });

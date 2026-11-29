@@ -388,6 +388,7 @@ Backend stack:
 - PostProxy publishing (`SOCIAL_PUBLISHER=postproxy`, local candidate; `modules/postProxy/postProxyPublishing.ts`): PostProxy holds the schedule. `POST /posts` writes the post (`publishProvider = POSTPROXY`) and one `PENDING` `PlatformPublish` row per platform in its quota transaction; the in-process scheduler's poll runs the outbox instead of the due-post loop and creates one PostProxy post per row (stable idempotency key, retries, provider pauses); result webhooks (`platform_post.*`, `media.failed`) and a 5-minute reconciler finish rows with compare-and-set writes, then the post status and the one push follow. Posts queued for PostPeer before the switch fail as reconnect required when due. Caption edits, reschedules, publish now and cancels change PostProxy first (`postProxyPostSync.ts`; edits close 6 minutes and cancels 5 minutes before the time), account changes cancel waiting posts (`pendingPlatformPostCanceller.ts`), and a schedule guard (`postProxyScheduleGuard.ts`, every 10 minutes for owners with a platform due within 30 minutes or overdue in the outbox, and after RevenueCat events) fails waiting posts whose paid plan ended or whose account set is locked. Each row has a due time (`providerDueAt`) that moves with publish now and reschedules; the 24-hour create give-up runs even while PostProxy refuses creates. A platform that never reached the social platform is refunded once (`Post.refundedPlatforms`, decided per row by `PlatformPublish.providerRefundable`, applied by the post settler); results show `refunded: true`. A YouTube refusal for an upload limit (quota, rate or channel upload limit; PostProxy does not retry it) is refunded too and gets its own "try again later" message (2026-11-28). PostProxy deletes that fail while the local change goes on are owed in `PostProxyPendingDelete` and retried until PostProxy confirms. A 402 pauses only creates; 401, 429 and 5xx pause every PostProxy call; each pause start alerts administrators by push. After a rollback to another `SOCIAL_PUBLISHER` with the key kept, the outbox, webhooks, reconciler, owed deletes and guard keep serving existing PostProxy posts next to the due-post loop (scheduler `runSideWork`). Every post response carries `changeRules` so the app follows the right edit and cancel windows per post
 - Direct TikTok foundation (`TIKTOK_PUBLISHER=postproxy|direct`, default `postproxy`; step 1 of `docs/superpowers/plans/2026-11-26-direct-tiktok-publishing.md`, not wired into routes yet): `modules/tikTok` holds the typed TikTok Login Kit + Content Posting API client (OAuth code exchange, rotating refresh, revoke, user info, creator info, Direct Post and inbox init, status) with a test fake, and the AES-256-GCM token box that seals tokens bound to a context (the member and TikTok account since step 2). `TikTokCredential` (one row per `SocialConnection`, cascades with it) stores only sealed tokens and expiries.
 - Direct TikTok connections (step 2, `TIKTOK_PUBLISHER=direct` only): `modules/tikTok/tikTokConnectionFlow.ts` issues the Login Kit URL on the usual nonce attempt (`provider TIKTOK`, OAuth `state` = return token), the public `GET /social-connections/tiktok/callback` only seals the code into the attempt, and the authenticated refresh exchanges it and saves the connection with its sealed credential in one store write. `tikTokTokenService.ts` refreshes access tokens on use (single-flight per connection, compare-and-swap on the rotated refresh token, `invalid_grant` drops the credential) and revokes on disconnect, slot replacement and account deletion; `tikTokRefreshSweeper.ts` (started by `server.ts`) refreshes credentials within 30 days of refresh-token expiry every 12 hours. `socialConnectionProviders.ts` is the one rule for which provider can post per platform (connections payload, readiness, post targets, publishing options); posting to a direct TikTok account stays refused until step 3.
+- Direct TikTok publishing (step 3, `TIKTOK_PUBLISHER=direct` only): a POSTPROXY post's TikTok row bound to a direct TikTok account is marked `PlatformPublish.deliveryProvider = 'TIKTOK'` and waits for its time; `modules/tikTok/tikTokPublishing.ts` (run by the in-process scheduler poll next to PostProxy's work) re-checks plan, set lock, connection and `creator_info`, calls TikTok `init` with `FILE_UPLOAD`, records the `publish_id` by compare-and-set, uploads 10 MB ranges read through `tikTokMediaReader.ts` (signed ranged GETs), polls `status/fetch`, and settles with the shared PostProxy settler (refund once, one push). PostProxy's outbox, result checks, webhooks, guard and sync skip `TIKTOK` rows; its 24-hour give-up still covers them (rollback safety).
 - PostProxy group cleanup (`SOCIAL_GROUP_CLEANUP=off|dry_run|on`, PostProxy only, local candidate; `modules/postProxy/postProxyGroupCleanup.ts`): an hourly in-process sweeper, started by `server.ts`, deletes the PostProxy groups of sets locked by the plan for 7 days, of free members inactive for 30 days, of bought extra sets that are not renewed (rule 4, `EXTRA_SET_ENDED`, at the add-on's access end; kept sets include bought sets the store still counts) and of sets without a working connection for more than 14 days, after a warning push 3 days before (and at least 48 hours old); condition times and the warning live on `PostProxyProfileGroup` (the warning is a compare-and-set, listed to the member as `cleanupWarnings` on `GET /social-connections`), each warning and removal is a `SocialGroupCleanupEvent` row shown on the admin member detail, and the sweep cursor is a `BackgroundJobCursor` row. PostProxy is deleted first, then the set's waiting posts fail and its local rows go in one owner-fenced write; provider-wide PostProxy failures stop the run, any other PostProxy error skips that group
 - Opt-in Sentry reporter verified by local API/APK12041 ingestion, isolated cloud event and actual drained-main-process fatal/restart; clean Staging a0540a3, temporary hook removed, native Crashlytics retained/enabled
 
@@ -994,6 +995,29 @@ trim plan. The seller starts a trim from the clip step's length card or a
 too-long channel row; Next does not prompt (2026-11-23). See
 `docs/superpowers/plans/2026-11-22-trim-to-fit.md`.
 
+Clip editor (2026-11-29, Mobile only). On phones, picking a clip opens a
+dark, full-screen editor (`clip_editor_screen.dart`); "ตัดต่อคลิป" on the clip
+step reopens it. The edit is an immutable `ClipEditProject`
+(`clip_edit_project.dart`): source files plus ordered pieces, each a source
+range with an optional crop (fractions of the upright frame), kept in an undo
+history. The seller can add clips (up to 10), trim a piece's head or tail,
+split at the play line, delete a piece, and crop a piece
+(`clip_crop_screen.dart`: 9:16, 4:5, 1:1 or the original frame). The first
+piece's frame after its crop sets the finished shape; other pieces are fitted
+inside it with black bars. Next with nothing changed keeps the original file.
+Otherwise `FfmpegClipEditExporter` (`clip_edit_export.dart`) makes one new MP4:
+a single uncropped piece is cut by `FastClipSegmenter`; anything else is one
+FFmpeg render (per-piece input seek, crop, fit, silent audio for silent
+clips, concat), hardware H.264 first, then a lower-rate retry, then MPEG-4,
+each checked by a probe. The short side is at most 1080 and the long side at
+most 2560. The edited file then replaces the picked clip exactly like picking
+a new one, so drafts copy it and every later step (trim to fit, splitting,
+watermark, AI captions, cover) works on it unchanged. Working folders start
+with `postdee-clip-edit-`; a replaced edit is deleted and leftovers older than
+24 hours are removed before the next export. The server contract is unchanged.
+The edit history is not saved: reopening a draft edits its saved file as one
+clip.
+
 Clip-split engines (2026-11-27, Mobile only). `ClipSplitDraftService` cuts
 parts with `FastClipSegmenter` (`fast_clip_segmenter.dart`; the split screen
 uses it too). For light SDR H.264 sources (1080p class or smaller, at most 60
@@ -1022,8 +1046,9 @@ match for Media3 output); a failure moves that part and the rest to the next
 engine, ending with `FfmpegClipSegmenter`, which also encodes overlapping
 plans once. HDR, iOS and trims at send time use FFmpeg. Part drafts and the
 clip group record the real (possibly moved) ranges. Media fingerprints hash
-video files with Android's SHA-256 (`FileDigest.kt`, `file_digest` channel)
-and fall back to Dart's identical digest. A `clip_split_engine` analytics
+video files with the platform's SHA-256 (Android `FileDigest.kt`; iOS
+`FileDigest` in `AppDelegate.swift`, CryptoKit; `file_digest` channel) and
+fall back to Dart's identical digest. A `clip_split_engine` analytics
 event records the engines, skip/fallback codes and time buckets; test builds
 also keep `clip-split-debug.log` in the app support folder. See
 `docs/superpowers/plans/2026-11-04-clip-splitting.md`.

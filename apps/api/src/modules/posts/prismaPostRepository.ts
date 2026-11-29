@@ -149,7 +149,9 @@ type PostDelegate = {
       // PostProxy posts: one waiting result row per platform, written in the
       // same transaction as the post (the outbox picks them up).
       platformPublishes?: {
-        create: Array<{ platform: Platform; status: 'PENDING'; providerNextAttemptAt: Date; providerDueAt: Date }>;
+        create: Array<{
+          platform: Platform; status: 'PENDING'; providerNextAttemptAt: Date; providerDueAt: Date; deliveryProvider?: 'TIKTOK';
+        }>;
       };
     };
   }) => Promise<PrismaPost>;
@@ -315,11 +317,19 @@ const createPost = async (
         ? {
             publishProvider: input.publishProvider,
             platformPublishes: {
-              create: [...new Set(input.platforms)].map((platform) => ({
-                platform, status: 'PENDING' as const, providerNextAttemptAt: new Date(now),
-                // Due at the post's time, or now for publish now.
-                providerDueAt: new Date(input.scheduledAt ?? now)
-              }))
+              create: [...new Set(input.platforms)].map((platform) =>
+                input.tikTokDirectDelivery === true && platform === 'TIKTOK'
+                  // PostDee's own TikTok app sends it, and nobody else holds
+                  // its time: it waits until it is due.
+                  ? {
+                      platform, status: 'PENDING' as const, providerNextAttemptAt: new Date(input.scheduledAt ?? now),
+                      providerDueAt: new Date(input.scheduledAt ?? now), deliveryProvider: 'TIKTOK' as const
+                    }
+                  : {
+                      platform, status: 'PENDING' as const, providerNextAttemptAt: new Date(now),
+                      // Due at the post's time, or now for publish now.
+                      providerDueAt: new Date(input.scheduledAt ?? now)
+                    })
             }
           }
         : {})

@@ -463,6 +463,13 @@ model PlatformPublish {
   // Set with FAILED when the platform never reached the social platform: its
   // post unit is returned (Post.refundedPlatforms records that it was).
   providerRefundable    Boolean   @default(false)
+  // Who delivers this platform row. Null keeps the post's provider (PostProxy
+  // for posts with publishProvider POSTPROXY, else the in-process publisher).
+  // 'TIKTOK' (TIKTOK_PUBLISHER=direct only): PostDee's own TikTok app sends
+  // it; PostProxy's outbox, result checks, webhooks, schedule guard and sync
+  // skip it, but its 24-hour give-up still fails it (with a refund) after a
+  // rollback. providerPostId then holds TikTok's publish_id.
+  deliveryProvider      String?
   post           Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
@@ -477,6 +484,8 @@ model PlatformPublish {
   @@index([status, providerDueAt])
   // PostProxy settle sweep: rows that became final recently.
   @@index([status, updatedAt])
+  // Direct TikTok runner: waiting TIKTOK rows whose send or result check is due.
+  @@index([deliveryProvider, status, providerNextAttemptAt])
 }
 
 // A PostProxy post we owe a DELETE (never on the social platform): a create

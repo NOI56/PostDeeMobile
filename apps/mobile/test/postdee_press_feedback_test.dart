@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
@@ -160,8 +162,8 @@ void main() {
 
       // The app bar back button is an IconButton created by the framework.
       final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-      navigator.push(MaterialPageRoute<void>(
-          builder: (_) => Scaffold(appBar: AppBar(title: const Text('รายละเอียด')))));
+      unawaited(navigator.push(MaterialPageRoute<void>(
+          builder: (_) => Scaffold(appBar: AppBar(title: const Text('รายละเอียด'))))));
       await tester.pumpAndSettle();
       final back = find.byType(BackButton);
       final backGesture = await _hold(tester, back);

@@ -120,6 +120,7 @@ const createCaptionRequestDeadline = (response: Response, timeoutMs: number) => 
       controller.signal.throwIfAborted();
       let onAbort!: () => void;
       const interrupted = new Promise<never>((_resolve, reject) => {
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- forwards the abort reason unchanged
         onAbort = () => reject(controller.signal.reason);
         controller.signal.addEventListener('abort', onAbort, { once: true });
       });
@@ -426,6 +427,7 @@ export const registerCaptionRoutes = (
         if (index >= 0) mediaSlotWaiters.splice(index, 1);
       };
       const grant = () => { leaveQueue(); resolve(createMediaSlotRelease()); };
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- forwards the abort reason unchanged
       const onAbort = () => { leaveQueue(); reject(signal.reason); };
       const timer = setTimeout(() => { leaveQueue(); resolve(undefined); }, waitMs);
       signal.addEventListener('abort', onAbort, { once: true });

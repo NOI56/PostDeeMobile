@@ -400,7 +400,7 @@ export const registerSocialConnectionRoutes = (
             ...status, directPostEnabled: tikTokDirectPostEnabled,
             ...(postProxy
               ? tikTokDirect
-                ? { directPostPublicOnly: false, inboxDraftCaptionIncluded: true }
+                ? { directPostPublicOnly: false, inboxDraftCaptionIncluded: false }
                 : { directPostPublicOnly: true, inboxDraftCaptionIncluded: false }
               : {})
           }

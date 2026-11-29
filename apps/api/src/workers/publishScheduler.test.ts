@@ -563,7 +563,6 @@ describe('createPublishScheduler', () => {
 
     const scheduler = createPublishScheduler({
       postStore,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       platformPublishStore: platformPublishStore as any
     });
     await scheduler.runOnce();
@@ -639,7 +638,6 @@ describe('createPublishScheduler', () => {
     const scheduler = createPublishScheduler({
       postStore,
       platformPublishStore,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       publisher: publisher as any,
       assertOwnerActive,
       maxPrePublishAttempts: 3,

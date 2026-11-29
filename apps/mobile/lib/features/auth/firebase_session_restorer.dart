@@ -67,14 +67,16 @@ Future<void> restoreFirebaseSession({
     if (!outcome.isCompleted) overdueNotice.value = true;
   });
   try {
-    (readSession ?? _readFirebaseSession)().then(
+    // The read may outlive a stopped wait; its answer is forwarded only
+    // while the outcome is still open.
+    unawaited((readSession ?? _readFirebaseSession)().then(
       (session) {
         if (!outcome.isCompleted) outcome.complete(session);
       },
       onError: (Object error, StackTrace stack) {
         if (!outcome.isCompleted) outcome.completeError(error, stack);
       },
-    );
+    ));
     final session = await outcome.future;
     if (!changed && session != null) store.signIn(session);
   } catch (_) {

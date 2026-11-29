@@ -53,8 +53,8 @@ describe('owner operation route lifetime', () => {
     await vi.waitFor(() => expect(completed).toHaveBeenCalledOnce());
   });
 
-  it.each(['/AUTH/ME/', '/SOCIAL-CONNECTIONS/', '/BILLING/SUBSCRIPTION/', '/UPLOADS/session-a/'])
-  ('tracks the full handler of mutating GET %s', async (path) => {
+  it.each(['/AUTH/ME/', '/SOCIAL-CONNECTIONS/', '/BILLING/SUBSCRIPTION/', '/UPLOADS/session-a/'])(
+    'tracks the full handler of mutating GET %s', async (path) => {
     const { app, router, auth, entered, completed } = fixture();
     router.get(path, auth, async (_request, response) => { response.json({ status: 'ok' }); });
     await request(app).get(path).expect(200);

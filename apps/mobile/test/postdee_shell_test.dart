@@ -1969,11 +1969,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TemplatesScreen), findsOneWidget);
 
-    Navigator.of(tester.element(find.byType(TemplatesScreen))).push<void>(
+    unawaited(
+        Navigator.of(tester.element(find.byType(TemplatesScreen))).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => const Scaffold(body: Text('Private child route')),
       ),
-    );
+    ));
     await tester.pumpAndSettle();
     PostDeeAuthSessionStore.instance.signIn(
       const AuthSession(
@@ -2008,11 +2009,12 @@ void main() {
     final oldUploader = tester.widget<UploaderScreen>(
       find.byType(UploaderScreen),
     );
-    Navigator.of(tester.element(find.byType(UploaderScreen))).push<void>(
+    unawaited(
+        Navigator.of(tester.element(find.byType(UploaderScreen))).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => const Scaffold(body: Text('Composer child route')),
       ),
-    );
+    ));
     await tester.pumpAndSettle();
     expect(find.text('Composer child route'), findsOneWidget);
     PostDeeAuthSessionStore.instance.signIn(
@@ -2327,7 +2329,8 @@ void main() {
   testWidgets(
       'Thai notification initialization failure keeps the original toast',
       (tester) async {
-    final language = _signInShell()..setLocale(const Locale('th'));
+    final language = _signInShell();
+    await language.setLocale(const Locale('th'));
     final initialization = Completer<void>();
     final gateway = _FakePushMessagingGateway()
       ..initialization = initialization.future;
@@ -2364,7 +2367,8 @@ void main() {
     testWidgets(
         'real notification registration failure shows $languageCode toast',
         (tester) async {
-      final language = _signInShell()..setLocale(Locale(languageCode));
+      final language = _signInShell();
+      await language.setLocale(Locale(languageCode));
       var registrations = 0;
       final gateway = FirebasePushMessagingGateway(
         client: _ShellFirebaseMessagingClient(),
@@ -2446,7 +2450,8 @@ void main() {
 
   testWidgets('notification failure uses the locale when initialization finishes',
       (tester) async {
-    final language = _signInShell()..setLocale(const Locale('th'));
+    final language = _signInShell();
+    await language.setLocale(const Locale('th'));
     final initialization = Completer<void>();
     final gateway = _FakePushMessagingGateway()
       ..initialization = initialization.future;
@@ -2473,7 +2478,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('แจ้งเตือน'));
     await tester.pump();
-    language.setLocale(const Locale('en'));
+    await language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     initialization.completeError(StateError('offline'));
     await tester.pumpAndSettle();
@@ -3814,7 +3819,8 @@ void main() {
   }
 
   testWidgets('pending deletion failure uses the current locale', (tester) async {
-    final language = _signInShell()..setLocale(const Locale('th'));
+    final language = _signInShell();
+    await language.setLocale(const Locale('th'));
     final result = Completer<void>();
     var deletes = 0;
     final shell = PostDeeShell(
@@ -3848,7 +3854,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(deletes, 1);
-    language.setLocale(const Locale('en'));
+    await language.setLocale(const Locale('en'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Deleting your account'), findsOneWidget);

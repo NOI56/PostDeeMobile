@@ -48,6 +48,7 @@ import '../shared/publishing_availability.dart';
 import 'ai_caption_wait_art.dart';
 import 'caption_media/caption_audio_extractor.dart';
 import 'caption_media/caption_visual_proxy_extractor.dart';
+import 'clip_editor_screen.dart';
 import 'clip_frame_extractor.dart';
 import 'uploader_collapsing_header.dart';
 import 'uploader_channel_tile_motion.dart';
@@ -124,6 +125,7 @@ part 'uploader_channel_trim.dart';
 part 'uploader_trim_send.dart';
 part 'uploader_trim_flow.dart';
 part 'uploader_publish_files.dart';
+part 'uploader_clip_editor.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -709,6 +711,8 @@ class UploaderScreen extends StatefulWidget {
     this.segmentClip,
     this.trimFrameSource,
     this.openCoverEditor,
+    this.enableClipEditor = false,
+    this.openClipEditor,
     this.coverImageProcessor,
     this.draftStore,
     this.initialDraftId,
@@ -814,6 +818,13 @@ class UploaderScreen extends StatefulWidget {
   /// Stills for the trimmer's frame strip; null reads them with FFmpeg.
   final VideoTrimFrameSource? trimFrameSource;
   final UploaderCoverEditorLauncher? openCoverEditor;
+
+  /// Shows "ตัดต่อคลิป" on the clip step and opens the clip editor right
+  /// after a clip is picked. Off for embedded composers and most tests.
+  final bool enableClipEditor;
+
+  /// Opens the clip editor; null uses [showClipEditor].
+  final UploaderClipEditorLauncher? openClipEditor;
   final CoverImageProcessor? coverImageProcessor;
   final PublishDraftStore? draftStore;
   // Resume a persisted draft by reloading it from the current owner's store.
@@ -1355,6 +1366,11 @@ class _UploaderScreenState extends State<UploaderScreen>
   // so members tap again; a second picker request fails as "already active".
   // The Android clip picker answers at once and copies afterwards.
   bool _isPickingVideo = false;
+  // True while the clip editor is open.
+  bool _isOpeningClipEditor = false;
+  // Deletes the working folder of the clip the editor made last, once a
+  // newer clip replaces it.
+  Future<void> Function()? _clipEditCleanup;
   // A clip the member just picked, shown while it copies into the app.
   // The form keeps the previous clip, if any, until the copy is done.
   PendingPickedClip? _preparingClip;
@@ -5986,6 +6002,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         ? null
         : (videoPath: video.path, imagePath: thumbnailPath);
     await _applyPickedVideo(video);
+    await _openClipEditorAfterPick(video.path);
   }
 
   Future<void> _applyPickedVideo(PickedVideoFile video) async {
@@ -9104,6 +9121,18 @@ class _UploaderScreenState extends State<UploaderScreen>
                                           label: UploaderText(_coverResult == null
                                               ? 'เลือกหน้าปก'
                                               : 'เปลี่ยนหน้าปก'))),
+                                      if (_clipEditorAvailable)
+                                        PostDeePressFeedback(child: OutlinedButton.icon(
+                                            key: const ValueKey(
+                                                'uploader-clip-edit-button'),
+                                            onPressed: _clipCaptionComposer == null &&
+                                                    !_formBusy
+                                                ? () => unawaited(_openClipEditor())
+                                                : null,
+                                            icon: const Icon(
+                                                Icons.content_cut_rounded,
+                                                size: 18),
+                                            label: const UploaderText('ตัดต่อคลิป'))),
                                     ]),
                               ],
                               const SizedBox(height: 12),

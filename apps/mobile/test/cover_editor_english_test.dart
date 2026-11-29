@@ -243,8 +243,8 @@ void main() {
     for (final line in [
       '• Instagram Reels: Uses the selected frame as the cover',
       '• Facebook Reels: Facebook may use a different frame as the cover',
-      '• TikTok: Direct post uses the selected frame; for a TikTok draft, '
-          'choose the cover in TikTok',
+      ('• TikTok: Direct post uses the selected frame; for a TikTok draft, '
+          'choose the cover in TikTok'),
       '• YouTube Shorts: Choose the cover in the YouTube app',
     ]) {
       expect(find.text(line), findsOneWidget, reason: line);

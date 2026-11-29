@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -355,7 +357,8 @@ void main() {
       _setScreen(tester, const Size(390, 844));
       await _pumpShell(tester);
       final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
-      home.onCreatePost!();
+      // Opening the composer finishes only when it closes.
+      unawaited(home.onCreatePost!());
       await tester.pumpAndSettle();
       expect(find.byType(UploaderScreen), findsOneWidget);
       expect(find.byType(WebComposerScreen), findsNothing);
@@ -424,12 +427,12 @@ void main() {
         theme: theme,
         home: const SizedBox.expand(key: ValueKey('first-page')),
       ));
-      navigator.currentState!.push(MaterialPageRoute<void>(
+      unawaited(navigator.currentState!.push(MaterialPageRoute<void>(
         builder: (context) {
           pageSize = MediaQuery.sizeOf(context);
           return const Scaffold(key: ValueKey('pushed-page'));
         },
-      ));
+      )));
       await tester.pumpAndSettle();
       expect(
           tester.getSize(find.byKey(const ValueKey('pushed-page'))), pageSize);
@@ -464,13 +467,13 @@ void main() {
             background: () => AppTheme.screenBackground),
         home: const SizedBox.expand(key: ValueKey('first-page')),
       ));
-      navigator.currentState!.push(MaterialPageRoute<void>(
+      unawaited(navigator.currentState!.push(MaterialPageRoute<void>(
         settings: const RouteSettings(name: PostDeeLayout.webComposerRouteName),
         builder: (context) {
           pageSize = MediaQuery.sizeOf(context);
           return const Scaffold(key: ValueKey('composer-page'));
         },
-      ));
+      )));
       await tester.pumpAndSettle();
       expect(pageSize, const Size(1080, 800));
       expect(tester.getSize(find.byKey(const ValueKey('composer-page'))),

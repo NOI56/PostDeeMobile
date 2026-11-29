@@ -1,0 +1,4 @@
+interface:
+  display_name: "PostDee Production Release"
+  short_description: "ปล่อย Production ที่เจ้าของอนุมัติ: deploy API และส่งรุ่นเข้า Google Play"
+  default_prompt: "Use $postdee-production-release to carry out this owner-approved release."

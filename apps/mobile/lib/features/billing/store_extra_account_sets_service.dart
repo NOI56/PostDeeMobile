@@ -374,8 +374,9 @@ class StoreExtraAccountSetsService {
     _pending = _PendingExtraSets(productId: productId, boughtSets: boughtSets);
     // A late store answer still settles the purchase after the UI stopped
     // waiting, so a later check knows whether anything was bought.
-    operation.then<void>((timing) => _settle(operation, timing: timing),
-        onError: (Object error) => _settle(operation, error: error));
+    unawaited(operation.then<void>(
+        (timing) => _settle(operation, timing: timing),
+        onError: (Object error) => _settle(operation, error: error)));
     await _awaitStoreOperation(operation);
     _reportStage(
         onStage,

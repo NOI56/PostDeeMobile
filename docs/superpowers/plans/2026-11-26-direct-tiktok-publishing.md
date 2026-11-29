@@ -185,6 +185,59 @@ Decisions made while reading the connect code on main 9f44d9ca:
 - **Posting stays closed until step 3:** a post to a direct TikTok connection is refused
   before anything is charged or stored (`TIKTOK_PUBLISHING_UNAVAILABLE`).
 
+## Step 3 design (publishing, 2026-11-26)
+
+Status 2026-11-29: step 3 built on `claude/tiktok-direct-publish-v2` (from main
+44df6847), PR pending; not on Staging, no real TikTok Sandbox test yet.
+Migration `20261129120000_tiktok_direct_delivery`. Built as designed below,
+with these notes: posts keep PostProxy's change windows (6 minutes before the
+time) for TikTok rows too; an accepted TikTok row's post reports the held
+rules (`cancelClosesSecondsBefore: 300`, all closed since TikTok accepts at the
+time); a result check whose tokens are gone ends as unconfirmed without a
+refund; the TikTok work runs inside the scheduler poll (at most two owners'
+uploads at once).
+
+Decisions made while reading the PostProxy outbox on main d677f03f:
+
+- **Row marker, not a new post provider.** Posts may hold several platforms, so the
+  route is per platform row: an additive nullable `PlatformPublish.deliveryProvider`
+  column, `'TIKTOK'` on TikTok rows created while `TIKTOK_PUBLISHER=direct` and the
+  post's TikTok connection is a direct one. Null keeps today's meaning (the post's
+  provider). PostProxy create, result-check, guard and sync code skip `TIKTOK` rows; the
+  PostProxy 24-hour create give-up still covers them, so after a rollback they fail with
+  a refund instead of waiting forever. Rows already handed to PostProxy before the switch
+  keep finishing through PostProxy.
+- **We hold the schedule.** A TikTok row waits in the outbox until its due time
+  (`providerNextAttemptAt = providerDueAt`). Right before sending, the runner repeats the
+  PostProxy checks (plan for scheduled posts, account set lock, active direct
+  connection) and re-reads `creator_info` (chosen privacy still offered, SELF_ONLY only
+  while `TIKTOK_APP_AUDITED` is not true, clip not longer than
+  `max_video_post_duration_sec`).
+- **Media by FILE_UPLOAD**, streamed from R2: the runner reads the object size and then
+  10 MB ranges through a short-lived signed GET and PUTs each range to TikTok's upload
+  URL. No public media route; memory stays bounded. (`PULL_FROM_URL` would need the
+  file on a verified host without redirects, and signed R2 URLs are on R2's host.)
+- **One send per row:** `init` (Direct Post or inbox) -> `markAccepted` compare-and-set
+  with TikTok's `publish_id` (a second instance that loses never uploads, so its
+  dangling init never publishes) -> upload. An upload that fails is requeued with a new
+  generation (TikTok only publishes a complete upload, so nothing is posted twice).
+- **Results by polling** `status/fetch`: 1 minute after the upload, then every
+  2 minutes for 20 minutes, then every 10 minutes, giving up after 72 hours.
+  `PUBLISH_COMPLETE` -> published (public post id when TikTok gives one),
+  `SEND_TO_USER_INBOX` -> delivered as a TikTok draft, `FAILED` -> failed with the
+  TikTok reason kept internal. A row still in `PROCESSING_UPLOAD` 2 hours after
+  acceptance (upload URL expired) is requeued. TikTok webhooks are a later step.
+- **Refunds** follow the owner's 2026-11-23 rule: refundable when TikTok never got the
+  post (local preparation, reconnect needed, plan or lock, init refusals such as the
+  daily limit or an unaudited-app refusal, the 24-hour give-up); not after TikTok
+  processed and rejected the upload.
+- **Changes:** a TikTok row not yet sent can be edited, rescheduled, published now or
+  cancelled locally; once sent it cannot change (TikTok has no cancel), and the post's
+  change rules say so.
+- **Opens posting:** the step 2 `TIKTOK_PUBLISHING_UNAVAILABLE` refusal goes away for
+  direct connections, and `POST /posts` checks TikTok Direct Post settings against the
+  real creator info.
+
 ## Owner steps (cannot be done by Claude)
 
 - TikTok portal: add Login Kit + Content Posting API (Direct Post on), scopes, the Web

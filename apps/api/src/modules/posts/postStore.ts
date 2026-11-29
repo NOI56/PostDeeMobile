@@ -198,6 +198,11 @@ export type CreatePostInput = {
   scheduledAt?: string;
   // Not part of the publishing intent: set by the server's publishing mode.
   publishProvider?: PostPublishProvider;
+  // Not part of the publishing intent (TIKTOK_PUBLISHER=direct, POSTPROXY
+  // posts only): the TikTok platform row is delivered by PostDee's own TikTok
+  // app and waits for the post's time. The memory store keeps no rows; the
+  // route's ensurePending adds them.
+  tikTokDirectDelivery?: boolean;
 };
 
 export type CreatePostWithinMonthlyLimitInput = CreatePostInput & {

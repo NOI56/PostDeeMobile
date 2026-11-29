@@ -49,8 +49,12 @@ typedef ApiServerErrorReporter = Future<void> Function({
 class _ApiRequestScope {
   Object? _cancellationError;
   HttpClientRequest? _request;
+  // Each body subscription ends on its own (onDone, or cancelOnError) and
+  // cancel() stops it early, so no dispose step owns it.
+  // ignore: cancel_subscriptions
   StreamSubscription<String>? _bodySubscription;
   Completer<String>? _bodyResult;
+  // ignore: cancel_subscriptions
   StreamSubscription<List<int>>? _binaryBodySubscription;
   Completer<Uint8List>? _binaryBodyResult;
 

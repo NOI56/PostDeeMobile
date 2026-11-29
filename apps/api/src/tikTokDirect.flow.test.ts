@@ -18,7 +18,7 @@ describe('TikTok Direct API to worker integration (injected provider only)', () 
       maxVideoPostDurationSec: 600
     };
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-      providerCalls.push({ url, method: init.method ?? 'GET', ...(init.body ? { body: JSON.parse(String(init.body)) } : {}) });
+      providerCalls.push({ url, method: init.method ?? 'GET', ...(init.body ? { body: JSON.parse(init.body as string) } : {}) });
       return new Response(JSON.stringify(url.includes('/creator-info?')
         ? { success: true, data: creatorInfo }
         : {

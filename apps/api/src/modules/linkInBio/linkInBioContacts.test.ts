@@ -42,8 +42,8 @@ describe('profile contact destinations', () => {
   });
 
   it.each(['https://m.me.evil.example/shop', 'https://notwhatsapp.com/shop', 'https://maps.app.goo.gl.evil.example/shop',
-    'https://google.com/search?q=maps', 'https://google.com/mapshop', 'https://goo.gl/other'])
-  ('uses the website icon for non-platform hosts or non-map paths: %s', (url) => {
+    'https://google.com/search?q=maps', 'https://google.com/mapshop', 'https://goo.gl/other'])(
+    'uses the website icon for non-platform hosts or non-map paths: %s', (url) => {
     expect(render(url)).toContain('data-icon="website"');
     expect(render(url)).not.toContain('<img');
   });
@@ -53,8 +53,8 @@ describe('profile contact destinations', () => {
     expect(render('https://example.com', 'messenger')).toContain('src="/profile-platforms/messenger.png"');
   });
 
-  it.each(['messenger', 'whatsapp', 'google_maps', 'website', 'email', 'phone'] as const)
-  ('accepts the explicit %s choice without altering its HTTP destination', async (icon: LinkInBioIcon) => {
+  it.each(['messenger', 'whatsapp', 'google_maps', 'website', 'email', 'phone'] as const)(
+    'accepts the explicit %s choice without altering its HTTP destination', async (icon: LinkInBioIcon) => {
     const published = await request(createApp()).post('/link-in-bio/publish').set('x-postdee-user-id', 'contact-owner')
       .send({ ...page, links: [{ ...page.links[0]!, icon }] }).expect(200);
     expect(published.body.profile.links[0]).toEqual({ ...page.links[0]!, icon });
@@ -87,8 +87,8 @@ describe('profile contact destinations', () => {
     'mailto:a@example.com\n', 'mailto:a@例子.com', 'mailto:a@example.com?bcc=other@example.com',
     `mailto:${'a'.repeat(65)}@example.com`, `mailto:a@${'b'.repeat(64)}.com`,
     `mailto:${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(59)}.co`,
-    'tel:123456', 'tel:1234567890123456', 'tel:++66812345678', 'tel:+66 812345678', 'tel:+66812345678\t'])
-  ('rejects unsafe or unsupported contact destinations without replacing the published profile: %s', async (url) => {
+    'tel:123456', 'tel:1234567890123456', 'tel:++66812345678', 'tel:+66 812345678', 'tel:+66812345678\t'])(
+    'rejects unsafe or unsupported contact destinations without replacing the published profile: %s', async (url) => {
     const app = createApp();
     await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'contact-owner').send(page).expect(200);
     await request(app).post('/link-in-bio/publish').set('x-postdee-user-id', 'contact-owner')

@@ -225,6 +225,8 @@ class SharedPreferencesAddonPendingStore implements AddonPendingStore {
     try {
       return await operation;
     } finally {
+      // Only drops the map entry; the removed tail already swallows errors.
+      // ignore: unawaited_futures
       if (identical(_tails[key], tail)) _tails.remove(key);
     }
   }

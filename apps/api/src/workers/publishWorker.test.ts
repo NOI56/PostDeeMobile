@@ -24,7 +24,6 @@ const makeFakePostStore = ({
 
   return {
     statuses,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     store: {
       claimForPublish: async () => {
         if (status !== 'QUEUED') {
@@ -41,7 +40,6 @@ const makeFakePostStore = ({
       updateStatus: async ({ status }: { status: string }) => {
         statuses.push(status);
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any
   };
 };

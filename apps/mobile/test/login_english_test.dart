@@ -242,7 +242,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_dialogText('กรอกอีเมลให้ถูกต้อง'), findsOneWidget);
     final state = tester.state(_dialogState);
-    fixture.language.setLocale(const Locale('en'));
+    await fixture.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     expect(tester.state(_dialogState), same(state));
     expect(_dialogText('Enter a valid email address.'), findsOneWidget);
@@ -281,7 +281,7 @@ void main() {
     addTearDown(fixture.language.dispose);
     await _mount(tester, fixture);
     final shell = tester.state(find.byType(PostDeeShell));
-    fixture.language.setLocale(const Locale('en'));
+    await fixture.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     expect(find.text('Post once. Sell everywhere.'), findsOneWidget);
     expect(find.text('Sign in with Google'), findsOneWidget);
@@ -355,7 +355,7 @@ void main() {
     final email = tester.widget<TextField>(_emailField).controller!;
     final password = tester.widget<TextField>(_passwordField).controller!;
     password.selection = const TextSelection(baseOffset: 1, extentOffset: 3);
-    fixture.language.setLocale(const Locale('en'));
+    await fixture.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     expect(_dialogText('Your password must have at least 6 characters.'),
         findsOneWidget);
@@ -365,7 +365,7 @@ void main() {
     expect(password.text, '12345');
     expect(password.selection,
         const TextSelection(baseOffset: 1, extentOffset: 3));
-    fixture.language.setLocale(const Locale('th'));
+    await fixture.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
     expect(_dialogText('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร'), findsOneWidget);
     expect(fixture.email.signIns, isEmpty);

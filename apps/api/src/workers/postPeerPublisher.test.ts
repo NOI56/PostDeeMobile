@@ -42,7 +42,7 @@ describe('createPostPeerPublisher', () => {
         apiKey: 'key', baseUrl: 'https://api.postpeer.test',
         accountIds: { YOUTUBE_SHORTS: 'youtube-account' },
         fetchImpl: async (_url, init) => {
-          requests.push(JSON.parse(String(init.body)));
+          requests.push(JSON.parse(init.body as string));
           return { ok: true, status: 200, json: async () => ({ externalPostId: 'youtube-video' }) };
         }
       });
@@ -65,7 +65,7 @@ describe('createPostPeerPublisher', () => {
     const publisher = createPostPeerPublisher({ apiKey: 'key', baseUrl: 'https://api.postpeer.test',
       accountIds: { YOUTUBE_SHORTS: 'youtube-account' },
       fetchImpl: async (_url, init) => {
-        requests.push(JSON.parse(String(init.body)));
+        requests.push(JSON.parse(init.body as string));
         return { ok: true, status: 200, json: async () => ({ externalPostId: 'video' }) };
       } });
     await publisher.publish({ userId: 'owner', postId: 'post', platform: 'YOUTUBE_SHORTS',
@@ -79,7 +79,7 @@ describe('createPostPeerPublisher', () => {
     'sends only the effective %s text and validates it before provider reads', async (platform) => {
       const calls: Record<string, unknown>[] = [];
       const fetchImpl = vi.fn(async (_url, init) => {
-        calls.push(JSON.parse(String(init.body)));
+        calls.push(JSON.parse(init.body as string));
         return { ok: true, status: 200, json: async () => ({ externalPostId: 'video' }) };
       });
       const publisher = createPostPeerPublisher({ apiKey: 'key', baseUrl: 'https://api.postpeer.test',
@@ -106,7 +106,7 @@ describe('createPostPeerPublisher', () => {
         apiKey: 'test-key', baseUrl: 'https://api.postpeer.test',
         accountIds: { YOUTUBE_SHORTS: 'youtube-account' },
         fetchImpl: async (_url, init) => {
-          requestBody = JSON.parse(String(init.body));
+          requestBody = JSON.parse(init.body as string);
           return { ok: true, status: 200, json: async () => ({ externalPostId: 'youtube-video' }) };
         }
       });
@@ -133,7 +133,7 @@ describe('createPostPeerPublisher', () => {
         apiKey: 'pp-key', baseUrl: 'https://api.postpeer.test',
         accountIds: { [platform]: 'owner-meta-account' },
         fetchImpl: async (_url, init) => {
-          calls.push(JSON.parse(String(init.body)));
+          calls.push(JSON.parse(init.body as string));
           return { ok: true, status: 200, json: async () => ({ externalPostId: 'meta-post' }) };
         }
       });
@@ -178,7 +178,7 @@ describe('createPostPeerPublisher', () => {
         return 'acct-user-tiktok';
       },
       fetchImpl: async (_url, init) => {
-        calls.push({ body: JSON.parse(String(init.body)) });
+        calls.push({ body: JSON.parse(init.body as string) });
         return {
           ok: true,
           status: 200,
@@ -208,7 +208,7 @@ describe('createPostPeerPublisher', () => {
       accountIds: { TIKTOK: 'operator-tiktok' },
       resolveAccountId: async () => undefined,
       fetchImpl: async (_url, init) => {
-        calls.push({ body: JSON.parse(String(init.body)) });
+        calls.push({ body: JSON.parse(init.body as string) });
         return {
           ok: true,
           status: 200,
@@ -571,7 +571,7 @@ describe('createPostPeerPublisher', () => {
       baseUrl: 'https://api.postpeer.test',
       accountIds: { YOUTUBE_SHORTS: 'postpeer-youtube' },
       fetchImpl: async (_url, init) => {
-        calls.push({ body: JSON.parse(String(init.body)) });
+        calls.push({ body: JSON.parse(init.body as string) });
         return {
           ok: true,
           status: 202,
@@ -619,7 +619,7 @@ describe('createPostPeerPublisher', () => {
       baseUrl: 'https://api.postpeer.test',
       accountIds: { YOUTUBE_SHORTS: 'postpeer-youtube' },
       fetchImpl: async (_url, init) => {
-        requestBody = JSON.parse(String(init.body));
+        requestBody = JSON.parse(init.body as string);
         return {
           ok: true,
           status: 202,
@@ -667,7 +667,7 @@ describe('createPostPeerPublisher', () => {
       accountIds: { TIKTOK: 'postpeer-tiktok' },
       resolveVideoUrl,
       fetchImpl: async (_url, init) => {
-        calls.push({ body: JSON.parse(String(init.body)) });
+        calls.push({ body: JSON.parse(init.body as string) });
         return {
           ok: true,
           status: 200,
@@ -709,7 +709,7 @@ describe('createPostPeerPublisher', () => {
       accountIds: { INSTAGRAM_REELS: 'postpeer-instagram' },
       resolveVideoUrl,
       fetchImpl: async (_url, init) => {
-        calls.push({ body: JSON.parse(String(init.body)) });
+        calls.push({ body: JSON.parse(init.body as string) });
         return {
           ok: true,
           status: 200,
@@ -748,7 +748,7 @@ describe('createPostPeerPublisher', () => {
       baseUrl: 'https://api.postpeer.test',
       accountIds: { INSTAGRAM_REELS: 'postpeer-instagram' },
       fetchImpl: async (_url, init) => {
-        calls.push({ body: JSON.parse(String(init.body)) });
+        calls.push({ body: JSON.parse(init.body as string) });
         return {
           ok: true,
           status: 200,
@@ -785,7 +785,7 @@ describe('createPostPeerPublisher', () => {
       resolveAccountId,
       resolveVideoUrl: async (key) => `https://cdn.test/${key}`,
       fetchImpl: async (_url, init) => {
-        calls.push(JSON.parse(String(init.body)));
+        calls.push(JSON.parse(init.body as string));
         return {
           ok: true,
           status: 200,
@@ -902,7 +902,7 @@ describe('createPostPeerPublisher', () => {
       accountIds: { FACEBOOK_REELS: 'postpeer-facebook' },
       resolveVideoUrl,
       fetchImpl: async (_url, init) => {
-        calls.push({ body: JSON.parse(String(init.body)) });
+        calls.push({ body: JSON.parse(init.body as string) });
         return {
           ok: true,
           status: 200,
@@ -942,7 +942,7 @@ describe('createPostPeerPublisher', () => {
       accountIds: { YOUTUBE_SHORTS: 'postpeer-youtube' },
       resolveVideoUrl,
       fetchImpl: async (_url, init) => {
-        calls.push({ body: JSON.parse(String(init.body)) });
+        calls.push({ body: JSON.parse(init.body as string) });
         return {
           ok: true,
           status: 200,
@@ -1216,7 +1216,7 @@ describe('createPostPeerPublisher', () => {
       accountIds: { YOUTUBE_SHORTS: 'postpeer-youtube' },
       now: () => '2026-08-11T01:00:00.000Z',
       fetchImpl: async (_url, init) => {
-        body = JSON.parse(String(init.body));
+        body = JSON.parse(init.body as string);
         return {
           ok: true,
           status: 200,
@@ -1278,7 +1278,7 @@ describe('createPostPeerPublisher', () => {
       baseUrl: 'https://api.postpeer.test',
       accountIds: { TIKTOK: 'postpeer-tiktok' },
       fetchImpl: async (_url, init) => {
-        body = JSON.parse(String(init.body));
+        body = JSON.parse(init.body as string);
         return {
           ok: true,
           status: 200,
@@ -1340,7 +1340,7 @@ describe('createPostPeerPublisher', () => {
         fetchImpl: async (url, init) => {
           calls.push({
             url, method: init.method ?? '',
-            ...(init.body ? { body: JSON.parse(String(init.body)) } : {})
+            ...(init.body ? { body: JSON.parse(init.body as string) } : {})
           });
           return {
             ok: true,
@@ -1789,7 +1789,7 @@ describe('createPostPeerPublisher', () => {
         displayName: 'Renamed channel'
       }),
       fetchImpl: async (_url, init) => {
-        body = JSON.parse(String(init.body));
+        body = JSON.parse(init.body as string);
         return {
           ok: true,
           status: 200,
@@ -1941,7 +1941,7 @@ describe('createPlatformPublisherFromConfig', () => {
   it('uses the social connection store account id for PostPeer publishing', async () => {
     const calls: { body: unknown }[] = [];
     vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
-      calls.push({ body: JSON.parse(String(init.body)) });
+      calls.push({ body: JSON.parse(init.body as string) });
       return {
         ok: true,
         status: 200,

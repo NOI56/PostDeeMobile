@@ -55,3 +55,9 @@ export const readReconnectRequiredKeys = async (rules: SocialProviderRules, conn
 
 export const connectionKey = (connection: Pick<SocialConnection, 'id' | 'postPeerAccountId'>) =>
   connection.id ?? `account:${connection.postPeerAccountId}`;
+
+// Direct TikTok connections keep `tiktok:<open_id>` as their provider account
+// id (tikTokProviderAccountId), which a post's TikTok target carries too.
+// PostProxy ids never use that prefix.
+export const isTikTokDirectAccountId = (accountId: string | undefined): boolean =>
+  typeof accountId === 'string' && accountId.startsWith('tiktok:') && accountId.length > 'tiktok:'.length;

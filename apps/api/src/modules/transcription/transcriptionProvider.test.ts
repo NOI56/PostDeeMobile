@@ -135,7 +135,7 @@ describe('transcription provider', () => {
         const form = init.body as FormData;
         calls.push({
           url,
-          prompt: form.get('prompt')?.toString()
+          prompt: (form.get('prompt') as string | null) ?? undefined
         });
         return {
           ok: true,
@@ -330,10 +330,10 @@ describe('transcription provider', () => {
         calls.push({
           url,
           apiKey: (init.headers as Record<string, string>)['xi-api-key'],
-          modelId: form.get('model_id')?.toString(),
-          languageCode: form.get('language_code')?.toString(),
-          tagAudioEvents: form.get('tag_audio_events')?.toString(),
-          keyterms: form.getAll('keyterms').map((value) => value.toString())
+          modelId: (form.get('model_id') as string | null) ?? undefined,
+          languageCode: (form.get('language_code') as string | null) ?? undefined,
+          tagAudioEvents: (form.get('tag_audio_events') as string | null) ?? undefined,
+          keyterms: form.getAll('keyterms').map((value) => value as string)
         });
         return {
           ok: true,

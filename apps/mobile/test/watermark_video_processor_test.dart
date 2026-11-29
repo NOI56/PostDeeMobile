@@ -413,8 +413,8 @@ void main() {
             legacy,
             containsAllInOrder([
               '-filter_complex',
-              '[1:v]scale=240:-1,format=rgba,colorchannelmixer=aa=0.72[wm];'
-                  '[0:v][wm]overlay=W-w-32:H-h-32:format=auto[v]',
+              ('[1:v]scale=240:-1,format=rgba,colorchannelmixer=aa=0.72[wm];'
+                  '[0:v][wm]overlay=W-w-32:H-h-32:format=auto[v]'),
               '-c:v',
               'mpeg4',
               '-q:v',
@@ -472,9 +472,9 @@ void main() {
             '[0:v]fps=60,scale=1080:1920,$publishHdrToneMapFilter',
             '[0:v]fps=30,scale=1080:1920,$publishHdrToneMapFilter',
             '[0:v]fps=30,scale=1080:1920',
-            '[1:v]scale=240:-1,format=rgba,colorchannelmixer=aa=0.72[wm];'
+            ('[1:v]scale=240:-1,format=rgba,colorchannelmixer=aa=0.72[wm];'
                 '[0:v][wm]overlay=W-w-32:H-h-32:format=auto,'
-                '$publishSdrColorFilter[v]',
+                '$publishSdrColorFilter[v]'),
           ]);
       // The MPEG-4 fallback never tone-maps again, but is tagged SDR so later
       // steps do not tone-map it either.
@@ -533,7 +533,8 @@ void main() {
         final plan = runs[run < runs.length ? run : runs.length - 1];
         final progress = File(arguments[arguments.indexOf('-progress') + 1]);
         final done = Completer<bool>();
-        () async {
+        // Writes fake progress in the background, like a running render.
+        unawaited(() async {
           for (final seconds in plan.seconds) {
             if (done.isCompleted) return;
             progress.writeAsStringSync(
@@ -546,7 +547,7 @@ void main() {
             File(arguments.last).writeAsBytesSync([4, 3, 2, 1]);
             done.complete(true);
           }
-        }();
+        }());
         return TikTokVideoTask(
             result: done.future,
             cancel: () async {

@@ -417,9 +417,9 @@ extension _UploaderPublishFiles on _UploaderScreenState {
       [
         'trim;size=${width}x$height;display=${displayWidth}x$displayHeight',
         for (final need in needed)
-          '${need.range == null ? 'whole' : '${need.range!.startSeconds}-'
+          ('${need.range == null ? 'whole' : '${need.range!.startSeconds}-'
               '${need.range!.endSeconds}'}:'
-              '${_preparationPlatforms(need.platforms)}',
+              '${_preparationPlatforms(need.platforms)}'),
       ].join(';');
 
   /// Takes the kept files for [key] for this attempt when every one is still

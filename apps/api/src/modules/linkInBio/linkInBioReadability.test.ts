@@ -96,8 +96,8 @@ describe('grid layouts without a half-empty last row', () => {
 });
 
 describe('3D storefront readability', () => {
-  it.each(profileTemplates.filter((template) => template.category === 'dimensional'))
-  ('keeps $id artwork, depth and native readable content together', (template) => {
+  it.each(profileTemplates.filter((template) => template.category === 'dimensional'))(
+    'keeps $id artwork, depth and native readable content together', (template) => {
     const appearance = { ...createDefaultLinkInBioTemplateAppearance(template.id), description: 'โทร 02 123 4567 ทุกวัน' };
     const html = renderLinkInBioPage(profile('ร้านเจ๊ปู', [link('a', undefined, 'โทร 081-234-5678')], appearance), 'nonce');
     expect(initialOf(html)).toBe('จ');
@@ -114,8 +114,8 @@ describe('3D storefront readability', () => {
 });
 
 describe('cartoon storefront readability', () => {
-  it.each(profileTemplates.filter((template) => template.category === 'cartoon'))
-  ('keeps $id drawing and native readable content together', (template) => {
+  it.each(profileTemplates.filter((template) => template.category === 'cartoon'))(
+    'keeps $id drawing and native readable content together', (template) => {
     const appearance = { ...createDefaultLinkInBioTemplateAppearance(template.id), description: 'โทร 02 123 4567 ทุกวัน' };
     const html = renderLinkInBioPage(profile('ร้านเจ๊ปู', [link('a', undefined, 'โทร 081-234-5678'), link('b')], appearance), 'nonce');
     expect(initialOf(html)).toBe('จ');

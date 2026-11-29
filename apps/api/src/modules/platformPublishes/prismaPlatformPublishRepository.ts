@@ -63,7 +63,7 @@ type PlatformPublishDelegate = {
 type ProviderRowSelect = {
   postId: true; platform: true; status: true; providerPostId: true; providerAttempts: true;
   providerNextAttemptAt: true; providerAcceptedAt: true; providerDueAt: true; providerGeneration: true;
-  providerRefundable: true;
+  providerRefundable: true; deliveryProvider: true;
   post: { select: { userId: true } };
 };
 
@@ -78,6 +78,7 @@ type ProviderRowRecord = {
   providerDueAt: Date | null;
   providerGeneration: number;
   providerRefundable: boolean;
+  deliveryProvider?: string | null;
   post: { userId: string };
 };
 
@@ -89,6 +90,8 @@ type ProviderRowWhere = {
   providerGeneration?: number;
   providerNextAttemptAt?: { lte: Date };
   providerDueAt?: { lte: Date };
+  // Null: the post's provider (PostProxy); 'TIKTOK': the direct TikTok runner.
+  deliveryProvider?: string | null;
   post?: {
     status?: 'QUEUED';
     publishProvider: 'POSTPROXY';
@@ -102,7 +105,7 @@ type ProviderPlatformPublishDelegate = {
   createMany: (args: {
     data: Array<{
       postId: string; platform: RecordedPlatformPublish['platform']; status: 'PENDING';
-      providerNextAttemptAt: Date; providerDueAt: Date;
+      providerNextAttemptAt: Date; providerDueAt: Date; deliveryProvider?: 'TIKTOK';
     }>;
     skipDuplicates: true;
   }) => Promise<{ count: number }>;
@@ -142,7 +145,7 @@ export type PrismaPlatformPublishClient = {
 const providerRowSelect: ProviderRowSelect = {
   postId: true, platform: true, status: true, providerPostId: true, providerAttempts: true,
   providerNextAttemptAt: true, providerAcceptedAt: true, providerDueAt: true, providerGeneration: true,
-  providerRefundable: true,
+  providerRefundable: true, deliveryProvider: true,
   post: { select: { userId: true } }
 };
 
@@ -157,7 +160,8 @@ const toProviderRow = (row: ProviderRowRecord): ProviderPublishRow => ({
   ...(row.providerAcceptedAt ? { providerAcceptedAt: row.providerAcceptedAt.toISOString() } : {}),
   ...(row.providerDueAt ? { providerDueAt: row.providerDueAt.toISOString() } : {}),
   providerGeneration: row.providerGeneration,
-  refundable: row.providerRefundable === true
+  refundable: row.providerRefundable === true,
+  ...(row.deliveryProvider === 'TIKTOK' ? { deliveryProvider: 'TIKTOK' as const } : {})
 });
 
 // Timestamps are UTC without time zone, like every Prisma DateTime here.
@@ -181,12 +185,15 @@ const createPrismaProviderPublishStore = (
   };
   const updated = async (args: Parameters<ProviderPlatformPublishDelegate['updateMany']>[0]) =>
     (await delegate().updateMany(args)).count === 1;
-  const listDue = async ({ now, limit }: { now: string; limit: number }, accepted: boolean) =>
+  // `tikTok`: only the direct TikTok runner's rows; otherwise only
+  // PostProxy's (deliveryProvider null).
+  const listDue = async ({ now, limit }: { now: string; limit: number }, accepted: boolean, tikTok = false) =>
     (await delegate().findMany({
       where: {
         status: 'PENDING',
         providerPostId: accepted ? { not: null } : null,
         providerNextAttemptAt: { lte: new Date(now) },
+        deliveryProvider: tikTok ? 'TIKTOK' : null,
         // The outbox sends only for posts still waiting to be handed over.
         post: accepted ? { publishProvider: 'POSTPROXY' } : { status: 'QUEUED', publishProvider: 'POSTPROXY' }
       },
@@ -201,12 +208,15 @@ const createPrismaProviderPublishStore = (
   };
 
   return {
-    ensurePending: async ({ postId, platforms, nextAttemptAt, dueAt }) => {
+    ensurePending: async ({ postId, platforms, nextAttemptAt, dueAt, tikTokDirect }) => {
+      const dueAtDate = new Date(dueAt ?? nextAttemptAt);
       await delegate().createMany({
-        data: [...new Set(platforms)].map((platform) => ({
-          postId, platform, status: 'PENDING', providerNextAttemptAt: new Date(nextAttemptAt),
-          providerDueAt: new Date(dueAt ?? nextAttemptAt)
-        })),
+        data: [...new Set(platforms)].map((platform) => tikTokDirect === true && platform === 'TIKTOK'
+          // A direct TikTok row waits for its time: nobody else holds it.
+          ? { postId, platform, status: 'PENDING' as const, providerNextAttemptAt: dueAtDate, providerDueAt: dueAtDate,
+              deliveryProvider: 'TIKTOK' as const }
+          : { postId, platform, status: 'PENDING' as const, providerNextAttemptAt: new Date(nextAttemptAt),
+              providerDueAt: dueAtDate }),
         skipDuplicates: true
       });
     },
@@ -223,10 +233,14 @@ const createPrismaProviderPublishStore = (
         select: providerRowSelect
       })).map(toProviderRow),
     listResultChecks: (input) => listDue(input, true),
+    // A range of the (deliveryProvider, status, providerNextAttemptAt) index.
+    listTikTokOutbox: (input) => listDue(input, false, true),
+    listTikTokResultChecks: (input) => listDue(input, true, true),
     findByProviderPostId: async (providerPostId) => {
-      // PostPeer rows keep their own provider ids; never match one of them.
+      // PostPeer rows keep their own provider ids, and direct TikTok rows
+      // hold TikTok's publish ids; never match one of them.
       const row = await delegate().findFirst({
-        where: { providerPostId, post: { publishProvider: 'POSTPROXY' } }, select: providerRowSelect
+        where: { providerPostId, deliveryProvider: null, post: { publishProvider: 'POSTPROXY' } }, select: providerRowSelect
       });
       return row ? toProviderRow(row) : undefined;
     },
@@ -301,6 +315,7 @@ const createPrismaProviderPublishStore = (
         JOIN "Post" p ON p."id" = pp."postId"
         WHERE pp."status" = 'PENDING' AND pp."providerDueAt" <= ${utc(dueBefore)}
           AND (pp."providerPostId" IS NULL OR pp."providerDueAt" > ${utc(now)})
+          AND pp."deliveryProvider" IS NULL
           AND p."status" = 'QUEUED' AND p."publishProvider" = 'POSTPROXY'
           ${after}
         ORDER BY p."userId"
@@ -310,7 +325,7 @@ const createPrismaProviderPublishStore = (
     // The (userId, status) index on Post bounds this to the owner's waiting posts.
     listOwnerWaitingRows: async ({ userId }) =>
       (await delegate().findMany({
-        where: { status: 'PENDING', post: { userId, status: 'QUEUED', publishProvider: 'POSTPROXY' } },
+        where: { status: 'PENDING', deliveryProvider: null, post: { userId, status: 'QUEUED', publishProvider: 'POSTPROXY' } },
         select: providerRowSelect
       })).map(toProviderRow),
     listSettleablePosts: async ({ now, finishedSince, limit }) => {

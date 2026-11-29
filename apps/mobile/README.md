@@ -1,5 +1,32 @@
 # PostDee Mobile
 
+## One interface-language registry, ready for more languages (2026-11-29)
+
+- Owner request: prepare the app for Japanese and then Indonesian. This is
+  "step 0". Customers see no change; Thai, English, Vietnamese and Filipino
+  read exactly as before.
+- `core/localization/postdee_ui_languages.dart` is the single registry of
+  interface languages (code, native name, aliases, `selectable`). The picker,
+  startup normalization and language names come from it. A language can be
+  registered but not selectable while it is translated.
+- App copy:
+  - `translatePostDeeEnglish` reads `postDeeUiTranslationsByLanguage`, one
+    English-keyed catalog per language.
+  - Vietnamese and Filipino are built from the existing `(vi, tl)` pairs, so
+    the pair files did not change.
+  - `postDeeMissingUiTranslations(code)` lists what a language still lacks.
+- Month names (short and full), Calendar weekday labels, legal summaries and
+  phone country names are per-language tables with an English fallback. The
+  Calendar, notifications and onboarding use the registry instead of
+  hard-coded `th`/`vi`/`tl`/`fil` checks.
+- The API mirrors the registry in `APP_LANGUAGES`; a test reads the Dart file
+  to keep them in step.
+- How to add a language: `docs/ADDING_A_UI_LANGUAGE.md`.
+- Tests: `test/ui_language_registry_test.dart` checks two things. Vietnamese
+  and Filipino must return exactly the stored pair for every message. A
+  selectable language must have complete copy, dates, legal summaries and
+  country names.
+
 ## UAE, Qatar, Kuwait and Sri Lanka join the launch countries (2026-11-29)
 
 - Owner decision 2026-11-29, after a second country check. In all four:

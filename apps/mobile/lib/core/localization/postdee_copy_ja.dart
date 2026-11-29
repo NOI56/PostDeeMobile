@@ -5195,4 +5195,117 @@ const japaneseUiTranslations = <String, String>{
       'Webでの投稿作成はまだ利用できません',
   'For now, create and schedule posts in the mobile app. You can view your posts and channels on this website.':
       '現在、投稿の作成と予約はモバイルアプリで行ってください。このWebサイトでは投稿とチャンネルを確認できます。',
+  // Website pages (web-native layout, 2026-11-29).
+  'Account and settings':
+      'アカウントと設定',
+  'All channels connected':
+      'すべてのチャンネルを連携済み',
+  'Buy extra account sets in the mobile app. Sets you buy there work on this website too.':
+      '追加のアカウントセットはモバイルアプリで購入してください。購入したセットはこのWebサイトでも使えます。',
+  'Connect {platform}':
+      '{platform}と連携',
+  'Connected':
+      '連携済み',
+  'Connected channels':
+      '連携中のチャンネル',
+  'Connected on {date}':
+      '{date}に連携',
+  'Could not load your post summary':
+      '投稿の概要を読み込めませんでした',
+  'Could not update your post summary. Showing earlier numbers.':
+      '投稿の概要を更新できませんでした。以前の数値を表示しています。',
+  'Deleting your account cannot be undone. Your PostDee account data is permanently deleted.':
+      'アカウントの削除は取り消せません。PostDeeのアカウントデータは完全に削除されます。',
+  'Delivered in the last 7 days':
+      '過去7日間の投稿完了',
+  'Drag to reorder. Links that are off don\'t show on your store page.':
+      'ドラッグで並べ替えます。オフにしたリンクはショップページに表示されません。',
+  'Edit store link':
+      'ストアリンクを編集',
+  'Edit your store link':
+      'ストアリンクを編集',
+  'Failed in the last 7 days':
+      '過去7日間の失敗',
+  'Friday':
+      '金曜日',
+  'Language and display':
+      '言語と表示',
+  'Links ({count})':
+      'リンク（{count}）',
+  'Load older posts':
+      '以前の投稿を読み込む',
+  'Loading latest posts':
+      '最新の投稿を読み込んでいます',
+  'Manage your plan in the mobile app':
+      'プランはモバイルアプリで管理します',
+  'Monday':
+      '月曜日',
+  'Next: {time}':
+      '次回：{time}',
+  'No failed posts':
+      '失敗した投稿はありません',
+  'No posts waiting':
+      '待機中の投稿はありません',
+  'No scheduled posts yet':
+      '予約済みの投稿はまだありません',
+  'Not created yet':
+      'まだ作成されていません',
+  'On 1 channel':
+      '1チャンネルで',
+  'On {count} channels':
+      '{count}チャンネルで',
+  'Open to see why':
+      '開くと理由を確認できます',
+  'Plan and credits':
+      'プランとクレジット',
+  'Plans':
+      'プラン',
+  'Posts Reels to a Facebook Page you manage':
+      '管理しているFacebookページにリールを投稿します',
+  'Posts Reels to a business or creator account':
+      'ビジネスまたはクリエイターアカウントにリールを投稿します',
+  'Posts Shorts to your YouTube channel':
+      'YouTubeチャンネルにショートを投稿します',
+  'Posts videos to your TikTok account':
+      'TikTokアカウントに動画を投稿します',
+  'Privacy and terms':
+      'プライバシーと規約',
+  'Publish changes':
+      '変更を公開',
+  'Reconnect needed':
+      '再連携が必要です',
+  'Saturday':
+      '土曜日',
+  'Settings sections':
+      '設定の項目',
+  'Sign out or delete account':
+      'ログアウトまたはアカウント削除',
+  'Store page preview on a phone':
+      'スマートフォンでのショップページのプレビュー',
+  'Sunday':
+      '日曜日',
+  'The connection page opens in a new tab.':
+      '連携ページは新しいタブで開きます。',
+  'Theme and decoration':
+      'テーマと装飾',
+  'Thursday':
+      '木曜日',
+  'Tuesday':
+      '火曜日',
+  'Up next':
+      '次の予定',
+  'Upload clips straight from your computer':
+      'パソコンから直接動画をアップロード',
+  'Use the same account as the mobile app':
+      'モバイルアプリと同じアカウントを使えます',
+  'Verify your phone number in the mobile app':
+      '電話番号の確認はモバイルアプリで行います',
+  'Wednesday':
+      '水曜日',
+  'You\'ll need to sign in again to use PostDee in this browser.':
+      'このブラウザでPostDeeを使うには、もう一度ログインする必要があります。',
+  'Your channels and posts are all here':
+      'チャンネルも投稿もすべてここにあります',
+  'Your store link is not published yet':
+      'ストアリンクはまだ公開されていません',
 };

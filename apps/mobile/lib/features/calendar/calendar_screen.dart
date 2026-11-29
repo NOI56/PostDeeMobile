@@ -190,21 +190,11 @@ class _CalendarScreenState extends State<CalendarScreen>
         null => null,
       };
 
-  List<String> get _monthNames => switch (_languageCode) {
-    'th' => _thaiMonthsFull,
-    'vi' => _vietnameseMonthsFull,
-    'tl' || 'fil' => _filipinoMonthsFull,
-    _ => _englishMonthsFull,
-  };
+  List<String> get _monthNames => postDeeFullMonths(_languageCode);
 
   List<String> get _shortMonthNames => postDeeShortMonths(_languageCode);
 
-  List<String> get _weekdayLabels => switch (_languageCode) {
-    'th' => _thaiWeekdayLabels,
-    'vi' => ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
-    'tl' || 'fil' => ['Lun', 'Mar', 'Miy', 'Huw', 'Biy', 'Sab', 'Lin'],
-    _ => _englishWeekdayLabels,
-  };
+  List<String> get _weekdayLabels => postDeeWeekdayLabels(_languageCode);
 
   String _formatDate(DateTime date) =>
       _formatCalendarDate(date, languageCode: _languageCode);
@@ -2635,47 +2625,6 @@ String _calendarLanguageCode(BuildContext context) =>
 
 String _calendarText(BuildContext context, String thai, String english) =>
     postDeeText(context, thai, english);
-
-const _thaiWeekdayLabels = ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'];
-const _englishWeekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const _vietnameseMonthsFull = [
-  'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6',
-  'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12',
-];
-const _filipinoMonthsFull = [
-  'Enero', 'Pebrero', 'Marso', 'Abril', 'Mayo', 'Hunyo',
-  'Hulyo', 'Agosto', 'Setyembre', 'Oktubre', 'Nobyembre', 'Disyembre',
-];
-
-const _thaiMonthsFull = [
-  'มกราคม',
-  'กุมภาพันธ์',
-  'มีนาคม',
-  'เมษายน',
-  'พฤษภาคม',
-  'มิถุนายน',
-  'กรกฎาคม',
-  'สิงหาคม',
-  'กันยายน',
-  'ตุลาคม',
-  'พฤศจิกายน',
-  'ธันวาคม',
-];
-
-const _englishMonthsFull = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 String _formatCalendarDate(DateTime date, {String languageCode = 'th'}) =>
     postDeeDate(_wallClock(date), languageCode: languageCode);

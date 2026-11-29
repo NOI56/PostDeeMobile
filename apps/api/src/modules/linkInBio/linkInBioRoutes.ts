@@ -10,6 +10,7 @@ import { LinkInBioError, type LinkInBioLink, type LinkInBioProfile, type LinkInB
 import { linkInBioFonts, linkInBioIcons, normalizeStoredLinkInBioAppearance, readLinkInBioAppearance, readLinkInBioColor, type LinkInBioAppearance, type LinkInBioFont, type LinkInBioIcon } from './linkInBioAppearance.js';
 import { renderLinkInBioPage } from './linkInBioRenderer.js';
 import { linkInBioLocalizations, type LinkInBioLanguage } from './linkInBioLocalizations.js';
+import { APP_LANGUAGES, APP_LANGUAGE_ALIASES, canonicalAppLanguage } from '../shared/appLanguage.js';
 import { linkInBioPlatformLogoFiles } from './linkInBioPlatformLogos.js';
 import { readLinkInBioUrl } from './linkInBioDestinations.js';
 import { publicStoreLinkUrl } from './linkInBioPublicHost.js';
@@ -53,9 +54,8 @@ const readPublicPageLanguage = (request: Request): LinkInBioLanguage => {
   const qualities = new Map<string, number[]>();
   for (const range of (languageHeader ?? '').split(',')) {
     const [tag, ...parameters] = range.trim().toLowerCase().split(';');
-    const base = tag.trim().split('-')[0];
-    const language = base === 'fil' ? 'tl' : base;
-    if (!['en', 'th', 'vi', 'tl'].includes(language)) continue;
+    const language = canonicalAppLanguage(tag.trim().split('-')[0]);
+    if (language === null) continue;
     const weight = parameters.find(value => /^\s*q\s*=/.test(value));
     const quality = weight === undefined ? 1 : Number(weight.split('=')[1].trim());
     qualities.set(language, [...(qualities.get(language) ?? []), quality]);
@@ -67,23 +67,18 @@ const readPublicPageLanguage = (request: Request): LinkInBioLanguage => {
   // override a higher-q regional preference for the same supported language.
   const preferences = negotiationRequest.acceptsLanguages();
   for (const preference of preferences) {
-    const language = preference.toLowerCase().split('-')[0];
-    if (language === 'fil') {
-      if (!excluded.has('tl')) return 'tl';
-      continue;
-    }
-    if (language === 'en' || language === 'th' || language === 'vi' || language === 'tl') {
+    const language = canonicalAppLanguage(preference.split('-')[0]);
+    if (language !== null) {
       if (!excluded.has(language)) return language;
       continue;
     }
     // Keep the existing wildcard fallback, including explicit q=0 exclusions.
     if (preference === '*') {
-      const candidates = ['en', 'th', 'vi', 'tl', 'fil']
-        .filter(value => !excluded.has(value === 'fil' ? 'tl' : value));
+      const candidates = [...APP_LANGUAGES, ...APP_LANGUAGE_ALIASES.keys()]
+        .filter(value => !excluded.has(canonicalAppLanguage(value) ?? value));
       if (candidates.length === 0) return 'en';
       const fallback = negotiationRequest.acceptsLanguages(...candidates);
-      if (fallback === 'fil') return 'tl';
-      return fallback === 'th' || fallback === 'vi' || fallback === 'tl' ? fallback : 'en';
+      return typeof fallback === 'string' ? canonicalAppLanguage(fallback) ?? 'en' : 'en';
     }
   }
   return 'en';

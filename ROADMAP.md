@@ -486,7 +486,16 @@ Current source state (verified baseline PR #64 and the pending-work integration)
 Remaining gaps:
 
 - Chinese, Indonesian, Malay and Japanese still have only a few app-wide labels
-  and cannot be selected. Vietnamese/Filipino have a detailed model-assisted
+  and cannot be selected. Next languages (owner decision 2026-11-29):
+  - Japanese first, together with opening Japan.
+  - Indonesian second, ready for when Komdigi answers on PSE registration.
+  - Step 0, one language registry with per-language tables and an English
+    fallback, is done; adding a language follows
+    `docs/ADDING_A_UI_LANGUAGE.md`.
+  - Simplified Chinese is not planned (mainland China blocks Google Play and
+    the four platforms). Traditional Chinese (Taiwan, Hong Kong), Brazilian
+    Portuguese and Spanish come after a review of the first two.
+  Vietnamese/Filipino have a detailed model-assisted
   [copy review](docs/superpowers/plans/2026-11-13-vi-tl-copy-polish.md); source,
   editorial review and automated verification do not establish native-speaker
   review or physical-device/iOS acceptance.

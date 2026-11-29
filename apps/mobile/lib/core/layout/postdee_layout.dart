@@ -11,7 +11,8 @@ abstract final class PostDeeLayout {
   /// Width from which the web build swaps the bottom nav for a sidebar.
   static const wideWebMinWidth = 900.0;
 
-  /// Content column of the wide web shell and of pushed pages on the web.
+  /// Column of a phone screen on the website: pushed pages, and a phone
+  /// screen a destination page still embeds.
   static const webContentMaxWidth = 760.0;
 
   /// Column of the sign-in, age and onboarding screens on the web.
@@ -50,6 +51,22 @@ abstract final class PostDeeLayout {
   static bool isWideWeb(double availableWidth) =>
       isWeb && availableWidth >= wideWebMinWidth;
 
+  /// The browser window's width, whatever column [context] sits in. Pages in
+  /// the wide shell see a narrowed `MediaQuery`, so a decision about the
+  /// whole window (a sheet that becomes a dialog) reads the view instead.
+  /// Read it when acting, not while building: it does not rebuild [context]
+  /// when the window is resized.
+  static double windowWidthOf(BuildContext context) {
+    final view = View.maybeOf(context);
+    if (view == null) return MediaQuery.sizeOf(context).width;
+    return view.physicalSize.width / view.devicePixelRatio;
+  }
+
+  /// Whether the browser window is wide enough for the sidebar layout.
+  /// Never true on a phone or tablet.
+  static bool isWideWebWindow(BuildContext context) =>
+      isWeb && isWideWeb(windowWidthOf(context));
+
   /// [theme] with every page route after the first framed in a centred
   /// [webContentMaxWidth] column, on the web only. On the web
   /// `defaultTargetPlatform` follows the visitor's operating system, so the
@@ -68,6 +85,51 @@ abstract final class PostDeeLayout {
   }
 }
 
+/// Sizes of the website's own frame (sidebar, page header, sign-in panel),
+/// from the approved desktop mockup of 2026-11-29. Screens shared with the
+/// phone keep `AppTheme`; these values exist only where the browser layout
+/// needs a size the phone scale does not have.
+abstract final class PostDeeWebMetrics {
+  static const sidebarWidth = 248.0;
+  static const sidebarWordmarkHeight = 32.0;
+  static const sidebarCreateHeight = 44.0;
+  static const sidebarRowHeight = 40.0;
+  static const sidebarIconSize = 19.0;
+  static const avatarSize = 32.0;
+
+  static const headerHeight = 64.0;
+  static const headerActionSize = 40.0;
+  static const pageTitleSize = 22.0;
+  static const pageSidePadding = 32.0;
+  static const pageTopPadding = 24.0;
+  static const pageMaxWidth = 1320.0;
+  static const tabHeight = 44.0;
+  static const tabUnderline = 2.0;
+
+  /// Bottom sheets open as centred dialogs this wide at most.
+  static const sheetDialogMaxWidth = 560.0;
+
+  /// Floating confirmation cards open as centred dialogs this wide at most.
+  static const confirmDialogMaxWidth = 480.0;
+
+  static const signInFormMaxWidth = 400.0;
+  static const signInHeadlineSize = 36.0;
+  static const signInLogoSize = 44.0;
+  static const signInPanelPadding = 48.0;
+}
+
+/// A page the website draws across the whole content area (its own header
+/// and body). [PostDeeWebPageTransitionsBuilder] leaves it unframed, where a
+/// plain [MaterialPageRoute] gets the phone-width column.
+class PostDeeWebPageRoute<T> extends MaterialPageRoute<T> {
+  PostDeeWebPageRoute({
+    required super.builder,
+    super.settings,
+    super.maintainState,
+    super.fullscreenDialog,
+  });
+}
+
 /// Centres [child] in a column at most [maxWidth] wide and tells it that
 /// the screen is that wide, because screens size themselves from
 /// `MediaQuery.sizeOf` rather than from their constraints.
@@ -80,6 +142,7 @@ class PostDeeWebFrame extends StatelessWidget {
     required this.maxWidth,
     required this.child,
     this.decoration,
+    this.alignment = Alignment.topCenter,
   });
 
   final double maxWidth;
@@ -88,6 +151,9 @@ class PostDeeWebFrame extends StatelessWidget {
   /// Painted across the full width behind the column, so the area beside it
   /// shows the page background instead of whatever lies underneath.
   final BoxDecoration? decoration;
+
+  /// Where the column sits when the space is wider than [maxWidth].
+  final AlignmentGeometry alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +164,7 @@ class PostDeeWebFrame extends StatelessWidget {
             : maxWidth;
         final media = MediaQuery.of(context);
         return Align(
-          alignment: Alignment.topCenter,
+          alignment: alignment,
           child: SizedBox(
             width: width,
             height: constraints.hasBoundedHeight ? constraints.maxHeight : null,
@@ -116,12 +182,18 @@ class PostDeeWebFrame extends StatelessWidget {
   }
 }
 
-/// A normal page transition whose page, unless it is the first route, sits
-/// in a [PostDeeWebFrame] ([PostDeeLayout.webContentMaxWidth] wide, or
-/// [PostDeeLayout.webComposerMaxWidth] for the route named
+/// A normal page transition whose page, unless it is the first route of its
+/// navigator, sits in a [PostDeeWebFrame] ([PostDeeLayout.webContentMaxWidth]
+/// wide, or [PostDeeLayout.webComposerMaxWidth] for the route named
 /// [PostDeeLayout.webComposerRouteName]). Used on the web only (see
 /// [PostDeeLayout.withWebPageFrames]) so pushed screens stop stretching
 /// across a desktop window without editing each route.
+///
+/// The frame measures the space it gets, so the same builder serves the root
+/// navigator (the whole window) and the wide shell's content navigator (the
+/// area beside the sidebar). The first route of either lays itself out, and a
+/// [PostDeeWebPageRoute] draws its own full-width page; neither is framed, so
+/// nothing is framed twice.
 class PostDeeWebPageTransitionsBuilder extends PageTransitionsBuilder {
   const PostDeeWebPageTransitionsBuilder({
     required this.background,
@@ -140,8 +212,9 @@ class PostDeeWebPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    // The first route is the shell, which lays itself out for wide screens.
-    final page = route.isFirst
+    // The first route is the shell (or the content area's destinations),
+    // which lays itself out for wide screens.
+    final page = route.isFirst || route is PostDeeWebPageRoute
         ? child
         : PostDeeWebFrame(
             maxWidth:

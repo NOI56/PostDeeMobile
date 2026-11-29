@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import 'postdee_press_feedback.dart';
+import 'postdee_sheet.dart';
 
 class PostDeeStatusSheetData {
   const PostDeeStatusSheetData({
@@ -29,11 +30,9 @@ Future<bool?> showPostDeeStatusSheet(
   PostDeeStatusSheetData Function(BuildContext, PostDeeStatusSheetData)?
       localizeData,
 }) {
-  return showModalBottomSheet<bool>(
+  // A centred dialog over the whole window on the wide website.
+  return showPostDeeFloatingCard<bool>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
     barrierColor: const Color(0xFF0A120E).withValues(alpha: 0.5),
     builder: (sheetContext) {
       final viewData = localizeData?.call(sheetContext, data) ?? data;

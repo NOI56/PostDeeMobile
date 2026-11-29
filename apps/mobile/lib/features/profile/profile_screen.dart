@@ -1785,12 +1785,10 @@ class _DeleteAccountButton extends StatelessWidget {
     final originTicker = TickerMode.getValuesNotifier(context);
     // A destructive confirmation is a floating card, the same family as
     // showPostDeeStatusSheet, not the standard list sheet with a drag handle.
-    final confirmed = await showModalBottomSheet<bool>(
+    // A centred dialog over the whole window on the wide website.
+    final confirmed = await showPostDeeFloatingCard<bool>(
       context: context,
-      backgroundColor: Colors.transparent,
       barrierColor: const Color(0xFF0A120E).withValues(alpha: 0.5),
-      useSafeArea: true,
-      isScrollControlled: true,
       builder: (sheetContext) => AccountUiOriginScope(
         originTicker: originTicker,
         child: Padding(

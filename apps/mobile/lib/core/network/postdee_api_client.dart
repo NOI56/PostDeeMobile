@@ -4431,11 +4431,18 @@ class TikTokPublishingOptionsResult {
     required this.connectionId,
     required this.creatorInfoRevision,
     required this.creatorInfo,
+    this.privateOnlyUntilReview = false,
   });
 
   final String connectionId;
   final String creatorInfoRevision;
   final TikTokCreatorInfo creatorInfo;
+
+  /// The server posts to this TikTok account through PostDee's own TikTok
+  /// app, which TikTok has not approved yet: posts stay visible only to the
+  /// creator ("Only me") and TikTok needs the account set to private. Only an
+  /// explicit `true` counts; older servers do not send it.
+  final bool privateOnlyUntilReview;
 
   factory TikTokPublishingOptionsResult.fromJson(Map<String, Object?> json) {
     final connectionId = json['connectionId'];
@@ -4453,6 +4460,7 @@ class TikTokPublishingOptionsResult {
       connectionId: connectionId,
       creatorInfoRevision: revision,
       creatorInfo: TikTokCreatorInfo.fromJson(info),
+      privateOnlyUntilReview: json['privateOnlyUntilReview'] == true,
     );
   }
 }

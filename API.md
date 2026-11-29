@@ -2947,8 +2947,11 @@ default `postproxy` nothing below exists and every answer is unchanged.
   success shape and reads TikTok's own `creator_info` with a fresh access
   token. While `TIKTOK_APP_AUDITED` is not `true`, `privacyLevelOptions` is
   reduced to `["SELF_ONLY"]` (TikTok accepts only private posts from an
-  unaudited app); when TikTok does not offer `SELF_ONLY` the answer is `503
-  TIKTOK_CREATOR_INFO_UNAVAILABLE`. Refused tokens or missing permissions
+  unaudited app) and the answer adds `privateOnlyUntilReview: true` (since
+  step 4, 2026-11-29) so the app can explain why only "Only me" is offered;
+  the field is absent once audited and for PostProxy/PostPeer accounts, whose
+  answers are unchanged (older apps ignore it). When TikTok does not offer
+  `SELF_ONLY` the answer is `503 TIKTOK_CREATOR_INFO_UNAVAILABLE`. Refused tokens or missing permissions
   answer `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`; a malformed TikTok answer
   `502 TIKTOK_CREATOR_INFO_INVALID`; other TikTok failures `503
   TIKTOK_CREATOR_INFO_UNAVAILABLE`. A TikTok account saved through PostProxy

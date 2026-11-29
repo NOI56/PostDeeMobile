@@ -114,10 +114,24 @@ Future<bool> _launchNativeAndroidApp(Uri uri) async =>
     ) ??
     false;
 
+/// TikTok's web sign-in page (`https://www.tiktok.com/v2/auth/authorize/`),
+/// which PostDee's own TikTok app uses. Handed to the TikTok app it would not
+/// come back to PostDee's web callback, so it always opens in the in-app
+/// browser tab instead.
+@visibleForTesting
+bool isTikTokWebAuthorizeUrl(Uri uri) {
+  final host = uri.host.toLowerCase();
+  final path = uri.path.toLowerCase();
+  return uri.scheme.toLowerCase() == 'https' &&
+      _matchesDomain(host, 'tiktok.com') &&
+      (path == '/v2/auth/authorize' || path.startsWith('/v2/auth/authorize/'));
+}
+
 /// Opens social authorization without ever giving provider credentials to an
 /// embedded WebView. A supported installed app gets the unchanged HTTPS URL
-/// first; otherwise use a secure Android Custom Tab, the iPhone's in-app
-/// sign-in sheet, or the system browser.
+/// first (never for [isTikTokWebAuthorizeUrl]); otherwise use a secure
+/// Android Custom Tab, the iPhone's in-app sign-in sheet, or the system
+/// browser.
 /// [platform] sizes the Android Custom Tab
 /// ([socialConnectSheetHeightFraction]) so it opens over PostDee.
 /// [returnTarget] is the target the API accepted for this attempt; on iPhone
@@ -152,6 +166,7 @@ Future<bool> launchSocialConnectUrl(
   }
 
   if (!kIsWeb &&
+      !isTikTokWebAuthorizeUrl(uri) &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS)) {
     try {
@@ -921,6 +936,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         return _text(
             'คำขอเชื่อมต่อหมดอายุหรือใช้ไปแล้ว กรุณากดเชื่อมต่อช่องทางอีกครั้ง',
             'This connection request has expired or has already been used. Connect the channel again.');
+      // PostDee's own TikTok app: the member turned off a permission on
+      // TikTok's page, so the attempt ended without a connection.
+      case 'SOCIAL_TIKTOK_PERMISSIONS_MISSING':
+        return _text(
+            'กรุณาอนุญาตทุกสิทธิ์ที่ TikTok ขอ แล้วเชื่อมต่ออีกครั้ง',
+            'Allow every permission TikTok asks for, then connect again.');
       case 'SOCIAL_CONNECTION_COMPLETION_AMBIGUOUS':
         return _text(
             'พบหลายบัญชีที่เพิ่งเชื่อมต่อ กรุณากดเชื่อมต่อใหม่ทีละบัญชี',

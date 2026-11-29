@@ -5,6 +5,8 @@ const known: Record<string, string> = {
   'TikTok publishing options changed. Review the account and publishing settings before trying again.': 'การตั้งค่า TikTok เปลี่ยน ให้ตรวจบัญชีและการตั้งค่าโพสต์อีกครั้ง',
   'TikTok publishing options could not be checked. No video was sent to TikTok. Review the settings before trying again.': 'ตรวจสิทธิ์ TikTok ไม่สำเร็จ ยังไม่ได้ส่งคลิป ให้ตรวจการเชื่อมต่อและการตั้งค่า',
   'Publishing to this platform failed. Please try again later.': 'ช่องทางส่งไม่สำเร็จ ตรวจสถานะช่องทางและผลเดิมก่อนลองใหม่',
+  // Direct TikTok publishing (TIKTOK_PUBLISHER=direct).
+  "TikTok's daily posting limit for this account was reached, so this video was not posted. This is not a problem with your video. Try again tomorrow.": 'บัญชีนี้โพสต์ TikTok ครบจำนวนต่อวันแล้ว ยังไม่ได้ส่งคลิป คืนเครดิตแล้ว',
   // PostProxy publishing (SOCIAL_PUBLISHER=postproxy).
   'TikTok did not accept this post. Check the TikTok account and the video before trying again.': 'TikTok ไม่รับโพสต์ ตรวจบัญชี TikTok และคลิปก่อนลองใหม่',
   'YouTube did not accept this post. Check the YouTube channel and the video before trying again.': 'YouTube ไม่รับโพสต์ ตรวจช่อง YouTube และคลิปก่อนลองใหม่',

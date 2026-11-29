@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/localization/postdee_text.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
@@ -1003,5 +1004,34 @@ void main() {
         expect(api.connects, connected ? isEmpty : _platforms.keys.toList());
       });
     }
+  }
+
+  // PostDee's own TikTok app (2026-11-29): the member turned off a TikTok
+  // permission, so the authenticated refresh ends the attempt with this code.
+  for (final language in ['th', 'en', 'vi', 'tl', 'ja']) {
+    testWidgets('$language: TikTok permissions missing asks to allow them all',
+        (tester) async {
+      final api = _Api();
+      await tester.pumpWidget(_app(_screen(api, launch: (_) async => true),
+          locale: Locale(language)));
+      await tester.pumpAndSettle();
+      await _tapConnect(tester, _key('profile-platform-connect-TIKTOK'));
+      api.refreshError = const ApiException('private-tiktok-detail',
+          statusCode: 409, code: 'SOCIAL_TIKTOK_PERMISSIONS_MISSING');
+      _roundTrip(tester.binding);
+      await tester.pumpAndSettle();
+      expect(api.nonces, [_nonce]);
+      const english =
+          'Allow every permission TikTok asks for, then connect again.';
+      final expected = postDeeTextForLocale(language,
+          'กรุณาอนุญาตทุกสิทธิ์ที่ TikTok ขอ แล้วเชื่อมต่ออีกครั้ง', english);
+      if (language != 'th' && language != 'en') {
+        expect(expected, isNot(english));
+      }
+      expect(findDisplayText(expected), findsOneWidget);
+      expect(find.textContaining('private-tiktok-detail'), findsNothing);
+      if (language == 'en') _expectEnglish(tester);
+      expect(tester.takeException(), isNull);
+    });
   }
 }

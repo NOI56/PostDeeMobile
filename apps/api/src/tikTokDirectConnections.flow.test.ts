@@ -296,6 +296,8 @@ describe('TIKTOK_PUBLISHER=direct connections', () => {
     const options = await request(app).get('/social-connections/TIKTOK/publishing-options')
       .set('x-postdee-user-id', 'seller').expect(200);
     expect(options.body.creatorInfo).toMatchObject({ creatorNickname: 'Mina', privacyLevelOptions: ['SELF_ONLY'] });
+    // Tells the app why only "Only me" is offered.
+    expect(options.body.privateOnlyUntilReview).toBe(true);
     expect(options.body.creatorInfoRevision).toEqual(expect.any(String));
     expect(tiktok.calls).toContain('queryCreatorInfo');
 
@@ -313,6 +315,7 @@ describe('TIKTOK_PUBLISHER=direct connections', () => {
     const options = await request(app).get('/social-connections/TIKTOK/publishing-options')
       .set('x-postdee-user-id', 'seller').expect(200);
     expect(options.body.creatorInfo.privacyLevelOptions).toEqual(['PUBLIC_TO_EVERYONE', 'SELF_ONLY']);
+    expect(options.body).not.toHaveProperty('privateOnlyUntilReview');
   });
 
   it('refreshes an expiring token with rotation, and a refused refresh token means reconnect', async () => {

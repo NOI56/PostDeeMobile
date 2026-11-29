@@ -14,8 +14,13 @@ void main() {
   );
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  // A platform sign-in page an installed app may take. TikTok's web sign-in
+  // page never goes to the TikTok app; see the group at the end.
   final connectUri = Uri.parse(
-    'https://www.tiktok.com/v2/auth/authorize?state=opaque%2Bstate%2Fvalue&redirect_uri=https%3A%2F%2Fapi.postpeer.dev%2Fcallback&code_challenge=original',
+    'https://accounts.google.com/o/oauth2/v2/auth?state=opaque%2Bstate%2Fvalue&redirect_uri=https%3A%2F%2Fapi.postpeer.dev%2Fcallback&code_challenge=original',
+  );
+  final tikTokAuthorizeUri = Uri.parse(
+    'https://www.tiktok.com/v2/auth/authorize/?client_key=awtsuttnhf1xwn8y&scope=user.info.basic%2Cvideo.publish%2Cvideo.upload&response_type=code&redirect_uri=https%3A%2F%2Fapi.postdee.link%2Fsocial-connections%2Ftiktok%2Fcallback&state=opaque%2Bstate&code_challenge=original&code_challenge_method=S256',
   );
 
   setUp(() {
@@ -525,6 +530,119 @@ void main() {
       // The result carries nothing and must not reach the clip picker.
       expect(source,
           contains('if (requestCode == SOCIAL_CONNECT_TAB_REQUEST) return'));
+    });
+  });
+
+  group("TikTok web sign-in page (PostDee's own TikTok app)", () {
+    test('is recognised by host and path only', () {
+      for (final url in [
+        tikTokAuthorizeUri.toString(),
+        'https://www.tiktok.com/v2/auth/authorize?client_key=x',
+        'https://tiktok.com/v2/auth/authorize/',
+        'https://WWW.TIKTOK.COM/V2/AUTH/AUTHORIZE/',
+      ]) {
+        expect(isTikTokWebAuthorizeUrl(Uri.parse(url)), isTrue, reason: url);
+        expect(isTrustedSocialConnectUrl(url, SocialPlatform.tiktok), isTrue,
+            reason: url);
+      }
+      for (final url in [
+        connectUri.toString(),
+        'https://www.tiktok.com/login',
+        'https://www.tiktok.com/v2/auth/authorized',
+        'https://www.tiktok.com.attacker.example/v2/auth/authorize/',
+        'https://eviltiktok.com/v2/auth/authorize/',
+        'http://www.tiktok.com/v2/auth/authorize/',
+        'https://app.postproxy.dev/connect/tiktok',
+      ]) {
+        expect(isTikTokWebAuthorizeUrl(Uri.parse(url)), isFalse, reason: url);
+      }
+    });
+
+    test('Android opens the TikTok-sized Custom Tab and never the TikTok app',
+        () async {
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return true;
+      });
+      expect(
+        await launchSocialConnectUrl(
+          tikTokAuthorizeUri,
+          platform: SocialPlatform.tiktok,
+          launch: (_, {required mode, required browserConfiguration}) async =>
+              fail('The Custom Tab opened, so no external browser'),
+        ),
+        isTrue,
+      );
+      expect(calls.map((call) => call.method), ['launch']);
+      expect(calls.single.arguments, {
+        'url': tikTokAuthorizeUri.toString(),
+        'heightFraction': socialConnectSheetHeightFraction(SocialPlatform.tiktok),
+      });
+    });
+
+    test('Android without a Custom Tab falls back to the browser, not the app',
+        () async {
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return false;
+      });
+      expect(
+        await launchSocialConnectUrl(
+          tikTokAuthorizeUri,
+          platform: SocialPlatform.tiktok,
+          launch: (uri, {required mode, required browserConfiguration}) async {
+            expect(uri.toString(), tikTokAuthorizeUri.toString());
+            calls.add(mode.name);
+            return true;
+          },
+        ),
+        isTrue,
+      );
+      expect(calls, ['launch', 'externalApplication']);
+    });
+
+    test('iPhone opens the in-app sign-in sheet without asking the TikTok app',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final calls = <String>[];
+      expect(
+        await launchSocialConnectUrl(
+          tikTokAuthorizeUri,
+          platform: SocialPlatform.tiktok,
+          returnTarget: 'ios',
+          launchCustomTab: (_) async => fail('Android only'),
+          launchAuthSession: (uri, {required callbackScheme}) async {
+            expect(uri.toString(), tikTokAuthorizeUri.toString());
+            calls.add('sheet:$callbackScheme');
+            return true;
+          },
+          launch: (_, {required mode, required browserConfiguration}) async {
+            calls.add(mode.name);
+            return true;
+          },
+        ),
+        isTrue,
+      );
+      expect(calls, ['sheet:postdee']);
+    });
+
+    test('other platforms still try their installed app first', () async {
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return call.method == 'launchApp';
+      });
+      for (final url in [
+        'https://www.instagram.com/oauth/authorize?state=x',
+        'https://www.facebook.com/dialog/oauth?state=x',
+        connectUri.toString(),
+      ]) {
+        calls.clear();
+        expect(await launchSocialConnectUrl(Uri.parse(url)), isTrue);
+        expect(calls, ['launchApp'], reason: url);
+      }
     });
   });
 }

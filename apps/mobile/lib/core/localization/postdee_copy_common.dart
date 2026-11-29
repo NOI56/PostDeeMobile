@@ -557,6 +557,11 @@ const commonUiTranslations = <String, (String, String)>{
     'Tạm thời chưa thể kết nối tài khoản. Vui lòng thử lại sau.',
     'Pansamantalang hindi makakonekta ng account. Subukan muli mamaya.'
   ),
+  // Direct TikTok (2026-11-29): the member turned off a TikTok permission.
+  'Allow every permission TikTok asks for, then connect again.': (
+    'Hãy cho phép mọi quyền mà TikTok yêu cầu, rồi kết nối lại.',
+    'Payagan ang lahat ng pahintulot na hinihingi ng TikTok, saka kumonekta muli.'
+  ),
   'This connection request has expired. Connect the channel again.': (
     'Yêu cầu kết nối đã hết hạn. Hãy kết nối lại kênh.',
     'Nag-expire na ang connection request. Ikonekta muli ang channel.'
@@ -1129,6 +1134,12 @@ const commonUiTranslations = <String, (String, String)>{
     'Đã đạt giới hạn tải lên của YouTube nên video này chưa được đăng. Đây không phải lỗi của video. Hãy thử lại sau.',
     'Naabot na ang limitasyon sa pag-upload ng YouTube kaya hindi pa na-post ang video na ito. Hindi ito problema sa video mo. Subukan muli mamaya.'
   ),
+  // Direct TikTok (2026-11-29): TikTok's daily posting limit for the account.
+  "TikTok's daily posting limit for this account was reached, so this video was not posted. This is not a problem with your video. Try again tomorrow.":
+      (
+    'Tài khoản này đã đạt giới hạn đăng bài mỗi ngày của TikTok nên video này chưa được đăng. Đây không phải lỗi của video. Hãy thử lại vào ngày mai.',
+    'Naabot na ng account na ito ang araw-araw na limitasyon sa pag-post ng TikTok kaya hindi pa na-post ang video na ito. Hindi ito problema sa video mo. Subukan muli bukas.'
+  ),
   'PostDee could not prepare this video for posting. Save it again from your editing app, then try again.':
       (
     'PostDee không xử lý được video này để đăng. Hãy lưu lại video từ ứng dụng chỉnh sửa rồi thử lại.',
@@ -1167,6 +1178,11 @@ const commonUiTranslations = <String, (String, String)>{
   'The caption is not sent with the TikTok draft. Write it in the TikTok app when you post.': (
     'Chú thích sẽ không được gửi kèm bản nháp TikTok. Hãy viết chú thích trong ứng dụng TikTok khi đăng.',
     'Hindi kasama ang caption sa TikTok draft. Isulat ito sa TikTok app kapag nag-post ka.'
+  ),
+  // Direct TikTok (2026-11-29): only "Only me" until TikTok approves PostDee.
+  'Until TikTok approves PostDee, posts are visible only to you, and your TikTok account must be set to private.': (
+    'Cho đến khi TikTok phê duyệt PostDee, chỉ bạn xem được bài đăng và tài khoản TikTok của bạn cần để ở chế độ riêng tư.',
+    "Hangga't hindi pa inaaprubahan ng TikTok ang PostDee, ikaw lang ang makakakita ng mga post, at kailangang naka-private ang TikTok account mo."
   ),
   // Package rules 2026-11-24: Business has no monthly post limit, and each
   // platform caps posts per connected account per day.

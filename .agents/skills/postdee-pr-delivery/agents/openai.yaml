@@ -1,0 +1,4 @@
+interface:
+  display_name: "PostDee PR Delivery"
+  short_description: "ส่งงาน PostDee ผ่าน PR รอ CI แล้ว merge เข้า main"
+  default_prompt: "Use $postdee-pr-delivery to land this finished change on main."

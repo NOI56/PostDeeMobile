@@ -1,0 +1,4 @@
+interface:
+  display_name: "PostDee Web Deploy"
+  short_description: "build และอัปโหลดเว็บ PostDee ขึ้น Staging (Cloudflare Pages) แล้วตรวจผล"
+  default_prompt: "Use $postdee-web-deploy to put this main commit on the Staging website."

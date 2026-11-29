@@ -758,8 +758,8 @@ const accountUiTranslations = <String, (String, String)>{
   ),
   'Status unknown': ('Chưa rõ trạng thái', 'Hindi pa alam ang status'),
   'Open your store link': (
-    'Mở liên kết cửa hàng',
-    'Buksan ang link ng tindahan'
+    'Mở Link cửa hàng',
+    'Buksan ang Store link'
   ),
   'Verify your phone to get {count} free post credits': (
     'Xác minh số điện thoại để nhận {count} lượt đăng miễn phí',
@@ -928,14 +928,14 @@ const accountUiTranslations = <String, (String, String)>{
     'Hindi masuri ang link'
   ),
   'Create your store link': (
-    'Tạo liên kết cửa hàng',
-    'Gumawa ng store link'
+    'Tạo Link cửa hàng',
+    'Gumawa ng Store link'
   ),
   'Not published': ('Chưa xuất bản', 'Hindi pa na-publish'),
   'Manage': ('Quản lý', 'Pamahalaan'),
   'Check store link again': (
-    'Kiểm tra lại liên kết cửa hàng',
-    'Suriin muli ang link ng tindahan'
+    'Kiểm tra lại Link cửa hàng',
+    'Suriin muli ang Store link'
   ),
   'Upgrade': ('Nâng cấp', 'Mag-upgrade'),
   'Latest posts': ('Bài đăng gần đây', 'Mga pinakabagong post'),
@@ -1569,7 +1569,7 @@ const accountUiTranslations = <String, (String, String)>{
     'Kasama ang mga feature ng Pro'
   ),
   'Store link page: up to {count} links': (
-    'Trang liên kết cửa hàng: tối đa {count} liên kết',
+    'Link cửa hàng: tối đa {count} liên kết',
     'Store link: hanggang {count} link'
   ),
   '{count} post credits/month': (

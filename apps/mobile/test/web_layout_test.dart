@@ -12,6 +12,7 @@ import 'package:postdee_mobile/features/calendar/calendar_screen.dart';
 import 'package:postdee_mobile/features/home/home_screen.dart';
 import 'package:postdee_mobile/features/shell/postdee_shell.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
+import 'package:postdee_mobile/features/web_composer/web_composer_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/test_publish_draft_store.dart';
@@ -253,26 +254,33 @@ void main() {
   });
 
   group('creating posts on the web', () {
-    Future<void> expectNotice(WidgetTester tester) async {
+    final composer = find.byType(WebComposerScreen);
+
+    Future<void> closeComposer(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('web-composer-close')));
       await tester.pumpAndSettle();
-      expect(find.text(_noticeTitle), findsOneWidget);
-      expect(find.byType(UploaderScreen), findsNothing);
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
-      expect(find.text(_noticeTitle), findsNothing);
-      expect(find.byType(UploaderScreen), findsNothing);
+      expect(composer, findsNothing);
     }
 
-    testWidgets('the sidebar create button shows the notice', (tester) async {
+    testWidgets('the sidebar create button opens the web composer',
+        (tester) async {
       _useWeb(true);
       _setScreen(tester, const Size(1280, 800));
       await _pumpShell(tester);
       await tester.tap(find.byKey(const ValueKey('web-nav-create')));
-      await expectNotice(tester);
+      await tester.pumpAndSettle();
+
+      expect(composer, findsOneWidget);
+      expect(find.byType(UploaderScreen), findsNothing);
+      expect(find.text(_noticeTitle), findsNothing);
+      // The shell's own loaders feed the page's channel list.
+      expect(find.byKey(const ValueKey('web-composer-connect-TIKTOK')),
+          findsOneWidget);
+      await closeComposer(tester);
       expect(_tabIndex(tester), 0);
     });
 
-    testWidgets('Home create and the bottom nav create show the notice',
+    testWidgets('Home create and the bottom nav create open the web composer',
         (tester) async {
       _useWeb(true);
       _setScreen(tester, const Size(390, 844));
@@ -280,12 +288,62 @@ void main() {
 
       final home = tester.widget<HomeScreen>(find.byType(HomeScreen));
       final done = home.onCreatePost!();
-      await expectNotice(tester);
+      await tester.pumpAndSettle();
+      expect(composer, findsOneWidget);
+      await closeComposer(tester);
       await done;
 
       await tester.tap(find.descendant(
           of: _bottomNav, matching: find.bySemanticsLabel('Create post')));
-      await expectNotice(tester);
+      await tester.pumpAndSettle();
+      expect(composer, findsOneWidget);
+      expect(find.byType(UploaderScreen), findsNothing);
+      await closeComposer(tester);
+    });
+
+    testWidgets('a Calendar day opens the web composer on that day',
+        (tester) async {
+      _useWeb(true);
+      _setScreen(tester, const Size(1280, 800));
+      await _pumpShell(tester);
+      await tester.tap(find.byKey(const ValueKey('web-nav-calendar')));
+      await tester.pumpAndSettle();
+
+      final calendar = tester.widget<CalendarScreen>(find.byType(CalendarScreen));
+      calendar.onAddPostForDate!(DateTime.now().add(const Duration(days: 2)));
+      await tester.pumpAndSettle();
+
+      expect(composer, findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('web-composer-calendar-date-hint')),
+          findsOneWidget);
+      await closeComposer(tester);
+    });
+
+    testWidgets('a post accepted on the web reloads Calendar and opens Home',
+        (tester) async {
+      _useWeb(true);
+      _setScreen(tester, const Size(1280, 800));
+      await _pumpShell(tester);
+      await tester.tap(find.byKey(const ValueKey('web-nav-calendar')));
+      await tester.pumpAndSettle();
+      final before = tester
+          .widget<CalendarScreen>(find.byType(CalendarScreen))
+          .refreshToken;
+      await tester.tap(find.byKey(const ValueKey('web-nav-create')));
+      await tester.pumpAndSettle();
+
+      // What the page does once the server accepted a post.
+      Navigator.of(tester.element(composer)).pop(true);
+      await tester.pumpAndSettle();
+
+      expect(_tabIndex(tester), 0);
+      expect(
+          tester
+              .widget<CalendarScreen>(
+                  find.byType(CalendarScreen, skipOffstage: false))
+              .refreshToken,
+          before + 1);
     });
 
     testWidgets('the mobile build still opens the composer', (tester) async {
@@ -295,9 +353,12 @@ void main() {
       home.onCreatePost!();
       await tester.pumpAndSettle();
       expect(find.byType(UploaderScreen), findsOneWidget);
+      expect(find.byType(WebComposerScreen), findsNothing);
       expect(find.text(_noticeTitle), findsNothing);
     });
 
+    // The notice is the way back while PostDeeLayout.webCanCreatePosts is
+    // false, so its copy stays in every language.
     test('the notice copy exists in every interface language', () {
       const thai = (
         'สร้างโพสต์บนเว็บยังไม่เปิดใช้',
@@ -382,6 +443,33 @@ void main() {
       expect(await pushAndMeasure(tester, theme), const Size(760, 800));
       expect(
           tester.getCenter(find.byKey(const ValueKey('pushed-page'))).dx, 640);
+    });
+
+    testWidgets('the web composer route is framed at 1080 px',
+        (tester) async {
+      _useWeb(true);
+      _setScreen(tester, const Size(1280, 800));
+      late Size pageSize;
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(MaterialApp(
+        navigatorKey: navigator,
+        theme: PostDeeLayout.withWebPageFrames(AppTheme.light,
+            background: () => AppTheme.screenBackground),
+        home: const SizedBox.expand(key: ValueKey('first-page')),
+      ));
+      navigator.currentState!.push(MaterialPageRoute<void>(
+        settings: const RouteSettings(name: PostDeeLayout.webComposerRouteName),
+        builder: (context) {
+          pageSize = MediaQuery.sizeOf(context);
+          return const Scaffold(key: ValueKey('composer-page'));
+        },
+      ));
+      await tester.pumpAndSettle();
+      expect(pageSize, const Size(1080, 800));
+      expect(tester.getSize(find.byKey(const ValueKey('composer-page'))),
+          const Size(1080, 800));
+      expect(
+          tester.getCenter(find.byKey(const ValueKey('composer-page'))).dx, 640);
     });
 
     testWidgets('the first route is not framed', (tester) async {

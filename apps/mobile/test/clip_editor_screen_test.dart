@@ -53,6 +53,10 @@ class _Harness {
   Completer<void>? exportGate;
   int picks = 0;
 
+  /// The composer's still, and a gate that holds the editor's own stills.
+  ImageProvider? poster;
+  Completer<void>? stillGate;
+
   Future<void> open({
     String locale = 'th',
     bool canAdd = true,
@@ -89,7 +93,12 @@ class _Harness {
                   ClipEditorRequest(
                     video: _video,
                     durationSeconds: 60,
-                    frameSource: (file, timeMs) async => _png,
+                    frameSource: (file, timeMs) async {
+                      final gate = stillGate;
+                      if (gate != null) await gate.future;
+                      return _png;
+                    },
+                    poster: poster,
                     readVideoMetadata: (path) async => const VideoDimensions(
                         width: 1920, height: 1080, durationSeconds: 15),
                     pickVideo: canAdd
@@ -302,6 +311,29 @@ void main() {
     await harness.tap('clip-editor-tool-add');
     expect(harness.picks, 1);
     expect(harness.pieceKeys, ['clip-editor-piece-p0']);
+  });
+
+  testWidgets('the composer still fills the strip until stills load',
+      (tester) async {
+    // Pixel_8, 2026-11-29: the editor opened blank for 3-5 s.
+    final harness = _Harness(tester)
+      ..poster = MemoryImage(_png)
+      ..stillGate = Completer<void>();
+    await harness.open();
+    expect(harness.key('clip-editor-strip-poster'), findsWidgets);
+
+    harness.stillGate!.complete();
+    await tester.pumpAndSettle();
+    expect(harness.key('clip-editor-strip-poster'), findsNothing);
+  });
+
+  testWidgets('without a composer still the strip waits as before',
+      (tester) async {
+    final harness = _Harness(tester)..stillGate = Completer<void>();
+    await harness.open();
+    expect(harness.key('clip-editor-strip-poster'), findsNothing);
+    harness.stillGate!.complete();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the editor follows the app theme, light and dark',

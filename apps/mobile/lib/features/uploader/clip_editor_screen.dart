@@ -40,6 +40,7 @@ class ClipEditorRequest {
     this.openCrop,
     this.createPlayer,
     this.ownerSession,
+    this.poster,
   });
 
   /// The clip now in the composer.
@@ -60,6 +61,12 @@ class ClipEditorRequest {
 
   /// When this stops being current, the editor closes without a result.
   final AuthSessionBinding? ownerSession;
+
+  /// A still of [video] the composer already has (the picker's thumbnail or
+  /// the clip's poster). It fills the preview and the strip until the
+  /// player and the editor's own stills are ready, so the editor never
+  /// opens blank (Pixel_8, 2026-11-29: 3-5 s of empty preview).
+  final ImageProvider? poster;
 }
 
 /// The clip to use after the editor: [video] is the original when nothing
@@ -1212,9 +1219,18 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     } else {
       final still =
           _stillNear(source, piece.startSeconds + position.offsetSeconds);
-      picture = still == null
-          ? const ColoredBox(color: Color(0xFF15191A))
-          : Image.memory(still, fit: BoxFit.cover, gaplessPlayback: true);
+      final poster = _posterFor(source);
+      picture = still != null
+          ? Image.memory(still, fit: BoxFit.cover, gaplessPlayback: true)
+          : poster != null
+              ? Image(
+                  key: const ValueKey('clip-editor-poster'),
+                  image: poster,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, __, ___) =>
+                      const ColoredBox(color: Color(0xFF15191A)))
+              : const ColoredBox(color: Color(0xFF15191A));
     }
     return AspectRatio(
       aspectRatio: project.canvasAspectRatio,
@@ -1261,6 +1277,15 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                     painter: _RulerPainter(
                       layout: layout,
                       offset: _scroll.hasClients ? _scroll.offset : 0,
+                      // Marks stay between the play button and undo, so
+                      // none peek out beside or between the round buttons.
+                      leftInset: AppTheme.spaceMd +
+                          ClipEditStyle.buttonSize +
+                          AppTheme.spaceXs,
+                      rightInset: AppTheme.spaceMd +
+                          ClipEditStyle.buttonSize * 2 +
+                          6 +
+                          AppTheme.spaceXs,
                       // A painter has no inherited text style: name the font.
                       textStyle: AppTheme.uiFont(
                           fontSize: AppTheme.fontCaption,
@@ -1488,10 +1513,24 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final seconds = math.min(piece.endSeconds,
         piece.startSeconds + (tile + 0.5) * _tileWidth / pixels);
     final still = _stillNear(source, seconds);
-    if (still == null) return const SizedBox.shrink();
+    if (still == null) {
+      final poster = _posterFor(source);
+      return poster == null
+          ? const SizedBox.shrink()
+          : Image(
+              key: const ValueKey('clip-editor-strip-poster'),
+              image: poster,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink());
+    }
     return Image.memory(still,
         fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: 96);
   }
+
+  /// The composer's still of the clip it opened with, for that clip only.
+  ImageProvider? _posterFor(ClipEditSource source) =>
+      source.id == 's0' ? _request.poster : null;
 
   List<Widget> _selectionFrame(BuildContext context, ClipEditProject project,
       ClipEditTimelineLayout layout, int index, double half) {
@@ -1853,11 +1892,17 @@ class _RulerPainter extends CustomPainter {
     required this.layout,
     required this.offset,
     required this.textStyle,
+    this.leftInset = 0,
+    this.rightInset = 0,
   });
 
   final ClipEditTimelineLayout layout;
   final double offset;
   final TextStyle textStyle;
+
+  /// Marks are drawn only when they fit wholly between these insets.
+  final double leftInset;
+  final double rightInset;
 
   static const _steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
 
@@ -1877,14 +1922,19 @@ class _RulerPainter extends CustomPainter {
         text: TextSpan(text: text, style: textStyle),
         textDirection: TextDirection.ltr,
       )..layout();
-      painter.paint(canvas,
-          Offset(x - painter.width / 2, (size.height - painter.height) / 2));
+      final left = x - painter.width / 2;
+      if (left < leftInset || left + painter.width > size.width - rightInset) {
+        continue;
+      }
+      painter.paint(canvas, Offset(left, (size.height - painter.height) / 2));
     }
   }
 
   @override
   bool shouldRepaint(_RulerPainter oldDelegate) =>
       oldDelegate.offset != offset ||
+      oldDelegate.leftInset != leftInset ||
+      oldDelegate.rightInset != rightInset ||
       oldDelegate.layout.contentWidth != layout.contentWidth ||
       oldDelegate.layout.pixelsPerSecond != layout.pixelsPerSecond;
 }

@@ -30,12 +30,12 @@ const pushErrors = new Set([
   'initialization', 'other'
 ]);
 const routeSegments = new Set([
-  'posts', 'uploads', 'captions', 'ai-edits', 'templates', 'channel-presets', 'social-connections',
+  'posts', 'uploads', 'captions', 'templates', 'channel-presets', 'social-connections',
   'billing', 'analytics', 'devices', 'account', 'auth', 'subscriptions',
   'profile', 'link-in-bio', 'summary', 'generate', 'purchases', 'notifications',
   'addons', 'entitlements', 'thumbnail', 'cover', 'revenuecat', 'resync', 'status',
-  'me', 'plan', 'publish', 'cancel', 'schedule', 'transfer', 'refresh', 'configure',
-  'generate-from-clip', 'audio', 'visual-proxy', 'cleanup', 'quota', 'transcribe', 'prepare'
+  'me', 'publish', 'cancel', 'schedule', 'transfer', 'refresh', 'configure',
+  'generate-from-clip', 'quota'
 ]);
 const safeRoute = (value: unknown): string | undefined => {
   if (typeof value !== 'string' || value.length > 180 || !value.startsWith('/')) return undefined;

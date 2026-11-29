@@ -105,6 +105,7 @@ class PostDeeShell extends StatefulWidget {
     this.loadSubscription,
     this.loadRecentPosts,
     this.pickVideo,
+    this.enableClipEditor = false,
     this.createUpload,
     this.uploadVideoFile,
     this.prepareTikTokVideo,
@@ -133,6 +134,9 @@ class PostDeeShell extends StatefulWidget {
   final UploaderSubscriptionLoader? loadSubscription;
   final HomeRecentPostsLoader? loadRecentPosts;
   final UploaderVideoPicker? pickVideo;
+
+  /// Lets the composer open the clip editor (phones only; off in tests).
+  final bool enableClipEditor;
   final UploaderUploadCreator? createUpload;
   final UploaderVideoUploader? uploadVideoFile;
   final UploaderTikTokVideoPreparer? prepareTikTokVideo;
@@ -979,6 +983,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
               initialPlatformSettings: initialPlatformSettings,
               loadSubscription: widget.loadSubscription,
               pickVideo: widget.pickVideo,
+              enableClipEditor: widget.enableClipEditor,
               createUpload: widget.createUpload,
               uploadVideoFile: widget.uploadVideoFile,
               prepareTikTokVideo: widget.prepareTikTokVideo,

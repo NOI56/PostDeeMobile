@@ -505,7 +505,8 @@ export const registerAccountRoutes = (
           if (post.publishProvider !== 'POSTPROXY' || (post.status !== 'QUEUED' && post.status !== 'PUBLISHING')) continue;
           try {
             for (const row of await platformPublishStore.provider.listForPost(post.id)) {
-              if (row.status !== 'PENDING' || !row.providerPostId) continue;
+              // Direct TikTok rows hold TikTok's publish ids, never PostProxy's.
+              if (row.status !== 'PENDING' || !row.providerPostId || row.deliveryProvider === 'TIKTOK') continue;
               await postProxyClient.deletePost(row.providerPostId).catch(() => undefined);
             }
           } catch {

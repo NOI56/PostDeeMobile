@@ -44,6 +44,15 @@ import {
  *
  * Callers hold the post's route locks; PostProxy calls never delete anything
  * on the social platform.
+ *
+ * Direct TikTok rows (deliveryProvider 'TIKTOK', TIKTOK_PUBLISHER=direct)
+ * never reach PostProxy. Before TikTok accepted them they change locally only
+ * (a new generation, due at the post's current time, so an init already in
+ * flight never uploads); once TikTok accepted one it cannot change, since
+ * TikTok has no cancel: edits, reschedules, publish now and cancels that
+ * would touch it are refused (PostProxyChangeRefusedError), hooks that go on
+ * anyway ('continue') leave it to the TikTok runner, and failWaitingRows
+ * skips it.
  */
 
 export const postProxyEditWindowMinutes = 6;
@@ -135,6 +144,12 @@ export type PostProxyPostSync = {
 const isPostProxyError = (error: unknown) =>
   error instanceof PostProxyApiError || error instanceof PostProxyRequestError;
 
+const isTikTokRow = (row: ProviderPublishRow) => row.deliveryProvider === 'TIKTOK';
+// A direct TikTok row TikTok accepted: it can no longer change.
+const isSentTikTokRow = (row: ProviderPublishRow) => isTikTokRow(row) && Boolean(row.providerPostId);
+// PostProxy holds this row.
+const isPostProxyAccepted = (row: ProviderPublishRow) => !isTikTokRow(row) && Boolean(row.providerPostId);
+
 export const createPostProxyPostSync = ({
   client,
   platformPublishStore,
@@ -209,6 +224,13 @@ export const createPostProxyPostSync = ({
 
   // When a row created again from `post` is due: its time, or now.
   const dueAtFor = (post: QueuedPost) => post.scheduledAt ?? nowIso();
+  // When a requeued row is tried next: a direct TikTok row waits for its due
+  // time (nobody else holds it); a PostProxy row is created again at once.
+  const nextAttemptFor = (row: ProviderPublishRow, dueAt: string | undefined) =>
+    isTikTokRow(row) ? dueAt ?? row.providerDueAt ?? nowIso() : nowIso();
+  const refuseSentTikTok = (rows: ProviderPublishRow[]) => {
+    if (rows.some(isSentTikTokRow)) throw new PostProxyChangeRefusedError();
+  };
 
   // Deletes one PostProxy post; already gone is fine.
   const deleteRemote = async (providerPostId: string) => {
@@ -273,12 +295,19 @@ export const createPostProxyPostSync = ({
     for (const before of rowsBefore) {
       if (before.providerPostId || !post.platforms.includes(before.platform)) continue;
       const moved = await provider.requeue({
-        postId: post.id, platform: before.platform, expectedProviderPostId: null, nextAttemptAt: nowIso(),
-        dueAt: dueAtFor(post)
+        postId: post.id, platform: before.platform, expectedProviderPostId: null,
+        nextAttemptAt: nextAttemptFor(before, dueAtFor(post)), dueAt: dueAtFor(post)
       });
       if (moved) continue;
       const current = await currentRow(post.id, before.platform);
-      if (current?.status === 'PENDING' && current.providerPostId) await syncLateAcceptedRow(current, post, mode);
+      if (current?.status === 'PENDING' && current.providerPostId) {
+        // TikTok took a direct row meanwhile: it can no longer change.
+        if (isTikTokRow(current)) {
+          reportMonitoringError(new Error('A direct TikTok row was sent during a change'), { operation: 'tiktok.sync.lateSend' });
+          continue;
+        }
+        await syncLateAcceptedRow(current, post, mode);
+      }
     }
   };
 
@@ -321,6 +350,8 @@ export const createPostProxyPostSync = ({
       errorMessage: string; lastError: string; onProviderFailure: ProviderFailurePolicy; refundable: boolean;
     }
   ) => {
+    // TikTok has a sent direct row: the TikTok runner finishes it.
+    if (isSentTikTokRow(row)) return false;
     const failed: FailedDeletes = [];
     try {
       if (row.providerPostId) await deleteForChange(row.providerPostId, onProviderFailure, failed);
@@ -330,7 +361,8 @@ export const createPostProxyPostSync = ({
         expectedProviderPostId: row.providerPostId ?? null
       })) return true;
       const current = await currentRow(row.postId, row.platform);
-      if (current?.status !== 'PENDING' || !current.providerPostId || current.providerPostId === row.providerPostId) {
+      if (current?.status !== 'PENDING' || !current.providerPostId || current.providerPostId === row.providerPostId ||
+          isTikTokRow(current)) {
         return false;
       }
       await deleteForChange(current.providerPostId, onProviderFailure, failed);
@@ -350,8 +382,9 @@ export const createPostProxyPostSync = ({
     cancelPlatformPublish: async ({ postId, platform }) => {
       const row = await currentRow(postId, platform);
       if (!row || row.status !== 'PENDING') return 'not_waiting';
+      refuseSentTikTok([row]);
       // 'not_found' is fine: PostProxy no longer has it.
-      if (row.providerPostId) await client.deletePost(row.providerPostId);
+      if (isPostProxyAccepted(row)) await client.deletePost(row.providerPostId!);
       // A row the outbox accepted meanwhile is not removed here; the outbox
       // deletes a post it could not record (see sendRow).
       return await provider.deletePending({
@@ -361,7 +394,7 @@ export const createPostProxyPostSync = ({
 
     updateScheduledPosts: async ({ post }) => {
       const rows = (await waitingRows(post.id)).filter((row) =>
-        row.providerPostId && post.platforms.includes(row.platform));
+        isPostProxyAccepted(row) && post.platforms.includes(row.platform));
       for (const row of rows) {
         if (await patchRow(row, post) === 'patched') await moveResultCheck(row, post);
       }
@@ -369,7 +402,8 @@ export const createPostProxyPostSync = ({
 
     changeWaitingPost: async ({ previous, next, commit }) => {
       const rowsBefore = await waitingRows(previous.id);
-      const accepted = rowsBefore.filter((row) => row.providerPostId && next.platforms.includes(row.platform));
+      refuseSentTikTok(rowsBefore.filter((row) => next.platforms.includes(row.platform)));
+      const accepted = rowsBefore.filter((row) => isPostProxyAccepted(row) && next.platforms.includes(row.platform));
       const patched: ProviderPublishRow[] = [];
       for (const row of accepted) {
         try {
@@ -393,8 +427,9 @@ export const createPostProxyPostSync = ({
 
     publishNow: async ({ post, commit }) => {
       const rowsBefore = await waitingRows(post.id);
+      refuseSentTikTok(rowsBefore);
       const deleted: ProviderPublishRow[] = [];
-      for (const row of rowsBefore.filter((candidate) => candidate.providerPostId)) {
+      for (const row of rowsBefore.filter(isPostProxyAccepted)) {
         try {
           await deleteRemote(row.providerPostId!);
         } catch (error) {
@@ -429,17 +464,32 @@ export const createPostProxyPostSync = ({
         }
       };
       const rows = await waitingRows(post.id);
-      for (const row of rows.filter((candidate) => candidate.providerPostId)) await deleteAccepted(row);
+      // A sent direct TikTok row cannot be stopped: refused, unless the
+      // change goes on anyway ('continue'), which leaves it to TikTok.
+      if (onProviderFailure === 'throw') refuseSentTikTok(rows);
+      for (const row of rows.filter(isPostProxyAccepted)) await deleteAccepted(row);
       // Rows still only in the outbox move to the next generation first, so
       // a create already in flight can no longer be recorded once the post
       // (and its rows) are gone: the outbox deletes it at PostProxy. A row
-      // the outbox recorded meanwhile is deleted here like the others.
+      // the outbox recorded meanwhile is deleted here like the others. A
+      // direct TikTok row keeps waiting for its time, and an init in flight
+      // never uploads.
       for (const row of rows.filter((candidate) => !candidate.providerPostId)) {
         if (await provider.requeue({
-          postId: post.id, platform: row.platform, expectedProviderPostId: null, nextAttemptAt: nowIso()
+          postId: post.id, platform: row.platform, expectedProviderPostId: null,
+          nextAttemptAt: nextAttemptFor(row, undefined)
         })) continue;
         const current = await currentRow(post.id, row.platform);
-        if (current?.status === 'PENDING' && current.providerPostId) await deleteAccepted(current);
+        if (current?.status === 'PENDING' && current.providerPostId) {
+          if (isTikTokRow(current)) {
+            if (onProviderFailure === 'throw') {
+              await requeueDeleted(deleted);
+              throw new PostProxyChangeRefusedError();
+            }
+            continue;
+          }
+          await deleteAccepted(current);
+        }
       }
       let removed = false;
       try {
@@ -461,7 +511,10 @@ export const createPostProxyPostSync = ({
     removePlatform: async ({ post, platform, remove, onProviderFailure = 'throw' }) => {
       const failed: FailedDeletes = [];
       const row = (await waitingRows(post.id)).find((candidate) => candidate.platform === platform);
-      const deleted = row?.providerPostId ? await deleteForChange(row.providerPostId, onProviderFailure, failed) : false;
+      if (row && onProviderFailure === 'throw') refuseSentTikTok([row]);
+      const deleted = row && isPostProxyAccepted(row)
+        ? await deleteForChange(row.providerPostId!, onProviderFailure, failed)
+        : false;
       let updated: QueuedPost | undefined;
       try {
         updated = await remove();
@@ -474,7 +527,8 @@ export const createPostProxyPostSync = ({
         // The platform has left the post already, so this one always goes on.
         const current = await currentRow(post.id, platform);
         if (current?.status === 'PENDING' && current.providerPostId) {
-          await deleteForChange(current.providerPostId, 'continue', failed);
+          // TikTok has no cancel: only the row goes.
+          if (!isTikTokRow(current)) await deleteForChange(current.providerPostId, 'continue', failed);
           await provider.deletePending({ postId: post.id, platform, expectedProviderPostId: current.providerPostId });
         }
       }

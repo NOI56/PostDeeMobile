@@ -83,19 +83,15 @@ services:
         value: "false"
       - key: GEMINI_API_KEY
         sync: false
-      # --- Transcription + edit planning (retired AI auto-editing) ---
+      # --- Transcription ---
       # Transcription is off on Production (owner decision 2026-11-24): AI
-      # captions send the clip to Gemini directly, and the only other user is
-      # retired AI editing, so no ElevenLabs key is needed. To turn it back on,
+      # captions send the clip to Gemini directly, so no ElevenLabs key is
+      # needed. To turn it back on,
       # set TRANSCRIPTION_PROVIDER=elevenlabs and add ELEVENLABS_API_KEY,
       # ELEVENLABS_TRANSCRIPTION_MODEL=scribe_v2 and an empty
       # ELEVENLABS_TRANSCRIPTION_KEYTERMS, as render.staging.yaml does.
       - key: TRANSCRIPTION_PROVIDER
         value: disabled
-      - key: EDIT_PLAN_PROVIDER
-        value: gemini
-      - key: GEMINI_EDIT_PLAN_MODEL
-        value: gemini-3.5-flash-lite
       # --- Social posting: off for the Google Play closed test ---
       # Owner decision 2026-11-24: no PostProxy plan yet, so posting stays
       # off; the app says publishing is not open yet before any upload.

@@ -124,7 +124,7 @@ describe('TIKTOK_PUBLISHER=direct connections', () => {
     expect(tiktok.calls).toEqual(['exchangeCode', 'getUserInfo']);
     const status = tikTokStatus(completed.body);
     expect(status).toMatchObject({
-      connected: true, displayName: 'Mina', directPostPublicOnly: false, inboxDraftCaptionIncluded: true
+      connected: true, displayName: 'Mina', directPostPublicOnly: false, inboxDraftCaptionIncluded: false
     });
     expect(status).not.toHaveProperty('reconnectRequired');
     expect(await tikTokRow('seller')).toMatchObject({
@@ -343,25 +343,6 @@ describe('TIKTOK_PUBLISHER=direct connections', () => {
     const readiness = await request(app).get('/social-connections/publishing-readiness').set('x-postdee-user-id', 'seller').expect(200);
     expect(readiness.body.connections.find(({ platform }: Status) => platform === 'TIKTOK'))
       .toMatchObject({ state: 'reconnect_required', reasonCode: 'PROVIDER_RECONNECT_REQUIRED' });
-  });
-
-  it('refuses a post to a direct TikTok account before anything is stored or charged', async () => {
-    const { app, postProxy, connectTikTok } = createDirectApp();
-    await connectTikTok('seller', 'open-1');
-    const callsBefore = postProxy.calls.length;
-    const post = await request(app).post('/posts').set('x-postdee-user-id', 'seller').set('x-postdee-phone-verified', 'true').send({
-      caption: 'hello', videoS3Key: 'uploads/seller/clip/video.mp4', platforms: ['TIKTOK'], subscriptionPlan: 'PRO',
-      platformSettings: { TIKTOK: { publishMode: 'INBOX_DRAFT' } }
-    });
-    expect(post.status).toBe(503);
-    expect(post.body).toMatchObject({ status: 'error', code: 'TIKTOK_PUBLISHING_UNAVAILABLE' });
-    expect((await request(app).get('/posts').set('x-postdee-user-id', 'seller').expect(200)).body.posts).toEqual([]);
-    const usage = await request(app).get('/billing/subscription')
-      .set('x-postdee-user-id', 'seller').set('x-postdee-phone-verified', 'true').expect(200);
-    expect(usage.body.subscription.usedPostsThisMonth).toBe(0);
-    await app.locals.publishScheduler.runOnce();
-    // The PostProxy outbox never received anything for TikTok.
-    expect(postProxy.calls.slice(callsBefore).filter((call) => call !== 'listProfiles')).toEqual([]);
   });
 
   it('marks a TikTok account saved through PostProxy as needing a reconnect', async () => {

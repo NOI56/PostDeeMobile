@@ -5104,4 +5104,45 @@ const japaneseUiTranslations = <String, String>{
       'チャンネルも投稿もすべてここにあります',
   'Your store link is not published yet':
       'ストアリンクはまだ公開されていません',
+  // Clip editor.
+  'Edit clip': 'クリップを編集',
+  "Too close to the clip's edge to split": 'クリップの端に近すぎるため分割できません',
+  'Clip split': 'クリップを分割しました',
+  'Clip deleted': 'クリップを削除しました',
+  'Could not read the clip size, so it cannot be cropped':
+      'クリップのサイズを読み取れないため、切り抜きできません',
+  'Crop · clip {number}': '切り抜き · クリップ{number}',
+  'Full frame restored': '元の画角に戻しました',
+  'Crop applied': '切り抜きました',
+  'You can add up to {count} clips': 'クリップは最大{count}本まで追加できます',
+  'Could not add the clip. Try another clip.':
+      'クリップを追加できませんでした。別のクリップをお試しください。',
+  'Clip added': 'クリップを追加しました',
+  'Discard these edits?': 'この編集を破棄しますか？',
+  'The clip stays as it was.': 'クリップは元のままになります。',
+  'Discard': '破棄',
+  'Could not read the clip length. Try choosing it again.':
+      'クリップの長さを読み取れませんでした。もう一度選んでください。',
+  'Use the edited clip': '編集したクリップを使う',
+  'Redo': 'やり直す',
+  'Add clip': 'クリップを追加',
+  'Clip {number}, {length} long': 'クリップ{number}、長さ{length}',
+  'Start of clip {number}': 'クリップ{number}の開始点',
+  'End of clip {number}': 'クリップ{number}の終了点',
+  'Tap a clip in the strip to trim, split, crop or delete it':
+      '下のクリップをタップすると、前後のカット、分割、切り抜き、削除ができます',
+  'Slide the strip to see any moment': '下の帯をスライドすると好きな場面を見られます',
+  'Clip {number} · {length} long': 'クリップ{number} · 長さ{length}',
+  'Drag the white edges to trim the start or end': '白い端をドラッグして前後をカット',
+  'Move the white line onto this clip to split it': '白い線をこのクリップに合わせると分割できます',
+  'Deselect': '選択を解除',
+  'Split': '分割',
+  'Crop': '切り抜き',
+  'Could not prepare the clip. Please try again.':
+      'クリップを準備できませんでした。もう一度お試しください。',
+  'Preparing your clip {percent}%': 'クリップを準備中 {percent}%',
+  'Keep the app open meanwhile': 'その間アプリを開いたままにしてください',
+  'Drag the frame to choose what to keep': '枠をドラッグして残す部分を選びます',
+  'Original': '元のサイズ',
+  'Crop frame': '切り抜き枠',
 };

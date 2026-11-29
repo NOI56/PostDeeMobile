@@ -65,8 +65,7 @@ describe('render.yaml production config', () => {
     // captions go to Gemini directly, so no ElevenLabs key is required to boot.
     expectEnvValue(source, 'TRANSCRIPTION_PROVIDER', 'disabled');
     expect(source).not.toContain('key: ELEVENLABS_');
-    expectEnvValue(source, 'EDIT_PLAN_PROVIDER', 'gemini');
-    expectEnvValue(source, 'GEMINI_EDIT_PLAN_MODEL', 'gemini-3.5-flash-lite');
+    expect(source).not.toContain('EDIT_PLAN_');
     expect(source).not.toContain('GROQ_');
     // Posting stays off on Production for the Google Play closed test (owner
     // decision 2026-11-24: no PostProxy budget yet). The app says publishing

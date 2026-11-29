@@ -152,26 +152,14 @@ import {
   type PrismaPlatformPublishClient,
   createPrismaPlatformPublishRepository
 } from './modules/platformPublishes/prismaPlatformPublishRepository.js';
-import { registerAiEditRoutes } from './modules/aiEdits/aiEditRoutes.js';
+import { registerRetiredAiEditRoutes } from './modules/aiEdits/aiEditRetirement.js';
 import { createAiEditUsageStoreFromConfig } from './modules/aiEdits/aiEditUsageStoreFactory.js';
-import {
-  type EditPlanProvider,
-  createEditPlanProviderFromConfig
-} from './modules/aiEdits/editPlanProvider.js';
-import {
-  type VisualEditPlanProvider,
-  createVisualEditPlanProviderFromConfig
-} from './modules/aiEdits/visualEditPlanProvider.js';
-import {
-  type SoundEffectPlanProvider,
-  createSoundEffectPlanProviderFromConfig
-} from './modules/aiEdits/soundEffectPlanProvider.js';
 import type { PrismaAiEditUsageClient } from './modules/aiEdits/prismaAiEditUsageRepository.js';
 import {
   type FetchAudio,
   type TranscriptionProvider,
   createTranscriptionProviderFromConfig
-} from './modules/aiEdits/transcriptionProvider.js';
+} from './modules/transcription/transcriptionProvider.js';
 import { createPostStoreFromConfig } from './modules/posts/postStoreFactory.js';
 import { createPublishQueueFromConfig } from './modules/queue/publishQueueFactory.js';
 import { createOwnerAwarePublishQueue } from './modules/queue/ownerAwarePublishQueue.js';
@@ -250,6 +238,7 @@ import { registerTikTokPublishingOptionsRoutes } from './modules/socialConnectio
 import { registerPublishingReadinessRoutes } from './modules/socialConnections/publishingReadinessRoutes.js';
 import {
   isSocialConnectionPlatform,
+  readConnectionProvider,
   readConnectionSetNumber,
   type SocialConnectionStore
 } from './modules/socialConnections/socialConnectionStore.js';
@@ -262,6 +251,9 @@ import {
   type PrismaTikTokCredentialDelegate,
   type TikTokCredentialStore
 } from './modules/tikTok/tikTokCredentialStore.js';
+import { readDirectTikTokCreatorInfo } from './modules/tikTok/tikTokCreatorInfo.js';
+import { createSignedRangeMediaReader, type TikTokMediaReader } from './modules/tikTok/tikTokMediaReader.js';
+import { createTikTokPublishing, type TikTokPublishing } from './modules/tikTok/tikTokPublishing.js';
 import { createTikTokRefreshSweeper } from './modules/tikTok/tikTokRefreshSweeper.js';
 import { createTikTokTokenBox } from './modules/tikTok/tikTokTokenBox.js';
 import { createTikTokTokenService } from './modules/tikTok/tikTokTokenService.js';
@@ -341,9 +333,6 @@ type AppOptions = {
   captionGenerationTimeoutMs?: number;
   smartCaptionGenerationTimeoutMs?: number;
   transcriptionProvider?: TranscriptionProvider;
-  editPlanProvider?: EditPlanProvider;
-  soundEffectPlanProvider?: SoundEffectPlanProvider;
-  visualEditPlanProvider?: VisualEditPlanProvider;
   storePurchaseVerifier?: StorePurchaseVerifier;
   revenueCatSubscriberClient?: RevenueCatSubscriberClient;
   monthlyAddonStore?: MonthlyAddonStore;
@@ -361,6 +350,9 @@ type AppOptions = {
   // and the stored TikTok tokens (the memory store's by default without a database).
   tikTokClient?: TikTokClient;
   tikTokCredentialStore?: TikTokCredentialStore;
+  // Reads stored videos in ranges for TikTok uploads (tests inject one);
+  // default: ranged GETs on signed storage URLs.
+  tikTokMediaReader?: TikTokMediaReader;
   // PostProxy webhook receiver: de-duplication store and per-event handlers.
   // With SOCIAL_PUBLISHER=postproxy the publishing result handlers are
   // registered; injected handlers replace them (tests).
@@ -731,7 +723,7 @@ export const createApp = (options: AppOptions = {}) => {
     maxRequests: 30
   });
   // Retired AI editing keeps its own address-keyed limit in front of the 410
-  // answer (or of the rollback routes), separate from AI captions.
+  // answer, separate from AI captions.
   const aiEditRateLimit = createRateLimitMiddleware({
     bucket: 'ai-edits',
     windowMs: 60 * 60 * 1000,
@@ -1159,39 +1151,9 @@ export const createApp = (options: AppOptions = {}) => {
     config,
     prisma: prismaClient
   });
-  if (config.aiEditingEnabled) {
-    const editPlanProvider =
-      options.editPlanProvider ?? createEditPlanProviderFromConfig({ config });
-    const soundEffectPlanProvider =
-      options.soundEffectPlanProvider ??
-      createSoundEffectPlanProviderFromConfig({ config });
-    const visualEditPlanProvider =
-      options.visualEditPlanProvider ??
-      createVisualEditPlanProviderFromConfig({ config });
-    registerAiEditRoutes(
-      router,
-      transcriptionProvider,
-      accountAwareAuthMiddleware,
-      subscriptionStore,
-      aiEditUsageStore,
-      editPlanProvider,
-      soundEffectPlanProvider,
-      videoStorage.deleteVideo,
-      visualEditPlanProvider,
-      fetchClipMedia,
-      userStore
-    );
-  } else {
-    // AI video editing was removed from the app. Answer every legacy route
-    // without reaching paid transcription or planning providers.
-    router.use('/ai-edits', (_request, response) => {
-      response.status(410).json({
-        status: 'error',
-        code: 'AI_EDITING_RETIRED',
-        message: 'AI video editing is no longer available.'
-      });
-    });
-  }
+  // AI video editing was removed from the app. Answer every legacy route
+  // without reaching paid transcription or planning providers.
+  registerRetiredAiEditRoutes(router);
   registerPostRoutes(
     router,
     postStore,
@@ -1219,6 +1181,8 @@ export const createApp = (options: AppOptions = {}) => {
             : undefined,
       ...(postProxyMode ? { publishProvider: 'POSTPROXY' as const } : {}),
       ...(postProxyPostSync ? { postProxyPostSync } : {}),
+      // Direct TikTok accounts' rows go to PostDee's own TikTok runner.
+      ...(tikTokDirect ? { tikTokDirectDelivery: true } : {}),
       // The daily per-platform limit answer names the account set.
       readAccountSetNumber: async ({ userId, platform, accountId }) => {
         if (!isSocialConnectionPlatform(platform)) return undefined;
@@ -1236,6 +1200,13 @@ export const createApp = (options: AppOptions = {}) => {
           throw new TikTokPublishingError(
             'TIKTOK_CONNECTION_CHANGED', 409, 'The connected TikTok account changed. Review the post again.'
           );
+        }
+        // A direct TikTok account: TikTok's own creator info (SELF_ONLY until
+        // the app is audited), as the publishing-options route answers.
+        if (tikTokDirect && readConnectionProvider(connection) === 'TIKTOK') {
+          return readDirectTikTokCreatorInfo({
+            tokens: tikTokDirect.tokens, client: tikTokDirect.client, appAudited: config.tikTokAppAudited === true
+          }, connection);
         }
         // PostProxy has no creator info and PostPeer is never asked in this
         // mode: the fixed public-only options of its TikTok accounts.
@@ -1414,6 +1385,32 @@ export const createApp = (options: AppOptions = {}) => {
         })
       : undefined;
   app.locals.postProxyPublishing = postProxyPublishing;
+  // TIKTOK_PUBLISHER=direct: PostDee's own TikTok app sends the TIKTOK rows
+  // marked for it, at their time, and polls their results. The PostProxy
+  // outbox never reads those rows; its 24-hour give-up still covers them.
+  const tikTokPublishing: TikTokPublishing | undefined = tikTokDirect && postProxyPublishing
+    ? createTikTokPublishing({
+        client: tikTokDirect.client,
+        tokens: tikTokDirect.tokens,
+        rules: tikTokDirect.rules,
+        media: options.tikTokMediaReader ?? createSignedRangeMediaReader({
+          createDownloadUrl: createSignedVideoUrlResolver(videoStorage)
+        }),
+        postStore,
+        platformPublishStore,
+        socialConnectionStore,
+        settlePost: settlePostProxyPost,
+        assertOwnerActive,
+        runWithOwnerLifetime,
+        readOwnerPlan: scheduledPublishPlanReader,
+        multiAccountEnabled: config.socialMultiAccountEnabled === true,
+        ...(readOwnerAccountSetLimit ? { readAccountSetLimit: readOwnerAccountSetLimit } : {}),
+        tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
+        appAudited: config.tikTokAppAudited === true,
+        now: options.now
+      })
+    : undefined;
+  app.locals.tikTokPublishing = tikTokPublishing;
   // Plan-end and locked account-set checks for waiting PostProxy posts, which
   // used to run when a scheduled post came due.
   const postProxyScheduleGuard: PostProxyScheduleGuard | undefined =
@@ -1708,12 +1705,16 @@ export const createApp = (options: AppOptions = {}) => {
     // PostProxy's outbox, sweeps and schedule guard for one poll. Its own
     // failures are reported inside; the guard never marks the poll unhealthy.
     const runPostProxyWork = postProxyPublishing ? async () => {
+      // Direct TikTok sends run next to PostProxy's work; their failures are
+      // reported inside and never mark the poll unhealthy.
+      const tikTokRun = tikTokPublishing?.runOnce().catch(() => undefined);
       try {
         await postProxyPublishing.runOnce();
       } finally {
         await postProxyScheduleGuard?.runIfDue().catch((error: unknown) => {
           reportMonitoringError(error, { operation: 'postproxy.scheduleGuard' });
         });
+        await tikTokRun;
       }
     } : undefined;
     app.locals.publishScheduler = createPublishScheduler({

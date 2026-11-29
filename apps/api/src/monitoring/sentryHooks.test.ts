@@ -41,24 +41,6 @@ describe('Sentry product failure hooks', () => {
     }
   );
 
-  it('reports a visual planning fallback without losing the audio plan', async () => {
-    const capture = await setupReporter();
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const app = createApp({
-      editPlanProvider: { plan: async () => ({ cuts: [{ start: 0, end: 10 }], summary: 'fixture', model: 'audio-fallback' }) },
-      visualEditPlanProvider: { plan: async () => { throw new Error('private-provider-message'); } },
-      fetchClipMedia: async () => ({ data: new Uint8Array([1]), mimeType: 'video/mp4' })
-    });
-    const response = await request(app).post('/ai-edits/plan')
-      .set('x-postdee-subscription-plan', 'PRO')
-      .send({ durationSeconds: 20, targetDurationSeconds: 10,
-        segments: [{ text: 'fixture', start: 0, end: 20 }],
-        visualProxyS3Key: 'uploads/local-dev-user/proxy/visual-proxy.mp4' }).expect(200);
-    expect(response.body.plan.model).toBe('audio-fallback');
-    expect(capture).toHaveBeenCalledOnce();
-    expect(capture.mock.calls[0]?.[1]).toEqual({ tags: { component: 'api', operation: 'ai.planning' } });
-  });
-
   it('records a failed poll and keeps the scheduler rejection and readiness safeguards', async () => {
     const capture = await setupReporter();
     const postStore = createPostStore();

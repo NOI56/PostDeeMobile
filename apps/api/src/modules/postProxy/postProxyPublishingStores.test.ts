@@ -290,7 +290,7 @@ describe('platform publish stores with PostProxy state', () => {
     }]);
     expect(platformPublish.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
-        status: 'PENDING', providerPostId: null, providerNextAttemptAt: { lte: new Date(now) },
+        status: 'PENDING', providerPostId: null, providerNextAttemptAt: { lte: new Date(now) }, deliveryProvider: null,
         post: { status: 'QUEUED', publishProvider: 'POSTPROXY' }
       },
       orderBy: { providerNextAttemptAt: 'asc' },
@@ -377,7 +377,7 @@ describe('platform publish stores with PostProxy state', () => {
 
     await provider.listOwnerWaitingRows({ userId: 'owner-b' });
     expect(platformPublish.findMany).toHaveBeenLastCalledWith({
-      where: { status: 'PENDING', post: { userId: 'owner-b', status: 'QUEUED', publishProvider: 'POSTPROXY' } },
+      where: { status: 'PENDING', deliveryProvider: null, post: { userId: 'owner-b', status: 'QUEUED', publishProvider: 'POSTPROXY' } },
       select: expect.objectContaining({ providerDueAt: true, providerRefundable: true, post: { select: { userId: true } } })
     });
 

@@ -1,5 +1,6 @@
 import AudioToolbox
 import AuthenticationServices
+import CryptoKit
 import Flutter
 import UIKit
 
@@ -20,6 +21,116 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ResultSounds") {
       ResultSounds.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ScreenAwake") {
+      ScreenAwake.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FileDigest") {
+      FileDigest.register(with: registrar)
+    }
+  }
+}
+
+/// Keeps the screen on while long on-device work runs
+/// (lib/core/platform/postdee_screen_awake.dart): clip splitting, preparing
+/// and uploading a post, waiting for an AI caption. Android does the same with
+/// FLAG_KEEP_SCREEN_ON in MainActivity.kt.
+///
+/// iOS only applies the setting while PostDee is in the foreground, so a
+/// forgotten "on" cannot keep the phone awake after the seller leaves the app.
+/// Method calls arrive on the main thread, where UIApplication must be used.
+final class ScreenAwake: NSObject, FlutterPlugin {
+  private static let channelName = "com.postdee.postdee_mobile/screen_awake"
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: channelName, binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(ScreenAwake(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "setKeepScreenOn" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let arguments = call.arguments as? [String: Any]
+    UIApplication.shared.isIdleTimerDisabled = (arguments?["enabled"] as? Bool) == true
+    result(nil)
+  }
+}
+
+/// SHA-256 of a whole file with CryptoKit, which uses the CPU's SHA
+/// instructions and runs far faster than the Dart implementation on large
+/// videos (lib/features/uploader/publish_media_identity.dart). Flutter checks
+/// the answer's form and falls back to Dart on any error, so the digest must
+/// be byte-for-byte the same SHA-256 as Android's FileDigest.kt.
+final class FileDigest: NSObject, FlutterPlugin {
+  private static let channelName = "com.postdee.postdee_mobile/file_digest"
+  private static let bufferBytes = 1 << 20
+
+  // One file at a time: hashing is disk-bound, and parallel reads of several
+  // large videos only slow each other down.
+  private let queue = DispatchQueue(
+    label: "com.postdee.postdee_mobile.file_digest", qos: .userInitiated)
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: channelName, binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(FileDigest(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "sha256" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let arguments = call.arguments as? [String: Any]
+    var isDirectory: ObjCBool = false
+    guard let path = arguments?["path"] as? String, path.hasPrefix("/"),
+      FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
+      !isDirectory.boolValue
+    else {
+      result(
+        FlutterError(
+          code: "bad_args", message: "path must be an existing absolute file", details: nil))
+      return
+    }
+    queue.async {
+      let hex = Self.sha256Hex(path: path)
+      // Flutter results are answered on the main thread.
+      DispatchQueue.main.async {
+        if let hex = hex {
+          result(hex)
+        } else {
+          result(
+            FlutterError(code: "digest_failed", message: "The file could not be read", details: nil))
+        }
+      }
+    }
+  }
+
+  /// Lowercase hex SHA-256 of the file at `path`, or nil when it cannot be read.
+  private static func sha256Hex(path: String) -> String? {
+    guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+    defer { try? handle.close() }
+    var hasher = SHA256()
+    var finished = false
+    var failed = false
+    while !finished && !failed {
+      // Each chunk is released before the next is read, so a large video
+      // never sits in memory as a whole.
+      autoreleasepool {
+        do {
+          let data = try handle.read(upToCount: bufferBytes) ?? Data()
+          if data.isEmpty {
+            finished = true
+          } else {
+            hasher.update(data: data)
+          }
+        } catch {
+          failed = true
+        }
+      }
+    }
+    if failed { return nil }
+    return hasher.finalize().map { String(format: "%02x", $0) }.joined()
   }
 }
 

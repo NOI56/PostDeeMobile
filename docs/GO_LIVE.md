@@ -585,9 +585,9 @@ physical Android remain unverified.
 
 **Status (2026-11-01): retired, not a launch item.** The navigation entry was
 removed on 2026-10-05 and every `/ai-edits/*` request answers
-`410 AI_EDITING_RETIRED` unless the rollback switch `AI_EDITING_ENABLED=true` is
-set. `EDIT_PLAN_PROVIDER` and `GEMINI_EDIT_PLAN_MODEL` are unused without that
-switch. `TRANSCRIPTION_PROVIDER` and `ELEVENLABS_API_KEY` remain only as the
+`410 AI_EDITING_RETIRED`. The editing code and its rollback switch
+`AI_EDITING_ENABLED` were deleted 2026-11-29; `EDIT_PLAN_PROVIDER` and
+`GEMINI_EDIT_PLAN_MODEL` are no longer read. `TRANSCRIPTION_PROVIDER` and `ELEVENLABS_API_KEY` remain only as the
 fallback transcription path for AI captions when the Gemini clip-caption provider
 is not configured. Production sets `TRANSCRIPTION_PROVIDER=disabled` since
 2026-11-24 (owner decision), so it needs no ElevenLabs key; Staging keeps

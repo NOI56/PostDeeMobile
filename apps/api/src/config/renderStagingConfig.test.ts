@@ -101,8 +101,7 @@ describe('render.staging.yaml isolated staging config', () => {
     // Staging tests TikTok Direct Post; Production stays off until the TikTok
     // audit evidence is recorded and the owner approves.
     expectEnvValue(source, 'TIKTOK_DIRECT_POST_ENABLED', '"true"');
-    expectEnvValue(source, 'EDIT_PLAN_PROVIDER', 'gemini');
-    expectEnvValue(source, 'GEMINI_EDIT_PLAN_MODEL', 'gemini-3.5-flash-lite');
+    expect(source).not.toContain('EDIT_PLAN_');
     expect(source).not.toContain('GROQ_');
     expect(source).not.toContain('POSTPEER_TIKTOK_ACCOUNT_ID');
     expect(source).not.toContain('POSTPEER_YOUTUBE_ACCOUNT_ID');

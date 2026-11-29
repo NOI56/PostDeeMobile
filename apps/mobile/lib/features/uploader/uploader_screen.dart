@@ -21,8 +21,6 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/platform/postdee_screen_awake.dart';
 import '../../core/monitoring/postdee_analytics.dart';
 import '../../core/theme/app_theme.dart';
-import '../ai_editing/ai_edit_audio_extractor.dart';
-import '../ai_editing/ai_edit_visual_proxy_extractor.dart';
 import '../billing/paywall_screen.dart';
 import '../captions/ai_caption_consent.dart';
 import '../captions/caption_settings_guide_store.dart';
@@ -48,6 +46,9 @@ import '../shared/postdee_undo_toast.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/publishing_availability.dart';
 import 'ai_caption_wait_art.dart';
+import 'caption_media/caption_audio_extractor.dart';
+import 'caption_media/caption_visual_proxy_extractor.dart';
+import 'clip_editor_screen.dart';
 import 'clip_frame_extractor.dart';
 import 'uploader_collapsing_header.dart';
 import 'uploader_channel_tile_motion.dart';
@@ -124,6 +125,7 @@ part 'uploader_channel_trim.dart';
 part 'uploader_trim_send.dart';
 part 'uploader_trim_flow.dart';
 part 'uploader_publish_files.dart';
+part 'uploader_clip_editor.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -190,14 +192,14 @@ typedef UploaderPostRecovery = Future<QueuedPostResult?> Function(
 typedef UploaderDailyLimitCheck = Future<bool> Function(
     List<PlatformDailyLimitCheckPost> posts);
 typedef UploaderPublishingReadinessChecker = Future<void> Function();
-typedef UploaderAudioExtractor = Future<AiEditAudioArtifact> Function(
+typedef UploaderAudioExtractor = Future<CaptionAudioArtifact> Function(
     File source);
-typedef UploaderCaptionVisualProxyExtractor = Future<AiEditVisualProxyArtifact>
+typedef UploaderCaptionVisualProxyExtractor = Future<CaptionVisualProxyArtifact>
     Function(File source);
 /// The Smart caption preview that stops when [cancellation] is cancelled.
 typedef UploaderCancellableCaptionVisualProxyExtractor
-    = Future<AiEditVisualProxyArtifact> Function(
-        File source, AiEditVisualProxyCancellation cancellation);
+    = Future<CaptionVisualProxyArtifact> Function(
+        File source, CaptionVisualProxyCancellation cancellation);
 
 /// Matches the API's real-clip caption clip limit: Gemini takes media inline
 /// (base64) up to 20 MB, so a larger clip can never be captioned whole. Above
@@ -385,7 +387,7 @@ class _CaptionPreparation {
   final String tier;
   final Future<_PreparedCaptionMedia> media;
   /// Stops this preparation's Smart preview encode when it is discarded.
-  final AiEditVisualProxyCancellation? previewCancellation;
+  final CaptionVisualProxyCancellation? previewCancellation;
   Future<List<File>>? _frames;
 
   Future<List<File>> get frames => _frames ?? Future.value(const <File>[]);
@@ -709,6 +711,8 @@ class UploaderScreen extends StatefulWidget {
     this.segmentClip,
     this.trimFrameSource,
     this.openCoverEditor,
+    this.enableClipEditor = false,
+    this.openClipEditor,
     this.coverImageProcessor,
     this.draftStore,
     this.initialDraftId,
@@ -814,6 +818,13 @@ class UploaderScreen extends StatefulWidget {
   /// Stills for the trimmer's frame strip; null reads them with FFmpeg.
   final VideoTrimFrameSource? trimFrameSource;
   final UploaderCoverEditorLauncher? openCoverEditor;
+
+  /// Shows "ตัดต่อคลิป" on the clip step and opens the clip editor right
+  /// after a clip is picked. Off for embedded composers and most tests.
+  final bool enableClipEditor;
+
+  /// Opens the clip editor; null uses [showClipEditor].
+  final UploaderClipEditorLauncher? openClipEditor;
   final CoverImageProcessor? coverImageProcessor;
   final PublishDraftStore? draftStore;
   // Resume a persisted draft by reloading it from the current owner's store.
@@ -1355,6 +1366,11 @@ class _UploaderScreenState extends State<UploaderScreen>
   // so members tap again; a second picker request fails as "already active".
   // The Android clip picker answers at once and copies afterwards.
   bool _isPickingVideo = false;
+  // True while the clip editor is open.
+  bool _isOpeningClipEditor = false;
+  // Deletes the working folder of the clip the editor made last, once a
+  // newer clip replaces it.
+  Future<void> Function()? _clipEditCleanup;
   // A clip the member just picked, shown while it copies into the app.
   // The form keeps the previous clip, if any, until the copy is done.
   PendingPickedClip? _preparingClip;
@@ -4614,7 +4630,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   // video with its audio for large clips. A failure is returned, not shown, so a
   // background preparation never puts an error on screen before the tap.
   Future<_PreparedCaptionMedia> _prepareCaptionMedia(String tier,
-      {required AiEditVisualProxyCancellation previewCancellation}) async {
+      {required CaptionVisualProxyCancellation previewCancellation}) async {
     try {
       return await _prepareCaptionMediaOrThrow(tier, previewCancellation);
     } catch (_) {
@@ -4624,7 +4640,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   Future<_PreparedCaptionMedia> _prepareCaptionMediaOrThrow(String tier,
-      AiEditVisualProxyCancellation previewCancellation) async {
+      CaptionVisualProxyCancellation previewCancellation) async {
     final localFilePath = _localFilePathController.text.trim();
     final localVideoFile = localFilePath.isEmpty ? null : File(localFilePath);
     final fileName = _fileNameController.text.trim().isNotEmpty
@@ -4675,11 +4691,11 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     // A bigger clip could only ever get the template caption, so Standard
     // sends its audio instead and still gets a real AI caption.
-    AiEditAudioArtifact audio;
+    CaptionAudioArtifact audio;
     try {
-      audio = await (widget.extractCaptionAudio ?? AiEditAudioExtractor().extract)(
+      audio = await (widget.extractCaptionAudio ?? CaptionAudioExtractor().extract)(
           localVideoFile);
-    } on AiEditAudioExtractionException {
+    } on CaptionAudioExtractionException {
       // A silent clip can still contain useful visual evidence. Keep the
       // upload inside the API media budget instead of sending a doomed file.
       return _prepareCaptionPreview(localVideoFile,
@@ -4706,8 +4722,8 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   Future<_PreparedCaptionMedia> _prepareCaptionPreview(File source,
       {required bool smart,
-      required AiEditVisualProxyCancellation cancellation}) async {
-    AiEditVisualProxyArtifact? proxy;
+      required CaptionVisualProxyCancellation cancellation}) async {
+    CaptionVisualProxyArtifact? proxy;
     final previousEncode = _captionPreviewEncode;
     final thisEncode = Completer<void>();
     _captionPreviewEncode = thisEncode.future;
@@ -4716,8 +4732,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       // once; waiting for it keeps the phone on one whole-clip encode.
       await previousEncode;
       if (cancellation.isCancelled) {
-        throw const AiEditVisualProxyException(
-            AiEditVisualProxyFailure.cancelled);
+        throw const CaptionVisualProxyException(
+            CaptionVisualProxyFailure.cancelled);
       }
       final cancellable = widget.extractCancellableCaptionVisualProxy;
       final legacy = widget.extractCaptionVisualProxy;
@@ -4725,12 +4741,12 @@ class _UploaderScreenState extends State<UploaderScreen>
           ? await cancellable(source, cancellation)
           : legacy != null
               ? await legacy(source)
-              : await AiEditVisualProxyExtractor.captionPreview()
+              : await CaptionVisualProxyExtractor.captionPreview()
                   .extract(source, cancellation: cancellation);
       final size = proxy.file.lengthSync();
       if (size < 1 || size > aiCaptionClipMaxBytes) {
-        throw const AiEditVisualProxyException(
-            AiEditVisualProxyFailure.emptyOutput);
+        throw const CaptionVisualProxyException(
+            CaptionVisualProxyFailure.emptyOutput);
       }
       return _PreparedCaptionMediaReady(
         file: proxy.file,
@@ -4810,7 +4826,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   _CaptionPreparation _newCaptionPreparation(
       String sourcePath, String tier, Future<List<File>> frames) {
-    final previewCancellation = AiEditVisualProxyCancellation();
+    final previewCancellation = CaptionVisualProxyCancellation();
     return _CaptionPreparation(
       sourcePath: sourcePath,
       tier: tier,
@@ -5986,6 +6002,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         ? null
         : (videoPath: video.path, imagePath: thumbnailPath);
     await _applyPickedVideo(video);
+    await _openClipEditorAfterPick(video.path);
   }
 
   Future<void> _applyPickedVideo(PickedVideoFile video) async {
@@ -9104,6 +9121,18 @@ class _UploaderScreenState extends State<UploaderScreen>
                                           label: UploaderText(_coverResult == null
                                               ? 'เลือกหน้าปก'
                                               : 'เปลี่ยนหน้าปก'))),
+                                      if (_clipEditorAvailable)
+                                        PostDeePressFeedback(child: OutlinedButton.icon(
+                                            key: const ValueKey(
+                                                'uploader-clip-edit-button'),
+                                            onPressed: _clipCaptionComposer == null &&
+                                                    !_formBusy
+                                                ? () => unawaited(_openClipEditor())
+                                                : null,
+                                            icon: const Icon(
+                                                Icons.content_cut_rounded,
+                                                size: 18),
+                                            label: const UploaderText('ตัดต่อคลิป'))),
                                     ]),
                               ],
                               const SizedBox(height: 12),

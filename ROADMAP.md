@@ -326,6 +326,14 @@ Recommended activation order:
 
 ## Mobile UI Direction
 
+Clip editor (2026-11-29): the owner asked for a phone video editor look when
+trimming or selecting (dark screen, big preview, play line in the middle of a
+scrolling frame strip, a white frame with handles on the selected clip, and
+icon tiles: Deselect, Split, Crop, Delete), with adding more clips and without
+text, music or stickers. It opens after a clip is picked. Still open: a
+device check of real exports (speed and memory with several 4K pieces), and
+giving the per-channel "เลือกช่วงคลิป" trim screen the same dark look.
+
 The current app uses the light theme by default and keeps dark theme support.
 The dated 2026-06-06 ultra-dark implementation checklist is a historical visual
 direction and is superseded wherever it conflicts with this light-default
@@ -609,7 +617,7 @@ Plan status uses five groups:
 | `docs/superpowers/plans/2026-10-08-integrate-pending-main-work.md` | ประวัติ | Source/CI/native delivery is complete at `36dbacc`; the same runtime is Live on Staging at `9baa18c`/`dep-db3m2g59fdbs73ecbib0`. Readiness/auth/empty-owner contracts and separate R2 fixture delivery/cleanup pass. Nonempty native Home, two-owner isolation and provider/crash/scale/Production gates remain. |
 | `docs/superpowers/plans/2026-06-04-store-subscription-billing.md` | ถูกแทนที่ | The direct Apple/Google verification scaffold is retained for history and compatibility; RevenueCat is the production subscription direction. |
 | `docs/superpowers/plans/2026-06-06-mobile-ui-refresh.md` | ถูกแทนที่ | The ultra-dark checklist is historical. The current app is light by default with optional dark theme; retain only behavior and navigation improvements that still match the current UI. |
-| `docs/superpowers/plans/2026-06-13-ai-auto-editing-whisper-plan.md` | ถูกแทนที่ | Groq is retired. ElevenLabs/Gemini/FFmpeg editing modules are retained compatibility code; AI editing and Subtitle Studio have no active product entry. |
+| `docs/superpowers/plans/2026-06-13-ai-auto-editing-whisper-plan.md` | ถูกแทนที่ | Groq is retired. The ElevenLabs/Gemini/FFmpeg editing modules were deleted 2026-11-29; only the AI-caption transcription and audio/visual extraction they shared remain. |
 | `docs/superpowers/plans/2026-06-13-subscription-packages-plan.md` | ใช้งานอยู่ | Current positioning source for Basic, Starter 199, Pro 299, quotas, paused AI audio review, and Team & Editor Access. Active paywalls must still hide benefits that are not end-to-end ready. |
 | `docs/superpowers/plans/2026-06-21-production-foundation-revenuecat-plan.md` | ทำบางส่วน | Webhook, Test Store purchase, Restore/resync, Play configuration, and signed AAB foundations exist; physical Play Console verification and real Google Play/App Store purchases remain. |
 | `docs/superpowers/plans/2026-06-26-postpeer-user-social-connections.md` | ถูกแทนที่ | The proposed signed-state callback flow was replaced by PostPeer profile state and explicit refresh polling. Use API/architecture docs for the runtime; real connected-account publishing remains a release test, not an unchecked-plan count. |

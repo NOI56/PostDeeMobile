@@ -7,6 +7,7 @@ import {
   type TikTokPublishStatus,
   type TikTokScope,
   type TikTokTokenSet,
+  type TikTokUploadChunkInput,
   type TikTokUserInfo,
   type TikTokVideoSource
 } from './tikTokClient.js';
@@ -20,6 +21,8 @@ import {
  *   token and the old one stops working, as TikTok does.
  * - Publishes start as PROCESSING_DOWNLOAD (pull) or PROCESSING_UPLOAD (file);
  *   `setPublishStatus` plays TikTok finishing or failing them.
+ * - `uploadChunk` accepts the chunks of a FILE_UPLOAD in order (206, then
+ *   201 for the last byte); `readUploads` lists what arrived.
  */
 export type FakeTikTokClient = TikTokClient & {
   authorize: (input: {
@@ -41,6 +44,8 @@ export type FakeTikTokClient = TikTokClient & {
     source: TikTokVideoSource;
   } | undefined;
   isRevoked: (accessToken: string) => boolean;
+  // The chunks received for a publish, in order.
+  readUploads: (publishId: string) => Array<{ firstByte: number; lastByte: number; totalBytes: number; bytes: Uint8Array }>;
   readonly calls: string[];
 };
 
@@ -74,6 +79,7 @@ export const createFakeTikTokClient = ({
     postInfo?: TikTokDirectPostInfo;
     source: TikTokVideoSource;
     status: TikTokPublishStatus;
+    uploads: Array<{ firstByte: number; lastByte: number; totalBytes: number; bytes: Uint8Array }>;
   }>();
   const calls: string[] = [];
   let sequence = 0;
@@ -132,6 +138,7 @@ export const createFakeTikTokClient = ({
       kind,
       source,
       ...(postInfo ? { postInfo: { ...postInfo } } : {}),
+      uploads: [],
       status: {
         status: source.kind === 'PULL_FROM_URL' ? 'PROCESSING_DOWNLOAD' : 'PROCESSING_UPLOAD',
         failReason: null,
@@ -178,6 +185,7 @@ export const createFakeTikTokClient = ({
       };
     },
     isRevoked: (accessToken) => revoked.has(accessToken),
+    readUploads: (publishId) => (publishes.get(publishId)?.uploads ?? []).map((upload) => ({ ...upload })),
     buildAuthorizeUrl: ({ state, scopes }) => {
       const url = new URL('https://www.tiktok.com/v2/auth/authorize/');
       url.searchParams.set('client_key', 'fake-client-key');
@@ -251,6 +259,21 @@ export const createFakeTikTokClient = ({
         throw new TikTokApiError({ operation: 'fetchPublishStatus', status: 400, kind: 'validation', code: 'invalid_publish_id' });
       }
       return { ...publish.status, publicPostIds: [...publish.status.publicPostIds] };
+    },
+    uploadChunk: async ({ uploadUrl, chunk, firstByte, totalBytes }: TikTokUploadChunkInput) => {
+      begin('uploadChunk');
+      const publishId = new URL(uploadUrl).searchParams.get('upload_id') ?? '';
+      const publish = publishes.get(publishId);
+      if (!publish || publish.source.kind !== 'FILE_UPLOAD') {
+        throw new TikTokApiError({ operation: 'uploadChunk', status: 403, kind: 'refused', code: 'upload_url_refused' });
+      }
+      const received = publish.uploads.reduce((sum, upload) => sum + upload.bytes.byteLength, 0);
+      if (totalBytes !== publish.source.videoSize || firstByte !== received) {
+        throw new TikTokApiError({ operation: 'uploadChunk', status: 416, kind: 'validation' });
+      }
+      const lastByte = firstByte + chunk.byteLength - 1;
+      publish.uploads.push({ firstByte, lastByte, totalBytes, bytes: chunk.slice() });
+      return { complete: lastByte === totalBytes - 1 };
     }
   };
 };

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'postdee_copy_clip_edit.dart';
 import 'postdee_copy_common.dart';
 import 'postdee_copy_ja.dart';
 import 'postdee_copy_notifications.dart';
@@ -62,6 +63,7 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...accountUiTranslations,
   ...uploaderUiTranslations,
   ...trimUiTranslations,
+  ...clipEditUiTranslations,
   ...storeUiTranslations,
   ...postUiTranslations,
   ...notificationUiTranslations,

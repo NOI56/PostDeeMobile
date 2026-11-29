@@ -26,8 +26,8 @@ apps/api
 
 Profile links replace AI video editing in the active mobile product. Since
 2026-10-24 the AI editing routes documented later answer `410
-AI_EDITING_RETIRED` unless `AI_EDITING_ENABLED=true`; they are not package
-benefits.
+AI_EDITING_RETIRED`; their code and the `AI_EDITING_ENABLED` rollback switch
+were deleted 2026-11-29. They are not package benefits.
 One profile page per authenticated account is available on every package.
 Production persistence follows `POST_STORE=prisma` and requires the new
 LinkInBioProfile migration; memory mode is development-only scaffolding.
@@ -946,10 +946,10 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `TIKTOK_DIRECT_POST_DISABLED` | 403 | Both routes: `TIKTOK_DIRECT_POST_ENABLED` is not `true`. Fixed message: `TikTok Direct Post is not available. Send the video to TikTok as a draft instead.` Nothing is read from the provider, stored, charged or queued |
 | `TIKTOK_CONNECTION_UNAVAILABLE` | 409 | Publishing options: the user has no TikTok connection |
 | `TIKTOK_CONNECTION_CHANGED` | 409 | Both routes: the connected TikTok account changed during the request, or `creatorInfoRevision` no longer matches it |
-| `TIKTOK_PUBLISHING_UNAVAILABLE` | 503 | Both routes: no PostPeer key or no TikTok target/resolver is configured. With `TIKTOK_PUBLISHER=direct`, also `POST /posts` and `POST /posts/daily-limit-check` for a direct TikTok account until direct publishing ships (nothing is stored or charged) |
+| `TIKTOK_PUBLISHING_UNAVAILABLE` | 503 | Both routes: no PostPeer key or no TikTok target/resolver is configured. (From step 2 until step 3 of direct TikTok, also `POST /posts` and `POST /posts/daily-limit-check` for a direct TikTok account; since step 3 those are accepted, see "Direct TikTok publishing") |
 | `TIKTOK_CREATOR_INFO_UNAVAILABLE` | 503 | Both routes: the PostPeer creator-info lookup failed; also the fallback for any unexpected error |
 | `TIKTOK_CREATOR_INFO_INVALID` | 502 | Both routes: PostPeer returned a malformed, oversized or unusable creator-info payload |
-| `TIKTOK_DIRECT_SETTINGS_INVALID` | 409 | `POST /posts`: the chosen privacy, interaction, duration, music or branded-content settings no longer fit the creator info (with `SOCIAL_PUBLISHER=postproxy`, the fixed public-only options) |
+| `TIKTOK_DIRECT_SETTINGS_INVALID` | 409 | `POST /posts`: the chosen privacy, interaction, duration, music or branded-content settings no longer fit the creator info (with `SOCIAL_PUBLISHER=postproxy`, the fixed public-only options; for a direct TikTok account with `TIKTOK_PUBLISHER=direct`, TikTok's own creator info, `SELF_ONLY` only while `TIKTOK_APP_AUDITED` is not `true`) |
 | `TIKTOK_CAPTION_TOO_LONG` | 400 | `POST /posts` and `PATCH /posts/:id/caption` with TikTok `DIRECT_POST`: the effective TikTok caption is longer than 2,200 UTF-16 units; the worker repeats the check |
 
 ### Social connections (mobile app)
@@ -1190,8 +1190,8 @@ environment change.
 ### Retired AI video editing (not live)
 
 AI video editing is retired (see "Retired Features" in `AGENTS.md`). Every
-`/ai-edits/*` request answers `410 AI_EDITING_RETIRED`; the codes below are
-sent only when the rollback switch `AI_EDITING_ENABLED=true` is set.
+`/ai-edits/*` request answers `410 AI_EDITING_RETIRED`. The codes below are
+history: the code that sent them was deleted 2026-11-29.
 
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
@@ -2889,8 +2889,9 @@ default `postproxy` nothing below exists and every answer is unchanged.
   `reconnect_required` / `PROVIDER_RECONNECT_REQUIRED` in publishing
   readiness (a usable one reads `ready`), and `POST /posts` answers `409
   SOCIAL_ACCOUNT_RECONNECT_REQUIRED` for it. Every `TIKTOK` entry (legacy list
-  and every account set) carries `directPostPublicOnly: false` and
-  `inboxDraftCaptionIncluded: true` instead of the PostProxy values.
+  and every account set) carries `directPostPublicOnly: false` (TikTok's own
+  privacy choices) and `inboxDraftCaptionIncluded: false` (TikTok's inbox upload
+  takes no caption; the creator writes it in TikTok).
 - **Connect** (`POST /social-connections/TIKTOK/connect`) keeps its request,
   set checks and response shape. `connectUrl` is TikTok's Login Kit page
   (`https://www.tiktok.com/v2/auth/authorize/`, scopes
@@ -2952,12 +2953,105 @@ default `postproxy` nothing below exists and every answer is unchanged.
   `502 TIKTOK_CREATOR_INFO_INVALID`; other TikTok failures `503
   TIKTOK_CREATOR_INFO_UNAVAILABLE`. A TikTok account saved through PostProxy
   answers `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`.
-- **Posting stays closed** until step 3: `POST /posts` (and the daily-limit
-  check) for a direct TikTok account answers `503
-  TIKTOK_PUBLISHING_UNAVAILABLE` before anything is stored, charged or queued.
-  The PostProxy outbox never takes a direct TikTok row.
+- **Posting** was closed in step 2 (`503 TIKTOK_PUBLISHING_UNAVAILABLE`);
+  since step 3 it is open, see "Direct TikTok publishing" below.
 - **Schema.** No migration: the `TikTokCredential` table and the string
   `provider` columns from step 1 hold everything.
+
+### Direct TikTok publishing (`TIKTOK_PUBLISHER=direct`, 2026-11-29, local candidate)
+
+Step 3 of `docs/superpowers/plans/2026-11-26-direct-tiktok-publishing.md`.
+With `TIKTOK_PUBLISHER=direct`, the TikTok platform of a post bound to a
+direct TikTok account (`postPeerAccountId` `tiktok:<open_id>`) is sent by
+PostDee's own TikTok app; YouTube, Instagram and Facebook platforms of the same
+post keep "PostProxy publishing". Posts stay `publishProvider` `POSTPROXY`
+(statuses, results, pushes, refunds and the settle sweep are shared). With the
+default `postproxy` nothing below exists and every answer is unchanged.
+
+- **Creating.** `POST /posts` and `POST /posts/daily-limit-check` accept a
+  direct TikTok account (the step-2 `503` is gone). `INBOX_DRAFT` is accepted.
+  Explicit `DIRECT_POST` settings still need `TIKTOK_DIRECT_POST_ENABLED=true`
+  (else `403 TIKTOK_DIRECT_POST_DISABLED`) and are checked against TikTok's own
+  `creator_info`, read with a fresh access token and reduced to `SELF_ONLY`
+  while `TIKTOK_APP_AUDITED` is not `true` (the same rule as the
+  publishing-options route): a mismatch answers `409
+  TIKTOK_DIRECT_SETTINGS_INVALID`, a refused token `409
+  SOCIAL_ACCOUNT_RECONNECT_REQUIRED`, other lookup failures `503
+  TIKTOK_CREATOR_INFO_UNAVAILABLE` / `502 TIKTOK_CREATOR_INFO_INVALID`. The
+  post answer is unchanged (no provider fields). The TikTok row is written
+  with `PlatformPublish.deliveryProvider = 'TIKTOK'` and waits until its due
+  time (the post's time, or now for publish now); posts whose TikTok target is
+  a PostProxy account keep today's behaviour.
+- **Sending** (the in-process scheduler poll, next to PostProxy's work; one
+  owner at a time, at most two owners at once). When the row is due, the
+  runner checks again: the post is still waiting, the plan still allows
+  scheduling (scheduled posts), the account set is not locked, the bound
+  account is unchanged and an active direct TikTok connection, a fresh access
+  token, Direct Post still switched on, and (Direct Post) TikTok's
+  `creator_info` still offers the chosen privacy (`SELF_ONLY` only while
+  unaudited), allows the interaction settings and the clip length, and the
+  caption fits. Then it calls TikTok `init` with `FILE_UPLOAD` (Direct Post
+  with the saved privacy, interaction, branded-content and AI-generated
+  choices and the effective TikTok caption as title; or the inbox upload for
+  `INBOX_DRAFT`), records TikTok's `publish_id` with a compare-and-set (a row
+  that changed meanwhile is never uploaded, so that init never publishes),
+  and uploads the stored video in 10 MB ranges (the remainder rides on the
+  last chunk) read through one short-lived signed storage URL. A failed upload
+  is sent again later with a new init.
+- **Results** by polling TikTok's `status/fetch`: 1 minute after the upload,
+  then every 2 minutes for 20 minutes, then every 10 minutes.
+  `PUBLISH_COMPLETE` -> `PUBLISHED` (`externalPostId` is TikTok's first
+  public post id when it gives one; `deliveryOutcome` `PRIVATE` for
+  `SELF_ONLY`, else `LIVE`); `SEND_TO_USER_INBOX` -> `PUBLISHED` with
+  `deliveryOutcome` `DRAFT`; `FAILED` -> `FAILED` with `TikTok did not accept
+  this post. Check the TikTok account and the video before trying again.` (no
+  refund; TikTok's `fail_reason` stays internal). A row still
+  `PROCESSING_UPLOAD` 2 hours after TikTok accepted it is sent again. No final
+  status 72 hours after acceptance, or a token that can no longer read it,
+  fails with `Publishing result could not be confirmed. Check the platform
+  before trying again.` (no refund). TikTok webhooks are a later step.
+- **Failures before TikTok got the post** fail the platform and return its
+  post unit (refund, once): reconnect needed (refused token or permission,
+  missing tokens) `SOCIAL_ACCOUNT_RECONNECT_REQUIRED`; the plan ended
+  `PAID_PLAN_REQUIRED`; a locked set `SOCIAL_ACCOUNT_LOCKED`; Direct Post
+  switched off the existing Direct Post message; creator info no longer
+  allowing the settings, or TikTok refusing the request as invalid (for
+  example `privacy_level_option_mismatch`), `TikTok publishing options
+  changed. Review the account and publishing settings before trying again.`;
+  TikTok's daily limit (`spam_risk_too_many_posts`) the new fixed message
+  `TikTok's daily posting limit for this account was reached, so this video
+  was not posted. This is not a problem with your video. Try again
+  tomorrow.`; other TikTok refusals (unaudited app, URL ownership, spam risk)
+  the TikTok "did not accept" message above. Passing problems (rate limits,
+  TikTok unavailable, network, storage) retry after 30 s, 1, 2, 5, then every
+  10 minutes (or TikTok's `Retry-After`), and a row still not accepted 24
+  hours after its time fails with the generic publish message, refunded.
+- **Changes.** Before TikTok accepted the row, caption edits, reschedules,
+  publish now and cancels change it locally (it moves to the new time and to
+  the next generation; PostProxy is never called for it). The post keeps
+  PostProxy's windows (edits and reschedules close 6 minutes before the
+  time). Once TikTok accepted it (which happens at its time) nothing about it
+  can change, because TikTok has no cancel: the post's `changeRules` report
+  `cancelClosesSecondsBefore: 300` like a post PostProxy holds, so every
+  window has closed, and the routes answer as for a post PostProxy holds.
+  Disconnecting the account fails a waiting TikTok row with a refund; one
+  TikTok already accepted keeps its result check, which without tokens ends
+  as unconfirmed (no refund). The PostProxy schedule guard
+  skips TikTok rows (the runner checks right before sending).
+- **Logs** carry kinds and TikTok's short error codes only: never tokens,
+  upload URLs, signed media URLs or captions.
+- **Schema.** Migration `20261129120000_tiktok_direct_delivery` (additive): a
+  nullable `PlatformPublish.deliveryProvider` text column (null = the post's
+  provider; `TIKTOK` = PostDee's own TikTok app) and the index
+  `(deliveryProvider, status, providerNextAttemptAt)`. Older builds never read
+  it. PostProxy's outbox, result checks, webhook lookups and schedule guard
+  skip `TIKTOK` rows; its 24-hour give-up still reads them, so after a
+  rollback to `TIKTOK_PUBLISHER=postproxy` a waiting TikTok row fails 24 hours
+  after its time with a refund instead of waiting forever. TikTok rows already
+  accepted keep their last state until then (no runner reads them).
+- **Deploy order.** The migration is additive: deploy the API (with its
+  migration) first with the switch unchanged; only then set
+  `TIKTOK_PUBLISHER=direct` (owner approval for environment changes).
 
 ### PostProxy publishing (`SOCIAL_PUBLISHER=postproxy`, 2026-11-22, local candidate)
 
@@ -4806,9 +4900,9 @@ frames where useful.
 API no longer serves it by default. Every `/ai-edits/*` request returns `410`
 with `{ "status": "error", "code": "AI_EDITING_RETIRED", "message": "AI video
 editing is no longer available." }` and never reaches the transcription,
-edit-plan, sound-effect or visual-plan providers. Setting
-`AI_EDITING_ENABLED=true` restores the legacy contract below for a controlled
-rollback only. Historical `AiEditUsage` rows are kept and are still removed by
+edit-plan, sound-effect or visual-plan providers. The code behind the legacy
+contract below and its `AI_EDITING_ENABLED` rollback switch were deleted on
+2026-11-29; the contract is history only. Historical `AiEditUsage` rows are kept and are still removed by
 account deletion. `/captions/generate` and `/captions/generate-from-clip` are
 unaffected.
 
@@ -6812,7 +6906,6 @@ separately as `purchasedPlan` (see that route and
 | `PUBLISH_MAX_CONCURRENT` | `4` | Posts the in-process publish scheduler publishes at once (1–32). Protects the publishing provider; a waiting publish holds no database connection |
 | `AI_CAPTION_SMART_ENABLED` | `false` | Offers and accepts Smart captions; Staging only until approved |
 | `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. With `SOCIAL_PUBLISHER=postproxy` it governs public-only Direct Post through PostProxy the same way (since 2026-11-23). Inbox drafts are unaffected |
-| `GEMINI_EDIT_PLAN_MODEL` | `gemini-3.5-flash-lite` | Gemini visual/transcript edit-planning model |
 | `OPENAI_API_KEY` | `...` | Legacy OpenAI API key |
 | `OPENAI_CAPTION_MODEL` | `gpt-4o-mini` | Legacy OpenAI caption model |
 | `SUPPORT_BOT_PROVIDER` | `off` (default), `mock`, `openai` | Dot, the support-chat helper; `mock` is refused in production and `openai` requires `OPENAI_API_KEY`. Dot also needs an owner's switch in the admin console |
@@ -6822,8 +6915,6 @@ separately as `purchasedPlan` (see that route and
 | `ELEVENLABS_TRANSCRIPTION_MODEL` | `scribe_v2` | ElevenLabs batch transcription model |
 | `ELEVENLABS_TRANSCRIPTION_KEYTERMS` | empty | Optional comma/newline-separated brand terms; blank avoids the provider keyterm surcharge |
 | `WHISPER_MODEL` | `whisper-1` | Legacy OpenAI transcription model |
-| `EDIT_PLAN_PROVIDER` | `mock`, `openai`, `gemini` | Brain for `POST /ai-edits/plan`; `mock` is rule-based, the others call an LLM and fall back to mock on failure |
-| `OPENAI_EDIT_PLAN_MODEL` | `gpt-4o-mini` | OpenAI chat model for edit planning |
 | `BILLING_PROVIDER` | `mock`, `store`, `revenuecat` | Billing verifier adapter; `NODE_ENV=production` refuses `mock` and `store` at startup, so production uses `revenuecat` |
 | `REVENUECAT_WEBHOOK_AUTH_TOKEN` | `...` | Bearer token required by the RevenueCat webhook endpoint |
 | `REVENUECAT_REST_API_V1_KEY` | `...` | Server-only secret used to read a subscriber during authenticated restore/resync |
@@ -6863,7 +6954,6 @@ separately as `purchasedPlan` (see that route and
 | `ANALYTICS_STORE` | `memory`, `prisma` | Retained historical analytics compatibility/cleanup; does not enable the retired summary route |
 | `CAPTION_USAGE_STORE` | `memory`, `prisma` | Real-clip AI caption monthly usage persistence |
 | `AI_EDIT_USAGE_STORE` | `memory`, `prisma` | AI editing monthly minute usage persistence |
-| `AI_EDITING_ENABLED` | `false` (default), `true` | Rollback switch for the retired `/ai-edits/*` routes. Leave unset in production and staging; when unset every `/ai-edits/*` request returns `410 AI_EDITING_RETIRED` without provider work |
 | `PUBLISH_QUEUE` | `memory`, `bullmq` | Publish queue adapter; `bullmq` requires `POST_STORE=prisma` and `DATABASE_URL` |
 | `SOCIAL_PUBLISHER` | `mock`, `disabled`, `postpeer` | Local fake success, explicit fail-closed staging/maintenance mode, or real PostPeer publishing. `disabled` makes readiness, post create, post reschedule, and publish-now return `503 SOCIAL_PUBLISHING_UNAVAILABLE`; cancel remains available |
 | `SOCIAL_EXTRA_SETS_ENABLED` | `false`, `true` | Added 2026-11-24. Sells paid extra account sets and counts them toward the set limit (see "Paid extra account sets"). Takes effect only with `SOCIAL_MULTI_ACCOUNT_ENABLED=true`, `BILLING_PROVIDER=revenuecat` and `REVENUECAT_REST_API_V1_KEY`; otherwise it reads as off. Default `false`: every answer is as before. Extra-sets webhooks are recorded either way |
@@ -6879,7 +6969,7 @@ separately as `purchasedPlan` (see that route and
 | `POSTPROXY_API_KEY` | `...` | Optional, not set yet; server-only PostProxy key for the planned switch from PostPeer. Nothing uses it while `SOCIAL_PUBLISHER` has no PostProxy value |
 | `POSTPROXY_API_BASE_URL` | `https://api.postproxy.dev` (default) | Optional PostProxy API origin override; must be a bare origin, https in production |
 | `POSTPROXY_WEBHOOK_SECRET` | `...` | Optional, not set yet; secret PostProxy returns when the webhook is registered. Without it `POST /webhooks/postproxy` answers `503 POSTPROXY_WEBHOOK_NOT_CONFIGURED` |
-| `TIKTOK_PUBLISHER` | `postproxy` (default), `direct` | Who handles TikTok. `direct` = PostDee's own TikTok app (Login Kit + Content Posting API) while YouTube, Instagram and Facebook stay on PostProxy; needs `SOCIAL_PUBLISHER=postproxy` and the four values below, or startup fails. Since step 2 (2026-11-26) TikTok connects through it (see "Direct TikTok connections"); posting to a direct TikTok account is refused with `503 TIKTOK_PUBLISHING_UNAVAILABLE` until step 3 |
+| `TIKTOK_PUBLISHER` | `postproxy` (default), `direct` | Who handles TikTok. `direct` = PostDee's own TikTok app (Login Kit + Content Posting API) while YouTube, Instagram and Facebook stay on PostProxy; needs `SOCIAL_PUBLISHER=postproxy` and the four values below, or startup fails. Since step 2 (2026-11-26) TikTok connects through it (see "Direct TikTok connections"); since step 3 (2026-11-29) posts to a direct TikTok account are sent by PostDee's own TikTok app (see "Direct TikTok publishing") |
 | `TIKTOK_APP_AUDITED` | `false` (default), `true` | Set `true` only after TikTok approved PostDee's app audit. While `false`, publishing options for direct TikTok accounts offer only `SELF_ONLY` (TikTok refuses other privacy levels from an unaudited app). Read only with `TIKTOK_PUBLISHER=direct` |
 | `TIKTOK_CLIENT_KEY` | `...` | Client key of PostDee's TikTok app (Sandbox key on Staging). Required when `TIKTOK_PUBLISHER=direct` |
 | `TIKTOK_CLIENT_SECRET` | `...` | Server-only client secret of that TikTok app (secret). Required when `TIKTOK_PUBLISHER=direct` |

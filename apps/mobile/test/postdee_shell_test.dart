@@ -3102,20 +3102,11 @@ void main() {
     expect(find.byKey(const ValueKey('link-in-bio-back')), findsNothing);
     expect(find.byIcon(Icons.arrow_back), findsNothing);
     expect(_referenceNav(), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('ai-advanced-toggle')),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const ValueKey('ai-duration-slider')),
-      findsNothing,
-    );
 
     await tester.tap(_referenceNavButton('Home'));
     await tester.pumpAndSettle();
 
     expect(_referenceNav(), findsOneWidget);
-    expect(find.byKey(const ValueKey('ai-editing-back')), findsNothing);
     expect(linkShortcut, findsOneWidget);
     await tester.tap(_referenceNavButton('Store link'));
     await tester.pumpAndSettle();

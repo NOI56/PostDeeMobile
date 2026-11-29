@@ -10,9 +10,11 @@ description: Deploy an exact main commit of the PostDee API to the Render Stagin
 | Service (Render name) | Blueprint | Branch | Deploys |
 | --- | --- | --- | --- |
 | `postdee-api-staging` | `render.staging.yaml` | `main` | Manual only (`autoDeployTrigger: "off"`) |
-| `postdee-api` (Production) | `render.yaml` | `main` | Automatically on commits to `main`, unless the message contains `[skip render]` |
+| `postdee-api` (Production) | `render.yaml` | `main` | Manual only since 2026-11-17 (`autoDeployTrigger: "off"`); `[skip render]` on commits to `main` stays as a second guard |
 
 Find services by name with the Render tools (`list_services`, `get_service`) every time; do not reuse a remembered service ID or state. Production is out of scope here: never trigger, resume, or change it from this workflow, and keep `[skip render]` on commits to `main`.
+
+The Staging website (Cloudflare Pages, `app.postdee.link`) is a separate target with its own skill, `postdee-web-deploy`.
 
 Staging has its own database (`postdee-postgres-staging`), R2 bucket, Firebase project, and RevenueCat sandbox. Never point Staging at Production resources or at users' real PostPeer connections.
 
@@ -28,6 +30,7 @@ A Staging deploy changes what testers and the owner's installed Staging app talk
 
 ## Environment variables
 
+- A value set in the Render Dashboard wins over the Blueprint file, and the two are never synced automatically. For example, Staging has run `SOCIAL_PUBLISHER=postproxy` from the dashboard since 2026-11-24 while `render.staging.yaml` still pins `disabled`. Read the live key names and non-secret values with the Render tools; do not trust the file.
 - Render's update merges by key, but **replaces a key's whole value**, and it triggers a deploy. For list-valued keys such as `ADMIN_OWNER_UIDS` and `ADMIN_VIEWER_UIDS`, read the current value and append; never overwrite with only the new entry.
 - If the service does not see a value the owner says they added, check that it was added to `postdee-api-staging` itself and not to another service or environment group before retrying.
 - A failed start after a variable change keeps the old instance serving. Read the deploy logs, revert the change if needed, and report.

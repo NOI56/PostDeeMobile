@@ -243,13 +243,16 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     _pause();
     _exportGeneration++;
     if (!mounted) return;
-    // Another account signed in: leave without a result, closing anything
-    // opened on top of the editor first.
+    // Another account signed in: leave without a result. A crop screen on
+    // top closes itself the same way.
     final route = ModalRoute.of(context);
-    final navigator = Navigator.of(context);
     if (route == null) return;
-    navigator.popUntil((top) => top == route);
-    navigator.pop();
+    final navigator = Navigator.of(context);
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
+    }
   }
 
   bool get _current => !_disposed && mounted && _owner.isCurrent;

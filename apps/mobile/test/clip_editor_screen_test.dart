@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/uploader/clip_crop_screen.dart';
@@ -163,6 +164,18 @@ class _Harness {
 }
 
 void main() {
+  late AuthSession previous;
+  setUp(() {
+    final sessions = PostDeeAuthSessionStore.instance;
+    previous = sessions.session;
+    sessions.signIn(AuthSession.authenticated(
+        userId: 'editor-owner', idToken: 'editor-token'));
+  });
+  tearDown(() {
+    final sessions = PostDeeAuthSessionStore.instance;
+    previous.isSignedIn ? sessions.signIn(previous) : sessions.clear();
+  });
+
   testWidgets('opens with the whole clip and moves on unchanged',
       (tester) async {
     final harness = _Harness(tester);
@@ -416,5 +429,16 @@ void main() {
     await harness.open(canAdd: false);
     expect(harness.key('clip-editor-tool-add'), findsNothing);
     expect(harness.key('clip-editor-add'), findsNothing);
+  });
+
+  testWidgets('an account change closes the editor without a result',
+      (tester) async {
+    final harness = _Harness(tester);
+    await harness.open();
+    PostDeeAuthSessionStore.instance.signIn(AuthSession.authenticated(
+        userId: 'another-owner', idToken: 'another-token'));
+    await tester.pumpAndSettle();
+    expect(harness.key('clip-editor-screen'), findsNothing);
+    expect(harness.results, [null]);
   });
 }

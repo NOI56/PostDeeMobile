@@ -11,7 +11,7 @@ The website is the Flutter app built with `flutter build web`; there is no secon
 
 ## Authorization
 
-`AGENTS.md`, "Standing Delivery Authorization", covers the Render Staging service, not the website. Upload when the owner asked for the web change to be put on the site or asked for the upload; otherwise ask first. Changing Firebase authorized domains, the R2 CORS rule, DNS, or Cloudflare zone settings always needs the owner's approval for the exact change. Never print secret values or the contents of `staging.local.json`.
+Since 2026-11-30 the owner's standing delivery authorization (`AGENTS.md`, "Standing Delivery Authorization") covers the upload to the Staging site: a commit on `origin/main` with the CI evidence that `postdee-staging-deploy` requires may be built and uploaded without asking first; report it afterwards. The local web build must succeed first, because CI does not build the web. If the web change needs an API change, deploy the API to Staging first (`postdee-staging-deploy`). A branch build still needs the owner to ask for it, and an owner "wait" overrides this. Changing Firebase authorized domains, the R2 CORS rule, DNS, or Cloudflare zone settings always needs the owner's approval for the exact change. Never print secret values or the contents of `staging.local.json`.
 
 ## Build
 

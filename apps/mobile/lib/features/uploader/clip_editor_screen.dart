@@ -11,6 +11,7 @@ import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../calendar/calendar_legacy_cover_frame.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_system_bars.dart';
 import 'clip_crop_screen.dart';
 import 'clip_edit_export.dart';
 import 'clip_edit_project.dart';
@@ -1037,18 +1038,21 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
           }
           unawaited(_close());
         },
-        child: Scaffold(
-          key: const ValueKey('clip-editor-screen'),
-          backgroundColor: ClipEditStyle.background,
-          body: SafeArea(
-            child: Stack(
-              children: [
-                Positioned.fill(child: _body(context)),
-                if (_exporting) Positioned.fill(child: _exportOverlay(context)),
-              ],
-            ),
-          ),
-        ),
+        child: PostDeeSystemBars(
+            navigationBarColor: ClipEditStyle.background,
+            child: Scaffold(
+              key: const ValueKey('clip-editor-screen'),
+              backgroundColor: ClipEditStyle.background,
+              body: SafeArea(
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: _body(context)),
+                    if (_exporting)
+                      Positioned.fill(child: _exportOverlay(context)),
+                  ],
+                ),
+              ),
+            )),
       ),
     );
   }
@@ -1143,7 +1147,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
           child: ClipEditRoundButton(
             key: const ValueKey('clip-editor-done'),
             icon: Icons.arrow_forward_rounded,
-            light: true,
+            primary: true,
             tooltip: changed
                 ? clipEditText(
                     context, 'ใช้คลิปที่ตัดต่อ', 'Use the edited clip')
@@ -1168,6 +1172,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
           key: const ValueKey('clip-editor-toast'),
           decoration: BoxDecoration(
             color: ClipEditStyle.toast,
+            border: Border.all(color: ClipEditStyle.border),
             borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           ),
           child: Padding(
@@ -1176,7 +1181,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.check_rounded,
+                Icon(Icons.check_rounded,
                     size: 16, color: ClipEditStyle.toastIcon),
                 const SizedBox(width: 6),
                 Text(text,
@@ -1225,7 +1230,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
           key: const ValueKey('clip-editor-preview'),
           borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           child: ColoredBox(
-            color: Colors.black,
+            color: ClipEditStyle.video,
             child: Center(
               child: _CroppedPicture(
                 aspectRatio: sourceAspect,
@@ -1373,8 +1378,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                 top: 0,
                 bottom: 0,
                 width: 2,
-                child: const IgnorePointer(
-                  child: ColoredBox(color: ClipEditStyle.selection),
+                child: IgnorePointer(
+                  child: ColoredBox(color: ClipEditStyle.playLine),
                 ),
               ),
               if (showAdd)
@@ -1398,22 +1403,24 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
             enabled: !_adding,
             child: Material(
               key: const ValueKey('clip-editor-add'),
-              color: Colors.white,
-              elevation: 3,
-              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              color: ClipEditStyle.button,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                side: BorderSide(color: ClipEditStyle.border),
+              ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 onTap: _adding ? null : () => unawaited(_add()),
                 child: SizedBox.square(
                   dimension: 46,
                   child: _adding
-                      ? const Padding(
-                          padding: EdgeInsets.all(13),
+                      ? Padding(
+                          padding: const EdgeInsets.all(13),
                           child: CircularProgressIndicator(
-                              strokeWidth: 2.5, color: Color(0xFF111111)),
+                              strokeWidth: 2.5, color: AppTheme.accentCyanInk),
                         )
-                      : const Icon(Icons.add_rounded,
-                          size: 28, color: Color(0xFF111111)),
+                      : Icon(Icons.add_rounded,
+                          size: 28, color: AppTheme.accentCyanInk),
                 ),
               ),
             ),
@@ -1449,7 +1456,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: ColoredBox(
-            color: const Color(0xFF2A2F2C),
+            color: ClipEditStyle.placeholder,
             child: Stack(
               children: [
                 for (var tile = 0; tile < tiles; tile++)
@@ -1464,8 +1471,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                   const Positioned(
                     right: 4,
                     bottom: 4,
+                    // Drawn over the clip's frames, so white in both themes.
                     child: Icon(Icons.crop_rounded,
-                        size: 14, color: ClipEditStyle.text),
+                        size: 14, color: ClipEditStyle.cropFrame),
                   ),
               ],
             ),
@@ -1521,6 +1529,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
               HorizontalDragGestureRecognizer.new,
               (recognizer) {
                 recognizer
+                  // Same slop as the strip's scroll view (the phone's own),
+                  // so the handle, deeper in the hit test, wins the drag.
+                  ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
                   ..dragStartBehavior = DragStartBehavior.down
                   ..onStart = ((_) => _trimStarted(start))
                   ..onUpdate =
@@ -1610,10 +1621,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       first = clipEditText(
           context, 'คลิป $number · ยาว $length', 'Clip $number · $length long');
       second = _canSplit
-          ? clipEditText(context, 'ลากขอบขาวเพื่อตัดหัวหรือท้ายคลิป',
-              'Drag the white edges to trim the start or end')
-          : clipEditText(context, 'เลื่อนเส้นขาวไปไว้บนคลิปนี้เพื่อแยก',
-              'Move the white line onto this clip to split it');
+          ? clipEditText(context, 'ลากขอบคลิปเพื่อตัดหัวหรือท้าย',
+              'Drag the clip edges to trim the start or end')
+          : clipEditText(context, 'เลื่อนเส้นตรงกลางไปไว้บนคลิปนี้เพื่อแยก',
+              'Move the middle line onto this clip to split it');
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -1703,13 +1714,14 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   Widget _exportOverlay(BuildContext context) {
     final percent = (_exportProgress * 100).floor().clamp(0, 99);
     return ColoredBox(
-      color: const Color(0xCC000000),
+      color: ClipEditStyle.scrim,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(AppTheme.spaceXl),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: ClipEditStyle.tile,
+              border: Border.all(color: ClipEditStyle.border),
               borderRadius: BorderRadius.circular(AppTheme.radiusLg),
             ),
             child: Padding(
@@ -1762,7 +1774,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                       child: LinearProgressIndicator(
                         value: _exportProgress <= 0 ? null : _exportProgress,
                         color: AppTheme.accent,
-                        backgroundColor: ClipEditStyle.button,
+                        backgroundColor: AppTheme.track,
                         minHeight: 6,
                       ),
                     ),

@@ -214,8 +214,8 @@ List<String> clipEditExportArguments({
       'setpts=PTS-STARTPTS',
       'fps=$frameRate',
       if (crop != null) crop,
-      'scale=$width:$height:force_original_aspect_ratio=decrease'
-          ':force_divisible_by=2',
+      ('scale=$width:$height:force_original_aspect_ratio=decrease'
+          ':force_divisible_by=2'),
       // After the scale, so a 4K source is tone-mapped at the output size.
       if (toneMapHdr && input.isHdr) publishHdrToneMapFilter,
       'pad=$width:$height:(ow-iw)/2:(oh-ih)/2:black',

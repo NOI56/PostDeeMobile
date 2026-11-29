@@ -717,7 +717,8 @@ void main() {
           final plan = count++ == 0 ? [2.0, 6.0] : [3.0, 8.0];
           final progress = File(_after(arguments, '-progress'));
           final done = Completer<bool>();
-          () async {
+          // A fake encoder writing progress in the background.
+          unawaited(() async {
             for (final seconds in plan) {
               progress.writeAsStringSync(
                   'out_time_us=${(seconds * 1000000).round()}\n'
@@ -727,7 +728,7 @@ void main() {
             }
             File(arguments.last).writeAsBytesSync([9]);
             done.complete(true);
-          }();
+          }());
           return TikTokVideoTask(result: done.future, cancel: () async {});
         },
       ).call(ClipEditExportRequest(

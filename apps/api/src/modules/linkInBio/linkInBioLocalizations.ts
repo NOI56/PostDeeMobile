@@ -38,5 +38,14 @@ export const linkInBioLocalizations = {
     coverAlt: (storeName: string) => `Cover image for ${storeName}`,
     logoAlt: (storeName: string) => `Logo for ${storeName}`,
     notFound: 'Store page not found'
+  },
+  ja: {
+    defaultDescription: '下のチャンネルから選んでください',
+    footer: 'PostDeeでショップページを作成',
+    report: '不適切なコンテンツを報告',
+    openLink: 'リンクを開く',
+    coverAlt: (storeName: string) => `${storeName}のカバー画像`,
+    logoAlt: (storeName: string) => `${storeName}のロゴ`,
+    notFound: 'ショップページが見つかりません'
   }
 } as const;

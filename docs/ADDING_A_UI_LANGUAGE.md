@@ -5,6 +5,13 @@ per-language tables with an English fallback). Planned next languages, in the
 owner's order: Japanese (`ja`), then Indonesian (`id`). See `ROADMAP.md`
 "Global Readiness Plan".
 
+Japanese progress (2026-11-29):
+
+- Done: steps 1-7, 10 (catalog tests in `test/japanese_ui_copy_test.dart`),
+  11 and 12. The working files (glossary, translation chunks, checks and the
+  Dart generator) are outside the repository in `E:/PostDeeWork/ja-work`.
+- Open: steps 8 (iOS), 9 (layout), 13-16, and native review.
+
 The interface language is separate from the AI caption output language
 (`caption_language_catalog.generated.dart`), which already covers 109
 languages. This guide is only about the app's own screens, pushes and the
@@ -86,9 +93,13 @@ customers cannot pick it.
 11. **Language list:** add the code (and aliases) to `APP_LANGUAGES` and
     `APP_LANGUAGE_ALIASES`. TypeScript then points at every per-language copy
     table that needs the language:
-    - push notifiers in `modules/notifications`;
+    - push notifiers in `modules/notifications`. Pushes that Mobile re-words
+      (`_notificationMessageCopy`) must equal the app catalog's translation of
+      the same English message;
     - the public store page and its 404 in
-      `linkInBio/linkInBioLocalizations.ts`.
+      `linkInBio/linkInBioLocalizations.ts`. A `*` wildcard falls back only
+      to `wildcardPageLanguages` in `linkInBioRoutes.ts`; add the language
+      there when it becomes selectable.
 12. **AI caption fallback:** check the UI-language fallback in
     `modules/captions` (`captionAppLanguage`, `realClipCaptionProvider`
     language names, `captionService` language profiles).
@@ -99,5 +110,7 @@ customers cannot pick it.
 14. **Legal drafts:** check whether the market needs the full Terms and
     Privacy in its language (see `docs/LEGAL_REVIEW_QUESTIONS.md`).
 15. **Support:** plan how support chat replies in the language.
-16. **Release:** set `selectable: true`, run the full mobile and API suites,
-    and check the app on a real device.
+16. **Release:** set `selectable: true`, add the language to
+    `wildcardPageLanguages` in `apps/api/src/modules/linkInBio/linkInBioRoutes.ts`,
+    update the "four selectable languages" tests, run the full mobile and API
+    suites, and check the app on a real device.

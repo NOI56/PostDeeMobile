@@ -381,7 +381,7 @@ void main() {
 
   testWidgets('an unenabled legacy locale retains English onboarding copy',
       (tester) async {
-    final fixture = OnboardingEnglishFixture(locale: const Locale('ja'));
+    final fixture = OnboardingEnglishFixture(locale: const Locale('id'));
     await fixture.mount(tester);
     expect(find.text(onboardingEnglishTitles[0]), findsOneWidget);
     expect(find.text(onboardingEnglishDescriptions[0]), findsOneWidget);

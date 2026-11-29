@@ -209,10 +209,6 @@ class _CalendarScreenState extends State<CalendarScreen>
         null => null,
       };
 
-  List<String> get _monthNames => postDeeFullMonths(_languageCode);
-
-  List<String> get _shortMonthNames => postDeeShortMonths(_languageCode);
-
   List<String> get _weekdayLabels => postDeeWeekdayLabels(_languageCode);
 
   String _formatDate(DateTime date) =>
@@ -1573,7 +1569,9 @@ class _CalendarScreenState extends State<CalendarScreen>
                 onTap: () => _changePeriod(-1)),
             Expanded(
                 child: Column(children: [
-              Text('${_monthNames[_activeDay.month - 1]} ${_activeDay.year}',
+              Text(
+                  postDeeMonthYear(
+                      _activeDay.month, _activeDay.year, _languageCode),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       fontSize: AppTheme.fontBody,
@@ -1581,7 +1579,8 @@ class _CalendarScreenState extends State<CalendarScreen>
                       color: AppTheme.textPrimary)),
               if (_isWeekView)
                 Text(
-                    '${start.day} ${_shortMonthNames[start.month - 1]} – ${end.day} ${_shortMonthNames[end.month - 1]}',
+                    '${postDeeDayMonth(start.day, start.month, _languageCode)} – '
+                    '${postDeeDayMonth(end.day, end.month, _languageCode)}',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
             ])),

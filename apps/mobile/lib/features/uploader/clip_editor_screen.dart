@@ -1210,16 +1210,25 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     }
     return AspectRatio(
       aspectRatio: project.canvasAspectRatio,
-      child: ClipRRect(
-        key: const ValueKey('clip-editor-preview'),
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        child: ColoredBox(
-          color: Colors.black,
-          child: Center(
-            child: _CroppedPicture(
-              aspectRatio: sourceAspect,
-              crop: piece.effectiveCrop,
-              child: picture,
+      // The thin edge shows the finished frame, whose bars are black like
+      // the screen around it.
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border.all(color: ClipEditStyle.frameEdge),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        ),
+        child: ClipRRect(
+          key: const ValueKey('clip-editor-preview'),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+          child: ColoredBox(
+            color: Colors.black,
+            child: Center(
+              child: _CroppedPicture(
+                aspectRatio: sourceAspect,
+                crop: piece.effectiveCrop,
+                child: picture,
+              ),
             ),
           ),
         ),
@@ -1244,8 +1253,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                     painter: _RulerPainter(
                       layout: layout,
                       offset: _scroll.hasClients ? _scroll.offset : 0,
-                      textStyle: AppTheme.captionText
-                          .copyWith(color: ClipEditStyle.tick),
+                      // A painter has no inherited text style: name the font.
+                      textStyle: AppTheme.uiFont(
+                          fontSize: AppTheme.fontCaption,
+                          color: ClipEditStyle.tick),
                     ),
                   ),
                 ),

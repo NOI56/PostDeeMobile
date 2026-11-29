@@ -30,6 +30,9 @@ abstract final class ClipEditStyle {
   /// Outside a crop or a trimmed piece.
   static const dim = Color(0x99000000);
 
+  /// The edge of the finished frame in the preview.
+  static const frameEdge = Color(0xFF2E3431);
+
   /// The selection frame and its handles.
   static const selection = Colors.white;
   static const grip = Color(0xFF2A302C);

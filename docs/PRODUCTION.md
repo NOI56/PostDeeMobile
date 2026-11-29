@@ -4,6 +4,31 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดต Production เป็น main `c1d70eb0` และสร้างรุ่น 2007 ให้ผู้ทดสอบ — 29 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของสั่ง "ถ้า CI ผ่านแล้วขึ้นให้อัพเดทเลยนะ ให้ผู้ทดลองใช้งาน" หลังแก้ตัวแก้ไขคลิป (PR #387, #390) ผมเสนอแผน 3 ขั้น (อัปเดตเซิร์ฟเวอร์ Production ก่อน, สร้าง AAB 2007, ส่งขึ้นการทดสอบแบบปิด) เจ้าของตอบ "เริ่มเลย" และไม่ขอสำรองฐานข้อมูลก่อน
+- **เหตุที่ต้องอัปเดตเซิร์ฟเวอร์ก่อน:** Production รัน `497e4225` (24 พ.ย.) ตามหลัง main 259 commit แอปรุ่นใหม่ใช้ข้อมูลที่เซิร์ฟเวอร์เก่าไม่มี เช่น ชุดบัญชีของโพสต์ในปฏิทิน (API before Mobile)
+- **Production API:**
+  - จุดย้อนกลับ: `dep-dc2mijcs728c73b1tqsg` (`497e4225`)
+  - deploy `dep-dc62brp7lnhs73dpjv4g` จาก main `c1d70eb0` ด้วย `trigger_deploy` (ตรวจ `git ls-remote` ก่อนกดว่า main คือ `c1d70eb0`) Live 13:19 UTC (20:19 น.)
+  - CI: โค้ด API เท่ากับ main `e9281070` ซึ่ง `ci.yml` run 46251571057 ผ่านครบ ส่วนโค้ดแอปเท่ากับ head `9496d941` ของ PR #390 (run 46257434096 ผ่านครบ, ชุดเทสต์เต็มในเครื่อง 8,650 ผ่าน) ต่างกันแค่เอกสาร
+  - migration 3 รายการ (เพิ่มอย่างเดียว): `20261126100000_tiktok_credentials`, `20261127180000_post_account_set`, `20261129120000_tiktok_direct_delivery` log: "All migrations have been successfully applied."
+  - ตรวจก่อน deploy ว่าโค้ดใหม่ไม่ต้องการ environment key ใหม่ (key ที่เพิ่มมาจำเป็นเฉพาะเมื่อเปิด `APP_CHECK_MODE` หรือ `TIKTOK_PUBLISHER=direct` ซึ่ง Production ไม่ได้ตั้ง) ไม่ได้แก้ environment
+- **ผลตรวจหลัง deploy:**
+  - log: `Social publishing startup: mode=disabled; publisher=disabled`, `PostDee API listening on port 10000`, `In-process publish scheduler started (PUBLISH_QUEUE=memory)` ไม่มีบรรทัด warn หรือ error
+  - `/health` 200, `/ready` 200 (`database: ok`, `queue: ok`, `Cache-Control: no-store`)
+  - `/posts` และ `/publishing/readiness` ไม่มี token ได้ 401, `/ai-edits/prepare` ได้ 410
+  - `/privacy`, `/terms`, `/account-deletion`, `/admin` ได้ 200 HTML
+  - **`Proxy chain shape` (ค้างตรวจตั้งแต่ 24 พ.ย.):** `{"forwardedEntries":2,"fromRight":["public","public"],"peer":"private","resolved":2,"edgeClient":{"cf-connecting-ip":2,"true-client-ip":2}}` ค่า `resolved` เท่ากับตำแหน่ง `cf-connecting-ip` จึงผ่าน
+- **AAB 2007:**
+  - สร้างจาก main `c1d70eb0` (tree `7e83433c`) ใน `E:/PostDeeBuild/prod-poco` ด้วย `tool/postdee-production.ps1 -Command build-appbundle --build-number=2007`
+  - `com.postdee.postdee_mobile` versionCode 2007, versionName 0.1.0, เซ็นด้วย upload key (SHA-1 `42:1E:22:8A…`), sha256 `702f6418…9866`, ขนาด 170 MB
+  - `resources.txt`: `bool:com_crashlytics_RequireBuildId` "reachable from keep xml file"
+  - สำเนา AAB, mapping และ symbol อยู่ที่ `E:/PostDeeBuild/aab-prod-2007` และไฟล์สำหรับลากอยู่ที่ `output/play-store/postdee-2007.aab` ไฟล์กุญแจและ `production.local.json` ที่คัดลอกมาลบหลัง build แล้ว
+- **ในรุ่นนี้ (เทียบกับ 2006):** ตัวแก้ไขคลิป (ตัดหัวท้าย แยก ครอบตัด ลบ เพิ่มคลิป) ที่เปลี่ยนสีตามธีมแอป, แบ่งคลิปเร็วขึ้นและไม่ค้างที่ 99%, AI แคปชั่นเร็วขึ้นและชื่อคลิป YouTube Shorts แยก, ปฏิทินแยกตามชุดบัญชี, เปิดแอปเร็วขึ้น, ข้อความ 4 ภาษาชัดขึ้น, ประเทศยืนยันเบอร์โทร 17 ประเทศ, ขายเฉพาะรายเดือน, ลบโค้ด AI ตัดต่อที่เลิกใช้
+- **Play Console:** ยังไม่ได้อัปโหลด ณ เวลาที่บันทึก เพราะ Claude in Chrome ไม่ได้เชื่อมต่อ และเบราว์เซอร์ในแอปไม่ได้ล็อกอิน Play Console เจ้าของต้องลากไฟล์เองอยู่แล้ว (เครื่องมืออัปโหลดของ Chrome รับได้ไม่เกิน 10 MB)
+- **ไม่ได้แตะ:** environment ของ Production, การเปิดระบบโพสต์, App Check, Firebase, ราคาและ base plan ใน Play
+
 ## เพิ่มสหรัฐอาหรับเอมิเรตส์ กาตาร์ คูเวต และศรีลังกา ใน Play และ Firebase — 29 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของสั่ง "เพิ่มทั้ง 4 ประเทศ" หลังการตรวจรอบที่ 2 ว่าประเทศไหนเปิดได้ง่าย โค้ดและเอกสารกฎหมายอยู่ใน PR #372 (main `f0039087`)

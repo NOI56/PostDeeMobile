@@ -31,6 +31,7 @@ Key facts:
 
 - Mobile CI and the iOS workflow pin Flutter **3.44.1** / Dart **3.12.1**, matching the validated workspace SDK. Keep these pins aligned when intentionally updating the workspace SDK; the `stable` channel alone does not identify a reproducible toolchain.
 - **The launcher always builds `main`**, from whichever worktree has `main` checked out, even when started from another branch. It cannot demonstrate a feature branch. It fails if no worktree is on exact `main`.
+- With `--split-per-abi` the installed version code is the build number plus Flutter's ABI offset (Flutter's default: arm64-v8a adds 2000, x86_64 adds 4000; `docs/STAGING.md` records x86_64 builds such as `--build-number=8160` installing as 12160). Choose `--build-number` so the result is above the installed version code.
 - The launcher reuses the installed build number so the install is an update, never a downgrade. The number on screen therefore does not identify the source; the APK hash does.
 - The updater refuses to install when the app's existing storage volume is not mounted, then pins that volume (`install -r --force-uuid`). After installing it checks that the package UID and volume are unchanged and the version code did not go down (a higher build number is the normal update); otherwise it stops and the app must not be launched. It never uninstalls, clears data, or retries on another volume. If it stops, report why; do not work around it.
 - `postdee-staging.ps1 -Command run` refuses an adopted-storage target. After the launcher installs, debug with `flutter attach -d <device>` using the Flutter path the launcher prints as `Flutter=`.
@@ -40,7 +41,9 @@ Key facts:
 
 ## Pick the device
 
-List devices with `adb devices` (when adb is not on `PATH`, it is `platform-tools\adb.exe` under the `AndroidSdk=` path that `-ResolveOnly` prints) and ask which one holds the owner's app if more than one is online. Do not reuse a device ID from an old note. On the owner's machine, emulator data partitions can be nearly full; check free space before a large install rather than deleting apps to make room.
+List devices with `adb devices` (when adb is not on `PATH`, it is `platform-tools\adb.exe` under the `AndroidSdk=` path that `-ResolveOnly` prints) and ask which one holds the owner's app if more than one is online. Do not reuse a device ID from an old note. On the owner's machine, emulator data partitions can be nearly full; check free space before a large install rather than deleting apps to make room. Android first stages the APK and then needs the APK size plus about 500 MB of reserve, so an install needs free space of roughly twice the APK plus 500 MB. `pm trim-caches` frees cache safely; never delete drafts, media, or other apps to make room without the owner's approval.
+
+Read [Real phones](references/real-phone.md) before building for or driving a real phone.
 
 The emulator may be shared with another agent that can also drive it. Before trusting a result, confirm nobody else installed a different APK in the meantime (see below), and prefer single taps with a screenshot after each over swipes, which can register as taps under load.
 

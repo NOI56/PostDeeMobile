@@ -39,6 +39,10 @@ The modes and evidence differ when Staging runs the PostProxy publisher:
 - PostProxy holds the schedule. The post stays `QUEUED` until the scheduled time, and each platform's result arrives by signed webhook (`POST /webhooks/postproxy`), so a missing result can mean the webhook is not registered. A scheduled post can be edited until 6 minutes and cancelled until 5 minutes before its time.
 - A platform post that never reached the platform returns its post unit once; check that the quota goes back for it and is not returned twice.
 
+### Direct TikTok (not testable from the app yet)
+
+Publishing TikTok through PostDee's own TikTok app (`TIKTOK_PUBLISHER=direct`, `apps/api/src/modules/tikTok`) exists on the API (`API.md`, "Direct TikTok publishing"), but the Mobile step of `docs/superpowers/plans/2026-11-26-direct-tiktok-publishing.md` (step 4) is not built yet, so it cannot be tested from the app yet.
+
 ## Run
 
 1. **Baseline:** the deployed Staging SHA, the app build installed (APK hash; see `postdee-android-build`), the account's plan and remaining post quota, and the connected accounts shown in Connections.
@@ -55,4 +59,6 @@ Deleting a post on a social platform is permanent. List what was created and ask
 
 ## Record
 
-Write `docs/testing/results/<YYYY-MM-DD>-<topic>.md`, following `2026-08-10-social-publishing-pixel8.md`: candidate SHA, CI run, overall status (PASS, FAIL, or BLOCKED with the stopping point), Production status (unchanged), APK and fixture hashes, device, each attempt with time, caption, mode, and result, and what remains unverified. Link it from the matching section in `docs/STAGING.md`.
+By default, add a newest-first dated section to `docs/STAGING.md` in its existing style (Thai), as the real PostProxy posts of 2026-11-24 and 2026-11-25 were recorded (the 2026-11-25 section for main `417ca171`): candidate SHA, CI run, overall status (PASS, FAIL, or BLOCKED with the stopping point), Production status (unchanged), APK and fixture hashes, device, each attempt with time, caption, mode, and result, and what remains unverified.
+
+Only a long multi-attempt report gets its own file, `docs/testing/results/<YYYY-MM-DD>-<topic>.md` following `2026-08-10-social-publishing-pixel8.md`, with the same evidence, linked from that `docs/STAGING.md` section.

@@ -108,6 +108,24 @@ void main() {
     expect(_key('uploader-clip-edit-button'), findsOneWidget);
   });
 
+  testWidgets('"ตัดต่อคลิป" has its own row right under the clip',
+      (tester) async {
+    // Pixel_8, 2026-11-29: as the third button in one row it wrapped onto a
+    // third line, under the bottom bar whenever a length warning showed.
+    final picked = _video('clip.mp4');
+    final editor = _Editor();
+    await _pump(tester, picked: picked, editor: editor);
+
+    await _pick(tester);
+    final edit = tester.getRect(_key('uploader-clip-edit-button'));
+    final cover = tester.getRect(_key('uploader-cover-edit-button'));
+    final change = tester.getRect(_key('uploader-video-preview-picker'));
+    expect(edit.bottom, lessThanOrEqualTo(cover.top));
+    expect(edit.bottom, lessThanOrEqualTo(change.top));
+    expect(edit.width, greaterThan(cover.width));
+    expect(edit.width, greaterThan(change.width));
+  });
+
   testWidgets('next without edits moves on with the same clip', (tester) async {
     final picked = _video('clip.mp4');
     final editor = _Editor()

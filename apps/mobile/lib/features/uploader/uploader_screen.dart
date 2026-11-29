@@ -9095,9 +9095,33 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 _buildVideoMetadata(
                                     textAlign: TextAlign.center),
                                 _buildAspectNotice(),
-                                if (_clipCaptionComposer == null)
-                                  _buildDurationWarnings(),
                                 const SizedBox(height: 6),
+                                // "ตัดต่อคลิป" gets its own full-width row
+                                // right under the clip: three buttons wrapped
+                                // it onto a third line, under the bottom bar
+                                // whenever a length warning was shown
+                                // (Pixel_8, 2026-11-29).
+                                if (_clipEditorAvailable) ...[
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: PostDeePressFeedback(
+                                        child: OutlinedButton.icon(
+                                            key: const ValueKey(
+                                                'uploader-clip-edit-button'),
+                                            onPressed:
+                                                _clipCaptionComposer == null &&
+                                                        !_formBusy
+                                                    ? () => unawaited(
+                                                        _openClipEditor())
+                                                    : null,
+                                            icon: const Icon(
+                                                Icons.content_cut_rounded,
+                                                size: 18),
+                                            label: const UploaderText(
+                                                'ตัดต่อคลิป'))),
+                                  ),
+                                  const SizedBox(height: AppTheme.spaceXs),
+                                ],
                                 Wrap(
                                     alignment: WrapAlignment.center,
                                     spacing: 8,
@@ -9121,19 +9145,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                                           label: UploaderText(_coverResult == null
                                               ? 'เลือกหน้าปก'
                                               : 'เปลี่ยนหน้าปก'))),
-                                      if (_clipEditorAvailable)
-                                        PostDeePressFeedback(child: OutlinedButton.icon(
-                                            key: const ValueKey(
-                                                'uploader-clip-edit-button'),
-                                            onPressed: _clipCaptionComposer == null &&
-                                                    !_formBusy
-                                                ? () => unawaited(_openClipEditor())
-                                                : null,
-                                            icon: const Icon(
-                                                Icons.content_cut_rounded,
-                                                size: 18),
-                                            label: const UploaderText('ตัดต่อคลิป'))),
                                     ]),
+                                if (_clipCaptionComposer == null)
+                                  _buildDurationWarnings(),
                               ],
                               const SizedBox(height: 12),
                               _buildPostQuota(),

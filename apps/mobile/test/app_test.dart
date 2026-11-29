@@ -101,7 +101,7 @@ void main() {
     );
     expect(find.text('Sign in with Google'), findsOneWidget);
     expect(
-      find.text('Sign-in is not enabled. Please contact support.'),
+      find.text('Sign-in is not available right now. Please try again later.'),
       findsOneWidget,
     );
     expect(find.byType(BottomNavigationBar), findsNothing);
@@ -824,7 +824,7 @@ void main() {
     expect(find.text('PostDee Seller'), findsOneWidget);
     expect(find.text('seller@example.com'), findsOneWidget);
     expect(find.text('โหมดทดสอบ'), findsNothing);
-    expect(find.text('0/4 เชื่อมต่อ'), findsNothing);
+    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
     expect(find.text('โหลดข้อมูลช่องทางไม่สำเร็จ'), findsWidgets);
     expect(find.text('พร้อมลอง UI'), findsNothing);
     final connectionsAction =

@@ -217,8 +217,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
             size: _successMarkSize),
         title: const _PaywallText('เติมเครดิตสำเร็จ'),
         content: Text(_paywallText(context,
-          'เพิ่มโพสต์ ${result.postUnits} เครดิต และ AI แคปชั่น ${result.aiCaptions} เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และใช้โควตารายเดือนก่อน',
-          'Added ${result.postUnits} post units and ${result.aiCaptions} AI caption credits. Purchased credits do not expire. Your monthly quota is used first.'),
+          'เพิ่มเครดิตโพสต์ ${result.postUnits} เครดิต และเครดิต AI ${result.aiCaptions} เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และจะใช้เครดิตรายเดือนก่อน',
+          'Added ${result.postUnits} post credits and ${result.aiCaptions} AI credits. Purchased credits do not expire. Your monthly credits are used first.'),
           textAlign: TextAlign.center),
         actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const _PaywallText('ตกลง'))],
       ));
@@ -884,7 +884,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         features: [
           const _PlanFeature('โพสต์ 120 เครดิต/เดือน'),
           const _PlanFeature('หน้าลิงก์ร้าน: ใส่ได้ 7 ลิงก์'),
-          const _PlanFeature('ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน'),
+          const _PlanFeature('ตั้งเวลาล่วงหน้า 14 วัน'),
           const _PlanFeature('AI แคปชั่น 50 เครดิต/เดือน'),
           const _PlanFeature('ลายน้ำอัตโนมัติ'),
         ],
@@ -1133,19 +1133,21 @@ class _PaywallScreenState extends State<PaywallScreen> {
                 child: ListView(
                   padding: AppTheme.screenPadding,
                   children: [
-                    _PaywallText(
-                      const {'starter', 'pro', 'business'}
-                              .contains(_settledCurrentPlanId)
-                          ? 'เลือกแพ็กเกจที่เหมาะกับการใช้งานของคุณ'
-                          : 'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น',
-                      style: TextStyle(
-                        fontSize: AppTheme.fontLabel,
-                        fontWeight: FontWeight.w600,
-                        height: 1.45,
-                        color: AppTheme.textSecondary,
+                    // A paying member needs no prompt: the title already
+                    // says "Choose a plan".
+                    if (!const {'starter', 'pro', 'business'}
+                        .contains(_settledCurrentPlanId)) ...[
+                      _PaywallText(
+                        'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น',
+                        style: TextStyle(
+                          fontSize: AppTheme.fontLabel,
+                          fontWeight: FontWeight.w600,
+                          height: 1.45,
+                          color: AppTheme.textSecondary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppTheme.spaceXs),
+                      const SizedBox(height: AppTheme.spaceXs),
+                    ],
                     _PaywallText(
                       '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต',
                       key: const ValueKey('paywall-unit-explainer'),
@@ -2044,8 +2046,6 @@ const _englishPaywallMessages = <String, String>{
   'เลือกแพ็กเกจ': 'Choose a plan',
   'อัปเกรดเพื่อปลดล็อกการตั้งเวลาและ AI แคปชั่น':
       'Upgrade to unlock scheduling and AI captions',
-  'เลือกแพ็กเกจที่เหมาะกับการใช้งานของคุณ':
-      'Choose the plan that fits how you post',
   'กำลังโหลดราคา...': 'Loading prices...',
   'ยังโหลดราคาไม่ได้': 'Price not loaded',
   'ดูราคาในแอปมือถือ': 'See prices in the mobile app',
@@ -2071,7 +2071,7 @@ const _englishPaywallMessages = <String, String>{
   'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · เครดิตรายเดือนยังเริ่มรอบใหม่ทุกเดือน':
       'Renews automatically every year until you cancel · Monthly credits still reset every month',
   'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด · อัปเกรดมีผลทันที':
-      'Switching between monthly and yearly, or to a smaller plan, starts when your paid period ends · Upgrades apply at once',
+      'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends · Upgrades apply at once',
   'ตั้งเปลี่ยนแพ็กเกจแล้ว': 'Plan change scheduled',
   'แพ็กเกจใหม่จะเริ่มเมื่อรอบที่จ่ายแล้วหมด ระหว่างนี้ใช้แพ็กเกจเดิมได้ตามปกติ':
       'Your new plan starts when your current paid period ends. Until then, your current plan stays active.',
@@ -2087,8 +2087,7 @@ const _englishPaywallMessages = <String, String>{
   'ไม่มี AI แคปชั่นและการตั้งเวลา': 'No AI captions or scheduling',
   'โพสต์ 120 เครดิต/เดือน': '120 post credits/month',
   'หน้าลิงก์ร้าน: ใส่ได้ 7 ลิงก์': 'Store link page: up to 7 links',
-  'ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน':
-      'Schedule up to 14 days ahead + Calendar',
+  'ตั้งเวลาล่วงหน้า 14 วัน': 'Schedule up to 14 days ahead',
   'AI แคปชั่น 50 เครดิต/เดือน':
       'AI captions: 50 credits/month',
   'ลายน้ำอัตโนมัติ': 'Automatic watermark',
@@ -2121,8 +2120,8 @@ const _englishPaywallMessages = <String, String>{
   'กู้คืนการซื้อไม่สำเร็จ ลองใหม่อีกครั้ง':
       'Could not restore purchases. Please try again.',
   'เติมเครดิตสำเร็จ': 'Credits added',
-  'เพิ่มโพสต์ 100 เครดิต และ AI แคปชั่น 50 เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และใช้โควตารายเดือนก่อน':
-      'Added 100 post units and 50 AI caption credits. Purchased credits do not expire. Your monthly quota is used first.',
+  'เพิ่มเครดิตโพสต์ 100 เครดิต และเครดิต AI 50 เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และจะใช้เครดิตรายเดือนก่อน':
+      'Added 100 post credits and 50 AI credits. Purchased credits do not expire. Your monthly credits are used first.',
   '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต':
       '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.',
   'ตรวจสอบการซื้อแพ็กเติมอีกครั้ง': 'Check credit pack purchase again',

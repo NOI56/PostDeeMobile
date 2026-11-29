@@ -104,7 +104,7 @@ class VideoDurationGuide extends StatelessWidget {
           ? uploaderText(
               context,
               'PostDee รองรับไม่เกิน $tikTokPostDeeMaxDurationSeconds วินาที',
-              'PostDee ceiling: $tikTokPostDeeMaxDurationSeconds seconds')
+              'PostDee limit: $tikTokPostDeeMaxDurationSeconds seconds')
           : null;
     }
     if (!tikTokDirectPostAvailable) return null;
@@ -292,7 +292,7 @@ class VideoDurationGuide extends StatelessWidget {
                           icon: const Icon(Icons.tune_rounded, size: 17),
                           label: PostDeeOneLine(
                               child: Text(
-                                  trimText(context, 'แก้ช่วง', 'Edit part'))),
+                                  trimText(context, 'แก้ช่วง', 'Edit trim'))),
                         ),
                     ],
                   ),

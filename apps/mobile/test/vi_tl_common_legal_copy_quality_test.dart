@@ -30,7 +30,7 @@ void main() {
     for (final code in ['tl', 'fil']) {
       final message = translatePostDeeEnglish(
           code, 'Verify your phone to get 3 free post units per month');
-      expect(message, contains('numero ng telepono'));
+      expect(message, contains('phone number'));
       expect(message, contains('3 libreng post credit bawat buwan'));
     }
   });

@@ -8,7 +8,7 @@ import 'link_in_bio_color_picker.dart' show BioOwnedModalScope;
 import 'link_in_bio_localizations.dart';
 
 const _genericNames = {
-  'auto': 'เลือกจากลิงก์อัตโนมัติ',
+  'auto': 'อัตโนมัติตามลิงก์',
   'link': 'ลิงก์',
   'website': 'เว็บไซต์',
   'email': 'อีเมล',
@@ -23,9 +23,13 @@ const _genericEnglishNames = {
 };
 
 String bioPlatformLabel(String id, {BuildContext? context}) {
-  final name = profilePlatformNames[id] ?? _genericNames[id] ?? _genericNames['auto']!;
-  if (context == null || linkInBioUsesThai(context)) return name;
-  return profilePlatformNames[id] ?? _genericEnglishNames[id] ?? _genericEnglishNames['auto']!;
+  // Brand names stay as they are; only the app-owned generic rows translate.
+  final brand = profilePlatformNames[id];
+  if (brand != null) return brand;
+  final thai = _genericNames[id] ?? _genericNames['auto']!;
+  if (context == null) return thai;
+  return linkInBioText(
+      context, thai, _genericEnglishNames[id] ?? _genericEnglishNames['auto']!);
 }
 
 Future<String?> showBioPlatformPicker(BuildContext context, String selected) {
@@ -83,7 +87,8 @@ class _BioPlatformPickerState extends State<BioPlatformPicker> {
     bool matches(String value) =>
         words.every((word) => value.toLowerCase().contains(word));
     final generic = _genericNames.entries
-        .where((entry) => matches('${entry.key} ${entry.value} ${_genericEnglishNames[entry.key]}'))
+        .where((entry) => matches('${entry.key} ${entry.value} ${_genericEnglishNames[entry.key]} '
+            '${bioPlatformLabel(entry.key, context: context)}'))
         .toList();
     final brands = profilePlatformCatalog
         .where((platform) => matches([

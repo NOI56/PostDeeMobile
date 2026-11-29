@@ -20,10 +20,20 @@ String postCaptionEditorIntroText(
   return postDeeText(context, thai, english);
 }
 
+// The shared caption check names YouTube's byte limit, which a seller cannot
+// count; the caption editor says it plainly.
+const _youtubeByteLimitThai =
+    'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์';
+
 String postCaptionValidationText(BuildContext context, String thai) =>
-    _english.containsKey(thai)
-        ? postCaptionText(context, thai)
-        : localizeCaptionMessage(context, thai);
+    thai == _youtubeByteLimitThai
+        ? postDeeText(
+            context,
+            'แคปชั่นยาวเกินที่ YouTube รับได้ กรุณาย่อแคปชั่นก่อนโพสต์',
+            'The caption is too long for YouTube. Shorten it before posting.')
+        : _english.containsKey(thai)
+            ? postCaptionText(context, thai)
+            : localizeCaptionMessage(context, thai);
 
 String postCaptionErrorText(BuildContext context, Object error) {
   final code = error is ApiException ? error.code : null;
@@ -46,10 +56,10 @@ String postCaptionErrorText(BuildContext context, Object error) {
       'โพสต์เปลี่ยนไปแล้ว กรุณาโหลดข้อมูลล่าสุดก่อนแก้ใหม่',
     'POST_NOT_FOUND' => 'ไม่พบโพสต์นี้ในบัญชี อาจถูกยกเลิกหรือถูกนำออกแล้ว',
     'POST_CAPTION_EDIT_UNAVAILABLE' =>
-      'ระบบยังไม่รองรับการแก้แคปชั่น กรุณาลองใหม่ภายหลัง',
+      'ตอนนี้ยังแก้แคปชั่นไม่ได้ กรุณาลองใหม่ภายหลัง',
     'TIKTOK_CAPTION_TOO_LONG' => 'แคปชั่น TikTok ต้องไม่เกิน 2,200 ตัวอักษร',
     'INVALID_YOUTUBE_TITLE' =>
-      'ชื่อ YouTube ต้องไม่เกิน 100 ตัวอักษร และห้ามมี < หรือ >',
+      'ชื่อคลิป YouTube ต้องไม่เกิน 100 ตัวอักษร และห้ามมี < หรือ >',
     'PLATFORM_CAPTION_INVALID' ||
     'INVALID_CAPTION' ||
     'INVALID_PLATFORM_CAPTIONS' =>
@@ -78,16 +88,16 @@ const _english = {
       'The post changed. Load its latest information before editing again.',
   'ไม่พบโพสต์นี้ในบัญชี อาจถูกยกเลิกหรือถูกนำออกแล้ว':
       'This post is not available in your account. It may have been canceled or removed.',
-  'ระบบยังไม่รองรับการแก้แคปชั่น กรุณาลองใหม่ภายหลัง':
-      'Caption editing is not available yet. Please try again later.',
+  'ตอนนี้ยังแก้แคปชั่นไม่ได้ กรุณาลองใหม่ภายหลัง':
+      'Caption editing is not available right now. Please try again later.',
   'แคปชั่นไม่ตรงตามกฎช่องทาง กรุณาตรวจข้อความและลองใหม่':
       'The caption does not meet the channel rules. Check the text and try again.',
   'บันทึกแคปชั่นไม่สำเร็จ กรุณาลองใหม่':
       'Could not save the caption. Please try again.',
   'โหลดโพสต์ไม่สำเร็จ กรุณาลองใหม่':
       'Could not load the post. Please try again.',
-  'บัญชีเปลี่ยนแล้ว กรุณากลับไปเปิดโพสต์จากบัญชีปัจจุบัน':
-      'Your account changed. Open the post again from your current account.',
+  'คุณเข้าสู่ระบบด้วยบัญชีอื่นแล้ว กรุณาเปิดหน้านี้อีกครั้ง':
+      'You are now signed in with another account. Open this screen again.',
   'ลองใหม่': 'Try again',
   'โหลดข้อมูลล่าสุด': 'Load latest',
   'ทิ้งการแก้ไข?': 'Discard changes?',
@@ -104,7 +114,7 @@ const _english = {
   'เพิ่มแคปชั่นสำหรับช่องทางนี้': 'Add a caption for this channel.',
   'แคปชั่น TikTok ต้องไม่เกิน 2,200 ตัวอักษร':
       'The TikTok caption must be no longer than 2,200 characters.',
-  'ชื่อ YouTube ต้องไม่เกิน 100 ตัวอักษร และห้ามมี < หรือ >':
+  'ชื่อคลิป YouTube ต้องไม่เกิน 100 ตัวอักษร และห้ามมี < หรือ >':
       'YouTube titles must be 100 characters or fewer and cannot contain < or >.',
   'คำอธิบาย YouTube ห้ามมี < หรือ > กรุณาแก้แคปชั่นก่อนโพสต์':
       'YouTube descriptions cannot contain < or >. Edit the caption before posting.',

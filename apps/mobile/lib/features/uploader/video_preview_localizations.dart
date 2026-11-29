@@ -54,7 +54,7 @@ const _messages = <String, String>{
   'กลับไปตรวจสถานะเพื่อเปิดตัวอย่างล่าสุด':
       'Go back and check the post status to open the latest preview.',
   'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดคลิปอีกครั้ง':
-      'Your account has changed. Reopen the video.',
+      'You switched PostDee accounts. Please reopen the video.',
   'ยังเล่นคลิปไม่ได้ ลองอีกครั้ง': 'Could not play this video. Try again.',
   'ยังปรับเสียงไม่ได้ ลองอีกครั้ง':
       'Could not adjust the preview volume. Try again.',

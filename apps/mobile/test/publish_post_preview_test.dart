@@ -207,7 +207,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('preview-cover-toggle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('preview-cover-image')), findsOneWidget);
-    expect(find.text('ปกที่เลือกใน PostDee'), findsOneWidget);
+    expect(find.text('หน้าปกที่เลือกใน PostDee'), findsOneWidget);
     expect(pauses, 1);
     expect(canvasTaps, 0);
     await tester.tap(find.byKey(const ValueKey('preview-cover-toggle')));
@@ -460,12 +460,12 @@ void main() {
     expect(find.byKey(const ValueKey('preview-cover-image')), findsNothing);
     final toggle = find.byKey(const ValueKey('preview-cover-toggle'));
     expect(toggle, findsOneWidget);
-    await tester.tap(find.descendant(of: toggle, matching: find.text('ดูปก')));
+    await tester.tap(find.descendant(of: toggle, matching: find.text('ดูหน้าปก')));
     await tester.pumpAndSettle();
     final image =
         tester.widget<Image>(find.byKey(const ValueKey('preview-cover-image')));
     expect((image.image as MemoryImage).bytes, bytes);
-    expect(find.text('ปกที่เลือกใน PostDee'), findsOneWidget);
+    expect(find.text('หน้าปกที่เลือกใน PostDee'), findsOneWidget);
     expect(find.byKey(const ValueKey('real-video-fixture')), findsOneWidget);
     expect(pauses, 1);
     await _pump(tester, data, video: video, started: true);

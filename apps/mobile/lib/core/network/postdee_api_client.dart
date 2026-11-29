@@ -5781,7 +5781,7 @@ class PostDeeApiClient {
       _sessionBinding?.ensureCurrent();
       if (error.statusCode == HttpStatus.notFound &&
           error.code != 'POST_NOT_FOUND') {
-        throw const ApiException('ระบบยังไม่รองรับการแก้แคปชั่น กรุณาลองใหม่ภายหลัง',
+        throw const ApiException('ตอนนี้ยังแก้แคปชั่นไม่ได้ กรุณาลองใหม่ภายหลัง',
             statusCode: 404, code: 'POST_CAPTION_EDIT_UNAVAILABLE');
       }
       rethrow;

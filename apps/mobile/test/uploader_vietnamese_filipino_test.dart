@@ -48,11 +48,11 @@ void main() {
       expect(localizeChannelMessage(context, tikTokDirectPostClosedMessage),
           code == 'vi'
               ? 'Chưa mở tính năng đăng trực tiếp lên TikTok. Hãy gửi video này vào bản nháp TikTok.'
-              : 'Hindi pa bukas ang direktang pag-post sa TikTok. Ipadala muna ang video bilang draft sa TikTok.');
+              : 'Hindi pa available ang direktang pag-post sa TikTok. Ipadala muna ang video bilang draft sa TikTok.');
       expect(localizeChannelMessage(context, tikTokDirectPostRefusedMessage),
           code == 'vi'
               ? 'Chưa mở tính năng đăng trực tiếp lên TikTok nên bài này chưa được gửi. Hãy gửi vào bản nháp TikTok rồi thử lại.'
-              : 'Hindi pa bukas ang direktang pag-post sa TikTok kaya hindi naipadala ang post na ito. Ipadala bilang draft sa TikTok at subukan muli.');
+              : 'Hindi pa available ang direktang pag-post sa TikTok kaya hindi naipadala ang post na ito. Ipadala bilang draft sa TikTok at subukan muli.');
       expect(reviewText(context, 'ตรวจทาน', 'Review'), review);
       expect(publishFlowText(context, 'เสร็จแล้ว', 'Done'), done);
       expect(coverEditorText(context, 'ยกเลิก', 'Cancel'), cancel);
@@ -79,7 +79,7 @@ void main() {
           clipSplitCuttingText(context, 2, 5, 37),
           code == 'vi'
               ? 'Đang cắt phần 2/5 · 37%'
-              : 'Hinihiwa ang bahagi 2 sa 5 · 37%');
+              : 'Hinahati ang bahagi 2 sa 5 · 37%');
       expect(coverRemainingTime(context, 7),
           code == 'vi' ? 'Còn 7 giây' : '7 segundo ang natitira');
       for (final message in const [

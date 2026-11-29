@@ -242,7 +242,7 @@ void main() {
     }
     for (final line in [
       '• Instagram Reels: Uses the selected frame as the cover',
-      '• Facebook Reels: Cover display depends on Facebook',
+      '• Facebook Reels: Facebook may use a different frame as the cover',
       '• TikTok: Direct post uses the selected frame; for a TikTok draft, '
           'choose the cover in TikTok',
       '• YouTube Shorts: Choose the cover in the YouTube app',
@@ -339,7 +339,7 @@ void main() {
     value.native.failFirstInitialization = true;
     final fixture = await mount(tester, value);
     final message = find.text(
-        'Video preview is unavailable. You can still choose a time and create a cover.');
+        'Video preview is unavailable. You can still choose a frame and create a cover.');
     await revealCoverEnglish(tester, message);
     expect(message, findsOneWidget);
     final frame = find.byKey(const ValueKey('cover-frame-slider'));
@@ -385,7 +385,7 @@ void main() {
     value.native.failFirstInitialization = true;
     final fixture = await mount(tester, value);
     const unavailable =
-        'Video preview is unavailable. You can still choose a time and create a cover.';
+        'Video preview is unavailable. You can still choose a frame and create a cover.';
     expect(find.byKey(const ValueKey('cover-preview-loading')), findsNothing);
     expect(find.byKey(const ValueKey('cover-preview-failed')), findsOneWidget);
     await revealCoverEnglish(tester, find.text(unavailable));
@@ -438,7 +438,7 @@ void main() {
     value.native.failFirstInitialization = true;
     await mount(tester, value);
     final message = find.text(
-        'Video preview is unavailable. You can still choose a time and create a cover.');
+        'Video preview is unavailable. You can still choose a frame and create a cover.');
     await revealCoverEnglish(tester, message);
     expect(message, findsOneWidget);
 
@@ -544,7 +544,7 @@ void main() {
           isNull);
       pending.completeError(StateError('fake processor failure'));
       await tester.pumpAndSettle();
-      final error = find.text('Could not create the cover. Try again.');
+      final error = find.text('Could not create the cover. Please try again.');
       await revealCoverEnglish(tester, error);
       expectPreviewEnglishReadable(tester, error);
       expect(fixture.requests, hasLength(1));

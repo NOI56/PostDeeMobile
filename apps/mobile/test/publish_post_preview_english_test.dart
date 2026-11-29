@@ -62,7 +62,7 @@ void main() {
               platform: SocialPlatform.youtubeShorts,
               caption: 'เสียงจากคลิป',
               displayName: 'ข้อมูลพรีวิว',
-              title: 'ดูปก')
+              title: 'ดูหน้าปก')
         ], caption: 'Raw main caption', watermarkEnabled: true),
         video: const ColoredBox(color: Colors.blue))));
     await tester.pumpAndSettle();
@@ -73,7 +73,7 @@ void main() {
         findsOneWidget);
     expect(find.text('เสียงจากคลิป'), findsOneWidget);
     expect(find.text('ข้อมูลพรีวิว'), findsOneWidget);
-    expect(find.text('ดูปก'), findsOneWidget);
+    expect(find.text('ดูหน้าปก'), findsOneWidget);
   });
 
   testWidgets(
@@ -91,7 +91,7 @@ void main() {
       PublishPostPreviewChannel(
           platform: SocialPlatform.youtubeShorts,
           caption: raw,
-          displayName: 'ดูปก',
+          displayName: 'ดูหน้าปก',
           title: 'เสียงจากคลิป'),
     ], caption: 'Raw default');
     await tester.pumpWidget(ValueListenableBuilder<Locale>(
@@ -131,7 +131,7 @@ void main() {
           tester
               .widget<Text>(find.byKey(const ValueKey('preview-identity')))
               .data,
-          'ดูปก');
+          'ดูหน้าปก');
       expect(
           tester
               .widget<Text>(find.byKey(const ValueKey('preview-caption')))

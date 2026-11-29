@@ -126,7 +126,7 @@ void main() {
       'ยังยกเลิกไม่ได้ระหว่างส่งข้อมูล กรุณารอจนจบขั้นตอน':
           'You cannot cancel while data is being sent. Wait for this step to finish.',
       'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์อีกครั้ง':
-          'Your account has changed. Reopen the post list.',
+          'You switched PostDee accounts. Please reopen the post list.',
       'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่':
           'Something went wrong while sending your post. Check your internet and try again.',
       'ส่งโพสต์ไม่สำเร็จ': 'Could not send post',
@@ -137,9 +137,9 @@ void main() {
       'ส่วนตัว': 'Private',
       'ไม่แสดงในรายการ': 'Unlisted',
       'เผยแพร่แล้ว': 'Published',
-      'ผลยังไม่ยืนยัน': 'Delivery unconfirmed',
-      'ส่งสำเร็จหลายรูปแบบ': 'Delivered with different visibility',
-      'ส่งสำเร็จบางช่องทาง': 'Delivered to some channels',
+      'ผลยังไม่ยืนยัน': 'Result unknown',
+      'ส่งสำเร็จหลายรูปแบบ': 'Visibility differs',
+      'ส่งสำเร็จบางช่องทาง': 'Partly delivered',
       'กำลังส่ง': 'Sending post',
       'ส่งสำเร็จ': 'Post sent',
       'ส่งไม่สำเร็จ': 'Post not sent',
@@ -181,8 +181,8 @@ void main() {
         'ส่วนตัว': 'Private',
         'ไม่แสดงในรายการ': 'Unlisted',
         'เผยแพร่แล้ว': 'Published',
-        'ผลยังไม่ยืนยัน': 'Delivery unconfirmed',
-        'ส่งสำเร็จหลายรูปแบบ': 'Delivered with different visibility'
+        'ผลยังไม่ยืนยัน': 'Result unknown',
+        'ส่งสำเร็จหลายรูปแบบ': 'Visibility differs'
       }.entries) {
         messages['ส่ง $count ช่องทางสำเร็จ · ${outcome.key}'] =
             'Sent to $channels · ${outcome.value}';
@@ -223,8 +223,8 @@ void main() {
         'ส่วนตัว': 'Private',
         'ไม่แสดงในรายการ': 'Unlisted',
         'เผยแพร่แล้ว': 'Published',
-        'ผลยังไม่ยืนยัน': 'Delivery unconfirmed',
-        'ส่งสำเร็จหลายรูปแบบ': 'Delivered with different visibility'
+        'ผลยังไม่ยืนยัน': 'Result unknown',
+        'ส่งสำเร็จหลายรูปแบบ': 'Visibility differs'
       }.entries) {
         expect(
             localizePublishFlowMessage(context, '$platform · ${outcome.key}'),

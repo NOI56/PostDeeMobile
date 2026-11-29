@@ -174,8 +174,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 16));
     await _expectLandsAndCloses(tester, _topUpMark,
         title: 'เติมเครดิตสำเร็จ',
-        body: 'เพิ่มโพสต์ 100 เครดิต และ AI แคปชั่น 50 เครดิตแล้ว '
-            'เครดิตซื้อเพิ่มไม่หมดอายุ และใช้โควตารายเดือนก่อน');
+        body: 'เพิ่มเครดิตโพสต์ 100 เครดิต และเครดิต AI 50 เครดิตแล้ว '
+            'เครดิตซื้อเพิ่มไม่หมดอายุ และจะใช้เครดิตรายเดือนก่อน');
   });
 
   testWidgets('a plan change that waits for renewal shows no success mark',

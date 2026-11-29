@@ -118,14 +118,14 @@ void main() {
       'เก็บโพสต์นี้ไว้ไหม?': 'Keep this post?',
       'แก้ไขต่อ': 'Keep editing',
       'ออกโดยไม่บันทึก': 'Leave without saving',
-      'บันทึกแล้วออก': 'Save and exit',
+      'บันทึกและออก': 'Save and exit',
       'ลบฉบับร่างนี้?': 'Delete this draft?',
       'สำเนาคลิปและหน้าปกในฉบับร่างนี้จะถูกลบ คลิปต้นฉบับในเครื่องของคุณยังอยู่':
           'The copy of the video and cover kept in this draft will be deleted. The original video on your phone stays.',
-      'ไฟล์วิดีโอที่เลือกมีข้อมูลไม่ครบ':
-          'The selected video file is missing required information.',
-      'เลือกวิดีโอจริงจากเครื่องก่อนเลือกหน้าปก':
-          'Choose a local video before choosing the cover.',
+      'ไฟล์คลิปนี้ใช้ไม่ได้ ลองเลือกคลิปอื่น':
+          "This video file can't be used. Choose another video.",
+      'เลือกคลิปจากเครื่องก่อนเลือกหน้าปก':
+          'Choose a video from your phone before choosing the cover.',
       'บันทึกร่างไม่สำเร็จ ตรวจสอบพื้นที่ว่างในเครื่อง':
           'Could not save the draft. Check the free space on this device.',
       'บันทึกร่างในเครื่องไม่สำเร็จ':
@@ -250,12 +250,8 @@ void main() {
     final context = await _context(tester, 'en');
     expect(
         localizeUploaderMessage(
-            context, 'เขียนเอง หรือกดให้ AI ช่วยเมื่อพร้อม'),
-        'Write your own caption, or let AI help when you are ready.');
-    expect(
-        localizeUploaderMessage(
             context, 'เลือกบัญชีปลายทางและตั้งค่าของแต่ละช่องทาง'),
-        'Choose destination accounts and configure each channel.');
+        'Choose the accounts to post to and set up each channel.');
     expect(
         localizeUploaderMessage(
             context, 'ตรวจข้อมูลและเลือกเวลาที่ต้องการโพสต์'),

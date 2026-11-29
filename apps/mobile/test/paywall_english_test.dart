@@ -253,7 +253,7 @@ const _features = {
   'Starter': [
     '120 post credits/month',
     'Store link page: up to 7 links',
-    'Schedule up to 14 days ahead + Calendar',
+    'Schedule up to 14 days ahead',
     'AI captions: 50 credits/month',
     'Automatic watermark',
   ],

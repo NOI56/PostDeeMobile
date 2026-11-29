@@ -188,12 +188,17 @@ const _platforms = [
   'Lazada Video'
 ];
 const _outcomes = {
-  'ส่งเป็นร่างแล้ว': 'Sent as draft',
+  'ส่งเป็นร่าง': 'Sent as draft',
   'ส่วนตัว': 'Private',
-  'ไม่แสดงในรายการ': 'Unlisted',
+  'ไม่เป็นสาธารณะ': 'Unlisted',
   'เผยแพร่แล้ว': 'Published',
-  'ผลยังไม่ยืนยัน': 'Delivery unconfirmed',
-  'ส่งสำเร็จหลายรูปแบบ': 'Delivered with different visibility',
+  'ไม่ทราบผล': 'Result unknown',
+  'การมองเห็นต่างกัน': 'Visibility differs',
+  // Earlier Thai wording, still found in saved results.
+  'ส่งเป็นร่างแล้ว': 'Sent as draft',
+  'ไม่แสดงในรายการ': 'Unlisted',
+  'ผลยังไม่ยืนยัน': 'Result unknown',
+  'ส่งสำเร็จหลายรูปแบบ': 'Visibility differs',
 };
 const _resultBodies = {
   'ส่งสำเร็จบางช่องทาง เปิดรายละเอียดเพื่อดูว่าช่องทางไหนไม่สำเร็จ':
@@ -243,7 +248,7 @@ const _messages = <String, String>{
       'PostDee stops before the post is created. Your draft stays on this device, so you can send it later.',
   'ส่งโพสต์ต่อ': 'Keep sending',
   'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์อีกครั้ง':
-      'Your account has changed. Reopen the post list.',
+      'You switched PostDee accounts. Please reopen the post list.',
   'เกิดข้อผิดพลาดระหว่างส่งโพสต์ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่':
       'Something went wrong while sending your post. Check your internet and try again.',
   'ส่งโพสต์ไม่สำเร็จ': 'Could not send post',
@@ -252,7 +257,7 @@ const _messages = <String, String>{
   'ดูโพสต์นี้': 'View this post',
   'โพสต์เลย': 'Post now',
   'เสร็จสิ้น': 'Done',
-  'ส่งสำเร็จบางช่องทาง': 'Delivered to some channels',
+  'ส่งสำเร็จบางช่องทาง': 'Partly delivered',
   'กำลังส่ง': 'Sending post',
   'ส่งสำเร็จ': 'Post sent',
   'ส่งไม่สำเร็จ': 'Post not sent',

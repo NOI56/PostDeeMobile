@@ -260,8 +260,8 @@ class _BioThemePickerState extends State<BioThemePicker> {
       Text(
           linkInBioText(
               context,
-              'ภาพย่อเป็นตัวอย่าง แตะเพื่อดูร้านของคุณก่อนเลือก',
-              'Thumbnails are examples. Tap to preview your store before choosing.'),
+              'แตะธีมเพื่อดูตัวอย่างกับร้านของคุณ',
+              'Tap a theme to preview it with your store.'),
           style: const TextStyle(fontSize: AppTheme.fontCaption)),
       if (current != null || widget.appearance.themeId != 'minimal')
         Padding(

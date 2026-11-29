@@ -247,7 +247,7 @@ void main() {
     await _reveal(tester, _key('profile-connections-row'));
     expect(find.text('Channels and tools'), findsOneWidget);
     expect(find.text('Connect channels'), findsOneWidget);
-    expect(find.text('0/4 connected'), findsOneWidget);
+    expect(find.text('Connected 0/4 channels'), findsOneWidget);
     await _reveal(tester, _key('profile-view-plans'));
     expect(find.text('My plan'), findsOneWidget);
     expect(find.text('View all plans'), findsOneWidget);
@@ -296,7 +296,7 @@ void main() {
       await tester.pumpWidget(_app(f));
       await tester.pumpAndSettle();
       await _reveal(tester, _key('profile-connections-row'));
-      expect(find.text('$count/4 connected'), findsOneWidget);
+      expect(find.text('Connected $count/4 channels'), findsOneWidget);
       expect(f.api.channelReads, 1);
       expect(f.api.planReads, 1);
       _expectEnglish(tester);
@@ -317,7 +317,7 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await tester.pump();
     expect(find.text('Loading channels...'), findsOneWidget);
-    expect(find.text('0/4 connected'), findsNothing);
+    expect(find.text('Connected 0/4 channels'), findsNothing);
     await tester.scrollUntilVisible(_key('profile-subscription-loading'), 220,
         scrollable: find.byType(Scrollable).first);
     await tester.pump();
@@ -405,7 +405,7 @@ void main() {
     'EXPIRED': 'Expired',
     'CANCELED': 'Canceled',
     'CANCELLED': 'Canceled',
-    'FUTURE_STATUS': 'Check status in Manage subscription',
+    'FUTURE_STATUS': 'Status unknown',
   }.entries) {
     testWidgets(
         'English Profile keeps ${status.key} subscription status distinct',

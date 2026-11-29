@@ -134,7 +134,7 @@ void main() {
     await _open(tester, fixture);
     await _enterCaption(tester, 'โพสต์ที่ยังทำไม่เสร็จ');
     await _closeDirty(tester);
-    await tester.tap(find.text('บันทึกแล้วออก'));
+    await tester.tap(find.text('บันทึกและออก'));
     await tester.pumpAndSettle();
 
     expect(find.byType(UploaderScreen), findsNothing);
@@ -191,7 +191,7 @@ void main() {
     await _open(tester, fixture);
     await _enterCaption(tester, 'ข้อความที่ต้องไม่หายเมื่อบันทึกพลาด');
     await _closeDirty(tester);
-    await tester.tap(find.text('บันทึกแล้วออก'));
+    await tester.tap(find.text('บันทึกและออก'));
     await tester.pumpAndSettle();
 
     expect(find.byType(UploaderScreen), findsOneWidget);
@@ -207,7 +207,7 @@ void main() {
 
     store.failSave = false;
     await _closeDirty(tester);
-    await tester.tap(find.text('บันทึกแล้วออก'));
+    await tester.tap(find.text('บันทึกและออก'));
     await tester.pumpAndSettle();
     expect(find.byType(UploaderScreen), findsNothing);
     expect(store.attempts, 2);

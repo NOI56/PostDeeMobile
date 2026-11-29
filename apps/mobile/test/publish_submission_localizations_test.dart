@@ -47,7 +47,7 @@ void main() {
     expect(
         localizePublishSubmissionMessage(
             context, 'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้'),
-        'TikTok cannot take this video shape');
+        'TikTok cannot take a video this wide or tall');
   });
   for (final (code, expected) in const [
     (
@@ -61,7 +61,7 @@ void main() {
         'กำลังอัปโหลดวิดีโอสำหรับ Instagram และ Facebook...':
             'Đang tải video lên cho Instagram và Facebook...',
         'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้':
-            'TikTok không nhận tỷ lệ khung hình của video này',
+            'TikTok không nhận video rộng hoặc cao như thế này',
         'เครื่องนี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ ลองใช้โทรศัพท์เครื่องอื่น':
             'Điện thoại này không chuẩn bị được video TikTok. Hãy thử điện thoại khác.',
         'แปลงวิดีโอแล้วภาพหรือเสียงไม่สมบูรณ์ จึงยังไม่อัปโหลด ลองเลือกวิดีโออื่นหรือใช้โทรศัพท์เครื่องอื่น':
@@ -83,7 +83,7 @@ void main() {
         'กำลังอัปโหลดวิดีโอสำหรับ Instagram และ Facebook...':
             'Ina-upload ang video para sa Instagram at Facebook...',
         'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้':
-            'Hindi tinatanggap ng TikTok ang hugis ng video na ito',
+            'Hindi tinatanggap ng TikTok ang sukat ng video na ito',
         'เครื่องนี้ยังเตรียมวิดีโอสำหรับ TikTok ไม่ได้ ลองใช้โทรศัพท์เครื่องอื่น':
             'Hindi maihanda sa phone na ito ang TikTok video. Subukan sa ibang phone.',
         'แปลงวิดีโอแล้วภาพหรือเสียงไม่สมบูรณ์ จึงยังไม่อัปโหลด ลองเลือกวิดีโออื่นหรือใช้โทรศัพท์เครื่องอื่น':
@@ -225,7 +225,7 @@ void main() {
     final statuses = <String, String>{
       'กำลังส่ง': 'Sending post',
       'ส่งสำเร็จ': 'Post sent',
-      'ส่งสำเร็จเพียงบางช่องทาง': 'Delivered to some channels',
+      'ส่งสำเร็จเพียงบางช่องทาง': 'Partly delivered',
       for (var count = 0; count <= 6; count++)
         'PostDee รับโพสต์สำหรับ $count ช่องทางแล้ว กำลังส่ง':
             'Received by PostDee for $count ${count == 1 ? 'channel' : 'channels'} · Sending now',
@@ -398,7 +398,7 @@ void main() {
     (
       'vi',
       [
-        'Đang thêm hình mờ... 45%',
+        'Đang thêm watermark... 45%',
         'Đang cắt video... 12% · Video dài có thể mất vài phút.',
         'Đang chuẩn bị video cho Instagram... 45% · Bước 2/3',
         'Đang chuẩn bị video... · Bước 1/2 · Video dài có thể mất vài phút.',
@@ -485,13 +485,13 @@ const _knownMessages = <String, String>{
       'Publishing is temporarily unavailable. Please try again later.',
   'อัปโหลดหรือส่งโพสต์ไม่สำเร็จ': 'Upload or sending problem',
   'รับทราบ': 'OK',
-  'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้': 'TikTok cannot take this video shape',
+  'TikTok รับสัดส่วนวิดีโอนี้ไม่ได้': 'TikTok cannot take a video this wide or tall',
   'ใช้วิดีโอแนวตั้ง 9:16 เช่น 1080x1920':
       'Use a vertical 9:16 video, such as 1080x1920.',
   'เลือกวิดีโอใหม่': 'Choose another video',
   'ปิด': 'Close',
   'กลับไปตรวจสอบ': 'Go back and check',
-  'เลือกวิดีโอจริงจากเครื่องก่อนโพสต์': 'Choose a local video before posting.',
+  'เลือกวิดีโอจากเครื่องก่อนโพสต์': 'Choose a local video before posting.',
   'ไม่พบไฟล์วิดีโอในเครื่อง': 'The video file was not found on this device.',
   'ไฟล์วิดีโอไม่ถูกต้อง เลือกคลิปใหม่อีกครั้ง':
       'The video file is invalid. Choose another video.',
@@ -514,8 +514,8 @@ const _knownMessages = <String, String>{
       'Could not read the video details. Nothing was uploaded. Try again or choose the video again.',
   'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...': 'The upload link expired. Retrying...',
   'กำลังอัปโหลดหน้าปก...': 'Uploading cover...',
-  'บันทึกข้อมูลอัปโหลดไม่สำเร็จ กรุณาลองใหม่':
-      'Could not save the upload information. Try again.',
+  'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่':
+      'Could not save the draft. Please try again.',
   'โพสต์ที่เคยส่งไม่สำเร็จ เปิดรายละเอียดเพื่อดูสิ่งที่ต้องแก้ ร่างและข้อมูลอัปโหลดยังอยู่':
       'The earlier post was not sent. Open its details to see what needs fixing. The draft and upload are kept.',
   'ยังไม่แน่ใจว่าโพสต์นี้ส่งไปแล้วหรือยัง ดูรายการโพสต์ก่อนลองใหม่ จะได้ไม่โพสต์ซ้ำ':
@@ -533,9 +533,9 @@ const _knownMessages = <String, String>{
   'ยกเลิกการสร้างหน้าปกแล้ว': 'Cover creation was canceled.',
   'ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก กรุณาเลือกวิดีโออีกครั้ง':
       'Video file not found. Choose your video again.',
-  'ไม่พบรูปหน้าปก กรุณาเลือกรูปใหม่':
+  'ไม่พบหน้าปก กรุณาเลือกรูปใหม่':
       'Cover image not found. Choose another image.',
-  'สร้างภาพหน้าปกไม่สำเร็จ กรุณาลองเลือกเฟรมหรือรูปใหม่':
+  'สร้างหน้าปกไม่สำเร็จ กรุณาเลือกเฟรมหรือรูปอื่น':
       'Could not create the cover image. Choose another frame or image.',
   'หยุดเตรียมวิดีโอ เพราะบัญชีหรือร่างเปลี่ยนแล้ว':
       'Video preparation stopped because the account or draft changed.',
@@ -558,8 +558,4 @@ const _knownMessages = <String, String>{
       'The converted video has a picture or sound problem, so it was not uploaded. Choose another video or try another phone.',
   'เตรียมวิดีโอสำหรับ TikTok ไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่':
       'Could not prepare the video for TikTok. Nothing was uploaded. Try again.',
-  'ไม่พบไฟล์วิดีโอสำหรับใส่ลายน้ำ':
-      'The video file for watermarking was not found.',
-  'ใส่ลายน้ำแล้วแต่ไม่พบไฟล์ผลลัพธ์':
-      'The watermark was applied, but the output file was not found.',
 };

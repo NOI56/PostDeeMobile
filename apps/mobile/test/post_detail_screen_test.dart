@@ -82,7 +82,7 @@ void main() {
     expect(find.byKey(const ValueKey('post-detail-publishing-rail')),
         findsOneWidget);
     expect(find.text('กำลังส่ง'), findsNWidgets(2));
-    expect(find.text('ส่งเป็นร่างแล้ว'), findsOneWidget);
+    expect(find.text('ส่งเป็นร่าง'), findsOneWidget);
     expect(find.text('ส่งไม่สำเร็จ'), findsOneWidget);
     expect(find.text('TikTok'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Facebook Reels'), 180,
@@ -124,7 +124,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('รอผล'), findsOneWidget);
     expect(find.text('เผยแพร่สำเร็จ'), findsNothing);
-    expect(find.text('ส่งเป็นร่างแล้ว'), findsWidgets);
+    expect(find.text('ส่งเป็นร่าง'), findsWidgets);
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
@@ -203,11 +203,11 @@ void main() {
       expect(find.text('กำลังส่ง'), findsNothing);
       expect(
           find.text(switch (outcome) {
-            'DRAFT' => 'ส่งเป็นร่างแล้ว',
+            'DRAFT' => 'ส่งเป็นร่าง',
             'PRIVATE' => 'ส่วนตัว',
-            'UNLISTED' => 'ไม่แสดงในรายการ',
+            'UNLISTED' => 'ไม่เป็นสาธารณะ',
             'LIVE' => 'เผยแพร่แล้ว',
-            _ => 'ผลยังไม่ยืนยัน',
+            _ => 'ไม่ทราบผล',
           }),
           findsWidgets);
       expect(tester.binding.hasScheduledFrame, isFalse);
@@ -484,7 +484,7 @@ void main() {
       ),
     );
 
-    expect(find.text('ส่งเป็นร่างแล้ว'), findsWidgets);
+    expect(find.text('ส่งเป็นร่าง'), findsWidgets);
     expect(find.byKey(const ValueKey('tiktok-draft-next-step')), findsOneWidget);
     expect(find.text('เผยแพร่ต่อใน TikTok'), findsOneWidget);
     expect(find.textContaining('Inbox'), findsOneWidget);
@@ -519,7 +519,7 @@ void main() {
       ),
     );
 
-    expect(find.text('ผลยังไม่ยืนยัน'), findsWidgets);
+    expect(find.text('ไม่ทราบผล'), findsWidgets);
     expect(find.textContaining('tiktok.test/unknown'), findsNothing);
     expect(
       find.byKey(const ValueKey('post-detail-open-analytics')),

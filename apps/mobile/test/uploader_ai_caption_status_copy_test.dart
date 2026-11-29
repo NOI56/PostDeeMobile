@@ -67,7 +67,7 @@ const _copies = <String, _Copy>{
       writing: 'AI is writing your caption',
       queue:
           'Many people are using AI right now, so this may take a little longer.',
-      wait: 'Please wait a moment',
+      wait: 'Please wait',
       cancelling: 'Cancelling...'),
   'vi': _Copy(
       preparingClip: 'Đang chuẩn bị video cho AI',
@@ -75,7 +75,7 @@ const _copies = <String, _Copy>{
       writing: 'AI đang viết chú thích',
       queue:
           'Hiện có nhiều người đang dùng AI nên có thể mất thêm chút thời gian.',
-      wait: 'Vui lòng đợi một chút',
+      wait: 'Vui lòng đợi',
       cancelling: 'Đang hủy...'),
   'tl': _Copy(
       preparingClip: 'Inihahanda ang clip para sa AI',

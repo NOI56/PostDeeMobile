@@ -76,17 +76,17 @@ void main() {
         'vi': 'Đổi ảnh bìa',
         'tl': 'Palitan ang cover',
       },
-      'เลือกวิดีโอจริงจากเครื่องก่อนเลือกหน้าปก': {
-        'en': 'Choose a local video before choosing the cover.',
-        'vi': 'Chọn video trên thiết bị trước khi chọn ảnh bìa.',
-        'tl': 'Pumili ng video sa device bago pumili ng cover.',
+      'เลือกคลิปจากเครื่องก่อนเลือกหน้าปก': {
+        'en': 'Choose a video from your phone before choosing the cover.',
+        'vi': 'Chọn video trong điện thoại trước khi chọn ảnh bìa.',
+        'tl': 'Pumili ng video mula sa phone bago pumili ng cover.',
       },
       'Instagram Reels: ใช้เฟรมที่เลือกเป็นหน้าปก': {
         'en': 'Instagram Reels: Uses the selected frame as the cover',
         'vi': 'Instagram Reels: Dùng khung hình đã chọn làm bìa',
         'tl': 'Instagram Reels: Gamit ang napiling frame bilang cover',
       },
-      'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok': {
+      'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกหน้าปกใน TikTok': {
         'en': 'TikTok: Direct post uses the selected frame; for a TikTok '
             'draft, choose the cover in TikTok',
         'vi': 'TikTok: Đăng trực tiếp dùng khung hình đã chọn; với bản nháp '
@@ -99,7 +99,7 @@ void main() {
         'vi': 'YouTube Shorts: Chọn ảnh bìa trong ứng dụng YouTube',
         'tl': 'YouTube Shorts: Piliin ang cover sa YouTube app',
       },
-      'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok': {
+      'TikTok ใช้เฟรมนี้เมื่อโพสต์ตรง ถ้าส่งเป็นร่างใน TikTok ให้เลือกหน้าปกใน TikTok': {
         'en': 'TikTok uses this frame for a direct post. For a TikTok draft, '
             'choose the cover in TikTok.',
         'vi': 'TikTok dùng khung hình này khi đăng trực tiếp. Với bản nháp '
@@ -149,13 +149,13 @@ void main() {
           'Move the slider to preview a frame, then use it as your cover.',
       'กำลังสร้างหน้าปก...': 'Creating cover...',
       'ใช้หน้าปกนี้': 'Use this cover',
-      'ยังเปิดภาพเคลื่อนไหวไม่ได้ แต่ยังเลือกเวลาและสร้างหน้าปกได้':
-          'Video preview is unavailable. You can still choose a time and create a cover.',
-      'สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
-          'Could not create the cover. Try again.',
-      'ไม่พบรูปหน้าปก กรุณาเลือกรูปใหม่':
+      'ยังเล่นคลิปตัวอย่างไม่ได้ แต่ยังเลือกเฟรมและสร้างหน้าปกได้':
+          'Video preview is unavailable. You can still choose a frame and create a cover.',
+      'สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่':
+          'Could not create the cover. Please try again.',
+      'ไม่พบหน้าปก กรุณาเลือกรูปใหม่':
           'Cover image not found. Choose another image.',
-      'สร้างภาพหน้าปกไม่สำเร็จ กรุณาลองเลือกเฟรมหรือรูปใหม่':
+      'สร้างหน้าปกไม่สำเร็จ กรุณาเลือกเฟรมหรือรูปอื่น':
           'Could not create the cover image. Choose another frame or image.',
       'ตำแหน่งวิดีโอ': 'Video position',
     }.entries) {
@@ -184,8 +184,8 @@ void main() {
       (tester) async {
     final context = await _context(tester, 'en');
     for (final raw in [
-      'codec error: สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
-      'ไม่พบรูปหน้าปก กรุณาเลือกรูปใหม่ (provider detail)',
+      'codec error: สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่',
+      'ไม่พบหน้าปก กรุณาเลือกรูปใหม่ (provider detail)',
       'native error\nไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก กรุณาเลือกวิดีโออีกครั้ง',
       'แต่งหน้าปก.mp4',
       '/ร้านของฉัน/สีข้อความ.png',
@@ -193,7 +193,7 @@ void main() {
       'ฟอนต์ ',
       'กำลังสร้างหน้าปก…',
       'เหลือ 12 วิ',
-      'การรองรับหน้าปก'
+      'หน้าปกบนแต่ละช่องทาง'
     ]) {
       expect(localizeCoverEditorMessage(context, raw), raw);
     }
@@ -206,7 +206,7 @@ void main() {
       (tester) async {
     final locale = ValueNotifier(const Locale('th'));
     addTearDown(locale.dispose);
-    const storedError = 'สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+    const storedError = 'สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่';
     await tester.pumpWidget(ValueListenableBuilder<Locale>(
         valueListenable: locale,
         builder: (_, value, __) => MaterialApp(
@@ -226,7 +226,7 @@ void main() {
     expect(find.text(storedError), findsNWidgets(2));
     locale.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(find.text('Could not create the cover. Try again.'), findsOneWidget);
+    expect(find.text('Could not create the cover. Please try again.'), findsOneWidget);
     expect(find.text(storedError), findsOneWidget);
     expect(
         tester.widget<Text>(find.byKey(const ValueKey('raw-cover-text'))).data,

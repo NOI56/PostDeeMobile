@@ -18,7 +18,7 @@ import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart'
     show VideoEnglishFixture, videoEnglishOwner;
 
-// Saved channel presets ("บันทึก 1", "บันทึก 2") on the channels step
+// Saved channel presets ("ชุดช่องทาง 1", "ชุดช่องทาง 2") on the channels step
 // (2026-11-14): save, apply, skip what cannot be used, manage.
 final _revA = 'a' * 64;
 final _revB = 'b' * 64;
@@ -370,7 +370,7 @@ void main() {
             .widget<TextField>(_key('channel-preset-name-field'))
             .controller!
             .text,
-        'บันทึก 1');
+        'ชุดช่องทาง 1');
     await tester.enterText(_key('channel-preset-name-field'), '  ร้านหลัก  ');
     await _tap(tester, _key('channel-preset-name-save'));
 
@@ -980,7 +980,7 @@ void main() {
     (
       'tl',
       '4 set ng channel',
-      'Hanggang 3 set lang ang puwedeng i-save. Magbura o magpalit ng isa sa Pamahalaan.'
+      'Hanggang 3 set lang ang puwedeng i-save. Magbura o magpalit ng isa sa "I-manage".'
     ),
   ]) {
     testWidgets('more sets than the limit read in $code', (tester) async {
@@ -1026,7 +1026,7 @@ void main() {
         'connectionId': 'tt1',
         'settings': {'mode': 'directPost'},
       });
-      expect(find.text('บันทึกชุดช่องทาง “บันทึก 1” แล้ว\n$_tiktokLineTh'),
+      expect(find.text('บันทึกชุดช่องทาง “ชุดช่องทาง 1” แล้ว\n$_tiktokLineTh'),
           findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -1095,7 +1095,7 @@ void main() {
       expect(_notice(tester).subtle, isTrue);
       await _saveSuggested(tester);
       expect(api.created.single.$2.single.settings, {'mode': 'inboxDraft'});
-      expect(find.text('บันทึกชุดช่องทาง “บันทึก 1” แล้ว'), findsOneWidget);
+      expect(find.text('บันทึกชุดช่องทาง “ชุดช่องทาง 1” แล้ว'), findsOneWidget);
       expect(find.textContaining('ตามกฎของ TikTok'), findsNothing);
       expect(tester.takeException(), isNull);
     });

@@ -248,7 +248,7 @@ void main() {
     ),
     'PUBLISHED': ('Post sent', 'Sent to 2 channels.'),
     'PARTIAL_PUBLISHED': (
-      'Delivered to some channels',
+      'Partly delivered',
       'Only some channels succeeded. Open the post details to check the channels that failed.'
     ),
     'FAILED': (
@@ -506,7 +506,7 @@ void main() {
         'Finish posting in TikTok',
         'Your video is in TikTok as a draft. Nobody can see it yet. Open the TikTok app with your connected account, go to Inbox, and tap the notification to review, edit and post it yourself.',
         'Open TikTok',
-        'This button may open a website. If it does, open the TikTok app yourself. This does not send your video again.',
+        'If this opens a website, open the TikTok app yourself. It does not send your video again.',
         'View this post',
         'Done',
       ]) {

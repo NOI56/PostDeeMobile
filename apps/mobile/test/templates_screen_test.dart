@@ -110,7 +110,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Line: @postdee'), findsOneWidget);
-    expect(find.text('ลบเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'), findsOneWidget);
+    expect(find.text('ลบเทมเพลตไม่สำเร็จ กรุณาลองใหม่'), findsOneWidget);
   });
 
   testWidgets('keeps newly typed text when an older save completes',
@@ -197,7 +197,7 @@ void main() {
     ))));
     await tester.pumpAndSettle();
     expect(
-        find.text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'), findsOneWidget);
+        find.text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่'), findsOneWidget);
     expect(find.textContaining('private-host'), findsNothing);
     expect(find.textContaining('Unexpected error'), findsNothing);
   });
@@ -300,13 +300,13 @@ void main() {
       return [_template('saved', 'โหลดได้แล้ว')];
     });
     expect(
-        find.text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'), findsOneWidget);
+        find.text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่'), findsOneWidget);
     expect(find.text('ยังไม่มีเทมเพลตที่บันทึกไว้'), findsNothing);
     await tester.tap(find.text('รีเฟรชเทมเพลต'));
     await tester.pumpAndSettle();
     expect(find.text('โหลดได้แล้ว'), findsOneWidget);
     expect(
-        find.text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'), findsNothing);
+        find.text('โหลดเทมเพลตไม่สำเร็จ กรุณาลองใหม่'), findsNothing);
   });
 
   for (final back in ['system', 'app-bar']) {
@@ -338,7 +338,7 @@ void main() {
     });
     await _enterDraft(tester);
     await _back(tester, 'app-bar');
-    await tester.tap(find.text('บันทึกแล้วออก'));
+    await tester.tap(find.text('บันทึกและออก'));
     await tester.pumpAndSettle();
     expect(creates, ['ร่าง:ข้อความร่าง']);
     expect(find.byType(TemplatesScreen), findsNothing);
@@ -357,12 +357,12 @@ void main() {
     });
     await _enterDraft(tester);
     await _back(tester, 'system');
-    await tester.tap(find.text('บันทึกแล้วออก'));
+    await tester.tap(find.text('บันทึกและออก'));
     await tester.pumpAndSettle();
     expect(find.byType(TemplatesScreen), findsOneWidget);
     expect(_title(tester), 'ร่าง');
     expect(_body(tester), 'ข้อความร่าง');
-    expect(find.text('บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'),
+    expect(find.text('บันทึกเทมเพลตไม่สำเร็จ กรุณาลองใหม่'),
         findsOneWidget);
     expect(find.textContaining('private technical'), findsNothing);
   });
@@ -378,7 +378,7 @@ void main() {
     await tester.enterText(
         find.bySemanticsLabel('ชื่อเทมเพลต'), 'ยังพิมพ์ไม่ครบ');
     await _back(tester, 'system');
-    await tester.tap(find.text('บันทึกแล้วออก'));
+    await tester.tap(find.text('บันทึกและออก'));
     await tester.pumpAndSettle();
     expect(creates, 0);
     expect(_title(tester), 'ยังพิมพ์ไม่ครบ');
@@ -392,7 +392,7 @@ void main() {
         createTemplate: ({required title, required body}) => saved.future);
     await _enterDraft(tester);
     await _back(tester, 'system');
-    await tester.tap(find.text('บันทึกแล้วออก'));
+    await tester.tap(find.text('บันทึกและออก'));
     await tester.pumpAndSettle();
     await tester.enterText(
         find.bySemanticsLabel('เนื้อหาเทมเพลต'), 'ร่างถัดไป');

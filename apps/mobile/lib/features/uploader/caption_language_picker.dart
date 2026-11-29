@@ -176,8 +176,7 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => FocusScope.of(context).unfocus(),
               decoration: InputDecoration(
-                hintText: localizeCaptionMessage(
-                    context, 'ค้นหาชื่อภาษาหรือรหัสภาษา'),
+                hintText: localizeCaptionMessage(context, 'ค้นหาภาษา'),
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _search.text.isEmpty
                     ? null
@@ -209,8 +208,6 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
         context,
         code: 'auto',
         nativeName: localizeCaptionMessage(context, 'อัตโนมัติ (ตามคลิป)'),
-        description:
-            localizeCaptionMessage(context, 'ใช้ภาษาตามเสียงหรือเนื้อหาในคลิป'),
       ),
       const Divider(height: AppTheme.spaceLg),
       if (languages.isEmpty)
@@ -218,7 +215,7 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
           padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
           child: PostDeeNotice(
             message: localizeCaptionMessage(
-                context, 'ไม่พบภาษาที่ค้นหา ลองชื่อหรือรหัสภาษาอื่น'),
+                context, 'ไม่พบภาษานี้ ลองพิมพ์ชื่ออื่น'),
             icon: Icons.search_off,
             color: AppTheme.textSecondary,
           ),
@@ -231,16 +228,7 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
           description:
               '${captionUsesThai(context) ? language.thaiName : language.englishName} · ${language.code}',
         ),
-      Padding(
-        padding: const EdgeInsets.all(AppTheme.spaceLg),
-        child: CaptionText(
-          'คุณภาพของแคปชั่นอาจต่างกันตามภาษาและเนื้อหา',
-          style: Theme.of(context)
-              .textTheme
-              .bodySmall
-              ?.copyWith(color: AppTheme.textSecondary),
-        ),
-      ),
+      const SizedBox(height: AppTheme.spaceLg),
     ];
     Widget choices(List<Widget> children) => ListView(
           controller: _scroll,
@@ -279,7 +267,7 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
   Widget _languageRow(BuildContext context,
       {required String code,
       required String nativeName,
-      required String description}) {
+      String? description}) {
     final isSelected = code == widget.value;
     return Semantics(
       selected: isSelected,
@@ -301,12 +289,14 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
                             .textTheme
                             .bodyLarge
                             ?.copyWith(fontWeight: FontWeight.w600)),
-                    const SizedBox(height: AppTheme.spaceXs),
-                    Text(description,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: AppTheme.textSecondary)),
+                    if (description != null) ...[
+                      const SizedBox(height: AppTheme.spaceXs),
+                      Text(description,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: AppTheme.textSecondary)),
+                    ],
                   ],
                 ),
               ),

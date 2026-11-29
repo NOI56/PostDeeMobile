@@ -1276,7 +1276,7 @@ void main() {
     await _tapStyleAction(tester, add);
     expect(
         find.text('ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ '
-            'หลังตัดแฮชแท็ก ลิงก์ และเบอร์โทรออก'),
+            'หลังตัดแฮชแท็ก ลิงก์ อีเมล และเบอร์โทรออก'),
         findsOneWidget);
     await tester.enterText(field, 'ตัวอย่างเดิม #tag');
     await _tapStyleAction(tester, add);

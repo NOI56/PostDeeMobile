@@ -334,7 +334,7 @@ void main() {
       expect(find.text('ตัดคลิปให้พอดี'), findsNothing);
     });
 
-    testWidgets('a trimmed channel shows the part sent and Edit part',
+    testWidgets('a trimmed channel shows the part sent and Edit trim',
         (tester) async {
       final edited = <SocialPlatform>[];
       await tester.pumpWidget(guide(
@@ -380,13 +380,13 @@ void main() {
     });
 
     for (final (code, button, part, edit) in const [
-      ('en', 'Trim video to fit', 'Sends 0:00.0–1:29.5', 'Edit part'),
-      ('vi', 'Cắt video cho vừa', 'Gửi đoạn 0:00.0–1:29.5', 'Sửa đoạn'),
+      ('en', 'Trim video to fit', 'Sends 0:00.0–1:29.5', 'Edit trim'),
+      ('vi', 'Cắt video cho vừa', 'Gửi đoạn 0:00.0–1:29.5', 'Sửa đoạn cắt'),
       (
         'tl',
-        'I-trim ang video para umakma',
+        'I-trim ang video para magkasya',
         'Ipapadala ang 0:00.0–1:29.5',
-        'Baguhin ang bahagi'
+        'I-edit ang trim'
       ),
     ]) {
       testWidgets('$code trim actions are localized', (tester) async {

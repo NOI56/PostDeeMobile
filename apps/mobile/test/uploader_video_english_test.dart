@@ -543,7 +543,7 @@ void main() {
         final message = failure is VideoMetadataException
             ? (language == 'th'
                 ? 'อ่านขนาดวิดีโอไม่ได้ กรุณาเลือกวิดีโออื่น'
-                : 'Could not read the video size. Choose another video.')
+                : 'Could not read this video. Choose another video.')
             : failure is PlatformException &&
                     failure.code.startsWith('photo_access_')
                 ? (language == 'th'
@@ -579,13 +579,13 @@ void main() {
       tester.state<ScrollableState>(videoEnglishMainScroll).position.jumpTo(0);
       await tester.pumpAndSettle();
       expect(
-          find.text('The selected video file is missing required information.'),
+          find.text("This video file can't be used. Choose another video."),
           findsOneWidget);
       expect(find.text('คลิปเดิม.mp4'), findsOneWidget);
       final reads = fixture.metadataReads.length;
       fixture.language.value = const Locale('th');
       await tester.pumpAndSettle();
-      expect(find.text('ไฟล์วิดีโอที่เลือกมีข้อมูลไม่ครบ'), findsOneWidget);
+      expect(find.text('ไฟล์คลิปนี้ใช้ไม่ได้ ลองเลือกคลิปอื่น'), findsOneWidget);
       expect(fixture.metadataReads, hasLength(reads));
       expect(fixture.picks, 2);
       expect(fixture.store.savedRequests, isEmpty);

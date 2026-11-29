@@ -536,7 +536,7 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
           PlatformSettingsSection(
               title: 'เนื้อหา AI และสิทธิ์ใช้งาน',
               description: 'เปิดเผย AI เมื่อภาพหรือเสียงในวิดีโอสร้างด้วย AI '
-                  'การช่วยคิดแคปชั่นอย่างเดียวไม่รวมอยู่ในข้อนี้',
+                  'ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ',
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

@@ -126,11 +126,11 @@ void main() {
         findsOneWidget);
     expect(
         find.textContaining(
-            'Facebook Reels: การแสดงหน้าปกขึ้นอยู่กับ Facebook'),
+            'Facebook Reels: Facebook อาจใช้เฟรมอื่นเป็นหน้าปก'),
         findsOneWidget);
     expect(
         find.textContaining(
-            'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกปกใน TikTok'),
+            'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกหน้าปกใน TikTok'),
         findsOneWidget);
     expect(find.textContaining('YouTube Shorts: เลือกหน้าปกในแอป YouTube'),
         findsOneWidget);

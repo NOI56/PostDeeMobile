@@ -650,7 +650,7 @@ void main() {
           findsOneWidget);
       expect(
           find.descendant(
-              of: card, matching: findDisplayText('Connected 2 of 4 channels')),
+              of: card, matching: findDisplayText('Connected 2/4 channels')),
           findsOneWidget);
 
       await _tap(tester, card);
@@ -913,14 +913,6 @@ void main() {
       (
         'ไม่ได้ส่ง: แพ็กเกจของคุณใช้บัญชีนี้ไม่ได้ อัปเกรด หรือสลับมาใช้บัญชีนี้ในหน้า "เชื่อมต่อช่องทาง" แล้วส่งใหม่',
         'Not sent: your plan does not cover this account. Upgrade, or switch to this account on the Connect channels screen, then post again.'
-      ),
-      (
-        'เชื่อมได้ 1 ชุดบัญชี (TikTok, YouTube, Instagram, Facebook)',
-        'Connect 1 account set (TikTok, YouTube, Instagram and Facebook)'
-      ),
-      (
-        'เชื่อมได้ 3 ชุดบัญชี (แต่ละชุดมี TikTok, YouTube, Instagram, Facebook)',
-        'Connect 3 account sets (each with TikTok, YouTube, Instagram and Facebook)'
       ),
     ];
 

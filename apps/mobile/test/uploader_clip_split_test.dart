@@ -238,7 +238,7 @@ void main() {
     expect(find.text('Split into parts'), findsOneWidget);
     expect(
         find.text(
-            'Split a long video into short parts and post them to every channel at once, with captions and times set as usual.'),
+            'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.'),
         findsOneWidget);
     expect(fixture.segmentCalls, 0);
     expect(fixture.store.savedRequests, isEmpty);
@@ -1024,7 +1024,7 @@ void main() {
       await tester.enterText(_key('uploader-caption-field'), 'ทุกตอนเหมือนกัน');
       await _tap(tester, 'uploader-close');
       expect(_key('uploader-exit-dialog'), findsOneWidget);
-      await tester.tap(find.text(save ? 'บันทึกแล้วออก' : 'ออกโดยไม่บันทึก'));
+      await tester.tap(find.text(save ? 'บันทึกและออก' : 'ออกโดยไม่บันทึก'));
       await tester.pumpAndSettle();
       expect(find.byType(UploaderScreen), findsNothing);
       expect(fixture.store.drafts[group.sourceDraftId], same(source));

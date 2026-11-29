@@ -9,11 +9,6 @@ String clipSplitText(BuildContext context, String thai, String english) =>
 String clipSplitPartsText(BuildContext context, int count) => clipSplitText(
     context, '$count ตอน', '$count ${count == 1 ? 'part' : 'parts'}');
 
-String clipSplitUnitsText(BuildContext context, int count) => clipSplitText(
-    context,
-    '$count เครดิตโพสต์',
-    '$count post ${count == 1 ? 'unit' : 'units'}');
-
 String clipSplitCuttingText(
         BuildContext context, int part, int total, int percent) =>
     clipSplitText(context, 'กำลังตัดตอนที่ $part จาก $total · $percent%',

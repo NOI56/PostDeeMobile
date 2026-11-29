@@ -117,7 +117,7 @@ void main() {
 
   for (final entry in const {
     'PUBLISHED': 'Delivered',
-    'PARTIAL_PUBLISHED': 'Partially delivered',
+    'PARTIAL_PUBLISHED': 'Partly delivered',
     'PUBLISHING': 'Sending',
     'FAILED': 'Failed',
     'QUEUED': 'Waiting to send',
@@ -310,7 +310,7 @@ void main() {
           scale: 1.6,
           dark: dark));
       await tester.pumpAndSettle();
-      expect(find.text('Partially delivered'), findsOneWidget);
+      expect(find.text('Partly delivered'), findsOneWidget);
       _expectEnglishInterface(tester);
     });
   }

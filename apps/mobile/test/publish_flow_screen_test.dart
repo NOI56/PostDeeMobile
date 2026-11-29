@@ -794,7 +794,7 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
 
-    expect(find.text('ส่งเป็นร่างแล้ว'), findsWidgets);
+    expect(find.text('ส่งเป็นร่าง'), findsWidgets);
     expect(find.textContaining('ใช้เครดิตโพสต์แล้ว'), findsOneWidget);
     expect(find.byKey(const ValueKey('tiktok-draft-next-step')), findsOneWidget);
     expect(find.text('เผยแพร่ต่อใน TikTok'), findsOneWidget);
@@ -839,7 +839,7 @@ void main() {
 
     expect(find.text('ส่งสำเร็จบางช่องทาง'), findsOneWidget);
     expect(find.textContaining('ช่องทางไหนไม่สำเร็จ'), findsOneWidget);
-    expect(find.textContaining('TikTok · ส่งเป็นร่างแล้ว'), findsOneWidget);
+    expect(find.textContaining('TikTok · ส่งเป็นร่าง'), findsOneWidget);
     expect(find.byKey(const ValueKey('tiktok-draft-next-step')), findsOneWidget);
   });
 
@@ -870,7 +870,7 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
 
-    expect(find.text('ผลยังไม่ยืนยัน'), findsOneWidget);
+    expect(find.text('ไม่ทราบผล'), findsOneWidget);
     expect(find.textContaining('ยังบอกไม่ได้ว่าโพสต์ขึ้นแบบไหน'), findsOneWidget);
     expect(find.text('ส่งสำเร็จ'), findsNothing);
     expect(_successMark, findsNothing,
@@ -1231,7 +1231,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('publish-flow-separate-rows')),
           findsOneWidget);
-      expect(timeOf(tester, SocialPlatform.tiktok), 'โพสต์เลย · ส่งเป็นร่างแล้ว');
+      expect(timeOf(tester, SocialPlatform.tiktok), 'โพสต์เลย · ส่งเป็นร่าง');
       expect(timeOf(tester, SocialPlatform.youtubeShorts),
           postDeeDateTime(youtubeAt, languageCode: 'th'));
       expect(timeOf(tester, SocialPlatform.facebookReels),

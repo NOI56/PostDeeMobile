@@ -857,7 +857,7 @@ void main() {
       'en',
       'Trim video to fit',
       'Trimmed to 1:29.5 (0:00.0–1:29.5)',
-      'Edit part',
+      'Edit trim',
       'Tap to trim to fit',
       'Sends 0:00.0–1:29.5 (1:29.5)',
     ),
@@ -865,16 +865,16 @@ void main() {
       'vi',
       'Cắt video cho vừa',
       'Đã cắt còn 1:29.5 (0:00.0–1:29.5)',
-      'Sửa đoạn',
+      'Sửa đoạn cắt',
       'Chạm để cắt cho vừa',
       'Gửi đoạn 0:00.0–1:29.5 (1:29.5)',
     ),
     (
       'tl',
-      'I-trim ang video para umakma',
+      'I-trim ang video para magkasya',
       'Na-trim sa 1:29.5 (0:00.0–1:29.5)',
-      'Baguhin ang bahagi',
-      'I-tap para i-trim nang umakma',
+      'I-edit ang trim',
+      'I-tap para i-trim at magkasya',
       'Ipapadala ang 0:00.0–1:29.5 (1:29.5)',
     ),
   ]) {
@@ -927,7 +927,7 @@ void main() {
       'แบ่งคลิปไม่สำเร็จ กรุณาลองอีกครั้ง': (
         'Could not prepare the video. Please try again.',
         'Không chuẩn bị được video. Vui lòng thử lại.',
-        'Hindi maihanda ang video. Pakisubukan muli.',
+        'Hindi maihanda ang video. Subukan muli.',
       ),
       'ช่วงเวลาที่แบ่งคลิปไม่ถูกต้อง กรุณาเลือกใหม่': (
         'The chosen times are invalid. Choose them again.',

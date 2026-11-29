@@ -94,10 +94,10 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
             const SizedBox(height: 6),
             Text(
               _text(
-                  'ปุ่มนี้อาจเปิดเป็นเว็บไซต์ หากเป็นเช่นนั้นให้เปิดแอป TikTok เอง '
+                  'ถ้าปุ่มนี้เปิดเป็นเว็บไซต์ ให้เปิดแอป TikTok เอง · '
                       'ปุ่มนี้ไม่ส่งคลิปซ้ำ',
-                  'This button may open a website. If it does, open the TikTok '
-                      'app yourself. This does not send your video again.'),
+                  'If this opens a website, open the TikTok app yourself. '
+                      'It does not send your video again.'),
               style: TextStyle(
                   fontSize: AppTheme.fontCaption, height: 1.4, color: AppTheme.textMuted),
             ),

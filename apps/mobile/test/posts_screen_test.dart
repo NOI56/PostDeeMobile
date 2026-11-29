@@ -476,7 +476,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Caption p20'), findsNothing);
       expect(find.byKey(const ValueKey('posts-loading-more')), findsNothing);
-      expect(find.text('บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์ใหม่'),
+      expect(find.text('คุณเข้าสู่ระบบด้วยบัญชีอื่นแล้ว กรุณาเปิดหน้านี้อีกครั้ง'),
           findsOneWidget);
       expect(reads, 2);
     });

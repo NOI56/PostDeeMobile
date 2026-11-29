@@ -246,7 +246,7 @@ void main() {
           tester,
           locale.languageCode == 'th'
               ? 'การโพสต์ตรงไป TikTok ยังไม่เปิดให้ใช้ ส่งคลิปนี้เป็นร่างเข้า TikTok แทน'
-              : 'Direct Post to TikTok is not open yet. Send this video to TikTok as a draft instead.');
+              : 'Direct Post to TikTok is not available yet. Send this video to TikTok as a draft instead.');
       await _tap(tester, find.byKey(_save));
       expect(results.single!.settings.tiktokPublishMode,
           TikTokPublishMode.inboxDraft);

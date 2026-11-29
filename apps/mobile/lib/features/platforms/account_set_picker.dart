@@ -24,15 +24,15 @@ int accountSetConnectedCount(SocialAccountSet set) => accountSetPickerPlatforms
         set.connectionFor(platform.apiValue)?.connected ?? false)
     .length;
 
-/// "เชื่อมแล้ว 2 จาก 4 ช่องทาง" for [set].
+/// "เชื่อมต่อแล้ว 2/4 ช่องทาง" for [set].
 String accountSetConnectedText(BuildContext context, SocialAccountSet set) {
   final count = accountSetConnectedCount(set);
   final total = accountSetPickerPlatforms.length;
-  return postDeeText(context, 'เชื่อมแล้ว $count จาก $total ช่องทาง',
-      'Connected $count of $total channels');
+  return postDeeText(context, 'เชื่อมต่อแล้ว $count/$total ช่องทาง',
+      'Connected $count/$total channels');
 }
 
-/// "เชื่อมแล้ว TikTok, YouTube" for [set], or "ยังไม่ได้เชื่อมช่องทาง": what
+/// "เชื่อมต่อแล้ว TikTok, YouTube" for [set], or "ยังไม่ได้เชื่อมช่องทาง": what
 /// the channel logos say to a screen reader.
 String accountSetChannelsLabel(BuildContext context, SocialAccountSet set) {
   final names = [
@@ -45,7 +45,7 @@ String accountSetChannelsLabel(BuildContext context, SocialAccountSet set) {
         context, 'ยังไม่ได้เชื่อมช่องทาง', 'No channels connected yet');
   }
   final list = names.join(', ');
-  return postDeeText(context, 'เชื่อมแล้ว $list', 'Channels connected: $list');
+  return postDeeText(context, 'เชื่อมต่อแล้ว $list', 'Channels connected: $list');
 }
 
 /// The last row of the account sheet: buying more accounts, managing the
@@ -224,7 +224,7 @@ class AccountSetChannelIcons extends StatelessWidget {
 }
 
 /// The selector that opens the account sheet: number badge, the set's
-/// name, "เชื่อมแล้ว X จาก 4 ช่องทาง" (or, with [showChannelIcons], the four
+/// name, "เชื่อมต่อแล้ว X/4 ช่องทาง" (or, with [showChannelIcons], the four
 /// channel logos) and a trailing "เปลี่ยน ▾". It draws no card of its own, so
 /// it can sit inside a card (Create post) or be framed by the caller (Connect
 /// channels). Null [onTap] disables it.

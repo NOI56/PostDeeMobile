@@ -167,7 +167,7 @@ void main() {
     expect(find.text('เก็บโพสต์นี้ไว้ไหม?'), findsOneWidget);
     expect(find.text('เก็บเป็นฉบับร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้เครดิตโพสต์'),
         findsOneWidget);
-    expect(find.text('บันทึกแล้วออก'), findsOneWidget);
+    expect(find.text('บันทึกและออก'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(find.text('Keep this post?'), findsOneWidget);

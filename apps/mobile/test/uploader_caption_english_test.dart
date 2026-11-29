@@ -691,7 +691,7 @@ void main() {
           'Remembered when you edit an AI caption and tap Next. Saved on this '
               'device for your account only, and sent as examples to an '
               'external AI provider each time you generate a caption.',
-          'Remembered examples 1/3'
+          'Writing style examples 1/3'
         ]) {
           final label = find.descendant(of: sheet, matching: find.text(text));
           await Scrollable.ensureVisible(tester.element(label), alignment: 0.5);

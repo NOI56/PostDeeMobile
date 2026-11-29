@@ -50,8 +50,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(
             find.text(language == 'th'
-                ? 'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง'
-                : 'Sign-in is not ready. Please try again later.'),
+                ? 'ยังเข้าสู่ระบบไม่ได้ กรุณาลองใหม่ภายหลัง'
+                : 'Sign-in is not available right now. Please try again later.'),
             findsOneWidget);
         expect(find.textContaining('Original error'), findsNothing);
         expect(find.textContaining('PlatformException'), findsNothing);

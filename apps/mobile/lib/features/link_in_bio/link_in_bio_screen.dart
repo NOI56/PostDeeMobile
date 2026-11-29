@@ -1659,8 +1659,6 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 LinkInBioText('โลโก้ร้าน', style: TextStyle(fontSize: AppTheme.fontBody,
                     fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                 const SizedBox(height: 2),
-                LinkInBioText('รูปที่ลูกค้าเห็นบนหน้าเว็บ', style: TextStyle(
-                    fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
                 Wrap(spacing: 8, children: [
                   TextButton.icon(
                       key: const ValueKey('link-in-bio-image-logo'),
@@ -1939,7 +1937,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                 child: SingleChildScrollView(child: _draftPreview()))),
         const SizedBox(height: 16),
-        const LinkInBioText('ตรวจฉบับร่างก่อนเผยแพร่ เมื่อพร้อมกดเผยแพร่ให้ลูกค้าเห็น'),
+        const LinkInBioText('ลูกค้าจะเห็นหน้านี้หลังเผยแพร่'),
         BioUiPress(
             child: TextButton(
                 key: const ValueKey('link-in-bio-preview'),
@@ -2032,7 +2030,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                           onPressed: ready ? _finishSection : null,
                           style: buttonStyle,
                           child: LinkInBioText(
-                              _step == 2 ? 'บันทึกแล้วกลับ' : 'เสร็จสิ้น'))),
+                              _step == 2 ? 'บันทึกและกลับ' : 'เสร็จสิ้น'))),
                 ])
             : Flex(
                 direction: stacked ? Axis.vertical : Axis.horizontal,

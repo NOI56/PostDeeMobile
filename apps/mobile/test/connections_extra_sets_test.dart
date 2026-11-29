@@ -384,7 +384,6 @@ void main() {
     expect(findDisplayText('ใช้อยู่ 1 จาก 1 บัญชี'), findsOneWidget);
     // The summary card is the only connection count; the selector shows
     // which channels are connected as logos instead.
-    expect(findDisplayText('เชื่อมแล้ว 1 จาก 4 ช่องทาง'), findsNothing);
     expect(findDisplayText('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
     expect(_key('profile-account-set-selector-channel-on-TIKTOK'),
         findsOneWidget);
@@ -393,7 +392,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     expect(
         tester.getSemantics(_key('profile-account-set-selector')).label,
-        contains('เชื่อมแล้ว TikTok'));
+        contains('เชื่อมต่อแล้ว TikTok'));
     semantics.dispose();
     await _openPicker(tester);
     expect(find.text('เลือกบัญชี'), findsOneWidget);
@@ -723,9 +722,9 @@ void main() {
   group('copy', () {
     const phrases = <(String, String)>[
       ('เลือกบัญชี', 'Choose account'),
-      ('เชื่อมแล้ว 2 จาก 4 ช่องทาง', 'Connected 2 of 4 channels'),
+      ('เชื่อมต่อแล้ว 2/4 ช่องทาง', 'Connected 2/4 channels'),
       ('เปลี่ยน', 'Change'),
-      ('เชื่อมแล้ว TikTok, YouTube Shorts', 'Channels connected: TikTok, YouTube Shorts'),
+      ('เชื่อมต่อแล้ว TikTok, YouTube Shorts', 'Channels connected: TikTok, YouTube Shorts'),
       ('ยังไม่ได้เชื่อมช่องทาง', 'No channels connected yet'),
       (
         'เลือกได้เฉพาะบัญชีที่เชื่อมช่องทางแล้ว',
@@ -872,13 +871,12 @@ void main() {
         'แพ็กเกจที่ยังไม่ได้ชำระเงินซื้อบัญชีเพิ่มไม่ได้ สมัคร Starter ขึ้นไปก่อน',
         'A plan you have not paid for cannot buy more accounts. Subscribe to Starter or higher first.'
       ),
-      ('คุณมีครบ 10 บัญชีแล้ว', 'You already have the most accounts: 10.'),
+      ('ครบสูงสุด 10 บัญชีแล้ว', 'You have the maximum: 10 accounts.'),
       ('กำลังโหลดข้อมูลบัญชี', 'Loading accounts'),
       ('จำนวนที่ซื้อเพิ่ม', 'Extra accounts to buy'),
       ('ลดจำนวน', 'Fewer accounts'),
       ('เพิ่มจำนวน', 'More accounts'),
       ('ซื้อเพิ่ม 3 บัญชี', '3 extra accounts'),
-      ('ครบสูงสุด 10 บัญชีแล้ว', 'That is the most: 10 accounts.'),
       ('บัญชีที่ 1 (มากับแพ็กเกจ)', 'Account 1 (with your plan)'),
       ('บัญชีที่ 1–2 (มากับแพ็กเกจ)', 'Accounts 1–2 (with your plan)'),
       ('บัญชีที่ 2', 'Account 2'),

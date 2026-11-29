@@ -341,10 +341,10 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        expect(find.text(expected.paidHeading ? choose : upgrade),
-            findsOneWidget);
-        expect(find.text(expected.paidHeading ? upgrade : choose),
-            findsNothing);
+        // A paying member sees no prompt under the title.
+        expect(find.text(upgrade),
+            expected.paidHeading ? findsNothing : findsOneWidget);
+        expect(find.text(choose), findsNothing);
         expect(_key('paywall-unit-explainer'), findsOneWidget);
 
         final offered = [
@@ -446,7 +446,7 @@ void main() {
         addTearDown(fixture.dispose);
         await tester.pumpWidget(fixture.app(language: language, scale: 2));
         await tester.pumpAndSettle();
-        expect(find.text(plan == 'PRO' ? choose : upgrade), findsOneWidget);
+        expect(find.text(upgrade), plan == 'PRO' ? findsNothing : findsOneWidget);
         expect(tester.takeException(), isNull);
         for (final id in ['starter', plan == 'PRO' ? 'business' : 'pro']) {
           final button = _key('paywall-subscribe-$id');

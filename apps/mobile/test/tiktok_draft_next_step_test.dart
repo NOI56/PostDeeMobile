@@ -54,7 +54,7 @@ void main() {
     expect(opened, isEmpty);
     expect(find.textContaining('แต่ยังไม่มีใครเห็น'), findsOneWidget);
     expect(find.textContaining('Inbox'), findsOneWidget);
-    expect(find.textContaining('อาจเปิดเป็นเว็บไซต์'), findsOneWidget);
+    expect(find.textContaining('เปิดเป็นเว็บไซต์'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('tiktok-draft-open')));
     await tester.pumpAndSettle();
     expect(opened, [Uri.parse('https://www.tiktok.com/')]);
@@ -143,8 +143,8 @@ void main() {
             'and tap the notification to review, edit and post it yourself.'),
         findsOneWidget);
     expect(
-        find.text('This button may open a website. If it does, open the TikTok '
-            'app yourself. This does not send your video again.'),
+        find.text('If this opens a website, open the TikTok app yourself. '
+            'It does not send your video again.'),
         findsOneWidget);
     expect(find.text('Open TikTok'), findsOneWidget);
     expect(opened, isEmpty);

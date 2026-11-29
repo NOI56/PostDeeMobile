@@ -1316,7 +1316,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ส่งเป็นร่างแล้ว'), findsOneWidget);
+    expect(find.text('ส่งเป็นร่าง'), findsOneWidget);
     expect(find.text('เผยแพร่'), findsNothing);
   });
 
@@ -1358,7 +1358,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ผลยังไม่ยืนยัน'), findsOneWidget);
+    expect(find.text('ไม่ทราบผล'), findsOneWidget);
     expect(find.text('เผยแพร่'), findsNothing);
   });
 

@@ -491,6 +491,15 @@ Remaining gaps:
   - Step 0, one language registry with per-language tables and an English
     fallback, is done; adding a language follows
     `docs/ADDING_A_UI_LANGUAGE.md`.
+  - Japanese copy is complete but hidden (2026-11-29). This covers all
+    2,530 app messages, dates, legal summaries, country names, pushes and the
+    store page; see `apps/mobile/README.md`. Still open before it is
+    selectable:
+    - iOS localizations;
+    - a layout check;
+    - native review;
+    - the Japan market decisions (+81/SMS, JPY prices, legal line,
+      Specified Commercial Transactions Act).
   - Simplified Chinese is not planned (mainland China blocks Google Play and
     the four platforms). Traditional Chinese (Taiwan, Hong Kong), Brazilian
     Portuguese and Spanish come after a review of the first two.

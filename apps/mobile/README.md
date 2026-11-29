@@ -1,5 +1,47 @@
 # PostDee Mobile
 
+## Japanese interface translated, not yet selectable (2026-11-29)
+
+- Owner request: "start Japanese". The whole app is translated into Japanese,
+  but customers cannot pick it yet (`selectable: false`). Thai, English,
+  Vietnamese and Filipino are unchanged.
+- App copy:
+  - `core/localization/postdee_copy_ja.dart` translates all 2,530 app-owned
+    English messages (style: です・ます).
+  - It is registered as `'ja'` in `postDeeUiTranslationsByLanguage`.
+  - The translation is model-assisted. It has not been reviewed by a native
+    speaker.
+- Dates read year-month-day with unit marks: "2026年11月12日", "11月12日",
+  and the Calendar title "2026年11月". Weekday labels are 月 to 日.
+- Other Japanese text:
+  - the in-app Privacy and Terms summaries;
+  - the names of all 17 phone countries;
+  - the "account moved" notice;
+  - the older app-wide labels, aligned with the catalog (for example the
+    Store link tab is ストアリンク).
+- API:
+  - `APP_LANGUAGES` includes `ja`.
+  - Push notices, the store page footer and its 404 page have Japanese text.
+  - The AI caption fallback is ภาษาญี่ปุ่น.
+  - The pushes that the app re-words match the app catalog word for word; a
+    test reads the Dart file to check this.
+  - The public store page answers in Japanese only when a visitor's browser
+    names Japanese. A `*` wildcard still falls back to the earlier four
+    languages.
+- Tests:
+  - `test/japanese_ui_copy_test.dart` checks that the catalog is complete,
+    with placeholders, line breaks and no Thai.
+  - It also covers dates, legal layout, country names and the moved notice.
+  - The tests that used `ja` as an "untranslated language" example now use
+    `ko`, `id` or `ms`.
+- Not done yet, before Japanese can be offered:
+  - iOS bundle localizations and the Japanese permission strings;
+  - a 320 dp / 2x layout check with the system Japanese font;
+  - native-speaker review;
+  - opening Japan: +81 phone verification and SMS, JPY prices in Play, the
+    legal line, and a check under the Specified Commercial Transactions Act.
+  - These need the owner's decisions.
+
 ## One interface-language registry, ready for more languages (2026-11-29)
 
 - Owner request: prepare the app for Japanese and then Indonesian. This is

@@ -60,6 +60,8 @@ describe('public store page language', () => {
     ['en;\tq\t=\t0.2,vi;\tq\t=\t0.9', 'vi', 'Không tìm thấy trang cửa hàng'],
     ['fil-PH ; q=0.0,tl ; q=0.0,* ; q=1.0,en ; q=0.8,th ; q=0.7,vi ; q=0.6', 'en', 'Store page not found'],
     ['* ; q=0.2, vi ; q=0.8, en ; q=0.5', 'vi', 'Không tìm thấy trang cửa hàng'],
+    ['ja-JP, en ; q=0.5', 'ja', 'ショップページが見つかりません'],
+    ['th ; q=0.1, ja ; q=0.9', 'ja', 'ショップページが見つかりません'],
   ])('honors quality weights with optional header whitespace: %s', async (header, language, notFound) => {
     const { app, store } = await fixture();
     const result = await request(app).get('/p/tea-shop').set('Accept-Language', header).expect(200);
@@ -142,10 +144,10 @@ describe('public store page language', () => {
   });
 
   it.each([
-    [undefined, 'en'], ['', 'en'], ['ja-JP,fr;q=0.9', 'en'],
+    [undefined, 'en'], ['', 'en'], ['ko-KR,fr;q=0.9', 'en'],
     ['th', 'th'], ['en', 'en'], ['TH-th,en;q=0.8', 'th'], ['en-GB,th;q=0.8', 'en'],
     ['th;q=0.3,en;q=0.9', 'en'], ['en;q=0.2,th;q=0.9', 'th'],
-    ['ja;q=1,th;q=0.8,en;q=0.4', 'th'], ['th;q=0,en;q=0.5', 'en'],
+    ['ko;q=1,th;q=0.8,en;q=0.4', 'th'], ['th;q=0,en;q=0.5', 'en'],
     ['en;q=0,th;q=0.5', 'th'], ['th,en', 'th'], ['en,th', 'en'], ['*', 'en'],
     ['en-US,th;q=0.9,en;q=0.8', 'en'], ['th-TH,en;q=0.9,th;q=0.8', 'th'],
     ['en;q=0.8,th;q=0.9,en-US', 'en'], ['th;q=0.8,en;q=0.9,th-TH', 'th'],
@@ -154,7 +156,7 @@ describe('public store page language', () => {
     ['en-US;q=0,th;q=0.6', 'th'], ['th-TH;q=0,en;q=0.6', 'en'],
     ['th;q=0,en;q=0', 'en'], ['th;q=invalid,en;q=0.5', 'en'],
     ['*;q=1,th;q=0.5', 'en'], ['en;q=0,*;q=1', 'th'], ['th;q=0,*;q=1', 'en'],
-    ['ja-JP,*;q=0.9,th;q=0.5', 'en'], ['th-TH,*;q=0.5', 'th']
+    ['ko-KR,*;q=0.9,th;q=0.5', 'en'], ['th-TH,*;q=0.5', 'th']
   ] as const)('negotiates Accept-Language %s as %s', async (header, language) => {
     const { app } = await fixture();
     const visit = request(app).get('/p/tea-shop');
@@ -186,7 +188,8 @@ describe('public store page language', () => {
 
   it.each([
     ['th', 'ไม่พบหน้าเว็บร้านค้า'], ['en', 'Store page not found'],
-    [undefined, 'Store page not found'], ['ja-JP', 'Store page not found'],
+    [undefined, 'Store page not found'], ['ko-KR', 'Store page not found'],
+    ['ja-JP', 'ショップページが見つかりません'],
     ['th;q=0.2,en;q=0.8', 'Store page not found'],
     ['en-US,th;q=0.9,en;q=0.8', 'Store page not found'],
     ['th-TH,en;q=0.9,th;q=0.8', 'ไม่พบหน้าเว็บร้านค้า']

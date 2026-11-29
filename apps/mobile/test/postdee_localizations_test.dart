@@ -125,7 +125,7 @@ void main() {
         'id': ['Beranda', 'Tautan toko', 'Akun'],
         'ms': ['Utama', 'Pautan kedai', 'Akaun'],
         'tl': ['Home', 'Link ng tindahan', 'Account'],
-        'ja': ['ホーム', 'ショップリンク', 'アカウント'],
+        'ja': ['ホーム', 'ストアリンク', 'アカウント'],
       };
 
       expect(

@@ -22,7 +22,7 @@ void main() {
     });
 
     test('treats any non-Thai language as English', () {
-      expect(postDeeDate(value, languageCode: 'ja'), '12 Nov 2026');
+      expect(postDeeDate(value, languageCode: 'ko'), '12 Nov 2026');
     });
 
     test('withYear false always drops the year', () {

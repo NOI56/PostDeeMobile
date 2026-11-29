@@ -56,7 +56,14 @@ const Map<String, List<String>> postDeeShortMonthsByLanguage = {
   'en': postDeeEnglishMonthsShort,
   'vi': postDeeVietnameseMonthsShort,
   'tl': postDeeFilipinoMonthsShort,
+  'ja': postDeeJapaneseMonths,
 };
+
+/// Japanese month names, the same in short and full form: "1月" to "12月".
+const postDeeJapaneseMonths = [
+  '1月', '2月', '3月', '4月', '5月', '6月',
+  '7月', '8月', '9月', '10月', '11月', '12月',
+];
 
 List<String> postDeeShortMonths(String languageCode) =>
     postDeeShortMonthsByLanguage[postDeeCanonicalLanguageCode(languageCode)] ??
@@ -81,6 +88,7 @@ const Map<String, List<String>> postDeeFullMonthsByLanguage = {
     'Enero', 'Pebrero', 'Marso', 'Abril', 'Mayo', 'Hunyo',
     'Hulyo', 'Agosto', 'Setyembre', 'Oktubre', 'Nobyembre', 'Disyembre',
   ],
+  'ja': postDeeJapaneseMonths,
 };
 
 List<String> postDeeFullMonths(String languageCode) =>
@@ -94,6 +102,7 @@ const Map<String, List<String>> postDeeWeekdayLabelsByLanguage = {
   'en': ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
   'vi': ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
   'tl': ['Lun', 'Mar', 'Miy', 'Huw', 'Biy', 'Sab', 'Lin'],
+  'ja': ['月', '火', '水', '木', '金', '土', '日'],
 };
 
 List<String> postDeeWeekdayLabels(String languageCode) =>
@@ -112,11 +121,32 @@ String postDeeDate(
   bool withYear = true,
 }) {
   final local = value.toLocal();
-  final months = postDeeShortMonths(languageCode);
-  final dayMonth = '${local.day} ${months[local.month - 1]}';
+  final dayMonth = postDeeDayMonth(local.day, local.month, languageCode);
   final showYear =
       withYear && (now == null || now.toLocal().year != local.year);
-  return showYear ? '$dayMonth ${local.year}' : dayMonth;
+  if (!showYear) return dayMonth;
+  return _yearFirst(languageCode)
+      ? '${local.year}年$dayMonth'
+      : '$dayMonth ${local.year}';
+}
+
+/// Languages that write dates year-month-day with unit marks (Japanese:
+/// "2026年11月12日"). Every other language writes day, short month, year.
+bool _yearFirst(String languageCode) =>
+    postDeeCanonicalLanguageCode(languageCode) == 'ja';
+
+/// Day and short month, [month] 1-12. Thai: "12 พ.ย.", English: "12 Nov",
+/// Japanese: "11月12日".
+String postDeeDayMonth(int day, int month, String languageCode) {
+  final name = postDeeShortMonths(languageCode)[month - 1];
+  return _yearFirst(languageCode) ? '$name$day日' : '$day $name';
+}
+
+/// Full month and year for a calendar title, [month] 1-12. Thai:
+/// "พฤศจิกายน 2026", English: "November 2026", Japanese: "2026年11月".
+String postDeeMonthYear(int month, int year, String languageCode) {
+  final name = postDeeFullMonths(languageCode)[month - 1];
+  return _yearFirst(languageCode) ? '$year年$name' : '$name $year';
 }
 
 /// 24-hour time, zero-padded, the same in both languages: "07:52".

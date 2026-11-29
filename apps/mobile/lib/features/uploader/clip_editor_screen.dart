@@ -1,0 +1,1878 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+
+import '../../core/auth/auth_session.dart';
+import '../../core/theme/app_theme.dart';
+import '../calendar/calendar_legacy_cover_frame.dart';
+import '../shared/postdee_press_feedback.dart';
+import 'clip_crop_screen.dart';
+import 'clip_edit_export.dart';
+import 'clip_edit_project.dart';
+import 'clip_edit_style.dart';
+import 'video_picker_service.dart';
+import 'video_trim_localizations.dart';
+import 'video_trim_screen.dart' show VideoTrimFrameSource;
+
+/// The most video files one edit can hold.
+const clipEditorMaxSources = 10;
+
+typedef ClipCropLauncher = Future<ClipEditCrop?> Function(
+    BuildContext context, ClipCropRequest request);
+typedef ClipEditorPlayerFactory = VideoPlayerController Function(File file);
+typedef UploaderClipEditorLauncher = Future<ClipEditorResult?> Function(
+    BuildContext context, ClipEditorRequest request);
+
+class ClipEditorRequest {
+  const ClipEditorRequest({
+    required this.video,
+    this.durationSeconds,
+    this.pickVideo,
+    this.readVideoMetadata,
+    this.frameSource,
+    this.exportClip,
+    this.openCrop,
+    this.createPlayer,
+    this.ownerSession,
+  });
+
+  /// The clip now in the composer.
+  final PickedVideoFile video;
+
+  /// [video]'s length when already known; null reads it.
+  final double? durationSeconds;
+
+  /// Picks another clip to add at the end; null hides adding.
+  final Future<PickedVideoFile?> Function()? pickVideo;
+  final VideoMetadataReader? readVideoMetadata;
+
+  /// Stills for the strip; null reads them with FFmpeg.
+  final VideoTrimFrameSource? frameSource;
+  final ClipEditExporter? exportClip;
+  final ClipCropLauncher? openCrop;
+  final ClipEditorPlayerFactory? createPlayer;
+
+  /// When this stops being current, the editor closes without a result.
+  final AuthSessionBinding? ownerSession;
+}
+
+/// The clip to use after the editor: [video] is the original when nothing
+/// changed ([edited] false), else the new file the editor made.
+class ClipEditorResult {
+  const ClipEditorResult({
+    required this.video,
+    required this.edited,
+    this.cleanup,
+  });
+
+  final PickedVideoFile video;
+  final bool edited;
+
+  /// Deletes the edited file's working folder once nothing uses it.
+  final Future<void> Function()? cleanup;
+}
+
+/// Opens the clip editor as a full-screen route.
+Future<ClipEditorResult?> showClipEditor(
+  BuildContext context,
+  ClipEditorRequest request,
+) =>
+    Navigator.of(context).push<ClipEditorResult>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => ClipEditorScreen(request: request),
+      ),
+    );
+
+/// Where each piece sits on the scrolling strip. The strip's x = 0 is time
+/// 0; pieces are [gap] apart.
+class ClipEditTimelineLayout {
+  ClipEditTimelineLayout(
+    this.project, {
+    required this.pixelsPerSecond,
+    this.gap = 3,
+  }) {
+    var left = 0.0;
+    for (final piece in project.pieces) {
+      _lefts.add(left);
+      left += piece.durationSeconds * pixelsPerSecond + gap;
+    }
+    contentWidth = math.max(0, left - gap);
+  }
+
+  final ClipEditProject project;
+  final double pixelsPerSecond;
+  final double gap;
+  final _lefts = <double>[];
+  late final double contentWidth;
+
+  double leftOf(int index) => _lefts[index];
+
+  double widthOf(int index) =>
+      project.pieces[index].durationSeconds * pixelsPerSecond;
+
+  /// The strip x of timeline [seconds].
+  double offsetOf(double seconds) {
+    final position = project.positionAt(seconds);
+    return leftOf(position.index) + position.offsetSeconds * pixelsPerSecond;
+  }
+
+  /// The timeline time at strip [offset]; a gap belongs to the piece before.
+  double timeAt(double offset) {
+    final last = project.pieces.length - 1;
+    for (var i = 0; i <= last; i++) {
+      final end = leftOf(i) + widthOf(i) + (i < last ? gap : 0);
+      if (offset < end || i == last) {
+        final inside = ((offset - leftOf(i)) / pixelsPerSecond)
+            .clamp(0.0, project.pieces[i].durationSeconds)
+            .toDouble();
+        return project.startOf(i) + inside;
+      }
+    }
+    return 0;
+  }
+}
+
+class ClipEditorScreen extends StatefulWidget {
+  const ClipEditorScreen({super.key, required this.request});
+
+  final ClipEditorRequest request;
+
+  @override
+  State<ClipEditorScreen> createState() => _ClipEditorScreenState();
+}
+
+const _stripHeight = 52.0;
+const _tileWidth = 40.0;
+const _handleWidth = 16.0;
+const _frameBorder = 4.0;
+const _frameLoadLanes = 3;
+const _toastDuration = Duration(milliseconds: 1600);
+
+class _ClipEditorScreenState extends State<ClipEditorScreen>
+    with WidgetsBindingObserver {
+  late final AuthSessionBinding _owner;
+  ClipEditHistory? _history;
+  String? _loadError;
+  bool _disposed = false;
+
+  // Selection and the play line.
+  String? _selectedPieceId;
+  double _time = 0;
+
+  // A trim in progress is shown from here and recorded when it ends.
+  ClipEditProject? _dragProject;
+  ClipEditProject? _dragOrigin;
+  double _dragDistance = 0;
+  double _dragScrollOrigin = 0;
+
+  // The strip.
+  final _scroll = ScrollController();
+  double? _pixelsPerSecond;
+  bool _userScrolling = false;
+
+  // Stills per source, evenly spaced across the source.
+  final _stills = <String, List<Uint8List?>>{};
+  final _stillQueue = <(String, int)>[];
+  int _stillLanes = 0;
+
+  // Players per source; the newest few are kept.
+  final _players = <String, VideoPlayerController>{};
+  final _playerReady = <String>{};
+  final _playerFailed = <String>{};
+  final _playerOrder = <String>[];
+  final _playerLoads = <String, Future<VideoPlayerController?>>{};
+  bool _playing = false;
+  String? _activePieceId;
+  String? _activeSourceId;
+  (String, Duration)? _pendingSeek;
+  bool _seekBusy = false;
+
+  bool _adding = false;
+  String? _toast;
+  Timer? _toastTimer;
+
+  // Export. A new export or a cancel moves the generation on, so a late
+  // result from an earlier export is ignored.
+  bool _exporting = false;
+  bool _exportFailed = false;
+  double _exportProgress = 0;
+  int _exportGeneration = 0;
+
+  ClipEditProject get _project => _dragProject ?? _history!.current;
+
+  ClipEditorRequest get _request => widget.request;
+
+  @override
+  void initState() {
+    super.initState();
+    _owner = _request.ownerSession ??
+        PostDeeAuthSessionStore.instance.captureSession();
+    PostDeeAuthSessionStore.instance.addListener(_sessionChanged);
+    WidgetsBinding.instance.addObserver(this);
+    _scroll.addListener(_scrolled);
+    unawaited(_start());
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    WidgetsBinding.instance.removeObserver(this);
+    PostDeeAuthSessionStore.instance.removeListener(_sessionChanged);
+    _toastTimer?.cancel();
+    _scroll.dispose();
+    for (final controller in _players.values) {
+      unawaited(controller.dispose().catchError((_) {}));
+    }
+    _players.clear();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _pause();
+  }
+
+  void _sessionChanged() {
+    if (_disposed || _owner.isCurrent) return;
+    _pause();
+    _exportGeneration++;
+    if (!mounted) return;
+    // Another account signed in: leave without a result. A crop screen on
+    // top closes itself the same way.
+    final route = ModalRoute.of(context);
+    if (route == null) return;
+    final navigator = Navigator.of(context);
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
+    }
+  }
+
+  bool get _current => !_disposed && mounted && _owner.isCurrent;
+
+  // ---- Start ----------------------------------------------------------------
+
+  Future<void> _start() async {
+    final video = _request.video;
+    var duration = _request.durationSeconds ?? video.durationSeconds;
+    var width = video.width;
+    var height = video.height;
+    if (duration == null || duration <= 0 || width == null || height == null) {
+      final metadata = await _readMetadata(video.path);
+      if (!mounted || !_current) return;
+      duration = (duration != null && duration > 0)
+          ? duration
+          : metadata?.durationSeconds;
+      width ??= metadata?.width;
+      height ??= metadata?.height;
+    }
+    if (duration == null || !duration.isFinite || duration <= 0) {
+      setState(() => _loadError = 'duration');
+      return;
+    }
+    final source = ClipEditSource(
+      id: 's0',
+      path: video.path,
+      name: video.name,
+      sizeBytes: video.sizeBytes,
+      durationSeconds: duration,
+      width: width,
+      height: height,
+    );
+    _knownSources[source.id] = source;
+    setState(() => _history = ClipEditHistory(ClipEditProject.single(source)));
+    _queueStills(source);
+    unawaited(_showFrameAt(0));
+  }
+
+  Future<VideoDimensions?> _readMetadata(String path) async {
+    final read =
+        _request.readVideoMetadata ?? const FfmpegVideoMetadataReader().call;
+    try {
+      return await read(path);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ---- Stills ---------------------------------------------------------------
+
+  static int _stillCount(ClipEditSource source) =>
+      (source.durationSeconds / 3).ceil().clamp(4, 24);
+
+  double _stillTime(ClipEditSource source, int index) =>
+      (index + 0.5) / _stillCount(source) * source.durationSeconds;
+
+  void _queueStills(ClipEditSource source) {
+    if (_stills.containsKey(source.id)) return;
+    final count = _stillCount(source);
+    _stills[source.id] = List<Uint8List?>.filled(count, null);
+    for (var i = 0; i < count; i++) {
+      _stillQueue.add((source.id, i));
+    }
+    while (_stillLanes < _frameLoadLanes) {
+      _stillLanes++;
+      unawaited(_stillLane());
+    }
+  }
+
+  Future<void> _stillLane() async {
+    final read = _request.frameSource ??
+        (File video, int frameTimeMs) => const FfmpegCalendarLegacyCoverFrame(
+                outputWidth: 72, outputHeight: 128)
+            .fromFile(video,
+                frameTimeMs: frameTimeMs, isCurrent: () => _current);
+    try {
+      while (_stillQueue.isNotEmpty && _current) {
+        final (sourceId, index) = _stillQueue.removeAt(0);
+        final source = _history?.current.sources
+                .where((source) => source.id == sourceId)
+                .firstOrNull ??
+            _knownSources[sourceId];
+        if (source == null) continue;
+        Uint8List? bytes;
+        try {
+          bytes = await read(
+              File(source.path), (_stillTime(source, index) * 1000).round());
+        } catch (_) {
+          bytes = null;
+        }
+        if (!mounted || !_current) return;
+        final list = _stills[sourceId];
+        if (bytes != null && bytes.isNotEmpty && list != null) {
+          setState(() => list[index] = bytes);
+        }
+      }
+    } finally {
+      _stillLanes--;
+    }
+  }
+
+  /// Every source the editor has seen, including ones undo removed.
+  final _knownSources = <String, ClipEditSource>{};
+
+  Uint8List? _stillNear(ClipEditSource source, double sourceSeconds) {
+    final list = _stills[source.id];
+    if (list == null || list.isEmpty) return null;
+    final count = list.length;
+    final wanted = (sourceSeconds / source.durationSeconds * count - 0.5)
+        .round()
+        .clamp(0, count - 1);
+    // The nearest still that has loaded.
+    for (var step = 0; step < count; step++) {
+      for (final index in [wanted - step, wanted + step]) {
+        if (index >= 0 && index < count && list[index] != null) {
+          return list[index];
+        }
+      }
+    }
+    return null;
+  }
+
+  // ---- Players --------------------------------------------------------------
+
+  Future<VideoPlayerController?> _player(ClipEditSource source) {
+    final existing = _players[source.id];
+    if (existing != null && _playerReady.contains(source.id)) {
+      _touchPlayer(source.id);
+      return Future.value(existing);
+    }
+    if (_playerFailed.contains(source.id)) return Future.value();
+    return _playerLoads[source.id] ??=
+        _loadPlayer(source).whenComplete(() => _playerLoads.remove(source.id));
+  }
+
+  Future<VideoPlayerController?> _loadPlayer(ClipEditSource source) async {
+    final create = _request.createPlayer ?? VideoPlayerController.file;
+    VideoPlayerController controller;
+    try {
+      controller = create(File(source.path));
+    } catch (_) {
+      _playerFailed.add(source.id);
+      return null;
+    }
+    _players[source.id] = controller;
+    _touchPlayer(source.id);
+    try {
+      await controller.initialize().timeout(const Duration(seconds: 15));
+    } catch (_) {
+      if (!_disposed && identical(_players[source.id], controller)) {
+        _players.remove(source.id);
+        _playerFailed.add(source.id);
+        unawaited(controller.dispose().catchError((_) {}));
+        if (mounted) setState(() {});
+      }
+      return null;
+    }
+    if (_disposed || !identical(_players[source.id], controller)) {
+      return null;
+    }
+    controller.addListener(() => _playerTick(source.id));
+    _playerReady.add(source.id);
+    if (mounted) setState(() {});
+    return controller;
+  }
+
+  void _touchPlayer(String sourceId) {
+    _playerOrder
+      ..remove(sourceId)
+      ..add(sourceId);
+    while (_playerOrder.length > 3) {
+      // The oldest player that is not the one on screen.
+      final oldest = _playerOrder.firstWhere(
+          (id) => id != _activeSourceId && id != sourceId,
+          orElse: () => '');
+      if (oldest.isEmpty) break;
+      _playerOrder.remove(oldest);
+      final controller = _players.remove(oldest);
+      _playerReady.remove(oldest);
+      if (controller != null) {
+        unawaited(controller.dispose().catchError((_) {}));
+      }
+    }
+  }
+
+  void _playerTick(String sourceId) {
+    if (!_playing || sourceId != _activeSourceId || !_current) return;
+    final controller = _players[sourceId];
+    if (controller == null) return;
+    final project = _history!.current;
+    final index = project.indexOfPiece(_activePieceId ?? '');
+    if (index < 0) {
+      _pause();
+      return;
+    }
+    final piece = project.pieces[index];
+    final value = controller.value;
+    final position =
+        value.position.inMicroseconds / Duration.microsecondsPerSecond;
+    final sourceEnded = value.isCompleted ||
+        (!value.isPlaying &&
+            position >= value.duration.inMicroseconds / 1e6 - 0.1);
+    if (position >= piece.endSeconds - 0.04 || sourceEnded) {
+      if (index + 1 < project.pieces.length) {
+        _time = project.startOf(index + 1);
+        unawaited(_startPieceAt(_time));
+      } else {
+        _time = project.durationSeconds;
+        _pause();
+      }
+    } else if (position >= piece.startSeconds - 0.25) {
+      _time = project.startOf(index) +
+          (position - piece.startSeconds)
+              .clamp(0.0, piece.durationSeconds)
+              .toDouble();
+    }
+    _followTime();
+    setState(() {});
+  }
+
+  Future<void> _togglePlay() async {
+    if (_playing) {
+      _pause();
+      return;
+    }
+    final project = _history!.current;
+    if (_time >= project.durationSeconds - 0.05) _time = 0;
+    setState(() => _playing = true);
+    await _startPieceAt(_time);
+  }
+
+  Future<void> _startPieceAt(double time) async {
+    final project = _history!.current;
+    final position = project.positionAt(time);
+    final piece = project.pieces[position.index];
+    final source = project.sourceOf(piece);
+    final controller = await _player(source);
+    if (!_current || !_playing) return;
+    if (controller == null) {
+      setState(() => _playing = false);
+      return;
+    }
+    for (final entry in _players.entries) {
+      if (entry.key != source.id && entry.value.value.isPlaying) {
+        unawaited(entry.value.pause().catchError((_) {}));
+      }
+    }
+    _activePieceId = piece.id;
+    _activeSourceId = source.id;
+    try {
+      await controller
+          .seekTo(_duration(piece.startSeconds + position.offsetSeconds));
+      if (!_current || !_playing) return;
+      await controller.play();
+    } catch (_) {
+      if (mounted) setState(() => _playing = false);
+    }
+  }
+
+  void _pause() {
+    _playing = false;
+    for (final controller in _players.values) {
+      if (controller.value.isPlaying) {
+        unawaited(controller.pause().catchError((_) {}));
+      }
+    }
+    if (mounted && !_disposed) setState(() {});
+  }
+
+  static Duration _duration(double seconds) => Duration(
+      microseconds:
+          (math.max(0, seconds) * Duration.microsecondsPerSecond).round());
+
+  /// Shows the picture at timeline [time] without playing.
+  Future<void> _showFrameAt(double time) async {
+    final project = _history?.current;
+    if (project == null) return;
+    final position = project.positionAt(time);
+    final piece = project.pieces[position.index];
+    final source = project.sourceOf(piece);
+    _activeSourceId = source.id;
+    _activePieceId = piece.id;
+    _pendingSeek =
+        (source.id, _duration(piece.startSeconds + position.offsetSeconds));
+    final controller = await _player(source);
+    if (controller == null || !_current) return;
+    if (_seekBusy) return;
+    _seekBusy = true;
+    try {
+      while (_pendingSeek != null && _current) {
+        final (sourceId, target) = _pendingSeek!;
+        _pendingSeek = null;
+        final player = _players[sourceId];
+        if (player == null || !_playerReady.contains(sourceId)) continue;
+        await player.seekTo(target);
+      }
+    } catch (_) {
+      // A failed seek keeps the last picture.
+    } finally {
+      _seekBusy = false;
+    }
+  }
+
+  void _showSourceTime(ClipEditPiece piece, double sourceSeconds) {
+    final source = _project.sourceOf(piece);
+    _activeSourceId = source.id;
+    _pendingSeek = (source.id, _duration(sourceSeconds));
+    unawaited(() async {
+      final controller = await _player(source);
+      if (controller == null || !_current || _seekBusy) return;
+      _seekBusy = true;
+      try {
+        while (_pendingSeek != null && _current) {
+          final (sourceId, target) = _pendingSeek!;
+          _pendingSeek = null;
+          final player = _players[sourceId];
+          if (player == null || !_playerReady.contains(sourceId)) continue;
+          await player.seekTo(target);
+        }
+      } catch (_) {
+        // A failed seek keeps the last picture.
+      } finally {
+        _seekBusy = false;
+      }
+    }());
+  }
+
+  // ---- Strip scrolling ------------------------------------------------------
+
+  ClipEditTimelineLayout _layout(ClipEditProject project) =>
+      ClipEditTimelineLayout(project, pixelsPerSecond: _pixelsPerSecond ?? 10);
+
+  void _followTime() {
+    if (!_scroll.hasClients || _userScrolling) return;
+    final target = _layout(_history!.current).offsetOf(_time);
+    final max = _scroll.position.maxScrollExtent;
+    _scroll.jumpTo(target.clamp(0.0, max).toDouble());
+  }
+
+  void _jumpAfterLayout(double offset) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients || _disposed) return;
+      final max = _scroll.position.maxScrollExtent;
+      _scroll.jumpTo(offset.clamp(0.0, max).toDouble());
+    });
+  }
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is ScrollStartNotification &&
+        notification.dragDetails != null) {
+      _userScrolling = true;
+      _pause();
+    } else if (notification is ScrollEndNotification) {
+      if (_userScrolling) {
+        _userScrolling = false;
+        unawaited(_showFrameAt(_time));
+      }
+    }
+    return false;
+  }
+
+  void _scrolled() {
+    if (!_userScrolling || _history == null || _dragProject != null) return;
+    final time = _layout(_project).timeAt(_scroll.offset);
+    if (time == _time) return;
+    setState(() => _time = time);
+    unawaited(_showFrameAt(time));
+  }
+
+  // ---- Editing --------------------------------------------------------------
+
+  int get _selectedIndex =>
+      _selectedPieceId == null ? -1 : _project.indexOfPiece(_selectedPieceId!);
+
+  void _commit(ClipEditProject next,
+      {String? select, bool clearSelection = false}) {
+    _history!.push(next);
+    for (final source in next.sources) {
+      _knownSources[source.id] = source;
+    }
+    setState(() {
+      if (clearSelection) _selectedPieceId = null;
+      if (select != null) _selectedPieceId = select;
+      if (_selectedPieceId != null &&
+          next.indexOfPiece(_selectedPieceId!) < 0) {
+        _selectedPieceId = null;
+      }
+      _time = _time.clamp(0.0, next.durationSeconds).toDouble();
+    });
+  }
+
+  void _showToast(String message) {
+    _toastTimer?.cancel();
+    setState(() => _toast = message);
+    _toastTimer = Timer(_toastDuration, () {
+      if (mounted) setState(() => _toast = null);
+    });
+  }
+
+  void _select(String pieceId) {
+    _pause();
+    setState(
+        () => _selectedPieceId = _selectedPieceId == pieceId ? null : pieceId);
+  }
+
+  void _deselect() => setState(() => _selectedPieceId = null);
+
+  /// The play line sits on the selected piece, far enough from its edges.
+  bool get _canSplit {
+    final index = _selectedIndex;
+    if (index < 0) return false;
+    final project = _project;
+    final start = project.startOf(index);
+    final inside = _time - start;
+    final duration = project.pieces[index].durationSeconds;
+    return inside >= clipEditMinPieceSeconds &&
+        duration - inside >= clipEditMinPieceSeconds;
+  }
+
+  void _split() {
+    if (!_canSplit) return;
+    _pause();
+    final next = _history!.current.splitAt(_time);
+    if (next == null) {
+      _showToast(clipEditText(context, 'ตำแหน่งนี้ชิดขอบคลิปเกินไป แยกไม่ได้',
+          "Too close to the clip's edge to split"));
+      return;
+    }
+    final index = next.positionAt(_time).index;
+    _commit(next, select: next.pieces[index].id);
+    _showToast(clipEditText(context, 'แยกคลิปแล้ว', 'Clip split'));
+  }
+
+  void _delete() {
+    final index = _selectedIndex;
+    if (index < 0 || _project.pieces.length < 2) return;
+    _pause();
+    final project = _history!.current;
+    final start = project.startOf(index);
+    final next = project.remove(index);
+    _commit(next, clearSelection: true);
+    _time = start.clamp(0.0, next.durationSeconds).toDouble();
+    _jumpAfterLayout(_layout(next).offsetOf(_time));
+    unawaited(_showFrameAt(_time));
+    _showToast(clipEditText(context, 'ลบคลิปแล้ว', 'Clip deleted'));
+  }
+
+  Future<void> _crop() async {
+    final index = _selectedIndex;
+    if (index < 0) return;
+    _pause();
+    final project = _history!.current;
+    final piece = project.pieces[index];
+    var source = project.sourceOf(piece);
+    if (!source.hasSize) {
+      final metadata = await _readMetadata(source.path);
+      if (!mounted || !_current) return;
+      if (metadata == null || metadata.width < 1 || metadata.height < 1) {
+        _showToast(clipEditText(context, 'อ่านขนาดคลิปไม่ได้ ครอบตัดไม่ได้',
+            'Could not read the clip size, so it cannot be cropped'));
+        return;
+      }
+      source = ClipEditSource(
+        id: source.id,
+        path: source.path,
+        name: source.name,
+        sizeBytes: source.sizeBytes,
+        durationSeconds: source.durationSeconds,
+        width: metadata.width,
+        height: metadata.height,
+      );
+    }
+    final start = project.startOf(index);
+    final inside = (_time - start).clamp(0.0, piece.durationSeconds);
+    final number = index + 1;
+    if (!mounted) return;
+    final open = _request.openCrop ?? showClipCropScreen;
+    final crop = await open(
+      context,
+      ClipCropRequest(
+        videoFile: File(source.path),
+        sourceWidth: source.width!,
+        sourceHeight: source.height!,
+        frameSeconds: piece.startSeconds + inside,
+        initialCrop: piece.crop,
+        title: clipEditText(
+            context, 'ครอบตัด · คลิป $number', 'Crop · clip $number'),
+        frameSource: null,
+      ),
+    );
+    if (crop == null || !mounted || !_current) return;
+    final current = _history!.current;
+    final currentIndex = current.indexOfPiece(piece.id);
+    if (currentIndex < 0) return;
+    var next = current;
+    if (!current.sourceOf(piece).hasSize) {
+      // Remember the size read for this crop.
+      next = ClipEditProject(
+        sources: [
+          for (final item in current.sources)
+            item.id == source.id ? source : item,
+        ],
+        pieces: current.pieces,
+        nextId: current.nextId,
+      );
+    }
+    next = next.withCrop(currentIndex, crop);
+    if (next == current) return;
+    _commit(next);
+    _showToast(crop.isFull
+        ? clipEditText(context, 'ใช้ภาพเต็มแล้ว', 'Full frame restored')
+        : clipEditText(context, 'ครอบตัดแล้ว', 'Crop applied'));
+  }
+
+  Future<void> _add() async {
+    final pick = _request.pickVideo;
+    if (pick == null || _adding) return;
+    if (_project.sources.length >= clipEditorMaxSources) {
+      _showToast(clipEditText(
+          context,
+          'เพิ่มได้สูงสุด $clipEditorMaxSources คลิป',
+          'You can add up to $clipEditorMaxSources clips'));
+      return;
+    }
+    _pause();
+    setState(() => _adding = true);
+    PickedVideoFile? video;
+    try {
+      video = await pick();
+    } catch (_) {
+      video = null;
+      if (mounted && _current) {
+        _showToast(clipEditText(context, 'เพิ่มคลิปไม่สำเร็จ ลองเลือกคลิปอื่น',
+            'Could not add the clip. Try another clip.'));
+      }
+    }
+    if (!mounted || !_current) return;
+    if (video == null) {
+      setState(() => _adding = false);
+      return;
+    }
+    var duration = video.durationSeconds;
+    var width = video.width;
+    var height = video.height;
+    if (duration == null || duration <= 0 || width == null || height == null) {
+      final metadata = await _readMetadata(video.path);
+      if (!mounted || !_current) return;
+      duration = (duration != null && duration > 0)
+          ? duration
+          : metadata?.durationSeconds;
+      width ??= metadata?.width;
+      height ??= metadata?.height;
+    }
+    if (duration == null ||
+        !duration.isFinite ||
+        duration < clipEditMinPieceSeconds) {
+      setState(() => _adding = false);
+      _showToast(clipEditText(context, 'เพิ่มคลิปไม่สำเร็จ ลองเลือกคลิปอื่น',
+          'Could not add the clip. Try another clip.'));
+      return;
+    }
+    final project = _history!.current;
+    final next = project.addSource(ClipEditSource(
+      id: '',
+      path: video.path,
+      name: video.name,
+      sizeBytes: video.sizeBytes,
+      durationSeconds: duration,
+      width: width,
+      height: height,
+    ));
+    _commit(next, clearSelection: true);
+    setState(() => _adding = false);
+    _queueStills(next.sources.last);
+    _time = next.startOf(next.pieces.length - 1);
+    _jumpAfterLayout(_layout(next).offsetOf(_time));
+    unawaited(_showFrameAt(_time));
+    _showToast(clipEditText(context, 'เพิ่มคลิปแล้ว', 'Clip added'));
+  }
+
+  void _undo() {
+    _pause();
+    final project = _history!.undo();
+    if (project != null) _restored(project);
+  }
+
+  void _redo() {
+    _pause();
+    final project = _history!.redo();
+    if (project != null) _restored(project);
+  }
+
+  void _restored(ClipEditProject project) {
+    for (final source in project.sources) {
+      _queueStills(source);
+    }
+    setState(() {
+      if (_selectedPieceId != null &&
+          project.indexOfPiece(_selectedPieceId!) < 0) {
+        _selectedPieceId = null;
+      }
+      _time = _time.clamp(0.0, project.durationSeconds).toDouble();
+    });
+    _jumpAfterLayout(_layout(project).offsetOf(_time));
+    unawaited(_showFrameAt(_time));
+  }
+
+  // ---- Trim handles ---------------------------------------------------------
+
+  void _trimStarted(bool start) {
+    _pause();
+    _dragOrigin = _history!.current;
+    _dragProject = _dragOrigin;
+    _dragDistance = 0;
+    _dragScrollOrigin = _scroll.hasClients ? _scroll.offset : 0;
+  }
+
+  void _trimUpdated(bool start, double dx) {
+    final origin = _dragOrigin;
+    final index = _selectedIndex;
+    final pixels = _pixelsPerSecond;
+    if (origin == null || index < 0 || pixels == null) return;
+    _dragDistance += dx;
+    final piece = origin.pieces[index];
+    final seconds = _dragDistance / pixels;
+    final next = start
+        ? origin.trimStart(index, piece.startSeconds + seconds)
+        : origin.trimEnd(index, piece.endSeconds + seconds);
+    final changed = next.pieces[index];
+    double scrollTarget = _dragScrollOrigin;
+    if (start) {
+      // Keep the piece's end still on screen: the strip moves with the start.
+      final grown = (piece.startSeconds - changed.startSeconds) * pixels;
+      scrollTarget = _dragScrollOrigin + grown;
+    }
+    setState(() {
+      _dragProject = next;
+      _time = _layout(next).timeAt(scrollTarget);
+    });
+    _jumpAfterLayout(scrollTarget);
+    _showSourceTime(
+        changed,
+        start
+            ? changed.startSeconds
+            : math.max(changed.startSeconds, changed.endSeconds - 0.04));
+  }
+
+  void _trimEnded() {
+    final next = _dragProject;
+    _dragProject = null;
+    _dragOrigin = null;
+    if (next != null) _commit(next);
+    unawaited(_showFrameAt(_time));
+  }
+
+  void _nudgeTrim(bool start, double seconds) {
+    final index = _selectedIndex;
+    if (index < 0) return;
+    final project = _history!.current;
+    final piece = project.pieces[index];
+    final next = start
+        ? project.trimStart(index, piece.startSeconds + seconds)
+        : project.trimEnd(index, piece.endSeconds + seconds);
+    if (next == project) return;
+    _commit(next);
+    _jumpAfterLayout(_layout(next).offsetOf(_time));
+  }
+
+  // ---- Leaving --------------------------------------------------------------
+
+  Future<void> _close() async {
+    if (_exporting) return;
+    _pause();
+    final history = _history;
+    if (history != null && !history.current.isOriginal && history.changed) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(clipEditText(
+              context, 'ทิ้งการตัดต่อนี้ไหม', 'Discard these edits?')),
+          content: Text(clipEditText(
+              context, 'คลิปจะกลับเป็นแบบเดิม', 'The clip stays as it was.')),
+          actions: [
+            TextButton(
+              key: const ValueKey('clip-editor-keep-editing'),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(clipEditText(context, 'ตัดต่อต่อ', 'Keep editing')),
+            ),
+            TextButton(
+              key: const ValueKey('clip-editor-discard'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(clipEditText(context, 'ทิ้ง', 'Discard')),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !_current) return;
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _done() async {
+    final history = _history;
+    if (history == null || _exporting) return;
+    _pause();
+    final project = history.current;
+    if (project.isOriginal) {
+      Navigator.of(context)
+          .pop(ClipEditorResult(video: _request.video, edited: false));
+      return;
+    }
+    final generation = ++_exportGeneration;
+    bool stale() =>
+        generation != _exportGeneration || _disposed || !_owner.isCurrent;
+    setState(() {
+      _exporting = true;
+      _exportFailed = false;
+      _exportProgress = 0;
+    });
+    final export = _request.exportClip ?? FfmpegClipEditExporter().call;
+    try {
+      final result = await export(ClipEditExportRequest(
+        project: project,
+        isCancelled: stale,
+        onProgress: (fraction) {
+          if (stale() || !mounted) return;
+          setState(() => _exportProgress = fraction.clamp(0.0, 1.0));
+        },
+      ));
+      if (stale() || !mounted) {
+        unawaited(result.cleanupTemporaryFiles().catchError((_) {}));
+        return;
+      }
+      Navigator.of(context).pop(ClipEditorResult(
+        video: PickedVideoFile(
+          name: result.fileName,
+          path: result.file.path,
+          sizeBytes: result.sizeBytes,
+          width: result.width,
+          height: result.height,
+          durationSeconds: result.durationSeconds,
+        ),
+        edited: true,
+        cleanup: result.cleanupTemporaryFiles,
+      ));
+    } on ClipEditExportException catch (error) {
+      if (stale() || !mounted) return;
+      setState(() {
+        _exportFailed = !error.isCancelled;
+        _exporting = _exportFailed;
+      });
+    } catch (_) {
+      if (stale() || !mounted) return;
+      setState(() => _exportFailed = true);
+    }
+  }
+
+  void _cancelExport() {
+    _exportGeneration++;
+    setState(() {
+      _exporting = false;
+      _exportFailed = false;
+    });
+  }
+
+  // ---- Build ----------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context);
+    return Theme(
+      data: ClipEditStyle.theme(base),
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (_exporting) {
+            if (!_exportFailed) _cancelExport();
+            return;
+          }
+          unawaited(_close());
+        },
+        child: Scaffold(
+          key: const ValueKey('clip-editor-screen'),
+          backgroundColor: ClipEditStyle.background,
+          body: SafeArea(
+            child: Stack(
+              children: [
+                Positioned.fill(child: _body(context)),
+                if (_exporting) Positioned.fill(child: _exportOverlay(context)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    if (_loadError != null) {
+      return _message(
+        context,
+        clipEditText(context, 'อ่านความยาวคลิปไม่ได้ ลองเลือกคลิปใหม่',
+            'Could not read the clip length. Try choosing it again.'),
+      );
+    }
+    if (_history == null) {
+      return const Center(
+        child: SizedBox.square(
+          dimension: 28,
+          child: CircularProgressIndicator(strokeWidth: 2.5),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        Expanded(child: _top(context)),
+        const SizedBox(height: AppTheme.spaceSm),
+        _controls(context),
+        const SizedBox(height: AppTheme.spaceXs),
+        SizedBox(height: _stripHeight + 24, child: _strip(context)),
+        _hint(context),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppTheme.spaceMd, AppTheme.spaceSm,
+              AppTheme.spaceMd, AppTheme.spaceMd),
+          child: _tools(context),
+        ),
+      ],
+    );
+  }
+
+  Widget _message(BuildContext context, String text) => Column(
+        children: [
+          Align(
+            alignment: Alignment.topLeft,
+            child: Padding(
+              padding: const EdgeInsets.all(AppTheme.spaceSm),
+              child: ClipEditRoundButton(
+                key: const ValueKey('clip-editor-close'),
+                icon: Icons.close_rounded,
+                tooltip: clipEditText(context, 'ปิด', 'Close'),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppTheme.spaceXl),
+                child: Text(
+                  text,
+                  key: const ValueKey('clip-editor-load-error'),
+                  textAlign: TextAlign.center,
+                  style: AppTheme.bodyText
+                      .copyWith(color: ClipEditStyle.textSecondary),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+
+  Widget _top(BuildContext context) {
+    final changed = _history!.changed && !_project.isOriginal;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(64, AppTheme.spaceSm, 64, 0),
+            child: Center(child: _preview(context)),
+          ),
+        ),
+        Positioned(
+          left: AppTheme.spaceSm,
+          top: AppTheme.spaceLg,
+          child: ClipEditRoundButton(
+            key: const ValueKey('clip-editor-close'),
+            icon: Icons.close_rounded,
+            tooltip: clipEditText(context, 'ปิด', 'Close'),
+            onPressed: () => unawaited(_close()),
+          ),
+        ),
+        Positioned(
+          right: AppTheme.spaceSm,
+          top: AppTheme.spaceLg,
+          child: ClipEditRoundButton(
+            key: const ValueKey('clip-editor-done'),
+            icon: Icons.arrow_forward_rounded,
+            light: true,
+            tooltip: changed
+                ? clipEditText(
+                    context, 'ใช้คลิปที่ตัดต่อ', 'Use the edited clip')
+                : clipEditText(context, 'ถัดไป', 'Next'),
+            onPressed: () => unawaited(_done()),
+          ),
+        ),
+        if (_toast != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: AppTheme.spaceMd,
+            child: Center(child: _toastChip(_toast!)),
+          ),
+      ],
+    );
+  }
+
+  Widget _toastChip(String text) => Semantics(
+        liveRegion: true,
+        child: DecoratedBox(
+          key: const ValueKey('clip-editor-toast'),
+          decoration: BoxDecoration(
+            color: ClipEditStyle.toast,
+            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.spaceMd, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.check_rounded,
+                    size: 16, color: ClipEditStyle.toastIcon),
+                const SizedBox(width: 6),
+                Text(text,
+                    style: AppTheme.labelText.copyWith(
+                        color: ClipEditStyle.text,
+                        fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _preview(BuildContext context) {
+    final project = _project;
+    final position = project.positionAt(_time);
+    final piece = project.pieces[position.index];
+    final source = project.sourceOf(piece);
+    final controller = _players[source.id];
+    final ready = controller != null &&
+        _playerReady.contains(source.id) &&
+        controller.value.isInitialized;
+    final sourceAspect = ready && controller.value.aspectRatio > 0
+        ? controller.value.aspectRatio
+        : (source.hasSize ? source.width! / source.height! : 9 / 16);
+    Widget picture;
+    if (ready) {
+      picture = VideoPlayer(controller);
+    } else {
+      final still =
+          _stillNear(source, piece.startSeconds + position.offsetSeconds);
+      picture = still == null
+          ? const ColoredBox(color: Color(0xFF15191A))
+          : Image.memory(still, fit: BoxFit.cover, gaplessPlayback: true);
+    }
+    return AspectRatio(
+      aspectRatio: project.canvasAspectRatio,
+      // The thin edge shows the finished frame, whose bars are black like
+      // the screen around it.
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border.all(color: ClipEditStyle.frameEdge),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        ),
+        child: ClipRRect(
+          key: const ValueKey('clip-editor-preview'),
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+          child: ColoredBox(
+            color: Colors.black,
+            child: Center(
+              child: _CroppedPicture(
+                aspectRatio: sourceAspect,
+                crop: piece.effectiveCrop,
+                child: picture,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _controls(BuildContext context) {
+    final project = _project;
+    final history = _history!;
+    final layout = _pixelsPerSecond == null ? null : _layout(project);
+    return SizedBox(
+      height: ClipEditStyle.buttonSize,
+      child: Stack(
+        children: [
+          if (layout != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: _scroll,
+                  builder: (context, _) => CustomPaint(
+                    painter: _RulerPainter(
+                      layout: layout,
+                      offset: _scroll.hasClients ? _scroll.offset : 0,
+                      // A painter has no inherited text style: name the font.
+                      textStyle: AppTheme.uiFont(
+                          fontSize: AppTheme.fontCaption,
+                          color: ClipEditStyle.tick),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Center(
+            child: ColoredBox(
+              color: ClipEditStyle.background,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
+                child: Text(
+                  '${formatTrimClock(_time)} / ${formatTrimClock(project.durationSeconds)}',
+                  key: const ValueKey('clip-editor-time'),
+                  style: AppTheme.sectionTitle.copyWith(
+                      color: ClipEditStyle.text,
+                      fontFeatures: const [FontFeature.tabularFigures()]),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: AppTheme.spaceMd,
+            top: 0,
+            child: ClipEditRoundButton(
+              key: const ValueKey('clip-editor-play'),
+              icon: _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              iconSize: 28,
+              tooltip: _playing
+                  ? clipEditText(context, 'หยุด', 'Pause')
+                  : clipEditText(context, 'เล่น', 'Play'),
+              onPressed: () => unawaited(_togglePlay()),
+            ),
+          ),
+          Positioned(
+            right: AppTheme.spaceMd + ClipEditStyle.buttonSize + 6,
+            top: 0,
+            child: ClipEditRoundButton(
+              key: const ValueKey('clip-editor-undo'),
+              icon: Icons.undo_rounded,
+              iconSize: 22,
+              tooltip: clipEditText(context, 'ย้อนกลับ', 'Undo'),
+              onPressed: history.canUndo && _dragProject == null ? _undo : null,
+            ),
+          ),
+          Positioned(
+            right: AppTheme.spaceMd,
+            top: 0,
+            child: ClipEditRoundButton(
+              key: const ValueKey('clip-editor-redo'),
+              icon: Icons.redo_rounded,
+              iconSize: 22,
+              tooltip: clipEditText(context, 'ทำซ้ำ', 'Redo'),
+              onPressed: history.canRedo && _dragProject == null ? _redo : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _strip(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final viewport = constraints.maxWidth;
+          final history = _history!;
+          _pixelsPerSecond ??=
+              (2.0 * viewport / math.max(1.0, history.current.durationSeconds))
+                  .clamp(6.0, 60.0)
+                  .toDouble();
+          final project = _project;
+          final layout = _layout(project);
+          final half = viewport / 2;
+          final selected = _selectedIndex;
+          final showAdd = _request.pickVideo != null && selected < 0;
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScrollNotification,
+                  child: SingleChildScrollView(
+                    key: const ValueKey('clip-editor-strip'),
+                    controller: _scroll,
+                    scrollDirection: Axis.horizontal,
+                    physics: const ClampingScrollPhysics(),
+                    child: SizedBox(
+                      width: layout.contentWidth + viewport,
+                      height: _stripHeight + 24,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          for (var i = 0; i < project.pieces.length; i++)
+                            Positioned(
+                              left: half + layout.leftOf(i),
+                              top: 12,
+                              width: layout.widthOf(i),
+                              height: _stripHeight,
+                              child: _piece(context, project, i),
+                            ),
+                          if (selected >= 0)
+                            ..._selectionFrame(
+                                context, project, layout, selected, half),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // The play line stays in the middle; the strip moves under it.
+              Positioned(
+                left: half - 1,
+                top: 0,
+                bottom: 0,
+                width: 2,
+                child: const IgnorePointer(
+                  child: ColoredBox(color: ClipEditStyle.selection),
+                ),
+              ),
+              if (showAdd)
+                Positioned(
+                  right: AppTheme.spaceMd,
+                  top: 12 + (_stripHeight - 46) / 2,
+                  child: _addButton(context),
+                ),
+            ],
+          );
+        },
+      );
+
+  Widget _addButton(BuildContext context) => Tooltip(
+        message: clipEditText(context, 'เพิ่มคลิป', 'Add clip'),
+        child: Semantics(
+          button: true,
+          label: clipEditText(context, 'เพิ่มคลิป', 'Add clip'),
+          excludeSemantics: true,
+          child: PostDeePressFeedback(
+            enabled: !_adding,
+            child: Material(
+              key: const ValueKey('clip-editor-add'),
+              color: Colors.white,
+              elevation: 3,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                onTap: _adding ? null : () => unawaited(_add()),
+                child: SizedBox.square(
+                  dimension: 46,
+                  child: _adding
+                      ? const Padding(
+                          padding: EdgeInsets.all(13),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.5, color: Color(0xFF111111)),
+                        )
+                      : const Icon(Icons.add_rounded,
+                          size: 28, color: Color(0xFF111111)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _piece(BuildContext context, ClipEditProject project, int index) {
+    final piece = project.pieces[index];
+    final source = project.sourceOf(piece);
+    final pixels = _pixelsPerSecond!;
+    final width = piece.durationSeconds * pixels;
+    final tiles = math.max(1, (width / _tileWidth).ceil());
+    final number = index + 1;
+    final length = formatTrimTime(piece.durationSeconds);
+    return Semantics(
+      button: true,
+      selected: index == _selectedIndex,
+      label: clipEditText(
+          context, 'คลิป $number ยาว $length', 'Clip $number, $length long'),
+      excludeSemantics: true,
+      onTap: () => _select(piece.id),
+      child: RawGestureDetector(
+        key: ValueKey('clip-editor-piece-${piece.id}'),
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          TapGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+            TapGestureRecognizer.new,
+            (recognizer) => recognizer.onTap = () => _select(piece.id),
+          ),
+        },
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          child: ColoredBox(
+            color: const Color(0xFF2A2F2C),
+            child: Stack(
+              children: [
+                for (var tile = 0; tile < tiles; tile++)
+                  Positioned(
+                    left: tile * _tileWidth,
+                    top: 0,
+                    bottom: 0,
+                    width: _tileWidth + 0.5,
+                    child: _tileImage(source, piece, tile, pixels),
+                  ),
+                if (piece.effectiveCrop != null)
+                  const Positioned(
+                    right: 4,
+                    bottom: 4,
+                    child: Icon(Icons.crop_rounded,
+                        size: 14, color: ClipEditStyle.text),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tileImage(
+      ClipEditSource source, ClipEditPiece piece, int tile, double pixels) {
+    final seconds = math.min(piece.endSeconds,
+        piece.startSeconds + (tile + 0.5) * _tileWidth / pixels);
+    final still = _stillNear(source, seconds);
+    if (still == null) return const SizedBox.shrink();
+    return Image.memory(still,
+        fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: 96);
+  }
+
+  List<Widget> _selectionFrame(BuildContext context, ClipEditProject project,
+      ClipEditTimelineLayout layout, int index, double half) {
+    final left = half + layout.leftOf(index);
+    final width = layout.widthOf(index);
+    final number = index + 1;
+    final piece = project.pieces[index];
+    Widget handle(bool start) {
+      double edge(ClipEditProject value) => start
+          ? value.pieces[index].startSeconds
+          : value.pieces[index].endSeconds;
+      ClipEditProject nudged(double seconds) => start
+          ? project.trimStart(index, piece.startSeconds + seconds)
+          : project.trimEnd(index, piece.endSeconds + seconds);
+      final label = start
+          ? clipEditText(
+              context, 'จุดเริ่มของคลิป $number', 'Start of clip $number')
+          : clipEditText(
+              context, 'จุดจบของคลิป $number', 'End of clip $number');
+      return Semantics(
+        label: label,
+        value: formatTrimTime(edge(project)),
+        increasedValue: formatTrimTime(edge(nudged(0.1))),
+        decreasedValue: formatTrimTime(edge(nudged(-0.1))),
+        onIncrease: () => _nudgeTrim(start, 0.1),
+        onDecrease: () => _nudgeTrim(start, -0.1),
+        child: RawGestureDetector(
+          key: ValueKey(
+              start ? 'clip-editor-handle-start' : 'clip-editor-handle-end'),
+          behavior: HitTestBehavior.opaque,
+          gestures: {
+            HorizontalDragGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                    HorizontalDragGestureRecognizer>(
+              HorizontalDragGestureRecognizer.new,
+              (recognizer) {
+                recognizer
+                  ..dragStartBehavior = DragStartBehavior.down
+                  ..onStart = ((_) => _trimStarted(start))
+                  ..onUpdate =
+                      ((details) => _trimUpdated(start, details.delta.dx))
+                  ..onEnd = ((_) => _trimEnded())
+                  ..onCancel = _trimEnded;
+              },
+            ),
+          },
+          child: SizedBox(
+            width: _handleWidth + 12,
+            height: _stripHeight + 2 * _frameBorder,
+            child: Align(
+              alignment: start ? Alignment.centerRight : Alignment.centerLeft,
+              child: Container(
+                width: _handleWidth,
+                height: _stripHeight + 2 * _frameBorder,
+                decoration: BoxDecoration(
+                  color: ClipEditStyle.selection,
+                  borderRadius: start
+                      ? const BorderRadius.horizontal(
+                          left: Radius.circular(AppTheme.radiusSm))
+                      : const BorderRadius.horizontal(
+                          right: Radius.circular(AppTheme.radiusSm)),
+                ),
+                alignment: Alignment.center,
+                child: Container(
+                  width: 3,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: ClipEditStyle.grip,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return [
+      Positioned(
+        left: left,
+        top: 12 - _frameBorder,
+        width: width,
+        height: _stripHeight + 2 * _frameBorder,
+        child: const IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.symmetric(
+                horizontal: BorderSide(
+                    color: ClipEditStyle.selection, width: _frameBorder),
+              ),
+            ),
+          ),
+        ),
+      ),
+      Positioned(
+        left: left - _handleWidth - 12,
+        top: 12 - _frameBorder,
+        child: handle(true),
+      ),
+      Positioned(
+        left: left + width,
+        top: 12 - _frameBorder,
+        child: handle(false),
+      ),
+    ];
+  }
+
+  Widget _hint(BuildContext context) {
+    final selected = _selectedIndex;
+    String first;
+    String second;
+    if (selected < 0) {
+      first = clipEditText(
+          context,
+          'แตะคลิปในแถบเพื่อตัดหัวท้าย แยก ครอบตัด หรือลบ',
+          'Tap a clip in the strip to trim, split, crop or delete it');
+      second = clipEditText(context, 'เลื่อนแถบภาพเพื่อดูตรงไหนก็ได้',
+          'Slide the strip to see any moment');
+    } else {
+      final piece = _project.pieces[selected];
+      final number = selected + 1;
+      final length = formatTrimTime(piece.durationSeconds);
+      first = clipEditText(
+          context, 'คลิป $number · ยาว $length', 'Clip $number · $length long');
+      second = _canSplit
+          ? clipEditText(context, 'ลากขอบขาวเพื่อตัดหัวหรือท้ายคลิป',
+              'Drag the white edges to trim the start or end')
+          : clipEditText(context, 'เลื่อนเส้นขาวไปไว้บนคลิปนี้เพื่อแยก',
+              'Move the white line onto this clip to split it');
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppTheme.spaceLg, AppTheme.spaceSm, AppTheme.spaceLg, 0),
+      child: Column(
+        key: const ValueKey('clip-editor-hint'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(first,
+              textAlign: TextAlign.center,
+              style: AppTheme.labelText.copyWith(
+                  color: selected < 0
+                      ? ClipEditStyle.textSecondary
+                      : ClipEditStyle.text,
+                  fontWeight: selected < 0 ? null : FontWeight.w600)),
+          const SizedBox(height: 2),
+          Text(second,
+              textAlign: TextAlign.center,
+              style: AppTheme.labelText
+                  .copyWith(color: ClipEditStyle.textSecondary)),
+        ],
+      ),
+    );
+  }
+
+  Widget _tools(BuildContext context) {
+    final selected = _selectedIndex;
+    final tiles = <Widget>[];
+    if (selected < 0) {
+      if (_request.pickVideo != null) {
+        tiles.add(ClipEditToolTile(
+          key: const ValueKey('clip-editor-tool-add'),
+          icon: Icons.add_rounded,
+          label: clipEditText(context, 'เพิ่มคลิป', 'Add clip'),
+          onPressed: _adding ? null : () => unawaited(_add()),
+        ));
+      }
+    } else {
+      tiles.addAll([
+        ClipEditToolTile(
+          key: const ValueKey('clip-editor-tool-deselect'),
+          icon: Icons.close_rounded,
+          label: clipEditText(context, 'ยกเลิกการเลือก', 'Deselect'),
+          onPressed: _deselect,
+        ),
+        ClipEditToolTile(
+          key: const ValueKey('clip-editor-tool-split'),
+          icon: Icons.content_cut_rounded,
+          label: clipEditText(context, 'แยก', 'Split'),
+          onPressed: _canSplit ? _split : null,
+        ),
+        ClipEditToolTile(
+          key: const ValueKey('clip-editor-tool-crop'),
+          icon: Icons.crop_rounded,
+          label: clipEditText(context, 'ครอบตัด', 'Crop'),
+          onPressed: () => unawaited(_crop()),
+        ),
+        ClipEditToolTile(
+          key: const ValueKey('clip-editor-tool-delete'),
+          icon: Icons.delete_outline_rounded,
+          label: clipEditText(context, 'ลบ', 'Delete'),
+          onPressed: _project.pieces.length > 1 ? _delete : null,
+        ),
+      ]);
+    }
+    return SizedBox(
+      height: ClipEditStyle.tileHeight,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        // Narrow phones shrink the row rather than wrapping it.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            children: [
+              for (var i = 0; i < tiles.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                tiles[i],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _exportOverlay(BuildContext context) {
+    final percent = (_exportProgress * 100).floor().clamp(0, 99);
+    return ColoredBox(
+      color: const Color(0xCC000000),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppTheme.spaceXl),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: ClipEditStyle.tile,
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppTheme.spaceLg),
+              child: Column(
+                key: const ValueKey('clip-editor-export'),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_exportFailed) ...[
+                    Text(
+                      clipEditText(context, 'เตรียมคลิปไม่สำเร็จ กรุณาลองใหม่',
+                          'Could not prepare the clip. Please try again.'),
+                      key: const ValueKey('clip-editor-export-failed'),
+                      textAlign: TextAlign.center,
+                      style: AppTheme.bodyStrong
+                          .copyWith(color: ClipEditStyle.text),
+                    ),
+                    const SizedBox(height: AppTheme.spaceMd),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          key: const ValueKey('clip-editor-export-close'),
+                          onPressed: _cancelExport,
+                          child: Text(clipEditText(context, 'ปิด', 'Close')),
+                        ),
+                        const SizedBox(width: AppTheme.spaceSm),
+                        TextButton(
+                          key: const ValueKey('clip-editor-export-retry'),
+                          onPressed: () {
+                            setState(() => _exporting = false);
+                            unawaited(_done());
+                          },
+                          child: Text(
+                              clipEditText(context, 'ลองใหม่', 'Try again')),
+                        ),
+                      ],
+                    ),
+                  ] else ...[
+                    Text(
+                      clipEditText(context, 'กำลังเตรียมคลิป $percent%',
+                          'Preparing your clip $percent%'),
+                      key: const ValueKey('clip-editor-export-progress'),
+                      style: AppTheme.bodyStrong
+                          .copyWith(color: ClipEditStyle.text),
+                    ),
+                    const SizedBox(height: AppTheme.spaceSm),
+                    SizedBox(
+                      width: 220,
+                      child: LinearProgressIndicator(
+                        value: _exportProgress <= 0 ? null : _exportProgress,
+                        color: AppTheme.accent,
+                        backgroundColor: ClipEditStyle.button,
+                        minHeight: 6,
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.spaceSm),
+                    Text(
+                      clipEditText(context, 'เปิดแอปไว้ระหว่างนี้',
+                          'Keep the app open meanwhile'),
+                      style: AppTheme.captionText
+                          .copyWith(color: ClipEditStyle.textSecondary),
+                    ),
+                    const SizedBox(height: AppTheme.spaceXs),
+                    TextButton(
+                      key: const ValueKey('clip-editor-export-cancel'),
+                      onPressed: _cancelExport,
+                      child: Text(clipEditText(context, 'ยกเลิก', 'Cancel')),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows [crop] of a picture whose full frame has [aspectRatio], scaled to
+/// fit the space it gets.
+class _CroppedPicture extends StatelessWidget {
+  const _CroppedPicture({
+    required this.aspectRatio,
+    required this.crop,
+    required this.child,
+  });
+
+  final double aspectRatio;
+  final ClipEditCrop? crop;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const fullWidth = 1000.0;
+    final fullHeight = fullWidth / (aspectRatio > 0 ? aspectRatio : 9 / 16);
+    final keep = crop;
+    final width = fullWidth * (keep?.width ?? 1);
+    final height = fullHeight * (keep?.height ?? 1);
+    return FittedBox(
+      fit: BoxFit.contain,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: fullWidth,
+            maxWidth: fullWidth,
+            minHeight: fullHeight,
+            maxHeight: fullHeight,
+            child: Transform.translate(
+              offset: Offset(-fullWidth * (keep?.left ?? 0),
+                  -fullHeight * (keep?.top ?? 0)),
+              child:
+                  SizedBox(width: fullWidth, height: fullHeight, child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Time marks along the controls row, moving with the strip.
+class _RulerPainter extends CustomPainter {
+  _RulerPainter({
+    required this.layout,
+    required this.offset,
+    required this.textStyle,
+  });
+
+  final ClipEditTimelineLayout layout;
+  final double offset;
+  final TextStyle textStyle;
+
+  static const _steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pixels = layout.pixelsPerSecond;
+    final step = _steps.firstWhere((step) => step * pixels >= 64,
+        orElse: () => _steps.last);
+    final total = layout.project.durationSeconds;
+    final middle = size.width / 2;
+    for (var half = 0; half * step / 2 <= total; half++) {
+      final seconds = half * step / 2;
+      final x = middle + layout.offsetOf(seconds) - offset;
+      if (x < -40 || x > size.width + 40) continue;
+      final text = half.isEven ? formatTrimClock(seconds) : '·';
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: textStyle),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      painter.paint(canvas,
+          Offset(x - painter.width / 2, (size.height - painter.height) / 2));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RulerPainter oldDelegate) =>
+      oldDelegate.offset != offset ||
+      oldDelegate.layout.contentWidth != layout.contentWidth ||
+      oldDelegate.layout.pixelsPerSecond != layout.pixelsPerSecond;
+}

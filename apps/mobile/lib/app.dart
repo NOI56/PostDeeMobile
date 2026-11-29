@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -163,6 +164,9 @@ class _PostDeeAppState extends State<PostDeeApp> {
               languageController: _languageController,
               themeController: _themeController,
               ageConfirmationGate: _ageConfirmationGate,
+              enableClipEditor: !kIsWeb &&
+                  (defaultTargetPlatform == TargetPlatform.android ||
+                      defaultTargetPlatform == TargetPlatform.iOS),
             ),
           ),
         );

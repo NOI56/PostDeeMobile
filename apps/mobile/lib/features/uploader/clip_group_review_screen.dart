@@ -241,8 +241,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     }
     if (!_hasEnough(quota)) {
       return _text(
-          'เครดิตโพสต์ยังไม่พอ เก็บร่างและตรวจคลิปต่อได้โดยไม่ใช้เครดิตโพสต์',
-          'Not enough post credits yet. You can still prepare and save drafts without using any.');
+          'เครดิตโพสต์ยังไม่พอ ยังเก็บร่างและตรวจคลิปต่อได้ฟรี',
+          'Not enough post credits yet. You can still prepare and save drafts for free.');
     }
     if (!quota.canSchedule) {
       return _text(
@@ -884,7 +884,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
   String? _confirmationError() {
     if (!_owned) {
       return _text('บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
-          'Your account changed. Reopen this set.');
+          'You switched PostDee accounts. Please reopen this set.');
     }
     if (_missing) {
       return _text('ไม่พบบางคลิปในชุดนี้ กรุณาตรวจฉบับร่างก่อนส่ง',
@@ -1094,7 +1094,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                     if (!_owned)
                                       _notice(_text(
                                           'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
-                                          'Your account changed. Reopen this set.')),
+                                          'You switched PostDee accounts. Please reopen this set.')),
                                     if (_earlyReadinessNotice
                                         case final message?) ...[
                                       PostDeeNotice(
@@ -1228,7 +1228,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                         child: Center(
                             child: Text(_text(
                                 'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
-                                'Your account changed. Reopen this set.'))))
+                                'You switched PostDee accounts. Please reopen this set.'))))
                   else ...[
                     Expanded(
                         child: ListView.separated(
@@ -1640,7 +1640,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     ? _partDetails(item, sheetContext)
                     : Text(_text(
                         'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
-                        'Your account changed. Reopen this set.')),
+                        'You switched PostDee accounts. Please reopen this set.')),
               ),
             ),
             Padding(
@@ -2302,7 +2302,7 @@ class _ClipGroupCaptionDialogState extends State<_ClipGroupCaptionDialog> {
               : Text(clipGroupText(
                   context,
                   'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
-                  'Your account changed. Reopen this set.')),
+                  'You switched PostDee accounts. Please reopen this set.')),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),

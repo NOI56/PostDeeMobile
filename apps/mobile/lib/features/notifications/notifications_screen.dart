@@ -366,6 +366,9 @@ class _NotificationTileState extends State<_NotificationTile>
   @override
   Widget build(BuildContext context) {
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.4;
+    // From 1.2x text the time moves under the title: beside it, a long
+    // relative time (Filipino) left the title a few letters per line.
+    final stackTime = MediaQuery.textScalerOf(context).scale(1) > 1.2;
     // Read rows have no marker slot; while a row is read on screen the
     // marker shrinks out and the title moves into its place.
     final title = AnimatedBuilder(
@@ -459,7 +462,7 @@ class _NotificationTileState extends State<_NotificationTile>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (largeText)
+                  if (stackTime)
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [title, const SizedBox(height: 4), time],

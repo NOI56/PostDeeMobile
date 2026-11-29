@@ -80,8 +80,8 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
 
   String? get _errorMessage => switch (_error) {
         _PostsLoadError.ownerChanged => _text(
-            'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์ใหม่',
-            'Your account has changed. Reopen All posts.'),
+            'คุณเข้าสู่ระบบด้วยบัญชีอื่นแล้ว กรุณาเปิดหน้านี้อีกครั้ง',
+            'You are now signed in with another account. Open this screen again.'),
         _PostsLoadError.loadFailed => _text(
             'โหลดรายการโพสต์ไม่สำเร็จ กรุณาลองใหม่',
             'Could not load your posts. Please try again.'),
@@ -402,9 +402,9 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                 'PENDING': _text('รอส่ง / กำลังส่ง', 'Waiting / Sending'),
                 'PUBLISHED': _text('ส่งสำเร็จ', 'Delivered'),
                 'PARTIAL_PUBLISHED':
-                    _text('สำเร็จบางช่องทาง', 'Partially delivered'),
+                    _text('ส่งสำเร็จบางช่องทาง', 'Partly delivered'),
                 'FAILED': _text('ส่งไม่สำเร็จ', 'Failed'),
-                'UNCONFIRMED': _text('ผลยังไม่ยืนยัน', 'Result unknown')
+                'UNCONFIRMED': _text('ไม่ทราบผล', 'Result unknown')
               },
               onChanged: (value) => _filtersChanged(() => _status = value),
             ),
@@ -430,7 +430,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
               label: _text('วันที่สร้าง', 'Created date'),
               value: _dateRange,
               options: {
-                'ALL': _text('ทุกวัน', 'All dates'),
+                'ALL': _text('ทุกช่วงเวลา', 'All dates'),
                 'TODAY': _text('วันนี้', 'Today'),
                 '7D': _text('7 วันล่าสุด', 'Last 7 days'),
                 '30D': _text('30 วันล่าสุด', 'Last 30 days')
@@ -586,7 +586,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                           key: ValueKey('all-post-${post.id}'),
                           post: post,
                           languageCode: _languageCode,
-                          fallbackTitle: _text('โพสต์วิดีโอ', 'Video post'),
+                          fallbackTitle: _text('โพสต์ (ไม่มีแคปชั่น)', 'Post (no caption)'),
                           onTap: () => _open(post),
                         );
                       },
@@ -965,8 +965,8 @@ class _PostDetailLoaderScreenState extends State<PostDetailLoaderScreen> {
                           icon: Icons.info_outline,
                           message: _ownerInvalidated
                               ? _text(
-                                  'บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายละเอียดใหม่',
-                                  'Your account has changed. Reopen Post details.')
+                                  'คุณเข้าสู่ระบบด้วยบัญชีอื่นแล้ว กรุณาเปิดหน้านี้อีกครั้ง',
+                                  'You are now signed in with another account. Open this screen again.')
                               : _loadFailed
                                   ? _text(
                                       'โหลดโพสต์ไม่สำเร็จ กรุณาลองใหม่เมื่อมีอินเทอร์เน็ต',

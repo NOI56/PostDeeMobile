@@ -68,10 +68,11 @@ void main() {
   test('draft preparation does not spend post credits', () {
     for (final source in [
       'Verify your phone before sending. You can prepare and save drafts without using post credits.',
-      'Not enough post credits yet. You can still prepare and save drafts without using any.',
+      'Not enough post credits yet. You can still prepare and save drafts for free.',
     ]) {
       expect(translatePostDeeEnglish('tl', source),
-          contains('nang hindi gumagamit ng post credit'));
+          anyOf(contains('nang hindi gumagamit ng post credit'),
+              contains('nang libre')));
       expect(translatePostDeeEnglish('vi', source), contains('lượt'));
     }
   });

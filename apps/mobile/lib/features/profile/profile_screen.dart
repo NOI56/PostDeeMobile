@@ -658,8 +658,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         : _connectedCountLoadError != null
             ? null
             : _text(
-                '${_connectedCount!}/${connectablePlatforms.length} เชื่อมต่อ',
-                '${_connectedCount!}/${connectablePlatforms.length} connected');
+                'เชื่อมต่อแล้ว ${_connectedCount!}/${connectablePlatforms.length} ช่องทาง',
+                'Connected ${_connectedCount!}/${connectablePlatforms.length} channels');
 
     return AccountUiMotionScope(
       enabled: widget.isActive,
@@ -712,7 +712,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 ? null
                                 : () => _emailAction(refresh: true),
                             child: Text(_text(
-                                'ตรวจสอบการยืนยัน', 'Check verification')),
+                                'ฉันเปิดลิงก์แล้ว', "I've opened the link")),
                           ),
                         ),
                       ],
@@ -1444,8 +1444,7 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
       'CANCELED' ||
       'CANCELLED' =>
         _profileText(context, 'ยกเลิกแล้ว', 'Canceled'),
-      _ => _profileText(context, 'ตรวจสอบสถานะในหน้าจัดการแพ็กเกจที่สมัคร',
-          'Check status in Manage subscription'),
+      _ => _profileText(context, 'ไม่ทราบสถานะ', 'Status unknown'),
     };
     final remaining = subscription.remainingPostsThisMonth;
     final limit = subscription.monthlyPostLimit;

@@ -19,7 +19,7 @@ class HelpContent {
   static const gettingStarted = SupportText('เริ่มต้นใช้งาน', 'Getting started');
   static const steps = [
     SupportText(
-        'เลือกคลิปวิดีโอที่ต้องการโพสต์', 'Choose the video you want to post.'),
+        'เลือกคลิปที่ต้องการโพสต์', 'Choose the video you want to post.'),
     SupportText(
         'เลือกช่องทางที่จะโพสต์', 'Select the channels you want to post to.'),
     SupportText('โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน',
@@ -53,12 +53,12 @@ class HelpContent {
       question: SupportText('ทำไมดูคลิปของโพสต์เก่าในแอปไม่ได้?',
           "Why can't I watch an older post's video in the app?"),
       answer: SupportText(
-        'ระบบลบสำเนาวิดีโอและหน้าปกของโพสต์ประมาณ 7 วันหลังโพสต์เสร็จ '
-            'วิดีโอบนช่องทางที่โพสต์แล้วยังอยู่ตามเดิม '
-            'ถ้าต้องการส่งใหม่ ให้เลือกคลิปจากเครื่องของคุณ',
+        'PostDee ลบสำเนาคลิปและหน้าปกของโพสต์ประมาณ 7 วันหลังโพสต์เสร็จ '
+            'คลิปบนช่องทางที่โพสต์แล้วยังอยู่ตามเดิม '
+            'ถ้าต้องการโพสต์อีกครั้ง ให้เลือกคลิปจากเครื่องของคุณ',
         "PostDee deletes its copy of a post's video and cover about 7 days "
             'after the post finished. The video on the channels you posted '
-            'to stays there. To post again, choose the clip from your phone.',
+            'to stays there. To post again, choose the video from your phone.',
       ),
     ),
   ];

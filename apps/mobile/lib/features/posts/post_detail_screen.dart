@@ -360,12 +360,12 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     if (keptUntil == null || !keptUntil.isAfter(DateTime.now())) {
       return _text(
           'PostDee เก็บสำเนาคลิปไว้ 7 วันหลังโพสต์เสร็จ คลิปที่โพสต์แล้วไม่หาย เก็บคลิปต้นฉบับไว้ในเครื่องด้วย',
-          'PostDee keeps its copy of this video for 7 days after posting. Your posted videos stay up. Keep the original clip on your phone.');
+          'PostDee keeps its copy of this video for 7 days after posting. Your posted videos stay up. Keep the original video on your phone.');
     }
     final date = postDeeDate(keptUntil, languageCode: _languageCode);
     return _text(
         'PostDee เก็บสำเนาคลิปไว้ถึงประมาณ $date (7 วันหลังโพสต์เสร็จ) คลิปที่โพสต์แล้วไม่หาย เก็บคลิปต้นฉบับไว้ในเครื่องด้วย',
-        'PostDee keeps its copy of this video until about $date (7 days after posting). Your posted videos stay up. Keep the original clip on your phone.');
+        'PostDee keeps its copy of this video until about $date (7 days after posting). Your posted videos stay up. Keep the original video on your phone.');
   }
 
   /// Why the clip no longer plays here, and where to watch it instead.
@@ -395,7 +395,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                    _text('PostDee ลบสำเนาวิดีโอและหน้าปกของโพสต์นี้แล้ว (เก็บไว้ 7 วันหลังโพสต์เสร็จ)',
+                    _text('PostDee ลบสำเนาคลิปและหน้าปกของโพสต์นี้แล้ว (เก็บไว้ 7 วันหลังโพสต์เสร็จ)',
                         'Video and cover files were removed from PostDee (kept for 7 days after the post finished).'),
                     style: style),
                 const SizedBox(height: 2),
@@ -404,7 +404,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                         ? _text('ดูคลิปได้ที่ช่องทางที่โพสต์แล้วด้านล่าง',
                             'Watch it on the posted channels below.')
                         : _text('ดูคลิปต้นฉบับได้จากเครื่องที่ใช้ส่ง',
-                            'Watch the original clip on the phone you sent it from.'),
+                            'Watch the original video on the phone you sent it from.'),
                     key: const ValueKey('post-detail-media-deleted-where'),
                     style: style),
               ],
@@ -440,7 +440,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     }
     if (post.status.toUpperCase() == 'PARTIAL_PUBLISHED' &&
         post.publishedAt != null) {
-      return '${_text('ส่งสำเร็จบางช่องทาง', 'Partially delivered')} ${_formatDate(post.publishedAt!)}';
+      return '${_text('ส่งสำเร็จบางช่องทาง', 'Partly delivered')} ${_formatDate(post.publishedAt!)}';
     }
     if (post.scheduledAt != null) {
       return '${_text('ตั้งเวลา', 'Scheduled')} ${_formatDate(post.scheduledAt!)}';
@@ -544,7 +544,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             Text(
               _mediaDeleted
                   ? _text('ส่งใหม่ได้ โดยเลือกคลิปเดิมจากเครื่องอีกครั้ง',
-                      'You can post again by choosing the original clip from your phone.')
+                      'You can post again by choosing the original video from your phone.')
                   : _retentionHint,
               key: ValueKey(_mediaDeleted
                   ? 'post-detail-post-again-media-deleted'
@@ -673,7 +673,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             'ยังยืนยันผลการโพสต์ไม่ได้ กรุณาตรวจสอบช่องทางนี้ก่อนลองใหม่ เพื่อป้องกันโพสต์ซ้ำ',
             'The result could not be confirmed. Check the channel before trying again.'),
       'Video cleanup failed. Please try again later.' =>
-        _text('เตรียมวิดีโอไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
+        _text('เตรียมคลิปไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
             'Could not prepare the video. Please try again later.'),
       'YouTube descriptions cannot contain < or >. Edit the caption before posting.' =>
         _text('คำอธิบาย YouTube ห้ามมี < หรือ > กรุณาแก้แคปชั่นก่อนโพสต์',
@@ -683,9 +683,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             'แคปชั่นยาวเกินที่ YouTube รับได้ กรุณาย่อแคปชั่นก่อนโพสต์',
             'The caption is too long for YouTube. Shorten it before posting.'),
       'Instagram captions must not exceed 2200 characters. Shorten the caption before posting.' =>
-        _text('แคปชั่น Instagram ต้องไม่เกิน 2,200 ตัวอักษร', message),
+        _text('แคปชั่น Instagram ยาวได้ไม่เกิน 2,200 ตัวอักษร กรุณาย่อแคปชั่นก่อนโพสต์',
+            'Instagram captions can have up to 2,200 characters. Shorten the caption before posting.'),
       'Facebook captions must not exceed 63206 characters. Shorten the caption before posting.' =>
-        _text('แคปชั่น Facebook ต้องไม่เกิน 63,206 ตัวอักษร', message),
+        _text('แคปชั่น Facebook ยาวได้ไม่เกิน 63,206 ตัวอักษร กรุณาย่อแคปชั่นก่อนโพสต์',
+            'Facebook captions can have up to 63,206 characters. Shorten the caption before posting.'),
       _ => _text('โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง', message),
     };
     return ensureNoticeLanguage(
@@ -1030,6 +1032,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       englishBody: 'This post will not be sent and will leave your calendar.',
       confirmLabel: 'ยกเลิกโพสต์',
       englishConfirmLabel: 'Cancel post',
+      // Same answers as the Calendar's cancel dialog.
+      dismissLabel: 'ไม่ยกเลิก',
+      englishDismissLabel: 'Keep post',
       destructive: true,
     );
     if (confirmed != true ||
@@ -1067,11 +1072,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               'Could not check if this post was canceled. It may still be sent. Refresh when you are online.')
           : _postUnavailable
               ? _text('ไม่พบโพสต์นี้ในรายการแล้ว อาจถูกยกเลิกหรือถูกนำออก',
-                  'This post is no longer in the list. It may have been canceled or removed.')
+                  'This post is no longer listed. It may have been canceled or removed.')
               : _post.status.toUpperCase() == 'PUBLISHING'
                   ? _text(
-                      'โพสต์เริ่มส่งแล้ว จึงยกเลิกคิวไม่ได้ กรุณาติดตามผลล่าสุด',
-                      'This post has started sending and cannot be removed from the queue. Check its latest status.')
+                      'โพสต์เริ่มส่งแล้ว จึงยกเลิกไม่ได้ กรุณาติดตามผลล่าสุด',
+                      'This post has started sending and cannot be canceled. Check its latest status.')
                   : !_isScheduled
                       ? _text('สถานะโพสต์เปลี่ยนแล้ว กำลังแสดงผลล่าสุด',
                           'The post status has changed. Showing the latest information.')
@@ -1093,6 +1098,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     required String englishBody,
     required String confirmLabel,
     required String englishConfirmLabel,
+    String dismissLabel = 'ไม่',
+    String englishDismissLabel = 'No',
     bool destructive = false,
   }) async {
     _confirming = true;
@@ -1106,7 +1113,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(_postDetailText(dialogContext, 'ไม่', 'No')),
+              child: Text(_postDetailText(
+                  dialogContext, dismissLabel, englishDismissLabel)),
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -1446,8 +1454,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              _text('บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายละเอียดโพสต์ใหม่',
-                  'Your account has changed. Reopen Post details.'),
+              _text('คุณเข้าสู่ระบบด้วยบัญชีอื่นแล้ว กรุณาเปิดหน้านี้อีกครั้ง',
+                  'You are now signed in with another account. Open this screen again.'),
               key: const ValueKey('post-detail-owner-changed'),
               textAlign: TextAlign.center,
             ),

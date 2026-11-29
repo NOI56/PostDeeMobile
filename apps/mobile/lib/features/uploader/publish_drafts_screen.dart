@@ -376,7 +376,7 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
                   child: PostDeeOneLine(
                     child: Text(_selecting
                         ? (_allSelected
-                            ? uploaderText(context, 'ไม่เลือกเลย', 'Select none')
+                            ? uploaderText(context, 'ล้างที่เลือก', 'Select none')
                             : uploaderText(
                                 context, 'เลือกทั้งหมด', 'Select all'))
                         : uploaderText(context, 'เลือก', 'Select')),

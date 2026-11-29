@@ -104,11 +104,11 @@ void main() {
       english: 'Video file not found. Choose your video again.'
     ),
     (
-      thai: 'ไม่พบรูปหน้าปก กรุณาเลือกรูปใหม่',
+      thai: 'ไม่พบหน้าปก กรุณาเลือกรูปใหม่',
       english: 'Cover image not found. Choose another image.'
     ),
     (
-      thai: 'สร้างภาพหน้าปกไม่สำเร็จ กรุณาลองเลือกเฟรมหรือรูปใหม่',
+      thai: 'สร้างหน้าปกไม่สำเร็จ กรุณาเลือกเฟรมหรือรูปอื่น',
       english:
           'Could not create the cover image. Choose another frame or image.'
     ),
@@ -167,10 +167,10 @@ void main() {
     tester.widget<Slider>(slider).onChangeEnd!(20000);
     await tester.pump();
     await tapCoverEnglish(tester, 'cover-save-button');
-    await _error(tester, 'Could not create the cover. Try again.');
+    await _error(tester, 'Could not create the cover. Please try again.');
     fixture.language.value = const Locale('th');
     await tester.pump();
-    await _error(tester, 'สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+    await _error(tester, 'สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่');
     fixture.language.value = const Locale('en');
     await tester.pump();
     fixture.processError = null;

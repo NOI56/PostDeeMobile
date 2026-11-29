@@ -1003,7 +1003,7 @@ void main() {
     expect(connectionCalls, 2);
     expect(errorCard, findsNothing);
     expect(
-        find.text('1/${connectablePlatforms.length} เชื่อมต่อ',
+        find.text('เชื่อมต่อแล้ว 1/${connectablePlatforms.length} ช่องทาง',
             skipOffstage: false),
         findsOneWidget);
   });
@@ -1046,7 +1046,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    expect(find.text('1/${connectablePlatforms.length} เชื่อมต่อ'),
+    expect(find.text('เชื่อมต่อแล้ว 1/${connectablePlatforms.length} ช่องทาง'),
         findsOneWidget);
 
     await tester.scrollUntilVisible(
@@ -1154,7 +1154,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.text('1/${connectablePlatforms.length} เชื่อมต่อ'),
+        find.text('เชื่อมต่อแล้ว 1/${connectablePlatforms.length} ช่องทาง'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -1196,7 +1196,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('อีเมลหรือ Google'), findsOneWidget);
-    expect(find.textContaining('บริการยืนยันตัวตนภายนอก'), findsOneWidget);
+    expect(find.textContaining('บริการเข้าสู่ระบบโดยเฉพาะ'), findsOneWidget);
     expect(find.textContaining('Firebase'), findsNothing);
     expect(find.textContaining('Google หรือ Apple เท่านั้น'), findsNothing);
     expect(find.textContaining('ผู้ช่วย/ทีมงาน'), findsNothing);
@@ -1412,7 +1412,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(ConnectionsScreen), findsNothing);
-    expect(find.text('1/4 connected'), findsOneWidget);
+    expect(find.text('Connected 1/4 channels'), findsOneWidget);
     expect(apiClient.connectCalls, isEmpty);
     expect(apiClient.disconnectCalls, isEmpty);
     expect(tester.takeException(), isNull);
@@ -1441,7 +1441,7 @@ void main() {
       find.byKey(const ValueKey('profile-connections-row')),
       findsOneWidget,
     );
-    expect(find.text('1/4 เชื่อมต่อ'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets('does not count an account that must be reconnected', (
@@ -1468,8 +1468,8 @@ void main() {
     await tester.pumpWidget(_hostProfile(apiClient: apiClient));
     await tester.pumpAndSettle();
 
-    expect(find.text('1/4 เชื่อมต่อ'), findsOneWidget);
-    expect(find.text('2/4 เชื่อมต่อ'), findsNothing);
+    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 2/4 ช่องทาง'), findsNothing);
   });
 
   testWidgets('updates the summary pill after refreshing connections',
@@ -1496,7 +1496,7 @@ void main() {
     await tester.pumpWidget(_hostProfile(apiClient: apiClient));
     await tester.pumpAndSettle();
 
-    expect(find.text('0/4 เชื่อมต่อ'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
 
     await _openConnectionsScreen(tester);
 
@@ -1507,7 +1507,7 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
-    expect(find.text('1/4 เชื่อมต่อ'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets('a stale profile load cannot overwrite a newer connected count',
@@ -1556,7 +1556,7 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
-    expect(find.text('1/4 เชื่อมต่อ'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets(
@@ -1582,7 +1582,7 @@ void main() {
       );
       await tester.pumpWidget(_hostProfile(apiClient: apiClient));
       await tester.pumpAndSettle();
-      expect(find.text('1/4 เชื่อมต่อ'), findsOneWidget);
+      expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
       await _openConnectionsScreen(tester);
       await tester.tap(find.byKey(const ValueKey('profile-platforms-refresh')));
       await tester.pumpAndSettle();
@@ -1590,8 +1590,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(calls, 3);
-      expect(find.text('1/4 เชื่อมต่อ'), findsNothing);
-      expect(find.text('0/4 เชื่อมต่อ'), findsNothing);
+      expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsNothing);
+      expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
       expect(
         find.byKey(const ValueKey('profile-connections-error')),
         findsOneWidget,
@@ -1604,7 +1604,7 @@ void main() {
     unavailable = false;
     await tester.tap(find.byKey(const ValueKey('profile-retry-connections')));
     await tester.pumpAndSettle();
-    expect(find.text('1/4 เชื่อมต่อ'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets('connecting a platform opens its PostPeer connect URL',
@@ -1933,7 +1933,7 @@ void main() {
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(find.text('1/4 เชื่อมต่อ'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets('refreshing pulls connected status from PostPeer',

@@ -564,7 +564,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           message: uploaderText(
               context,
               'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
-              'Your account changed. Reopen this clip set.'));
+              'You switched PostDee accounts. Please reopen this set.'));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (c.sharedLocked) ...[

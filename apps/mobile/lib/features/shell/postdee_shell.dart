@@ -444,8 +444,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(postDeeTextForLocale(languageCode,
-                  'เชื่อมการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง',
-                  'Could not connect to notifications. Please try again.'))),
+                  'เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง',
+                  'Could not turn on notifications. Please try again.'))),
         );
       }
     }
@@ -1091,8 +1091,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
       if (!deletionSession.isCurrent || !mounted) return;
       final message = switch (error.message) {
         'Apple ไม่ส่งรหัสยืนยัน กรุณาลองลบบัญชีอีกครั้ง' => deletionText(
-            error.message,
-            'Apple did not return a verification code. Please try deleting your account again.',
+            'ยืนยันกับ Apple ไม่สำเร็จ กรุณาลองลบบัญชีอีกครั้ง',
+            'Could not confirm with Apple. Please try deleting your account again.',
           ),
         'ถอนสิทธิ์ Sign in with Apple ไม่สำเร็จ บัญชียังไม่ถูกลบ กรุณาลองใหม่' =>
           deletionText(
@@ -1119,16 +1119,16 @@ class _PostDeeShellState extends State<PostDeeShell> {
             'Could not delete your videos. Your account still exists. Please try again.',
           ),
         'ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE' => deletionText(
-            'ระบบถอนการเชื่อมต่อโซเชียลยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
+            'ตอนนี้ยังตัดการเชื่อมต่อช่องทางไม่ได้ กรุณาลองใหม่ภายหลัง',
             'Channel disconnection is unavailable. Please try again later.',
           ),
         'ACCOUNT_SOCIAL_CLEANUP_FAILED' => deletionText(
-            'ถอนการเชื่อมต่อโซเชียลยังไม่ครบ บัญชียังไม่ถูกลบ กรุณาลองใหม่',
+            'ตัดการเชื่อมต่อช่องทางยังไม่ครบ บัญชียังไม่ถูกลบ กรุณาลองใหม่',
             'Could not disconnect all channels. Your account has not been deleted. Please try again.',
           ),
         'ACCOUNT_IDENTITY_DELETE_FAILED' => deletionText(
-            'ลบข้อมูลแล้ว แต่ยังปิดการเข้าสู่ระบบไม่สำเร็จ กรุณากดลบบัญชีอีกครั้ง',
-            'Your data was deleted, but sign-in access could not be closed. Please try deleting your account again.',
+            'ลบข้อมูลแล้ว แต่ยังลบการเข้าสู่ระบบไม่สำเร็จ กรุณากดลบบัญชีอีกครั้ง',
+            'Your data was deleted, but your sign-in could not be removed. Please tap Delete account again.',
           ),
         'ACCOUNT_REAUTHENTICATION_REQUIRED' => deletionText(
             'เพื่อความปลอดภัย ต้องเข้าสู่ระบบใหม่ก่อนลบบัญชี: ออกจากระบบ เข้าใหม่ แล้วกดลบบัญชีภายใน 5 นาที',
@@ -1940,8 +1940,8 @@ class _LoginGate extends StatelessWidget {
             ? ensureNoticeLanguage(
                 localizeAuthMessage(context, setupMessage),
                 l10n.locale.languageCode,
-                'ระบบเข้าสู่ระบบยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
-                'Sign-in is not ready. Please try again later.')
+                'ยังเข้าสู่ระบบไม่ได้ กรุณาลองใหม่ภายหลัง',
+                'Sign-in is not available right now. Please try again later.')
             : showAppleSignIn
                 ? postDeeText(
                     context,

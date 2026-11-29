@@ -116,7 +116,7 @@ Widget _failedDetail(PostSummaryResult post) => MaterialApp(
     );
 
 const _deletedThai = 'ลบสำเนาในแอปแล้ว';
-const _noticeThai = 'PostDee ลบสำเนาวิดีโอและหน้าปกของโพสต์นี้แล้ว (เก็บไว้ 7 วันหลังโพสต์เสร็จ)';
+const _noticeThai = 'PostDee ลบสำเนาคลิปและหน้าปกของโพสต์นี้แล้ว (เก็บไว้ 7 วันหลังโพสต์เสร็จ)';
 final _notice = find.byKey(const ValueKey('post-detail-media-deleted'));
 const _unavailableThai = 'ตัวอย่างยังไม่พร้อม';
 final _deletedMessage =
@@ -346,9 +346,9 @@ void main() {
         'App copy removed',
         'Video and cover files were removed from PostDee (kept for 7 days after the post finished).',
         'Watch it on the posted channels below.',
-        'Watch the original clip on the phone you sent it from.',
-        'You can post again by choosing the original clip from your phone.',
-        'PostDee keeps its copy of this video for 7 days after posting. Your posted videos stay up. Keep the original clip on your phone.',
+        'Watch the original video on the phone you sent it from.',
+        'You can post again by choosing the original video from your phone.',
+        'PostDee keeps its copy of this video for 7 days after posting. Your posted videos stay up. Keep the original video on your phone.',
       ]) {
         for (final code in ['vi', 'tl']) {
           final translated = translatePostDeeEnglish(code, english);
@@ -357,12 +357,12 @@ void main() {
       }
       expect(
           translatePostDeeEnglish('vi',
-              'PostDee keeps its copy of this video until about 25 thg 11 2026 (7 days after posting). Your posted videos stay up. Keep the original clip on your phone.'),
+              'PostDee keeps its copy of this video until about 25 thg 11 2026 (7 days after posting). Your posted videos stay up. Keep the original video on your phone.'),
           'PostDee giữ bản sao video này đến khoảng 25 thg 11 2026 (7 ngày sau khi đăng xong). Video đã đăng vẫn còn nguyên. Hãy giữ video gốc trên điện thoại.');
       expect(
           translatePostDeeEnglish('tl',
-              'PostDee keeps its copy of this video until about 25 Nob 2026 (7 days after posting). Your posted videos stay up. Keep the original clip on your phone.'),
-          'Itinatago ng PostDee ang kopya nito ng video hanggang mga 25 Nob 2026 (7 araw matapos ang post). Hindi nawawala ang na-post na video. Itago ang orihinal na clip sa phone mo.');
+              'PostDee keeps its copy of this video until about 25 Nob 2026 (7 days after posting). Your posted videos stay up. Keep the original video on your phone.'),
+          'Itinatago ng PostDee ang kopya nito ng video hanggang mga 25 Nob 2026 (7 araw matapos ang post). Hindi nawawala ang na-post na video. Itago ang orihinal na video sa phone mo.');
     });
   });
 

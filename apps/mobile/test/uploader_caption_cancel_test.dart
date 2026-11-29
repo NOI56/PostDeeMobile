@@ -29,9 +29,9 @@ const _confirm = ValueKey('uploader-ai-cancel-confirm');
 const _chargedNote = 'ยกเลิกแล้ว ข้อความเดิมยังอยู่ ใช้ไป 1 เครดิต';
 const _neutralNote = 'ยกเลิกแล้ว ข้อความเดิมยังอยู่';
 const _sheetBody =
-    'AI ยังทำแคปชั่นไม่เสร็จ ถ้ายกเลิก คุณจะไม่ได้แคปชั่นนี้ และไม่ได้เครดิตคืน';
+    'AI ยังเขียนแคปชั่นไม่เสร็จ ถ้ายกเลิก คุณจะไม่ได้แคปชั่นนี้ และไม่ได้เครดิตคืน';
 final _idShape = RegExp(r'^[A-Za-z0-9_-]{16,64}$');
-const _genericFailure = 'ให้ AI คิดแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+const _genericFailure = 'AI เขียนแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
 
 RealClipCaptionResult _result(String caption,
         {List<String> options = const []}) =>

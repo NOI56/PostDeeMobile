@@ -300,7 +300,7 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     expect(find.text('Send verification email'), findsOneWidget);
-    expect(find.text('Check verification'), findsOneWidget);
+    expect(find.text("I've opened the link"), findsOneWidget);
     expect(sends, 0);
     await _tap(
         tester, find.byKey(const ValueKey('profile-send-email-verification')));

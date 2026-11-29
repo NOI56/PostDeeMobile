@@ -209,7 +209,7 @@ void main() {
         final title = failed
             ? 'ส่งไม่สำเร็จ'
             : unconfirmed
-                ? 'ผลยังไม่ยืนยัน'
+                ? 'ไม่ทราบผล'
                 : 'เผยแพร่แล้ว';
         final resultIcon = failed
             ? Icons.error_outline_rounded

@@ -217,7 +217,7 @@ const _englishMessages = <String, String>{
   'เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง':
       'Could not select the video. Please try again.',
   'อ่านขนาดวิดีโอไม่ได้ กรุณาเลือกวิดีโออื่น':
-      'Could not read the video size. Choose another video.',
+      'Could not read this video. Choose another video.',
   'กรุณาอนุญาตให้ PostDee เข้าถึงรูปภาพและวิดีโอในการตั้งค่า แล้วลองใหม่':
       'Allow PostDee to access photos and videos in Settings, then try again.',
   'เก็บเป็นฉบับร่างไว้ในเครื่องเพื่อกลับมาแก้ต่อ ยังไม่ส่งไปโซเชียลและไม่ใช้เครดิตโพสต์':
@@ -228,8 +228,8 @@ const _englishMessages = <String, String>{
       'Could not open draft storage. Please try again.',
   'เตรียมคลิปไม่ครบ มีบางร่างที่เก็บไว้ กรุณาตรวจรายการฉบับร่างก่อนลองใหม่':
       'Preparation did not finish. Some drafts remain. Check Drafts before retrying.',
-  'เตรียมคลิปไม่สำเร็จ และยังล้างไฟล์ชั่วคราวไม่ครบ ต้นฉบับยังอยู่ กรุณาตรวจพื้นที่ว่าง':
-      'Preparation failed and some temporary files remain. Your original is safe. Check available storage.',
+  'เตรียมคลิปไม่สำเร็จ ต้นฉบับยังอยู่ ตรวจพื้นที่ว่างในเครื่องแล้วลองใหม่':
+      'Preparation failed. Your original is safe. Check free space on your phone and try again.',
   'หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง':
       'Preparation stopped. Your original is still in Drafts.',
   'แบ่งคลิปไม่สำเร็จ ตรวจสอบพื้นที่ว่างแล้วลองใหม่ ต้นฉบับยังอยู่ในฉบับร่าง':
@@ -277,7 +277,7 @@ const _englishMessages = <String, String>{
       'You have unsaved changes. You can continue editing from drafts.',
   'แก้ไขต่อ': 'Keep editing',
   'ออกโดยไม่บันทึก': 'Leave without saving',
-  'บันทึกแล้วออก': 'Save and exit',
+  'บันทึกและออก': 'Save and exit',
   'ฉบับร่างในเครื่อง': 'Drafts on this device',
   'ยังไม่อัปโหลด ไม่ส่งไปโซเชียล และไม่ใช้เครดิตโพสต์':
       'Not uploaded, not sent anywhere, and no post credits used.',
@@ -297,14 +297,14 @@ const _englishMessages = <String, String>{
   'ยืนยันเบอร์เพื่อรับเครดิตโพสต์ฟรี':
       'Verify your phone number to get free post credits',
   'เลือกวิดีโอจากเครื่องก่อน': 'Choose a video from your device first.',
-  'ไฟล์วิดีโอที่เลือกมีข้อมูลไม่ครบ':
-      'The selected video file is missing required information.',
+  'ไฟล์คลิปนี้ใช้ไม่ได้ ลองเลือกคลิปอื่น':
+      "This video file can't be used. Choose another video.",
   'อ่านขนาดวิดีโอไม่ได้': 'Could not read the video dimensions.',
   'กำลังอ่านความยาวคลิป...': 'Reading video duration...',
   'ยังอ่านความยาวคลิปไม่ได้ จะตรวจซ้ำก่อนส่ง':
       'Video duration is not available yet. It will be checked again before sending.',
-  'เลือกวิดีโอจริงจากเครื่องก่อนเลือกหน้าปก':
-      'Choose a local video before choosing the cover.',
+  'เลือกคลิปจากเครื่องก่อนเลือกหน้าปก':
+      'Choose a video from your phone before choosing the cover.',
   'บันทึกหน้าปกแล้ว': 'Cover saved',
   'กำลังสร้างไฟล์หน้าปกใหม่...': 'Rebuilding cover file...',
   'บันทึกร่างไม่สำเร็จ ตรวจสอบพื้นที่ว่างในเครื่อง':

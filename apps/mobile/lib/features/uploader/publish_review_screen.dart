@@ -503,7 +503,7 @@ class PublishReviewSummary extends StatelessWidget {
             ),
             child: _SummaryRow(
               icon: _isScheduled ? Icons.event : Icons.bolt,
-              label: 'กำหนดเวลา',
+              label: 'ตั้งเวลา',
               value: _scheduleLabel(context),
               valueColor: AppTheme.textPrimary,
             ),
@@ -600,7 +600,7 @@ class _ReviewVideoThumbnail extends StatelessWidget {
     if (onPreview == null) return thumbnail;
     return Semantics(
       button: true,
-      label: localizeReviewMessage(context, 'พรีวิววิดีโอ'),
+      label: localizeReviewMessage(context, 'ดูตัวอย่างคลิป'),
       child: PostDeePressFeedback(child: InkWell(
         key: const ValueKey('publish-review-thumbnail'),
         onTap: onPreview,

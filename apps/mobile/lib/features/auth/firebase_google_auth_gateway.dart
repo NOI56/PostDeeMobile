@@ -321,7 +321,7 @@ String _describeGoogleSignInFailure(GoogleSignInException error) {
       return 'This device needs you to sign in to your Google account again. Open Google Play or Android Settings, check the Google account, then try again.';
     }
 
-    return 'Google sign-in was canceled. Please try again.';
+    return 'Google sign-in was canceled.';
   }
 
   if (error.code == GoogleSignInExceptionCode.clientConfigurationError ||

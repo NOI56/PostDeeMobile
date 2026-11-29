@@ -184,7 +184,7 @@ void main() {
         home: PaywallScreen(
             loadSubscription: () async => _subscription(plan: 'BASIC'))));
     await tester.pumpAndSettle();
-    final starter = find.text('ตั้งเวลาล่วงหน้า 14 วัน + ปฏิทิน');
+    final starter = find.text('ตั้งเวลาล่วงหน้า 14 วัน');
     await tester.scrollUntilVisible(starter, 300,
         scrollable: find.byType(Scrollable).first);
     expect(starter, findsOneWidget);

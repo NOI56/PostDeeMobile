@@ -201,7 +201,7 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
     if (title.runes.length > 100 ||
         title.contains('<') ||
         title.contains('>')) {
-      return 'ชื่อ YouTube ต้องไม่เกิน 100 ตัวอักษร และห้ามมี < หรือ >';
+      return 'ชื่อคลิป YouTube ต้องไม่เกิน 100 ตัวอักษร และห้ามมี < หรือ >';
     }
     return null;
   }
@@ -337,7 +337,7 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                   child: ListView(padding: AppTheme.screenPadding, children: [
                 if (_ownerChanged)
                   _notice(_text(
-                      'บัญชีเปลี่ยนแล้ว กรุณากลับไปเปิดโพสต์จากบัญชีปัจจุบัน'))
+                      'คุณเข้าสู่ระบบด้วยบัญชีอื่นแล้ว กรุณาเปิดหน้านี้อีกครั้ง'))
                 else if (_loading) ...[
                   const PostDeeSkeleton(height: 24),
                   const SizedBox(height: AppTheme.spaceLg),

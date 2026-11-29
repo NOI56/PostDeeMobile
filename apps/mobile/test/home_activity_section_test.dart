@@ -378,7 +378,7 @@ void main() {
 
     expect(find.text('เริ่มโพสต์แรกของคุณ'), findsOneWidget);
     expect(find.text('เลือกคลิป แล้วโพสต์ได้หลายช่องทาง'), findsOneWidget);
-    expect(find.text('เชื่อมแล้ว 0/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
     await _tap(tester, 'home-create-post');
     expect(created, 1);
   });
@@ -428,11 +428,11 @@ void main() {
       onOpenConnections: () {},
     )));
     await tester.pumpAndSettle();
-    expect(find.text('เชื่อมแล้ว 3/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 3/4 ช่องทาง'), findsOneWidget);
     // Only the connections row; the no-draft card's clip art draws its own.
     final connectionsRow = find
         .ancestor(
-            of: find.text('เชื่อมแล้ว 3/4 ช่องทาง'), matching: find.byType(Row))
+            of: find.text('เชื่อมต่อแล้ว 3/4 ช่องทาง'), matching: find.byType(Row))
         .first;
     final logos = find.descendant(
         of: connectionsRow, matching: find.byType(SocialPlatformLogo));
@@ -440,7 +440,7 @@ void main() {
     final rects = [
       for (var i = 0; i < 3; i++) tester.getRect(logos.at(i)),
     ];
-    final countRect = tester.getRect(find.text('เชื่อมแล้ว 3/4 ช่องทาง'));
+    final countRect = tester.getRect(find.text('เชื่อมต่อแล้ว 3/4 ช่องทาง'));
     for (final rect in rects) {
       expect(rect.size, const Size(16, 16));
       expect(rect.center.dy, rects.first.center.dy);
@@ -702,7 +702,7 @@ void main() {
       onOpenConnections: () => opened++,
     )));
     await tester.pumpAndSettle();
-    expect(find.text('เชื่อมแล้ว 2/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 2/4 ช่องทาง'), findsOneWidget);
     expect(find.textContaining('พร้อมโพสต์'), findsNothing);
     expect(
         find.descendant(
@@ -732,10 +732,10 @@ void main() {
       onOpenConnections: () {},
     )));
     await tester.pumpAndSettle();
-    expect(find.text('เชื่อมแล้ว 1/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
     final connectionsRow = find
         .ancestor(
-            of: find.text('เชื่อมแล้ว 1/4 ช่องทาง'), matching: find.byType(Row))
+            of: find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), matching: find.byType(Row))
         .first;
     final logos = find.descendant(
         of: connectionsRow, matching: find.byType(SocialPlatformLogo));
@@ -757,7 +757,7 @@ void main() {
       onOpenConnections: () {},
     )));
     await tester.pumpAndSettle();
-    expect(find.text('เชื่อมแล้ว 0/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('home-manage-connections')),
@@ -825,7 +825,7 @@ void main() {
       loadConnections: () => connections.future,
       loadScheduledPosts: () => posts.future,
     )));
-    expect(find.text('เชื่อมแล้ว 0/4 ช่องทาง'), findsNothing);
+    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
     expect(find.text('ยังไม่มีโพสต์ตั้งเวลา'), findsNothing);
     expect(find.text('เริ่มโพสต์แรกของคุณ'), findsNothing);
     drafts.complete([]);
@@ -845,10 +845,10 @@ void main() {
     })));
     await tester.pumpAndSettle();
     expect(find.text('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
-    expect(find.text('เชื่อมแล้ว 0/4 ช่องทาง'), findsNothing);
+    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
     await _tap(tester, 'home-retry-connections');
     await tester.pumpAndSettle();
-    expect(find.text('เชื่อมแล้ว 1/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
     expect(calls, 2);
   });
 
@@ -878,7 +878,7 @@ void main() {
       return [_post('recovered', 60)];
     })));
     await tester.pumpAndSettle();
-    expect(find.text('โหลดคิวโพสต์ไม่สำเร็จ'), findsOneWidget);
+    expect(find.text('โหลดโพสต์ที่ตั้งเวลาไว้ไม่สำเร็จ'), findsOneWidget);
     expect(find.text('ยังไม่มีโพสต์ตั้งเวลา'), findsNothing);
     await _tap(tester, 'home-retry-upcoming');
     await tester.pumpAndSettle();
@@ -974,7 +974,7 @@ void main() {
     expect(find.text('โพสต์ new-owner'), findsOneWidget);
     expect(find.text('แคปชั่น old-owner'), findsNothing);
     expect(find.text('โพสต์ old-owner'), findsNothing);
-    expect(find.text('เชื่อมแล้ว 0/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets(
@@ -1158,7 +1158,7 @@ void main() {
     await tester.pump();
     expect(find.text('แคปชั่น kept'), findsOneWidget);
     expect(find.text('โพสต์ kept'), findsOneWidget);
-    expect(find.text('เชื่อมแล้ว 1/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
     expect(find.byType(PostDeeSkeleton), findsNothing);
     drafts.complete([]);
     connections.complete([]);
@@ -1187,7 +1187,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(await refresh, isFalse);
     expect(find.text('แคปชั่น kept'), findsOneWidget);
-    expect(find.text('เชื่อมแล้ว 1/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsOneWidget);
     expect(find.text('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
   });
 
@@ -1235,7 +1235,7 @@ void main() {
     expect(
         find.byKey(const ValueKey('home-retry-connections')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-retry-upcoming')), findsOneWidget);
-    expect(find.text('เชื่อมแล้ว 0/4 ช่องทาง'), findsNothing);
+    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
     expect(find.byType(PostDeeSkeleton), findsNothing);
   });
 
@@ -1261,7 +1261,7 @@ void main() {
     final completion = key.currentState!.refresh();
     await tester.pump();
     expect(find.text('เริ่มโพสต์แรกของคุณ'), findsOneWidget);
-    expect(find.text('เชื่อมแล้ว 0/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
     expect(find.byType(PostDeeSkeleton), findsNothing);
     expect(find.text('โพสต์ถัดไป'), findsNothing);
     drafts.complete([]);

@@ -1118,7 +1118,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(_calendarText(context, 'ไม่', 'Keep post')),
+            child: Text(_calendarText(context, 'ไม่ยกเลิก', 'Keep post')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -1209,11 +1209,11 @@ class _CalendarScreenState extends State<CalendarScreen>
                   'This post is no longer listed. It may have been canceled or removed.')
               : latest.status.toUpperCase() == 'PUBLISHING'
                   ? _text(
-                      'โพสต์เริ่มส่งแล้ว จึงยกเลิกคิวไม่ได้ กรุณาติดตามผลล่าสุด',
+                      'โพสต์เริ่มส่งแล้ว จึงยกเลิกไม่ได้ กรุณาติดตามผลล่าสุด',
                       'This post has started sending and cannot be canceled. Check its latest status.')
                   : latest.status.toUpperCase() != 'QUEUED'
                       ? _text('สถานะโพสต์เปลี่ยนแล้ว กำลังแสดงผลล่าสุด',
-                          'The post status has changed. Showing the latest result.')
+                          'The post status has changed. Showing the latest information.')
                       : _text(
                           'ยังยกเลิกไม่สำเร็จ โพสต์นี้ยังรอส่งตามเวลาเดิม กรุณาลองยกเลิกอีกครั้ง',
                           'Not canceled. This post is still scheduled and will be sent. Please try again.');
@@ -1394,8 +1394,7 @@ class _CalendarScreenState extends State<CalendarScreen>
       );
 
   String get _updateStatus => _isRefreshing
-      ? _text('กำลังอัปเดต · ข้อมูลเดิมยังแสดงอยู่',
-          'Updating · Showing previous data')
+      ? _text('กำลังอัปเดต…', 'Updating…')
       : _lastUpdated == null
           ? _text('ยังไม่ได้อัปเดตข้อมูล', 'Not updated yet')
           : _text('อัปเดตล่าสุด ${_formatTime(_lastUpdated!)}',
@@ -1818,7 +1817,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                     'ไม่มีโพสต์สำหรับช่องทางนี้', 'No posts for this channel'),
             actionLabel: _isPastDay
                 ? _text('กลับไปวันนี้', 'Back to today')
-                : _text('สร้างโพสต์วันที่นี้', 'Create post for this day'),
+                : _text('สร้างโพสต์ในวันที่เลือก', 'Create post for this day'),
             onTap: _isPastDay
                 ? () => _selectDay(_now().toLocal())
                 : _hasAddAction

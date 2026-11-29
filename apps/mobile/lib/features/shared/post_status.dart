@@ -51,7 +51,7 @@ PostStatusInfo postStatusInfo(
 
   if (hasUnconfirmedDeliveryOutcome(post.platformResults)) {
     return PostStatusInfo(
-      label: text('ผลยังไม่ยืนยัน', 'Result unknown'),
+      label: text('ไม่ทราบผล', 'Result unknown'),
       icon: Icons.help_outline,
       tone: PostStatusTone.neutral,
     );
@@ -93,8 +93,8 @@ PostStatusInfo postStatusInfo(
       ),
     'PARTIAL_PUBLISHED' => PostStatusInfo(
         label: compact
-            ? text('ส่งบางส่วน', 'Partially delivered')
-            : text('ส่งสำเร็จบางช่องทาง', 'Partially delivered'),
+            ? text('ส่งบางส่วน', 'Partly delivered')
+            : text('ส่งสำเร็จบางช่องทาง', 'Partly delivered'),
         icon: Icons.info_outline,
         tone: PostStatusTone.waiting,
       ),

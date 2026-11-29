@@ -47,7 +47,7 @@ void main() {
         await tapCaptionEnglishControl(tester, 'uploader-ai-generate-button');
         final expected = _apiMessages[status] ??
             (
-              'ให้ AI คิดแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+              'AI เขียนแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
               'AI could not write a caption. Please try again.'
             );
         final notice = tester.widget<PostDeeNotice>(

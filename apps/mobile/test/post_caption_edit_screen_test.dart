@@ -691,7 +691,10 @@ void runCaptionEditorTests({String language = 'th'}) {
     await tester.tap(find.byKey(const ValueKey('post-caption-save')));
     await tester.pump();
     expect(youtube.writes, 0);
-    expect(find.textContaining('5,000'), findsWidgets);
+    expect(
+        find.textContaining(
+            RegExp('แคปชั่นยาวเกินที่ YouTube|too long for YouTube')),
+        findsWidgets);
   });
 
   for (final status in ['PUBLISHING', 'PUBLISHED', 'FAILED', 'CANCELLED']) {
@@ -896,8 +899,8 @@ void runCaptionEditorTests({String language = 'th'}) {
     await tester.pumpAndSettle();
     expect(find.text('old account response'), findsNothing);
     expect(
-        find.text(text('บัญชีเปลี่ยนแล้ว กรุณากลับไปเปิดโพสต์จากบัญชีปัจจุบัน',
-            'Your account changed. Open the post again from your current account.')),
+        find.text(text('คุณเข้าสู่ระบบด้วยบัญชีอื่นแล้ว กรุณาเปิดหน้านี้อีกครั้ง',
+            'You are now signed in with another account. Open this screen again.')),
         findsOneWidget);
   });
 

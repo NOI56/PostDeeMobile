@@ -249,7 +249,7 @@ void main() {
     expect(result, isNull);
     expect(
         find.byKey(const ValueKey('link-in-bio-button-color')), findsOneWidget);
-    expect(find.text('กรอกสีแบบ #RRGGBB'), findsOneWidget);
+    expect(find.text('กรอกรหัสสี เช่น #1A2B3C'), findsOneWidget);
   });
 
   testWidgets('theme changes retain description media and featured promotion',

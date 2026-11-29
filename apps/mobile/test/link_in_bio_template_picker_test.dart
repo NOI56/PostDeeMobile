@@ -223,7 +223,7 @@ void main() {
       expect(sample.height, lessThanOrEqualTo(sample.width * 1.6),
           reason: 'The gallery should show compact, tappable page samples.');
       expect(sample.height, greaterThan(sample.width));
-      expect(find.text('ภาพย่อเป็นตัวอย่าง แตะเพื่อดูร้านของคุณก่อนเลือก'),
+      expect(find.text('แตะธีมเพื่อดูตัวอย่างกับร้านของคุณ'),
           findsOneWidget);
       expect(tester.takeException(), isNull);
     });

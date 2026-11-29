@@ -12,7 +12,7 @@ import 'package:postdee_mobile/features/posts/posts_screen.dart';
 const _missing =
     'This post was not found in your account. It may have been canceled or removed.';
 const _failed = 'Could not load this post. Please try again when you are online.';
-const _ownerChanged = 'Your account has changed. Reopen Post details.';
+const _ownerChanged = 'You are now signed in with another account. Open this screen again.';
 
 Widget _app(Widget child,
     {Locale locale = const Locale('en'), bool dark = false, double scale = 1}) {

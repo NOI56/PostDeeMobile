@@ -418,9 +418,9 @@ void main() {
   });
 
   final publishedLabels = <String, String>{
-    'DRAFT': 'ส่งเป็นร่างแล้ว',
+    'DRAFT': 'ส่งเป็นร่าง',
     'PRIVATE': 'ส่วนตัว',
-    'UNLISTED': 'ไม่แสดงในรายการ',
+    'UNLISTED': 'ไม่เป็นสาธารณะ',
     'LIVE': 'เผยแพร่แล้ว',
   };
   for (final entry in publishedLabels.entries) {
@@ -446,7 +446,7 @@ void main() {
     'FAILED': 'ส่งไม่สำเร็จ',
     'PUBLISHING': 'กำลังส่ง',
     'PENDING': 'รอส่ง',
-    'UNRECOGNIZED': 'ผลยังไม่ยืนยัน',
+    'UNRECOGNIZED': 'ไม่ทราบผล',
   };
   test('English platform labels preserve delivery and missing-result states',
       () {
@@ -534,7 +534,7 @@ void main() {
       platforms: const ['TIKTOK'],
       results: [_result(status: 'PUBLISHED', outcome: 'NEW_PROVIDER_OUTCOME')],
     )));
-    expect(find.textContaining('ผลยังไม่ยืนยัน'), findsOneWidget);
+    expect(find.textContaining('ไม่ทราบผล'), findsOneWidget);
     expect(find.textContaining('เผยแพร่แล้ว'), findsNothing);
     await _dispose(tester);
   });
@@ -549,7 +549,7 @@ void main() {
         _result(platform: 'FACEBOOK', status: 'FAILED'),
       ],
     )));
-    expect(find.textContaining('ส่งเป็นร่างแล้ว'), findsOneWidget);
+    expect(find.textContaining('ส่งเป็นร่าง'), findsOneWidget);
     expect(find.textContaining('รอส่ง'), findsOneWidget);
     expect(find.textContaining('รอผล'), findsOneWidget);
     expect(find.textContaining('ส่งไม่สำเร็จ'), findsNothing,
@@ -605,7 +605,7 @@ void main() {
     expect(tester.takeException(), isNull,
         reason: 'A small screen and large text must not overflow.');
     expect(find.byKey(_railKey), findsOneWidget);
-    expect(find.textContaining('ไม่แสดงในรายการ'), findsOneWidget);
+    expect(find.textContaining('ไม่เป็นสาธารณะ'), findsOneWidget);
     expect(find.textContaining('ส่งไม่สำเร็จ'), findsOneWidget);
     expect(find.textContaining('รอผล'), findsOneWidget);
     final percentage = RegExp(r'\d+\s*%');

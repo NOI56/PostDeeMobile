@@ -11,22 +11,16 @@ import 'package:postdee_mobile/features/uploader/uploader_localizations.dart';
 // whole English tail as data and silently produce mixed-language copy.
 const _phrases = <(String, String, String, String)>[
   (
-    'แบ่งคลิปยาวเป็นหลายตอน แล้วโพสต์ทุกช่องทางได้ในครั้งเดียว ตั้งแคปชั่นและเวลาได้เหมือนเดิม',
-    'Split a long video into short parts and post them to every channel at once, with captions and times set as usual.',
-    'Chia video dài thành nhiều phần ngắn rồi đăng lên mọi kênh cùng lúc, đặt chú thích và thời gian như bình thường.',
-    'Hatiin ang mahabang video sa maiikling bahagi at i-post sa lahat ng channel nang sabay-sabay, na may caption at oras na itinakda gaya ng dati.'
+    'แบ่งคลิปยาวเป็นหลายตอน แล้วตั้งโพสต์ทุกช่องทางได้ในรอบเดียว ตั้งแคปชั่นและเวลาได้เหมือนเดิม',
+    'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.',
+    'Chia video dài thành nhiều phần rồi thiết lập đăng lên mọi kênh trong một lần, đặt chú thích và thời gian như bình thường.',
+    'Hatiin ang mahabang video sa mga bahagi at i-set up para sa lahat ng channel nang isang beses lang, may caption at oras gaya ng dati.'
   ),
   (
     'แบ่งเป็นหลายตอน',
     'Split into parts',
     'Chia thành nhiều phần',
     'Hatiin sa mga bahagi'
-  ),
-  (
-    'ดูแผนแบ่งคลิป',
-    'Review split plan',
-    'Xem lại kế hoạch chia video',
-    'Suriin ang plano ng paghati ng video'
   ),
   (
     'ตรวจข้อความเดิมและเลือกใช้แคปชั่นเดียวกันทุกตอนก่อนไปต่อ',

@@ -128,12 +128,12 @@ void main() {
       expect(find.byKey(const ValueKey('calendar-publishing-rail-sending')),
           findsOneWidget);
       expect(find.text('กำลังส่ง'), findsWidgets);
-      expect(find.textContaining('ส่งเป็นร่างแล้ว'), findsOneWidget);
+      expect(find.textContaining('ส่งเป็นร่าง'), findsOneWidget);
       expect(find.textContaining('ส่งไม่สำเร็จ'), findsOneWidget);
       expect(find.textContaining('รอผล'), findsOneWidget);
       expect(
           find.bySemanticsLabel(RegExp(
-              '.*TikTok ส่งเป็นร่างแล้ว.*Shorts กำลังส่ง.*Reels ส่งไม่สำเร็จ.*Facebook รอผล.*')),
+              '.*TikTok ส่งเป็นร่าง.*Shorts กำลังส่ง.*Reels ส่งไม่สำเร็จ.*Facebook รอผล.*')),
           findsOneWidget);
       expect(find.textContaining('%'), findsNothing);
       expect(tester.binding.hasScheduledFrame, isTrue);
@@ -169,7 +169,7 @@ void main() {
         reducedMotion: true));
     await tester.pumpAndSettle();
     expect(find.text('กำลังส่ง'), findsOneWidget);
-    expect(find.textContaining('ส่งเป็นร่างแล้ว'), findsOneWidget);
+    expect(find.textContaining('ส่งเป็นร่าง'), findsOneWidget);
     expect(find.textContaining('รอผล'), findsOneWidget);
     expect(find.byKey(const ValueKey('calendar-publishing-rail-incomplete')),
         findsOneWidget);

@@ -147,7 +147,7 @@ class CaptionQuotaStrip extends StatelessWidget {
               Text(
                   captionText(
                       context,
-                      '+ เครดิตซื้อเพิ่ม ${quota.addonRemaining} เครดิต',
+                      '+ เครดิตซื้อเพิ่ม ${quota.addonRemaining}',
                       '+ ${quota.addonRemaining} purchased ${quota.addonRemaining == 1 ? 'credit' : 'credits'}'),
                   style: secondaryStyle),
             ],

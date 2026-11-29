@@ -210,7 +210,7 @@ void main() {
         isA<CoverImageException>().having(
           (error) => error.message,
           'message',
-          contains('ไม่พบรูปหน้าปก'),
+          contains('ไม่พบหน้าปก'),
         ),
       ),
     );

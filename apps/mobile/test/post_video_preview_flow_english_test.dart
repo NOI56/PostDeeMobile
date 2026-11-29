@@ -118,7 +118,7 @@ void main() {
         const AuthSession(userId: 'other-owner', idToken: 'other-token'));
     sessions.signIn(_owner);
     await tester.pumpAndSettle();
-    expect(find.text('Your account has changed. Reopen the video.'),
+    expect(find.text('You switched PostDee accounts. Please reopen the video.'),
         findsOneWidget);
     expect(
         find.byKey(const ValueKey('post-video-preview-player')), findsNothing);
@@ -131,7 +131,7 @@ void main() {
         findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(find.text('Your account has changed. Reopen the video.'),
+    expect(find.text('You switched PostDee accounts. Please reopen the video.'),
         findsOneWidget);
     expect(fixture.platform.sources, hasLength(1));
     await _drain(tester);
@@ -188,7 +188,7 @@ void main() {
     PostDeeAuthSessionStore.instance.signOut();
     PostDeeAuthSessionStore.instance.signIn(_owner);
     await tester.pump();
-    expect(find.text('Your account has changed. Reopen the video.'),
+    expect(find.text('You switched PostDee accounts. Please reopen the video.'),
         findsOneWidget);
     gate.complete();
     await tester.pumpAndSettle();
@@ -217,7 +217,7 @@ void main() {
     await tester.pump();
     PostDeeAuthSessionStore.instance.signOut();
     await tester.pump();
-    expect(find.text('Your account has changed. Reopen the video.'),
+    expect(find.text('You switched PostDee accounts. Please reopen the video.'),
         findsOneWidget);
     expect(find.byKey(const ValueKey('post-video-preview-immersive')),
         findsNothing);
@@ -292,7 +292,7 @@ void main() {
     expect(find.byKey(const ValueKey('post-video-preview-immersive')),
         findsOneWidget);
     expect(
-        find.text('Your account has changed. Reopen the video.'), findsNothing);
+        find.text('You switched PostDee accounts. Please reopen the video.'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('post-video-preview-play')));
     await tester.pump();
     expect(fixture.platform.played, [1]);
@@ -323,7 +323,7 @@ void main() {
     expect(fixture.platform.disposeCounts, isEmpty);
     sessions.signIn(_owner);
     await tester.pumpAndSettle();
-    expect(find.text('Your account has changed. Reopen the video.'),
+    expect(find.text('You switched PostDee accounts. Please reopen the video.'),
         findsOneWidget);
     await _drain(tester);
     expect(fixture.platform.disposeCounts, {1: 1});

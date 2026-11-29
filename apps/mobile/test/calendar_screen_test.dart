@@ -803,7 +803,7 @@ void main() {
     expect(loads, 2);
     expect(tester.widget<IconButton>(refresh).onPressed, isNull);
     expect(tester.getSemantics(status).label,
-        'กำลังอัปเดต · ข้อมูลเดิมยังแสดงอยู่');
+        'กำลังอัปเดต…');
     expect(find.textContaining('กำลังอัปเดต'), findsNothing);
     await tester.tap(refresh, warnIfMissed: false);
     await tester.pump();
@@ -2056,7 +2056,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ผลยังไม่ยืนยัน'), findsOneWidget);
+    expect(find.text('ไม่ทราบผล'), findsOneWidget);
     expect(find.text('09:05'), findsOneWidget);
     expect(find.text('ส่งสำเร็จ'), findsNothing);
   });

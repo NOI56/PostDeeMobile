@@ -127,7 +127,7 @@ void main() {
     expect(find.text(hint), findsNothing);
     await _tap(tester, 'link-in-bio-done');
     await showBioStep(tester, 'theme');
-    expect(find.descendant(of: done, matching: find.text('บันทึกแล้วกลับ')), findsOneWidget);
+    expect(find.descendant(of: done, matching: find.text('บันทึกและกลับ')), findsOneWidget);
     expect(find.text(hint).hitTestable(), findsOneWidget);
     await selectBioTemplate(tester, 'minimal-white-editorial');
     await _tap(tester, 'link-in-bio-done');

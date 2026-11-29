@@ -522,10 +522,10 @@ void main() {
     });
 
     test('the suggested name skips names already used', () {
-      String name(int number) => 'บันทึก $number';
-      expect(nextChannelPresetName(name, const []), 'บันทึก 1');
-      expect(nextChannelPresetName(name, const ['บันทึก 1', 'ร้าน']),
-          'บันทึก 2');
+      String name(int number) => 'ชุดช่องทาง $number';
+      expect(nextChannelPresetName(name, const []), 'ชุดช่องทาง 1');
+      expect(nextChannelPresetName(name, const ['ชุดช่องทาง 1', 'ร้าน']),
+          'ชุดช่องทาง 2');
     });
 
     test('the suggested name is translated without touching the number', () {

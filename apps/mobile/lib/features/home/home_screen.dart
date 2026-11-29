@@ -1792,7 +1792,7 @@ class _LatestPostRow extends StatelessWidget {
           maxWidth: sending || stackStatus
               ? 190
               : languageCode == 'th'
-                  ? 108
+                  ? 114
                   : 160),
       child: PostStatusPill(info: status, compact: true, sending: sending),
     );

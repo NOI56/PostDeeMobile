@@ -489,8 +489,7 @@ void main() {
 
   const googleMessages = <String, String>{
     _googleCredentialError: _googleCredentialErrorThai,
-    'Google sign-in was canceled. Please try again.':
-        'ยกเลิกการเข้าสู่ระบบด้วย Google แล้ว กรุณาลองอีกครั้ง',
+    'Google sign-in was canceled.': 'ยกเลิกการเข้าสู่ระบบด้วย Google แล้ว',
     'Google sign-in is not working yet. Sign in with email or contact support.':
         'เข้าสู่ระบบด้วย Google ยังใช้ไม่ได้ กรุณาเข้าสู่ระบบด้วยอีเมล หรือติดต่อทีมงาน',
   };

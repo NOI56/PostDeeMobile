@@ -593,8 +593,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Credits added'), findsOneWidget);
     expect(
-        find.text('Added 100 post units and 50 AI caption credits. Purchased '
-            'credits do not expire. Your monthly quota is used first.'),
+        find.text('Added 100 post credits and 50 AI credits. Purchased '
+            'credits do not expire. Your monthly credits are used first.'),
         findsOneWidget);
     expect(fixture.addonCallbacks, 1);
     expect(fixture.addon.purchases, 0);

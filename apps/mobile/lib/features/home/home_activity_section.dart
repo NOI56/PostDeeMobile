@@ -786,8 +786,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
               _text(
-                  'เชื่อมแล้ว ${_connectedPlatforms.length}/${connectablePlatforms.length} ช่องทาง',
-                  '${_connectedPlatforms.length}/${connectablePlatforms.length} channels connected'),
+                  'เชื่อมต่อแล้ว ${_connectedPlatforms.length}/${connectablePlatforms.length} ช่องทาง',
+                  'Connected ${_connectedPlatforms.length}/${connectablePlatforms.length} channels'),
               style: TextStyle(
                   fontSize: AppTheme.fontLabel,
                   fontWeight: FontWeight.w700,
@@ -795,7 +795,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
           if (_connectedPlatforms.isEmpty) ...[
             const SizedBox(height: 5),
             Text(
-                _text('เชื่อมบัญชีสำหรับโพสต์บนโซเชียล',
+                _text('เชื่อมต่อบัญชีเพื่อโพสต์บนโซเชียล',
                     'Connect your accounts to post'),
                 style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
           ] else ...[
@@ -810,6 +810,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                 key: const ValueKey('home-manage-connections'),
                 onPressed: widget.onOpenConnections,
                 child: Text(_connectedPlatforms.isEmpty && !_connectionsError
+                    // "เชื่อมต่อ" overflows this row at 320 dp, 2x text.
                     ? _text('เชื่อม', 'Connect')
                     : _text('จัดการ', 'Manage')))),
       ])
@@ -855,12 +856,12 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     if (_loadingUpcoming && !_hasLoadedUpcoming) {
       return _card(
           child: _loading(
-              _text('กำลังโหลดคิวโพสต์...', 'Loading scheduled posts...')));
+              _text('กำลังโหลดโพสต์ที่ตั้งเวลาไว้...', 'Loading scheduled posts...')));
     }
     if (_upcomingError && (!_hasLoadedUpcoming || _upcomingPost == null)) {
       return _card(
           child: _retry(
-              _text('โหลดคิวโพสต์ไม่สำเร็จ', 'Could not load scheduled posts'),
+              _text('โหลดโพสต์ที่ตั้งเวลาไว้ไม่สำเร็จ', 'Could not load scheduled posts'),
               'home-retry-upcoming',
               () => unawaited(_loadUpcoming())));
     }
@@ -869,7 +870,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     return _card(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (_upcomingError) ...[
-        _retry(_text('โหลดคิวโพสต์ไม่สำเร็จ', 'Could not load scheduled posts'),
+        _retry(_text('โหลดโพสต์ที่ตั้งเวลาไว้ไม่สำเร็จ', 'Could not load scheduled posts'),
             'home-retry-upcoming', () => unawaited(_loadUpcoming())),
         const SizedBox(height: 8),
       ],
@@ -878,7 +879,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             color: AppTheme.accentCyanInk, size: 21),
         const SizedBox(width: 9),
         Expanded(
-            child: Text(_text('โพสต์ถัดไป', 'Next scheduled post'),
+            child: Text(_text('โพสต์ที่จะส่งถัดไป', 'Next scheduled post'),
                 style: TextStyle(
                     fontSize: AppTheme.fontBody,
                     fontWeight: FontWeight.w700,
@@ -925,8 +926,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     if (_ownerUserId == null) {
       return _card(
           child: Text(
-              _text('กรุณาเข้าสู่ระบบเพื่อตรวจสอบงานของคุณ',
-                  'Sign in to check your work'),
+              _text('เข้าสู่ระบบเพื่อดูโพสต์ของคุณ', 'Sign in to see your posts'),
               style: TextStyle(color: AppTheme.textSecondary)));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

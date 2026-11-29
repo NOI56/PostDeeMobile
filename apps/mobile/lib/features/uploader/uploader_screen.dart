@@ -2056,7 +2056,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   ApiException _tikTokOptionsChanged() => const ApiException(
-      'บัญชีหรือตัวเลือก TikTok เปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok และยืนยันใหม่',
+      'บัญชีหรือตัวเลือก TikTok เปลี่ยนแล้ว กรุณาเปิดการตั้งค่า TikTok และยืนยันอีกครั้ง',
       statusCode: 409,
       code: 'TIKTOK_PUBLISHING_OPTIONS_CHANGED');
 
@@ -2511,7 +2511,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 _isGeneratingCaption
                             ? null
                             : () => Navigator.pop(dialogContext, 'save'),
-                        child: const UploaderText('บันทึกแล้วออก'))),
+                        child: const UploaderText('บันทึกและออก'))),
                   ],
                 ));
         if (!mounted || action == null || action == 'cancel') return;
@@ -2802,7 +2802,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         _errorMessage = error.residualDraftIds.isNotEmpty
                 ? 'เตรียมคลิปไม่ครบ มีบางร่างที่เก็บไว้ กรุณาตรวจรายการฉบับร่างก่อนลองใหม่'
                 : error.cleanupFailed
-                    ? 'เตรียมคลิปไม่สำเร็จ และยังล้างไฟล์ชั่วคราวไม่ครบ ต้นฉบับยังอยู่ กรุณาตรวจพื้นที่ว่าง'
+                    ? 'เตรียมคลิปไม่สำเร็จ ต้นฉบับยังอยู่ ตรวจพื้นที่ว่างในเครื่องแล้วลองใหม่'
                 : error.isCancelled
                     ? 'หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง'
                 // Ask about storage only when the phone actually ran out;
@@ -3540,7 +3540,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!stillCurrent()) return;
       _reportCaptionStyleSaveFailure(
           captionStyleSaveErrorMessage(error,
-              fallback: 'จำรูปแบบข้อความไม่สำเร็จ กรุณาลองใหม่ภายหลัง'));
+              fallback: 'จำสไตล์การเขียนไม่สำเร็จ กรุณาลองใหม่ภายหลัง'));
     }
   }
 
@@ -4304,7 +4304,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     if (videoFile == null || videoName.isEmpty || !videoFile.existsSync()) {
       setState(() {
-        _errorMessage = 'เลือกวิดีโอจริงจากเครื่องก่อนเลือกหน้าปก';
+        _errorMessage = 'เลือกคลิปจากเครื่องก่อนเลือกหน้าปก';
         _successMessage = null;
       });
       return;
@@ -4619,7 +4619,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       return await _prepareCaptionMediaOrThrow(tier, previewCancellation);
     } catch (_) {
       return const _PreparedCaptionMediaFailed(
-          'เกิดข้อผิดพลาดระหว่างให้ AI คิดแคปชั่น');
+          'เกิดข้อผิดพลาดระหว่างที่ AI เขียนแคปชั่น');
     }
   }
 
@@ -4639,14 +4639,15 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     if (localVideoFile == null) {
       return const _PreparedCaptionMediaFailed(
-          'เลือกคลิปจริงจากเครื่องก่อนให้ AI คิดแคปชั่น');
+          'เลือกคลิปจากเครื่องก่อนให้ AI เขียนแคปชั่น');
     }
     if (!localVideoFile.existsSync()) {
       return const _PreparedCaptionMediaFailed('ไม่พบไฟล์วิดีโอในเครื่อง');
     }
     sizeBytes ??= localVideoFile.lengthSync();
     if (fileName.isEmpty || sizeBytes < 1) {
-      return const _PreparedCaptionMediaFailed('ไฟล์วิดีโอที่เลือกมีข้อมูลไม่ครบ');
+      return const _PreparedCaptionMediaFailed(
+          'ไฟล์คลิปนี้ใช้ไม่ได้ ลองเลือกคลิปอื่น');
     }
 
     // A clip Gemini can take whole (with room for the frames) is sent whole,
@@ -4884,7 +4885,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         void showRetryMessage() {
           if (mounted) {
             setState(() {
-              _successMessage = 'ลิงก์อัปโหลดหมดอายุ กำลังลองใหม่...';
+              _successMessage = 'กำลังลองอัปโหลดอีกครั้ง...';
             });
           }
         }
@@ -5362,7 +5363,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (_preparingClip != null) {
       setState(() {
         _aiCaptionErrorMessage =
-            'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยให้ AI คิดแคปชั่น';
+            'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยให้ AI เขียนแคปชั่น';
       });
       return;
     }
@@ -5389,7 +5390,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _aiCaptionInfoMessage = null;
       _smartPreviewFailed = false;
       _aiCaptionProgressMessage = tier == captionTierSmart
-          ? 'กำลังเตรียมวิดีโอให้ AI ดู'
+          ? 'กำลังเตรียมคลิปให้ AI ดู'
           : 'กำลังเตรียมคลิปให้ AI';
       _aiCaptionWaitStage = AiCaptionWaitStage.preparing;
     });
@@ -5672,11 +5673,11 @@ class _UploaderScreenState extends State<UploaderScreen>
           'AI_CAPTION_TIER_UNAVAILABLE' =>
             'โหมดฉลาดพิเศษยังใช้ไม่ได้ตอนนี้ ครั้งนี้ไม่เสียเครดิต ลองใช้โหมดมาตรฐานแทน',
           'UPLOAD_AI_CAPTION_VIDEO_INVALID' =>
-            'อัปโหลดคลิปให้ AI ไม่สำเร็จ กรุณาเลือกไฟล์ MP4 ที่มีขนาดไม่เกินกำหนด',
+            'อัปโหลดคลิปให้ AI ไม่สำเร็จ ลองเลือกคลิป MP4 ที่ไฟล์เล็กลง',
           _ => apiErrorMessage(error,
               languageCode: 'th',
               fallbackMessage:
-                  'ให้ AI คิดแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'),
+                  'AI เขียนแคปชั่นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'),
         };
       });
     } on SocketException {
@@ -5685,7 +5686,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
 
       setState(() {
-        _aiCaptionErrorMessage = 'เชื่อมต่อ PostDee API ไม่ได้';
+        _aiCaptionErrorMessage = 'เชื่อมต่อ PostDee ไม่ได้';
       });
     } on _CaptionTimeLimitException {
       // Preparing, uploading or the AI ran past the mode's limit. Nothing was
@@ -5713,7 +5714,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
 
       setState(() {
-        _aiCaptionErrorMessage = 'เกิดข้อผิดพลาดระหว่างให้ AI คิดแคปชั่น';
+        _aiCaptionErrorMessage = 'เกิดข้อผิดพลาดระหว่างที่ AI เขียนแคปชั่น';
       });
     } finally {
       screenHold.release();
@@ -5997,7 +5998,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           video.path.trim().isEmpty ||
           video.sizeBytes < 1) {
         setState(() {
-          _errorMessage = 'ไฟล์วิดีโอที่เลือกมีข้อมูลไม่ครบ';
+          _errorMessage = 'ไฟล์คลิปนี้ใช้ไม่ได้ ลองเลือกคลิปอื่น';
           _successMessage = null;
         });
         return;
@@ -6885,7 +6886,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           body: localizeUploaderMessage(context, _connectionsErrorMessage ??
               (hasConnectedPlatforms
                   ? 'เลือกอย่างน้อย 1 ช่องทางก่อนเริ่มโพสต์'
-                  : 'ต้องเชื่อมอย่างน้อย 1 ช่องทางก่อนจึงจะเริ่มโพสต์ได้')),
+                  : 'เชื่อมอย่างน้อย 1 ช่องทางก่อนโพสต์')),
           primaryLabel: localizeUploaderMessage(context, hasConnectionError
               ? 'ลองใหม่'
               : hasConnectedPlatforms
@@ -7294,7 +7295,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
     if (localVideoFile == null) {
       setState(() {
-        _errorMessage = 'เลือกวิดีโอจริงจากเครื่องก่อนโพสต์';
+        _errorMessage = 'เลือกวิดีโอจากเครื่องก่อนโพสต์';
         _successMessage = null;
       });
       return null;
@@ -7968,7 +7969,7 @@ class _UploaderScreenState extends State<UploaderScreen>
             !mapEquals(savedReceipt?.uploadedMedia?.platformVideoS3Keys,
                 platformVideoS3Keys)) {
           throw const PublishDraftValidationException(
-              'บันทึกข้อมูลอัปโหลดไม่สำเร็จ กรุณาลองใหม่');
+              'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่');
         }
         selectedCover = _coverResult;
       } else {
@@ -9642,7 +9643,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           key: const ValueKey('clip-group-shared-caption-source-error'),
           message: uploaderText(context,
               'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
-              'Your account changed. Reopen this clip set.'),
+              'You switched PostDee accounts. Please reopen this set.'),
           icon: Icons.error_outline);
     }
     if (_isLoadingDrafts || _isRestoringInitialDraft) {
@@ -10794,7 +10795,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                           draftChannelsInStatus
                               ? unavailableDraftMessage
                               : isLoadingConnections
-                                  ? 'กรุณารอผลการตรวจสอบสถานะช่องทาง'
+                                  ? 'กรุณารอสักครู่'
                                   : hasConnectionError
                                       ? 'ยังตรวจบัญชีที่เชื่อมไว้ไม่ได้ กรุณาลองใหม่ก่อนโพสต์'
                                       : connectedPlatforms.isEmpty
@@ -10910,7 +10911,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                 ),
                 child: ChannelText(durationWarnings.isEmpty
                     ? 'เลือกทั้งหมด'
-                    : 'เลือกทั้งหมดที่รองรับ'),
+                    : 'เลือกทั้งหมดที่รับคลิปนี้ได้'),
               ),
               TextButton(
                 key: const ValueKey('uploader-clear-all-platforms'),
@@ -11257,7 +11258,7 @@ class _PlatformRow extends StatelessWidget {
                     onPressed: onEditTrim,
                     icon: const Icon(Icons.content_cut_rounded, size: 17),
                     label: PostDeeOneLine(
-                        child: Text(trimText(context, 'แก้ช่วง', 'Edit part'))),
+                        child: Text(trimText(context, 'แก้ช่วง', 'Edit trim'))),
                   ),
                 ),
               ),
@@ -11714,7 +11715,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
     return PlatformSettingsSection(
       title: 'การเปิดเผยเนื้อหา AI',
       description: 'หมายถึงภาพหรือเสียงในวิดีโอที่สร้างด้วย AI '
-          'การใช้ AI ช่วยคิดแคปชั่นอย่างเดียวไม่รวมอยู่ในข้อนี้',
+          'ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _BinarySettingRow(
           title: 'วิดีโอนี้มีภาพหรือเสียงที่สร้างด้วย AI หรือไม่?',
@@ -11744,11 +11745,11 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
         color: AppTheme.borderSoft,
         child: Icon(Icons.image_outlined, color: AppTheme.textMuted));
     return PlatformSettingsSection(
-      title: 'ภาพปก',
-      description: 'เปลี่ยนภาพปกได้ในขั้นตอนคลิป',
+      title: 'หน้าปก',
+      description: 'เปลี่ยนหน้าปกได้ในขั้นตอน “เลือกคลิป”',
       child: cover == null
           ? const ChannelText(
-              'ยังไม่ได้เลือกปก · แพลตฟอร์มจะเลือกเฟรมจากวิดีโอ')
+              'ยังไม่ได้เลือกหน้าปก · ช่องทางนี้จะเลือกภาพจากคลิปให้เอง')
           : Row(children: [
               ClipRRect(
                   borderRadius: BorderRadius.circular(AppTheme.radiusSm),
@@ -11767,11 +11768,11 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                   child: cover.sourceKind == CoverSourceKind.videoFrame
                       ? Text(channelText(
                           context,
-                          'ใช้ปกที่เลือกจากวิดีโอ '
+                          'ใช้หน้าปกที่เลือกจากวิดีโอ '
                           'วินาทีที่ ${(cover.coverFrameTimeMs / 1000).toStringAsFixed(1)}',
                           'Using the selected video frame at '
                           '${(cover.coverFrameTimeMs / 1000).toStringAsFixed(1)} seconds'))
-                      : const ChannelText('ใช้ภาพปกที่เลือกไว้')),
+                      : const ChannelText('ใช้หน้าปกที่เลือกไว้')),
             ]),
     );
   }
@@ -11983,7 +11984,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
     final text = cleanCaptionStyleExample(_exampleController.text);
     if (text.isEmpty) {
       setState(() => _error = 'ไม่มีข้อความที่ใช้เป็นตัวอย่างได้ '
-          'หลังตัดแฮชแท็ก ลิงก์ และเบอร์โทรออก');
+          'หลังตัดแฮชแท็ก ลิงก์ อีเมล และเบอร์โทรออก');
       return;
     }
     final profile = _saved.withAddedExample(text);

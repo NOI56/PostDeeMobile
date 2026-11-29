@@ -213,10 +213,10 @@ void main() {
                 deliveryOutcome: 'PRIVATE')
           ]);
     await fixture.mount(tester);
-    expect(find.text('Delivered with different visibility'), findsOneWidget);
+    expect(find.text('Visibility differs'), findsOneWidget);
     expect(
         find.text(
-            'Sent to 2 channels · Delivered with different visibility'),
+            'Sent to 2 channels · Visibility differs'),
         findsOneWidget);
     expect(find.text('TikTok · Sent as draft'), findsOneWidget);
     expect(find.text('YouTube Shorts · Private'), findsOneWidget);
@@ -249,7 +249,7 @@ void main() {
                 errorMessage: 'provider-private failure')
           ]);
     await fixture.mount(tester);
-    expect(find.text('Delivered to some channels'), findsOneWidget);
+    expect(find.text('Partly delivered'), findsOneWidget);
     expect(
         find.text(
             'Only some channels succeeded. Open the post details to check the channels that failed.'),
@@ -281,7 +281,7 @@ void main() {
                 externalPostId: 'provider-private-id')
           ]);
     await fixture.mount(tester);
-    expect(find.text('Delivery unconfirmed'), findsOneWidget);
+    expect(find.text('Result unknown'), findsOneWidget);
     expect(
         find.text(
             '1 channel replied, but we cannot tell yet how the post appears there. Check the post details.'),
@@ -432,7 +432,7 @@ void main() {
         const AuthSession(userId: 'other-owner', idToken: 'other-token'));
     sessions.signIn(_owner);
     await _tap(tester, 'publish-flow-view-post');
-    expect(find.text('Your account has changed. Reopen the post list.'),
+    expect(find.text('You switched PostDee accounts. Please reopen the post list.'),
         findsOneWidget);
     expect(fixture.viewedPosts, ['owner-bound-post']);
     expect(fixture.attempts, 1);

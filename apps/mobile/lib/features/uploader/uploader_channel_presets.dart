@@ -246,7 +246,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
       context,
       title: _channelPresetText('ตั้งชื่อชุด', 'Name this set'),
       initialName: nextChannelPresetName(
-          (number) => _channelPresetText('บันทึก {number}',
+          (number) => _channelPresetText('ชุดช่องทาง {number}',
               'Channel set {number}', {'number': '$number'}),
           _channelPresets.map((preset) => preset.name)),
     );

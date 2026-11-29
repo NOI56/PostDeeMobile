@@ -260,7 +260,7 @@ class _WebPlatformSettingsSheetState extends State<WebPlatformSettingsSheet> {
     return PlatformSettingsSection(
       title: 'การเปิดเผยเนื้อหา AI',
       description: 'หมายถึงภาพหรือเสียงในวิดีโอที่สร้างด้วย AI '
-          'การใช้ AI ช่วยคิดแคปชั่นอย่างเดียวไม่รวมอยู่ในข้อนี้',
+          'ใช้ AI ช่วยเขียนแคปชั่นอย่างเดียวไม่นับ',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         WebBinaryChoice(
           title: 'วิดีโอนี้มีภาพหรือเสียงที่สร้างด้วย AI หรือไม่?',

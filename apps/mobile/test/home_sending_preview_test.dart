@@ -172,7 +172,7 @@ void main() {
 
     void expectRealResults() {
       expect(find.text('กำลังส่ง'), findsOneWidget);
-      expect(find.text('TikTok · ส่งเป็นร่างแล้ว'), findsOneWidget);
+      expect(find.text('TikTok · ส่งเป็นร่าง'), findsOneWidget);
       expect(find.text('Shorts · กำลังส่ง'), findsOneWidget);
       expect(find.text('Reels · ส่งไม่สำเร็จ'), findsOneWidget);
       expect(find.text('Facebook · รอผล'), findsOneWidget);

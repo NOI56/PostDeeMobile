@@ -311,7 +311,7 @@ void main() {
     'PUBLISHED': 'Delivered',
     'QUEUED': 'Waiting to send',
     'PUBLISHING': 'Sending',
-    'PARTIAL_PUBLISHED': 'Partially delivered',
+    'PARTIAL_PUBLISHED': 'Partly delivered',
     'FAILED': 'Failed',
   }.entries) {
     testWidgets('English detail keeps ${item.key} aggregate status honest',
@@ -545,7 +545,7 @@ void main() {
               'Publishing to this platform failed. Please try again later.'),
     ]))));
     await tester.pumpAndSettle();
-    expect(find.text('Partially delivered'), findsOneWidget);
+    expect(find.text('Partly delivered'), findsOneWidget);
     expect(find.text('Private'), findsOneWidget);
     expect(find.text('Failed'), findsOneWidget);
     expect(
@@ -636,7 +636,7 @@ void main() {
         gate.complete(_post(caption: 'Previous owner private update'));
       }
       await tester.pumpAndSettle();
-      expect(find.text('Your account has changed. Reopen Post details.'),
+      expect(find.text('You are now signed in with another account. Open this screen again.'),
           findsOneWidget);
       expect(find.text('Product video'), findsNothing);
       expect(find.text('Previous owner private update'), findsNothing);
@@ -645,7 +645,7 @@ void main() {
       await tester.pumpWidget(_app(detail, locale: const Locale('th')));
       await tester.pumpAndSettle();
       expect(
-          find.text('บัญชีที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายละเอียดโพสต์ใหม่'),
+          find.text('คุณเข้าสู่ระบบด้วยบัญชีอื่นแล้ว กรุณาเปิดหน้านี้อีกครั้ง'),
           findsOneWidget);
       expect(api.reads, [true]);
       expect(api.published, isEmpty);
@@ -687,7 +687,7 @@ void main() {
     expect(find.text('This post will not be sent and will leave your calendar.'),
         findsOneWidget);
     expect(_dialogText('Cancel post'), findsOneWidget);
-    await _tap(tester, _dialogText('No'));
+    await _tap(tester, _dialogText('Keep post'));
     expect(
         find.byKey(const ValueKey('post-detail-publish-now')), findsOneWidget);
     expect(api.published, isEmpty);
@@ -711,14 +711,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(cancel ? 'ยกเลิกโพสต์นี้?' : 'โพสต์เลยตอนนี้?'),
           findsOneWidget);
-      expect(_dialogText('ไม่'), findsOneWidget);
+      expect(_dialogText(cancel ? 'ไม่ยกเลิก' : 'ไม่'), findsOneWidget);
       expect(api.reads.length, readsBefore);
       await tester.pumpWidget(_app(detail));
       await tester.pumpAndSettle();
       expect(find.text(cancel ? 'Cancel this post?' : 'Post now?'),
           findsOneWidget);
       expect(api.reads.length, readsBefore);
-      await _tap(tester, _dialogText('No'));
+      await _tap(tester, _dialogText(cancel ? 'Keep post' : 'No'));
       expect(api.published, isEmpty);
       expect(api.canceled, isEmpty);
       _expectEnglish(tester);
@@ -801,7 +801,7 @@ void main() {
           const AuthSession(userId: 'new-confirm-owner', idToken: 'new-token'));
       await tester.pumpAndSettle();
       await _tap(tester, _dialogText(cancel ? 'Cancel post' : 'Post now'));
-      expect(find.text('Your account has changed. Reopen Post details.'),
+      expect(find.text('You are now signed in with another account. Open this screen again.'),
           findsOneWidget);
       expect(api.published, isEmpty);
       expect(api.canceled, isEmpty);
@@ -885,9 +885,9 @@ void main() {
       await _tap(tester, _dialogText('Cancel post'));
       final message = switch (outcome) {
         'PUBLISHING' =>
-          'This post has started sending and cannot be removed from the queue. Check its latest status.',
+          'This post has started sending and cannot be canceled. Check its latest status.',
         'REMOVED' =>
-          'This post is no longer in the list. It may have been canceled or removed.',
+          'This post is no longer listed. It may have been canceled or removed.',
         'FAILED' =>
           'The post status has changed. Showing the latest information.',
         'QUEUED' =>
@@ -1103,7 +1103,7 @@ void main() {
         videoUrl: Uri.parse('https://fixture.invalid/old-owner-fresh.mp4')));
     await tester.pumpAndSettle();
     expect(find.byType(PostVideoPreviewScreen), findsNothing);
-    expect(find.text('Your account has changed. Reopen Post details.'),
+    expect(find.text('You are now signed in with another account. Open this screen again.'),
         findsOneWidget);
     expect(api.reads, [true]);
     expect(api.published, isEmpty);
@@ -1253,7 +1253,7 @@ void main() {
             tester,
             find.text(status == 'UNCONFIRMED'
                 ? 'Result unknown'
-                : 'Partially delivered'));
+                : 'Partly delivered'));
         _expectEnglish(tester);
       });
     }
@@ -1279,9 +1279,9 @@ void main() {
             findsOneWidget);
         _expectReadable(
             tester, _dialogText(cancel ? 'Cancel post' : 'Post now'));
-        _expectReadable(tester, _dialogText('No'));
+        _expectReadable(tester, _dialogText(cancel ? 'Keep post' : 'No'));
         _expectEnglish(tester);
-        await _tap(tester, _dialogText('No'));
+        await _tap(tester, _dialogText(cancel ? 'Keep post' : 'No'));
       }
       expect(api.published, isEmpty);
       expect(api.canceled, isEmpty);

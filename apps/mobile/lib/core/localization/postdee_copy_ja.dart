@@ -7,50 +7,8 @@ const japaneseUiTranslations = <String, String>{
       'ログアウトしますか？',
   'You\'ll need to sign in again to use PostDee on this phone.':
       'このスマートフォンでPostDeeを使うには、もう一度ログインする必要があります。',
-  'Settings: {tool}':
-      '設定：{tool}',
-  'Details and settings':
-      '詳細と設定',
-  'Local draft':
-      '端末内の下書き',
-  'Enabled':
-      '有効',
-  'Not enabled':
-      '無効',
-  'Settings on this device':
-      'この端末の設定',
-  'Options':
-      'オプション',
-  'Enable this tool':
-      'このツールを有効にする',
   'Save settings':
       '設定を保存',
-  'Could not save settings.':
-      '設定を保存できませんでした。',
-  'Draft saved on this device. This feature is still disabled.':
-      'この端末に下書きとして保存しました。この機能はまだ無効です。',
-  'Settings saved':
-      '設定を保存しました',
-  'This feature is not connected to a live service yet. Your choices are saved only as a draft on this device.':
-      'この機能はまだ実際のサービスと連携していません。選択内容はこの端末に下書きとしてのみ保存されます。',
-  'These are initial settings. Your choices are saved on this device for future integration with the live service.':
-      'これは初期設定です。選択内容は、今後の実際のサービスとの連携に備えてこの端末に保存されます。',
-  'Trending hashtag radar':
-      'トレンドハッシュタグレーダー',
-  'Find trending hashtags and keywords for your next video.':
-      '次の動画に使えるトレンドのハッシュタグやキーワードを見つけます。',
-  'Choose a product or content category':
-      '商品またはコンテンツのカテゴリを選択',
-  'Find hashtags to try in your next video':
-      '次の動画で試すハッシュタグを見つける',
-  'AI comment center':
-      'AIコメントセンター',
-  'Summarize comments and prepare reply drafts for review.':
-      'コメントを要約し、確認用の返信の下書きを作成します。',
-  'See positive and negative comments and common questions':
-      'ポジティブ・ネガティブなコメントやよくある質問を確認',
-  'Prepare AI reply drafts for review':
-      '確認用のAI返信の下書きを作成',
   'Getting started':
       'はじめに',
   'Choose the video you want to post.':
@@ -71,18 +29,12 @@ const japaneseUiTranslations = <String, String>{
       '有料プランなら可能です。Starterは14日先まで、ProとBusinessは30日先まで予約できます。Basicでは予約できません。',
   'Why can\'t I watch an older post\'s video in the app?':
       '過去の投稿の動画をアプリで見られないのはなぜですか？',
-  'PostDee deletes its copy of a post\'s video and cover about 7 days after the post finished. The video on the platforms you posted to stays there. To post again, choose the clip from your phone.':
-      'PostDeeは、投稿が完了してから約7日後に、その投稿の動画とカバー画像のコピーを削除します。投稿先のプラットフォーム上の動画はそのまま残ります。もう一度投稿するには、スマートフォンからクリップを選んでください。',
   'Contact the team':
       'チームに問い合わせ',
   'Or email {email}':
       'または{email}にメール',
   'PostDee protects your account and data.':
       'PostDeeはあなたのアカウントとデータを保護します。',
-  'Email and Google sign-in are handled by an external authentication service. The app does not store your password.':
-      'メールとGoogleでのログインは外部の認証サービスで処理されます。アプリがパスワードを保存することはありません。',
-  'Social account connections are stored securely on the server.':
-      'SNSアカウントの連携情報はサーバーに安全に保存されます。',
   'If you notice suspicious activity, contact {email}.':
       '不審なアクティビティに気づいた場合は、{email}までご連絡ください。',
   'Profile photo uploads are not available yet.':
@@ -125,22 +77,16 @@ const japaneseUiTranslations = <String, String>{
       '認証リンクを送信しました。受信トレイと迷惑メールフォルダを確認してください。',
   'Not signed in':
       '未ログイン',
-  'Connect your email before using live features.':
-      'アプリの機能を使う前に、メールアドレスを連携してください。',
   'Loading channels...':
       'チャンネルを読み込み中...',
   'Could not load channels':
       'チャンネルを読み込めませんでした',
-  '{count}/{total} connected':
-      '{count}/{total}件連携済み',
   'Account and profile':
       'アカウントとプロフィール',
   'My account':
       'マイアカウント',
   'Send verification email':
       '認証メールを送信',
-  'Check verification':
-      '認証を確認',
   'Could not load':
       '読み込めませんでした',
   'Not verified':
@@ -175,8 +121,6 @@ const japaneseUiTranslations = <String, String>{
       'まだPostDeeをご利用いただけません',
   'Sorry, you can\'t use PostDee yet. You will be signed out. To have your account deleted, contact postdee.support@gmail.com.':
       '申し訳ありませんが、まだPostDeeをご利用いただけません。ログアウトします。アカウントの削除をご希望の場合は、postdee.support@gmail.comまでご連絡ください。',
-  'Check status in Manage subscription':
-      '「サブスクリプションを管理」でステータスを確認',
   '1 post credit = 1 post to 1 channel':
       '1投稿クレジット = 1チャンネルへの1投稿',
   'Purchased credits do not expire · Monthly credits are used first':
@@ -229,8 +173,6 @@ const japaneseUiTranslations = <String, String>{
       'TikTokを開いています...',
   'Open TikTok':
       'TikTokを開く',
-  'This button may open a website. If it does, open the TikTok app yourself. This does not send your video again.':
-      'このボタンでWebサイトが開く場合があります。その場合は、TikTokアプリをご自身で開いてください。動画が再送信されることはありません。',
   'Could not open TikTok. Open the TikTok app yourself and check Inbox.':
       'TikTokを開けませんでした。TikTokアプリをご自身で開き、受信トレイを確認してください。',
   'You have reached the daily message limit. Wait for the team to reply.':
@@ -243,8 +185,6 @@ const japaneseUiTranslations = <String, String>{
       'チームにリクエストを送信できませんでした。もう一度お試しください。',
   'Send':
       '送信',
-  'Added {posts} post units and {ai} AI caption credits. Purchased credits do not expire. Your monthly quota is used first.':
-      '投稿クレジット{posts}件とAIキャプションクレジット{ai}件を追加しました。購入クレジットに有効期限はありません。月間の割り当てから先に使われます。',
   '{price}/month':
       '{price}/月',
   'Subscribed to {plan}':
@@ -259,12 +199,6 @@ const japaneseUiTranslations = <String, String>{
       '中',
   'Large':
       '大',
-  'Credit pack':
-      'クレジットパック',
-  '{posts} post units + {ai} AI caption credits':
-      '投稿クレジット{posts}件 + AIキャプションクレジット{ai}件',
-  'One-time purchase {price}':
-      '買い切り{price}',
   'Subscribe {price}':
       '{price}で登録する',
   'The app store has a temporary problem. Please try again later.':
@@ -317,20 +251,6 @@ const japaneseUiTranslations = <String, String>{
       'OK',
   'Got it':
       '了解',
-  'For Starter or Pro members · Subscribe in Main plans first':
-      'StarterまたはProの会員向け · 先に「メインプラン」で登録してください',
-  'For Starter, Pro or Business members · Subscribe in Main plans first':
-      'Starter、Pro、Businessの会員向け · 先に「メインプラン」で登録してください',
-  'Could not load the credit pack from your store.':
-      'ストアからクレジットパックを読み込めませんでした。',
-  '1 channel uses 1 post unit · Credits are usable with Starter or Pro. Your credits are retained if your subscription expires.':
-      '1チャンネルにつき1投稿クレジットを使います · クレジットはStarterまたはProで使えます。サブスクリプションが期限切れになってもクレジットは保持されます。',
-  '1 channel uses 1 post unit · Credits are usable with Starter, Pro or Business. Your credits are retained if your subscription expires.':
-      '1チャンネルにつき1投稿クレジットを使います · クレジットはStarter、Pro、Businessで使えます。サブスクリプションが期限切れになってもクレジットは保持されます。',
-  'Buy credit pack':
-      'クレジットパックを購入',
-  'Reload credit pack':
-      'クレジットパックを再読み込み',
   'Purchase help':
       '購入に関するヘルプ',
   'Do not buy again while your previous purchase is awaiting confirmation. You can close this page and check the credit pack purchase again later.\n\nIf you have paid but your credits have not arrived, contact postdee.support@gmail.com with your order number or proof of purchase from Google Play / App Store and the PostDee account email used for the purchase. Do not send your password.':
@@ -383,14 +303,10 @@ const japaneseUiTranslations = <String, String>{
       'この投稿は一覧にありません。キャンセルまたは削除された可能性があります。',
   'This post has started sending and cannot be canceled. Check its latest status.':
       'この投稿は送信が始まっているため、キャンセルできません。最新のステータスを確認してください。',
-  'The post status has changed. Showing the latest result.':
-      '投稿のステータスが変わりました。最新の結果を表示しています。',
   'This post is still scheduled. Cancellation is not confirmed.':
       'この投稿はまだ予約済みです。キャンセルは確定していません。',
   'Post canceled':
       '投稿をキャンセルしました',
-  'Updating · Showing previous data':
-      '更新中 · 以前のデータを表示中',
   'Not updated yet':
       'まだ更新されていません',
   'Last updated {time}':
@@ -467,8 +383,6 @@ const japaneseUiTranslations = <String, String>{
       'グループを確認',
   'Could not check channels':
       'チャンネルを確認できませんでした',
-  '{count}/{total} channels connected':
-      '{count}/{total}チャンネル連携済み',
   'Connect your accounts to post':
       'アカウントを連携して投稿しましょう',
   'Loading scheduled posts...':
@@ -479,8 +393,6 @@ const japaneseUiTranslations = <String, String>{
       '次の予約投稿',
   'Your post':
       'あなたの投稿',
-  'Sign in to check your work':
-      'ログインして作業状況を確認',
   'Could not check your plan. Please try again.':
       'プランを確認できませんでした。もう一度お試しください。',
   'Could not load latest posts':
@@ -531,14 +443,8 @@ const japaneseUiTranslations = <String, String>{
       '公開済み',
   'Delivered':
       '投稿完了',
-  'Delivery unconfirmed':
-      '結果未確認',
   'Delivered to some channels':
       '一部のチャンネルで投稿完了',
-  'Delivered with different visibility':
-      '異なる公開設定で投稿完了',
-  'Partially delivered':
-      '一部投稿完了',
   'Sending':
       '送信中',
   'Pending':
@@ -591,18 +497,8 @@ const japaneseUiTranslations = <String, String>{
       '表示名',
   'Profile photo':
       'プロフィール写真',
-  'Change photo':
-      '写真を変更',
-  'Remove photo':
-      '写真を削除',
   'Email not verified':
       'メールアドレス未認証',
-  'No email connected':
-      'メールアドレス未連携',
-  'Verified email':
-      '認証済みメールアドレス',
-  'Verified phone':
-      '認証済み電話番号',
   'Current plan':
       '現在のプラン',
   'Unknown plan':
@@ -615,12 +511,8 @@ const japaneseUiTranslations = <String, String>{
       '期限切れ',
   'Canceled':
       '解約済み',
-  'Check your status in subscription management':
-      'サブスクリプション管理でステータスを確認',
   'Credit details':
       'クレジットの詳細',
-  '1 credit = 1 post to 1 channel':
-      '1クレジット = 1チャンネルへの1投稿',
   'Free':
       '無料',
   'Post credits':
@@ -637,8 +529,6 @@ const japaneseUiTranslations = <String, String>{
       '月間クレジットは{date}にリセットされます',
   'Manage subscription':
       'サブスクリプションを管理',
-  'Choose the store you subscribed through':
-      '登録したストアを選択',
   'App store on this device':
       'この端末のアプリストア',
   'Before deleting your account':
@@ -901,8 +791,6 @@ const japaneseUiTranslations = <String, String>{
       'ロゴを削除',
   'Remove image':
       '画像を削除',
-  'The image customers see on your website':
-      'お客様がウェブサイトで見る画像',
   'For example, Mina Shop':
       '例：Mina Shop',
   'What does your store sell? What makes it special?':
@@ -917,8 +805,6 @@ const japaneseUiTranslations = <String, String>{
       '例：ショップ、商品、連絡先のリンク。',
   'Publish to show your changes to customers.':
       '公開すると変更がお客様に表示されます。',
-  'Review your draft before publishing. Publish when you are ready for customers to see it.':
-      '公開前に下書きを確認してください。お客様に見せる準備ができたら公開します。',
   'This saves to your draft only. Publish to update your live website.':
       '下書きにのみ保存されます。公開中のウェブサイトを更新するには公開してください。',
   'You have unpublished changes. Customers still see the old page.':
@@ -1007,18 +893,10 @@ const japaneseUiTranslations = <String, String>{
       '非公開の結果が不明です。もう一度試す前にウェブサイトの状態を確認してください。',
   'Choose a plan':
       'プランを選択',
-  'Main plans':
-      'メインプラン',
-  'Add-ons':
-      'アドオン',
-  'View add-ons':
-      'アドオンを見る',
   'Recommended':
       'おすすめ',
   'Upgrade to unlock scheduling and AI captions':
       'アップグレードして予約投稿とAIキャプションを利用',
-  'Choose the plan that fits how you post':
-      '投稿スタイルに合ったプランを選びましょう',
   'Loading prices...':
       '料金を読み込み中...',
   'Price not loaded':
@@ -1065,8 +943,6 @@ const japaneseUiTranslations = <String, String>{
       '{plan}に切り替え',
   'Renews automatically every year until you cancel · Monthly credits still reset every month':
       '解約するまで毎年自動更新されます · 毎月のクレジットは引き続き毎月リセットされます',
-  'Switching between monthly and yearly, or to a smaller plan, starts when your paid period ends · Upgrades apply at once':
-      '月額と年額の切り替えや下位プランへの変更は、支払い済み期間の終了時に適用されます · アップグレードはすぐに適用されます',
   'Plan change scheduled':
       'プラン変更を予約しました',
   'Your new plan starts when your current paid period ends. Until then, your current plan stays active.':
@@ -1077,12 +953,8 @@ const japaneseUiTranslations = <String, String>{
       'すでにこのプランをご利用中です。',
   'Could not load the price of this plan. Please try again.':
       'このプランの料金を読み込めませんでした。もう一度お試しください。',
-  'Processing your purchase...':
-      '購入を処理中...',
   'Checking your purchase...':
       '購入を確認中...',
-  'Restoring purchases...':
-      '購入を復元中...',
   'Opening payment...':
       '支払い画面を開いています...',
   'Payment received. Confirming your plan...':
@@ -1099,8 +971,6 @@ const japaneseUiTranslations = <String, String>{
       'アプリストアに確認中...',
   'Updating your plan...':
       'プランを更新中...',
-  'Buying credit pack...':
-      'クレジットパックを購入中...',
   'Purchase confirmed':
       '購入が完了しました',
   'Purchases restored':
@@ -1113,30 +983,14 @@ const japaneseUiTranslations = <String, String>{
       '購入を確認できませんでした。もう一度お試しください。',
   'Could not restore purchases. Please try again.':
       '購入を復元できませんでした。もう一度お試しください。',
-  'Could not buy the credit pack. Please try again.':
-      'クレジットパックを購入できませんでした。もう一度お試しください。',
   'Credits added':
       'クレジットを追加しました',
-  'One-time credit pack':
-      '買い切りのクレジットパック',
-  'You pay the price shown by your store':
-      'お支払いはストアに表示される料金です',
-  'Loading credit pack...':
-      'クレジットパックを読み込み中...',
-  'Could not load credit pack. Please try again.':
-      'クレジットパックを読み込めませんでした。もう一度お試しください。',
-  'Credit packs are not on sale yet':
-      'クレジットパックはまだ販売されていません',
-  'Available for repeat purchases':
-      '何度でも購入できます',
   'Get purchase help':
       '購入に関するヘルプ',
   'Check credit pack purchase again':
       'クレジットパックの購入をもう一度確認',
   'Purchase canceled':
       '購入をキャンセルしました',
-  'No add-ons are on sale right now':
-      '現在販売中のアドオンはありません',
   'No AI captions or scheduling':
       'AIキャプション・予約投稿なし',
   'Automatic watermark':
@@ -1153,18 +1007,12 @@ const japaneseUiTranslations = <String, String>{
       'AIキャプション：毎月{count}クレジット',
   'Schedule up to {days} days ahead':
       '最大{days}日先まで予約投稿',
-  'Schedule up to 14 days ahead + Calendar':
-      '最大14日先まで予約投稿 + カレンダー',
   '3 free post credits/month after phone verification':
       '電話番号認証後、毎月3投稿クレジット無料',
   '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.':
       '1投稿クレジット = 1チャンネルへの1投稿。1本の動画を3チャンネルに投稿すると3クレジットを使います。',
-  'Purchased credits do not expire · Monthly credits are used first · No automatic renewal':
-      '購入クレジットに有効期限はありません · 毎月のクレジットから先に使われます · 自動更新なし',
   'Choose account':
       'アカウントを選択',
-  'Connected {count} of {total} channels':
-      '{total}チャンネル中{count}チャンネル連携済み',
   'Change':
       '変更',
   'Channels connected: {channels}':
@@ -1245,8 +1093,6 @@ const japaneseUiTranslations = <String, String>{
       'Basicプランではアカウントを追加購入できません。先にStarter以上に登録してください。',
   'A plan you have not paid for cannot buy more accounts. Subscribe to Starter or higher first.':
       'お支払いが済んでいないプランではアカウントを追加購入できません。先にStarter以上に登録してください。',
-  'You already have the most accounts: {count}.':
-      'アカウント数はすでに上限の{count}です。',
   'Each account holds one TikTok, one YouTube, one Instagram and one Facebook channel.':
       '各アカウントにTikTok、YouTube、Instagram、Facebookのチャンネルを1つずつ連携できます。',
   'Loading accounts':
@@ -1259,8 +1105,6 @@ const japaneseUiTranslations = <String, String>{
       'アカウントを増やす',
   '{count} extra accounts':
       '追加{count}アカウント',
-  'That is the most: {count} accounts.':
-      '上限は{count}アカウントです。',
   'Account 1 (with your plan)':
       'アカウント1（プランに付属）',
   'Accounts 1–{count} (with your plan)':
@@ -1275,10 +1119,6 @@ const japaneseUiTranslations = <String, String>{
       'アカウント数を変更',
   'Renews automatically every month until you cancel. Cancel any time in the app store. More accounts start now and the app store charges only the difference; fewer accounts start at your next renewal.':
       '解約するまで毎月自動更新されます。アプリストアでいつでも解約できます。アカウントを増やす場合はすぐに適用され、アプリストアは差額のみを請求します。減らす場合は次回の更新時から適用されます。',
-  'Connect 1 account set (TikTok, YouTube, Instagram and Facebook)':
-      '1つのアカウントセット（TikTok、YouTube、Instagram、Facebook）を連携',
-  'Connect {count} account sets (each with TikTok, YouTube, Instagram and Facebook)':
-      '{count}個のアカウントセット（それぞれTikTok、YouTube、Instagram、Facebook）を連携',
   'AI caption consent':
       'AIキャプションの同意',
   'Consent given':
@@ -1435,12 +1275,6 @@ const japaneseUiTranslations = <String, String>{
       'この端末にのみ保存 · 投稿クレジットは使用しません · 容量 約{size}',
   'Clip set, {count} clips':
       'クリップセット、{count}本のクリップ',
-  'Direct Post to TikTok is not open yet. Send this video to TikTok as a draft instead.':
-      'TikTokへの直接投稿はまだ利用できません。代わりにこの動画をTikTokの下書きとして送信してください。',
-  'Direct Post to TikTok is not open yet. This video will be sent to TikTok as a draft.':
-      'TikTokへの直接投稿はまだ利用できません。この動画はTikTokの下書きとして送信されます。',
-  'Direct Post to TikTok is not open yet, so this post was not sent. Send it to TikTok as a draft instead and try again.':
-      'TikTokへの直接投稿はまだ利用できないため、この投稿は送信されませんでした。代わりにTikTokの下書きとして送信し、もう一度お試しください。',
   'Everyone':
       '全員',
   'Friends who follow each other':
@@ -1477,10 +1311,6 @@ const japaneseUiTranslations = <String, String>{
       'アカウントまたは動画が変更されました。設定を開き直してください。',
   'Loading remembered settings':
       '記憶した設定を読み込み中',
-  'Could not load remembered settings. You can still configure this video.':
-      '記憶した設定を読み込めませんでした。この動画の設定は引き続き行えます。',
-  'Choose destination accounts and configure each channel.':
-      '投稿先のアカウントを選び、各チャンネルを設定してください。',
   'Couldn\'t read the account name yet':
       'アカウント名をまだ読み込めません',
   'Checking channels...':
@@ -1489,8 +1319,6 @@ const japaneseUiTranslations = <String, String>{
       'チャンネルを確認できませんでした。もう一度お試しください。',
   'No channels connected':
       '連携済みのチャンネルはありません',
-  'Please wait while channel status is checked.':
-      'チャンネルの状態を確認しています。しばらくお待ちください。',
   'Couldn\'t check your connected accounts yet. Try again before posting.':
       '連携済みアカウントをまだ確認できません。投稿前にもう一度お試しください。',
   'Connect your social accounts before posting.':
@@ -1501,8 +1329,6 @@ const japaneseUiTranslations = <String, String>{
       '投稿の権限を再確認',
   'Select all':
       'すべて選択',
-  'Select all supported':
-      '対応チャンネルをすべて選択',
   'Clear all':
       'すべて解除',
   'Channel settings':
@@ -1723,12 +1549,6 @@ const japaneseUiTranslations = <String, String>{
       '回答をクリア',
   'Cover':
       'カバー',
-  'Change the cover in the video step.':
-      'カバーは動画のステップで変更できます。',
-  'No cover selected · The platform will choose a video frame.':
-      'カバー未選択 · プラットフォームが動画のフレームを選びます。',
-  'Using your selected cover image':
-      '選択したカバー画像を使用中',
   'Yes':
       'はい',
   'No':
@@ -1911,18 +1731,10 @@ const japaneseUiTranslations = <String, String>{
       'ここに表示されるハートとコメントはサンプルです。',
   'TikTok uses this frame for a direct post. For a TikTok draft, choose the cover in TikTok.':
       '直接投稿では、TikTokはこのフレームを使います。TikTokの下書きの場合は、TikTokでカバー画像を選んでください。',
-  'This cover is not sent as a YouTube thumbnail.':
-      'このカバー画像はYouTubeのサムネイルとしては送信されません。',
   'Facebook may use a different frame as the cover.':
       'Facebookでは別のフレームがカバー画像になる場合があります。',
-  'Your selected cover. The final appearance may vary by platform.':
-      '選択したカバー画像です。最終的な表示はプラットフォームによって異なる場合があります。',
-  'Cover support':
-      'カバー画像の対応状況',
   'Instagram Reels: Uses the selected frame as the cover':
       'Instagram Reels：選択したフレームをカバー画像に使用',
-  'Facebook Reels: Cover display depends on Facebook':
-      'Facebook Reels：カバー画像の表示はFacebookによって決まります',
   'TikTok: Direct post uses the selected frame; for a TikTok draft, choose the cover in TikTok':
       'TikTok：直接投稿では選択したフレームを使用。TikTokの下書きの場合はTikTokでカバー画像を選択',
   'YouTube Shorts: Choose the cover in the YouTube app':
@@ -1977,10 +1789,6 @@ const japaneseUiTranslations = <String, String>{
       'カバー画像を作成中...',
   'Use this cover':
       'このカバー画像を使う',
-  'Video preview is unavailable. You can still choose a time and create a cover.':
-      '動画のプレビューを表示できません。時間の選択とカバー画像の作成はこのまま行えます。',
-  'Could not create the cover. Try again.':
-      'カバー画像を作成できませんでした。もう一度お試しください。',
   'Video file not found. Choose your video again.':
       '動画ファイルが見つかりません。動画を選び直してください。',
   'Cover image not found. Choose another image.':
@@ -2021,8 +1829,6 @@ const japaneseUiTranslations = <String, String>{
       '動画をもう一度開く',
   'Go back and check the post status to open the latest preview.':
       '最新のプレビューを開くには、戻って投稿の状況を確認してください。',
-  'Your account has changed. Reopen the video.':
-      'アカウントが切り替わりました。動画を開き直してください。',
   'Could not play this video. Try again.':
       'この動画を再生できませんでした。もう一度お試しください。',
   'Could not adjust the preview volume. Try again.':
@@ -2169,8 +1975,6 @@ const japaneseUiTranslations = <String, String>{
       '送信を続ける',
   'Sending cancelled. Your draft is still on this device.':
       '送信をキャンセルしました。下書きはこの端末に残っています。',
-  'Your account has changed. Reopen the post list.':
-      'アカウントが切り替わりました。投稿一覧を開き直してください。',
   'Something went wrong while sending your post. Check your internet and try again.':
       '投稿の送信中に問題が発生しました。インターネット接続を確認して、もう一度お試しください。',
   'Could not send post':
@@ -2245,8 +2049,6 @@ const japaneseUiTranslations = <String, String>{
       '一時的に投稿できません。しばらくしてからもう一度お試しください。',
   'Upload or sending problem':
       'アップロードまたは送信の問題',
-  'TikTok cannot take this video shape':
-      'TikTokではこの動画の縦横比を使えません',
   'Use a vertical 9:16 video, such as 1080x1920.':
       '1080x1920など、縦向き9:16の動画を使ってください。',
   'Choose another video':
@@ -2293,8 +2095,6 @@ const japaneseUiTranslations = <String, String>{
       '動画の情報を読み取れませんでした。何もアップロードされていません。もう一度試すか、動画を選び直してください。',
   'Uploading cover...':
       'カバー画像をアップロード中...',
-  'Could not save the upload information. Try again.':
-      'アップロード情報を保存できませんでした。もう一度お試しください。',
   'The earlier post was not sent. Open its details to see what needs fixing. The draft and upload are kept.':
       '前回の投稿は送信されませんでした。詳細を開いて、修正が必要な点を確認してください。下書きとアップロードは保持されています。',
   'We cannot tell yet whether this post went through. Check your post list before trying again, so it is not posted twice.':
@@ -2333,10 +2133,6 @@ const japaneseUiTranslations = <String, String>{
       '変換した動画の映像または音声に問題があるため、アップロードされませんでした。別の動画を選ぶか、別の端末でお試しください。',
   'Could not prepare the video for TikTok. Nothing was uploaded. Try again.':
       'TikTok用に動画を準備できませんでした。何もアップロードされていません。もう一度お試しください。',
-  'The video file for watermarking was not found.':
-      'ウォーターマークを追加する動画ファイルが見つかりませんでした。',
-  'The watermark was applied, but the output file was not found.':
-      'ウォーターマークは追加されましたが、出力ファイルが見つかりませんでした。',
   ' · Draft deleted, but the draft list could not be refreshed.':
       ' · 下書きは削除しましたが、下書き一覧を更新できませんでした。',
   ' · The post was queued, but the draft on this device could not be deleted.':
@@ -2423,8 +2219,6 @@ const japaneseUiTranslations = <String, String>{
       '投稿クレジットをまだ確認できません。下書きの準備と保存はできます。クレジットは送信前に再度確認されます。',
   'Verify your phone before sending. You can prepare and save drafts without using post credits.':
       '送信する前に電話番号を認証してください。下書きの準備と保存は、投稿クレジットを使わずにできます。',
-  'Not enough post credits yet. You can still prepare and save drafts without using any.':
-      '投稿クレジットがまだ足りません。下書きの準備と保存は、クレジットを使わずにできます。',
   'Scheduling is not available on this plan. You can send now or save drafts.':
       'このプランでは予約投稿を利用できません。今すぐ送信するか、下書きを保存できます。',
   'The entire set is saved as a draft · No post credits used':
@@ -2485,8 +2279,6 @@ const japaneseUiTranslations = <String, String>{
       'キャプション / AI',
   'Checking post credits...':
       '投稿クレジットを確認中...',
-  'Retry post unit check':
-      '投稿クレジットの確認をやり直す',
   'Received by PostDee · No need to send again':
       'PostDee受付済み · 再送信は不要です',
   'We check first so it is not sent twice.':
@@ -2527,8 +2319,6 @@ const japaneseUiTranslations = <String, String>{
       'この送信で投稿クレジットを{count}使います',
   'Clips PostDee already has use no more post credits. Clips it has not received may use post credits when you send again.':
       'PostDeeが受け付け済みのクリップは、投稿クレジットを追加で使いません。受け付けていないクリップは、再送信時に投稿クレジットを使う場合があります。',
-  '{count} units available':
-      '{count}クレジット利用可能',
   'Back to video selection':
       '動画の選択に戻る',
   'Send the rest':
@@ -2537,8 +2327,6 @@ const japaneseUiTranslations = <String, String>{
       '{count}パートを確定して予約',
   'Confirm and send {count} parts':
       '{count}パートを確定して送信',
-  'Save this set on this device':
-      'このセットをこの端末に保存',
   'Caption for this clip':
       'このクリップのキャプション',
   'PostDee has the whole set. See how each one went in Posts.':
@@ -2555,14 +2343,8 @@ const japaneseUiTranslations = <String, String>{
       '保存してセットに戻る',
   'Save changes without submitting':
       '送信せずに変更を保存',
-  'Delete this local clip set?':
-      'この端末のクリップセットを削除しますか？',
-  'Delete the source and clips from this device. Submitted posts remain.':
-      '元の動画とクリップをこの端末から削除します。送信済みの投稿は残ります。',
   'Delete set':
       'セットを削除',
-  'Your account changed. Reopen this clip set.':
-      'アカウントが切り替わりました。このクリップセットを開き直してください。',
   'Some parts of this saved set have different captions. They are kept. Check them before using one caption for the whole set.':
       '保存したこのセットには、キャプションが異なるパートがあります。それらは保持されています。セット全体に1つのキャプションを使う前に確認してください。',
   'View original captions':
@@ -2595,12 +2377,8 @@ const japaneseUiTranslations = <String, String>{
       'この動画は9:16ではありません。Facebookでは黒い帯が自動で追加されます。',
   'Kept on this phone only · No post credits used':
       'この端末にのみ保存 · 投稿クレジットは使用されていません',
-  'Saved clip set':
-      '保存したクリップセット',
   '{kind} · Saved {time}':
       '{kind} · {time}に保存',
-  'Delete clip set':
-      'クリップセットを削除',
   'Open the clip set from Drafts before sending.':
       '送信する前に、「下書き」からクリップセットを開いてください。',
   'Split parts':
@@ -2637,8 +2415,6 @@ const japaneseUiTranslations = <String, String>{
       'これらのチャンネルでは同じカットを共有できません。必要なチャンネルだけを分割してください。',
   'Choose only the channels you want to post to. Channels that accept this duration can keep the full video.':
       '投稿したいチャンネルだけを選んでください。この長さに対応しているチャンネルでは、動画全体をそのまま使えます。',
-  'Review split plan':
-      '分割内容を確認',
   'Split into parts':
       'パートに分割',
   'Split video':
@@ -2681,14 +2457,10 @@ const japaneseUiTranslations = <String, String>{
       'パート{number}を編集・{channel}',
   'Moves within {start}–{end} without overlapping other parts':
       '{start}～{end}の範囲内で、他のパートと重ならないように移動します',
-  'Split a long video into short parts and post them to every channel at once, with captions and times set as usual.':
-      '長い動画を短いパートに分割し、キャプションと時間をいつも通り設定して、すべてのチャンネルに一度に投稿できます。',
   '{count} ranges were reset to automatic because the split mode or limits changed. Review them again.':
       '分割モードまたは上限が変わったため、{count}件の範囲を自動に戻しました。もう一度確認してください。',
   'Could not open the video preview. Try again.':
       '動画のプレビューを開けませんでした。もう一度お試しください。',
-  'Reset all ranges to automatic':
-      'すべての範囲を自動に戻す',
   'Original {minutes} min':
       '元の動画 {minutes}分',
   'Length unavailable':
@@ -2703,12 +2475,8 @@ const japaneseUiTranslations = <String, String>{
       'TikTokの下書きに送信・最大{minutes}分',
   'Up to {minutes} min':
       '最大{minutes}分',
-  'Split only where needed':
-      '必要な場合のみ分割',
   'Recommended · Keep the full video where it fits':
       'おすすめ・収まる場合は動画全体をそのまま使う',
-  'Keep the cuts and part counts the same':
-      '分割位置とパート数を同じにする',
   'Full video':
       '動画全体',
   'Length {minutes} min':
@@ -2719,32 +2487,16 @@ const japaneseUiTranslations = <String, String>{
       'このパートをプレビュー',
   'Skipped ranges will not be included in the prepared clips.':
       'スキップした範囲は、準備するクリップに含まれません。',
-  'Prepare these clips':
-      'これらのクリップを準備',
   'Prepare {count} clip as one set and save them on this device.':
       '{count}本のクリップを1つのセットとして準備し、この端末に保存します。',
   'Prepare {count} clips as one set and save them on this device.':
       '{count}本のクリップを1つのセットとして準備し、この端末に保存します。',
-  'If every part is submitted · 1 part × 1 channel = 1 unit':
-      'すべてのパートを送信した場合・1パート × 1チャンネル = 1クレジット',
-  'Splitting and saving drafts do not use post units.':
-      '分割と下書きの保存では投稿クレジットを使いません。',
   'Original 0:00–{end}':
       '元の動画 0:00～{end}',
   'Available source range {start}–{end}':
       '使用できる元動画の範囲 {start}～{end}',
   'Apply this section to every selected channel.':
       'この区間を選択中のすべてのチャンネルに適用します。',
-  'Start (M:SS)':
-      '開始（M:SS）',
-  'End (M:SS)':
-      '終了（M:SS）',
-  'Enter M:SS, for example 1:30.':
-      'M:SSの形式で入力してください（例：1:30）。',
-  'Preview this range':
-      'この範囲をプレビュー',
-  'Save range':
-      '範囲を保存',
   'Could not open this preview. Go back and try again.':
       'このプレビューを開けませんでした。戻ってもう一度お試しください。',
   'Cutting part {part} of {total} · {percent}%':
@@ -2761,10 +2513,6 @@ const japaneseUiTranslations = <String, String>{
       '{count}パート',
   '{count} parts':
       '{count}パート',
-  '{count} post unit':
-      '{count}投稿クレジット',
-  '{count} post units':
-      '{count}投稿クレジット',
   'Selected in this draft but not connected: ':
       'この下書きで選択されていますが、未連携のチャンネル：',
   'Post a video to Shopee Video':
@@ -2801,8 +2549,6 @@ const japaneseUiTranslations = <String, String>{
       'セット全体を予約する',
   'Pick a start time and spacing to fill every part in order.':
       '開始時間と間隔を選ぶと、すべてのパートに順番に時間が入ります。',
-  'Fills {count} parts in order. You can still change any part afterwards.':
-      '{count}パートに順番に入力します。あとから各パートを変更することもできます。',
   'First part':
       '最初のパート',
   'Time between parts':
@@ -2853,8 +2599,6 @@ const japaneseUiTranslations = <String, String>{
       '準備状況を確認中',
   'Could not complete this set. Check your post list before trying again, so nothing is posted twice.':
       'このセットを完了できませんでした。二重に投稿されないよう、もう一度試す前に投稿一覧を確認してください。',
-  'Your account changed. Reopen this set.':
-      'アカウントが変更されました。このセットを開き直してください。',
   'This set could not be found. Check Drafts.':
       'このセットが見つかりません。下書きを確認してください。',
   'Could not open this set. Open it again from Drafts.':
@@ -3055,8 +2799,6 @@ const japaneseUiTranslations = <String, String>{
       '電話番号を認証して、無料の投稿クレジットを受け取りましょう',
   'Choose a video from your device first.':
       '先に端末から動画を選んでください。',
-  'The selected video file is missing required information.':
-      '選択した動画ファイルに必要な情報がありません。',
   'Could not read the video dimensions.':
       '動画のサイズを読み取れませんでした。',
   'Reading video duration...':
@@ -3065,8 +2807,6 @@ const japaneseUiTranslations = <String, String>{
       'チャンネル別の動画の長さ',
   'Video duration is not available yet. It will be checked again before sending.':
       '動画の長さをまだ取得できません。送信前にもう一度確認します。',
-  'Choose a local video before choosing the cover.':
-      'カバー画像を選ぶ前に、端末内の動画を選んでください。',
   'Cover saved':
       'カバー画像を保存しました',
   'Rebuilding cover file...':
@@ -3121,8 +2861,6 @@ const japaneseUiTranslations = <String, String>{
       '動画を選択できませんでした。もう一度お試しください。',
   'Could not apply the watermark. Try again.':
       '透かしを適用できませんでした。もう一度お試しください。',
-  'Could not read the video size. Choose another video.':
-      '動画のサイズを読み取れませんでした。別の動画を選んでください。',
   'Allow PostDee to access photos and videos in Settings, then try again.':
       '「設定」でPostDeeに写真と動画へのアクセスを許可してから、もう一度お試しください。',
   'Save a draft on this phone to finish later. Nothing is sent and no post credits are used.':
@@ -3133,8 +2871,6 @@ const japaneseUiTranslations = <String, String>{
       '下書きの保存先を開けませんでした。もう一度お試しください。',
   'Preparation did not finish. Some drafts remain. Check Drafts before retrying.':
       '準備が完了しませんでした。一部の下書きが残っています。もう一度試す前に下書きを確認してください。',
-  'Preparation failed and some temporary files remain. Your original is safe. Check available storage.':
-      '準備に失敗し、一部の一時ファイルが残っています。元の動画は無事です。空き容量を確認してください。',
   'Preparation stopped. Your original is still in Drafts.':
       '準備を停止しました。元の動画は下書きに残っています。',
   'Could not split the video. Check available storage and retry. Your original is still in Drafts.':
@@ -3195,8 +2931,6 @@ const japaneseUiTranslations = <String, String>{
       'AIキャプションの設定',
   'Set up more caption options here':
       'ここでキャプションの詳細オプションを設定できます',
-  'Tap this button to choose the language and writing style, and tell AI what kind of caption you want.':
-      'このボタンをタップすると、言語や文体を選び、どんなキャプションにしたいかをAIに伝えられます。',
   'Close':
       '閉じる',
   'Credits are counted per use, however many channels you pick.':
@@ -3221,16 +2955,8 @@ const japaneseUiTranslations = <String, String>{
       '保存したAIの結果を表示・追加クレジットなし',
   'Choose caption language':
       'キャプションの言語を選択',
-  'Search languages or codes':
-      '言語名またはコードで検索',
   'Clear search':
       '検索をクリア',
-  'Match the speech or content in the clip':
-      'クリップの音声や内容に合わせる',
-  'No languages found. Try another name or code.':
-      '言語が見つかりません。別の名前またはコードでお試しください。',
-  'Caption quality may vary by language and content.':
-      'キャプションの品質は、言語や内容によって異なる場合があります。',
   'Caption language':
       'キャプションの言語',
   'Auto (match clip)':
@@ -3243,8 +2969,6 @@ const japaneseUiTranslations = <String, String>{
       '追加のクレジットを使わずに選べます。「使う」をタップするまで、元のテキストはそのまま残ります。',
   'Use this caption':
       'このキャプションを使う',
-  'Write your own caption, or let AI help when you are ready.':
-      'キャプションを自分で書くか、準備ができたらAIに手伝ってもらいましょう。',
   'Advanced settings':
       '詳細設定',
   'Write your own captions, or choose channels for AI to write for':
@@ -3277,8 +3001,6 @@ const japaneseUiTranslations = <String, String>{
       '確認済み',
   'AI-suggested keywords':
       'AIがおすすめするキーワード',
-  'Caption templates':
-      'キャプションテンプレート',
   'Templates':
       'テンプレート',
   'Loading templates...':
@@ -3299,8 +3021,6 @@ const japaneseUiTranslations = <String, String>{
       '動画なしで書かれたキャプションを確認してください（4チャンネルすべて）',
   'AI captions for all 4 channels':
       '4チャンネルすべてのAIキャプション',
-  'You can edit after using these captions. Your original text stays until you tap Use.':
-      'これらのキャプションは使ったあとでも編集できます。「使う」をタップするまで、元のテキストはそのまま残ります。',
   'AI credits remaining':
       '残りのAIクレジット',
   'AI captions are available on Starter and above':
@@ -3385,8 +3105,6 @@ const japaneseUiTranslations = <String, String>{
       '例を追加',
   'You can keep up to 3 examples. Delete one to add another.':
       '例は3つまで保存できます。追加するには1つ削除してください。',
-  'Nothing is left to use as an example after removing hashtags, links and phone numbers.':
-      'ハッシュタグ、リンク、電話番号を削除すると、例として使える内容が残りません。',
   'This example is already saved.':
       'この例はすでに保存されています。',
   'Remembered when you edit an AI caption and tap Next. Kept with your account so every phone can use it, and sent as examples to an external AI provider each time you generate a caption.':
@@ -3445,14 +3163,10 @@ const japaneseUiTranslations = <String, String>{
       'AIに書いてもらうチャンネルを選択',
   'No AI credits remaining':
       'AIクレジットが残っていません',
-  'Please wait a moment':
-      '少々お待ちください',
   'Caption ready. Review the text before using it.':
       'キャプションができました。使う前にテキストを確認してください。',
   'Customize style and instructions':
       'スタイルと指示をカスタマイズ',
-  'Choose channels for AI to write for first.':
-      '先にAIに書いてもらうチャンネルを選んでください。',
   'Choose a video first. AI will write a caption from what it sees and hears.':
       '先に動画を選んでください。AIが見て聞いた内容からキャプションを書きます。',
   'Could not check your plan access. Please try again.':
@@ -3467,14 +3181,10 @@ const japaneseUiTranslations = <String, String>{
       'AIが選択したすべてのチャンネルのキャプションを返しませんでした。しばらくしてからもう一度お試しください。',
   'Update the app or check your selected channels, then try generating captions again.':
       'アプリを更新するか、選択したチャンネルを確認してから、もう一度キャプションを生成してください。',
-  'Could not upload the video for AI. Choose an MP4 file within the size limit.':
-      'AI用の動画をアップロードできませんでした。サイズ上限内のMP4ファイルを選んでください。',
   'AI could not write a caption. Please try again.':
       'AIがキャプションを書けませんでした。もう一度お試しください。',
   'An error occurred while AI was writing a caption.':
       'AIがキャプションを書いている間にエラーが発生しました。',
-  'Choose a local video before asking AI to write a caption.':
-      'AIにキャプションを書いてもらう前に、端末内の動画を選んでください。',
   'The video file was not found on this device.':
       '動画ファイルがこの端末に見つかりませんでした。',
   'This video is too long for AI captions. Try a shorter video.':
@@ -3537,8 +3247,6 @@ const japaneseUiTranslations = <String, String>{
       '代わりにスタンダードを使う',
   'Smart mode is not available right now. No credits were used this time. Use Standard instead.':
       'スマートモードは現在利用できません。今回はクレジットを使用していません。代わりにスタンダードを使ってください。',
-  'Preparing your video for the AI':
-      'AI用に動画を準備中',
   'Preparing your clip for the AI':
       'AI用にクリップを準備中',
   'Sending your clip to the AI':
@@ -3557,12 +3265,8 @@ const japaneseUiTranslations = <String, String>{
       '{count}文字',
   '{count} characters':
       '{count}文字',
-  '{count} / 5,000 bytes · Set the video title in Channels':
-      '{count} / 5,000バイト · 動画タイトルは「チャンネル」で設定してください',
   'Add a {platform} caption before posting.':
       '投稿する前に{platform}のキャプションを追加してください。',
-  'Remembered examples {count}/3':
-      '記憶した例文 {count}/3',
   'Remembered your writing style ({count}/3)':
       '文章のスタイルを記憶しました（{count}/3）',
   'Generate captions · {count} credit':
@@ -3661,8 +3365,6 @@ const japaneseUiTranslations = <String, String>{
       '{length}にトリミング済み',
   'Trimmed to {length} ({start}–{end})':
       '{length}にトリミング済み（{start}–{end}）',
-  'Edit part':
-      'パートを編集',
   'Tap to trim to fit':
       'タップして長さに合わせてトリミング',
   'Sends {start}–{end}':
@@ -3685,8 +3387,6 @@ const japaneseUiTranslations = <String, String>{
       'カットした動画に不具合がありました。もう一度お試しください。',
   'Choose {label}':
       '{label}を選択',
-  'Enter a color as #RRGGBB':
-      '色を#RRGGBBの形式で入力してください',
   'Use theme font':
       'テーマのフォントを使う',
   '{label} color':
@@ -3713,8 +3413,6 @@ const japaneseUiTranslations = <String, String>{
       '花',
   'Sparkles':
       'キラキラ',
-  'Preview animations above and turn each effect on or off.':
-      '上でアニメーションをプレビューし、エフェクトごとにオン/オフを切り替えてください。',
   'Images and background':
       '画像と背景',
   'Store description':
@@ -3725,8 +3423,6 @@ const japaneseUiTranslations = <String, String>{
       '単色',
   'Gradient':
       'グラデーション',
-  'Image with dimming':
-      '画像（暗さ調整あり）',
   'Background color':
       '背景色',
   'Gradient end color':
@@ -3745,22 +3441,16 @@ const japaneseUiTranslations = <String, String>{
       '角丸',
   'Pill':
       'ピル型',
-  'Square':
-      '四角',
   'Featured promotion':
       '注目のプロモーション',
   'Featured promotion heading':
       '注目のプロモーションの見出し',
-  'Your promotion heading must be no longer than 40 characters.':
-      'プロモーションの見出しは40文字以内にしてください。',
   'Set the featured promotion from a link\'s menu':
       '注目のプロモーションはリンクのメニューから設定できます',
   'More customization':
       'その他のカスタマイズ',
   'Your theme is kept. Subscribe to a paid plan to use it again. You can still edit text and images.':
       'テーマは保存されています。もう一度使うには有料プランに登録してください。テキストと画像は引き続き編集できます。',
-  'Choose a starting theme':
-      '最初のテーマを選ぶ',
   'Changing the theme resets colors and fonts. Your text, images and links are kept.':
       'テーマを変更すると色とフォントがリセットされます。テキスト、画像、リンクはそのまま残ります。',
   'Apply to draft':
@@ -3807,8 +3497,6 @@ const japaneseUiTranslations = <String, String>{
       '元に戻す',
   'Could not upload the logo. Please try again. Your previous image has been kept.':
       'ロゴをアップロードできませんでした。もう一度お試しください。以前の画像はそのまま残っています。',
-  'The category must be no longer than 60 characters.':
-      'カテゴリは60文字以内にしてください。',
   'Enter a button label with 1–80 characters.':
       'ボタンのラベルを1〜80文字で入力してください。',
   'Enter a link starting with https:// or http://, an email, or a phone number (7–15 digits, no spaces or dashes).':
@@ -4207,8 +3895,6 @@ const japaneseUiTranslations = <String, String>{
       'プランを見る',
   '{name} · {count} themes':
       '{name} · {count}テーマ',
-  'Thumbnails are examples. Tap to preview your store before choosing.':
-      'サムネイルは例です。タップすると、選ぶ前にショップのプレビューを確認できます。',
   '{theme} is kept · Using Minimal until you subscribe.':
       '{theme}は保存されています · 登録するまではミニマルを使用します。',
   'Currently using {theme}':
@@ -4221,8 +3907,6 @@ const japaneseUiTranslations = <String, String>{
       '公開',
   'TikTok Direct Post is not available right now. No video was sent to TikTok. Send it to TikTok as a draft instead.':
       '現在TikTokの直接投稿は利用できません。TikTokに動画は送信されていません。代わりにTikTokの下書きとして送信してください。',
-  'Your account has changed. Reopen All posts.':
-      'アカウントが変更されました。「すべての投稿」を開き直してください。',
   'Could not load your posts. Please try again.':
       '投稿を読み込めませんでした。もう一度お試しください。',
   'Search caption or post ID':
@@ -4247,8 +3931,6 @@ const japaneseUiTranslations = <String, String>{
       '過去30日間',
   'No posts match your filters':
       '条件に一致する投稿はありません',
-  'Video post':
-      '動画の投稿',
   'Loading posts':
       '投稿を読み込み中',
   'Loading older posts':
@@ -4259,8 +3941,6 @@ const japaneseUiTranslations = <String, String>{
       '投稿の詳細を読み込み中',
   'Post details':
       '投稿の詳細',
-  'Your account has changed. Reopen Post details.':
-      'アカウントが変更されました。「投稿の詳細」を開き直してください。',
   'Could not load this post. Please try again when you are online.':
       'この投稿を読み込めませんでした。オンラインのときにもう一度お試しください。',
   'This post was not found in your account. It may have been canceled or removed.':
@@ -4327,10 +4007,6 @@ const japaneseUiTranslations = <String, String>{
       'この投稿は送信されず、カレンダーから削除されます。',
   'Could not check if this post was canceled. It may still be sent. Refresh when you are online.':
       'この投稿がキャンセルされたか確認できませんでした。まだ送信される可能性があります。オンラインのときに更新してください。',
-  'This post is no longer in the list. It may have been canceled or removed.':
-      'この投稿はリストにありません。キャンセルまたは削除された可能性があります。',
-  'This post has started sending and cannot be removed from the queue. Check its latest status.':
-      'この投稿は送信が始まっているため、キューから削除できません。最新のステータスを確認してください。',
   'The post status has changed. Showing the latest information.':
       '投稿のステータスが変わりました。最新の情報を表示しています。',
   'Not canceled. This post is still scheduled and will be sent. Please try again.':
@@ -4353,14 +4029,6 @@ const japaneseUiTranslations = <String, String>{
       '動画とカバー画像のファイルはPostDeeから削除されました（投稿完了後7日間保存）。',
   'Watch it on the posted channels below.':
       '下記の投稿先チャンネルで視聴できます。',
-  'Watch the original clip on the phone you sent it from.':
-      '元のクリップは、送信に使ったスマートフォンで視聴できます。',
-  'You can post again by choosing the original clip from your phone.':
-      'スマートフォンから元のクリップを選ぶと、もう一度投稿できます。',
-  'PostDee keeps its copy of this video for 7 days after posting. Your posted videos stay up. Keep the original clip on your phone.':
-      'PostDeeはこの動画のコピーを投稿後7日間保存します。投稿済みの動画は消えません。元のクリップはスマートフォンに残しておいてください。',
-  'PostDee keeps its copy of this video until about {date} (7 days after posting). Your posted videos stay up. Keep the original clip on your phone.':
-      'PostDeeはこの動画のコピーを{date}ごろまで保存します（投稿後7日間）。投稿済みの動画は消えません。元のクリップはスマートフォンに残しておいてください。',
   'View this post\'s video':
       'この投稿の動画を見る',
   'Refresh status':
@@ -4407,8 +4075,6 @@ const japaneseUiTranslations = <String, String>{
       'キャプションで繰り返し使うテキスト',
   'Save template':
       'テンプレートを保存',
-  'Could not complete the template action. Please try again.':
-      'テンプレートの操作を完了できませんでした。もう一度お試しください。',
   'Saved templates':
       '保存済みテンプレート',
   'No saved templates yet':
@@ -4433,16 +4099,12 @@ const japaneseUiTranslations = <String, String>{
       'この投稿は送信が始まったか、キャンセルされました。キャプションは編集できません。',
   'The post changed. Load its latest information before editing again.':
       '投稿が変更されました。最新の情報を読み込んでから、もう一度編集してください。',
-  'Caption editing is not available yet. Please try again later.':
-      'キャプションの編集はまだ利用できません。しばらくしてからもう一度お試しください。',
   'The caption does not meet the channel rules. Check the text and try again.':
       'キャプションがチャンネルのルールに合っていません。テキストを確認して、もう一度お試しください。',
   'Could not save the caption. Please try again.':
       'キャプションを保存できませんでした。もう一度お試しください。',
   'Could not load the post. Please try again.':
       '投稿を読み込めませんでした。もう一度お試しください。',
-  'Your account changed. Open the post again from your current account.':
-      'アカウントが変更されました。現在のアカウントから投稿を開き直してください。',
   'Load latest':
       '最新を読み込む',
   'Discard changes?':
@@ -4619,10 +4281,6 @@ const japaneseUiTranslations = <String, String>{
       'アカウントをお持ちの方はログイン',
   'New to PostDee? Create an account':
       'PostDeeを初めてご利用ですか？アカウントを作成',
-  'Sign-in is not ready. Please try again later.':
-      'ログインの準備ができていません。しばらくしてからもう一度お試しください。',
-  'Apple sign-in is not ready. Please try again later.':
-      'Appleでのログインの準備ができていません。しばらくしてからもう一度お試しください。',
   'Google sign-in is not supported on this device. Please sign in with email.':
       'このデバイスはGoogleでのログインに対応していません。メールでログインしてください。',
   'Enter a valid email address.':
@@ -4653,14 +4311,6 @@ const japaneseUiTranslations = <String, String>{
       'パスワード再設定メールを送信できませんでした。もう一度お試しください。',
   'If an account exists for this email, you will receive a password reset link. Check your inbox and spam folder.':
       'このメールアドレスのアカウントがある場合は、パスワード再設定リンクが届きます。受信トレイと迷惑メールフォルダを確認してください。',
-  'Google could not access a sign-in credential on this device. Please try again, check your Google account in Android Settings, or sign in with email.':
-      'Googleがこのデバイスのログイン情報にアクセスできませんでした。もう一度試すか、Androidの設定でGoogleアカウントを確認するか、メールでログインしてください。',
-  'Google sign-in could not continue because this device needs the Google account signed in again. Open Google Play or Android Settings, confirm the Google account, then try again.':
-      'このデバイスでGoogleアカウントへの再ログインが必要なため、Googleでのログインを続行できませんでした。Google PlayまたはAndroidの設定を開いてGoogleアカウントを確認してから、もう一度お試しください。',
-  'Google sign-in was canceled. Please try again.':
-      'Googleでのログインがキャンセルされました。もう一度お試しください。',
-  'Google sign-in is not configured correctly. Please contact support.':
-      'Googleでのログインが正しく設定されていません。サポートにお問い合わせください。',
   'Google sign-in is not working yet. Sign in with email or contact support.':
       'Googleでのログインはまだ利用できません。メールでログインするか、サポートにお問い合わせください。',
   'This device needs you to sign in to your Google account again. Open Google Play or Android Settings, check the Google account, then try again.':
@@ -4669,22 +4319,6 @@ const japaneseUiTranslations = <String, String>{
       'このデバイスではGoogleでのログインができませんでした。もう一度試すか、Androidの設定でGoogleアカウントを確認するか、メールでログインしてください。',
   'Google sign-in is not available right now. Please try again.':
       '現在Googleでのログインは利用できません。もう一度お試しください。',
-  'Could not verify your Google sign-in. Please try again.':
-      'Googleでのログインを確認できませんでした。もう一度お試しください。',
-  'Could not verify your account. Please try signing in again.':
-      'アカウントを確認できませんでした。もう一度ログインしてください。',
-  'Could not verify your sign-in. Please try again.':
-      'ログインを確認できませんでした。もう一度お試しください。',
-  'Email sign-in is not available yet.':
-      'メールでのログインはまだ利用できません。',
-  'Google sign-in is not available yet.':
-      'Googleでのログインはまだ利用できません。',
-  'Sign-in is not enabled. Please contact support.':
-      'ログインが有効になっていません。サポートにお問い合わせください。',
-  'Sign-in is not ready. Please try again.':
-      'ログインの準備ができていません。もう一度お試しください。',
-  'Could not connect to notifications. Please try again.':
-      '通知に接続できませんでした。もう一度お試しください。',
   'Verify phone number':
       '電話番号を認証',
   'Phone number':
@@ -4721,8 +4355,6 @@ const japaneseUiTranslations = <String, String>{
       '国を選択',
   'The signed-in account has changed. Please reopen phone verification.':
       'ログイン中のアカウントが変わりました。電話番号認証を開き直してください。',
-  'The verification request has expired. Please send a new code.':
-      '認証リクエストの有効期限が切れました。新しいコードを送信してください。',
   'Could not send OTP.':
       'OTPを送信できませんでした。',
   'Could not verify the code.':
@@ -4773,8 +4405,6 @@ const japaneseUiTranslations = <String, String>{
       'まだログイン中です。このまま待つか、ログイン画面に移動できます。',
   'Go to sign-in':
       'ログイン画面へ',
-  'Apple did not return a verification code. Please try deleting your account again.':
-      'Appleから認証コードが返されませんでした。もう一度アカウントの削除をお試しください。',
   'Could not revoke Sign in with Apple access. Your account has not been deleted. Please try again.':
       'Appleでサインインのアクセスを取り消せませんでした。アカウントは削除されていません。もう一度お試しください。',
   'Account deletion is unavailable. Please try again later.':
@@ -4787,8 +4417,6 @@ const japaneseUiTranslations = <String, String>{
       'チャンネルの連携解除は利用できません。しばらくしてからもう一度お試しください。',
   'Could not disconnect all channels. Your account has not been deleted. Please try again.':
       'すべてのチャンネルの連携を解除できませんでした。アカウントは削除されていません。もう一度お試しください。',
-  'Your data was deleted, but sign-in access could not be closed. Please try deleting your account again.':
-      'データは削除されましたが、ログインのアクセスを無効にできませんでした。もう一度アカウントの削除をお試しください。',
   'For your safety, sign in again before deleting: sign out, sign in, then tap Delete account within 5 minutes.':
       '安全のため、削除の前にもう一度ログインしてください：ログアウトしてログインし直し、5分以内に「アカウントを削除」をタップします。',
   'Please sign in again to check your channels.':
@@ -4849,8 +4477,6 @@ const japaneseUiTranslations = <String, String>{
       'この連携リクエストは有効期限が切れました。もう一度チャンネルを連携してください。',
   'Move {platform} to this PostDee account?':
       '{platform}をこのPostDeeアカウントに移動しますか？',
-  'This {platform} account is connected to another PostDee account. If you move it here, that account can no longer post to it, and its scheduled {platform} posts will be cancelled.':
-      'この{platform}アカウントは別のPostDeeアカウントに連携されています。ここに移動すると、そのアカウントからは投稿できなくなり、予約済みの{platform}投稿はキャンセルされます。',
   'Move here':
       'ここに移動',
   'Moved {platform} to this PostDee account.':
@@ -4961,8 +4587,6 @@ const japaneseUiTranslations = <String, String>{
       'アカウント確認待ち',
   'Within time limit':
       '制限時間内',
-  'PostDee ceiling: {seconds} seconds':
-      'PostDeeの上限：{seconds}秒',
   'Checking TikTok account...':
       'TikTokアカウントを確認中...',
   'Could not check the account limit':
@@ -5195,4 +4819,176 @@ const japaneseUiTranslations = <String, String>{
       'Webでの投稿作成はまだ利用できません',
   'For now, create and schedule posts in the mobile app. You can view your posts and channels on this website.':
       '現在、投稿の作成と予約はモバイルアプリで行ってください。このWebサイトでは投稿とチャンネルを確認できます。',
+  'PostDee deletes its copy of a post\'s video and cover about 7 days after the post finished. The video on the channels you posted to stays there. To post again, choose the video from your phone.':
+      'PostDeeは、投稿が完了してから約7日後に、その投稿の動画とカバー画像のコピーを削除します。投稿先のチャンネル上の動画はそのまま残ります。もう一度投稿するには、スマートフォンから動画を選んでください。',
+  'The app does not store your password. Email and Google sign-in run through a dedicated sign-in service.':
+      'アプリがパスワードを保存することはありません。メールとGoogleでのログインは専用のログインサービスで処理されます。',
+  'Social account connections are stored securely.':
+      'SNSアカウントの連携情報は安全に保存されます。',
+  'I\'ve opened the link':
+      'リンクを開きました',
+  'If this opens a website, open the TikTok app yourself. It does not send your video again.':
+      'Webサイトが開いた場合は、TikTokアプリをご自身で開いてください。動画が再送信されることはありません。',
+  'Added {posts} post credits and {ai} AI credits. Purchased credits do not expire. Your monthly credits are used first.':
+      '投稿クレジット{posts}件とAIクレジット{ai}件を追加しました。購入クレジットに有効期限はありません。月間クレジットから先に使われます。',
+  'Updating…':
+      '更新中…',
+  'Sign in to see your posts':
+      'ログインして投稿を確認',
+  'Checking...':
+      '確認中...',
+  'Visibility differs':
+      '公開設定が異なる',
+  'Customers see this page after you publish.':
+      '公開すると、お客様がこのページを見られるようになります。',
+  'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends · Upgrades apply at once':
+      '月額と年額の切り替えや下位プランへの変更は、支払い済み期間の終了時に適用されます · アップグレードはすぐに適用されます',
+  'Schedule up to 14 days ahead':
+      '最大14日先まで予約投稿',
+  'You have the maximum: {count} accounts.':
+      'アカウント数は上限の{count}に達しています。',
+  'Direct Post to TikTok is not available yet. Send this video to TikTok as a draft instead.':
+      'TikTokへの直接投稿はまだ利用できません。代わりにこの動画をTikTokの下書きとして送信してください。',
+  'Direct Post to TikTok is not available yet. This video will be sent to TikTok as a draft.':
+      'TikTokへの直接投稿はまだ利用できません。この動画はTikTokの下書きとして送信されます。',
+  'Direct Post to TikTok is not available yet, so this post was not sent. Send it to TikTok as a draft instead and try again.':
+      'TikTokへの直接投稿はまだ利用できないため、この投稿は送信されませんでした。代わりにTikTokの下書きとして送信し、もう一度お試しください。',
+  'Could not load remembered settings. You can still choose settings for this video.':
+      '記憶した設定を読み込めませんでした。この動画の設定はこのまま選べます。',
+  'Choose the accounts to post to and set up each channel.':
+      '投稿先のアカウントを選び、各チャンネルを設定してください。',
+  'Select all that fit this clip':
+      'このクリップに合うものをすべて選択',
+  'Change the cover in the “Choose video” step.':
+      'カバー画像は「動画を選択」のステップで変更できます。',
+  'No cover selected · This channel will pick a picture from the video.':
+      'カバー未選択 · このチャンネルが動画から画像を選びます。',
+  'Using your selected cover':
+      '選択したカバー画像を使用中',
+  'YouTube does not use this cover. Choose the cover in the YouTube app.':
+      'YouTubeではこのカバー画像は使われません。カバー画像はYouTubeアプリで選んでください。',
+  'Covers on each channel':
+      'チャンネルごとのカバー画像',
+  'Facebook Reels: Facebook may use a different frame as the cover':
+      'Facebook Reels：Facebookが別のフレームをカバー画像に使う場合があります',
+  'Video preview is unavailable. You can still choose a frame and create a cover.':
+      '動画のプレビューを表示できません。フレームの選択とカバー画像の作成はこのまま行えます。',
+  'Could not create the cover. Please try again.':
+      'カバー画像を作成できませんでした。もう一度お試しください。',
+  'You switched PostDee accounts. Please reopen the post list.':
+      'PostDeeアカウントが切り替わりました。投稿一覧を開き直してください。',
+  'TikTok cannot take a video this wide or tall':
+      'TikTokはこの縦横比の動画に対応していません',
+  'Not enough post credits yet. You can still prepare and save drafts for free.':
+      '投稿クレジットがまだ足りません。下書きの準備と保存は無料でできます。',
+  'You switched PostDee accounts. Please reopen this set.':
+      'PostDeeアカウントが切り替わりました。このセットを開き直してください。',
+  'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.':
+      '長い動画をパートに分割し、キャプションと時間をいつも通り設定して、すべてのチャンネル向けに一度に準備できます。',
+  'Fills {count} parts. You can change any part later.':
+      '{count}パートに入力します。各パートはあとから変更できます。',
+  'This video file can\'t be used. Choose another video.':
+      'この動画ファイルは使えません。別の動画を選んでください。',
+  'Choose a video from your phone before choosing the cover.':
+      'カバー画像を選ぶ前に、スマートフォンから動画を選んでください。',
+  'Could not read this video. Choose another video.':
+      'この動画を読み込めませんでした。別の動画を選んでください。',
+  'Preparation failed. Your original is safe. Check free space on your phone and try again.':
+      '準備に失敗しました。元の動画は無事です。スマートフォンの空き容量を確認して、もう一度お試しください。',
+  'Choose the language and writing style, and tell AI what kind of caption you want.':
+      '言語や文体を選び、どんなキャプションにしたいかをAIに伝えてください。',
+  'Search languages':
+      '言語を検索',
+  'No languages found. Try another name.':
+      '言語が見つかりません。別の名前でお試しください。',
+  'You can still edit after you tap Use. Your original text stays until then.':
+      '「使う」をタップしたあとも編集できます。それまでは元のテキストがそのまま残ります。',
+  'Nothing is left to use as an example after removing hashtags, links, emails and phone numbers.':
+      'ハッシュタグ、リンク、メールアドレス、電話番号を削除すると、例として使える内容が残りません。',
+  'Please wait':
+      'お待ちください',
+  'First choose which channels AI should write for.':
+      '先にAIに書いてもらうチャンネルを選んでください。',
+  'Could not upload the video for AI. Try a smaller MP4 video.':
+      'AI用の動画をアップロードできませんでした。もっと小さいMP4動画でお試しください。',
+  'Choose a video from your phone before asking AI to write a caption.':
+      'AIにキャプションを書いてもらう前に、スマートフォンから動画を選んでください。',
+  'Retrying the upload...':
+      'アップロードを再試行中...',
+  'Preparing your clip for the AI to watch':
+      'AIが見られるようにクリップを準備中',
+  '{count} / 5,000 used · Set the video title in Channels':
+      '{count} / 5,000使用 · 動画タイトルは「チャンネル」で設定してください',
+  'Writing style examples {count}/3':
+      '文体の例 {count}/3',
+  'You switched PostDee accounts. Please reopen the video.':
+      'PostDeeアカウントが切り替わりました。動画を開き直してください。',
+  'Edit trim':
+      'トリミングを編集',
+  'Enter a color code, e.g. #1A2B3C':
+      '色コードを入力してください（例：#1A2B3C）',
+  'See each effect in the preview above.':
+      '各エフェクトは上のプレビューで確認できます。',
+  'Image':
+      '画像',
+  'Square corners':
+      '角丸なし',
+  'Promotion heading: 40 characters max.':
+      'プロモーションの見出しは40文字以内です。',
+  'Category: 60 characters max.':
+      'カテゴリは60文字以内です。',
+  'Reset':
+      'リセット',
+  'Auto-detect from link':
+      'リンクから自動判別',
+  'Link':
+      'リンク',
+  'Website':
+      'Webサイト',
+  'Phone':
+      '電話',
+  'Tap a theme to preview it with your store.':
+      'テーマをタップすると、ショップでの見え方をプレビューできます。',
+  'Partly delivered':
+      '一部投稿完了',
+  'Post (no caption)':
+      '投稿（キャプションなし）',
+  'Instagram captions can have up to 2,200 characters. Shorten the caption before posting.':
+      'Instagramのキャプションは最大2,200文字です。投稿する前にキャプションを短くしてください。',
+  'Facebook captions can have up to 63,206 characters. Shorten the caption before posting.':
+      'Facebookのキャプションは最大63,206文字です。投稿する前にキャプションを短くしてください。',
+  'Watch the original video on the phone you sent it from.':
+      '元の動画は、送信に使ったスマートフォンで視聴できます。',
+  'You can post again by choosing the original video from your phone.':
+      'スマートフォンから元の動画を選ぶと、もう一度投稿できます。',
+  'PostDee keeps its copy of this video for 7 days after posting. Your posted videos stay up. Keep the original video on your phone.':
+      'PostDeeはこの動画のコピーを投稿後7日間保存します。投稿済みの動画は消えません。元の動画はスマートフォンに残しておいてください。',
+  'PostDee keeps its copy of this video until about {date} (7 days after posting). Your posted videos stay up. Keep the original video on your phone.':
+      'PostDeeはこの動画のコピーを{date}ごろまで保存します（投稿後7日間）。投稿済みの動画は消えません。元の動画はスマートフォンに残しておいてください。',
+  'Something went wrong. Please try again.':
+      '問題が発生しました。もう一度お試しください。',
+  'Caption editing is not available right now. Please try again later.':
+      'キャプションの編集は現在利用できません。しばらくしてからもう一度お試しください。',
+  'You are now signed in with another account. Open this screen again.':
+      '別のアカウントでログインしています。この画面を開き直してください。',
+  'Sign-in is not available right now. Please try again later.':
+      'ログインは現在利用できません。しばらくしてからもう一度お試しください。',
+  'Apple sign-in is not available right now. Please try again later.':
+      'Appleでのログインは現在利用できません。しばらくしてからもう一度お試しください。',
+  'Email sign-in is not available right now. Please try again later.':
+      'メールでのログインは現在利用できません。しばらくしてからもう一度お試しください。',
+  'Google sign-in was canceled.':
+      'Googleでのログインがキャンセルされました。',
+  'Could not turn on notifications. Please try again.':
+      '通知をオンにできませんでした。もう一度お試しください。',
+  'The verification request has expired. Please request a new code.':
+      '認証リクエストの有効期限が切れました。新しいコードをリクエストしてください。',
+  'Could not confirm with Apple. Please try deleting your account again.':
+      'Appleで確認できませんでした。もう一度アカウントの削除をお試しください。',
+  'Your data was deleted, but your sign-in could not be removed. Please tap Delete account again.':
+      'データは削除されましたが、ログイン情報を削除できませんでした。もう一度「アカウントを削除」をタップしてください。',
+  'This {platform} account is connected to another PostDee account. If you move it here, that account can no longer post to it, and its scheduled {platform} posts will be canceled.':
+      'この{platform}アカウントは別のPostDeeアカウントに連携されています。ここに移動すると、そのアカウントからは投稿できなくなり、予約済みの{platform}投稿はキャンセルされます。',
+  'PostDee limit: {seconds} seconds':
+      'PostDeeの上限：{seconds}秒',
 };

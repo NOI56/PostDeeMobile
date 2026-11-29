@@ -39,15 +39,15 @@ const _messages = <String, String>{
       'Move the slider to preview a frame, then use it as your cover.',
   'กำลังสร้างหน้าปก...': 'Creating cover...',
   'ใช้หน้าปกนี้': 'Use this cover',
-  'ยังเปิดภาพเคลื่อนไหวไม่ได้ แต่ยังเลือกเวลาและสร้างหน้าปกได้':
-      'Video preview is unavailable. You can still choose a time and create a cover.',
-  'สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง':
-      'Could not create the cover. Try again.',
+  'ยังเล่นคลิปตัวอย่างไม่ได้ แต่ยังเลือกเฟรมและสร้างหน้าปกได้':
+      'Video preview is unavailable. You can still choose a frame and create a cover.',
+  'สร้างหน้าปกไม่สำเร็จ กรุณาลองใหม่':
+      'Could not create the cover. Please try again.',
   'ไม่พบไฟล์วิดีโอสำหรับสร้างหน้าปก กรุณาเลือกวิดีโออีกครั้ง':
       'Video file not found. Choose your video again.',
-  'ไม่พบรูปหน้าปก กรุณาเลือกรูปใหม่':
+  'ไม่พบหน้าปก กรุณาเลือกรูปใหม่':
       'Cover image not found. Choose another image.',
-  'สร้างภาพหน้าปกไม่สำเร็จ กรุณาลองเลือกเฟรมหรือรูปใหม่':
+  'สร้างหน้าปกไม่สำเร็จ กรุณาเลือกเฟรมหรือรูปอื่น':
       'Could not create the cover image. Choose another frame or image.',
   'ตำแหน่งวิดีโอ': 'Video position',
   'กำลังโหลดวิดีโอ...': 'Loading video...',

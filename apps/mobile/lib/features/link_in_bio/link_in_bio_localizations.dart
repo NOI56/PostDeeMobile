@@ -228,7 +228,6 @@ const _englishMessages = <String, String>{
   'เผยแพร่เพื่อให้ลูกค้าเห็นการแก้ไข':
       'Publish to show your changes to customers.',
   'โลโก้ร้าน': 'Store logo',
-  'รูปที่ลูกค้าเห็นบนหน้าเว็บ': 'The image customers see on your website',
   'เพิ่มโลโก้': 'Add logo',
   'เปลี่ยนโลโก้': 'Change logo',
   'ลบโลโก้': 'Remove logo',
@@ -256,8 +255,8 @@ const _englishMessages = <String, String>{
       'Drag to reorder, or use Move up and Move down in the menu',
   'เลือกธีมที่ชอบ': 'Choose a theme',
   'ตกแต่งเพิ่มเติม': 'More customization',
-  'ตรวจฉบับร่างก่อนเผยแพร่ เมื่อพร้อมกดเผยแพร่ให้ลูกค้าเห็น':
-      'Review your draft before publishing. Publish when you are ready for customers to see it.',
+  'ลูกค้าจะเห็นหน้านี้หลังเผยแพร่':
+      'Customers see this page after you publish.',
   'ดูตัวอย่างเต็มหน้า': 'Full-screen preview',
   'แก้ไขข้อมูลร้านและ URL': 'Edit store info and URL',
   'ตัวเลือกเพิ่มเติม': 'More options',
@@ -265,7 +264,7 @@ const _englishMessages = <String, String>{
   'ตรวจสถานะหน้าเว็บ': 'Check website status',
   'บันทึกลงฉบับร่างเท่านั้น ต้องเผยแพร่เพื่ออัปเดตหน้าเว็บจริง':
       'This saves to your draft only. Publish to update your live website.',
-  'บันทึกแล้วกลับ': 'Save and return',
+  'บันทึกและกลับ': 'Save and return',
   'เสร็จสิ้น': 'Done',
   'กลับไปที่ลิงก์': 'Back to links',
   'กำลังดำเนินการ...': 'Please wait...',
@@ -295,7 +294,7 @@ const _englishMessages = <String, String>{
   'วางลิงก์เว็บไซต์ อีเมล หรือเบอร์โทร':
       'Paste a website link, email address or phone number',
   'หมวดหมู่ยาวเกิน 60 ตัวอักษร':
-      'The category must be no longer than 60 characters.',
+      'Category: 60 characters max.',
   'หมวดหมู่': 'Category',
   'เช่น ช้อปสินค้า หรือ ติดต่อ': 'For example, Shop or Contact',
   'โลโก้': 'Logo',

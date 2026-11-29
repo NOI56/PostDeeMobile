@@ -269,7 +269,7 @@ void main() {
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
     expect(find.text('Checking channels...'), findsOneWidget);
-    expect(find.text('Please wait while channel status is checked.'),
+    expect(find.text('Please wait'),
         findsOneWidget);
     expect(channelEnglishRow('TIKTOK'), findsNothing);
     await tapVideoEnglishControl(tester, 'uploader-wizard-next');
@@ -584,13 +584,13 @@ void main() {
   });
 
   testWidgets(
-      'duration-blocked destinations are excluded from Select all supported',
+      'duration-blocked destinations are excluded from Select all that fit this clip',
       (tester) async {
     final fixture = ChannelsEnglishFixture();
     fixture.initialVideo = fixture.makeVideo('คลิปยาว.mp4', duration: 200);
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
-    expect(find.text('Select all supported'), findsOneWidget);
+    expect(find.text('Select all that fit this clip'), findsOneWidget);
     expect(
         find.text(
             'YouTube Shorts requires a video no longer than 3 minutes. This video cannot be posted to this channel.'),
@@ -800,7 +800,7 @@ void main() {
       await fixture.mount(tester);
       await channelEnglishExpectReadable(tester, 'Checking channels...');
       await channelEnglishExpectReadable(
-          tester, 'Please wait while channel status is checked.');
+          tester, 'Please wait');
       await tapVideoEnglishControl(tester, 'uploader-wizard-next');
       await channelEnglishExpectReadable(
           tester, 'Checking connected channels. Please wait.');

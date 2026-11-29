@@ -105,9 +105,11 @@
 
 - [x] สร้าง Render PostgreSQL และ API แล้ว; ต้องตรวจ `DATABASE_URL` และ secrets
       ใน Dashboard ซ้ำก่อนเปิดจริง เพราะสถานะที่บันทึกไว้เป็น snapshot แบบลงวันที่
-- [ ] รัน migration: `npm run prisma:migrate:deploy`
+- [x] รัน migration: `npm run prisma:migrate:deploy`
       (รวม migration ใหม่ `*_add_partial_published_status` สำหรับสถานะ
-      `PARTIAL_PUBLISHED` ที่เพิ่งเพิ่ม)
+      `PARTIAL_PUBLISHED` ที่เพิ่งเพิ่ม) Production รันตอน deploy แล้วตั้งแต่
+      24 พ.ย. 2026 และอีกครั้ง 29 พ.ย. 2026 ("All migrations have been successfully
+      applied." ดู `docs/PRODUCTION.md`)
 - [ ] ตั้ง `*_STORE=prisma` ทุกตัว แล้วทดสอบ `GET /posts`, `POST /posts`,
       `GET /billing/subscription`
 
@@ -222,13 +224,15 @@
   1. ตั้ง `FIREBASE_SERVICE_ACCOUNT_JSON` ใน Render (service account key จาก Firebase Console → Project Settings → Service Accounts, เก็บเป็นความลับ)
   2. สลับ `PUSH_SENDER=firebase` (ทำหลังใส่ key แล้วเท่านั้น ไม่งั้น API จะ crash ตอนเริ่ม)
   3. ทดสอบส่ง push จริงบนเครื่อง
-- [ ] Production Blueprint ยังตั้ง `FIREBASE_AUTH_DELETE_ENABLED=false`
-      (durable PostgreSQL drain ทำเสร็จและอยู่บน Staging แล้ว) ก่อนเปลี่ยนเป็น
-      `true` ต้องผ่านการลบบัญชีทดสอบบน Staging ด้วย Firebase/R2/PostPeer จริง
-      ยืนยันว่า `FIREBASE_SERVICE_ACCOUNT_JSON` มีอยู่ใน Production Dashboard
-      (ถ้าไม่มี API จะ crash ตอนเริ่ม) และทดสอบลบบัญชีจริงบน release candidate;
-      repository ยืนยันค่า secret ไม่ได้ โหมดนี้ใช้ Firebase Admin ตรวจ token ที่ถูก
-      revoke/ลบแล้วด้วย
+- [x] Production ตั้ง `FIREBASE_AUTH_DELETE_ENABLED=true` แล้วตั้งแต่ 24 พ.ย. 2026
+      (เจ้าของอนุมัติ, แก้ใน Render Dashboard และ `render.yaml` ตั้ง `"true"` ตรงกัน)
+      ก่อนเปิดเซิร์ฟเวอร์วันเดียวกันตรวจผ่าน Chrome ของเจ้าของว่า
+      `FIREBASE_SERVICE_ACCOUNT_JSON` เป็นของโปรเจกต์ Firebase Production และมีบทบาท
+      Firebase Authentication Admin (ดู `docs/PRODUCTION.md` หัวข้อ "ตั้งค่า environment
+      variable ที่ไม่ลับบน Production" และ "เปิด Production (`postdee-api`)")
+      โหมดนี้ใช้ Firebase Admin ตรวจ token ที่ถูก revoke/ลบแล้วด้วย
+  - [ ] ยังไม่มีบันทึกการทดสอบลบบัญชีจริงบน Production (ผ่านเฉพาะบน Staging)
+        ต้องทดสอบลบบัญชีทดสอบในแอปรุ่น Production แล้วตรวจว่า Firebase/R2 ถูกลบครบ
 - [x] Staging เปิด `FIREBASE_AUTH_DELETE_ENABLED=true` และ `UPLOAD_PROTOCOL_MODE=multipart`
       ตั้งแต่ 23 พ.ย. 2026 (เจ้าของขอ) ใช้ service account ชุด Staging ที่มีบทบาท
       Firebase Authentication Admin; ทดสอบลบบัญชีในแอปผ่านวันเดียวกัน (ดู `docs/STAGING.md`)

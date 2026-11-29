@@ -127,6 +127,7 @@ An instruction from the owner in the current task, such as "wait" or "do not mer
 - Use Thai as the primary language.
 - Do not explain theories unnecessarily long. Focus on actual actions and impacts.
 - If there are risks to data, security, or existing systems, inform the user before proceeding.
+- The owner does not read code (restated 2026-11-30). Do not ask the owner to choose between technical mechanisms such as a tool, a flag, or a deploy method. Choose the safe default yourself, say in plain Thai what you chose and why, and ask only about what the owner can judge: what customers or testers will see, cost, risk, and timing. An approval question should be answerable with yes or no, and should say what will happen, what could go wrong, and how it would be undone.
 
 ## Main Structure
 

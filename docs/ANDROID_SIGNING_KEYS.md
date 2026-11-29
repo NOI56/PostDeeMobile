@@ -1,6 +1,6 @@
 # Android Signing Keys
 
-Last updated: 2026-07-03.
+Last updated: 2026-11-30.
 
 This file explains the local Android release signing files for PostDee. Do not
 paste real passwords, key contents, or keystore files into this document.
@@ -67,6 +67,24 @@ If another build machine needs release signing:
 cd apps\mobile
 powershell.exe -ExecutionPolicy Bypass -File .\tool\postdee-production.ps1 -Command build-apk
 ```
+
+For Google Play, build the release bundle instead, with a version code above
+every one already uploaded or built:
+
+```powershell
+cd apps\mobile
+powershell.exe -ExecutionPolicy Bypass -File .\tool\postdee-production.ps1 -Command build-appbundle --build-number=<n>
+```
+
+The bundle is written to `apps/mobile/build/app/outputs/bundle/release/app-release.aab`.
+The upload key signs the bundle; Google Play then re-signs the app with its own
+app-signing key (Play App Signing), so store installs carry Google's signature,
+not the upload key's (see `FIREBASE_SETUP.md`, step 5b).
+
+Recorded release builds (`docs/PRODUCTION.md`) were made in a separate build
+folder outside the repository: with the owner's approval each time, the key
+files were copied in for the build and deleted afterwards, while the originals
+stay in the main checkout.
 
 ## What To Do If They Leak
 

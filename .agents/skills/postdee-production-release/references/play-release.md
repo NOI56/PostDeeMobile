@@ -1,37 +1,60 @@
 # Play release
 
-How the Android release builds were made and sent to Google Play, from `docs/PRODUCTION.md` (sections from 2026-11-24 to 2026-11-25). Build facts already in `postdee-release-check` gate 5 are not repeated here.
+How Android release builds are made and sent to Google Play, from `docs/PRODUCTION.md` (2026-11-24 to 2026-11-29), with the 2026-11-30 defaults marked as in `SKILL.md`. Build facts already in `postdee-release-check` gate 5 are not repeated here.
 
 ## Before building
 
-- Version code: Play needs one higher than the last uploaded bundle. Read it from the newest AAB section of `docs/PRODUCTION.md`, and confirm with the owner that nothing was uploaded since. `apps/mobile/pubspec.yaml` does not track it, so pass `--build-number=<n>`; an AAB's version code is that number (no ABI offset, unlike `--split-per-abi` APKs).
-- Source: the candidate commit on `origin/main`, built after the API it needs is Live (API before Mobile). On 2026-11-25 a bundle was built from a commit whose tree matched `main`; the record names both commits and the tree hash, so do the same when the build commit is not the `main` commit itself.
+- Version code (default, 2026-11-30): Play Console is the truth. With Claude in Chrome connected, read the highest version code from its bundle list (read only); otherwise the newest bundle section of `docs/PRODUCTION.md`. A built number is never reused, even if never uploaded, so the next is one above the highest uploaded or built. `apps/mobile/pubspec.yaml` does not track it: pass `--build-number=<n>`; an AAB's version code is that number (no ABI offset, unlike `--split-per-abi` APKs).
+- Source: the candidate commit on `origin/main`, built after the API it needs is Live (API before Mobile), as on 2026-11-29. When the build commit is not the `main` commit itself, record both commits and the tree hash, as on 2026-11-25.
+
+## Where to build
+
+- A dedicated checkout outside the repository tree, detached at the candidate commit (default, 2026-11-30; 2026-11-24 to 2026-11-29 used a separate build folder at the exact commit, named in the record).
+- The helper reads Flutter from `.tools\flutter\bin\flutter.bat` at its own repository root and `production.local.json` from its own `apps/mobile`, never the root checkout (unlike the Staging helper). Default (2026-11-30): a directory junction named `.tools` at the build checkout's root, pointing to the root checkout's `.tools`. Remove it as a link, never with a recursive delete, which would delete the SDK itself.
+- Signing uses the ignored `apps/mobile/android/key.properties` and upload keystore (`docs/ANDROID_SIGNING_KEYS.md`); the originals stay in the main checkout. The owner's approval to build a release covers copying the signing files and `production.local.json` into the build checkout (default, 2026-11-30; first approved explicitly on 2026-11-24, POCO section). Delete the copies right after the build and say so in the record, as every build record does.
 
 ## Build
 
 - Only `apps/mobile/tool/postdee-production.ps1 -Command build-appbundle --build-number=<n>`. It refuses: a missing `apps/mobile/production.local.json`, a missing workspace Flutter SDK, mobile-forbidden keys (for example `GEMINI_API_KEY`, `APP_CHECK_DEBUG_TOKEN`), any API other than `https://postdee-api.onrender.com`, Firebase off, local mock auth on, a missing `REVENUECAT_ANDROID_API_KEY`, `test_` or `replace_with_` RevenueCat keys, and `--no-obfuscate`. Every RevenueCat key present is checked, so a leftover placeholder iOS key stops an Android build too.
-- Unlike the Staging helper, it does not look in the root checkout. It reads `production.local.json` from its own `apps/mobile` and Flutter from `.tools\flutter\bin\flutter.bat` at its own repository root.
-- Signing uses the ignored `apps/mobile/android/key.properties` and upload keystore (`docs/ANDROID_SIGNING_KEYS.md`). The originals stay in the main checkout. With the owner's approval (2026-11-24, POCO section) the signing files and `production.local.json` were copied into a temporary build folder, and every later build record says the copied key files were deleted after the build. Copy them only with the owner's approval for that build. How that folder got the Flutter SDK is not recorded.
 - Check the shrinker's `resources.txt`: `bool:com_crashlytics_RequireBuildId` must be "reachable from keep xml file". Without `android/app/src/main/res/raw/keep.xml` the release app closed at start with `The Crashlytics build ID is missing` ("แอปรุ่น Production บน POCO และแอปปิดตัวตอนเปิด"); `test/release_config_hardening_test.dart` guards it.
-- Keep a copy of the AAB, `mapping.txt` and the symbol folder together outside Git, and record the AAB's SHA-256, its source commit and the signing certificate it carries.
+- Archive the AAB, `mapping.txt` and the symbol folder together outside Git for every release; record the AAB's SHA-256, its source commit and the signing certificate it carries. Do not upload symbols to the crash-reporting services until that is its own task (default, 2026-11-30; `AGENTS.md`, "Guidelines for Adding Features": credentials and a security plan first).
+- On 2026-11-29 a bundle was built and archived this way; its upload was pending because Claude in Chrome was not connected.
 
 ## Upload and review
 
-What the record shows:
+Who does what (default, 2026-11-30):
 
-- The owner drags the AAB into Play Console themselves; the Chrome upload tool takes at most 10 MB.
-- Releases went to the closed testing track ("การทดสอบแบบปิด - Alpha"), a new release replacing the previous one in that track, with Thai release notes, and were sent for review from the publishing overview ("ส่ง … รายการเข้ารับการตรวจ"). Play then shows "การเปลี่ยนแปลงที่อยู่ระหว่างการตรวจสอบ".
-- Google says review usually finishes within 7 days; the record shows one approval within minutes.
+- The owner drags the bundle into Play Console; the Chrome upload tool takes at most 10 MB.
+- With Claude in Chrome connected and the owner's yes for that release, the assistant creates the release on the approved track, selects the uploaded bundle, writes the release notes and saves; before sending for review it shows the owner the track and notes in chat and asks one yes/no question, and sends only after the yes.
+- Without Chrome (as on 2026-11-29): give the owner a short numbered list in Thai with the exact button names and the release notes to paste, and record that the upload is pending.
+- A release never edits the store listing, app content declarations, testers, prices, countries or products.
+
+From the record:
+
+- Releases went to the closed testing track ("การทดสอบแบบปิด - Alpha"), each replacing the previous one in that track, with Thai release notes, sent for review from the publishing overview ("ส่ง … รายการเข้ารับการตรวจ"). Play then shows "การเปลี่ยนแปลงที่อยู่ระหว่างการตรวจสอบ".
+- Google says review usually finishes within 7 days; one approval came within minutes.
 - Trap: "ยกเลิกการเปลี่ยนแปลง" while saving the draft discards it; the bundle was added back with "เพิ่มจากคลัง" and the release notes re-entered (2026-11-25).
-- Not recorded: who clicked each other step in Play Console, the exact form fields per release, and any staged rollout, halt or rollback.
+
+## App Bundle Explorer
+
+After every upload, read only (default, 2026-11-30; plan `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`, Phase D step 4): version code and name; the permissions list against the previous release (any new permission stops the release until it is explained to the owner; `AD_ID` must be absent); target SDK, compared with that plan step or `docs/PLAY_STORE_LISTING.md`, not a remembered number; 64-bit libraries; the Permissions declaration form if Play shows it.
 
 ## Tracks
 
-Read the newest sections of `docs/PRODUCTION.md` for the current state. The Production track is locked until Google grants production access, which needs the closed test's opted-in testers for 14 days in a row (`docs/PLAY_STORE_LISTING.md` section 9; plan `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`, Phase D steps 6 and 7). The plan applies for production access on day 14, after a `postdee-release-check` report; applying is the owner's decision. When the track opens, its country list must be the countries where plans are sold, never the closed-test track's list. No Production-track release has been recorded.
+Current state: the newest sections of `docs/PRODUCTION.md`. The Production track is locked until Google grants production access, which needs the closed test's opted-in testers for 14 days in a row (`docs/PLAY_STORE_LISTING.md` section 9; plan Phase D steps 6 and 7). Applying on day 14, after a `postdee-release-check` report, is the owner's decision.
+
+No Production-track release has been recorded. Once access is granted (default, 2026-11-30; not yet exercised):
+
+- Promote the release the closed testers already ran rather than uploading a new build; confirm the control's name on screen.
+- The first publication goes to everyone in the sale countries: staged rollout is for updates only (Play Console Help, checked 2026-11-30).
+- Updates: staged rollout from 20% for at least 24 hours, then 100% when crash reports and support chat show no new problem. A fix for a crash already hurting users may go to 100% at once.
+- A bad rollout is halted ("Halt rollout"): nobody new receives it, users who have it keep it. Play has no rollback; the fix is a new build with a higher version code.
+- Promote, start, raise the percentage and halt are separate approvals (`SKILL.md`, "Asking the owner").
+- The track's country list is the countries where plans are sold, never the closed-test track's list.
 
 ## After review
 
-- Google sign-in in the Play-installed build depends on every Play app-signing certificate being registered in the Production Firebase Android app. On 2026-11-25 it failed with `[16] Account reauth failed` until the previous and post-quantum keys were added; no rebuild was needed ("แก้ปุ่มเข้าสู่ระบบด้วย Google ในแอปจาก Play"; check per `FIREBASE_SETUP.md` 5b). Adding a fingerprint is a Firebase Production change that needs the owner's approval, then `google-services.json` and `test/production_config_files_test.dart` change in a pull request.
-- A sideloaded release build is signed with the upload key; Play signs with its own key, so the sideloaded app must be uninstalled before installing from Play, and that uninstall needs the owner's approval.
-- Check the Play-installed build on the owner's real phone with the owner's approval: it opens without a crash and signs in. Follow `postdee-android-build` `references/real-phone.md`; the Staging app on the same phone must stay untouched.
+- Google sign-in in the Play-installed build depends on every Play app-signing certificate being registered in the Production Firebase Android app. On 2026-11-25 it failed with `[16] Account reauth failed` until the previous and post-quantum keys were added; no rebuild was needed ("แก้ปุ่มเข้าสู่ระบบด้วย Google ในแอปจาก Play"; check per `FIREBASE_SETUP.md` 5b). Adding a fingerprint is a Firebase Production change (owner's approval), then a pull request for `google-services.json` and `test/production_config_files_test.dart`.
+- A sideloaded release build is signed with the upload key and Play signs with its own, so the sideloaded app must be uninstalled before installing from Play; that uninstall needs the owner's approval.
+- Phone check whenever a new version reaches testers (default, 2026-11-30): with the owner's OK for their phone, update from Play and check that the installed version code is the new one, the app opens without a crash, the session survived or Google sign-in works, Home loads, and the screen the release is about opens. No real post, no purchase. The Staging app on the same phone stays untouched (`postdee-android-build`, `references/real-phone.md`). Record the result.
 - Billing, base plans, prices and countries are not part of a release (release-check gate 6).

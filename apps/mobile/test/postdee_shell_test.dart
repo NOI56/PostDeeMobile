@@ -4359,7 +4359,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(_referenceNavButton('Calendar'));
     await tester.pumpAndSettle();
-
+    // The suggested schedule is tomorrow, so open the post's own day: the
+    // calendar starts on today, and on a Sunday tomorrow is in the next week.
+    final scheduledLocal = createdPostRequest!.scheduledAt!.toLocal();
+    String twoDigits(int value) => value.toString().padLeft(2, '0');
+    final scheduledDay = find.byKey(ValueKey(
+      'calendar-day-${scheduledLocal.year}-'
+      '${twoDigits(scheduledLocal.month)}-${twoDigits(scheduledLocal.day)}',
+    ));
+    if (scheduledDay.evaluate().isEmpty) {
+      await tester.tap(find.byKey(const ValueKey('calendar-next-period')));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(scheduledDay);
+    await tester.pumpAndSettle();
     expect(calendarLoadCount, greaterThanOrEqualTo(2));
     expect(find.text('Scheduled shell clip'), findsOneWidget);
   });

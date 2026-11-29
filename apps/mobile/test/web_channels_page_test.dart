@@ -338,7 +338,7 @@ void main() {
     await _tap(tester, _key('disconnect-confirm'));
     expect(api.disconnects, ['TIKTOK']);
     expect(_key('profile-platform-connect-TIKTOK'), findsOneWidget);
-    expect(_textContaining('เชื่อมแล้ว 0 จาก 4 ช่องทาง'), findsOneWidget);
+    expect(_textContaining('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets(

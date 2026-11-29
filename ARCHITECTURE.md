@@ -1022,8 +1022,9 @@ match for Media3 output); a failure moves that part and the rest to the next
 engine, ending with `FfmpegClipSegmenter`, which also encodes overlapping
 plans once. HDR, iOS and trims at send time use FFmpeg. Part drafts and the
 clip group record the real (possibly moved) ranges. Media fingerprints hash
-video files with Android's SHA-256 (`FileDigest.kt`, `file_digest` channel)
-and fall back to Dart's identical digest. A `clip_split_engine` analytics
+video files with the platform's SHA-256 (Android `FileDigest.kt`; iOS
+`FileDigest` in `AppDelegate.swift`, CryptoKit; `file_digest` channel) and
+fall back to Dart's identical digest. A `clip_split_engine` analytics
 event records the engines, skip/fallback codes and time buckets; test builds
 also keep `clip-split-debug.log` in the app support folder. See
 `docs/superpowers/plans/2026-11-04-clip-splitting.md`.

@@ -1286,9 +1286,11 @@ move, all from one set of tokens, `PostDeeMotion` in
   reading clip splitting and publish checks use, falling back to the file
   length. Phone recordings often keep audio a few frames past the last video
   frame; a split planned on the longer file length asked for a last part past
-  the video and always failed. While a split runs, Android keeps the screen on
-  (`PostDeeScreenAwake`, channel `com.postdee.postdee_mobile/screen_awake`) so
-  the app is not paused in the background. A failed split mentions storage
+  the video and always failed. While a split runs, Android and iOS keep the
+  screen on (`PostDeeScreenAwake`, channel
+  `com.postdee.postdee_mobile/screen_awake`; iOS sets
+  `UIApplication.isIdleTimerDisabled` since 2026-11-29) so the app is not
+  paused in the background. A failed split mentions storage
   only when the phone actually ran out of space. Parts are scaled to the
   upright size the composer shows (`ClipSegmentRequest.displayWidth/Height`):
   the in-app FFprobe can miss a phone recording's rotate flag while FFmpeg

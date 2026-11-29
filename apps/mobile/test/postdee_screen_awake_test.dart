@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
 
@@ -61,5 +63,18 @@ void main() {
     hold.release();
     await Future<void>.delayed(Duration.zero);
     expect(PostDeeScreenAwake.activeHolds, 0);
+  });
+
+  test('Android and iOS both answer the screen channel', () async {
+    final android = await File(
+            'android/app/src/main/kotlin/com/postdee/postdee_mobile/MainActivity.kt')
+        .readAsString();
+    final ios = await File('ios/Runner/AppDelegate.swift').readAsString();
+    for (final source in [android, ios]) {
+      expect(source, contains('"com.postdee.postdee_mobile/screen_awake"'));
+      expect(source, contains('"setKeepScreenOn"'));
+    }
+    expect(ios, contains('ScreenAwake.register(with: registrar)'));
+    expect(ios, contains('UIApplication.shared.isIdleTimerDisabled'));
   });
 }

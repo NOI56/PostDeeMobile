@@ -26,12 +26,13 @@ Future<String?> _platformFileSha256(String path) async {
   }
 }
 
-/// The platform digest used for large files: Android's runs on the CPU's
-/// SHA instructions, many times faster than Dart's on a phone (a 417 MB
-/// video took about 18 s in Dart on a POCO M6 Pro). Tests may replace it;
-/// null means Dart only.
+/// The platform digest used for large files: Android's (FileDigest.kt) and
+/// iOS's (FileDigest in AppDelegate.swift, CryptoKit) run on the CPU's SHA
+/// instructions, many times faster than Dart's on a phone (a 417 MB video
+/// took about 18 s in Dart on a POCO M6 Pro). Tests may replace it; null
+/// means Dart only.
 FileSha256Reader? publishFileSha256Reader =
-    Platform.isAndroid ? _platformFileSha256 : null;
+    Platform.isAndroid || Platform.isIOS ? _platformFileSha256 : null;
 
 /// SHA-256 hex of [file]: the platform digest when it answers with a valid
 /// digest, else Dart's streamed digest. Both give the same value.

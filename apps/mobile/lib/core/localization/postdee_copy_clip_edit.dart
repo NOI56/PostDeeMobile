@@ -73,13 +73,13 @@ const clipEditUiTranslations = <String, (String, String)>{
     'Clip {number} · dài {length}',
     'Clip {number} · {length} ang haba'
   ),
-  'Drag the white edges to trim the start or end': (
-    'Kéo mép trắng để cắt phần đầu hoặc cuối',
-    'I-drag ang puting gilid para i-trim ang simula o dulo'
+  'Drag the clip edges to trim the start or end': (
+    'Kéo mép clip để cắt phần đầu hoặc cuối',
+    'I-drag ang gilid ng clip para i-trim ang simula o dulo'
   ),
-  'Move the white line onto this clip to split it': (
-    'Di chuyển vạch trắng vào clip này để tách',
-    'Ilipat ang puting linya sa clip na ito para hatiin'
+  'Move the middle line onto this clip to split it': (
+    'Di chuyển vạch ở giữa vào clip này để tách',
+    'Ilipat ang linya sa gitna sa clip na ito para hatiin'
   ),
   'Deselect': ('Bỏ chọn', 'Alisin ang pagpili'),
   'Split': ('Tách', 'Hatiin'),

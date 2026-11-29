@@ -611,13 +611,15 @@ class _CropOverlayPainter extends CustomPainter {
     canvas.drawRect(
       box.deflate(_boxBorder / 2),
       Paint()
-        ..color = ClipEditStyle.cropFrame
+        ..color = ClipEditStyle.selection
         ..style = PaintingStyle.stroke
         ..strokeWidth = _boxBorder,
     );
 
     // Each corner is an L sitting just outside the box edge.
-    final corner = Paint()..color = ClipEditStyle.cropFrame;
+    // The corners reach past the video onto the page, so they take the
+    // selection green, which shows on both.
+    final corner = Paint()..color = ClipEditStyle.selection;
     const t = _cornerThickness;
     final length =
         math.min(_cornerLength, math.min(box.width, box.height) / 2 + t);

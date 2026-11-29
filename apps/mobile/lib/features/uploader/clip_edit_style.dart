@@ -52,7 +52,9 @@ abstract final class ClipEditStyle {
   static const selection = AppTheme.actionBackground;
   static const grip = Colors.white;
 
-  /// The crop frame, drawn over the video, so white in both themes.
+  /// Marks drawn over the video itself (the crop grid, the crop badge on a
+  /// piece), so white in both themes. The crop frame and its corners use
+  /// [selection].
   static const cropFrame = Colors.white;
 
   /// A short confirmation, such as "Clip split".

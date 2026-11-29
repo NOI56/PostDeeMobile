@@ -1621,10 +1621,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       first = clipEditText(
           context, 'คลิป $number · ยาว $length', 'Clip $number · $length long');
       second = _canSplit
-          ? clipEditText(context, 'ลากขอบขาวเพื่อตัดหัวหรือท้ายคลิป',
-              'Drag the white edges to trim the start or end')
-          : clipEditText(context, 'เลื่อนเส้นขาวไปไว้บนคลิปนี้เพื่อแยก',
-              'Move the white line onto this clip to split it');
+          ? clipEditText(context, 'ลากขอบคลิปเพื่อตัดหัวหรือท้าย',
+              'Drag the clip edges to trim the start or end')
+          : clipEditText(context, 'เลื่อนเส้นตรงกลางไปไว้บนคลิปนี้เพื่อแยก',
+              'Move the middle line onto this clip to split it');
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(

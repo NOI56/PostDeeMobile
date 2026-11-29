@@ -7,9 +7,11 @@ import 'web_shell_scope.dart';
 /// The website's Channels destination (the phone opens Connect channels from
 /// Home and Account).
 ///
-/// Placeholder: the web page header over the phone's Connect channels
-/// screen. Replace the body of [build] with the browser layout; nothing in
-/// the shell needs to change.
+/// The wide window draws Connect channels as a browser page
+/// ([ConnectionsScreen.webLayout]): the same screen state, flows and rules
+/// as the phone, with account tabs and a grid of channel cards. A narrow
+/// window has no Channels destination; should it ever show this page, it
+/// keeps the phone screen under the web header.
 class WebChannelsPage extends StatefulWidget {
   const WebChannelsPage({super.key});
 
@@ -26,12 +28,15 @@ class _WebChannelsPageState extends State<WebChannelsPage> {
   Widget build(BuildContext context) {
     final scope = WebShellScope.of(context);
     if (scope.destination == WebDestination.channels) _opened = true;
-    return PostDeeWebPhoneScreenPage(
-      destination: WebDestination.channels,
-      screen: _opened
-          ? ConnectionsScreen(
-              key: ValueKey(('web-channels', scope.ownerUserId)))
-          : const SizedBox.shrink(),
-    );
+    if (!_opened) return const SizedBox.shrink();
+    // Keyed by account, so another account never sees this one's channels.
+    final key = ValueKey(('web-channels', scope.ownerUserId));
+    if (!scope.wide) {
+      return PostDeeWebPhoneScreenPage(
+        destination: WebDestination.channels,
+        screen: ConnectionsScreen(key: key),
+      );
+    }
+    return ConnectionsScreen(key: key, webLayout: true);
   }
 }

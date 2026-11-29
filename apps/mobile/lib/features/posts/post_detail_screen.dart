@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
@@ -51,6 +52,9 @@ class PostDetailScreen extends StatefulWidget {
       this.refreshOnOpen = true,
       this.createVideoThumbnailController,
       this.sharedClipTag,
+      this.embedded = false,
+      this.onClose,
+      this.onChanged,
       this.now});
 
   final PostSummaryResult post;
@@ -67,6 +71,18 @@ class PostDetailScreen extends StatefulWidget {
   /// that thumbnail grows into the preview frame and shrinks back on close;
   /// without one (All posts, Calendar) the page opens as usual.
   final Object? sharedClipTag;
+
+  /// Drawn as a side panel inside another page (the website's All posts)
+  /// instead of a pushed page: a panel header with [onClose] in place of
+  /// the app bar, and the actions in one row. A post now or cancel then
+  /// reads the post again and calls [onChanged] instead of closing with a
+  /// `true` result, because the panel is not a route of its own.
+  final bool embedded;
+  final VoidCallback? onClose;
+
+  /// Embedded only: the post changed here (posted now, canceled, caption
+  /// saved), so the page around the panel should read its list again.
+  final VoidCallback? onChanged;
 
   /// The clock for the edit and cancel windows; tests pin it.
   final DateTime Function()? now;
@@ -338,6 +354,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     if (updated != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(postCaptionText(context, 'บันทึกแคปชั่นแล้ว'))));
+      if (widget.embedded) widget.onChanged?.call();
     }
     _syncRefreshTimer();
   }
@@ -975,6 +992,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     try {
       await _apiClient.publishPostNow(_post.id);
       if (!mounted || !_ownerStillCurrent) return;
+      if (widget.embedded) {
+        _changedInPanel();
+        return;
+      }
       Navigator.of(context).pop(true);
     } on ApiException catch (error) {
       if (!mounted || !_ownerStillCurrent) return;
@@ -997,6 +1018,14 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     } finally {
       _syncRefreshTimer();
     }
+  }
+
+  /// A panel stays on screen after a post now or cancel, so it reads the
+  /// post's new state and tells the page around it to read its list again.
+  void _changedInPanel() {
+    setState(() => _isWorking = false);
+    widget.onChanged?.call();
+    unawaited(_refresh(includeMedia: true));
   }
 
   String _publishNowErrorMessage(ApiException error) {
@@ -1046,6 +1075,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     try {
       await _apiClient.cancelPost(_post.id);
       if (!mounted || !_ownerStillCurrent) return;
+      if (widget.embedded) {
+        _changedInPanel();
+        return;
+      }
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted || !_ownerStillCurrent) return;
@@ -1440,7 +1473,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   @override
   Widget build(BuildContext context) {
     if (!_ownerStillCurrent) {
-      return Scaffold(
+      return _page(
         appBar: AppBar(title: Text(_text('รายละเอียดโพสต์', 'Post details'))),
         body: Center(
           child: Padding(
@@ -1456,7 +1489,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       );
     }
     if (_postUnavailable) {
-      return Scaffold(
+      return _page(
         appBar: AppBar(title: Text(_text('รายละเอียดโพสต์', 'Post details'))),
         body: Padding(
             padding: const EdgeInsets.all(24),
@@ -1488,26 +1521,30 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
     );
 
-    return Scaffold(
+    final refreshButton = IconButton(
+      key: const ValueKey('post-detail-refresh'),
+      tooltip: _text('ตรวจสถานะล่าสุด', 'Refresh status'),
+      onPressed: _readOperation != null || _isWorking
+          ? null
+          : () => unawaited(_refresh(includeMedia: true)),
+      icon: const Icon(Icons.refresh),
+    );
+
+    return _page(
       appBar: AppBar(
         title: Text(
           _text('รายละเอียดโพสต์', 'Post details'),
           style: const TextStyle(
               fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
         ),
-        actions: [
-          IconButton(
-            key: const ValueKey('post-detail-refresh'),
-            tooltip: _text('ตรวจสถานะล่าสุด', 'Refresh status'),
-            onPressed: _readOperation != null || _isWorking
-                ? null
-                : () => unawaited(_refresh(includeMedia: true)),
-            icon: const Icon(Icons.refresh),
-          )
-        ],
+        actions: [refreshButton],
       ),
+      panelActions: [refreshButton],
       body: DecoratedBox(
-        decoration: AppTheme.screenBackground,
+        // The panel sits on a white surface beside the table.
+        decoration: widget.embedded
+            ? BoxDecoration(color: AppTheme.glass)
+            : AppTheme.screenBackground,
         child: SafeArea(
           child: PostDeePublishingMotion(
             sending: _isSending,
@@ -1547,6 +1584,19 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           statusBadge,
                           const SizedBox(height: 8),
                           dateText,
+                          // The panel names the account set, which a page
+                          // beside every set's posts needs.
+                          if (widget.embedded && _post.accountSet != null) ...[
+                            const SizedBox(height: AppTheme.spaceXs),
+                            Text(
+                              _text('บัญชีที่ ${_post.accountSet}',
+                                  'Account ${_post.accountSet}'),
+                              key: const ValueKey('post-detail-account-set'),
+                              style: TextStyle(
+                                  fontSize: AppTheme.fontCaption,
+                                  color: AppTheme.textSecondary),
+                            ),
+                          ],
                           if (_isSending) ...[
                             const SizedBox(height: 12),
                             KeyedSubtree(
@@ -1628,7 +1678,134 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           ),
         ),
       ),
-      bottomNavigationBar: _buildActionBar(context),
+      bottomBar: _buildActionBar(context),
+    );
+  }
+
+  /// The phone page, or the website's side panel when [PostDetailScreen.embedded].
+  Widget _page({
+    required PreferredSizeWidget appBar,
+    required Widget body,
+    List<Widget> panelActions = const [],
+    Widget? bottomBar,
+  }) {
+    if (!widget.embedded) {
+      return Scaffold(appBar: appBar, body: body, bottomNavigationBar: bottomBar);
+    }
+    final onClose = widget.onClose;
+    return Material(
+      key: const ValueKey('post-detail-panel'),
+      color: AppTheme.glass,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: PostDeeWebMetrics.headerHeight,
+            padding: const EdgeInsetsDirectional.only(
+                start: AppTheme.spaceLg, end: AppTheme.spaceSm),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppTheme.borderSoft)),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    _text('รายละเอียดโพสต์', 'Post details'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.uiFont(
+                      fontSize: AppTheme.fontBody,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+              ...panelActions,
+              if (onClose != null)
+                IconButton(
+                  key: const ValueKey('post-detail-panel-close'),
+                  tooltip: _text('ปิด', 'Close'),
+                  onPressed: onClose,
+                  icon: const Icon(Icons.close_rounded),
+                ),
+            ]),
+          ),
+          Expanded(child: body),
+          if (bottomBar != null) bottomBar,
+        ],
+      ),
+    );
+  }
+
+  /// The panel's actions in one row, as the website's buttons are: post now
+  /// (the one filled button), edit caption, and cancel in red. The rules are
+  /// the phone action bar's.
+  Widget _buildPanelActions() {
+    const buttonSize = Size(0, PostDeeWebMetrics.headerActionSize);
+    return DecoratedBox(
+      key: const ValueKey('post-detail-panel-actions'),
+      decoration: BoxDecoration(
+        color: AppTheme.glass,
+        border: Border(top: BorderSide(color: AppTheme.borderSoft)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.spaceLg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!_canEditCaption && _post.changeRules != null) ...[
+              _buildChangeWindowNote(),
+              const SizedBox(height: AppTheme.spaceSm),
+            ],
+            Wrap(
+              spacing: AppTheme.spaceSm,
+              runSpacing: AppTheme.spaceSm,
+              children: [
+                PostDeePressFeedback(
+                    child: FilledButton.icon(
+                  key: const ValueKey('post-detail-publish-now'),
+                  onPressed: _isWorking ? null : _publishNow,
+                  icon: const Icon(Icons.bolt, size: 18),
+                  label: Text(_isWorking
+                      ? _text('กำลังส่ง...', 'Sending...')
+                      : _text('โพสต์เลย', 'Post now')),
+                  style: FilledButton.styleFrom(
+                    minimumSize: buttonSize,
+                    backgroundColor: AppTheme.actionBackground,
+                    foregroundColor: Colors.white,
+                  ),
+                )),
+                if (_canEditCaption)
+                  PostDeePressFeedback(
+                      child: OutlinedButton.icon(
+                    key: const ValueKey('post-detail-edit-caption'),
+                    onPressed: _isWorking ? null : _editCaption,
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: Text(postCaptionText(context, 'แก้ไขแคปชั่น')),
+                    style: OutlinedButton.styleFrom(minimumSize: buttonSize),
+                  )),
+                if (_canCancel)
+                  PostDeePressFeedback(
+                      child: OutlinedButton.icon(
+                    key: const ValueKey('post-detail-cancel'),
+                    onPressed: _isWorking ? null : _cancelPost,
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: Text(_text('ยกเลิกโพสต์', 'Cancel post')),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: buttonSize,
+                      foregroundColor: AppTheme.danger,
+                      side: BorderSide(
+                          color: AppTheme.danger.withValues(alpha: 0.35)),
+                    ),
+                  )),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1661,6 +1838,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     if (!_isScheduled) {
       return null;
     }
+    if (widget.embedded) return _buildPanelActions();
 
     return DecoratedBox(
       decoration: BoxDecoration(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/web/web_home_page.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/layout/postdee_layout.dart';
 import 'package:postdee_mobile/core/localization/language_controller.dart';
@@ -154,11 +155,12 @@ void main() {
           44);
       expect(tester.getSize(find.byKey(const ValueKey('web-nav-home'))).height,
           40);
-      // Until Home has its own browser page, the phone screen sits in its
-      // 760 px column under the page header, at the page's left edge.
-      final home = tester.getRect(find.byType(HomeScreen));
-      expect(home.width, 760);
-      expect(home.left, 248 + 16);
+      // Home is its own browser page now, filling the content area beside
+      // the sidebar instead of a phone column.
+      expect(find.byType(HomeScreen), findsNothing);
+      final home = tester.getRect(find.byType(WebHomePage));
+      expect(home.left, 248);
+      expect(home.width, 1280 - 248);
       expect(tester.takeException(), isNull);
     });
 
@@ -238,7 +240,7 @@ void main() {
       _useWeb(true);
       _setScreen(tester, const Size(1280, 800));
       await _pumpShell(tester);
-      expect(AppTheme.navClearance(tester.element(find.byType(HomeScreen))),
+      expect(AppTheme.navClearance(tester.element(find.byType(WebHomePage))),
           AppTheme.spaceXl);
 
       tester.view.physicalSize = const Size(390, 844);

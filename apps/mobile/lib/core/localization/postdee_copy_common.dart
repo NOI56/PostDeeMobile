@@ -1262,4 +1262,12 @@ const commonUiTranslations = <String, (String, String)>{
     'Tải clip lên thẳng từ máy tính',
     'Mag-upload ng clip mula mismo sa computer mo'
   ),
+  // The wide website's Calendar names the selected day ("Saturday 28 Nov").
+  'Monday': ('Thứ Hai', 'Lunes'),
+  'Tuesday': ('Thứ Ba', 'Martes'),
+  'Wednesday': ('Thứ Tư', 'Miyerkules'),
+  'Thursday': ('Thứ Năm', 'Huwebes'),
+  'Friday': ('Thứ Sáu', 'Biyernes'),
+  'Saturday': ('Thứ Bảy', 'Sabado'),
+  'Sunday': ('Chủ nhật', 'Linggo'),
 };

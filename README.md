@@ -1011,8 +1011,10 @@ Current mobile pieces:
 - A website built from the same code (`flutter build web`), phase 1 since
   2026-11-29: sign in with the same account and view Home, Calendar, Store
   link, Account, connected channels, posts and plans; phase 2 creates and
-  schedules posts from a browser file. Trimming, splitting and buying plans
-  stay in the mobile app for now. Staging runs at
+  schedules posts from a browser file. Wide browser windows show web-native
+  pages (sidebar, page headers, tables, side panels and dialogs) over the same
+  data and rules; narrow windows keep the phone layout. Trimming, splitting
+  and buying plans or extra account sets stay in the mobile app for now. Staging runs at
   `https://app.postdee.link` (Cloudflare Pages); no Production website. See
   "Website, phase 1" in `apps/mobile/README.md`.
 - One-time age confirmation after sign-in and before the first-run intro: a

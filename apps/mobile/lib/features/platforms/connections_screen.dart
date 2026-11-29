@@ -21,6 +21,8 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_success_mark.dart';
+import '../web/web_page_header.dart';
+import '../web/web_shell_scope.dart';
 import 'connect_guide_sheet.dart';
 import 'extra_account_sets_sheet.dart';
 import 'facebook_page_choice_sheet.dart';
@@ -28,6 +30,8 @@ import 'social_account_choice_sheet.dart';
 import 'social_connect_auth_session.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
+
+part 'connections_web_layout.dart';
 
 /// The API's social-connect return target for this build, or null when the
 /// platform does not opt in. On Android it must match the scheme the package
@@ -271,6 +275,7 @@ class ConnectionsScreen extends StatelessWidget {
     this.extraAccountSetsService,
     this.launchStoreManagement,
     this.authSession,
+    this.webLayout = false,
   });
 
   final PostDeeApiClient? apiClient;
@@ -283,8 +288,28 @@ class ConnectionsScreen extends StatelessWidget {
   /// The iPhone's in-app sign-in sheet; defaults to the app's one sheet.
   final SocialConnectAuthSession? authSession;
 
+  /// Draws the website's Channels page (its own header, account tabs and a
+  /// grid of channel cards) instead of the phone screen. The state and every
+  /// action stay the same. Only the wide website sets it.
+  final bool webLayout;
+
   @override
   Widget build(BuildContext context) {
+    if (webLayout) {
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        body: ConnectedPlatformsCard(
+          apiClient: apiClient,
+          launchConnectUrl: launchConnectUrl,
+          onConnectionsChanged: onConnectionsChanged,
+          openPlans: openPlans,
+          extraAccountSetsService: extraAccountSetsService,
+          launchStoreManagement: launchStoreManagement,
+          authSession: authSession,
+          webLayout: true,
+        ),
+      );
+    }
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.4;
     return Scaffold(
       appBar: AppBar(
@@ -329,11 +354,16 @@ class ConnectedPlatformsCard extends StatefulWidget {
     this.extraAccountSetsService,
     this.launchStoreManagement,
     this.authSession,
+    this.webLayout = false,
   });
 
   final PostDeeApiClient? apiClient;
   final ConnectUrlLauncher? launchConnectUrl;
   final ValueChanged<int>? onConnectionsChanged;
+
+  /// Lays the card out as the website's Channels page; see
+  /// [ConnectionsScreen.webLayout].
+  final bool webLayout;
 
   /// The iPhone's in-app sign-in sheet; defaults to the app's one sheet.
   final SocialConnectAuthSession? authSession;
@@ -634,6 +664,16 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   Future<void> _openExtraSets() async {
     if (_actionsLocked) return;
+    // Store purchases run only in the mobile app; sets bought there already
+    // count on the website, so say where to buy instead of a sheet that
+    // would fail at the store step.
+    if (!PostDeeLayout.canBuyPlans) {
+      _showMessage(_connectionsText(
+          context,
+          'ซื้อชุดบัญชีเพิ่มได้ในแอปมือถือ ชุดที่ซื้อไว้ใช้บนเว็บนี้ได้เลย',
+          'Buy extra account sets in the mobile app. Sets you buy there work on this website too.'));
+      return;
+    }
     final generation = ++_operationGeneration;
     final owner = _ownerUserId;
     final service = _extraSetsService;
@@ -793,8 +833,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     if (open != null) {
       await open(context);
     } else {
-      await Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(builder: (_) => const PaywallScreen()));
+      // The website channels page opens Plans as a full-width page beside
+      // the sidebar, with this page in its breadcrumb.
+      await Navigator.of(context).push<void>(widget.webLayout
+          ? PostDeeWebPageRoute<void>(
+              builder: (context) => PaywallScreen(
+                  webParentTitle:
+                      _connectionsText(context, 'ช่องทาง', 'Channels')))
+          : MaterialPageRoute<void>(builder: (_) => const PaywallScreen()));
     }
     if (mounted) unawaited(_loadConnections());
   }
@@ -2016,6 +2062,20 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     });
   }
 
+  /// Shows account [setNumber], as choosing it in the account sheet does.
+  /// Used by the website's account tabs.
+  void _selectSetTab(int setNumber) {
+    if (_busyPlatform != null ||
+        setNumber == _selectedSetNumber ||
+        _accountSets?.setNumbered(setNumber) == null) {
+      return;
+    }
+    setState(() {
+      _selectedSetNumber = setNumber;
+      _justConnected = null;
+    });
+  }
+
   Widget _buildSetSelector(SocialConnectionList sets) {
     final selected = _selectedSet ?? sets.accountSets.first;
     return Row(
@@ -2330,6 +2390,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.webLayout) return _ConnectionsWebLayout(state: this);
     final platforms = connectablePlatforms.toList();
     final sets = _statusKnown ? _accountSets : null;
     final selectedSet = sets == null ? null : _selectedSet;

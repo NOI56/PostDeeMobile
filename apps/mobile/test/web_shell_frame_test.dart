@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/web/web_home_page.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/layout/postdee_layout.dart';
 import 'package:postdee_mobile/core/localization/language_controller.dart';
@@ -268,7 +269,7 @@ void main() {
       expect(tester.state(find.byType(PostsScreen)), same(posts));
 
       await _tapKey(tester, 'web-nav-home');
-      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(WebHomePage), findsOneWidget);
       expect(_destinationIndex(tester), 0);
     });
 
@@ -494,7 +495,7 @@ void main() {
       expect(_pushedPage, findsOneWidget);
       await _systemBack(tester);
       expect(_pushedPage, findsNothing);
-      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(WebHomePage), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -673,7 +674,7 @@ void main() {
 
       expect(gateway.signIns, ['seller@example.com']);
       expect(_sidebar, findsOneWidget);
-      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.byType(WebHomePage), findsOneWidget);
     });
   });
 

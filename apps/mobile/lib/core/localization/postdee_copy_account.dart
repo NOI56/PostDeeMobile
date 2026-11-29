@@ -6,6 +6,14 @@ const accountUiTranslations = <String, (String, String)>{
     'Bạn sẽ cần đăng nhập lại để dùng PostDee trên điện thoại này.',
     'Kailangan mong mag-sign in ulit para magamit ang PostDee sa phone na ito.'
   ),
+  "You'll need to sign in again to use PostDee in this browser.": (
+    'Bạn sẽ cần đăng nhập lại để dùng PostDee trên trình duyệt này.',
+    'Kailangan mong mag-sign in ulit para magamit ang PostDee sa browser na ito.'
+  ),
+  'Buy extra account sets in the mobile app. Sets you buy there work on this website too.': (
+    'Mua thêm bộ tài khoản trong ứng dụng di động. Bộ đã mua cũng dùng được trên trang web này.',
+    'Bumili ng dagdag na account set sa mobile app. Gagana rin dito sa website ang mga set na binili mo roon.'
+  ),
   'Settings: {tool}': ('Cài đặt: {tool}', 'Mga setting: {tool}'),
   'Details and settings': ('Chi tiết và cài đặt', 'Mga detalye at setting'),
   'Local draft': ('Bản nháp trên thiết bị', 'Draft sa device'),
@@ -1832,5 +1840,56 @@ const accountUiTranslations = <String, (String, String)>{
   'Could not withdraw consent. Please try again.': (
     'Không rút lại được sự đồng ý. Vui lòng thử lại.',
     'Hindi nabawi ang pahintulot. Pakisubukan ulit.'
+  ),
+  // Website Channels page (2026-11-29): channel cards and the new-tab note.
+  'Connected': ('Đã kết nối', 'Nakakonekta'),
+  'Reconnect needed': ('Cần kết nối lại', 'Kailangang ikonekta muli'),
+  'Connect {platform}': ('Kết nối {platform}', 'Ikonekta ang {platform}'),
+  'Posts videos to your TikTok account': (
+    'Đăng video lên tài khoản TikTok của bạn',
+    'Nagpo-post ng video sa iyong TikTok account'
+  ),
+  'Posts Shorts to your YouTube channel': (
+    'Đăng Shorts lên kênh YouTube của bạn',
+    'Nagpo-post ng Shorts sa iyong YouTube channel'
+  ),
+  'Posts Reels to a business or creator account': (
+    'Đăng Reels lên tài khoản doanh nghiệp hoặc nhà sáng tạo',
+    'Nagpo-post ng Reels sa business o creator account'
+  ),
+  'Posts Reels to a Facebook Page you manage': (
+    'Đăng Reels lên Trang Facebook bạn quản lý',
+    'Nagpo-post ng Reels sa Facebook Page na pinamamahalaan mo'
+  ),
+  'Connected on {date}': ('Kết nối ngày {date}', 'Naikonekta noong {date}'),
+  'The connection page opens in a new tab.': (
+    'Trang kết nối sẽ mở trong thẻ mới.',
+    'Magbubukas ang page ng koneksyon sa bagong tab.'
+  ),
+  // Website Account page (2026-11-29): section list, rows and the danger card.
+  'Account and settings': ('Tài khoản và cài đặt', 'Account at mga setting'),
+  'Plan and credits': ('Gói và lượt', 'Plan at mga credit'),
+  'Language and display': ('Ngôn ngữ và hiển thị', 'Wika at display'),
+  'Privacy and terms': (
+    'Quyền riêng tư và điều khoản',
+    'Privacy at mga tuntunin'
+  ),
+  'Settings sections': ('Các mục cài đặt', 'Mga seksyon ng setting'),
+  'Verify your phone number in the mobile app': (
+    'Xác minh số điện thoại trong ứng dụng di động',
+    'I-verify ang numero ng telepono sa mobile app'
+  ),
+  'Manage your plan in the mobile app': (
+    'Quản lý gói trong ứng dụng di động',
+    'Pamahalaan ang plan mo sa mobile app'
+  ),
+  'Sign out or delete account': (
+    'Đăng xuất hoặc xóa tài khoản',
+    'Mag-sign out o tanggalin ang account'
+  ),
+  'Deleting your account cannot be undone. Your PostDee account data is permanently deleted.':
+      (
+    'Không thể hoàn tác việc xóa tài khoản. Dữ liệu tài khoản PostDee của bạn sẽ bị xóa vĩnh viễn.',
+    'Hindi na maibabalik ang pag-delete ng account. Permanenteng mabubura ang data ng iyong PostDee account.'
   ),
 };

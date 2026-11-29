@@ -889,6 +889,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
         !_authController.session.isSignedIn) {
       return;
     }
+    // The wide website has a Channels page of its own; every way into
+    // Connect channels (Home's Manage, a notification) opens it.
+    if (_isWideWebShell) {
+      _openWebDestination(WebDestination.channels);
+      return;
+    }
     final route = MaterialPageRoute<void>(
       builder: (_) => const ConnectionsScreen(),
     );

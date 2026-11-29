@@ -1,5 +1,53 @@
 # PostDee Mobile
 
+## Website, web-native pages (2026-11-29)
+
+Branch `claude/web-native-ui`. Owner feedback after phase 2: "the website
+looks too much like the phone; the website should be a website, only the
+system should be the same". Wide browser windows (900 px and wider) now show
+real web pages; narrow windows, phones and tablets are unchanged.
+
+- **Frame.** `PostDeeWebSidebar` (248 px, one filled "สร้างโพสต์", nav rows,
+  the account row at the bottom) beside a content-area navigator
+  (`PostDeeWebContentNavigator`): pages pushed with `PostDeeWebPageRoute` open
+  beside the sidebar and the browser's back button closes them first.
+  `showPostDeeSheet` and the floating cards become centred dialogs.
+- **Pages** (`lib/features/web/`). Each destination reads the shell's loaders
+  and actions through `WebShellScope.of(context)` and reuses the phone
+  screen's state, rules and messages through a flag that defaults to the
+  phone behaviour:
+  - Home (`WebHomePage`): count tiles from the seller's own posts, recent
+    posts table, next scheduled posts, store link card.
+  - Calendar (`WebCalendarPage`, `CalendarScreen.layoutBuilder`): month or
+    week grid, channel filters, account-set selector, a selected-day panel
+    beside the grid (under it at 1024 px).
+  - Posts (`WebPostsPage`, `PostsScreen.wideLayoutBuilder`): search, status,
+    channel and date filters, a table, and the post detail in a side panel
+    (`PostDetailScreen.embedded`; it overlays the table below about 1100 px).
+  - Channels (`WebChannelsPage`, `ConnectionsScreen.webLayout`): four channel
+    cards in a 2x2 grid, account-set tabs.
+  - Store link (`WebStoreLinkPage`, `LinkInBioScreen.webLayout`): editor with
+    a live preview beside it (under it below 1100 px).
+  - Account (`WebAccountPage`, `ProfileScreen.webLayout`): a section list and
+    cards for profile, plan and credits, language and display, help, privacy
+    and account deletion.
+  - Plans (`PaywallScreen.webParentTitle`): four plans in a row (two by two at
+    1024 px) with a breadcrumb to the page that opened it.
+- **Web rules.** One filled button per area; header create buttons are
+  outlined because the sidebar's create is the primary. Buying plans or extra
+  account sets says to buy in the mobile app (`canBuyPlans`). Signing out on
+  the website says "in this browser".
+  The website lists Business whenever the server has it on sale, although it
+  has no store gateway.
+- **Tests.** `test/web_*_page_test.dart` host each page under the shell scope
+  at 1440x900 and 1024x768 with `PostDeeLayout.debugIsWebOverride`. Finders
+  do not see paint order: the first browser check found the calendar grid
+  hidden under its card's foreground fill, now covered by a test.
+- **Checked in a browser (2026-11-29, local mock API):** Home, Calendar
+  (month and week), Posts with the side panel, Channels, Store link, Account,
+  Plans with its breadcrumb and browser back, and the sign-out dialog, at
+  967 px and 1440 px windows. Not checked: a real account on Staging.
+
 ## Website, phase 2: create and schedule posts (2026-11-29)
 
 Branch `claude/web-phase2`. The website now creates posts. It is a separate

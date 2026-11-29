@@ -26,6 +26,98 @@ typedef PostsPageLoader = Future<CalendarPostPage> Function(String? cursor);
 
 enum _PostsLoadError { ownerChanged, loadFailed }
 
+/// Builds All posts' own layout from the list state, in place of the phone
+/// layout. Used by the website's All posts page, which draws a table.
+typedef PostsWideLayoutBuilder = Widget Function(
+    BuildContext context, PostsListView view);
+
+/// Builds Post details for a row inside another page (the website's side
+/// panel), with the same arguments the phone list opens it with.
+typedef PostsDetailBuilder = Widget Function(
+  PostSummaryResult post, {
+  Key? key,
+  VoidCallback? onClose,
+  VoidCallback? onChanged,
+});
+
+/// Everything the phone list knows and can do, for a layout of its own.
+/// The loading, paging, search and filter rules stay in [PostsScreen], so the
+/// website's table and the phone list never disagree.
+class PostsListView {
+  const PostsListView({
+    required this.posts,
+    required this.visiblePosts,
+    required this.loading,
+    required this.errorMessage,
+    required this.ownerInvalidated,
+    required this.hasMore,
+    required this.loadingMore,
+    required this.loadMoreFailed,
+    required this.searchingOlder,
+    required this.countLabel,
+    required this.search,
+    required this.status,
+    required this.platform,
+    required this.dateRange,
+    required this.statusOptions,
+    required this.platformOptions,
+    required this.dateRangeOptions,
+    required this.onSearchChanged,
+    required this.onClearSearch,
+    required this.onStatusChanged,
+    required this.onPlatformChanged,
+    required this.onDateRangeChanged,
+    required this.reload,
+    required this.loadMore,
+    required this.retryLoadMore,
+    required this.buildDetail,
+  });
+
+  /// Every loaded post, newest created first.
+  final List<PostSummaryResult> posts;
+
+  /// [posts] after the search and filters.
+  final List<PostSummaryResult> visiblePosts;
+
+  /// The first read has not answered yet.
+  final bool loading;
+  final String? errorMessage;
+
+  /// The signed-in account changed; the list is empty and cannot reload.
+  final bool ownerInvalidated;
+
+  /// Older pages exist that are not read yet.
+  final bool hasMore;
+  final bool loadingMore;
+  final bool loadMoreFailed;
+
+  /// A search or filter is still reading older pages.
+  final bool searchingOlder;
+
+  /// "12 posts", or "12+ posts" while older pages are not read yet.
+  final String countLabel;
+  final TextEditingController search;
+  final String status;
+  final String platform;
+  final String dateRange;
+
+  /// Filter value -> label, the same choices as the phone's filter pills.
+  final Map<String, String> statusOptions;
+  final Map<String, String> platformOptions;
+  final Map<String, String> dateRangeOptions;
+  final VoidCallback onSearchChanged;
+  final VoidCallback onClearSearch;
+  final ValueChanged<String> onStatusChanged;
+  final ValueChanged<String> onPlatformChanged;
+  final ValueChanged<String> onDateRangeChanged;
+  final Future<void> Function() reload;
+
+  /// Appends the next older page; does nothing while one is being read.
+  final Future<void> Function() loadMore;
+  final VoidCallback retryLoadMore;
+  final PostsDetailBuilder buildDetail;
+}
+
 /// Searchable owned activity, including both immediate and scheduled posts.
 class PostsScreen extends StatefulWidget {
   const PostsScreen(
@@ -34,6 +126,7 @@ class PostsScreen extends StatefulWidget {
       this.loadPostsPage,
       this.apiClient,
       this.onPostAgain,
+      this.wideLayoutBuilder,
       this.now});
 
   /// A complete-history loader. When set, it is used instead of pages.
@@ -44,6 +137,10 @@ class PostsScreen extends StatefulWidget {
   final DateTime Function()? now;
   final PostDeeApiClient? apiClient;
   final PostAgainHandler? onPostAgain;
+
+  /// Replaces the phone layout (null keeps it). The list state, reads and
+  /// rules stay the same.
+  final PostsWideLayoutBuilder? wideLayoutBuilder;
 
   @override
   State<PostsScreen> createState() => _PostsScreenState();
@@ -306,20 +403,35 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
     return false;
   }
 
+  /// Post details with the arguments this list always opens it with; the
+  /// panel form ([embedded]) is the website's side panel.
+  PostDetailScreen _detail(
+    PostSummaryResult post, {
+    Key? key,
+    bool embedded = false,
+    VoidCallback? onClose,
+    VoidCallback? onChanged,
+  }) =>
+      PostDetailScreen(
+        key: key,
+        post: post,
+        apiClient: _apiClient,
+        onPostAgain: widget.onPostAgain,
+        refreshOnOpen: widget.loadPosts == null,
+        loadPost: widget.loadPosts == null
+            ? null
+            : (id) async => (await widget.loadPosts!())
+                .where((post) => post.id == id)
+                .firstOrNull,
+        embedded: embedded,
+        onClose: onClose,
+        onChanged: onChanged,
+      );
+
   Future<void> _open(PostSummaryResult post) async {
     final owner = _sessions.session.stableUserId;
-    await Navigator.of(context).push<bool>(MaterialPageRoute(
-        builder: (_) => PostDetailScreen(
-              post: post,
-              apiClient: _apiClient,
-              onPostAgain: widget.onPostAgain,
-              refreshOnOpen: widget.loadPosts == null,
-              loadPost: widget.loadPosts == null
-                  ? null
-                  : (id) async => (await widget.loadPosts!())
-                      .where((post) => post.id == id)
-                      .firstOrNull,
-            )));
+    await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => _detail(post)));
     if (mounted &&
         !_ownerInvalidated &&
         owner == _sessions.session.stableUserId) {
@@ -365,6 +477,75 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
     }).toList(growable: false);
   }
 
+  Map<String, String> get _statusOptions => {
+        'ALL': _text('ทุกสถานะ', 'All statuses'),
+        'PENDING': _text('รอส่ง / กำลังส่ง', 'Waiting / Sending'),
+        'PUBLISHED': _text('ส่งสำเร็จ', 'Delivered'),
+        'PARTIAL_PUBLISHED': _text('สำเร็จบางช่องทาง', 'Partially delivered'),
+        'FAILED': _text('ส่งไม่สำเร็จ', 'Failed'),
+        'UNCONFIRMED': _text('ผลยังไม่ยืนยัน', 'Result unknown')
+      };
+
+  Map<String, String> get _platformOptions => {
+        'ALL': _text('ทุกช่องทาง', 'All channels'),
+        for (final platform in const [
+          SocialPlatform.tiktok,
+          SocialPlatform.youtubeShorts,
+          SocialPlatform.instagramReels,
+          SocialPlatform.facebookReels
+        ])
+          platform.apiValue: platform.label,
+      };
+
+  Map<String, String> get _dateRangeOptions => {
+        'ALL': _text('ทุกวัน', 'All dates'),
+        'TODAY': _text('วันนี้', 'Today'),
+        '7D': _text('7 วันล่าสุด', 'Last 7 days'),
+        '30D': _text('30 วันล่าสุด', 'Last 30 days')
+      };
+
+  String _countLabel(int count, {required bool more}) => more
+      ? _text('$count+ โพสต์', '$count+ posts')
+      : _text('$count โพสต์', '$count post${count == 1 ? '' : 's'}');
+
+  PostsListView _listView(List<PostSummaryResult> visible) => PostsListView(
+        posts: _posts,
+        visiblePosts: visible,
+        loading: _loading && _posts.isEmpty,
+        errorMessage: _errorMessage,
+        ownerInvalidated: _ownerInvalidated,
+        hasMore: _paged && _nextCursor != null,
+        loadingMore: _loadingMore,
+        loadMoreFailed: _loadMoreFailed,
+        searchingOlder: _searchingOlder,
+        countLabel: _countLabel(visible.length,
+            more: _paged && _nextCursor != null),
+        search: _search,
+        status: _status,
+        platform: _platform,
+        dateRange: _dateRange,
+        statusOptions: _statusOptions,
+        platformOptions: _platformOptions,
+        dateRangeOptions: _dateRangeOptions,
+        onSearchChanged: () => _filtersChanged(() {}),
+        onClearSearch: () {
+          _search.clear();
+          setState(() {});
+        },
+        onStatusChanged: (value) => _filtersChanged(() => _status = value),
+        onPlatformChanged: (value) => _filtersChanged(() => _platform = value),
+        onDateRangeChanged: (value) =>
+            _filtersChanged(() => _dateRange = value),
+        reload: _load,
+        loadMore: _loadMore,
+        retryLoadMore: () {
+          setState(() => _loadMoreFailed = false);
+          unawaited(_loadMore());
+        },
+        buildDetail: (post, {key, onClose, onChanged}) => _detail(post,
+            key: key, embedded: true, onClose: onClose, onChanged: onChanged),
+      );
+
   Widget _filters() =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         TextField(
@@ -397,31 +578,14 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
               key: const ValueKey('posts-status-filter'),
               label: _text('สถานะ', 'Status'),
               value: _status,
-              options: {
-                'ALL': _text('ทุกสถานะ', 'All statuses'),
-                'PENDING': _text('รอส่ง / กำลังส่ง', 'Waiting / Sending'),
-                'PUBLISHED': _text('ส่งสำเร็จ', 'Delivered'),
-                'PARTIAL_PUBLISHED':
-                    _text('สำเร็จบางช่องทาง', 'Partially delivered'),
-                'FAILED': _text('ส่งไม่สำเร็จ', 'Failed'),
-                'UNCONFIRMED': _text('ผลยังไม่ยืนยัน', 'Result unknown')
-              },
+              options: _statusOptions,
               onChanged: (value) => _filtersChanged(() => _status = value),
             ),
             _filterPill(
               key: const ValueKey('posts-platform-filter'),
               label: _text('ช่องทาง', 'Channel'),
               value: _platform,
-              options: {
-                'ALL': _text('ทุกช่องทาง', 'All channels'),
-                for (final platform in const [
-                  SocialPlatform.tiktok,
-                  SocialPlatform.youtubeShorts,
-                  SocialPlatform.instagramReels,
-                  SocialPlatform.facebookReels
-                ])
-                  platform.apiValue: platform.label,
-              },
+              options: _platformOptions,
               onChanged: (value) =>
                   _filtersChanged(() => _platform = value),
             ),
@@ -429,12 +593,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
               key: const ValueKey('posts-date-filter'),
               label: _text('วันที่สร้าง', 'Created date'),
               value: _dateRange,
-              options: {
-                'ALL': _text('ทุกวัน', 'All dates'),
-                'TODAY': _text('วันนี้', 'Today'),
-                '7D': _text('7 วันล่าสุด', 'Last 7 days'),
-                '30D': _text('30 วันล่าสุด', 'Last 30 days')
-              },
+              options: _dateRangeOptions,
               onChanged: (value) =>
                   _filtersChanged(() => _dateRange = value),
             ),
@@ -502,6 +661,8 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final visible = _filteredPosts;
+    final wideLayout = widget.wideLayoutBuilder;
+    if (wideLayout != null) return wideLayout(context, _listView(visible));
     final searchingOlder = _searchingOlder;
     final more = _paged && _nextCursor != null;
     final count = visible.length;
@@ -547,11 +708,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                         else if (!_ownerInvalidated &&
                             !(visible.isEmpty && searchingOlder))
                           // "+" while older pages are not read yet.
-                          Text(
-                              more
-                                  ? _text('$count+ โพสต์', '$count+ posts')
-                                  : _text('$count โพสต์',
-                                      '$count post${count == 1 ? '' : 's'}'),
+                          Text(_countLabel(count, more: more),
                               style: AppTheme.captionText),
                         const SizedBox(height: AppTheme.spaceSm),
                       ]),

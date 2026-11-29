@@ -16,6 +16,8 @@ import '../shared/postdee_notice.dart';
 import '../shared/postdee_spring_motion.dart' show postDeeMotionAllowed;
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_success_mark.dart';
+import '../web/web_page_header.dart';
+import '../web/web_shell_scope.dart';
 import 'store_subscription_service.dart';
 import 'store_addon_service.dart';
 
@@ -106,7 +108,14 @@ class PaywallScreen extends StatefulWidget {
     this.sessionStore,
     this.addonService,
     this.onAddonPurchased,
+    this.webParentTitle,
   });
+
+  /// On the wide website, the page the plans were opened from (for example
+  /// "Account"): the screen then shows the website's page header,
+  /// "Account / Plans", whose first step goes back, instead of the AppBar.
+  /// Null, the default, keeps the AppBar everywhere.
+  final String? webParentTitle;
 
   /// Called with the chosen plan id after a verified purchase.
   final ValueChanged<String>? onSubscribed;
@@ -269,8 +278,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
     }
   }
 
+  // The website sells nothing and has no store gateway, so it lists Business
+  // whenever the server has it on sale, with the "see prices in the mobile
+  // app" label like the other paid plans.
   bool get _showsBusinessPlan =>
-      (_service.supportsBusinessSubscriptions &&
+      ((_service.supportsBusinessSubscriptions || !PostDeeLayout.canBuyPlans) &&
           _subscription?.businessPlanAvailable == true) ||
       _currentPlanId == 'business';
 
@@ -1114,6 +1126,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
       height: 1.5,
       color: AppTheme.textMuted,
     );
+    if (_showsWideWebLayout(context)) return _buildWideWeb(context);
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: kToolbarHeight * (titleScale < 1 ? 1 : titleScale),
@@ -1152,65 +1165,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
                     ),
                     const SizedBox(height: 16),
-                    if (_isSubscriptionLoading)
-                      const _PaywallSubscriptionStatus(
-                        key: ValueKey('paywall-subscription-loading'),
-                        message: 'กำลังตรวจสอบแพ็กเกจปัจจุบัน...',
-                        isLoading: true,
-                      )
-                    else if (_subscriptionLoadError != null)
-                      _PaywallSubscriptionStatus(
-                        key: const ValueKey('paywall-subscription-error'),
-                        message: _screenBinding.isCurrent
-                            ? 'โหลดแพ็กเกจปัจจุบันไม่สำเร็จ กรุณาลองใหม่ก่อนสมัคร หรือกู้คืนการซื้อเดิม'
-                            : 'บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง',
-                        onRetry: _screenBinding.isCurrent
-                            ? _loadSubscription
-                            : null,
-                      ),
-                    if (_isSubscriptionLoading ||
-                        _subscriptionLoadError != null)
-                      const SizedBox(height: 13),
-                    if (_screenBinding.isCurrent &&
-                        _service.hasPendingConfirmation) ...[
-                      _PaywallSubscriptionStatus(
-                        key: const ValueKey(
-                          'paywall-purchase-awaiting-confirmation',
-                        ),
-                        message: _service.hasPendingStoreAcknowledgement
-                            ? 'การซื้อครั้งก่อนยังไม่เสร็จ อย่าซื้อซ้ำ กด "ตรวจสอบการซื้ออีกครั้ง"'
-                            : _service.hasPendingStoreOperation
-                            ? const StoreSubscriptionStorePendingException()
-                                  .message
-                            : const StoreSubscriptionConfirmationPendingException()
-                                  .message,
-                        onRetry: _isBillingInProgress ? null : _recheckPurchase,
-                        retryKey: const ValueKey('paywall-retry-purchase'),
-                        retryLabel: 'ตรวจสอบการซื้ออีกครั้ง',
-                      ),
-                      const SizedBox(height: 13),
-                    ],
-                    // A credit pack bought before packs were retired, still
-                    // waiting for confirmation: credit it without a new sale.
-                    if (_screenBinding.isCurrent &&
-                        _addonService.hasPendingPurchase) ...[
-                      _buildAddonRecovery(),
-                      const SizedBox(height: AppTheme.spaceMd),
-                    ],
-                    if (                        _hasActivePurchasedBusiness &&
-                        !_service.supportsInAppDowngrade)
-                      Padding(
-                        padding:
-                            const EdgeInsets.only(bottom: AppTheme.spaceMd),
-                        child: PostDeeNotice(
-                          key: const ValueKey(
-                              'paywall-business-manage-subscription'),
-                          message: _paywallMessage(context,
-                              'จะลดแพ็กเกจ ให้เปลี่ยนหรือยกเลิกแพ็กเกจปัจจุบันในร้านค้าแอปก่อน'),
-                          icon: Icons.info_outline,
-                          color: AppTheme.textSecondary,
-                        ),
-                      ),
+                    ..._statusRows(),
                     if (!PostDeeLayout.canBuyPlans)
                       Padding(
                         padding:
@@ -1375,6 +1330,290 @@ class _PaywallScreenState extends State<PaywallScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// The status rows above the plans (current plan loading or failed, a
+  /// purchase or credit pack waiting for confirmation, the Business
+  /// downgrade note), shared by the phone list and the wide website page.
+  List<Widget> _statusRows() => [
+        if (_isSubscriptionLoading)
+          const _PaywallSubscriptionStatus(
+            key: ValueKey('paywall-subscription-loading'),
+            message: 'กำลังตรวจสอบแพ็กเกจปัจจุบัน...',
+            isLoading: true,
+          )
+        else if (_subscriptionLoadError != null)
+          _PaywallSubscriptionStatus(
+            key: const ValueKey('paywall-subscription-error'),
+            message: _screenBinding.isCurrent
+                ? 'โหลดแพ็กเกจปัจจุบันไม่สำเร็จ กรุณาลองใหม่ก่อนสมัคร หรือกู้คืนการซื้อเดิม'
+                : 'บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง',
+            onRetry: _screenBinding.isCurrent
+                ? _loadSubscription
+                : null,
+          ),
+        if (_isSubscriptionLoading ||
+            _subscriptionLoadError != null)
+          const SizedBox(height: 13),
+        if (_screenBinding.isCurrent &&
+            _service.hasPendingConfirmation) ...[
+          _PaywallSubscriptionStatus(
+            key: const ValueKey(
+              'paywall-purchase-awaiting-confirmation',
+            ),
+            message: _service.hasPendingStoreAcknowledgement
+                ? 'การซื้อครั้งก่อนยังไม่เสร็จ อย่าซื้อซ้ำ กด "ตรวจสอบการซื้ออีกครั้ง"'
+                : _service.hasPendingStoreOperation
+                ? const StoreSubscriptionStorePendingException()
+                      .message
+                : const StoreSubscriptionConfirmationPendingException()
+                      .message,
+            onRetry: _isBillingInProgress ? null : _recheckPurchase,
+            retryKey: const ValueKey('paywall-retry-purchase'),
+            retryLabel: 'ตรวจสอบการซื้ออีกครั้ง',
+          ),
+          const SizedBox(height: 13),
+        ],
+        // A credit pack bought before packs were retired, still
+        // waiting for confirmation: credit it without a new sale.
+        if (_screenBinding.isCurrent &&
+            _addonService.hasPendingPurchase) ...[
+          _buildAddonRecovery(),
+          const SizedBox(height: AppTheme.spaceMd),
+        ],
+        if (                        _hasActivePurchasedBusiness &&
+            !_service.supportsInAppDowngrade)
+          Padding(
+            padding:
+                const EdgeInsets.only(bottom: AppTheme.spaceMd),
+            child: PostDeeNotice(
+              key: const ValueKey(
+                  'paywall-business-manage-subscription'),
+              message: _paywallMessage(context,
+                  'จะลดแพ็กเกจ ให้เปลี่ยนหรือยกเลิกแพ็กเกจปัจจุบันในร้านค้าแอปก่อน'),
+              icon: Icons.info_outline,
+              color: AppTheme.textSecondary,
+            ),
+          ),
+      ];
+
+  /// The website's own plans page, beside the sidebar of a wide window.
+  /// Phones, tablets and narrow windows never take it.
+  bool _showsWideWebLayout(BuildContext context) =>
+      PostDeeLayout.isWeb && (WebShellScope.maybeOf(context)?.wide ?? false);
+
+  /// Content width from which the four plans sit in one row; below it they
+  /// are two by two.
+  static const _webFourColumnMinWidth = 1000.0;
+
+  /// Plans side by side, with the same plan text, benefit and dash rules,
+  /// status rows and notes as the phone list. The website cannot sell
+  /// plans, so the "subscribe in the app" line leads the page as a notice
+  /// bar and the member's own plan carries the accent border.
+  Widget _buildWideWeb(BuildContext context) {
+    final plans = _plans;
+    final showsPeriodSwitch = _showsPeriodSwitch;
+    final footerNoteStyle = TextStyle(
+      fontSize: AppTheme.fontCaption,
+      height: 1.5,
+      color: AppTheme.textSecondary,
+    );
+    final monthly = _effectivePeriod == SubscriptionBillingPeriod.monthly;
+    final content = PostDeeWebPageBody(
+      key: const ValueKey('paywall-web-body'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            key: const ValueKey('paywall-web-buy-in-app'),
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceMd),
+            decoration: BoxDecoration(
+              color: AppTheme.glass,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              border: Border.all(color: AppTheme.border),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.smartphone_rounded,
+                    size: 20, color: AppTheme.accentCyanInk),
+                const SizedBox(width: AppTheme.spaceMd),
+                Expanded(
+                  child: Wrap(
+                    spacing: AppTheme.spaceMd,
+                    runSpacing: AppTheme.spaceXs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _PaywallText(
+                        'สมัครหรือเปลี่ยนแพ็กเกจได้ในแอปมือถือ แพ็กเกจที่สมัครไว้ใช้บนเว็บนี้ได้เลย',
+                        style: AppTheme.bodyText
+                            .copyWith(fontSize: AppTheme.fontButton),
+                      ),
+                      if (plans.isNotEmpty && monthly)
+                        _PaywallText(
+                          'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก',
+                          key: const ValueKey('paywall-monthly-renewal-note'),
+                          style: AppTheme.labelText,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppTheme.spaceLg + AppTheme.spaceXs),
+          ..._statusRows(),
+          if (showsPeriodSwitch) ...[
+            _buildPeriodSwitch(),
+            const SizedBox(height: AppTheme.spaceLg),
+          ],
+          LayoutBuilder(
+            builder: (context, constraints) => _webPlanGrid(
+              plans,
+              columns: constraints.maxWidth >= _webFourColumnMinWidth ? 4 : 2,
+            ),
+          ),
+          const SizedBox(height: AppTheme.spaceXl),
+          _PaywallText(
+            '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง เช่น โพสต์คลิปเดียวลง 3 ช่องทางใช้ 3 เครดิต',
+            key: const ValueKey('paywall-unit-explainer'),
+            textAlign: TextAlign.center,
+            style: footerNoteStyle,
+          ),
+          if (showsPeriodSwitch && !monthly) ...[
+            const SizedBox(height: AppTheme.spaceSm),
+            _PaywallText(
+              'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · เครดิตรายเดือนยังเริ่มรอบใหม่ทุกเดือน',
+              key: const ValueKey('paywall-yearly-renewal-note'),
+              textAlign: TextAlign.center,
+              style: footerNoteStyle,
+            ),
+          ],
+          if (showsPeriodSwitch && _billedPlanId != null) ...[
+            const SizedBox(height: AppTheme.spaceSm),
+            _PaywallText(
+              'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด · อัปเกรดมีผลทันที',
+              key: const ValueKey('paywall-change-timing-note'),
+              textAlign: TextAlign.center,
+              style: footerNoteStyle,
+            ),
+          ],
+          if (_leftoverCreditsLine() case final line?) ...[
+            const SizedBox(height: AppTheme.spaceSm),
+            Text(
+              line,
+              key: const ValueKey('paywall-addon-balance'),
+              textAlign: TextAlign.center,
+              style: footerNoteStyle,
+            ),
+          ],
+          const SizedBox(height: AppTheme.spaceSm),
+          _PaywallText(
+            _isApplePlatform(context)
+                ? 'ราคาที่ต้องจ่ายคือราคาที่ App Store แสดง · ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store'
+                : 'ราคาที่ต้องจ่ายคือราคาที่ร้านค้าแอปแสดง · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play',
+            textAlign: TextAlign.center,
+            style: footerNoteStyle,
+          ),
+          const SizedBox(height: AppTheme.spaceXs),
+          Wrap(
+            key: const ValueKey('paywall-legal-links'),
+            alignment: WrapAlignment.center,
+            spacing: AppTheme.spaceLg,
+            children: [
+              _PaywallLegalLink(
+                key: const ValueKey('paywall-terms'),
+                label: _paywallText(
+                    context, 'ข้อกำหนดการใช้งาน', 'Terms of service'),
+                document: PostDeeLegalDocuments.termsOfService,
+              ),
+              _PaywallLegalLink(
+                key: const ValueKey('paywall-privacy'),
+                label: _paywallText(
+                    context, 'นโยบายความเป็นส่วนตัว', 'Privacy policy'),
+                document: PostDeeLegalDocuments.privacyPolicy,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    final parent = widget.webParentTitle;
+    if (parent == null) {
+      final titleScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+      return Scaffold(
+        appBar: AppBar(
+          toolbarHeight: kToolbarHeight * (titleScale < 1 ? 1 : titleScale),
+          title: const _PaywallText(
+            'เลือกแพ็กเกจ',
+            maxLines: 2,
+            style: TextStyle(
+                fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
+          ),
+        ),
+        body: content,
+      );
+    }
+    return Scaffold(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PostDeeWebPageHeader(
+            title: _paywallText(context, 'แพ็กเกจ', 'Plans'),
+            breadcrumbs: [
+              WebBreadcrumb(
+                parent,
+                key: const ValueKey('paywall-web-breadcrumb'),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            ],
+          ),
+          Expanded(child: content),
+        ],
+      ),
+    );
+  }
+
+  /// [plans] in rows of [columns] equal-height cards. A short last row keeps
+  /// the cards at the same width as the rows above it.
+  Widget _webPlanGrid(List<_PlanOption> plans, {required int columns}) {
+    final rows = <Widget>[];
+    for (var start = 0; start < plans.length; start += columns) {
+      final row = plans.skip(start).take(columns).toList();
+      rows.add(IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var index = 0; index < columns; index++) ...[
+              if (index > 0) const SizedBox(width: AppTheme.spaceLg),
+              Expanded(
+                child: index < row.length
+                    ? _PlanCard(
+                        plan: row[index],
+                        period: _effectivePeriod,
+                        webStyle: true,
+                        showsSubscribe: PostDeeLayout.canBuyPlans,
+                        onSubscribe: _canStartPlan(row[index].id)
+                            ? () => _subscribe(row[index])
+                            : null,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ],
+        ),
+      ));
+    }
+    return Column(
+      key: ValueKey('paywall-web-plans-$columns'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var index = 0; index < rows.length; index++) ...[
+          if (index > 0) const SizedBox(height: AppTheme.spaceLg),
+          rows[index],
+        ],
+      ],
     );
   }
 
@@ -1544,10 +1783,16 @@ class _PlanCard extends StatelessWidget {
     this.isPrimary = false,
     this.period = SubscriptionBillingPeriod.monthly,
     this.showsSubscribe = true,
+    this.webStyle = false,
   });
 
   final _PlanOption plan;
   final VoidCallback? onSubscribe;
+
+  /// The wide website's card: the web card radius and, because nothing can
+  /// be bought there, the accent border and an "Active" badge on the
+  /// member's own plan instead of the recommended plan.
+  final bool webStyle;
 
   /// False on the website, which cannot sell plans; the card then lists
   /// what the plan includes without a button.
@@ -1572,12 +1817,16 @@ class _PlanCard extends StatelessWidget {
           fontSize: AppTheme.fontBody,
           fontWeight: FontWeight.w700,
         );
+    final accentBorder = webStyle ? plan.isCurrent : showRecommended;
     return Container(
-      padding: const EdgeInsets.all(17),
+      key: webStyle ? ValueKey('paywall-web-plan-${plan.id}') : null,
+      padding: EdgeInsets.all(
+          webStyle ? AppTheme.spaceLg + AppTheme.spaceXs : 17),
       decoration: BoxDecoration(
         color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        border: showRecommended
+        borderRadius: BorderRadius.circular(
+            webStyle ? AppTheme.radiusMd : AppTheme.radiusLg),
+        border: accentBorder
             ? Border.all(color: AppTheme.accent, width: 2)
             : Border.all(color: AppTheme.border),
       ),
@@ -1603,7 +1852,14 @@ class _PlanCard extends StatelessWidget {
                   background: AppTheme.actionBackground,
                   foreground: Colors.white,
                 ),
-              if (plan.isCurrent)
+              if (plan.isCurrent && webStyle)
+                _PlanBadge(
+                  key: const ValueKey('paywall-web-current-badge'),
+                  label: 'ใช้งานอยู่',
+                  background: AppTheme.statusDoneBackground,
+                  foreground: AppTheme.statusDoneInk,
+                )
+              else if (plan.isCurrent)
                 _PlanBadge(
                   label: 'แพ็กเกจปัจจุบัน',
                   background: AppTheme.borderSoft,
@@ -1844,6 +2100,7 @@ class _PaywallPriceSwapState extends State<_PaywallPriceSwap>
 
 class _PlanBadge extends StatelessWidget {
   const _PlanBadge({
+    super.key,
     required this.label,
     required this.background,
     required this.foreground,
@@ -1994,6 +2251,7 @@ String localizePaywallMessage(BuildContext context, String message) {
 // Translate app-owned messages at presentation time. Prices and product names
 // remain store content; only the error renderer applies the language guard.
 const _englishPaywallMessages = <String, String>{
+  'ใช้งานอยู่': 'Active',
   'ยกเลิกการซื้อแล้ว': 'Purchase canceled',
   'ร้านค้าแอปมีปัญหาชั่วคราว กรุณาลองใหม่ภายหลัง':
       'The app store has a temporary problem. Please try again later.',

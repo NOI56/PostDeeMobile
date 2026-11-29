@@ -166,7 +166,11 @@ Current mobile pieces:
   Web-only pieces: a `dart:io` `HttpClient` adapter over browser fetch
   (`core/network/browser_http_client*.dart`), the wide-screen sidebar shell
   and page frames (`core/layout/postdee_layout.dart`,
-  `features/shell/postdee_web_sidebar.dart`), and guards that keep the web out
+  `features/shell/postdee_web_sidebar.dart`), web-native pages for wide
+  windows (`features/web/`: `WebShellScope` hands each page the shell's
+  loaders and actions, a content-area navigator keeps pages beside the
+  sidebar, and each destination page reuses its phone screen's state through
+  a layout flag), and guards that keep the web out
   of the phone composer (`webCanCreatePosts` routes to the web composer),
   store billing (`canBuyPlans`) and on-device drafts. Phones and tablets never take a web branch. The web
   Firebase app follows `POSTDEE_STAGING_BUILD` (Staging or Production

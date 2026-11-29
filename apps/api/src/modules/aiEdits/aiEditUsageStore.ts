@@ -37,12 +37,6 @@ export type AiEditUsageStore = {
   deleteAllForUser?: (userId: string) => Promise<void>;
 };
 
-/** Pro AI auto-editing minutes per month. Top-ups add to this elsewhere. */
-export const aiEditMonthlyMinuteLimit = 200;
-
-export const readCurrentAiEditMonthKey = (date = new Date()) =>
-  `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
-
 export const createInMemoryAiEditUsageStore = ({
   now = () => new Date().toISOString()
 }: {

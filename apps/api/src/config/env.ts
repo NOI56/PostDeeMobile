@@ -37,7 +37,6 @@ export type TranscriptionProviderKind =
   | 'openai'
   | 'elevenlabs'
   | 'disabled';
-export type EditPlanProviderKind = 'mock' | 'openai' | 'gemini';
 export type AppleAppStoreEnvironmentKind = 'sandbox' | 'production';
 // Firebase App Check on signed-in routes: off, verify and record without
 // refusing (monitor), or refuse a missing or invalid token (enforce).
@@ -239,13 +238,8 @@ export type ServerConfig = {
   whisperModel: string;
   elevenLabsTranscriptionModel: string;
   elevenLabsTranscriptionKeyterms: string[];
-  editPlanProvider: EditPlanProviderKind;
-  openAiEditPlanModel: string;
-  geminiEditPlanModel: string;
+  // Historical AI-edit usage rows that account deletion still clears.
   aiEditUsageStore: AiEditUsageStoreKind;
-  // AI video editing was removed from the mobile product; its routes answer
-  // 410 unless this rollback switch is set.
-  aiEditingEnabled: boolean;
   mockUserId: string;
 };
 
@@ -577,16 +571,6 @@ const readTranscriptionProvider = (env: EnvSource): TranscriptionProviderKind =>
     throw new Error(
       'TRANSCRIPTION_PROVIDER must be mock, openai, elevenlabs, or disabled'
     );
-  }
-
-  return value;
-};
-
-const readEditPlanProvider = (env: EnvSource): EditPlanProviderKind => {
-  const value = readOptional(env, 'EDIT_PLAN_PROVIDER') ?? 'mock';
-
-  if (value !== 'mock' && value !== 'openai' && value !== 'gemini') {
-    throw new Error('EDIT_PLAN_PROVIDER must be mock, openai, or gemini');
   }
 
   return value;
@@ -1097,12 +1081,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
       readOptional(env, 'ELEVENLABS_TRANSCRIPTION_MODEL') ?? 'scribe_v2',
     elevenLabsTranscriptionKeyterms:
       readElevenLabsTranscriptionKeyterms(env),
-    editPlanProvider: readEditPlanProvider(env),
-    openAiEditPlanModel: readOptional(env, 'OPENAI_EDIT_PLAN_MODEL') ?? 'gpt-4o-mini',
-    geminiEditPlanModel:
-      readOptional(env, 'GEMINI_EDIT_PLAN_MODEL') ?? 'gemini-3.5-flash-lite',
     aiEditUsageStore: readAiEditUsageStore(env),
-    aiEditingEnabled: readBoolean(env, 'AI_EDITING_ENABLED', false),
     mockUserId: readOptional(env, 'MOCK_USER_ID') ?? 'local-dev-user'
   };
 

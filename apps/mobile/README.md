@@ -1286,9 +1286,11 @@ move, all from one set of tokens, `PostDeeMotion` in
   reading clip splitting and publish checks use, falling back to the file
   length. Phone recordings often keep audio a few frames past the last video
   frame; a split planned on the longer file length asked for a last part past
-  the video and always failed. While a split runs, Android keeps the screen on
-  (`PostDeeScreenAwake`, channel `com.postdee.postdee_mobile/screen_awake`) so
-  the app is not paused in the background. A failed split mentions storage
+  the video and always failed. While a split runs, Android and iOS keep the
+  screen on (`PostDeeScreenAwake`, channel
+  `com.postdee.postdee_mobile/screen_awake`; iOS sets
+  `UIApplication.isIdleTimerDisabled` since 2026-11-29) so the app is not
+  paused in the background. A failed split mentions storage
   only when the phone actually ran out of space. Parts are scaled to the
   upright size the composer shows (`ClipSegmentRequest.displayWidth/Height`):
   the in-app FFprobe can miss a phone recording's rotate flag while FFmpeg
@@ -2746,11 +2748,13 @@ after an explicit expiry response.
 ## AI Editing and Subtitle Studio (retired; history only)
 
 AI video editing and Subtitle Studio are retired. The current app has no editing
-navigation entry, and the API returns `410 AI_EDITING_RETIRED` for `/ai-edits/*`
-unless the rollback switch `AI_EDITING_ENABLED=true` is set. The compatibility
-folder remains because AI captions reuse `AiEditAudioExtractor` and the cover
-editor reuses `ReviewVideoTimeline`. The descriptions below record the retired
-implementation; they are not current features or package benefits.
+navigation entry, and the API returns `410 AI_EDITING_RETIRED` for `/ai-edits/*`.
+The `features/ai_editing` folder, the subtitle fonts and `assets/sfx` were
+deleted on 2026-11-29. AI captions now use `CaptionAudioExtractor` and
+`CaptionVisualProxyExtractor` (`features/uploader/caption_media/`), and the
+cover editor uses `ReviewVideoTimeline` from
+`features/uploader/cover_video_timeline.dart`. The descriptions below record
+the deleted implementation; they are not current features or package benefits.
 
 AI Editing renders a lightweight preview and opens result review before any
 subtitle editor. The user opens Subtitle Studio explicitly from review. Local

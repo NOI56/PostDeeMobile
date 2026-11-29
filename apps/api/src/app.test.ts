@@ -84,12 +84,11 @@ describe('PostDee API scaffold', () => {
       .expect(409);
   });
 
-  it('creates the app with ElevenLabs transcription, Gemini planning, and R2 configured', () => {
+  it('creates the app with ElevenLabs transcription, a Gemini key, and R2 configured', () => {
     const configuredApp = createApp({
       config: readServerConfig({
         TRANSCRIPTION_PROVIDER: 'elevenlabs',
         ELEVENLABS_API_KEY: 'elevenlabs-key',
-        EDIT_PLAN_PROVIDER: 'gemini',
         GEMINI_API_KEY: 'gemini-key',
         VIDEO_STORAGE: 'r2',
         CLOUDFLARE_R2_BUCKET: 'postdee-r2-temp'

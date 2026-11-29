@@ -83,4 +83,22 @@ void main() {
       }
     });
   });
+
+  test('Android and iOS both answer the file digest channel', () async {
+    final android = await File(
+            'android/app/src/main/kotlin/com/postdee/postdee_mobile/FileDigest.kt')
+        .readAsString();
+    final ios = await File('ios/Runner/AppDelegate.swift').readAsString();
+    for (final source in [android, ios]) {
+      expect(source, contains('"com.postdee.postdee_mobile/file_digest"'));
+      expect(source, contains('"sha256"'));
+      // Same error codes, so Flutter's fallback sees the same answers.
+      expect(source, contains('"bad_args"'));
+      expect(source, contains('"digest_failed"'));
+    }
+    expect(ios, contains('import CryptoKit'));
+    expect(ios, contains('FileDigest.register(with: registrar)'));
+    // Lowercase hex, the form publishFileSha256 accepts.
+    expect(ios, contains('String(format: "%02x", \$0)'));
+  });
 }

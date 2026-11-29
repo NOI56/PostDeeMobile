@@ -19,9 +19,6 @@ import 'package:postdee_mobile/features/shared/postdee_press_feedback.dart';
 /// wrapper are the deliberate tint-only sites listed at
 /// [_maxTintOnlyTappables]; that count only ratchets down. A new tappable
 /// card, tile or row goes inside a wrapper.
-///
-/// Retired AI editing code is excluded.
-final _excluded = RegExp(r'ai_editing/');
 
 const _wrappers = {'PostDeePressFeedback', 'BioUiPress', 'AccountUiPress'};
 
@@ -235,7 +232,6 @@ Map<String, String> _featureSources() {
   for (final entity in Directory('lib/features').listSync(recursive: true)) {
     if (entity is! File || !entity.path.endsWith('.dart')) continue;
     final path = entity.path.replaceAll(r'\', '/');
-    if (_excluded.hasMatch(path)) continue;
     sources[path] = entity.readAsStringSync();
   }
   return sources;

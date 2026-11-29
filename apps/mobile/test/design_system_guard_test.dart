@@ -8,10 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// in `AppTheme` and the glossary below. The two ceilings only ratchet down:
 /// lower them when a screen is migrated, never raise them.
 ///
-/// Excluded files draw public storefront art, platform look-alike previews,
-/// or retired AI editing code, which intentionally use their own values.
+/// Excluded files draw public storefront art or platform look-alike previews,
+/// which intentionally use their own values.
 final _excluded = RegExp(
-  r'(ai_editing/|link_in_bio_(cartoon|premium|3d)_|'
+  r'(link_in_bio_(cartoon|premium|3d)_|'
   r'link_in_bio_(decorated_preview|template_preview|preview|platform_logo|motion|composition)|'
   r'cover_editor_screen|cover_image|publish_post_preview|'
   r'post_video_preview_screen|postdee_publishing_motion|profile_.*generated)',
@@ -113,9 +113,7 @@ void main() {
         in Directory('lib/features').listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       final path = entity.path.replaceAll(r'\', '/');
-      if (path.contains('/ai_editing/') || storefrontDesign.hasMatch(path)) {
-        continue;
-      }
+      if (storefrontDesign.hasMatch(path)) continue;
       colorSources[path] = entity.readAsStringSync();
     }
     // Add a path here, with a reason, only for a colour that carries a

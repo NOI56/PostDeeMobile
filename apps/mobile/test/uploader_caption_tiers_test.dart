@@ -9,8 +9,8 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/platform/postdee_screen_awake.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
-import 'package:postdee_mobile/features/ai_editing/ai_edit_audio_extractor.dart';
-import 'package:postdee_mobile/features/ai_editing/ai_edit_visual_proxy_extractor.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_visual_proxy_extractor.dart';
 import 'package:postdee_mobile/features/captions/caption_tier_store.dart';
 import 'package:postdee_mobile/features/uploader/clip_frame_extractor.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
@@ -172,17 +172,17 @@ class _Fixture {
           extractCaptionAudio: (_) async {
             audioExtractions++;
             final file = _tempFile('postdee-ai-edit-audio.m4a', 256);
-            return AiEditAudioArtifact(
+            return CaptionAudioArtifact(
                 file: file, workingDirectory: file.parent);
           },
           extractCaptionVisualProxy: (_) async {
             previewExtractions++;
             if (previewFails) {
-              throw const AiEditVisualProxyException(
-                  AiEditVisualProxyFailure.ffmpegFailed);
+              throw const CaptionVisualProxyException(
+                  CaptionVisualProxyFailure.ffmpegFailed);
             }
             final file = _tempFile('caption-preview.mp4', 2048);
-            return AiEditVisualProxyArtifact(
+            return CaptionVisualProxyArtifact(
                 file: file, workingDirectory: file.parent);
           },
           extractCancellableCaptionVisualProxy: previewGate == null
@@ -199,11 +199,11 @@ class _Fixture {
                     if (cancellation.isCancelled) {
                       previewCancels++;
                       await previewStopGate?.future;
-                      throw const AiEditVisualProxyException(
-                          AiEditVisualProxyFailure.cancelled);
+                      throw const CaptionVisualProxyException(
+                          CaptionVisualProxyFailure.cancelled);
                     }
                     final file = _tempFile('caption-preview.mp4', 2048);
-                    return AiEditVisualProxyArtifact(
+                    return CaptionVisualProxyArtifact(
                         file: file, workingDirectory: file.parent);
                   } finally {
                     activePreviews--;

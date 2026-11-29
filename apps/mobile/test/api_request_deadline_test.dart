@@ -149,7 +149,7 @@ void main() {
     }
   });
 
-  test('AI transcription has a longer budget than ordinary JSON requests',
+  test('AI captions have a longer budget than ordinary JSON requests',
       () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final http = HttpClient();
@@ -157,11 +157,8 @@ void main() {
       await request.drain<void>();
       await Future<void>.delayed(const Duration(milliseconds: 200));
       request.response.write(jsonEncode({
-        'transcript': {
-          'text': 'สวัสดี',
-          'segments': [],
-          'language': 'th',
-        }
+        'caption': 'สวัสดี',
+        'hashtags': <String>[],
       }));
       await request.response.close();
     });
@@ -172,7 +169,7 @@ void main() {
         requestTimeout: const Duration(milliseconds: 100),
         aiRequestTimeout: const Duration(seconds: 2),
       );
-      expect((await client.transcribeClip('uploads/test.mp4')).text, 'สวัสดี');
+      expect((await client.generateCaption(['รีวิว'])).caption, 'สวัสดี');
     } finally {
       http.close(force: true);
       await handler.cancel();

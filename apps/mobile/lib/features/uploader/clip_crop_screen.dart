@@ -10,6 +10,7 @@ import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../calendar/calendar_legacy_cover_frame.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_system_bars.dart';
 import 'clip_edit_project.dart';
 import 'clip_edit_style.dart';
 
@@ -409,89 +410,91 @@ class _ClipCropScreenState extends State<ClipCropScreen> {
         widget.request.title ?? clipEditText(context, 'ครอบตัด', 'Crop');
     return Theme(
       data: ClipEditStyle.theme(Theme.of(context)),
-      child: Scaffold(
-        key: const ValueKey('clip-crop-screen'),
-        backgroundColor: ClipEditStyle.background,
-        body: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppTheme.spaceSm,
-                    AppTheme.spaceSm, AppTheme.spaceSm, AppTheme.spaceSm),
-                child: Row(
-                  children: [
-                    ClipEditRoundButton(
-                      key: const ValueKey('clip-crop-close'),
-                      icon: Icons.close_rounded,
-                      tooltip: clipEditText(context, 'ปิด', 'Close'),
-                      onPressed: () => _close(null),
-                    ),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: AppTheme.spaceSm),
-                        child: Text(
-                          title,
-                          key: const ValueKey('clip-crop-title'),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.sectionTitle
-                              .copyWith(color: ClipEditStyle.text),
+      child: PostDeeSystemBars(
+          navigationBarColor: ClipEditStyle.background,
+          child: Scaffold(
+            key: const ValueKey('clip-crop-screen'),
+            backgroundColor: ClipEditStyle.background,
+            body: SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(AppTheme.spaceSm,
+                        AppTheme.spaceSm, AppTheme.spaceSm, AppTheme.spaceSm),
+                    child: Row(
+                      children: [
+                        ClipEditRoundButton(
+                          key: const ValueKey('clip-crop-close'),
+                          icon: Icons.close_rounded,
+                          tooltip: clipEditText(context, 'ปิด', 'Close'),
+                          onPressed: () => _close(null),
                         ),
-                      ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: AppTheme.spaceSm),
+                            child: Text(
+                              title,
+                              key: const ValueKey('clip-crop-title'),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.sectionTitle
+                                  .copyWith(color: ClipEditStyle.text),
+                            ),
+                          ),
+                        ),
+                        ClipEditRoundButton(
+                          key: const ValueKey('clip-crop-done'),
+                          icon: Icons.check_rounded,
+                          tooltip: clipEditText(context, 'เสร็จ', 'Done'),
+                          primary: true,
+                          onPressed: _done,
+                        ),
+                      ],
                     ),
-                    ClipEditRoundButton(
-                      key: const ValueKey('clip-crop-done'),
-                      icon: Icons.check_rounded,
-                      tooltip: clipEditText(context, 'เสร็จ', 'Done'),
-                      light: true,
-                      onPressed: _done,
+                  ),
+                  Expanded(child: _stage(context)),
+                  const SizedBox(height: AppTheme.spaceLg),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.spaceLg),
+                    child: Text(
+                      clipEditText(context, 'ลากกรอบเพื่อเลือกส่วนที่จะเก็บ',
+                          'Drag the frame to choose what to keep'),
+                      key: const ValueKey('clip-crop-caption'),
+                      textAlign: TextAlign.center,
+                      style: AppTheme.labelText
+                          .copyWith(color: ClipEditStyle.textSecondary),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: AppTheme.spaceLg),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.spaceMd),
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: AppTheme.spaceSm,
+                      runSpacing: AppTheme.spaceSm,
+                      children: [
+                        for (final ratio in _ratios)
+                          _RatioChip(
+                            key: ValueKey('clip-crop-ratio-${ratio.name}'),
+                            ratio: ratio,
+                            label: ratio == ClipCropRatio.original
+                                ? clipEditText(context, 'ต้นฉบับ', 'Original')
+                                : '${ratio.width}:${ratio.height}',
+                            selected: ratio == _ratio,
+                            onTap: () => _selectRatio(ratio),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.spaceXl),
+                ],
               ),
-              Expanded(child: _stage(context)),
-              const SizedBox(height: AppTheme.spaceLg),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
-                child: Text(
-                  clipEditText(context, 'ลากกรอบเพื่อเลือกส่วนที่จะเก็บ',
-                      'Drag the frame to choose what to keep'),
-                  key: const ValueKey('clip-crop-caption'),
-                  textAlign: TextAlign.center,
-                  style: AppTheme.labelText
-                      .copyWith(color: ClipEditStyle.textSecondary),
-                ),
-              ),
-              const SizedBox(height: AppTheme.spaceLg),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: AppTheme.spaceMd),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: AppTheme.spaceSm,
-                  runSpacing: AppTheme.spaceSm,
-                  children: [
-                    for (final ratio in _ratios)
-                      _RatioChip(
-                        key: ValueKey('clip-crop-ratio-${ratio.name}'),
-                        ratio: ratio,
-                        label: ratio == ClipCropRatio.original
-                            ? clipEditText(context, 'ต้นฉบับ', 'Original')
-                            : '${ratio.width}:${ratio.height}',
-                        selected: ratio == _ratio,
-                        onTap: () => _selectRatio(ratio),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppTheme.spaceXl),
-            ],
-          ),
-        ),
-      ),
+            ),
+          )),
     );
   }
 
@@ -539,7 +542,7 @@ class _ClipCropScreenState extends State<ClipCropScreen> {
                   key: const ValueKey('clip-crop-frame'),
                   rect: frameRect,
                   child: ColoredBox(
-                    color: ClipEditStyle.button,
+                    color: ClipEditStyle.video,
                     child: still == null
                         ? const SizedBox.expand()
                         : Image.memory(
@@ -596,7 +599,7 @@ class _CropOverlayPainter extends CustomPainter {
     canvas.drawPath(outside, Paint()..color = ClipEditStyle.dim);
 
     final grid = Paint()
-      ..color = ClipEditStyle.selection.withValues(alpha: 0.45)
+      ..color = ClipEditStyle.cropFrame.withValues(alpha: 0.45)
       ..strokeWidth = 1;
     for (var i = 1; i < 3; i++) {
       final x = box.left + box.width * i / 3;
@@ -608,13 +611,13 @@ class _CropOverlayPainter extends CustomPainter {
     canvas.drawRect(
       box.deflate(_boxBorder / 2),
       Paint()
-        ..color = ClipEditStyle.selection
+        ..color = ClipEditStyle.cropFrame
         ..style = PaintingStyle.stroke
         ..strokeWidth = _boxBorder,
     );
 
     // Each corner is an L sitting just outside the box edge.
-    final corner = Paint()..color = ClipEditStyle.selection;
+    final corner = Paint()..color = ClipEditStyle.cropFrame;
     const t = _cornerThickness;
     final length =
         math.min(_cornerLength, math.min(box.width, box.height) / 2 + t);
@@ -639,7 +642,8 @@ class _CropOverlayPainter extends CustomPainter {
       oldDelegate.frame != frame || oldDelegate.box != box;
 }
 
-/// One ratio pill: white when chosen, dark otherwise.
+/// One ratio pill: the app's selected choice (mint with the green outline)
+/// when chosen, a plain card pill otherwise.
 class _RatioChip extends StatelessWidget {
   const _RatioChip({
     super.key,
@@ -659,7 +663,7 @@ class _RatioChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = selected ? const Color(0xFF111111) : ClipEditStyle.text;
+    final foreground = ClipEditStyle.text;
     return Semantics(
       button: true,
       selected: selected,
@@ -667,8 +671,13 @@ class _RatioChip extends StatelessWidget {
       excludeSemantics: true,
       child: PostDeePressFeedback(
         child: Material(
-          color: selected ? Colors.white : ClipEditStyle.tile,
-          borderRadius: BorderRadius.circular(AppTheme.pillRadius),
+          color: selected ? AppTheme.mint : ClipEditStyle.tile,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.pillRadius),
+            side: BorderSide(
+                color:
+                    selected ? AppTheme.selectedOutline : ClipEditStyle.border),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,

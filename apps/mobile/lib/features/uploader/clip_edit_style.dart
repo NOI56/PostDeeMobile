@@ -10,65 +10,77 @@ import '../shared/postdee_press_feedback.dart';
 String clipEditText(BuildContext context, String thai, String english) =>
     postDeeText(context, thai, english);
 
-/// The clip editor's look. It is always dark, like a video editor, whatever
-/// the app's theme.
+/// The clip editor's look. It follows the app's theme: light pages, cards and
+/// the app green in light mode, the dark palette in dark mode (owner
+/// decision 2026-11-29). Only the video itself sits on black, because the
+/// finished clip's bars are black.
 abstract final class ClipEditStyle {
-  static const background = Colors.black;
+  /// The page, like every other full-screen flow.
+  static Color get background => AppTheme.pitchBlack;
 
-  /// Round buttons (close, play, undo, redo).
-  static const button = Color(0xFF1E2220);
+  /// Round buttons (close, play, undo, redo) and the tool tiles: the app's
+  /// flat card surface with its hairline border.
+  static Color get button => AppTheme.glass;
+  static Color get tile => AppTheme.glass;
+  static Color get border => AppTheme.border;
 
-  /// The tool tiles along the bottom.
-  static const tile = Color(0xFF1C201E);
-  static const text = Colors.white;
-  static const textSecondary = Color(0xFFA3AFA8);
-  static const textDisabled = Color(0xFF5C6460);
+  static Color get text => AppTheme.textPrimary;
+  static Color get textSecondary => AppTheme.textSecondary;
+  static Color get textDisabled =>
+      AppTheme.textMuted.withValues(alpha: AppTheme.isLightMode ? 0.45 : 0.6);
 
   /// Ruler ticks and other quiet marks.
-  static const tick = Color(0xFF8C9690);
+  static Color get tick => AppTheme.textMuted;
 
-  /// Outside a crop or a trimmed piece.
+  /// Outside a crop, drawn over the video.
   static const dim = Color(0x99000000);
 
   /// The edge of the finished frame in the preview.
-  static const frameEdge = Color(0xFF2E3431);
+  static Color get frameEdge => AppTheme.border;
 
-  /// The selection frame and its handles.
-  static const selection = Colors.white;
-  static const grip = Color(0xFF2A302C);
+  /// The video area and its black bars.
+  static const video = Colors.black;
+
+  /// Before a still frame arrives.
+  static Color get placeholder => AppTheme.track;
+
+  /// The play line across the strip.
+  static Color get playLine => AppTheme.textPrimary;
+
+  /// The selection frame and its handles: the app's action green, with a
+  /// white grip on the handles.
+  static const selection = AppTheme.actionBackground;
+  static const grip = Colors.white;
+
+  /// The crop frame, drawn over the video, so white in both themes.
+  static const cropFrame = Colors.white;
 
   /// A short confirmation, such as "Clip split".
-  static const toast = Color(0xF01E2220);
-  static const toastIcon = Color(0xFF6EE0B2);
+  static Color get toast => AppTheme.glass;
+  static Color get toastIcon => AppTheme.accentCyanInk;
+
+  /// Dims the page while the edited clip is prepared.
+  static const scrim = Color(0x8A000000);
 
   static const buttonSize = 44.0;
   static const tileWidth = 79.0;
   static const tileHeight = 58.0;
   static const tileRadius = AppTheme.radiusMd;
 
-  /// Dark colours for Material widgets inside the editor (snack bars,
-  /// dialogs, progress), so they never come out in the light theme.
-  static ThemeData theme(ThemeData base) => base.copyWith(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: background,
-        colorScheme: base.colorScheme.copyWith(
-          brightness: Brightness.dark,
-          surface: tile,
-          onSurface: text,
-          onSurfaceVariant: textSecondary,
-        ),
-        iconTheme: const IconThemeData(color: text),
-      );
+  /// The app theme with the editor's page colour.
+  static ThemeData theme(ThemeData base) =>
+      base.copyWith(scaffoldBackgroundColor: background);
 }
 
-/// A 44 dp round button on the editor's dark background.
+/// A 44 dp round button: a card-surface circle, or the app green for the
+/// action that moves on.
 class ClipEditRoundButton extends StatelessWidget {
   const ClipEditRoundButton({
     super.key,
     required this.icon,
     required this.tooltip,
     required this.onPressed,
-    this.light = false,
+    this.primary = false,
     this.iconSize = 24,
   });
 
@@ -76,15 +88,17 @@ class ClipEditRoundButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onPressed;
 
-  /// White with a dark icon, for the action that moves on (next, done).
-  final bool light;
+  /// The app green with a white icon, for the action that moves on (next,
+  /// done).
+  final bool primary;
   final double iconSize;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    final background = light ? Colors.white : ClipEditStyle.button;
-    final foreground = light ? const Color(0xFF111111) : ClipEditStyle.text;
+    final background =
+        primary ? AppTheme.actionBackground : ClipEditStyle.button;
+    final foreground = primary ? Colors.white : ClipEditStyle.text;
     return Tooltip(
       message: tooltip,
       child: Semantics(
@@ -97,7 +111,11 @@ class ClipEditRoundButton extends StatelessWidget {
           enabled: enabled,
           child: Material(
             color: background,
-            shape: const CircleBorder(),
+            shape: CircleBorder(
+              side: primary
+                  ? BorderSide.none
+                  : BorderSide(color: ClipEditStyle.border),
+            ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onPressed,
@@ -144,7 +162,10 @@ class ClipEditToolTile extends StatelessWidget {
         enabled: onPressed != null,
         child: Material(
           color: ClipEditStyle.tile,
-          borderRadius: BorderRadius.circular(ClipEditStyle.tileRadius),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(ClipEditStyle.tileRadius),
+            side: BorderSide(color: ClipEditStyle.border),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onPressed,

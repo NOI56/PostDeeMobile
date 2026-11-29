@@ -304,6 +304,26 @@ void main() {
     expect(harness.pieceKeys, ['clip-editor-piece-p0']);
   });
 
+  testWidgets('the editor follows the app theme, light and dark',
+      (tester) async {
+    // Owner 2026-11-29: the editor matches the app, not an always-black page.
+    addTearDown(() => AppTheme.applyThemeMode(ThemeMode.dark));
+    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+      AppTheme.applyThemeMode(mode);
+      final harness = _Harness(tester);
+      await harness.open();
+      final scaffold =
+          tester.widget<Scaffold>(harness.key('clip-editor-screen'));
+      expect(scaffold.backgroundColor, AppTheme.pitchBlack, reason: '$mode');
+      expect(
+          scaffold.backgroundColor,
+          mode == ThemeMode.light
+              ? const Color(0xFFF2F5F2)
+              : const Color(0xFF0E1411));
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('dragging the start handle trims the head', (tester) async {
     final harness = _Harness(tester);
     await harness.open();

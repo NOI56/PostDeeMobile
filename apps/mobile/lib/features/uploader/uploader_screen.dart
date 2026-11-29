@@ -1641,10 +1641,30 @@ class _UploaderScreenState extends State<UploaderScreen>
     return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
   }
 
-  Widget _buildDurationWarnings() => Column(
+  /// "Reading the clip length..." or "could not read it yet", under the
+  /// clip details; empty once the length is known.
+  Widget _buildDurationStatus() =>
+      _videoDurationSeconds == null && _localFilePathController.text.isNotEmpty
+          ? Align(
+              alignment: Alignment.center,
+              child: UploaderText(
+                _isReadingVideoDuration
+                    ? 'กำลังอ่านความยาวคลิป...'
+                    : 'ยังอ่านความยาวคลิปไม่ได้ จะตรวจซ้ำก่อนส่ง',
+                key: const ValueKey('uploader-duration-status'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            )
+          : const SizedBox.shrink();
+
+  /// The length warnings, and with [includeStatus] the "reading the length"
+  /// line before them. The clip step shows that line with the clip details
+  /// and the warnings after the clip buttons.
+  Widget _buildDurationWarnings({bool includeStatus = true}) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_videoDurationSeconds == null &&
+          if (includeStatus &&
+              _videoDurationSeconds == null &&
               _localFilePathController.text.isNotEmpty)
             UploaderText(
               _isReadingVideoDuration
@@ -9095,6 +9115,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 _buildVideoMetadata(
                                     textAlign: TextAlign.center),
                                 _buildAspectNotice(),
+                                if (_clipCaptionComposer == null)
+                                  _buildDurationStatus(),
                                 const SizedBox(height: 6),
                                 // "ตัดต่อคลิป" gets its own full-width row
                                 // right under the clip: three buttons wrapped
@@ -9147,7 +9169,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                               : 'เปลี่ยนหน้าปก'))),
                                     ]),
                                 if (_clipCaptionComposer == null)
-                                  _buildDurationWarnings(),
+                                  _buildDurationWarnings(includeStatus: false),
                               ],
                               const SizedBox(height: 12),
                               _buildPostQuota(),

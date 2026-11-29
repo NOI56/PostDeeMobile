@@ -8,23 +8,22 @@ const ownedUploadKey = (userId: string, fileName: string, uploadId = 'clip') =>
   `uploads/${userId}/${uploadId}/${fileName}`;
 
 const createProviders = () => ({
-  transcriptionProvider: { transcribe: vi.fn(async () => { throw new Error('transcription must not run'); }) },
-  editPlanProvider: { plan: vi.fn(async () => { throw new Error('edit planning must not run'); }) },
-  soundEffectPlanProvider: { plan: vi.fn(async () => { throw new Error('sound planning must not run'); }) },
-  visualEditPlanProvider: { plan: vi.fn(async () => { throw new Error('visual planning must not run'); }) }
+  transcriptionProvider: { transcribe: vi.fn(async () => { throw new Error('transcription must not run'); }) }
 });
 
 // AI video editing was removed from the mobile product. Its API must not keep
 // spending paid transcription/planning provider work for direct callers.
 describe('retired AI editing routes', () => {
   const userId = 'seller-retired-ai-edit';
-  const retiredRequests: Array<{ method: 'get' | 'post'; path: string; body?: Record<string, unknown> }> = [
+  const retiredRequests: Array<{ method: 'get' | 'post' | 'put' | 'delete'; path: string; body?: Record<string, unknown> }> = [
     { method: 'post', path: '/ai-edits/transcribe', body: { videoS3Key: ownedUploadKey(userId, 'clip.mp4'), durationSeconds: 30 } },
     { method: 'post', path: '/ai-edits/prepare', body: { videoS3Key: ownedUploadKey(userId, 'clip.mp4'), durationSeconds: 30 } },
     { method: 'post', path: '/ai-edits/plan', body: { segments: [{ text: 'hello', start: 0, end: 1 }], durationSeconds: 30 } },
     { method: 'post', path: '/ai-edits/audio/cleanup', body: { audioS3Key: ownedUploadKey(userId, 'audio.m4a') } },
     { method: 'post', path: '/ai-edits/visual-proxy/cleanup', body: { visualProxyS3Key: ownedUploadKey(userId, 'proxy.mp4') } },
-    { method: 'get', path: '/ai-edits/quota' }
+    { method: 'get', path: '/ai-edits/quota' },
+    { method: 'put', path: '/ai-edits/unknown', body: {} },
+    { method: 'delete', path: '/ai-edits' }
   ];
 
   it.each(retiredRequests)('answers $method $path with 410 without calling AI providers by default', async ({ method, path, body }) => {
@@ -42,9 +41,6 @@ describe('retired AI editing routes', () => {
       message: 'AI video editing is no longer available.'
     });
     expect(providers.transcriptionProvider.transcribe).not.toHaveBeenCalled();
-    expect(providers.editPlanProvider.plan).not.toHaveBeenCalled();
-    expect(providers.soundEffectPlanProvider.plan).not.toHaveBeenCalled();
-    expect(providers.visualEditPlanProvider.plan).not.toHaveBeenCalled();
   });
 
   it('keeps real-clip AI captions working while AI editing is retired', async () => {
@@ -73,15 +69,15 @@ describe('retired AI editing routes', () => {
     expect(generate).toHaveBeenCalledTimes(1);
   });
 
-  it('can be re-enabled explicitly for a controlled rollback', async () => {
+  it('keeps answering 410 when the removed rollback switch is still set', async () => {
     const app = createApp({ config: readServerConfig({ AI_EDITING_ENABLED: 'true' }) });
 
     const response = await request(app)
       .get('/ai-edits/quota')
       .set('x-postdee-user-id', userId)
       .set('x-postdee-subscription-plan', 'PRO')
-      .expect(200);
+      .expect(410);
 
-    expect(response.body).toMatchObject({ status: 'ok' });
+    expect(response.body).toMatchObject({ code: 'AI_EDITING_RETIRED' });
   });
 });

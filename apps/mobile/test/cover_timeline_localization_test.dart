@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:postdee_mobile/features/ai_editing/review_video_timeline.dart';
+import 'package:postdee_mobile/features/uploader/cover_video_timeline.dart';
 
 String _englishValue(String elapsed, String duration, int remaining) =>
     '$elapsed of $duration, $remaining ${remaining == 1 ? 'second' : 'seconds'} remaining';

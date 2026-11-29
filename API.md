@@ -26,8 +26,8 @@ apps/api
 
 Profile links replace AI video editing in the active mobile product. Since
 2026-10-24 the AI editing routes documented later answer `410
-AI_EDITING_RETIRED` unless `AI_EDITING_ENABLED=true`; they are not package
-benefits.
+AI_EDITING_RETIRED`; their code and the `AI_EDITING_ENABLED` rollback switch
+were deleted 2026-11-29. They are not package benefits.
 One profile page per authenticated account is available on every package.
 Production persistence follows `POST_STORE=prisma` and requires the new
 LinkInBioProfile migration; memory mode is development-only scaffolding.
@@ -1190,8 +1190,8 @@ environment change.
 ### Retired AI video editing (not live)
 
 AI video editing is retired (see "Retired Features" in `AGENTS.md`). Every
-`/ai-edits/*` request answers `410 AI_EDITING_RETIRED`; the codes below are
-sent only when the rollback switch `AI_EDITING_ENABLED=true` is set.
+`/ai-edits/*` request answers `410 AI_EDITING_RETIRED`. The codes below are
+history: the code that sent them was deleted 2026-11-29.
 
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
@@ -4806,9 +4806,9 @@ frames where useful.
 API no longer serves it by default. Every `/ai-edits/*` request returns `410`
 with `{ "status": "error", "code": "AI_EDITING_RETIRED", "message": "AI video
 editing is no longer available." }` and never reaches the transcription,
-edit-plan, sound-effect or visual-plan providers. Setting
-`AI_EDITING_ENABLED=true` restores the legacy contract below for a controlled
-rollback only. Historical `AiEditUsage` rows are kept and are still removed by
+edit-plan, sound-effect or visual-plan providers. The code behind the legacy
+contract below and its `AI_EDITING_ENABLED` rollback switch were deleted on
+2026-11-29; the contract is history only. Historical `AiEditUsage` rows are kept and are still removed by
 account deletion. `/captions/generate` and `/captions/generate-from-clip` are
 unaffected.
 
@@ -6812,7 +6812,6 @@ separately as `purchasedPlan` (see that route and
 | `PUBLISH_MAX_CONCURRENT` | `4` | Posts the in-process publish scheduler publishes at once (1–32). Protects the publishing provider; a waiting publish holds no database connection |
 | `AI_CAPTION_SMART_ENABLED` | `false` | Offers and accepts Smart captions; Staging only until approved |
 | `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. With `SOCIAL_PUBLISHER=postproxy` it governs public-only Direct Post through PostProxy the same way (since 2026-11-23). Inbox drafts are unaffected |
-| `GEMINI_EDIT_PLAN_MODEL` | `gemini-3.5-flash-lite` | Gemini visual/transcript edit-planning model |
 | `OPENAI_API_KEY` | `...` | Legacy OpenAI API key |
 | `OPENAI_CAPTION_MODEL` | `gpt-4o-mini` | Legacy OpenAI caption model |
 | `SUPPORT_BOT_PROVIDER` | `off` (default), `mock`, `openai` | Dot, the support-chat helper; `mock` is refused in production and `openai` requires `OPENAI_API_KEY`. Dot also needs an owner's switch in the admin console |
@@ -6822,8 +6821,6 @@ separately as `purchasedPlan` (see that route and
 | `ELEVENLABS_TRANSCRIPTION_MODEL` | `scribe_v2` | ElevenLabs batch transcription model |
 | `ELEVENLABS_TRANSCRIPTION_KEYTERMS` | empty | Optional comma/newline-separated brand terms; blank avoids the provider keyterm surcharge |
 | `WHISPER_MODEL` | `whisper-1` | Legacy OpenAI transcription model |
-| `EDIT_PLAN_PROVIDER` | `mock`, `openai`, `gemini` | Brain for `POST /ai-edits/plan`; `mock` is rule-based, the others call an LLM and fall back to mock on failure |
-| `OPENAI_EDIT_PLAN_MODEL` | `gpt-4o-mini` | OpenAI chat model for edit planning |
 | `BILLING_PROVIDER` | `mock`, `store`, `revenuecat` | Billing verifier adapter; `NODE_ENV=production` refuses `mock` and `store` at startup, so production uses `revenuecat` |
 | `REVENUECAT_WEBHOOK_AUTH_TOKEN` | `...` | Bearer token required by the RevenueCat webhook endpoint |
 | `REVENUECAT_REST_API_V1_KEY` | `...` | Server-only secret used to read a subscriber during authenticated restore/resync |
@@ -6863,7 +6860,6 @@ separately as `purchasedPlan` (see that route and
 | `ANALYTICS_STORE` | `memory`, `prisma` | Retained historical analytics compatibility/cleanup; does not enable the retired summary route |
 | `CAPTION_USAGE_STORE` | `memory`, `prisma` | Real-clip AI caption monthly usage persistence |
 | `AI_EDIT_USAGE_STORE` | `memory`, `prisma` | AI editing monthly minute usage persistence |
-| `AI_EDITING_ENABLED` | `false` (default), `true` | Rollback switch for the retired `/ai-edits/*` routes. Leave unset in production and staging; when unset every `/ai-edits/*` request returns `410 AI_EDITING_RETIRED` without provider work |
 | `PUBLISH_QUEUE` | `memory`, `bullmq` | Publish queue adapter; `bullmq` requires `POST_STORE=prisma` and `DATABASE_URL` |
 | `SOCIAL_PUBLISHER` | `mock`, `disabled`, `postpeer` | Local fake success, explicit fail-closed staging/maintenance mode, or real PostPeer publishing. `disabled` makes readiness, post create, post reschedule, and publish-now return `503 SOCIAL_PUBLISHING_UNAVAILABLE`; cancel remains available |
 | `SOCIAL_EXTRA_SETS_ENABLED` | `false`, `true` | Added 2026-11-24. Sells paid extra account sets and counts them toward the set limit (see "Paid extra account sets"). Takes effect only with `SOCIAL_MULTI_ACCOUNT_ENABLED=true`, `BILLING_PROVIDER=revenuecat` and `REVENUECAT_REST_API_V1_KEY`; otherwise it reads as off. Default `false`: every answer is as before. Extra-sets webhooks are recorded either way |

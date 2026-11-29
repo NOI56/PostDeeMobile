@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
-import '../ai_editing/video_duration_probe.dart';
+import '../../core/media/video_duration_probe.dart';
 
 /// Extracts still frames from a local clip for AI captions on every paid plan,
 /// so Gemini also "looks at" the clip. Injectable so the uploader can be tested

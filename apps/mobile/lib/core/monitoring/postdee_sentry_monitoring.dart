@@ -248,8 +248,8 @@ SentryEvent sanitizePostDeeSentryEvent(SentryEvent event) {
     safeTags['http.status_code'] = status;
   }
   final operation = event.tags?['operation'];
-  if (const {'publish', 'calendar', 'caption', 'ai_edit', 'billing',
-      'profile', 'social', 'api'}.contains(operation)) {
+  if (const {'publish', 'calendar', 'caption', 'billing', 'profile', 'social',
+      'api'}.contains(operation)) {
     safeTags['operation'] = operation!;
   }
   return SentryEvent(

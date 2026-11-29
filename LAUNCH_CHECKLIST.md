@@ -90,7 +90,7 @@
 | `VIDEO_STORAGE` | `mock` → `r2` | `CLOUDFLARE_R2_*` |
 | `CAPTION_PROVIDER` | `mock` → `gemini` | `GEMINI_API_KEY` |
 | `TRANSCRIPTION_PROVIDER` | `mock` → `disabled` บน Production (เจ้าของตัดสินใจ 24 พ.ย. 2026: AI แคปชั่นส่งคลิปให้ Gemini โดยตรง) Staging ใช้ `elevenlabs` เป็นทางสำรอง | Production: ไม่ต้องมี · Staging: `ELEVENLABS_API_KEY` |
-| `EDIT_PLAN_PROVIDER` | ไม่ต้องใช้แล้ว: เป็นของ AI ตัดต่อที่ยกเลิก ทำงานเฉพาะเมื่อตั้ง rollback `AI_EDITING_ENABLED=true` | — |
+| `EDIT_PLAN_PROVIDER` | ไม่ต้องใช้แล้ว: เป็นของ AI ตัดต่อที่ยกเลิก โค้ดที่อ่านค่านี้ถูกลบเมื่อ 29 พ.ย. 2026 (ลบออกจาก Render ได้) | — |
 | `SOCIAL_PUBLISHER` | `mock` → `postpeer` | (ดูข้อ 5) |
 | `PUBLISH_QUEUE` | คง `memory` สำหรับหนึ่ง instance; เปลี่ยนเป็น `bullmq` เมื่อต้องการ durable/scale | `REDIS_URL` (Upstash) + worker แยก |
 | `*_STORE` (post/subscription/analytics/template/captionUsage/aiEditUsage) | `memory` → `prisma` | `DATABASE_URL` |

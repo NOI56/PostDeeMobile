@@ -84,10 +84,6 @@ services:
         sync: false
       - key: TRANSCRIPTION_PROVIDER
         value: elevenlabs
-      - key: EDIT_PLAN_PROVIDER
-        value: gemini
-      - key: GEMINI_EDIT_PLAN_MODEL
-        value: gemini-3.5-flash-lite
       - key: ELEVENLABS_API_KEY
         sync: false
       - key: ELEVENLABS_TRANSCRIPTION_MODEL

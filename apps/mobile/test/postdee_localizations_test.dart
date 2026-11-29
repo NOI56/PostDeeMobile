@@ -11,7 +11,6 @@ void main() {
       expect(localizations.uploadTab, 'อัปโหลด');
       expect(localizations.createPostTab, 'สร้างโพสต์');
       expect(localizations.captionTab, 'ปฏิทิน');
-      expect(localizations.aiEditingTab, 'AI ตัดต่อ');
       expect(localizations.linkInBioTab, 'ลิงก์โปรไฟล์');
       expect(localizations.profileTab, 'โปรไฟล์');
       expect(localizations.notificationsAction, 'แจ้งเตือน');
@@ -60,7 +59,6 @@ void main() {
       expect(localizations.uploadTab, 'Upload');
       expect(localizations.createPostTab, 'Create post');
       expect(localizations.captionTab, 'Calendar');
-      expect(localizations.aiEditingTab, 'AI Edit');
       expect(localizations.linkInBioTab, 'Profile link');
       expect(localizations.profileTab, 'Profile');
       expect(localizations.notificationsAction, 'Notifications');

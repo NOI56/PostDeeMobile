@@ -47,7 +47,17 @@ export type ReadablePlatformPublishStore = PlatformPublishStore & {
  * give-up and the 72-hour result give-up count from it.
  * `refundable` is set with FAILED when the platform never reached the social
  * platform; the post settler then returns its post unit once.
+ * `deliveryProvider` 'TIKTOK' (TIKTOK_PUBLISHER=direct): PostDee's own TikTok
+ * app delivers the row (modules/tikTok/tikTokPublishing.ts) and
+ * `providerPostId` is TikTok's publish_id. PostProxy's outbox, result checks,
+ * webhook lookups and schedule guard never read such rows; its 24-hour
+ * give-up (listOverdueOutbox) still does, so they fail with a refund after a
+ * rollback. Before acceptance it waits until its due time
+ * (`providerNextAttemptAt` = `providerDueAt`), because nobody else holds the
+ * schedule.
  */
+export type ProviderDeliveryProvider = 'TIKTOK';
+
 export type ProviderPublishRow = {
   postId: string;
   userId: string;
@@ -60,6 +70,7 @@ export type ProviderPublishRow = {
   providerDueAt?: string;
   providerGeneration: number;
   refundable: boolean;
+  deliveryProvider?: ProviderDeliveryProvider;
 };
 
 // The final result of one PostProxy platform row.
@@ -81,21 +92,31 @@ export type ExpectedProviderPostId = { expectedProviderPostId?: string | null };
 export type ProviderPublishStore = {
   // Adds a PENDING row for every platform that has no row yet (creation
   // writes them with the post; this heals a replayed request). `dueAt`
-  // defaults to `nextAttemptAt`.
+  // defaults to `nextAttemptAt`. `tikTokDirect`: the TIKTOK row is marked
+  // for PostDee's own TikTok app and waits until `dueAt`.
   ensurePending: (input: {
     postId: string; userId: string; platforms: Platform[]; nextAttemptAt: string; dueAt?: string;
+    tikTokDirect?: boolean;
   }) => Promise<void>;
   // PENDING rows PostProxy has not accepted whose next create attempt is at
-  // or before `now`, earliest first. The Prisma store also requires the post
-  // to be a QUEUED PostProxy post.
+  // or before `now`, earliest first. Never 'TIKTOK' rows. The Prisma store
+  // also requires the post to be a QUEUED PostProxy post.
   listOutbox: (input: { now: string; limit: number }) => Promise<ProviderPublishRow[]>;
   // PENDING rows PostProxy has not accepted that were due at or before
   // `dueBefore` (the 24-hour give-up), earliest due first. Read even while
-  // PostProxy calls are paused. The Prisma store also requires a QUEUED
+  // PostProxy calls are paused. 'TIKTOK' rows TikTok has not accepted are
+  // included (rollback safety). The Prisma store also requires a QUEUED
   // PostProxy post.
   listOverdueOutbox: (input: { dueBefore: string; limit: number }) => Promise<ProviderPublishRow[]>;
-  // PENDING accepted rows whose result check is at or before `now`, earliest first.
+  // PENDING accepted rows whose result check is at or before `now`, earliest
+  // first. Never 'TIKTOK' rows.
   listResultChecks: (input: { now: string; limit: number }) => Promise<ProviderPublishRow[]>;
+  // The direct TikTok runner's two reads, like listOutbox and
+  // listResultChecks but only 'TIKTOK' rows (the Prisma store also requires a
+  // QUEUED PostProxy post for the send list).
+  listTikTokOutbox: (input: { now: string; limit: number }) => Promise<ProviderPublishRow[]>;
+  listTikTokResultChecks: (input: { now: string; limit: number }) => Promise<ProviderPublishRow[]>;
+  // PostProxy webhooks: never a 'TIKTOK' row.
   findByProviderPostId: (providerPostId: string) => Promise<ProviderPublishRow | undefined>;
   listForPost: (postId: string) => Promise<ProviderPublishRow[]>;
   // Not accepted yet, same generation: store PostProxy's post id and when
@@ -131,12 +152,14 @@ export type ProviderPublishStore = {
     expectedProviderPostId: string | null; nextAttemptAt: string; dueAt?: string;
   }) => Promise<boolean>;
   // Owners the schedule guard sweeps, ascending after `afterUserId`: owners
-  // with a PENDING row of a QUEUED PostProxy post due at or before
+  // with a PENDING row (never a 'TIKTOK' one, which the TikTok runner checks
+  // right before sending) of a QUEUED PostProxy post due at or before
   // `dueBefore` that is either still only in the outbox (overdue ones
   // included) or accepted and due after `now`. The memory store does not
   // know post times and lists every owner with a PENDING row.
   listGuardOwners: (input: { now: string; dueBefore: string; limit: number; afterUserId?: string }) => Promise<string[]>;
-  // PENDING rows of one owner's QUEUED PostProxy posts (the schedule guard).
+  // PENDING rows of one owner's QUEUED PostProxy posts (the schedule
+  // guard), without 'TIKTOK' rows.
   listOwnerWaitingRows: (input: { userId: string }) => Promise<ProviderPublishRow[]>;
   // QUEUED PostProxy posts whose every selected platform already has a final
   // row (a crash between a row result and the post status). Only posts that
@@ -198,6 +221,7 @@ type MemoryProviderState = {
   providerLastError?: string;
   providerGeneration: number;
   refundable?: true;
+  deliveryProvider?: ProviderDeliveryProvider;
 };
 
 export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishStore & {
@@ -223,7 +247,8 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
       ...(state.providerAcceptedAt ? { providerAcceptedAt: state.providerAcceptedAt } : {}),
       ...(state.providerDueAt ? { providerDueAt: state.providerDueAt } : {}),
       providerGeneration: state.providerGeneration,
-      refundable: state.refundable === true
+      refundable: state.refundable === true,
+      ...(state.deliveryProvider ? { deliveryProvider: state.deliveryProvider } : {})
     };
   };
 
@@ -238,10 +263,11 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
     return { key, record, state };
   };
 
-  const listDueRows = (now: string, limit: number, accepted: boolean) => [...providerStates.keys()]
+  const isTikTokRow = (row: ProviderPublishRow) => row.deliveryProvider === 'TIKTOK';
+  const listDueRows = (now: string, limit: number, accepted: boolean, tikTok = false) => [...providerStates.keys()]
     .map(readRow)
     .filter((row): row is ProviderPublishRow => Boolean(row &&
-      row.status === 'PENDING' && Boolean(row.providerPostId) === accepted &&
+      row.status === 'PENDING' && Boolean(row.providerPostId) === accepted && isTikTokRow(row) === tikTok &&
       row.providerNextAttemptAt && Date.parse(row.providerNextAttemptAt) <= Date.parse(now)))
     .sort((left, right) => Date.parse(left.providerNextAttemptAt!) - Date.parse(right.providerNextAttemptAt!))
     .slice(0, limit);
@@ -251,14 +277,18 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
     .filter((row): row is ProviderPublishRow => row?.status === 'PENDING');
 
   const provider: ProviderPublishStore = {
-    ensurePending: async ({ postId, userId, platforms, nextAttemptAt, dueAt }) => {
+    ensurePending: async ({ postId, userId, platforms, nextAttemptAt, dueAt, tikTokDirect }) => {
       for (const platform of new Set(platforms)) {
         const key = keyOf({ postId, platform });
         if (records.has(key)) continue;
+        const direct = tikTokDirect === true && platform === 'TIKTOK';
         records.set(key, { postId, platform, status: 'PENDING', views: 0, likes: 0 });
         providerStates.set(key, {
-          userId, providerAttempts: 0, providerNextAttemptAt: nextAttemptAt,
-          providerDueAt: dueAt ?? nextAttemptAt, providerGeneration: 0
+          userId, providerAttempts: 0,
+          // A direct TikTok row waits for its time: nobody else holds it.
+          providerNextAttemptAt: direct ? dueAt ?? nextAttemptAt : nextAttemptAt,
+          providerDueAt: dueAt ?? nextAttemptAt, providerGeneration: 0,
+          ...(direct ? { deliveryProvider: 'TIKTOK' as const } : {})
         });
       }
     },
@@ -269,10 +299,12 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
       .sort((left, right) => Date.parse(left.providerDueAt!) - Date.parse(right.providerDueAt!))
       .slice(0, limit),
     listResultChecks: async ({ now, limit }) => listDueRows(now, limit, true),
+    listTikTokOutbox: async ({ now, limit }) => listDueRows(now, limit, false, true),
+    listTikTokResultChecks: async ({ now, limit }) => listDueRows(now, limit, true, true),
     findByProviderPostId: async (providerPostId) => {
       for (const key of providerStates.keys()) {
         const row = readRow(key);
-        if (row?.providerPostId === providerPostId) return row;
+        if (row?.providerPostId === providerPostId && !isTikTokRow(row)) return row;
       }
       return undefined;
     },
@@ -346,16 +378,19 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
       providerStates.set(entry.key, {
         userId: entry.state.userId, providerAttempts: 0, providerNextAttemptAt: nextAttemptAt,
         ...(dueAt ?? entry.state.providerDueAt ? { providerDueAt: dueAt ?? entry.state.providerDueAt } : {}),
-        providerGeneration: entry.state.providerGeneration + 1
+        providerGeneration: entry.state.providerGeneration + 1,
+        ...(entry.state.deliveryProvider ? { deliveryProvider: entry.state.deliveryProvider } : {})
       });
       return true;
     },
     listGuardOwners: async ({ limit, afterUserId }) => [...new Set(pendingRows()
+      .filter((row) => !isTikTokRow(row))
       .map((row) => row.userId)
       .filter((userId) => afterUserId === undefined || userId > afterUserId))]
       .sort()
       .slice(0, limit),
-    listOwnerWaitingRows: async ({ userId }) => pendingRows().filter((row) => row.userId === userId),
+    listOwnerWaitingRows: async ({ userId }) =>
+      pendingRows().filter((row) => row.userId === userId && !isTikTokRow(row)),
     listSettleablePosts: async () => []
   };
 

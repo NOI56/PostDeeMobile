@@ -60,7 +60,7 @@ Report the run id and fix at once if it fails.
 
 Never `gh pr merge --auto`: this repository has no required status checks, so it merges at once (2026-11-08, a pull request merged while Flutter Mobile was still pending (session history)).
 
-Race guard (session history, 2026-11-15: three sessions merged three pull requests within 16 seconds; a fetch done seconds earlier was already stale, and GitHub still showed MERGEABLE, which is only a textual check). Compare the remote `main` with the commit you tested against in the same command:
+Race guard (session history, 2026-11-15: three sessions merged three pull requests within 16 seconds; a fetch done seconds earlier was already stale, and GitHub still showed MERGEABLE, which is only a textual check). Compare the remote `main` with the commit you tested against in the same command. Write `$tested` as the literal SHA you recorded when you ran the checks, never `git rev-parse origin/main` at merge time: every worktree shares that ref, so another session's fetch moves it and the guard then compares `main` with itself (2026-11-30: a documentation pull request landed that way between the check and the merge; harmless only because it was documentation):
 
 ```powershell
 $tested = '<main SHA you tested against>'

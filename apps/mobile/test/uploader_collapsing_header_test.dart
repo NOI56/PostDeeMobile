@@ -158,13 +158,49 @@ void main() {
     }
 
     final grown = headerHeight(tester) - startHeader;
-    expect(grown, greaterThan(20));
+    expect(grown, moreOrLessEquals(20, epsilon: 1),
+        reason: 'the header grows back at half the pace of the finger');
     // The content moves down by the step's scroll plus the header's growth,
     // which together match the finger.
     expect(startOffset - listOffset(tester) + grown,
         moreOrLessEquals(40, epsilon: 1));
     await gesture.up();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('letting go while the header grows lets it finish slowly',
+      (tester) async {
+    await open(tester);
+    final expanded = headerHeight(tester);
+    await tester.drag(uploaderMainScroll, const Offset(0, -420));
+    await tester.pumpAndSettle();
+    final small = headerHeight(tester);
+    expect(small, lessThan(expanded - 60));
+
+    // A short, slow scroll up, then let go part way.
+    final gesture =
+        await tester.startGesture(tester.getCenter(uploaderMainScroll));
+    var time = const Duration(seconds: 1);
+    for (var move = 0; move < 6; move++) {
+      time += const Duration(milliseconds: 100);
+      await gesture.moveBy(const Offset(0, 8), timeStamp: time);
+      await tester.pump();
+    }
+    await gesture.up(timeStamp: time);
+    await tester.pump();
+    final released = headerHeight(tester);
+    expect(released, inExclusiveRange(small, expanded));
+
+    await tester.pump(const Duration(milliseconds: 150));
+    final early = headerHeight(tester);
+    expect(early, greaterThan(released), reason: 'it keeps growing');
+    expect(early, lessThan(expanded - 10),
+        reason: 'it grows gently rather than jumping back');
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(headerHeight(tester), lessThan(expanded - 0.5),
+        reason: 'still on its way after 300 ms');
+    await tester.pumpAndSettle();
+    expect(headerHeight(tester), moreOrLessEquals(expanded, epsilon: 0.5));
   });
 
   testWidgets('scrolling the app does by itself leaves the header alone',

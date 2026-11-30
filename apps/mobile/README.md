@@ -23,6 +23,13 @@ to come back only when they scroll up.
   layout and with a screen reader; app scrolls leave it alone.
 - Tests: `test/uploader_shrinking_footer_test.dart`,
   `test/uploader_action_bar_shrink_test.dart`.
+- The header above grows back more gently (owner: it came back too fast):
+  `UploaderCollapsingHeader` grows at half the finger's pace while the seller
+  scrolls up (the content still follows the finger one to one), a release
+  while it grows lets it finish growing in 450 ms (ease in and out) instead
+  of settling back to small, and a fling or jump that reaches the top grows
+  it the same way instead of snapping. Shrinking is unchanged. Test:
+  `test/uploader_collapsing_header_test.dart`.
 
 ## Create post: the Back/Next bar shrinks on scroll instead (2026-11-30)
 

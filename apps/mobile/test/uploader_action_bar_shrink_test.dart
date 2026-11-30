@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
+import 'package:postdee_mobile/features/uploader/uploader_shrinking_footer.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,9 +12,10 @@ import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart' show uploaderMainScroll;
 
-/// On the create-post screen the Back/Next bar slides down off the screen
-/// while the seller scrolls a step down, and is back as soon as they scroll
-/// up or reach the end of the step.
+/// On the create-post screen the Back/Next bar shrinks, like the header
+/// above, while the seller scrolls a step down: its status line folds away
+/// and Back and Next stay on screen. It grows back as soon as they scroll up
+/// or reach the end of the step.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -53,17 +55,34 @@ void main() {
 
   Finder key(String value) => find.byKey(ValueKey(value));
 
-  /// How much of the Back/Next bar is on screen.
-  double barShown(WidgetTester tester) =>
-      screen.height - tester.getTopLeft(key('uploader-sticky-action-bar')).dy;
   double barHeight(WidgetTester tester) =>
       tester.getSize(key('uploader-sticky-action-bar')).height;
+  Finder fold() => find.byType(UploaderShrinkingFooterFold);
 
-  testWidgets('scrolling a step down slides the bar away, up brings it back',
+  /// The small bar: its status line has folded away, the buttons are 4 px
+  /// shorter and the padding around them 8 px less.
+  double smallHeight(double full, double line) => full - line - 12;
+
+  void expectSmall(WidgetTester tester, double full, double line) {
+    expect(barHeight(tester), closeTo(smallHeight(full, line), 0.01));
+    expect(tester.getBottomLeft(key('uploader-sticky-action-bar')).dy,
+        screen.height, reason: 'the small bar stays on the screen bottom');
+    expect(key('uploader-wizard-next').hitTestable(), findsOneWidget,
+        reason: 'Next stays on screen');
+    expect(
+        tester
+            .widget<Opacity>(find.descendant(
+                of: fold(), matching: find.byType(Opacity)))
+            .opacity,
+        0);
+  }
+
+  testWidgets('scrolling a step down shrinks the bar, up grows it back',
       (tester) async {
     await open(tester);
     final full = barHeight(tester);
-    expect(barShown(tester), closeTo(full, 0.01));
+    final line = tester.getSize(fold()).height;
+    expect(line, greaterThan(20), reason: 'the status line and its gap');
     expect(key('uploader-wizard-next').hitTestable(), findsOneWidget);
 
     await tester.drag(uploaderMainScroll, const Offset(0, -160));
@@ -72,16 +91,19 @@ void main() {
         tester.state<ScrollableState>(uploaderMainScroll).position;
     expect(position.pixels, lessThan(position.maxScrollExtent),
         reason: 'the test step still has content below');
-    expect(barShown(tester), 0);
-    expect(key('uploader-wizard-next').hitTestable(), findsNothing);
+    expectSmall(tester, full, line);
+    expect(
+        tester.getSize(key('uploader-wizard-next')).height,
+        closeTo(48, 0.01));
 
     await tester.drag(uploaderMainScroll, const Offset(0, 80));
     await tester.pumpAndSettle();
-    expect(barShown(tester), closeTo(full, 0.01));
-    expect(key('uploader-wizard-next').hitTestable(), findsOneWidget);
+    expect(barHeight(tester), closeTo(full, 0.01));
+    expect(tester.getSize(key('uploader-wizard-next')).height,
+        closeTo(52, 0.01));
   });
 
-  testWidgets('the bar slides away while the header is still shrinking',
+  testWidgets('the bar shrinks while the header is still shrinking',
       (tester) async {
     await open(tester);
     final full = barHeight(tester);
@@ -96,7 +118,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getSize(key('uploader-collapsing-header')).height,
         closeTo(headerFull, 0.01));
-    expect(barShown(tester), closeTo(full, 0.01));
+    expect(barHeight(tester), closeTo(full, 0.01));
     final gesture =
         await tester.startGesture(tester.getCenter(uploaderMainScroll));
     await gesture.moveBy(const Offset(0, -30));
@@ -109,32 +131,33 @@ void main() {
     expect(tester.getSize(key('uploader-collapsing-header')).height,
         lessThan(headerFull - 1),
         reason: 'the header is shrinking');
-    final shownMid = barShown(tester);
-    expect(shownMid, lessThan(full - 20),
-        reason: 'the bar slides down from the first part of the drag');
+    final heightMid = barHeight(tester);
+    expect(heightMid, lessThan(full - 20),
+        reason: 'the bar shrinks from the first part of the drag');
 
-    // Back down while the header grows again: the bar comes back with it.
+    // Back down while the header grows again: the bar grows with it.
     await gesture.moveBy(const Offset(0, 50));
     await tester.pump();
-    expect(barShown(tester), greaterThan(shownMid + 20));
+    expect(barHeight(tester), greaterThan(heightMid + 10));
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(barShown(tester), closeTo(full, 0.01));
+    expect(barHeight(tester), closeTo(full, 0.01));
   });
 
-  testWidgets('the end of a step always has the bar', (tester) async {
+  testWidgets('the end of a step always has the full bar', (tester) async {
     await open(tester);
     final full = barHeight(tester);
+    final line = tester.getSize(fold()).height;
     await tester.drag(uploaderMainScroll, const Offset(0, -160));
     await tester.pumpAndSettle();
-    expect(barShown(tester), 0);
+    expectSmall(tester, full, line);
 
     await tester.fling(uploaderMainScroll, const Offset(0, -2000), 4000);
     await tester.pumpAndSettle();
     final position =
         tester.state<ScrollableState>(uploaderMainScroll).position;
     expect(position.pixels, closeTo(position.maxScrollExtent, 0.01));
-    expect(barShown(tester), closeTo(full, 0.01));
-    expect(key('uploader-wizard-next').hitTestable(), findsOneWidget);
+    expect(barHeight(tester), closeTo(full, 0.01));
+    expect(key('uploader-sticky-summary').hitTestable(), findsOneWidget);
   });
 }

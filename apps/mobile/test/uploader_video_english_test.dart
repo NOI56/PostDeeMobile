@@ -18,8 +18,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
-import 'support/uploader_wizard_test_navigation.dart'
-    show showUploaderActionBar;
 
 const videoEnglishOwner = 'english-uploader-owner';
 
@@ -299,15 +297,6 @@ Future<void> revealVideoEnglishControl(WidgetTester tester, Finder finder,
   }
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
-  // Controls on the Back/Next bar: bring the bar back if it slid away.
-  if (find
-      .descendant(
-          of: find.byKey(const ValueKey('uploader-sticky-action-bar')),
-          matching: finder)
-      .evaluate()
-      .isNotEmpty) {
-    await showUploaderActionBar(tester);
-  }
 }
 
 void expectVideoEnglishReadable(WidgetTester tester, Finder finder) {

@@ -5,23 +5,29 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+/// Builds the bar for a shrink amount from 0 (full size) to 1 (small).
+typedef UploaderShrinkingFooterBuilder = Widget Function(
+    BuildContext context, double collapse);
+
 /// A create-post step with its Back/Next bar underneath.
 ///
-/// While the seller scrolls the step toward its end, the bar slides down off
-/// the screen with the finger, so the step gets the whole height. Scrolling
-/// back toward the start brings it up again straight away. At the end of the
-/// step the bar comes back as if it were the step's last row: pushing past
-/// the end lifts it into view together with the content, and a scroll that
-/// stops at the end shows it, so Next is there where the seller finishes.
-/// When the seller lets go with the bar part way, it settles on the nearer
-/// of shown and hidden.
+/// The bar works like the header above it. While the seller scrolls the step
+/// toward its end, the bar shrinks with the finger to its small size: its
+/// status line folds away and the buttons get a little shorter, so the step
+/// gets more room while Back and Next stay on screen. Scrolling back toward
+/// the start grows it again straight away. At the end of the step the bar
+/// opens fully again, as if it were the step's last row: pushing past the
+/// end grows it together with the content, and a scroll that stops at the
+/// end opens it, so the status line is there where the seller finishes.
+/// When the seller lets go half way, it settles on the nearer of the two
+/// sizes.
 ///
-/// Only the seller's own scrolling hides the bar. Scrolls the app makes by
-/// itself (bringing a field into view, jumping to the top) leave it where it
-/// is. The bar is always shown at the top of a step, on a new step, when the
-/// step cannot scroll, and while a screen reader is on.
-class UploaderScrollAwayFooter extends StatefulWidget {
-  const UploaderScrollAwayFooter({
+/// Only the seller's own scrolling shrinks the bar. Scrolls the app makes by
+/// itself (bringing a field into view, jumping to the top) leave it as it
+/// is. The bar is always at full size at the top of a step, on a new step,
+/// when the step cannot scroll, and while a screen reader is on.
+class UploaderShrinkingFooter extends StatefulWidget {
+  const UploaderShrinkingFooter({
     super.key,
     required this.body,
     required this.footer,
@@ -30,29 +36,36 @@ class UploaderScrollAwayFooter extends StatefulWidget {
     this.enabled = true,
   });
 
-  /// The step. Only its scroll view that uses [scrollController] moves the
-  /// bar; other scroll views inside it (or beside it) do not.
+  /// The step. Only its scroll view that uses [scrollController] shrinks
+  /// the bar; other scroll views inside it (or beside it) do not.
   final Widget body;
 
-  /// The bar under the step.
-  final Widget footer;
+  /// The bar under the step. Its height must change evenly with the shrink
+  /// amount, so the bar shrinks exactly as fast as the finger moves.
+  final UploaderShrinkingFooterBuilder footer;
   final ScrollController scrollController;
 
-  /// Whenever this changes (a new step), the bar is shown again.
+  /// Whenever this changes (a new step), the bar returns to full size.
   final Object? resetKey;
 
-  /// When false the bar always stays in view.
+  /// When false the bar always stays at full size.
   final bool enabled;
 
   @override
-  State<UploaderScrollAwayFooter> createState() =>
-      _UploaderScrollAwayFooterState();
+  State<UploaderShrinkingFooter> createState() =>
+      _UploaderShrinkingFooterState();
 }
 
-class _UploaderScrollAwayFooterState extends State<UploaderScrollAwayFooter>
+class _UploaderShrinkingFooterState extends State<UploaderShrinkingFooter>
     with SingleTickerProviderStateMixin {
   /// How close to its end the step counts as being at the end.
   static const _endTolerance = 1.0;
+
+  /// Scroll distance for a whole shrink until the bar has been measured part
+  /// way, which happens on the first frame of the first scroll. It is longer
+  /// than any real change in the bar's height, so that first frame never
+  /// shrinks the bar faster than the finger moves.
+  static const _defaultRange = 160.0;
 
   // Created up front: a lazy controller would first be made in dispose()
   // when the step was never scrolled, and a ticker cannot start there.
@@ -60,15 +73,20 @@ class _UploaderScrollAwayFooterState extends State<UploaderScrollAwayFooter>
   double _settleFrom = 0;
   double _settleTo = 0;
 
-  /// How much of the bar is below the screen edge, in logical pixels.
-  double _hidden = 0;
+  /// How far the bar has shrunk: 0 is full size, 1 small.
+  double _collapse = 0;
 
-  /// The bar's full height and how much of it was hidden at the last
-  /// layout. The step's scroll metrics describe that layout, so a hide that
-  /// has not been laid out yet still has to come out of the room left.
-  double? _fullHeight;
-  double? _laidOutVisible;
-  double _laidOutHidden = 0;
+  /// The shrink amount the bar was last built and laid out with, and its
+  /// measured sizes. The step's scroll metrics describe that layout, so a
+  /// shrink that has not been laid out yet still has to come out of the
+  /// room left.
+  double _builtCollapse = 0;
+  double _laidOutCollapse = 0;
+  double? _laidOutHeight;
+  double? _expandedHeight;
+
+  /// How many pixels shorter the bar is when small.
+  double _range = _defaultRange;
 
   /// While true, a growing bar keeps a step that is at its end at its end:
   /// the content rises with the bar, so the step's last row stays in view.
@@ -91,10 +109,13 @@ class _UploaderScrollAwayFooterState extends State<UploaderScrollAwayFooter>
   }
 
   @override
-  void didUpdateWidget(covariant UploaderScrollAwayFooter oldWidget) {
+  void didUpdateWidget(covariant UploaderShrinkingFooter oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.resetKey != oldWidget.resetKey || !widget.enabled) {
-      _showNow();
+      _settle.stop();
+      _keepEnd = false;
+      _sellerScrolling = false;
+      _collapse = 0;
     }
   }
 
@@ -112,17 +133,10 @@ class _UploaderScrollAwayFooterState extends State<UploaderScrollAwayFooter>
       TickerMode.valuesOf(context).enabled &&
       !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
-  void _showNow() {
-    _settle.stop();
-    _keepEnd = false;
-    _sellerScrolling = false;
-    _hidden = 0;
-  }
-
-  void _setHidden(double value) {
-    final next = value.clamp(0.0, _fullHeight ?? double.infinity);
-    if (next == _hidden) return;
-    _hidden = next;
+  void _setCollapse(double value) {
+    final next = value.clamp(0.0, 1.0);
+    if (next == _collapse) return;
+    _collapse = next;
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       // A scroll event raised while the step is being laid out (a fling
@@ -137,6 +151,9 @@ class _UploaderScrollAwayFooterState extends State<UploaderScrollAwayFooter>
     }
     setState(() {});
   }
+
+  /// Changes the bar's height by [pixels]: positive shrinks it.
+  void _shrinkBy(double pixels) => _setCollapse(_collapse + pixels / _range);
 
   /// Whether [notification] comes from the step's own scroll view.
   bool _fromStep(BuildContext source, int depth) {
@@ -170,40 +187,41 @@ class _UploaderScrollAwayFooterState extends State<UploaderScrollAwayFooter>
       final delta = notification.scrollDelta ?? 0;
       if (notification.dragDetails != null) _sellerScrolling = true;
       if (metrics.pixels <= metrics.minScrollExtent) {
-        // The top of a step, however it got there, shows the bar.
+        // The top of a step, however it got there, has the full bar.
         _settle.stop();
-        _setHidden(0);
+        _setCollapse(0);
       } else if (_sellerScrolling && delta != 0) {
         if (metrics.pixels > metrics.maxScrollExtent) {
           // Bouncing past the end: the content has already moved, so the
           // bar takes up that slack and the step stays at its end.
           _keepEnd = false;
-          _setHidden(_hidden - (metrics.pixels - metrics.maxScrollExtent));
+          _shrinkBy(-(metrics.pixels - metrics.maxScrollExtent));
         } else if (delta > 0) {
-          // Never hide more than the content left below the step's bottom
-          // edge, so the taller step never has to jump back.
-          final pending = math.max(0.0, _hidden - _laidOutHidden);
+          // Never shrink by more than the content left below the step's
+          // bottom edge, so the taller step never has to jump back.
+          final pending =
+              math.max(0.0, (_collapse - _laidOutCollapse) * _range);
           final room = math.max(
               0.0, metrics.maxScrollExtent - metrics.pixels - pending);
-          _setHidden(_hidden + math.min(delta, room));
+          _shrinkBy(math.min(delta, room));
         } else {
-          _setHidden(_hidden + delta);
+          _shrinkBy(delta);
         }
       }
     } else if (notification is OverscrollNotification) {
       if (_sellerScrolling &&
           notification.overscroll > 0 &&
           metrics.pixels >= metrics.maxScrollExtent - _endTolerance &&
-          _hidden > 0) {
-        // Pushing past the end lifts the bar into view with the content.
+          _collapse > 0) {
+        // Pushing past the end grows the bar with the content.
         _keepEnd = true;
-        _setHidden(_hidden - notification.overscroll);
+        _shrinkBy(-notification.overscroll);
       } else if (_sellerScrolling &&
           notification.overscroll < 0 &&
-          _hidden > 0) {
+          _collapse > 0) {
         // Pulling down at the top while the header above grows back: the
-        // seller is scrolling up, so the bar comes back too.
-        _setHidden(_hidden + notification.overscroll);
+        // seller is scrolling up, so the bar grows too.
+        _shrinkBy(notification.overscroll);
       }
     } else if (notification is ScrollEndNotification) {
       if (_sellerScrolling) _settleBar(metrics);
@@ -214,56 +232,63 @@ class _UploaderScrollAwayFooterState extends State<UploaderScrollAwayFooter>
 
   bool _onMetrics(ScrollMetricsNotification notification) {
     if (!_active ||
-        _hidden <= 0 ||
+        _collapse <= 0 ||
         !_fromStep(notification.context, notification.depth)) {
       return false;
     }
     final metrics = notification.metrics;
-    // A step that got shorter than the screen cannot be scrolled to bring
-    // the bar back, so show it. (Being at the top is not enough: while the
+    // A step that got shorter than the screen cannot be scrolled to grow
+    // the bar again, so grow it. (Being at the top is not enough: while the
     // header above shrinks, the step stays at its top as the seller drags.)
     if (metrics.maxScrollExtent <= metrics.minScrollExtent) {
       _settle.stop();
       _keepEnd = false;
-      _setHidden(0);
+      _setCollapse(0);
     }
     return false;
   }
 
   void _settleBar(ScrollMetrics metrics) {
-    final full = _fullHeight;
-    if (full == null || _hidden <= 0) return;
+    if (_collapse <= 0) return;
     final atEnd = metrics.pixels >= metrics.maxScrollExtent - _endTolerance;
-    if (!atEnd && _hidden >= full) return;
+    if (!atEnd && _collapse >= 1) return;
     final room = math.max(0.0, metrics.maxScrollExtent - metrics.pixels);
-    final hide = !atEnd && _hidden >= full / 2 && full - _hidden <= room;
-    _animateTo(hide ? full : 0, keepEnd: atEnd);
+    final shrink =
+        !atEnd && _collapse >= 0.5 && (1 - _collapse) * _range <= room;
+    _animateTo(shrink ? 1 : 0, keepEnd: atEnd);
   }
 
   void _animateTo(double target, {required bool keepEnd}) {
     _keepEnd = keepEnd;
     if (!_motionAllowed) {
-      _setHidden(target);
+      _setCollapse(target);
       return;
     }
-    _settleFrom = _hidden;
+    _settleFrom = _collapse;
     _settleTo = target;
     _settle.forward(from: 0);
   }
 
   void _onSettleTick() {
     final eased = Curves.easeOutCubic.transform(_settle.value);
-    _setHidden(lerpDouble(_settleFrom, _settleTo, eased)!);
+    _setCollapse(lerpDouble(_settleFrom, _settleTo, eased)!);
   }
 
   /// Runs during layout, before the step above is laid out.
-  void _onFooterLayout(double full, double visible) {
-    _fullHeight = full;
-    _laidOutHidden = full - visible;
-    final previous = _laidOutVisible;
-    _laidOutVisible = visible;
-    if (_keepEnd && previous != null && visible > previous) {
-      _keepStepAtEnd(visible - previous);
+  void _onFooterLayout(double height) {
+    final previous = _laidOutHeight;
+    _laidOutHeight = height;
+    _laidOutCollapse = _builtCollapse;
+    if (_builtCollapse == 0) {
+      _expandedHeight = height;
+    } else if (_builtCollapse >= 0.01 && _expandedHeight != null) {
+      // The bar shrinks evenly, so any part way size tells how much shorter
+      // it gets: from then on it shrinks exactly as fast as the finger.
+      final range = (_expandedHeight! - height) / _builtCollapse;
+      if (range > 1) _range = range;
+    }
+    if (_keepEnd && previous != null && height > previous) {
+      _keepStepAtEnd(height - previous);
     }
   }
 
@@ -284,7 +309,7 @@ class _UploaderScrollAwayFooterState extends State<UploaderScrollAwayFooter>
 
   @override
   Widget build(BuildContext context) {
-    final hidden = _active ? _hidden : 0.0;
+    _builtCollapse = _active ? _collapse : 0;
     return Column(children: [
       Expanded(
         child: NotificationListener<ScrollMetricsNotification>(
@@ -295,120 +320,67 @@ class _UploaderScrollAwayFooterState extends State<UploaderScrollAwayFooter>
           ),
         ),
       ),
-      _ScrollAwayFooterBox(
-        hidden: hidden,
+      _FooterHeightReporter(
         onLayout: _onFooterLayout,
-        child: widget.footer,
+        child: widget.footer(context, _builtCollapse),
       ),
     ]);
   }
 }
 
-/// Shows the top part of [child]: everything except the bottom [hidden]
-/// pixels, which have slid below the screen edge. Only the shown part takes
-/// space, paints and can be tapped.
-class _ScrollAwayFooterBox extends SingleChildRenderObjectWidget {
-  const _ScrollAwayFooterBox({
-    required this.hidden,
-    required this.onLayout,
-    super.child,
-  });
+class _FooterHeightReporter extends SingleChildRenderObjectWidget {
+  const _FooterHeightReporter({required this.onLayout, super.child});
 
-  final double hidden;
-
-  /// Called during layout with the bar's full and shown heights.
-  final void Function(double full, double visible) onLayout;
+  final ValueChanged<double> onLayout;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderScrollAwayFooterBox(hidden: hidden, onLayout: onLayout);
+      _RenderFooterHeightReporter(onLayout);
 
   @override
   void updateRenderObject(
-      BuildContext context, _RenderScrollAwayFooterBox renderObject) {
-    renderObject
-      ..hidden = hidden
-      ..onLayout = onLayout;
+      BuildContext context, _RenderFooterHeightReporter renderObject) {
+    renderObject.onLayout = onLayout;
   }
 }
 
-class _RenderScrollAwayFooterBox extends RenderProxyBox {
-  _RenderScrollAwayFooterBox({
-    required double hidden,
-    required this.onLayout,
-  }) : _hidden = hidden;
+class _RenderFooterHeightReporter extends RenderProxyBox {
+  _RenderFooterHeightReporter(this.onLayout);
 
-  void Function(double full, double visible) onLayout;
-
-  double _hidden;
-  set hidden(double value) {
-    if (value == _hidden) return;
-    _hidden = value;
-    markNeedsLayout();
-    // The shown part, and whether there is one, decide what is announced.
-    markNeedsSemanticsUpdate();
-  }
-
-  final _clipLayer = LayerHandle<ClipRectLayer>();
-
-  bool get _clipped => child != null && size.height < child!.size.height;
-
-  Size _shownSize(Size full) =>
-      Size(full.width, full.height - _hidden.clamp(0.0, full.height));
-
-  @override
-  Size computeDryLayout(covariant BoxConstraints constraints) {
-    final child = this.child;
-    if (child == null) return constraints.smallest;
-    return constraints.constrain(_shownSize(child.getDryLayout(constraints)));
-  }
+  ValueChanged<double> onLayout;
 
   @override
   void performLayout() {
-    final child = this.child;
-    if (child == null) {
-      size = constraints.smallest;
-      onLayout(0, 0);
-      return;
-    }
-    child.layout(constraints, parentUsesSize: true);
-    size = constraints.constrain(_shownSize(child.size));
-    onLayout(child.size.height, size.height);
+    super.performLayout();
+    onLayout(size.height);
   }
+}
+
+/// A part of the bar that folds away as the bar shrinks: its height closes
+/// evenly from the bottom up and it has faded out by half way, so a closing
+/// line never shows text cut in two. Screen readers still read it.
+class UploaderShrinkingFooterFold extends StatelessWidget {
+  const UploaderShrinkingFooterFold(
+      {super.key, required this.collapse, required this.child});
+
+  final double collapse;
+  final Widget child;
 
   @override
-  void paint(PaintingContext context, Offset offset) {
-    if (child == null || size.isEmpty) {
-      _clipLayer.layer = null;
-      return;
-    }
-    if (!_clipped) {
-      _clipLayer.layer = null;
-      super.paint(context, offset);
-      return;
-    }
-    _clipLayer.layer = context.pushClipRect(
-        needsCompositing, offset, Offset.zero & size, super.paint,
-        oldLayer: _clipLayer.layer);
-  }
-
-  @override
-  Rect? describeApproximatePaintClip(RenderObject child) =>
-      _clipped ? Offset.zero & size : null;
-
-  @override
-  Rect? describeSemanticsClip(RenderObject? child) =>
-      _clipped ? Offset.zero & size : null;
-
-  @override
-  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
-    // A bar that has slid away completely is not announced.
-    if (size.height > 0) super.visitChildrenForSemantics(visitor);
-  }
-
-  @override
-  void dispose() {
-    _clipLayer.layer = null;
-    super.dispose();
+  Widget build(BuildContext context) {
+    final open = (1 - collapse).clamp(0.0, 1.0);
+    // Always the same widgets, so the line keeps its state while it folds.
+    return ClipRect(
+      clipBehavior: open < 1 ? Clip.hardEdge : Clip.none,
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        heightFactor: open,
+        child: Opacity(
+          opacity: (1 - collapse * 2).clamp(0.0, 1.0),
+          alwaysIncludeSemantics: true,
+          child: child,
+        ),
+      ),
+    );
   }
 }

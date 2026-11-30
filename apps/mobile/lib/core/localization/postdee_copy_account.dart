@@ -735,6 +735,11 @@ const accountUiTranslations = <String, (String, String)>{
   'Dark': ('Tối', 'Madilim'),
   'In-app sounds': ('Âm thanh trong ứng dụng', 'Mga tunog sa app'),
   'Help': ('Trợ giúp', 'Tulong'),
+  'Rate PostDee': ('Đánh giá PostDee', 'I-rate ang PostDee'),
+  'Could not open Google Play. Please try again.': (
+    'Không mở được Google Play. Vui lòng thử lại.',
+    'Hindi mabuksan ang Google Play. Pakisubukan ulit.'
+  ),
   'Security': ('Bảo mật', 'Seguridad'),
   'Privacy Policy': ('Chính sách quyền riêng tư', 'Patakaran sa Privacy'),
   'Terms of Service': ('Điều khoản sử dụng', 'Mga Tuntunin ng Serbisyo'),

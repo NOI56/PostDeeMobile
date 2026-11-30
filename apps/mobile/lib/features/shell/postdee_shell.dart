@@ -20,6 +20,7 @@ import '../age_confirmation/age_confirmation_gate.dart';
 import '../age_confirmation/age_confirmation_screen.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_message_localization.dart';
+import '../auth/email_sign_in_dialog.dart';
 import '../auth/firebase_apple_auth_gateway.dart';
 import '../auth/firebase_account_access_revoker.dart';
 import '../auth/firebase_email_auth_gateway.dart';
@@ -79,6 +80,7 @@ import '../web/web_shell_scope.dart';
 import '../web/web_store_link_page.dart';
 import '../web_composer/web_composer_gateway.dart';
 import '../web_composer/web_composer_screen.dart';
+import 'postdee_back_to_exit.dart';
 import 'postdee_web_sidebar.dart';
 
 // The light "Sign in with Google" button from Google's branding guidelines
@@ -1741,28 +1743,36 @@ class _PostDeeShellState extends State<PostDeeShell> {
   Widget _buildMobileShell(BuildContext context, Widget tabs) {
     final l10n = PostDeeLocalizations.of(context);
 
-    return DecoratedBox(
-      decoration: AppTheme.screenBackground,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        // The docked nav overlays the content; tab screens reserve
-        // AppTheme.navClearance at the bottom to scroll clear.
-        extendBody: true,
-        body: SafeArea(
-          top: true,
-          bottom: false,
-          // The incoming tab fades in instead of cutting; tab state and
-          // the bottom nav are untouched.
-          child: tabs,
-        ),
-        bottomNavigationBar: _PostDeeBottomNav(
-          currentIndex: _selectedIndex,
-          onHome: () => _selectNavTab(0),
-          onCalendar: () => _selectNavTab(3),
-          onCreate: () => _selectNavTab(2),
-          onLinkInBio: () => _selectNavTab(1),
-          onProfile: () => _selectNavTab(5),
-          l10n: l10n,
+    // Android Back: another tab goes Home, Home asks for a second press. The
+    // Store link tab steps back through its own pages before it goes Home.
+    return PostDeeBackToExitGuard(
+      enabled: !PostDeeLayout.isWeb &&
+          Theme.of(context).platform == TargetPlatform.android,
+      onHomeTab: _selectedIndex == 0,
+      onGoHome: _selectedIndex == 1 ? null : () => _selectTab(0),
+      child: DecoratedBox(
+        decoration: AppTheme.screenBackground,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          // The docked nav overlays the content; tab screens reserve
+          // AppTheme.navClearance at the bottom to scroll clear.
+          extendBody: true,
+          body: SafeArea(
+            top: true,
+            bottom: false,
+            // The incoming tab fades in instead of cutting; tab state and
+            // the bottom nav are untouched.
+            child: tabs,
+          ),
+          bottomNavigationBar: _PostDeeBottomNav(
+            currentIndex: _selectedIndex,
+            onHome: () => _selectNavTab(0),
+            onCalendar: () => _selectNavTab(3),
+            onCreate: () => _selectNavTab(2),
+            onLinkInBio: () => _selectNavTab(1),
+            onProfile: () => _selectNavTab(5),
+            l10n: l10n,
+          ),
         ),
       ),
     );
@@ -2587,7 +2597,7 @@ class _LoginGate extends StatelessWidget {
                                   : () => showDialog<void>(
                                         context: context,
                                         builder: (context) =>
-                                            _EmailSignInDialog(
+                                            EmailSignInDialog(
                                           controller: controller,
                                         ),
                                       ),
@@ -2863,189 +2873,6 @@ class _WebSignInPanel extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _EmailSignInDialog extends StatefulWidget {
-  const _EmailSignInDialog({required this.controller});
-
-  final PostDeeAuthController controller;
-
-  @override
-  State<_EmailSignInDialog> createState() => _EmailSignInDialogState();
-}
-
-class _EmailSignInDialogState extends State<_EmailSignInDialog> {
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  var _createAccount = false;
-  var _isSubmitting = false;
-  String? _validationMessage;
-  String? _recoveryMessage;
-
-  @override
-  void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
-
-    if (!email.contains('@')) {
-      setState(() => _validationMessage = 'กรอกอีเมลให้ถูกต้อง');
-      return;
-    }
-
-    if (password.length < 6) {
-      setState(() => _validationMessage = 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร');
-      return;
-    }
-
-    setState(() {
-      _isSubmitting = true;
-      _validationMessage = null;
-    });
-
-    await widget.controller.signInWithEmail(
-      email: email,
-      password: password,
-      createAccount: _createAccount,
-    );
-
-    if (!mounted) {
-      return;
-    }
-
-    if (widget.controller.session.isSignedIn) {
-      // A new account owner makes the shell close every route above the
-      // first one, and that already closes this dialog. Popping again here
-      // would remove the root route and leave an empty black screen.
-      final route = ModalRoute.of(context);
-      if (route != null && route.isCurrent) {
-        Navigator.of(context).pop();
-      }
-      return;
-    }
-
-    setState(() {
-      _isSubmitting = false;
-      _validationMessage = widget.controller.errorMessage;
-    });
-  }
-
-  Future<void> _resetPassword() async {
-    setState(() {
-      _isSubmitting = true;
-      _validationMessage = null;
-      _recoveryMessage = null;
-    });
-    final success =
-        await widget.controller.resetEmailPassword(_emailController.text);
-    if (!mounted) return;
-    setState(() {
-      _isSubmitting = false;
-      if (success) {
-        _recoveryMessage =
-            'หากอีเมลนี้มีบัญชี คุณจะได้รับลิงก์ตั้งรหัสผ่าน กรุณาตรวจสอบกล่องอีเมลและจดหมายขยะ';
-      } else {
-        _validationMessage = widget.controller.errorMessage;
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    String text(String thai, String english) => postDeeText(context, thai, english);
-    final title = _createAccount
-        ? text('สร้างบัญชีด้วยอีเมล', 'Create an account with email')
-        : text('เข้าสู่ระบบด้วยอีเมล', 'Sign in with email');
-    final submitLabel = _createAccount
-        ? text('สร้างบัญชี', 'Create account')
-        : text('เข้าสู่ระบบ', 'Sign in');
-
-    return AlertDialog(
-      key: const ValueKey('email-sign-in-form'),
-      scrollable: true,
-      title: Text(title),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _emailController,
-              enabled: !_isSubmitting,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              decoration: InputDecoration(
-                label: Text(text('อีเมล', 'Email')),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _passwordController,
-              enabled: !_isSubmitting,
-              obscureText: true,
-              autofillHints: const [AutofillHints.password],
-              onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                label: Text(text('รหัสผ่าน', 'Password')),
-              ),
-            ),
-            if (_validationMessage != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                localizeAuthMessage(context, _validationMessage!),
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                  fontSize: AppTheme.fontCaption,
-                ),
-              ),
-            ],
-            if (_recoveryMessage != null) ...[
-              const SizedBox(height: 12),
-              Text(localizeAuthMessage(context, _recoveryMessage!),
-                  style: const TextStyle(fontSize: AppTheme.fontCaption)),
-            ],
-            if (!_createAccount && widget.controller.supportsEmailRecovery)
-              TextButton(
-                key: const ValueKey('email-forgot-password'),
-                onPressed: _isSubmitting ? null : _resetPassword,
-                child: Text(text('ลืมรหัสผ่าน?', 'Forgot password?')),
-              ),
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed: _isSubmitting
-                  ? null
-                  : () => setState(() => _createAccount = !_createAccount),
-              child: Text(
-                _createAccount
-                    ? text('มีบัญชีอยู่แล้ว? เข้าสู่ระบบ',
-                        'Already have an account? Sign in')
-                    : text('ยังไม่มีบัญชี? สร้างบัญชีใหม่',
-                        'New to PostDee? Create an account'),
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-          child: Text(text('ยกเลิก', 'Cancel')),
-        ),
-        PostDeePressFeedback(child: FilledButton(
-          onPressed: _isSubmitting ? null : _submit,
-          child: Text(_isSubmitting
-              ? text('กำลังดำเนินการ...', 'Please wait...')
-              : submitLabel),
-        )),
-      ],
     );
   }
 }

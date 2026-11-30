@@ -12,10 +12,10 @@ import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart' show uploaderMainScroll;
 
-/// On the create-post screen the Back/Next bar shrinks, like the header
-/// above, while the seller scrolls a step down: its status line folds away
-/// and Back and Next stay on screen. It grows back as soon as they scroll up
-/// or reach the end of the step.
+/// On the create-post screen the Back/Next bar shrinks as soon as the seller
+/// scrolls a step down: its status line folds away and Back and Next stay on
+/// screen. It stays small, also at the end of the step, and grows back only
+/// when they scroll up.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -107,6 +107,7 @@ void main() {
       (tester) async {
     await open(tester);
     final full = barHeight(tester);
+    final line = tester.getSize(fold()).height;
     final headerFull =
         tester.getSize(key('uploader-collapsing-header')).height;
     // A short scroll down and back lets the header measure how far it
@@ -131,20 +132,20 @@ void main() {
     expect(tester.getSize(key('uploader-collapsing-header')).height,
         lessThan(headerFull - 1),
         reason: 'the header is shrinking');
-    final heightMid = barHeight(tester);
-    expect(heightMid, lessThan(full - 20),
-        reason: 'the bar shrinks from the first part of the drag');
+    await tester.pump(const Duration(milliseconds: 250));
+    expectSmall(tester, full, line);
 
-    // Back down while the header grows again: the bar grows with it.
+    // Back down while the header grows again: the bar grows too.
     await gesture.moveBy(const Offset(0, 50));
     await tester.pump();
-    expect(barHeight(tester), greaterThan(heightMid + 10));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(barHeight(tester), closeTo(full, 0.01));
     await gesture.up();
     await tester.pumpAndSettle();
     expect(barHeight(tester), closeTo(full, 0.01));
   });
 
-  testWidgets('the end of a step always has the full bar', (tester) async {
+  testWidgets('the end of a step keeps the small bar', (tester) async {
     await open(tester);
     final full = barHeight(tester);
     final line = tester.getSize(fold()).height;
@@ -157,6 +158,11 @@ void main() {
     final position =
         tester.state<ScrollableState>(uploaderMainScroll).position;
     expect(position.pixels, closeTo(position.maxScrollExtent, 0.01));
+    expectSmall(tester, full, line);
+
+    // Scrolling back up a little brings the whole bar back.
+    await tester.drag(uploaderMainScroll, const Offset(0, 60));
+    await tester.pumpAndSettle();
     expect(barHeight(tester), closeTo(full, 0.01));
     expect(key('uploader-sticky-summary').hitTestable(), findsOneWidget);
   });

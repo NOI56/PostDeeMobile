@@ -2,10 +2,11 @@ part of 'uploader_screen.dart';
 
 /// The Back/Next bar under each create-post step.
 extension _UploaderActionBar on _UploaderScreenState {
-  /// The bar shrinks like the header above while the seller scrolls a step
-  /// down ([UploaderShrinkingFooter]). At [collapse] 1 its status line has
-  /// folded away and the buttons are a little shorter, but they stay on
-  /// screen. Its height changes evenly with [collapse].
+  /// The bar shrinks as soon as the seller scrolls a step down and grows
+  /// again when they scroll back up ([UploaderShrinkingFooter]). At
+  /// [collapse] 1 its status line has folded away and the buttons are a
+  /// little shorter, but they stay on screen. Its height changes evenly with
+  /// [collapse].
   Widget _buildStickyActionBar(BuildContext context, {double collapse = 0}) {
     if (widget.clipGroupEditor) {
       return _buildClipGroupEditorActionBar(context);

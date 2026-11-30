@@ -1,5 +1,39 @@
 # PostDee Mobile
 
+## Create post: the small bar stays small until the seller scrolls up (2026-11-30)
+
+Branch `claude/create-post-action-bar-direction`. Trying the shrinking bar
+below on the emulator, the owner found that it bounced on short scrolls: it
+grew again at the end of a step and settled back to full size after a short
+drag. They asked for the status line to go as soon as they scroll down and
+to come back only when they scroll up.
+
+- `UploaderShrinkingFooter` no longer follows the finger. A scroll of 16 px
+  toward the step's end (a drag, its fling, or pushing on at the end) sends
+  the bar to its small size in 200 ms; 16 px back toward the start sends it
+  to full size. It never stops half way and the end of a step keeps the
+  small bar, so the review step's credits line also stays folded until the
+  seller scrolls up a little.
+- A step near its end moves down with the shrinking bar instead of landing
+  past its new end and springing back; a step already springing back from
+  past its end (an iPhone bounce) is left alone, and that spring back does
+  not count as scrolling up. A step whose content would not exceed the room
+  above the small bar by 48 px (counting the header as if it were gone)
+  keeps the full bar, so shrinking never leaves it unable to scroll (which
+  brings the bar back).
+- Unchanged: full size at the top of a step, on a new step, when a step
+  cannot scroll, in the clip-set editor, in the large-text caption keyboard
+  layout and with a screen reader; app scrolls leave it alone.
+- Tests: `test/uploader_shrinking_footer_test.dart`,
+  `test/uploader_action_bar_shrink_test.dart`.
+- The header above grows back more gently (owner: it came back too fast):
+  `UploaderCollapsingHeader` grows at half the finger's pace while the seller
+  scrolls up (the content still follows the finger one to one), a release
+  while it grows lets it finish growing in 450 ms (ease in and out) instead
+  of settling back to small, and a fling or jump that reaches the top grows
+  it the same way instead of snapping. Shrinking is unchanged. Test:
+  `test/uploader_collapsing_header_test.dart`.
+
 ## Closed-test feedback: password eye, Back to exit, Rate PostDee (2026-11-30)
 
 Branch `claude/tester-suggestions`. The paid closed-test report (Google Play

@@ -186,13 +186,19 @@ class _UploaderScrollAwayFooterState extends State<UploaderScrollAwayFooter>
         }
       }
     } else if (notification is OverscrollNotification) {
-      // Pushing past the end lifts the bar into view with the content.
       if (_sellerScrolling &&
           notification.overscroll > 0 &&
           metrics.pixels >= metrics.maxScrollExtent - _endTolerance &&
           _hidden > 0) {
+        // Pushing past the end lifts the bar into view with the content.
         _keepEnd = true;
         _setHidden(_hidden - notification.overscroll);
+      } else if (_sellerScrolling &&
+          notification.overscroll < 0 &&
+          _hidden > 0) {
+        // Pulling down at the top while the header above grows back: the
+        // seller is scrolling up, so the bar comes back too.
+        _setHidden(_hidden + notification.overscroll);
       }
     } else if (notification is ScrollEndNotification) {
       if (_sellerScrolling) _settleBar(metrics);
@@ -208,9 +214,10 @@ class _UploaderScrollAwayFooterState extends State<UploaderScrollAwayFooter>
       return false;
     }
     final metrics = notification.metrics;
-    // A step that got shorter than the screen, or is back at its top, cannot
-    // be scrolled to bring the bar back, so show it.
-    if (metrics.pixels <= metrics.minScrollExtent) {
+    // A step that got shorter than the screen cannot be scrolled to bring
+    // the bar back, so show it. (Being at the top is not enough: while the
+    // header above shrinks, the step stays at its top as the seller drags.)
+    if (metrics.maxScrollExtent <= metrics.minScrollExtent) {
       _settle.stop();
       _keepEnd = false;
       _setHidden(0);

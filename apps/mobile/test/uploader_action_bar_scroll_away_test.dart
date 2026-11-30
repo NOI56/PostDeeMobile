@@ -81,6 +81,47 @@ void main() {
     expect(key('uploader-wizard-next').hitTestable(), findsOneWidget);
   });
 
+  testWidgets('the bar slides away while the header is still shrinking',
+      (tester) async {
+    await open(tester);
+    final full = barHeight(tester);
+    final headerFull =
+        tester.getSize(key('uploader-collapsing-header')).height;
+    // A short scroll down and back lets the header measure how far it
+    // shrinks, as it has on a phone after the first frames: from then on it
+    // takes the whole drag and the step stays at its very top.
+    await tester.drag(uploaderMainScroll, const Offset(0, -40));
+    await tester.pumpAndSettle();
+    await tester.drag(uploaderMainScroll, const Offset(0, 120));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(key('uploader-collapsing-header')).height,
+        closeTo(headerFull, 0.01));
+    expect(barShown(tester), closeTo(full, 0.01));
+    final gesture =
+        await tester.startGesture(tester.getCenter(uploaderMainScroll));
+    await gesture.moveBy(const Offset(0, -30));
+    await tester.pump();
+    for (var i = 0; i < 4; i++) {
+      await gesture.moveBy(const Offset(0, -10));
+      await tester.pump();
+    }
+
+    expect(tester.getSize(key('uploader-collapsing-header')).height,
+        lessThan(headerFull - 1),
+        reason: 'the header is shrinking');
+    final shownMid = barShown(tester);
+    expect(shownMid, lessThan(full - 20),
+        reason: 'the bar slides down from the first part of the drag');
+
+    // Back down while the header grows again: the bar comes back with it.
+    await gesture.moveBy(const Offset(0, 50));
+    await tester.pump();
+    expect(barShown(tester), greaterThan(shownMid + 20));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(barShown(tester), closeTo(full, 0.01));
+  });
+
   testWidgets('the end of a step always has the bar', (tester) async {
     await open(tester);
     final full = barHeight(tester);

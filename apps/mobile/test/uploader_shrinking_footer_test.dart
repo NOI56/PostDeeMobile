@@ -27,6 +27,7 @@ void main() {
     bool accessibleNavigation = false,
     bool innerScroll = false,
     VoidCallback? onNext,
+    ScrollPhysics? physics,
   }) {
     return MaterialApp(
       home: Builder(
@@ -41,6 +42,7 @@ void main() {
               body: ListView(
                 key: const ValueKey('step'),
                 controller: controller,
+                physics: physics,
                 children: [
                   if (innerScroll)
                     SizedBox(
@@ -95,7 +97,8 @@ void main() {
       bool enabled = true,
       bool accessibleNavigation = false,
       bool innerScroll = false,
-      VoidCallback? onNext}) async {
+      VoidCallback? onNext,
+      ScrollPhysics? physics}) async {
     tester.view.physicalSize = screen;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -107,7 +110,8 @@ void main() {
         enabled: enabled,
         accessibleNavigation: accessibleNavigation,
         innerScroll: innerScroll,
-        onNext: onNext));
+        onNext: onNext,
+        physics: physics));
     await tester.pumpAndSettle();
     return controller;
   }
@@ -240,11 +244,31 @@ void main() {
         closeTo(screen.height - smallHeight, 0.01));
   });
 
+  testWidgets('a step bouncing back from past its end stays at its end',
+      (tester) async {
+    // iPhone scrolling overshoots the end and springs back. The bar shrinks
+    // meanwhile; nudging the step then would keep the spring's speed and
+    // fling it all the way up.
+    final controller = await open(tester,
+        physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics()));
+    controller.jumpTo(controller.position.maxScrollExtent - 20);
+    await tester.pump();
+    expect(barHeight(tester), fullHeight);
+
+    await tester.fling(key('step'), const Offset(0, -300), 6000);
+    await tester.pumpAndSettle();
+    expect(barHeight(tester), smallHeight);
+    expect(controller.offset,
+        moreOrLessEquals(controller.position.maxScrollExtent, epsilon: 0.5));
+  });
+
   testWidgets('a step too short to keep scrolling keeps the full bar',
       (tester) async {
-    // 750 px of rows in a 540 px step: 210 px of scrolling, too little to
-    // give up 60 px and still have room for the header above to shrink.
-    await open(tester, rows: 15);
+    // 600 px of rows in a 540 px step: it scrolls 60 px with the full bar,
+    // but would fit in the 600 px above the small bar, and a step that
+    // cannot scroll could not bring the bar back.
+    await open(tester, rows: 12);
     await tester.drag(key('step'), const Offset(0, -300));
     await tester.pumpAndSettle();
     expect(barHeight(tester), fullHeight);

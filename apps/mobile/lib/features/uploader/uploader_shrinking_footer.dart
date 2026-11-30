@@ -65,10 +65,13 @@ class _UploaderShrinkingFooterState extends State<UploaderShrinkingFooter>
   /// more than the real bar's change (about 41 px at normal text size).
   static const _defaultRange = 64.0;
 
-  /// How much scrolling a step must still have once the bar is small, with
-  /// room for the header above to shrink too. A shorter step keeps the full
-  /// bar, because a step that can no longer scroll brings the bar back.
-  static const _minScrollLeft = 160.0;
+  /// How much scrolling a step must keep once the bar is small, however
+  /// small the header above gets. A shorter step keeps the full bar, because
+  /// a step that can no longer scroll brings the bar back.
+  static const _minScrollLeft = 48.0;
+
+  /// The height of the step and the bar together, from the last layout.
+  double? _totalHeight;
 
   // Created up front: a lazy controller would first be made in dispose()
   // when the step was never scrolled, and a ticker cannot start there.
@@ -199,7 +202,12 @@ class _UploaderShrinkingFooterState extends State<UploaderShrinkingFooter>
         _travel = 0;
         _moveTo(0);
       } else if (_sellerScrolling) {
-        _follow(notification.scrollDelta ?? 0, metrics);
+        final delta = notification.scrollDelta ?? 0;
+        // Springing back from past the end (an iPhone bounce, or the step
+        // settling after the header above moved it) is not the seller
+        // scrolling up.
+        final fromPastEnd = metrics.pixels - delta > metrics.maxScrollExtent;
+        if (delta > 0 || !fromPastEnd) _follow(delta, metrics);
       }
     } else if (notification is OverscrollNotification) {
       // Pushing on at the end still counts as scrolling down; pulling down
@@ -223,17 +231,18 @@ class _UploaderShrinkingFooterState extends State<UploaderShrinkingFooter>
     }
   }
 
-  /// Whether the step can still scroll comfortably with the small bar.
+  /// Whether the step can still scroll with the small bar, even once the
+  /// header above (which this bar does not know) has shrunk away entirely:
+  /// its content must be taller than all the room above the small bar.
   bool _canShrink(ScrollMetrics metrics) {
+    final total = _totalHeight;
     final expanded = _expandedHeight;
-    final laidOut = _laidOutHeight;
-    // The step's scroll range with the full bar: a shorter bar right now
-    // has made it shorter by the same amount.
-    final shrunk =
-        expanded != null && laidOut != null ? expanded - laidOut : 0.0;
-    final fullRange =
-        metrics.maxScrollExtent - metrics.minScrollExtent + shrunk;
-    return fullRange - _range >= _minScrollLeft;
+    if (total == null || expanded == null || !total.isFinite) return false;
+    final content = metrics.maxScrollExtent -
+        metrics.minScrollExtent +
+        metrics.viewportDimension;
+    final roomAboveSmallBar = total - (expanded - _range);
+    return content - roomAboveSmallBar >= _minScrollLeft;
   }
 
   bool _onMetrics(ScrollMetricsNotification notification) {
@@ -278,6 +287,10 @@ class _UploaderShrinkingFooterState extends State<UploaderShrinkingFooter>
     if (controller.positions.length != 1) return;
     final position = controller.position;
     if (!position.hasPixels || !position.hasContentDimensions) return;
+    // A step already past its end is springing back by itself and settles
+    // at the new end. Moving it would keep the spring's speed and fling it
+    // the other way, up to its top.
+    if (position.pixels > position.maxScrollExtent) return;
     final newEnd = math.max(
         position.minScrollExtent, position.maxScrollExtent - shrink);
     if (position.pixels > newEnd) position.correctBy(newEnd - position.pixels);
@@ -286,6 +299,13 @@ class _UploaderShrinkingFooterState extends State<UploaderShrinkingFooter>
   @override
   Widget build(BuildContext context) {
     _builtCollapse = _active ? _collapse : 0;
+    return LayoutBuilder(builder: (context, constraints) {
+      _totalHeight = constraints.maxHeight;
+      return _buildColumn(context);
+    });
+  }
+
+  Widget _buildColumn(BuildContext context) {
     return Column(children: [
       Expanded(
         child: NotificationListener<ScrollMetricsNotification>(

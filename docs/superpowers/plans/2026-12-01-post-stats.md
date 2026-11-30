@@ -57,9 +57,18 @@ Owner decisions of 2026-12-01:
 - `GET /api/posts/stats?post_ids=` returns every snapshot for up to 50 posts.
   `platform_post.insights` webhooks announce new numbers.
 - Insights are included in the PostProxy plans; no extra cost.
+- **When PostProxy reads new numbers** (Alex, 2026-12-01): first one hour
+  after publishing, then every 2 hours for the first 48 hours, every 6 hours
+  until the end of the first week, then once a day until day 30. Every update
+  sends `platform_post.insights`. After day 30 the numbers stop changing.
+- **TikTok through PostDee's own app (BYOK)** gets the same set of stats as
+  PostProxy's own app (Alex, 2026-12-01). Whether our TikTok app needs the
+  `video.list` and `user.info.stats` scopes for it was not answered; the
+  second-review steps below assume it does, and the Staging check confirms.
 - The current webhook subscription (Staging) has no `platform_post.insights`.
-  Version 1 polls instead, so no PostProxy setting has to change. The webhook
-  can be added later with the owner's OK.
+  Version 1 polls on the same rhythm (below), so no PostProxy setting has to
+  change. Adding the webhook later (owner's OK, PostProxy dashboard) makes
+  the numbers arrive at once; the poll then only fills gaps.
 
 ## API (`apps/api`)
 
@@ -71,10 +80,12 @@ Owner decisions of 2026-12-01:
      cascades with the post).
    - Account deletion keeps working through the cascade.
 2. **Client:** `getPostStats({ postIds })` in `postProxyClient.ts` and the fake.
-3. **Sync job** (in-process, every 6 hours, behind `POST_STATS_SYNC=off|on`,
+3. **Sync job** (in-process, hourly, behind `POST_STATS_SYNC=off|on`,
    default `off`):
-   - Reads published PostProxy posts up to 30 days old of members on a paid
-     plan, 50 ids per call.
+   - Reads, in batches of 50 ids, the published PostProxy posts of members on
+     a paid plan that are due by PostProxy's rhythm: every 2 hours up to 48
+     hours old, every 6 hours up to 7 days, once a day up to 30 days. Older
+     posts are not read again.
    - Writes the latest totals and the day row. A provider-wide failure stops
      the run.
    - Bounded batches with a stored cursor (as group cleanup does). It never
@@ -121,8 +132,9 @@ The first TikTok review goes with the 4 current scopes (owner decision,
 2. Record a demo that shows the stats screen, then submit the change.
 3. Existing TikTok members approve again: Connect channels shows a short
    "อนุญาตเพิ่มเพื่อดูสถิติ TikTok" prompt. New members get all six scopes.
-4. Ask PostProxy which TikTok metrics BYOK profiles get. Reach and watch time
-   are documented only for its own app.
+4. Comments, custom cover images and commercial music for TikTok through
+   our own app need TikTok **Business API** access for that app (Alex,
+   2026-12-01), a separate application to TikTok. Stats do not need it.
 
 ## Docs, legal, store
 
@@ -149,7 +161,8 @@ The first TikTok review goes with the 4 current scopes (owner decision,
   screen says so; totals across apps are indicative.
 - **Private posts:** YouTube private or unlisted test posts get few or no
   views; Staging checks need public posts on Instagram or Facebook.
-- **Freshness:** PostProxy does not document how soon after publishing
-  numbers appear. The card shows the last update time.
+- **Freshness:** the first numbers appear about an hour after publishing,
+  then follow PostProxy's rhythm above. The card shows the last update time,
+  and a post newer than an hour says "ตัวเลขจะขึ้นในอีกไม่นาน".
 - **Growth:** one row per published platform post per day for 30 days is
   small. The sync stops reading a post after 30 days.

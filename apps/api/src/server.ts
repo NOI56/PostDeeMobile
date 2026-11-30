@@ -3,6 +3,7 @@ import 'dotenv/config';
 import { createApp } from './app.js';
 import { readServerConfig } from './config/env.js';
 import {
+  logFreePlanPublisherStartupConfiguration,
   logSocialPublishingStartupConfiguration,
   startPublishSchedulerWithDiagnostics
 } from './startupDiagnostics.js';
@@ -17,6 +18,7 @@ import { createSentryMonitoring, reportMonitoringError } from './monitoring/sent
 const config = readServerConfig();
 const monitoring = await createSentryMonitoring(config.sentry);
 logSocialPublishingStartupConfiguration({ config });
+logFreePlanPublisherStartupConfiguration({ config });
 const app = createApp({ config });
 // How many AI captions this instance takes at once, and why: "setting"
 // (AI_CAPTION_MAX_CONCURRENT), "memory" (sized from the instance's memory

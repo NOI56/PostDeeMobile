@@ -28,6 +28,20 @@ export const logSocialPublishingStartupConfiguration = ({
   }
 };
 
+// SOCIAL_FREE_PLAN_PUBLISHER runs only beside PostProxy, so other publishers
+// print nothing. A line of its own, so the lines above keep their shape.
+export const logFreePlanPublisherStartupConfiguration = ({
+  config,
+  log = console.info
+}: {
+  config: ServerConfig;
+  log?: StartupLog;
+}) => {
+  if (config.socialPublisher === 'postproxy') {
+    log(`Free plan publisher: ${config.socialFreePlanPublisher ?? 'off'}`);
+  }
+};
+
 export const startPublishSchedulerWithDiagnostics = async ({
   config,
   scheduler,

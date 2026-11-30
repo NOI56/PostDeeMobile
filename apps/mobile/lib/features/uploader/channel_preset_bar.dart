@@ -64,6 +64,12 @@ String channelPresetAppliedMessage(
         'Saved account no longer available: {platforms}',
         {'platforms': _platformList(accountGone)}));
   }
+  final planLocked = left(ChannelPresetSkipReason.planLocked);
+  if (planLocked.isNotEmpty) {
+    parts.add(_filled(context, 'ใช้ได้เมื่อสมัครแพ็กเกจ: {platforms}',
+        'Needs a paid plan: {platforms}',
+        {'platforms': _platformList(planLocked)}));
+  }
   final tooLong = left(ChannelPresetSkipReason.videoTooLong);
   if (tooLong.isNotEmpty) {
     parts.add(_filled(context, 'คลิปยาวเกิน: {platforms}',

@@ -5166,4 +5166,22 @@ const japaneseUiTranslations = <String, String>{
   'Splitting, deleting, cropping or adding clips makes a new clip. It replaces the original on every channel in this post, not only {channels}.':
       '分割・削除・切り抜き・クリップの追加をすると新しいクリップになります。{channels}だけでなく、この投稿のすべてのチャンネルで元のクリップと置き換わります。',
   'Use on every channel': 'すべてのチャンネルで使う',
+  'Available with a paid plan':
+      '有料プランで利用できます',
+  'This channel needs a paid plan':
+      'このチャンネルには有料プランが必要です',
+  'Your plan changed. Connect again to keep posting.':
+      'プランが変わりました。投稿を続けるには再連携してください。',
+  'Connect your channels again':
+      'チャンネルを再連携してください',
+  'Your new plan posts through a service that supports every channel. Connect your channels again. It only takes a few seconds.':
+      '新しいプランは、すべてのチャンネルに対応した投稿サービスを使います。チャンネルをもう一度連携してください。数秒で終わります。',
+  'A selected channel needs a paid plan. Upgrade to post there, or remove that channel.':
+      '選択したチャンネルには有料プランが必要です。アップグレードして投稿するか、そのチャンネルを外してください。',
+  'Needs a paid plan: {platforms}':
+      '有料プランが必要: {platforms}',
+  'Posts to {platforms} only':
+      '{platforms}のみ投稿できます',
+  'Paid plan':
+      '有料プラン',
 };

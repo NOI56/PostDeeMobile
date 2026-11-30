@@ -152,6 +152,9 @@ export type PostPeerConnectClient = {
     platform: SocialConnectionPlatform;
     profileId: string;
     redirectUri?: string;
+    // PostPeer BYOK: the app the connection uses (POSTPEER_TIKTOK_APP_ID for
+    // TikTok). Missing uses PostPeer's own app.
+    appId?: string;
   }) => Promise<{ connectUrl: string }>;
   listIntegrations: (input: { profileId: string; publishingReadiness?: boolean }) => Promise<PostPeerIntegration[]>;
   disconnectIntegration?: (input: { integrationId: string }) => Promise<void>;
@@ -513,7 +516,7 @@ export const createPostPeerConnectClient = ({
 
       return trackedCreation;
     },
-    createConnectUrl: async ({ platform, profileId, redirectUri }) => {
+    createConnectUrl: async ({ platform, profileId, redirectUri, appId }) => {
       if (
         redirectUri !== undefined &&
         !Object.values(postPeerReturnUriByTarget).some((allowedUri) => allowedUri === redirectUri)
@@ -524,9 +527,10 @@ export const createPostPeerConnectClient = ({
       const slug = postPeerPlatformSlug[platform];
       const redirectQuery =
         redirectUri === undefined ? '' : `&redirectUri=${encodeURIComponent(redirectUri)}`;
+      const appQuery = appId === undefined ? '' : `&appId=${encodeURIComponent(appId)}`;
       const payload = readRecord(
         await request(
-          `/v1/connect/${slug}?profileId=${encodeURIComponent(profileId)}${redirectQuery}`
+          `/v1/connect/${slug}?profileId=${encodeURIComponent(profileId)}${redirectQuery}${appQuery}`
         )
       );
       const connectUrl = readString(payload.url) ?? readString(payload.connectUrl);

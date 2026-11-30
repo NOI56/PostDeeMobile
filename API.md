@@ -919,7 +919,8 @@ are not repeated here.
 | `INVALID_DAILY_LIMIT_CHECK` | 400 | `POST /posts/daily-limit-check`: the body is not `{ posts: [...] }` with 1 to 50 valid items |
 | `ACCOUNT_SET_INVALID` | 400 | `POST /posts`: `accountSet` is present but not an integer from 1 to 3 (1 to 10 while paid extra account sets are on; the message names the cap) |
 | `SOCIAL_ACCOUNT_LOCKED` | 409 | `POST /posts` and `GET /social-connections/TIKTOK/publishing-options`: the chosen account set (or the account's set) is locked for the plan (see "Account sets"). As a platform result `errorMessage` it means the account's set was locked when the post came due; nothing was sent |
-| `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: a selected account was saved through PostPeer and must be connected again first. As a platform result `errorMessage` it means the account could not be used when the post was handed over (a PostPeer account, a missing PostProxy group or Facebook Page, or a post queued before the switch); nothing was sent |
+| `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: a selected account was saved through PostPeer and must be connected again first (with `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`: through the provider the member's plan does not use, see "Free plan on PostPeer"). As a platform result `errorMessage` it means the account could not be used when the post was handed over (a PostPeer account, a missing PostProxy group or Facebook Page, or a post queued before the switch); nothing was sent |
+| `PLAN_PLATFORM_NOT_INCLUDED` | 403 | `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` only (since 2026-12-01, local candidate). `POST /posts` and `POST /posts/daily-limit-check`: a Basic (free) member selected a platform the free plan does not include (`INSTAGRAM_REELS` or `FACEBOOK_REELS`). Fixed message `This platform needs a paid plan`. Nothing is stored, charged or queued |
 | `FACEBOOK_PAGE_DRAFT_UNAVAILABLE` | 400 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: `FACEBOOK_REELS.publishMode` is `PAGE_DRAFT`; PostProxy publishes Facebook Reels at once |
 | `SCHEDULED_POST_NOT_FOUND` | 404 | `POST /posts/:id/publish-now`: no owned `QUEUED` post with a schedule (`PATCH /posts/:id` answers the same case with 404 and no `code`) |
 | `PLATFORM_CAPTION_INVALID` | 400 | `POST /posts` and `PATCH /posts/:id/caption`: an effective caption breaks a platform limit; the body adds `platform`, `reason` and optional `maxLength`/`unit` (see `POST /posts`) |
@@ -962,6 +963,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE` | 409 | `POST /social-connections/transfer`: another member still holds the account but it cannot be moved (for example the holder's account is being deleted, or the provider integration id is the same); nothing is written |
 | `SOCIAL_ACCOUNT_SET_INVALID` | 400 | `POST /social-connections/:platform/connect` (`setNumber`) and `PATCH /social-connections/account-sets/:setNumber`: the set number is not an integer from 1 to 3 (1 to 10 while paid extra account sets are on; the message names the cap) |
 | `SOCIAL_ACCOUNT_SET_LOCKED` | 409 | `POST /social-connections/:platform/connect`: the chosen account set is locked for the plan; the body adds `accountSetLimit` |
+| `PLAN_PLATFORM_NOT_INCLUDED` | 403 | `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` only (since 2026-12-01, local candidate). `POST /social-connections/:platform/connect`: a Basic (free) member asked to connect `INSTAGRAM_REELS` or `FACEBOOK_REELS`. Fixed message `This platform needs a paid plan`; no attempt is created and no provider is called |
 | `SOCIAL_CONNECTION_RETURN_TARGET_INVALID` | 400 | `POST /social-connections/:platform/connect`: `returnTarget` is present but not `android`, `android-staging`, `ios` or `ios-staging`; nothing is created. APIs from before 2026-11-28 also refuse `ios` and `ios-staging` |
 | `SOCIAL_CONNECTION_ID_INVALID` | 400 | `DELETE /social-connections/:platform` and `GET /social-connections/TIKTOK/publishing-options`: `connectionId` is present but empty or longer than 256 characters |
 | `SOCIAL_ACCOUNT_SETS_INVALID` | 400 | `PUT /social-connections/account-sets/active`: `setNumbers` is not 1 to `accountSetLimit` unique integers from 1 to 3 (while paid extra account sets are on: listed sets, 1..max(3, `accountSetLimit`) or a set that holds an account or was chosen before) |
@@ -2523,6 +2525,30 @@ Facebook Page draft, so `POST /posts` refuses `PAGE_DRAFT`), `true` otherwise.
 Clients hide the Page draft choice when it is `false` and treat a missing field
 as `true`.
 
+Since 2026-12-01 (local candidate), only with
+`SOCIAL_FREE_PLAN_PUBLISHER=postpeer` (see "Free plan on PostPeer"), two
+additive fields appear in the legacy list and in every account set of every
+response that returns the list (`GET /social-connections`, refresh, Facebook
+Page choice, transfer, account-set choice and rename):
+
+- `planLocked: true` on the `INSTAGRAM_REELS` and `FACEBOOK_REELS` entries,
+  connected or not, while the member's plan is Basic (also during the grace
+  after a paid plan ended). Connecting such a platform answers `403
+  PLAN_PLATFORM_NOT_INCLUDED`, and so does a post to it. The field is absent
+  for paid plans, for `TIKTOK` and `YOUTUBE_SHORTS`, and with the switch off;
+  clients treat a missing field as `false`.
+- `reconnectReason: "plan_changed"` next to `reconnectRequired: true` on a
+  connected status whose account was saved through the provider the member's
+  plan does not use (a PostPeer account after an upgrade, or a PostPeer account
+  of a member still in the PostProxy grace). With the switch off,
+  `reconnectRequired` keeps today's meaning and `reconnectReason` is never
+  sent. Clients that do not read it still show the existing reconnect action.
+
+With the switch on, a member who posts through PostPeer gets PostPeer's shape:
+their `TIKTOK` entries carry no `directPostPublicOnly` or
+`inboxDraftCaptionIncluded` and their `FACEBOOK_REELS` entry carries
+`pageDraftEnabled: true` (Facebook is plan-locked for them anyway).
+
 Mobile treats a failed lookup as unknown status, not an empty connected-account
 list or proof of disconnect, and disables connection actions until refresh
 succeeds.
@@ -3424,6 +3450,91 @@ on the `GET /social-connections` family (below), sent only with `on`.
   its migration) before switching the mode to `dry_run`; older Mobile builds
   list the push without opening a screen.
 
+### Free plan on PostPeer (`SOCIAL_FREE_PLAN_PUBLISHER`, 2026-12-01, local candidate)
+
+PostProxy bills every profile group for its whole lifetime, so a free member
+who connects costs a group each month; PostPeer bills per post. With
+`SOCIAL_FREE_PLAN_PUBLISHER=postpeer` free (Basic) members connect and post
+through PostPeer, to TikTok and YouTube Shorts only, while paid members keep
+PostProxy; both pipelines run in the one API process. Plan:
+`docs/superpowers/plans/2026-12-01-free-plan-postpeer.md`. Customer text never
+names either provider.
+
+- **Configuration.** `SOCIAL_FREE_PLAN_PUBLISHER` is `off` (default; unset
+  means off) or `postpeer`; any other value fails startup. `postpeer` needs
+  `SOCIAL_PUBLISHER=postproxy` and `POSTPEER_API_KEY`, and cannot be combined
+  with `TIKTOK_PUBLISHER=direct`; each fails startup with its own message.
+  Optional `POSTPEER_TIKTOK_APP_ID` (one printable token, at most 256
+  characters) is sent as `appId` on PostPeer TikTok connect URLs
+  (`GET /v1/connect/tiktok?profileId=...&appId=...`); unset sends none, which
+  uses PostPeer's own TikTok app. In postproxy mode startup prints
+  `Free plan publisher: off` or `Free plan publisher: postpeer`. With the
+  switch off every route, answer and background job is unchanged.
+- **Posting provider per member.** PostProxy when the effective plan
+  (purchase or admin trial, the reader the entitlements use) is Starter, Pro
+  or Business, or when a Basic member still has a saved PostProxy connection
+  (the grace after a paid plan ended, until group cleanup removes it);
+  PostPeer for every other Basic member. Rows of the other provider read
+  `reconnectRequired: true` with `reconnectReason: "plan_changed"` in the
+  connection lists, and posting to them is refused with `409
+  SOCIAL_ACCOUNT_RECONNECT_REQUIRED`, so a post's platforms always share one
+  provider.
+- **Free plan platforms.** Basic members may connect and post only `TIKTOK`
+  and `YOUTUBE_SHORTS`. `POST /social-connections/:platform/connect`,
+  `POST /posts` and `POST /posts/daily-limit-check` answer `403 { "status":
+  "error", "code": "PLAN_PLATFORM_NOT_INCLUDED", "message": "This platform
+  needs a paid plan" }` for `INSTAGRAM_REELS` and `FACEBOOK_REELS`, before any
+  provider call, store write or credit use (for posts: after the existing
+  request checks, the scheduling and phone checks included). The lists carry
+  `planLocked: true` (see `GET /social-connections`) and
+  `GET /billing/subscription` carries `subscription.freePlanPlatforms`.
+- **Connect.** Both flows are registered. A connect uses the member's
+  provider: PostPeer's flow as with `SOCIAL_PUBLISHER=postpeer` (PostPeer
+  profile, leftover cleanup, baseline, `appId` for TikTok), or PostProxy's as
+  today. Refresh and transfer with a nonce complete the attempt with the
+  provider that issued it; a refresh without a nonce reconciles the member's
+  provider's rows only. A completed connect replaces the other provider's row
+  in the same slot (account set and platform); the other provider's account is
+  not disconnected remotely in this version (a remote revoke could end the new
+  grant, both providers using PostDee's TikTok app). A transfer from a holder
+  of the other provider leaves the holder's account at that provider for the
+  same reason.
+- **Disconnect.** A PostPeer row of a member who posts through PostPeer is
+  removed only after PostPeer confirms (as in PostPeer mode, `502
+  SOCIAL_CONNECTION_FAILED` keeps the row); a PostPeer row of a member on
+  PostProxy is removed with a best-effort PostPeer delete, as today. PostProxy
+  rows are unchanged.
+- **Readiness and TikTok options.** `GET /social-connections/publishing-readiness`
+  reads PostPeer integrations for a member on PostPeer and PostProxy profiles
+  otherwise. `GET /social-connections/TIKTOK/publishing-options` and the
+  TikTok checks of `POST /posts` read PostPeer's creator info for a PostPeer
+  row and the fixed PostProxy options for a PostProxy row; a row of the other
+  provider answers `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`.
+- **Publishing.** A new post of a member on PostProxy is a PostProxy post
+  (waiting rows for the outbox, PostProxy's settings rules such as no Facebook
+  Page draft and no legacy Direct Post default). A post of a member on PostPeer
+  has no provider marker and is sent by the in-process due-post loop through
+  PostPeer, as in PostPeer mode (the legacy TikTok Direct Post default stays
+  allowed there). The scheduler runs the due-post loop and the PostProxy work
+  in every poll (the rollback wiring), and the PostProxy outbox no longer fails
+  waiting posts without a provider marker.
+- **Cleanup.** With `SOCIAL_GROUP_CLEANUP` on or `dry_run`, rule 2 runs with
+  the `every_set` scope: every PostProxy set of a member whose paid access
+  ended is warned and then deleted after the existing grace, after which the
+  member connects again through PostPeer.
+- **Account deletion.** PostPeer cleanup is required again (as outside
+  postproxy mode): with PostPeer holding live member accounts, deletion is
+  unavailable (`ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE`) when PostPeer cannot be
+  cleaned. PostProxy groups are deleted as before.
+- **Deploy order.** No schema change. Deploy the API first (switch off), then
+  a Mobile build that reads `planLocked`, `reconnectReason`,
+  `freePlanPlatforms` and `PLAN_PLATFORM_NOT_INCLUDED`, then set the
+  environment values (owner approval). Older builds keep working: they show a
+  plan-locked platform as connectable and get the 403 with its English
+  message, and show a `plan_changed` row with the existing reconnect action.
+  Rollback: set `SOCIAL_FREE_PLAN_PUBLISHER=off`; new connects go to
+  PostProxy again and PostPeer rows read `reconnectRequired` as before.
+
 ### `GET /social-connections/publishing-readiness`
 
 Authenticated, `Cache-Control: private, no-store`, read-only. It reads the
@@ -3502,6 +3613,12 @@ public-only content built from the saved connection, and PostPeer is never
 called (see "PostProxy connections").
 
 ### `POST /social-connections/:platform/connect`
+
+With `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` the provider follows the member's
+plan (see "Free plan on PostPeer"), a Basic member's Instagram or Facebook
+connect answers `403 PLAN_PLATFORM_NOT_INCLUDED`, and with
+`POSTPEER_TIKTOK_APP_ID` set a PostPeer TikTok connect asks PostPeer for the
+URL with `appId=<id>` (PostDee's own TikTok app saved at PostPeer).
 
 Creates/loads the user's PostPeer profile and returns
 `{ status: "ok", connectUrl, nonce, expiresAt }` for the requested supported
@@ -6165,6 +6282,13 @@ flag, not the user's plan) and `canUsePremiumProfileThemes` (an effective
 Starter, Pro or Business plan; see "Template catalog releases and premium
 themes"). A Business snapshot reports 400 monthly post units and 50 profile
 links.
+
+Since 2026-12-01 (local candidate), only with
+`SOCIAL_FREE_PLAN_PUBLISHER=postpeer`, `subscription.freePlanPlatforms` lists
+the platforms the free (Basic) plan can connect and post to:
+`["TIKTOK", "YOUTUBE_SHORTS"]`, for every plan, so the app can mark the other
+platforms before a member tries them. The field is absent with the switch off;
+clients then treat every platform as included, as before.
 
 During the additive security rollout this route retains legacy canonical-user
 preparation so existing buying builds continue to work. That User ensure uses

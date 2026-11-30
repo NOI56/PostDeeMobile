@@ -142,6 +142,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
       activeSets: [
         for (final set in _activeAccountSets) ChannelPresetAccountSet.of(set),
       ],
+      planLocked: _planLockedPlatforms,
       videoTooLong: (platform, values) =>
           _durationProblem(platform,
               tikTokMode: platform == SocialPlatform.tiktok

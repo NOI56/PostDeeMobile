@@ -10,6 +10,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../billing/paywall_screen.dart';
 import '../platforms/account_set_picker.dart';
 import '../platforms/connections_screen.dart'
     show ConnectionsScreen, connectablePlatforms;
@@ -328,6 +329,22 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       }
     }
     return null;
+  }
+
+  /// Whether the member's plan does not include [platform] (`planLocked`,
+  /// 2026-12-01+). The lock is the member's plan, so the primary list
+  /// counts too. False whenever the server does not say so.
+  bool _planLocked(SocialPlatform platform) => [
+        ...?_connections,
+        ..._postConnections,
+      ].any((connection) =>
+          connection.platform == platform.apiValue && connection.planLocked);
+
+  Future<void> _openPlans() async {
+    if (_busy) return;
+    await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => const PaywallScreen()));
+    if (mounted) await _loadConnections();
   }
 
   String _accountName(SocialConnectionResult connection) {
@@ -1156,6 +1173,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         case socialAccountReconnectRequiredCode:
         case accountSetInvalidCode:
         case platformTargetUnavailableCode:
+        case planPlatformNotIncludedCode:
           // Nothing was sent; match the channel list to the server again.
           unawaited(_loadConnections());
       }
@@ -1470,6 +1488,27 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     final connection = _connectionFor(platform);
     final logo = SocialPlatformLogo(platform: platform, size: 32);
     final title = Text(platform.label, style: AppTheme.bodyStrong);
+    if (_planLocked(platform)) {
+      return ListTile(
+        key: ValueKey('web-composer-channel-${platform.apiValue}'),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
+        leading: Opacity(opacity: 0.55, child: logo),
+        title: title,
+        subtitle: Text(
+            _t('ใช้ได้เมื่อสมัครแพ็กเกจ', 'Available with a paid plan'),
+            key: ValueKey('web-composer-plan-locked-${platform.apiValue}'),
+            style: AppTheme.captionText),
+        trailing: PostDeePressFeedback(
+          child: OutlinedButton.icon(
+            key: ValueKey('web-composer-plans-${platform.apiValue}'),
+            onPressed: _busy ? null : () => unawaited(_openPlans()),
+            icon: const Icon(Icons.lock_outline_rounded, size: 16),
+            label: PostDeeOneLine(child: Text(_t('ดูแพ็กเกจ', 'See plans'))),
+          ),
+        ),
+      );
+    }
     if (connection == null || connection.needsReconnect) {
       final reconnect = connection?.needsReconnect ?? false;
       return ListTile(

@@ -25,8 +25,14 @@ export type PushSenderKind = 'mock' | 'firebase';
 // postproxy: social accounts connect through PostProxy and posts are handed
 // to PostProxy, which holds the schedule and publishes at the scheduled time.
 export type SocialPublisherKind = 'mock' | 'disabled' | 'postpeer' | 'postproxy';
+// SOCIAL_FREE_PLAN_PUBLISHER: with SOCIAL_PUBLISHER=postproxy, `postpeer`
+// connects and posts free (BASIC) members through PostPeer while paid plans
+// stay on PostProxy (memberPostingProvider.ts). `off` keeps everyone on
+// SOCIAL_PUBLISHER.
+export type SocialFreePlanPublisherKind = 'off' | 'postpeer';
 // Automatic PostProxy group cleanup: off, log what would happen, or act.
 export type SocialGroupCleanupMode = 'off' | 'dry_run' | 'on';
+export type PostStatsSyncMode = 'off' | 'on';
 // Who handles TikTok: PostProxy like every other platform (default), or
 // PostDee's own TikTok for Developers app (Login Kit + Content Posting API).
 export type TikTokPublisherKind = 'postproxy' | 'direct';
@@ -216,6 +222,13 @@ export type ServerConfig = {
   postPeerYoutubeAccountId?: string;
   postPeerInstagramAccountId?: string;
   postPeerFacebookAccountId?: string;
+  // SOCIAL_FREE_PLAN_PUBLISHER (default off; missing means off). `postpeer`
+  // needs SOCIAL_PUBLISHER=postproxy and POSTPEER_API_KEY.
+  socialFreePlanPublisher?: SocialFreePlanPublisherKind;
+  // POSTPEER_TIKTOK_APP_ID (optional): PostDee's own TikTok app saved at
+  // PostPeer (BYOK). PostPeer TikTok connect URLs then carry `appId`, so
+  // TikTok's consent page names PostDee. Missing uses PostPeer's own app.
+  postPeerTikTokAppId?: string;
   // PostProxy (replacement for PostPeer). SOCIAL_PUBLISHER=postproxy connects
   // accounts and publishes through it; results arrive by signed webhook.
   postProxyApiKey?: string;
@@ -225,6 +238,11 @@ export type ServerConfig = {
   // customers who stopped using PostDee (postProxyGroupCleanup.ts). Applies
   // only when SOCIAL_PUBLISHER=postproxy. Missing means off.
   socialGroupCleanup?: SocialGroupCleanupMode;
+  // POST_STATS_SYNC (default off): post stats on Home for paid plans
+  // (modules/postStats). `on` reads published posts' numbers from PostProxy
+  // hourly and opens /post-stats/*; needs SOCIAL_PUBLISHER=postproxy.
+  // Missing means off.
+  postStatsSync?: PostStatsSyncMode;
   // TIKTOK_PUBLISHER (default postproxy). `direct` connects TikTok through
   // PostDee's own TikTok app while the other platforms stay on PostProxy.
   // Posting to a direct TikTok account is delivered in a later step; until
@@ -593,6 +611,26 @@ const readSocialPublisher = (env: EnvSource): SocialPublisherKind => {
   return value;
 };
 
+const readSocialFreePlanPublisher = (env: EnvSource): SocialFreePlanPublisherKind | undefined => {
+  const value = readOptional(env, 'SOCIAL_FREE_PLAN_PUBLISHER');
+
+  if (value !== undefined && value !== 'off' && value !== 'postpeer') {
+    throw new Error('SOCIAL_FREE_PLAN_PUBLISHER must be off or postpeer');
+  }
+
+  return value;
+};
+
+// Sent as an encoded query value; one printable token, so a pasted value
+// with spaces or line breaks fails at startup instead of at every connect.
+const readPostPeerTikTokAppId = (env: EnvSource) => {
+  const value = readOptional(env, 'POSTPEER_TIKTOK_APP_ID');
+  if (value !== undefined && !/^[!-~]{1,256}$/.test(value)) {
+    throw new Error('POSTPEER_TIKTOK_APP_ID must be a PostPeer app id without spaces');
+  }
+  return value;
+};
+
 const readTikTokPublisher = (env: EnvSource): TikTokPublisherKind => {
   const value = readOptional(env, 'TIKTOK_PUBLISHER') ?? 'postproxy';
 
@@ -646,6 +684,16 @@ const readSocialGroupCleanup = (env: EnvSource): SocialGroupCleanupMode => {
 
   if (value !== 'off' && value !== 'dry_run' && value !== 'on') {
     throw new Error('SOCIAL_GROUP_CLEANUP must be off, dry_run, or on');
+  }
+
+  return value;
+};
+
+const readPostStatsSync = (env: EnvSource): PostStatsSyncMode => {
+  const value = readOptional(env, 'POST_STATS_SYNC') ?? 'off';
+
+  if (value !== 'off' && value !== 'on') {
+    throw new Error('POST_STATS_SYNC must be off or on');
   }
 
   return value;
@@ -814,6 +862,27 @@ const assertPostProxyConfig = (config: ServerConfig) => {
     throw new Error(
       'POSTPEER_*_ACCOUNT_ID cannot be used with SOCIAL_PUBLISHER=postproxy; use user-owned social connections instead'
     );
+  }
+};
+
+// The free plan on PostPeer runs beside PostProxy (paid plans), so it needs
+// the PostProxy mode and a PostPeer key. Direct TikTok would make a third
+// TikTok provider and is not combined with it.
+const assertFreePlanPublisherConfig = (config: ServerConfig) => {
+  if (config.socialFreePlanPublisher !== 'postpeer') {
+    return;
+  }
+
+  if (config.socialPublisher !== 'postproxy') {
+    throw new Error('SOCIAL_FREE_PLAN_PUBLISHER=postpeer requires SOCIAL_PUBLISHER=postproxy');
+  }
+
+  if (!config.postPeerApiKey) {
+    throw new Error('SOCIAL_FREE_PLAN_PUBLISHER=postpeer requires POSTPEER_API_KEY');
+  }
+
+  if (config.tikTokPublisher === 'direct') {
+    throw new Error('SOCIAL_FREE_PLAN_PUBLISHER=postpeer cannot be used with TIKTOK_PUBLISHER=direct');
   }
 };
 
@@ -1073,10 +1142,13 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     postPeerYoutubeAccountId: readOptional(env, 'POSTPEER_YOUTUBE_ACCOUNT_ID'),
     postPeerInstagramAccountId: readOptional(env, 'POSTPEER_INSTAGRAM_ACCOUNT_ID'),
     postPeerFacebookAccountId: readOptional(env, 'POSTPEER_FACEBOOK_ACCOUNT_ID'),
+    socialFreePlanPublisher: readSocialFreePlanPublisher(env),
+    postPeerTikTokAppId: readPostPeerTikTokAppId(env),
     postProxyApiKey: readOptional(env, 'POSTPROXY_API_KEY'),
     postProxyApiBaseUrl: readPostProxyApiBaseUrl(env),
     postProxyWebhookSecret: readOptional(env, 'POSTPROXY_WEBHOOK_SECRET'),
     socialGroupCleanup: readSocialGroupCleanup(env),
+    postStatsSync: readPostStatsSync(env),
     tikTokPublisher: readTikTokPublisher(env),
     tikTokAppAudited: readBoolean(env, 'TIKTOK_APP_AUDITED', false),
     tikTokClientKey: readOptional(env, 'TIKTOK_CLIENT_KEY'),
@@ -1164,7 +1236,16 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
   assertProductionSafeConfig(config);
   assertPostProxyConfig(config);
   assertTikTokDirectConfig(config);
+  assertPostStatsConfig(config);
+  assertFreePlanPublisherConfig(config);
   return config;
+};
+
+// Post stats are read from PostProxy only.
+const assertPostStatsConfig = (config: ServerConfig) => {
+  if (config.postStatsSync === 'on' && config.socialPublisher !== 'postproxy') {
+    throw new Error('POST_STATS_SYNC=on requires SOCIAL_PUBLISHER=postproxy');
+  }
 };
 
 // The provider keeps 3 s of each route deadline for download and reply, and a

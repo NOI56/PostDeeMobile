@@ -630,6 +630,9 @@ The backend currently supports:
   packs) are retired from sale since 2026-11-24; already-bought credits remain
   usable
 - Authenticated retired-analytics compatibility response (`410 ANALYTICS_RETIRED`)
+- Post stats on Home for paid plans (`POST_STATS_SYNC`, off by default; see
+  "Post Stats"): views, likes, comments and shares of posts published through
+  PostProxy, read hourly by PostProxy's own refresh rhythm
 - Store subscription verification scaffold for Apple App Store and Google Play
 - Store server notification routes for renewal, cancel, refund, and grace-period handoff
 
@@ -767,6 +770,7 @@ differ slightly from these numbers.
 | Public profile link page | One page, up to 2 links | One page, up to 7 links | One page, up to 20 links |
 | AI audio review as a separate feature | No | No | No |
 | Social post analytics (retired) | No | No | No |
+| Post stats on Home (`POST_STATS_SYNC=on`, since 2026-12-01) | No (teaser) | Yes | Yes |
 | Hashtag radar and AI comment center | No | No | Planned, not built |
 | Team and editor access | No | No | Planned, not built |
 
@@ -786,7 +790,9 @@ Important rules:
   AI video editing is retired from the active product; its internal legacy APIs
   do not grant an advertised package benefit.
 - Pro users unlock visual-frame AI captioning subject to its listed release
-  gates. Social post analytics is retired for every plan. Hashtag radar, AI
+  gates. Social post analytics is retired for every plan; its successor, post
+  stats on Home (see "Post Stats"), is a Starter, Pro and Business benefit
+  (purchase or admin trial) while `POST_STATS_SYNC=on`. Hashtag radar, AI
   comment center, and team/editor access remain planned
   package benefits and must not appear as active paywall promises yet.
 - Prompt-only caption generation may still exist in the API while the app
@@ -919,7 +925,8 @@ are not repeated here.
 | `INVALID_DAILY_LIMIT_CHECK` | 400 | `POST /posts/daily-limit-check`: the body is not `{ posts: [...] }` with 1 to 50 valid items |
 | `ACCOUNT_SET_INVALID` | 400 | `POST /posts`: `accountSet` is present but not an integer from 1 to 3 (1 to 10 while paid extra account sets are on; the message names the cap) |
 | `SOCIAL_ACCOUNT_LOCKED` | 409 | `POST /posts` and `GET /social-connections/TIKTOK/publishing-options`: the chosen account set (or the account's set) is locked for the plan (see "Account sets"). As a platform result `errorMessage` it means the account's set was locked when the post came due; nothing was sent |
-| `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: a selected account was saved through PostPeer and must be connected again first. As a platform result `errorMessage` it means the account could not be used when the post was handed over (a PostPeer account, a missing PostProxy group or Facebook Page, or a post queued before the switch); nothing was sent |
+| `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` | 409 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: a selected account was saved through PostPeer and must be connected again first (with `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`: through the provider the member's plan does not use, see "Free plan on PostPeer"). As a platform result `errorMessage` it means the account could not be used when the post was handed over (a PostPeer account, a missing PostProxy group or Facebook Page, or a post queued before the switch); nothing was sent |
+| `PLAN_PLATFORM_NOT_INCLUDED` | 403 | `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` only (since 2026-12-01, local candidate). `POST /posts` and `POST /posts/daily-limit-check`: a Basic (free) member selected a platform the free plan does not include (`INSTAGRAM_REELS` or `FACEBOOK_REELS`). Fixed message `This platform needs a paid plan`. Nothing is stored, charged or queued |
 | `FACEBOOK_PAGE_DRAFT_UNAVAILABLE` | 400 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: `FACEBOOK_REELS.publishMode` is `PAGE_DRAFT`; PostProxy publishes Facebook Reels at once |
 | `SCHEDULED_POST_NOT_FOUND` | 404 | `POST /posts/:id/publish-now`: no owned `QUEUED` post with a schedule (`PATCH /posts/:id` answers the same case with 404 and no `code`) |
 | `PLATFORM_CAPTION_INVALID` | 400 | `POST /posts` and `PATCH /posts/:id/caption`: an effective caption breaks a platform limit; the body adds `platform`, `reason` and optional `maxLength`/`unit` (see `POST /posts`) |
@@ -964,6 +971,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SOCIAL_CONNECTION_TRANSFER_UNAVAILABLE` | 409 | `POST /social-connections/transfer`: another member still holds the account but it cannot be moved (for example the holder's account is being deleted, or the provider integration id is the same); nothing is written |
 | `SOCIAL_ACCOUNT_SET_INVALID` | 400 | `POST /social-connections/:platform/connect` (`setNumber`) and `PATCH /social-connections/account-sets/:setNumber`: the set number is not an integer from 1 to 3 (1 to 10 while paid extra account sets are on; the message names the cap) |
 | `SOCIAL_ACCOUNT_SET_LOCKED` | 409 | `POST /social-connections/:platform/connect`: the chosen account set is locked for the plan; the body adds `accountSetLimit` |
+| `PLAN_PLATFORM_NOT_INCLUDED` | 403 | `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` only (since 2026-12-01, local candidate). `POST /social-connections/:platform/connect`: a Basic (free) member asked to connect `INSTAGRAM_REELS` or `FACEBOOK_REELS`. Fixed message `This platform needs a paid plan`; no attempt is created and no provider is called |
 | `SOCIAL_CONNECTION_RETURN_TARGET_INVALID` | 400 | `POST /social-connections/:platform/connect`: `returnTarget` is present but not `android`, `android-staging`, `ios` or `ios-staging`; nothing is created. APIs from before 2026-11-28 also refuse `ios` and `ios-staging` |
 | `SOCIAL_CONNECTION_ID_INVALID` | 400 | `DELETE /social-connections/:platform` and `GET /social-connections/TIKTOK/publishing-options`: `connectionId` is present but empty or longer than 256 characters |
 | `SOCIAL_ACCOUNT_SETS_INVALID` | 400 | `PUT /social-connections/account-sets/active`: `setNumbers` is not 1 to `accountSetLimit` unique integers from 1 to 3 (while paid extra account sets are on: listed sets, 1..max(3, `accountSetLimit`) or a set that holds an account or was chosen before) |
@@ -1043,6 +1051,14 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SUPPORT_MESSAGE_LIMIT` | 429 | `POST /support/chat/messages`: the member already sent 100 messages in the last 24 hours |
 | `SUPPORT_THREAD_NOT_FOUND` | 404 | `POST /support/chat/handoff` before the member's first message |
 | `SERVICE_STATUS_UNAVAILABLE` | 503 | `GET /support/status`: the notice store could not be read; sent with `Cache-Control: no-store` |
+
+### Post stats (mobile app)
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `INVALID_POST_STATS_RANGE` | 400 | `GET /post-stats/summary` and `GET /post-stats/posts`: `range` is present but not `7d` or `30d` (checked only when stats are available to the member) |
+| `POST_STATS_SYNC_PROVIDER_UNAVAILABLE` | log | Internal: the stats sync stopped because PostProxy was down, refused the key or rate limited; the next hourly run tries again |
+| `POST_STATS_SYNC_BATCH_SKIPPED` | log | Internal: one batch of up to 50 posts failed with another PostProxy error; it is read again at its next turn |
 
 ### Store purchase verification (`POST /billing/store/verify`)
 
@@ -1799,6 +1815,23 @@ the same preview helper as the list endpoint. Missing, failed or unsafe preview
 URLs are omitted; the owned post still returns successfully. No provider refresh,
 post creation, queue change or quota consumption occurs.
 
+Post stats (2026-12-01, local candidate): while `POST_STATS_SYNC=on` and the
+member's effective plan includes stats (Starter, Pro, Business, purchase or
+trial), each `platformResults` entry that has stats gains an additive
+`stats` object with the latest totals read from PostProxy:
+
+```json
+{ "platform": "TIKTOK", "status": "PUBLISHED", "stats": {
+  "views": 1523, "likes": 102, "comments": 15, "shares": 6,
+  "unavailable": [], "updatedAt": "2026-12-01T08:00:00.000Z" } }
+```
+
+`unavailable` lists the numbers the platform never reports (YouTube:
+`["shares"]`; the app shows "—"). `updatedAt` is when PostProxy recorded the
+numbers. Entries without stats, Basic members and the switch off answer
+exactly as before (no `stats` key). A failed stats read never fails the post
+read. See "Post Stats".
+
 Missing and foreign IDs both return `404` with
 `{ "status": "error", "code": "POST_NOT_FOUND", "message": "Post not found" }`.
 Mobile treats only that explicit code as an unavailable record. A generic 404
@@ -2531,6 +2564,30 @@ connected or not, in the legacy list and in every account set (since
 Facebook Page draft, so `POST /posts` refuses `PAGE_DRAFT`), `true` otherwise.
 Clients hide the Page draft choice when it is `false` and treat a missing field
 as `true`.
+
+Since 2026-12-01 (local candidate), only with
+`SOCIAL_FREE_PLAN_PUBLISHER=postpeer` (see "Free plan on PostPeer"), two
+additive fields appear in the legacy list and in every account set of every
+response that returns the list (`GET /social-connections`, refresh, Facebook
+Page choice, transfer, account-set choice and rename):
+
+- `planLocked: true` on the `INSTAGRAM_REELS` and `FACEBOOK_REELS` entries,
+  connected or not, while the member's plan is Basic (also during the grace
+  after a paid plan ended). Connecting such a platform answers `403
+  PLAN_PLATFORM_NOT_INCLUDED`, and so does a post to it. The field is absent
+  for paid plans, for `TIKTOK` and `YOUTUBE_SHORTS`, and with the switch off;
+  clients treat a missing field as `false`.
+- `reconnectReason: "plan_changed"` next to `reconnectRequired: true` on a
+  connected status whose account was saved through the provider the member's
+  plan does not use (a PostPeer account after an upgrade, or a PostPeer account
+  of a member still in the PostProxy grace). With the switch off,
+  `reconnectRequired` keeps today's meaning and `reconnectReason` is never
+  sent. Clients that do not read it still show the existing reconnect action.
+
+With the switch on, a member who posts through PostPeer gets PostPeer's shape:
+their `TIKTOK` entries carry no `directPostPublicOnly` or
+`inboxDraftCaptionIncluded` and their `FACEBOOK_REELS` entry carries
+`pageDraftEnabled: true` (Facebook is plan-locked for them anyway).
 
 Mobile treats a failed lookup as unknown status, not an empty connected-account
 list or proof of disconnect, and disables connection actions until refresh
@@ -3494,6 +3551,90 @@ Threads support. Limits come from PostProxy's Threads reference (read
   `platforms` and writes a short Threads version with at most one hashtag.
 - **Channel presets, admin console, service incidents, monitoring:** accept
   `THREADS`.
+### Free plan on PostPeer (`SOCIAL_FREE_PLAN_PUBLISHER`, 2026-12-01, local candidate)
+
+PostProxy bills every profile group for its whole lifetime, so a free member
+who connects costs a group each month; PostPeer bills per post. With
+`SOCIAL_FREE_PLAN_PUBLISHER=postpeer` free (Basic) members connect and post
+through PostPeer, to TikTok and YouTube Shorts only, while paid members keep
+PostProxy; both pipelines run in the one API process. Plan:
+`docs/superpowers/plans/2026-12-01-free-plan-postpeer.md`. Customer text never
+names either provider.
+
+- **Configuration.** `SOCIAL_FREE_PLAN_PUBLISHER` is `off` (default; unset
+  means off) or `postpeer`; any other value fails startup. `postpeer` needs
+  `SOCIAL_PUBLISHER=postproxy` and `POSTPEER_API_KEY`, and cannot be combined
+  with `TIKTOK_PUBLISHER=direct`; each fails startup with its own message.
+  Optional `POSTPEER_TIKTOK_APP_ID` (one printable token, at most 256
+  characters) is sent as `appId` on PostPeer TikTok connect URLs
+  (`GET /v1/connect/tiktok?profileId=...&appId=...`); unset sends none, which
+  uses PostPeer's own TikTok app. In postproxy mode startup prints
+  `Free plan publisher: off` or `Free plan publisher: postpeer`. With the
+  switch off every route, answer and background job is unchanged.
+- **Posting provider per member.** PostProxy when the effective plan
+  (purchase or admin trial, the reader the entitlements use) is Starter, Pro
+  or Business, or when a Basic member still has a saved PostProxy connection
+  (the grace after a paid plan ended, until group cleanup removes it);
+  PostPeer for every other Basic member. Rows of the other provider read
+  `reconnectRequired: true` with `reconnectReason: "plan_changed"` in the
+  connection lists, and posting to them is refused with `409
+  SOCIAL_ACCOUNT_RECONNECT_REQUIRED`, so a post's platforms always share one
+  provider.
+- **Free plan platforms.** Basic members may connect and post only `TIKTOK`
+  and `YOUTUBE_SHORTS`. `POST /social-connections/:platform/connect`,
+  `POST /posts` and `POST /posts/daily-limit-check` answer `403 { "status":
+  "error", "code": "PLAN_PLATFORM_NOT_INCLUDED", "message": "This platform
+  needs a paid plan" }` for `INSTAGRAM_REELS` and `FACEBOOK_REELS`, before any
+  provider call, store write or credit use (for posts: after the existing
+  request checks, the scheduling and phone checks included). The lists carry
+  `planLocked: true` (see `GET /social-connections`) and
+  `GET /billing/subscription` carries `subscription.freePlanPlatforms`.
+- **Connect.** Both flows are registered. A connect uses the member's
+  provider: PostPeer's flow as with `SOCIAL_PUBLISHER=postpeer` (PostPeer
+  profile, leftover cleanup, baseline, `appId` for TikTok), or PostProxy's as
+  today. Refresh and transfer with a nonce complete the attempt with the
+  provider that issued it; a refresh without a nonce reconciles the member's
+  provider's rows only. A completed connect replaces the other provider's row
+  in the same slot (account set and platform); the other provider's account is
+  not disconnected remotely in this version (a remote revoke could end the new
+  grant, both providers using PostDee's TikTok app). A transfer from a holder
+  of the other provider leaves the holder's account at that provider for the
+  same reason.
+- **Disconnect.** A PostPeer row of a member who posts through PostPeer is
+  removed only after PostPeer confirms (as in PostPeer mode, `502
+  SOCIAL_CONNECTION_FAILED` keeps the row); a PostPeer row of a member on
+  PostProxy is removed with a best-effort PostPeer delete, as today. PostProxy
+  rows are unchanged.
+- **Readiness and TikTok options.** `GET /social-connections/publishing-readiness`
+  reads PostPeer integrations for a member on PostPeer and PostProxy profiles
+  otherwise. `GET /social-connections/TIKTOK/publishing-options` and the
+  TikTok checks of `POST /posts` read PostPeer's creator info for a PostPeer
+  row and the fixed PostProxy options for a PostProxy row; a row of the other
+  provider answers `409 SOCIAL_ACCOUNT_RECONNECT_REQUIRED`.
+- **Publishing.** A new post of a member on PostProxy is a PostProxy post
+  (waiting rows for the outbox, PostProxy's settings rules such as no Facebook
+  Page draft and no legacy Direct Post default). A post of a member on PostPeer
+  has no provider marker and is sent by the in-process due-post loop through
+  PostPeer, as in PostPeer mode (the legacy TikTok Direct Post default stays
+  allowed there). The scheduler runs the due-post loop and the PostProxy work
+  in every poll (the rollback wiring), and the PostProxy outbox no longer fails
+  waiting posts without a provider marker.
+- **Cleanup.** With `SOCIAL_GROUP_CLEANUP` on or `dry_run`, rule 2 runs with
+  the `every_set` scope: every PostProxy set of a member whose paid access
+  ended is warned and then deleted after the existing grace, after which the
+  member connects again through PostPeer.
+- **Account deletion.** PostPeer cleanup is required again (as outside
+  postproxy mode): with PostPeer holding live member accounts, deletion is
+  unavailable (`ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE`) when PostPeer cannot be
+  cleaned. PostProxy groups are deleted as before.
+- **Deploy order.** No schema change. Deploy the API first (switch off), then
+  a Mobile build that reads `planLocked`, `reconnectReason`,
+  `freePlanPlatforms` and `PLAN_PLATFORM_NOT_INCLUDED`, then set the
+  environment values (owner approval). Older builds keep working: they show a
+  plan-locked platform as connectable and get the 403 with its English
+  message, and show a `plan_changed` row with the existing reconnect action.
+  Rollback: set `SOCIAL_FREE_PLAN_PUBLISHER=off`; new connects go to
+  PostProxy again and PostPeer rows read `reconnectRequired` as before.
 
 ### `GET /social-connections/publishing-readiness`
 
@@ -3574,6 +3715,12 @@ public-only content built from the saved connection, and PostPeer is never
 called (see "PostProxy connections").
 
 ### `POST /social-connections/:platform/connect`
+
+With `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` the provider follows the member's
+plan (see "Free plan on PostPeer"), a Basic member's Instagram or Facebook
+connect answers `403 PLAN_PLATFORM_NOT_INCLUDED`, and with
+`POSTPEER_TIKTOK_APP_ID` set a PostPeer TikTok connect asks PostPeer for the
+URL with `appId=<id>` (PostDee's own TikTok app saved at PostPeer).
 
 Creates/loads the user's PostPeer profile and returns
 `{ status: "ok", connectUrl, nonce, expiresAt }` for the requested supported
@@ -5902,6 +6049,121 @@ write or a setting change) it changes nothing and returns `imported: false`
 with the stored memory, so the app should use the server copy. When two phones
 import at the same time, exactly one gets `imported: true`.
 
+## Post Stats (2026-12-01, local candidate)
+
+Social post analytics (retired 2026-11-01) is restored as **post stats** for
+paid plans. `GET /analytics/summary` keeps answering `410 ANALYTICS_RETIRED`
+and the billing field `canUseAnalytics` stays `false`, because builds older
+than 2026-11-01 expect their old shapes; the new app reads the routes below
+and `subscription.postStats`.
+
+Switch: `POST_STATS_SYNC` (`off` default, `on`). `on` needs
+`SOCIAL_PUBLISHER=postproxy`, or startup fails with
+`POST_STATS_SYNC=on requires SOCIAL_PUBLISHER=postproxy`.
+
+What counts: platform rows PostDee published through PostProxy (`PUBLISHED`,
+a PostProxy post id, a post with `publishProvider` `POSTPROXY`), never direct
+TikTok rows (`deliveryProvider` `TIKTOK`) or PostPeer posts. Numbers per
+platform post, from PostProxy's normalized stats (`GET /api/posts/stats`):
+
+| Platform | views | likes | comments | shares |
+| --- | --- | --- | --- | --- |
+| TikTok | `impressions` | `likes` | `comments` | `shares` |
+| YouTube Shorts | `impressions` | `likes` | `comments` | unavailable |
+| Instagram Reels | `impressions` | `likes` | `comments` | `raw_stats.shares` |
+| Facebook Page Reels | `impressions` | `likes` | `comments` | `shares` |
+
+A number PostProxy does not send is 0; the platforms that never report one
+list it in `unavailable`.
+
+Sync (in-process, hourly, first run 7 minutes after start, only with the
+switch on): reads, 50 PostProxy post ids per call and at most 20 calls per
+run, the counted rows of members whose effective plan includes stats that
+are due by PostProxy's own rhythm: the first read one hour after publishing,
+then every 2 hours up to 48 hours, every 6 hours up to 7 days, once a day up
+to 30 days, never after that (10 minutes of slack for the hourly run). Every
+snapshot PostProxy returns is stored as the last one of its UTC day
+(`PlatformPublishStatsDay`), and the newest becomes the row's totals and
+`statsUpdatedAt`. A row asked without new numbers (none yet, a Basic member,
+a skipped batch) records only the check time (`statsCheckedAt`), so it waits
+its turn. PostProxy being down, refusing the key or rate limiting (or a
+network failure) stops the run; any other PostProxy error skips that batch and
+is reported. Logs carry counts only.
+
+Gains: a day's gain of a platform post is its total at the last snapshot of
+that UTC day minus its total on the latest earlier day with a row (so missing
+days are bridged); its first row counts in full on its day; a total that went
+down gains 0 that day. Range totals are the sum of the day gains. Days are UTC
+calendar days.
+
+Both routes need authentication, read only the caller's posts and answer
+`Cache-Control: private, no-store`. `range` is `7d` (default) or `30d`;
+anything else is `400 INVALID_POST_STATS_RANGE`. Unavailable answers are
+`200`:
+
+```json
+{ "status": "ok", "available": false, "reason": "NOT_ENABLED" }
+{ "status": "ok", "available": false, "reason": "PAID_PLAN_REQUIRED" }
+```
+
+`NOT_ENABLED` while the switch is off (any plan); `PAID_PLAN_REQUIRED` for a
+plan without stats (Basic). A member who stops paying sees the teaser again;
+the stored numbers stay until account deletion (day rows cascade with their
+platform row, the post and the account).
+
+### `GET /post-stats/summary?range=7d|30d`
+
+```json
+{
+  "status": "ok", "available": true, "range": "7d",
+  "updatedAt": "2026-12-01T09:30:00.000Z",
+  "totals": { "views": 12400, "likes": 830, "comments": 41, "shares": 17 },
+  "previousTotals": { "views": 9800, "likes": 700, "comments": 0, "shares": 20 },
+  "change": { "views": 26.5, "likes": 18.6, "comments": null, "shares": -15 },
+  "days": [ { "day": "2026-11-25", "views": 1200, "likes": 80, "comments": 3, "shares": 1 } ],
+  "platforms": [ { "platform": "YOUTUBE_SHORTS", "views": 500, "likes": 20, "comments": 2, "shares": 0, "unavailable": ["shares"] } ]
+}
+```
+
+- `updatedAt`: the newest `statsUpdatedAt` of the member's rows, or `null`.
+- `totals`: gains in the range (today and the 6 or 29 UTC days before);
+  `previousTotals`: gains in the same number of days before that.
+- `change`: percent against `previousTotals`, one decimal, `null` when the
+  previous value is 0.
+- `days`: one entry per UTC day of the range, oldest first, that day's gains.
+- `platforms`: gains in the range per platform that has stats, in the order
+  TikTok, YouTube Shorts, Instagram Reels, Facebook Page Reels.
+
+### `GET /post-stats/posts?range=7d|30d`
+
+```json
+{
+  "status": "ok", "available": true, "range": "7d",
+  "posts": [ {
+    "postId": "post-1", "captionPreview": "First 80 characters of the caption",
+    "publishedAt": "2026-11-28T09:00:00.000Z",
+    "totals": { "views": 1000, "likes": 45, "comments": 7, "shares": 3 },
+    "platforms": [ { "platform": "TIKTOK", "views": 900, "likes": 40, "comments": 6, "shares": 3, "unavailable": [] } ]
+  } ]
+}
+```
+
+Posts with stats inside the range, sorted by views gained in the range
+(highest first), at most 50. `totals` and `platforms` are gains in the range;
+`captionPreview` is the first 80 characters of the post caption (trimmed);
+`publishedAt` is the post's publish time (else its earliest platform's), or
+`null`.
+
+Data (migration `20261201100000_post_stats`, additive): `PlatformPublish`
+gains `comments` and `shares` (Int, default 0), `statsUpdatedAt` and
+`statsCheckedAt` (nullable) and an index on `(status, publishedAt)`; the sync
+also writes the existing `views` and `likes`. New table
+`PlatformPublishStatsDay` (`platformPublishId` with `ON DELETE CASCADE`, UTC
+`day` as `DATE`, `views`, `likes`, `comments`, `shares`, `updatedAt`; unique
+per row and day; index on `day`). Deploy order: the migration with the API
+(switch off), then the app, then `POST_STATS_SYNC=on` on Staging with the
+owner's approval.
+
 ## Analytics (retired 2026-11-01)
 
 ### `GET /analytics/summary?range=30d`
@@ -6241,6 +6503,13 @@ Starter, Pro or Business plan; see "Template catalog releases and premium
 themes"). A Business snapshot reports 400 monthly post units and 50 profile
 links.
 
+Since 2026-12-01 (local candidate), only with
+`SOCIAL_FREE_PLAN_PUBLISHER=postpeer`, `subscription.freePlanPlatforms` lists
+the platforms the free (Basic) plan can connect and post to:
+`["TIKTOK", "YOUTUBE_SHORTS"]`, for every plan, so the app can mark the other
+platforms before a member tries them. The field is absent with the switch off;
+clients then treat every platform as included, as before.
+
 During the additive security rollout this route retains legacy canonical-user
 preparation so existing buying builds continue to work. That User ensure uses
 the active-owner final-write fence. This delivery stage does not switch GET to
@@ -6321,7 +6590,14 @@ Pro response sets:
 
 `canUseAnalytics`, `canUseAiAudioReview` and `canUseAiVideoReview` are legacy
 compatibility flags for older clients; the active API keeps them `false` for
-every plan, including Pro and trial access. Package copy should use "AI caption
+every plan, including Pro and trial access.
+
+Post stats (2026-12-01, local candidate): `subscription.postStats` is always
+present, `{ "enabled": boolean, "included": boolean }`. `enabled` is
+`POST_STATS_SYNC=on` (with `SOCIAL_PUBLISHER=postproxy`); `included` is
+whether the effective plan includes stats (Starter, Pro, Business, purchase or
+trial), also while `enabled` is false. The app changes Home only when
+`enabled` is true; see "Post Stats". Package copy should use "AI caption
 from real clip" instead of retired features.
 
 Paid extra account sets (2026-11-24, local candidate): only while they are on
@@ -7056,6 +7332,7 @@ separately as `purchasedPlan` (see that route and
 | `POSTPEER_FACEBOOK_ACCOUNT_ID` | `abc123` | Operator PostPeer Facebook Page integration id for `FACEBOOK_REELS` (Page Reels only via `contentType: 'reel'`) used only when no per-user connection resolver is wired; forbidden in production |
 | `POSTPROXY_API_KEY` | `...` | Optional, not set yet; server-only PostProxy key for the planned switch from PostPeer. Nothing uses it while `SOCIAL_PUBLISHER` has no PostProxy value |
 | `POSTPROXY_API_BASE_URL` | `https://api.postproxy.dev` (default) | Optional PostProxy API origin override; must be a bare origin, https in production |
+| `POST_STATS_SYNC` | `off` (default), `on` | Post stats on Home for paid plans (see "Post Stats"). `on` runs the hourly PostProxy stats sync and opens `/post-stats/*`; needs `SOCIAL_PUBLISHER=postproxy`, or startup fails. Not set on any service yet |
 | `POSTPROXY_WEBHOOK_SECRET` | `...` | Optional, not set yet; secret PostProxy returns when the webhook is registered. Without it `POST /webhooks/postproxy` answers `503 POSTPROXY_WEBHOOK_NOT_CONFIGURED` |
 | `TIKTOK_PUBLISHER` | `postproxy` (default), `direct` | Who handles TikTok. `direct` = PostDee's own TikTok app (Login Kit + Content Posting API) while YouTube, Instagram and Facebook stay on PostProxy; needs `SOCIAL_PUBLISHER=postproxy` and the four values below, or startup fails. Since step 2 (2026-11-26) TikTok connects through it (see "Direct TikTok connections"); since step 3 (2026-11-29) posts to a direct TikTok account are sent by PostDee's own TikTok app (see "Direct TikTok publishing") |
 | `TIKTOK_APP_AUDITED` | `false` (default), `true` | Set `true` only after TikTok approved PostDee's app audit. While `false`, publishing options for direct TikTok accounts offer only `SELF_ONLY` (TikTok refuses other privacy levels from an unaudited app). Read only with `TIKTOK_PUBLISHER=direct` |

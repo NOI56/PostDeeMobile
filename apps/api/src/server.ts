@@ -3,6 +3,7 @@ import 'dotenv/config';
 import { createApp } from './app.js';
 import { readServerConfig } from './config/env.js';
 import {
+  logFreePlanPublisherStartupConfiguration,
   logSocialPublishingStartupConfiguration,
   startPublishSchedulerWithDiagnostics
 } from './startupDiagnostics.js';
@@ -10,6 +11,7 @@ import type { PublishScheduler } from './workers/publishScheduler.js';
 import type { DeletionEvidenceSweeper } from './modules/account/deletionEvidenceRetention.js';
 import type { PostMediaRetentionSweeper } from './modules/posts/postMediaRetention.js';
 import type { PostProxyGroupCleanupSweeper } from './modules/postProxy/postProxyGroupCleanup.js';
+import type { PostStatsSyncSweeper } from './modules/postStats/postStatsSync.js';
 import type { TikTokRefreshSweeper } from './modules/tikTok/tikTokRefreshSweeper.js';
 import { createGracefulShutdown } from './shutdown.js';
 import { createSentryMonitoring, reportMonitoringError } from './monitoring/sentryMonitoring.js';
@@ -17,6 +19,7 @@ import { createSentryMonitoring, reportMonitoringError } from './monitoring/sent
 const config = readServerConfig();
 const monitoring = await createSentryMonitoring(config.sentry);
 logSocialPublishingStartupConfiguration({ config });
+logFreePlanPublisherStartupConfiguration({ config });
 const app = createApp({ config });
 // How many AI captions this instance takes at once, and why: "setting"
 // (AI_CAPTION_MAX_CONCURRENT), "memory" (sized from the instance's memory
@@ -54,17 +57,22 @@ groupCleanupSweeper?.start();
 const tikTokRefreshSweeper = app.locals.tikTokRefreshSweeper as TikTokRefreshSweeper | undefined;
 tikTokRefreshSweeper?.start();
 
+// Present only with SOCIAL_PUBLISHER=postproxy and POST_STATS_SYNC=on. First
+// run seven minutes after start, then hourly; never affects readiness.
+const postStatsSyncSweeper = app.locals.postStatsSyncSweeper as PostStatsSyncSweeper | undefined;
+postStatsSyncSweeper?.start();
+
 const shutdown = createGracefulShutdown({
   markUnavailable: () => { app.locals.shuttingDown = true; },
   stopScheduling: () => { publishScheduler?.stop(); deletionEvidenceSweeper?.stop(); postMediaSweeper?.stop();
-    groupCleanupSweeper?.stop(); tikTokRefreshSweeper?.stop(); },
+    groupCleanupSweeper?.stop(); tikTokRefreshSweeper?.stop(); postStatsSyncSweeper?.stop(); },
   stopAcceptingRequests: () => new Promise<void>((resolve, reject) => {
     server.close((error) => { if (error) reject(error); else resolve(); });
   }),
   // A prune batch in flight finishes before the database closes.
   drainPublishing: async () => {
     await Promise.all([publishScheduler?.drain?.(), deletionEvidenceSweeper?.drain(), postMediaSweeper?.drain(),
-      groupCleanupSweeper?.drain(), tikTokRefreshSweeper?.drain()]);
+      groupCleanupSweeper?.drain(), tikTokRefreshSweeper?.drain(), postStatsSyncSweeper?.drain()]);
   },
   closeResources: async () => {
     try { await app.locals.closeResources(); }

@@ -80,6 +80,7 @@ describe('billing routes', () => {
         canSchedule: false,
         canUseAiCaptions: false,
         canUsePremiumProfileThemes: false,
+        postStats: { enabled: false, included: false },
         canUseAnalytics: false,
         canUseAiAudioReview: false,
         canUseAiVideoReview: false
@@ -181,6 +182,7 @@ describe('billing routes', () => {
         canSchedule: true,
         canUseAiCaptions: true,
         canUsePremiumProfileThemes: true,
+        postStats: { enabled: false, included: true },
         canUseAnalytics: false,
         canUseAiAudioReview: false,
         canUseAiVideoReview: false
@@ -248,6 +250,7 @@ describe('billing routes', () => {
         canSchedule: true,
         canUseAiCaptions: true,
         canUsePremiumProfileThemes: true,
+        postStats: { enabled: false, included: true },
         canUseAnalytics: false,
         canUseAiAudioReview: false,
         canUseAiVideoReview: false

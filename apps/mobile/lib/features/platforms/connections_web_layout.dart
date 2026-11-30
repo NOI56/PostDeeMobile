@@ -35,6 +35,7 @@ class _ConnectionsWebLayout extends StatelessWidget {
     final attemptNotice = s._attemptNotice;
 
     final body = <Widget>[
+      if (s._showsPlanChangeIntro) s._buildPlanChangeIntro(),
       for (final (index, text) in s._cleanupWarningTexts().indexed)
         PostDeeNotice(
           key: ValueKey('connections-cleanup-warning-$index'),
@@ -348,7 +349,9 @@ class _ChannelCard extends StatelessWidget {
     final known = s._statusKnown;
     final status = s._statusFor(platform);
     final connected = status?.connected ?? false;
-    final needsReconnect = status?.needsReconnect ?? false;
+    final planLocked = s._planLocked(status);
+    final needsReconnect = !planLocked && (status?.needsReconnect ?? false);
+    final note = s._channelNote(status);
     final displayName = connected ? status?.displayName : null;
     final movedAwayAt = connected ? null : status?.movedAwayAt;
     final connectedAt = connected ? status?.connectedAt : null;
@@ -395,7 +398,8 @@ class _ChannelCard extends StatelessWidget {
               ),
               if (known) ...[
                 const SizedBox(width: AppTheme.spaceSm),
-                _statusPill(context, connected, needsReconnect),
+                _statusPill(context, connected, needsReconnect,
+                    planLocked: planLocked),
               ],
             ],
           ),
@@ -403,13 +407,14 @@ class _ChannelCard extends StatelessWidget {
           Text(keepWordsTogether(detail),
               key: ValueKey('web-channel-detail-${platform.apiValue}'),
               style: AppTheme.labelText),
-          if (needsReconnect) ...[
+          if (note != null) ...[
             const SizedBox(height: AppTheme.spaceXs),
             Text(
-              keepWordsTogether(s._reconnectNote),
-              key: ValueKey(
-                  'profile-platform-reconnect-note-${platform.apiValue}'),
-              style: s._reconnectNoteStyle,
+              keepWordsTogether(note),
+              key: ValueKey(planLocked
+                  ? 'profile-platform-plan-locked-note-${platform.apiValue}'
+                  : 'profile-platform-reconnect-note-${platform.apiValue}'),
+              style: s._channelNoteStyle(status),
             ),
           ],
           if (movedAwayAt != null) ...[
@@ -447,8 +452,18 @@ class _ChannelCard extends StatelessWidget {
   }
 
   Widget _statusPill(
-      BuildContext context, bool connected, bool needsReconnect) {
+      BuildContext context, bool connected, bool needsReconnect,
+      {bool planLocked = false}) {
     final s = state;
+    if (planLocked) {
+      return _WebChannelPill(
+        key: ValueKey('web-channel-status-${platform.apiValue}'),
+        label: _text(context, 'ต้องมีแพ็กเกจ', 'Paid plan'),
+        background: AppTheme.statusNeutralBackground,
+        foreground: AppTheme.statusNeutralInk,
+        leading: s._planLockIcon(platform, size: 14),
+      );
+    }
     if (connected && needsReconnect) {
       return _WebChannelPill(
         key: ValueKey('web-channel-status-${platform.apiValue}'),
@@ -525,6 +540,12 @@ class _ChannelCard extends StatelessWidget {
     // A set beyond the plan takes no new account; its notice explains why.
     if (!connected && s._selectedSet?.locked == true) {
       return const SizedBox.shrink();
+    }
+    if (!connected && s._planLocked(status)) {
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: s._buildPlanLockedAction(platform, style: _buttonSize),
+      );
     }
     if (busy &&
         connected &&

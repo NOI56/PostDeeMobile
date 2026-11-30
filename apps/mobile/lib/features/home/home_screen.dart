@@ -36,6 +36,7 @@ import '../uploader/uploader_screen.dart';
 import 'home_activity_section.dart';
 import 'home_draft_thumbnail.dart';
 import 'home_service_status_banner.dart';
+import 'home_stats_card.dart' show PostStatsPostsLoader, PostStatsSummaryLoader;
 
 typedef HomeSubscriptionLoader = Future<SubscriptionStatusResult> Function();
 typedef HomeRecentPostsLoader = Future<List<PostSummaryResult>> Function();
@@ -69,6 +70,8 @@ class HomeScreen extends StatefulWidget {
     this.onOpenCalendar,
     this.now,
     this.userName,
+    this.loadPostStatsSummary,
+    this.loadPostStatsPosts,
   });
 
   /// Whether the home tab is currently visible in the app shell.
@@ -101,6 +104,9 @@ class HomeScreen extends StatefulWidget {
   /// Real signed-in display name, appended to the greeting. When null/empty the
   /// greeting shows without a name (no hardcoded demo name).
   final String? userName;
+  // Post stats test seams; see [HomeActivitySection.postStats].
+  final PostStatsSummaryLoader? loadPostStatsSummary;
+  final PostStatsPostsLoader? loadPostStatsPosts;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -568,6 +574,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       createDraftThumbnailController:
                           widget.createDraftThumbnailController,
                       refreshToken: _activityRefreshToken,
+                      postStats: _subscription?.postStats ?? PostStatsAccess.off,
+                      loadPostStatsSummary: widget.loadPostStatsSummary,
+                      loadPostStatsPosts: widget.loadPostStatsPosts,
+                      onOpenPaywall: () => unawaited(_openPaywall()),
                     ),
                     const SizedBox(height: 20),
                     Row(

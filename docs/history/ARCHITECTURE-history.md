@@ -14,6 +14,14 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Post stats on Home (2026-12-01, local candidate)
+
+- Social post analytics, retired on 2026-11-01, returns as post stats for paid plans behind `POST_STATS_SYNC` (default `off`): an hourly sync of PostProxy insights into `PlatformPublish` and `PlatformPublishStatsDay`, two new routes, `stats` on post detail and `subscription.postStats`. `/analytics/summary` and `canUseAnalytics` stay retired for older builds. The app swaps Home's connected-channels card for a warning bar plus the stats card (or a teaser for free members), adds a stats screen and per-channel numbers on post detail.
+
+## Free plan on PostPeer (2026-12-01, local candidate)
+
+- `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` (default `off`, PostProxy mode only) routes each member to one posting provider: paid plans and admin trials to PostProxy, `BASIC` to PostPeer (TikTok and YouTube Shorts only). Reason: PostProxy bills every group for its lifetime and treats connect/disconnect cycles as pricing abuse (2026-12-01), PostPeer bills per post. Both connect flows and both publishing pipelines run in one process; the app locks Instagram and Facebook for free members and asks paid members to connect again after a purchase.
+
 ## Empty PostProxy groups deleted soon (2026-12-01, local candidate)
 
 - PostProxy support said on 2026-12-01 that a profile group is billed for its

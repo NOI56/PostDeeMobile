@@ -368,6 +368,8 @@ const _englishMessages = <String, String>{
   'TikTok, YouTube Shorts, Instagram หรือ Facebook':
       'TikTok, YouTube Shorts, Instagram, or Facebook',
   'เชื่อมต่อ': 'Connect',
+  // The plans action of a channel the plan does not include.
+  'ดูแพ็กเกจ': 'See plans',
 };
 
 class UploaderText extends StatelessWidget {

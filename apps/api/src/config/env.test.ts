@@ -296,6 +296,7 @@ describe('readServerConfig', () => {
       postProxyApiBaseUrl: 'https://api.postproxy.dev',
       postProxyWebhookSecret: undefined,
       socialGroupCleanup: 'off',
+      postStatsSync: 'off',
       tikTokPublisher: 'postproxy',
       tikTokAppAudited: false,
       tikTokClientKey: undefined,
@@ -1041,6 +1042,21 @@ describe('readServerConfig', () => {
       expect(readServerConfig({ SOCIAL_GROUP_CLEANUP: 'on' }).socialGroupCleanup).toBe('on');
       expect(() => readServerConfig({ SOCIAL_GROUP_CLEANUP: 'true' }))
         .toThrow('SOCIAL_GROUP_CLEANUP must be off, dry_run, or on');
+    });
+
+    it('reads POST_STATS_SYNC as off by default, refuses unknown values and needs PostProxy when on', () => {
+      expect(readServerConfig({}).postStatsSync).toBe('off');
+      expect(readServerConfig({ POST_STATS_SYNC: ' ' }).postStatsSync).toBe('off');
+      expect(readServerConfig({ POST_STATS_SYNC: ' off ' }).postStatsSync).toBe('off');
+      expect(() => readServerConfig({ POST_STATS_SYNC: 'true' })).toThrow('POST_STATS_SYNC must be off or on');
+      expect(() => readServerConfig({ POST_STATS_SYNC: 'on' }))
+        .toThrow('POST_STATS_SYNC=on requires SOCIAL_PUBLISHER=postproxy');
+      expect(() => readServerConfig({ POST_STATS_SYNC: 'on', SOCIAL_PUBLISHER: 'postpeer' }))
+        .toThrow('POST_STATS_SYNC=on requires SOCIAL_PUBLISHER=postproxy');
+      expect(readServerConfig({
+        POST_STATS_SYNC: ' on ', SOCIAL_PUBLISHER: 'postproxy', POSTPROXY_API_KEY: 'postproxy-key',
+        PUBLIC_API_BASE_URL: 'https://api.postdee.test'
+      }).postStatsSync).toBe('on');
     });
 
     it('reads explicit values, trimmed, without changing the social publisher', () => {

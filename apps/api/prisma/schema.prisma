@@ -445,6 +445,14 @@ model PlatformPublish {
   deliveryOutcome DeliveryOutcome?
   views          Int           @default(0)
   likes          Int           @default(0)
+  // Post stats (POST_STATS_SYNC, PostProxy rows only): the latest totals read
+  // from PostProxy with views and likes, when PostProxy recorded them
+  // (statsUpdatedAt), and when the stats sync last asked (statsCheckedAt,
+  // internal: the next read follows PostProxy's own rhythm from it).
+  comments       Int           @default(0)
+  shares         Int           @default(0)
+  statsUpdatedAt DateTime?
+  statsCheckedAt DateTime?
   errorMessage   String?
   publishedAt    DateTime?
   // PostProxy outbox (posts with publishProvider POSTPROXY). Create attempts
@@ -473,6 +481,7 @@ model PlatformPublish {
   // rollback. providerPostId then holds TikTok's publish_id.
   deliveryProvider      String?
   post           Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  statsDays      PlatformPublishStatsDay[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -488,6 +497,27 @@ model PlatformPublish {
   @@index([status, updatedAt])
   // Direct TikTok runner: waiting TIKTOK rows whose send or result check is due.
   @@index([deliveryProvider, status, providerNextAttemptAt])
+  // Post stats sync: published rows by publish time (read for 30 days).
+  @@index([status, publishedAt])
+}
+
+// One platform post's stats totals at the last PostProxy snapshot of a UTC
+// day (POST_STATS_SYNC). A day's gain is its total minus the previous day
+// row's total. Goes with its platform row (and so with the post and the
+// account).
+model PlatformPublishStatsDay {
+  id                String          @id @default(cuid())
+  platformPublishId String
+  day               DateTime        @db.Date
+  views             Int             @default(0)
+  likes             Int             @default(0)
+  comments          Int             @default(0)
+  shares            Int             @default(0)
+  updatedAt         DateTime        @updatedAt
+  platformPublish   PlatformPublish @relation(fields: [platformPublishId], references: [id], onDelete: Cascade)
+
+  @@unique([platformPublishId, day])
+  @@index([day])
 }
 
 // A PostProxy post we owe a DELETE (never on the social platform): a create

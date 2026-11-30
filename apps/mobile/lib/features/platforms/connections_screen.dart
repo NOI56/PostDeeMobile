@@ -14,6 +14,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
 import '../billing/store_extra_account_sets_service.dart';
+import '../shared/postdee_card.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
@@ -34,6 +35,7 @@ import 'threads_availability.dart';
 
 export 'threads_availability.dart' show threadsListedOut;
 
+part 'connections_plan_lock.dart';
 part 'connections_web_layout.dart';
 
 /// The API's social-connect return target for this build, or null when the
@@ -305,6 +307,7 @@ class ConnectionsScreen extends StatelessWidget {
     this.launchStoreManagement,
     this.authSession,
     this.webLayout = false,
+    this.showPlanChangeIntro = false,
   });
 
   final PostDeeApiClient? apiClient;
@@ -316,6 +319,11 @@ class ConnectionsScreen extends StatelessWidget {
 
   /// The iPhone's in-app sign-in sheet; defaults to the app's one sheet.
   final SocialConnectAuthSession? authSession;
+
+  /// Opened right after a purchase changed the member's plan: the screen
+  /// explains at the top why channels must be connected again, while any
+  /// account still reads `reconnectReason: plan_changed`.
+  final bool showPlanChangeIntro;
 
   /// Draws the website's Channels page (its own header, account tabs and a
   /// grid of channel cards) instead of the phone screen. The state and every
@@ -336,6 +344,7 @@ class ConnectionsScreen extends StatelessWidget {
           launchStoreManagement: launchStoreManagement,
           authSession: authSession,
           webLayout: true,
+          showPlanChangeIntro: showPlanChangeIntro,
         ),
       );
     }
@@ -365,6 +374,7 @@ class ConnectionsScreen extends StatelessWidget {
               extraAccountSetsService: extraAccountSetsService,
               launchStoreManagement: launchStoreManagement,
               authSession: authSession,
+              showPlanChangeIntro: showPlanChangeIntro,
             ),
           ],
         ),
@@ -384,11 +394,15 @@ class ConnectedPlatformsCard extends StatefulWidget {
     this.launchStoreManagement,
     this.authSession,
     this.webLayout = false,
+    this.showPlanChangeIntro = false,
   });
 
   final PostDeeApiClient? apiClient;
   final ConnectUrlLauncher? launchConnectUrl;
   final ValueChanged<int>? onConnectionsChanged;
+
+  /// See [ConnectionsScreen.showPlanChangeIntro].
+  final bool showPlanChangeIntro;
 
   /// Lays the card out as the website's Channels page; see
   /// [ConnectionsScreen.webLayout].
@@ -468,6 +482,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   ({int? setNumber, String platform})? _justConnected;
   int _loadGeneration = 0;
   int _operationGeneration = 0;
+  // The plan-change explanation was asked for: by the opener after a
+  // purchase, or by a purchase made from this screen's plans.
+  late bool _planChangeIntro = widget.showPlanChangeIntro;
 
   String _text(String thai, String english) =>
       _connectionsText(context, thai, english);
@@ -841,8 +858,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   /// earlier publishing service is connected again with the ordinary connect
   /// flow, which replaces it in the selected set. A set beyond the plan takes
   /// no new connection, so there the row keeps its disconnect action.
+  /// A platform the plan does not include is never reconnected here.
   bool _offersReconnect(SocialConnectionResult? status) =>
-      (status?.needsReconnect ?? false) && _selectedSet?.locked != true;
+      (status?.needsReconnect ?? false) &&
+      !_planLocked(status) &&
+      _selectedSet?.locked != true;
 
   String get _reconnectNote =>
       _text('ต้องเชื่อมต่อใหม่ก่อนโพสต์', 'Reconnect before posting');
@@ -884,19 +904,28 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   Future<void> _openPlans() async {
     final open = widget.openPlans;
+    var purchased = false;
+    void subscribed(String _) => purchased = true;
     if (open != null) {
       await open(context);
     } else {
       // The website channels page opens Plans as a full-width page beside
-      // the sidebar, with this page in its breadcrumb.
+      // the sidebar, with this page in its breadcrumb. A purchase made there
+      // is explained here, so the plans do not open another Connect channels.
       await Navigator.of(context).push<void>(widget.webLayout
           ? PostDeeWebPageRoute<void>(
               builder: (context) => PaywallScreen(
+                  onSubscribed: subscribed,
+                  reconnectAfterPurchase: false,
                   webParentTitle:
                       _connectionsText(context, 'ช่องทาง', 'Channels')))
-          : MaterialPageRoute<void>(builder: (_) => const PaywallScreen()));
+          : MaterialPageRoute<void>(
+              builder: (_) => PaywallScreen(
+                  onSubscribed: subscribed, reconnectAfterPurchase: false)));
     }
-    if (mounted) unawaited(_loadConnections());
+    if (!mounted) return;
+    if (purchased) setState(() => _planChangeIntro = true);
+    unawaited(_loadConnections());
   }
 
   /// Forgets the seller's connect attempt and stops any automatic check for
@@ -994,6 +1023,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         return _accountSetsChangedMessage;
       case 'SOCIAL_ACCOUNT_SET_NAME_INVALID':
         return _accountSetNameInvalidMessage;
+      case planPlatformNotIncludedCode:
+        return _text('ช่องทางนี้ใช้ได้เมื่อสมัครแพ็กเกจ',
+            'This channel needs a paid plan');
       case socialFacebookPageMissingCode:
         return _facebookPageMissingMessage;
       case socialConnectionPendingCode:
@@ -1135,6 +1167,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _leftAppForOAuth = false;
       _pendingOAuthRefresh = false;
       _clearConnectAttempt();
+      if (isPlanPlatformNotIncluded(error)) {
+        _showPlanLockedRefusal();
+        return;
+      }
       _showMessage(_connectAttemptErrorMessage(error) ??
           _requestErrorMessage(error, 'เชื่อมบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง',
               'Could not connect your account. Please try again.'));
@@ -1818,6 +1854,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       ));
     }
 
+    if (!connected && _planLocked(status)) {
+      return _buildPlanLockedAction(platform);
+    }
+
     if (connected && !reconnect) {
       return PostDeePressFeedback(child: OutlinedButton(
         key: ValueKey('profile-platform-disconnect-${platform.apiValue}'),
@@ -1914,14 +1954,17 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         ? 0.0
         : measure(displayName, const TextStyle(fontSize: AppTheme.fontCaption),
             longestWord: true);
-    final note = status?.needsReconnect ?? false
-        ? measure(keepWordsTogether(_reconnectNote), _reconnectNoteStyle,
+    final noteText = _channelNote(status);
+    final note = noteText != null
+        ? measure(keepWordsTogether(noteText), _channelNoteStyle(status),
             longestWord: true)
         : 0.0;
     final buttonText = Theme.of(context).textTheme.labelLarge;
     // Button chrome as set in _actionStyle and the connect button below.
     final action = _platformUnavailable(platform)
         ? measure(_unavailableLabel, buttonText) + 2 * 14 + 2
+        : !connected && _planLocked(status)
+        ? measure(_seePlansLabel, buttonText) + 2 * 14 + 2 + 16 + 8
         : connected && !reconnect
         ? measure(_text('ตัดการเชื่อมต่อ', 'Disconnect'), buttonText) + 2 * 14 + 2
         : math.max(
@@ -1947,7 +1990,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     final connected = status?.connected ?? false;
     // Saved through the earlier publishing service: still named, but it
     // cannot post until it is connected again.
-    final needsReconnect = status?.needsReconnect ?? false;
+    final planLocked = _planLocked(status);
+    final needsReconnect = !planLocked && (status?.needsReconnect ?? false);
+    final note = _channelNote(status);
     final displayName = connected ? status?.displayName : null;
     final movedAwayAt = connected ? null : status?.movedAwayAt;
     final identity = Row(children: [
@@ -1964,7 +2009,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                         fontSize: AppTheme.fontLabel,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.textPrimary))),
-            if (connected) ...[
+            if (planLocked) ...[
+              const SizedBox(width: 6),
+              _planLockIcon(platform),
+            ] else if (connected) ...[
               const SizedBox(width: 6),
               if (needsReconnect)
                 Icon(Icons.error_rounded,
@@ -1987,12 +2035,13 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             Text(displayName,
                 style:
                     TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
-          if (needsReconnect)
+          if (note != null)
             Text(
-                key: ValueKey(
-                    'profile-platform-reconnect-note-${platform.apiValue}'),
-                keepWordsTogether(_reconnectNote),
-                style: _reconnectNoteStyle),
+                key: ValueKey(planLocked
+                    ? 'profile-platform-plan-locked-note-${platform.apiValue}'
+                    : 'profile-platform-reconnect-note-${platform.apiValue}'),
+                keepWordsTogether(note),
+                style: _channelNoteStyle(status)),
           if (movedAwayAt != null)
             Text(
                 key: ValueKey('profile-platform-moved-${platform.apiValue}'),
@@ -2466,6 +2515,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_showsPlanChangeIntro) ...[
+          _buildPlanChangeIntro(),
+          const SizedBox(height: AppTheme.spaceMd),
+        ],
         for (final (index, text) in _cleanupWarningTexts().indexed) ...[
           PostDeeNotice(
             key: ValueKey('connections-cleanup-warning-$index'),

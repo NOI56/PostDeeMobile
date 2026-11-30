@@ -169,6 +169,7 @@ import { createOwnerOperationRouter } from './modules/account/ownerOperationRout
 import { createDeletionEvidenceSweeper } from './modules/account/deletionEvidenceRetention.js';
 import { createPostMediaRetentionSweeper } from './modules/posts/postMediaRetention.js';
 import { createPlatformPublisherFromConfig, createSignedVideoUrlResolver } from './workers/platformPublisherFactory.js';
+import type { PlatformPublisher } from './workers/publishWorker.js';
 import { createPublishScheduler } from './workers/publishScheduler.js';
 import {
   allowsSubscriptionPlanOverride,
@@ -223,6 +224,17 @@ import { createPushSenderFromConfig } from './modules/notifications/pushSenderFa
 import { createSocialConnectionMovedNotifier } from './modules/notifications/socialConnectionMovedNotifier.js';
 import { createSocialAccountSetCleanupNotifier } from './modules/notifications/postProxyGroupCleanupNotifier.js';
 import { createPostProxyGroupCleanupSweeper } from './modules/postProxy/postProxyGroupCleanup.js';
+import {
+  createPostPlatformStatsReader,
+  createPostStatsAccessReader,
+  registerPostStatsRoutes
+} from './modules/postStats/postStatsRoutes.js';
+import { createInMemoryPostStatsStore, type PostStatsStore } from './modules/postStats/postStatsStore.js';
+import { createPostStatsSyncSweeper } from './modules/postStats/postStatsSync.js';
+import {
+  createPrismaPostStatsRepository,
+  type PrismaPostStatsClient
+} from './modules/postStats/prismaPostStatsRepository.js';
 import { createPrismaPostProxyGroupCleanupState } from './modules/postProxy/postProxyGroupCleanupState.js';
 import { createPaidAccessEndReader } from './modules/postProxy/paidAccessEnd.js';
 import { createPendingPlatformPostCanceller } from './modules/posts/pendingPlatformPostCanceller.js';
@@ -244,6 +256,11 @@ import {
 } from './modules/socialConnections/socialConnectionStore.js';
 import { createSocialConnectionStore } from './modules/socialConnections/socialConnectionStoreFactory.js';
 import { createSocialProviderRules } from './modules/socialConnections/socialConnectionProviders.js';
+import {
+  createMemberPostPublishingReader,
+  createMemberPostingReader,
+  freePlanPlatforms
+} from './modules/socialConnections/memberPostingProvider.js';
 import { createTikTokClient, type TikTokClient } from './modules/tikTok/tikTokClient.js';
 import {
   createInMemoryTikTokCredentialStore,
@@ -346,6 +363,8 @@ type AppOptions = {
   // PostProxy API client (tests inject the fake). Built from
   // POSTPROXY_API_KEY otherwise; connections use it with SOCIAL_PUBLISHER=postproxy.
   postProxyClient?: PostProxyClient;
+  // Post stats rows (POST_STATS_SYNC); tests inject the memory store.
+  postStatsStore?: PostStatsStore;
   // TIKTOK_PUBLISHER=direct: PostDee's own TikTok app (tests inject the fake)
   // and the stored TikTok tokens (the memory store's by default without a database).
   tikTokClient?: TikTokClient;
@@ -362,6 +381,9 @@ type AppOptions = {
   postProxyPendingDeleteStore?: PostProxyPendingDeleteStore;
   // Tests that need posts made under another publishing mode inject the store.
   postStore?: PostStore;
+  // The in-process publisher of the due-post loop (tests inject a fake);
+  // built from SOCIAL_PUBLISHER otherwise.
+  platformPublisher?: PlatformPublisher;
   videoStorage?: VideoStorage;
   firebaseAdminAuth?: FirebaseAdminAuth;
   accountIdentityDeleter?: AccountIdentityDeleter;
@@ -942,6 +964,24 @@ export const createApp = (options: AppOptions = {}) => {
   if (postProxyMode && (!postProxyClient || !config.postProxyApiKey || !config.publicApiBaseUrl)) {
     throw new Error('SOCIAL_PUBLISHER=postproxy requires POSTPROXY_API_KEY and PUBLIC_API_BASE_URL');
   }
+  // Post stats on Home for paid plans (POST_STATS_SYNC=on, PostProxy only).
+  // Off: the routes answer NOT_ENABLED, post detail has no stats, no sync.
+  const postStatsEnabled = config.postStatsSync === 'on' && postProxyMode;
+  const postStatsStore = options.postStatsStore ?? (config.postStore === 'prisma' && prismaClient
+    ? createPrismaPostStatsRepository({ prisma: prismaClient as unknown as PrismaPostStatsClient })
+    : createInMemoryPostStatsStore());
+  const readPostStatsAccess = createPostStatsAccessReader({ enabled: postStatsEnabled, subscriptionStore });
+  // SOCIAL_FREE_PLAN_PUBLISHER=postpeer (postproxy mode only, checked in
+  // env.ts): free members connect and post through PostPeer, paid members
+  // through PostProxy (memberPostingProvider.ts). Both pipelines run in this
+  // process. Off: every member uses PostProxy, exactly as before.
+  const freePlanOnPostPeer = postProxyMode && config.socialFreePlanPublisher === 'postpeer';
+  const memberPosting = freePlanOnPostPeer
+    ? createMemberPostingReader({ readPlan: (authUser) => subscriptionStore.getPlan(authUser), store: socialConnectionStore })
+    : undefined;
+  const readMemberProvider = memberPosting
+    ? async (authUser: AuthUser) => (await memberPosting.read(authUser)).provider
+    : undefined;
   // TIKTOK_PUBLISHER=direct: TikTok connects through PostDee's own TikTok app
   // (the other platforms stay on PostProxy). Built only in that mode, so the
   // default postproxy mode never creates a TikTok client or token key.
@@ -1180,7 +1220,12 @@ export const createApp = (options: AppOptions = {}) => {
             ? createPostProxySocialAccountTargetResolver(socialConnectionStore, socialProviderRules)
             : undefined,
       ...(postProxyMode ? { publishProvider: 'POSTPROXY' as const } : {}),
+      // The free plan on PostPeer: the member's provider picks both per post.
+      ...(freePlanOnPostPeer ? { readMemberPublishing: createMemberPostPublishingReader(socialConnectionStore) } : {}),
       ...(postProxyPostSync ? { postProxyPostSync } : {}),
+      ...(postStatsEnabled
+        ? { readPostPlatformStats: createPostPlatformStatsReader({ readAccess: readPostStatsAccess, store: postStatsStore }) }
+        : {}),
       // Direct TikTok accounts' rows go to PostDee's own TikTok runner.
       ...(tikTokDirect ? { tikTokDirectDelivery: true } : {}),
       // The daily per-platform limit answer names the account set.
@@ -1209,8 +1254,9 @@ export const createApp = (options: AppOptions = {}) => {
           }, connection);
         }
         // PostProxy has no creator info and PostPeer is never asked in this
-        // mode: the fixed public-only options of its TikTok accounts.
-        if (postProxyMode) {
+        // mode: the fixed public-only options of its TikTok accounts. With
+        // the free plan on PostPeer a PostPeer account asks PostPeer.
+        if (postProxyMode && !(freePlanOnPostPeer && readConnectionProvider(connection) === 'POSTPEER')) {
           return buildPostProxyTikTokCreatorInfo(connection.displayName, { privateOnly: config.postProxyTikTokPrivateOnly });
         }
         return postPeerTikTokClient.getCreatorInfo({ accountId: connection.postPeerAccountId });
@@ -1263,6 +1309,9 @@ export const createApp = (options: AppOptions = {}) => {
     subscriptionStore,
     analyticsStore
   );
+  registerPostStatsRoutes(router, accountAwareAuthMiddleware, {
+    readAccess: readPostStatsAccess, store: postStatsStore, ...(options.now ? { now: options.now } : {})
+  });
   registerBillingRoutes(
     router,
     accountAwareAuthMiddleware,
@@ -1277,7 +1326,8 @@ export const createApp = (options: AppOptions = {}) => {
       storePurchaseVerifier: options.storePurchaseVerifier,
       now: options.now,
       appleSignedNotificationDecoder: options.appleSignedNotificationDecoder,
-      ...(extraAccountSets.enabled ? { readExtraAccountSets: extraAccountSets.read } : {})
+      ...(extraAccountSets.enabled ? { readExtraAccountSets: extraAccountSets.read } : {}),
+      ...(freePlanOnPostPeer ? { freePlanPlatforms } : {})
     }
   );
   const revenueCatSubscriberClient =
@@ -1377,9 +1427,9 @@ export const createApp = (options: AppOptions = {}) => {
           tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
           tikTokPrivateOnly: config.postProxyTikTokPrivateOnly,
           ...(readOwnerAccountSetLimit ? { readAccountSetLimit: readOwnerAccountSetLimit } : {}),
-          // Legacy PostPeer posts fail only in postproxy mode; otherwise the
-          // PostPeer scheduler sends them.
-          failLegacyPosts: postProxyMode,
+          // Legacy PostPeer posts fail only in postproxy mode; otherwise (and
+          // with the free plan on PostPeer) the PostPeer scheduler sends them.
+          failLegacyPosts: postProxyMode && !freePlanOnPostPeer,
           webhookEventStore: providerWebhookEventStore,
           ...(postProxyPendingDeletes ? { pendingDeletes: postProxyPendingDeletes } : {}),
           onPostSettled: (postId) => publishQueue.remove(postId),
@@ -1618,7 +1668,9 @@ export const createApp = (options: AppOptions = {}) => {
     readAccountLimit: readMemberSocialAccountLimit,
     readAccountSetAllowance: readMemberSocialAccountSets,
     ...(accountSetMax ? { accountSetMax } : {}),
-    groupCleanupWarningsEnabled: config.socialGroupCleanup === 'on'
+    groupCleanupWarningsEnabled: config.socialGroupCleanup === 'on',
+    ...(memberPosting ? { memberPosting } : {}),
+    ...(config.postPeerTikTokAppId ? { postPeerTikTokAppId: config.postPeerTikTokAppId } : {})
   });
   registerTikTokPublishingOptionsRoutes(router, socialConnectionAuthMiddleware, {
     store: socialConnectionStore, client: postPeerTikTokClient,
@@ -1632,6 +1684,7 @@ export const createApp = (options: AppOptions = {}) => {
     ...(tikTokDirect ? {
       direct: { tokens: tikTokDirect.tokens, client: tikTokDirect.client, appAudited: config.tikTokAppAudited === true }
     } : {}),
+    ...(readMemberProvider ? { readMemberProvider } : {}),
     readAccountLimit: readMemberSocialAccountLimit
   });
   registerPublishingReadinessRoutes(router, socialConnectionAuthMiddleware, {
@@ -1640,7 +1693,8 @@ export const createApp = (options: AppOptions = {}) => {
     ...(tikTokDirect ? { providerRules: tikTokDirect.rules } : {}),
     assertOwnerActive, runWithOwnerLifetime, now: options.now,
     multiAccountEnabled: config.socialMultiAccountEnabled === true,
-    readAccountLimit: readMemberSocialAccountLimit
+    readAccountLimit: readMemberSocialAccountLimit,
+    ...(readMemberProvider ? { readMemberProvider } : {})
   });
   const accountRoutes = registerAccountRoutes(router, accountDeletionAuthMiddleware, {
     monthlyAddonStore,
@@ -1660,7 +1714,8 @@ export const createApp = (options: AppOptions = {}) => {
     socialConnectionStore,
     postPeerConnectClient,
     ...(postProxyClient ? { postProxyClient } : {}),
-    postPeerCleanupOptional: postProxyMode,
+    // With the free plan on PostPeer, PostPeer holds live member accounts.
+    postPeerCleanupOptional: postProxyMode && !freePlanOnPostPeer,
     ...(tikTokDirect ? { revokeTikTokCredentials: tikTokDirect.tokens.revokeAllForUser } : {}),
     userStore,
     publishQueue,
@@ -1726,7 +1781,7 @@ export const createApp = (options: AppOptions = {}) => {
     app.locals.publishScheduler = createPublishScheduler({
       postStore,
       platformPublishStore,
-      publisher: createPlatformPublisherFromConfig({
+      publisher: options.platformPublisher ?? createPlatformPublisherFromConfig({
         config,
         videoStorage,
         socialConnectionStore,
@@ -1752,9 +1807,11 @@ export const createApp = (options: AppOptions = {}) => {
       // outbox and never the due-post loop (legacy queued posts fail with
       // reconnect required). After a rollback with the PostProxy key kept,
       // the due-post loop sends new posts and the PostProxy work keeps
-      // serving the posts made for PostProxy.
+      // serving the posts made for PostProxy. The free plan on PostPeer runs
+      // the same pair: the due-post loop sends the free members' PostPeer
+      // posts and the PostProxy work the paid members' posts.
       ...(runPostProxyWork
-        ? postProxyMode ? { runDueWork: runPostProxyWork } : { runSideWork: runPostProxyWork }
+        ? postProxyMode && !freePlanOnPostPeer ? { runDueWork: runPostProxyWork } : { runSideWork: runPostProxyWork }
         : {})
     });
   }
@@ -1845,7 +1902,22 @@ export const createApp = (options: AppOptions = {}) => {
       assertOwnerActive,
       runWithOwnerLifetime,
       ...(postProxyPublishing ? { isPaused: postProxyPublishing.isPaused } : {}),
+      // The free plan on PostPeer: a member whose paid plan ended loses every
+      // PostProxy set after the grace and posts through PostPeer again.
+      ...(freePlanOnPostPeer ? { scope: 'every_set' as const } : {}),
       now: options.now
+    });
+  }
+
+  // Reads post stats from PostProxy (POST_STATS_SYNC=on). Created but NOT
+  // started here; server.ts starts it.
+  if (postStatsEnabled && postProxyClient) {
+    app.locals.postStatsSyncSweeper = createPostStatsSyncSweeper({
+      client: postProxyClient,
+      store: postStatsStore,
+      ...(scheduledPublishPlanReader ? { readOwnerPlan: scheduledPublishPlanReader } : {}),
+      ...(postProxyPublishing ? { isPaused: postProxyPublishing.isPaused } : {}),
+      ...(options.now ? { now: options.now } : {})
     });
   }
 

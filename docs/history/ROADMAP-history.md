@@ -14,6 +14,14 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Post stats on Home (2026-12-01, local candidate)
+
+Owner decision 2026-12-01: bring back views, likes, comments and shares as a paid-plan feature, on Home (design B) in place of the connected-channels card. Built behind `POST_STATS_SYNC`, default `off`; see `docs/superpowers/plans/2026-12-01-post-stats.md`.
+
+## Free plan on PostPeer (2026-12-01, local candidate)
+
+Owner decision 2026-12-01: free members post to TikTok and YouTube Shorts through PostPeer (billed per post), paid members through PostProxy (billed per group). Built behind `SOCIAL_FREE_PLAN_PUBLISHER`, default `off`; see `docs/superpowers/plans/2026-12-01-free-plan-postpeer.md`.
+
 ## Clip editor replaces "เลือกช่วงคลิป" (2026-11-30, Mobile code)
 
 The owner asked that picking a clip no longer jump into the clip editor, that

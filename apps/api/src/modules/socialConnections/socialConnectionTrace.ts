@@ -44,6 +44,8 @@ export type SocialConnectionTraceOutcome =
   | 'invalid_connection_id'
   | 'invalid_account_set'
   | 'account_set_locked'
+  // SOCIAL_FREE_PLAN_PUBLISHER=postpeer: the plan does not include the platform.
+  | 'plan_platform_not_included'
   // PostProxy connections.
   | 'cancelled'
   | 'pending'
@@ -85,6 +87,8 @@ export type SocialConnectionTraceFields = {
   refreshConnection?: boolean;
   providerError?: PostProxyConnectErrorCode;
   pages?: number;
+  // SOCIAL_FREE_PLAN_PUBLISHER=postpeer: the provider the member's plan uses.
+  postingProvider?: 'POSTPEER' | 'POSTPROXY';
 };
 
 /** Maps the provider and store errors the routes answer to a trace outcome. */

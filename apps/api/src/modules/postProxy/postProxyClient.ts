@@ -14,6 +14,12 @@
  * include the API key, request bodies, or response bodies.
  */
 
+import {
+  maxPostProxyStatsPostIds,
+  parsePostProxyPostStats,
+  type PostProxyPostStats
+} from './postProxyPostStats.js';
+
 export type PostProxyPlatform = 'tiktok' | 'youtube' | 'instagram' | 'facebook' | 'threads';
 
 export const postProxyPlatforms: readonly PostProxyPlatform[] = ['tiktok', 'youtube', 'instagram', 'facebook', 'threads'];
@@ -131,6 +137,9 @@ export type PostProxyClient = {
     options?: { idempotencyKey?: string; groupId?: string }
   ) => Promise<PostProxyPost>;
   deletePost: (id: string, options?: { groupId?: string }) => Promise<PostProxyDeleteResult>;
+  // Every stats snapshot of up to 50 posts (postProxyPostStats.ts). Posts
+  // PostProxy has no stats for are simply absent from the answer.
+  getPostStats: (input: { postIds: string[] }) => Promise<PostProxyPostStats[]>;
 };
 
 export type PostProxyApiErrorKind =
@@ -701,6 +710,22 @@ export const createPostProxyClient = ({
     // Never sends delete_on_platform: removing a post from PostProxy must not
     // delete anything that is already live on the social platform.
     deletePost: async (id, options = {}) =>
-      deleteResource('deletePost', `/api/posts/${requirePathId(id)}`, options.groupId)
+      deleteResource('deletePost', `/api/posts/${requirePathId(id)}`, options.groupId),
+    getPostStats: async ({ postIds }) => {
+      const operation = 'getPostStats';
+      const ids = Array.isArray(postIds) ? [...new Set(postIds.map(requireId))] : [];
+      if (ids.length === 0 || ids.length > maxPostProxyStatsPostIds) {
+        throw new TypeError(`PostProxy post stats need 1-${maxPostProxyStatsPostIds} post ids`);
+      }
+      if (ids.some((id) => id.includes(','))) throw new TypeError('PostProxy post id cannot contain a comma');
+      const result = await request(operation, {
+        method: 'GET',
+        path: '/api/posts/stats',
+        query: { post_ids: ids.join(',') }
+      });
+      const stats = parsePostProxyPostStats(readPayload(result));
+      if (!stats) throw badResponse(operation);
+      return stats;
+    }
   };
 };

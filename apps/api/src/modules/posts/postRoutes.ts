@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { RequestHandler, Router } from 'express';
 import type { MonthlyAddonStore } from '../billing/monthlyAddonStore.js';
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
+import type { ReadPostPlatformStats } from '../postStats/postStatsRoutes.js';
 
 import {
   createOwnerMutationLock,
@@ -37,6 +38,11 @@ import type { SubscriptionPlan, SubscriptionStore } from '../subscriptions/subsc
 import type { ReadOwnerSocialAccountSetLimit } from '../subscriptions/socialAccountSetLimit.js';
 import type { AccountSetNumberLookup } from '../socialConnections/socialAccountTargets.js';
 import { isTikTokDirectAccountId } from '../socialConnections/socialConnectionProviders.js';
+import {
+  planPlatformNotIncludedResponse,
+  readPlanLockedPlatforms,
+  type ReadMemberPostPublishing
+} from '../socialConnections/memberPostingProvider.js';
 import { maxSocialAccountSetsWithExtras } from '../billing/extraAccountSetCatalog.js';
 import type { UserStore } from '../users/userStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
@@ -590,10 +596,20 @@ export const registerPostRoutes = (
     // POSTPROXY (SOCIAL_PUBLISHER=postproxy): new posts are handed to
     // PostProxy by its outbox, which needs a waiting result row per platform.
     publishProvider?: PostPublishProvider;
+    // SOCIAL_FREE_PLAN_PUBLISHER=postpeer: each new post (and the daily-limit
+    // check) takes the account lookup and publishProvider of the member's
+    // provider instead of resolvePlatformTarget and publishProvider
+    // (memberPostingProvider.ts), and BASIC members are refused the
+    // platforms the free plan does not include (403
+    // PLAN_PLATFORM_NOT_INCLUDED, before anything is stored or charged).
+    readMemberPublishing?: ReadMemberPostPublishing;
     // Keeps PostProxy's copy of a POSTPROXY post in step with caption edits,
     // reschedules, publish now and cancels. Posts without publishProvider
     // never use it.
     postProxyPostSync?: PostProxyPostSync;
+    // Post stats for GET /posts/:id (postStats/postStatsRoutes.ts); missing
+    // or undefined: no `stats` in the answer.
+    readPostPlatformStats?: ReadPostPlatformStats;
     // TIKTOK_PUBLISHER=direct: the TikTok row of a POSTPROXY post bound to a
     // direct TikTok account is delivered by PostDee's own TikTok runner
     // (deliveryProvider 'TIKTOK') and waits for the post's time.
@@ -800,15 +816,16 @@ export const registerPostRoutes = (
     userId: string,
     platforms: Platform[],
     accountSet?: number,
-    accountLimit?: number
+    accountLimit?: number,
+    resolvePlatformTarget: ResolveCurrentPlatformTarget | undefined = options.resolvePlatformTarget
   ) => {
-    if (!options.resolvePlatformTarget) {
+    if (!resolvePlatformTarget) {
       return undefined;
     }
 
     const targets: PlatformTargets = {};
     for (const platform of platforms) {
-      const target = await options.resolvePlatformTarget({
+      const target = await resolvePlatformTarget({
         userId,
         platform,
         ...(accountSet !== undefined ? { accountSet } : {}),
@@ -1004,7 +1021,12 @@ export const registerPostRoutes = (
     const results = platformPublishStore.listForPostIds
       ? (await platformPublishStore.listForPostIds([post.id])).filter((result) => result.postId === post.id)
       : [];
-    const platformResults = results.map((result) => toPublicPlatformResult(result, post));
+    // Post stats (POST_STATS_SYNC, paid plans): additive `stats` per platform.
+    const platformStats = await options.readPostPlatformStats?.({ authUser, postId: post.id });
+    const platformResults = results.map((result) => {
+      const stats = platformStats?.get(result.platform);
+      return { ...toPublicPlatformResult(result, post), ...(stats ? { stats } : {}) };
+    });
     // Files deleted by media retention have no preview link. The thumbnail
     // is kept, so it keeps its link after that.
     const includeThumbnail = request.query.includeMedia === 'true';
@@ -1164,15 +1186,26 @@ export const registerPostRoutes = (
     }
 
     const plan = await subscriptionStore.getPlan(authUser);
+    // The free plan on PostPeer: the same platform refusal POST /posts gives.
+    if (options.readMemberPublishing &&
+        items.some((item) => readPlanLockedPlatforms(plan, item.platforms).length > 0)) {
+      response.status(403).json(planPlatformNotIncludedResponse);
+      return;
+    }
+    const resolvePlatformTarget = options.readMemberPublishing
+      ? (await options.readMemberPublishing({ userId: authUser.id, plan })).resolvePlatformTarget
+      : options.resolvePlatformTarget;
     const accountLimit = options.readSocialAccountSetLimit
       ? await options.readSocialAccountSetLimit(authUser.id, plan)
       : readSocialAccountSetLimit(plan, options.socialMultiAccountEnabled);
     const planned: PlannedPlatformPost[] = [];
     for (const item of items) {
       let platformTargets: PlatformTargets | undefined;
-      if (options.resolvePlatformTarget) {
+      if (resolvePlatformTarget) {
         try {
-          platformTargets = await resolvePlatformTargets(authUser.id, item.platforms, item.accountSet, accountLimit);
+          platformTargets = await resolvePlatformTargets(
+            authUser.id, item.platforms, item.accountSet, accountLimit, resolvePlatformTarget
+          );
         } catch (error) {
           if (error instanceof SocialAccountLockedError) {
             response.status(409).json(socialAccountLockedResponse);
@@ -1409,10 +1442,11 @@ export const registerPostRoutes = (
       return;
     }
 
-    if (options.publishProvider === 'POSTPROXY') {
+    // Settings PostProxy cannot honour; true when the refusal was sent.
+    const refusePostProxyOnlySettings = () => {
       if (platformSettings.FACEBOOK_REELS?.publishMode === 'PAGE_DRAFT') {
         response.status(400).json(facebookPageDraftUnavailableResponse);
-        return;
+        return true;
       }
       // PostProxy's TikTok accounts publish Direct Post videos publicly, so
       // the private Direct Post default of very old apps cannot be honoured:
@@ -1423,8 +1457,15 @@ export const registerPostRoutes = (
       if (tikTok?.publishMode === 'DIRECT_POST' && !isExplicitTikTokDirectSettings(tikTok)) {
         const disabled = createTikTokDirectPostDisabledError();
         response.status(disabled.statusCode).json({ status: 'error', code: disabled.code, message: disabled.message });
-        return;
+        return true;
       }
+      return false;
+    };
+
+    // With the free plan on PostPeer the provider is known only after the
+    // plan is read (below).
+    if (!options.readMemberPublishing && options.publishProvider === 'POSTPROXY' && refusePostProxyOnlySettings()) {
+      return;
     }
 
     if (!scheduledAtResult.ok) {
@@ -1643,15 +1684,32 @@ export const registerPostRoutes = (
       return;
     }
 
+    // The free plan on PostPeer: the plan's platforms, then the member's
+    // provider for the account lookup and the stored post.
+    if (options.readMemberPublishing && readPlanLockedPlatforms(subscriptionPlan, platforms).length > 0) {
+      response.status(403).json(planPlatformNotIncludedResponse);
+      return;
+    }
+    const memberPublishing = options.readMemberPublishing
+      ? await options.readMemberPublishing({ userId: authUser.id, plan: subscriptionPlan })
+      : undefined;
+    if (memberPublishing?.publishProvider === 'POSTPROXY' && refusePostProxyOnlySettings()) {
+      return;
+    }
+    const publishProvider = memberPublishing ? memberPublishing.publishProvider : options.publishProvider;
+    const resolvePlatformTarget = memberPublishing ? memberPublishing.resolvePlatformTarget : options.resolvePlatformTarget;
+
     // Included sets plus counted bought extra sets (socialAccountSetLimit.ts);
     // without a reader the plan's limit as before.
     const socialAccountLimit = options.readSocialAccountSetLimit
       ? await options.readSocialAccountSetLimit(authUser.id, subscriptionPlan)
       : readSocialAccountSetLimit(subscriptionPlan, options.socialMultiAccountEnabled);
     let platformTargets: PlatformTargets | undefined;
-    if (options.resolvePlatformTarget) {
+    if (resolvePlatformTarget) {
       try {
-        platformTargets = await resolvePlatformTargets(authUser.id, platforms, accountSet, socialAccountLimit);
+        platformTargets = await resolvePlatformTargets(
+          authUser.id, platforms, accountSet, socialAccountLimit, resolvePlatformTarget
+        );
       } catch (error) {
         if (error instanceof SocialAccountLockedError) {
           response.status(409).json(socialAccountLockedResponse);
@@ -1696,9 +1754,9 @@ export const registerPostRoutes = (
       platformSettings,
       ...(platformTargets ? { platformTargets } : {}),
       scheduledAt,
-      ...(options.publishProvider ? { publishProvider: options.publishProvider } : {}),
+      ...(publishProvider ? { publishProvider } : {}),
       ...(isTikTokDirectDelivery({
-        ...(options.publishProvider ? { publishProvider: options.publishProvider } : {}),
+        ...(publishProvider ? { publishProvider } : {}),
         platforms, ...(platformTargets ? { platformTargets } : {})
       }) ? { tikTokDirectDelivery: true } : {}),
       monthlyPostUnitLimit: monthlyPostLimit,
@@ -1747,10 +1805,12 @@ export const registerPostRoutes = (
           }
         }
 
-        if (platformTargets && options.resolvePlatformTarget) {
+        if (platformTargets && resolvePlatformTarget) {
           let currentTargets: PlatformTargets | undefined;
           try {
-            currentTargets = await resolvePlatformTargets(authUser.id, platforms, accountSet, socialAccountLimit);
+            currentTargets = await resolvePlatformTargets(
+              authUser.id, platforms, accountSet, socialAccountLimit, resolvePlatformTarget
+            );
           } catch (error) {
             if (error instanceof SocialAccountLockedError) {
               response.status(409).json(socialAccountLockedResponse);
@@ -1790,7 +1850,7 @@ export const registerPostRoutes = (
             if (!tikTokDirectPostEnabled) throw createTikTokDirectPostDisabledError();
             validateTikTokDirectCaption(readEffectivePlatformCaption(caption, 'TIKTOK', platformSettings));
             const target = platformTargets?.TIKTOK;
-            if (!target || !options.resolveTikTokCreatorInfo || !options.resolvePlatformTarget) {
+            if (!target || !options.resolveTikTokCreatorInfo || !resolvePlatformTarget) {
               throw new TikTokPublishingError(
                 'TIKTOK_PUBLISHING_UNAVAILABLE', 503, 'TikTok direct publishing is not available.'
               );
@@ -1803,7 +1863,7 @@ export const registerPostRoutes = (
             const info = await options.resolveTikTokCreatorInfo({ userId: authUser.id, target });
             validateTikTokDirectSettings(info, tikTokSettings);
             await options.assertOwnerActive?.(authUser.id);
-            const currentTarget = await options.resolvePlatformTarget({
+            const currentTarget = await resolvePlatformTarget({
               userId: authUser.id,
               platform: 'TIKTOK',
               ...(accountSet !== undefined ? { accountSet } : {}),

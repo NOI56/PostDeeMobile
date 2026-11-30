@@ -26,6 +26,7 @@ part 'api_client/api_captions.dart';
 part 'api_client/api_store_link.dart';
 part 'api_client/api_social.dart';
 part 'api_client/api_billing.dart';
+part 'api_client/api_post_stats.dart';
 
 typedef AuthTokenProvider = Future<String?> Function();
 
@@ -1475,6 +1476,17 @@ class PostDeeApiClient {
 
     return AnalyticsSummaryResult.fromJson(summary);
   }
+
+  /// Post stats (paid plans); see api_client/api_post_stats.dart.
+  Future<PostStatsSummaryResult> loadPostStatsSummary(
+          [PostStatsRange range = PostStatsRange.sevenDays]) async =>
+      PostStatsSummaryResult.fromJson(
+          await _getJson('/post-stats/summary?range=${range.apiValue}'));
+
+  Future<PostStatsPostsResult> loadPostStatsPosts(
+          [PostStatsRange range = PostStatsRange.sevenDays]) async =>
+      PostStatsPostsResult.fromJson(
+          await _getJson('/post-stats/posts?range=${range.apiValue}'));
 
   Future<SubscriptionStatusResult> loadCurrentSubscription() async {
     final response = await _getJson('/billing/subscription');

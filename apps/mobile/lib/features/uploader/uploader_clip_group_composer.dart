@@ -1071,6 +1071,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 }
               },
               onRemoveUnavailable: _composerRemoveUnavailablePlatforms,
+              planLockedPlatforms: _planLockedPlatformList,
+              onOpenPlans: _formBusy ? null : _openPaywallForPlanLockedChannel,
               unavailableDraftBlocked: _draftUnavailableBlockedFor(unavailable),
               unavailableNoticeAnchor: _draftUnavailableNoticeAnchor,
               onOpenConnections: _openConnections,

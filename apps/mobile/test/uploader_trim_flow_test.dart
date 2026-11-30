@@ -338,9 +338,7 @@ Future<void> _tapIn(WidgetTester tester, String key) async {
 }
 
 Future<void> _next(WidgetTester tester) async {
-  final next = await _reveal(tester, 'uploader-wizard-next');
-  await showUploaderActionBar(tester);
-  await tester.tap(next);
+  await tester.tap(await _reveal(tester, 'uploader-wizard-next'));
   await tester.pumpAndSettle();
 }
 

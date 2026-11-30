@@ -32,6 +32,7 @@ export type SocialPublisherKind = 'mock' | 'disabled' | 'postpeer' | 'postproxy'
 export type SocialFreePlanPublisherKind = 'off' | 'postpeer';
 // Automatic PostProxy group cleanup: off, log what would happen, or act.
 export type SocialGroupCleanupMode = 'off' | 'dry_run' | 'on';
+export type PostStatsSyncMode = 'off' | 'on';
 // Who handles TikTok: PostProxy like every other platform (default), or
 // PostDee's own TikTok for Developers app (Login Kit + Content Posting API).
 export type TikTokPublisherKind = 'postproxy' | 'direct';
@@ -237,6 +238,11 @@ export type ServerConfig = {
   // customers who stopped using PostDee (postProxyGroupCleanup.ts). Applies
   // only when SOCIAL_PUBLISHER=postproxy. Missing means off.
   socialGroupCleanup?: SocialGroupCleanupMode;
+  // POST_STATS_SYNC (default off): post stats on Home for paid plans
+  // (modules/postStats). `on` reads published posts' numbers from PostProxy
+  // hourly and opens /post-stats/*; needs SOCIAL_PUBLISHER=postproxy.
+  // Missing means off.
+  postStatsSync?: PostStatsSyncMode;
   // TIKTOK_PUBLISHER (default postproxy). `direct` connects TikTok through
   // PostDee's own TikTok app while the other platforms stay on PostProxy.
   // Posting to a direct TikTok account is delivered in a later step; until
@@ -678,6 +684,16 @@ const readSocialGroupCleanup = (env: EnvSource): SocialGroupCleanupMode => {
 
   if (value !== 'off' && value !== 'dry_run' && value !== 'on') {
     throw new Error('SOCIAL_GROUP_CLEANUP must be off, dry_run, or on');
+  }
+
+  return value;
+};
+
+const readPostStatsSync = (env: EnvSource): PostStatsSyncMode => {
+  const value = readOptional(env, 'POST_STATS_SYNC') ?? 'off';
+
+  if (value !== 'off' && value !== 'on') {
+    throw new Error('POST_STATS_SYNC must be off or on');
   }
 
   return value;
@@ -1132,6 +1148,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     postProxyApiBaseUrl: readPostProxyApiBaseUrl(env),
     postProxyWebhookSecret: readOptional(env, 'POSTPROXY_WEBHOOK_SECRET'),
     socialGroupCleanup: readSocialGroupCleanup(env),
+    postStatsSync: readPostStatsSync(env),
     tikTokPublisher: readTikTokPublisher(env),
     tikTokAppAudited: readBoolean(env, 'TIKTOK_APP_AUDITED', false),
     tikTokClientKey: readOptional(env, 'TIKTOK_CLIENT_KEY'),
@@ -1219,8 +1236,16 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
   assertProductionSafeConfig(config);
   assertPostProxyConfig(config);
   assertTikTokDirectConfig(config);
+  assertPostStatsConfig(config);
   assertFreePlanPublisherConfig(config);
   return config;
+};
+
+// Post stats are read from PostProxy only.
+const assertPostStatsConfig = (config: ServerConfig) => {
+  if (config.postStatsSync === 'on' && config.socialPublisher !== 'postproxy') {
+    throw new Error('POST_STATS_SYNC=on requires SOCIAL_PUBLISHER=postproxy');
+  }
 };
 
 // The provider keeps 3 s of each route deadline for download and reply, and a

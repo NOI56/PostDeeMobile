@@ -369,6 +369,7 @@ class PostPlatformResult {
     this.views = 0,
     this.likes = 0,
     this.refunded = false,
+    this.stats,
   });
 
   final String postId;
@@ -384,6 +385,10 @@ class PostPlatformResult {
   /// The post credit for this platform was given back because the post never
   /// reached it. Only an explicit `true` counts; older servers omit it.
   final bool refunded;
+
+  /// Post stats for this channel (paid plans, while stats are on); null
+  /// otherwise and from older servers.
+  final PostPlatformStats? stats;
 
   factory PostPlatformResult.fromJson(Map<String, Object?> json) {
     String? optionalString(Object? value) {
@@ -405,6 +410,7 @@ class PostPlatformResult {
       views: json['views'] as int? ?? 0,
       likes: json['likes'] as int? ?? 0,
       refunded: json['refunded'] == true,
+      stats: PostPlatformStats.tryParse(json['stats']),
     );
   }
 }

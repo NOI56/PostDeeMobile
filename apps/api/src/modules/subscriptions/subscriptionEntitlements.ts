@@ -89,6 +89,12 @@ export const readProfileThemeMembershipPlan = async (
 
 export const canSchedulePosts = (plan: SubscriptionPlan) => plan !== 'BASIC';
 
+// Post stats on Home (2026-12-01): a paid-plan benefit, for a purchase or an
+// admin trial (the effective plan). The legacy billing field canUseAnalytics
+// stays false for older builds; see postStats/postStatsRoutes.ts.
+export const canViewPostStats = (plan: SubscriptionPlan | undefined) =>
+  plan === 'STARTER' || plan === 'PRO' || plan === 'BUSINESS';
+
 // Every paid plan sends still frames with the clip audio (owner, 2026-11-08).
 // AUDIO_ONLY stays a valid mode for older records and the local template.
 export const readRealClipCaptionMode = (

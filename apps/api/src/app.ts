@@ -224,6 +224,17 @@ import { createPushSenderFromConfig } from './modules/notifications/pushSenderFa
 import { createSocialConnectionMovedNotifier } from './modules/notifications/socialConnectionMovedNotifier.js';
 import { createSocialAccountSetCleanupNotifier } from './modules/notifications/postProxyGroupCleanupNotifier.js';
 import { createPostProxyGroupCleanupSweeper } from './modules/postProxy/postProxyGroupCleanup.js';
+import {
+  createPostPlatformStatsReader,
+  createPostStatsAccessReader,
+  registerPostStatsRoutes
+} from './modules/postStats/postStatsRoutes.js';
+import { createInMemoryPostStatsStore, type PostStatsStore } from './modules/postStats/postStatsStore.js';
+import { createPostStatsSyncSweeper } from './modules/postStats/postStatsSync.js';
+import {
+  createPrismaPostStatsRepository,
+  type PrismaPostStatsClient
+} from './modules/postStats/prismaPostStatsRepository.js';
 import { createPrismaPostProxyGroupCleanupState } from './modules/postProxy/postProxyGroupCleanupState.js';
 import { createPaidAccessEndReader } from './modules/postProxy/paidAccessEnd.js';
 import { createPendingPlatformPostCanceller } from './modules/posts/pendingPlatformPostCanceller.js';
@@ -352,6 +363,8 @@ type AppOptions = {
   // PostProxy API client (tests inject the fake). Built from
   // POSTPROXY_API_KEY otherwise; connections use it with SOCIAL_PUBLISHER=postproxy.
   postProxyClient?: PostProxyClient;
+  // Post stats rows (POST_STATS_SYNC); tests inject the memory store.
+  postStatsStore?: PostStatsStore;
   // TIKTOK_PUBLISHER=direct: PostDee's own TikTok app (tests inject the fake)
   // and the stored TikTok tokens (the memory store's by default without a database).
   tikTokClient?: TikTokClient;
@@ -951,6 +964,13 @@ export const createApp = (options: AppOptions = {}) => {
   if (postProxyMode && (!postProxyClient || !config.postProxyApiKey || !config.publicApiBaseUrl)) {
     throw new Error('SOCIAL_PUBLISHER=postproxy requires POSTPROXY_API_KEY and PUBLIC_API_BASE_URL');
   }
+  // Post stats on Home for paid plans (POST_STATS_SYNC=on, PostProxy only).
+  // Off: the routes answer NOT_ENABLED, post detail has no stats, no sync.
+  const postStatsEnabled = config.postStatsSync === 'on' && postProxyMode;
+  const postStatsStore = options.postStatsStore ?? (config.postStore === 'prisma' && prismaClient
+    ? createPrismaPostStatsRepository({ prisma: prismaClient as unknown as PrismaPostStatsClient })
+    : createInMemoryPostStatsStore());
+  const readPostStatsAccess = createPostStatsAccessReader({ enabled: postStatsEnabled, subscriptionStore });
   // SOCIAL_FREE_PLAN_PUBLISHER=postpeer (postproxy mode only, checked in
   // env.ts): free members connect and post through PostPeer, paid members
   // through PostProxy (memberPostingProvider.ts). Both pipelines run in this
@@ -1203,6 +1223,9 @@ export const createApp = (options: AppOptions = {}) => {
       // The free plan on PostPeer: the member's provider picks both per post.
       ...(freePlanOnPostPeer ? { readMemberPublishing: createMemberPostPublishingReader(socialConnectionStore) } : {}),
       ...(postProxyPostSync ? { postProxyPostSync } : {}),
+      ...(postStatsEnabled
+        ? { readPostPlatformStats: createPostPlatformStatsReader({ readAccess: readPostStatsAccess, store: postStatsStore }) }
+        : {}),
       // Direct TikTok accounts' rows go to PostDee's own TikTok runner.
       ...(tikTokDirect ? { tikTokDirectDelivery: true } : {}),
       // The daily per-platform limit answer names the account set.
@@ -1286,6 +1309,9 @@ export const createApp = (options: AppOptions = {}) => {
     subscriptionStore,
     analyticsStore
   );
+  registerPostStatsRoutes(router, accountAwareAuthMiddleware, {
+    readAccess: readPostStatsAccess, store: postStatsStore, ...(options.now ? { now: options.now } : {})
+  });
   registerBillingRoutes(
     router,
     accountAwareAuthMiddleware,
@@ -1880,6 +1906,18 @@ export const createApp = (options: AppOptions = {}) => {
       // PostProxy set after the grace and posts through PostPeer again.
       ...(freePlanOnPostPeer ? { scope: 'every_set' as const } : {}),
       now: options.now
+    });
+  }
+
+  // Reads post stats from PostProxy (POST_STATS_SYNC=on). Created but NOT
+  // started here; server.ts starts it.
+  if (postStatsEnabled && postProxyClient) {
+    app.locals.postStatsSyncSweeper = createPostStatsSyncSweeper({
+      client: postProxyClient,
+      store: postStatsStore,
+      ...(scheduledPublishPlanReader ? { readOwnerPlan: scheduledPublishPlanReader } : {}),
+      ...(postProxyPublishing ? { isPaused: postProxyPublishing.isPaused } : {}),
+      ...(options.now ? { now: options.now } : {})
     });
   }
 

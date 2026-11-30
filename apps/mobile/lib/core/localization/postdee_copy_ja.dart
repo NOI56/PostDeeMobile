@@ -2,7 +2,10 @@
 // `postDeeUiTranslations` in postdee_text.dart for the master list).
 // First translated 2026-11-29; edit entries in place. Keep every
 // {placeholder} exactly as in the English key.
+import 'postdee_copy_post_stats.dart';
+
 const japaneseUiTranslations = <String, String>{
+  ...postStatsJapaneseTranslations,
   'Sign out?':
       'ログアウトしますか？',
   'You\'ll need to sign in again to use PostDee on this phone.':

@@ -37,6 +37,7 @@ class SubscriptionStatusResult {
     this.unlimitedPosts = false,
     this.platformDailyPostLimits,
     this.platformDailyDraftLimits,
+    this.postStats = PostStatsAccess.off,
     this.freePlanPlatforms,
   }) : _maxProfileLinks = maxProfileLinks;
 
@@ -109,6 +110,9 @@ class SubscriptionStatusResult {
   /// by platform API value (today only `TIKTOK`). Null from older APIs.
   final Map<String, int>? platformDailyDraftLimits;
 
+  /// Post stats on Home (`postStats`). Older servers mean off: Home then
+  /// keeps its connections card. `canUseAnalytics` stays a legacy false.
+  final PostStatsAccess postStats;
   /// The platforms (API values, for example `TIKTOK`) the free Basic plan
   /// may connect and post to, sent only while the free plan posts through
   /// its own service (2026-12-01+). Null otherwise, and from older APIs:
@@ -185,6 +189,7 @@ class SubscriptionStatusResult {
             _readPlatformDailyLimits(json['platformDailyPostLimits']),
         platformDailyDraftLimits:
             _readPlatformDailyLimits(json['platformDailyDraftLimits']),
+        postStats: PostStatsAccess.read(json['postStats']),
         freePlanPlatforms: _readFreePlanPlatforms(json['freePlanPlatforms']),
       );
 

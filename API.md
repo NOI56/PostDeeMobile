@@ -630,6 +630,9 @@ The backend currently supports:
   packs) are retired from sale since 2026-11-24; already-bought credits remain
   usable
 - Authenticated retired-analytics compatibility response (`410 ANALYTICS_RETIRED`)
+- Post stats on Home for paid plans (`POST_STATS_SYNC`, off by default; see
+  "Post Stats"): views, likes, comments and shares of posts published through
+  PostProxy, read hourly by PostProxy's own refresh rhythm
 - Store subscription verification scaffold for Apple App Store and Google Play
 - Store server notification routes for renewal, cancel, refund, and grace-period handoff
 
@@ -767,6 +770,7 @@ differ slightly from these numbers.
 | Public profile link page | One page, up to 2 links | One page, up to 7 links | One page, up to 20 links |
 | AI audio review as a separate feature | No | No | No |
 | Social post analytics (retired) | No | No | No |
+| Post stats on Home (`POST_STATS_SYNC=on`, since 2026-12-01) | No (teaser) | Yes | Yes |
 | Hashtag radar and AI comment center | No | No | Planned, not built |
 | Team and editor access | No | No | Planned, not built |
 
@@ -786,7 +790,9 @@ Important rules:
   AI video editing is retired from the active product; its internal legacy APIs
   do not grant an advertised package benefit.
 - Pro users unlock visual-frame AI captioning subject to its listed release
-  gates. Social post analytics is retired for every plan. Hashtag radar, AI
+  gates. Social post analytics is retired for every plan; its successor, post
+  stats on Home (see "Post Stats"), is a Starter, Pro and Business benefit
+  (purchase or admin trial) while `POST_STATS_SYNC=on`. Hashtag radar, AI
   comment center, and team/editor access remain planned
   package benefits and must not appear as active paywall promises yet.
 - Prompt-only caption generation may still exist in the API while the app
@@ -1043,6 +1049,14 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SUPPORT_MESSAGE_LIMIT` | 429 | `POST /support/chat/messages`: the member already sent 100 messages in the last 24 hours |
 | `SUPPORT_THREAD_NOT_FOUND` | 404 | `POST /support/chat/handoff` before the member's first message |
 | `SERVICE_STATUS_UNAVAILABLE` | 503 | `GET /support/status`: the notice store could not be read; sent with `Cache-Control: no-store` |
+
+### Post stats (mobile app)
+
+| Code | HTTP | When it is returned |
+| --- | --- | --- |
+| `INVALID_POST_STATS_RANGE` | 400 | `GET /post-stats/summary` and `GET /post-stats/posts`: `range` is present but not `7d` or `30d` (checked only when stats are available to the member) |
+| `POST_STATS_SYNC_PROVIDER_UNAVAILABLE` | log | Internal: the stats sync stopped because PostProxy was down, refused the key or rate limited; the next hourly run tries again |
+| `POST_STATS_SYNC_BATCH_SKIPPED` | log | Internal: one batch of up to 50 posts failed with another PostProxy error; it is read again at its next turn |
 
 ### Store purchase verification (`POST /billing/store/verify`)
 
@@ -1793,6 +1807,23 @@ whether or not `mediaDeletedAt` is set. Signing is best-effort and bounded by
 the same preview helper as the list endpoint. Missing, failed or unsafe preview
 URLs are omitted; the owned post still returns successfully. No provider refresh,
 post creation, queue change or quota consumption occurs.
+
+Post stats (2026-12-01, local candidate): while `POST_STATS_SYNC=on` and the
+member's effective plan includes stats (Starter, Pro, Business, purchase or
+trial), each `platformResults` entry that has stats gains an additive
+`stats` object with the latest totals read from PostProxy:
+
+```json
+{ "platform": "TIKTOK", "status": "PUBLISHED", "stats": {
+  "views": 1523, "likes": 102, "comments": 15, "shares": 6,
+  "unavailable": [], "updatedAt": "2026-12-01T08:00:00.000Z" } }
+```
+
+`unavailable` lists the numbers the platform never reports (YouTube:
+`["shares"]`; the app shows "—"). `updatedAt` is when PostProxy recorded the
+numbers. Entries without stats, Basic members and the switch off answer
+exactly as before (no `stats` key). A failed stats read never fails the post
+read. See "Post Stats".
 
 Missing and foreign IDs both return `404` with
 `{ "status": "error", "code": "POST_NOT_FOUND", "message": "Post not found" }`.
@@ -5944,6 +5975,121 @@ write or a setting change) it changes nothing and returns `imported: false`
 with the stored memory, so the app should use the server copy. When two phones
 import at the same time, exactly one gets `imported: true`.
 
+## Post Stats (2026-12-01, local candidate)
+
+Social post analytics (retired 2026-11-01) is restored as **post stats** for
+paid plans. `GET /analytics/summary` keeps answering `410 ANALYTICS_RETIRED`
+and the billing field `canUseAnalytics` stays `false`, because builds older
+than 2026-11-01 expect their old shapes; the new app reads the routes below
+and `subscription.postStats`.
+
+Switch: `POST_STATS_SYNC` (`off` default, `on`). `on` needs
+`SOCIAL_PUBLISHER=postproxy`, or startup fails with
+`POST_STATS_SYNC=on requires SOCIAL_PUBLISHER=postproxy`.
+
+What counts: platform rows PostDee published through PostProxy (`PUBLISHED`,
+a PostProxy post id, a post with `publishProvider` `POSTPROXY`), never direct
+TikTok rows (`deliveryProvider` `TIKTOK`) or PostPeer posts. Numbers per
+platform post, from PostProxy's normalized stats (`GET /api/posts/stats`):
+
+| Platform | views | likes | comments | shares |
+| --- | --- | --- | --- | --- |
+| TikTok | `impressions` | `likes` | `comments` | `shares` |
+| YouTube Shorts | `impressions` | `likes` | `comments` | unavailable |
+| Instagram Reels | `impressions` | `likes` | `comments` | `raw_stats.shares` |
+| Facebook Page Reels | `impressions` | `likes` | `comments` | `shares` |
+
+A number PostProxy does not send is 0; the platforms that never report one
+list it in `unavailable`.
+
+Sync (in-process, hourly, first run 7 minutes after start, only with the
+switch on): reads, 50 PostProxy post ids per call and at most 20 calls per
+run, the counted rows of members whose effective plan includes stats that
+are due by PostProxy's own rhythm: the first read one hour after publishing,
+then every 2 hours up to 48 hours, every 6 hours up to 7 days, once a day up
+to 30 days, never after that (10 minutes of slack for the hourly run). Every
+snapshot PostProxy returns is stored as the last one of its UTC day
+(`PlatformPublishStatsDay`), and the newest becomes the row's totals and
+`statsUpdatedAt`. A row asked without new numbers (none yet, a Basic member,
+a skipped batch) records only the check time (`statsCheckedAt`), so it waits
+its turn. PostProxy being down, refusing the key or rate limiting (or a
+network failure) stops the run; any other PostProxy error skips that batch and
+is reported. Logs carry counts only.
+
+Gains: a day's gain of a platform post is its total at the last snapshot of
+that UTC day minus its total on the latest earlier day with a row (so missing
+days are bridged); its first row counts in full on its day; a total that went
+down gains 0 that day. Range totals are the sum of the day gains. Days are UTC
+calendar days.
+
+Both routes need authentication, read only the caller's posts and answer
+`Cache-Control: private, no-store`. `range` is `7d` (default) or `30d`;
+anything else is `400 INVALID_POST_STATS_RANGE`. Unavailable answers are
+`200`:
+
+```json
+{ "status": "ok", "available": false, "reason": "NOT_ENABLED" }
+{ "status": "ok", "available": false, "reason": "PAID_PLAN_REQUIRED" }
+```
+
+`NOT_ENABLED` while the switch is off (any plan); `PAID_PLAN_REQUIRED` for a
+plan without stats (Basic). A member who stops paying sees the teaser again;
+the stored numbers stay until account deletion (day rows cascade with their
+platform row, the post and the account).
+
+### `GET /post-stats/summary?range=7d|30d`
+
+```json
+{
+  "status": "ok", "available": true, "range": "7d",
+  "updatedAt": "2026-12-01T09:30:00.000Z",
+  "totals": { "views": 12400, "likes": 830, "comments": 41, "shares": 17 },
+  "previousTotals": { "views": 9800, "likes": 700, "comments": 0, "shares": 20 },
+  "change": { "views": 26.5, "likes": 18.6, "comments": null, "shares": -15 },
+  "days": [ { "day": "2026-11-25", "views": 1200, "likes": 80, "comments": 3, "shares": 1 } ],
+  "platforms": [ { "platform": "YOUTUBE_SHORTS", "views": 500, "likes": 20, "comments": 2, "shares": 0, "unavailable": ["shares"] } ]
+}
+```
+
+- `updatedAt`: the newest `statsUpdatedAt` of the member's rows, or `null`.
+- `totals`: gains in the range (today and the 6 or 29 UTC days before);
+  `previousTotals`: gains in the same number of days before that.
+- `change`: percent against `previousTotals`, one decimal, `null` when the
+  previous value is 0.
+- `days`: one entry per UTC day of the range, oldest first, that day's gains.
+- `platforms`: gains in the range per platform that has stats, in the order
+  TikTok, YouTube Shorts, Instagram Reels, Facebook Page Reels.
+
+### `GET /post-stats/posts?range=7d|30d`
+
+```json
+{
+  "status": "ok", "available": true, "range": "7d",
+  "posts": [ {
+    "postId": "post-1", "captionPreview": "First 80 characters of the caption",
+    "publishedAt": "2026-11-28T09:00:00.000Z",
+    "totals": { "views": 1000, "likes": 45, "comments": 7, "shares": 3 },
+    "platforms": [ { "platform": "TIKTOK", "views": 900, "likes": 40, "comments": 6, "shares": 3, "unavailable": [] } ]
+  } ]
+}
+```
+
+Posts with stats inside the range, sorted by views gained in the range
+(highest first), at most 50. `totals` and `platforms` are gains in the range;
+`captionPreview` is the first 80 characters of the post caption (trimmed);
+`publishedAt` is the post's publish time (else its earliest platform's), or
+`null`.
+
+Data (migration `20261201100000_post_stats`, additive): `PlatformPublish`
+gains `comments` and `shares` (Int, default 0), `statsUpdatedAt` and
+`statsCheckedAt` (nullable) and an index on `(status, publishedAt)`; the sync
+also writes the existing `views` and `likes`. New table
+`PlatformPublishStatsDay` (`platformPublishId` with `ON DELETE CASCADE`, UTC
+`day` as `DATE`, `views`, `likes`, `comments`, `shares`, `updatedAt`; unique
+per row and day; index on `day`). Deploy order: the migration with the API
+(switch off), then the app, then `POST_STATS_SYNC=on` on Staging with the
+owner's approval.
+
 ## Analytics (retired 2026-11-01)
 
 ### `GET /analytics/summary?range=30d`
@@ -6370,7 +6516,14 @@ Pro response sets:
 
 `canUseAnalytics`, `canUseAiAudioReview` and `canUseAiVideoReview` are legacy
 compatibility flags for older clients; the active API keeps them `false` for
-every plan, including Pro and trial access. Package copy should use "AI caption
+every plan, including Pro and trial access.
+
+Post stats (2026-12-01, local candidate): `subscription.postStats` is always
+present, `{ "enabled": boolean, "included": boolean }`. `enabled` is
+`POST_STATS_SYNC=on` (with `SOCIAL_PUBLISHER=postproxy`); `included` is
+whether the effective plan includes stats (Starter, Pro, Business, purchase or
+trial), also while `enabled` is false. The app changes Home only when
+`enabled` is true; see "Post Stats". Package copy should use "AI caption
 from real clip" instead of retired features.
 
 Paid extra account sets (2026-11-24, local candidate): only while they are on
@@ -7105,6 +7258,7 @@ separately as `purchasedPlan` (see that route and
 | `POSTPEER_FACEBOOK_ACCOUNT_ID` | `abc123` | Operator PostPeer Facebook Page integration id for `FACEBOOK_REELS` (Page Reels only via `contentType: 'reel'`) used only when no per-user connection resolver is wired; forbidden in production |
 | `POSTPROXY_API_KEY` | `...` | Optional, not set yet; server-only PostProxy key for the planned switch from PostPeer. Nothing uses it while `SOCIAL_PUBLISHER` has no PostProxy value |
 | `POSTPROXY_API_BASE_URL` | `https://api.postproxy.dev` (default) | Optional PostProxy API origin override; must be a bare origin, https in production |
+| `POST_STATS_SYNC` | `off` (default), `on` | Post stats on Home for paid plans (see "Post Stats"). `on` runs the hourly PostProxy stats sync and opens `/post-stats/*`; needs `SOCIAL_PUBLISHER=postproxy`, or startup fails. Not set on any service yet |
 | `POSTPROXY_WEBHOOK_SECRET` | `...` | Optional, not set yet; secret PostProxy returns when the webhook is registered. Without it `POST /webhooks/postproxy` answers `503 POSTPROXY_WEBHOOK_NOT_CONFIGURED` |
 | `TIKTOK_PUBLISHER` | `postproxy` (default), `direct` | Who handles TikTok. `direct` = PostDee's own TikTok app (Login Kit + Content Posting API) while YouTube, Instagram and Facebook stay on PostProxy; needs `SOCIAL_PUBLISHER=postproxy` and the four values below, or startup fails. Since step 2 (2026-11-26) TikTok connects through it (see "Direct TikTok connections"); since step 3 (2026-11-29) posts to a direct TikTok account are sent by PostDee's own TikTok app (see "Direct TikTok publishing") |
 | `TIKTOK_APP_AUDITED` | `false` (default), `true` | Set `true` only after TikTok approved PostDee's app audit. While `false`, publishing options for direct TikTok accounts offer only `SELF_ONLY` (TikTok refuses other privacy levels from an unaudited app). Read only with `TIKTOK_PUBLISHER=direct` |

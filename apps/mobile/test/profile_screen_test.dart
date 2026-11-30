@@ -97,6 +97,9 @@ void main() {
     await tester.pumpAndSettle();
     final delete = find.widgetWithText(OutlinedButton, 'ลบบัญชี');
     await tester.scrollUntilVisible(delete, 400);
+    // A 400 px step can stop with the button just past the bottom edge.
+    await tester.ensureVisible(delete);
+    await tester.pumpAndSettle();
     await tester.tap(delete);
     await tester.pumpAndSettle();
     expect(find.textContaining('โพสต์ 70 เครดิต · AI 25 เครดิต'), findsWidgets);
@@ -114,6 +117,8 @@ void main() {
     await tester.pumpAndSettle();
     final delete = find.widgetWithText(OutlinedButton, 'ลบบัญชี');
     await tester.scrollUntilVisible(delete, 400);
+    await tester.ensureVisible(delete);
+    await tester.pumpAndSettle();
     await tester.tap(delete);
     await tester.pumpAndSettle();
     sessions.signIn(const AuthSession(userId: 'seller-b', idToken: 'b'));

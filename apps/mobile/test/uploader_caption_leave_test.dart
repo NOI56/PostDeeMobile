@@ -505,6 +505,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(closed(), isTrue);
     expect(fixture.pickerOpens, 1);
+    // The clip step was scrolled to reach Change clip; bring the new clip's
+    // name back into view (the length card is one channel taller since
+    // Threads, 2026-12-01).
+    await tester.ensureVisible(
+        find.textContaining('other.mp4', skipOffstage: false).first);
+    await tester.pumpAndSettle();
     expect(find.textContaining('other.mp4'), findsWidgets);
     expect(tester.takeException(), isNull);
   });

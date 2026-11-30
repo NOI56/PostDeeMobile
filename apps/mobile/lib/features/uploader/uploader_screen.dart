@@ -1637,10 +1637,10 @@ class _UploaderScreenState extends State<UploaderScreen>
     });
   }
 
-  String _durationClock(double seconds) {
-    final total = seconds.ceil();
-    return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
-  }
+  /// Whole seconds as m:ss, part seconds dropped like the clip editor's
+  /// clock: a 59.7 s clip reads "0:59", never "1:00" over the length card's
+  /// "59.7".
+  String _durationClock(double seconds) => formatTrimClock(seconds);
 
   /// "Reading the clip length..." or "could not read it yet", under the
   /// clip details; empty once the length is known.

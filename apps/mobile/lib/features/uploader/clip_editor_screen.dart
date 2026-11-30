@@ -1302,60 +1302,135 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
 
   /// The section's channels and their limit, and whether the edit fits.
   Widget _sectionStatus(BuildContext context) {
-    final section = _section!;
     final project = _project;
     final problem = _sectionProblem(context, project);
     final fits = problem == null;
-    final channels = joinTrimChannelNames(section.channels);
-    final limit = formatTrimTime(section.maximumSeconds);
     final color = fits ? AppTheme.successInk : AppTheme.warning;
+    final statusStyle = AppTheme.labelText.copyWith(
+        color: fits ? ClipEditStyle.text : color, fontWeight: FontWeight.w600);
+    final noteStyle =
+        AppTheme.captionText.copyWith(color: ClipEditStyle.textSecondary);
+    final note = _everyChannelNote(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
           AppTheme.spaceLg, AppTheme.spaceSm, AppTheme.spaceLg, 0),
-      child: Column(
-        key: const ValueKey('clip-editor-section'),
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
+      // Room for the tallest reading, so the picture above never moves
+      // while a drag goes over the limit and back, or a split adds the
+      // every-channel line.
+      child: LayoutBuilder(
+        builder: (context, constraints) => ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: constraints.maxWidth,
+            minHeight: _sectionStatusRoom(
+                context, constraints.maxWidth, statusStyle, noteStyle),
+          ),
+          child: Column(
+            key: const ValueKey('clip-editor-section'),
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                  fits
-                      ? Icons.check_circle_rounded
-                      : Icons.error_outline_rounded,
-                  size: 16,
-                  color: color),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  keepWordsTogether(problem ??
-                      clipEditText(
-                          context,
-                          'พอดีกับ $channels (ไม่เกิน $limit)',
-                          'Fits $channels (up to $limit)')),
-                  key: const ValueKey('clip-editor-section-status'),
-                  textAlign: TextAlign.center,
-                  style: AppTheme.labelText.copyWith(
-                      color: fits ? ClipEditStyle.text : color,
-                      fontWeight: FontWeight.w600),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                      fits
+                          ? Icons.check_circle_rounded
+                          : Icons.error_outline_rounded,
+                      size: _statusIconSize,
+                      color: color),
+                  const SizedBox(width: _statusIconGap),
+                  Flexible(
+                    child: Text(
+                      keepWordsTogether(problem ?? _sectionFits(context)),
+                      key: const ValueKey('clip-editor-section-status'),
+                      textAlign: TextAlign.center,
+                      style: statusStyle,
+                    ),
+                  ),
+                ],
               ),
+              if (_plainSection(project) == null) ...[
+                const SizedBox(height: _statusNoteGap),
+                Text(
+                  note,
+                  key: const ValueKey('clip-editor-section-every-channel'),
+                  textAlign: TextAlign.center,
+                  style: noteStyle,
+                ),
+              ],
             ],
           ),
-          if (_plainSection(project) == null) ...[
-            const SizedBox(height: 2),
-            Text(
-              clipEditText(context, 'ตัดต่อแบบนี้ คลิปใหม่จะใช้กับทุกช่องทาง',
-                  'With these edits, the new clip goes to every channel'),
-              key: const ValueKey('clip-editor-section-every-channel'),
-              textAlign: TextAlign.center,
-              style: AppTheme.captionText
-                  .copyWith(color: ClipEditStyle.textSecondary),
-            ),
-          ],
-        ],
+        ),
       ),
     );
+  }
+
+  static const _statusIconSize = 16.0;
+  static const _statusIconGap = 6.0;
+  static const _statusNoteGap = 2.0;
+
+  String _sectionFits(BuildContext context) {
+    final section = _section!;
+    final channels = joinTrimChannelNames(section.channels);
+    final limit = formatTrimTime(section.maximumSeconds);
+    return clipEditText(context, 'พอดีกับ $channels (ไม่เกิน $limit)',
+        'Fits $channels (up to $limit)');
+  }
+
+  String _everyChannelNote(BuildContext context) => clipEditText(
+      context,
+      'ตัดต่อแบบนี้ คลิปใหม่จะใช้กับทุกช่องทาง',
+      'With these edits, the new clip goes to every channel');
+
+  /// The height of the tallest status this section can show at [width]:
+  /// fitting, too long (with a wide sample of how much) or too short, now,
+  /// plus the every-channel line.
+  double _sectionStatusRoom(BuildContext context, double width,
+      TextStyle statusStyle, TextStyle noteStyle) {
+    final section = _section!;
+    final channels = joinTrimChannelNames(section.channels);
+    final limit = formatTrimTime(section.maximumSeconds);
+    final minimum = formatTrimTime(section.minimumSeconds);
+    const sampleOver = '8:88.8';
+    final readings = [
+      _sectionFits(context),
+      clipEditText(
+          context,
+          'ยาวเกินไป $sampleOver · $channels รับได้ไม่เกิน $limit',
+          '$sampleOver too long · $channels takes up to $limit'),
+      clipEditText(context, 'สั้นเกินไป · ต้องยาวอย่างน้อย $minimum',
+          'Too short · needs at least $minimum'),
+      if (_sectionProblem(context, _project) case final problem?) problem,
+    ];
+    final defaults = DefaultTextStyle.of(context);
+    final base = defaults.style;
+    final heightBehavior = defaults.textHeightBehavior ??
+        DefaultTextHeightBehavior.maybeOf(context);
+    final direction = Directionality.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final locale = Localizations.maybeLocaleOf(context);
+    double height(String text, TextStyle style, double maxWidth) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: base.merge(style)),
+        textAlign: TextAlign.center,
+        textDirection: direction,
+        textScaler: scaler,
+        textHeightBehavior: heightBehavior,
+        locale: locale,
+      )..layout(maxWidth: math.max(0.0, maxWidth));
+      final result = painter.height;
+      painter.dispose();
+      return result;
+    }
+
+    final statusWidth = width - _statusIconSize - _statusIconGap;
+    var status = _statusIconSize;
+    for (final reading in readings) {
+      status = math.max(
+          status, height(keepWordsTogether(reading), statusStyle, statusWidth));
+    }
+    return status +
+        _statusNoteGap +
+        height(_everyChannelNote(context), noteStyle, width);
   }
 
   Widget _top(BuildContext context) {
@@ -1389,7 +1464,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
           child: ClipEditRoundButton(
             key: const ValueKey('clip-editor-done'),
             icon: Icons.arrow_forward_rounded,
-            primary: true,
+            // Plain while the part is too long or too short; a tap still
+            // says why it does not move on.
+            primary: _sectionProblem(context, _project) == null,
             tooltip: sectionTooltip ??
                 (changed
                     ? clipEditText(
@@ -1651,16 +1728,44 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                   child: ColoredBox(color: ClipEditStyle.playLine),
                 ),
               ),
-              if (showAdd)
+              if (showAdd) ...[
+                // The + sits on a strip of the screen colour that fades in,
+                // so it reads as the strip's end, not a button on a clip.
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  right: 0,
+                  width: _addDockWidth,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      key: const ValueKey('clip-editor-add-dock'),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            ClipEditStyle.background.withValues(alpha: 0),
+                            ClipEditStyle.background,
+                          ],
+                          stops: const [0, _addDockFade / _addDockWidth],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 Positioned(
                   right: AppTheme.spaceMd,
-                  top: 12 + (_stripHeight - 46) / 2,
+                  top: 12 + (_stripHeight - _addSize) / 2,
                   child: _addButton(context),
                 ),
+              ],
             ],
           );
         },
       );
+
+  static const _addSize = 46.0;
+  static const _addDockFade = 20.0;
+  static const _addDockWidth =
+      _addDockFade + AppTheme.spaceSm + _addSize + AppTheme.spaceMd;
 
   Widget _addButton(BuildContext context) => Tooltip(
         message: clipEditText(context, 'เพิ่มคลิป', 'Add clip'),
@@ -1681,7 +1786,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                 borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 onTap: _adding ? null : () => unawaited(_add()),
                 child: SizedBox.square(
-                  dimension: 46,
+                  dimension: _addSize,
                   child: _adding
                       ? Padding(
                           padding: const EdgeInsets.all(13),

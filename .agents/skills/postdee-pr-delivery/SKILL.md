@@ -38,6 +38,46 @@ gh run watch <id> --exit-status
 - Cancel a superseded run: `gh run cancel <id>`.
 - A run that "fails" within a couple of seconds: read its annotations first. An Actions billing block looks like that; it is the owner's to fix, not a code failure (session history, 2026-11-13).
 
+### When Actions cannot start
+
+Since 2026-11-29 every run has ended `startup_failure` with no jobs and no annotations (the month's Actions minutes ran out; `gh run view` only says "likely failed because of a workflow file issue", and `gh run rerun` refuses such a run). The owner decided on 2026-11-30 that the assistant then merges on local evidence without asking; the rule is the bullet "When GitHub Actions cannot start at all" in `AGENTS.md`.
+
+1. Confirm the block: `gh run list --limit 5 --json headBranch,conclusion,createdAt` shows `startup_failure` on other branches too, `gh api repos/NOI56/PostDeeMobile/actions/runs/<id>/jobs --jq .total_count` is `0`, and `git diff --name-only origin/main...HEAD` lists nothing under `.github/`. If the pull request changes a workflow, a `startup_failure` may be its own fault: ask the owner.
+2. In the pull request's worktree, `git status --porcelain --untracked-files=no` lists nothing but the generated Windows plugin files, `git merge-base --is-ancestor <tested main SHA> HEAD` succeeds, and you record both SHAs.
+3. Run what `ci.yml` would have run (section 2 decides which jobs), and stop at the first failure:
+
+```powershell
+# Backend API: every change outside documentation
+cd apps/api
+npm.cmd ci --no-audit --no-fund
+npm.cmd run prisma:generate
+npm.cmd run typecheck
+node ../../scripts/generate-profile-templates.mjs --check
+node --test ../../scripts/generate-profile-templates.test.mjs
+node ../../scripts/generate-caption-languages.mjs --check
+node --test ../../scripts/generate-caption-languages.test.mjs
+node --test ../../scripts/cartoon-storefront-art/scenes.test.mjs
+node --test ../../scripts/premium-storefront-art/scenes.test.mjs
+node --test ../../scripts/ci-changed-areas.test.mjs
+npm.cmd run lint
+npm.cmd run test
+npm.cmd run build
+$env:DATABASE_URL='postgresql://postdee:postdee_password@localhost:5432/postdee?schema=public'; npm.cmd run prisma:validate
+npm.cmd audit --omit=dev --omit=optional --audit-level=high
+# Flutter Mobile: unless only apps/api/ and documentation changed
+cd ../mobile
+<root>\.tools\flutter\bin\flutter.bat pub get
+python -B -m unittest discover -s ../../scripts -p test_prepare_staging_ci_defines.py -v
+<root>\.tools\flutter\bin\flutter.bat analyze
+<root>\.tools\flutter\bin\flutter.bat test --no-pub
+```
+
+   The full `flutter test` takes 10 to 35 minutes: run it detached with its output in a log file on `E:` (see `postdee-dev/references/mobile-testing.md`), and do not build an APK or drive the emulator at the same time. Keep the generated Windows plugin files that `pub get` rewrites out of every commit.
+4. Post one pull request comment with the head SHA, the tested `main` SHA, each command and its result (test counts), and the failing run id that shows the block. Then merge with the race guard in section 5.
+5. Once Actions starts again, run `ci.yml` on `main` once (the commands in section 4) and fix at once if it fails.
+
+A run that started and failed, a pending run, or a missing step (no network, no Python) is not this case: ask the owner.
+
 ## 4. When `main` moves while you wait
 
 See the bullet "CI no longer runs on pushes to `main`" in "Standing Delivery Authorization". After `git fetch origin main`, `git diff --name-only HEAD...origin/main` shows what `main` has that the branch lacks. Nothing, or documentation only: the pull request's green run still stands, so go on to the merge. Anything else:

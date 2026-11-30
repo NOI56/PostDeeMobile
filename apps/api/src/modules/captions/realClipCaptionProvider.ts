@@ -393,6 +393,12 @@ const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEv
     'YOUTUBE_SHORTS: ให้บริบทชัดและคำค้นธรรมชาติ เป็นคำอธิบายวิดีโอ ไม่ใช่ชื่อวิดีโอ และห้ามมี < หรือ >. ' +
     'INSTAGRAM_REELS: แบ่งประโยคให้อ่านง่าย เก็บน้ำเสียงครีเอเตอร์และแฮชแท็กที่ตรงเรื่อง. ' +
     'FACEBOOK_REELS คือ Facebook Reels บนเพจ Facebook: เล่าให้เข้าใจง่ายและชวนคุยจากเรื่องที่เห็นจริง. ' +
+    // Threads (2026-12-01): 500 characters, one topic tag. Added only when
+    // requested, so the other platforms' prompts stay as they were.
+    (input.request.platforms.includes('THREADS')
+      ? 'THREADS: สั้น เป็นกันเอง ชวนคุย caption รวมแฮชแท็กยาวไม่เกิน 450 ตัวอักษร (Threads รับได้ 500) ' +
+        'ไม่ใส่แฮชแท็กหลายคำ hashtags มีได้ไม่เกิน 1 คำ ใช้เป็นหัวข้อของโพสต์ ห้ามมีจุดหรือ &. '
+      : '') +
     `ข้อความ caption ของแต่ละช่อง${characterLimit}เหมือน caption หลัก ` +
     'ทุก caption รวมแฮชแท็กต้องกระชับไม่เกิน 1000 ตัวอักษร ไม่ต้องเติมข้อมูลเพื่อให้ต่างกัน ' +
     'ถ้าหลักฐานไม่พอให้ใช้ข้อสังเกตหรือคำถามโดยไม่แต่งข้อเท็จจริง ' +

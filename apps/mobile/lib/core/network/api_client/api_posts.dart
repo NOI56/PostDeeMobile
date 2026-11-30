@@ -575,9 +575,18 @@ class PostSummaryResult {
   }
 }
 
+// THREADS (2026-12-01) is listed by the API only for an app that sends
+// [postDeePlatformsHeader]; it is always the last entry.
 const _socialPlatformCodes = {
-  'TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS',
+  'TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS',
 };
+
+/// Request header naming the platforms beyond the original four that this
+/// app can show. Installed builds before Threads refuse a fifth platform in
+/// publishing readiness, so the API lists `THREADS` only for a request that
+/// carries this header (API.md, "Threads").
+const postDeePlatformsHeader = 'X-PostDee-Platforms';
+const postDeeListedPlatforms = 'THREADS';
 
 /// Owner-scoped Calendar activity, including immediate posts without a schedule.
 /// One page of Calendar activity, newest created first.

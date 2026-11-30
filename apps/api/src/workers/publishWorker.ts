@@ -17,6 +17,7 @@ import {
 } from '../modules/platformPublishes/platformPublishStore.js';
 import { readEffectivePlatformCaption, type PlatformSettings } from '../modules/posts/platformSettings.js';
 import type { PlatformTargets } from '../modules/posts/platformTargets.js';
+import { PlatformNotAvailableError } from '../modules/posts/threadsPlatform.js';
 import { TikTokPublishingError } from '../modules/socialConnections/postPeerTikTokClient.js';
 import {
   SocialAccountLockedError,
@@ -197,6 +198,10 @@ export const readPublicPublishFailureMessage = (error: unknown, platform: Platfo
   }
   if (error instanceof PublishOutcomeUnknownError) {
     return publicPublishOutcomeUnknownErrorMessage;
+  }
+  // Threads outside PostProxy publishing: nothing was sent.
+  if (error instanceof PlatformNotAvailableError && error.platform === platform) {
+    return error.message;
   }
   if (platform === 'TIKTOK' && error instanceof TikTokPublishingError) {
     // Creator lookups have no publishing side effect. Expose fixed recovery

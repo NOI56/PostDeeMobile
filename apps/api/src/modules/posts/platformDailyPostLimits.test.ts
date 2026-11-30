@@ -49,11 +49,11 @@ const tiktokTimes = (count: number, startOffset: number, step = 10 * 60 * 1000) 
 
 describe('daily per-platform post limits', () => {
   it('allows 15 posts per connected account on every platform and 5 TikTok inbox drafts (owner, 2026-11-24)', () => {
-    expect(platformDailyPostLimits).toEqual({ TIKTOK: 15, YOUTUBE_SHORTS: 15, INSTAGRAM_REELS: 15, FACEBOOK_REELS: 15 });
+    expect(platformDailyPostLimits).toEqual({ TIKTOK: 15, YOUTUBE_SHORTS: 15, INSTAGRAM_REELS: 15, FACEBOOK_REELS: 15, THREADS: 15 });
     expect(platformDailyDraftLimits).toEqual({ TIKTOK: 5 });
     const entitlements = readPlatformDailyLimitEntitlements();
     expect(entitlements).toEqual({
-      platformDailyPostLimits: { TIKTOK: 15, YOUTUBE_SHORTS: 15, INSTAGRAM_REELS: 15, FACEBOOK_REELS: 15 },
+      platformDailyPostLimits: { TIKTOK: 15, YOUTUBE_SHORTS: 15, INSTAGRAM_REELS: 15, FACEBOOK_REELS: 15, THREADS: 15 },
       platformDailyDraftLimits: { TIKTOK: 5 }
     });
     // Copies: an answer can never change the table.

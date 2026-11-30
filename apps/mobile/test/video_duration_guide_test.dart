@@ -113,8 +113,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ยาวเกินไป 110 วินาที'), findsOneWidget);
     expect(find.text('ยาวเกินไป 20 วินาที'), findsOneWidget);
-    // TikTok draft transfer and Instagram Reels both pass.
-    expect(find.text('ผ่านเกณฑ์เวลา'), findsNWidgets(2));
+    // TikTok draft transfer, Instagram Reels and Threads (5 min) pass.
+    expect(find.text('ผ่านเกณฑ์เวลา'), findsNWidgets(3));
     expect(find.text('ส่งเป็นร่างใน TikTok'), findsOneWidget);
     expect(find.text('สูงสุด 600 วินาที'), findsOneWidget);
     // An unchecked Direct Post account adds nothing to a draft row.
@@ -166,7 +166,7 @@ void main() {
     expect(find.text('โพสต์ตรง'), findsOneWidget);
     expect(find.text('รอตรวจบัญชี'), findsOneWidget);
     expect(find.text('สูงสุด 600 วินาที'), findsNothing);
-    expect(find.text('ผ่านเกณฑ์เวลา'), findsNWidgets(3));
+    expect(find.text('ผ่านเกณฑ์เวลา'), findsNWidgets(4));
   });
 
   testWidgets(
@@ -177,7 +177,7 @@ void main() {
     expect(find.text('ส่งเป็นร่างใน TikTok'), findsOneWidget);
     expect(find.text('สูงสุด 600 วินาที'), findsOneWidget);
     expect(find.text('โพสต์ตรง: สูงสุด 180 วินาที'), findsOneWidget);
-    expect(find.text('ผ่านเกณฑ์เวลา'), findsNWidgets(2));
+    expect(find.text('ผ่านเกณฑ์เวลา'), findsNWidgets(3));
     expect(find.text('ยาวเกินไป 20 วินาที'), findsOneWidget); // Shorts only.
   });
 

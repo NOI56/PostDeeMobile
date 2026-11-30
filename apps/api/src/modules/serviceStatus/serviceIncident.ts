@@ -4,7 +4,7 @@ import { AdminError } from '../admin/trialAccess.js';
 // outage. They are broadcast to every app user, so they never carry member data.
 export const serviceIncidentStages = ['INVESTIGATING', 'IDENTIFIED', 'MONITORING', 'RESOLVED'] as const;
 export type ServiceIncidentStage = typeof serviceIncidentStages[number];
-export const serviceIncidentPlatforms = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'] as const;
+export const serviceIncidentPlatforms = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS'] as const;
 export type ServiceIncidentPlatform = typeof serviceIncidentPlatforms[number];
 export const maxActiveServiceIncidents = 5;
 

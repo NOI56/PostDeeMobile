@@ -388,7 +388,8 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       mediaContentFingerprint: mediaContentFingerprint,
       platforms: [part.platform.apiValue],
       platformSettings: recovery
-          ? settings.toRecoveryApiJson(selectedPlatforms: platforms)
+          ? settings.toRecoveryApiJson(
+              selectedPlatforms: platforms, caption: caption)
           : settings.toApiJson(selectedPlatforms: platforms),
       scheduledAt: part.scheduledAt,
       coverImageS3Key: coverImageS3Key,

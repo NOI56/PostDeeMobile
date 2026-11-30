@@ -460,6 +460,7 @@ Map<String, CaptionResult> _readPlatformCaptionResults(Object? value) {
     'YOUTUBE_SHORTS',
     'INSTAGRAM_REELS',
     'FACEBOOK_REELS',
+    'THREADS',
   };
   final results = <String, CaptionResult>{};
   for (final entry in value.entries) {

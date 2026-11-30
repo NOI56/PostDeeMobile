@@ -256,14 +256,14 @@ void main() {
               findsOneWidget);
           expect(find.textContaining('private-provider-token'), findsNothing);
           if (action != 'connect') {
-            expect(find.textContaining('0/4'), findsNothing);
+            expect(find.textContaining('0/5'), findsNothing);
             api.readError = null;
             api.refreshError = null;
             await _tap(tester, _key('profile-platforms-retry'));
             expect(
                 findDisplayText(locale.languageCode == 'th'
-                    ? 'เชื่อมต่อแล้ว 0/4 ช่องทาง'
-                    : 'Connected 0/4 channels'),
+                    ? 'เชื่อมต่อแล้ว 0/5 ช่องทาง'
+                    : 'Connected 0/5 channels'),
                 findsOneWidget);
           }
           if (locale.languageCode == 'en') _expectEnglish(tester);
@@ -353,7 +353,7 @@ void main() {
     await tester.pumpWidget(_app(_screen(_Api())));
     await tester.pumpAndSettle();
     expect(find.text('Connect channels'), findsOneWidget);
-    expect(findDisplayText('Connected 0/4 channels'), findsOneWidget);
+    expect(findDisplayText('Connected 0/5 channels'), findsOneWidget);
     expect(find.text('Social channels'), findsOneWidget);
     expect(find.text('Secure sign-in'), findsOneWidget);
     // Marketing taglines were removed; the count says what the screen is for.
@@ -437,7 +437,7 @@ void main() {
     await tester.pumpWidget(_app(_screen(api)));
     await tester.pump();
     expect(findDisplayText('Checking channels...'), findsOneWidget);
-    expect(findDisplayText('Connected 0/4 channels'), findsNothing);
+    expect(findDisplayText('Connected 0/5 channels'), findsNothing);
     for (final platform in _platforms.keys) {
       expect(
           tester
@@ -448,7 +448,7 @@ void main() {
     }
     gate.complete(const []);
     await tester.pumpAndSettle();
-    expect(findDisplayText('Connected 0/4 channels'), findsOneWidget);
+    expect(findDisplayText('Connected 0/5 channels'), findsOneWidget);
     _expectEnglish(tester);
   });
 
@@ -532,7 +532,7 @@ void main() {
     expect(api.disconnects, ['TIKTOK']);
     expect(api.reads, 2);
     expect(counts, [1, 0]);
-    expect(findDisplayText('Connected 0/4 channels'), findsOneWidget);
+    expect(findDisplayText('Connected 0/5 channels'), findsOneWidget);
     _expectEnglish(tester);
   });
 
@@ -616,7 +616,7 @@ void main() {
           find.text(
               'Connection page opened. When finished, return to PostDee. If you do not return automatically, close the window or return to the app, then refresh the status.'),
           findsNothing);
-      expect(findDisplayText('Connected 0/4 channels'), findsOneWidget);
+      expect(findDisplayText('Connected 0/5 channels'), findsOneWidget);
       expect(counts, [0]);
       api.connections = const [
         SocialConnectionResult(
@@ -865,7 +865,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: _screen(_Api())));
     await tester.pumpAndSettle();
     expect(find.text('เชื่อมต่อช่องทาง'), findsOneWidget);
-    expect(findDisplayText('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
+    expect(findDisplayText('เชื่อมต่อแล้ว 0/5 ช่องทาง'), findsOneWidget);
     expect(find.text('Connect channels'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -957,7 +957,9 @@ void main() {
         await tester.pumpAndSettle();
         _readable(tester, find.text('Connect channels'));
         _readable(
-            tester, findDisplayText('Connected ${connected ? 4 : 0}/4 channels'));
+            tester, findDisplayText(
+                // An empty list keeps Threads; four entries leave it out.
+                'Connected ${connected ? '4/4' : '0/5'} channels'));
         for (final entry in _platforms.entries) {
           final action = _key(
               'profile-platform-${connected ? 'disconnect' : 'connect'}-${entry.key}');

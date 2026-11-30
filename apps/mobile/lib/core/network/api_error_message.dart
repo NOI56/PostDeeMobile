@@ -65,6 +65,14 @@ const appNotVerifiedMessage =
 const appNotVerifiedEnglishMessage =
     "This copy of PostDee can't be verified. Install it from Google Play or the App Store.";
 
+/// The API answers `409 PLATFORM_NOT_AVAILABLE` when a request names Threads
+/// while the server cannot post there yet (API.md, "Threads"). Nothing was
+/// stored, charged or queued. The server's fixed English message is the
+/// English copy.
+const platformNotAvailableCode = 'PLATFORM_NOT_AVAILABLE';
+const threadsNotAvailableMessage = 'Threads ยังใช้ไม่ได้';
+const threadsNotAvailableEnglishMessage = 'Threads is not available yet';
+
 /// The API answers `409 PLATFORM_DAILY_LIMIT_REACHED` when a post would put
 /// more posts on one connected account inside a rolling 24 hours than the
 /// platform allows (see [PlatformDailyLimitDetails]). Nothing was queued or
@@ -77,6 +85,7 @@ const _dailyLimitPlatformNames = <String, (String, String)>{
   'YOUTUBE_SHORTS': ('YouTube Shorts', 'YouTube'),
   'INSTAGRAM_REELS': ('Instagram Reels', 'Instagram'),
   'FACEBOOK_REELS': ('Facebook Reels', 'Facebook'),
+  'THREADS': ('Threads', 'Threads'),
 };
 
 const _unknownDailyLimitThaiMessage =
@@ -190,6 +199,7 @@ const _apiErrorTranslations = <String, String>{
   socialAccountReconnectRequiredMessage:
       socialAccountReconnectRequiredEnglishMessage,
   appNotVerifiedMessage: appNotVerifiedEnglishMessage,
+  threadsNotAvailableMessage: threadsNotAvailableEnglishMessage,
 };
 
 /// Shared app-owned API copy. Unknown text is left intact so this translator
@@ -278,6 +288,11 @@ String _apiErrorMessage(
     return isThai
         ? socialAccountReconnectRequiredMessage
         : socialAccountReconnectRequiredEnglishMessage;
+  }
+  if (error.code == platformNotAvailableCode) {
+    return isThai
+        ? threadsNotAvailableMessage
+        : threadsNotAvailableEnglishMessage;
   }
   if (error.code == uploadMediaExpiredCode) {
     return isThai ? uploadMediaExpiredMessage : uploadMediaExpiredEnglishMessage;

@@ -247,7 +247,7 @@ void main() {
     await _reveal(tester, _key('profile-connections-row'));
     expect(find.text('Channels and tools'), findsOneWidget);
     expect(find.text('Connect channels'), findsOneWidget);
-    expect(find.text('Connected 0/4 channels'), findsOneWidget);
+    expect(find.text('Connected 0/5 channels'), findsOneWidget);
     await _reveal(tester, _key('profile-view-plans'));
     expect(find.text('My plan'), findsOneWidget);
     expect(find.text('View all plans'), findsOneWidget);
@@ -317,7 +317,7 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await tester.pump();
     expect(find.text('Loading channels...'), findsOneWidget);
-    expect(find.text('Connected 0/4 channels'), findsNothing);
+    expect(find.text('Connected 0/5 channels'), findsNothing);
     await tester.scrollUntilVisible(_key('profile-subscription-loading'), 220,
         scrollable: find.byType(Scrollable).first);
     await tester.pump();

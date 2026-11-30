@@ -98,7 +98,8 @@ export const postProxyPlatformRejectedMessages: Record<Platform, string> = {
   TIKTOK: 'TikTok did not accept this post. Check the TikTok account and the video before trying again.',
   YOUTUBE_SHORTS: 'YouTube did not accept this post. Check the YouTube channel and the video before trying again.',
   INSTAGRAM_REELS: 'Instagram did not accept this post. Check the Instagram account and the video before trying again.',
-  FACEBOOK_REELS: 'Facebook did not accept this post. Check the Facebook Page and the video before trying again.'
+  FACEBOOK_REELS: 'Facebook did not accept this post. Check the Facebook Page and the video before trying again.',
+  THREADS: 'Threads did not accept this post. Check the Threads account, the topic and the video before trying again.'
 };
 export const postProxyPostRejectedMessage =
   'This post could not be prepared for publishing. Check the video and the post settings before trying again.';

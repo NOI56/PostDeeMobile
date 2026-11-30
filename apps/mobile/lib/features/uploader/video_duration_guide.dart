@@ -62,6 +62,8 @@ class VideoDurationGuide extends StatelessWidget {
     SocialPlatform.facebookReels,
     SocialPlatform.instagramReels,
     SocialPlatform.youtubeShorts,
+    // Threads' 5-minute limit exists only in the app (API.md, "Threads").
+    SocialPlatform.threads,
   ];
 
   bool get _hasCreatorLimit =>

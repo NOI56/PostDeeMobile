@@ -116,6 +116,9 @@ class PlatformPublishDefaults {
       SocialPlatform.facebookReels => PlatformPublishSettings(
           facebookPublishMode: settings.facebookPublishMode,
           facebookIsAiGenerated: settings.facebookIsAiGenerated),
+      // Threads has nothing reusable: its topic is chosen for every post.
+      // Its channel preset entry carries `{}` (API.md, channel presets).
+      SocialPlatform.threads => const PlatformPublishSettings(),
       _ => throw ArgumentError('Platform does not support publishing defaults'),
     };
     return PlatformPublishDefaults._(platform, reusable);
@@ -185,6 +188,7 @@ class PlatformPublishDefaults {
               if (_hasAiAnswer)
                 'isAiGenerated': _settings.facebookIsAiGenerated,
             },
+          // Threads: nothing reusable.
           _ => <String, Object?>{},
         },
       };
@@ -265,6 +269,11 @@ class PlatformPublishDefaults {
               facebookPublishMode: mode, facebookIsAiGenerated: label as bool?),
           hasAiAnswer: !legacy,
         );
+      case 'THREADS':
+        return values.isEmpty
+            ? PlatformPublishDefaults.fromSettings(
+                SocialPlatform.threads, const PlatformPublishSettings())
+            : null;
       default:
         return null;
     }

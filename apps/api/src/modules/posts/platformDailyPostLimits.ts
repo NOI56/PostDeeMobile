@@ -7,11 +7,13 @@ import type { Platform, QueuedPost } from './postStore.js';
 // API limits are about 15 per TikTok creator per day (all apps together), a
 // per-channel daily upload limit on YouTube without a published number, 50
 // (reference) to 100 (guide) for Instagram, and 30 for a Facebook Page.
+// Threads (2026-12-01) gets the same 15.
 export const platformDailyPostLimits: Readonly<Record<Platform, number>> = Object.freeze({
   TIKTOK: 15,
   YOUTUBE_SHORTS: 15,
   INSTAGRAM_REELS: 15,
-  FACEBOOK_REELS: 15
+  FACEBOOK_REELS: 15,
+  THREADS: 15
 });
 
 // TikTok inbox drafts (upload as draft): TikTok keeps at most 5 pending inbox
@@ -49,7 +51,8 @@ const platformLabels: Record<Platform, string> = {
   TIKTOK: 'TikTok',
   YOUTUBE_SHORTS: 'YouTube Shorts',
   INSTAGRAM_REELS: 'Instagram Reels',
-  FACEBOOK_REELS: 'Facebook Reels'
+  FACEBOOK_REELS: 'Facebook Reels',
+  THREADS: 'Threads'
 };
 
 export const isTikTokInboxDraft = (platformSettings: PlatformSettings | undefined, platform: Platform) =>

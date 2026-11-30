@@ -7,7 +7,8 @@ import '../../core/auth/auth_session.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
-import '../platforms/connections_screen.dart' show connectablePlatforms;
+import '../platforms/connections_screen.dart'
+    show connectablePlatforms, listedConnectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_clip_art.dart';
@@ -101,6 +102,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   DateTime? _latestDraftSavedAt;
   String? _draftCoverPath;
   List<SocialPlatform> _connectedPlatforms = const [];
+  // The channels the count is out of (Threads only where the API lists it).
+  int _channelTotal = connectablePlatforms.length;
   List<PostSummaryResult> _scheduledPosts = const [];
 
   /// Counts the times Home has been opened (the section turning active). The
@@ -361,6 +364,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
           .map((result) => result.platform)
           .toSet();
       setState(() {
+        _channelTotal = listedConnectablePlatforms(results).length;
         _connectedPlatforms = connectablePlatforms
             .where((platform) => connected.contains(platform.apiValue))
             .toList();
@@ -786,8 +790,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
               _text(
-                  'เชื่อมต่อแล้ว ${_connectedPlatforms.length}/${connectablePlatforms.length} ช่องทาง',
-                  'Connected ${_connectedPlatforms.length}/${connectablePlatforms.length} channels'),
+                  'เชื่อมต่อแล้ว ${_connectedPlatforms.length}/$_channelTotal ช่องทาง',
+                  'Connected ${_connectedPlatforms.length}/$_channelTotal channels'),
               style: TextStyle(
                   fontSize: AppTheme.fontLabel,
                   fontWeight: FontWeight.w700,
@@ -1055,7 +1059,7 @@ class _ConnectedLogoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shown = platforms.take(4).toList();
+    final shown = platforms.take(connectablePlatforms.length).toList();
     return Row(mainAxisSize: MainAxisSize.min, children: [
       for (var i = 0; i < shown.length; i++) ...[
         if (i > 0) const SizedBox(width: _gap),

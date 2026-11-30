@@ -15,6 +15,29 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Threads as a fifth destination (2026-12-01, local candidate)
+
+New platform value `THREADS` (owner decision 2026-12-01, paid plans), posted
+only through PostProxy (`SOCIAL_PUBLISHER=postproxy`, slug `threads`). Additive
+migration `20261201110000_threads_platform` adds the enum value. With any other
+publisher `POST /posts`, `POST /posts/daily-limit-check` and
+`POST /social-connections/THREADS/connect` answer `409 PLATFORM_NOT_AVAILABLE`
+(`Threads is not available yet`), and the PostPeer publisher fails a Threads
+row before any provider call. `platformSettings.THREADS` is `{}` or
+`{ topicTag }` (trimmed, one leading `#` removed, 1-50 characters without `.`
+or `&`, else `400 THREADS_TOPIC_INVALID`) plus the usual `caption` override;
+PostProxy gets `platforms.threads.topic_tag` and no cover. Captions are capped
+at 500 UTF-16 units (`PLATFORM_CAPTION_INVALID`, reason
+`THREADS_CAPTION_TOO_LONG`), the daily limit is 15 per account as for the other
+platforms, AI captions accept `THREADS` (at most one hashtag, 1-5 platforms),
+and channel presets accept `THREADS` with `settings: {}`. Connection lists and
+publishing readiness show `THREADS` (last) only to a client that sends
+`X-PostDee-Platforms: THREADS`, so installed builds keep their four entries.
+Videos up to 5 minutes are enforced by the app; Threads reuses the Instagram
+Reels file through `platformVideoS3Keys`. Deploy order: API with the migration,
+then the Mobile build that sends the header and `THREADS`. Not yet verified
+with a real Threads account (needs the owner's approval).
+
 ## PostProxy empty groups deleted soon (2026-12-01, local candidate)
 
 PostProxy support said a profile group is billed for its whole lifetime, also

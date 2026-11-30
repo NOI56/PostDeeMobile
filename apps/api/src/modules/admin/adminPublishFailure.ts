@@ -10,6 +10,9 @@ const known: Record<string, string> = {
   'YouTube did not accept this post. Check the YouTube channel and the video before trying again.': 'YouTube ไม่รับโพสต์ ตรวจช่อง YouTube และคลิปก่อนลองใหม่',
   'Instagram did not accept this post. Check the Instagram account and the video before trying again.': 'Instagram ไม่รับโพสต์ ตรวจบัญชี Instagram และคลิปก่อนลองใหม่',
   'Facebook did not accept this post. Check the Facebook Page and the video before trying again.': 'Facebook ไม่รับโพสต์ ตรวจเพจ Facebook และคลิปก่อนลองใหม่',
+  'Threads did not accept this post. Check the Threads account, the topic and the video before trying again.': 'Threads ไม่รับโพสต์ ตรวจบัญชี Threads หัวข้อ และคลิปก่อนลองใหม่',
+  // Threads outside PostProxy publishing.
+  'Threads is not available yet': 'Threads ยังใช้ไม่ได้กับระบบส่งโพสต์ตอนนี้ ยังไม่ได้ส่ง',
   'This post could not be prepared for publishing. Check the video and the post settings before trying again.': 'ผู้ให้บริการส่งโพสต์ไม่รับคำขอ ยังไม่ได้ส่ง ตรวจคลิปและการตั้งค่าโพสต์',
   'The video could not be processed for publishing. Export the video again before trying again.': 'เตรียมคลิปสำหรับส่งไม่สำเร็จ ให้ส่งออกไฟล์ใหม่ก่อนลองอีกครั้ง',
   'This post was not sent. Post it again.': 'ผู้ให้บริการส่งโพสต์ไม่มีโพสต์นี้แล้ว ยังไม่ได้ส่ง คืนเครดิตแล้ว',

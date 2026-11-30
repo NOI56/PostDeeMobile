@@ -154,7 +154,7 @@ export const registerAdminConsole = (app: Express, options: Options) => {
         throw new AdminError('ADMIN_FILTER_INVALID', 400);
       }
       const statuses = ['DRAFT', 'QUEUED', 'PUBLISHING', 'PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED'];
-      const platforms = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'];
+      const platforms = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS'];
       // Filters must be plain strings; String() of an array or object used to slip past this check.
       if ((b.status && (typeof b.status !== 'string' || !statuses.includes(b.status))) ||
           (b.platform && (typeof b.platform !== 'string' || !platforms.includes(b.platform)))) throw new AdminError('ADMIN_FILTER_INVALID', 400);

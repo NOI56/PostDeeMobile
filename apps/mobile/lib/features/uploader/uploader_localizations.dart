@@ -186,6 +186,8 @@ const _durationMessages = <String, String>{
       'Instagram Reels requires a video from 3 seconds to 15 minutes long',
   'Facebook Reels ต้องใช้คลิปยาวตั้งแต่ 3 วินาทีถึง 1 นาที 30 วินาที':
       'Facebook Reels requires a video from 3 seconds to 1 minute 30 seconds long',
+  'Threads ต้องใช้คลิปยาวไม่เกิน 5 นาที':
+      'Threads requires a video no longer than 5 minutes',
 };
 
 const _durationSuffixes = <String, String>{

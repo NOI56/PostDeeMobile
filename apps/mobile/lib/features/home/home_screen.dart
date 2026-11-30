@@ -1877,7 +1877,7 @@ class _LatestPostRow extends StatelessWidget {
                                 Row(
                                   children: [
                                     for (final platform
-                                        in platforms.take(4)) ...[
+                                        in platforms.take(5)) ...[
                                       Padding(
                                         padding:
                                             const EdgeInsets.only(right: 3),

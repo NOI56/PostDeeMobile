@@ -277,6 +277,10 @@ describe('createPrismaSocialConnectionRepository', () => {
       {
         platform: 'FACEBOOK_REELS',
         connected: false
+      },
+      {
+        platform: 'THREADS',
+        connected: false
       }
     ]);
     expect(prisma.socialConnection.findMany).toHaveBeenCalledWith({
@@ -519,6 +523,10 @@ describe('createPrismaSocialConnectionRepository', () => {
       },
       {
         platform: 'FACEBOOK_REELS',
+        connected: false
+      },
+      {
+        platform: 'THREADS',
         connected: false
       }
     ]);

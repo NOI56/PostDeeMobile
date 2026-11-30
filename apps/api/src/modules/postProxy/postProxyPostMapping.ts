@@ -7,6 +7,7 @@ import {
   validateTikTokDirectCaption,
   validateTikTokDirectSettings
 } from '../posts/tikTokDirectSettings.js';
+import { isValidThreadsTopicTag } from '../posts/threadsPlatform.js';
 import { SocialAccountReconnectRequiredError } from '../socialConnections/socialConnectionStore.js';
 import { deriveYoutubeTitle } from '../../workers/postPeerPublisher.js';
 import type { PostProxyPlatform } from './postProxyClient.js';
@@ -22,7 +23,8 @@ export const postProxyPlatformByPlatform: Record<Platform, PostProxyPlatform> = 
   TIKTOK: 'tiktok',
   YOUTUBE_SHORTS: 'youtube',
   INSTAGRAM_REELS: 'instagram',
-  FACEBOOK_REELS: 'facebook'
+  FACEBOOK_REELS: 'facebook',
+  THREADS: 'threads'
 };
 
 // The video file a platform row sends: the platform's own processed file
@@ -115,6 +117,18 @@ export const buildPostProxyPlatformParameters = ({
         ? { cover_url: coverUrl }
         : coverFrameTimeMs !== undefined ? { thumb_offset: String(coverFrameTimeMs) } : {})
     };
+  }
+
+  if (platform === 'THREADS') {
+    const threads = settings.THREADS;
+    if (!threads) throw new Error('Threads publish settings are required');
+    // One optional topic tag without '#' (checked by POST /posts; PostProxy
+    // answers 422 to periods and ampersands). No cover, AI label or draft.
+    const topicTag = threads.topicTag;
+    if (topicTag !== undefined && !isValidThreadsTopicTag(topicTag)) {
+      throw new Error('The Threads topic is invalid');
+    }
+    return topicTag !== undefined ? { topic_tag: topicTag } : {};
   }
 
   const facebook = settings.FACEBOOK_REELS;

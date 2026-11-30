@@ -10,12 +10,14 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import 'caption_localizations.dart';
 import 'instagram_hashtag_limit.dart';
+import 'threads_topic.dart';
 
 const captionPlatforms = [
   SocialPlatform.tiktok,
   SocialPlatform.youtubeShorts,
   SocialPlatform.instagramReels,
   SocialPlatform.facebookReels,
+  SocialPlatform.threads,
 ];
 
 class CaptionPlatformCategoryDropdown extends StatelessWidget {
@@ -132,13 +134,18 @@ class PlatformCaptionAiTargets extends StatelessWidget {
           children: [
             for (var index = 0; index < captionPlatforms.length; index += 2)
               Padding(
-                padding: EdgeInsets.only(bottom: index == 0 ? 8 : 0),
+                padding: EdgeInsets.only(
+                    bottom: index + 2 < captionPlatforms.length ? 8 : 0),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: target(captionPlatforms[index])),
                     const SizedBox(width: 8),
-                    Expanded(child: target(captionPlatforms[index + 1])),
+                    // An odd last channel keeps half the row, like the rest.
+                    Expanded(
+                        child: index + 1 < captionPlatforms.length
+                            ? target(captionPlatforms[index + 1])
+                            : const SizedBox.shrink()),
                   ],
                 ),
               ),
@@ -270,10 +277,20 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
                     CaptionText(
                       platform == SocialPlatform.youtubeShorts
                           ? 'ใช้ไป ${utf8.encode((_controllers[platform]!.text).trim()).length} / 5,000 · ชื่อคลิปตั้งในช่องทาง'
-                          : '${_controllers[platform]!.text.trim().length} ตัวอักษร',
+                          : platform == SocialPlatform.threads
+                              ? 'Threads: ${_controllers[platform]!.text.trim().length} / $threadsCaptionMaxLength ตัวอักษร'
+                              : '${_controllers[platform]!.text.trim().length} ตัวอักษร',
+                      key: platform == SocialPlatform.threads
+                          ? ValueKey(
+                              '${widget.fieldKeyPrefix}-threads-counter')
+                          : null,
                       style: TextStyle(
                           fontSize: AppTheme.fontCaption,
-                          color: AppTheme.textSecondary),
+                          color: platform == SocialPlatform.threads &&
+                                  _controllers[platform]!.text.trim().length >
+                                      threadsCaptionMaxLength
+                              ? Theme.of(context).colorScheme.error
+                              : AppTheme.textSecondary),
                     ),
                     if (platform == SocialPlatform.instagramReels)
                       InstagramHashtagWarning(

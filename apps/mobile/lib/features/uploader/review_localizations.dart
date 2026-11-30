@@ -65,6 +65,8 @@ String _localizeReviewMessage(BuildContext context, String message) {
   if (count != null) {
     return 'Post to ${count[1]} ${count[1] == '1' ? 'channel' : 'channels'}';
   }
+  final topic = _whole(RegExp(r'^หัวข้อ: #(.+)$', dotAll: true), message);
+  if (topic != null) return 'Topic: #${topic[1]}';
   final cover = _whole(RegExp(r'^หน้าปกเลือกจากวินาทีที่ (\d+\.\d)$'), message);
   if (cover != null) return 'Cover selected at ${cover[1]} seconds';
   for (final privacy in _privacy.entries) {
@@ -126,6 +128,7 @@ const _platformLabels = [
   'YouTube Shorts',
   'Instagram Reels',
   'Facebook Reels',
+  'Threads',
   'Shopee Video',
   'Lazada Video'
 ];
@@ -155,6 +158,8 @@ const _detailLabels = {
   'นโยบายเนื้อหาที่มีผู้สนับสนุน': 'Branded Content Policy'
 };
 const _messages = <String, String>{
+  'ไม่มีหัวข้อ': 'No topic',
+  'Threads เลือกหน้าปกจากคลิปเอง': 'Threads picks the cover from the video',
   'ตรวจข้อมูลและเลือกเวลาที่ต้องการโพสต์':
       'Review your details and choose when to post.',
   'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ขั้นตอนนี้ยังยกเลิกไม่ได้':
@@ -249,6 +254,8 @@ const _messages = <String, String>{
       'TikTok: Direct post uses the selected frame; for a TikTok draft, choose the cover in TikTok',
   'YouTube Shorts: เลือกหน้าปกในแอป YouTube':
       'YouTube Shorts: Choose the cover in the YouTube app',
+  'Threads: Threads เลือกหน้าปกจากคลิปเอง':
+      'Threads: Threads picks the cover from the video',
   'ตั้งเวลาโพสต์': 'Post timing',
   'ตั้งเวลาแยกตามช่องทาง': 'Schedule each channel separately',
   'แต่ละช่องทางเลือกวันและเวลาของตัวเองได้':

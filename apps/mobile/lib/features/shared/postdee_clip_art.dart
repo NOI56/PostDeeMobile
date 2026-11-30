@@ -65,8 +65,13 @@ const opticalLogoScale = <SocialPlatform, double>{
 
 /// The live channels in the app's order (TikTok, YouTube Shorts, Instagram
 /// Reels, Facebook Reels). Future targets such as Shopee and Lazada are not
-/// drawn because the app cannot post to them yet.
-List<SocialPlatform> get postDeeArtChannels => connectablePlatforms;
+/// drawn because the app cannot post to them yet. Threads (2026-12-01) is
+/// left out too: the art's motion is laid out for four logos, and Threads
+/// is not offered by every server.
+List<SocialPlatform> get postDeeArtChannels => [
+      for (final platform in connectablePlatforms)
+        if (platform != SocialPlatform.threads) platform,
+    ];
 
 /// One flat channel logo in a [size] slot, optically corrected by
 /// [opticalLogoScale]. The slot carries the key; the drawn logo may be larger

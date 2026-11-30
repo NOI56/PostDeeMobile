@@ -30,6 +30,10 @@ const _known = {
     'Facebook did not accept this post. Check the Facebook Page and the video before trying again.',
     'Facebook ไม่รับโพสต์นี้ กรุณาตรวจเพจ Facebook และคลิปก่อนลองอีกครั้ง'
   ),
+  'THREADS': (
+    'Threads did not accept this post. Check the Threads account, the topic and the video before trying again.',
+    'Threads ไม่รับโพสต์นี้ กรุณาตรวจบัญชี Threads หัวข้อ และคลิปก่อนลองอีกครั้ง'
+  ),
 };
 const _prepared = (
   'This post could not be prepared for publishing. Check the video and the post settings before trying again.',

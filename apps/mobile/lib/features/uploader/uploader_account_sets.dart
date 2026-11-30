@@ -194,7 +194,8 @@ extension _UploaderAccountSets on _UploaderScreenState {
     }
     final name = socialAccountSetLabel(context, set);
     return [
-      for (final platform in connectablePlatforms)
+      // Threads only where the API lists it (accountSetPlatforms).
+      for (final platform in accountSetPlatforms(set))
         if (!_connectedPlatforms.contains(platform))
           uploaderText(context, '$name ยังไม่ได้เชื่อม ${platform.label}',
               '$name is not connected to ${platform.label}'),

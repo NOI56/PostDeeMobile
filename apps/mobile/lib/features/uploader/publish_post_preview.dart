@@ -52,6 +52,7 @@ const _supportedPlatforms = {
   SocialPlatform.youtubeShorts,
   SocialPlatform.instagramReels,
   SocialPlatform.facebookReels,
+  SocialPlatform.threads,
 };
 
 String _label(SocialPlatform platform) =>
@@ -134,6 +135,8 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
         SocialPlatform.youtubeShorts =>
           'YouTube ไม่ใช้หน้าปกนี้ เลือกหน้าปกในแอป YouTube',
         SocialPlatform.facebookReels => 'Facebook อาจใช้เฟรมอื่นเป็นหน้าปก',
+        // No cover is sent to Threads.
+        SocialPlatform.threads => 'Threads เลือกหน้าปกจากคลิปเอง',
         _ => null,
       };
 
@@ -503,8 +506,10 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
               constraints.maxWidth < constraints.maxHeight &&
               constraints.maxHeight >= 380 &&
               MediaQuery.textScalerOf(context).scale(14) <= 20;
+          // Facebook and Threads show the caption above the video.
           final overlay = channel != null &&
               channel.platform != SocialPlatform.facebookReels &&
+              channel.platform != SocialPlatform.threads &&
               constraints.maxHeight >= 280 &&
               !shortWide &&
               (channel.platform != SocialPlatform.tiktok || tiktokWatch);

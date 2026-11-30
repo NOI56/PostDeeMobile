@@ -44,6 +44,8 @@ export const sentrySignalAreas = [
     query: 'operation:publishing.platform platform:INSTAGRAM_REELS' },
   { key: 'publish-facebook', label: 'การส่งโพสต์ไป Facebook Reels', platform: 'FACEBOOK_REELS',
     query: 'operation:publishing.platform platform:FACEBOOK_REELS' },
+  { key: 'publish-threads', label: 'การส่งโพสต์ไป Threads', platform: 'THREADS',
+    query: 'operation:publishing.platform platform:THREADS' },
   { key: 'scheduler', label: 'ระบบส่งโพสต์ตามเวลาที่ตั้งไว้',
     query: 'operation:[scheduler.poll,scheduler.process,worker.failure,worker.connection,publishing.cleanup]' },
   { key: 'uploads', label: 'การอัปโหลดวิดีโอ', query: 'route:/uploads*' },

@@ -15,13 +15,16 @@ import {
   type PlatformTargets
 } from './platformTargets.js';
 
-export type Platform = 'TIKTOK' | 'YOUTUBE_SHORTS' | 'INSTAGRAM_REELS' | 'FACEBOOK_REELS';
+// THREADS is offered only through PostProxy (SOCIAL_PUBLISHER=postproxy); see
+// threadsPlatform.ts.
+export type Platform = 'TIKTOK' | 'YOUTUBE_SHORTS' | 'INSTAGRAM_REELS' | 'FACEBOOK_REELS' | 'THREADS';
 
 const validPlatforms: Platform[] = [
   'TIKTOK',
   'YOUTUBE_SHORTS',
   'INSTAGRAM_REELS',
-  'FACEBOOK_REELS'
+  'FACEBOOK_REELS',
+  'THREADS'
 ];
 
 // Extra upload keys for single platforms (see POST /posts

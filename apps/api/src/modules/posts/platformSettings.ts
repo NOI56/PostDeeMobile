@@ -1,4 +1,5 @@
 import type { Platform } from './postStore.js';
+import { normalizeThreadsTopicTag } from './threadsPlatform.js';
 
 export type YoutubeVisibility = 'private' | 'unlisted' | 'public';
 export type TikTokPrivacyLevel =
@@ -66,6 +67,11 @@ export type PlatformSettings = Partial<{
     // PAGE_DRAFT means an unpublished Reel on the Page.
     publishMode: 'PUBLISH' | 'PAGE_DRAFT';
     isAiGenerated?: boolean;
+  } & PlatformCaptionSettings;
+  THREADS: {
+    // One optional topic tag, stored without the leading '#'. POST /posts
+    // refuses an invalid one with THREADS_TOPIC_INVALID (threadsPlatform.ts).
+    topicTag?: string;
   } & PlatformCaptionSettings;
 }>;
 
@@ -142,6 +148,8 @@ export const createDefaultPlatformSettings = (platforms: Platform[]): PlatformSe
         ...settings,
         FACEBOOK_REELS: { publishMode: 'PUBLISH' }
       };
+    } else if (platform === 'THREADS') {
+      settings = { ...settings, THREADS: {} };
     }
   }
 
@@ -285,6 +293,20 @@ const readFacebookSettings = (
       }
     : undefined;
 
+// Threads: {} or { topicTag }. A null topic means none. The topic is only
+// normalized here; its validity is checked by POST /posts.
+const readThreadsSettings = (
+  value: unknown
+): PlatformSettings['THREADS'] | undefined => {
+  if (!isRecord(value)) return undefined;
+  if (hasExactKeys(value, [])) return {};
+  if (!hasExactKeys(value, ['topicTag'])) return undefined;
+  if (value.topicTag === null) return {};
+  return typeof value.topicTag === 'string'
+    ? { topicTag: normalizeThreadsTopicTag(value.topicTag) }
+    : undefined;
+};
+
 /**
  * Reads one immutable settings snapshot for the selected destinations.
  * Omission is reserved for installed legacy clients and maps to the exact
@@ -338,6 +360,12 @@ const readPlatformSettingsSnapshot = (
         return { ok: false };
       }
       settings = { ...settings, FACEBOOK_REELS: parsed };
+    } else if (platform === 'THREADS') {
+      const parsed = readSettingsWithCaption(value.THREADS, readThreadsSettings);
+      if (!parsed) {
+        return { ok: false };
+      }
+      settings = { ...settings, THREADS: parsed };
     }
   }
 
@@ -427,6 +455,10 @@ export const arePlatformSettingsEqual = (
         normalizedLeft.INSTAGRAM_REELS?.isAiGenerated ===
         normalizedRight.INSTAGRAM_REELS?.isAiGenerated
       );
+    }
+
+    if (platform === 'THREADS') {
+      return normalizedLeft.THREADS?.topicTag === normalizedRight.THREADS?.topicTag;
     }
 
     return (

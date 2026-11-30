@@ -274,6 +274,10 @@ describe('createInMemorySocialConnectionStore', () => {
       {
         platform: 'FACEBOOK_REELS',
         connected: false
+      },
+      {
+        platform: 'THREADS',
+        connected: false
       }
     ]);
     await expect(

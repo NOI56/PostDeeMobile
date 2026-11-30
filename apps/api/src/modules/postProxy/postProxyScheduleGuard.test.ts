@@ -17,7 +17,8 @@ import { createPostProxyScheduleGuard, postProxyScheduleGuardIntervalMs } from '
 const startedAt = '2026-11-22T10:00:00.000Z';
 const seller = 'seller';
 const slugs: Record<Platform, PostProxyPlatform> = {
-  TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook'
+  TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook',
+  THREADS: 'threads'
 };
 const settings = {
   TIKTOK: { publishMode: 'INBOX_DRAFT' as const },

@@ -114,7 +114,7 @@ class _ConnectionsWebLayout extends StatelessWidget {
   /// The header's one count, or what the screen is doing instead.
   Widget _summary(BuildContext context) {
     final s = state;
-    final total = connectablePlatforms.length;
+    final total = s._listedPlatformCount;
     final count = s._connectedCount;
     final text = s._finishingConnection
         ? s._finishingConnectionTitle
@@ -337,6 +337,8 @@ class _ChannelCard extends StatelessWidget {
             'Posts Reels to a business or creator account'),
         SocialPlatform.facebookReels => _text(context,
             'โพสต์ Reels ลงเพจ Facebook ที่คุณดูแล', 'Posts Reels to a Facebook Page you manage'),
+        SocialPlatform.threads => _text(context,
+            'โพสต์วิดีโอขึ้นบัญชี Threads', 'Posts videos to your Threads account'),
         _ => platform.label,
       };
 
@@ -507,6 +509,16 @@ class _ChannelCard extends StatelessWidget {
           onPressed: null,
           style: _buttonSize,
           child: Text(_text(context, 'รอสถานะ', 'Awaiting status')),
+        ),
+      );
+    }
+    if (s._platformUnavailable(platform)) {
+      return PostDeePressFeedback(
+        child: OutlinedButton(
+          key: ValueKey('profile-platform-unavailable-${platform.apiValue}'),
+          onPressed: null,
+          style: _buttonSize,
+          child: Text(s._unavailableLabel),
         ),
       );
     }

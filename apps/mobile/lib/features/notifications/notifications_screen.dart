@@ -640,7 +640,7 @@ String _notificationsText(BuildContext context, String thai, String english) =>
   );
 }
 
-const _movedPlatformLabels = 'TikTok|YouTube|Instagram|Facebook';
+const _movedPlatformLabels = 'TikTok|YouTube|Instagram|Facebook|Threads';
 final _movedThaiTitle = RegExp('^ย้ายบัญชี ($_movedPlatformLabels) ไปแล้ว\$');
 final _movedEnglishTitle = RegExp('^($_movedPlatformLabels) account moved\$');
 final _movedThaiBody = RegExp(

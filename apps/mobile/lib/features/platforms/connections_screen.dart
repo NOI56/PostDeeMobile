@@ -30,6 +30,9 @@ import 'social_account_choice_sheet.dart';
 import 'social_connect_auth_session.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
+import 'threads_availability.dart';
+
+export 'threads_availability.dart' show threadsListedOut;
 
 part 'connections_web_layout.dart';
 
@@ -92,7 +95,10 @@ const MethodChannel _secureCustomTabsChannel = MethodChannel(
 @visibleForTesting
 double socialConnectSheetHeightFraction(SocialPlatform? platform) =>
     switch (platform) {
-      SocialPlatform.facebookReels || SocialPlatform.instagramReels => 0.9,
+      SocialPlatform.facebookReels ||
+      SocialPlatform.instagramReels ||
+      SocialPlatform.threads =>
+        0.9,
       _ => 0.75,
     };
 
@@ -208,6 +214,13 @@ const Map<SocialPlatform, List<String>> _trustedSocialConnectDomains = {
   SocialPlatform.youtubeShorts: ['accounts.google.com'],
   SocialPlatform.instagramReels: ['instagram.com', 'facebook.com'],
   SocialPlatform.facebookReels: ['facebook.com'],
+  // Threads signs in with the member's Instagram account.
+  SocialPlatform.threads: [
+    'threads.com',
+    'threads.net',
+    'instagram.com',
+    'facebook.com',
+  ],
 };
 
 bool _matchesDomain(String host, String domain) =>
@@ -257,12 +270,28 @@ bool isTrustedSocialConnectUrl(String rawUrl, SocialPlatform platform) {
 
 /// Platforms the publishing provider can connect a user account for. Only supported
 /// destinations appear in the connection list; Shopee/Lazada are future targets.
+/// Threads (2026-12-01) is listed by the API only where it can post; see
+/// [threadsListedOut].
 const List<SocialPlatform> connectablePlatforms = [
   SocialPlatform.tiktok,
   SocialPlatform.youtubeShorts,
   SocialPlatform.instagramReels,
   SocialPlatform.facebookReels,
+  SocialPlatform.threads,
 ];
+
+/// [connectablePlatforms] without Threads when the API's connection list
+/// [results] leaves it out ([threadsListedOut]): the channels a
+/// "connected x/y" count is out of.
+List<SocialPlatform> listedConnectablePlatforms(
+    Iterable<SocialConnectionResult> results) {
+  final listedOut =
+      threadsListedOut(results.map((result) => result.platform));
+  return [
+    for (final platform in connectablePlatforms)
+      if (platform != SocialPlatform.threads || !listedOut) platform,
+  ];
+}
 
 /// Pushed from the profile "เชื่อมต่อช่องทาง" row (design screen #18).
 class ConnectionsScreen extends StatelessWidget {
@@ -731,6 +760,31 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
 
   bool get _statusKnown => !_loading && _statusError == null;
 
+  /// Threads where the shown list leaves it out ([threadsListedOut]); false
+  /// while the statuses are unknown.
+  bool _platformUnavailable(SocialPlatform platform) =>
+      platform == SocialPlatform.threads &&
+      _statusKnown &&
+      threadsListedOut(_selectedSet?.connections
+              .map((connection) => connection.platform) ??
+          _statuses.keys);
+
+  /// The channels the count is out of: not Threads where it is unavailable.
+  int get _listedPlatformCount => connectablePlatforms
+      .where((platform) => !_platformUnavailable(platform))
+      .length;
+
+  Widget _unavailableAction(SocialPlatform platform) =>
+      PostDeePressFeedback(child: OutlinedButton(
+        key: ValueKey('profile-platform-unavailable-${platform.apiValue}'),
+        onPressed: null,
+        style: _actionStyle,
+        child: Text(_unavailableLabel),
+      ));
+
+  /// The short button label of a channel this server does not offer.
+  String get _unavailableLabel => _text('ยังใช้ไม่ได้', 'Not available yet');
+
   /// Marks [platform]'s row to pop its check when it can post now but
   /// [wasConnected] says it could not (not connected, or an account that had
   /// to be connected again). Call inside setState, after the new statuses are
@@ -951,6 +1005,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       case 'SOCIAL_CONNECTION_UNAVAILABLE':
         return _text('ระบบเชื่อมบัญชีใช้งานไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง',
             'Connecting accounts is temporarily unavailable. Please try again later.');
+      // This server cannot post to Threads (API.md, "Threads").
+      case platformNotAvailableCode:
+        return _text(
+            threadsNotAvailableMessage, threadsNotAvailableEnglishMessage);
       default:
         return error.statusCode == 409
             ? _text(
@@ -1725,6 +1783,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         child: Text(_text('เร็วๆ นี้', 'Coming soon')),
       ));
     }
+    if (_platformUnavailable(platform)) return _unavailableAction(platform);
 
     final status = _statusFor(platform);
     final connected = status?.connected ?? false;
@@ -1861,7 +1920,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         : 0.0;
     final buttonText = Theme.of(context).textTheme.labelLarge;
     // Button chrome as set in _actionStyle and the connect button below.
-    final action = connected && !reconnect
+    final action = _platformUnavailable(platform)
+        ? measure(_unavailableLabel, buttonText) + 2 * 14 + 2
+        : connected && !reconnect
         ? measure(_text('ตัดการเชื่อมต่อ', 'Disconnect'), buttonText) + 2 * 14 + 2
         : math.max(
             104.0,
@@ -2466,8 +2527,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                                 ? _text('ตรวจสอบช่องทางไม่ได้',
                                     'Could not verify channels')
                                 : _text(
-                                    'เชื่อมต่อแล้ว $_connectedCount/${connectablePlatforms.length} ช่องทาง',
-                                    'Connected $_connectedCount/${connectablePlatforms.length} channels')),
+                                    'เชื่อมต่อแล้ว $_connectedCount/$_listedPlatformCount ช่องทาง',
+                                    'Connected $_connectedCount/$_listedPlatformCount channels')),
                         style: AppTheme.bodyStrong,
                       ),
                       if (_statusError != null) ...[

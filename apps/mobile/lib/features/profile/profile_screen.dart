@@ -124,6 +124,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       widget.apiClient ?? PostDeeApiClient();
 
   int? _connectedCount;
+  // The channels the count is out of (Threads only where the API lists it).
+  int _channelTotal = connectablePlatforms.length;
   var _isConnectedCountLoading = true;
   Object? _connectedCountLoadError;
   SubscriptionStatusResult? _subscription;
@@ -388,6 +390,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       if (!mounted || loadGeneration != _connectedCountLoadGeneration) return;
       final statuses = {for (final result in results) result.platform: result};
       setState(() {
+        _channelTotal = listedConnectablePlatforms(results).length;
         _connectedCount = connectablePlatforms
             // An account that must be connected again cannot post.
             .where((platform) => statuses[platform.apiValue]?.usable ?? false)
@@ -764,8 +767,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         : _connectedCountLoadError != null
             ? null
             : _text(
-                'เชื่อมต่อแล้ว ${_connectedCount!}/${connectablePlatforms.length} ช่องทาง',
-                'Connected ${_connectedCount!}/${connectablePlatforms.length} channels');
+                'เชื่อมต่อแล้ว ${_connectedCount!}/$_channelTotal ช่องทาง',
+                'Connected ${_connectedCount!}/$_channelTotal channels');
 
     return AccountUiMotionScope(
       enabled: widget.isActive,

@@ -14,6 +14,8 @@ enum Platform {
   FACEBOOK_REELS
   SHOPEE_VIDEO
   LAZADA_VIDEO
+  // Threads posts go only through PostProxy (SOCIAL_PUBLISHER=postproxy).
+  THREADS
 }
 
 enum PostStatus {

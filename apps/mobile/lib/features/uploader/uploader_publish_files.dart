@@ -703,8 +703,10 @@ extension _UploaderPublishFiles on _UploaderScreenState {
           remuxOnly: true,
           // When Instagram takes main, a MOV the stream copy cannot rewrite
           // is encoded within Instagram's limits, so it needs no own copy.
-          spec: sentWith(PublishVideoVariant.main)
-                  .contains(SocialPlatform.instagramReels)
+          // Threads takes Instagram's file, so it keeps the same limits.
+          spec: sentWith(PublishVideoVariant.main).any((platform) =>
+                  platform == SocialPlatform.instagramReels ||
+                  platform == SocialPlatform.threads)
               ? _instagramRemuxLimits
               : null,
           onProgress: progress.onProgress,

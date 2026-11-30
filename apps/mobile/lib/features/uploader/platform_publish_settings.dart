@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../platforms/social_platform.dart';
 import 'platform_publish_preflight.dart';
+import 'threads_topic.dart';
 
 export '../../core/network/postdee_api_client.dart'
     show TikTokCreatorInfo, TikTokPrivacyLevel;
@@ -71,6 +72,7 @@ class PlatformPublishSettings {
     this.instagramIsAiGenerated,
     this.facebookPublishMode,
     this.facebookIsAiGenerated,
+    this.threadsTopicTag,
   });
 
   /// Per-post caption drafts stay available when the shared editor is active.
@@ -105,6 +107,18 @@ class PlatformPublishSettings {
   final FacebookPublishMode? facebookPublishMode;
   final bool? facebookIsAiGenerated;
 
+  /// The Threads topic the member typed, already cleaned by
+  /// [cleanThreadsTopic]; empty means no topic. Null follows the first
+  /// hashtag of the Threads caption ([threadsTopicSuggestion]) until
+  /// [resolvedForCaption] fixes it for review and sending.
+  final String? threadsTopicTag;
+
+  /// The topic Threads gets for [caption]: the typed one, else the caption's
+  /// first hashtag. Empty sends no topic.
+  String resolvedThreadsTopic(String caption) =>
+      threadsTopicTag ??
+      threadsTopicSuggestion(effectiveCaption(SocialPlatform.threads, caption));
+
   String effectiveCaption(SocialPlatform platform, String sharedCaption) =>
       usePlatformCaptions
           ? platformCaptions[platform] ?? sharedCaption
@@ -120,16 +134,22 @@ class PlatformPublishSettings {
   /// Resolve only for validation/review/submission. Drafts retain the override
   /// so automatic titles continue to follow edits to their saved caption.
   /// A typed title wins, then the AI title, then the caption's first line.
-  PlatformPublishSettings resolvedForCaption(String caption) =>
-      youtubeTitle.trim().isNotEmpty
-          ? this
-          : copyWith(
-              youtubeTitle: usesAiYoutubeTitle(caption)
-                  ? youtubeAiTitle.trim()
-                  : safeYouTubeTitleSuggestion(
-                      effectiveCaption(SocialPlatform.youtubeShorts, caption),
-                    ),
-            );
+  /// The Threads topic follows the same rule: a typed one wins, then the
+  /// caption's first hashtag.
+  PlatformPublishSettings resolvedForCaption(String caption) {
+    final withTopic = threadsTopicTag != null
+        ? this
+        : copyWith(threadsTopicTag: resolvedThreadsTopic(caption));
+    return youtubeTitle.trim().isNotEmpty
+        ? withTopic
+        : withTopic.copyWith(
+            youtubeTitle: usesAiYoutubeTitle(caption)
+                ? youtubeAiTitle.trim()
+                : safeYouTubeTitleSuggestion(
+                    effectiveCaption(SocialPlatform.youtubeShorts, caption),
+                  ),
+          );
+  }
 
   PlatformPublishSettings copyWith({
     bool? usePlatformCaptions,
@@ -156,6 +176,7 @@ class PlatformPublishSettings {
     Object? instagramIsAiGenerated = _keepSetting,
     Object? facebookPublishMode = _keepSetting,
     Object? facebookIsAiGenerated = _keepSetting,
+    Object? threadsTopicTag = _keepSetting,
   }) =>
       PlatformPublishSettings(
         usePlatformCaptions: usePlatformCaptions ?? this.usePlatformCaptions,
@@ -206,6 +227,9 @@ class PlatformPublishSettings {
         facebookIsAiGenerated: identical(facebookIsAiGenerated, _keepSetting)
             ? this.facebookIsAiGenerated
             : facebookIsAiGenerated as bool?,
+        threadsTopicTag: identical(threadsTopicTag, _keepSetting)
+            ? this.threadsTopicTag
+            : threadsTopicTag as String?,
       );
 
   bool canSubmit(SocialPlatform platform) {
@@ -218,6 +242,9 @@ class PlatformPublishSettings {
         return true;
       case SocialPlatform.facebookReels:
         return facebookPublishMode != null;
+      case SocialPlatform.threads:
+        // The topic is optional and always cleaned before it is stored.
+        return true;
       case SocialPlatform.shopeeVideo:
       case SocialPlatform.lazadaVideo:
         return false;
@@ -356,13 +383,29 @@ class PlatformPublishSettings {
           if (facebookIsAiGenerated != null)
             'isAiGenerated': facebookIsAiGenerated,
         },
+      if (selectedPlatforms.contains(SocialPlatform.threads))
+        'THREADS': _threadsApiJson(),
+    };
+  }
+
+  /// `{}` plus the caption override, and the topic only when there is one:
+  /// the API refuses an empty topic. Call on [resolvedForCaption]'s result
+  /// so the caption's first hashtag is included.
+  Map<String, Object?> _threadsApiJson() {
+    final topic = cleanThreadsTopic(threadsTopicTag ?? '');
+    return <String, Object?>{
+      ..._captionApiJson(SocialPlatform.threads),
+      if (topic.isNotEmpty) 'topicTag': topic,
     };
   }
 
   /// Serializes a saved intent only for the read-only submission recovery route.
   /// Missing historical answers stay missing. New publishing must use [toApiJson].
+  /// [caption] is the post's shared caption: an unresolved Threads topic
+  /// follows its first hashtag exactly as the send did.
   Map<String, Object?> toRecoveryApiJson({
     required Set<SocialPlatform> selectedPlatforms,
+    String? caption,
   }) =>
       {
         if (selectedPlatforms.contains(SocialPlatform.tiktok))
@@ -417,6 +460,11 @@ class PlatformPublishSettings {
             if (facebookIsAiGenerated != null)
               'isAiGenerated': facebookIsAiGenerated,
           },
+        if (selectedPlatforms.contains(SocialPlatform.threads))
+          'THREADS': (threadsTopicTag == null && caption != null
+                  ? copyWith(threadsTopicTag: resolvedThreadsTopic(caption))
+                  : this)
+              ._threadsApiJson(),
       };
 
   Map<String, Object?> _captionApiJson(SocialPlatform platform) => {
@@ -463,6 +511,9 @@ class PlatformPublishSettings {
         'facebookPublishMode': facebookPublishMode?.name,
         if (facebookIsAiGenerated != null)
           'facebookIsAiGenerated': facebookIsAiGenerated,
+        // Written only when typed, so drafts without Threads keep their
+        // earlier shape.
+        if (threadsTopicTag != null) 'threadsTopicTag': threadsTopicTag,
       };
 
   factory PlatformPublishSettings.fromDraftJson(
@@ -552,6 +603,11 @@ class PlatformPublishSettings {
       ),
       facebookIsAiGenerated:
           _optionalDeclarationBool(json, 'facebookIsAiGenerated'),
+      // Optional and newer than the manifest; a damaged value only loses the
+      // typed topic, never the draft.
+      threadsTopicTag: json['threadsTopicTag'] is String
+          ? cleanThreadsTopic(json['threadsTopicTag'] as String)
+          : null,
     );
   }
 
@@ -584,7 +640,8 @@ class PlatformPublishSettings {
           other.instagramShareToFeed == instagramShareToFeed &&
           other.instagramIsAiGenerated == instagramIsAiGenerated &&
           other.facebookPublishMode == facebookPublishMode &&
-          other.facebookIsAiGenerated == facebookIsAiGenerated;
+          other.facebookIsAiGenerated == facebookIsAiGenerated &&
+          other.threadsTopicTag == threadsTopicTag;
 
   @override
   int get hashCode => Object.hashAll([
@@ -619,6 +676,7 @@ class PlatformPublishSettings {
         instagramIsAiGenerated,
         facebookPublishMode,
         facebookIsAiGenerated,
+        threadsTopicTag,
       ]);
 }
 
@@ -627,6 +685,7 @@ const _captionPlatforms = {
   SocialPlatform.youtubeShorts,
   SocialPlatform.instagramReels,
   SocialPlatform.facebookReels,
+  SocialPlatform.threads,
 };
 
 bool _requiredCaptionMode(Object? value) {

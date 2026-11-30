@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../platforms/social_platform.dart';
+import 'threads_topic.dart';
 
 /// Metadata read from the file that is actually sent, including rendered files.
 /// A missing value remains unknown and never implies provider compatibility.
@@ -171,6 +172,12 @@ class PlatformVideoDurationRule {
 
 const tikTokPostDeeMaxDurationSeconds = 600;
 
+/// Threads takes one video of up to 5 minutes (API.md, "Threads").
+const threadsMaxDurationSeconds = 300;
+
+/// Threads takes a video file of up to 1 GB.
+const threadsMaxVideoBytes = 1000000000;
+
 /// PostDee limits shared by channel guidance and publish preflight.
 /// A TikTok account can impose a smaller limit; an unknown or invalid account
 /// limit retains PostDee's ceiling until the account is checked.
@@ -195,6 +202,10 @@ PlatformVideoDurationRule? platformVideoDurationRule(
     case SocialPlatform.facebookReels:
       return const PlatformVideoDurationRule(
           minimumSeconds: 3, maximumSeconds: 90);
+    case SocialPlatform.threads:
+      // Up to 5 minutes; the API leaves this check to the app.
+      return const PlatformVideoDurationRule(
+          maximumSeconds: threadsMaxDurationSeconds);
     case SocialPlatform.shopeeVideo:
     case SocialPlatform.lazadaVideo:
       return null;
@@ -236,6 +247,10 @@ PublishPreflightProblem? validatePlatformVideoDuration({
   if (platform == SocialPlatform.facebookReels) {
     return problem('FACEBOOK_DURATION_INVALID',
         'Facebook Reels ต้องใช้คลิปยาวตั้งแต่ 3 วินาทีถึง 1 นาที 30 วินาที');
+  }
+  if (platform == SocialPlatform.threads) {
+    return problem(
+        'THREADS_DURATION_INVALID', 'Threads ต้องใช้คลิปยาวไม่เกิน 5 นาที');
   }
   if (platform == SocialPlatform.tiktok) {
     final maximumSeconds = rule.maximumSeconds;
@@ -285,6 +300,10 @@ PublishPreflightProblem? validatePlatformPublishPreflight({
         text.length > 63206) {
       return problem(platform, 'FACEBOOK_CAPTION_TOO_LONG',
           'แคปชั่น Facebook ต้องไม่เกิน 63,206 ตัวอักษร');
+    } else if (platform == SocialPlatform.threads &&
+        text.length > threadsCaptionMaxLength) {
+      return problem(platform, 'THREADS_CAPTION_TOO_LONG',
+          'แคปชั่น Threads ต้องไม่เกิน 500 ตัวอักษร');
     }
   }
   if (!requireMedia) return null;
@@ -313,7 +332,8 @@ PublishPreflightProblem? validatePlatformMediaPreflight({
 
   if (platform != SocialPlatform.youtubeShorts &&
       platform != SocialPlatform.instagramReels &&
-      platform != SocialPlatform.facebookReels) {
+      platform != SocialPlatform.facebookReels &&
+      platform != SocialPlatform.threads) {
     return null;
   }
   final duration = media?.durationSeconds;
@@ -329,6 +349,21 @@ PublishPreflightProblem? validatePlatformMediaPreflight({
       media.height! <= 0) {
     return problem(platform, 'PUBLISH_MEDIA_UNVERIFIED',
         'ยังตรวจสอบข้อมูลคลิปสำหรับ ${platform.label} ไม่สำเร็จ กรุณาลองอีกครั้งหรือเลือกคลิปใหม่');
+  }
+  if (platform == SocialPlatform.threads) {
+    // Threads takes MP4 or MOV up to 1 GB. It gets Instagram's file
+    // (publish_video_plan.dart), so its other limits are Instagram's.
+    final containerNames =
+        media.container?.split(',').map((name) => name.trim().toLowerCase());
+    if (containerNames == null ||
+        !containerNames.any((name) => name == 'mov' || name == 'mp4')) {
+      return problem(platform, 'THREADS_CONTAINER_INVALID',
+          'Threads ต้องใช้คลิป MOV หรือ MP4 ที่ตรวจสอบรูปแบบไฟล์ได้');
+    }
+    if (media.sizeBytes > threadsMaxVideoBytes) {
+      return problem(platform, 'THREADS_SIZE_INVALID',
+          'คลิป Threads ต้องมีขนาดไม่เกิน 1 GB');
+    }
   }
   if (platform == SocialPlatform.instagramReels) {
     final containerNames =

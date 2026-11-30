@@ -29,6 +29,7 @@ const channelPresetPlatforms = [
   SocialPlatform.youtubeShorts,
   SocialPlatform.instagramReels,
   SocialPlatform.facebookReels,
+  SocialPlatform.threads,
 ];
 
 /// The account-scoped preset routes. Injectable so tests never reach a server.

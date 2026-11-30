@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 
 // Brand colors follow the design handoff: TikTok near-black, YouTube red,
-// Instagram pink, Facebook blue.
+// Instagram pink, Facebook blue, Threads black.
 enum SocialPlatform {
   tiktok(
     label: 'TikTok',
@@ -30,6 +30,15 @@ enum SocialPlatform {
     shortLabel: 'Facebook',
     apiValue: 'FACEBOOK_REELS',
     color: Color(0xFF1877F2),
+  ),
+  threads(
+    // Fifth destination (2026-12-01), paid plans, posted only through the
+    // server's PostProxy publisher. The API lists it only for an app that
+    // sends `X-PostDee-Platforms: THREADS`.
+    label: 'Threads',
+    shortLabel: 'Threads',
+    apiValue: 'THREADS',
+    color: Color(0xFF000000),
   ),
   shopeeVideo(
     label: 'Shopee Video',
@@ -60,7 +69,8 @@ enum SocialPlatform {
   /// invisible on dark surfaces, so it flips to a light gray there (same rule
   /// as the design prototype's brand() helper).
   Color get displayColor {
-    if (this == SocialPlatform.tiktok && !AppTheme.isLightMode) {
+    if ((this == SocialPlatform.tiktok || this == SocialPlatform.threads) &&
+        !AppTheme.isLightMode) {
       return const Color(0xFFE2E4E7);
     }
     return color;

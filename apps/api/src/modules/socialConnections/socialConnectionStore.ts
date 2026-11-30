@@ -13,13 +13,15 @@ export type SocialConnectionPlatform =
   | 'TIKTOK'
   | 'YOUTUBE_SHORTS'
   | 'INSTAGRAM_REELS'
-  | 'FACEBOOK_REELS';
+  | 'FACEBOOK_REELS'
+  | 'THREADS';
 
 export const supportedSocialConnectionPlatforms: SocialConnectionPlatform[] = [
   'TIKTOK',
   'YOUTUBE_SHORTS',
   'INSTAGRAM_REELS',
-  'FACEBOOK_REELS'
+  'FACEBOOK_REELS',
+  'THREADS'
 ];
 
 export const isSocialConnectionPlatform = (
@@ -591,8 +593,10 @@ export const buildSocialConnectionStatus = (
 // The four platform statuses of one set.
 export const buildSocialAccountSetStatuses = (
   connections: SocialConnection[],
-  setNumber: number
-): SocialConnectionStatus[] => supportedSocialConnectionPlatforms.map((platform) =>
+  setNumber: number,
+  // The platforms to list (socialPlatformListing.ts); every platform by default.
+  platforms: readonly SocialConnectionPlatform[] = supportedSocialConnectionPlatforms
+): SocialConnectionStatus[] => platforms.map((platform) =>
   buildSocialConnectionStatus(platform, connections.find((connection) =>
     connection.platform === platform && readConnectionSetNumber(connection) === setNumber)));
 

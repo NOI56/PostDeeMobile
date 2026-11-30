@@ -27,7 +27,8 @@ const startedAt = Date.parse('2026-11-22T10:00:00.000Z');
 const day = 24 * 60 * 60 * 1000;
 const hour = 60 * 60 * 1000;
 const slugs: Record<SocialConnectionPlatform, PostProxyPlatform> = {
-  TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook'
+  TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook',
+  THREADS: 'threads'
 };
 
 type CleanupClient = Pick<PostProxyClient, 'listProfiles' | 'getProfileGroup' | 'deleteProfileGroup'>;

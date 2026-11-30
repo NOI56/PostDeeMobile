@@ -58,7 +58,8 @@ const postProxyPlatformBySocialPlatform: Record<SocialConnectionPlatform, PostPr
   TIKTOK: 'tiktok',
   YOUTUBE_SHORTS: 'youtube',
   INSTAGRAM_REELS: 'instagram',
-  FACEBOOK_REELS: 'facebook'
+  FACEBOOK_REELS: 'facebook',
+  THREADS: 'threads'
 };
 
 // PostProxy connect pages live on postproxy.dev; OAuth may also start on the

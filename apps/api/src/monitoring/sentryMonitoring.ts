@@ -16,7 +16,7 @@ const errorNames = new Set([
   'PrismaClientKnownRequestError', 'PrismaClientInitializationError'
 ]);
 const methods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
-const platforms = new Set(['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS']);
+const platforms = new Set(['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS']);
 // Fixed Firebase Admin SDK codes only; any other value is reported as `other`.
 const pushErrors = new Set([
   'messaging/invalid-argument', 'messaging/invalid-recipient', 'messaging/invalid-payload',

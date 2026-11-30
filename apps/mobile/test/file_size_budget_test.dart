@@ -13,7 +13,6 @@ const _ceilingExceptions = <String, int>{
   'lib/features/uploader/uploader_screen.dart': 12700,
   'lib/core/localization/postdee_copy_ja.dart': 5400,
   'lib/core/localization/postdee_copy_uploader.dart': 4000,
-  'lib/features/shell/postdee_shell.dart': 3400,
 };
 
 final _generated = RegExp(r'\.(generated|g|freezed)\.dart$');

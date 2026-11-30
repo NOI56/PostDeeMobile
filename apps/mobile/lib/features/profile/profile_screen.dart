@@ -35,6 +35,7 @@ import '../shared/postdee_undo_toast.dart';
 import '../support/support_chat_screen.dart';
 import '../web/web_page_header.dart';
 import 'edit_profile_screen.dart';
+import 'postdee_store_listing.dart';
 import 'profile_draft_store.dart';
 import 'profile_ui_motion.dart';
 
@@ -62,6 +63,7 @@ class ProfileScreen extends StatefulWidget {
     this.launchConnectUrl,
     this.onManageSubscription,
     this.launchSubscriptionManagement,
+    this.launchStoreListing,
     this.isDeletingAccount = false,
     this.profileDraftStore = const SharedPreferencesProfileDraftStore(),
     this.verifyPhone,
@@ -86,6 +88,10 @@ class ProfileScreen extends StatefulWidget {
   final ConnectUrlLauncher? launchConnectUrl;
   final Future<void> Function()? onManageSubscription;
   final Future<bool> Function(Uri)? launchSubscriptionManagement;
+
+  /// Opens PostDee's Google Play page for "Rate PostDee"; tests pass their
+  /// own.
+  final Future<bool> Function(Uri)? launchStoreListing;
   final bool isDeletingAccount;
   final ProfileDraftStore profileDraftStore;
   final Future<AuthSession?> Function(BuildContext context)? verifyPhone;
@@ -1003,6 +1009,16 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 onContactTeam: widget.onOpenSupportChat ??
                                     () => _openSupportChat(context)),
                           ),
+                          if (postDeeShowsRateRow(context))
+                            _ProfileMenuRow(
+                              key: const ValueKey('profile-rate-app-row'),
+                              icon: Icons.star_outline_rounded,
+                              label: _profileText(
+                                  context, 'ให้คะแนน PostDee', 'Rate PostDee'),
+                              onTap: () => unawaited(openPostDeeStoreListing(
+                                  context,
+                                  launch: widget.launchStoreListing)),
+                            ),
                           _ProfileMenuRow(
                             key: const ValueKey('profile-ai-consent-row'),
                             icon: Icons.fact_check_outlined,

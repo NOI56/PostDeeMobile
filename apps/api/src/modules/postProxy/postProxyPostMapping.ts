@@ -46,7 +46,8 @@ export const buildPostProxyPlatformParameters = ({
   coverUrl,
   coverFrameTimeMs,
   facebookPageId,
-  tikTokDirectPostEnabled = false
+  tikTokDirectPostEnabled = false,
+  tikTokPrivateOnly = false
 }: {
   platform: Platform;
   caption: string;
@@ -59,6 +60,8 @@ export const buildPostProxyPlatformParameters = ({
   facebookPageId?: string;
   // TIKTOK_DIRECT_POST_ENABLED; missing means off (fail closed).
   tikTokDirectPostEnabled?: boolean;
+  // POSTPROXY_TIKTOK_PRIVATE_ONLY: Direct Post must be Only me.
+  tikTokPrivateOnly?: boolean;
 }): Record<string, unknown> => {
   if (platform === 'TIKTOK') {
     const tikTok = settings.TIKTOK;
@@ -73,7 +76,8 @@ export const buildPostProxyPlatformParameters = ({
     }
     // The same fixed rules POST /posts checked: public only, 600 seconds.
     validateTikTokDirectCaption(caption);
-    validateTikTokDirectSettings(buildPostProxyTikTokCreatorInfo(undefined), tikTok);
+    // Only me while POSTPROXY_TIKTOK_PRIVATE_ONLY is on.
+    validateTikTokDirectSettings(buildPostProxyTikTokCreatorInfo(undefined, { privateOnly: tikTokPrivateOnly }), tikTok);
     // disable_* default to true at PostProxy, so each one is always sent.
     return {
       privacy_status: tikTok.privacyLevel,

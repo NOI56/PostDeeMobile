@@ -260,6 +260,36 @@ describe('SOCIAL_PUBLISHER=postproxy publishing', () => {
     });
   });
 
+  it('posts TikTok as Only me while POSTPROXY_TIKTOK_PRIVATE_ONLY is on (own unaudited TikTok app)', async () => {
+    const { app, fake, connect, scheduler } = await createPublishingApp({
+      TIKTOK_DIRECT_POST_ENABLED: 'true', POSTPROXY_TIKTOK_PRIVATE_ONLY: 'true'
+    });
+    await connect('TIKTOK', 'tiktok');
+    const createPostSpy = vi.spyOn(fake, 'createPost');
+
+    // The app is told the account is not public-only and is offered Only me.
+    const listed = await request(app).get('/social-connections').set('x-postdee-user-id', seller).expect(200);
+    expect(listed.body.connections.find((status: { platform: string }) => status.platform === 'TIKTOK'))
+      .toMatchObject({ directPostEnabled: true, directPostPublicOnly: false, inboxDraftCaptionIncluded: false });
+    const options = await request(app).get('/social-connections/TIKTOK/publishing-options')
+      .set('x-postdee-user-id', seller).expect(200);
+    expect(options.body.creatorInfo).toMatchObject({ privacyLevelOptions: ['SELF_ONLY'], maxVideoPostDurationSec: 600 });
+    const revision = options.body.creatorInfoRevision as string;
+
+    // Public is refused before anything is stored; Only me is accepted.
+    const publicPost = await createPost(app, { platforms: ['TIKTOK'], platformSettings: { TIKTOK: tikTokDirect(revision) } });
+    expect(publicPost.status).toBe(409);
+    expect(publicPost.body.code).toBe('TIKTOK_DIRECT_SETTINGS_INVALID');
+    const created = await createPost(app, {
+      platforms: ['TIKTOK'], platformSettings: { TIKTOK: tikTokDirect(revision, { privacyLevel: 'SELF_ONLY' }) }
+    });
+    expect(created.status).toBe(201);
+
+    await scheduler.runOnce();
+    expect(createPostSpy).toHaveBeenCalledOnce();
+    expect(createPostSpy.mock.calls[0]![0]).toMatchObject({ platforms: { tiktok: { privacy_status: 'SELF_ONLY' } } });
+  });
+
   it('refuses Direct Post while the switch is off, and the private default of very old apps either way', async () => {
     for (const enabled of ['true', 'false']) {
       const { app, connect } = await createPublishingApp({ TIKTOK_DIRECT_POST_ENABLED: enabled });

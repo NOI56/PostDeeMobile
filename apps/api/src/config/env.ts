@@ -184,6 +184,13 @@ export type ServerConfig = {
   /** Offers and accepts member-chosen TikTok Direct Post; off until the TikTok audit is approved. */
   tikTokDirectPostEnabled: boolean;
   /**
+   * POSTPROXY_TIKTOK_PRIVATE_ONLY (default false). With SOCIAL_PUBLISHER=postproxy
+   * and PostDee's own TikTok app saved at PostProxy (BYOK) before TikTok has
+   * audited it, TikTok accepts only private posts: Direct Post is offered and
+   * sent as Only me (SELF_ONLY) instead of public.
+   */
+  postProxyTikTokPrivateOnly: boolean;
+  /**
    * Lets members use more than one account set ("account 1", "account 2",
    * ...). Every plan includes one set; more are bought (extra account sets,
    * 2026-11-24). Off means one account per platform for every plan.
@@ -1039,6 +1046,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     aiCaptionMediaInput: readAiCaptionMediaInput(env),
     aiCaptionSmartEnabled: readBoolean(env, 'AI_CAPTION_SMART_ENABLED', false),
     tikTokDirectPostEnabled: readBoolean(env, 'TIKTOK_DIRECT_POST_ENABLED', false),
+    postProxyTikTokPrivateOnly: readBoolean(env, 'POSTPROXY_TIKTOK_PRIVATE_ONLY', false),
     socialMultiAccountEnabled: readBoolean(env, 'SOCIAL_MULTI_ACCOUNT_ENABLED', false),
     socialExtraSetsEnabled: readBoolean(env, 'SOCIAL_EXTRA_SETS_ENABLED', false),
     revenueCatExtraSetsEntitlementId:

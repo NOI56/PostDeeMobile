@@ -73,6 +73,9 @@ export type SocialConnectionRouteDependencies = {
   notifyConnectionMoved?: NotifySocialConnectionMoved;
   // Member-chosen TikTok Direct Post. Missing means off (fail closed).
   tikTokDirectPostEnabled?: boolean;
+  // POSTPROXY_TIKTOK_PRIVATE_ONLY: PostProxy TikTok accounts post as Only me,
+  // so they are not described as public-only.
+  postProxyTikTokPrivateOnly?: boolean;
   // Account sets (SOCIAL_MULTI_ACCOUNT_ENABLED). The limit reader answers how
   // many account sets the member's plan allows; missing means 1 for everyone.
   multiAccountEnabled?: boolean;
@@ -329,6 +332,7 @@ export const registerSocialConnectionRoutes = (
     cancelPendingPlatformPosts,
     notifyConnectionMoved,
     tikTokDirectPostEnabled = false,
+    postProxyTikTokPrivateOnly = false,
     multiAccountEnabled = false,
     readAccountLimit,
     readAccountSetAllowance,
@@ -401,7 +405,7 @@ export const registerSocialConnectionRoutes = (
             ...(postProxy
               ? tikTokDirect
                 ? { directPostPublicOnly: false, inboxDraftCaptionIncluded: false }
-                : { directPostPublicOnly: true, inboxDraftCaptionIncluded: false }
+                : { directPostPublicOnly: !postProxyTikTokPrivateOnly, inboxDraftCaptionIncluded: false }
               : {})
           }
         : status.platform === 'FACEBOOK_REELS' ? { ...status, pageDraftEnabled: !postProxy }

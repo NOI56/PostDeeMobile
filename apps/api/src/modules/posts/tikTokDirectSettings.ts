@@ -39,15 +39,22 @@ export const createTikTokDirectPostDisabledError = (): TikTokPublishingError =>
  * are fixed: public only, every interaction may be allowed, and the app's
  * own 600-second TikTok limit. The name comes from the saved connection;
  * there is no avatar.
+ *
+ * `privateOnly` (POSTPROXY_TIKTOK_PRIVATE_ONLY): PostDee's own TikTok app is
+ * saved at PostProxy but not audited by TikTok yet, so TikTok accepts only
+ * Only me (SELF_ONLY); that is then the only option.
  */
 export const postProxyTikTokMaxVideoDurationSec = 600;
-export const buildPostProxyTikTokCreatorInfo = (displayName: string | undefined): TikTokCreatorInfo => {
+export const buildPostProxyTikTokCreatorInfo = (
+  displayName: string | undefined,
+  { privateOnly = false }: { privateOnly?: boolean } = {}
+): TikTokCreatorInfo => {
   const name = displayName?.trim() || 'TikTok';
   return {
     creatorAvatarUrl: '',
     creatorUsername: name,
     creatorNickname: name,
-    privacyLevelOptions: ['PUBLIC_TO_EVERYONE'],
+    privacyLevelOptions: [privateOnly ? 'SELF_ONLY' : 'PUBLIC_TO_EVERYONE'],
     commentDisabled: false,
     duetDisabled: false,
     stitchDisabled: false,

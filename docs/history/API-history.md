@@ -15,6 +15,16 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## PostProxy TikTok "Only me" switch (2026-11-30, local candidate)
+
+New `POSTPROXY_TIKTOK_PRIVATE_ONLY` (default `false`, not set anywhere). For
+PostDee's own TikTok app saved at PostProxy (BYOK) before TikTok audits it:
+TikTok then accepts only private posts, so with the switch on TikTok entries
+carry `directPostPublicOnly: false`, publishing-options offers only
+`SELF_ONLY`, `POST /posts` refuses other privacy levels with
+`409 TIKTOK_DIRECT_SETTINGS_INVALID`, and the outbox sends
+`privacy_status: 'SELF_ONLY'`. Off keeps every answer unchanged. No migration.
+
 ## Publish-result outcome and default push sound (2026-11-28, local candidate)
 
 `publish_result` push data now also carries `outcome`: `PUBLISHED`,

@@ -1210,7 +1210,9 @@ export const createApp = (options: AppOptions = {}) => {
         }
         // PostProxy has no creator info and PostPeer is never asked in this
         // mode: the fixed public-only options of its TikTok accounts.
-        if (postProxyMode) return buildPostProxyTikTokCreatorInfo(connection.displayName);
+        if (postProxyMode) {
+          return buildPostProxyTikTokCreatorInfo(connection.displayName, { privateOnly: config.postProxyTikTokPrivateOnly });
+        }
         return postPeerTikTokClient.getCreatorInfo({ accountId: connection.postPeerAccountId });
       },
       assertUploadReady: managedUploadService
@@ -1373,6 +1375,7 @@ export const createApp = (options: AppOptions = {}) => {
           readOwnerPlan: scheduledPublishPlanReader,
           multiAccountEnabled: config.socialMultiAccountEnabled === true,
           tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
+          tikTokPrivateOnly: config.postProxyTikTokPrivateOnly,
           ...(readOwnerAccountSetLimit ? { readAccountSetLimit: readOwnerAccountSetLimit } : {}),
           // Legacy PostPeer posts fail only in postproxy mode; otherwise the
           // PostPeer scheduler sends them.
@@ -1610,6 +1613,7 @@ export const createApp = (options: AppOptions = {}) => {
     // cannot stop boot, and a failed push never undoes a transfer.
     notifyConnectionMoved: createSocialConnectionMovedNotifier({ deviceTokenStore, pushSender: lazySupportPushSender }),
     tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
+    postProxyTikTokPrivateOnly: config.postProxyTikTokPrivateOnly,
     multiAccountEnabled: config.socialMultiAccountEnabled === true,
     readAccountLimit: readMemberSocialAccountLimit,
     readAccountSetAllowance: readMemberSocialAccountSets,
@@ -1620,8 +1624,10 @@ export const createApp = (options: AppOptions = {}) => {
     store: socialConnectionStore, client: postPeerTikTokClient,
     assertOwnerActive, runWithOwnerLifetime,
     tikTokDirectPostEnabled: config.tikTokDirectPostEnabled,
-    // PostProxy has no creator info: fixed public-only options instead.
+    // PostProxy has no creator info: fixed public-only options instead
+    // (Only me while POSTPROXY_TIKTOK_PRIVATE_ONLY is on).
     publisher: postProxyMode ? 'postproxy' : 'postpeer',
+    postProxyPrivateOnly: config.postProxyTikTokPrivateOnly,
     // Direct TikTok: TikTok's own creator info (SELF_ONLY until audited).
     ...(tikTokDirect ? {
       direct: { tokens: tikTokDirect.tokens, client: tikTokDirect.client, appAudited: config.tikTokAppAudited === true }

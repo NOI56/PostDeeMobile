@@ -483,6 +483,10 @@ const japaneseUiTranslations = <String, String>{
       'アプリ内のサウンド',
   'Help':
       'ヘルプ',
+  'Rate PostDee':
+      'PostDeeを評価',
+  'Could not open Google Play. Please try again.':
+      'Google Playを開けませんでした。もう一度お試しください。',
   'Security':
       'セキュリティ',
   'Privacy Policy':
@@ -4277,6 +4281,12 @@ const japaneseUiTranslations = <String, String>{
       'ログイン',
   'Forgot password?':
       'パスワードをお忘れですか？',
+  'Show password':
+      'パスワードを表示',
+  'Hide password':
+      'パスワードを隠す',
+  'Press back again to exit':
+      'もう一度戻るを押すとアプリを終了します',
   'Already have an account? Sign in':
       'アカウントをお持ちの方はログイン',
   'New to PostDee? Create an account':

@@ -1,5 +1,39 @@
 # PostDee Mobile
 
+## Closed-test feedback: password eye, Back to exit, Rate PostDee (2026-11-30)
+
+Branch `claude/tester-suggestions`. The paid closed-test report (Google Play
+closed testing) found no crashes or bugs and suggested small changes; the
+owner chose these three.
+
+- **Show the password.** The email sign-in password has an eye button that
+  shows and hides it (tooltip "แสดงรหัสผ่าน" / "ซ่อนรหัสผ่าน"). The password
+  starts hidden, and the field never offers keyboard suggestions, so a shown
+  password is not learned by the keyboard. The dialog moved out of the shell
+  into `lib/features/auth/email_sign_in_dialog.dart` (`EmailSignInDialog`);
+  `postdee_shell.dart` is now under the default line ceiling and left
+  `test/file_size_budget_test.dart`'s exception list.
+- **Back does not close the app by accident (Android only).**
+  `PostDeeBackToExitGuard` (`lib/features/shell/postdee_back_to_exit.dart`)
+  wraps the phone shell. Back on Calendar or Account goes to Home. The Store
+  link tab keeps its own Back handling (an open section returns to the page,
+  unsaved edits are saved first, then it goes Home); before, an idle Store
+  link tab let Back close the app. On Home the first Back shows "กดย้อนกลับอีกครั้งเพื่อออกจากแอป" and
+  only a second Back within 2 seconds leaves the app the normal way. Pushed
+  screens (Create post, post details, sheets) still close first. The website
+  and iPhone are unchanged.
+- **Rate PostDee.** Account → Settings and help has a "ให้คะแนน PostDee" row
+  under Help, Android app only. It opens PostDee's Google Play page
+  (`com.postdee.postdee_mobile`, also from Staging builds) in the Google Play
+  app and says "เปิด Google Play ไม่ได้ กรุณาลองอีกครั้ง" if it cannot. iPhone
+  gets the row once PostDee has an App Store page.
+- New copy has Thai, English, Vietnamese, Filipino and the hidden Japanese
+  catalog.
+- Not done from the report: a "Share app" entry and the store description
+  rewrite (no code).
+- Tests: `test/email_sign_in_password_toggle_test.dart`,
+  `test/shell_back_to_exit_test.dart`, `test/profile_rate_app_test.dart`.
+
 ## Create post: the Back/Next bar shrinks on scroll instead (2026-11-30)
 
 Branch `claude/create-post-action-bar-shrink`. After seeing the sliding bar

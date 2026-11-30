@@ -145,6 +145,12 @@ const commonUiTranslations = <String, (String, String)>{
   'Create account': ('Tạo tài khoản', 'Gumawa ng account'),
   'Sign in': ('Đăng nhập', 'Mag-sign in'),
   'Forgot password?': ('Quên mật khẩu?', 'Nakalimutan ang password?'),
+  'Show password': ('Hiện mật khẩu', 'Ipakita ang password'),
+  'Hide password': ('Ẩn mật khẩu', 'Itago ang password'),
+  'Press back again to exit': (
+    'Nhấn quay lại lần nữa để thoát ứng dụng',
+    'Pindutin ulit ang back para lumabas sa app'
+  ),
   'Already have an account? Sign in': (
     'Đã có tài khoản? Đăng nhập',
     'May account ka na? Mag-sign in'

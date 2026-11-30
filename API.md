@@ -3326,9 +3326,13 @@ run in this mode). Request shapes are unchanged; responses gain the additive
 
 ### PostProxy group cleanup (`SOCIAL_GROUP_CLEANUP`, 2026-11-23, local candidate)
 
-PostProxy bills every profile group that still holds a profile (expired ones
-too), so the API deletes the groups of members who stopped using PostDee
-(owner-approved rules of 2026-11-22). It runs only with
+PostProxy bills every profile group for its whole lifetime, also while it
+holds no profile (PostProxy support, 2026-12-01; the pricing page's footnote
+says otherwise), so the API deletes the groups of members who stopped using
+PostDee and groups nobody uses (owner-approved rules of 2026-11-22; empty
+groups since 2026-12-01). PostProxy treats connecting and disconnecting, or
+deleting and recreating groups, only to avoid charges as pricing abuse, so
+these rules delete groups that are no longer needed and nothing else. It runs only with
 `SOCIAL_PUBLISHER=postproxy` and `SOCIAL_GROUP_CLEANUP=dry_run` or `on`
 (default `off`). The only response change is the additive `cleanupWarnings`
 on the `GET /social-connections` family (below), sent only with `on`.
@@ -3339,7 +3343,7 @@ on the `GET /social-connections` family (below), sent only with `on`.
 | 2 | A set is locked by the plan's account-set limit for 7 days in a row (a paid plan ended or moved down) | That set's group. Only sets above the new plan's limit; the main set then follows rule 3. Deleting every set when a paid plan ends is the one-line `paidPlanEndCleanupScope = 'every_set'` |
 | 3 | A `BASIC` member with no activity for 30 days: the later of `User.lastActiveAt` plus one day (it keeps the first request of the last active UTC day; `updatedAt` while unset) and the member's newest post. After paid access ends (a bought plan, also on hold such as `PAST_DUE` or with a late renewal webhook, or an admin trial) the clock starts no earlier than 7 days after that end: the later of the subscription's `currentPeriodEnd` and last change, and the trial's end or revocation | Every group of the member |
 | 4 | `EXTRA_SET_ENDED`: a bought extra set is not renewed (renewal turned off, a lower quantity at renewal, a refund, an expiry). See "Paid extra account sets" below | The sets above the new limit (ranked as for rule 2), at the add-on's access end: warned 3 days ahead when renewal is off (a confirmed cancel); a drop seen only afterwards (a deferred lower quantity shows only at renewal) is deleted no sooner than 48 hours after its warning. A billing problem the member did not cancel (store billing retry, account hold) gets 7 days after the access end, as rule 2. Sets a second extra-sets product still pays for are kept. Applies for 7 days after the deadline; a set still locked later follows rule 2. Before any warning or deletion the member is re-read from RevenueCat; a failed or unconfigured read skips the member that run, and nothing is deleted on a stored access end alone |
-| 5 | No profile of the group is `active` at PostProxy (expired, inactive, gone, or no profile at all) for more than 14 days. Any active profile counts, saved locally or not | That set's group |
+| 5 | No profile of the group is `active` at PostProxy (expired, inactive, gone, or no profile at all) for more than 14 days. Any active profile counts, saved locally or not. A group with no profile at all whose set has no saved PostProxy account (a connect started and abandoned, or every account disconnected) is due as soon as the empty read is confirmed (below), not after 14 days (2026-12-01) | That set's group |
 
 - **Hourly**, in-process, first five minutes after start, up to 100 groups per
   run, one owner at a time inside its owner lifetime; owners being deleted are
@@ -3356,7 +3360,9 @@ on the `GET /social-connections` family (below), sent only with `on`.
   undelivered push never undoes it. A group is deleted only once its deadline
   has passed and its warning is at least 48 hours old, so a late run
   (downtime) warns first. A group with no profile at all and no warning is
-  deleted at its deadline without a warning or a removal push; a warned group
+  deleted at its deadline (for an unused set, once a later run confirms it
+  empty, so within about one to two hourly runs after an abandoned connect
+  attempt expires) without a warning or a removal push; a warned group
   keeps its full 48 hours even if it later reads empty. The warning is
   withdrawn when its condition stops (renewal or upgrade, reconnect, new
   activity), and the clock starts again if it returns.

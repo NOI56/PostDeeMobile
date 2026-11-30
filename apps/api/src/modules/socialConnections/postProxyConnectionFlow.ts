@@ -1,5 +1,6 @@
 import { createHash, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 
+import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
 import type { AuthUser } from '../auth/authTypes.js';
 import {
   PostProxyApiError,
@@ -287,11 +288,17 @@ export const createPostProxyConnectionFlow = ({
     }
   };
 
+  // A group this request created but did not keep (its record failed to save,
+  // or another instance stored one first). PostProxy bills even an empty
+  // group until it is deleted (PostProxy support, 2026-12-01), and no record
+  // names this one, so the cleanup sweep never finds it: a failed delete is
+  // reported so it can be removed by hand.
   const deleteGroupQuietly = async (groupId: string) => {
     try {
       await client.deleteProfileGroup(groupId);
-    } catch {
-      // Best effort: an unused empty group is not billed.
+    } catch (error) {
+      reportMonitoringError(error, { operation: 'postproxy.connect.unkeptGroupDelete' });
+      console.warn('PostProxy group left behind after a connect', { code: 'SOCIAL_POSTPROXY_UNKEPT_GROUP' });
     }
   };
 

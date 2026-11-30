@@ -15,6 +15,17 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## PostProxy empty groups deleted soon (2026-12-01, local candidate)
+
+PostProxy support said a profile group is billed for its whole lifetime, also
+while it holds no profile. Group cleanup rule 5 therefore deletes a group with
+no profile whose set has no saved PostProxy account (an abandoned connect, or
+every account disconnected) as soon as a later run confirms it empty, without
+a warning or a push, instead of after 14 days. Sets that still have a saved
+account keep the 14 days. Only with `SOCIAL_GROUP_CLEANUP=on`; `dry_run` logs
+it. No response change, no migration. PostProxy also said that cycles made
+only to avoid charges are pricing abuse, so nothing else is deleted early.
+
 ## PostProxy TikTok "Only me" switch (2026-11-30, local candidate)
 
 New `POSTPROXY_TIKTOK_PRIVATE_ONLY` (default `false`, not set anywhere). For

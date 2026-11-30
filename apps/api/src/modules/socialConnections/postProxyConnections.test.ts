@@ -182,6 +182,38 @@ describe('PostProxy connect', () => {
     await expect(fake.getProfileGroup('grp_1')).rejects.toMatchObject({ kind: 'not_found' });
   });
 
+  // PostProxy bills an empty group until it is deleted, and no record names
+  // this one, so a failed delete must be visible.
+  it('reports a group it could not keep when PostProxy refuses to delete it', async () => {
+    let racing = true;
+    const { connect, fake, groupOf } = createFixture({
+      client: (fake) => ({
+        ...fake,
+        deleteProfileGroup: async () => { throw new PostProxyApiError({ operation: 'deleteProfileGroup', status: 503, kind: 'unavailable' }); }
+      }),
+      wrapStore: (store) => ({
+        ...store,
+        savePostProxyGroup: async (input) => {
+          if (racing) {
+            racing = false;
+            const winner = await fake.createProfileGroup({ name: 'other instance', idempotencyKey: 'other' });
+            await store.savePostProxyGroup!({ ...input, groupId: winner.id });
+          }
+          return store.savePostProxyGroup!(input);
+        }
+      })
+    });
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const response = await connect('TIKTOK');
+      expect(response.status).toBe(200);
+      expect(await groupOf()).toBe('grp_2');
+      expect(warnings).toHaveBeenCalledWith('PostProxy group left behind after a connect', { code: 'SOCIAL_POSTPROXY_UNKEPT_GROUP' });
+    } finally {
+      warnings.mockRestore();
+    }
+  });
+
   it('retries a group create that PostProxy reports as still running', async () => {
     const { connect, fake } = createFixture();
     fake.failNext(new PostProxyApiError({ operation: 'createProfileGroup', status: 409, kind: 'conflict' }));

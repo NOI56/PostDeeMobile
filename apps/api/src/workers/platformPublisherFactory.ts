@@ -58,11 +58,14 @@ export const createPlatformPublisherFromConfig = ({
 }): PlatformPublisher => {
   // postproxy: posts are handed to PostProxy by its outbox
   // (modules/postProxy/postProxyPublishing.ts), never by this publisher.
-  if (config.socialPublisher === 'disabled' || config.socialPublisher === 'postproxy') {
+  // With the free plan on PostPeer (SOCIAL_FREE_PLAN_PUBLISHER=postpeer) the
+  // free members' PostPeer posts come here, as in postpeer mode.
+  const freePlanOnPostPeer = config.socialPublisher === 'postproxy' && config.socialFreePlanPublisher === 'postpeer';
+  if (config.socialPublisher === 'disabled' || (config.socialPublisher === 'postproxy' && !freePlanOnPostPeer)) {
     return createDisabledPlatformPublisher();
   }
 
-  if (config.socialPublisher === 'postpeer') {
+  if (config.socialPublisher === 'postpeer' || freePlanOnPostPeer) {
     if (!config.postPeerApiKey) {
       throw new Error('POSTPEER_API_KEY is required when SOCIAL_PUBLISHER is postpeer');
     }

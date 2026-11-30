@@ -285,6 +285,10 @@ export const registerBillingRoutes = (
     // Paid extra account sets (extraAccountSetRoutes.ts). While they are on,
     // the subscription answer counts bought sets.
     readExtraAccountSets?: (authUser: AuthUser, plan: SubscriptionPlan) => Promise<MemberExtraAccountSets>;
+    // SOCIAL_FREE_PLAN_PUBLISHER=postpeer: the platforms the free plan
+    // includes, answered as `freePlanPlatforms` for every plan. Missing (the
+    // switch off) leaves the field out.
+    freePlanPlatforms?: readonly string[];
     now?: () => Date;
   } = {}
 ) => {
@@ -369,6 +373,7 @@ export const registerBillingRoutes = (
       } : {}),
       // Posts per connected account in any rolling 24 hours, every plan.
       ...readPlatformDailyLimitEntitlements(),
+      ...(options.freePlanPlatforms ? { freePlanPlatforms: [...options.freePlanPlatforms] } : {}),
       canUsePremiumProfileThemes: hasPaidProfileThemeMembership(await readProfileThemeMembershipPlan(subscriptionStore, authUser)),
       // Post stats on Home (POST_STATS_SYNC): `enabled` is the switch,
       // `included` whether the plan includes them. canUseAnalytics stays false.

@@ -609,6 +609,44 @@ const commonUiTranslations = <String, (String, String)>{
     'Cần kết nối lại trước khi đăng',
     'Ikonekta muli bago mag-post'
   ),
+  // A platform the free plan does not include, and accounts to connect
+  // again after a plan change (2026-12-01).
+  'Available with a paid plan': (
+    'Dùng được khi đăng ký gói trả phí',
+    'Magagamit kapag may bayad na plan'
+  ),
+  'This channel needs a paid plan': (
+    'Kênh này cần gói trả phí',
+    'Kailangan ng bayad na plan ang channel na ito'
+  ),
+  'Your plan changed. Connect again to keep posting.': (
+    'Gói của bạn đã thay đổi. Hãy kết nối lại để tiếp tục đăng.',
+    'Nagbago ang plan mo. Ikonekta muli para patuloy na makapag-post.'
+  ),
+  'Connect your channels again': (
+    'Kết nối lại các kênh của bạn',
+    'Ikonekta muli ang mga channel mo'
+  ),
+  'Your new plan posts through a service that supports every channel. Connect your channels again. It only takes a few seconds.': (
+    'Gói mới đăng bài qua hệ thống hỗ trợ mọi kênh. Hãy kết nối lại các kênh của bạn. Chỉ mất vài giây.',
+    'Ang bago mong plan ay nagpo-post sa serbisyong sumusuporta sa bawat channel. Ikonekta muli ang mga channel mo. Ilang segundo lang ito.'
+  ),
+  'A selected channel needs a paid plan. Upgrade to post there, or remove that channel.': (
+    'Một kênh đã chọn cần gói trả phí. Hãy nâng cấp để đăng lên kênh đó hoặc bỏ kênh đó ra.',
+    'Kailangan ng bayad na plan ang isang napiling channel. Mag-upgrade para mag-post doon, o alisin ang channel na iyon.'
+  ),
+  'Needs a paid plan: {platforms}': (
+    'Cần gói trả phí: {platforms}',
+    'Kailangan ng bayad na plan: {platforms}'
+  ),
+  'Posts to {platforms} only': (
+    'Chỉ đăng lên {platforms}',
+    'Sa {platforms} lang makakapag-post'
+  ),
+  'Paid plan': (
+    'Gói trả phí',
+    'Bayad na plan'
+  ),
   'Moved to another PostDee account on {date}': (
     'Đã chuyển sang tài khoản PostDee khác vào {date}',
     'Inilipat sa ibang PostDee account noong {date}'

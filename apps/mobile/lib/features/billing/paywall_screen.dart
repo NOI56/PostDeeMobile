@@ -11,6 +11,7 @@ import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../legal/legal_document_screen.dart';
+import '../platforms/social_platform.dart';
 import '../shared/postdee_motion.dart' show PostDeeFade, PostDeeMotion;
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_spring_motion.dart' show postDeeMotionAllowed;
@@ -18,6 +19,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_success_mark.dart';
 import '../web/web_page_header.dart';
 import '../web/web_shell_scope.dart';
+import 'plan_change_reconnect.dart';
 import 'store_subscription_service.dart';
 import 'store_addon_service.dart';
 
@@ -109,7 +111,25 @@ class PaywallScreen extends StatefulWidget {
     this.addonService,
     this.onAddonPurchased,
     this.webParentTitle,
+    this.reconnectAfterPurchase = true,
+    this.loadConnections,
+    this.openReconnect,
   });
+
+  /// After a purchase or restore that moved the member to another posting
+  /// service (some channel reads `reconnectReason: plan_changed`), replace
+  /// this screen with Connect channels and its explanation card once the
+  /// success dialog closes. Checked only while the server sends
+  /// `freePlanPlatforms`. Connect channels opens the plans with false and
+  /// explains on its own.
+  final bool reconnectAfterPurchase;
+
+  /// Reads the channels after a purchase; defaults to the backend.
+  final PlanChangeConnectionsLoader? loadConnections;
+
+  /// Opens Connect channels after a purchase; defaults to
+  /// [openPlanChangeReconnect].
+  final PlanChangeReconnectOpener? openReconnect;
 
   /// On the wide website, the page the plans were opened from (for example
   /// "Account"): the screen then shows the website's page header,
@@ -885,6 +905,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
         isCurrent: _isCurrentOffer('basic', period),
         features: [
           const _PlanFeature('โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์'),
+          // Only while the free plan posts through its own service.
+          if (freePlanPlatformsList(_subscription, _platformLabel)
+              case final platforms?)
+            _PlanFeature(_paywallText(context, 'โพสต์ได้เฉพาะ $platforms',
+                'Posts to $platforms only')),
           const _PlanFeature('หน้าลิงก์ร้าน: ใส่ได้ 2 ลิงก์'),
           const _PlanFeature('ไม่มี AI แคปชั่นและการตั้งเวลา', included: false),
         ],
@@ -954,6 +979,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
               },
       );
       if (!_canUpdateScreen) return;
+      final before = _subscription;
       _applyVerifiedSubscription(result.subscription);
       if (result.changeTiming == SubscriptionChangeTiming.nextRenewal) {
         // The current plan stays until its paid period ends, so the plan has
@@ -962,7 +988,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
         return;
       }
       widget.onSubscribed?.call(plan.id);
-      if (_canUpdateScreen) _showSuccess(plan);
+      if (_canUpdateScreen) {
+        _reconnectAfter(_showSuccess(plan), before, result.subscription);
+      }
     } on StoreSubscriptionPurchaseCancelledException {
       // Closing the native payment sheet is a normal cancellation.
     } on AuthSessionChangedException {
@@ -997,6 +1025,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     try {
       final result = await _service.retryPendingConfirmation();
       if (!_canUpdateScreen) return;
+      final before = _subscription;
       _applyVerifiedSubscription(result.subscription);
       if (result.changeTiming == SubscriptionChangeTiming.nextRenewal) {
         // A confirmed scheduled change leaves the current plan in place.
@@ -1005,10 +1034,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
       }
       widget.onSubscribed?.call(result.subscription.plan.toLowerCase());
       if (_canUpdateScreen) {
-        _showRestoreSuccess(
-          result.subscription.plan,
-          title: 'ยืนยันการซื้อสำเร็จ',
-        );
+        _reconnectAfter(
+            _showRestoreSuccess(
+              result.subscription.plan,
+              title: 'ยืนยันการซื้อสำเร็จ',
+            ),
+            before,
+            result.subscription);
       }
     } on AuthSessionChangedException {
       _showBillingError('บัญชีที่เข้าสู่ระบบเปลี่ยนไปแล้ว กรุณาเปิดหน้าแพ็กเกจอีกครั้ง');
@@ -1032,9 +1064,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
       final result = await _service.reportStages(
           progress.text.onStage, _service.restoreSubscription);
       if (!_canUpdateScreen) return;
+      final before = _subscription;
       _applyVerifiedSubscription(result.subscription);
       widget.onSubscribed?.call(result.subscription.plan.toLowerCase());
-      if (_canUpdateScreen) _showRestoreSuccess(result.subscription.plan);
+      if (_canUpdateScreen) {
+        _reconnectAfter(_showRestoreSuccess(result.subscription.plan), before,
+            result.subscription);
+      }
     } on StoreSubscriptionPurchaseCancelledException {
       // A canceled store flow has no error or confirmed entitlement to show.
     } on AuthSessionChangedException {
@@ -1055,8 +1091,37 @@ class _PaywallScreenState extends State<PaywallScreen> {
   /// that just arrived.
   static const _successMarkSize = 64.0;
 
-  void _showSuccess(_PlanOption plan) {
-    _showOwnedDialog(
+  /// After [dialog] closes, opens Connect channels when the new plan needs
+  /// channels connected again (see [PaywallScreen.reconnectAfterPurchase]).
+  void _reconnectAfter(DialogRoute<void> dialog,
+      SubscriptionStatusResult? before, SubscriptionStatusResult after) {
+    if (!widget.reconnectAfterPurchase ||
+        !planChangeMayNeedReconnect(before, after)) {
+      return;
+    }
+    unawaited(() async {
+      final needed = await planChangeNeedsReconnect(
+          widget.loadConnections ?? _apiClient.listSocialConnections);
+      if (!needed || !_canUpdateScreen) return;
+      await dialog.popped;
+      if (!mounted ||
+          !_canUpdateScreen ||
+          ModalRoute.of(context)?.isCurrent == false) {
+        return;
+      }
+      await (widget.openReconnect ?? openPlanChangeReconnect)(context);
+      // The purchase is done and so are the channels: go back to where the
+      // plans were opened, which reads the channels again.
+      if (mounted &&
+          _canUpdateScreen &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
+    }());
+  }
+
+  DialogRoute<void> _showSuccess(_PlanOption plan) {
+    return _showOwnedDialog(
       (context) => AlertDialog(
         backgroundColor: AppTheme.charcoal,
         icon: const PostDeeSuccessMark(
@@ -1093,9 +1158,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 
-  void _showRestoreSuccess(String plan,
+  DialogRoute<void> _showRestoreSuccess(String plan,
       {String title = 'กู้คืนการซื้อสำเร็จ'}) {
-    _showOwnedDialog(
+    return _showOwnedDialog(
       (context) => AlertDialog(
         backgroundColor: AppTheme.charcoal,
         icon: const PostDeeSuccessMark(
@@ -2206,6 +2271,13 @@ class _PaywallText extends StatelessWidget {
 
 String _paywallText(BuildContext context, String thai, String english) =>
     postDeeText(context, thai, english);
+
+String _platformLabel(String apiValue) {
+  for (final platform in SocialPlatform.values) {
+    if (platform.apiValue == apiValue) return platform.label;
+  }
+  return apiValue;
+}
 
 bool _isApplePlatform(BuildContext context) =>
     Theme.of(context).platform == TargetPlatform.iOS;

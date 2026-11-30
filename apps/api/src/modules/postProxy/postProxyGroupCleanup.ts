@@ -149,6 +149,8 @@ export type PostProxyGroupCleanupSweeper = {
   stop: () => void;
   drain: () => Promise<void>;
   runOnce: () => Promise<void>;
+  // Rule 2's scope this sweeper runs with (app.ts picks it).
+  scope: PaidPlanEndCleanupScope;
 };
 
 type CleanupStore = Required<Pick<SocialConnectionStore,
@@ -954,6 +956,7 @@ export const createPostProxyGroupCleanupSweeper = ({
       stop();
       await activeRun;
     },
-    runOnce
+    runOnce,
+    scope
   };
 };

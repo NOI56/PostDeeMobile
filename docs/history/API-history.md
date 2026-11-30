@@ -39,6 +39,24 @@ Starter, Pro and Business (purchase or admin trial), behind the new
   and table `PlatformPublishStatsDay` (cascades with its platform row).
 - Deploy order: API with the migration (switch off), Mobile, then
   `POST_STATS_SYNC=on` on Staging with the owner's approval.
+## Free plan on PostPeer, API foundation (2026-12-01, local candidate)
+
+New `SOCIAL_FREE_PLAN_PUBLISHER` (`off` by default, not set anywhere) and
+optional `POSTPEER_TIKTOK_APP_ID` (not set anywhere). With
+`SOCIAL_FREE_PLAN_PUBLISHER=postpeer` (only with `SOCIAL_PUBLISHER=postproxy`
+and `POSTPEER_API_KEY`; not with `TIKTOK_PUBLISHER=direct`) Basic members
+connect and post through PostPeer, to TikTok and YouTube Shorts only, and paid
+members (and the grace after a paid plan) through PostProxy. Connect, refresh,
+transfer, disconnect, readiness and TikTok options follow the member's or the
+attempt's provider; Basic Instagram and Facebook connects and posts answer
+`403 PLAN_PLATFORM_NOT_INCLUDED`; the connection lists add `planLocked` and
+`reconnectReason: "plan_changed"`; `GET /billing/subscription` adds
+`subscription.freePlanPlatforms`. The scheduler runs the due-post loop and the
+PostProxy work together, the outbox no longer fails PostPeer posts, group
+cleanup uses the `every_set` scope, and account deletion requires PostPeer
+cleanup. PostPeer TikTok connect URLs carry `appId` when
+`POSTPEER_TIKTOK_APP_ID` is set. Off keeps every answer unchanged. No
+migration. See "Free plan on PostPeer" in the root `API.md`.
 
 ## PostProxy empty groups deleted soon (2026-12-01, local candidate)
 

@@ -1,99 +1,167 @@
 part of 'uploader_screen.dart';
 
-/// The clip editor on the clip step: "ตัดต่อคลิป", and opening it right after
-/// a clip is picked. An edited clip replaces the chosen one exactly like
-/// picking a new clip.
+/// The clip editor on phones, in place of "เลือกช่วงคลิป" (owner decision
+/// 2026-11-30): picking a clip no longer opens it and the clip step has no
+/// "ตัดต่อคลิป" button. A plain part is recorded for the channels being
+/// trimmed only, like the old trimmer; any other edit replaces the clip on
+/// every channel exactly like picking a new clip.
 extension _UploaderClipEditor on _UploaderScreenState {
   bool get _clipEditorAvailable =>
       widget.enableClipEditor &&
       !widget.clipGroupEditor &&
       _clipCaptionComposer == null;
 
-  /// Opens the editor for a clip that was just picked, when the member is
-  /// still on the clip step looking at it.
-  Future<void> _openClipEditorAfterPick(String pickedPath) async {
-    if (!mounted ||
-        !_clipEditorAvailable ||
-        _currentStep != 0 ||
-        _preparingClip != null ||
-        _localFilePathController.text != pickedPath ||
-        !(ModalRoute.of(context)?.isCurrent ?? false)) {
-      return;
-    }
-    await _openClipEditor();
-  }
-
-  Future<void> _openClipEditor() async {
-    if (!_clipEditorAvailable ||
+  /// "Choose the section" for [rules]' channels in the clip editor. Returns
+  /// the part for every channel in [rules], or null when the editor was
+  /// closed or its edit replaced the clip for every channel instead.
+  Future<Map<SocialPlatform, ChannelTrimRange>?> _openClipEditorForSection(
+    Map<SocialPlatform, PlatformVideoDurationRule> rules, {
+    SocialPlatform? initialPlatform,
+  }) async {
+    final source = _videoDurationSeconds;
+    final path = _localFilePathController.text.trim();
+    if (source == null ||
+        path.isEmpty ||
+        rules.isEmpty ||
         _isOpeningClipEditor ||
         _formBusy ||
         _preparingClip != null) {
-      return;
+      return null;
     }
-    final path = _localFilePathController.text.trim();
-    if (path.isEmpty) return;
+    final platforms = SocialPlatform.values.where(rules.containsKey).toList();
+    // One part goes to every channel here, so it keeps to the strictest
+    // limits; a channel's own "Edit part" can still give it another part.
+    final maximum = platforms
+        .map((platform) => channelTrimMaximumSeconds(rules[platform]!))
+        .reduce((a, b) => a < b ? a : b);
+    final minimum = platforms
+        .map((platform) => channelTrimMinimumSeconds(rules[platform]!))
+        .reduce((a, b) => a > b ? a : b);
+    final initial = _sectionStart(platforms,
+        initialPlatform: initialPlatform,
+        source: source,
+        minimum: minimum,
+        maximum: maximum);
     _isOpeningClipEditor = true;
     try {
-      if (!await _confirmDiscardRunningCaption() || !mounted) return;
       final session = PostDeeAuthSessionStore.instance.captureSession();
-      final duration = _videoDurationSeconds;
-      final name = _selectedVideoName ?? _fileNameController.text.trim();
-      final open = widget.openClipEditor ?? showClipEditor;
-      final pickedThumbnail = _pickedThumbnailForSelectedClip;
-      final posterBytes = _videoPoster?.imageBytes;
-      final posterPath = _videoPoster?.localImagePath;
-      final ImageProvider? poster = pickedThumbnail != null
-          ? FileImage(File(pickedThumbnail))
-          : posterBytes != null
-              ? MemoryImage(posterBytes)
-              : posterPath != null
-                  ? FileImage(File(posterPath))
-                  : null;
-      final result = await open(
+      final result = await (widget.openClipEditor ?? showClipEditor)(
         context,
         ClipEditorRequest(
-          video: PickedVideoFile(
-            name: name.isEmpty ? _readFileNameFromPath(path) : name,
-            path: path,
-            sizeBytes: int.tryParse(_sizeBytesController.text.trim()) ?? 0,
-            width: _readPositiveInt(_widthController),
-            height: _readPositiveInt(_heightController),
-            durationSeconds: duration,
-          ),
-          durationSeconds: duration,
+          video: _clipEditorVideo(path),
+          durationSeconds: source,
           pickVideo: _pickClipForEditor,
           readVideoMetadata: widget.readVideoMetadata,
           frameSource: widget.trimFrameSource,
           ownerSession: session,
-          poster: poster,
+          poster: _clipEditorPoster,
+          section: ClipEditorSection(
+            channels: [for (final platform in platforms) platform.label],
+            initialRange: initial,
+            minimumSeconds: minimum,
+            maximumSeconds: maximum,
+          ),
         ),
       );
-      if (result == null) return;
+      if (result == null) return null;
       // The member, the clip or the screen changed while the editor was open.
       if (!mounted ||
           !session.isCurrent ||
-          _localFilePathController.text.trim() != path) {
+          _localFilePathController.text.trim() != path ||
+          _videoDurationSeconds != source) {
         if (result.edited) unawaited(_cleanUpClipEdit(result.cleanup));
-        return;
+        return null;
       }
       if (result.edited) {
-        final previous = _clipEditCleanup;
-        _clipEditCleanup = result.cleanup;
-        await _applyPickedVideo(result.video);
-        if (!mounted) return;
-        if (_localFilePathController.text != result.video.path) {
-          // The edited clip could not be used; the earlier one stays.
-          _clipEditCleanup = previous;
-          unawaited(_cleanUpClipEdit(result.cleanup));
-          return;
-        }
-        unawaited(_cleanUpClipEdit(previous));
+        await _useEditedClip(result);
+        return null;
       }
-      // The editor's next button moves on, like Next on the clip step.
-      if (mounted && _currentStep == 0) await _nextStep();
+      final range = result.section;
+      if (range == null) return null;
+      // The editor keeps to these limits; check like the old trimmer did.
+      for (final platform in platforms) {
+        if (validateChannelTrimRange(range,
+                sourceDurationSeconds: source, rule: rules[platform]!) !=
+            null) {
+          return null;
+        }
+      }
+      return {for (final platform in platforms) platform: range};
     } finally {
       _isOpeningClipEditor = false;
     }
+  }
+
+  /// The part the editor opens with: a channel's own part when it fits
+  /// every channel being trimmed, else the start of the clip.
+  ChannelTrimRange _sectionStart(
+    List<SocialPlatform> platforms, {
+    required SocialPlatform? initialPlatform,
+    required double source,
+    required double minimum,
+    required double maximum,
+  }) {
+    for (final platform in [
+      if (initialPlatform != null) initialPlatform,
+      ...platforms,
+    ]) {
+      final range = _channelTrimRangeFor(platform);
+      if (range != null &&
+          range.endSeconds <= source &&
+          range.durationSeconds <= maximum &&
+          range.durationSeconds >= minimum) {
+        return range;
+      }
+    }
+    return ChannelTrimRange.snapped(
+        startSeconds: 0, endSeconds: source < maximum ? source : maximum);
+  }
+
+  PickedVideoFile _clipEditorVideo(String path) {
+    final name = _selectedVideoName ?? _fileNameController.text.trim();
+    return PickedVideoFile(
+      name: name.isEmpty ? _readFileNameFromPath(path) : name,
+      path: path,
+      sizeBytes: int.tryParse(_sizeBytesController.text.trim()) ?? 0,
+      width: _readPositiveInt(_widthController),
+      height: _readPositiveInt(_heightController),
+      durationSeconds: _videoDurationSeconds,
+    );
+  }
+
+  /// A still the composer already has (the picker's thumbnail or the
+  /// clip's poster), so the editor never opens blank.
+  ImageProvider? get _clipEditorPoster {
+    final pickedThumbnail = _pickedThumbnailForSelectedClip;
+    final posterBytes = _videoPoster?.imageBytes;
+    final posterPath = _videoPoster?.localImagePath;
+    return pickedThumbnail != null
+        ? FileImage(File(pickedThumbnail))
+        : posterBytes != null
+            ? MemoryImage(posterBytes)
+            : posterPath != null
+                ? FileImage(File(posterPath))
+                : null;
+  }
+
+  /// Puts the editor's new file in place of the clip, for every channel. A
+  /// running AI caption is asked about first, as when picking another clip.
+  Future<void> _useEditedClip(ClipEditorResult result) async {
+    if (!await _confirmDiscardRunningCaption() || !mounted) {
+      unawaited(_cleanUpClipEdit(result.cleanup));
+      return;
+    }
+    final previous = _clipEditCleanup;
+    _clipEditCleanup = result.cleanup;
+    await _applyPickedVideo(result.video);
+    if (!mounted) return;
+    if (_localFilePathController.text != result.video.path) {
+      // The edited clip could not be used; the earlier one stays.
+      _clipEditCleanup = previous;
+      unawaited(_cleanUpClipEdit(result.cleanup));
+      return;
+    }
+    unawaited(_cleanUpClipEdit(previous));
   }
 
   Future<void> _cleanUpClipEdit(Future<void> Function()? cleanup) async {

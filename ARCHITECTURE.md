@@ -995,9 +995,22 @@ trim plan. The seller starts a trim from the clip step's length card or a
 too-long channel row; Next does not prompt (2026-11-23). See
 `docs/superpowers/plans/2026-11-22-trim-to-fit.md`.
 
-Clip editor (2026-11-29, Mobile only). On phones, picking a clip opens a
-dark, full-screen editor (`clip_editor_screen.dart`); "ตัดต่อคลิป" on the clip
-step reopens it. The edit is an immutable `ClipEditProject`
+Clip editor (2026-11-29, Mobile only). On phones the full-screen editor
+(`clip_editor_screen.dart`) replaces the "เลือกช่วงคลิป" trimmer of trim to
+fit (owner decision 2026-11-30): "Choose" in the trim sheet, a channel row's
+trim and "Edit part" open it with a `ClipEditorSection` (the channels, their
+strictest minimum and maximum, and the part to start from), and picking a
+clip no longer opens it. Opened from the length card for several channels it
+chooses one part for all of them under the strictest limit; each channel's
+"Edit part" can still give it its own part. The editor shows whether the
+edit fits and refuses Next while it does not. One uncropped piece of the
+original clip comes back as a `ChannelTrimRange` for those channels only, so
+the trim plan, drafts and the trimmed send path are unchanged and the other
+channels keep the whole clip. Any other edit (split apart, a deleted middle,
+a crop, an added clip) asks first, then makes a new file that replaces the
+clip on every channel through `_applyPickedVideo`
+(`uploader_clip_editor.dart`). The website and clip sets keep the plain
+trimmer (`video_trim_screen.dart`). The edit is an immutable `ClipEditProject`
 (`clip_edit_project.dart`): source files plus ordered pieces, each a source
 range with an optional crop (fractions of the upright frame), kept in an undo
 history. The seller can add clips (up to 10), trim a piece's head or tail,
@@ -1010,8 +1023,8 @@ a single uncropped piece is cut by `FastClipSegmenter`; anything else is one
 FFmpeg render (per-piece input seek, crop, fit, silent audio for silent
 clips, concat), hardware H.264 first, then a lower-rate retry, then MPEG-4,
 each checked by a probe. The short side is at most 1080 and the long side at
-most 2560. The edited file then replaces the picked clip exactly like picking
-a new one, so drafts copy it and every later step (trim to fit, splitting,
+most 2560. The edited file then replaces the clip exactly like picking a new
+one, so drafts copy it and every later step (trim to fit, splitting,
 watermark, AI captions, cover) works on it unchanged. Working folders start
 with `postdee-clip-edit-`; a replaced edit is deleted and leftovers older than
 24 hours are removed before the next export. The server contract is unchanged.

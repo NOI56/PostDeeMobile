@@ -14,6 +14,17 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Clip editor replaces "เลือกช่วงคลิป" (2026-11-30, Mobile code)
+
+The owner asked that picking a clip no longer jump into the clip editor, that
+the "ตัดต่อคลิป" button go, and that the editor take the place of the plain
+"เลือกช่วงคลิป" trim screen. Asked where an edit should go, the owner chose
+the mixed rule: dragging the edges to choose a part keeps today's per-channel
+part (the other channels keep the whole clip); splitting apart, deleting a
+middle piece, cropping or adding clips makes one new clip for every channel,
+and the app asks before using it. The website and clip sets keep the plain
+trimmer.
+
 ## Interface-language registry, step 0 for Japanese and Indonesian (2026-11-29, Mobile and API code, no visible change)
 
 The owner chose Japanese first, then Indonesian (Indonesia waits for the

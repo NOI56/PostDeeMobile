@@ -1,9 +1,6 @@
 /// App-owned copy for the clip editor and its crop screen. Values are
 /// Vietnamese and Filipino (Tagalog); placeholders stay verbatim.
 const clipEditUiTranslations = <String, (String, String)>{
-  // Clip step.
-  'Edit clip': ('Chỉnh sửa clip', 'I-edit ang clip'),
-
   // Editor.
   "Too close to the clip's edge to split": (
     'Quá sát mép clip, không thể tách',
@@ -104,4 +101,40 @@ const clipEditUiTranslations = <String, (String, String)>{
   ),
   'Original': ('Gốc', 'Orihinal'),
   'Crop frame': ('Khung cắt', 'Frame ng crop'),
+
+  // Choosing a channel's part in the editor.
+  'Fits {channels} (up to {limit})': (
+    'Vừa với {channels} (tối đa {limit})',
+    'Kasya sa {channels} (hanggang {limit})'
+  ),
+  '{over} too long · {channels} takes up to {limit}': (
+    'Dài quá {over} · {channels} nhận tối đa {limit}',
+    'Sobra nang {over} · hanggang {limit} lang ang {channels}'
+  ),
+  'Too short · needs at least {minimum}': (
+    'Quá ngắn · cần ít nhất {minimum}',
+    'Masyadong maikli · kailangan ng hindi bababa sa {minimum}'
+  ),
+  '{over} too long. Trim a little more.': (
+    'Dài quá {over}. Hãy cắt bớt thêm.',
+    'Sobra nang {over}. Bawasan pa nang kaunti.'
+  ),
+  'Too short. It needs at least {minimum}.': (
+    'Quá ngắn. Cần ít nhất {minimum}.',
+    'Masyadong maikli. Kailangan ng hindi bababa sa {minimum}.'
+  ),
+  'With these edits, the new clip goes to every channel': (
+    'Với các chỉnh sửa này, clip mới sẽ dùng cho mọi kênh',
+    'Sa mga edit na ito, mapupunta ang bagong clip sa bawat channel'
+  ),
+  'Use this clip on every channel?': (
+    'Dùng clip này cho mọi kênh?',
+    'Gamitin ang clip na ito sa bawat channel?'
+  ),
+  'Splitting, deleting, cropping or adding clips makes a new clip. It replaces the original on every channel in this post, not only {channels}.':
+      (
+    'Tách, xóa, cắt khung hoặc thêm clip sẽ tạo ra clip mới. Clip này thay cho clip gốc trên mọi kênh của bài đăng này, không chỉ {channels}.',
+    'Ang paghahati, pagbura, pag-crop o pagdagdag ng clip ay gagawa ng bagong clip. Papalitan nito ang orihinal sa bawat channel ng post na ito, hindi lang sa {channels}.'
+  ),
+  'Use on every channel': ('Dùng cho mọi kênh', 'Gamitin sa bawat channel'),
 };

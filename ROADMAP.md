@@ -330,9 +330,13 @@ Clip editor (2026-11-29): the owner asked for a phone video editor look when
 trimming or selecting (dark screen, big preview, play line in the middle of a
 scrolling frame strip, a white frame with handles on the selected clip, and
 icon tiles: Deselect, Split, Crop, Delete), with adding more clips and without
-text, music or stickers. It opens after a clip is picked. Still open: a
-device check of real exports (speed and memory with several 4K pieces), and
-giving the per-channel "เลือกช่วงคลิป" trim screen the same dark look.
+text, music or stickers. Since 2026-11-30 it replaces the per-channel
+"เลือกช่วงคลิป" trim screen instead of opening after a clip is picked, and
+the clip step has no "ตัดต่อคลิป" button (owner decision): a plain part goes
+to the over-length channels only, and any other edit replaces the clip on
+every channel after the seller agrees. Still open: a device check of real
+exports (speed and memory with several 4K pieces), and of choosing a part in
+the editor on a phone.
 
 The current app uses the light theme by default and keeps dark theme support.
 The dated 2026-06-06 ultra-dark implementation checklist is a historical visual

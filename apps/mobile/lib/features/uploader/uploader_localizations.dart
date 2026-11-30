@@ -252,7 +252,6 @@ const _englishMessages = <String, String>{
       'Start with the vertical video you want to post.',
   'เลือกวิดีโอ': 'Choose a video',
   'เปลี่ยนคลิป': 'Change video',
-  'ตัดต่อคลิป': 'Edit clip',
   'เลือกหน้าปก': 'Choose cover',
   'เปลี่ยนหน้าปก': 'Change cover',
   'ดูคลิป': 'Watch',

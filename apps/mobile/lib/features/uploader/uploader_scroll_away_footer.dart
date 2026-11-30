@@ -158,9 +158,14 @@ class _UploaderScrollAwayFooterState extends State<UploaderScrollAwayFooter>
     }
     final metrics = notification.metrics;
     if (notification is ScrollStartNotification) {
-      _settle.stop();
-      _keepEnd = false;
       _sellerScrolling = notification.dragDetails != null;
+      // Only the seller's finger takes over a settling bar. A scroll the
+      // step starts by itself, such as springing back to its end while the
+      // header above settles, lets the bar finish.
+      if (_sellerScrolling) {
+        _settle.stop();
+        _keepEnd = false;
+      }
     } else if (notification is ScrollUpdateNotification) {
       final delta = notification.scrollDelta ?? 0;
       if (notification.dragDetails != null) _sellerScrolling = true;

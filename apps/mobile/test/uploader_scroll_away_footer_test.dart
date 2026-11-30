@@ -197,6 +197,31 @@ void main() {
         reason: 'the last row sits right above the bar');
   });
 
+  testWidgets('the step moving by itself does not stop the bar half way',
+      (tester) async {
+    final controller = await open(tester);
+    await tester.drag(key('step'), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pump();
+
+    // A short push past the end, then let go: the bar settles into view.
+    final gesture = await grab(tester);
+    await gesture.moveBy(const Offset(0, -10),
+        timeStamp: const Duration(seconds: 1));
+    await tester.pump();
+    await gesture.up(timeStamp: const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(barShown(tester), lessThan(barHeight));
+
+    // Meanwhile the step moves by itself, as it springs back to its end
+    // when the header above settles on a phone.
+    unawaited(controller.animateTo(controller.offset - 1,
+        duration: const Duration(milliseconds: 50), curve: Curves.linear));
+    await tester.pumpAndSettle();
+    expect(barShown(tester), barHeight);
+  });
+
   testWidgets('pushing past the end lifts the bar together with the content',
       (tester) async {
     final controller = await open(tester);

@@ -1,5 +1,15 @@
 # PostDee Staging
 
+## API Staging: ลบกลุ่ม PostProxy ที่ว่างและไม่มีใครใช้เร็วขึ้น (PR #406) — 1 ธันวาคม 2026
+
+- **ที่มา:** PostProxy ตอบเจ้าของเมื่อ 1 ธ.ค. ว่ากลุ่มบัญชีโดนคิดเงินตลอดอายุแม้ไม่มีช่องทางเชื่อมอยู่ (ต่างจากที่หน้าราคาเขียน) และการเชื่อม/ตัดหรือลบ/สร้างกลุ่มวนเพื่อเลี่ยงค่าบริการถือว่าผิดข้อตกลง เจ้าของสั่ง "แก้เลย" ให้ลบกลุ่มที่ว่างและไม่มีใครใช้เร็วขึ้น
+- **Deploy:** [`dep-dc6qvhgu01pc739nevng`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc6qvhgu01pc739nevng) commit `310542c1` (Merge PR #406) Live 1 ธ.ค. 00:19:28 น. (30 พ.ย. 17:19:28 UTC) แทน `32ca1ee0` (`dep-dc6jodmc6qcc73cg16l0`); ไม่มีการแก้ environment
+- **ของใหม่ฝั่ง API:** กฎ 5 ของการเก็บกวาดกลุ่ม: กลุ่มที่ไม่มีช่องทางที่ PostProxy และชุดนั้นไม่มีบัญชีที่บันทึกไว้ (เริ่มเชื่อมแล้วไม่ทำต่อ หรือยกเลิกทุกช่องทาง) ลบได้เมื่อรอบถัดไปยืนยันว่าว่างจริง ไม่ต้องรอ 14 วัน และไม่มีแจ้งเตือน; ชุดที่ยังมีบัญชีบันทึกไว้ยังรอ 14 วันเหมือนเดิม; กลุ่มที่สร้างแล้วเก็บไม่ได้และลบไม่สำเร็จจะรายงาน (`SOCIAL_POSTPROXY_UNKEPT_GROUP`) ไม่มี migration ใหม่ (`No pending migrations to apply.`, 52 migrations)
+- **ผลบน Staging:** Staging ใช้ `SOCIAL_GROUP_CLEANUP=dry_run` จึงแค่เขียน log `SOCIAL_GROUP_CLEANUP_DRY_RUN` ว่าจะลบกลุ่มไหน ไม่ลบจริง
+- **CI:** GitHub Actions เริ่มไม่ได้ (`startup_failure` ไม่มี job, run `46471238598`); รวมตามกฎ "When GitHub Actions cannot start at all" ด้วยผลในเครื่องทุกขั้นของงาน Backend ใน `ci.yml` บน head `da57ff69` (ชุดเทสต์ API 5,561 ผ่าน 0 พัง, lint, typecheck, build, prisma validate, audit ผ่าน) หลักฐานอยู่ในคอมเมนต์ของ PR #406 ค้างรัน `ci.yml` บน main หนึ่งรอบเมื่อ Actions กลับมา
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 database/queue `ok` พร้อม `Cache-Control: no-store`; `GET /posts` ไม่ล็อกอิน 401; webhook PostProxy ไม่มีลายเซ็น 401; log เริ่มระบบ `publisher=postproxy`, `Social group cleanup startup: mode=dry_run`, `Proxy chain shape` resolved 2 = `cf-connecting-ip` 2; ไม่มี error
+- **ยังไม่ได้ทำ/พิสูจน์:** ยังไม่ได้อ่าน log dry-run รอบชั่วโมงถัดไป; Production ไม่แตะ (ยังไม่ใช้ PostProxy); ไม่มี APK ใหม่
+
 ## API Staging: สวิตช์ TikTok "เฉพาะฉัน" (PR #399) — 30 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของเตรียมใช้แอป TikTok ของ PostDee กับ PostProxy (BYOK) เพื่อให้หน้าเชื่อม TikTok ขึ้นชื่อ PostDee ระหว่างที่ TikTok ยังไม่ตรวจแอป (รวม Sandbox `PostDee Review Demo`) TikTok รับเฉพาะโพสต์ "เฉพาะฉัน" เจ้าของอนุญาต "Yes, do it" ให้ deploy main และเปิดสวิตช์บน Staging

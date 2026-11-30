@@ -1,5 +1,15 @@
 # PostDee Staging
 
+## API Staging: สวิตช์ TikTok "เฉพาะฉัน" (PR #399) — 30 พฤศจิกายน 2026
+
+- **ที่มา:** เจ้าของเตรียมใช้แอป TikTok ของ PostDee กับ PostProxy (BYOK) เพื่อให้หน้าเชื่อม TikTok ขึ้นชื่อ PostDee ระหว่างที่ TikTok ยังไม่ตรวจแอป (รวม Sandbox `PostDee Review Demo`) TikTok รับเฉพาะโพสต์ "เฉพาะฉัน" เจ้าของอนุญาต "Yes, do it" ให้ deploy main และเปิดสวิตช์บน Staging
+- **Environment (เจ้าของอนุญาต):** `POSTPROXY_TIKTOK_PRIVATE_ONLY=true` บน `postdee-api-staging` เท่านั้น; Production ไม่แตะ
+- **Deploy:** [`dep-dc6jodmc6qcc73cg16l0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc6jodmc6qcc73cg16l0) commit `32ca1ee0` (Merge PR #399) Live 30 พ.ย. 16:06:27 น. (09:06:27 UTC) แทน `913b9d71` (`dep-dc5vpi61egvs73dg21ag`); เกิดจากการแก้ environment ด้านบน
+- **ของใหม่ฝั่ง API:** สวิตช์ PR #399 และการเก็บกวาดตามกฎ lint (PR #388/#389) ไม่มี migration ใหม่ (`No pending migrations to apply.`, 52 migrations)
+- **CI:** GitHub Actions เริ่มไม่ได้ (`startup_failure` ไม่มี job) ทั้งโปรเจกต์วันนี้; PR #399 รวมตามที่เจ้าของอนุญาตโดยใช้ผลในเครื่องของ `6d9a5a1b` (lint, tsc, build, ชุดเทสต์ API 5,556 ผ่าน 0 พัง)
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 database/queue `ok` พร้อม `Cache-Control: no-store`; `GET /posts` ไม่ล็อกอิน 401; log เริ่มระบบ `publisher=postproxy`, `Social group cleanup startup: mode=dry_run`, `Proxy chain shape` resolved 2 = `cf-connecting-ip` 2; ไม่มี error
+- **ยังไม่ได้ทำ/พิสูจน์:** ยังไม่ใส่รหัส Sandbox ใน PostProxy BYOK (เจ้าของวางเอง), ยังไม่ได้เปิดหน้าตั้งค่า TikTok ในแอปเพื่อดูตัวเลือก "เฉพาะฉัน", ยังไม่ได้โพสต์ทดสอบ; ไม่มี APK ใหม่
+
 ## เว็บไซต์ Staging แบบหน้าเว็บจริง (PR #379) — 29 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของบอกว่าเว็บเหมือนมือถือเกินไป อนุมัติแบบหน้าเว็บ 9 หน้า ("ใช้แบบนี้ เริ่มเลย")

@@ -23,6 +23,17 @@ Finder get uploaderHeaderScroll => find
     )
     .first;
 
+/// The Back/Next bar slides away while the seller scrolls a step down. Like
+/// the seller, scroll back up a little to bring it back before using it.
+Future<void> showUploaderActionBar(WidgetTester tester) async {
+  final bar = find.byKey(const ValueKey('uploader-sticky-action-bar'));
+  if (bar.evaluate().isEmpty || bar.hitTestable().evaluate().isNotEmpty) {
+    return;
+  }
+  await tester.drag(uploaderMainScroll, const Offset(0, 160));
+  await tester.pumpAndSettle();
+}
+
 /// Navigate through the same progress controls available to the seller.
 /// This prepares a section only; it never confirms or submits a post.
 Future<void> goToUploaderStep(WidgetTester tester, int index) async {

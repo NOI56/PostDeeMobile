@@ -51,6 +51,7 @@ import 'caption_media/caption_visual_proxy_extractor.dart';
 import 'clip_editor_screen.dart';
 import 'clip_frame_extractor.dart';
 import 'uploader_collapsing_header.dart';
+import 'uploader_scroll_away_footer.dart';
 import 'uploader_channel_tile_motion.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_context.dart';
@@ -8936,12 +8937,13 @@ class _UploaderScreenState extends State<UploaderScreen>
           final captionKeyboard = _currentStep == 1 &&
               View.of(context).viewInsets.bottom > 0 &&
               MediaQuery.textScalerOf(context).scale(14) > 20;
-          return Column(
-              children: [
-                Expanded(
-                  // Scrolling a step down shrinks this header and scrolling
-                  // up grows it back, so long steps get more room.
-                  child: UploaderCollapsingHeader(
+          // Scrolling a step down shrinks the header and slides the
+          // Back/Next bar away; scrolling up brings both back.
+          return UploaderScrollAwayFooter(
+                  scrollController: _formScrollController,
+                  resetKey: _currentStep,
+                  enabled: !widget.clipGroupEditor && !captionKeyboard,
+                  body: UploaderCollapsingHeader(
                   scrollController: _formScrollController,
                   resetKey: _currentStep,
                   enabled: !widget.clipGroupEditor,
@@ -9388,21 +9390,19 @@ class _UploaderScreenState extends State<UploaderScreen>
                     ),
                   ),
                   ),
-                ),
-                if (captionKeyboard)
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                        maxHeight: constraints.maxHeight * .35),
-                    child: SingleChildScrollView(
-                      key: const ValueKey('uploader-caption-actions-scroll'),
-                      primary: false,
-                      child: _buildStickyActionBar(context),
-                    ),
-                  )
-                else
-                  _buildStickyActionBar(context),
-              ],
-            );
+                footer: captionKeyboard
+                    ? ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxHeight: constraints.maxHeight * .35),
+                        child: SingleChildScrollView(
+                          key: const ValueKey(
+                              'uploader-caption-actions-scroll'),
+                          primary: false,
+                          child: _buildStickyActionBar(context),
+                        ),
+                      )
+                    : _buildStickyActionBar(context),
+              );
         });
     // The Stack is always there, so showing or closing the guide never
     // rebuilds the step underneath (scroll, fields, entrance motion).

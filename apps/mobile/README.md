@@ -1,5 +1,30 @@
 # PostDee Mobile
 
+## Create post: the Back/Next bar slides away on scroll (2026-11-30)
+
+Branch `claude/create-post-action-bar-hide`. The owner asked for more room
+while scrolling a create-post step and chose, from a two-option mock, the bar
+that slides away completely (option A) over one that only gets shorter.
+
+- `UploaderScrollAwayFooter` (`lib/features/uploader/uploader_scroll_away_footer.dart`)
+  holds the step and the bar. Scrolling a step toward its end slides the bar
+  down off the screen with the finger and the step takes the room; scrolling
+  back up brings it back at once. Letting go part way settles on the nearer
+  of shown and hidden.
+- The end of a step always has the bar: the bar never hides more than the
+  content left below the screen, pushing past the end lifts it into view
+  together with the content, and a scroll that stops at the end shows it, so
+  the last row sits right above Next.
+- Only the seller's own drags and flings move it. Scrolls the app makes
+  (bringing a field into view, jumping to the top) leave it alone; the top
+  of a step, a new step, a step that cannot scroll, the clip-set editor, the
+  large-text caption keyboard layout and a screen reader
+  (`accessibleNavigation`) keep it shown. Mouse-wheel scrolling on the
+  website does not move it, like the shrinking header.
+- A bar that slid away cannot be tapped and is not announced.
+- Tests: `test/uploader_scroll_away_footer_test.dart`,
+  `test/uploader_action_bar_scroll_away_test.dart`.
+
 ## Website, web-native pages (2026-11-29)
 
 Branch `claude/web-native-ui`. Owner feedback after phase 2: "the website

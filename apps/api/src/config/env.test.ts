@@ -143,6 +143,10 @@ describe('readServerConfig', () => {
     expect(readServerConfig({}).tikTokDirectPostEnabled).toBe(false);
     expect(readServerConfig({ TIKTOK_DIRECT_POST_ENABLED: 'true' }).tikTokDirectPostEnabled).toBe(true);
     expect(readServerConfig({ TIKTOK_DIRECT_POST_ENABLED: 'false' }).tikTokDirectPostEnabled).toBe(false);
+    expect(readServerConfig({}).postProxyTikTokPrivateOnly).toBe(false);
+    expect(readServerConfig({ POSTPROXY_TIKTOK_PRIVATE_ONLY: 'true' }).postProxyTikTokPrivateOnly).toBe(true);
+    expect(() => readServerConfig({ POSTPROXY_TIKTOK_PRIVATE_ONLY: 'yes' }))
+      .toThrow('POSTPROXY_TIKTOK_PRIVATE_ONLY must be true or false');
     expect(() => readServerConfig({ TIKTOK_DIRECT_POST_ENABLED: 'yes' }))
       .toThrow('TIKTOK_DIRECT_POST_ENABLED must be true or false');
   });
@@ -273,6 +277,7 @@ describe('readServerConfig', () => {
       aiCaptionMediaInput: 'inline',
       aiCaptionSmartEnabled: false,
       tikTokDirectPostEnabled: false,
+      postProxyTikTokPrivateOnly: false,
       authProvider: 'mock',
       socialPublisher: 'mock',
       socialMultiAccountEnabled: false,

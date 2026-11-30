@@ -127,6 +127,7 @@ these differences when syncing the Staging Blueprint:
 | `PUSH_SENDER` | `mock` | Does not send real push notifications. |
 | `AI_CAPTION_SMART_ENABLED` | `true` | Offers the Smart AI-caption tier on Staging; Production keeps `false`. |
 | `TIKTOK_DIRECT_POST_ENABLED` | `true` | Offers member-chosen TikTok Direct Post on Staging; Production keeps `false`. |
+| `POSTPROXY_TIKTOK_PRIVATE_ONLY` | not set (`false`) | Added 2026-11-30, not set on any service. Set `true` on Staging only while PostDee's own TikTok Sandbox (or unaudited) app keys are saved at PostProxy (BYOK): TikTok Direct Posts are then offered and sent as Only me. Production keeps it unset. Changing it needs the owner's approval. |
 
 The Staging Blueprint declares its own `sync: false` entries for R2,
 `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `FIREBASE_PROJECT_ID`, and the two

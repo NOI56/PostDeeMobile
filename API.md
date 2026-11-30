@@ -2495,7 +2495,13 @@ treat a missing `directPostPublicOnly` as `false` (the account's own audience
 choices) and a missing `inboxDraftCaptionIncluded` as `true`. Installed builds
 that read neither field still post correctly in that mode: their sheet lists
 "Everyone" as the only audience and asks for the music tick, and only the
-note that an inbox draft goes without the caption is missing. Deploy order:
+note that an inbox draft goes without the caption is missing.
+With `POSTPROXY_TIKTOK_PRIVATE_ONLY=true` (PostDee's own TikTok app saved at
+PostProxy before TikTok has audited it) these entries carry
+`directPostPublicOnly: false` instead, `GET /social-connections/TIKTOK/publishing-options`
+offers only `SELF_ONLY` (Only me), `POST /posts` refuses any other TikTok
+privacy with `409 TIKTOK_DIRECT_SETTINGS_INVALID`, and the PostProxy
+outbox sends `privacy_status: 'SELF_ONLY'`. Deploy order:
 the API first, then a Mobile build that reads the fields.
 
 Since 2026-11-24, only with `SOCIAL_PUBLISHER=postproxy`, a connected status
@@ -6905,6 +6911,7 @@ separately as `purchasedPlan` (see that route and
 | `AI_CAPTION_MEDIA_INPUT` | `inline` | `inline` downloads the clip and sends its bytes to Gemini; `url` sends its signed storage link for Gemini to fetch (about 8 MB per request instead of about 80 MB). Any other value stops startup. Off until verified on Staging (2026-11-28) |
 | `PUBLISH_MAX_CONCURRENT` | `4` | Posts the in-process publish scheduler publishes at once (1–32). Protects the publishing provider; a waiting publish holds no database connection |
 | `AI_CAPTION_SMART_ENABLED` | `false` | Offers and accepts Smart captions; Staging only until approved |
+| `POSTPROXY_TIKTOK_PRIVATE_ONLY` | `false` | With `SOCIAL_PUBLISHER=postproxy`: TikTok Direct Post is offered, accepted and sent to PostProxy as Only me (`SELF_ONLY`) instead of public. For PostDee's own TikTok app saved at PostProxy (BYOK) while TikTok has not audited it, because TikTok then refuses public posts. Turn it off once the audit passes |
 | `TIKTOK_DIRECT_POST_ENABLED` | `false` | Offers and accepts member-chosen TikTok Direct Post; Staging only until the TikTok audit is approved. With `SOCIAL_PUBLISHER=postproxy` it governs public-only Direct Post through PostProxy the same way (since 2026-11-23). Inbox drafts are unaffected |
 | `OPENAI_API_KEY` | `...` | Legacy OpenAI API key |
 | `OPENAI_CAPTION_MODEL` | `gpt-4o-mini` | Legacy OpenAI caption model |

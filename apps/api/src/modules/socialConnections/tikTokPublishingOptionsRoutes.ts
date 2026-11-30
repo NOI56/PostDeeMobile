@@ -27,7 +27,7 @@ export const registerTikTokPublishingOptionsRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
   { store, client, assertOwnerActive, runWithOwnerLifetime, tikTokDirectPostEnabled = false, readAccountLimit,
-    publisher = 'postpeer', direct }: {
+    publisher = 'postpeer', direct, postProxyPrivateOnly = false }: {
     store: SocialConnectionStore;
     client: PostPeerTikTokClient;
     /**
@@ -44,6 +44,8 @@ export const registerTikTokPublishingOptionsRoutes = (
      * only private posts, so only SELF_ONLY is offered.
      */
     direct?: DirectTikTokCreatorInfoReader;
+    /** POSTPROXY_TIKTOK_PRIVATE_ONLY (publisher 'postproxy'): offer Only me instead of public. */
+    postProxyPrivateOnly?: boolean;
     assertOwnerActive: (userId: string) => Promise<void>;
     runWithOwnerLifetime: RunWithActiveOwner;
     /** These options exist only for Direct Post; missing means off (fail closed). */
@@ -129,7 +131,7 @@ export const registerTikTokPublishingOptionsRoutes = (
           const creatorInfo = directMode
             ? await readDirectTikTokCreatorInfo(directMode, connection)
             : publisher === 'postproxy'
-              ? buildPostProxyTikTokCreatorInfo(connection.displayName)
+              ? buildPostProxyTikTokCreatorInfo(connection.displayName, { privateOnly: postProxyPrivateOnly })
               : await client.getCreatorInfo({ accountId: target.accountId });
           await assertOwnerActive(user.id);
           const { connection: current } = await readAccount(accountLimit);

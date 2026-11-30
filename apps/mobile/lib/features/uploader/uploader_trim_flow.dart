@@ -6,7 +6,9 @@ part of 'uploader_screen.dart';
 /// ask: a channel that is still too long stays marked on the clip step and
 /// the channels step. Choices only record ranges through
 /// [_setChannelTrimRanges]; nothing is cut until the post is sent
-/// (uploader_trim_send.dart).
+/// (uploader_trim_send.dart). On phones "Choose" opens the clip editor,
+/// where any edit beyond a plain part replaces the clip on every channel
+/// instead (uploader_clip_editor.dart).
 extension _UploaderTrimFlow on _UploaderScreenState {
   /// Ranges can be chosen or changed now.
   bool get _channelTrimEditable => _channelTrimAvailable && !_channelTrimLocked;
@@ -122,9 +124,23 @@ extension _UploaderTrimFlow on _UploaderScreenState {
                 sourceDurationSeconds: source, rule: rule),
           };
         case VideoTrimChoice.choose:
+          final session = PostDeeAuthSessionStore.instance.captureSession();
+          final clip = _localFilePathController.text.trim();
           ranges = await _openChannelTrimmer({platform: rule},
               initialPlatform: platform);
-          if (!isCurrent()) return;
+          if (!isCurrent()) {
+            // The editor's new clip replaced this one on every channel: send
+            // this channel the new clip when it fits.
+            if (mounted &&
+                session.isCurrent &&
+                _currentStep == 2 &&
+                _localFilePathController.text.trim() != clip &&
+                !_channelNeedsTrimRange(platform) &&
+                _durationProblem(platform) == null) {
+              _setPlatformSelected(platform, true);
+            }
+            return;
+          }
         case VideoTrimChoice.split:
         case null:
           ranges = null;
@@ -180,6 +196,10 @@ extension _UploaderTrimFlow on _UploaderScreenState {
     final source = _videoDurationSeconds;
     final path = _localFilePathController.text.trim();
     if (source == null || path.isEmpty || rules.isEmpty) return null;
+    // Phones choose the part in the clip editor (owner decision 2026-11-30).
+    if (_clipEditorAvailable) {
+      return _openClipEditorForSection(rules, initialPlatform: initialPlatform);
+    }
     return showVideoTrimScreen(
       context,
       videoFile: File(path),

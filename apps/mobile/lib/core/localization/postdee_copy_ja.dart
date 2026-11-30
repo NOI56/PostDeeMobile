@@ -5105,7 +5105,6 @@ const japaneseUiTranslations = <String, String>{
   'Your store link is not published yet':
       'ストアリンクはまだ公開されていません',
   // Clip editor.
-  'Edit clip': 'クリップを編集',
   "Too close to the clip's edge to split": 'クリップの端に近すぎるため分割できません',
   'Clip split': 'クリップを分割しました',
   'Clip deleted': 'クリップを削除しました',
@@ -5145,4 +5144,16 @@ const japaneseUiTranslations = <String, String>{
   'Drag the frame to choose what to keep': '枠をドラッグして残す部分を選びます',
   'Original': '元のサイズ',
   'Crop frame': '切り抜き枠',
+  'Fits {channels} (up to {limit})': '{channels}に収まります（最大{limit}）',
+  '{over} too long · {channels} takes up to {limit}':
+      '{over}長すぎます · {channels}は最大{limit}',
+  'Too short · needs at least {minimum}': '短すぎます · {minimum}以上必要です',
+  '{over} too long. Trim a little more.': '{over}長すぎます。もう少しカットしてください。',
+  'Too short. It needs at least {minimum}.': '短すぎます。{minimum}以上必要です。',
+  'With these edits, the new clip goes to every channel':
+      'この編集では、新しいクリップがすべてのチャンネルで使われます',
+  'Use this clip on every channel?': 'このクリップをすべてのチャンネルで使いますか？',
+  'Splitting, deleting, cropping or adding clips makes a new clip. It replaces the original on every channel in this post, not only {channels}.':
+      '分割・削除・切り抜き・クリップの追加をすると新しいクリップになります。{channels}だけでなく、この投稿のすべてのチャンネルで元のクリップと置き換わります。',
+  'Use on every channel': 'すべてのチャンネルで使う',
 };

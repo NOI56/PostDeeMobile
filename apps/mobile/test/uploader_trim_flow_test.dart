@@ -8,6 +8,7 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/channel_trim.dart';
+import 'package:postdee_mobile/features/uploader/clip_editor_screen.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_screen.dart';
@@ -83,6 +84,11 @@ class _Harness {
   final frameRequests = <int>[];
   final player = PreviewEnglishPlatform()
     ..duration = const Duration(seconds: 252);
+
+  /// The clip editor in place of the trimmer, as on phones.
+  bool clipEditor = false;
+  final editorRequests = <ClipEditorRequest>[];
+  ClipEditorResult? Function(ClipEditorRequest request)? editorAnswer;
 
   double _duration(String path) => durations[path] ?? sourceDuration;
 
@@ -214,6 +220,11 @@ class _Harness {
             now: () => _now,
             probePublishMedia: _probe,
             segmentClip: _segment,
+            enableClipEditor: clipEditor,
+            openClipEditor: (context, request) async {
+              editorRequests.add(request);
+              return editorAnswer?.call(request);
+            },
             trimFrameSource: (file, timeMs) async {
               frameRequests.add(timeMs);
               return videoTrimTestPng;
@@ -807,6 +818,144 @@ void main() {
       await tester.pumpAndSettle();
       await _tapIn(tester, 'video-trim-choice-close');
       expect(_selected('FACEBOOK_REELS'), isFalse);
+      expect(_key('uploader-platform-trim-FACEBOOK_REELS'), findsNothing);
+    });
+  });
+
+  group('the clip editor chooses the part on phones', () {
+    ClipEditorResult part(
+            ClipEditorRequest request, double start, double end) =>
+        ClipEditorResult(
+          video: request.video,
+          edited: false,
+          section:
+              ChannelTrimRange.snapped(startSeconds: start, endSeconds: end),
+        );
+
+    /// An edited 80 s clip from the editor, short enough for every channel.
+    ClipEditorResult edited(_Harness harness, List<String> cleanups) {
+      final file = File('${harness.root.path}/clip-edit.mp4')
+        ..writeAsBytesSync(List<int>.filled(256, 4));
+      harness.durations[file.path] = 80;
+      return ClipEditorResult(
+        video: PickedVideoFile(
+          name: 'clip-edit.mp4',
+          path: file.path,
+          sizeBytes: 256,
+          width: 1080,
+          height: 1920,
+          durationSeconds: 80,
+        ),
+        edited: true,
+        cleanup: () async => cleanups.add('clip-edit.mp4'),
+      );
+    }
+
+    testWidgets('Choose opens the editor with one part for both channels',
+        (tester) async {
+      final harness = await _harness(tester)
+        ..clipEditor = true;
+      harness.editorAnswer = (request) => part(request, 10, 80);
+      await harness.seed();
+      await _openClipStep(tester, harness);
+      await tester.tap(await _reveal(tester, 'video-duration-trim-to-fit'));
+      await tester.pumpAndSettle();
+      await _tapIn(tester, 'video-trim-choice-choose');
+
+      expect(_key('video-trim-screen'), findsNothing);
+      final request = harness.editorRequests.single;
+      expect(request.durationSeconds, 252);
+      final section = request.section!;
+      expect(section.channels, ['YouTube Shorts', 'Facebook Reels']);
+      // The strictest limit: Facebook Reels, less the safety margin.
+      expect(section.maximumSeconds, 89.5);
+      expect(section.initialRange, _fbRange);
+
+      expect(_onStep(0), isTrue, reason: _texts(tester));
+      await _reveal(tester, 'video-duration-part-YOUTUBE_SHORTS');
+      expect(_plain(tester, 'video-duration-part-YOUTUBE_SHORTS'),
+          'ส่งช่วง 0:10.0–1:20.0');
+      expect(_plain(tester, 'video-duration-part-FACEBOOK_REELS'),
+          'ส่งช่วง 0:10.0–1:20.0');
+    });
+
+    testWidgets("Edit part opens the editor on that channel's part",
+        (tester) async {
+      final harness = await _harness(tester)
+        ..clipEditor = true;
+      harness.editorAnswer = (request) => part(request, 5, 60);
+      await harness.seed(trims: _plan({_facebook: _fbRange}));
+      await _openClipStep(tester, harness);
+      await tester.tap(
+          await _reveal(tester, 'video-duration-edit-trim-FACEBOOK_REELS'));
+      await tester.pumpAndSettle();
+
+      final section = harness.editorRequests.single.section!;
+      expect(section.channels, ['Facebook Reels']);
+      expect(section.initialRange, _fbRange);
+      await _reveal(tester, 'video-duration-part-FACEBOOK_REELS');
+      expect(_plain(tester, 'video-duration-part-FACEBOOK_REELS'),
+          'ส่งช่วง 0:05.0–1:00.0');
+      expect(_key('video-duration-part-YOUTUBE_SHORTS'), findsNothing);
+    });
+
+    testWidgets('closing the editor leaves no part', (tester) async {
+      final harness = await _harness(tester)
+        ..clipEditor = true;
+      await harness.seed();
+      await _openClipStep(tester, harness);
+      await tester.tap(await _reveal(tester, 'video-duration-trim-to-fit'));
+      await tester.pumpAndSettle();
+      await _tapIn(tester, 'video-trim-choice-choose');
+
+      expect(harness.editorRequests, hasLength(1));
+      expect(_onStep(0), isTrue);
+      expect(_key('video-duration-part-FACEBOOK_REELS'), findsNothing);
+      expect(_key('video-duration-trim-to-fit'), findsOneWidget);
+    });
+
+    testWidgets('an edit beyond a part replaces the clip on every channel',
+        (tester) async {
+      final harness = await _harness(tester)
+        ..clipEditor = true;
+      final cleanups = <String>[];
+      harness.editorAnswer = (_) => edited(harness, cleanups);
+      await harness.seed();
+      await _openClipStep(tester, harness);
+      await tester.tap(await _reveal(tester, 'video-duration-trim-to-fit'));
+      await tester.pumpAndSettle();
+      await _tapIn(tester, 'video-trim-choice-choose');
+
+      expect(_onStep(0), isTrue, reason: _texts(tester));
+      expect(find.textContaining('คลิปนี้ยาว 80 วินาที'), findsOneWidget,
+          reason: _texts(tester));
+      // The 80 s clip fits every channel: no parts and nothing to trim.
+      expect(_key('video-duration-trim-to-fit'), findsNothing);
+      expect(_key('video-duration-part-FACEBOOK_REELS'), findsNothing);
+      expect(_key('video-duration-part-YOUTUBE_SHORTS'), findsNothing);
+      expect(cleanups, isEmpty);
+    });
+
+    testWidgets('a channel row whose edited clip fits becomes selected',
+        (tester) async {
+      final harness = await _harness(tester)
+        ..clipEditor = true;
+      final cleanups = <String>[];
+      harness.editorAnswer = (_) => edited(harness, cleanups);
+      await harness.seed(platforms: const {'TIKTOK'});
+      await harness.mount(tester);
+      await goToUploaderStep(tester, 2);
+      await tester
+          .tap(await _reveal(tester, 'uploader-platform-FACEBOOK_REELS'));
+      await tester.pumpAndSettle();
+      await _tapIn(tester, 'video-trim-choice-choose');
+
+      expect(
+          harness.editorRequests.single.section!.channels, ['Facebook Reels']);
+      expect(_onStep(2), isTrue, reason: _texts(tester));
+      await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
+      expect(_selected('FACEBOOK_REELS'), isTrue);
+      expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
       expect(_key('uploader-platform-trim-FACEBOOK_REELS'), findsNothing);
     });
   });

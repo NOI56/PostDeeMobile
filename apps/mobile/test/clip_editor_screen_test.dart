@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/uploader/channel_trim.dart';
 import 'package:postdee_mobile/features/uploader/clip_crop_screen.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_export.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_project.dart';
@@ -19,6 +20,7 @@ import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'post_video_preview_english_test.dart' show PreviewEnglishPlatform;
+import 'support/line_break_expectations.dart';
 
 final _png = Uint8List.fromList(const [
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, //
@@ -61,6 +63,7 @@ class _Harness {
     String locale = 'th',
     bool canAdd = true,
     double? deviceTouchSlop,
+    ClipEditorSection? section,
   }) async {
     final previous = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = platform;
@@ -99,6 +102,7 @@ class _Harness {
                       return _png;
                     },
                     poster: poster,
+                    section: section,
                     readVideoMetadata: (path) async => const VideoDimensions(
                         width: 1920, height: 1080, durationSeconds: 15),
                     pickVideo: canAdd
@@ -520,6 +524,141 @@ void main() {
     await harness.open(canAdd: false);
     expect(harness.key('clip-editor-tool-add'), findsNothing);
     expect(harness.key('clip-editor-add'), findsNothing);
+  });
+
+  group('choosing a channel part', () {
+    ClipEditorSection section(double start, double end) => ClipEditorSection(
+          channels: const ['Facebook Reels'],
+          initialRange:
+              ChannelTrimRange.snapped(startSeconds: start, endSeconds: end),
+          minimumSeconds: 1,
+          maximumSeconds: 44.5,
+        );
+
+    testWidgets('opens on the part, selected, and gives the part back',
+        (tester) async {
+      final harness = _Harness(tester);
+      await harness.open(section: section(0, 40));
+
+      expect(harness.time, '0:00 / 0:40');
+      expect(harness.key('clip-editor-handle-start'), findsOneWidget);
+      expect(harness.key('clip-editor-tool-split'), findsOneWidget);
+      expect(findDisplayText('พอดีกับ Facebook Reels (ไม่เกิน 0:44.5)'),
+          findsOneWidget);
+      expect(harness.key('clip-editor-section-every-channel'), findsNothing);
+
+      await tester.drag(
+          harness.key('clip-editor-handle-start'), const Offset(130, 0));
+      await tester.pumpAndSettle();
+      await harness.tap('clip-editor-done');
+
+      expect(harness.exports, isEmpty);
+      final result = harness.results.single!;
+      expect(result.edited, isFalse);
+      expect(result.video.path, _video.path);
+      expect(result.section!.startSeconds, greaterThan(0));
+      expect(result.section!.endSeconds, 40);
+    });
+
+    testWidgets('a part over the limit is kept until it is trimmed',
+        (tester) async {
+      final harness = _Harness(tester);
+      await harness.open(section: section(0, 60));
+
+      expect(
+          findDisplayText(
+              'ยาวเกินไป 0:15.5 · Facebook Reels รับได้ไม่เกิน 0:44.5'),
+          findsOneWidget);
+      await harness.tap('clip-editor-done');
+      expect(harness.results, isEmpty);
+      expect(find.text('ยาวเกินไป 0:15.5 ตัดออกอีกหน่อย'), findsOneWidget);
+
+      await tester.drag(
+          harness.key('clip-editor-handle-start'), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(findDisplayText('พอดีกับ Facebook Reels (ไม่เกิน 0:44.5)'),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await harness.tap('clip-editor-done');
+      final range = harness.results.single!.section!;
+      expect(range.durationSeconds, lessThanOrEqualTo(44.5));
+      expect(range.endSeconds, 60);
+    });
+
+    testWidgets('a split goes to every channel once the seller agrees',
+        (tester) async {
+      final harness = _Harness(tester);
+      await harness.open(section: section(0, 40));
+      await harness.slide(-120);
+      await harness.tap('clip-editor-tool-split');
+      expect(harness.key('clip-editor-section-every-channel'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+
+      await harness.tap('clip-editor-done');
+      expect(find.text('ใช้คลิปนี้กับทุกช่องทางไหม'), findsOneWidget);
+      await harness.tap('clip-editor-every-channel-cancel');
+      expect(harness.exports, isEmpty);
+      expect(harness.key('clip-editor-screen'), findsOneWidget);
+
+      await harness.tap('clip-editor-done');
+      await harness.tap('clip-editor-every-channel-confirm');
+      expect(harness.exports.single.pieces, hasLength(2));
+      final result = harness.results.single!;
+      expect(result.edited, isTrue);
+      expect(result.section, isNull);
+      expect(result.video.path, 'edited.mp4');
+    });
+
+    testWidgets('keeping one side of a split is still a part', (tester) async {
+      final harness = _Harness(tester);
+      await harness.open(section: section(0, 40));
+      await harness.slide(-120);
+      final cut = harness.time.split(' / ').first;
+      await harness.tap('clip-editor-tool-split');
+      await harness.tap('clip-editor-tool-delete');
+      expect(harness.time, '$cut / $cut');
+      expect(harness.key('clip-editor-section-every-channel'), findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+
+      await harness.tap('clip-editor-done');
+      expect(harness.exports, isEmpty);
+      final range = harness.results.single!.section!;
+      expect(range.startSeconds, 0);
+      expect(range.endSeconds, lessThan(40));
+    });
+
+    testWidgets('trying again after a failed export does not ask again',
+        (tester) async {
+      final harness = _Harness(tester);
+      harness.exportError = const ClipEditExportException('failed');
+      await harness.open(section: section(0, 40));
+      await harness.slide(-120);
+      await harness.tap('clip-editor-tool-split');
+      await tester.pump(const Duration(seconds: 2));
+      await harness.tap('clip-editor-done');
+      await harness.tap('clip-editor-every-channel-confirm');
+      expect(harness.key('clip-editor-export-failed'), findsOneWidget);
+
+      harness.exportError = null;
+      await harness.tap('clip-editor-export-retry');
+      expect(find.text('ใช้คลิปนี้กับทุกช่องทางไหม'), findsNothing);
+      expect(harness.exports, hasLength(2));
+      expect(harness.results.single!.edited, isTrue);
+    });
+
+    testWidgets('shows the limit in English', (tester) async {
+      final harness = _Harness(tester);
+      await harness.open(locale: 'en', section: section(0, 60));
+      expect(
+          findDisplayText(
+              '0:15.5 too long · Facebook Reels takes up to 0:44.5'),
+          findsOneWidget);
+      await tester.drag(
+          harness.key('clip-editor-handle-start'), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(findDisplayText('Fits Facebook Reels (up to 0:44.5)'),
+          findsOneWidget);
+    });
   });
 
   testWidgets('an account change closes the editor without a result',

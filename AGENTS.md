@@ -227,10 +227,14 @@ Current Stack:
 - App interface in Thai, English, Vietnamese and Filipino/Tagalog with a saved language preference
 - One-time age confirmation after sign-in and before onboarding: a self-declaration (age of majority where the member lives, at least 18; no date of birth), kept per account on the device and recorded through `/account/age-confirmation`
 - App telemetry and error reporting (`lib/core/monitoring`): Firebase Analytics and Crashlytics run only when Firebase is on (`ENABLE_FIREBASE_AUTH=true` and Firebase initialized); Sentry is opt-in through a `SENTRY_DSN` build define and then takes over Dart error reporting while Crashlytics keeps native crashes. This is app telemetry, not the retired social post analytics
-- Manual clip editor on the clip step (2026-11-29): add clips, trim the head
-  or tail, split, crop and delete pieces, with undo; no AI, text, music or
-  stickers. It opens right after a clip is picked (phones only) and makes one
-  new file on the phone; see `clip_editor_screen.dart`
+- Manual clip editor (2026-11-29): add clips, trim the head or tail, split,
+  crop and delete pieces, with undo; no AI, text, music or stickers. On
+  phones it replaces the "เลือกช่วงคลิป" trimmer of trim to fit (owner
+  decision 2026-11-30): picking a clip does not open it and the clip step has
+  no "ตัดต่อคลิป" button. A plain part goes only to the channels being
+  trimmed; a split, delete, crop or added clip makes one new file on the
+  phone that replaces the clip on every channel, after the seller agrees; see
+  `clip_editor_screen.dart` and `uploader_clip_editor.dart`
 - AI video editing is retired; see Retired Features above
 
 Note: Use the workspace Flutter SDK at `.tools/flutter/bin/flutter.bat` in the root checkout (Flutter 3.44.1 / Dart 3.12.1, the version CI pins). It is gitignored, so a linked worktree does not contain it; find the root with `git rev-parse --path-format=absolute --git-common-dir`. A global `flutter` on `PATH` may be a different version. Do not claim `flutter analyze` or `flutter test` passed if they haven't been actually run.

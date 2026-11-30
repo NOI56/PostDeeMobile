@@ -819,8 +819,9 @@ class UploaderScreen extends StatefulWidget {
   final VideoTrimFrameSource? trimFrameSource;
   final UploaderCoverEditorLauncher? openCoverEditor;
 
-  /// Shows "ตัดต่อคลิป" on the clip step and opens the clip editor right
-  /// after a clip is picked. Off for embedded composers and most tests.
+  /// Chooses a channel's part in the clip editor instead of the plain
+  /// trimmer ("เลือกช่วงคลิป"). Phones only; off for embedded composers,
+  /// the website and most tests.
   final bool enableClipEditor;
 
   /// Opens the clip editor; null uses [showClipEditor].
@@ -6022,7 +6023,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         ? null
         : (videoPath: video.path, imagePath: thumbnailPath);
     await _applyPickedVideo(video);
-    await _openClipEditorAfterPick(video.path);
   }
 
   Future<void> _applyPickedVideo(PickedVideoFile video) async {
@@ -9118,32 +9118,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 if (_clipCaptionComposer == null)
                                   _buildDurationStatus(),
                                 const SizedBox(height: 6),
-                                // "ตัดต่อคลิป" gets its own full-width row
-                                // right under the clip: three buttons wrapped
-                                // it onto a third line, under the bottom bar
-                                // whenever a length warning was shown
-                                // (Pixel_8, 2026-11-29).
-                                if (_clipEditorAvailable) ...[
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: PostDeePressFeedback(
-                                        child: OutlinedButton.icon(
-                                            key: const ValueKey(
-                                                'uploader-clip-edit-button'),
-                                            onPressed:
-                                                _clipCaptionComposer == null &&
-                                                        !_formBusy
-                                                    ? () => unawaited(
-                                                        _openClipEditor())
-                                                    : null,
-                                            icon: const Icon(
-                                                Icons.content_cut_rounded,
-                                                size: 18),
-                                            label: const UploaderText(
-                                                'ตัดต่อคลิป'))),
-                                  ),
-                                  const SizedBox(height: AppTheme.spaceXs),
-                                ],
                                 Wrap(
                                     alignment: WrapAlignment.center,
                                     spacing: 8,

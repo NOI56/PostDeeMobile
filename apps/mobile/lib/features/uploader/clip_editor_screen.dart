@@ -10,8 +10,10 @@ import 'package:video_player/video_player.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../calendar/calendar_legacy_cover_frame.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_system_bars.dart';
+import 'channel_trim.dart';
 import 'clip_crop_screen.dart';
 import 'clip_edit_export.dart';
 import 'clip_edit_project.dart';
@@ -41,6 +43,7 @@ class ClipEditorRequest {
     this.createPlayer,
     this.ownerSession,
     this.poster,
+    this.section,
   });
 
   /// The clip now in the composer.
@@ -67,6 +70,34 @@ class ClipEditorRequest {
   /// player and the editor's own stills are ready, so the editor never
   /// opens blank (Pixel_8, 2026-11-29: 3-5 s of empty preview).
   final ImageProvider? poster;
+
+  /// Set when the editor chooses the part of the clip that channels too
+  /// long for the whole clip receive; null for a plain edit.
+  final ClipEditorSection? section;
+}
+
+/// The editor in place of "เลือกช่วงคลิป" (owner decision 2026-11-30). A
+/// plain trim (one piece of the clip, no crop) comes back as
+/// [ClipEditorResult.section], which only [channels] receive. A split,
+/// delete, crop or added clip makes one new file that replaces the clip on
+/// every channel, after the seller agrees to that.
+class ClipEditorSection {
+  const ClipEditorSection({
+    required this.channels,
+    required this.initialRange,
+    required this.minimumSeconds,
+    required this.maximumSeconds,
+  });
+
+  /// The channel names shown with the limit, such as "Facebook Reels".
+  final List<String> channels;
+
+  /// The part the editor opens with; kept inside the clip.
+  final ChannelTrimRange initialRange;
+
+  /// The shortest and longest edit every channel in [channels] takes.
+  final double minimumSeconds;
+  final double maximumSeconds;
 }
 
 /// The clip to use after the editor: [video] is the original when nothing
@@ -76,10 +107,15 @@ class ClipEditorResult {
     required this.video,
     required this.edited,
     this.cleanup,
+    this.section,
   });
 
   final PickedVideoFile video;
   final bool edited;
+
+  /// With [ClipEditorRequest.section]: the plain part of the original clip
+  /// the seller chose ([edited] is false and [video] is the original).
+  final ChannelTrimRange? section;
 
   /// Deletes the edited file's working folder once nothing uses it.
   final Future<void> Function()? cleanup;
@@ -162,6 +198,12 @@ const _frameBorder = 4.0;
 const _frameLoadLanes = 3;
 const _toastDuration = Duration(milliseconds: 1600);
 
+/// The id of the clip the editor opened with.
+const _firstSourceId = 's0';
+
+/// One microsecond, like the channel range check.
+const _lengthTolerance = 0.000001;
+
 class _ClipEditorScreenState extends State<ClipEditorScreen>
     with WidgetsBindingObserver {
   late final AuthSessionBinding _owner;
@@ -203,7 +245,12 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
 
   bool _adding = false;
   String? _toast;
+  bool _toastWarning = false;
   Timer? _toastTimer;
+
+  /// The edit the seller agreed to use on every channel, so "Try again"
+  /// after a failed export does not ask twice.
+  ClipEditProject? _everyChannelAgreed;
 
   // Export. A new export or a cancel moves the generation on, so a late
   // result from an earlier export is ignored.
@@ -215,6 +262,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   ClipEditProject get _project => _dragProject ?? _history!.current;
 
   ClipEditorRequest get _request => widget.request;
+
+  ClipEditorSection? get _section => _request.section;
 
   @override
   void initState() {
@@ -286,7 +335,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       return;
     }
     final source = ClipEditSource(
-      id: 's0',
+      id: _firstSourceId,
       path: video.path,
       name: video.name,
       sizeBytes: video.sizeBytes,
@@ -295,7 +344,30 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       height: height,
     );
     _knownSources[source.id] = source;
-    setState(() => _history = ClipEditHistory(ClipEditProject.single(source)));
+    var project = ClipEditProject.single(source);
+    final section = _section;
+    if (section != null) {
+      // Open on the part the channels get now, selected so its edges can be
+      // dragged straight away.
+      final start =
+          section.initialRange.startSeconds.clamp(0.0, duration).toDouble();
+      final end =
+          section.initialRange.endSeconds.clamp(start, duration).toDouble();
+      if (end - start >= clipEditMinPieceSeconds) {
+        project = ClipEditProject(
+          sources: project.sources,
+          pieces: [
+            project.pieces.single
+                .copyWith(startSeconds: start, endSeconds: end),
+          ],
+          nextId: project.nextId,
+        );
+      }
+    }
+    setState(() {
+      _history = ClipEditHistory(project);
+      if (section != null) _selectedPieceId = project.pieces.single.id;
+    });
     _queueStills(source);
     unawaited(_showFrameAt(0));
   }
@@ -654,9 +726,12 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     });
   }
 
-  void _showToast(String message) {
+  void _showToast(String message, {bool warning = false}) {
     _toastTimer?.cancel();
-    setState(() => _toast = message);
+    setState(() {
+      _toast = message;
+      _toastWarning = warning;
+    });
     _toastTimer = Timer(_toastDuration, () {
       if (mounted) setState(() => _toast = null);
     });
@@ -937,7 +1012,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     if (_exporting) return;
     _pause();
     final history = _history;
-    if (history != null && !history.current.isOriginal && history.changed) {
+    // A section starts as a part of the clip, so any change counts.
+    final changed = history != null &&
+        history.changed &&
+        (_section != null || !history.current.isOriginal);
+    if (changed) {
       final discard = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -969,7 +1048,24 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     if (history == null || _exporting) return;
     _pause();
     final project = history.current;
-    if (project.isOriginal) {
+    final section = _section;
+    if (section != null) {
+      final problem = _sectionProblem(context, project, toast: true);
+      if (problem != null) {
+        _showToast(problem, warning: true);
+        return;
+      }
+      final range = _plainSection(project);
+      if (range != null) {
+        Navigator.of(context).pop(ClipEditorResult(
+            video: _request.video, edited: false, section: range));
+        return;
+      }
+      if (!identical(_everyChannelAgreed, project)) {
+        if (!await _agreeToEveryChannel(section) || !_current) return;
+        _everyChannelAgreed = project;
+      }
+    } else if (project.isOriginal) {
       Navigator.of(context)
           .pop(ClipEditorResult(video: _request.video, edited: false));
       return;
@@ -1018,6 +1114,81 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       if (stale() || !mounted) return;
       setState(() => _exportFailed = true);
     }
+  }
+
+  /// The plain part [project] keeps of the clip the editor opened with, or
+  /// null once it was split apart, cropped or given another clip.
+  ChannelTrimRange? _plainSection(ClipEditProject project) {
+    if (project.sources.length != 1 || project.pieces.length != 1) return null;
+    final piece = project.pieces.single;
+    if (piece.sourceId != _firstSourceId || piece.effectiveCrop != null) {
+      return null;
+    }
+    return ChannelTrimRange.snapped(
+        startSeconds: piece.startSeconds, endSeconds: piece.endSeconds);
+  }
+
+  /// Why [project] is too long or too short for the section's channels, or
+  /// null. [toast] words it as what to do next.
+  String? _sectionProblem(BuildContext context, ClipEditProject project,
+      {bool toast = false}) {
+    final section = _section;
+    if (section == null) return null;
+    final length = project.durationSeconds;
+    if (length > section.maximumSeconds + _lengthTolerance) {
+      // Tenths up, so a few hundredths over never reads as 0:00.0.
+      final over = formatTrimTime(
+          ((length - section.maximumSeconds) * 10 - 0.000001).ceil() / 10);
+      final channels = joinTrimChannelNames(section.channels);
+      final limit = formatTrimTime(section.maximumSeconds);
+      return toast
+          ? clipEditText(context, 'ยาวเกินไป $over ตัดออกอีกหน่อย',
+              '$over too long. Trim a little more.')
+          : clipEditText(
+              context,
+              'ยาวเกินไป $over · $channels รับได้ไม่เกิน $limit',
+              '$over too long · $channels takes up to $limit');
+    }
+    if (length + _lengthTolerance < section.minimumSeconds) {
+      final minimum = formatTrimTime(section.minimumSeconds);
+      return toast
+          ? clipEditText(context, 'สั้นเกินไป ต้องยาวอย่างน้อย $minimum',
+              'Too short. It needs at least $minimum.')
+          : clipEditText(context, 'สั้นเกินไป · ต้องยาวอย่างน้อย $minimum',
+              'Too short · needs at least $minimum');
+    }
+    return null;
+  }
+
+  /// Asks before a split, delete, crop or added clip replaces the clip on
+  /// every channel, not only the section's channels.
+  Future<bool> _agreeToEveryChannel(ClipEditorSection section) async {
+    final channels = joinTrimChannelNames(section.channels);
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(clipEditText(context, 'ใช้คลิปนี้กับทุกช่องทางไหม',
+            'Use this clip on every channel?')),
+        content: Text(keepWordsTogether(clipEditText(
+            context,
+            'การแยก ลบ ครอบตัด หรือเพิ่มคลิปจะได้คลิปใหม่ ซึ่งจะแทนคลิปเดิมในทุกช่องทางของโพสต์นี้ ไม่ใช่เฉพาะ $channels',
+            'Splitting, deleting, cropping or adding clips makes a new clip. It replaces the original on every channel in this post, not only $channels.'))),
+        actions: [
+          TextButton(
+            key: const ValueKey('clip-editor-every-channel-cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(clipEditText(context, 'ตัดต่อต่อ', 'Keep editing')),
+          ),
+          TextButton(
+            key: const ValueKey('clip-editor-every-channel-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(clipEditText(
+                context, 'ใช้กับทุกช่องทาง', 'Use on every channel')),
+          ),
+        ],
+      ),
+    );
+    return agreed == true;
   }
 
   void _cancelExport() {
@@ -1083,6 +1254,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     return Column(
       children: [
         Expanded(child: _top(context)),
+        if (_section != null) _sectionStatus(context),
         const SizedBox(height: AppTheme.spaceSm),
         _controls(context),
         const SizedBox(height: AppTheme.spaceXs),
@@ -1128,8 +1300,71 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
         ],
       );
 
+  /// The section's channels and their limit, and whether the edit fits.
+  Widget _sectionStatus(BuildContext context) {
+    final section = _section!;
+    final project = _project;
+    final problem = _sectionProblem(context, project);
+    final fits = problem == null;
+    final channels = joinTrimChannelNames(section.channels);
+    final limit = formatTrimTime(section.maximumSeconds);
+    final color = fits ? AppTheme.successInk : AppTheme.warning;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppTheme.spaceLg, AppTheme.spaceSm, AppTheme.spaceLg, 0),
+      child: Column(
+        key: const ValueKey('clip-editor-section'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                  fits
+                      ? Icons.check_circle_rounded
+                      : Icons.error_outline_rounded,
+                  size: 16,
+                  color: color),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  keepWordsTogether(problem ??
+                      clipEditText(
+                          context,
+                          'พอดีกับ $channels (ไม่เกิน $limit)',
+                          'Fits $channels (up to $limit)')),
+                  key: const ValueKey('clip-editor-section-status'),
+                  textAlign: TextAlign.center,
+                  style: AppTheme.labelText.copyWith(
+                      color: fits ? ClipEditStyle.text : color,
+                      fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          if (_plainSection(project) == null) ...[
+            const SizedBox(height: 2),
+            Text(
+              clipEditText(context, 'ตัดต่อแบบนี้ คลิปใหม่จะใช้กับทุกช่องทาง',
+                  'With these edits, the new clip goes to every channel'),
+              key: const ValueKey('clip-editor-section-every-channel'),
+              textAlign: TextAlign.center,
+              style: AppTheme.captionText
+                  .copyWith(color: ClipEditStyle.textSecondary),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _top(BuildContext context) {
     final changed = _history!.changed && !_project.isOriginal;
+    final sectionTooltip = _section == null
+        ? null
+        : _plainSection(_project) != null
+            ? clipEditText(context, 'ใช้ช่วงนี้', 'Use this section')
+            : clipEditText(context, 'ใช้คลิปที่ตัดต่อ', 'Use the edited clip');
     return Stack(
       children: [
         Positioned.fill(
@@ -1155,10 +1390,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
             key: const ValueKey('clip-editor-done'),
             icon: Icons.arrow_forward_rounded,
             primary: true,
-            tooltip: changed
-                ? clipEditText(
-                    context, 'ใช้คลิปที่ตัดต่อ', 'Use the edited clip')
-                : clipEditText(context, 'ถัดไป', 'Next'),
+            tooltip: sectionTooltip ??
+                (changed
+                    ? clipEditText(
+                        context, 'ใช้คลิปที่ตัดต่อ', 'Use the edited clip')
+                    : clipEditText(context, 'ถัดไป', 'Next')),
             onPressed: () => unawaited(_done()),
           ),
         ),
@@ -1188,13 +1424,21 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.check_rounded,
-                    size: 16, color: ClipEditStyle.toastIcon),
+                Icon(
+                    _toastWarning
+                        ? Icons.error_outline_rounded
+                        : Icons.check_rounded,
+                    size: 16,
+                    color: _toastWarning
+                        ? AppTheme.warning
+                        : ClipEditStyle.toastIcon),
                 const SizedBox(width: 6),
-                Text(text,
-                    style: AppTheme.labelText.copyWith(
-                        color: ClipEditStyle.text,
-                        fontWeight: FontWeight.w600)),
+                Flexible(
+                  child: Text(text,
+                      style: AppTheme.labelText.copyWith(
+                          color: ClipEditStyle.text,
+                          fontWeight: FontWeight.w600)),
+                ),
               ],
             ),
           ),

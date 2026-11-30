@@ -34,7 +34,38 @@ owner chose these three.
 - Tests: `test/email_sign_in_password_toggle_test.dart`,
   `test/shell_back_to_exit_test.dart`, `test/profile_rate_app_test.dart`.
 
+## Create post: the Back/Next bar shrinks on scroll instead (2026-11-30)
+
+Branch `claude/create-post-action-bar-shrink`. After seeing the sliding bar
+below on the emulator, the owner found it odd and asked for the bar to
+shrink like the header above instead of disappearing.
+
+- `UploaderShrinkingFooter` (`lib/features/uploader/uploader_shrinking_footer.dart`,
+  renamed from `uploader_scroll_away_footer.dart`) builds the bar for a
+  shrink amount from 0 to 1. While the seller scrolls a step down, the
+  status line ("เลือกแล้ว 3 ช่องทาง") folds away and has faded by half way
+  (`UploaderShrinkingFooterFold`), Next gets 4 px shorter (52 to 48, never
+  below the theme's 48 px touch size), and the padding tightens by 8 px, so
+  the bar is about 40 px shorter while Back and Next stay on screen and can
+  be tapped. Like `UploaderCollapsingHeader`, it measures how much shorter
+  the bar gets, so it shrinks exactly as fast as the finger moves.
+- Kept from the sliding bar: scrolling up grows it back at once, a release
+  half way settles on the nearer size, it never shrinks by more than the
+  content left below (no jump back), the end of a step opens it fully, only
+  the seller's own drags and flings change it, and the top of a step, a new
+  step, a step that cannot scroll, the clip-set editor, the large-text
+  caption keyboard layout and a screen reader keep it at full size.
+- The bar's code moved out of `uploader_screen.dart` into the part file
+  `lib/features/uploader/uploader_action_bar.dart`; the screen's line ceiling
+  in `test/file_size_budget_test.dart` dropped to 12600. The test helper
+  `showUploaderActionBar` was removed, because Next can always be tapped.
+- Tests: `test/uploader_shrinking_footer_test.dart`,
+  `test/uploader_action_bar_shrink_test.dart`.
+
 ## Create post: the Back/Next bar slides away on scroll (2026-11-30)
+
+Replaced the same day by the shrinking bar above (PR #401 was the sliding
+version).
 
 Branch `claude/create-post-action-bar-hide`. The owner asked for more room
 while scrolling a create-post step and chose, from a two-option mock, the bar

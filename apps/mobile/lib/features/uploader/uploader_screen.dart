@@ -51,7 +51,7 @@ import 'caption_media/caption_visual_proxy_extractor.dart';
 import 'clip_editor_screen.dart';
 import 'clip_frame_extractor.dart';
 import 'uploader_collapsing_header.dart';
-import 'uploader_scroll_away_footer.dart';
+import 'uploader_shrinking_footer.dart';
 import 'uploader_channel_tile_motion.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_caption_context.dart';
@@ -126,6 +126,7 @@ part 'uploader_channel_trim.dart';
 part 'uploader_trim_send.dart';
 part 'uploader_trim_flow.dart';
 part 'uploader_publish_files.dart';
+part 'uploader_action_bar.dart';
 part 'uploader_clip_editor.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
@@ -8937,9 +8938,9 @@ class _UploaderScreenState extends State<UploaderScreen>
           final captionKeyboard = _currentStep == 1 &&
               View.of(context).viewInsets.bottom > 0 &&
               MediaQuery.textScalerOf(context).scale(14) > 20;
-          // Scrolling a step down shrinks the header and slides the
-          // Back/Next bar away; scrolling up brings both back.
-          return UploaderScrollAwayFooter(
+          // Scrolling a step down shrinks the header and the Back/Next bar;
+          // scrolling up grows both back.
+          return UploaderShrinkingFooter(
                   scrollController: _formScrollController,
                   resetKey: _currentStep,
                   enabled: !widget.clipGroupEditor && !captionKeyboard,
@@ -9390,7 +9391,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                     ),
                   ),
                   ),
-                footer: captionKeyboard
+                footer: (context, collapse) => captionKeyboard
                     ? ConstrainedBox(
                         constraints: BoxConstraints(
                             maxHeight: constraints.maxHeight * .35),
@@ -9401,7 +9402,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                           child: _buildStickyActionBar(context),
                         ),
                       )
-                    : _buildStickyActionBar(context),
+                    : _buildStickyActionBar(context, collapse: collapse),
               );
         });
     // The Stack is always there, so showing or closing the guide never
@@ -9873,161 +9874,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     final length = localizeCaptionMessage(context, style.length.shortLabel);
     return captionText(
         context, 'น้ำเสียง: $tone · $length', 'Tone: $tone · $length');
-  }
-
-  Widget _buildStickyActionBar(BuildContext context) {
-    if (widget.clipGroupEditor) {
-      return _buildClipGroupEditorActionBar(context);
-    }
-    final groupReview = _currentStep == 3 ? _clipCaptionComposer : null;
-    final reviewController = groupReview?.reviewController;
-    final canConfirm = reviewController == null
-        ? _destinationsReady && _postTextValidationError() == null
-        : reviewController.canSubmit || reviewController.isComplete;
-    VoidCallback? primaryCallback;
-    if (!_formBusy) {
-      if (_currentStep != 3) {
-        primaryCallback = _nextStep;
-      } else if (!_isGeneratingCaption && reviewController != null) {
-        if (reviewController.isComplete) {
-          primaryCallback = () {
-            final cover = _clearActiveDraftFormState();
-            if (cover != null) unawaited(cover.cleanupTemporaryFiles());
-            _updateClipGroupState(() => _currentStep = 0);
-          };
-        } else if (reviewController.canSubmit) {
-          primaryCallback = reviewController.submit;
-        }
-      } else if (!_isGeneratingCaption &&
-          !_requiresNewSubmissionAttempt && canConfirm) {
-        primaryCallback = _reviewThenPost;
-      }
-    }
-    final backAction = _press(
-        PostDeePressFeedback(child: OutlinedButton(
-          key: const ValueKey('uploader-wizard-back'),
-          onPressed: _formBusy ? null : () => _goToStep(_currentStep - 1),
-          child: const PostDeeOneLine(
-              child: UploaderText('ย้อนกลับ', textAlign: TextAlign.center)),
-        )),
-        enabled: !_formBusy);
-    final primaryAction = SizedBox(
-      key: const ValueKey('uploader-sticky-post-button'),
-      child: _press(
-          PostDeePressFeedback(child: FilledButton(
-            key: ValueKey(_currentStep == 3
-                ? 'publish-review-confirm'
-                : 'uploader-wizard-next'),
-            onPressed: primaryCallback,
-            style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.actionBackground,
-                minimumSize: const Size.fromHeight(52)),
-            child: reviewController != null
-                ? Text(reviewController.isComplete
-                    ? uploaderText(context, 'เสร็จแล้ว', 'Done')
-                    : uploaderText(context, 'ยืนยันส่งโพสต์', 'Confirm and send'),
-                    textAlign: TextAlign.center)
-                : UploaderText(
-              _formBusy
-                  ? 'กำลังดำเนินการ...'
-                  : _currentStep == 3
-                      ? _reviewConfirmLabel
-                      : 'ถัดไป: ${_wizardStepTitles[_currentStep + 1]}',
-              textAlign: TextAlign.center,
-            ),
-          )),
-          enabled: !_formBusy &&
-              !_isGeneratingCaption &&
-              (_currentStep != 3 || canConfirm)),
-    );
-    return DecoratedBox(
-      key: const ValueKey('uploader-sticky-action-bar'),
-      decoration: BoxDecoration(
-          color: AppTheme.glass,
-          border: Border(top: BorderSide(color: AppTheme.borderSoft))),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-            16, 12, 16, 10 + MediaQuery.paddingOf(context).bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(
-            key: const ValueKey('uploader-sticky-summary'),
-            children: [
-              Icon(
-                  _currentStep == 3 && canConfirm
-                      ? Icons.check_circle_outline
-                      : Icons.info_outline,
-                  size: 16,
-                  color: AppTheme.accentCyanInk),
-              const SizedBox(width: 7),
-              Expanded(
-                child: UploaderText(
-                    reviewController != null
-                        ? uploaderText(context,
-                            'ครั้งนี้ใช้ ${reviewController.freshUnits} เครดิตโพสต์',
-                            'This send uses ${reviewController.freshUnits} post credits')
-                        : _formBusy
-                        ? 'กำลังดำเนินการ...'
-                        : _currentStep == 0
-                            ? (_preparingClip != null
-                                ? 'กำลังเตรียมคลิป...'
-                                : _selectedVideoName == null
-                                    ? 'เลือกคลิปก่อน'
-                                    : 'เลือกคลิปแล้ว')
-                            : _currentStep == 1
-                                ? (_isGeneratingCaption
-                                    // Same message as the AI button,
-                                    // translated by the caption copy.
-                                    ? localizeCaptionMessage(
-                                        context, _aiCaptionBusyLabel)
-                                    : 'แคปชั่นแก้ไขได้')
-                                : _currentStep == 2
-                                    ? (_isLoadingConnections
-                                        ? 'กำลังตรวจบัญชี...'
-                                        : 'เลือกแล้ว ${_clipCaptionComposer?.group.selectedPlatforms.length ?? _selectedPlatforms.length} ช่องทาง')
-                                    : (canConfirm
-                                        ? _reviewSummaryLabel
-                                        : _captionLimitError != null
-                                            ? 'แก้แคปชั่นก่อนส่ง'
-                                            : 'ตรวจปลายทางก่อนส่ง'),
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: AppTheme.textSecondary)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (_requiresNewSubmissionAttempt)
-            PostDeePressFeedback(child: OutlinedButton.icon(
-                key: const ValueKey('uploader-start-new-publish-attempt'),
-                onPressed: _formBusy ? null : _startNewSubmissionAttempt,
-                icon: const Icon(Icons.add_circle_outline_rounded),
-                label: const UploaderText('ส่งโพสต์นี้อีกครั้ง'))),
-          LayoutBuilder(builder: (context, constraints) {
-            final stackActions = _currentStep > 0 &&
-                constraints.maxWidth < 400 &&
-                MediaQuery.textScalerOf(context).scale(14) > 20;
-            if (stackActions) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  backAction,
-                  const SizedBox(height: 8),
-                  primaryAction,
-                ],
-              );
-            }
-            return Row(children: [
-              if (_currentStep > 0) ...[
-                Expanded(child: backAction),
-                const SizedBox(width: 10),
-              ],
-              Expanded(flex: 2, child: primaryAction),
-            ]);
-          }),
-        ]),
-      ),
-    );
   }
 }
 

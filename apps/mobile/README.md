@@ -1,5 +1,29 @@
 # PostDee Mobile
 
+## Create post: the small bar stays small until the seller scrolls up (2026-11-30)
+
+Branch `claude/create-post-action-bar-direction`. Trying the shrinking bar
+below on the emulator, the owner found that it bounced on short scrolls: it
+grew again at the end of a step and settled back to full size after a short
+drag. They asked for the status line to go as soon as they scroll down and
+to come back only when they scroll up.
+
+- `UploaderShrinkingFooter` no longer follows the finger. A scroll of 16 px
+  toward the step's end (a drag, its fling, or pushing on at the end) sends
+  the bar to its small size in 200 ms; 16 px back toward the start sends it
+  to full size. It never stops half way and the end of a step keeps the
+  small bar, so the review step's credits line also stays folded until the
+  seller scrolls up a little.
+- A step near its end moves down with the shrinking bar instead of landing
+  past its new end and springing back. A step that would have less than
+  160 px left to scroll with the small bar keeps the full bar, so shrinking
+  never leaves it unable to scroll (which brings the bar back).
+- Unchanged: full size at the top of a step, on a new step, when a step
+  cannot scroll, in the clip-set editor, in the large-text caption keyboard
+  layout and with a screen reader; app scrolls leave it alone.
+- Tests: `test/uploader_shrinking_footer_test.dart`,
+  `test/uploader_action_bar_shrink_test.dart`.
+
 ## Create post: the Back/Next bar shrinks on scroll instead (2026-11-30)
 
 Branch `claude/create-post-action-bar-shrink`. After seeing the sliding bar

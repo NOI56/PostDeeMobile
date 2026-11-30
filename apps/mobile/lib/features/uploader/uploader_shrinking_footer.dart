@@ -11,21 +11,20 @@ typedef UploaderShrinkingFooterBuilder = Widget Function(
 
 /// A create-post step with its Back/Next bar underneath.
 ///
-/// The bar works like the header above it. While the seller scrolls the step
-/// toward its end, the bar shrinks with the finger to its small size: its
-/// status line folds away and the buttons get a little shorter, so the step
-/// gets more room while Back and Next stay on screen. Scrolling back toward
-/// the start grows it again straight away. At the end of the step the bar
-/// opens fully again, as if it were the step's last row: pushing past the
-/// end grows it together with the content, and a scroll that stops at the
-/// end opens it, so the status line is there where the seller finishes.
-/// When the seller lets go half way, it settles on the nearer of the two
-/// sizes.
+/// The bar has two sizes. As soon as the seller scrolls a step toward its
+/// end, it shrinks to its small size: its status line folds away and the
+/// buttons get a little shorter, so the step gets more room while Back and
+/// Next stay on screen. It stays small, also at the end of the step, until
+/// the seller scrolls back toward the start; then it grows again straight
+/// away. A short scroll is enough either way and the bar never stops half
+/// way, so short scrolls back and forth never make it bounce.
 ///
-/// Only the seller's own scrolling shrinks the bar. Scrolls the app makes by
+/// Only the seller's own scrolling changes the bar. Scrolls the app makes by
 /// itself (bringing a field into view, jumping to the top) leave it as it
-/// is. The bar is always at full size at the top of a step, on a new step,
-/// when the step cannot scroll, and while a screen reader is on.
+/// is. The bar is at full size at the top of a step, on a new step, when the
+/// step cannot scroll, and while a screen reader is on. A step too short to
+/// keep scrolling once the bar is small keeps the full bar, so shrinking it
+/// never leaves the seller without a way to scroll it back.
 class UploaderShrinkingFooter extends StatefulWidget {
   const UploaderShrinkingFooter({
     super.key,
@@ -36,12 +35,12 @@ class UploaderShrinkingFooter extends StatefulWidget {
     this.enabled = true,
   });
 
-  /// The step. Only its scroll view that uses [scrollController] shrinks
+  /// The step. Only its scroll view that uses [scrollController] changes
   /// the bar; other scroll views inside it (or beside it) do not.
   final Widget body;
 
-  /// The bar under the step. Its height must change evenly with the shrink
-  /// amount, so the bar shrinks exactly as fast as the finger moves.
+  /// The bar under the step. Its height should change evenly with the
+  /// shrink amount: that is how the bar learns how much shorter it gets.
   final UploaderShrinkingFooterBuilder footer;
   final ScrollController scrollController;
 
@@ -58,39 +57,41 @@ class UploaderShrinkingFooter extends StatefulWidget {
 
 class _UploaderShrinkingFooterState extends State<UploaderShrinkingFooter>
     with SingleTickerProviderStateMixin {
-  /// How close to its end the step counts as being at the end.
-  static const _endTolerance = 1.0;
+  /// How far the seller has to scroll one way before the bar changes size,
+  /// so a finger's jitter never flips it.
+  static const _switchDistance = 16.0;
 
-  /// Scroll distance for a whole shrink until the bar has been measured part
-  /// way, which happens on the first frame of the first scroll. It is longer
-  /// than any real change in the bar's height, so that first frame never
-  /// shrinks the bar faster than the finger moves.
-  static const _defaultRange = 160.0;
+  /// How much shorter the small bar is until it has been measured: a little
+  /// more than the real bar's change (about 41 px at normal text size).
+  static const _defaultRange = 64.0;
+
+  /// How much scrolling a step must still have once the bar is small, with
+  /// room for the header above to shrink too. A shorter step keeps the full
+  /// bar, because a step that can no longer scroll brings the bar back.
+  static const _minScrollLeft = 160.0;
 
   // Created up front: a lazy controller would first be made in dispose()
   // when the step was never scrolled, and a ticker cannot start there.
-  late final AnimationController _settle;
-  double _settleFrom = 0;
-  double _settleTo = 0;
+  late final AnimationController _motion;
+  double _from = 0;
+  double _to = 0;
 
-  /// How far the bar has shrunk: 0 is full size, 1 small.
+  /// How far the bar has shrunk: 0 is full size, 1 small. [_target] is the
+  /// size it is on its way to.
   double _collapse = 0;
+  double _target = 0;
 
-  /// The shrink amount the bar was last built and laid out with, and its
-  /// measured sizes. The step's scroll metrics describe that layout, so a
-  /// shrink that has not been laid out yet still has to come out of the
-  /// room left.
+  /// How far the seller has scrolled in one direction since it last
+  /// changed: positive toward the step's end.
+  double _travel = 0;
+
+  /// The shrink amount the bar was last built with, and its measured sizes.
   double _builtCollapse = 0;
-  double _laidOutCollapse = 0;
   double? _laidOutHeight;
   double? _expandedHeight;
 
   /// How many pixels shorter the bar is when small.
   double _range = _defaultRange;
-
-  /// While true, a growing bar keeps a step that is at its end at its end:
-  /// the content rises with the bar, so the step's last row stays in view.
-  bool _keepEnd = false;
 
   /// Whether the current scroll comes from the seller's finger: a drag and
   /// the fling after it.
@@ -100,28 +101,26 @@ class _UploaderShrinkingFooterState extends State<UploaderShrinkingFooter>
   @override
   void initState() {
     super.initState();
-    _settle = AnimationController(
+    _motion = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 200))
-      ..addListener(_onSettleTick)
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.completed) _keepEnd = false;
-      });
+      ..addListener(_onMotionTick);
   }
 
   @override
   void didUpdateWidget(covariant UploaderShrinkingFooter oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.resetKey != oldWidget.resetKey || !widget.enabled) {
-      _settle.stop();
-      _keepEnd = false;
+      _motion.stop();
       _sellerScrolling = false;
+      _travel = 0;
+      _target = 0;
       _collapse = 0;
     }
   }
 
   @override
   void dispose() {
-    _settle.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
@@ -152,8 +151,24 @@ class _UploaderShrinkingFooterState extends State<UploaderShrinkingFooter>
     setState(() {});
   }
 
-  /// Changes the bar's height by [pixels]: positive shrinks it.
-  void _shrinkBy(double pixels) => _setCollapse(_collapse + pixels / _range);
+  /// Sends the bar to full size (0) or small (1).
+  void _moveTo(double target) {
+    if (_target == target) return;
+    _target = target;
+    if (!_motionAllowed) {
+      _motion.stop();
+      _setCollapse(target);
+      return;
+    }
+    _from = _collapse;
+    _to = target;
+    _motion.forward(from: 0);
+  }
+
+  void _onMotionTick() {
+    final eased = Curves.easeOutCubic.transform(_motion.value);
+    _setCollapse(lerpDouble(_from, _to, eased)!);
+  }
 
   /// Whether [notification] comes from the step's own scroll view.
   bool _fromStep(BuildContext source, int depth) {
@@ -176,63 +191,54 @@ class _UploaderShrinkingFooterState extends State<UploaderShrinkingFooter>
     final metrics = notification.metrics;
     if (notification is ScrollStartNotification) {
       _sellerScrolling = notification.dragDetails != null;
-      // Only the seller's finger takes over a settling bar. A scroll the
-      // step starts by itself, such as springing back to its end while the
-      // header above settles, lets the bar finish.
-      if (_sellerScrolling) {
-        _settle.stop();
-        _keepEnd = false;
-      }
+      _travel = 0;
     } else if (notification is ScrollUpdateNotification) {
-      final delta = notification.scrollDelta ?? 0;
       if (notification.dragDetails != null) _sellerScrolling = true;
       if (metrics.pixels <= metrics.minScrollExtent) {
         // The top of a step, however it got there, has the full bar.
-        _settle.stop();
-        _setCollapse(0);
-      } else if (_sellerScrolling && delta != 0) {
-        if (metrics.pixels > metrics.maxScrollExtent) {
-          // Bouncing past the end: the content has already moved, so the
-          // bar takes up that slack and the step stays at its end.
-          _keepEnd = false;
-          _shrinkBy(-(metrics.pixels - metrics.maxScrollExtent));
-        } else if (delta > 0) {
-          // Never shrink by more than the content left below the step's
-          // bottom edge, so the taller step never has to jump back.
-          final pending =
-              math.max(0.0, (_collapse - _laidOutCollapse) * _range);
-          final room = math.max(
-              0.0, metrics.maxScrollExtent - metrics.pixels - pending);
-          _shrinkBy(math.min(delta, room));
-        } else {
-          _shrinkBy(delta);
-        }
+        _travel = 0;
+        _moveTo(0);
+      } else if (_sellerScrolling) {
+        _follow(notification.scrollDelta ?? 0, metrics);
       }
     } else if (notification is OverscrollNotification) {
-      if (_sellerScrolling &&
-          notification.overscroll > 0 &&
-          metrics.pixels >= metrics.maxScrollExtent - _endTolerance &&
-          _collapse > 0) {
-        // Pushing past the end grows the bar with the content.
-        _keepEnd = true;
-        _shrinkBy(-notification.overscroll);
-      } else if (_sellerScrolling &&
-          notification.overscroll < 0 &&
-          _collapse > 0) {
-        // Pulling down at the top while the header above grows back: the
-        // seller is scrolling up, so the bar grows too.
-        _shrinkBy(notification.overscroll);
-      }
+      // Pushing on at the end still counts as scrolling down; pulling down
+      // at the top (while the header above grows back) as scrolling up.
+      if (_sellerScrolling) _follow(notification.overscroll, metrics);
     } else if (notification is ScrollEndNotification) {
-      if (_sellerScrolling) _settleBar(metrics);
       _sellerScrolling = false;
+      _travel = 0;
     }
     return false;
   }
 
+  void _follow(double delta, ScrollMetrics metrics) {
+    if (delta == 0) return;
+    if ((delta > 0) != (_travel > 0)) _travel = 0;
+    _travel += delta;
+    if (_travel >= _switchDistance) {
+      if (_target != 1 && _canShrink(metrics)) _moveTo(1);
+    } else if (_travel <= -_switchDistance) {
+      _moveTo(0);
+    }
+  }
+
+  /// Whether the step can still scroll comfortably with the small bar.
+  bool _canShrink(ScrollMetrics metrics) {
+    final expanded = _expandedHeight;
+    final laidOut = _laidOutHeight;
+    // The step's scroll range with the full bar: a shorter bar right now
+    // has made it shorter by the same amount.
+    final shrunk =
+        expanded != null && laidOut != null ? expanded - laidOut : 0.0;
+    final fullRange =
+        metrics.maxScrollExtent - metrics.minScrollExtent + shrunk;
+    return fullRange - _range >= _minScrollLeft;
+  }
+
   bool _onMetrics(ScrollMetricsNotification notification) {
     if (!_active ||
-        _collapse <= 0 ||
+        _target <= 0 ||
         !_fromStep(notification.context, notification.depth)) {
       return false;
     }
@@ -241,70 +247,40 @@ class _UploaderShrinkingFooterState extends State<UploaderShrinkingFooter>
     // the bar again, so grow it. (Being at the top is not enough: while the
     // header above shrinks, the step stays at its top as the seller drags.)
     if (metrics.maxScrollExtent <= metrics.minScrollExtent) {
-      _settle.stop();
-      _keepEnd = false;
-      _setCollapse(0);
+      _travel = 0;
+      _moveTo(0);
     }
     return false;
-  }
-
-  void _settleBar(ScrollMetrics metrics) {
-    if (_collapse <= 0) return;
-    final atEnd = metrics.pixels >= metrics.maxScrollExtent - _endTolerance;
-    if (!atEnd && _collapse >= 1) return;
-    final room = math.max(0.0, metrics.maxScrollExtent - metrics.pixels);
-    final shrink =
-        !atEnd && _collapse >= 0.5 && (1 - _collapse) * _range <= room;
-    _animateTo(shrink ? 1 : 0, keepEnd: atEnd);
-  }
-
-  void _animateTo(double target, {required bool keepEnd}) {
-    _keepEnd = keepEnd;
-    if (!_motionAllowed) {
-      _setCollapse(target);
-      return;
-    }
-    _settleFrom = _collapse;
-    _settleTo = target;
-    _settle.forward(from: 0);
-  }
-
-  void _onSettleTick() {
-    final eased = Curves.easeOutCubic.transform(_settle.value);
-    _setCollapse(lerpDouble(_settleFrom, _settleTo, eased)!);
   }
 
   /// Runs during layout, before the step above is laid out.
   void _onFooterLayout(double height) {
     final previous = _laidOutHeight;
     _laidOutHeight = height;
-    _laidOutCollapse = _builtCollapse;
     if (_builtCollapse == 0) {
       _expandedHeight = height;
     } else if (_builtCollapse >= 0.01 && _expandedHeight != null) {
       // The bar shrinks evenly, so any part way size tells how much shorter
-      // it gets: from then on it shrinks exactly as fast as the finger.
+      // the small bar is.
       final range = (_expandedHeight! - height) / _builtCollapse;
       if (range > 1) _range = range;
     }
-    if (_keepEnd && previous != null && height > previous) {
-      _keepStepAtEnd(height - previous);
+    if (previous != null && height < previous) {
+      _keepStepInRange(previous - height);
     }
   }
 
-  /// The bar grew by [grow] and the step shrank by the same amount. If the
-  /// step was at its end, scroll it on by [grow] so it still is.
-  void _keepStepAtEnd(double grow) {
+  /// The bar got [shrink] pixels shorter, so the step gets that much taller
+  /// and can scroll that much less. A step near its end moves down with the
+  /// bar instead of landing past its new end and springing back.
+  void _keepStepInRange(double shrink) {
     final controller = widget.scrollController;
     if (controller.positions.length != 1) return;
     final position = controller.position;
-    if (!position.hasPixels ||
-        !position.hasContentDimensions ||
-        position.maxScrollExtent <= position.minScrollExtent ||
-        position.pixels < position.maxScrollExtent - _endTolerance) {
-      return;
-    }
-    position.correctBy(grow);
+    if (!position.hasPixels || !position.hasContentDimensions) return;
+    final newEnd = math.max(
+        position.minScrollExtent, position.maxScrollExtent - shrink);
+    if (position.pixels > newEnd) position.correctBy(newEnd - position.pixels);
   }
 
   @override

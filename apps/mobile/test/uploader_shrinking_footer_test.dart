@@ -1,13 +1,12 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/uploader/uploader_shrinking_footer.dart';
 
-/// The create-post Back/Next bar shrinks while the seller scrolls a step
-/// toward its end, grows back as soon as they scroll up, and is at full size
-/// at the end of the step. Its buttons never leave the screen.
+/// The create-post Back/Next bar shrinks as soon as the seller scrolls a
+/// step toward its end and stays small, also at the end, until they scroll
+/// back up. Its buttons never leave the screen.
 void main() {
   const screen = Size(360, 640);
   // The test bar: a 60 px status line that folds away above 40 px of
@@ -16,6 +15,7 @@ void main() {
   const smallHeight = 40.0;
   const lineHeight = 60.0;
   const rowHeight = 50.0;
+  const lastRow = 39;
 
   Finder key(String value) => find.byKey(ValueKey(value));
 
@@ -113,215 +113,146 @@ void main() {
   }
 
   double barHeight(WidgetTester tester) => tester.getSize(key('bar')).height;
-  double stepHeight(WidgetTester tester) =>
-      tester.getSize(key('step')).height;
-  double rowTop(WidgetTester tester, int row) =>
-      tester.getTopLeft(key('row-$row')).dy;
   double statusOpacity(WidgetTester tester) => tester
       .widget<Opacity>(find.ancestor(
           of: key('status'), matching: find.byType(Opacity)))
       .opacity;
 
-  /// Starts a drag on the step and moves past the touch slop, so later
-  /// moves scroll the step by exactly the finger's distance. The bar has
-  /// measured how far it shrinks by then.
-  Future<TestGesture> grab(WidgetTester tester) async {
-    final gesture = await tester.startGesture(const Offset(180, 300));
-    await gesture.moveBy(const Offset(0, -30));
-    await tester.pump();
-    return gesture;
+  /// Holds a finger on the step and moves it 2 px at a time, slowly so
+  /// letting go never flings, until the step has scrolled [distance] from
+  /// where it was: positive toward its end.
+  Future<TestGesture> scrollBy(WidgetTester tester, ScrollController controller,
+      double distance, {TestGesture? gesture}) async {
+    final finger =
+        gesture ?? await tester.startGesture(const Offset(180, 300));
+    final start = controller.offset;
+    var time = const Duration(seconds: 1);
+    for (var i = 0; i < 400; i++) {
+      final moved = controller.offset - start;
+      if (distance > 0 ? moved >= distance : moved <= distance) break;
+      time += const Duration(milliseconds: 100);
+      await finger.moveBy(Offset(0, distance > 0 ? -2 : 2), timeStamp: time);
+      await tester.pump();
+    }
+    return finger;
   }
 
-  testWidgets('scrolling toward the end shrinks the bar with the finger',
+  /// Lets the bar finish its 200 ms change, without settling anything else.
+  Future<void> settleBar(WidgetTester tester) =>
+      tester.pump(const Duration(milliseconds: 250));
+
+  testWidgets('a short scroll down shrinks the bar, and it stays small',
       (tester) async {
     var taps = 0;
-    await open(tester, onNext: () => taps++);
+    final controller = await open(tester, onNext: () => taps++);
     expect(barHeight(tester), fullHeight);
-    expect(stepHeight(tester), screen.height - fullHeight);
 
-    final gesture = await grab(tester);
-    final rowBefore = rowTop(tester, 4);
-    final barBefore = barHeight(tester);
-    expect(barBefore, lessThan(fullHeight));
-    await gesture.moveBy(const Offset(0, -30));
-    await tester.pump();
+    final gesture = await scrollBy(tester, controller, 10);
+    await settleBar(tester);
+    expect(barHeight(tester), fullHeight,
+        reason: 'a jitter of a few pixels does not change the bar');
 
-    expect(rowTop(tester, 4), closeTo(rowBefore - 30, 0.01),
-        reason: 'the content follows the finger one to one');
-    expect(barHeight(tester), closeTo(barBefore - 30, 0.01),
-        reason: 'the bar shrinks as far as the finger moved');
-    expect(stepHeight(tester), closeTo(screen.height - barHeight(tester), 0.01),
-        reason: 'the step takes the room the bar gave up');
-
-    await gesture.moveBy(const Offset(0, -150));
-    await gesture.up();
-    await tester.pumpAndSettle();
+    await scrollBy(tester, controller, 10, gesture: gesture);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(barHeight(tester), inExclusiveRange(smallHeight, fullHeight),
+        reason: 'the bar shrinks smoothly rather than jumping');
+    await settleBar(tester);
     expect(barHeight(tester), smallHeight);
-    expect(stepHeight(tester), screen.height - smallHeight);
+    expect(statusOpacity(tester), 0);
     expect(tester.getBottomLeft(key('bar')).dy, screen.height,
         reason: 'the small bar still sits on the screen bottom');
-    expect(statusOpacity(tester), 0);
 
+    await gesture.up(timeStamp: const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(barHeight(tester), smallHeight,
+        reason: 'letting go never brings it back by itself');
     expect(key('next').hitTestable(), findsOneWidget,
         reason: 'the small bar keeps its buttons');
     await tester.tap(key('next'));
     expect(taps, 1);
   });
 
-  testWidgets('the status line folds evenly and has faded by half way',
+  testWidgets('scrolling back up a little grows the bar again',
       (tester) async {
-    await open(tester);
-    final gesture = await grab(tester);
-    // A slow move, so letting go does not fling the step.
-    await gesture.moveBy(const Offset(0, -6),
-        timeStamp: const Duration(seconds: 1));
-    await tester.pump();
-    final shrunk = fullHeight - barHeight(tester);
-    final collapse = shrunk / (fullHeight - smallHeight);
-    expect(collapse, inExclusiveRange(0, 0.5));
-    final fold = find.byType(UploaderShrinkingFooterFold);
-    expect(tester.getSize(fold).height,
-        closeTo(lineHeight * (1 - collapse), 0.01));
-    expect(statusOpacity(tester), closeTo(1 - collapse * 2, 0.01));
-    await gesture.up(timeStamp: const Duration(seconds: 1));
+    final controller = await open(tester);
+    await tester.drag(key('step'), const Offset(0, -400));
     await tester.pumpAndSettle();
-  });
+    expect(barHeight(tester), smallHeight);
 
-  testWidgets('letting go less than half way grows the bar back',
-      (tester) async {
-    await open(tester);
-    final gesture = await grab(tester);
-    // A slow move, so letting go does not fling the step.
-    await gesture.moveBy(const Offset(0, -6),
-        timeStamp: const Duration(seconds: 1));
-    await tester.pump();
-    expect(barHeight(tester), lessThan(fullHeight));
-    expect(barHeight(tester),
-        greaterThan((fullHeight + smallHeight) / 2));
-    await gesture.up(timeStamp: const Duration(seconds: 1));
-    await tester.pumpAndSettle();
+    final gesture = await scrollBy(tester, controller, -10);
+    await settleBar(tester);
+    expect(barHeight(tester), smallHeight,
+        reason: 'a jitter back does not change it');
+    await scrollBy(tester, controller, -10, gesture: gesture);
+    await settleBar(tester);
     expect(barHeight(tester), fullHeight);
     expect(statusOpacity(tester), 1);
-  });
 
-  testWidgets('scrolling back up a little grows the bar back',
-      (tester) async {
-    var taps = 0;
-    await open(tester, onNext: () => taps++);
-    await tester.drag(key('step'), const Offset(0, -400));
-    await tester.pumpAndSettle();
+    // And down again while the same finger is still on the step.
+    await scrollBy(tester, controller, 20, gesture: gesture);
+    await settleBar(tester);
     expect(barHeight(tester), smallHeight);
-
-    final gesture = await tester.startGesture(const Offset(180, 300));
-    await gesture.moveBy(const Offset(0, 30));
-    await tester.pump();
-    final heightAfterSlop = barHeight(tester);
-    await gesture.moveBy(const Offset(0, 20));
-    await tester.pump();
-    expect(barHeight(tester), closeTo(heightAfterSlop + 20, 0.01),
-        reason: 'the bar grows with the finger');
-    await gesture.up();
+    await gesture.up(timeStamp: const Duration(minutes: 1));
     await tester.pumpAndSettle();
-    expect(barHeight(tester), fullHeight);
-
-    await tester.tap(key('next'));
-    expect(taps, 1);
   });
 
-  testWidgets('the end of the step opens the bar with the last row above it',
-      (tester) async {
+  testWidgets('the end of the step keeps the small bar', (tester) async {
     final controller = await open(tester);
-    await tester.drag(key('step'), const Offset(0, -400));
-    await tester.pumpAndSettle();
-    expect(barHeight(tester), smallHeight);
-
     await tester.fling(key('step'), const Offset(0, -600), 3000);
     await tester.pumpAndSettle();
+    await tester.fling(key('step'), const Offset(0, -2000), 4000);
+    await tester.pumpAndSettle();
 
-    expect(barHeight(tester), fullHeight);
     expect(controller.offset, controller.position.maxScrollExtent);
-    expect(tester.getBottomLeft(key('row-39')).dy,
-        closeTo(screen.height - fullHeight, 0.01),
-        reason: 'the last row sits right above the bar');
-  });
+    expect(barHeight(tester), smallHeight);
+    expect(tester.getBottomLeft(key('row-$lastRow')).dy,
+        closeTo(screen.height - smallHeight, 0.01),
+        reason: 'the last row sits right above the small bar');
 
-  testWidgets('the step moving by itself does not stop the bar half way',
-      (tester) async {
-    final controller = await open(tester);
-    await tester.drag(key('step'), const Offset(0, -400));
-    await tester.pumpAndSettle();
-    controller.jumpTo(controller.position.maxScrollExtent);
-    await tester.pump();
-
-    // A short push past the end, then let go: the bar settles to full size.
-    final gesture = await grab(tester);
-    await gesture.moveBy(const Offset(0, -10),
-        timeStamp: const Duration(seconds: 1));
-    await tester.pump();
-    await gesture.up(timeStamp: const Duration(seconds: 1));
-    await tester.pump(const Duration(milliseconds: 40));
-    expect(barHeight(tester), lessThan(fullHeight));
-
-    // Meanwhile the step moves by itself, as it springs back to its end
-    // when the header above settles on a phone.
-    unawaited(controller.animateTo(controller.offset - 1,
-        duration: const Duration(milliseconds: 50), curve: Curves.linear));
-    await tester.pumpAndSettle();
-    expect(barHeight(tester), fullHeight);
-  });
-
-  testWidgets('pushing past the end grows the bar together with the content',
-      (tester) async {
-    final controller = await open(tester);
-    await tester.drag(key('step'), const Offset(0, -400));
+    // Pushing on at the end does not grow it either.
+    await tester.drag(key('step'), const Offset(0, -100));
     await tester.pumpAndSettle();
     expect(barHeight(tester), smallHeight);
-    // Scroll gently to the very end; the bar may grow part way.
-    controller.jumpTo(controller.position.maxScrollExtent);
-    await tester.pump();
-    expect(barHeight(tester), lessThan(fullHeight));
-
-    final gesture = await grab(tester);
-    final lastBottom = tester.getBottomLeft(key('row-39')).dy;
-    final height = barHeight(tester);
-    await gesture.moveBy(const Offset(0, -20));
-    await tester.pump();
-    expect(barHeight(tester), closeTo(math.min(fullHeight, height + 20), 0.01));
-    expect(tester.getBottomLeft(key('row-39')).dy,
-        closeTo(screen.height - barHeight(tester), 0.01),
-        reason: 'the last row rises with the bar');
-    expect(lastBottom, greaterThanOrEqualTo(screen.height - height - 0.01));
-
-    await gesture.up();
-    await tester.pumpAndSettle();
-    expect(barHeight(tester), fullHeight);
-    expect(tester.getBottomLeft(key('row-39')).dy,
-        closeTo(screen.height - fullHeight, 0.01));
   });
 
-  testWidgets('shrinking the bar near the end never makes the step jump back',
+  testWidgets('shrinking near the end moves the step down with the bar',
       (tester) async {
     final controller = await open(tester);
-    final max = controller.position.maxScrollExtent;
-    controller.jumpTo(max - 30);
+    controller.jumpTo(controller.position.maxScrollExtent - 10);
     await tester.pump();
+    expect(barHeight(tester), fullHeight);
 
-    final gesture = await grab(tester);
-    for (var i = 0; i < 6; i++) {
-      final before = controller.offset;
-      final rowBefore = rowTop(tester, 30);
-      await gesture.moveBy(const Offset(0, -10));
-      await tester.pump();
-      expect(controller.offset, greaterThanOrEqualTo(before),
-          reason: 'the step only ever moves toward its end');
-      expect(rowTop(tester, 30), lessThanOrEqualTo(rowBefore + 0.01));
+    final gesture = await tester.startGesture(const Offset(180, 300));
+    var time = const Duration(seconds: 1);
+    for (var i = 0; i < 30; i++) {
+      time += const Duration(milliseconds: 100);
+      await gesture.moveBy(const Offset(0, -2), timeStamp: time);
+      await tester.pump(const Duration(milliseconds: 16));
       expect(controller.offset,
-          lessThanOrEqualTo(controller.position.maxScrollExtent + 0.01));
+          lessThanOrEqualTo(controller.position.maxScrollExtent + 0.01),
+          reason: 'the step never lands past its end and springs back');
     }
-    await gesture.up();
+    await gesture.up(timeStamp: time);
     await tester.pumpAndSettle();
-    expect(barHeight(tester), fullHeight,
-        reason: 'the step ended at its end, so the bar is full size');
+    expect(barHeight(tester), smallHeight);
+    expect(controller.offset, controller.position.maxScrollExtent);
+    expect(tester.getBottomLeft(key('row-$lastRow')).dy,
+        closeTo(screen.height - smallHeight, 0.01));
+  });
+
+  testWidgets('a step too short to keep scrolling keeps the full bar',
+      (tester) async {
+    // 750 px of rows in a 540 px step: 210 px of scrolling, too little to
+    // give up 60 px and still have room for the header above to shrink.
+    await open(tester, rows: 15);
+    await tester.drag(key('step'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(barHeight(tester), fullHeight);
+
+    await open(tester, rows: 4);
+    await tester.drag(key('step'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(barHeight(tester), fullHeight);
   });
 
   testWidgets('scrolls the app makes by itself leave the bar alone',
@@ -343,7 +274,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(barHeight(tester), smallHeight,
         reason: 'bringing something into view does not grow the bar');
-    unawaited(controller.animateTo(controller.offset + 50,
+    unawaited(controller.animateTo(controller.offset - 50,
         duration: const Duration(milliseconds: 200), curve: Curves.linear));
     await tester.pumpAndSettle();
     expect(barHeight(tester), smallHeight,
@@ -355,10 +286,15 @@ void main() {
         reason: 'the top of a step always has the full bar');
   });
 
-  testWidgets('a step that cannot scroll never shrinks the bar',
+  testWidgets('a step that stops being scrollable grows the bar',
       (tester) async {
-    await open(tester, rows: 4);
+    final controller = await open(tester);
     await tester.drag(key('step'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(barHeight(tester), smallHeight);
+
+    // The step's content shrinks to less than a screen (a list collapses).
+    await tester.pumpWidget(app(controller, rows: 4));
     await tester.pumpAndSettle();
     expect(barHeight(tester), fullHeight);
   });
@@ -419,6 +355,33 @@ void main() {
     expect(barHeight(tester), smallHeight);
     expect(find.semantics.byLabel('Next'), findsOne);
     semantics.dispose();
+  });
+
+  testWidgets('the status line folds evenly and has faded by half way',
+      (tester) async {
+    Future<void> show(double collapse) => tester.pumpWidget(Directionality(
+          textDirection: TextDirection.ltr,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: UploaderShrinkingFooterFold(
+              collapse: collapse,
+              child: const SizedBox(
+                  key: ValueKey('status'), height: 60, width: 100),
+            ),
+          ),
+        ));
+    final fold = find.byType(UploaderShrinkingFooterFold);
+    await show(0);
+    expect(tester.getSize(fold).height, 60);
+    expect(statusOpacity(tester), 1);
+    await show(0.25);
+    expect(tester.getSize(fold).height, 45);
+    expect(statusOpacity(tester), 0.5);
+    await show(0.5);
+    expect(tester.getSize(fold).height, 30);
+    expect(statusOpacity(tester), 0);
+    await show(1);
+    expect(tester.getSize(fold).height, 0);
   });
 
   testWidgets('closing the screen without scrolling is clean', (tester) async {

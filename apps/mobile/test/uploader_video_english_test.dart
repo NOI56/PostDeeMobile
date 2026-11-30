@@ -867,10 +867,26 @@ void main() {
         width: 1080, height: 1920, durationSeconds: 60.1));
     await tester.pumpAndSettle();
     expect(
-        find.text('1:01 min · 1080 × 1920 px · 9:16 · 2.0 KB'), findsOneWidget);
+        find.text('1:00 min · 1080 × 1920 px · 9:16 · 2.0 KB'), findsOneWidget);
     expect(fixture.metadataReads, hasLength(1));
     expect(fixture.picks, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the clip length drops part seconds like the clip editor',
+      (tester) async {
+    // Pixel_8, 2026-11-30: a 59.7 s clip read "1:00 min" here, "0:59" in
+    // the clip editor and "59.7 seconds" on the length card.
+    final fixture = VideoEnglishFixture()
+      ..metadataGate = Future.value(const VideoDimensions(
+          width: 1080, height: 1920, durationSeconds: 59.7));
+    fixture.picked = fixture.makeVideo('length.mp4', duration: 59.7);
+    addTearDown(fixture.dispose);
+    await fixture.mount(tester);
+    await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
+    expect(
+        find.text('0:59 min · 1080 × 1920 px · 9:16 · 2.0 KB'), findsOneWidget);
+    expect(find.textContaining('1:00 min'), findsNothing);
   });
 
   testWidgets(

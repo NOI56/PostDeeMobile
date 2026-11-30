@@ -13,6 +13,7 @@ import 'package:postdee_mobile/features/uploader/channel_trim.dart';
 import 'package:postdee_mobile/features/uploader/clip_crop_screen.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_export.dart';
 import 'package:postdee_mobile/features/uploader/clip_edit_project.dart';
+import 'package:postdee_mobile/features/uploader/clip_edit_style.dart';
 import 'package:postdee_mobile/features/uploader/clip_editor_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 // Reuses video_player's existing platform fake; no native player is started.
@@ -211,12 +212,45 @@ void main() {
     expect(harness.key('clip-editor-tool-split'), findsNothing);
     expect(find.text('แตะคลิปในแถบเพื่อตัดหัวท้าย แยก ครอบตัด หรือลบ'),
         findsOneWidget);
+    expect(
+        tester
+            .widget<ClipEditRoundButton>(harness.key('clip-editor-done'))
+            .primary,
+        isTrue);
 
     await harness.tap('clip-editor-done');
     expect(harness.exports, isEmpty);
     final result = harness.results.single!;
     expect(result.edited, isFalse);
     expect(result.video.path, _video.path);
+  });
+
+  testWidgets('the add button sits on its own dock at the end of the strip',
+      (tester) async {
+    // Pixel_8, 2026-11-30: with nothing selected the + floated over the
+    // clips at the right end of the strip.
+    final harness = _Harness(tester);
+    await harness.open();
+
+    final dock = harness.key('clip-editor-add-dock');
+    expect(dock, findsOneWidget);
+    final dockRect = tester.getRect(dock);
+    final strip = tester.getRect(harness.key('clip-editor-strip'));
+    final add = tester.getRect(harness.key('clip-editor-add'));
+    expect(dockRect.right, strip.right);
+    expect(dockRect.top, lessThanOrEqualTo(strip.top));
+    expect(dockRect.bottom, greaterThanOrEqualTo(strip.bottom));
+    expect(dockRect.left, lessThan(add.left));
+    expect(dockRect.contains(add.center), isTrue);
+    final gradient =
+        (tester.widget<DecoratedBox>(dock).decoration as BoxDecoration)
+            .gradient! as LinearGradient;
+    expect(gradient.colors.last, ClipEditStyle.background);
+
+    // A selected clip shows its tools, and the + and its dock go away.
+    await harness.tapPieceUnderLine();
+    expect(harness.key('clip-editor-add'), findsNothing);
+    expect(dock, findsNothing);
   });
 
   testWidgets('tapping a clip shows its tools; one clip cannot be deleted',
@@ -524,6 +558,7 @@ void main() {
     await harness.open(canAdd: false);
     expect(harness.key('clip-editor-tool-add'), findsNothing);
     expect(harness.key('clip-editor-add'), findsNothing);
+    expect(harness.key('clip-editor-add-dock'), findsNothing);
   });
 
   group('choosing a channel part', () {
@@ -644,6 +679,58 @@ void main() {
       expect(find.text('ใช้คลิปนี้กับทุกช่องทางไหม'), findsNothing);
       expect(harness.exports, hasLength(2));
       expect(harness.results.single!.edited, isTrue);
+    });
+
+    testWidgets('the picture stays put while the part goes over and back',
+        (tester) async {
+      // Pixel_8, 2026-11-30: the two-line "too long" status pushed the
+      // picture up, and back down once the part fit again.
+      final harness = _Harness(tester);
+      await harness.open(
+          section: ClipEditorSection(
+        channels: const ['YouTube Shorts', 'Facebook Reels'],
+        initialRange: ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 60),
+        minimumSeconds: 1,
+        maximumSeconds: 44.5,
+      ));
+      final preview = harness.key('clip-editor-preview');
+      final status = harness.key('clip-editor-section-status');
+      final tooLong = tester.getRect(preview);
+      final tooLongStatus = tester.getSize(status).height;
+
+      await tester.drag(
+          harness.key('clip-editor-handle-start'), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(
+          findDisplayText(
+              'พอดีกับ YouTube Shorts · Facebook Reels (ไม่เกิน 0:44.5)'),
+          findsOneWidget);
+      // The two readings wrap differently; the picture does not move.
+      expect(tester.getSize(status).height, isNot(tooLongStatus));
+      expect(tester.getRect(preview), tooLong);
+
+      // The every-channel line under a split does not move it either.
+      await harness.slide(-60);
+      await harness.tap('clip-editor-tool-split');
+      expect(harness.key('clip-editor-section-every-channel'), findsOneWidget);
+      expect(tester.getRect(preview), tooLong);
+    });
+
+    testWidgets('Next looks ready only while the part fits', (tester) async {
+      // Pixel_8, 2026-11-30: Next stayed green while the part was too long.
+      final harness = _Harness(tester);
+      await harness.open(section: section(0, 60));
+      ClipEditRoundButton next() =>
+          tester.widget<ClipEditRoundButton>(harness.key('clip-editor-done'));
+
+      expect(next().primary, isFalse);
+      // Still tappable, so it can say why it will not move on.
+      expect(next().onPressed, isNotNull);
+
+      await tester.drag(
+          harness.key('clip-editor-handle-start'), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(next().primary, isTrue);
     });
 
     testWidgets('shows the limit in English', (tester) async {

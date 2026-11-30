@@ -1,5 +1,34 @@
 # PostDee Staging
 
+## API Staging: สถิติโพสต์บนหน้าแรก (PR #413) และเปิด `POST_STATS_SYNC` — 1 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของเลือกการ์ดสถิติแบบ ข และสั่งทำทั้ง 3 เรื่องข้ามคืนพร้อมอนุญาตล่วงหน้า ("ไม่ต้องมาขออนุญาตฉัน... อนุญาตล่วงหน้า")
+- **Environment (อนุญาตล่วงหน้าโดยเจ้าของ):** `POST_STATS_SYNC=on` บน `postdee-api-staging` เท่านั้น; Production ไม่แตะ
+- **Deploy:** [`dep-dc6u6qflk1mc738fha10`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc6u6qflk1mc738fha10) commit `ccf7d2fd` (Merge PR #413) Live 1 ธ.ค. 03:59:44 น. (30 พ.ย. 20:59:44 UTC) แทน `a029b9be`; เกิดจากการแก้ environment ด้านบน
+- **Migration:** `20261201100000_post_stats` (เพิ่มคอลัมน์ใน `PlatformPublish` และตาราง `PlatformPublishStatsDay`) applied, 53 migrations
+- **CI:** GitHub Actions เริ่มไม่ได้ (`startup_failure`, run `46511615620`); รวมด้วยผลในเครื่องครบทุกขั้นของ `ci.yml` (API 5,644 ผ่าน 0 พัง เมื่อรันเดี่ยว; มือถือ 8,787 ผ่าน, 1 ข้อจับเวลาใน `clip_segmenter_test.dart` ที่ PR นี้ไม่ได้แตะ รันเดี่ยวผ่าน 82/82) หลักฐานใน PR #413
+- **ตรวจหลัง deploy:** log เริ่มระบบ `publisher=postproxy`, `Social group cleanup startup: mode=dry_run`, `Free plan publisher: postpeer`; listening ปกติ
+- **ยังไม่ได้พิสูจน์:** ตัวเลขจริงจาก PostProxy บนโพสต์ทดสอบ (รอบแรกของ sync หลังเริ่ม 7 นาที), หน้าจอบนมือถือ (APK ใหม่)
+
+## API Staging: ลูกค้าฟรีโพสต์ผ่าน PostPeer (PR #412) และเปิด `SOCIAL_FREE_PLAN_PUBLISHER` — 1 ธันวาคม 2026
+
+- **ที่มา:** PostProxy คิดเงินกลุ่มตลอดอายุแม้ว่าง และถือว่าการวนเชื่อม/ตัดเพื่อเลี่ยงค่าบริการผิดข้อตกลง เจ้าของตัดสินใจให้ลูกค้าฟรี (TikTok, YouTube Shorts) โพสต์ผ่าน PostPeer ลูกค้าที่จ่ายเงินผ่าน PostProxy และอนุญาตล่วงหน้าให้ทำและทดสอบ
+- **Deploy 1:** [`dep-dc6tujou01pc73em37qg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc6tujou01pc73em37qg) commit `a029b9be` (Merge PR #412) Live 30 พ.ย. 20:42:13 UTC แทน `310542c1`, สวิตช์ยังปิด; `/health` 200, `/ready` 200, `GET /posts` ไม่ล็อกอิน 401
+- **Environment (อนุญาตล่วงหน้าโดยเจ้าของ):** `SOCIAL_FREE_PLAN_PUBLISHER=postpeer` บน Staging เท่านั้น (`POSTPEER_API_KEY` มีอยู่แล้ว ไม่ได้แตะค่า); `POSTPEER_TIKTOK_APP_ID` ไม่ได้ตั้ง (ใช้แอป TikTok ของ PostPeer เอง)
+- **Deploy 2:** [`dep-dc6tvi3rjlhs7385kang`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc6tvi3rjlhs7385kang) commit `a029b9be` Live 20:44:19 UTC; log `Free plan publisher: postpeer`; ไม่มี migration
+- **CI:** Actions เริ่มไม่ได้ (run `46507625599`); ผลในเครื่องครบทุกขั้น (API 5,589 ผ่าน, มือถือ 8,738 ผ่านทั้งหมด) หลักฐานใน PR #412
+- **ยังไม่ได้พิสูจน์:** เชื่อมและโพสต์จริงของลูกค้าฟรีผ่าน PostPeer, การล็อก Instagram/Facebook และการพาไปเชื่อมใหม่หลังซื้อบนมือถือ
+
+## API Staging: ลบกลุ่ม PostProxy ที่ว่างและไม่มีใครใช้เร็วขึ้น (PR #406) — 1 ธันวาคม 2026
+
+- **ที่มา:** PostProxy ตอบเจ้าของเมื่อ 1 ธ.ค. ว่ากลุ่มบัญชีโดนคิดเงินตลอดอายุแม้ไม่มีช่องทางเชื่อมอยู่ (ต่างจากที่หน้าราคาเขียน) และการเชื่อม/ตัดหรือลบ/สร้างกลุ่มวนเพื่อเลี่ยงค่าบริการถือว่าผิดข้อตกลง เจ้าของสั่ง "แก้เลย" ให้ลบกลุ่มที่ว่างและไม่มีใครใช้เร็วขึ้น
+- **Deploy:** [`dep-dc6qvhgu01pc739nevng`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc6qvhgu01pc739nevng) commit `310542c1` (Merge PR #406) Live 1 ธ.ค. 00:19:28 น. (30 พ.ย. 17:19:28 UTC) แทน `32ca1ee0` (`dep-dc6jodmc6qcc73cg16l0`); ไม่มีการแก้ environment
+- **ของใหม่ฝั่ง API:** กฎ 5 ของการเก็บกวาดกลุ่ม: กลุ่มที่ไม่มีช่องทางที่ PostProxy และชุดนั้นไม่มีบัญชีที่บันทึกไว้ (เริ่มเชื่อมแล้วไม่ทำต่อ หรือยกเลิกทุกช่องทาง) ลบได้เมื่อรอบถัดไปยืนยันว่าว่างจริง ไม่ต้องรอ 14 วัน และไม่มีแจ้งเตือน; ชุดที่ยังมีบัญชีบันทึกไว้ยังรอ 14 วันเหมือนเดิม; กลุ่มที่สร้างแล้วเก็บไม่ได้และลบไม่สำเร็จจะรายงาน (`SOCIAL_POSTPROXY_UNKEPT_GROUP`) ไม่มี migration ใหม่ (`No pending migrations to apply.`, 52 migrations)
+- **ผลบน Staging:** Staging ใช้ `SOCIAL_GROUP_CLEANUP=dry_run` จึงแค่เขียน log `SOCIAL_GROUP_CLEANUP_DRY_RUN` ว่าจะลบกลุ่มไหน ไม่ลบจริง
+- **CI:** GitHub Actions เริ่มไม่ได้ (`startup_failure` ไม่มี job, run `46471238598`); รวมตามกฎ "When GitHub Actions cannot start at all" ด้วยผลในเครื่องทุกขั้นของงาน Backend ใน `ci.yml` บน head `da57ff69` (ชุดเทสต์ API 5,561 ผ่าน 0 พัง, lint, typecheck, build, prisma validate, audit ผ่าน) หลักฐานอยู่ในคอมเมนต์ของ PR #406 ค้างรัน `ci.yml` บน main หนึ่งรอบเมื่อ Actions กลับมา
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 database/queue `ok` พร้อม `Cache-Control: no-store`; `GET /posts` ไม่ล็อกอิน 401; webhook PostProxy ไม่มีลายเซ็น 401; log เริ่มระบบ `publisher=postproxy`, `Social group cleanup startup: mode=dry_run`, `Proxy chain shape` resolved 2 = `cf-connecting-ip` 2; ไม่มี error
+- **ยังไม่ได้ทำ/พิสูจน์:** ยังไม่ได้อ่าน log dry-run รอบชั่วโมงถัดไป; Production ไม่แตะ (ยังไม่ใช้ PostProxy); ไม่มี APK ใหม่
+
 ## API Staging: สวิตช์ TikTok "เฉพาะฉัน" (PR #399) — 30 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของเตรียมใช้แอป TikTok ของ PostDee กับ PostProxy (BYOK) เพื่อให้หน้าเชื่อม TikTok ขึ้นชื่อ PostDee ระหว่างที่ TikTok ยังไม่ตรวจแอป (รวม Sandbox `PostDee Review Demo`) TikTok รับเฉพาะโพสต์ "เฉพาะฉัน" เจ้าของอนุญาต "Yes, do it" ให้ deploy main และเปิดสวิตช์บน Staging

@@ -14,6 +14,10 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Threads as a fifth destination (2026-12-01, local candidate)
+
+- New `THREADS` platform (additive enum migration `20261201110000_threads_platform`) through PostProxy only; the app adds it everywhere, sends the `X-PostDee-Platforms: THREADS` capability header, gives Threads its own caption field (500 characters) and an optional topic prefilled from the first hashtag, and enforces the 5-minute limit in trim to fit.
+
 ## Post stats on Home (2026-12-01, local candidate)
 
 - Social post analytics, retired on 2026-11-01, returns as post stats for paid plans behind `POST_STATS_SYNC` (default `off`): an hourly sync of PostProxy insights into `PlatformPublish` and `PlatformPublishStatsDay`, two new routes, `stats` on post detail and `subscription.postStats`. `/analytics/summary` and `canUseAnalytics` stay retired for older builds. The app swaps Home's connected-channels card for a warning bar plus the stats card (or a teaser for free members), adds a stats screen and per-channel numbers on post detail.

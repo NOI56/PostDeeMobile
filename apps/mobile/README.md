@@ -15,9 +15,12 @@ to come back only when they scroll up.
   small bar, so the review step's credits line also stays folded until the
   seller scrolls up a little.
 - A step near its end moves down with the shrinking bar instead of landing
-  past its new end and springing back. A step that would have less than
-  160 px left to scroll with the small bar keeps the full bar, so shrinking
-  never leaves it unable to scroll (which brings the bar back).
+  past its new end and springing back; a step already springing back from
+  past its end (an iPhone bounce) is left alone, and that spring back does
+  not count as scrolling up. A step whose content would not exceed the room
+  above the small bar by 48 px (counting the header as if it were gone)
+  keeps the full bar, so shrinking never leaves it unable to scroll (which
+  brings the bar back).
 - Unchanged: full size at the top of a step, on a new step, when a step
   cannot scroll, in the clip-set editor, in the large-text caption keyboard
   layout and with a screen reader; app scrolls leave it alone.

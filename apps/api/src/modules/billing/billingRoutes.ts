@@ -7,6 +7,7 @@ import { readUtcMonthBounds } from '../posts/postUsage.js';
 import { readPlatformDailyLimitEntitlements } from '../posts/platformDailyPostLimits.js';
 import {
   canSchedulePosts,
+  canViewPostStats,
   maxProfileLinksByPlan,
   hasPaidProfileThemeMembership,
   monthlyAiCaptionGenerationLimits,
@@ -101,6 +102,7 @@ type BillingRoutesConfig = Pick<
   | 'billingProvider'
   | 'billingBusinessEnabled'
   | 'socialMultiAccountEnabled'
+  | 'postStatsSync'
   | 'revenueCatRestApiV1Key'
   | 'storeStarterMonthlyProductId'
   | 'storeProMonthlyProductId'
@@ -368,6 +370,9 @@ export const registerBillingRoutes = (
       // Posts per connected account in any rolling 24 hours, every plan.
       ...readPlatformDailyLimitEntitlements(),
       canUsePremiumProfileThemes: hasPaidProfileThemeMembership(await readProfileThemeMembershipPlan(subscriptionStore, authUser)),
+      // Post stats on Home (POST_STATS_SYNC): `enabled` is the switch,
+      // `included` whether the plan includes them. canUseAnalytics stays false.
+      postStats: { enabled: config.postStatsSync === 'on', included: canViewPostStats(plan) },
       monthlyQuotaResetsAt: readUtcMonthBounds(new Date(now)).end.toISOString(),
       ...(subscriptionStore.getPurchasedPlan ? { purchasedPlan } : {}) }
     });

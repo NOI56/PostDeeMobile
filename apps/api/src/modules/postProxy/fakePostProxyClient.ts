@@ -11,6 +11,7 @@ import {
   type PostProxyProfileGroup,
   type PostProxyProfileStatus
 } from './postProxyClient.js';
+import { maxPostProxyStatsPostIds, type PostProxyPostStatsPlatform } from './postProxyPostStats.js';
 
 /**
  * Deterministic in-memory PostProxy for tests (a scaffold, not a provider).
@@ -36,6 +37,11 @@ export type FakePostProxyClient = PostProxyClient & {
     error?: string | null;
     permalink?: string | null;
   }) => void;
+  // The stats snapshots getPostStats answers for a post id (any id, also
+  // one this fake did not create). Replaces earlier ones.
+  setPostStats: (postId: string, platforms: PostProxyPostStatsPlatform[]) => void;
+  // Every getPostStats request's post ids, in order.
+  readonly statsRequests: string[][];
   // The next client call rejects with this error instead of running.
   failNext: (error: Error) => void;
   // What the post was last created or updated with (body, time, parameters).
@@ -67,6 +73,8 @@ export const createFakePostProxyClient = ({
   const idempotentResults = new Map<string, unknown>();
   const calls: string[] = [];
   const connectionRequests: FakePostProxyClient['connectionRequests'] = [];
+  const postStats = new Map<string, PostProxyPostStatsPlatform[]>();
+  const statsRequests: string[][] = [];
   const counters = { group: 0, profile: 0, post: 0 };
   let pendingFailure: Error | undefined;
 
@@ -133,6 +141,10 @@ export const createFakePostProxyClient = ({
   return {
     calls,
     connectionRequests,
+    statsRequests,
+    setPostStats: (postId, platforms) => {
+      postStats.set(postId, clone(platforms));
+    },
     failNext: (error) => {
       pendingFailure = error;
     },
@@ -315,6 +327,16 @@ export const createFakePostProxyClient = ({
       posts.delete(id);
       postInputs.delete(id);
       return 'deleted';
+    },
+    getPostStats: async ({ postIds }) => {
+      enter('getPostStats');
+      if (postIds.length === 0 || postIds.length > maxPostProxyStatsPostIds) {
+        throw new TypeError(`PostProxy post stats need 1-${maxPostProxyStatsPostIds} post ids`);
+      }
+      statsRequests.push([...postIds]);
+      return postIds
+        .filter((postId) => postStats.has(postId))
+        .map((postId) => ({ postId, platforms: clone(postStats.get(postId)!) }));
     }
   };
 };

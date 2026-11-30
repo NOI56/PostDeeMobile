@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { RequestHandler, Router } from 'express';
 import type { MonthlyAddonStore } from '../billing/monthlyAddonStore.js';
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
+import type { ReadPostPlatformStats } from '../postStats/postStatsRoutes.js';
 
 import {
   createOwnerMutationLock,
@@ -588,6 +589,9 @@ export const registerPostRoutes = (
     // reschedules, publish now and cancels. Posts without publishProvider
     // never use it.
     postProxyPostSync?: PostProxyPostSync;
+    // Post stats for GET /posts/:id (postStats/postStatsRoutes.ts); missing
+    // or undefined: no `stats` in the answer.
+    readPostPlatformStats?: ReadPostPlatformStats;
     // TIKTOK_PUBLISHER=direct: the TikTok row of a POSTPROXY post bound to a
     // direct TikTok account is delivered by PostDee's own TikTok runner
     // (deliveryProvider 'TIKTOK') and waits for the post's time.
@@ -998,7 +1002,12 @@ export const registerPostRoutes = (
     const results = platformPublishStore.listForPostIds
       ? (await platformPublishStore.listForPostIds([post.id])).filter((result) => result.postId === post.id)
       : [];
-    const platformResults = results.map((result) => toPublicPlatformResult(result, post));
+    // Post stats (POST_STATS_SYNC, paid plans): additive `stats` per platform.
+    const platformStats = await options.readPostPlatformStats?.({ authUser, postId: post.id });
+    const platformResults = results.map((result) => {
+      const stats = platformStats?.get(result.platform);
+      return { ...toPublicPlatformResult(result, post), ...(stats ? { stats } : {}) };
+    });
     // Files deleted by media retention have no preview link. The thumbnail
     // is kept, so it keeps its link after that.
     const includeThumbnail = request.query.includeMedia === 'true';

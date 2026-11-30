@@ -37,6 +37,7 @@ class SubscriptionStatusResult {
     this.unlimitedPosts = false,
     this.platformDailyPostLimits,
     this.platformDailyDraftLimits,
+    this.postStats = PostStatsAccess.off,
   }) : _maxProfileLinks = maxProfileLinks;
 
   final String userId;
@@ -108,6 +109,10 @@ class SubscriptionStatusResult {
   /// by platform API value (today only `TIKTOK`). Null from older APIs.
   final Map<String, int>? platformDailyDraftLimits;
 
+  /// Post stats on Home (`postStats`). Older servers mean off: Home then
+  /// keeps its connections card. `canUseAnalytics` stays a legacy false.
+  final PostStatsAccess postStats;
+
   bool get isStarter => plan == 'STARTER';
   bool get isPro => plan == 'PRO';
   bool get isBusiness => plan == 'BUSINESS';
@@ -178,6 +183,7 @@ class SubscriptionStatusResult {
             _readPlatformDailyLimits(json['platformDailyPostLimits']),
         platformDailyDraftLimits:
             _readPlatformDailyLimits(json['platformDailyDraftLimits']),
+        postStats: PostStatsAccess.read(json['postStats']),
       );
 
   /// A platform-keyed map of positive whole numbers; anything malformed is

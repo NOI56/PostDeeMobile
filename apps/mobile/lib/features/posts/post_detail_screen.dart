@@ -32,6 +32,7 @@ import '../uploader/publish_post_preview.dart';
 import 'post_caption_edit_screen.dart';
 import 'post_caption_localizations.dart';
 import 'post_again_request.dart';
+import 'post_platform_stats_row.dart';
 import 'post_change_window.dart';
 
 export 'post_again_request.dart' show PostAgainHandler, PostAgainRequest;
@@ -926,6 +927,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     label:
                         Text(_text('วิธีตรวจช่องทางนี้', 'How to check this channel')),
                   ),
+                if (result?.stats case final stats?)
+                  PostPlatformStatsRow(
+                      platform: platform.apiValue, stats: stats),
                 if (hasReference && referenceIsLink) ...[
                   const SizedBox(height: 2),
                   _buildPostLinkActions(platform, externalReference),

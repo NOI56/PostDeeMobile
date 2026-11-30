@@ -20,7 +20,9 @@ import '../uploader/clip_group_draft_store.dart';
 import '../uploader/publish_draft.dart';
 import '../uploader/publish_draft_label.dart';
 import '../uploader/publish_draft_store_factory.dart';
+import 'home_channel_warning_bar.dart';
 import 'home_draft_thumbnail.dart';
+import 'home_stats_card.dart';
 
 typedef HomeDraftsLoader = Future<List<PublishDraft>> Function();
 typedef HomeClipGroupsLoader = Future<List<ClipGroupDraft>> Function();
@@ -49,6 +51,10 @@ class HomeActivitySection extends StatefulWidget {
     this.onOpenCalendar,
     this.now,
     this.createDraftThumbnailController,
+    this.postStats = PostStatsAccess.off,
+    this.loadPostStatsSummary,
+    this.loadPostStatsPosts,
+    this.onOpenPaywall,
   });
 
   final bool isActive;
@@ -71,6 +77,14 @@ class HomeActivitySection extends StatefulWidget {
   final VoidCallback? onOpenCalendar;
   final DateTime Function()? now;
   final HomeDraftThumbnailControllerFactory? createDraftThumbnailController;
+
+  /// Post stats (`subscription.postStats`). Only while enabled does Home
+  /// swap the connections card for a warning bar (when a channel needs
+  /// attention) and the stats card, or the free-plan teaser.
+  final PostStatsAccess postStats;
+  final PostStatsSummaryLoader? loadPostStatsSummary;
+  final PostStatsPostsLoader? loadPostStatsPosts;
+  final VoidCallback? onOpenPaywall;
 
   @override
   State<HomeActivitySection> createState() => HomeActivitySectionState();
@@ -101,7 +115,13 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   DateTime? _latestDraftSavedAt;
   String? _draftCoverPath;
   List<SocialPlatform> _connectedPlatforms = const [];
+  List<SocialConnectionResult> _connections = const [];
   List<PostSummaryResult> _scheduledPosts = const [];
+  // A new key per owner, so another account never sees the previous numbers.
+  var _statsKey = GlobalKey<HomeStatsCardState>();
+
+  bool get _showsStatsCard =>
+      widget.postStats.enabled && widget.postStats.included;
 
   /// Counts the times Home has been opened (the section turning active). The
   /// first-post art plays its beat once per visit: on the visit's change of
@@ -168,6 +188,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       _latestDraftSavedAt = null;
       _draftCoverPath = null;
       _connectedPlatforms = const [];
+      _connections = const [];
+      _statsKey = GlobalKey<HomeStatsCardState>();
       _scheduledPosts = const [];
       _draftError = false;
       _connectionsError = false;
@@ -220,6 +242,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         _loadDrafts(preserveContent: preserveContent),
         _loadConnections(preserveContent: preserveContent),
         _loadUpcoming(preserveContent: preserveContent),
+        if (_showsStatsCard)
+          _statsKey.currentState?.refresh() ?? Future<bool>.value(true),
       ]);
       completion.complete(_stillOwned(owner, ownerGeneration) &&
           results.every((success) => success));
@@ -344,6 +368,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       _connectionsError = false;
       if (!preserveContent) {
         _connectedPlatforms = const [];
+        _connections = const [];
         _hasLoadedConnections = false;
       }
     });
@@ -364,6 +389,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         _connectedPlatforms = connectablePlatforms
             .where((platform) => connected.contains(platform.apiValue))
             .toList();
+        _connections = results;
         _loadingConnections = false;
         _hasLoadedConnections = true;
       });
@@ -817,6 +843,35 @@ class HomeActivitySectionState extends State<HomeActivitySection>
     ]));
   }
 
+  /// Post stats in the connections card's place: the warning bar only when
+  /// a channel needs attention, then the stats card or the free teaser.
+  List<Widget> _buildStatsArea() {
+    final checkFailed = _connectionsError && !_hasLoadedConnections;
+    final warning =
+        _hasLoadedConnections ? homeChannelWarningFor(_connections) : null;
+    return [
+      if (warning != null || checkFailed) ...[
+        HomeChannelWarningBar(
+          warning: warning,
+          onOpenConnections: widget.onOpenConnections,
+          onRetry: checkFailed ? () => unawaited(_loadConnections()) : null,
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (widget.postStats.included)
+        HomeStatsCard(
+          key: _statsKey,
+          isActive: widget.isActive,
+          loadSummary: widget.loadPostStatsSummary,
+          loadPosts: widget.loadPostStatsPosts,
+          onOpenPaywall: widget.onOpenPaywall,
+          now: widget.now,
+        )
+      else
+        HomeStatsTeaser(onOpenPaywall: widget.onOpenPaywall),
+    ];
+  }
+
   /// The caption names a draft. Without one, a raw camera file name such as
   /// "1000001914.mp4" tells the seller nothing, so the save time does.
   String _draftCardTitle(PublishDraft draft) {
@@ -943,7 +998,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         ),
       ),
       const SizedBox(height: 12),
-      _buildConnections(),
+      if (widget.postStats.enabled) ..._buildStatsArea() else _buildConnections(),
       if ((!_hasLoadedUpcoming && _loadingUpcoming) ||
           _upcomingError ||
           _upcomingPost != null) ...[

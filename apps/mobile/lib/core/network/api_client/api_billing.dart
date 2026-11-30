@@ -37,6 +37,7 @@ class SubscriptionStatusResult {
     this.unlimitedPosts = false,
     this.platformDailyPostLimits,
     this.platformDailyDraftLimits,
+    this.freePlanPlatforms,
   }) : _maxProfileLinks = maxProfileLinks;
 
   final String userId;
@@ -108,6 +109,12 @@ class SubscriptionStatusResult {
   /// by platform API value (today only `TIKTOK`). Null from older APIs.
   final Map<String, int>? platformDailyDraftLimits;
 
+  /// The platforms (API values, for example `TIKTOK`) the free Basic plan
+  /// may connect and post to, sent only while the free plan posts through
+  /// its own service (2026-12-01+). Null otherwise, and from older APIs:
+  /// then every plan reaches every platform, as before.
+  final List<String>? freePlanPlatforms;
+
   bool get isStarter => plan == 'STARTER';
   bool get isPro => plan == 'PRO';
   bool get isBusiness => plan == 'BUSINESS';
@@ -178,7 +185,23 @@ class SubscriptionStatusResult {
             _readPlatformDailyLimits(json['platformDailyPostLimits']),
         platformDailyDraftLimits:
             _readPlatformDailyLimits(json['platformDailyDraftLimits']),
+        freePlanPlatforms: _readFreePlanPlatforms(json['freePlanPlatforms']),
       );
+
+  /// The known platform codes in [value], in their order, without repeats.
+  /// Anything that is not a list reads as null; unknown codes are dropped.
+  static List<String>? _readFreePlanPlatforms(Object? value) {
+    if (value is! List) return null;
+    final result = <String>[];
+    for (final item in value.take(_socialPlatformCodes.length * 2)) {
+      if (item is String &&
+          _socialPlatformCodes.contains(item) &&
+          !result.contains(item)) {
+        result.add(item);
+      }
+    }
+    return List.unmodifiable(result);
+  }
 
   /// A platform-keyed map of positive whole numbers; anything malformed is
   /// dropped, and an empty or missing map reads as null.

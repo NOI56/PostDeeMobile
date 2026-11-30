@@ -106,6 +106,7 @@ import 'post_video_preview_screen.dart';
 import 'tiktok_video_preparer.dart';
 import 'tiktok_publishing_settings_sheet.dart';
 import 'uploader_localizations.dart';
+import 'uploader_plan_locked_channels.dart';
 import 'android_clip_picker.dart';
 import 'video_picker_service.dart';
 import 'video_duration_guide.dart';
@@ -124,6 +125,7 @@ part 'uploader_account_sets.dart';
 part 'uploader_channel_presets.dart';
 part 'uploader_channel_trim.dart';
 part 'uploader_trim_send.dart';
+part 'uploader_plan_lock.dart';
 part 'uploader_trim_flow.dart';
 part 'uploader_publish_files.dart';
 part 'uploader_action_bar.dart';
@@ -8313,6 +8315,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         // Page-draft switch and moves Facebook to publishing on the Page.
         _setUploadStatus(facebookPageDraftRefusedMessage);
         unawaited(_loadConnections());
+      } else if (isPlanPlatformNotIncluded(error)) {
+        _setPlanPlatformRefusedStatus();
       } else if (error.code == idempotentPostFailedCode ||
           error.code == idempotencyKeyReusedCode) {
         setState(() => _blockedSubmissionDraftIds.add(submittedDraftId));
@@ -8558,6 +8562,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
     if (confirmed == true && shouldPickVideo && mounted) {
       await _pickVideoFile();
+    }
+    if (confirmed == true &&
+        data.primaryLabel == _planLockedStatusPrimaryLabel &&
+        mounted) {
+      await _openPaywallForPlanLockedChannel();
     }
   }
 
@@ -9246,6 +9255,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     ? null : _platformSettingsError(_platformValidationTarget!),
                                 validationAnchors: _platformValidationAnchors,
                                 presetBar: _channelPresetBar(context),
+                                planLockedPlatforms: _planLockedPlatformList,
+                                onOpenPlans: _formBusy ? null
+                                    : _openPaywallForPlanLockedChannel,
                                 onPlatformChanged: _setPlatformSelected,
                                 onOpenPlatformSettings: _openPlatformSettings,
                                 onSelectAll: _selectAllConnectedPlatforms,
@@ -10486,9 +10498,16 @@ class _PlatformSelectorSection extends StatelessWidget {
     this.accountSetHints = const [],
     this.accountSetEmptyMessage,
     this.presetBar,
+    this.planLockedPlatforms = const [],
+    this.onOpenPlans,
   });
 
   final Set<SocialPlatform> selectedPlatforms;
+
+  /// Platforms the plan does not include, listed as locked rows that open
+  /// the plans ([onOpenPlans]); empty unless the server marks them.
+  final List<SocialPlatform> planLockedPlatforms;
+  final VoidCallback? onOpenPlans;
 
   /// The "post to which account" control, shown above the channels while the
   /// member has more than one usable account set.
@@ -10871,6 +10890,13 @@ class _PlatformSelectorSection extends StatelessWidget {
               ],
             ),
           ),
+        ],
+        if (planLockedPlatforms.isNotEmpty &&
+            !isLoadingConnections &&
+            !hasConnectionError) ...[
+          const SizedBox(height: AppTheme.spaceSm),
+          UploaderPlanLockedChannels(
+              platforms: planLockedPlatforms, onOpenPlans: onOpenPlans),
         ],
         if (accountSetHints.isNotEmpty) ...[
           const SizedBox(height: AppTheme.spaceSm),

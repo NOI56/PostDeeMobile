@@ -10,6 +10,7 @@ import {
 } from '../posts/tikTokDirectSettings.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { readDirectTikTokCreatorInfo, type DirectTikTokCreatorInfoReader } from '../tikTok/tikTokCreatorInfo.js';
+import type { MemberPostingProvider } from './memberPostingProvider.js';
 import { TikTokPublishingError, type PostPeerTikTokClient } from './postPeerTikTokClient.js';
 import {
   isSocialAccountSetLocked,
@@ -27,7 +28,7 @@ export const registerTikTokPublishingOptionsRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
   { store, client, assertOwnerActive, runWithOwnerLifetime, tikTokDirectPostEnabled = false, readAccountLimit,
-    publisher = 'postpeer', direct, postProxyPrivateOnly = false }: {
+    publisher = 'postpeer', direct, postProxyPrivateOnly = false, readMemberProvider }: {
     store: SocialConnectionStore;
     client: PostPeerTikTokClient;
     /**
@@ -46,6 +47,14 @@ export const registerTikTokPublishingOptionsRoutes = (
     direct?: DirectTikTokCreatorInfoReader;
     /** POSTPROXY_TIKTOK_PRIVATE_ONLY (publisher 'postproxy'): offer Only me instead of public. */
     postProxyPrivateOnly?: boolean;
+    /**
+     * SOCIAL_FREE_PLAN_PUBLISHER=postpeer (publisher 'postproxy'): the member's
+     * provider decides which TikTok rows can post (memberPostingProvider.ts),
+     * and the options follow the row's provider: PostPeer's creator info for
+     * a PostPeer row, the fixed PostProxy options for a PostProxy row.
+     * Missing means `publisher` decides for everyone.
+     */
+    readMemberProvider?: (authUser: AuthUser) => Promise<MemberPostingProvider>;
     assertOwnerActive: (userId: string) => Promise<void>;
     runWithOwnerLifetime: RunWithActiveOwner;
     /** These options exist only for Direct Post; missing means off (fail closed). */
@@ -54,7 +63,8 @@ export const registerTikTokPublishingOptionsRoutes = (
     readAccountLimit?: (authUser: AuthUser) => Promise<number>;
   }
 ) => {
-  const directMode = publisher === 'postproxy' ? direct : undefined;
+  const memberProviders = publisher === 'postproxy' ? readMemberProvider : undefined;
+  const directMode = publisher === 'postproxy' && !memberProviders ? direct : undefined;
   router.get('/social-connections/TIKTOK/publishing-options', authMiddleware, async (request, response) => {
     response.setHeader('Cache-Control', 'private, no-store');
     const user = readAuthUser(response.locals);
@@ -110,6 +120,7 @@ export const registerTikTokPublishingOptionsRoutes = (
       const outcome = await runWithOwnerLifetime(user.id, async () => {
         try {
           await assertOwnerActive(user.id);
+          const memberProvider = memberProviders ? await memberProviders(user) : undefined;
           const accountLimit = readAccountLimit ? Math.max(1, await readAccountLimit(user)) : 1;
           const { connection, ranked } = await readAccount(accountLimit);
           if (!connection?.id) throw new TikTokPublishingError(
@@ -122,15 +133,17 @@ export const registerTikTokPublishingOptionsRoutes = (
           // PostPeer mode after a rollback never sends PostPeer a PostProxy
           // id, and PostProxy mode cannot post to a PostPeer account.
           // With direct TikTok only a direct TikTok row can post.
-          const expectedProvider = directMode ? 'TIKTOK' : publisher === 'postproxy' ? 'POSTPROXY' : 'POSTPEER';
+          // With the free plan on PostPeer only the member's provider can post.
+          const expectedProvider = memberProvider ?? (directMode ? 'TIKTOK' : publisher === 'postproxy' ? 'POSTPROXY' : 'POSTPEER');
           if (readConnectionProvider(connection) !== expectedProvider) throw new TikTokPublishingError(
             'SOCIAL_ACCOUNT_RECONNECT_REQUIRED', 409, 'Connect this account again before posting to it.'
           );
           const target = buildPlatformTarget(connection);
           const creatorInfoRevision = buildTikTokConnectionRevision({ userId: user.id, target });
+          const fixedPostProxyOptions = memberProvider ? expectedProvider === 'POSTPROXY' : publisher === 'postproxy';
           const creatorInfo = directMode
             ? await readDirectTikTokCreatorInfo(directMode, connection)
-            : publisher === 'postproxy'
+            : fixedPostProxyOptions
               ? buildPostProxyTikTokCreatorInfo(connection.displayName, { privateOnly: postProxyPrivateOnly })
               : await client.getCreatorInfo({ accountId: target.accountId });
           await assertOwnerActive(user.id);

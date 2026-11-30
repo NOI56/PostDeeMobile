@@ -46,6 +46,21 @@ const socialAccountReconnectRequiredMessage =
 const socialAccountReconnectRequiredEnglishMessage =
     'The chosen account must be connected again before posting. Reconnect it on the Connect channels screen, then try again.';
 
+/// The API answers `403 PLAN_PLATFORM_NOT_INCLUDED` when a free (Basic)
+/// member connects or posts to a platform their plan does not include
+/// (2026-12-01+, only while the free plan posts through its own service).
+/// Nothing was created and no credit was used; a paid plan opens it.
+const planPlatformNotIncludedCode = 'PLAN_PLATFORM_NOT_INCLUDED';
+const planPlatformNotIncludedMessage =
+    'ช่องทางที่เลือกใช้ได้เมื่อสมัครแพ็กเกจ อัปเกรดแพ็กเกจเพื่อโพสต์ช่องทางนี้ หรือเอาช่องทางนี้ออก';
+const planPlatformNotIncludedEnglishMessage =
+    'A selected channel needs a paid plan. Upgrade to post there, or remove that channel.';
+
+/// Whether [error] is the API's [planPlatformNotIncludedCode] answer, whose
+/// way out is the plans screen.
+bool isPlanPlatformNotIncluded(Object error) =>
+    error is ApiException && error.code == planPlatformNotIncludedCode;
+
 /// The API answers `409 UPLOAD_MEDIA_EXPIRED` when a new post names an
 /// uploaded clip whose file was deleted about 7 days after its earlier post
 /// finished. Nothing was queued or charged; the clip has to be uploaded again.
@@ -190,6 +205,7 @@ const _apiErrorTranslations = <String, String>{
   socialAccountReconnectRequiredMessage:
       socialAccountReconnectRequiredEnglishMessage,
   appNotVerifiedMessage: appNotVerifiedEnglishMessage,
+  planPlatformNotIncludedMessage: planPlatformNotIncludedEnglishMessage,
 };
 
 /// Shared app-owned API copy. Unknown text is left intact so this translator
@@ -278,6 +294,11 @@ String _apiErrorMessage(
     return isThai
         ? socialAccountReconnectRequiredMessage
         : socialAccountReconnectRequiredEnglishMessage;
+  }
+  if (error.code == planPlatformNotIncludedCode) {
+    return isThai
+        ? planPlatformNotIncludedMessage
+        : planPlatformNotIncludedEnglishMessage;
   }
   if (error.code == uploadMediaExpiredCode) {
     return isThai ? uploadMediaExpiredMessage : uploadMediaExpiredEnglishMessage;

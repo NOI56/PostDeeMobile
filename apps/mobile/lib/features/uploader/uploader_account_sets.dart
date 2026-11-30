@@ -76,13 +76,17 @@ extension _UploaderAccountSets on _UploaderScreenState {
     final List<SocialConnectionResult> results =
         postSet?.connections ?? _loadedConnections;
 
+    // A platform the plan does not include is never offered, even when an
+    // account is still connected (see uploader_plan_lock.dart).
+    bool offered(SocialConnectionResult result) =>
+        result.connected && !result.planLocked;
     final connected = results
-        .where((result) => result.connected)
+        .where(offered)
         .map((result) => _platformFromApiValue(result.platform))
         .whereType<SocialPlatform>()
         .toSet();
     final connectionDetails = <SocialPlatform, SocialConnectionResult>{};
-    for (final result in results.where((result) => result.connected)) {
+    for (final result in results.where(offered)) {
       final platform = _platformFromApiValue(result.platform);
       if (platform != null) connectionDetails[platform] = result;
     }

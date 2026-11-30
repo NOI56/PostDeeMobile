@@ -198,6 +198,10 @@ enum ChannelPresetSkipReason {
 
   /// The chosen video is too long for the channel.
   videoTooLong,
+
+  /// The member's plan does not include the channel (`planLocked`, sent
+  /// only while the free plan posts through its own service).
+  planLocked,
 }
 
 /// One account set a preset can be applied to, reduced to what the plan
@@ -267,6 +271,9 @@ ChannelPresetPlan planChannelPreset(
   ChannelPresetResult preset, {
   required ChannelPresetAccountSet current,
   List<ChannelPresetAccountSet> activeSets = const [],
+  // Channels the member's plan does not include; empty unless the server
+  // marks them `planLocked`.
+  Set<SocialPlatform> planLocked = const {},
   // Receives the preset's own values: the TikTok length limit depends on the
   // send mode the preset chooses, not the one the post has now.
   required bool Function(
@@ -297,6 +304,10 @@ ChannelPresetPlan planChannelPreset(
   for (final platform in channelPresetPlatforms) {
     final channel = byPlatform[platform];
     if (channel == null) continue;
+    if (planLocked.contains(platform)) {
+      skipped[platform] = ChannelPresetSkipReason.planLocked;
+      continue;
+    }
     if (!target.accounts.containsKey(platform)) {
       skipped[platform] = ChannelPresetSkipReason.notConnected;
       continue;

@@ -276,6 +276,8 @@ class SocialConnectionResult {
     this.inboxDraftCaptionIncluded = true,
     this.pageDraftEnabled = true,
     this.reconnectRequired = false,
+    this.reconnectReason,
+    this.planLocked = false,
   });
 
   final String platform;
@@ -318,11 +320,30 @@ class SocialConnectionResult {
   /// replaces the account.
   final bool reconnectRequired;
 
+  /// Why [reconnectRequired] is set, when the server says (2026-12-01+):
+  /// [socialReconnectReasonPlanChanged] means the member's plan moved them to
+  /// another posting service. Null from older servers and for any value that
+  /// is not a short lower-case code.
+  final String? reconnectReason;
+
+  /// Whether the member's plan does not include this platform (2026-12-01+,
+  /// sent only while the free plan posts through its own service). A locked
+  /// platform cannot be connected or posted to until the member buys a plan.
+  /// Only an explicit `true` locks; missing (older servers, the switch off)
+  /// means false.
+  final bool planLocked;
+
   /// A connected account that must be connected again before it can post.
   bool get needsReconnect => connected && reconnectRequired;
 
-  /// A connected account that can post as it is.
-  bool get usable => connected && !reconnectRequired;
+  /// A connected account that must be connected again because the member's
+  /// plan changed.
+  bool get needsPlanChangeReconnect =>
+      needsReconnect && reconnectReason == socialReconnectReasonPlanChanged;
+
+  /// A connected account that can post as it is. A platform the plan does
+  /// not include cannot post.
+  bool get usable => connected && !reconnectRequired && !planLocked;
 
   factory SocialConnectionResult.fromJson(Map<String, Object?> json) =>
       SocialConnectionResult(
@@ -349,7 +370,12 @@ class SocialConnectionResult {
         inboxDraftCaptionIncluded: json['inboxDraftCaptionIncluded'] != false,
         pageDraftEnabled: json['pageDraftEnabled'] != false,
         reconnectRequired: json['reconnectRequired'] == true,
+        reconnectReason: _readReconnectReason(json['reconnectReason']),
+        planLocked: json['planLocked'] == true,
       );
+
+  static String? _readReconnectReason(Object? raw) =>
+      raw is String && RegExp(r'^[a-z_]{1,40}$').hasMatch(raw) ? raw : null;
 
   static DateTime? _readMovedAwayAt(Map<String, Object?> json) {
     final movedAway = json['movedAway'];
@@ -436,6 +462,23 @@ class SocialAccountSet {
       connections: List.unmodifiable(connections),
     );
   }
+}
+
+/// `reconnectReason` of an account saved through the posting service of the
+/// member's earlier plan (2026-12-01+).
+const socialReconnectReasonPlanChanged = 'plan_changed';
+
+/// Whether any account in [connections] (the primary list and, when the API
+/// sent them, every account set) must be connected again because the
+/// member's plan changed. False whenever the server sends no reason.
+bool socialConnectionsNeedPlanChangeReconnect(
+    List<SocialConnectionResult> connections) {
+  if (connections.any((connection) => connection.needsPlanChangeReconnect)) {
+    return true;
+  }
+  return connections is SocialConnectionList &&
+      connections.accountSets.any((set) => set.connections
+          .any((connection) => connection.needsPlanChangeReconnect));
 }
 
 /// The longest account set name the API accepts.

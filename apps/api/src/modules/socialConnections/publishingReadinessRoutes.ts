@@ -6,6 +6,7 @@ import { buildPlatformTarget } from '../posts/platformTargets.js';
 import { buildTikTokConnectionRevision } from '../posts/tikTokDirectSettings.js';
 import { PostProxyApiError, type PostProxyClient, type PostProxyProfile } from '../postProxy/postProxyClient.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
+import type { MemberPostingProvider } from './memberPostingProvider.js';
 import type { PostPeerConnectClient } from './postPeerConnectClient.js';
 import { connectionKey, type SocialProviderRules } from './socialConnectionProviders.js';
 import {
@@ -72,7 +73,8 @@ const readPostProxyState = (
 export const registerPublishingReadinessRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
-  { store, client, postProxyClient, providerRules, assertOwnerActive, runWithOwnerLifetime, now = () => new Date(), multiAccountEnabled = false, readAccountLimit }: {
+  { store, client, postProxyClient: configuredPostProxyClient, providerRules, assertOwnerActive, runWithOwnerLifetime,
+    now = () => new Date(), multiAccountEnabled = false, readAccountLimit, readMemberProvider }: {
     store: SocialConnectionStore;
     client: PostPeerConnectClient;
     /** SOCIAL_PUBLISHER=postproxy: readiness comes from PostProxy profiles. */
@@ -89,6 +91,13 @@ export const registerPublishingReadinessRoutes = (
     multiAccountEnabled?: boolean;
     /** Number of account sets the member's plan allows; missing means 1. */
     readAccountLimit?: (authUser: AuthUser) => Promise<number>;
+    /**
+     * SOCIAL_FREE_PLAN_PUBLISHER=postpeer (with postProxyClient): readiness
+     * comes from the member's provider (memberPostingProvider.ts): PostPeer
+     * integrations for a member on PostPeer, PostProxy profiles otherwise.
+     * Missing means postProxyClient decides for everyone.
+     */
+    readMemberProvider?: (authUser: AuthUser) => Promise<MemberPostingProvider>;
   }
 ) => {
   router.get('/social-connections/publishing-readiness', authMiddleware, async (_request, response) => {
@@ -109,6 +118,9 @@ export const registerPublishingReadinessRoutes = (
       const result = await runWithOwnerLifetime(user.id, async () => {
         try {
           await assertOwnerActive(user.id);
+          const postProxyClient = configuredPostProxyClient &&
+            (!readMemberProvider || (await readMemberProvider(user)) === 'POSTPROXY')
+            ? configuredPostProxyClient : undefined;
           if (!postProxyClient && client.publishingReadinessConfigured === false) throw new Error('Provider unavailable');
           if (postProxyClient && !store.listPostProxyGroups) throw new Error('Provider unavailable');
           const profileId = postProxyClient ? undefined : await store.getProfileId(user.id);

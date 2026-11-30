@@ -55,6 +55,12 @@ import {
   readReconnectRequiredKeys,
   type SocialProviderRules
 } from './socialConnectionProviders.js';
+import {
+  isPlanLockedPlatform,
+  planChangedReconnectReason,
+  planPlatformNotIncludedResponse,
+  type MemberPostingReader
+} from './memberPostingProvider.js';
 import { socialConnectionErrorTrace, startSocialConnectionTrace } from './socialConnectionTrace.js';
 import { socialAccountSetMaxWithoutExtras, type SocialAccountSetAllowance } from '../subscriptions/socialAccountSetLimit.js';
 
@@ -114,6 +120,19 @@ export type SocialConnectionRouteDependencies = {
     // Address-keyed limit in front of the public callback route.
     callbackRateLimit?: RequestHandler;
   };
+  // SOCIAL_FREE_PLAN_PUBLISHER=postpeer (with postProxy): each member connects
+  // through the provider of their plan (memberPostingProvider.ts), PostPeer
+  // for free members and PostProxy for paid ones (and the grace after a paid
+  // plan); a connect attempt completes with its own provider. Rows of the
+  // other provider read `reconnectRequired` with `reconnectReason:
+  // 'plan_changed'`; BASIC members see `planLocked` on the platforms the free
+  // plan does not include, and connecting one answers 403
+  // PLAN_PLATFORM_NOT_INCLUDED. Missing means every member uses the active
+  // publisher (today's behaviour).
+  memberPosting?: MemberPostingReader;
+  // POSTPEER_TIKTOK_APP_ID: PostPeer TikTok connect URLs carry `appId`
+  // (PostDee's own TikTok app saved at PostPeer). Missing sends none.
+  postPeerTikTokAppId?: string;
 };
 
 // PostPeer connect URLs are single-use and expire after 10 minutes.
@@ -340,11 +359,15 @@ export const registerSocialConnectionRoutes = (
     postProxy,
     groupCleanupWarningsEnabled = false,
     legacyPostProxyClient,
-    tikTokDirect: tikTokDirectSettings
+    tikTokDirect: tikTokDirectSettings,
+    memberPosting: memberPostingSettings,
+    postPeerTikTokAppId
   }: SocialConnectionRouteDependencies
 ) => {
   // Direct TikTok needs the PostProxy publisher for the other platforms.
   const tikTokDirect = postProxy ? tikTokDirectSettings : undefined;
+  // The free plan on PostPeer runs only beside PostProxy.
+  const memberPosting = postProxy ? memberPostingSettings : undefined;
   // Which provider can post for each platform (postproxy mode only).
   const providerRules = tikTokDirect?.rules ?? createSocialProviderRules();
   const allowanceFor = async (authUser: AuthUser): Promise<SocialAccountSetRouteAllowance> => {
@@ -391,6 +414,10 @@ export const registerSocialConnectionRoutes = (
     ]);
     const ranked = rankSocialAccountSets(sets, connections, accountSetLimit);
     const primary = primarySocialAccountSet(ranked);
+    // With the free plan on PostPeer: the member's plan and provider. A
+    // member on PostPeer gets PostPeer's shape below.
+    const member = memberPosting ? await memberPosting.read(authUser, { connections }) : undefined;
+    const postProxyShape = Boolean(postProxy) && member?.provider !== 'POSTPEER';
     // FACEBOOK_REELS entries carry `pageDraftEnabled`: PostProxy has no Page
     // draft, so it is false with the PostProxy publisher. With the PostProxy
     // publisher TIKTOK entries also say how its TikTok accounts post: Direct
@@ -402,30 +429,40 @@ export const registerSocialConnectionRoutes = (
       status.platform === 'TIKTOK'
         ? {
             ...status, directPostEnabled: tikTokDirectPostEnabled,
-            ...(postProxy
+            ...(postProxyShape
               ? tikTokDirect
                 ? { directPostPublicOnly: false, inboxDraftCaptionIncluded: false }
                 : { directPostPublicOnly: !postProxyTikTokPrivateOnly, inboxDraftCaptionIncluded: false }
               : {})
           }
-        : status.platform === 'FACEBOOK_REELS' ? { ...status, pageDraftEnabled: !postProxy }
+        : status.platform === 'FACEBOOK_REELS' ? { ...status, pageDraftEnabled: !postProxyShape }
           : status;
     // With the PostProxy publisher an account the provider rules do not
     // accept cannot post: one saved through PostPeer, or with direct TikTok a
     // TikTok account saved through PostProxy or without stored tokens. It
     // carries `reconnectRequired` until the member connects it again (the
     // connect replaces it in the same slot). Other modes keep today's shape.
-    const reconnectKeys = postProxy ? await readReconnectRequiredKeys(providerRules, connections) : new Set<string>();
+    // With the free plan on PostPeer the member's provider is the active one,
+    // and the flag carries why: the plan changed.
+    const reconnectKeys = member?.provider === 'POSTPEER'
+      ? new Set(connections.filter((connection) => readConnectionProvider(connection) !== 'POSTPEER').map(connectionKey))
+      : postProxy ? await readReconnectRequiredKeys(providerRules, connections) : new Set<string>();
     const withReconnect = (setNumber: number) => (status: SocialConnectionStatus) => {
       if (!postProxy || !status.connected) return status;
       const saved = connections.find((connection) =>
         connection.platform === status.platform && readConnectionSetNumber(connection) === setNumber);
-      return saved && reconnectKeys.has(connectionKey(saved)) ? { ...status, reconnectRequired: true } : status;
+      return saved && reconnectKeys.has(connectionKey(saved))
+        ? { ...status, reconnectRequired: true, ...(member ? { reconnectReason: planChangedReconnectReason } : {}) }
+        : status;
     };
+    // BASIC with the free plan on PostPeer: platforms the plan does not include.
+    const withPlanLock = <Status extends SocialConnectionStatus>(status: Status) =>
+      member && isPlanLockedPlatform(member.plan, status.platform) ? { ...status, planLocked: true } : status;
     const since = new Date(now().getTime() - movedAwayNoticeLifetimeMs).toISOString();
     // Newest first, so find() picks the latest move for each platform.
     const notices = store.listMovedAway ? await store.listMovedAway({ userId, since }) : [];
-    const legacy = buildSocialAccountSetStatuses(connections, primary).map(withDirectPost).map(withReconnect(primary)).map((status) => {
+    const legacy = buildSocialAccountSetStatuses(connections, primary).map(withDirectPost).map(withReconnect(primary))
+      .map(withPlanLock).map((status) => {
       const notice = status.connected ? undefined : notices.find(({ platform }) => platform === status.platform);
       return notice ? {
         ...status,
@@ -468,6 +505,7 @@ export const registerSocialConnectionRoutes = (
         locked: isSocialAccountSetLocked(ranked, setNumber, accountSetLimit),
         primary: setNumber === primary,
         connections: buildSocialAccountSetStatuses(connections, setNumber).map(withDirectPost).map(withReconnect(setNumber))
+          .map(withPlanLock)
       }))
     };
   };
@@ -669,6 +707,18 @@ export const registerSocialConnectionRoutes = (
     return attempt;
   };
 
+  // With the free plan on PostPeer both flows run: a connect attempt
+  // completes (or transfers) with its own provider, and anything else uses
+  // the member's provider. Without it the PostProxy flow handles everything
+  // whenever it exists (today's behaviour).
+  const usesPostProxyFlow = async (authUser: AuthUser, nonceHash?: string): Promise<boolean> => {
+    if (!postProxyFlow) return false;
+    if (!memberPosting) return true;
+    const attempt = nonceHash === undefined ? undefined : await store.getConnectAttempt({ userId: authUser.id, nonceHash });
+    if (attempt) return attempt.provider === 'POSTPROXY';
+    return (await memberPosting.read(authUser)).provider === 'POSTPROXY';
+  };
+
   router.post(
     '/social-connections/:platform/connect',
     authMiddleware,
@@ -720,6 +770,16 @@ export const registerSocialConnectionRoutes = (
       }
 
       try {
+        // With the free plan on PostPeer: refuse platforms the plan does not
+        // include, then connect through the member's provider.
+        const member = memberPosting ? await memberPosting.read(authUser) : undefined;
+        if (member) trace.set({ postingProvider: member.provider });
+        if (member && isPlanLockedPlatform(member.plan, platform)) {
+          trace.set({ outcome: 'plan_platform_not_included' });
+          response.status(403).json(planPlatformNotIncludedResponse);
+          return;
+        }
+
         const connectSet = await readConnectSet(authUser, setNumberResult.value);
         if (connectSet.locked) {
           trace.set({ outcome: 'account_set_locked' });
@@ -739,7 +799,7 @@ export const registerSocialConnectionRoutes = (
           return;
         }
 
-        if (postProxyFlow) {
+        if (postProxyFlow && member?.provider !== 'POSTPEER') {
           const issued = await postProxyFlow.connect({
             authUser,
             platform,
@@ -811,7 +871,8 @@ export const registerSocialConnectionRoutes = (
           const { connectUrl } = await connectClient.createConnectUrl({
             platform,
             profileId,
-            ...(redirectUri === undefined ? {} : { redirectUri })
+            ...(redirectUri === undefined ? {} : { redirectUri }),
+            ...(platform === 'TIKTOK' && postPeerTikTokAppId ? { appId: postPeerTikTokAppId } : {})
           });
 
           trace.set({ outcome: 'connect_url_issued' });
@@ -870,7 +931,7 @@ export const registerSocialConnectionRoutes = (
         await sendPostProxyOutcome(response, trace, authUser, outcome);
         return;
       }
-      if (postProxyFlow) {
+      if (postProxyFlow && await usesPostProxyFlow(authUser, nonceHash)) {
         const outcome = await postProxyFlow.refresh({
           userId: authUser.id, ...(nonceHash === undefined ? {} : { nonceHash })
         });
@@ -1125,8 +1186,9 @@ export const registerSocialConnectionRoutes = (
       let profileId: string;
       let integrationInput: Parameters<SocialConnectionStore['completeConnectAttempt']>[0]['integration'];
       let claim: { id: string; platformUserId?: string };
-      if (postProxyFlow) {
-        const scope = await postProxyFlow.readAttemptScope(authUser.id, nonceHash);
+      const viaPostProxy = postProxyFlow && await usesPostProxyFlow(authUser, nonceHash) ? postProxyFlow : undefined;
+      if (viaPostProxy) {
+        const scope = await viaPostProxy.readAttemptScope(authUser.id, nonceHash);
         if ('outcome' in scope) {
           trace.set(scope.outcome.trace);
           sendAttemptExpired(response);
@@ -1135,7 +1197,7 @@ export const registerSocialConnectionRoutes = (
         attempt = scope.attempt;
         profileId = attempt.profileId;
         trace.set({ platform: attempt.platform });
-        const candidate = await postProxyFlow.readTransferCandidate(attempt, scope.profiles);
+        const candidate = await viaPostProxy.readTransferCandidate(attempt, scope.profiles);
         trace.set({ newIntegrations: candidate ? 1 : 0 });
         if (!candidate) {
           trace.set({ outcome: 'transfer_changed' });
@@ -1241,13 +1303,15 @@ export const registerSocialConnectionRoutes = (
       const { previous } = result;
       // The move is committed. The previous holder's PostDee row is gone, so
       // publish-time revalidation already stops their old posts; the steps
-      // below are cleanup and must not fail the caller's response.
-      if (postProxyFlow) {
+      // below are cleanup and must not fail the caller's response. With the
+      // free plan on PostPeer a holder of the other provider is left in place
+      // there (a remote revoke could end the caller's new grant).
+      if (viaPostProxy) {
         // PostProxy mode: the holder's PostProxy profile is deleted. A legacy
         // PostPeer holder is left to PostPeer (no PostPeer call here).
         if (readConnectionProvider(previous) === 'POSTPROXY') {
           try {
-            await postProxyFlow.deleteHolderProfile(previous);
+            await viaPostProxy.deleteHolderProfile(previous);
             trace.set({ holderCleanup: 'ok' });
           } catch {
             trace.set({ holderCleanup: 'failed' });
@@ -1376,8 +1440,13 @@ export const registerSocialConnectionRoutes = (
       const isTikTokDirectRow = readConnectionProvider(connection) === 'TIKTOK';
       const canCleanPostPeer = connectClient.supportsIntegrationCleanup !== false &&
         Boolean(connectClient.disconnectIntegration);
-      // Only a PostPeer row in PostPeer mode needs PostPeer to confirm first.
-      if (!postProxyFlow && !isPostProxyRow && !isTikTokDirectRow && !canCleanPostPeer) {
+      // Only a PostPeer row in PostPeer mode needs PostPeer to confirm first;
+      // with the free plan on PostPeer, also a PostPeer row of a member who
+      // posts through PostPeer (it is their live account, as in PostPeer mode).
+      const isPostPeerRow = !isPostProxyRow && !isTikTokDirectRow;
+      const postPeerConfirmsFirst = isPostPeerRow && (!postProxyFlow ||
+        (memberPosting !== undefined && (await memberPosting.read(authUser)).provider === 'POSTPEER'));
+      if (postPeerConfirmsFirst && !canCleanPostPeer) {
         trace.set({ outcome: 'provider_unavailable' });
         sendConnectError(response, new PostPeerConnectUnavailableError());
         return;
@@ -1409,7 +1478,7 @@ export const registerSocialConnectionRoutes = (
           } else {
             trace.set({ providerCleanup: 'skipped' });
           }
-        } else if (postProxyFlow) {
+        } else if (!postPeerConfirmsFirst) {
           if (canCleanPostPeer) {
             try {
               await deleteIntegration(connectClient.disconnectIntegration!, connection.postPeerAccountId);

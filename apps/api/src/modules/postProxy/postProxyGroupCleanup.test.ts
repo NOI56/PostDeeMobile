@@ -433,16 +433,84 @@ describe('PostProxy group cleanup, rule 5 (no working connection)', () => {
     expect(await harness.groupsOf()).toHaveLength(1);
   });
 
-  it('deletes a group without any profile after 14 days with no push at all', async () => {
+  // PostProxy bills a group for its whole lifetime, also while it is empty
+  // (PostProxy support, 2026-12-01), so an unused one must not wait 14 days.
+  it('deletes a set\'s empty group with no saved account once a later run confirms it, with no push', async () => {
     const harness = await createHarness();
     await harness.connect('TIKTOK', 1);
+    // A connect into set 2 was started and abandoned.
     const emptyGroup = await harness.ensureGroup(2);
     await harness.at(0);
-    await harness.at(14 * day + 1);
+    await harness.at(29 * 60_000);
+    expect(await harness.remoteGroupExists(emptyGroup)).toBe(true);
+    await harness.at(30 * 60_000);
     expect(await harness.remoteGroupExists(emptyGroup)).toBe(false);
     expect((await harness.groupsOf()).map((group) => group.setNumber)).toEqual([1]);
     expect(harness.notify).not.toHaveBeenCalled();
     expect(harness.cancel).not.toHaveBeenCalled();
+    expect(harness.state.events).toEqual([
+      expect.objectContaining({ userId: 'seller', setNumber: 2, action: 'REMOVED', reason: 'CONNECTIONS_UNHEALTHY' })
+    ]);
+  });
+
+  it('deletes the group soon after the member disconnected every account of the set', async () => {
+    const harness = await createHarness();
+    await harness.connect('TIKTOK', 1);
+    const profile = await harness.connect('YOUTUBE_SHORTS', 2);
+    const groupId = harness.groupIds.get('seller:2')!;
+    // A disconnect removes the PostProxy profile and the saved account.
+    await harness.fake.deleteProfile(profile.id);
+    const saved = (await harness.store.listConnections({ userId: 'seller' }))
+      .find((connection) => connection.setNumber === 2)!;
+    await harness.store.disconnect({ userId: 'seller', platform: 'YOUTUBE_SHORTS', connectionId: saved.id! });
+    await harness.at(0);
+    await harness.at(hour);
+    expect(await harness.remoteGroupExists(groupId)).toBe(false);
+    expect((await harness.groupsOf()).map((group) => group.setNumber)).toEqual([1]);
+    expect(harness.notify).not.toHaveBeenCalled();
+  });
+
+  it('waits for a live connect attempt before deleting an empty group', async () => {
+    const harness = await createHarness();
+    const groupId = await harness.ensureGroup(1);
+    await harness.store.beginConnectAttempt({
+      userId: 'seller', platform: 'TIKTOK', setNumber: 1, profileId: groupId, nonceHash: 'hash-first',
+      expiresAt: new Date(startedAt + 2 * hour).toISOString(), baselineIntegrationIds: [], provider: 'POSTPROXY'
+    });
+    await harness.at(0);
+    await harness.at(hour);
+    expect(await harness.remoteGroupExists(groupId)).toBe(true);
+    // The attempt expired unused: read empty, then confirmed by a later run.
+    await harness.at(2 * hour + 1);
+    expect(await harness.remoteGroupExists(groupId)).toBe(true);
+    await harness.at(3 * hour);
+    expect(await harness.remoteGroupExists(groupId)).toBe(false);
+  });
+
+  it('keeps the 14-day wait when PostProxy lost the profiles of a set that still has a saved account', async () => {
+    const harness = await createHarness();
+    const profile = await harness.connect('TIKTOK', 1);
+    const groupId = harness.groupIds.get('seller:1')!;
+    await harness.fake.deleteProfile(profile.id);
+    await harness.at(0);
+    await harness.at(hour);
+    await harness.at(14 * day);
+    expect(await harness.remoteGroupExists(groupId)).toBe(true);
+    expect(await harness.store.listConnections({ userId: 'seller' })).toHaveLength(1);
+    await harness.at(14 * day + 1);
+    expect(await harness.remoteGroupExists(groupId)).toBe(false);
+    expect(harness.notify).not.toHaveBeenCalled();
+  });
+
+  it('only logs the deletion of an empty group in dry_run', async () => {
+    const harness = await createHarness({ mode: 'dry_run' });
+    const groupId = await harness.ensureGroup(1);
+    await harness.at(0);
+    await harness.at(hour);
+    expect(await harness.remoteGroupExists(groupId)).toBe(true);
+    expect(harness.log).toHaveBeenCalledWith('PostProxy group cleanup dry run', expect.objectContaining({
+      action: 'delete', rule: 5, reason: 'CONNECTIONS_UNHEALTHY', setNumber: 1, profiles: 0
+    }));
   });
 
   it('counts an active profile as healthy even before the member\'s connection is saved', async () => {

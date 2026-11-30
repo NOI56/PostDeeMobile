@@ -38,9 +38,10 @@ import type { PostProxyGroupCleanupEventAction, PostProxyGroupCleanupStateStore 
 
 /**
  * Automatic PostProxy group cleanup (SOCIAL_GROUP_CLEANUP, owner-approved
- * rules of 2026-11-22). PostProxy bills every profile group that still holds a
- * profile (expired ones too), so groups of customers who stopped using
- * PostDee are deleted:
+ * rules of 2026-11-22). PostProxy bills every profile group for its whole
+ * lifetime, also while it holds no profile (PostProxy support, 2026-12-01;
+ * the pricing page's footnote says otherwise), so groups of customers who
+ * stopped using PostDee, and groups nobody uses, are deleted:
  *
  * - Rule 1, account deletion: every group at once, inside the deletion flow
  *   (accountRoutes.ts), not here.
@@ -73,7 +74,12 @@ import type { PostProxyGroupCleanupEventAction, PostProxyGroupCleanupStateStore 
  *   Nothing is ever deleted on a stored access end alone.
  * - Rule 5, CONNECTIONS_UNHEALTHY: no profile of the group is active at
  *   PostProxy (all expired, inactive or gone, or none at all) for more than
- *   14 days.
+ *   14 days. A group that holds no profile while its set has no saved
+ *   account (a connect started and abandoned, or every account disconnected)
+ *   is due as soon as a later run confirms it empty, without a warning.
+ *   PostProxy treats connect/disconnect cycles made only to avoid charges as
+ *   pricing abuse (2026-12-01): this deletes groups nobody uses, never a set
+ *   a member still has an account in.
  *
  * A warning goes out 3 days before the deadline: it is stored on the group
  * (a compare-and-set, so only one API instance sends it), listed for the
@@ -606,6 +612,12 @@ export const createPostProxyGroupCleanupSweeper = ({
         (!Number.isFinite(emptySeenMs) || currentMs - emptySeenMs < emptyGroupConfirmationMs);
       const setConnections = connections.filter((connection) =>
         readConnectionSetNumber(connection) === group.setNumber && readConnectionProvider(connection) === 'POSTPROXY');
+      // PostProxy bills a group for its whole lifetime, also while it holds
+      // no profile (PostProxy support, 2026-12-01). An empty group of a set
+      // with no saved account (an abandoned connect, or every account
+      // disconnected) is no longer needed: due once the empty read is
+      // confirmed. A set that still has a saved account keeps the 14 days.
+      const unusedEmpty = profiles.length === 0 && setConnections.length === 0 && Number.isFinite(emptySeenMs);
       // Any active profile counts, saved locally or not: a member who just
       // reconnected may not have a saved connection yet.
       const healthy = profiles.some((profile) => profile.status === 'active');
@@ -630,9 +642,12 @@ export const createPostProxyGroupCleanupSweeper = ({
       }
       if (unhealthySinceMs !== undefined) {
         // "More than 14 days": due one millisecond after the 14th day ends.
+        const unhealthyDeadlineMs = unhealthySinceMs + unhealthyConnectionsDays * dayMs + 1;
         conditions.push({
           reason: 'CONNECTIONS_UNHEALTHY', sinceMs: unhealthySinceMs,
-          deadlineMs: unhealthySinceMs + unhealthyConnectionsDays * dayMs + 1
+          deadlineMs: unusedEmpty
+            ? Math.min(unhealthyDeadlineMs, emptySeenMs + emptyGroupConfirmationMs)
+            : unhealthyDeadlineMs
         });
       }
       if (inactiveSinceMs !== undefined) {

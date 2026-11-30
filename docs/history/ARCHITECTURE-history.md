@@ -14,6 +14,26 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Empty PostProxy groups deleted soon (2026-12-01, local candidate)
+
+- PostProxy support said on 2026-12-01 that a profile group is billed for its
+  whole lifetime, also while it holds no profile. The pricing page's footnote
+  says otherwise, and the code had relied on that footnote.
+- `modules/postProxy/postProxyGroupCleanup.ts`, rule 5: a group with no
+  profile whose set has no saved PostProxy account (an abandoned connect, or
+  every account disconnected) is now due once a later run confirms it empty
+  (the existing 30-minute double read), instead of after 14 days. Groups of
+  sets that still have a saved account keep the 14 days, and a group the
+  member is connecting into is still left alone. No schema change.
+- `modules/socialConnections/postProxyConnectionFlow.ts`: a group a connect
+  created but did not keep (a lost save race) has no record, so the sweep
+  never sees it; a failed delete of it is now reported
+  (`postproxy.connect.unkeptGroupDelete`, log code
+  `SOCIAL_POSTPROXY_UNKEPT_GROUP`) instead of being ignored.
+- PostProxy also said that connect/disconnect or delete/recreate cycles made
+  only to avoid charges are pricing abuse, so the free plan cannot recycle
+  groups; only groups that are no longer needed are deleted.
+
 ## iPhone result sounds (2026-11-28, local candidate)
 
 - `ios/Runner/AppDelegate.swift` registers a `ResultSounds` plugin on the

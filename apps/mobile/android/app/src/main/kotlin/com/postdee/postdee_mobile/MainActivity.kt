@@ -14,6 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var clipPicker: ClipPicker? = null
     private var clipCutter: ClipCutter? = null
+    private var mediaRenderer: MediaRenderer? = null
     private var fileDigest: FileDigest? = null
     private var resultSounds: ResultSounds? = null
 
@@ -43,9 +44,11 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        // Stop hardware clip cuts before the Flutter engine goes away; each
-        // pending cut is answered as cancelled and its partial file deleted.
+        // Stop hardware clip cuts and renders before the Flutter engine goes
+        // away; each pending one is answered as cancelled and its partial
+        // file deleted.
         clipCutter?.cancelAll()
+        mediaRenderer?.cancelAll()
         fileDigest?.dispose()
         resultSounds?.dispose()
         super.onDestroy()
@@ -66,6 +69,12 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             ClipCutter.CHANNEL,
         ).setMethodCallHandler(cutter::onMethodCall)
+        val renderer = MediaRenderer(this)
+        mediaRenderer = renderer
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            MediaRenderer.CHANNEL,
+        ).setMethodCallHandler(renderer::onMethodCall)
         val digest = FileDigest()
         fileDigest = digest
         MethodChannel(

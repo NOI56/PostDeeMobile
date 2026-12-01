@@ -982,12 +982,11 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                     const SizedBox(height: AppTheme.spaceSm),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: TextButton.icon(
+                      child: TextButton(
                         key: const ValueKey('clip-split-reset-ranges'),
                         onPressed:
                             _locked ? null : () => _resetRanges(platform),
-                        icon: const Icon(Icons.restart_alt_rounded),
-                        label: Text(clipSplitText(
+                        child: Text(clipSplitText(
                             context,
                             'คืนทุกตอนเป็นอัตโนมัติ',
                             'Reset all parts to automatic')),
@@ -1035,15 +1034,14 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
         // With large text the remove button wraps under Adjust.
         final actions =
             Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-          TextButton.icon(
+          TextButton(
             key: current ? ValueKey('clip-split-range-$index') : null,
             onPressed: _locked
                 ? null
                 : () {
                     if (current) _editRange(channel, index);
                   },
-            icon: const Icon(Icons.tune_rounded, size: 18),
-            label: Text(clipSplitText(context, 'ปรับ', 'Adjust')),
+            child: Text(clipSplitText(context, 'ปรับ', 'Adjust')),
           ),
           if (removable)
             IconButton(

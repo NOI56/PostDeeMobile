@@ -337,6 +337,24 @@ void main() {
     expect(find.byKey(const ValueKey('link-in-bio-next')), findsNothing);
     expect(find.byKey(const ValueKey('link-in-bio-previous')), findsNothing);
     expect(find.byType(LinkInBioPreview), findsNothing);
+    // Manager actions and the empty list are text only, and the tiles keep
+    // a 48 dp tap target (owner decision 2026-12-01).
+    for (final key in const [
+      'link-in-bio-step-info',
+      'link-in-bio-step-theme',
+      'link-in-bio-step-review',
+      'link-in-bio-add',
+    ]) {
+      expect(
+          find.descendant(
+              of: find.byKey(ValueKey(key)), matching: find.byType(Icon)),
+          findsNothing,
+          reason: key);
+      expect(tester.getSize(find.byKey(ValueKey(key))).height,
+          greaterThanOrEqualTo(48),
+          reason: key);
+    }
+    expect(find.byIcon(Icons.link), findsNothing);
     await _tap(tester, 'link-in-bio-add');
     expect(
         find.byKey(const ValueKey('link-in-bio-link-title')), findsOneWidget);

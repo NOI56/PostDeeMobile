@@ -274,12 +274,11 @@ class VideoDurationGuide extends StatelessWidget {
                         ),
                       ),
                       if (editTrim != null)
-                        TextButton.icon(
+                        TextButton(
                           key: ValueKey(
                               'video-duration-edit-trim-${platform.apiValue}'),
                           onPressed: () => editTrim(platform),
-                          icon: const Icon(Icons.tune_rounded, size: 17),
-                          label: PostDeeOneLine(
+                          child: PostDeeOneLine(
                               child: Text(
                                   trimText(context, 'แก้ช่วง', 'Edit trim'))),
                         ),
@@ -323,12 +322,11 @@ class VideoDurationGuide extends StatelessWidget {
                             ?.copyWith(color: AppTheme.textSecondary)),
                     Align(
                         alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
+                        child: TextButton(
                           key: const ValueKey('video-duration-tiktok-retry'),
                           onPressed:
                               isLoadingTikTokLimit ? null : onRetryTikTokLimit,
-                          icon: const Icon(Icons.refresh_rounded, size: 16),
-                          label:
+                          child:
                               Text(uploaderText(context, 'ลองใหม่', 'Retry')),
                         )),
                   ],
@@ -368,8 +366,8 @@ class VideoDurationGuide extends StatelessWidget {
             measured
                 ? uploaderText(
                     context,
-                    'คลิปนี้ยาว $displayedSeconds วินาที · ส่งผ่าน PostDee',
-                    'This clip: $displayedSeconds seconds · Via PostDee')
+                    'คลิปนี้ยาว $displayedSeconds วินาที',
+                    'This clip: $displayedSeconds seconds')
                 : uploaderText(context, 'เงื่อนไขการส่งผ่าน PostDee',
                     'Limits when sending through PostDee'),
             style: Theme.of(context)
@@ -385,7 +383,7 @@ class VideoDurationGuide extends StatelessWidget {
           if (onTrimToFit case final trimToFit?) ...[
             const SizedBox(height: AppTheme.spaceXs),
             PostDeePressFeedback(
-              child: OutlinedButton.icon(
+              child: OutlinedButton(
                 key: const ValueKey('video-duration-trim-to-fit'),
                 onPressed: trimToFit,
                 // The way out of the red rows above: a soft green fill sets
@@ -396,8 +394,7 @@ class VideoDurationGuide extends StatelessWidget {
                   side: BorderSide(
                       color: AppTheme.selectedOutline.withValues(alpha: 0.35)),
                 ),
-                icon: const Icon(Icons.content_cut_rounded, size: 18),
-                label: PostDeeOneLine(
+                child: PostDeeOneLine(
                     child: Text(trimText(
                         context, 'ตัดคลิปให้พอดี', 'Trim video to fit'))),
               ),
@@ -409,7 +406,7 @@ class VideoDurationGuide extends StatelessWidget {
           Text(
             uploaderText(
                 context,
-                'ร่างใน TikTok ต้องโพสต์ต่อในแอป TikTok ความยาวขึ้นกับบัญชี · คลิปแนวนอนจะเติมแถบดำให้เป็น Shorts อัตโนมัติ',
+                'ร่างใน TikTok ต้องโพสต์ต่อในแอป TikTok ความยาวขึ้นกับบัญชี\nคลิปแนวนอนจะเติมแถบดำให้เป็น Shorts อัตโนมัติ',
                 'Finish TikTok drafts in the TikTok app. Length limits depend on your account. Landscape clips get black bars automatically so they post as Shorts.'),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: AppTheme.textSecondary,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
 import 'social_platform.dart';
 
 class SocialPlatformLogo extends StatelessWidget {
@@ -14,8 +13,8 @@ class SocialPlatformLogo extends StatelessWidget {
   final SocialPlatform platform;
   final double size;
 
-  /// Draws the logo without its drop shadow, for flat illustrations such as
-  /// the onboarding art. The default keeps the lifted look used elsewhere.
+  /// Kept for existing callers. Every logo is flat now (owner decision
+  /// 2026-12-01: no drop shadow), so this no longer changes the drawing.
   final bool flat;
 
   @override
@@ -40,23 +39,7 @@ class SocialPlatformLogo extends StatelessWidget {
     return Semantics(
       label: '${platform.label} logo',
       image: true,
-      child: ExcludeSemantics(
-        child: flat
-            ? logo
-            : DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(size * 0.2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.pitchBlack.withValues(alpha: 0.3),
-                      blurRadius: size * 0.16,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: logo,
-              ),
-      ),
+      child: ExcludeSemantics(child: logo),
     );
   }
 

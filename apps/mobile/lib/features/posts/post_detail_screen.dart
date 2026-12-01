@@ -396,40 +396,29 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         color: AppTheme.textSecondary);
     return Container(
       key: const ValueKey('post-detail-media-deleted'),
+      width: double.infinity,
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(AppTheme.spaceSm),
       decoration: BoxDecoration(
         color: AppTheme.glassDeep,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ExcludeSemantics(
-            child: Icon(Icons.info_outline_rounded,
-                size: 18, color: AppTheme.textSecondary),
-          ),
-          const SizedBox(width: AppTheme.spaceSm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                    _text('PostDee ลบสำเนาคลิปและหน้าปกของโพสต์นี้แล้ว (เก็บไว้ 7 วันหลังโพสต์เสร็จ)',
-                        'Video and cover files were removed from PostDee (kept for 7 days after the post finished).'),
-                    style: style),
-                const SizedBox(height: 2),
-                Text(
-                    _hasPublishedChannel
-                        ? _text('ดูคลิปได้ที่ช่องทางที่โพสต์แล้วด้านล่าง',
-                            'Watch it on the posted channels below.')
-                        : _text('ดูคลิปต้นฉบับได้จากเครื่องที่ใช้ส่ง',
-                            'Watch the original video on the phone you sent it from.'),
-                    key: const ValueKey('post-detail-media-deleted-where'),
-                    style: style),
-              ],
-            ),
-          ),
+          Text(
+              _text('PostDee ลบสำเนาคลิปและหน้าปกของโพสต์นี้แล้ว (เก็บไว้ 7 วันหลังโพสต์เสร็จ)',
+                  'Video and cover files were removed from PostDee (kept for 7 days after the post finished).'),
+              style: style),
+          const SizedBox(height: 2),
+          Text(
+              _hasPublishedChannel
+                  ? _text('ดูคลิปได้ที่ช่องทางที่โพสต์แล้วด้านล่าง',
+                      'Watch it on the posted channels below.')
+                  : _text('ดูคลิปต้นฉบับได้จากเครื่องที่ใช้ส่ง',
+                      'Watch the original video on the phone you sent it from.'),
+              key: const ValueKey('post-detail-media-deleted-where'),
+              style: style),
         ],
       ),
     );
@@ -539,11 +528,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            PostDeePressFeedback(child: FilledButton.icon(
+            PostDeePressFeedback(child: FilledButton(
               key: const ValueKey('post-detail-post-again'),
               onPressed: _openingPostAgain || _isWorking ? null : _postAgain,
-              icon: const Icon(Icons.replay_rounded),
-              label: Text(_text('ส่งใหม่เฉพาะช่องทางที่ไม่สำเร็จ',
+              child: Text(_text('ส่งใหม่เฉพาะช่องทางที่ไม่สำเร็จ',
                   'Post again to failed channels')),
             )),
             const SizedBox(height: AppTheme.spaceXs),
@@ -782,15 +770,14 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           container: true,
           link: true,
           hint: link,
-          child: TextButton.icon(
+          child: TextButton(
             key: ValueKey('post-detail-open-link-${platform.apiValue}'),
             style: TextButton.styleFrom(
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
             onPressed: () => _openPostLink(link),
-            icon: const Icon(Icons.open_in_new, size: 18),
-            label: Text(
+            child: Text(
                 _text('เปิดใน ${platform.label}', 'Open in ${platform.label}')),
           ),
         ),
@@ -839,13 +826,6 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         color: AppTheme.glass,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(color: AppTheme.border),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF122018).withValues(alpha: 0.04),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
-          ),
-        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -922,22 +902,20 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                 ],
                 if (reconnectRequired)
                   // Straight to Connect channels: reviewing cannot fix it.
-                  TextButton.icon(
+                  TextButton(
                     key: ValueKey('post-detail-reconnect-${platform.apiValue}'),
                     onPressed: _openConnections,
-                    icon: const Icon(Icons.link_rounded, size: 16),
-                    label: Text(
+                    child: Text(
                         _text('เชื่อมต่อบัญชีใหม่', 'Reconnect account')),
                   )
                 else if (!paidPlanEnded &&
                     (result?.status.toUpperCase() == 'FAILED' ||
                         (result == null &&
                             _post.status.toUpperCase() == 'FAILED')))
-                  TextButton.icon(
+                  TextButton(
                     key: ValueKey('post-detail-review-${platform.apiValue}'),
                     onPressed: () => _reviewFailedChannel(platform),
-                    icon: const Icon(Icons.fact_check_outlined, size: 16),
-                    label:
+                    child:
                         Text(_text('วิธีตรวจช่องทางนี้', 'How to check this channel')),
                   ),
                 if (result?.stats case final stats?)
@@ -1793,41 +1771,38 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               runSpacing: AppTheme.spaceSm,
               children: [
                 PostDeePressFeedback(
-                    child: FilledButton.icon(
+                    child: FilledButton(
                   key: const ValueKey('post-detail-publish-now'),
                   onPressed: _isWorking ? null : _publishNow,
-                  icon: const Icon(Icons.bolt, size: 18),
-                  label: Text(_isWorking
-                      ? _text('กำลังส่ง...', 'Sending...')
-                      : _text('โพสต์เลย', 'Post now')),
                   style: FilledButton.styleFrom(
                     minimumSize: buttonSize,
                     backgroundColor: AppTheme.actionBackground,
                     foregroundColor: Colors.white,
                   ),
+                  child: Text(_isWorking
+                      ? _text('กำลังส่ง...', 'Sending...')
+                      : _text('โพสต์เลย', 'Post now')),
                 )),
                 if (_canEditCaption)
                   PostDeePressFeedback(
-                      child: OutlinedButton.icon(
+                      child: OutlinedButton(
                     key: const ValueKey('post-detail-edit-caption'),
                     onPressed: _isWorking ? null : _editCaption,
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: Text(postCaptionText(context, 'แก้ไขแคปชั่น')),
                     style: OutlinedButton.styleFrom(minimumSize: buttonSize),
+                    child: Text(postCaptionText(context, 'แก้ไขแคปชั่น')),
                   )),
                 if (_canCancel)
                   PostDeePressFeedback(
-                      child: OutlinedButton.icon(
+                      child: OutlinedButton(
                     key: const ValueKey('post-detail-cancel'),
                     onPressed: _isWorking ? null : _cancelPost,
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    label: Text(_text('ยกเลิกโพสต์', 'Cancel post')),
                     style: OutlinedButton.styleFrom(
                       minimumSize: buttonSize,
                       foregroundColor: AppTheme.danger,
                       side: BorderSide(
                           color: AppTheme.danger.withValues(alpha: 0.35)),
                     ),
+                    child: Text(_text('ยกเลิกโพสต์', 'Cancel post')),
                   )),
               ],
             ),
@@ -1842,23 +1817,12 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final message = _canCancel
         ? postCaptionText(context, 'ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้')
         : _text(postChangeWindowClosedThai, postChangeWindowClosedEnglish);
-    return Row(
+    // Text only, no clock icon (owner decision 2026-12-01).
+    return Text(
+      message,
       key: const ValueKey('post-detail-change-window-closed'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 1),
-          child: Icon(Icons.schedule, size: 16, color: AppTheme.textMuted),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            message,
-            style: TextStyle(
-                fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
-          ),
-        ),
-      ],
+      style:
+          TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
     );
   }
 
@@ -1882,11 +1846,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_canEditCaption) ...[
-                PostDeePressFeedback(child: OutlinedButton.icon(
+                PostDeePressFeedback(child: OutlinedButton(
                     key: const ValueKey('post-detail-edit-caption'),
                     onPressed: _isWorking ? null : _editCaption,
-                    icon: const Icon(Icons.edit_outlined),
-                    label: Text(postCaptionText(context, 'แก้ไขแคปชั่น')))),
+                    child: Text(postCaptionText(context, 'แก้ไขแคปชั่น')))),
                 const SizedBox(height: AppTheme.spaceSm),
               ] else if (_post.changeRules != null) ...[
                 // Older servers send no rules; that screen had no note.
@@ -1927,7 +1890,6 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       label: _isWorking
                           ? _text('กำลังส่ง...', 'Sending...')
                           : _text('โพสต์เลย', 'Post now'),
-                      icon: Icons.bolt,
                       onPressed: _isWorking ? null : _publishNow,
                     ),
                   ),
@@ -1944,23 +1906,19 @@ class _PostDetailScreenState extends State<PostDetailScreen>
 class _PrimaryActionButton extends StatelessWidget {
   const _PrimaryActionButton({
     required this.label,
-    required this.icon,
     required this.onPressed,
     super.key,
   });
 
   final String label;
-  final IconData icon;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 50),
-      child: PostDeePressFeedback(child: FilledButton.icon(
+      child: PostDeePressFeedback(child: FilledButton(
         onPressed: onPressed,
-        icon: Icon(icon, size: 19),
-        label: Text(label),
         style: FilledButton.styleFrom(
           backgroundColor: AppTheme.actionBackground,
           foregroundColor: Colors.white,
@@ -1975,6 +1933,7 @@ class _PrimaryActionButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
+        child: Text(label),
       )),
     );
   }

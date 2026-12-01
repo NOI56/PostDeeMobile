@@ -34,7 +34,7 @@ const _deleteWarning =
     'Drafts and files on this device (and device backups) may remain; delete '
     'drafts yourself or clear the app data.';
 const _knownCredits =
-    'You have purchased credits left: 70 post credits · 25 '
+    'You have purchased credits left: 70 post credits and 25 '
     'AI credits. These credits cannot be used after account deletion. '
     'Review them before confirming.';
 const _unknownCredits = 'Any purchased credits remaining cannot be used after '

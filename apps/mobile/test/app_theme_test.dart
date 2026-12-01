@@ -138,7 +138,6 @@ void main() {
               child: PublishSchedulePickerChip(
                 key: const ValueKey('picker'),
                 label: 'Today',
-                icon: Icons.today_outlined,
                 isSelected: selected,
                 onPressed: () {},
               ),

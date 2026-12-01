@@ -28,8 +28,10 @@ Finder get _errorBoxes => find.byWidgetPredicate((widget) =>
     !widget.subtle &&
     widget.icon == Icons.error_outline);
 
+/// The status card's bold line carries its colour; the card has no leading
+/// status icon (owner decision 2026-12-01).
 Color? _statusIconColor(WidgetTester tester) =>
-    tester.widget<Icon>(find.byIcon(Icons.cloud_off_rounded)).color;
+    tester.widget<Text>(find.text(_failed)).style?.color;
 
 Color _errorColor(WidgetTester tester) => Theme.of(
         tester.element(find.byKey(const ValueKey('uploader-step-platforms'))))

@@ -612,15 +612,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             if (draft != null)
               _savedDraftBody(draft)
             else ...[
-              Text(
-                  _text('เลือกคลิป แล้วโพสต์ได้หลายช่องทาง',
-                      'Choose a clip and post to multiple channels'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: AppTheme.fontLabel,
-                      height: 1.4,
-                      color: AppTheme.textSecondary)),
-              const SizedBox(height: 17),
+              // Owner decision 2026-12-01: no gray line repeating what the
+              // title, the art and the button already say.
+              const SizedBox(height: AppTheme.spaceXs),
               _createNewPostButton(
                   label: firstPost
                       ? _text('สร้างโพสต์แรก', 'Create first post')
@@ -806,13 +800,10 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         const SizedBox(height: 8),
       ],
       Row(children: [
-        // With no channel yet a link icon leads the row. Connected channels
-        // show their logos on a line under the count instead, so the count
-        // keeps the full width on small phones with large text.
-        if (_connectedPlatforms.isEmpty) ...[
-          Icon(Icons.link_rounded, color: AppTheme.accentCyanInk, size: 23),
-          const SizedBox(width: 10),
-        ],
+        // Connected channels show their logos on a line under the count, so
+        // the count keeps the full width on small phones with large text.
+        // With no channel yet the count and the button say it all (owner
+        // decision 2026-12-01: no lead icon, no repeating sub-line).
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -824,13 +815,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                   fontSize: AppTheme.fontLabel,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary)),
-          if (_connectedPlatforms.isEmpty) ...[
-            const SizedBox(height: 5),
-            Text(
-                _text('เชื่อมต่อบัญชีเพื่อโพสต์บนโซเชียล',
-                    'Connect your accounts to post'),
-                style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textSecondary)),
-          ] else ...[
+          if (_connectedPlatforms.isNotEmpty) ...[
             const SizedBox(height: 6),
             _ConnectedLogoRow(platforms: _connectedPlatforms),
           ],

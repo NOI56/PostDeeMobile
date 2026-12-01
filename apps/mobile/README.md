@@ -1,5 +1,38 @@
 # PostDee Mobile
 
+## Less AI-template decoration across the app (2026-12-01)
+
+Branch `claude/remove-ai-look-clutter-2`, after PR #426. The owner approved
+removing the six kinds of "looks AI-made" decoration a whole-app review found.
+Only the look changed; flows, billing, publishing and account logic did not.
+
+- Icon chips (an icon in a tinted square or circle beside a heading) are gone
+  from Home (store link, empty posts, stats card), the schedule panel, the trim
+  and split choices, Connections, the plan card, phone and age verification,
+  every status dialog, the delete-account sheet and Notifications' empty state.
+- Text buttons and menu rows no longer carry icons whose label is clear:
+  create post (change clip, cover, drafts, save, undo AI, edit part, channel
+  settings, the AI button), schedule mode and day/time chips, review
+  (confirm, preview), results, Calendar, Plans, Store link, Post details,
+  Account menu rows, Connections, support. The create-post header buttons show
+  their icon only when the header has shrunk.
+- "All good" lines removed: "อัปเดตข้อมูลล่าสุดแล้ว", "· พร้อม" after the
+  YouTube privacy, "พร้อมโพสต์ · ตรวจแล้ว", "แคปชั่นพร้อมแล้ว…"; the send
+  result says it once.
+- Gray lines that repeated the screen are gone (Home, empty video slot,
+  channel box, clip editor hints, the Connections "secure sign-in" badge,
+  the store-link review note).
+- "·"-joined sentences now read as sentences or comma lists (Calendar
+  summary, next post, drafts header, review details, schedule hints, plan
+  footers, credit lines, link count).
+- Drop shadows removed from platform logos, review cards, post result rows,
+  notification rows, dialogs and the Edit profile card.
+- Kept: `PostDeeSuccessMark` (phone verified, post sent), picker checks,
+  status pills, platform logos, storefront theme art, the paywall
+  "แนะนำ" badge (owner to decide).
+- New and changed copy has Thai, English, Vietnamese, Filipino and Japanese
+  entries; old entries stay for the website pages that still use them.
+
 ## Bottom toasts: one tinted card instead of the dark bar (2026-12-01)
 
 Branch `claude/notice-toast-redesign`. The owner sent a screenshot of the

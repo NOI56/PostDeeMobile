@@ -5,10 +5,13 @@ void main() {
   test('credit balances name both units, including before account deletion',
       () {
     const balance = 'Purchased credits left: 123 post · 45 AI';
+    // Account lines read with "and" or a comma, not "·" (owner decision
+    // 2026-12-01).
     const deletion =
-        'You have purchased credits left: 123 post credits · 45 AI credits. These credits cannot be used after account deletion. Review them before confirming.';
+        'You have purchased credits left: 123 post credits and 45 AI credits. These credits cannot be used after account deletion. Review them before confirming.';
+    const purchased = 'Purchased: 123 post, 45 AI';
     for (final code in ['vi', 'tl', 'fil']) {
-      for (final source in [balance, deletion]) {
+      for (final source in [balance, deletion, purchased]) {
         final text = translatePostDeeEnglish(code, source);
         expect(
             text,

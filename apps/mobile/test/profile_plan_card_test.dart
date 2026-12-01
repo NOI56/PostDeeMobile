@@ -125,7 +125,9 @@ Future<void> _openDetails(WidgetTester tester) async {
 }
 
 const _unitHint = '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง';
-const _paidRule = 'เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้เครดิตรายเดือนก่อน';
+// Two separate lines, not one "·"-joined line (owner decision 2026-12-01).
+const _paidRule = 'เครดิตซื้อเพิ่มไม่หมดอายุ';
+const _paidRuleSecond = 'ใช้เครดิตรายเดือนก่อน';
 const _basicRetained = 'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro';
 
 void main() {
@@ -149,12 +151,15 @@ void main() {
         _key('profile-plan-monthly-progress'));
     expect(bar.value, 1.0);
     expect(bar.semanticsLabel, isNotEmpty);
-    expect(find.text('รายเดือน เหลือ 250 จาก 250 · เริ่มรอบใหม่ 1 ธ.ค.'),
-        findsOneWidget);
-    expect(find.text('ซื้อเพิ่ม: โพสต์ 550 · AI 300'), findsOneWidget);
+    // Owner decision 2026-12-01: the reset date is its own line and the
+    // purchased balance reads with a comma, not "·".
+    expect(find.text('รายเดือน เหลือ 250 จาก 250'), findsOneWidget);
+    expect(find.text('เริ่มรอบใหม่ 1 ธ.ค.'), findsOneWidget);
+    expect(find.text('ซื้อเพิ่ม: โพสต์ 550, AI 300'), findsOneWidget);
 
     expect(find.text(_unitHint), findsNothing);
     expect(find.text(_paidRule), findsNothing);
+    expect(find.text(_paidRuleSecond), findsNothing);
     expect(find.textContaining('เครดิตรายเดือนเริ่มรอบใหม่'), findsNothing);
     expect(find.textContaining('โพสต์ได้รวม'), findsNothing);
     expect(
@@ -209,6 +214,7 @@ void main() {
     expect(_key('profile-plan-unit-hint'), findsOneWidget);
     expect(find.text(_unitHint), findsOneWidget);
     expect(find.text(_paidRule), findsOneWidget);
+    expect(find.text(_paidRuleSecond), findsOneWidget);
     expect(
         find.text(
             'เครดิตรายเดือนเริ่มรอบใหม่ 1 ธ.ค. 2026 · 00:00'),
@@ -221,6 +227,7 @@ void main() {
     await tester.tap(_key('profile-plan-details-toggle'));
     await tester.pumpAndSettle();
     expect(find.text(_paidRule), findsNothing);
+    expect(find.text(_paidRuleSecond), findsNothing);
   });
 
   testWidgets('details animate open when motion is allowed', (tester) async {
@@ -232,6 +239,7 @@ void main() {
     expect(find.byType(AnimatedSize), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text(_paidRule), findsOneWidget);
+    expect(find.text(_paidRuleSecond), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -252,13 +260,14 @@ void main() {
 
     expect(find.text('ฟรี'), findsOneWidget);
     expect(find.text('เหลือ 3 เครดิตโพสต์'), findsOneWidget);
-    expect(find.text('ซื้อเพิ่ม: โพสต์ 100 · AI 50'), findsOneWidget);
+    expect(find.text('ซื้อเพิ่ม: โพสต์ 100, AI 50'), findsOneWidget);
     expect(find.text(_basicRetained), findsOneWidget);
     expect(find.text('รายเดือน เหลือ 3 จาก 3'), findsOneWidget);
 
     await _openDetails(tester);
     expect(find.text(_unitHint), findsOneWidget);
     expect(find.text(_paidRule), findsNothing);
+    expect(find.text(_paidRuleSecond), findsNothing);
   });
 
   testWidgets('phone verification shows the allowance instead of a balance',
@@ -306,16 +315,15 @@ void main() {
 
     expect(find.text('Active'), findsOneWidget);
     expect(find.text('800 post credits left'), findsOneWidget);
-    expect(find.text('Monthly: 250 of 250 left · resets 1 Dec'), findsOneWidget);
-    expect(find.text('Purchased: 550 post · 300 AI'), findsOneWidget);
+    expect(find.text('Monthly: 250 of 250 left'), findsOneWidget);
+    expect(find.text('Resets 1 Dec'), findsOneWidget);
+    expect(find.text('Purchased: 550 post, 300 AI'), findsOneWidget);
     expect(find.text('Credit details'), findsOneWidget);
 
     await _openDetails(tester);
     expect(find.text('1 post credit = 1 post to 1 channel'), findsOneWidget);
-    expect(
-        find.text(
-            'Purchased credits do not expire · Monthly credits are used first'),
-        findsOneWidget);
+    expect(find.text('Purchased credits do not expire'), findsOneWidget);
+    expect(find.text('Monthly credits are used first'), findsOneWidget);
     expect(
         find.text('Monthly credits reset on 1 Dec 2026 · 00:00'),
         findsOneWidget);

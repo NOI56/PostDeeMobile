@@ -150,7 +150,7 @@ void main() {
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('calendar-empty-next')),
-            matching: find.text('Next post · 6 Nov 2026')),
+            matching: find.text('Next post: 6 Nov 2026')),
         findsOneWidget);
     expect(find.textContaining('โพสต์ถัดไป'), findsNothing);
   });

@@ -197,8 +197,9 @@ void main() {
             matching: find.text('Choose channels')),
         findsOneWidget);
     expect(find.text('4 channels connected'), findsOneWidget);
-    expect(
-        find.text('Choose only the channels for this post.'), findsOneWidget);
+    // The gray line under the count repeated the step title (owner decision
+    // 2026-12-01).
+    expect(find.text('Choose only the channels for this post.'), findsNothing);
     expect(find.text('Check again'), findsOneWidget);
     for (final connection in channelEnglishConnections) {
       expect(channelEnglishRow(connection.platform), findsOneWidget);
@@ -442,7 +443,13 @@ void main() {
         ];
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
-      expect(find.text(status.value), findsOneWidget);
+      // A ready channel shows no readiness line; only a channel that needs
+      // attention says so (owner decision 2026-12-01).
+      final ready = status.key == SocialPublishingState.ready;
+      expect(find.text(status.value), ready ? findsNothing : findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('uploader-channel-readiness-TIKTOK')),
+          ready ? findsNothing : findsOneWidget);
       if (status.key != SocialPublishingState.ready &&
           status.key != SocialPublishingState.connected) {
         await channelEnglishTap(tester, channelEnglishRow('TIKTOK'));
@@ -733,8 +740,6 @@ void main() {
       addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
       await fixture.mount(tester);
       await channelEnglishExpectReadable(tester, '4 channels connected');
-      await channelEnglishExpectReadable(
-          tester, 'Choose only the channels for this post.');
       await channelEnglishExpectReadable(
           tester, 'Check again');
       await channelEnglishExpectReadable(tester, 'Select all');

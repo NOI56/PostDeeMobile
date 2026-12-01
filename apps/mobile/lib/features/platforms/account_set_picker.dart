@@ -66,13 +66,11 @@ String accountSetChannelsLabel(BuildContext context, SocialAccountSet set) {
 class AccountSetSheetFooter {
   const AccountSetSheetFooter({
     required this.label,
-    required this.icon,
     required this.key,
     this.enabled = true,
   });
 
   final String label;
-  final IconData icon;
   final Key key;
 
   /// False shows the row without letting it be tapped.
@@ -482,8 +480,6 @@ class _AccountSetSheetFooterRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                     horizontal: AppTheme.spaceMd, vertical: AppTheme.spaceSm),
                 child: Row(children: [
-                  Icon(footer.icon, size: 20, color: ink),
-                  const SizedBox(width: AppTheme.spaceMd),
                   Expanded(
                     child: Text(keepWordsTogether(footer.label),
                         style: AppTheme.bodyStrong.copyWith(color: ink)),

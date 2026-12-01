@@ -416,7 +416,9 @@ void main() {
             findsNothing);
         expect(find.text('เชื่อมต่อช่องทาง'), findsNothing);
         expect(find.text('Connect channels'), findsNothing);
-        expect(find.textContaining('TikTok, YouTube Shorts'), findsOneWidget);
+        // The "Supports TikTok, YouTube Shorts..." paragraph repeated the
+        // status card (owner decision 2026-12-01).
+        expect(find.textContaining('TikTok, YouTube Shorts'), findsNothing);
         final statusAction = tester.widget<GestureDetector>(find
             .ancestor(of: status, matching: find.byType(GestureDetector))
             .first);

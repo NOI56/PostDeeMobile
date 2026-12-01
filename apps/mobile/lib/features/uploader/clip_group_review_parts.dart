@@ -610,7 +610,6 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
                             key:
                                 ValueKey('$_keyPrefix-spacing-${spacing.name}'),
                             label: _spacingLabel(context, spacing),
-                            icon: Icons.repeat,
                             isSelected: spacing == _spacing,
                             onPressed: () => setState(() => _spacing = spacing),
                           ),

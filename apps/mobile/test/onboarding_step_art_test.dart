@@ -395,7 +395,9 @@ void main() {
       semantics.dispose();
     }
   });
-  testWidgets('SocialPlatformLogo keeps its lifted look by default',
+  // Owner decision 2026-12-01: every platform logo is flat, with no drop
+  // shadow, whether or not a caller passes `flat`.
+  testWidgets('SocialPlatformLogo is flat by default',
       (tester) async {
     AppTheme.applyThemeMode(ThemeMode.light);
     await tester.pumpWidget(const MaterialApp(
@@ -404,24 +406,8 @@ void main() {
       ),
     ));
     final logo = find.byType(SocialPlatformLogo);
-    final boxes = tester
-        .widgetList<DecoratedBox>(
-            find.descendant(of: logo, matching: find.byType(DecoratedBox)))
-        .toList();
-    expect(boxes, hasLength(1));
-    expect(
-      boxes.single.decoration,
-      BoxDecoration(
-        borderRadius: BorderRadius.circular(40 * 0.2),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.pitchBlack.withValues(alpha: 0.3),
-            blurRadius: 40 * 0.16,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-    );
+    expect(find.descendant(of: logo, matching: find.byType(DecoratedBox)),
+        findsNothing);
     final clip = tester.widget<ClipRRect>(
         find.descendant(of: logo, matching: find.byType(ClipRRect)));
     expect(clip.borderRadius, BorderRadius.circular(40 * 0.2));

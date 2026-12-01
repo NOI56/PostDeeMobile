@@ -48,14 +48,9 @@ Future<bool?> showPostDeeStatusSheet(
           decoration: BoxDecoration(
             color: AppTheme.glass,
             borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x550A120E),
-                blurRadius: 50,
-                spreadRadius: -16,
-                offset: Offset(0, 24),
-              ),
-            ],
+            // Flat card with a hairline edge; the dimmed barrier already
+            // sets it apart (owner decision 2026-12-01: no drop shadow).
+            border: Border.all(color: AppTheme.border),
           ),
           // Scrolls only when large text makes it taller than the screen.
           child: SingleChildScrollView(
@@ -64,17 +59,8 @@ Future<bool?> showPostDeeStatusSheet(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: viewData.iconTint,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                  ),
-                  child:
-                      Icon(viewData.icon, size: 28, color: viewData.iconColor),
-                ),
-                const SizedBox(height: 14),
+                // Owner decision 2026-12-01: no decorative icon chip above
+                // the title. The icon fields stay in the data for callers.
                 Text(
                   viewData.title,
                   style: TextStyle(

@@ -624,7 +624,9 @@ void main() {
     await goToUploaderStep(tester, 3);
     expect(find.text('คนขายทดสอบ'), findsWidgets);
     expect(find.text('ชื่อบัญชีจากรายการเดิม'), findsNothing);
-    expect(find.textContaining('โพสต์ตรง · เฉพาะฉัน'), findsOneWidget);
+    // The review line reads "โพสต์ตรง (เฉพาะฉัน) …", without a "·" chain
+    // (owner decision 2026-12-01).
+    expect(find.textContaining('โพสต์ตรง (เฉพาะฉัน)'), findsOneWidget);
     expect(requests, isEmpty);
   });
 

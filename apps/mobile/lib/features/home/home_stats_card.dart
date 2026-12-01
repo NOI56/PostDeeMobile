@@ -141,19 +141,12 @@ class HomeStatsCardState extends State<HomeStatsCard> {
         if (_failed) ...[_retryRow(), const SizedBox(height: AppTheme.spaceSm)],
         Text(label, style: AppTheme.labelText),
         const SizedBox(height: AppTheme.spaceSm),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.bar_chart_rounded,
-              size: 22, color: AppTheme.accentCyanInk),
-          const SizedBox(width: AppTheme.spaceSm),
-          Expanded(
-            child: Text(
-                keepWordsTogether(_text(
-                    'โพสต์แรกผ่าน PostDee แล้วตัวเลขจะขึ้นที่นี่',
-                    'Post through PostDee and your numbers will show up here')),
-                style: AppTheme.labelText
-                    .copyWith(color: AppTheme.textPrimary)),
-          ),
-        ]),
+        // Owner decision 2026-12-01: text only, no decorative chart icon.
+        Text(
+            keepWordsTogether(_text(
+                'โพสต์แรกผ่าน PostDee แล้วตัวเลขจะขึ้นที่นี่',
+                'Post through PostDee and your numbers will show up here')),
+            style: AppTheme.labelText.copyWith(color: AppTheme.textPrimary)),
       ]);
     }
     final code = postDeeLanguageCode(context);
@@ -380,32 +373,16 @@ class HomeStatsTeaser extends StatelessWidget {
       padding: const EdgeInsets.all(AppTheme.spaceLg),
       decoration: _cardDecoration,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppTheme.mint,
-              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            ),
-            child: Icon(Icons.bar_chart_rounded,
-                size: 22, color: AppTheme.accentCyanInk),
-          ),
-          const SizedBox(width: AppTheme.spaceMd),
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(text('ดูว่าโพสต์ไหนปัง', 'See which posts take off'),
-                  style: AppTheme.bodyStrong),
-              const SizedBox(height: 2),
-              Text(
-                  keepWordsTogether(text(
-                      'ยอดวิว ไลก์ คอมเมนต์ และแชร์ของทุกโพสต์ ในที่เดียว',
-                      'Views, likes, comments and shares of every post in one place')),
-                  style: AppTheme.labelText),
-            ]),
-          ),
-        ]),
+        // Owner decision 2026-12-01: no decorative chart chip beside the
+        // title and no lock icon on the button.
+        Text(text('ดูว่าโพสต์ไหนปัง', 'See which posts take off'),
+            style: AppTheme.bodyStrong),
+        const SizedBox(height: 2),
+        Text(
+            keepWordsTogether(text(
+                'ยอดวิว ไลก์ คอมเมนต์ และแชร์ของทุกโพสต์ ในที่เดียว',
+                'Views, likes, comments and shares of every post in one place')),
+            style: AppTheme.labelText),
         const SizedBox(height: AppTheme.spaceMd),
         Row(children: [
           Expanded(child: _MaskedTile(metric: PostStatsMetric.views)),
@@ -415,11 +392,10 @@ class HomeStatsTeaser extends StatelessWidget {
         const SizedBox(height: AppTheme.spaceMd),
         PostDeePressFeedback(
           enabled: onOpenPaywall != null,
-          child: FilledButton.icon(
+          child: FilledButton(
             key: const ValueKey('home-stats-teaser-plans'),
             onPressed: onOpenPaywall,
-            icon: const Icon(Icons.lock_outline_rounded, size: 18),
-            label: Text(text('ดูแพ็กเกจ', 'See plans')),
+            child: Text(text('ดูแพ็กเกจ', 'See plans')),
           ),
         ),
       ]),

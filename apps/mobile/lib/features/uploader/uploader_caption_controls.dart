@@ -154,11 +154,6 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                                 if (current()) refresh(() {});
                               },
                               child: Row(children: [
-                                Icon(Icons.tune,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary),
-                                const SizedBox(width: AppTheme.spaceMd),
                                 Expanded(
                                     child: Column(
                                   crossAxisAlignment:
@@ -597,9 +592,6 @@ extension _UploaderCaptionControls on _UploaderScreenState {
           key: const ValueKey('uploader-ai-generate-button'),
           height: null,
           labelMaxLines: null,
-          icon: locked
-              ? Icons.workspace_premium_outlined
-              : Icons.edit_note_rounded,
           label: localizeCaptionMessage(
               context,
               _isGeneratingCaption
@@ -681,15 +673,11 @@ extension _UploaderCaptionControls on _UploaderScreenState {
         ),
       ],
       if (_reusableCaptionResult != null)
-        TextButton.icon(
+        TextButton(
           key: const ValueKey('uploader-ai-reopen-result'),
           onPressed: _captionControlsBusy ? null : _reopenCaptionResult,
-          icon: const Icon(Icons.history),
-          label: const CaptionText('ดูผล AI ที่สร้างไว้ · ไม่ใช้เครดิตเพิ่ม'),
+          child: const CaptionText('ดูผล AI ที่สร้างไว้ · ไม่ใช้เครดิตเพิ่ม'),
         ),
-      if (_aiCaptionReady)
-        const CaptionText('แคปชั่นพร้อมแล้ว ตรวจข้อความก่อนใช้',
-            key: ValueKey('uploader-ai-caption-ready')),
       const SizedBox(height: AppTheme.spaceMd),
     ]);
   }

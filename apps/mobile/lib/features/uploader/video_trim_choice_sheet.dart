@@ -119,10 +119,13 @@ class VideoTrimChoiceSheet extends StatelessWidget {
                 _TrimChoiceTile(
                   key: const ValueKey('video-trim-choice-automatic'),
                   title: trimText(context, 'ตัดอัตโนมัติ', 'Trim automatically'),
+                  // Choosing only saves the part; the cut runs when the
+                  // post is sent, so nothing renders here.
                   detail: trimText(
                       context,
-                      'เก็บช่วงต้นคลิป ตัดส่วนท้ายที่เกินออก',
-                      'Keeps the start and cuts the extra at the end.'),
+                      'เก็บช่วงต้นคลิป ตัดส่วนท้ายที่เกินออกตอนกดโพสต์',
+                      'Keeps the start. The extra at the end is cut when '
+                          'you post.'),
                   onTap: () => choose(VideoTrimChoice.automatic),
                 ),
                 const SizedBox(height: AppTheme.spaceSm),

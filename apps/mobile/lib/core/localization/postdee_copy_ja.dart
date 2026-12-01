@@ -3360,8 +3360,8 @@ const japaneseUiTranslations = <String, String>{
       '{channels}は動画全体を使えます',
   'Trim automatically':
       '自動でトリミング',
-  'Keeps the start and cuts the extra at the end.':
-      '冒頭を残し、末尾の超過分をカットします。',
+  'Keeps the start. The extra at the end is cut when you post.':
+      '冒頭を残します。末尾の超過分は投稿するときにカットされます。',
   'Choose the section yourself':
       '自分で範囲を選ぶ',
   'Split into parts instead':

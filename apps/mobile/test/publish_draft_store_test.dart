@@ -1110,6 +1110,29 @@ void main() {
     expect(await File(saved.videoPath).readAsBytes(), [1, 2, 3, 4]);
   });
 
+  // Android's clip picker deletes its cache copies from earlier runs when the
+  // app starts (PickedClipCache.kt). That is safe only while a saved draft
+  // keeps its own video and never points back at the picked copy.
+  test('a draft outlives the removal of the picked copy it was saved from',
+      () async {
+    final pickedFolder = await Directory(
+      '${root.path}/cache/picked_clips/0f4c2b1e-7d3a-4f8e-9c11-2a6b5d7e8f90',
+    ).create(recursive: true);
+    final picked = File('${pickedFolder.path}/My Holiday.mp4');
+    await picked.writeAsBytes([1, 2, 3, 4], flush: true);
+    final store = storeFor('firebase-user-a');
+
+    final saved = await store.saveDraft(request(video: picked));
+    await Directory('${root.path}/cache/picked_clips').delete(recursive: true);
+    final restored = await store.loadDraft(saved.id);
+
+    expect(restored, isNotNull);
+    expect(restored!.videoPath.replaceAll('\\', '/'),
+        isNot(contains('picked_clips')));
+    expect(await File(restored.videoPath).readAsBytes(), [1, 2, 3, 4]);
+    expect(await store.listDrafts(), hasLength(1));
+  });
+
   group('clip group membership update', () {
     String draftPath(String name) =>
         '${root.path}/store/firebase-user-a/draft-1$name';

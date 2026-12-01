@@ -409,10 +409,10 @@ export const profileTemplates: readonly ProfileTemplateDefinition[] = [
       "surface": "#ffffff",
       "button": "#3e4b65",
       "name": "#252c3a",
-      "description": "#566073",
+      "description": "#606b7f",
       "category": "#3e4b65",
       "buttonText": "#ffffff",
-      "brand": "#566073"
+      "brand": "#606b7f"
     },
     "font": "anuphan",
     "buttonRadius": "rounded",

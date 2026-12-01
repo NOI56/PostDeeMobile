@@ -90,13 +90,23 @@ day, and they were fixed in the server and app presets and previews:
 | Simple theme `pastel` | "featured" label 3.93:1 | Label no longer faded to 86% |
 | Simple theme `pink` | "featured" label 3.91:1 | Label no longer faded to 86% |
 | Simple theme `cards` | Description 4.49:1; "featured" label 3.44:1; "open link" hint 4.46:1 | Description and footer `#796b87` → `#736581`; label `#8053b0` → `#7448a3`; hint `#8b67b5` → `#7c5ba8` |
-| Template `minimal-side-lines` | Description 4.29:1 | Description and footer `#606b7f` → `#566073` (5.06:1) |
+| Template `minimal-side-lines` | Description 4.29:1 on the grey header band | The ribbon layout's header band steps from a 12% to an 8% tint (4.58:1) |
 
 The "featured" label used to be faded to 86% on every design; it now uses the
-link text colour at full strength. The new preset colours apply when a seller
-picks the design. Pages already saved keep the colours stored with them until
-the seller picks the design again; the simple themes have not been offered in
-the app since 2026-10-26.
+link text colour at full strength. The new simple-theme preset colours apply
+when a seller picks the design; pages already saved keep the colours stored
+with them, and the simple themes have not been offered in the app since
+2026-10-26.
+
+Published template colours are frozen (`scripts/generate-profile-templates.test.mjs`)
+because saved pages are compared with them, so the template fix is in the
+layout instead: the ribbon layout tints its header band with the category
+colour at 12% and now steps to 8%, 4% or no band when the seller's name or
+description would fall below 4.5:1 on it (a diagonal page gradient is judged
+at its midpoint). This applies to saved pages too, and the app preview
+follows the same rule. It also lightened `cute-thin-ribbon` (4.37:1 on its
+gradient), which axe-core could not judge because text on a gradient is
+"needs review".
 
 ## When to run
 

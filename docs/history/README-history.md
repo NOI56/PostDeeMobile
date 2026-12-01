@@ -24,10 +24,13 @@ so the README describes only the current state.
 - First run found colour contrast below 4.5:1 on six designs (simple themes
   `shop`, `garden`, `pastel`, `pink`, `cards` and template
   `minimal-side-lines`). With the owner's approval the same change darkened
-  those preset colours in the API, the app presets and both app previews, and
-  stopped fading the "featured" label to 86% on the page and in the app
-  preview. Pages already saved keep their stored colours until the design is
-  picked again.
+  the simple-theme preset colours in the API, the app presets and both app
+  previews, and stopped fading the "featured" label to 86% on the page and in
+  the app preview. Template colours stay frozen, so the ribbon layout's header
+  band now steps lighter (12% to 8%) when the name or description would fall
+  below 4.5:1, on the page and in the app preview; that also fixed
+  `cute-thin-ribbon`. Pages saved with a simple theme keep their stored
+  colours.
 
 ## iPhone in-app connect sheet (2026-11-28, local candidate)
 

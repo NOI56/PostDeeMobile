@@ -16,6 +16,7 @@ import 'link_in_bio_motion.dart';
 import 'link_in_bio_platform_logo.dart';
 import 'link_in_bio_premium_scenes.dart';
 import 'link_in_bio_preview_styles.dart';
+import 'link_in_bio_ribbon_band.dart';
 
 class BioTemplatePreview extends StatelessWidget {
   const BioTemplatePreview(
@@ -447,8 +448,7 @@ class BioTemplatePreview extends StatelessWidget {
           const SizedBox(height: 16),
           Container(
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 18),
-              color: bioColor(appearance.categoryStyle.color)
-                  .withValues(alpha: .12),
+              color: linkInBioRibbonBand(appearance, template),
               child: _copy(centered: true, headingSize: 32)),
         ]),
       'notebook' => Row(

@@ -130,6 +130,7 @@ part 'uploader_trim_send.dart';
 part 'uploader_plan_lock.dart';
 part 'uploader_trim_flow.dart';
 part 'uploader_publish_files.dart';
+part 'uploader_clip_prefetch.dart';
 part 'uploader_action_bar.dart';
 part 'uploader_clip_editor.dart';
 part 'uploader_video_preview.dart';
@@ -923,6 +924,9 @@ class _UploaderScreenState extends State<UploaderScreen>
   /// The files a failed send prepared, kept between attempts so "Try again"
   /// does not prepare them from the start (see [_KeptPublishPreparation]).
   _KeptPublishPreparation? _keptPublishPreparation;
+
+  /// The next clip of a clip set, prepared while the one before it uploads.
+  _ClipPrefetch? _clipPrefetch;
   void _noteHdrToneMapSkipped(bool skipped) {
     if (skipped) _hdrToneMapSkippedThisFlow = true;
   }
@@ -4207,6 +4211,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _captionSettingsChanges.dispose();
     _replaceCaptionPreparation(null);
     _discardKeptPublishPreparation();
+    _dropClipPrefetch();
     WidgetsBinding.instance.removeObserver(this);
     PostDeeAuthSessionStore.instance
         .removeListener(_handleCaptionQuotaSessionChanged);

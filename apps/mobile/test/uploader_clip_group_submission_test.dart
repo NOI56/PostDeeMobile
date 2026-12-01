@@ -9,6 +9,7 @@ import 'package:postdee_mobile/features/shared/postdee_notice.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft_edit.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -84,6 +85,14 @@ class _Fixture extends VideoEnglishFixture {
   DateTime currentTime = _now;
   // Destinations saved in the drafts and the set. Only Instagram is connected.
   Set<String> platforms = const {_platform};
+
+  /// A stand-in video engine; null keeps the screen's own (which makes
+  /// nothing in a widget test).
+  Future<TikTokPreparedVideoResult> Function(
+      TikTokVideoPreparationRequest request)? prepare;
+
+  /// Lets a test hold one file's upload open.
+  Future<void> Function(File file)? onUpload;
 
   static SubscriptionStatusResult _quota(int remaining) =>
       SubscriptionStatusResult(
@@ -192,6 +201,7 @@ class _Fixture extends VideoEnglishFixture {
         readVideoMetadata: (_) async => const VideoDimensions(
             width: 1080, height: 1920, durationSeconds: 10),
         probePublishMedia: probeValidPublishMedia,
+        prepareTikTokVideo: prepare,
         loadSubscription: () async => quota,
         loadPostQuota: () async => quota,
         loadCaptionQuota: () async => const CaptionQuotaResult(
@@ -255,6 +265,7 @@ class _Fixture extends VideoEnglishFixture {
           expect(file.existsSync(), isTrue);
           uploadedPaths.add(file.path);
           uploadedKeys.add(upload.videoS3Key);
+          await onUpload?.call(file);
         },
         createPost: (request) async {
           postRequests.add(request);
@@ -743,6 +754,118 @@ void main() {
     expect(events.indexOf('daily-check:${_partIds.length}'),
         lessThan(events.indexWhere((event) => event.startsWith('upload:'))));
     expect(fixture.postRequests, hasLength(_partIds.length));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'the next clip is prepared while the one before it uploads, and its '
+      'own send uses those files', (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await fixture.seed(scheduled: false);
+    final work = Directory.systemTemp.createTempSync('clip-prefetch-');
+    addTearDown(() => work.deleteSync(recursive: true));
+    final prepared = <String>[];
+    final made = <File>[];
+    // Like the engine for Instagram alone: a stream copy of the clip.
+    fixture.prepare = (request) async {
+      expect(request.remuxOnly, isTrue);
+      final id = _partIds.firstWhere(
+          (id) => fixture.store.drafts[id]?.videoPath == request.inputFile.path,
+          orElse: () => 'unknown:${request.inputFile.path}');
+      prepared.add(id);
+      fixture.store.events.add('prepare:$id');
+      final copy = File('${work.path}/$id-copy.mp4')
+        ..writeAsBytesSync(request.inputFile.readAsBytesSync());
+      made.add(copy);
+      return TikTokPreparedVideoResult(
+        file: copy,
+        fileName: '$id-copy.mp4',
+        sizeBytes: copy.lengthSync(),
+        width: 1080,
+        height: 1920,
+        durationSeconds: 10,
+        isPassthrough: true,
+        cleanup: () async {
+          if (copy.existsSync()) copy.deleteSync();
+        },
+      );
+    };
+    // The first part's upload waits until the test lets it finish.
+    final firstUpload = Completer<void>();
+    fixture.onUpload = (file) async {
+      if (file.path.contains(_partIds[0])) {
+        fixture.store.events.add('upload-held:${_partIds[0]}');
+        await firstUpload.future;
+      }
+    };
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+
+    expect(prepared, [_partIds[0], _partIds[1]],
+        reason: 'the second part is made while the first uploads: '
+            '${fixture.store.events.join(' | ')}');
+    expect(fixture.postRequests, isEmpty,
+        reason: 'the first upload is still on its way');
+    firstUpload.complete();
+    await _settle(tester);
+
+    expect(prepared, [_partIds[0], _partIds[1]],
+        reason: "the second part's send uses the files made ahead");
+    expect(fixture.postRequests, hasLength(_partIds.length));
+    expect(fixture.uploadedPaths.last, endsWith('${_partIds[1]}-copy.mp4'));
+    for (final file in made) {
+      expect(file.existsSync(), isFalse, reason: 'sent files are cleaned up');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('files made ahead for a part the set never sends are deleted',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await fixture.seed(scheduled: false);
+    final work = Directory.systemTemp.createTempSync('clip-prefetch-');
+    addTearDown(() => work.deleteSync(recursive: true));
+    final made = <String, File>{};
+    fixture.prepare = (request) async {
+      final id = _partIds.firstWhere(
+          (id) => fixture.store.drafts[id]?.videoPath == request.inputFile.path,
+          orElse: () => 'unknown');
+      final copy = File('${work.path}/$id-copy.mp4')
+        ..writeAsBytesSync(request.inputFile.readAsBytesSync());
+      made[id] = copy;
+      return TikTokPreparedVideoResult(
+        file: copy,
+        fileName: '$id-copy.mp4',
+        sizeBytes: copy.lengthSync(),
+        width: 1080,
+        height: 1920,
+        durationSeconds: 10,
+        isPassthrough: true,
+        cleanup: () async {
+          if (copy.existsSync()) copy.deleteSync();
+        },
+      );
+    };
+    // The first part's upload is refused for good, so the set stops there.
+    final firstUpload = Completer<void>();
+    fixture.onUpload = (file) async {
+      if (file.path.contains(_partIds[0])) await firstUpload.future;
+    };
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+    expect(made.keys, [_partIds[0], _partIds[1]],
+        reason: fixture.store.events.join(' | '));
+    firstUpload.completeError(
+        const ApiException('Refused', statusCode: 400, code: 'REFUSED'));
+    await _settle(tester);
+
+    expect(fixture.postRequests, isEmpty);
+    expect(made[_partIds[1]]!.existsSync(), isFalse,
+        reason: 'the second part was never sent, so its files are deleted');
     expect(tester.takeException(), isNull);
   });
 

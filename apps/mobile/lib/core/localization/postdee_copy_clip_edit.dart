@@ -1,6 +1,9 @@
 /// App-owned copy for the clip editor and its crop screen. Values are
 /// Vietnamese and Filipino (Tagalog); placeholders stay verbatim.
 const clipEditUiTranslations = <String, (String, String)>{
+  // The scissors on the composer's preview.
+  'Edit clip': ('Chỉnh sửa clip', 'I-edit ang clip'),
+
   // Editor.
   "Too close to the clip's edge to split": (
     'Quá sát mép clip, không thể tách',

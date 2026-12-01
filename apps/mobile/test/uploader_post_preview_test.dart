@@ -7,6 +7,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/clip_editor_screen.dart';
 import 'package:postdee_mobile/features/uploader/cover_image_processor.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/post_video_preview_screen.dart';
@@ -138,11 +139,18 @@ class _Fixture {
     return draft;
   }
 
-  Widget app({String? draftId}) => MaterialApp(
+  Widget app({
+    String? draftId,
+    bool enableClipEditor = false,
+    UploaderClipEditorLauncher? openClipEditor,
+  }) =>
+      MaterialApp(
         theme: AppTheme.light,
         home: Scaffold(
           body: UploaderScreen(
             fullScreen: true,
+            enableClipEditor: enableClipEditor,
+            openClipEditor: openClipEditor,
             draftStore: drafts,
             initialDraftId: draftId,
             enableRevenueCatBilling: false,
@@ -351,6 +359,8 @@ void main() {
     expect(_key('preview-tiktok-social-rail'), findsOneWidget);
     expect(find.text('พรีวิว'), findsOneWidget);
     expect(find.byType(Slider), findsNothing);
+    // Without the clip editor (the website, clip sets) there are no scissors.
+    expect(_key('post-video-preview-edit-clip'), findsNothing);
     expect(player.played, isEmpty);
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -481,6 +491,49 @@ void main() {
     await revealCaptionControl(tester, youtube);
     expect(tester.widget<TextField>(youtube).controller!.text,
         _platformCaptions[SocialPlatform.youtubeShorts]);
+    fixture.expectNoSideEffects();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the review preview scissors open the clip editor',
+      (tester) async {
+    // Owner, 2026-12-02: the preview's top-right scissors open the editor
+    // whatever the clip's length; closing the editor changes nothing.
+    final fixture = _Fixture();
+    final draft = await fixture.seed();
+    final requests = <ClipEditorRequest>[];
+    await _mount(
+        tester,
+        fixture.app(
+          draftId: draft.id,
+          enableClipEditor: true,
+          openClipEditor: (context, request) async {
+            requests.add(request);
+            return null;
+          },
+        ));
+    await _completeYouTubeSettings(tester);
+    final screen = await _openPreview(tester);
+    final scissors = _key('post-video-preview-edit-clip');
+    expect(scissors, findsOneWidget);
+    await tester.tap(scissors);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+
+    expect(find.byType(PostVideoPreviewScreen), findsNothing);
+    expect(requests, hasLength(1));
+    expect(requests.single.section, isNull,
+        reason: 'No channel limit: the seller edits the clip as they like');
+    expect(requests.single.video.path, screen.videoFile!.path);
+    expect(player.played, isEmpty);
+
+    // The editor closed without a result: the review is as it was.
+    final summary =
+        tester.widget<PublishReviewSummary>(find.byType(PublishReviewSummary));
+    expect(summary.videoName, 'seller.mp4');
+    expect(summary.coverResult!.coverFrameTimeMs, 4200);
+    expect(summary.platformSettings.youtubeTitle, 'ชื่อ YouTube ที่ตั้งไว้เอง');
+    expect(_key('publish-review-confirm'), findsOneWidget);
     fixture.expectNoSideEffects();
     expect(tester.takeException(), isNull);
   });

@@ -1028,7 +1028,8 @@ Current mobile pieces:
   pages (sidebar, page headers, tables, side panels and dialogs) over the same
   data and rules; narrow windows keep the phone layout. Trimming, splitting
   and buying plans or extra account sets stay in the mobile app for now. Since 2026-12-01 the
-  Production website runs at `https://app.postdee.link` and Staging at
+  Production website runs at `https://postdee.app` (since 2026-12-02;
+  `https://app.postdee.link` serves the same site) and Staging at
   `https://staging.postdee.link` (both Cloudflare Pages). See
   "Website, phase 1" in `apps/mobile/README.md`.
 - One-time age confirmation after sign-in and before the first-run intro: a

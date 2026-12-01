@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createDefaultLinkInBioAppearance, createDefaultLinkInBioTemplateAppearance } from './linkInBioAppearance.js';
+import { linkInBioColorContrast } from './linkInBioCompositionStyles.js';
 import { renderLinkInBioPage } from './linkInBioRenderer.js';
 import type { LinkInBioLink, LinkInBioProfile } from './linkInBioStore.js';
 import { profileTemplates } from './profileTemplateCatalog.generated.js';
@@ -127,5 +128,35 @@ describe('cartoon storefront readability', () => {
     expect(fillRowIds(html)).toEqual([]);
     expect(html).not.toMatch(/font-size:undefinedpx/);
     expect(html).not.toMatch(/<script\b/);
+  });
+});
+
+// Simple themes are no longer offered in the app (2026-10-26) but older pages
+// still use them, and the server falls back to their presets. Browser check
+// (browser-checks/, 2026-12-01) found shop and garden link text and the faded
+// featured label below WCAG AA 4.5:1.
+describe('simple theme preset readability', () => {
+  const themes = ['minimal', 'shop', 'pastel', 'dark', 'pink', 'garden', 'cards'] as const;
+  it.each(themes)('%s keeps link text and the description at 4.5:1 or more', (themeId) => {
+    const appearance = createDefaultLinkInBioAppearance(themeId);
+    expect(linkInBioColorContrast(appearance.buttonStyle.color, appearance.buttonColor)).toBeGreaterThanOrEqual(4.5);
+    expect(linkInBioColorContrast(appearance.descriptionStyle.color, appearance.surfaceColor)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('shows the featured label at full strength instead of fading it', () => {
+    const appearance = { ...createDefaultLinkInBioAppearance('pastel'), featuredLinkId: 'a' };
+    const html = renderLinkInBioPage(profile('ร้าน', [link('a')], appearance), 'nonce');
+    expect(html).toContain('<span class="featured-label">');
+    expect(html).not.toMatch(/\.featured-label\{[^}]*opacity/);
+  });
+
+  it('keeps the cards featured label readable on its tint', () => {
+    const appearance = { ...createDefaultLinkInBioAppearance('cards'), featuredLinkId: 'a' };
+    const html = renderLinkInBioPage(profile('ร้าน', [link('a')], appearance), 'nonce');
+    const [, background, color] = html.match(/\.featured-label\{[^}]*background:(#[0-9a-f]{6})[^}]*color:(#[0-9a-f]{6})/)!;
+    expect(linkInBioColorContrast(color!, background!)).toBeGreaterThanOrEqual(4.5);
+    // The small "open link" hint under each cards link sits on the white button.
+    const [, hint] = html.match(/\.link-cta\{[^}]*color:(#[0-9a-f]{6})\}/)!;
+    expect(linkInBioColorContrast(hint!, appearance.buttonColor)).toBeGreaterThanOrEqual(4.5);
   });
 });

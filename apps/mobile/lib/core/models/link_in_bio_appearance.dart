@@ -274,7 +274,7 @@ class LinkInBioAppearance {
             themeId: 'shop',
             background:
                 LinkInBioBackground(color: '#fff5e8', gradientColor: '#ffe0b2'),
-            buttonColor: '#e85d24',
+            buttonColor: '#c44918',
             nameStyle: LinkInBioTextStyle(color: '#3a2418', font: 'prompt'),
             descriptionStyle: LinkInBioTextStyle(color: '#765a49'),
             categoryStyle: LinkInBioTextStyle(color: '#c44918'),
@@ -318,7 +318,7 @@ class LinkInBioAppearance {
             background:
                 LinkInBioBackground(color: '#fffaf0', gradientColor: '#f5f0dc'),
             surfaceColor: '#fffef8',
-            buttonColor: '#718852',
+            buttonColor: '#5f7444',
             nameStyle: LinkInBioTextStyle(color: '#35472c'),
             descriptionStyle: LinkInBioTextStyle(color: '#68765d'),
             categoryStyle: LinkInBioTextStyle(color: '#35472c'),
@@ -331,10 +331,10 @@ class LinkInBioAppearance {
             surfaceColor: '#f7f3fc',
             buttonColor: '#ffffff',
             nameStyle: LinkInBioTextStyle(color: '#40364e'),
-            descriptionStyle: LinkInBioTextStyle(color: '#796b87'),
+            descriptionStyle: LinkInBioTextStyle(color: '#736581'),
             categoryStyle: LinkInBioTextStyle(color: '#40364e'),
             buttonStyle: LinkInBioTextStyle(color: '#40364e'),
-            brandStyle: LinkInBioTextStyle(color: '#796b87'),
+            brandStyle: LinkInBioTextStyle(color: '#736581'),
             effects: LinkInBioEffects(
                 background: true, entrance: true, stickers: 'sparkles')),
         _ => throw const FormatException('Invalid profile theme'),

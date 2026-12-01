@@ -73,23 +73,30 @@ open `http://127.0.0.1:4178/`, which lists every page.
 
 ## Known issues
 
-`knownAxeViolations` in `storeLinkPages.check.ts` lists problems found on the
-first run that wait for an owner decision on colours. A listed rule on a listed
-page is reported as an annotation instead of a failure; any other rule on that
-page still fails. When a listed problem is fixed, the check fails until its
-entry is removed, so the list cannot go stale.
+None today. `knownAxeViolations` in `storeLinkPages.check.ts` can hold a
+problem that waits for an owner decision. A listed rule on a listed page is
+reported as an annotation instead of a failure; any other rule on that page
+still fails. When a listed problem is fixed, the check fails until its entry is
+removed, so the list cannot go stale.
 
 First run, 2026-12-01: all pages loaded in every setup; axe-core found colour
-contrast below 4.5:1 on six designs.
+contrast below 4.5:1 on six designs. The owner approved darkening them the same
+day, and they were fixed in the server and app presets and previews:
 
-| Page | Problem |
-| --- | --- |
-| Simple theme `shop` | White link text on the orange button 3.48:1; "featured" label 2.94:1 |
-| Simple theme `garden` | White link text on the olive button 3.92:1; "featured" label 3.35:1 |
-| Simple theme `pastel` | "featured" label 3.93:1 |
-| Simple theme `pink` | "featured" label 3.91:1 |
-| Simple theme `cards` | Description 4.49:1; "featured" label 3.44:1 |
-| Template `minimal-side-lines` | Description 4.29:1 |
+| Page | Problem | Fix |
+| --- | --- | --- |
+| Simple theme `shop` | White link text on the orange button 3.48:1; "featured" label 2.94:1 | Button `#e85d24` → `#c44918` (4.87:1) |
+| Simple theme `garden` | White link text on the olive button 3.92:1; "featured" label 3.35:1 | Button `#718852` → `#5f7444` (5.16:1) |
+| Simple theme `pastel` | "featured" label 3.93:1 | Label no longer faded to 86% |
+| Simple theme `pink` | "featured" label 3.91:1 | Label no longer faded to 86% |
+| Simple theme `cards` | Description 4.49:1; "featured" label 3.44:1; "open link" hint 4.46:1 | Description and footer `#796b87` → `#736581`; label `#8053b0` → `#7448a3`; hint `#8b67b5` → `#7c5ba8` |
+| Template `minimal-side-lines` | Description 4.29:1 | Description and footer `#606b7f` → `#566073` (5.06:1) |
+
+The "featured" label used to be faded to 86% on every design; it now uses the
+link text colour at full strength. The new preset colours apply when a seller
+picks the design. Pages already saved keep the colours stored with them until
+the seller picks the design again; the simple themes have not been offered in
+the app since 2026-10-26.
 
 ## When to run
 

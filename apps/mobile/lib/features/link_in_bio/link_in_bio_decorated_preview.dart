@@ -117,7 +117,7 @@ class BioDecoratedPreview extends StatelessWidget {
                                           style: bioTextStyle(style, size: 11)
                                               .copyWith(
                                                   color:
-                                                      const Color(0xff8053b0))))
+                                                      const Color(0xff7448a3))))
                                   : Text(appearance.featuredLabel,
                                       style: bioTextStyle(style, size: 11)),
                             Text(bioKeepNumbersTogether(link.title),
@@ -128,7 +128,7 @@ class BioDecoratedPreview extends StatelessWidget {
                                   linkInBioText(
                                       context, 'เปิดลิงก์', 'Open link'),
                                   style: bioTextStyle(style, size: 13).copyWith(
-                                      color: const Color(0xff8b67b5))),
+                                      color: const Color(0xff7c5ba8))),
                           ])),
                       const SizedBox(width: 12),
                       Icon(Icons.north_east,

@@ -23,8 +23,11 @@ so the README describes only the current state.
   [docs/STORE_LINK_BROWSER_CHECKS.md](../STORE_LINK_BROWSER_CHECKS.md).
 - First run found colour contrast below 4.5:1 on six designs (simple themes
   `shop`, `garden`, `pastel`, `pink`, `cards` and template
-  `minimal-side-lines`); they are listed as known issues pending an owner
-  decision on colours. No page change was made.
+  `minimal-side-lines`). With the owner's approval the same change darkened
+  those preset colours in the API, the app presets and both app previews, and
+  stopped fading the "featured" label to 86% on the page and in the app
+  preview. Pages already saved keep their stored colours until the design is
+  picked again.
 
 ## iPhone in-app connect sheet (2026-11-28, local candidate)
 

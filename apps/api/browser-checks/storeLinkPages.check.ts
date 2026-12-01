@@ -16,24 +16,12 @@ const test = base.extend<StoreLinkCheckOptions>({ runAxe: [false, { option: true
 const minimumTapHeight = 44;
 const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-// Problems found on the first run (2026-12-01) that wait for an owner decision
-// on colours. A listed rule on that page is reported, not failed. Any other
-// rule still fails, and the check fails once a listed rule passes, so the entry
-// is removed together with the fix.
-const knownAxeViolations: Record<string, string[]> = {
-  // White link text 3.48:1 on the orange button; "featured" label 2.94:1.
-  'theme-shop': ['color-contrast'],
-  // White link text 3.92:1 on the olive button; "featured" label 3.35:1.
-  'theme-garden': ['color-contrast'],
-  // "featured" label 3.93:1.
-  'theme-pastel': ['color-contrast'],
-  // "featured" label 3.91:1.
-  'theme-pink': ['color-contrast'],
-  // Description 4.49:1; "featured" label 3.44:1.
-  'theme-cards': ['color-contrast'],
-  // Description 4.29:1.
-  'minimal-side-lines': ['color-contrast']
-};
+// Problems accepted for now, by page slug, while they wait for an owner
+// decision: { 'theme-shop': ['color-contrast'] }. A listed rule on that page is
+// reported, not failed. Any other rule still fails, and the check fails once a
+// listed rule passes, so the entry is removed together with the fix. Empty
+// since 2026-12-01: the six contrast problems of the first run were fixed.
+const knownAxeViolations: Record<string, string[]> = {};
 
 // Collects anything the browser reports as broken while the page loads.
 const watchProblems = (page: Page) => {

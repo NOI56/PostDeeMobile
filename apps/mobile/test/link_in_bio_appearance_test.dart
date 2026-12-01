@@ -21,7 +21,13 @@ void main() {
     final pastel = LinkInBioAppearance.forTheme('pastel');
     final dark = LinkInBioAppearance.fromTheme('dark');
     expect(shop.background.color, '#fff5e8');
-    expect(shop.buttonColor, '#e85d24');
+    // Darkened 2026-12-01 so white link text reaches WCAG AA 4.5:1, as the
+    // backend presets were (Store link browser checks).
+    expect(shop.buttonColor, '#c44918');
+    expect(LinkInBioAppearance.forTheme('garden').buttonColor, '#5f7444');
+    final cards = LinkInBioAppearance.forTheme('cards');
+    expect(cards.descriptionStyle.color, '#736581');
+    expect(cards.brandStyle.color, '#736581');
     expect(shop.nameStyle.font, 'prompt');
     expect(pastel.background.gradientColor, '#e6f1ff');
     expect(pastel.buttonRadius, 'pill');

@@ -482,7 +482,10 @@ extension _UploaderPublishFiles on _UploaderScreenState {
   /// untouched; when [source] is the seller's original ([sourceIsOriginal])
   /// it is only rewritten as an MP4 with its index at the front (a stream
   /// copy); when that fails a MOV is encoded as an MP4 instead, and only if
-  /// that fails too is the original sent as it is. A main that is a new
+  /// that fails too is the original sent as it is. A source the plan says
+  /// must be prepared anyway (HDR, or above 1080p class, original or not)
+  /// goes through the same request, which encodes it as a 1080p-class SDR
+  /// main first (owner decision 2026-12-02). A main that is a new
   /// encode is measured, and a destination it does not suit gets its own
   /// copy instead. A main the API would refuse (WebM, Matroska) stops with
   /// a message to choose an MP4 or MOV. [check] sees each destination of
@@ -615,8 +618,11 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     final mainProgress = videoSource?.isHdr == true
         ? _hdrMainPreparationProgress
         : _mainPreparationProgress;
+    // Without TikTok, main is rewritten when it is the seller's original (a
+    // stream copy as MP4) or when the plan prepares it anyway: an HDR or
+    // above-1080p-class source, such as a 4K cut, is encoded at 1080p class.
     final rewritesOriginal = !prepareTikTok &&
-        sourceIsOriginal &&
+        (sourceIsOriginal || plan?.main != null) &&
         (widget.prepareTikTokVideo != null ||
             Platform.isAndroid ||
             Platform.isIOS);

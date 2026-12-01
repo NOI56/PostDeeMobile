@@ -293,12 +293,14 @@ void main() {
           findsOneWidget);
       expect(tester.getSemantics(_key('web-calendar-chip-p1')).label,
           contains('10:00'));
-      // Every number on screen comes from these posts.
+      // Every number on screen comes from these posts. The summary is shared
+      // with the phone Calendar and reads as a comma list (owner decision
+      // 2026-12-01: no "·" chains).
       expect(
           find.descendant(
               of: _key('web-calendar-summary'),
               matching: findDisplayText(
-                  'This month 5 posts · Waiting to send 3 · Needs review 1'),
+                  'This month 5 posts, Waiting to send 3, Needs review 1'),
               matchRoot: true),
           findsOneWidget);
     });

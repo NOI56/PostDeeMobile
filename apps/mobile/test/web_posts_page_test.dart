@@ -85,7 +85,10 @@ List<CalendarPostResult> _samplePosts() => [
           caption: 'Mango sticky rice drop',
           status: 'QUEUED',
           platforms: const ['TIKTOK', 'YOUTUBE_SHORTS'],
-          scheduledAt: _now.add(const Duration(days: 2))),
+          // The detail panel reads the device clock, not the page's `now`,
+          // so a time fixed from `_now` stops being in the future once that
+          // day passes and the panel hides its schedule actions.
+          scheduledAt: DateTime.now().add(const Duration(days: 2))),
       _post('delivered-1',
           caption: 'Sunscreen review',
           createdAt: _now.subtract(const Duration(hours: 2)),

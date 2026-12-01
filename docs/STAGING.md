@@ -1,5 +1,15 @@
 # PostDee Staging
 
+## เว็บไซต์ Staging อัปเดตเป็น main `57f4cf37` — 1 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของขอให้ดูเว็บไซต์ พบว่า `app.postdee.link` ยังเป็น build วันที่ 29 พ.ย. (deployment `678f72cb`, `main.dart.js` SHA-256 ขึ้นต้น `38e998cd`) จึงขาดงานที่รวมหลังจากนั้น (แพ็กเกจฟรี PR #412, สถิติโพสต์หน้าแรก PR #413, Threads PR #414, ความเห็นผู้ทดสอบ PR #405 และการลบโค้ดตัดต่อ AI) และยังโหลดฟอนต์คำบรรยายของระบบตัดต่อ AI ที่เลิกแล้วราว 1.1 MB ทุกครั้งที่เปิดเว็บ เจ้าของสั่ง "อัปเดตเลย"
+- **Source:** main `57f4cf37` (Merge PR #418) ใน worktree สะอาดแบบ detached `E:\PostDeeWork\web-main-57f4cf37`; โค้ดใน `apps/mobile` เท่ากับ `b82edbb3` (PR #415–#418 แก้แต่เอกสาร); Flutter 3.44.1; build เหมือนเดิม (`staging.local.json`, `POSTDEE_STAGING_BUILD=true`, `SENTRY_DSN=` ว่าง) ผ่านใน 75 วินาที; `_headers` เดิม
+- **Deploy:** Cloudflare Pages `postdee-web-staging` deployment `fb183353` (อัปโหลดใหม่ 7 จาก 225 ไฟล์); `main.dart.js` บน `app.postdee.link` และ `postdee-web-staging.pages.dev` ตรงกับไฟล์ที่ build (SHA-256 ขึ้นต้น `6759a33b7d4e6e76`); `/` และ `main.dart.js` มี `cache-control: no-cache`, `x-robots-tag: noindex, nofollow`, `x-frame-options: DENY`, `x-content-type-options: nosniff`
+- **ตรวจในเบราว์เซอร์:** หน้าเข้าสู่ระบบขึ้นพร้อมแถบ STAGING ไม่มี error ใน console; ฟอนต์ที่โหลดเหลือ Anuphan, Prompt และ MaterialIcons (ฟอนต์คำบรรยายและ BaiJamjuree ไม่โหลดแล้ว)
+- **CI:** โค้ดนี้รวมเข้า main ด้วยผลในเครื่องครบทุกขั้นของ `ci.yml` (หลักฐานใน PR #414) เพราะ GitHub Actions เริ่มไม่ได้; `ci.yml` ไม่ build เว็บ การ build ครั้งนี้จึงเป็นการตรวจ compile ฝั่งเว็บ
+- **ไม่มี** การเปลี่ยน API, environment, migration, Firebase, DNS หรือการตั้งค่า Cloudflare; ไม่มีเว็บ Production
+- **ยังไม่ได้พิสูจน์:** ล็อกอินบัญชีจริงบนเว็บ (เจ้าของล็อกอินเอง) และหน้าหลังล็อกอิน: การ์ดสถิติหน้าแรก, Threads และแพ็กเกจฟรีบนเว็บ
+
 ## API Staging: สถิติโพสต์บนหน้าแรก (PR #413) และเปิด `POST_STATS_SYNC` — 1 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของเลือกการ์ดสถิติแบบ ข และสั่งทำทั้ง 3 เรื่องข้ามคืนพร้อมอนุญาตล่วงหน้า ("ไม่ต้องมาขออนุญาตฉัน... อนุญาตล่วงหน้า")

@@ -116,7 +116,10 @@ void main() {
       await tester.pumpAndSettle();
       // A failed status read keeps the last known notice and is not a Home failure.
       expect(find.text('TikTok ส่งคลิปช้ากว่าปกติ'), findsOneWidget);
-      expect(find.text('อัปเดตข้อมูลล่าสุดแล้ว'), findsOneWidget);
+      // Owner decision 2026-12-01: a successful Home refresh shows no "up to
+      // date" line, and the status failure is not a Home failure either.
+      expect(find.text('อัปเดตข้อมูลล่าสุดแล้ว'), findsNothing);
+      expect(find.byKey(const ValueKey('home-refresh-status')), findsNothing);
 
       failNext = false;
       incidents = [];

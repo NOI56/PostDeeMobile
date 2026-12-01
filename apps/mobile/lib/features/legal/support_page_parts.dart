@@ -153,10 +153,9 @@ class SupportContactTeamButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PostDeePressFeedback(child: FilledButton.icon(
+    return PostDeePressFeedback(child: FilledButton(
       onPressed: onPressed,
-      icon: const Icon(Icons.chat_bubble_outline_rounded),
-      label: Text(
+      child: Text(
           supportPageText(context, 'แชทกับทีมงาน', 'Chat with the team')),
     ));
   }

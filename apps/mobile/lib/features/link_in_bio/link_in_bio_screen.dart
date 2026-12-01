@@ -1481,32 +1481,30 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                       copiedLabel: const LinkInBioText('คัดลอกแล้ว')))),
           BioUiPress(
               enabled: _canEdit,
-              child: TextButton.icon(
+              child: TextButton(
                   key: const ValueKey('link-in-bio-open'),
                   onPressed: _canEdit ? _openPublicUrl : null,
-                  icon: const Icon(Icons.open_in_new, size: 16),
-                  label: const LinkInBioText('เปิดหน้าเว็บ'))),
+                  child: const LinkInBioText('เปิดหน้าเว็บ'))),
         ]),
       ],
       const SizedBox(height: 16),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _managerAction('info', 'ข้อมูลร้าน', Icons.info_outline, 0),
+        _managerAction('info', 'ข้อมูลร้าน', 0),
         const SizedBox(width: 8),
-        _managerAction('theme', 'ตกแต่ง', Icons.brush_outlined, 2),
+        _managerAction('theme', 'ตกแต่ง', 2),
         const SizedBox(width: 8),
-        _managerAction('review', 'ดูตัวอย่าง', Icons.visibility_outlined, 3),
+        _managerAction('review', 'ดูตัวอย่าง', 3),
       ]),
       const SizedBox(height: 16),
       BioUiPress(
           enabled: _canEdit && !_addingLink,
           // Secondary: "Review and publish" is the one filled action here.
-          child: OutlinedButton.icon(
+          child: OutlinedButton(
               key: const ValueKey('link-in-bio-add'),
               onPressed: _canEdit && !_addingLink ? _showAddLinkSheet : null,
               style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(AppTheme.buttonMinHeight)),
-              icon: const Icon(Icons.add),
-              label: const LinkInBioText('เพิ่มลิงก์'))),
+              child: const LinkInBioText('เพิ่มลิงก์'))),
       const SizedBox(height: 24),
       Row(children: [
         Expanded(
@@ -1529,15 +1527,15 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         const SizedBox(height: 8),
         const LinkInBioText(_subscriptionUnavailable),
         if (!_showsStatusRetry)
-          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+          Align(alignment: Alignment.centerLeft, child: TextButton(
               key: const ValueKey('link-in-bio-retry-subscription'),
               onPressed: _canEdit && !_subscriptionLoading ? _refreshSubscription : null,
-              icon: const Icon(Icons.refresh), label: const LinkInBioText('ตรวจอีกครั้ง'))),
+              child: const LinkInBioText('ตรวจอีกครั้ง'))),
       ] else if (_subscription != null) ...[
         const SizedBox(height: 8),
         Text(linkInBioText(context,
-            'แสดงอยู่ ${_activeLinks.length}/${_subscription!.maxProfileLinks} ลิงก์ • ลิงก์ที่ซ่อนไว้ก็นับรวมในจำนวนที่เพิ่มได้',
-            "${_activeLinks.length}/${_subscription!.maxProfileLinks} links shown • Hidden links also count toward your plan's limit.")),
+            'แสดงอยู่ ${_activeLinks.length}/${_subscription!.maxProfileLinks} ลิงก์\nลิงก์ที่ซ่อนไว้ก็นับรวมในจำนวนที่เพิ่มได้',
+            "${_activeLinks.length}/${_subscription!.maxProfileLinks} links shown. Hidden links also count toward your plan's limit.")),
         if (_customLinks.length > _subscription!.maxProfileLinks)
           Text(linkInBioText(context,
               'ลิงก์ทั้งหมดยังอยู่ แพ็กเกจนี้แสดงได้สูงสุด ${_subscription!.maxProfileLinks} ลิงก์ กรุณาซ่อนลิงก์ที่เกินก่อนเผยแพร่อีกครั้ง หน้าเว็บที่เผยแพร่ไว้ยังเหมือนเดิม',
@@ -1548,8 +1546,6 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         Padding(
             padding: const EdgeInsets.symmetric(vertical: 28),
             child: Column(children: [
-              Icon(Icons.link, size: 40, color: AppTheme.textMuted),
-              const SizedBox(height: 12),
               LinkInBioText('เพิ่มลิงก์แรกของร้าน',
                   style: TextStyle(
                       fontSize: AppTheme.fontHeading,
@@ -1564,7 +1560,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
     ]);
   }
 
-  Widget _managerAction(String id, String label, IconData icon, int section) =>
+  Widget _managerAction(String id, String label, int section) =>
       Expanded(
           child: BioUiPress(
               enabled: _canEdit && !_isLoading,
@@ -1579,13 +1575,9 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                           vertical: 12, horizontal: 4),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(AppTheme.radiusMd))),
-                  child: Column(children: [
-                    Icon(icon, size: 21),
-                    const SizedBox(height: 6),
-                    LinkInBioText(label,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: AppTheme.fontLabel)),
-                  ]))));
+                  child: LinkInBioText(label,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: AppTheme.fontLabel)))));
 
   BoxDecoration get _infoPanelDecoration => BoxDecoration(
       color: AppTheme.glass,
@@ -1668,14 +1660,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                     fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                 const SizedBox(height: 2),
                 Wrap(spacing: 8, children: [
-                  TextButton.icon(
+                  TextButton(
                       key: const ValueKey('link-in-bio-image-logo'),
                       onPressed: _canEdit && !_isLoading ? _chooseLogo : null,
                       style: TextButton.styleFrom(
                           foregroundColor: AppTheme.accentCyanInk,
                           padding: const EdgeInsets.symmetric(horizontal: 4)),
-                      icon: const Icon(Icons.photo_camera_outlined, size: 16),
-                      label: LinkInBioText(_appearance.logoKey == null
+                      child: LinkInBioText(_appearance.logoKey == null
                           ? 'เพิ่มโลโก้' : 'เปลี่ยนโลโก้')),
                   if (_appearance.logoKey != null)
                     Tooltip(message: localizeLinkInBioMessage(context, 'ลบโลโก้'), child: TextButton(
@@ -1764,12 +1755,6 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 childrenPadding: const EdgeInsets.only(bottom: 8),
                 shape: const Border(),
                 collapsedShape: const Border(),
-                leading: Container(
-                    width: 34, height: 34,
-                    decoration: BoxDecoration(
-                        color: AppTheme.glassDeep,
-                        borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
-                    child: Icon(Icons.link, size: 18, color: AppTheme.accentCyanInk)),
                 trailing: LinkInBioText(_urlExpanded ? 'ย่อ' : 'แก้ไข',
                     style: TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.accentCyanInk)),
                 title: LinkInBioText('ที่อยู่หน้าเว็บของร้าน',
@@ -1935,11 +1920,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         const SizedBox(height: 16),
         BioUiPress(
             enabled: _canEdit && !_isLoading,
-            child: OutlinedButton.icon(
+            child: OutlinedButton(
                 key: const ValueKey('link-in-bio-decorate'),
                 onPressed: _canEdit && !_isLoading ? _decorate : null,
-                icon: const Icon(Icons.tune),
-                label: const LinkInBioText('ตกแต่งเพิ่มเติม'))),
+                child: const LinkInBioText('ตกแต่งเพิ่มเติม'))),
       ]);
 
   Widget _previewStep() =>
@@ -1951,7 +1935,6 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                 child: SingleChildScrollView(child: _draftPreview()))),
         const SizedBox(height: 16),
-        const LinkInBioText('ลูกค้าจะเห็นหน้านี้หลังเผยแพร่'),
         BioUiPress(
             child: TextButton(
                 key: const ValueKey('link-in-bio-preview'),
@@ -1959,11 +1942,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 child: const LinkInBioText('ดูตัวอย่างเต็มหน้า'))),
         BioUiPress(
             enabled: _canEdit && !_isLoading,
-            child: TextButton.icon(
+            child: TextButton(
                 key: const ValueKey('link-in-bio-review-info'),
                 onPressed: _canEdit && !_isLoading ? () => _setStep(0) : null,
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const LinkInBioText('แก้ไขข้อมูลร้านและ URL'))),
+                child: const LinkInBioText('แก้ไขข้อมูลร้านและ URL'))),
       ]);
 
   Widget _more() => PopupMenuButton<String>(
@@ -2263,16 +2245,14 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                                           if (_showsStatusRetry)
                                             Align(
                                                 alignment: Alignment.centerLeft,
-                                                child: TextButton.icon(
+                                                child: TextButton(
                                                     key: const ValueKey(
                                                         'link-in-bio-retry'),
                                                     onPressed:
                                                         !_isLoading && !_isBusy
                                                             ? _loadProfile
                                                             : null,
-                                                    icon: const Icon(
-                                                        Icons.refresh),
-                                                    label: const LinkInBioText(
+                                                    child: const LinkInBioText(
                                                         'ตรวจสถานะอีกครั้ง'))),
                                           if (_hasUnpublishedChanges)
                                             const Padding(
@@ -2416,7 +2396,7 @@ class _BioLinkTile extends StatelessWidget {
                     message: localizeLinkInBioMessage(context, 'แก้ไขลิงก์'),
                     child: BioUiPress(
                         enabled: canEdit && onEdit != null,
-                        child: TextButton.icon(
+                        child: TextButton(
                             key: ValueKey('link-in-bio-edit-$id'),
                             onPressed: canEdit ? onEdit : null,
                             style: TextButton.styleFrom(
@@ -2424,8 +2404,7 @@ class _BioLinkTile extends StatelessWidget {
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 4),
                                 minimumSize: const Size(0, 44)),
-                            icon: const Icon(Icons.edit_outlined, size: 17),
-                            label: const LinkInBioText('แก้ไข',
+                            child: const LinkInBioText('แก้ไข',
                                 style: TextStyle(fontSize: AppTheme.fontLabel))))),
                 Expanded(
                     child: enabled
@@ -2608,8 +2587,6 @@ class _AddLinkSheetState extends State<_AddLinkSheet> {
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                           child: Column(children: [
                             Row(children: [
-                              const Icon(Icons.add_link_outlined),
-                              const SizedBox(width: 10),
                               Expanded(
                                   child: LinkInBioText(
                                       widget.initialLink == null
@@ -2761,12 +2738,11 @@ class _AddLinkSheetState extends State<_AddLinkSheet> {
                             SizedBox(
                                 width: double.infinity,
                                 child: BioUiPress(
-                                    child: FilledButton.icon(
+                                    child: FilledButton(
                                         key: const ValueKey(
                                             'link-in-bio-link-save'),
                                         onPressed: _isSubmitting ? null : _submit,
-                                        icon: const Icon(Icons.check),
-                                        label: const LinkInBioText('บันทึกลิงก์')))),
+                                        child: const LinkInBioText('บันทึกลิงก์')))),
                           ])),
                     )))));
   }

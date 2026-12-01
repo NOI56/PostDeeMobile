@@ -620,9 +620,9 @@ void main() {
     expect(await _rowValue(tester, _facebook), _at(_evening));
 
     expect(await _outcome(tester, _tiktok),
-        'ส่งเป็นร่างเข้า TikTok · ส่งไปจริงและใช้เครดิตโพสต์');
+        'ส่งเป็นร่างเข้า TikTok ส่งไปจริงและใช้เครดิตโพสต์');
     expect(await _outcome(tester, _facebook),
-        'ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · Facebook Page · ส่งไปจริงและใช้เครดิตโพสต์');
+        'ส่งเข้าร่าง Facebook Page เวลา 15 พ.ย. 18:30 น. ส่งไปจริงและใช้เครดิตโพสต์');
     expect(_stickySummary(tester), 'ตั้งเวลาแยก 3 ช่องทาง');
     expect(harness.store.savedRequests, isEmpty);
     expect(harness.uploads, isEmpty);

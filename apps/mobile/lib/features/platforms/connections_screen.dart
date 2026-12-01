@@ -1876,7 +1876,20 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         : _text('เชื่อมต่อ', 'Connect');
     final account = reconnect ? status?.displayName : null;
     final foreground = AppTheme.accentCyanInk;
-    return PostDeePressFeedback(child: FilledButton.icon(
+    // No spinner behind the transfer question, the Page list or the
+    // website's open step; they are waiting for the user.
+    final showSpinner = busy &&
+        !_isTransferConfirmationOpen &&
+        !_isFacebookPageSheetOpen &&
+        !_isWebOpenSheetOpen;
+    final labelText = Text(
+      label,
+      semanticsLabel:
+          '${busy ? _text('กำลังเชื่อมต่อ', 'Connecting') : label} ${platform.label}${account == null || account.isEmpty ? '' : ' $account'}',
+    );
+    // A plain text button (owner decision 2026-12-01: no link icon); a
+    // spinner still shows while a connection is in progress.
+    return PostDeePressFeedback(child: FilledButton(
       key: ValueKey(reconnect
           ? 'profile-platform-reconnect-${platform.apiValue}'
           : 'profile-platform-connect-${platform.apiValue}'),
@@ -1897,25 +1910,23 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
               fontWeight: FontWeight.w600,
             ),
       ),
-      // No spinner behind the transfer question, the Page list or the
-      // website's open step; they are waiting for the user.
-      icon: busy &&
-              !_isTransferConfirmationOpen &&
-              !_isFacebookPageSheetOpen &&
-              !_isWebOpenSheetOpen
-          ? SizedBox.square(
-              dimension: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: foreground,
-              ),
-            )
-          : const Icon(Icons.link_rounded, size: 16),
-      label: Text(
-        label,
-        semanticsLabel:
-            '${busy ? _text('กำลังเชื่อมต่อ', 'Connecting') : label} ${platform.label}${account == null || account.isEmpty ? '' : ' $account'}',
-      ),
+      // The spinner takes the label's place, so the button keeps its size;
+      // the hidden label still names the action to a screen reader.
+      child: Stack(alignment: Alignment.center, children: [
+        Opacity(
+          opacity: showSpinner ? 0 : 1,
+          alwaysIncludeSemantics: true,
+          child: labelText,
+        ),
+        if (showSpinner)
+          SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: foreground,
+            ),
+          ),
+      ]),
     ));
   }
 
@@ -2102,7 +2113,6 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         footer: AccountSetSheetFooter(
           key: const ValueKey('profile-account-set-add'),
           label: _text('ซื้อบัญชีเพิ่ม', 'Buy more accounts'),
-          icon: Icons.add_rounded,
           enabled: !_actionsLocked,
         ),
         action: _openExtraSets,
@@ -2118,7 +2128,6 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           key: const ValueKey('profile-account-set-manage'),
           label: _text('ครบ $max บัญชีแล้ว · จัดการการซื้อ',
               'You have all $max accounts · Manage purchase'),
-          icon: Icons.settings_outlined,
         ),
         action: () async {
           await _manageStoreSubscription();
@@ -2136,7 +2145,6 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           key: const ValueKey('profile-account-set-subscribe'),
           label: _text('สมัคร Starter ขึ้นไปเพื่อซื้อบัญชีเพิ่ม',
               'Subscribe to Starter or higher to buy more accounts'),
-          icon: Icons.workspace_premium_outlined,
           enabled: _busyPlatform == null,
         ),
         action: _openPlans,
@@ -2553,19 +2561,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             padding: const EdgeInsetsDirectional.fromSTEB(
                 AppTheme.spaceLg, AppTheme.spaceMd, AppTheme.spaceXs,
                 AppTheme.spaceMd),
+            // Owner decision 2026-12-01: no decorative icon chip.
             child: Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppTheme.mint,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                  ),
-                  child: Icon(Icons.hub_outlined,
-                      color: AppTheme.accentCyanInk, size: 24),
-                ),
-                const SizedBox(width: AppTheme.spaceMd),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2677,36 +2675,16 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           ),
         ],
         const SizedBox(height: AppTheme.spaceLg),
+        // One quiet sentence (owner decision 2026-12-01: no shield icon and
+        // no bold heading above it).
         Padding(
           key: const ValueKey('profile-social-oauth-security-note'),
           padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceXs),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.verified_user_outlined,
-                  size: 18, color: AppTheme.textMuted),
-              const SizedBox(width: AppTheme.spaceSm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _text('เข้าสู่ระบบอย่างปลอดภัย', 'Secure sign-in'),
-                      style: AppTheme.captionText.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textSecondary),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _text(
-                          'คุณเข้าสู่ระบบในหน้าของแพลตฟอร์มเอง PostDee ไม่เห็นรหัสผ่านของคุณ',
-                          'You sign in on the platform\'s own page. PostDee never sees your password.'),
-                      style: AppTheme.captionText,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          child: Text(
+            _text(
+                'คุณเข้าสู่ระบบในหน้าของแพลตฟอร์มเอง PostDee ไม่เห็นรหัสผ่านของคุณ',
+                'You sign in on the platform\'s own page. PostDee never sees your password.'),
+            style: AppTheme.captionText,
           ),
         ),
       ],

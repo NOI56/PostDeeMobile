@@ -350,6 +350,8 @@ const japaneseUiTranslations = <String, String>{
       '更新できませんでした。{time}時点のデータを表示しています。\n{error}',
   'Next post · {date}':
       '次の投稿 · {date}',
+  'Next post: {date}':
+      '次の投稿: {date}',
   'No posts for this channel':
       'このチャンネルの投稿はありません',
   'Back to today':
@@ -536,6 +538,16 @@ const japaneseUiTranslations = <String, String>{
       '今月：残り{remaining}/{limit} · {date}にリセット',
   'Monthly credits reset on {date}':
       '月間クレジットは{date}にリセットされます',
+  'Resets {date}':
+      '{date}にリセット',
+  'Purchased credits do not expire':
+      '購入クレジットに有効期限はありません',
+  'Monthly credits are used first':
+      '月間クレジットから先に使われます',
+  'Purchased: {posts} post, {ai} AI':
+      '購入済み：投稿{posts}、AI {ai}',
+  'You have purchased credits left: {posts} post credits and {ai} AI credits. These credits cannot be used after account deletion. Review them before confirming.':
+      '購入クレジットが残っています：投稿クレジット{posts}とAIクレジット{ai}。アカウントを削除すると、これらのクレジットは使えなくなります。確定する前にご確認ください。',
   'Manage subscription':
       'サブスクリプションを管理',
   'App store on this device':
@@ -926,6 +938,14 @@ const japaneseUiTranslations = <String, String>{
       'お支払いはアプリストアに表示される料金です · 自動更新はApp StoreまたはGoogle Playでいつでも停止できます',
   'You pay the price the App Store shows · Cancel renewal at any time in your App Store settings':
       'お支払いはApp Storeに表示される料金です · 自動更新はApp Storeの設定でいつでも停止できます',
+  'You pay the price your app store shows. Cancel renewal at any time in the App Store or Google Play.':
+      'お支払いはアプリストアに表示される料金です。自動更新はApp StoreまたはGoogle Playでいつでも停止できます。',
+  'You pay the price the App Store shows. Cancel renewal at any time in your App Store settings.':
+      'お支払いはApp Storeに表示される料金です。自動更新はApp Storeの設定でいつでも停止できます。',
+  'Renews automatically every year until you cancel. Monthly credits still reset every month.':
+      '解約するまで毎年自動更新されます。毎月のクレジットは引き続き毎月リセットされます。',
+  'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends. Upgrades apply at once.':
+      '月額と年額の切り替えや下位プランへの変更は、支払い済み期間の終了時に適用されます。アップグレードはすぐに適用されます。',
   'Renews automatically every month until you cancel':
       '解約するまで毎月自動更新されます',
   'Monthly':
@@ -1906,6 +1926,16 @@ const japaneseUiTranslations = <String, String>{
       '{date} {time}に下書きへ送信 · {destination} · {explanation}',
   'Comments: {comments} · Duet: {duet} · Stitch: {stitch}':
       'コメント：{comments} · デュエット：{duet} · スティッチ：{stitch}',
+  'Direct post ({privacy}). TikTok may take several minutes to process.':
+      '直接投稿（{privacy}）。TikTokでの処理に数分かかる場合があります。',
+  'Send as draft to {destination}. {explanation}':
+      '{destination}に下書きとして送信。{explanation}',
+  'Send to {destination} drafts on {date} at {time}. {explanation}':
+      '{date} {time}に{destination}の下書きへ送信。{explanation}',
+  'Comments: {comments}, Duet: {duet}, Stitch: {stitch}':
+      'コメント：{comments}、デュエット：{duet}、スティッチ：{stitch}',
+  'Save as a draft on your Facebook Page. It is really sent and uses your post credits.':
+      'Facebookページに下書きとして保存。実際に送信され、投稿クレジットを使います。',
   'This post was already sent earlier: {id} · {status} · So it was not sent again. The draft is still on this device.':
       'この投稿は以前に送信済みです：{id} · {status} · そのため再送信していません。下書きはこの端末に残っています。',
   '{platform}: {count} / {limit} characters':
@@ -2022,6 +2052,10 @@ const japaneseUiTranslations = <String, String>{
       '{count}チャンネルに、アプリ内の下書きとして送信しました · 投稿クレジットを使用しました。',
   'Sent to {count} channels as drafts inside those apps · Post credits were used.':
       '{count}チャンネルに、各アプリ内の下書きとして送信しました · 投稿クレジットを使用しました。',
+  'Sent to {count} channel as a draft inside that app. Post credits were used.':
+      '{count}チャンネルに、アプリ内の下書きとして送信しました。投稿クレジットを使用しました。',
+  'Sent to {count} channels as drafts inside those apps. Post credits were used.':
+      '{count}チャンネルに、各アプリ内の下書きとして送信しました。投稿クレジットを使用しました。',
   'Sending to {count} channel. Check the result again in your post list.':
       '{count}チャンネルに送信中です。結果は投稿一覧であらためて確認してください。',
   'Sending to {count} channels. Check the result again in your post list.':
@@ -2386,6 +2420,10 @@ const japaneseUiTranslations = <String, String>{
       'この動画は9:16ではありません。Facebookでは黒い帯が自動で追加されます。',
   'Kept on this phone only · No post credits used':
       'この端末にのみ保存 · 投稿クレジットは使用されていません',
+  'Kept on this phone only. No post credits used.':
+      'この端末にのみ保存されます。投稿クレジットは使用されていません。',
+  'Kept on this phone only. No post credits used. About {size} of storage.':
+      'この端末にのみ保存されます。投稿クレジットは使用しません。容量は約{size}です。',
   '{kind} · Saved {time}':
       '{kind} · {time}に保存',
   'Open the clip set from Drafts before sending.':
@@ -2538,6 +2576,8 @@ const japaneseUiTranslations = <String, String>{
       '予約投稿はStarter以上のプランで利用できます。今は下書きを保存できます。',
   'Calendar date: {date} · Tap Schedule to choose a time.':
       'カレンダーの日付：{date}・「予約する」をタップして時間を選んでください。',
+  'Calendar date: {date}. Tap Schedule to choose a time.':
+      'カレンダーの日付：{date}。「予約する」をタップして時間を選んでください。',
   'Post {date} at {time}':
       '{date} {time}に投稿',
   'Save the set as a draft':
@@ -3888,6 +3928,8 @@ const japaneseUiTranslations = <String, String>{
       '「{label}」を下書きから削除しました。',
   '{count}/{limit} links shown • Hidden links also count toward your plan\'s limit.':
       '{count}/{limit}件のリンクを表示中 • 非表示のリンクもプランの上限に含まれます。',
+  '{count}/{limit} links shown. Hidden links also count toward your plan\'s limit.':
+      '{count}/{limit}件のリンクを表示中。非表示のリンクもプランの上限に含まれます。',
   'All your links are kept. Your plan shows up to {limit} links: hide the extra ones before you publish again. Your live website stays as it is.':
       'リンクはすべて保存されています。現在のプランで表示できるリンクは最大{limit}件です。もう一度公開する前に、超過分を非表示にしてください。公開中のウェブサイトはそのままです。',
   'Reorder {label}':
@@ -4608,6 +4650,8 @@ const japaneseUiTranslations = <String, String>{
       'アカウントの上限を確認できませんでした',
   'This clip: {seconds} seconds · Via PostDee':
       'このクリップ：{seconds}秒 · PostDee経由',
+  'This clip: {seconds} seconds':
+      'このクリップ：{seconds}秒',
   'Limits when sending through PostDee':
       'PostDee経由で送信する場合の制限',
   'Finish TikTok drafts in the TikTok app. Length limits depend on your account. Landscape clips get black bars automatically so they post as Shorts.':

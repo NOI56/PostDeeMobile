@@ -413,6 +413,11 @@ const storeUiTranslations = <String, (String, String)>{
     '{count}/{limit} liên kết đang hiện • Liên kết ẩn cũng được tính vào giới hạn của gói.',
     '{count}/{limit} link ang nakikita • Kasama sa limit ng plan ang mga nakatagong link.'
   ),
+  "{count}/{limit} links shown. Hidden links also count toward your plan's limit.":
+      (
+    '{count}/{limit} liên kết đang hiện. Liên kết ẩn cũng được tính vào giới hạn của gói.',
+    '{count}/{limit} link ang nakikita. Kasama sa limit ng plan ang mga nakatagong link.'
+  ),
   'All your links are kept. Your plan shows up to {limit} links: hide the extra ones before you publish again. Your live website stays as it is.':
       (
     'Tất cả liên kết vẫn được giữ. Gói của bạn hiển thị tối đa {limit} liên kết: hãy ẩn bớt trước khi xuất bản lại. Trang web đang hoạt động không thay đổi.',

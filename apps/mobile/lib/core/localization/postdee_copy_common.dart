@@ -825,6 +825,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Clip này: {seconds} giây · Qua PostDee',
     'Clip na ito: {seconds} segundo · Sa pamamagitan ng PostDee'
   ),
+  'This clip: {seconds} seconds': (
+    'Clip này: {seconds} giây',
+    'Clip na ito: {seconds} segundo'
+  ),
   'Limits when sending through PostDee': (
     'Giới hạn khi gửi qua PostDee',
     'Mga limitasyon kapag nagpapadala gamit ang PostDee'

@@ -540,18 +540,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       onRetry: _loadSubscription,
                       animateSkeleton: widget.isActive && _ownerUserId != null,
                     ),
-                    if (_refreshSucceeded != null) ...[
+                    // Only a failed refresh says something (owner decision
+                    // 2026-12-01: no "up to date" line when nothing is wrong).
+                    if (_refreshSucceeded == false) ...[
                       const SizedBox(height: 8),
                       Text(
-                        _refreshSucceeded!
-                            ? (localizeText('อัปเดตข้อมูลล่าสุดแล้ว', 'Home is up to date'))
-                            : (localizeText('อัปเดตข้อมูลยังไม่ครบ ลองใหม่ในส่วนที่มีปัญหา', 'Some updates failed. Retry the affected section')),
+                        localizeText('อัปเดตข้อมูลยังไม่ครบ ลองใหม่ในส่วนที่มีปัญหา', 'Some updates failed. Retry the affected section'),
                         key: const ValueKey('home-refresh-status'),
                         style: TextStyle(
                           fontSize: AppTheme.fontMicro,
-                          color: _refreshSucceeded!
-                              ? AppTheme.accentCyanInk
-                              : Theme.of(context).colorScheme.error,
+                          color: Theme.of(context).colorScheme.error,
                         ),
                       ),
                     ],
@@ -1041,7 +1039,6 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
     String localizeText(String thai, String english) => postDeeTextForLocale(Localizations.localeOf(context).languageCode, thai, english);
     // Same green family as the rest of Home, not a one-off cyan.
     final accent = AppTheme.accentCyanInk;
-    final tint = AppTheme.mint;
     final published =
         _profile?.isPublished == true && _profile?.publicUrl != null;
     final publication = linkInBioPublicationStatus(_profile,
@@ -1057,26 +1054,6 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                     : _profile!.isPublished
                         ? (localizeText('ยังตรวจสถานะไม่ได้', 'Status unknown'))
                         : (localizeText('ยังไม่เผยแพร่', 'Not published'));
-    final statusBadge = DecoratedBox(
-      decoration: BoxDecoration(
-        color: tint,
-        borderRadius: BorderRadius.circular(AppTheme.pillRadius),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-        child: Text(
-          published
-              ? (localizeText('จัดการ', 'Manage'))
-              : (localizeText('เปิด', 'Open')),
-          style: TextStyle(
-            fontSize: AppTheme.fontMicro,
-            fontWeight: FontWeight.w700,
-            color: accent,
-          ),
-        ),
-      ),
-    );
-
     return PostDeePressFeedback(
       child: Semantics(
         button: true,
@@ -1100,17 +1077,9 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 child: Row(
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                        color: tint,
-                      ),
-                      child: Icon(Icons.link_rounded,
-                          color: accent, size: 22),
-                    ),
-                    const SizedBox(width: 12),
+                    // Owner decision 2026-12-01: no decorative link chip and
+                    // no "จัดการ"/"เปิด" pill; the chevron already says the
+                    // tile opens.
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1158,7 +1127,7 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                       ),
                     ),
                     const SizedBox(width: AppTheme.spaceSm),
-                    if (_failed)
+                    if (_failed) ...[
                       IconButton(
                         key: const ValueKey('home-shop-retry'),
                         tooltip:
@@ -1166,10 +1135,9 @@ class _LinkInBioShortcutCardState extends State<_LinkInBioShortcutCard>
                         onPressed: _load,
                         icon: Icon(Icons.refresh_rounded,
                             color: accent, size: 20),
-                      )
-                    else
-                      statusBadge,
-                    const SizedBox(width: AppTheme.spaceXs),
+                      ),
+                      const SizedBox(width: AppTheme.spaceXs),
+                    ],
                     Icon(
                       Icons.chevron_right_rounded,
                       color: AppTheme.textMuted,
@@ -1598,22 +1566,7 @@ class _LatestPostsEmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppTheme.mint,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                ),
-                child: SizedBox(
-                  width: 52,
-                  height: 52,
-                  child: Icon(
-                    Icons.movie_outlined,
-                    color: AppTheme.accentCyanInk,
-                    size: 27,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
+              // Owner decision 2026-12-01: no decorative icon chip.
               Text(
                 postDeeText(context, 'ยังไม่มีโพสต์', 'No posts yet'),
                 textAlign: TextAlign.center,

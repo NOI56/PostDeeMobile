@@ -4083,7 +4083,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     final textTheme = Theme.of(context).textTheme;
     Widget row({
       required Key key,
-      required IconData icon,
       required String title,
       required String subtitle,
       Key? actionKey,
@@ -4110,8 +4109,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                     ? CrossAxisAlignment.start
                     : CrossAxisAlignment.center,
                 children: [
-                  Icon(icon, size: 20, color: AppTheme.accentCyanInk),
-                  const SizedBox(width: AppTheme.spaceSm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4149,7 +4146,6 @@ class _UploaderScreenState extends State<UploaderScreen>
           if (needsPhone)
             row(
               key: const ValueKey('uploader-checklist-verify-phone'),
-              icon: Icons.phone_iphone_rounded,
               title: 'ยืนยันเบอร์โทร',
               subtitle: widget.verifyPhone == null
                   ? 'แพ็กเกจ Basic ต้องยืนยันก่อน ยืนยันได้ที่หน้าบัญชี'
@@ -4166,7 +4162,6 @@ class _UploaderScreenState extends State<UploaderScreen>
           if (needsConnection)
             row(
               key: const ValueKey('uploader-checklist-connect'),
-              icon: Icons.link_rounded,
               title: 'เชื่อมโซเชียลอย่างน้อย 1 ช่องทาง',
               subtitle: 'TikTok, YouTube Shorts, Instagram หรือ Facebook',
               actionKey: const ValueKey('uploader-checklist-connect-button'),
@@ -8956,15 +8951,13 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   icon: Icons.history_rounded),
                               Align(
                                   alignment: Alignment.centerLeft,
-                                  child: TextButton.icon(
+                                  child: TextButton(
                                       key: const ValueKey(
                                           'uploader-recover-submission'),
                                       onPressed: _formBusy
                                           ? null
                                           : _recoverUploadedSubmission,
-                                      icon: const Icon(
-                                          Icons.manage_search_rounded),
-                                      label: UploaderText(_isRecoveringSubmission
+                                      child: UploaderText(_isRecoveringSubmission
                                           ? 'กำลังตรวจผลครั้งก่อน...'
                                           : 'ตรวจผลครั้งก่อน'))),
                               const SizedBox(height: 8),
@@ -9019,15 +9012,14 @@ class _UploaderScreenState extends State<UploaderScreen>
                             if (_recoveredPostId case final postId?)
                               Align(
                                 alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
+                                child: TextButton(
                                   key: const ValueKey('uploader-view-recovered-post'),
                                   onPressed: () {
                                     if (_recoveredPostId == postId) {
                                       _openOriginalPost(postId);
                                     }
                                   },
-                                  icon: const Icon(Icons.receipt_long_outlined),
-                                  label: const UploaderText('ดูโพสต์นี้'),
+                                  child: const UploaderText('ดูโพสต์นี้'),
                                 ),
                               ),
                             _UploadStepHeader(
@@ -9069,16 +9061,13 @@ class _UploaderScreenState extends State<UploaderScreen>
                               if (_preparingClip != null) ...[
                                 const SizedBox(height: 12),
                                 Center(
-                                  child: TextButton.icon(
+                                  child: TextButton(
                                       key: const ValueKey(
                                           'uploader-video-preview-picker'),
                                       onPressed: _formBusy
                                           ? null
                                           : _pickVideoFile,
-                                      icon: const Icon(
-                                          Icons.swap_horiz_rounded,
-                                          size: 18),
-                                      label:
+                                      child:
                                           const UploaderText('เปลี่ยนคลิป')),
                                 ),
                               ] else if (_selectedVideoName != null) ...[
@@ -9093,23 +9082,18 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     alignment: WrapAlignment.center,
                                     spacing: 8,
                                     children: [
-                                      TextButton.icon(
+                                      TextButton(
                                           key: const ValueKey(
                                               'uploader-video-preview-picker'),
                                           onPressed: _clipCaptionComposer == null
                                               ? _pickVideoFile : null,
-                                          icon: const Icon(
-                                              Icons.swap_horiz_rounded,
-                                              size: 18),
-                                          label: const UploaderText('เปลี่ยนคลิป')),
-                                      PostDeePressFeedback(child: OutlinedButton.icon(
+                                          child: const UploaderText('เปลี่ยนคลิป')),
+                                      PostDeePressFeedback(child: OutlinedButton(
                                           key: const ValueKey(
                                               'uploader-cover-edit-button'),
                                           onPressed: _clipCaptionComposer == null
                                               ? _openCoverEditor : null,
-                                          icon: const Icon(Icons.image_outlined,
-                                              size: 18),
-                                          label: UploaderText(_coverResult == null
+                                          child: UploaderText(_coverResult == null
                                               ? 'เลือกหน้าปก'
                                               : 'เปลี่ยนหน้าปก'))),
                                     ]),
@@ -9186,8 +9170,14 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     _accountSetUnavailableHints(context),
                                 accountSetEmptyMessage:
                                     _accountSetEmptyMessage(context),
+                                // A channel that is ready says nothing; only
+                                // one that needs attention gets a line
+                                // (owner decision 2026-12-01).
                                 readinessLabels: {
                                   for (final platform in _connectedPlatforms)
+                                    if (_channelReadinessError != null ||
+                                        _channelReadiness[platform]?.state !=
+                                            SocialPublishingState.ready)
                                     platform: _channelReadinessError != null
                                         ? _localizeReadinessError(context, _channelReadinessError!)
                                         : _channelReadinessLabel(
@@ -9460,11 +9450,11 @@ class _UploaderScreenState extends State<UploaderScreen>
             actions: [
               // Both draft actions are quiet text buttons on the theme font,
               // so they sit on one row instead of a text link plus an
-              // outlined pill.
-              TextButton.icon(
+              // outlined pill. Text only at full size (owner decision
+              // 2026-12-01); once the header is small they become icon-only
+              // buttons no wider than the 48 dp touch target needs.
+              TextButton(
                   key: const ValueKey('uploader-open-drafts'),
-                  // Icon-only once the header is small: no wider than the
-                  // 48 dp touch target needs.
                   style: ButtonStyle(
                       minimumSize: WidgetStatePropertyAll(
                           Size(lerpDouble(64, 48, collapse)!, 40))),
@@ -9472,15 +9462,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                       _formBusy || _isLoadingDrafts || !_draftStoreAvailable
                           ? null
                           : _openDrafts,
-                  icon: const Icon(Icons.folder_open_outlined, size: 17),
-                  label: UploaderCollapsingLabel(
-                      collapse: collapse,
-                      child: UploaderText(
+                  child: _headerButtonLabel(collapse,
+                      icon: Icons.folder_open_outlined,
+                      label: UploaderText(
                           'ฉบับร่าง (${clipGroupDraftList(_drafts, groups: _clipGroupRecords.values).length})'))),
-              TextButton.icon(
+              TextButton(
                   key: const ValueKey('uploader-save-draft-button'),
-                  // Icon-only once the header is small: no wider than the
-                  // 48 dp touch target needs.
                   style: ButtonStyle(
                       minimumSize: WidgetStatePropertyAll(
                           Size(lerpDouble(64, 48, collapse)!, 40))),
@@ -9489,19 +9476,21 @@ class _UploaderScreenState extends State<UploaderScreen>
                           !_draftStoreAvailable
                       ? null
                       : _saveDraft,
-                  icon: _draftSavedFeedback
-                      ? Icon(Icons.check,
-                          key: const ValueKey('uploader-draft-saved-indicator'),
-                          color: AppTheme.successInk,
-                          size: 17)
-                      : const Icon(Icons.save_outlined, size: 17),
-                  label: UploaderCollapsingLabel(
-                      collapse: collapse,
-                      child: UploaderText(_isSavingDraft
-                          ? 'กำลังบันทึก...'
-                          : _draftSavedFeedback
-                              ? 'บันทึกแล้ว'
-                              : 'บันทึกร่าง'))),
+                  child: _headerButtonLabel(collapse,
+                      icon: _draftSavedFeedback
+                          ? Icons.check
+                          : Icons.save_outlined,
+                      iconColor:
+                          _draftSavedFeedback ? AppTheme.successInk : null,
+                      label: UploaderText(
+                          key: _draftSavedFeedback
+                              ? const ValueKey('uploader-draft-saved-indicator')
+                              : null,
+                          _isSavingDraft
+                              ? 'กำลังบันทึก...'
+                              : _draftSavedFeedback
+                                  ? 'บันทึกแล้ว'
+                                  : 'บันทึกร่าง'))),
             ],
           ),
           if (_isRestoringInitialDraft) ...[
@@ -9512,6 +9501,22 @@ class _UploaderScreenState extends State<UploaderScreen>
           ],
         ]),
       );
+
+  /// A header button's label: text at full size, its icon only as the
+  /// header shrinks (the label fades out, the icon fades in).
+  Widget _headerButtonLabel(double collapse,
+          {required IconData icon, Color? iconColor, required Widget label}) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        if (collapse > 0)
+          ClipRect(
+              child: Align(
+                  widthFactor: collapse.clamp(0.0, 1.0),
+                  child: Opacity(
+                      opacity: (collapse * 2 - 1).clamp(0.0, 1.0),
+                      child: Icon(icon, size: 17, color: iconColor)))),
+        Flexible(
+            child: UploaderCollapsingLabel(collapse: collapse, child: label)),
+      ]);
 
   /// The step circles shrink with [collapse]; the step names stay readable.
   Widget _buildProgress(BuildContext context, {double collapse = 0}) {
@@ -9734,11 +9739,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                 key: const ValueKey('uploader-instagram-hashtag-warning'),
                 caption: _captionController.text),
           if (!_platformSettings.usePlatformCaptions && _sharedCaptionBeforeAi != null)
-            PostDeePressFeedback(child: OutlinedButton.icon(
+            PostDeePressFeedback(child: OutlinedButton(
               key: const ValueKey('uploader-shared-ai-undo'),
               onPressed: _formBusy || _isGeneratingCaption ? null : _undoSharedAiCaption,
-              icon: const Icon(Icons.undo),
-              label: const CaptionText('คืนข้อความก่อนใช้ AI'),
+              child: const CaptionText('คืนข้อความก่อนใช้ AI'),
             )),
           if (_captionNeedsReview) ...[
             const SizedBox(height: 10),
@@ -9792,12 +9796,11 @@ class _UploaderScreenState extends State<UploaderScreen>
             else
               _buildPlatformCaptionCategory(context),
             if (_platformCaptionsBeforeAi != null)
-              PostDeePressFeedback(child: OutlinedButton.icon(
+              PostDeePressFeedback(child: OutlinedButton(
                 key: const ValueKey('uploader-platform-ai-undo'),
                 onPressed: _formBusy || _isGeneratingCaption
                     ? null : _undoPlatformAiCaption,
-                icon: const Icon(Icons.undo),
-                label: const CaptionText('คืนข้อความก่อนใช้ AI'),
+                child: const CaptionText('คืนข้อความก่อนใช้ AI'),
               )),
           ],
           _buildCaptionQuotaStatus(context),
@@ -10223,18 +10226,10 @@ class _VideoPreviewCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                color: AppTheme.mint,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.add_rounded,
-                size: 28,
-                color: AppTheme.accentCyanInk,
-              ),
+            Icon(
+              Icons.add_rounded,
+              size: 28,
+              color: AppTheme.accentCyanInk,
             ),
             const SizedBox(height: 10),
             UploaderText(
@@ -10244,16 +10239,6 @@ class _VideoPreviewCard extends StatelessWidget {
                 fontSize: AppTheme.fontLabel,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Reels · Shorts\nTikTok',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: AppTheme.fontMicro,
-                height: 1.4,
-                color: AppTheme.textMuted,
               ),
             ),
           ],
@@ -10619,18 +10604,6 @@ class _PlatformSelectorSection extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    isLoadingConnections
-                        ? Icons.sync_rounded
-                        : hasConnectionError
-                            ? Icons.cloud_off_rounded
-                            : connectedPlatforms.isEmpty
-                                ? Icons.link_off_rounded
-                                : Icons.check_circle_outline_rounded,
-                    color: statusColor,
-                    size: 22,
-                  ),
-                  const SizedBox(width: 11),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -10652,27 +10625,32 @@ class _PlatformSelectorSection extends StatelessWidget {
                                     : AppTheme.warning,
                           ),
                         ),
-                        const SizedBox(height: 1),
-                        // The draft line is localized already; ChannelText
-                        // leaves text it does not know unchanged.
-                        ChannelText(
-                          draftChannelsInStatus
-                              ? unavailableDraftMessage
-                              : isLoadingConnections
-                                  ? 'กรุณารอสักครู่'
-                                  : hasConnectionError
-                                      ? 'ยังตรวจบัญชีที่เชื่อมไว้ไม่ได้ กรุณาลองใหม่ก่อนโพสต์'
-                                      : connectedPlatforms.isEmpty
-                                          ? accountSetEmptyMessage ??
-                                              'เชื่อมต่อบัญชีโซเชียลก่อนเริ่มโพสต์'
-                                          : 'เลือกเฉพาะช่องทางที่ต้องการโพสต์รอบนี้',
-                          style: TextStyle(
-                            fontSize: AppTheme.fontMicro,
-                            color: hasConnectedPlatforms
-                                ? AppTheme.textSecondary
-                                : AppTheme.warning,
+                        // Connected with nothing to flag: the bold line says
+                        // it all (owner decision 2026-12-01).
+                        if (draftChannelsInStatus ||
+                            isLoadingConnections ||
+                            hasConnectionError ||
+                            connectedPlatforms.isEmpty) ...[
+                          const SizedBox(height: 1),
+                          // The draft line is localized already; ChannelText
+                          // leaves text it does not know unchanged.
+                          ChannelText(
+                            draftChannelsInStatus
+                                ? unavailableDraftMessage
+                                : isLoadingConnections
+                                    ? 'กรุณารอสักครู่'
+                                    : hasConnectionError
+                                        ? 'ยังตรวจบัญชีที่เชื่อมไว้ไม่ได้ กรุณาลองใหม่ก่อนโพสต์'
+                                        : accountSetEmptyMessage ??
+                                            'เชื่อมต่อบัญชีโซเชียลก่อนเริ่มโพสต์',
+                            style: TextStyle(
+                              fontSize: AppTheme.fontMicro,
+                              color: hasConnectedPlatforms
+                                  ? AppTheme.textSecondary
+                                  : AppTheme.warning,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -10686,38 +10664,23 @@ class _PlatformSelectorSection extends StatelessWidget {
             ),
           )),
         ),
-        if (!isLoadingConnections &&
-            !hasConnectionError &&
-            !hasConnectedPlatforms &&
-            accountSetEmptyMessage == null) ...[
-          const SizedBox(height: AppTheme.spaceMd),
-          ChannelText(
-              'รองรับ TikTok, YouTube Shorts, Instagram Reels และ Facebook Reels '
-              'เชื่อมอย่างน้อย 1 ช่องทางเพื่อโพสต์คลิปนี้',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: AppTheme.textSecondary)),
-        ],
         if (hasConnectionError) ...[
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(
+            child: TextButton(
               key: const ValueKey('uploader-retry-connections'),
               onPressed: isLoadingConnections ? null : onRetryConnections,
-              icon: const Icon(Icons.refresh),
-              label: const ChannelText('ลองใหม่'),
+              child: const ChannelText('ลองใหม่'),
             ),
           ),
         ],
         if (!hasConnectionError && hasConnectedPlatforms)
           Align(
               alignment: Alignment.centerRight,
-              child: TextButton.icon(
+              child: TextButton(
                 key: const ValueKey('uploader-refresh-publishing-readiness'),
                 onPressed: isLoadingConnections ? null : onRetryConnections,
-                icon: const Icon(Icons.refresh, size: 17),
-                label: const ChannelText('ตรวจอีกครั้ง'),
+                child: const ChannelText('ตรวจอีกครั้ง'),
               )),
         if (unavailableDraftPlatforms.isNotEmpty && !draftChannelsInStatus) ...[
           const SizedBox(height: 8),
@@ -10795,13 +10758,6 @@ class _PlatformSelectorSection extends StatelessWidget {
               color: AppTheme.glass,
               borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               border: Border.all(color: AppTheme.border),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF122018).withValues(alpha: 0.04),
-                  blurRadius: 2,
-                  offset: const Offset(0, 1),
-                ),
-              ],
             ),
             child: Column(
               children: [
@@ -10898,9 +10854,9 @@ class _PlatformSelectorSection extends StatelessWidget {
       case SocialPlatform.youtubeShorts:
         if (!settings.canSubmit(platform)) return 'ต้องตั้งค่า';
         return switch (settings.youtubeVisibility) {
-          YouTubeVisibility.private => 'ส่วนตัว · พร้อม',
-          YouTubeVisibility.unlisted => 'ไม่เป็นสาธารณะ · พร้อม',
-          YouTubeVisibility.public => 'สาธารณะ · พร้อม',
+          YouTubeVisibility.private => 'ส่วนตัว',
+          YouTubeVisibility.unlisted => 'ไม่เป็นสาธารณะ',
+          YouTubeVisibility.public => 'สาธารณะ',
         };
       case SocialPlatform.instagramReels:
         return settings.instagramShareToFeed ? 'แชร์ในฟีด' : 'ไม่แชร์ในฟีด';
@@ -11125,12 +11081,11 @@ class _PlatformRow extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(54, 0, 12, isSelected ? 0 : 6),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
+                  child: TextButton(
                     key: ValueKey(
                         'uploader-platform-trim-edit-${platform.apiValue}'),
                     onPressed: onEditTrim,
-                    icon: const Icon(Icons.content_cut_rounded, size: 17),
-                    label: PostDeeOneLine(
+                    child: PostDeeOneLine(
                         child: Text(trimText(context, 'แก้ช่วง', 'Edit trim'))),
                   ),
                 ),
@@ -11158,17 +11113,7 @@ class _PlatformRow extends StatelessWidget {
                               ? null
                               : BorderSide(color: AppTheme.danger),
                         ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: ChannelText(
-                                'ตั้งค่าช่องทาง',
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Icon(Icons.tune_rounded, size: 17),
-                          ],
-                        ),
+                        child: const ChannelText('ตั้งค่าช่องทาง'),
                       ),
                     ),
                     if (validation != null) ...[
@@ -11331,14 +11276,13 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                       if (!_isEditingYoutubeTitle)
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
+                          child: TextButton(
                             key: const ValueKey('uploader-youtube-title-edit'),
                             onPressed: () => setState(() {
                               _youtubeTitleController.text = youtubeTitle;
                               _isEditingYoutubeTitle = true;
                             }),
-                            icon: const Icon(Icons.edit_outlined, size: 16),
-                            label: const ChannelText('ปรับชื่อเฉพาะ YouTube'),
+                            child: const ChannelText('ปรับชื่อเฉพาะ YouTube'),
                           ),
                         ),
                       if (_isEditingYoutubeTitle) ...[
@@ -11899,12 +11843,11 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
     }
     if (!_addingExample) {
       return [
-        TextButton.icon(
+        TextButton(
           key: const ValueKey('uploader-ai-style-example-open'),
           onPressed:
               _saving ? null : () => setState(() => _addingExample = true),
-          icon: const Icon(Icons.add),
-          label: const CaptionText('เพิ่มตัวอย่างของฉัน'),
+          child: const CaptionText('เพิ่มตัวอย่างของฉัน'),
         ),
       ];
     }
@@ -12110,15 +12053,14 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                 'ตัวอย่างที่ปักหมุดจะไม่ถูกแทนที่เมื่อระบบจำข้อความใหม่'),
           ),
         ..._addExampleControls(context, examples.length),
-        TextButton.icon(
+        TextButton(
           key: const ValueKey('uploader-ai-style-clear'),
           onPressed: _saving
               ? null
               : () => _save(
                   examplesOnly: _saved.copyWith(
                       style: _saved.style.copyWith(examples: const []))),
-          icon: const Icon(Icons.delete_outline),
-          label: const CaptionText('ลบข้อความตัวอย่างที่จำไว้'),
+          child: const CaptionText('ลบข้อความตัวอย่างที่จำไว้'),
         ),
       ],
     ];

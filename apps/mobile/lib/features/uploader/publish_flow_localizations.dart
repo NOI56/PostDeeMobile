@@ -46,14 +46,14 @@ String _localizePublishFlowMessage(BuildContext context, String message) {
   }
   final processing = _whole(_processingPattern, message);
   if (processing != null) return 'Processing ${_channels(processing[1]!)}';
-  final body = _resultBody(context, message);
+  final body = _resultBody(message);
   if (body != null) return body;
   final replayPrefix = [publishReplayPrefix, 'พบรายการเดิม · ']
       .where(message.startsWith)
       .firstOrNull;
   if (replayPrefix != null) {
     final replayBody =
-        _resultBody(context, message.substring(replayPrefix.length));
+        _resultBody(message.substring(replayPrefix.length));
     if (replayBody != null) {
       return 'This post was already sent earlier · ${translatePostDeeEnglish(postDeeLanguageCode(context), replayBody)}';
     }
@@ -89,17 +89,14 @@ const publishHdrToneMapSkippedNote =
 String _channels(String count) =>
     '$count ${count == '1' ? 'channel' : 'channels'}';
 
-String? _resultBody(BuildContext context, String message) {
+String? _resultBody(String message) {
   final fixed = _resultBodies[message];
   if (fixed != null) return fixed;
   for (final (pattern, format) in _bodyPatterns) {
     final count = _whole(pattern, message);
     if (count != null) return format(count[1]!);
   }
-  final delivered = _whole(_deliveredPattern, message);
-  return delivered == null
-      ? null
-      : 'Sent to ${_channels(delivered[1]!)} · ${translatePostDeeEnglish(postDeeLanguageCode(context), _outcomes[delivered[2]]!)}';
+  return null;
 }
 
 RegExpMatch? _whole(RegExp pattern, String message) {
@@ -143,8 +140,6 @@ String? _uploadNote(String note) {
 }
 
 final _processingPattern = RegExp(r'^กำลังดำเนินการสำหรับ ([0-6]) ช่องทาง$');
-final _deliveredPattern = RegExp(
-    '^ส่ง ([0-6]) ช่องทางสำเร็จ · (${_outcomes.keys.map(RegExp.escape).join('|')})\$');
 final _platformOutcomePattern = RegExp(
     '^(${_platforms.map(RegExp.escape).join('|')}) · (${_outcomes.keys.map(RegExp.escape).join('|')})\$');
 final _bodyPatterns = <(RegExp, String Function(String))>[
@@ -155,9 +150,9 @@ final _bodyPatterns = <(RegExp, String Function(String))>[
         '${_channels(n)} replied, but we cannot tell yet how the post appears there. Check the post details.'
   ),
   (
-    RegExp(r'^ส่งเป็นร่างในแอปของ ([0-6]) ช่องทางแล้ว · ใช้เครดิตโพสต์แล้ว$'),
+    RegExp(r'^ส่งเป็นร่างในแอปของ ([0-6]) ช่องทางแล้ว ใช้เครดิตโพสต์แล้ว$'),
     (n) =>
-        'Sent to ${_channels(n)} as ${n == '1' ? 'a draft inside that app' : 'drafts inside those apps'} · Post credits were used.'
+        'Sent to ${_channels(n)} as ${n == '1' ? 'a draft inside that app' : 'drafts inside those apps'}. Post credits were used.'
   ),
   (
     RegExp(
@@ -166,7 +161,7 @@ final _bodyPatterns = <(RegExp, String Function(String))>[
         'Sending to ${_channels(n)}. Check the result again in your post list.'
   ),
   (
-    RegExp(r'^ส่ง ([0-6]) ช่องทางสำเร็จแล้ว$'),
+    RegExp(r'^ส่งครบ ([0-6]) ช่องทาง$'),
     (n) => 'Sent to ${_channels(n)}.'
   ),
   (

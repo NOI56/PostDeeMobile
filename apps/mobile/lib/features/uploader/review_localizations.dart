@@ -70,29 +70,29 @@ String _localizeReviewMessage(BuildContext context, String message) {
   final cover = _whole(RegExp(r'^หน้าปกเลือกจากวินาทีที่ (\d+\.\d)$'), message);
   if (cover != null) return 'Cover selected at ${cover[1]} seconds';
   for (final privacy in _privacy.entries) {
-    if (message == 'โพสต์ตรง · ${privacy.key} · TikTok อาจประมวลผลหลายนาที') {
-      return 'Direct post · ${translated(privacy.value)} · TikTok may take several minutes to process.';
+    if (message == 'โพสต์ตรง (${privacy.key}) TikTok อาจประมวลผลหลายนาที') {
+      return 'Direct post (${translated(privacy.value)}). TikTok may take several minutes to process.';
     }
   }
-  const quota = ' · ส่งไปจริงและใช้เครดิตโพสต์';
+  const quota = ' ส่งไปจริงและใช้เครดิตโพสต์';
   for (final destination in ['TikTok', 'Facebook Page']) {
     final suffix = destination == 'TikTok'
         ? 'This really sends the video and uses your post credits.'
         : 'This really sends the post and uses your post credits.';
     if (message == 'ส่งเป็นร่างเข้า $destination$quota') {
-      return 'Send as draft to $destination · ${translated(suffix)}';
+      return 'Send as draft to $destination. ${translated(suffix)}';
     }
     for (var month = 0; month < _thaiMonths.length; month++) {
       final draft = _whole(
           RegExp(
-              '^ส่งเข้าร่างเวลา ([1-9]|[12][0-9]|3[01]) ${RegExp.escape(_thaiMonths[month])} ([01][0-9]|2[0-3]):([0-5][0-9]) น\\. · $destination$quota\$'),
+              '^ส่งเข้าร่าง $destination เวลา ([1-9]|[12][0-9]|3[01]) ${RegExp.escape(_thaiMonths[month])} ([01][0-9]|2[0-3]):([0-5][0-9]) น\\.$quota\$'),
           message);
       if (draft != null) {
         final date = postDeeDate(
             DateTime(2000, month + 1, int.parse(draft[1]!)),
             languageCode: postDeeLanguageCode(context),
             withYear: false);
-        return 'Send to drafts on $date at ${draft[2]}:${draft[3]} · $destination · ${translated(suffix)}';
+        return 'Send to $destination drafts on $date at ${draft[2]}:${draft[3]}. ${translated(suffix)}';
       }
     }
   }
@@ -105,11 +105,11 @@ String _localizeReviewMessage(BuildContext context, String message) {
   }
   final interactions = _whole(
       RegExp(
-          r'^ความคิดเห็น: (เปิด|ปิด) · Duet: (เปิด|ปิด) · Stitch: (เปิด|ปิด)$'),
+          r'^ความคิดเห็น: (เปิด|ปิด), Duet: (เปิด|ปิด), Stitch: (เปิด|ปิด)$'),
       message);
   if (interactions != null) {
     String onOff(String? value) => translated(value == 'เปิด' ? 'On' : 'Off');
-    return 'Comments: ${onOff(interactions[1])} · Duet: ${onOff(interactions[2])} · Stitch: ${onOff(interactions[3])}';
+    return 'Comments: ${onOff(interactions[1])}, Duet: ${onOff(interactions[2])}, Stitch: ${onOff(interactions[3])}';
   }
   return message;
 }
@@ -206,8 +206,8 @@ const _messages = <String, String>{
   'Reels + ฟีด': 'Reels + feed',
   'Reels อย่างเดียว': 'Reels only',
   'เผยแพร่บนเพจ': 'Publish to Page',
-  'เก็บเป็นร่างบนเพจ Facebook · ส่งไปจริงและใช้เครดิตโพสต์':
-      'Save as a draft on your Facebook Page · It is really sent and uses your post credits.',
+  'เก็บเป็นร่างบนเพจ Facebook ส่งไปจริงและใช้เครดิตโพสต์':
+      'Save as a draft on your Facebook Page. It is really sent and uses your post credits.',
   'ตั้งค่า Facebook ยังไม่ครบ': 'Facebook settings are incomplete',
   'ยังตรวจบัญชีของช่องทางนี้ไม่ได้': 'Could not check this channel’s account yet',
   'ยังไม่ทราบรูปแบบเผยแพร่': 'Publishing method not known yet',

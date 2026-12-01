@@ -385,7 +385,7 @@ void main() {
       expect(_dayLabel(tester, 12), contains('มี 0 โพสต์'));
       expect(_dayLabel(tester, 13), contains('มี 0 โพสต์'));
       expect(_dayLabel(tester, 15), contains('มี 1 โพสต์'));
-      expect(find.textContaining('โพสต์ถัดไป · 15 พ.ย.'), findsOneWidget);
+      expect(find.textContaining('โพสต์ถัดไป 15 พ.ย.'), findsOneWidget);
       await _tap(tester, find.textContaining('โพสต์ถัดไป'));
       expect(find.text('post-set-2'), findsOneWidget);
 

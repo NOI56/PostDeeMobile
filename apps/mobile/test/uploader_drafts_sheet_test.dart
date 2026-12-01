@@ -96,13 +96,13 @@ void main() {
     (
       Locale('th'),
       'ฉบับร่างในเครื่อง',
-      'เก็บในเครื่องนี้เท่านั้น · ยังไม่ใช้เครดิตโพสต์',
+      'เก็บในเครื่องนี้เท่านั้น ยังไม่ใช้เครดิตโพสต์',
       'ปิด'
     ),
     (
       Locale('en'),
       'Drafts on this device',
-      'Kept on this phone only · No post credits used',
+      'Kept on this phone only. No post credits used.',
       'Close'
     ),
   ]) {

@@ -59,7 +59,6 @@ abstract final class ClipEditStyle {
 
   /// A short confirmation, such as "Clip split".
   static Color get toast => AppTheme.glass;
-  static Color get toastIcon => AppTheme.accentCyanInk;
 
   /// Dims the page while the edited clip is prepared.
   static const scrim = Color(0x8A000000);

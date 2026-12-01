@@ -218,7 +218,7 @@ void main() {
       'Post timing',
       'Post now',
       'Schedule',
-      'Calendar date: 3 Nov 2026 · Tap Schedule to choose a time.',
+      'Calendar date: 3 Nov 2026. Tap Schedule to choose a time.',
       'Starter: schedule up to 14 days ahead · Pro: 30 days'
     ]) {
       expect(

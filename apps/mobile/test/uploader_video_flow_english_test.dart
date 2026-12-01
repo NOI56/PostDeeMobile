@@ -609,8 +609,8 @@ void main() {
       expect(find.text('Drafts on this device').hitTestable(), findsOneWidget);
       // The tile is named by its caption for screen readers.
       expect(draftGridTileLabel(tester, saved.id), _savedVideoTileLabel('ร้าน'));
-      const header = 'Kept on this phone only · No post credits used · '
-          'About < 1 MB of storage';
+      const header = 'Kept on this phone only. No post credits used. '
+          'About < 1 MB of storage.';
       expectVideoEnglishReadable(tester, find.text(header));
       expect(find.text(header).hitTestable(), findsOneWidget);
       // The storage disclosure sits behind its toggle at the bottom.

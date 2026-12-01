@@ -1758,6 +1758,26 @@ const _publishingCopy = <String, (String, String)>{
     'Bình luận: {comments} · Duet: {duet} · Stitch: {stitch}',
     'Mga komento: {comments} · Duet: {duet} · Stitch: {stitch}'
   ),
+  'Direct post ({privacy}). TikTok may take several minutes to process.': (
+    'Đăng trực tiếp ({privacy}). TikTok có thể xử lý vài phút.',
+    'Direktang post ({privacy}). Maaaring tumagal nang ilang minuto ang TikTok.'
+  ),
+  'Send as draft to {destination}. {explanation}': (
+    'Gửi bản nháp đến {destination}. {explanation}',
+    'Ipadala bilang draft sa {destination}. {explanation}'
+  ),
+  'Send to {destination} drafts on {date} at {time}. {explanation}': (
+    'Gửi vào bản nháp {destination} ngày {date} lúc {time}. {explanation}',
+    'Ipadala sa mga draft ng {destination} sa {date} nang {time}. {explanation}'
+  ),
+  'Comments: {comments}, Duet: {duet}, Stitch: {stitch}': (
+    'Bình luận: {comments}, Duet: {duet}, Stitch: {stitch}',
+    'Mga komento: {comments}, Duet: {duet}, Stitch: {stitch}'
+  ),
+  'Save as a draft on your Facebook Page. It is really sent and uses your post credits.': (
+    'Lưu nháp trên Trang Facebook. Bài được gửi thật và dùng lượt đăng.',
+    'I-save bilang draft sa Facebook Page. Talagang ipapadala ito at gagamit ng post credit.'
+  ),
   'This post was already sent earlier: {id} · {status} · So it was not sent again. The draft is still on this device.': (
     'Bài này đã được gửi trước đó: {id} · {status} · Nên không gửi lại. Bản nháp vẫn trên thiết bị này.',
     'Naipadala na dati ang post na ito: {id} · {status} · Kaya hindi na ipinadala ulit. Nasa device pa ang draft.'
@@ -1935,6 +1955,14 @@ const _publishingCopy = <String, (String, String)>{
   'Sent to {count} channels as drafts inside those apps · Post credits were used.': (
     'Đã gửi vào bản nháp trong ứng dụng của {count} kênh · Đã dùng lượt đăng.',
     'Naipadala bilang draft sa app ng {count} channel · Nagamit ang post credit.'
+  ),
+  'Sent to {count} channel as a draft inside that app. Post credits were used.': (
+    'Đã gửi vào bản nháp trong ứng dụng của {count} kênh. Đã dùng lượt đăng.',
+    'Naipadala bilang draft sa app ng {count} channel. Nagamit ang post credit.'
+  ),
+  'Sent to {count} channels as drafts inside those apps. Post credits were used.': (
+    'Đã gửi vào bản nháp trong ứng dụng của {count} kênh. Đã dùng lượt đăng.',
+    'Naipadala bilang draft sa app ng {count} channel. Nagamit ang post credit.'
   ),
   'Sending to {count} channel. Check the result again in your post list.': (
     'Đang gửi đến {count} kênh. Kiểm tra lại trong danh sách bài đăng.',
@@ -2616,6 +2644,14 @@ const _clipCopy = <String, (String, String)>{
     'Chỉ lưu trên điện thoại này · Chưa dùng lượt đăng',
     'Sa phone na ito lang naka-save · Walang nagamit na post credit'
   ),
+  'Kept on this phone only. No post credits used.': (
+    'Chỉ lưu trên điện thoại này. Chưa dùng lượt đăng.',
+    'Sa phone na ito lang naka-save. Walang nagamit na post credit.'
+  ),
+  'Kept on this phone only. No post credits used. About {size} of storage.': (
+    'Chỉ lưu trên điện thoại này. Chưa dùng lượt đăng. Chiếm khoảng {size}.',
+    'Sa phone na ito lang naka-save. Walang nagamit na post credit. Mga {size} ang gamit.'
+  ),
   '{kind} · Saved {time}': (
     '{kind} · Đã lưu {time}',
     '{kind} · Na-save {time}'
@@ -2882,6 +2918,10 @@ const _clipCopy = <String, (String, String)>{
   'Calendar date: {date} · Tap Schedule to choose a time.': (
     'Ngày từ lịch: {date} · Nhấn Lên lịch để chọn giờ.',
     'Petsa sa kalendaryo: {date} · I-tap ang I-iskedyul para pumili ng oras.'
+  ),
+  'Calendar date: {date}. Tap Schedule to choose a time.': (
+    'Ngày từ lịch: {date}. Nhấn Lên lịch để chọn giờ.',
+    'Petsa sa kalendaryo: {date}. I-tap ang I-iskedyul para pumili ng oras.'
   ),
   'Post {date} at {time}': (
     'Đăng {date} lúc {time}',

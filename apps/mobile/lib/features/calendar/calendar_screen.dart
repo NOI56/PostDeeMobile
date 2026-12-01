@@ -1318,14 +1318,13 @@ class _CalendarScreenState extends State<CalendarScreen>
                     }),
                 PostDeePressFeedback(
                   enabled: _motionEnabled,
-                  child: TextButton.icon(
+                  child: TextButton(
                     key: const ValueKey('calendar-today'),
                     onPressed: () => _selectDay(_now().toLocal()),
-                    icon: const Icon(Icons.today_outlined, size: 18),
-                    label: Text(_text('วันนี้', 'Today')),
                     style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
                         foregroundColor: AppTheme.accentCyanInk),
+                    child: Text(_text('วันนี้', 'Today')),
                   ),
                 ),
               ])),
@@ -1526,12 +1525,11 @@ class _CalendarScreenState extends State<CalendarScreen>
         // screen's one primary create action. This one creates for the
         // selected day.
         child: ExcludeSemantics(
-            child: OutlinedButton.icon(
+            child: OutlinedButton(
           onPressed: _isPastDay ? null : _addPostForDay,
           style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 14)),
-          icon: const Icon(Icons.add_rounded, size: 20),
-          label: Text(_text('สร้างโพสต์', 'Create post'),
+          child: Text(_text('สร้างโพสต์', 'Create post'),
               overflow: TextOverflow.ellipsis),
         )),
       ),
@@ -1768,7 +1766,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary));
   }
 
-  /// "เดือนนี้ 3 โพสต์ · รอส่ง 1", or null while the period is not covered.
+  /// "เดือนนี้ 3 โพสต์, รอส่ง 1", or null while the period is not covered.
   String? get _periodSummaryText {
     if (!_periodCovered) return null;
     final period = _visiblePosts.where((post) {
@@ -1797,7 +1795,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         : (current
             ? _text('เดือนนี้', 'This month')
             : _text('เดือนที่เลือก', 'Selected month'));
-    return '$label ${_postCount(period.length)} · ${_text('รอส่ง', 'Waiting to send')} $queued${review > 0 ? ' · ${_text('ต้องตรวจสอบ', 'Needs review')} $review' : ''}';
+    return '$label ${_postCount(period.length)}, ${_text('รอส่ง', 'Waiting to send')} $queued${review > 0 ? ', ${_text('ต้องตรวจสอบ', 'Needs review')} $review' : ''}';
   }
 
   Widget _buildPlatformFilter() {
@@ -1909,8 +1907,8 @@ class _CalendarScreenState extends State<CalendarScreen>
             animate: _motionEnabled,
             nextPostLabel: nextPostDay == null
                 ? null
-                : _text('โพสต์ถัดไป · ${_formatDate(nextPostDay)}',
-                    'Next post · ${_formatDate(nextPostDay)}'),
+                : _text('โพสต์ถัดไป ${_formatDate(nextPostDay)}',
+                    'Next post: ${_formatDate(nextPostDay)}'),
             onNextPost:
                 nextPostDay == null ? null : () => _selectDay(nextPostDay),
             title: _platformFilter == 'all'
@@ -2287,15 +2285,12 @@ class _PlatformFilterButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (platform != null)
-                    SocialPlatformLogo(platform: platform!, size: 16)
-                  else
-                    Icon(Icons.layers_outlined,
-                        size: 16,
-                        color: selected
-                            ? AppTheme.accentCyanInk
-                            : AppTheme.textMuted),
-                  const SizedBox(height: 4),
+                  // "All" is a plain label; only channel tiles carry a logo
+                  // (owner decision 2026-12-01).
+                  if (platform != null) ...[
+                    SocialPlatformLogo(platform: platform!, size: 16),
+                    const SizedBox(height: 4),
+                  ],
                   // One line that shrinks to fit the tile, so a long channel
                   // name on a small phone with large text never splits
                   // mid-word.
@@ -2581,9 +2576,6 @@ class _EmptyDayCard extends StatelessWidget {
         decoration: BoxDecoration(
             color: AppTheme.glass, borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
         child: Column(children: [
-          Icon(Icons.event_available_outlined,
-              size: 26, color: AppTheme.textMuted),
-          const SizedBox(height: 8),
           Text(title,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -2605,15 +2597,13 @@ class _EmptyDayCard extends StatelessWidget {
           if (nextPostLabel != null && onNextPost != null)
             PostDeePressFeedback(
               enabled: animate,
-              child: TextButton.icon(
+              child: TextButton(
                   key: const ValueKey('calendar-empty-next'),
                   onPressed: onNextPost,
                   style: TextButton.styleFrom(
                       minimumSize: const Size(48, 48),
                       foregroundColor: AppTheme.textSecondary),
-                  iconAlignment: IconAlignment.end,
-                  icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                  label: Text(nextPostLabel!, textAlign: TextAlign.center)),
+                  child: Text(nextPostLabel!, textAlign: TextAlign.center)),
             ),
         ]),
       ),

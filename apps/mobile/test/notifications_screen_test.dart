@@ -151,7 +151,9 @@ void main() {
     );
     expect(find.textContaining('คลิปมาแรง'), findsNothing);
     expect(find.textContaining('คิวตั้งเวลา'), findsNothing);
-    expect(find.byIcon(Icons.notifications_off_outlined), findsOneWidget);
+    // Owner decision 2026-12-01: the empty state is text only.
+    expect(find.text('ไม่มีการแจ้งเตือน'), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_off_outlined), findsNothing);
     expect(find.byIcon(Icons.check_circle_outline), findsNothing);
     expect(find.byIcon(Icons.trending_up), findsNothing);
     expect(find.byIcon(Icons.schedule), findsNothing);
@@ -183,7 +185,7 @@ void main() {
       MaterialApp(home: NotificationsScreen(center: center)),
     );
 
-    expect(find.byIcon(Icons.notifications_off_outlined), findsOneWidget);
+    expect(find.text('ไม่มีการแจ้งเตือน'), findsOneWidget);
 
     center.add(PostDeeNotification(
       title: 'คลิปมาแรง',
@@ -193,6 +195,6 @@ void main() {
     await tester.pump();
 
     expect(find.text('คลิปมาแรง'), findsOneWidget);
-    expect(find.byIcon(Icons.notifications_off_outlined), findsNothing);
+    expect(find.text('ไม่มีการแจ้งเตือน'), findsNothing);
   });
 }

@@ -831,7 +831,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                   _ProfileMenuCard(
                     rows: [
                       _ProfileMenuRow(
-                        icon: Icons.phone_outlined,
                         label: _text('ยืนยันเบอร์โทร', 'Verify phone number'),
                         trailing: _isSubscriptionLoading &&
                                 _subscription == null
@@ -874,7 +873,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                     rows: [
                       _ProfileMenuRow(
                         key: const ValueKey('profile-connections-row'),
-                        icon: Icons.hub_outlined,
                         label: _text('เชื่อมต่อช่องทาง', 'Connect channels'),
                         detail: connectedLabel,
                         onTap: _openConnections,
@@ -925,12 +923,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                     rows: [
                       _ProfileMenuRow(
                         key: const ValueKey('profile-view-plans'),
-                        icon: Icons.workspace_premium_outlined,
                         label: _text('ดูแพ็กเกจทั้งหมด', 'View all plans'),
                         onTap: _openPaywall,
                       ),
                       _ProfileMenuRow(
-                        icon: Icons.credit_card_outlined,
                         label: _text('จัดการแพ็กเกจที่สมัคร', 'Manage subscription'),
                         onTap: widget.onManageSubscription ??
                             _openSubscriptionManagement,
@@ -956,7 +952,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                         rows: [
                           _ProfileMenuRow(
                             key: const ValueKey('profile-language-row'),
-                            icon: Icons.language_outlined,
                             label: l10n.profileLanguageTitle,
                             trailing: Text(
                               postDeeLanguageName(locale),
@@ -965,7 +960,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                           ),
                           _ProfileMenuRow(
                             key: const ValueKey('profile-theme-row'),
-                            icon: Icons.contrast_outlined,
                             label: _profileText(
                                 context, 'โหมดการแสดงผล', 'Display mode'),
                             trailing: Text(
@@ -977,7 +971,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                           ),
                           _ProfileMenuRow(
                             key: const ValueKey('profile-result-sounds-row'),
-                            icon: Icons.volume_up_outlined,
                             label: _profileText(
                                 context, 'เสียงในแอป', 'In-app sounds'),
                             control: Switch.adaptive(
@@ -990,7 +983,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 !PostDeeSounds.enabled.value),
                           ),
                           _ProfileMenuRow(
-                            icon: Icons.security_outlined,
                             label: _profileText(
                                 context, 'ความปลอดภัย', 'Security'),
                             onTap: () => _openSecurity(context,
@@ -999,14 +991,12 @@ class _ProfileScreenState extends State<ProfileScreen>
                           ),
                           _ProfileMenuRow(
                             key: const ValueKey('profile-support-chat-row'),
-                            icon: Icons.chat_bubble_outline,
                             label: _profileText(
                                 context, 'แชทกับทีมงาน', 'Chat with the team'),
                             onTap: widget.onOpenSupportChat ??
                                 () => _openSupportChat(context),
                           ),
                           _ProfileMenuRow(
-                            icon: Icons.help_outline,
                             label: _profileText(context, 'ช่วยเหลือ', 'Help'),
                             onTap: () => _openHelp(context,
                                 onContactTeam: widget.onOpenSupportChat ??
@@ -1015,7 +1005,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                           if (postDeeShowsRateRow(context))
                             _ProfileMenuRow(
                               key: const ValueKey('profile-rate-app-row'),
-                              icon: Icons.star_outline_rounded,
                               label: _profileText(
                                   context, 'ให้คะแนน PostDee', 'Rate PostDee'),
                               onTap: () => unawaited(openPostDeeStoreListing(
@@ -1024,7 +1013,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                             ),
                           _ProfileMenuRow(
                             key: const ValueKey('profile-ai-consent-row'),
-                            icon: Icons.fact_check_outlined,
                             label: _profileText(
                                 context,
                                 'ความยินยอมให้ AI เขียนแคปชั่น',
@@ -1039,7 +1027,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                             onTap: _manageAiCaptionConsent,
                           ),
                           _ProfileMenuRow(
-                            icon: Icons.privacy_tip_outlined,
                             label: _profileText(context,
                                 'นโยบายความเป็นส่วนตัว', 'Privacy policy'),
                             onTap: () => _openLegal(
@@ -1048,7 +1035,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                             ),
                           ),
                           _ProfileMenuRow(
-                            icon: Icons.description_outlined,
                             label: _profileText(context, 'ข้อกำหนดการใช้งาน',
                                 'Terms of service'),
                             onTap: () => _openLegal(
@@ -1067,7 +1053,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                 _ProfileMenuCard(
                   rows: [
                     _ProfileMenuRow(
-                      icon: Icons.logout,
                       label: _text('ออกจากระบบ', 'Sign out'),
                       onTap: _confirmSignOut,
                     ),
@@ -1430,7 +1415,6 @@ class _ProfileMenuCard extends StatelessWidget {
 
 class _ProfileMenuRow extends StatelessWidget {
   const _ProfileMenuRow({
-    required this.icon,
     required this.label,
     this.detail,
     this.trailing,
@@ -1439,7 +1423,6 @@ class _ProfileMenuRow extends StatelessWidget {
     super.key,
   });
 
-  final IconData icon;
   final String label;
   final String? detail;
   final Widget? trailing;
@@ -1474,9 +1457,9 @@ class _ProfileMenuRow extends StatelessWidget {
             padding: EdgeInsets.symmetric(
                 horizontal: 15, vertical: control == null ? 16 : 4),
             child: Row(
+              // Text-only rows (owner decision 2026-12-01): the label
+              // is clear without a leading outline icon.
               children: [
-                Icon(icon, size: 21, color: AppTheme.textSecondary),
-                const SizedBox(width: 13),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1613,13 +1596,18 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
           key: const ValueKey('profile-plan-unit-hint'),
           style: detailStyle,
         ),
-      if (hasAddon && isPaid)
+      // Two plain lines instead of one "·"-joined line (owner decision
+      // 2026-12-01).
+      if (hasAddon && isPaid) ...[
         Text(
-            _profileText(
-                context,
-                'เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้เครดิตรายเดือนก่อน',
-                'Purchased credits do not expire · Monthly credits are used first'),
+            _profileText(context, 'เครดิตซื้อเพิ่มไม่หมดอายุ',
+                'Purchased credits do not expire'),
             style: detailStyle),
+        Text(
+            _profileText(context, 'ใช้เครดิตรายเดือนก่อน',
+                'Monthly credits are used first'),
+            style: detailStyle),
+      ],
       if (reset != null)
         Text(
             _profileText(
@@ -1653,20 +1641,9 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
+        // Owner decision 2026-12-01: no decorative plan chip; the status
+        // pill beside the plan name stays.
         children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppTheme.mint,
-              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            ),
-            child: Icon(
-              Icons.workspace_premium_outlined,
-              size: 24,
-              color: AppTheme.accentCyanInk,
-            ),
-          ),
-          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1765,16 +1742,22 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    reset == null
-                        ? _profileText(context, 'รายเดือน เหลือ $remaining จาก $limit',
-                            'Monthly: $remaining of $limit left')
-                        : _profileText(
-                            context,
-                            'รายเดือน เหลือ $remaining จาก $limit · เริ่มรอบใหม่ ${postDeeDate(reset, languageCode: 'th', withYear: false)}',
-                            'Monthly: $remaining of $limit left · resets ${postDeeDate(reset, languageCode: postDeeLanguageCode(context), withYear: false)}'),
+                    _profileText(context, 'รายเดือน เหลือ $remaining จาก $limit',
+                        'Monthly: $remaining of $limit left'),
                     key: const ValueKey('profile-plan-monthly-line'),
                     style: secondaryStyle,
                   ),
+                  // The reset date on its own line, not glued on with "·"
+                  // (owner decision 2026-12-01).
+                  if (reset != null)
+                    Text(
+                      _profileText(
+                          context,
+                          'เริ่มรอบใหม่ ${postDeeDate(reset, languageCode: 'th', withYear: false)}',
+                          'Resets ${postDeeDate(reset, languageCode: postDeeLanguageCode(context), withYear: false)}'),
+                      key: const ValueKey('profile-plan-monthly-reset'),
+                      style: secondaryStyle,
+                    ),
                 ],
                 if (hasAddon) ...[
                   const SizedBox(height: 2),
@@ -1783,8 +1766,8 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                   Text(
                     _profileText(
                         context,
-                        'ซื้อเพิ่ม: โพสต์ ${subscription.addonPostUnits} · AI ${subscription.addonAiCaptions}',
-                        'Purchased: ${subscription.addonPostUnits} post · ${subscription.addonAiCaptions} AI'),
+                        'ซื้อเพิ่ม: โพสต์ ${subscription.addonPostUnits}, AI ${subscription.addonAiCaptions}',
+                        'Purchased: ${subscription.addonPostUnits} post, ${subscription.addonAiCaptions} AI'),
                     key: const ValueKey('profile-plan-addon-balance'),
                     style: secondaryStyle,
                   ),
@@ -1938,34 +1921,15 @@ class _DeleteAccountButton extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppTheme.glass,
               borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x550A120E),
-                  blurRadius: 50,
-                  spreadRadius: -16,
-                  offset: Offset(0, 24),
-                ),
-              ],
+              // Flat with a hairline edge, matching the status card (owner
+              // decision 2026-12-01: no drop shadow, no icon chip).
+              border: Border.all(color: AppTheme.border),
             ),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      color: AppTheme.statusProblemBackground,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                    ),
-                    child: Icon(
-                      Icons.delete_forever_rounded,
-                      size: 28,
-                      color: AppTheme.danger,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
                   Text(
                     _profileText(sheetContext, 'ก่อนลบบัญชี',
                         'Before deleting your account'),
@@ -1997,9 +1961,9 @@ class _DeleteAccountButton extends StatelessWidget {
                                 subscription!.addonAiCaptions > 0)
                         ? _profileText(
                             sheetContext,
-                            'คุณมีเครดิตซื้อเพิ่มคงเหลือ: โพสต์ ${subscription!.addonPostUnits} เครดิต · AI ${subscription!.addonAiCaptions} เครดิต '
+                            'คุณมีเครดิตซื้อเพิ่มคงเหลือ: โพสต์ ${subscription!.addonPostUnits} เครดิต และ AI ${subscription!.addonAiCaptions} เครดิต '
                                 'หลังลบบัญชีจะใช้เครดิตเหล่านี้ไม่ได้ กรุณาตรวจสอบก่อนยืนยัน',
-                            'You have purchased credits left: ${subscription!.addonPostUnits} post credits · ${subscription!.addonAiCaptions} AI credits. These credits cannot be used after account deletion. Review them before confirming.')
+                            'You have purchased credits left: ${subscription!.addonPostUnits} post credits and ${subscription!.addonAiCaptions} AI credits. These credits cannot be used after account deletion. Review them before confirming.')
                         : _profileText(
                             sheetContext,
                             'หากมีเครดิตซื้อเพิ่มคงเหลือ หลังลบบัญชีจะใช้เครดิตเหล่านี้ไม่ได้ '

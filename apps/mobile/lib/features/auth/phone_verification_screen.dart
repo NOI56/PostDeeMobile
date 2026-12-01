@@ -447,24 +447,9 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
     return PostDeeCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        // Owner decision 2026-12-01: no decorative icon chip above the
+        // heading.
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                color: AppTheme.mint,
-                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-              ),
-              child: Icon(
-                Icons.smartphone,
-                size: 28,
-                color: AppTheme.accentCyanInk,
-              ),
-            ),
-          ),
-          const SizedBox(height: 15),
           _PhoneVerificationText(
             'ยืนยันเบอร์เพื่อรับโพสต์ฟรี 3 เครดิต/เดือน',
             style: TextStyle(
@@ -536,7 +521,6 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                         'ส่งรหัส OTP (รอ $_resendSecondsRemaining วินาที)',
                         'Send OTP ($_resendWaitInEnglish)')
                     : 'ส่งรหัส OTP',
-            icon: Icons.sms_outlined,
             onPressed: _isLoading || _resendSecondsRemaining > 0
                 ? null
                 : () => _sendCode(),
@@ -639,7 +623,6 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           _GreenActionButton(
             key: const ValueKey('phone-verification-confirm-code'),
             label: _isLoading ? 'กำลังยืนยัน...' : 'ยืนยัน',
-            icon: Icons.verified_outlined,
             onPressed:
                 _isLoading || _verificationId.isEmpty ? null : _confirmCode,
           ),
@@ -709,7 +692,6 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
           const SizedBox(height: 22),
           _GreenActionButton(
             label: 'เสร็จสิ้น',
-            icon: Icons.done,
             onPressed: () => Navigator.of(context).maybePop(_verifiedSession),
           ),
         ],
@@ -721,23 +703,20 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
 class _GreenActionButton extends StatelessWidget {
   const _GreenActionButton({
     required this.label,
-    required this.icon,
     required this.onPressed,
     super.key,
   });
 
   final String label;
-  final IconData icon;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 52),
-      child: PostDeePressFeedback(child: FilledButton.icon(
+      // A plain text button (owner decision 2026-12-01: no icon).
+      child: PostDeePressFeedback(child: FilledButton(
         onPressed: onPressed,
-        icon: Icon(icon, size: 20),
-        label: _PhoneVerificationText(label),
         style: FilledButton.styleFrom(
           backgroundColor: AppTheme.actionBackground,
           foregroundColor: Colors.white,
@@ -752,6 +731,7 @@ class _GreenActionButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
+        child: _PhoneVerificationText(label),
       )),
     );
   }

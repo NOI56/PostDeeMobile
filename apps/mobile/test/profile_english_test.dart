@@ -433,15 +433,19 @@ void main() {
     for (final label in [
       '348 post credits left',
       'Monthly: 248 of 250 left',
-      'Purchased: 100 post · 50 AI',
+      'Purchased: 100 post, 50 AI',
     ]) {
       expect(find.text(label), findsOneWidget);
     }
     expect(find.textContaining('Total available:'), findsNothing);
-    const rule = 'Purchased credits do not expire · Monthly credits are used first';
+    // Two plain lines, not one "·"-joined line (owner decision 2026-12-01).
+    const rule = 'Purchased credits do not expire';
+    const order = 'Monthly credits are used first';
     expect(find.text(rule), findsNothing);
+    expect(find.text(order), findsNothing);
     await _tap(tester, _key('profile-plan-details-toggle'));
     expect(find.text(rule), findsOneWidget);
+    expect(find.text(order), findsOneWidget);
     _expectEnglish(tester);
   });
 
@@ -463,7 +467,7 @@ void main() {
     await _reveal(tester, _key('profile-plan-free'));
     expect(find.text('3 post credits left'), findsOneWidget);
     expect(find.text('Monthly: 3 of 3 left'), findsOneWidget);
-    expect(find.text('Purchased: 100 post · 50 AI'), findsOneWidget);
+    expect(find.text('Purchased: 100 post, 50 AI'), findsOneWidget);
     expect(
         find.text(
             'Your credits are kept. You can use them with Starter or Pro.'),
@@ -508,10 +512,8 @@ void main() {
         '${reset.day} ${postDeeEnglishMonthsShort[reset.month - 1]} ${reset.year} · $time';
     expect(find.text('Monthly credits reset on $date'),
         findsOneWidget);
-    expect(
-        find.text(
-            'Purchased credits do not expire · Monthly credits are used first'),
-        findsOneWidget);
+    expect(find.text('Purchased credits do not expire'), findsOneWidget);
+    expect(find.text('Monthly credits are used first'), findsOneWidget);
     expect(find.textContaining('2569'), findsNothing);
     _expectEnglish(tester);
     await f.language.setLocale(const Locale('th'));
@@ -755,7 +757,7 @@ void main() {
       for (final label in [
         'Current plan',
         '348 post credits left',
-        'Purchased: 100 post · 50 AI',
+        'Purchased: 100 post, 50 AI',
         'Credit details',
       ]) {
         await _reveal(tester, find.text(label));
@@ -763,7 +765,8 @@ void main() {
       }
       await _tap(tester, _key('profile-plan-details-toggle'));
       for (final label in [
-        'Purchased credits do not expire · Monthly credits are used first',
+        'Purchased credits do not expire',
+        'Monthly credits are used first',
         'View all plans',
         'Manage subscription'
       ]) {

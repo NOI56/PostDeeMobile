@@ -1387,26 +1387,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
           'Too short · needs at least $minimum'),
       if (_sectionProblem(context, _project) case final problem?) problem,
     ];
-    final defaults = DefaultTextStyle.of(context);
-    final base = defaults.style;
-    final heightBehavior = defaults.textHeightBehavior ??
-        DefaultTextHeightBehavior.maybeOf(context);
-    final direction = Directionality.of(context);
-    final scaler = MediaQuery.textScalerOf(context);
-    final locale = Localizations.maybeLocaleOf(context);
-    double height(String text, TextStyle style, double maxWidth) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: base.merge(style)),
-        textAlign: TextAlign.center,
-        textDirection: direction,
-        textScaler: scaler,
-        textHeightBehavior: heightBehavior,
-        locale: locale,
-      )..layout(maxWidth: math.max(0.0, maxWidth));
-      final result = painter.height;
-      painter.dispose();
-      return result;
-    }
+    double height(String text, TextStyle style, double maxWidth) =>
+        _centeredTextHeight(context, text, style, maxWidth);
 
     var status = 0.0;
     for (final reading in readings) {
@@ -1416,6 +1398,25 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     return status +
         _statusNoteGap +
         height(_everyChannelNote(context), noteStyle, width);
+  }
+
+  /// The laid-out height of [text], centred in [maxWidth], as a [Text] here
+  /// would paint it.
+  double _centeredTextHeight(
+      BuildContext context, String text, TextStyle style, double maxWidth) {
+    final defaults = DefaultTextStyle.of(context);
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: defaults.style.merge(style)),
+      textAlign: TextAlign.center,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      textHeightBehavior: defaults.textHeightBehavior ??
+          DefaultTextHeightBehavior.maybeOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    )..layout(maxWidth: math.max(0.0, maxWidth));
+    final result = painter.height;
+    painter.dispose();
+    return result;
   }
 
   Widget _top(BuildContext context) {
@@ -1486,15 +1487,13 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                    _toastWarning
-                        ? Icons.error_outline_rounded
-                        : Icons.check_rounded,
-                    size: 16,
-                    color: _toastWarning
-                        ? AppTheme.warning
-                        : ClipEditStyle.toastIcon),
-                const SizedBox(width: 6),
+                // A problem keeps its warning mark; a done action is text
+                // only (owner decision 2026-12-01).
+                if (_toastWarning) ...[
+                  Icon(Icons.error_outline_rounded,
+                      size: 16, color: AppTheme.warning),
+                  const SizedBox(width: 6),
+                ],
                 Flexible(
                   child: Text(text,
                       style: AppTheme.labelText.copyWith(
@@ -1978,50 +1977,72 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
 
   Widget _hint(BuildContext context) {
     final selected = _selectedIndex;
-    String first;
-    String second;
+    final tapHint = clipEditText(
+        context,
+        'แตะคลิปในแถบเพื่อตัดหัวท้าย แยก ครอบตัด หรือลบ',
+        'Tap a clip in the strip to trim, split, crop or delete it');
+    final splitHint = clipEditText(
+        context,
+        'เลื่อนเส้นตรงกลางไปไว้บนคลิปนี้เพื่อแยก',
+        'Move the middle line onto this clip to split it');
+    String clipLine(int number, String length) => clipEditText(
+        context, 'คลิป $number · ยาว $length', 'Clip $number · $length long');
+    // One line each (owner decision 2026-12-01): the tap hint with nothing
+    // selected, the clip's number and length when one is. The split hint
+    // stays only while Split is unavailable, because nothing else says why.
+    final String first;
+    String? second;
     if (selected < 0) {
-      first = clipEditText(
-          context,
-          'แตะคลิปในแถบเพื่อตัดหัวท้าย แยก ครอบตัด หรือลบ',
-          'Tap a clip in the strip to trim, split, crop or delete it');
-      second = clipEditText(context, 'เลื่อนแถบภาพเพื่อดูตรงไหนก็ได้',
-          'Slide the strip to see any moment');
+      first = tapHint;
     } else {
       final piece = _project.pieces[selected];
-      final number = selected + 1;
-      final length = formatTrimTime(piece.durationSeconds);
-      first = clipEditText(
-          context, 'คลิป $number · ยาว $length', 'Clip $number · $length long');
-      second = _canSplit
-          ? clipEditText(context, 'ลากขอบคลิปเพื่อตัดหัวหรือท้าย',
-              'Drag the clip edges to trim the start or end')
-          : clipEditText(context, 'เลื่อนเส้นตรงกลางไปไว้บนคลิปนี้เพื่อแยก',
-              'Move the middle line onto this clip to split it');
+      first = clipLine(selected + 1, formatTrimTime(piece.durationSeconds));
+      if (!_canSplit) second = splitHint;
     }
+    final firstStyle = AppTheme.labelText.copyWith(
+        color: selected < 0 ? ClipEditStyle.textSecondary : ClipEditStyle.text,
+        fontWeight: selected < 0 ? null : FontWeight.w600);
+    final secondStyle =
+        AppTheme.labelText.copyWith(color: ClipEditStyle.textSecondary);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
           AppTheme.spaceLg, AppTheme.spaceSm, AppTheme.spaceLg, 0),
-      child: Column(
-        key: const ValueKey('clip-editor-hint'),
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(first,
-              textAlign: TextAlign.center,
-              style: AppTheme.labelText.copyWith(
-                  color: selected < 0
-                      ? ClipEditStyle.textSecondary
-                      : ClipEditStyle.text,
-                  fontWeight: selected < 0 ? null : FontWeight.w600)),
-          const SizedBox(height: 2),
-          Text(second,
-              textAlign: TextAlign.center,
-              style: AppTheme.labelText
-                  .copyWith(color: ClipEditStyle.textSecondary)),
-        ],
+      // Room for the tallest reading, so the picture above does not move
+      // when a clip is selected or the play line crosses a split point.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final selectedStyle = AppTheme.labelText.copyWith(
+              color: ClipEditStyle.text, fontWeight: FontWeight.w600);
+          final room = math.max(
+            _centeredTextHeight(context, tapHint,
+                AppTheme.labelText.copyWith(
+                    color: ClipEditStyle.textSecondary), width),
+            _centeredTextHeight(
+                    context, clipLine(88, '8:88.8'), selectedStyle, width) +
+                _hintLineGap +
+                _centeredTextHeight(context, splitHint, secondStyle, width),
+          );
+          return ConstrainedBox(
+            constraints: BoxConstraints(minWidth: width, minHeight: room),
+            child: Column(
+              key: const ValueKey('clip-editor-hint'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(first, textAlign: TextAlign.center, style: firstStyle),
+                if (second != null) ...[
+                  const SizedBox(height: _hintLineGap),
+                  Text(second, textAlign: TextAlign.center, style: secondStyle),
+                ],
+              ],
+            ),
+          );
+        },
       ),
     );
   }
+
+  static const _hintLineGap = 2.0;
 
   Widget _tools(BuildContext context) {
     final selected = _selectedIndex;

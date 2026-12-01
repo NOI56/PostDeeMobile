@@ -58,16 +58,16 @@ void main() {
         'Post to 4 channels');
     expect(
         localizeReviewMessage(
-            context, 'ส่งเป็นร่างเข้า TikTok · ส่งไปจริงและใช้เครดิตโพสต์'),
-        'Send as draft to TikTok · This really sends the video and uses your post credits.');
+            context, 'ส่งเป็นร่างเข้า TikTok ส่งไปจริงและใช้เครดิตโพสต์'),
+        'Send as draft to TikTok. This really sends the video and uses your post credits.');
     expect(
         localizeReviewMessage(context,
-            'ส่งเข้าร่างเวลา 30 ต.ค. 09:05 น. · Facebook Page · ส่งไปจริงและใช้เครดิตโพสต์'),
-        'Send to drafts on 30 Oct at 09:05 · Facebook Page · This really sends the post and uses your post credits.');
+            'ส่งเข้าร่าง Facebook Page เวลา 30 ต.ค. 09:05 น. ส่งไปจริงและใช้เครดิตโพสต์'),
+        'Send to Facebook Page drafts on 30 Oct at 09:05. This really sends the post and uses your post credits.');
     expect(
         localizeReviewMessage(
-            context, 'โพสต์ตรง · เฉพาะฉัน · TikTok อาจประมวลผลหลายนาที'),
-        'Direct post · Only me · TikTok may take several minutes to process.');
+            context, 'โพสต์ตรง (เฉพาะฉัน) TikTok อาจประมวลผลหลายนาที'),
+        'Direct post (Only me). TikTok may take several minutes to process.');
   });
   testWidgets('known answer details translate but unknown raw data never does',
       (tester) async {
@@ -81,7 +81,7 @@ void main() {
       'ชื่อวิดีโอ: พรีวิว',
       'provider: พรีวิว',
       'โพสต์ไปยัง 4 ช่องทาง\n',
-      'ส่งเป็นร่างเข้า ร้านของฉัน · ส่งไปจริงและใช้เครดิตโพสต์',
+      'ส่งเป็นร่างเข้า ร้านของฉัน ส่งไปจริงและใช้เครดิตโพสต์',
       'สำหรับเด็ก: ข้อมูลร้าน'
     ]) {
       expect(localizeReviewMessage(context, raw), raw);

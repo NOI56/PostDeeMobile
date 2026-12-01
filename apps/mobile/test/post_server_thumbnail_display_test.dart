@@ -201,6 +201,9 @@ void main() {
       expect(find.text(_unavailableThai), findsNothing);
       expect(_notice, findsOneWidget);
       expect(find.text(_noticeThai), findsOneWidget);
+      // The box is text only, no info icon (owner decision 2026-12-01).
+      expect(find.descendant(of: _notice, matching: find.byType(Icon)),
+          findsNothing);
       expect(find.text('ดูคลิปได้ที่ช่องทางที่โพสต์แล้วด้านล่าง'), findsOneWidget);
       expect(find.byKey(const ValueKey('post-detail-preview-play')), findsNothing);
       expect(find.byKey(const ValueKey('post-detail-preview-unavailable')),

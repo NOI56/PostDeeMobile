@@ -279,11 +279,13 @@ void main() {
     await f.open(tester);
     await _expectEnglish(tester);
     expect(find.byType(LegalDocumentScreen), findsNothing);
+    // The points are plain sentences in one card, with no decorative icons
+    // (owner decision 2026-12-01).
     for (final icon in [
       Icons.lock_outline,
       Icons.link_outlined,
     ]) {
-      expect(find.byIcon(icon), findsOneWidget);
+      expect(find.byIcon(icon), findsNothing);
     }
     expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);

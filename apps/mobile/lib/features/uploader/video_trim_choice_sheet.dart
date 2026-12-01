@@ -118,7 +118,6 @@ class VideoTrimChoiceSheet extends StatelessWidget {
                 const SizedBox(height: AppTheme.spaceSm),
                 _TrimChoiceTile(
                   key: const ValueKey('video-trim-choice-automatic'),
-                  icon: Icons.content_cut_rounded,
                   title: trimText(context, 'ตัดอัตโนมัติ', 'Trim automatically'),
                   detail: trimText(
                       context,
@@ -129,7 +128,6 @@ class VideoTrimChoiceSheet extends StatelessWidget {
                 const SizedBox(height: AppTheme.spaceSm),
                 _TrimChoiceTile(
                   key: const ValueKey('video-trim-choice-choose'),
-                  icon: Icons.tune_rounded,
                   title: trimText(
                       context, 'เลือกช่วงเอง', 'Choose the section yourself'),
                   detail: trimText(
@@ -180,17 +178,16 @@ class VideoTrimChoiceSheet extends StatelessWidget {
   }
 }
 
-/// One way to trim: a tappable tile with an icon, a name and what it does.
+/// One way to trim: a tappable tile with a name and what it does. Text only,
+/// no icon chip or chevron (owner decision 2026-12-01).
 class _TrimChoiceTile extends StatelessWidget {
   const _TrimChoiceTile({
     super.key,
-    required this.icon,
     required this.title,
     required this.detail,
     required this.onTap,
   });
 
-  final IconData icon;
   final String title;
   final String detail;
   final VoidCallback onTap;
@@ -213,37 +210,19 @@ class _TrimChoiceTile extends StatelessWidget {
             customBorder: shape,
             child: Padding(
               padding: const EdgeInsets.all(AppTheme.spaceMd),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppTheme.mint,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(keepWordsTogether(title), style: AppTheme.bodyStrong),
+                    const SizedBox(height: 2),
+                    Text(
+                      keepWordsTogether(detail),
+                      style: AppTheme.labelText,
                     ),
-                    child:
-                        Icon(icon, size: 22, color: AppTheme.accentCyanInk),
-                  ),
-                  const SizedBox(width: AppTheme.spaceMd),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(keepWordsTogether(title),
-                            style: AppTheme.bodyStrong),
-                        const SizedBox(height: 2),
-                        Text(
-                          keepWordsTogether(detail),
-                          style: AppTheme.labelText,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppTheme.spaceSm),
-                  Icon(Icons.chevron_right_rounded,
-                      color: AppTheme.textSecondary),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

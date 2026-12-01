@@ -206,13 +206,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   color: AppTheme.glass,
                   borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                   border: Border.all(color: AppTheme.border),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF122018).withValues(alpha: 0.04),
-                      blurRadius: 2,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -233,7 +226,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       key: const ValueKey('edit-profile-store-name'),
                       controller: _storeNameController,
                       hintText: _text('เช่น ร้านมีนาขายดี', 'e.g. Mina Shop'),
-                      prefixIcon: Icons.storefront_outlined,
                     ),
                     const SizedBox(height: 14),
                     _FieldLabel(_text('อีเมล', 'Email')),
@@ -248,10 +240,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         border: Border.all(color: AppTheme.border),
                       ),
                       child: Row(
+                        // Text only (owner decision 2026-12-01): the field
+                        // label already says this is the email.
                         children: [
-                          Icon(Icons.mail_outline_rounded,
-                              size: 20, color: AppTheme.textMuted),
-                          const SizedBox(width: 9),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,11 +326,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: SizedBox(
               height: 52,
-              child: PostDeePressFeedback(child: FilledButton.icon(
+              child: PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('edit-profile-save'),
                 onPressed: _save,
-                icon: const Icon(Icons.check_rounded, size: 20),
-                label: Text(_text('บันทึก', 'Save')),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppTheme.actionBackground,
                   foregroundColor: Colors.white,
@@ -351,6 +340,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                child: Text(_text('บันทึก', 'Save')),
               )),
             ),
           ),
@@ -383,13 +373,11 @@ class _ProfileTextField extends StatelessWidget {
     super.key,
     required this.controller,
     required this.hintText,
-    this.prefixIcon,
     this.onChanged,
   });
 
   final TextEditingController controller;
   final String hintText;
-  final IconData? prefixIcon;
   final ValueChanged<String>? onChanged;
 
   @override
@@ -403,9 +391,6 @@ class _ProfileTextField extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hintText,
           hintStyle: TextStyle(color: AppTheme.textMuted),
-          prefixIcon: prefixIcon == null
-              ? null
-              : Icon(prefixIcon, size: 20, color: AppTheme.textMuted),
           filled: true,
           fillColor: AppTheme.pitchBlack,
           contentPadding: const EdgeInsets.symmetric(horizontal: 13),

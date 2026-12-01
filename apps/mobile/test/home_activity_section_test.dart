@@ -377,8 +377,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('เริ่มโพสต์แรกของคุณ'), findsOneWidget);
-    expect(find.text('เลือกคลิป แล้วโพสต์ได้หลายช่องทาง'), findsOneWidget);
+    // Owner decision 2026-12-01: no gray line repeating the title and the
+    // button, and no sub-line or lead icon under an empty channel count.
+    expect(find.text('เลือกคลิป แล้วโพสต์ได้หลายช่องทาง'), findsNothing);
     expect(find.text('เชื่อมต่อแล้ว 0/5 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อบัญชีเพื่อโพสต์บนโซเชียล'), findsNothing);
+    expect(find.byIcon(Icons.link_rounded), findsNothing);
     await _tap(tester, 'home-create-post');
     expect(created, 1);
   });

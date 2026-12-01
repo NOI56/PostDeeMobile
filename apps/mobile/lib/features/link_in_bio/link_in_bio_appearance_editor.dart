@@ -270,8 +270,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
     }
   }
 
-  Widget _section(String id, String title, List<Widget> children,
-          {IconData? icon}) =>
+  Widget _section(String id, String title, List<Widget> children) =>
       ExpansionTile(
           key: ValueKey('link-in-bio-disclosure-$id'),
           enabled: !_styleLocked || !const {'effects', 'buttons'}.contains(id),
@@ -281,7 +280,6 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
           childrenPadding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
           shape: const Border(),
           collapsedShape: const Border(),
-          leading: icon == null ? null : Icon(icon, size: 21),
           title: Text(title,
               key: ValueKey('link-in-bio-decoration-$id'),
               style:
@@ -301,11 +299,10 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
           child: Wrap(spacing: 8, children: [
             BioUiPress(
                 enabled: !_uploading,
-                child: OutlinedButton.icon(
+                child: OutlinedButton(
                     key: ValueKey('link-in-bio-image-$slot'),
                     onPressed: _uploading ? null : () => _upload(slot),
-                    icon: const Icon(Icons.photo_library_outlined),
-                    label:
+                    child:
                         Text(linkInBioText(context,
                             key == null ? 'เพิ่ม$label' : 'เปลี่ยน$label',
                             '${key == null ? 'Add' : 'Change'} $englishLabel')))),
@@ -362,8 +359,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
         Text(linkInBioText(context, 'ดูผลได้ในตัวอย่างด้านบน',
             'See each effect in the preview above.'),
             style: const TextStyle(fontSize: AppTheme.fontCaption)),
-      ],
-      icon: Icons.motion_photos_on_outlined);
+      ]);
 
   List<Widget> _advancedGroups() => [
         _section(
@@ -430,8 +426,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                             .copyWith(overlay: value.round()))))
               ],
               ],
-            ],
-            icon: Icons.image_outlined),
+            ]),
         _section(
             'buttons',
             linkInBioText(context, 'สีและรูปทรงปุ่ม', 'Button colors and shape'),
@@ -463,8 +458,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                   ],
                   onChanged: (value) =>
                       _change(_value.copyWith(buttonRadius: value!))),
-            ],
-            icon: Icons.palette_outlined),
+            ]),
         _section(
             'featured',
             linkInBioText(context, 'โปรโมชันเด่น', 'Featured promotion'),
@@ -489,8 +483,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                     }
                   }),
               Text(linkInBioText(context, 'ตั้งโปรโมชันเด่นได้จากเมนูของแต่ละลิงก์', "Set the featured promotion from a link's menu")),
-            ],
-            icon: Icons.star_border),
+            ]),
       ];
 
   Future<void> _apply() async {

@@ -1102,12 +1102,14 @@ class _PublishDoneView extends StatelessWidget {
             ? '$platformCount ช่องทางตอบกลับแล้ว แต่ยังบอกไม่ได้ว่าโพสต์ขึ้นแบบไหน ดูรายละเอียดโพสต์'
             : deliveryLabel != null
                 ? isAllProviderDrafts
-                    ? 'ส่งเป็นร่างในแอปของ $platformCount ช่องทางแล้ว · ใช้เครดิตโพสต์แล้ว'
-                    : 'ส่ง $platformCount ช่องทางสำเร็จ · $deliveryLabel'
+                    ? 'ส่งเป็นร่างในแอปของ $platformCount ช่องทางแล้ว ใช้เครดิตโพสต์แล้ว'
+                    // The title already names the delivery (owner decision
+                    // 2026-12-01: say it once), so the body adds the count.
+                    : 'ส่งครบ $platformCount ช่องทาง'
                 : switch (post.status.toUpperCase()) {
                     'PUBLISHING' =>
                       'ระบบกำลังส่ง $platformCount ช่องทาง กรุณาตรวจผลอีกครั้งในหน้ารายการโพสต์',
-                    'PUBLISHED' => 'ส่ง $platformCount ช่องทางสำเร็จแล้ว',
+                    'PUBLISHED' => 'ส่งครบ $platformCount ช่องทาง',
                     'PARTIAL_PUBLISHED' =>
                       'ส่งสำเร็จบางช่องทาง เปิดรายละเอียดเพื่อดูว่าช่องทางไหนไม่สำเร็จ',
                     'FAILED' =>
@@ -1261,13 +1263,12 @@ class _PublishDoneView extends StatelessWidget {
             if (separateSchedule == null) ...[
               SizedBox(
                 width: double.infinity,
-                child: PostDeePressFeedback(child: OutlinedButton.icon(
+                child: PostDeePressFeedback(child: OutlinedButton(
                   key: const ValueKey('publish-flow-view-post'),
                   onPressed: onViewPost,
-                  icon: const Icon(Icons.receipt_long_outlined),
-                  label: const PublishFlowText('ดูโพสต์นี้'),
                   style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(48)),
+                  child: const PublishFlowText('ดูโพสต์นี้'),
                 )),
               ),
               const SizedBox(height: 10),

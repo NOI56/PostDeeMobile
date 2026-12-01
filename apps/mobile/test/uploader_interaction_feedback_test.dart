@@ -21,6 +21,9 @@ Finder get _captionField => _key('uploader-caption-field');
 Finder get _saveButton => _key('uploader-save-draft-button');
 Finder get _savedIndicator => _key('uploader-draft-saved-indicator');
 Finder get _waitingIndicator => _key('uploader-ai-waiting-indicator');
+// The "แคปชั่นพร้อมแล้ว ตรวจข้อความก่อนใช้" line is gone (owner decision
+// 2026-12-01): the filled field and its reveal are the signal, so this
+// finder must never match.
 Finder get _readyIndicator => _key('uploader-ai-caption-ready');
 
 class _DraftStore extends TestPublishDraftStore {
@@ -435,7 +438,7 @@ void main() {
     await tester.pump();
     expect(_caption(tester), 'แคปชั่นทั้งหมดจากคลิปจริง');
     expect(_waitingIndicator, findsNothing);
-    expect(_readyIndicator, findsOneWidget);
+    expect(_readyIndicator, findsNothing);
     expect(_revealOpacity(tester), lessThan(1));
     expect(tester.state<EditableTextState>(editable), same(originalFieldState));
     await tester.pumpAndSettle();
@@ -535,7 +538,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(_caption(tester), 'แคปชั่นทั้งหมดจากคลิปจริง');
-      expect(_readyIndicator, findsOneWidget);
+      expect(_readyIndicator, findsNothing);
       expect(_waitingIndicator, findsNothing);
       if (mode != 'background') expect(_revealOpacity(tester), 1);
       await tester.pumpAndSettle();

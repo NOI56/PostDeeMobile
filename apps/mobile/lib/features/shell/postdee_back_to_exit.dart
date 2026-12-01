@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_text.dart';
+import '../shared/postdee_toast.dart';
 
 /// Android Back on the main screen (tester feedback 2026-11-30): one stray
 /// press must not close PostDee.
@@ -74,11 +75,12 @@ class _PostDeeBackToExitGuardState extends State<PostDeeBackToExitGuard> {
     });
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        key: const ValueKey('back-to-exit-hint'),
-        duration: PostDeeBackToExitGuard.exitWindow,
-        content: Text(postDeeText(context, 'กดย้อนกลับอีกครั้งเพื่อออกจากแอป',
+      ..showSnackBar(postDeeToast(
+        Text(postDeeText(context, 'กดย้อนกลับอีกครั้งเพื่อออกจากแอป',
             'Press back again to exit')),
+        key: const ValueKey('back-to-exit-hint'),
+        tone: PostDeeToastTone.info,
+        duration: PostDeeBackToExitGuard.exitWindow,
       ));
   }
 

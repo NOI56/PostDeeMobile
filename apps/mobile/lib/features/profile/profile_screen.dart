@@ -31,6 +31,7 @@ import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_sounds.dart';
 import '../shared/postdee_spring_motion.dart';
+import '../shared/postdee_toast.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../support/support_chat_screen.dart';
 import '../web/web_page_header.dart';
@@ -293,9 +294,10 @@ class _ProfileScreenState extends State<ProfileScreen>
           await store.withdrawConsent(owner);
         } catch (_) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(_text('ถอนความยินยอมไม่สำเร็จ กรุณาลองใหม่',
-                    'Could not withdraw consent. Please try again.'))));
+            ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+                Text(_text('ถอนความยินยอมไม่สำเร็จ กรุณาลองใหม่',
+                    'Could not withdraw consent. Please try again.')),
+                tone: PostDeeToastTone.error));
           }
           return;
         }
@@ -471,9 +473,10 @@ class _ProfileScreenState extends State<ProfileScreen>
 
     if (!launched && mounted && binding.isCurrent) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        postDeeToast(
+          tone: PostDeeToastTone.error,
           // App Store guideline 2.3.10: iPhone copy names only Apple's store.
-          content: Text(Theme.of(context).platform == TargetPlatform.iOS
+          Text(Theme.of(context).platform == TargetPlatform.iOS
               ? _text('เปิดหน้าจัดการแพ็กเกจที่สมัครไม่ได้ กรุณาเปิดจากการตั้งค่า App Store',
                   'Could not open subscription management. Open it from your App Store settings.')
               : _text(
@@ -709,8 +712,15 @@ class _ProfileScreenState extends State<ProfileScreen>
     } catch (_) {}
     if (!mounted || owner != _currentAccountScope) return;
     setState(() => _isEmailActionBusy = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(
+    final stillUnverified =
+        refresh && !PostDeeAuthSessionStore.instance.session.emailVerified;
+    ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+        tone: !success
+            ? PostDeeToastTone.error
+            : stillUnverified
+                ? PostDeeToastTone.info
+                : PostDeeToastTone.success,
+        Text(
       !success
           ? _text('ดำเนินการไม่สำเร็จ กรุณาลองใหม่',
               'Could not complete this action. Please try again.')

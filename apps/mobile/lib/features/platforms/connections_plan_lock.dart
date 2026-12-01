@@ -124,12 +124,13 @@ extension _ConnectionsPlanLock on _ConnectedPlatformsCardState {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(postDeeToast(
         key: const ValueKey('connections-plan-locked-refusal'),
-        content: Text(_text('ช่องทางนี้ใช้ได้เมื่อสมัครแพ็กเกจ',
+        Text(_text('ช่องทางนี้ใช้ได้เมื่อสมัครแพ็กเกจ',
             'This channel needs a paid plan')),
-        action: SnackBarAction(
-            label: _seePlansLabel, onPressed: () => unawaited(_openPlans())),
+        tone: PostDeeToastTone.info,
+        actionLabel: _seePlansLabel,
+        onAction: () => unawaited(_openPlans()),
       ));
     unawaited(_loadConnections());
   }

@@ -17,6 +17,7 @@ import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_skeleton.dart';
+import '../shared/postdee_toast.dart';
 
 /// Opens a store's own page, for example its subscription management.
 typedef StoreManagementLauncher = Future<bool> Function(Uri uri);
@@ -41,11 +42,12 @@ Future<bool> openStoreSubscriptionManagement(BuildContext context,
     opened = false;
   }
   if (!opened && context.mounted) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-        content: Text(postDeeText(
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(postDeeToast(
+        Text(postDeeText(
             context,
             'เปิดหน้าจัดการแพ็กเกจที่สมัครไม่ได้ กรุณาเปิดจากการตั้งค่าร้านค้าแอป',
-            'Could not open subscription management. Open it from your app store settings.'))));
+            'Could not open subscription management. Open it from your app store settings.')),
+        tone: PostDeeToastTone.error));
   }
   return opened;
 }

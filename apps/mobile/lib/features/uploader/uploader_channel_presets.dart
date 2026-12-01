@@ -193,11 +193,13 @@ extension _UploaderChannelPresets on _UploaderScreenState {
     });
   }
 
-  void _showChannelPresetMessage(String message) {
+  void _showChannelPresetMessage(String message,
+      {PostDeeToastTone tone = PostDeeToastTone.error}) {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(postDeeToast(Text(message),
+          tone: tone, margin: postDeeToastAboveButtonsMargin));
   }
 
   String _channelPresetText(String thai, String english,
@@ -235,11 +237,13 @@ extension _UploaderChannelPresets on _UploaderScreenState {
     if (channels.isEmpty) {
       _showChannelPresetMessage(_channelPresetText(
           'เลือกช่องทางก่อน แล้วค่อยบันทึกชุดนี้',
-          'Choose channels first, then save this set.'));
+          'Choose channels first, then save this set.'),
+          tone: PostDeeToastTone.info);
       return;
     }
     if (_channelPresets.length >= _channelPresetLimit) {
-      _showChannelPresetMessage(_channelPresetLimitMessage);
+      _showChannelPresetMessage(_channelPresetLimitMessage,
+          tone: PostDeeToastTone.info);
       return;
     }
     final owner = _channelPresetsOwner;
@@ -267,12 +271,14 @@ extension _UploaderChannelPresets on _UploaderScreenState {
         ];
       });
       _showChannelPresetMessage(_channelPresetSavedMessage(
-          'บันทึกชุดช่องทาง “{name}” แล้ว', 'Channel set “{name}” saved', created));
+          'บันทึกชุดช่องทาง “{name}” แล้ว', 'Channel set “{name}” saved', created),
+          tone: PostDeeToastTone.success);
     } catch (error) {
       if (!mounted || !_channelPresetOwnerCurrent) return;
       if (error is ApiException &&
           error.code == 'CHANNEL_PRESET_LIMIT_REACHED') {
-        _showChannelPresetMessage(_channelPresetLimitMessage);
+        _showChannelPresetMessage(_channelPresetLimitMessage,
+            tone: PostDeeToastTone.info);
         unawaited(_loadChannelPresets());
       } else {
         _showChannelPresetMessage(_channelPresetText(
@@ -397,7 +403,8 @@ extension _UploaderChannelPresets on _UploaderScreenState {
       _showChannelPresetMessage(savedChannels && updated != null
           ? _channelPresetSavedMessage(doneThai, doneEnglish, updated)
           : _channelPresetText(doneThai, doneEnglish,
-              {'name': updated?.name ?? doneName ?? ''}));
+              {'name': updated?.name ?? doneName ?? ''}),
+          tone: PostDeeToastTone.success);
     } catch (error) {
       if (!mounted || !_channelPresetOwnerCurrent) return;
       _showChannelPresetMessage(_channelPresetText(

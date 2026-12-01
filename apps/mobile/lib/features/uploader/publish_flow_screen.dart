@@ -21,6 +21,7 @@ import '../shared/postdee_sounds.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_success_mark.dart';
+import '../shared/postdee_toast.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import 'publish_flow_localizations.dart';
 import 'publish_submission_localizations.dart';
@@ -345,9 +346,10 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
       // The post request started while the confirmation was open.
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-            content: PublishFlowText(
-                'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนเสร็จ')));
+        ..showSnackBar(postDeeToast(
+            const PublishFlowText(
+                'เริ่มสร้างโพสต์แล้ว ยกเลิกไม่ได้ กรุณารอจนเสร็จ'),
+            tone: PostDeeToastTone.info));
     }
   }
 
@@ -367,9 +369,10 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
   void _openPost(String postId) {
     if (!mounted) return;
     if (!_viewPostSession.isCurrent) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: PublishFlowText(
-              'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์อีกครั้ง')));
+      ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+          const PublishFlowText(
+              'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดรายการโพสต์อีกครั้ง'),
+          tone: PostDeeToastTone.info));
       return;
     }
     final onViewPost = widget.onViewPost;
@@ -399,7 +402,8 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
     final messenger = ScaffoldMessenger.of(context);
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: PublishFlowText(message)));
+      ..showSnackBar(
+          postDeeToast(PublishFlowText(message), tone: PostDeeToastTone.info));
   }
 
   @override

@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_toast.dart';
 import 'channel_localizations.dart';
 import 'platform_publish_settings.dart';
 import 'platform_settings_scaffold.dart';
@@ -306,9 +307,10 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
       // Reading a policy must never accept it or interrupt the current choices.
     }
     if (!opened && mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-          content: ChannelText('เปิดเงื่อนไข TikTok ไม่สำเร็จ '
-              'ลองใหม่หรือเปิดลิงก์นี้ในเบราว์เซอร์: $url')));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(postDeeToast(
+          ChannelText('เปิดเงื่อนไข TikTok ไม่สำเร็จ '
+              'ลองใหม่หรือเปิดลิงก์นี้ในเบราว์เซอร์: $url'),
+          tone: PostDeeToastTone.error));
     }
   }
 

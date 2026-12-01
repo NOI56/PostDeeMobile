@@ -15,6 +15,7 @@ import '../shared/postdee_clip_art.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
+import '../shared/postdee_toast.dart';
 import '../uploader/clip_group_draft.dart';
 import '../uploader/clip_group_draft_list.dart';
 import '../uploader/clip_group_draft_store.dart';
@@ -498,11 +499,12 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       }
     } catch (_) {
       if (mounted && _stillOwned(owner, ownerGeneration)) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(
-          _text('เปิดหน้าโพสต์ไม่สำเร็จ กรุณาลองใหม่',
-              'Could not open the post. Please retry.'),
-        )));
+        ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+            Text(
+              _text('เปิดหน้าโพสต์ไม่สำเร็จ กรุณาลองใหม่',
+                  'Could not open the post. Please retry.'),
+            ),
+            tone: PostDeeToastTone.error));
       }
     } finally {
       if (_stillOwned(owner, ownerGeneration)) {

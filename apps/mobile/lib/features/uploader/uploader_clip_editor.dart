@@ -5,11 +5,56 @@ part of 'uploader_screen.dart';
 /// "ตัดต่อคลิป" button. A plain part is recorded for the channels being
 /// trimmed only, like the old trimmer; any other edit replaces the clip on
 /// every channel exactly like picking a new clip.
+///
+/// The scissors on the composer's preview (owner request 2026-12-02) open
+/// the editor with no channel limit, for a clip of any length.
 extension _UploaderClipEditor on _UploaderScreenState {
   bool get _clipEditorAvailable =>
       widget.enableClipEditor &&
       !widget.clipGroupEditor &&
       _clipCaptionComposer == null;
+
+  /// The editor from the preview's scissors. Any edit, a plain trim
+  /// included, makes a new clip for every channel, like picking a new clip;
+  /// closing it or keeping the clip as it was changes nothing.
+  Future<void> _openClipEditorFromPreview() async {
+    final path = _localFilePathController.text.trim();
+    if (!_clipEditorAvailable ||
+        path.isEmpty ||
+        _isOpeningClipEditor ||
+        _formBusy ||
+        _preparingClip != null) {
+      return;
+    }
+    final source = _videoDurationSeconds;
+    _isOpeningClipEditor = true;
+    try {
+      final session = PostDeeAuthSessionStore.instance.captureSession();
+      final result = await (widget.openClipEditor ?? showClipEditor)(
+        context,
+        ClipEditorRequest(
+          video: _clipEditorVideo(path),
+          durationSeconds: source,
+          pickVideo: _pickClipForEditor,
+          readVideoMetadata: widget.readVideoMetadata,
+          frameSource: widget.trimFrameSource,
+          ownerSession: session,
+          poster: _clipEditorPoster,
+        ),
+      );
+      if (result == null || !result.edited) return;
+      // The member, the clip or the screen changed while the editor was open.
+      if (!mounted ||
+          !session.isCurrent ||
+          _localFilePathController.text.trim() != path) {
+        unawaited(_cleanUpClipEdit(result.cleanup));
+        return;
+      }
+      await _useEditedClip(result);
+    } finally {
+      _isOpeningClipEditor = false;
+    }
+  }
 
   /// "Choose the section" for [rules]' channels in the clip editor. Returns
   /// the part for every channel in [rules], or null when the editor was

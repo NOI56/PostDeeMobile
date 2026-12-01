@@ -58,9 +58,24 @@ void main() {
       'ปรับเสียงพรีวิว': 'Adjust preview volume',
       'เปิดเสียงพรีวิว': 'Unmute preview',
       'ปิดเสียงพรีวิว': 'Mute preview',
-      'เลื่อนเวลาคลิป': 'Seek video'
+      'เลื่อนเวลาคลิป': 'Seek video',
+      'ตัดต่อคลิป': 'Edit clip'
     }.entries) {
       expect(localizeVideoPreviewMessage(context, entry.key), entry.value);
+    }
+  });
+
+  testWidgets('the preview scissors label reads in every interface language',
+      (tester) async {
+    for (final entry in const {
+      'th': 'ตัดต่อคลิป',
+      'en': 'Edit clip',
+      'vi': 'Chỉnh sửa clip',
+      'tl': 'I-edit ang clip',
+    }.entries) {
+      final context = await _context(tester, entry.key);
+      expect(localizeVideoPreviewMessage(context, 'ตัดต่อคลิป'), entry.value,
+          reason: entry.key);
     }
   });
 

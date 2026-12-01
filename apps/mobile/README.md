@@ -1,5 +1,22 @@
 # PostDee Mobile
 
+## Clip editor scissors on the preview (2026-12-02)
+
+Branch `claude/preview-edit-shortcut`. The owner asked for a shortcut to the
+clip editor in the top-right corner of the full-screen "พรีวิว", as a
+scissors icon, so a seller can cut parts out of a clip even when no channel
+finds it too long (before this, the editor opened only from "ตัดคลิปให้พอดี"
+for an over-length channel). The scissors show on the composer's "watch
+clip" and the review step's preview on phones; the website, clip set parts
+and sent posts have none. Tapping them closes the preview and opens the
+editor with no channel limit. Any edit, a plain trim included, makes a new
+clip that replaces the old one on every channel, as picking a new clip does,
+so that clip's cover, per-channel parts and per-clip settings start over;
+closing the editor or keeping the clip changes nothing. The tooltip reads
+"ตัดต่อคลิป" / "Edit clip" with Vietnamese, Filipino and Japanese text.
+`uploader_screen.dart` got smaller: both preview openers moved to
+`uploader_video_preview.dart`. Not yet checked on a device.
+
 ## Automatic trim says the cut happens when posting (2026-12-02)
 
 Branch `claude/trim-cut-at-send-hint`. The owner tapped "ตัดอัตโนมัติ" on

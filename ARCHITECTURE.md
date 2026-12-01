@@ -1014,8 +1014,15 @@ the trim plan, drafts and the trimmed send path are unchanged and the other
 channels keep the whole clip. Any other edit (split apart, a deleted middle,
 a crop, an added clip) asks first, then makes a new file that replaces the
 clip on every channel through `_applyPickedVideo`
-(`uploader_clip_editor.dart`). The website and clip sets keep the plain
-trimmer (`video_trim_screen.dart`). The edit is an immutable `ClipEditProject`
+(`uploader_clip_editor.dart`). The composer's full-screen preview
+(`PostVideoPreviewScreen` with `offerClipEdit`, opened from "watch clip" and
+the review's "พรีวิว" in `uploader_video_preview.dart`) shows scissors in its
+top-right corner (owner request 2026-12-02); they close the preview with
+`PostVideoPreviewAction.editClip` and the composer opens the editor with no
+`ClipEditorSection`, so any edit, a plain trim included, makes a new clip for
+every channel and closing the editor changes nothing. Previews of clip set
+parts and sent posts have no scissors. The website and clip sets keep the
+plain trimmer (`video_trim_screen.dart`). The edit is an immutable `ClipEditProject`
 (`clip_edit_project.dart`): source files plus ordered pieces, each a source
 range with an optional crop (fractions of the upright frame), kept in an undo
 history. The seller can add clips (up to 10), trim a piece's head or tail,

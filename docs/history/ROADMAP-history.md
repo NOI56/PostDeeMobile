@@ -14,6 +14,17 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Clip editor scissors on the preview (2026-12-02, Mobile code)
+
+The owner asked for a shortcut to the clip editor in the top-right corner of
+the composer's full-screen preview, as a scissors icon, so a seller can cut
+parts out of any clip, not only one too long for a channel. The scissors show
+on "watch clip" and the review's "พรีวิว" wherever the editor works (phones,
+not the website or clip sets). The editor opens with no channel limit; any
+edit makes a new clip for every channel, as picking a new clip does, and
+closing it changes nothing. The 2026-11-30 decision stands: picking a clip
+does not open the editor and the clip step has no "ตัดต่อคลิป" button.
+
 ## Threads as a fifth destination (2026-12-01, local candidate)
 
 Owner decision 2026-12-01: add Threads (short videos, popular in Thailand, no extra PostProxy cost) for paid plans. Built through PostProxy; see `docs/superpowers/plans/2026-12-01-threads.md`.

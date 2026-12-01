@@ -12,10 +12,18 @@ import 'publish_post_preview.dart';
 import 'video_hdr_probe.dart';
 import 'video_preview_localizations.dart';
 
+/// What the preview asks its caller to do after it closes.
+enum PostVideoPreviewAction {
+  /// The scissors in the top-right corner: open the clip editor.
+  editClip,
+}
+
 /// Plays a local clip or a temporary owned-post URL without uploading media.
 ///
 /// Every entry point (the composer's "watch clip", the review preview, a clip
-/// set part and a sent post) shows the same full-screen review look.
+/// set part and a sent post) shows the same full-screen review look. The
+/// route pops [PostVideoPreviewAction.editClip] when the scissors are tapped,
+/// else nothing.
 class PostVideoPreviewScreen extends StatefulWidget {
   const PostVideoPreviewScreen({
     super.key,
@@ -25,6 +33,7 @@ class PostVideoPreviewScreen extends StatefulWidget {
     this.postPreview,
     this.ownerSession,
     this.probeHdr,
+    this.offerClipEdit = false,
   })  : assert(videoFile != null),
         videoUrl = null,
         networkControllerFactory = null;
@@ -41,7 +50,8 @@ class PostVideoPreviewScreen extends StatefulWidget {
         videoFile = null,
         controllerFactory = null,
         ownerSession = null,
-        probeHdr = null;
+        probeHdr = null,
+        offerClipEdit = false;
 
   final File? videoFile;
   final Uri? videoUrl;
@@ -56,6 +66,10 @@ class PostVideoPreviewScreen extends StatefulWidget {
   /// Decides whether a local clip is HDR (defaults to [probeVideoIsHdr]).
   /// Not used when [controllerFactory] supplies the player.
   final VideoHdrProbe? probeHdr;
+
+  /// Shows the scissors in the top-right corner (owner request 2026-12-02),
+  /// so a clip of any length can be edited from the composer's preview.
+  final bool offerClipEdit;
 
   @override
   State<PostVideoPreviewScreen> createState() => _PostVideoPreviewScreenState();
@@ -464,6 +478,18 @@ class _PostVideoPreviewScreenState extends State<PostVideoPreviewScreen>
         message: playbackMessage == null
             ? null
             : localizeVideoPreviewMessage(context, playbackMessage),
+        trailing: widget.offerClipEdit
+            ? IconButton(
+                key: const ValueKey('post-video-preview-edit-clip'),
+                tooltip: localizeVideoPreviewMessage(context, 'ตัดต่อคลิป'),
+                color: Colors.white,
+                icon: const Icon(Icons.content_cut_rounded, size: 26),
+                // Closing pauses the clip (PopScope above); the caller opens
+                // the editor once this route is gone.
+                onPressed: () => Navigator.of(context)
+                    .pop(PostVideoPreviewAction.editClip),
+              )
+            : null,
       ),
     );
   }

@@ -236,6 +236,116 @@ void main() {
     expect(platform.disposeCounts, {1: 1});
   });
 
+  testWidgets('a preview shows no scissors unless the caller offers editing',
+      (tester) async {
+    await tester.pumpWidget(_testApp(postPreview: previewData()));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('post-video-preview-edit-clip')),
+        findsNothing);
+    expect(find.byIcon(Icons.content_cut_rounded), findsNothing);
+    expect(find.byTooltip('ตัดต่อคลิป'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await _settleNativeDisposal(tester);
+  });
+
+  testWidgets(
+      'the scissors sit top-right and close the preview asking for the editor',
+      (tester) async {
+    // Owner, 2026-12-02: a shortcut to the clip editor in the preview's
+    // top-right corner, for a clip of any length.
+    PostVideoPreviewAction? action;
+    var closed = false;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () async {
+                action = await Navigator.of(context)
+                    .push<PostVideoPreviewAction>(MaterialPageRoute(
+                  builder: (_) => PostVideoPreviewScreen(
+                    videoFile: File('local-selected-clip.mp4'),
+                    videoName: 'คลิปสินค้าของฉัน.mp4',
+                    postPreview: previewData(),
+                    offerClipEdit: true,
+                  ),
+                ));
+                closed = true;
+              },
+              child: const Text('open preview'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open preview'));
+    await tester.pumpAndSettle();
+
+    final scissors = find.byKey(const ValueKey('post-video-preview-edit-clip'));
+    expect(scissors, findsOneWidget);
+    expect(find.byTooltip('ตัดต่อคลิป'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: scissors, matching: find.byIcon(Icons.content_cut_rounded)),
+        findsOneWidget);
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final corner = tester.getRect(scissors);
+    expect(corner.right, greaterThan(screen.width - 64));
+    expect(corner.top, lessThan(120));
+    // On the title row, which stays centred.
+    final title = tester.getRect(find.text('พรีวิว'));
+    expect(corner.center.dy, closeTo(title.center.dy, 12));
+    expect(title.center.dx, closeTo(screen.width / 2, 1));
+
+    // Tapping it never plays the clip underneath.
+    await tester.tap(scissors);
+    await tester.pumpAndSettle();
+    await _settleNativeDisposal(tester);
+    expect(closed, isTrue);
+    expect(action, PostVideoPreviewAction.editClip);
+    expect(find.byType(PostVideoPreviewScreen), findsNothing);
+    expect(platform.played, isEmpty);
+    expect(platform.disposeCounts, {1: 1});
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('closing the preview with back asks for nothing',
+      (tester) async {
+    PostVideoPreviewAction? action;
+    var closed = false;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () async {
+                action = await Navigator.of(context)
+                    .push<PostVideoPreviewAction>(MaterialPageRoute(
+                  builder: (_) => PostVideoPreviewScreen(
+                    videoFile: File('local-selected-clip.mp4'),
+                    videoName: 'คลิปสินค้าของฉัน.mp4',
+                    offerClipEdit: true,
+                  ),
+                ));
+                closed = true;
+              },
+              child: const Text('open preview'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open preview'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await _settleNativeDisposal(tester);
+    expect(closed, isTrue);
+    expect(action, isNull);
+  });
+
   testWidgets('post preview fills the screen without a bottom control panel',
       (tester) async {
     await tester.pumpWidget(_testApp(postPreview: previewData()));

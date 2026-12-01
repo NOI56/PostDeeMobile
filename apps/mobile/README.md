@@ -12,6 +12,19 @@ every part's bytes together. No server change. How much faster depends on
 the connection (most on mobile data, little when the line is already full);
 not yet measured on a device.
 
+## Clip editor picture on a black upright stage (2026-12-02)
+
+Branch `claude/clip-editor-stage`. On the POCO the owner saw a landscape clip
+float in the middle of the light editor page and asked whether it should sit
+in a frame. Of the two options shown, the owner picked "แบบ 1": the picture
+now sits on a black 9:16 stage as tall as the preview area allows, like the
+clip card on the clip step and the full-screen preview. The finished frame is
+centred on it at its own shape: an upright clip fills the stage, a landscape
+clip leaves black bands above and below with a soft light edge marking where
+the frame ends. The page, buttons and strip keep the app's light or dark
+theme; a hairline keeps the stage apart from the dark page. New widget
+`clip_edit_stage.dart`; `ClipEditStyle.frameEdge` is now a fixed soft white.
+
 ## Every posted file at most 1080p (2026-12-02)
 
 Branch `claude/publish-1080p`. The owner asked why a 4K clip is uploaded at

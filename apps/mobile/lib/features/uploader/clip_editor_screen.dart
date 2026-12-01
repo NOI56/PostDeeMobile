@@ -17,6 +17,7 @@ import 'channel_trim.dart';
 import 'clip_crop_screen.dart';
 import 'clip_edit_export.dart';
 import 'clip_edit_project.dart';
+import 'clip_edit_stage.dart';
 import 'clip_edit_style.dart';
 import 'video_picker_service.dart';
 import 'video_trim_localizations.dart';
@@ -1541,27 +1542,18 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                       const ColoredBox(color: Color(0xFF15191A)))
               : const ColoredBox(color: Color(0xFF15191A));
     }
-    return AspectRatio(
-      aspectRatio: project.canvasAspectRatio,
-      // The thin edge shows the finished frame, whose bars are black like
-      // the screen around it.
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          border: Border.all(color: ClipEditStyle.frameEdge),
-          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        ),
-        child: ClipRRect(
-          key: const ValueKey('clip-editor-preview'),
-          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          child: ColoredBox(
-            color: ClipEditStyle.video,
-            child: Center(
-              child: _CroppedPicture(
-                aspectRatio: sourceAspect,
-                crop: piece.effectiveCrop,
-                child: picture,
-              ),
+    // The finished frame on the black upright stage (owner pick 2026-12-02).
+    return ClipEditStage(
+      canvasAspectRatio: project.canvasAspectRatio,
+      canvas: ClipRect(
+        key: const ValueKey('clip-editor-preview'),
+        child: ColoredBox(
+          color: ClipEditStyle.video,
+          child: Center(
+            child: _CroppedPicture(
+              aspectRatio: sourceAspect,
+              crop: piece.effectiveCrop,
+              child: picture,
             ),
           ),
         ),

@@ -1,17 +1,24 @@
 ---
 name: postdee-web-deploy
-description: Build the PostDee website from an exact main commit, upload it to the Staging site at app.postdee.link on Cloudflare Pages, and prove the site serves that build. Use when the owner asks to put a change on the Staging website or to check what the website runs; there is no Production website, and API deploys use postdee-staging-deploy.
+description: Build the PostDee website from an exact main commit, upload it to the Staging site at staging.postdee.link or, with the owner's approval, the Production site at app.postdee.link on Cloudflare Pages, and prove the site serves that build. Use when the owner asks to put a change on a website or to check what a website runs; API deploys use postdee-staging-deploy.
 ---
 
-# PostDee website deploy (Staging)
+# PostDee website deploy (Staging and Production)
 
 ## What the site is
 
-The website is the Flutter app built with `flutter build web`; there is no second codebase (`apps/mobile/README.md`, "Website, phase 1"). It exists on Staging only: Cloudflare Pages project `postdee-web-staging` (production branch `main`), served at `https://app.postdee.link` (proxied CNAME) and `https://postdee-web-staging.pages.dev`. It talks to the Staging API and the Staging Firebase project. There is no Production website; creating one, or a Production domain, is a new owner decision and out of scope here.
+The website is the Flutter app built with `flutter build web`; there is no second codebase (`apps/mobile/README.md`, "Website, phase 1"). There are two sites, both Cloudflare Pages projects with production branch `main` in the account that holds `postdee.link`:
+
+| Site | Pages project | Hosts | Talks to |
+| --- | --- | --- | --- |
+| Staging | `postdee-web-staging` | `https://staging.postdee.link` (proxied CNAME), `https://postdee-web-staging.pages.dev` | Staging API and Staging Firebase project |
+| Production (since 2026-12-01) | `postdee-web` | `https://app.postdee.link` (proxied CNAME), `https://postdee-web.pages.dev` | Production API and Production Firebase project |
+
+`app.postdee.link` was the Staging site until 2026-12-01.
 
 ## Authorization
 
-Since 2026-11-30 the owner's standing delivery authorization (`AGENTS.md`, "Standing Delivery Authorization") covers the upload to the Staging site: a commit on `origin/main` with the CI evidence that `postdee-staging-deploy` requires may be built and uploaded without asking first; report it afterwards. The local web build must succeed first, because CI does not build the web. If the web change needs an API change, deploy the API to Staging first (`postdee-staging-deploy`). A branch build still needs the owner to ask for it, and an owner "wait" overrides this. Changing Firebase authorized domains, the R2 CORS rule, DNS, or Cloudflare zone settings always needs the owner's approval for the exact change. Never print secret values or the contents of `staging.local.json`.
+Since 2026-11-30 the owner's standing delivery authorization (`AGENTS.md`, "Standing Delivery Authorization") covers the upload to the Staging site only: a commit on `origin/main` with the CI evidence that `postdee-staging-deploy` requires may be built and uploaded without asking first; report it afterwards. The local web build must succeed first, because CI does not build the web. If the web change needs an API change, deploy the API to Staging first (`postdee-staging-deploy`). A branch build still needs the owner to ask for it, and an owner "wait" overrides this. An upload to the Production site is a Production change: ask the owner first, every time, and upload only an `origin/main` commit. Changing Firebase authorized domains, the R2 CORS rules, DNS, or Cloudflare zone settings always needs the owner's approval for the exact change. Never print secret values or the contents of `staging.local.json` or `production.local.json`.
 
 ## Build
 
@@ -23,31 +30,35 @@ Since 2026-11-30 the owner's standing delivery authorization (`AGENTS.md`, "Stan
    ```
 
    `staging.local.json` is gitignored and lives only in the root checkout. `POSTDEE_STAGING_BUILD=true` selects the "PostDee Web Staging" Firebase web app (`lib/core/auth/firebase_web_options.dart`) and shows the STAGING strip; Sentry stays off on the web.
+
+   The Production site uses `--dart-define-from-file=<root>/apps/mobile/production.local.json --dart-define=SENTRY_DSN=` and no `POSTDEE_STAGING_BUILD`, which selects the Production web app "PostDee Web". Before uploading, check that `main.dart.js` names only `postdee-api.onrender.com` and has no `STAGING` text.
 3. The upload folder is `build/web` plus a `_headers` file (not in the repo; add it each time) with `X-Robots-Tag: noindex, nofollow`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, and `Cache-Control: no-cache`. Flutter web file names carry no version, so without `no-cache` browsers keep an old app.
 4. `ci.yml` does not build the web. This local build is the only compile check for web-only code (conditional imports, `PostDeeLayout` web branches); a failed build is a blocker, not a deploy problem.
 
 ## Upload
 
 ```powershell
-node <npx cache>\...\wrangler\bin\wrangler.js pages deploy <folder> --project-name postdee-web-staging --branch main --commit-hash <sha> --commit-dirty false
+node <npx cache>\...\wrangler\bin\wrangler.js pages deploy <folder> --project-name <postdee-web-staging | postdee-web> --branch main --commit-hash <sha> --commit-dirty false
 ```
 
 On Windows run the npx cache copy of `wrangler.js` with `node`; `npx.cmd` breaks on the arguments. Wrangler signs in once per machine with `wrangler login --device --scopes account:read user:read pages:write`, and the owner approves in the Cloudflare dashboard. If Wrangler is not signed in, stop and ask the owner; never sign in with wider scopes. Record the deployment id the command prints.
 
 ## Verify
 
-- `main.dart.js` served by both hosts has the same SHA-256 as `build/web/main.dart.js` (download each with `curl.exe` to a scratch folder outside the repository, compare `Get-FileHash -Algorithm SHA256`).
+- `main.dart.js` served by both hosts of the site has the same SHA-256 as `build/web/main.dart.js` (download each with `curl.exe` to a scratch folder outside the repository, compare `Get-FileHash -Algorithm SHA256`).
 - Responses for `/` and `main.dart.js` carry `cache-control: no-cache` and `x-robots-tag: noindex, nofollow` (`curl.exe -sI`).
-- The sign-in page renders in a browser with the STAGING strip and no console errors.
+- The sign-in page renders in a browser with no console errors: with the STAGING strip on Staging, without it on Production. A brand-new Pages project can answer 522 for a minute or two after its first upload.
 - Say plainly what was not proven: a real-account sign-in on the website is the owner's to do, and so are flows that need it (posting, connecting a channel).
 
 ## Traps
 
-- Staging has its own Firebase project. Never add the site's domains to the Production Firebase project; it happened once and was reverted (`docs/STAGING.md`, the 2026-11-29 phase 1 website record).
+- Staging has its own Firebase project. Staging hosts belong in the Staging project only and Production hosts in the Production project only; a Staging host was once added to Production by mistake and reverted (`docs/STAGING.md`, the 2026-11-29 phase 1 website record). Staging authorizes `staging.postdee.link` and `postdee-web-staging.pages.dev`; Production authorizes `app.postdee.link`, `postdee-web.pages.dev` and `postdee.link`.
 - The `postdee.link` zone's Browser Cache TTL must stay "Respect Existing Headers", or browsers keep the old build for hours.
-- The R2 CORS rule for browser uploads (`postdee-website-uploads`) exists only on the Staging bucket `postdee-staging`; the Production bucket has none.
+- Browser uploads need the R2 CORS rule `postdee-website-uploads` on each bucket: `postdee-staging` allows `https://staging.postdee.link`, `https://postdee-web-staging.pages.dev` and `http://localhost:5273`; the Production bucket `postdee` allows `https://app.postdee.link` and `https://postdee-web.pages.dev`.
 - The web build has no FFmpeg and sells no plans (`PostDeeLayout.canBuyPlans` is false on the web); trimming, splitting and buying stay in the phone app. Read `postdee-ui-design` → `references/web.md` before changing web screens.
 
 ## Record
 
-Add a newest-first section to `docs/STAGING.md` in the style of the existing website sections (Thai, dated heading): source commit (and branch if not main), Cloudflare Pages deployment id, the `main.dart.js` SHA-256 prefix, the checks above with results, and what was not proven or not touched (API, environment, Production). Commit that note with `[skip render]` in the message. `docs/STAGING.md` is one of the two documents that still start CI (see the path filters at the top of `.github/workflows/ci.yml`), so the record's pull request needs a green run like a code change.
+For the Staging site, add a newest-first section to `docs/STAGING.md` in the style of the existing website sections (Thai, dated heading): source commit (and branch if not main), Cloudflare Pages deployment id, the `main.dart.js` SHA-256 prefix, the checks above with results, and what was not proven or not touched (API, environment, Production). Commit that note with `[skip render]` in the message. `docs/STAGING.md` is one of the two documents that still start CI (see the path filters at the top of `.github/workflows/ci.yml`), so the record's pull request needs a green run like a code change.
+
+For the Production site, add a newest-first section to `docs/PRODUCTION.md` (Thai, dated) with the owner's approval, the same facts, and the rollback (move the domain back or re-upload the previous deployment). `docs/PRODUCTION.md` alone is documentation, so its pull request needs no CI run.

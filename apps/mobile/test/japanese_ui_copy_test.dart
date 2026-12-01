@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/config/app_config.dart';
 import 'package:postdee_mobile/core/localization/postdee_copy_ja.dart';
 import 'package:postdee_mobile/core/localization/postdee_text.dart';
 import 'package:postdee_mobile/core/localization/postdee_ui_languages.dart';
@@ -9,18 +10,22 @@ import 'package:postdee_mobile/features/legal/postdee_legal_translations.dart';
 import 'package:postdee_mobile/features/notifications/notifications_screen.dart';
 import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 
-/// Japanese (2026-11-29) is fully translated but hidden from the picker
-/// until the owner decides to offer it.
+/// Japanese (2026-11-29) is fully translated. Since 2026-12-01 Staging builds
+/// offer it in the picker; tests and Production builds keep it hidden.
 void main() {
   final placeholder = RegExp(r'\{[a-zA-Z][a-zA-Z0-9_]*\}');
   final thaiLetters = RegExp('[฀-๿]');
   final japaneseLetters = RegExp('[぀-ヿ一-鿿]');
 
   group('registry', () {
-    test('Japanese is registered but not selectable', () {
+    test('Japanese is selectable in Staging builds only', () {
       final japanese = postDeeUiLanguageFor('ja');
       expect(japanese, isNotNull);
       expect(japanese!.nativeName, '日本語');
+      // Staging builds pass POSTDEE_STAGING_BUILD=true; tests and Production
+      // builds do not, so Japanese stays out of their picker.
+      expect(japanese.selectable, AppConfig.isStagingBuild);
+      expect(AppConfig.isStagingBuild, isFalse);
       expect(japanese.selectable, isFalse);
       expect(postDeeUiLocales, isNot(contains(const Locale('ja'))));
       expect(normalizePostDeeUiLocale(const Locale('ja', 'JP')), isNull);

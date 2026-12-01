@@ -46,7 +46,9 @@ public store page.
 
 Keep the new language `selectable: false` until every step below is done. A
 registered language that is not selectable can be translated and tested, but
-customers cannot pick it.
+customers cannot pick it. To let the owner try it first, use
+`selectable: AppConfig.isStagingBuild` (as Japanese does since 2026-12-01):
+Staging builds offer it, while tests and Production builds keep it hidden.
 
 ### App
 

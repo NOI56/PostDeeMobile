@@ -1,5 +1,18 @@
 # PostDee Staging
 
+## Staging ใช้บัญชี PostProxy ร่วมกับ Production, ลิงก์ร้านย้ายออก และเว็บทดสอบย้ายไป `staging.postdee.link` — 1 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของเลือกใช้บัญชี PostProxy แบบเสียเงินบัญชีเดียวกับ Production และลบรหัส TikTok Sandbox (BYOK) ออก (`docs/PRODUCTION.md`, หัวข้อเปิดการโพสต์ 1 ธันวาคม) จากนั้นสั่งย้าย `postdee.link` ไป Production และให้เว็บจริงอยู่ที่ `app.postdee.link`
+- **Environment ของ `postdee-api-staging`:**
+  - `POSTPROXY_TIKTOK_PRIVATE_ONLY=false` (เดิม `true`) เพราะไม่มีแอป TikTok ของ PostDee ใน PostProxy แล้ว → deploy `dep-dc7646vlk1mc739l60ng` จาก main `57f4cf37` Live 06:00 UTC (13:00 น.)
+  - `PUBLIC_STORE_LINK_BASE_URL` เป็นค่าว่าง ลิงก์ร้านของ Staging กลับไปใช้ `https://postdee-api-staging.onrender.com/<slug>` → deploy `dep-dc770o8m7kps73df97t0` จาก main `b9482321` Live 07:01 UTC (14:01 น.); custom domain `postdee.link` และ `www.postdee.link` ย้ายไป `postdee-api` (Production)
+- **บัญชี PostProxy:** Staging และ Production ใช้บัญชี Business เดียวกัน ห้ามใส่รหัส BYOK ในบัญชีนี้ระหว่างที่ Production ใช้อยู่; การทดสอบ BYOK ต้องใช้บัญชี PostProxy แยก
+- **เว็บทดสอบ:**
+  - เพิ่ม `staging.postdee.link` (CNAME proxied → `postdee-web-staging.pages.dev`) ให้โปรเจกต์ Pages `postdee-web-staging` ใน Firebase Staging (authorized domain) และในกฎ CORS `postdee-website-uploads` ของถัง `postdee-staging` ก่อนย้าย
+  - ย้าย `app.postdee.link` ไปเว็บ Production (`docs/PRODUCTION.md`) แล้วเอาโดเมนนี้ออกจาก Firebase Staging และจากกฎ CORS ของถัง `postdee-staging`; ตอนนี้ Firebase Staging อนุญาต `localhost`, โดเมนของโปรเจกต์เอง, `postdee-api-staging.onrender.com`, `postdee-web-staging.pages.dev`, `staging.postdee.link` และกฎ CORS อนุญาต `https://staging.postdee.link`, `https://postdee-web-staging.pages.dev`, `http://localhost:5273`
+  - `staging.postdee.link` และ `postdee-web-staging.pages.dev` ยังเป็น deployment `fb183353` (`main.dart.js` SHA-256 ขึ้นต้น `6759a33b7d4e6e76`) ไม่ได้อัปโหลดใหม่ในรายการนี้
+- **ไม่มี** migration หรือ API ใหม่ในรายการนี้
+
 ## เว็บไซต์ Staging อัปเดตเป็น main `57f4cf37` — 1 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของขอให้ดูเว็บไซต์ พบว่า `app.postdee.link` ยังเป็น build วันที่ 29 พ.ย. (deployment `678f72cb`, `main.dart.js` SHA-256 ขึ้นต้น `38e998cd`) จึงขาดงานที่รวมหลังจากนั้น (แพ็กเกจฟรี PR #412, สถิติโพสต์หน้าแรก PR #413, Threads PR #414, ความเห็นผู้ทดสอบ PR #405 และการลบโค้ดตัดต่อ AI) และยังโหลดฟอนต์คำบรรยายของระบบตัดต่อ AI ที่เลิกแล้วราว 1.1 MB ทุกครั้งที่เปิดเว็บ เจ้าของสั่ง "อัปเดตเลย"

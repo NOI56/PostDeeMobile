@@ -55,11 +55,15 @@ describe('render.yaml production config', () => {
     expectEnvValue(source, 'GEMINI_CAPTION_MODEL', 'gemini-2.5-flash-lite');
     expectEnvValue(source, 'GEMINI_CAPTION_SMART_MODEL', 'gemini-3.5-flash-lite');
     expectEnvValue(source, 'GEMINI_CAPTION_FALLBACK_MODEL', 'gemini-3.1-flash-lite');
-    // Smart captions stay off in Production until the owner approves a release.
-    expectEnvValue(source, 'AI_CAPTION_SMART_ENABLED', '"false"');
-    // TikTok Direct Post stays off in Production until the TikTok audit
-    // evidence is recorded and the owner approves.
-    expectEnvValue(source, 'TIKTOK_DIRECT_POST_ENABLED', '"false"');
+    // Smart captions are on in Production since 2026-12-01 (owner approval).
+    expectEnvValue(source, 'AI_CAPTION_SMART_ENABLED', '"true"');
+    // Business is offered since 2026-12-01 (owner approval).
+    expectEnvValue(source, 'BILLING_BUSINESS_ENABLED', '"true"');
+    // Short store links on postdee.link since 2026-12-01.
+    expectEnvValue(source, 'PUBLIC_STORE_LINK_BASE_URL', 'https://postdee.link');
+    // TikTok Direct Post is on in Production since 2026-12-01 (owner approval,
+    // with posting opened).
+    expectEnvValue(source, 'TIKTOK_DIRECT_POST_ENABLED', '"true"');
     expectEnvSecret(source, 'GEMINI_API_KEY');
     // Transcription is off on Production (owner decision 2026-11-24): AI
     // captions go to Gemini directly, so no ElevenLabs key is required to boot.
@@ -67,18 +71,26 @@ describe('render.yaml production config', () => {
     expect(source).not.toContain('key: ELEVENLABS_');
     expect(source).not.toContain('EDIT_PLAN_');
     expect(source).not.toContain('GROQ_');
-    // Posting stays off on Production for the Google Play closed test (owner
-    // decision 2026-11-24: no PostProxy budget yet). The app says publishing
-    // is not open yet before any upload. The PostProxy settings are declared
-    // now so the later switch only needs the two secrets and this value.
-    expectEnvValue(source, 'SOCIAL_PUBLISHER', 'disabled');
+    // Posting is on in Production since 2026-12-01 (owner approval): paid
+    // plans through PostProxy, free members through PostPeer, stats on.
+    expectEnvValue(source, 'SOCIAL_PUBLISHER', 'postproxy');
     expectEnvSecret(source, 'POSTPROXY_API_KEY');
     expectEnvSecret(source, 'POSTPROXY_WEBHOOK_SECRET');
     expectEnvValue(source, 'PUBLIC_API_BASE_URL', 'https://postdee-api.onrender.com');
+    expectEnvValue(source, 'SOCIAL_FREE_PLAN_PUBLISHER', 'postpeer');
+    // Quoted: a bare on is a YAML 1.1 boolean.
+    expectEnvValue(source, 'POST_STATS_SYNC', '"on"');
+    // Account sets and paid extra sets are on since 2026-12-01 (owner
+    // approval).
+    expectEnvValue(source, 'SOCIAL_MULTI_ACCOUNT_ENABLED', '"true"');
+    expectEnvValue(source, 'SOCIAL_EXTRA_SETS_ENABLED', '"true"');
+    // The free plan cannot combine with direct TikTok publishing.
+    expect(source).not.toContain('key: TIKTOK_PUBLISHER');
     // Quoted: a bare off is a YAML 1.1 boolean.
     expectEnvValue(source, 'SOCIAL_GROUP_CLEANUP', '"off"');
     expect(source).not.toContain('SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG');
-    // Kept for cleaning up PostPeer profiles of members from before the switch.
+    // Publishing key of the free plan on PostPeer, also used to delete
+    // PostPeer profiles with the account.
     expectEnvSecret(source, 'POSTPEER_API_KEY');
     expectEnvSecret(source, 'GOOGLE_PLAY_NOTIFICATION_AUTH_TOKEN');
     expectEnvSecret(source, 'FIREBASE_SERVICE_ACCOUNT_JSON');

@@ -4,6 +4,35 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## เปิด Smart, Business, ลิงก์ร้านสั้น, ชุดบัญชีเพิ่ม และเว็บไซต์ Production — 1 ธันวาคม 2026
+
+- **ที่มา:** ผมทำตารางของที่ทำไว้แล้วแต่ยังไม่เปิดบน Production เจ้าของตอบ:
+  - แพ็กเกจ Business: "เอาอันนี้กลับมา" (ตอนนั้นตั้งใจเอาแค่รายปีออก)
+  - คำบรรยาย AI แบบ Smart: "อนุมัติเลย"
+  - ชุดบัญชีเพิ่ม ลิงก์ร้านสั้น และเว็บไซต์: "ทำให้พร้อมทำให้เรียบร้อยเลย"
+  - คำถามต่อ: ราคาต่างประเทศของชุดบัญชีเพิ่มให้ Google แปลงจากราคาไทย (ไม่บวก 50 บาท), ย้าย `postdee.link` มา Production (ลิงก์ร้านของ Staging กลับไปใช้ `postdee-api-staging.onrender.com`), เว็บจริงอยู่ที่ `app.postdee.link` และเว็บทดสอบย้ายไป `staging.postdee.link`
+- **Environment ของ Production (Render tool `update_environment_variables`):**
+  - `AI_CAPTION_SMART_ENABLED=true`, `BILLING_BUSINESS_ENABLED=true`, `PUBLIC_STORE_LINK_BASE_URL=https://postdee.link` → deploy `dep-dc770nrrjlhs73932s6g` จาก main `b9482321` Live 07:01 UTC
+  - `SOCIAL_MULTI_ACCOUNT_ENABLED=true`, `SOCIAL_EXTRA_SETS_ENABLED=true` → deploy `dep-dc77hleq1p3s73e8l81g` จาก main `b9482321` เดิม Live 07:37 UTC (14:37 น.) ไม่มี migration ใหม่ (54 migrations)
+  - แพ็กเกจฟรีมีชุดบัญชีเดียวและซื้อชุดเพิ่มไม่ได้ ชุดที่ 2 ขึ้นไปจึงอยู่บน PostProxy เท่านั้น ไม่มีโปรไฟล์ PostPeer ที่ต้องเก็บสองบัญชีของแพลตฟอร์มเดียวกัน
+  - `render.yaml` ปักค่าทั้งห้าตัวนี้แล้ว (PR #421)
+- **โดเมน `postdee.link`:** ย้าย custom domain `postdee.link` และ `www.postdee.link` จาก `postdee-api-staging` มา `postdee-api` บน Render; DNS ทั้งสองเป็น CNAME → `postdee-api.onrender.com` แบบ DNS only; Staging ตั้ง `PUBLIC_STORE_LINK_BASE_URL` เป็นค่าว่าง
+- **Google Play (ยังไม่เปิดขาย):**
+  - สร้างการสมัครใช้บริการ 9 รายการ `postdee_extra_sets_1_monthly` ... `postdee_extra_sets_9_monthly` ชื่อ "PostDee ชุดบัญชีเพิ่ม N ชุด รายเดือน" แต่ละรายการมีแพ็กเกจเริ่มต้น `monthly` ต่ออายุอัตโนมัติรายเดือน ระยะผ่อนผัน 7 วัน
+  - ขายใน 10 ประเทศ (ไทย เวียดนาม ฟิลิปปินส์ อินโดนีเซีย มาเลเซีย สิงคโปร์ กัมพูชา เมียนมา ออสเตรเลีย นิวซีแลนด์)
+  - ราคาไทย 99, 188, 267, 346, 425, 504, 583, 662, 741 บาท (Play ปัดราคาไทยบางรายการ เช่น 188→200 ผมแก้แถวไทยกลับเป็นราคาจริงทุกรายการ); ประเทศอื่นใช้ราคาที่ Google แปลงจากราคาไทย
+  - ทุกแพ็กเกจเริ่มต้นเป็นฉบับร่าง (ไม่ได้กดเปิดใช้งาน) ตอนนี้ Play มีการสมัครใช้บริการ 15 รายการ
+- **RevenueCat:** สร้างสินค้า `postdee_extra_sets_N_monthly:monthly` 9 รายการในแอป Google Play (`appeb4bfab255`) และผูกกับสิทธิ์ `extra_account_sets` (สิทธิ์นี้มีสินค้า Test Store 9 รายการเดิมด้วย รวม 18)
+- **เว็บไซต์ Production:**
+  - Build: main `b9482321` ใน worktree สะอาดแบบ detached `E:\PostDeeWork\web-prod-b9482321` ด้วย `production.local.json` และ `SENTRY_DSN=` ว่าง (ไม่มี `POSTDEE_STAGING_BUILD`) จึงใช้เว็บแอป Firebase "PostDee Web" ของโปรเจกต์ Production; `main.dart.js` เรียกเฉพาะ `postdee-api.onrender.com` และไม่มีแถบ STAGING; `_headers` เดียวกับ Staging (`noindex`, `nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-cache`)
+  - Deploy: Cloudflare Pages โปรเจกต์ `postdee-web` deployment `787a3431` (225 ไฟล์) `main.dart.js` SHA-256 ขึ้นต้น `840758fb4843036b`
+  - โดเมน: เอา `app.postdee.link` ออกจากโปรเจกต์ `postdee-web-staging` แก้ DNS `app` (CNAME proxied) จาก `postdee-web-staging.pages.dev` เป็น `postdee-web.pages.dev` แล้วเพิ่มโดเมนนี้ให้ `postdee-web`; เว็บทดสอบอยู่ที่ `staging.postdee.link` (ดู `docs/STAGING.md`)
+  - Firebase Production มี authorized domains `app.postdee.link`, `postdee-web.pages.dev` และ `postdee.link` แล้ว; ถัง R2 Production `postdee` มีกฎ CORS `postdee-website-uploads` (PUT จาก `https://app.postdee.link` และ `https://postdee-web.pages.dev`, header `content-type`, เปิด `ETag`) ให้เว็บอัปโหลดคลิปได้
+  - ตรวจแล้ว: `app.postdee.link` และ `postdee-web.pages.dev` ส่ง `main.dart.js` ที่ SHA-256 ตรงกับไฟล์ที่ build (`840758fb4843036b`) ภายใน 70 วินาทีหลังย้ายโดเมน; `/` และ `main.dart.js` มี `cache-control: no-cache`, `x-robots-tag: noindex, nofollow`, `x-frame-options: DENY`, `x-content-type-options: nosniff`; หน้าเข้าสู่ระบบขึ้นไม่มีแถบ STAGING ทุกไฟล์ใน `assets` ตอบ 200 (ช่วงสลับโดเมนมีไฟล์หนึ่งตอบ 522 โหลดใหม่แล้วหาย); ใน `main.dart.js` มีแต่โปรเจกต์ Firebase `postdee-3c163` และ API `postdee-api.onrender.com`
+- **ยังไม่ได้ทำ (ต้องทำก่อนขายจริงทุกแพ็กเกจ):** เปิดใช้งานแพ็กเกจเริ่มต้นใน Play, ใส่ service account JSON ของ Play ใน RevenueCat, ตั้ง webhook ของ RevenueCat ไป Production และทดสอบการซื้อ
+- **ยังไม่ได้พิสูจน์:** ล็อกอินบัญชีจริงบนเว็บ Production, การซื้อชุดบัญชีเพิ่มจริง และคำบรรยาย Smart บนบัญชีจริงใน Production
+- **ย้อนกลับ:** ตั้งค่า environment ข้างบนกลับ (`false` หรือค่าว่าง) แล้ว deploy ใหม่; เว็บย้ายโดเมน `app.postdee.link` กลับไปโปรเจกต์ `postdee-web-staging` และแก้ DNS `app` กลับเป็น `postdee-web-staging.pages.dev`
+
 ## เปิดการโพสต์บน Production: ลูกค้าฟรีผ่าน PostPeer ลูกค้าเสียเงินผ่าน PostProxy — 1 ธันวาคม 2026
 
 - **ที่มา:**

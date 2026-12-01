@@ -4,6 +4,37 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## เปิดการโพสต์บน Production: ลูกค้าฟรีผ่าน PostPeer ลูกค้าเสียเงินผ่าน PostProxy — 1 ธันวาคม 2026
+
+- **ที่มา:**
+  - เจ้าของสั่ง "เปิดสวิตช์บนเซิร์ฟเวอร์เลย" และให้ใช้แพ็กเกจฟรีของ PostPeer ไปก่อน ระหว่างรอคำตอบเรื่องส่วนลด
+  - เจ้าของยอมเปิดก่อนที่ผู้ทดสอบจะได้แอป 2009 ("ไงก็คงไม่มีใครทดสอบเยอะ")
+  - เจ้าของเลือกใช้บัญชี PostProxy ที่จ่ายเงินแล้วร่วมกันระหว่าง Staging และ Production แทนการเปิดบัญชีฟรีแยกให้ Staging ("ถ้าใช้ตัวเสียตังค์ไปเลยได้ไหม") และอนุมัติแผน "Yes, do it"
+- **บัญชี PostProxy (บัญชี Business ที่จ่ายแล้ว ใช้ร่วมกัน):**
+  - เจ้าของกด "Remove keys" ลบรหัส TikTok Sandbox (BYOK) เองใน Chrome เพราะเบราว์เซอร์ของแอป Claude ยืนยันหน้าต่างนั้นไม่ได้ ตอนนั้นมี 0 โปรไฟล์ที่เชื่อมผ่านแอปนั้น จึงไม่มีใครต้องเชื่อมใหม่
+  - ผมสร้าง API key "PostDee Production" (ทุกกลุ่ม) และ webhook "PostDee Production" (`https://postdee-api.onrender.com/webhooks/postproxy`, 6 เหตุการณ์เดียวกับ Staging)
+  - การใช้บัญชีร่วมกันปลอดภัยตามโค้ด: แต่ละเซิร์ฟเวอร์รับทราบ webhook ของโพสต์ที่ตัวเองไม่ได้สร้างโดยไม่แก้อะไร ระบบเก็บกวาดกลุ่มและระบบดึงสถิติแตะเฉพาะข้อมูลในฐานข้อมูลของตัวเอง (`docs/GO_LIVE.md`)
+- **Environment ของ Production:**
+  - `POSTPROXY_API_KEY` และ `POSTPROXY_WEBHOOK_SECRET`: ผมกดปุ่มคัดลอกของ PostProxy เพิ่มแถวใน Render แล้วเจ้าของกด Ctrl+V วางเอง ผมตรวจแค่ความยาวและตัวขึ้นต้นที่ PostProxy แสดงอยู่แล้ว (`ca2ed…` 48 ตัว, `whsec_fdae…` 54 ตัว) แล้วกด "Save only" ซึ่งไม่ทำให้เกิด deploy
+  - ภาพหน้าจอหนึ่งภาพขณะทำงานติดค่า API key บางส่วนเพราะช่องเปิดแสดงค่าอยู่ ภาพอยู่ในเครื่องเท่านั้น และแจ้งเจ้าของแล้วว่าสร้าง key ใหม่แทนได้
+  - ผมตั้งด้วย Render tool `update_environment_variables`: `SOCIAL_PUBLISHER=postproxy` (เดิม `disabled`), `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`, `POST_STATS_SYNC=on`, `TIKTOK_DIRECT_POST_ENABLED=true` (เดิม `false`) `SOCIAL_GROUP_CLEANUP` ยังเป็น `off` และ `POSTPEER_API_KEY` มีอยู่แล้ว (ตรวจแค่ชื่อ)
+  - `render.yaml` ยังเป็น `disabled`/`false` เพราะ Blueprint ไม่ได้ sync อัตโนมัติ ต้องแก้ใน PR ถัดไปพร้อม `renderConfig.test.ts`
+- **Deploy:** `dep-dc76aldg1s2s73al6g30` จาก main `57f4cf37` (ต่างจาก `03d187a9` ที่รันอยู่แค่ `docs/PRODUCTION.md`) Live 06:14 UTC (13:14 น.) ไม่มี migration ใหม่
+- **ผลตรวจหลัง deploy:**
+  - log: `Social publishing startup: mode=enabled; publisher=postproxy`, `Social group cleanup startup: mode=off`, `Free plan publisher: postpeer`, `PostDee API listening on port 10000`, `In-process publish scheduler started (PUBLISH_QUEUE=memory)` ไม่มี warn หรือ error
+  - `/health` 200, `/ready` 200 (`database: ok`, `queue: ok`, `Cache-Control: no-store`)
+  - `/posts`, `/publishing/readiness`, `/social-connections`, `/post-stats/summary` ไม่มี token ได้ 401
+  - `POST /webhooks/postproxy` ที่ไม่มีลายเซ็นได้ 401 (มีรหัส webhook แล้ว เดิมได้ 503)
+  - `/privacy`, `/terms`, `/account-deletion`, `/admin` ได้ 200
+  - `Proxy chain shape` `resolved` 2 เท่ากับ `cf-connecting-ip` 2
+- **Staging:** `POSTPROXY_TIKTOK_PRIVATE_ONLY=false` (deploy `dep-dc7646vlk1mc739l60ng`) เพราะไม่มีรหัส BYOK แล้ว ยังไม่ได้บันทึกใน `docs/STAGING.md`
+- **ผู้ทดสอบเห็นอะไร:**
+  - ทุกคนเป็นแพ็กเกจ Basic เพราะยังไม่เปิดขายแพ็กเกจ จึงเชื่อมและโพสต์ผ่าน PostPeer ได้เฉพาะ TikTok และ YouTube Shorts
+  - ช่องทางอื่นล็อกไว้ ส่วนการ์ดสถิติเป็นตัวอย่างชวนอัปเกรด
+  - แอป 2007 ยังไม่แสดงช่องทางที่ล็อกให้ชัด เซิร์ฟเวอร์ปฏิเสธด้วย `403 PLAN_PLATFORM_NOT_INCLUDED` จนกว่าผู้ทดสอบจะได้ 2009
+- **ยังไม่ได้พิสูจน์:** ยังไม่ได้โพสต์จริงด้วยบัญชีจริงบน Production (ทั้ง PostPeer และ PostProxy) และยังไม่ได้เลือกแพ็กเกจ PostPeer
+- **ย้อนกลับ:** ตั้ง `SOCIAL_PUBLISHER=disabled` (และลบ `SOCIAL_FREE_PLAN_PUBLISHER`, `POST_STATS_SYNC` หรือตั้งเป็น `off`) แล้ว deploy ใหม่
+
 ## สร้างรุ่น 2009 และส่งเข้าการทดสอบแบบปิด — 1 ธันวาคม 2026
 
 - **ที่มา:** หลังอัปเดต Production API (หัวข้อถัดไป) เจ้าของตอบ "พร้อมแล้ว" ผมแจ้งว่าต้องส่งแอปใหม่ก่อนเปิดสวิตช์ระบบใหม่ เพราะสวิตช์เหล่านั้นต้องใช้แอปที่อ่าน `planLocked` และ `subscription.postStats` ได้

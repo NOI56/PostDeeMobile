@@ -1685,44 +1685,30 @@ void main() {
     });
 
     testWidgets(
-        'a send with the watermark on writes the receipt in place; the '
-        'draft keeps the clip and only the upload carries the watermark',
-        (tester) async {
+        'an old draft saved with the watermark on sends the original clip; '
+        'the retired watermark never renders', (tester) async {
       final video = _videoFixture();
-      final rendered = <File>[];
+      var watermarkCalls = 0;
       Future<WatermarkedVideoResult> watermark(
           WatermarkVideoRequest request) async {
-        final file = File('${video.parent.path}${Platform.pathSeparator}'
-            'watermarked-${rendered.length}.mp4')
-          ..writeAsBytesSync(List<int>.filled(600, 7));
-        rendered.add(file);
-        return WatermarkedVideoResult(
-          file: file,
-          fileName: 'clip-watermarked.mp4',
-          sizeBytes: file.lengthSync(),
-          cleanup: () async {
-            if (file.existsSync()) file.deleteSync();
-          },
-        );
+        watermarkCalls++;
+        throw StateError('The retired watermark must not render');
       }
 
-      final declining = _ReceiptInPlaceStore(
-          [_readyDraft(video, watermarkEnabled: true)])
-        ..declineReceipts = true;
-      final viaFullSaves = await sendReadyDraft(tester, declining, video,
-          watermarkVideo: watermark);
+      final plain = _ReceiptInPlaceStore([_readyDraft(video)]);
+      final plainPost = await sendReadyDraft(tester, plain, video);
       final store =
           _ReceiptInPlaceStore([_readyDraft(video, watermarkEnabled: true)]);
       final post =
           await sendReadyDraft(tester, store, video, watermarkVideo: watermark);
 
-      expect(rendered, hasLength(2));
+      expect(watermarkCalls, 0);
+      expect(jsonEncode(post.toJson()), jsonEncode(plainPost.toJson()));
       expect(store.savedRequests, hasLength(1));
+      expect(store.savedRequests.single.watermarkEnabled, isFalse);
       expect(store.receiptUpdates, hasLength(1));
-      expect(jsonEncode(post.toJson()), jsonEncode(viaFullSaves.toJson()));
       final receipt = store.receiptUpdates.single;
       expectReceiptOnly(receipt, store.savedRequests.single);
-      expect(receipt.watermarkEnabled, isTrue);
       expect(receipt.videoFile.path, video.path);
     });
 

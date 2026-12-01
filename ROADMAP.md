@@ -141,7 +141,7 @@ Current status:
   results through `GET /posts`. One Staging YouTube Shorts Private immediate
   connected-account E2E passed; broader platform and Production E2E is pending.
 - Social-post safety now has an authenticated configuration preflight. Mobile
-  checks it before watermark/upload; `POST /posts`, `PATCH /posts/:id`, and
+  checks it before upload; `POST /posts`, `PATCH /posts/:id`, and
   `POST /posts/:id/publish-now` authoritatively return
   `503 SOCIAL_PUBLISHING_UNAVAILABLE` while the publisher is disabled, and
   cancel remains available. This prevents new false queued failures in the
@@ -665,8 +665,8 @@ drafts within those. API details: "Package rules (2026-11-24)" in `API.md`.
 | Tier | Monthly | Yearly (built 2026-11-14; not on sale at launch, see below) | Main Value | Intended Limits |
 | --- | ---: | ---: | --- | --- |
 | Basic | Free | — | Try posting and publish a profile page | Phone verification required for 3 real-time test posts per month; one profile page with up to 2 links |
-| Starter | 199 THB/month | 1,990 THB/year | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, scheduling up to 14 days ahead, calendar, auto watermark, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
-| Pro | 299 THB/month | 2,990 THB/year | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, scheduling up to 30 days ahead, calendar, auto watermark, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
+| Starter | 199 THB/month | 1,990 THB/year | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, scheduling up to 14 days ahead, calendar, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
+| Pro | 299 THB/month | 2,990 THB/year | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, scheduling up to 30 days ahead, calendar, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
 | Business | 399 THB/month reference | 3,990 THB/year reference | Unlimited posting and higher caption capacity | Unlimited post units (since 2026-11-24; 400/month before), scheduling up to 30 days ahead, audio plus selected-frame AI captions (220 credits/month), and one profile page with up to 50 links; real-store sales require their separate release gate |
 
 Package rules:
@@ -789,10 +789,9 @@ Recommended order:
    - Support YouTube Shorts, Instagram Reels, and Facebook Reels/Page where official APIs and permissions allow it.
    - Do not auto-post EP link comments on TikTok in this phase.
 
-3. Auto-Branding Watermark
-   - Let users place a store logo on video before publishing.
-   - Prefer mobile-side processing first to reduce backend video processing cost.
-   - Validate performance on real iOS and Android devices before production release.
+3. Auto-Branding Watermark (dropped by the owner 2026-12-02)
+   - Not planned: no plan includes a watermark, and the automatic PostDee
+     watermark was retired (see "Retired Features" in `AGENTS.md`).
 
 4. Trending Hashtag Radar
    - Track hashtag and keyword trends relevant to seller categories.
@@ -879,7 +878,7 @@ rules, `npm run lint` in CI). Still open:
 - **FFmpeg package watch (later).** `ffmpeg_kit_flutter_new_video` is a
   community fork; on 2026-11-29 it was active (3.0.0 on 2026-11-20,
   4.0.0-beta.1 on 2026-11-21) while PostDee pins 2.3.2. Upgrade as its own
-  task with device checks of clip split, watermark, AI caption audio and the
+  task with device checks of clip split, AI caption audio and the
   cover editor.
 
 ## App Store & Google Play Compliance

@@ -204,6 +204,12 @@ class PublishVideoSource {
 
   bool get isLandscape => width > height;
 
+  /// The short side is above 1080 pixels (1440p, 4K). Every destination
+  /// shows short videos at about 1080p, so such a clip is always sent as a
+  /// 1080p-class main file (owner decision 2026-12-02).
+  bool get isAbove1080Class =>
+      math.min(width, height) > publish1080ClassShortSide;
+
   /// The average rate, or the stream rate when the average is unknown.
   double? get frameRate =>
       _validRate(averageFrameRate) ?? _validRate(realFrameRate);
@@ -517,6 +523,17 @@ int targetVideoBitsPerSecond({
   return (width: preparedWidth, height: preparedHeight);
 }
 
+/// The frame of every prepared main file: TikTok's 360-4096 size
+/// ([tikTokPreparedSize]) with the short side at most 1080 pixels. Short
+/// videos are shown at about 1080p on every destination, so a larger file
+/// would only take longer to prepare and upload (owner decision 2026-12-02).
+/// Null when no uniform scale fits TikTok's limits.
+({int width, int height})? publishMainSize(int width, int height) {
+  final prepared = tikTokPreparedSize(width, height);
+  if (prepared == null) return null;
+  return publishShortSideClassSize(prepared.width, prepared.height);
+}
+
 int _even(double value) => math.max(2, (value / 2).round() * 2);
 
 /// Keeps a frame whose short side is at most [maxShortSide] at its own even
@@ -730,7 +747,8 @@ PublishVideoEncodeSpec publishVideoSpecAtLowerBitrate(
 
 /// The original may be sent to TikTok untouched: H.264, AAC or silent,
 /// exactly constant at a target rate (average and stream rate agree), each
-/// side 360-4096, SDR, MP4/MOV, and within the upload limit.
+/// side 360-4096 with the short side at most 1080 ([publishMainSize]), SDR,
+/// MP4/MOV, and within the upload limit.
 bool isPublishVideoPassthroughEligible(PublishVideoSource source,
     {int uploadMaxBytes = publishUploadMaxBytes}) {
   final average = _validRate(source.averageFrameRate);
@@ -745,6 +763,7 @@ bool isPublishVideoPassthroughEligible(PublishVideoSource source,
       _sameFrameRate(real, target) &&
       inRange(source.width) &&
       inRange(source.height) &&
+      !source.isAbove1080Class &&
       !source.isHdr &&
       source._isMp4OrMov &&
       source.sizeBytes > 0 &&
@@ -790,31 +809,14 @@ PublishVideoEncodeSpec _encodeSpec({
 PublishVideoEncodeSpec? _mainSpec(
     PublishVideoSource source, int frameRate, int uploadMaxBytes,
     {int? videoBitrateLimit}) {
-  final prepared = tikTokPreparedSize(source.width, source.height);
-  if (prepared == null) return null;
-  // Tone-mapping cost grows with pixels (about 8x a plain scale at 4K), and
-  // the destinations show about 1080 wide, so HDR is prepared at 1080p class.
-  final size = source.isHdr &&
-          math.min(prepared.width, prepared.height) > publish1080ClassShortSide
-      ? publishShortSideClassSize(prepared.width, prepared.height)
-      : prepared;
-  final spec = _encodeSpec(
-    variant: PublishVideoVariant.main,
-    source: source,
-    size: size,
-    frameRate: frameRate,
-    maxFileBytes: uploadMaxBytes,
-    videoBitrateLimit: videoBitrateLimit,
-  );
-  final floor = _sourceFloor(
-      source, _cappedRate(size.width, size.height, frameRate, null));
-  if (!spec.isAbove1080Class || spec.videoBitsPerSecond >= floor) return spec;
-  // A larger-than-1080p file that only fits below its floor would look worse
-  // than a 1080p-class encode at the same rate.
+  // Every main is 1080p class at most: the destinations show short videos
+  // at about 1080p, and a 4K file takes far longer to prepare and upload.
+  final size = publishMainSize(source.width, source.height);
+  if (size == null) return null;
   return _encodeSpec(
     variant: PublishVideoVariant.main,
     source: source,
-    size: publishShortSideClassSize(size.width, size.height),
+    size: size,
     frameRate: frameRate,
     maxFileBytes: uploadMaxBytes,
     videoBitrateLimit: videoBitrateLimit,
@@ -979,7 +981,8 @@ class PublishVideoPlan {
   });
 
   /// How to prepare `videoS3Key`. Null uploads the source untouched: an SDR
-  /// clip without TikTok, or a clip whose shape fits no uniform TikTok scale.
+  /// clip of 1080p class or smaller without TikTok, or a clip whose shape
+  /// fits no uniform TikTok scale.
   final PublishVideoEncodeSpec? main;
 
   /// The source already meets TikTok's rules, so the preparer may return it
@@ -1014,11 +1017,12 @@ class PublishVideoPlan {
 ///
 /// [mainMustBePrepared] is true when TikTok is selected: main is then the
 /// prepared file (or the source passed through when it already complies).
-/// An HDR source is prepared as well when TikTok is not selected, so every
-/// destination gets the tone-mapped SDR main and its file is chosen from
-/// that main; when no uniform TikTok scale fits, such a clip stays untouched
-/// and is not reported as unsupported. Otherwise main is the source
-/// untouched. Instagram gets main when main
+/// Every prepared main is 1080p class at most ([publishMainSize]). An HDR
+/// source, or one above 1080p class, is prepared as well when TikTok is not
+/// selected, so every destination gets the SDR 1080p-class main and its file
+/// is chosen from that main; when no uniform TikTok scale fits, such a clip
+/// stays untouched and is not reported as unsupported. Otherwise main is the
+/// source untouched. Instagram gets main when main
 /// passes its preflight, else compact. Facebook gets portrait when the clip
 /// is not 9:16, else main when main suits Facebook, else compact. YouTube
 /// gets portrait for a landscape clip, else main. Every other destination,
@@ -1032,7 +1036,7 @@ PublishVideoPlan planPublishVideos({
   final frameRate = targetFrameRate(
       averageFrameRate: source.averageFrameRate,
       realFrameRate: source.realFrameRate);
-  var main = mainMustBePrepared || source.isHdr
+  var main = mainMustBePrepared || source.isHdr || source.isAbove1080Class
       ? _mainSpec(source, frameRate, uploadMaxBytes)
       : null;
   // A prepared main narrow enough for Instagram may be Instagram's file, so

@@ -510,19 +510,20 @@ void main() {
         outWidth: 4096,
         outHeight: 360
       ),
+      // Above 1080p class: TikTok's size, then the 1080p-class main.
       (
         label: 'large portrait',
         width: 4500,
         height: 8000,
-        outWidth: 2304,
-        outHeight: 4096
+        outWidth: 1080,
+        outHeight: 1920
       ),
       (
         label: 'large landscape',
         width: 8000,
         height: 4500,
-        outWidth: 4096,
-        outHeight: 2304
+        outWidth: 1920,
+        outHeight: 1080
       ),
       (
         label: 'large at minimum scaled edge',
@@ -1156,13 +1157,28 @@ void main() {
         () async {
       final source = compliant(
           codec: 'hevc', width: 1440, height: 2560, videoBitRate: 30000000);
-      final spec = planPublishVideos(
-              source: source.toPublishVideoSource(sizeBytes: 3),
-              platforms: {SocialPlatform.tiktok, SocialPlatform.instagramReels},
-              mainMustBePrepared: true)
-          .main!;
-      expect((spec.width, spec.height), (1440, 2560));
-      expect(spec.maxVideoBitsPerSecond, instagramReelsMaxVideoBitsPerSecond);
+      // Every planned main is 1080p class now; a larger spec still steps
+      // down to 1080p before the render counts as over a limit.
+      expect(
+          planPublishVideos(
+                  source: source.toPublishVideoSource(sizeBytes: 3),
+                  platforms: {
+                    SocialPlatform.tiktok,
+                    SocialPlatform.instagramReels
+                  },
+                  mainMustBePrepared: true)
+              .main!
+              .isAbove1080Class,
+          isFalse);
+      const spec = PublishVideoEncodeSpec(
+        variant: PublishVideoVariant.main,
+        width: 1440,
+        height: 2560,
+        frameRate: 30,
+        videoBitsPerSecond: 16000000,
+        maxFileBytes: publishUploadMaxBytes,
+        maxVideoBitsPerSecond: instagramReelsMaxVideoBitsPerSecond,
+      );
       Future<(TikTokPreparedVideoResult?, Object?)> prepare(
           List<int> measuredRates) async {
         commands.clear();
@@ -1214,8 +1230,8 @@ void main() {
         () async {
       final mov = compliant(
           majorBrand: 'qt  ',
-          width: 1440,
-          height: 2560,
+          width: 1080,
+          height: 1920,
           fps: 60,
           videoBitRate: 40000000,
           sampleRate: 44100,
@@ -1226,11 +1242,11 @@ void main() {
               mainMustBePrepared: false)
           .compact!;
       final encoded = compliant(
-          width: 1440,
-          height: 2560,
+          width: 1080,
+          height: 1920,
           fps: 60,
           frames: 60,
-          videoBitRate: 19000000);
+          videoBitRate: 11000000);
       final result = await processor(
         sourceVideo: mov,
         output: encoded,
@@ -1241,9 +1257,10 @@ void main() {
           commands.last,
           containsAllInOrder([
             '-vf',
-            'fps=60,scale=1440:2560',
+            'fps=60,scale=1080:1920',
+            // The 1080p60 recommendation, under the caps' 20 Mbps target.
             '-b:v',
-            '$instagramReelsTargetVideoBitsPerSecond',
+            '12000000',
             '-c:a',
             'aac',
             '-ar',
@@ -1255,8 +1272,8 @@ void main() {
       expect(result.isPassthrough, isFalse);
       expect(result.variant, PublishVideoVariant.main);
       final media = result.measuredMedia!;
-      expect((media.width, media.height), (1440, 2560));
-      expect(media.videoBitRate, 19000000);
+      expect((media.width, media.height), (1080, 1920));
+      expect(media.videoBitRate, 11000000);
       expect(media.videoCodec, 'h264');
       expect(media.sizeBytes, result.sizeBytes);
       expect((media.sampleRate, media.channels), (48000, 2));
@@ -1770,6 +1787,41 @@ void main() {
       expect(input.readAsBytesSync(), [1, 2, 3]);
     });
 
+    test('remuxOnly encodes a 4K SDR source once at 1080p class', () async {
+      final uhd = compliant(width: 2160, height: 3840, videoBitRate: 45000000);
+      final result = await processor(
+        sourceVideo: uhd,
+        output: compliant(frames: 30, videoBitRate: 8000000),
+      ).call(TikTokVideoPreparationRequest(
+          inputFile: input, fileName: 'clip.mp4', remuxOnly: true));
+      expect(commands, hasLength(1),
+          reason: 'no stream copy of the 4K file is made first');
+      expect(filters(commands.single), 'fps=30,scale=1080:1920');
+      expect(commands.single, containsAllInOrder(['-b:v', '8000000']));
+      expect(result.isPassthrough, isFalse);
+      expect((result.width, result.height), (1080, 1920));
+      expect(result.hdrToneMapSkipped, isFalse);
+      expect(input.readAsBytesSync(), [1, 2, 3]);
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('when the 1080p encode of a 4K source fails, remuxOnly sends a copy '
+        'without the HDR note', () async {
+      final uhd = compliant(width: 2160, height: 3840, videoBitRate: 45000000);
+      final result = await processor(
+        sourceVideo: uhd,
+        output: uhd,
+        run: onlyCopySucceeds(),
+      ).call(TikTokVideoPreparationRequest(
+          inputFile: input, fileName: 'clip.mp4', remuxOnly: true));
+      expect(filters(commands.first), 'fps=30,scale=1080:1920');
+      expect(commands.last, containsAllInOrder(['-c', 'copy']));
+      expect(result.isPassthrough, isTrue);
+      expect(result.hdrToneMapSkipped, isFalse);
+      await result.cleanupTemporaryFiles();
+      expect(input.readAsBytesSync(), [1, 2, 3]);
+    });
+
     test('an HDR MOV that cannot be encoded or copied is not encoded twice',
         () async {
       final result = await processor(
@@ -1950,7 +2002,7 @@ void main() {
       expect(temporary.existsSync(), isFalse);
     });
 
-    test('a 4K 60 FPS encode steps to 1080p, then 30 FPS, then stops',
+    test('a 4K 60 FPS encode starts at 1080p, steps to 30 FPS, then stops',
         () async {
       await expectLater(
           processor(
@@ -1965,12 +2017,11 @@ void main() {
               inputFile: input, fileName: 'uhd.mp4')),
           throwsA(isA<TikTokVideoPreparationException>()));
       expect(commands.map(filters), [
-        'fps=60,scale=3840:2160',
         'fps=60,scale=1920:1080',
         'fps=30,scale=1920:1080',
       ]);
       expect(commands.map((command) => command[command.indexOf('-b:v') + 1]),
-          ['37500000', '12000000', '8000000']);
+          ['12000000', '8000000']);
       expect(temporary.existsSync(), isFalse);
     });
 
@@ -2094,20 +2145,30 @@ void main() {
       await portrait.cleanupTemporaryFiles();
     });
 
-    test('retries a failed larger-than-1080p encode once at 1080p class',
-        () async {
+    test('a 4K source is encoded at 1080p class from the first try', () async {
       final result = await processor(
         sourceVideo: compliant(
             codec: 'mpeg4', width: 3840, height: 2160, videoBitRate: 30000000),
         output: compliant(width: 1920, height: 1080, frames: 30),
-        run: failUntil(2),
       ).call(
           TikTokVideoPreparationRequest(inputFile: input, fileName: 'uhd.mp4'));
-      expect(commands.map(filters),
-          ['fps=30,scale=3840:2160', 'fps=30,scale=1920:1080']);
-      expect(commands.first, containsAllInOrder(['-b:v', '37500000']));
-      expect(commands.last, containsAllInOrder(['-b:v', '8000000']));
+      expect(commands.map(filters), ['fps=30,scale=1920:1080']);
+      expect(commands.single, containsAllInOrder(['-b:v', '8000000']));
       expect((result.width, result.height), (1920, 1080));
+      await result.cleanupTemporaryFiles();
+    });
+
+    test('a compliant 4K original is encoded at 1080p instead of passed through',
+        () async {
+      final result = await processor(
+        sourceVideo:
+            compliant(width: 2160, height: 3840, videoBitRate: 45000000),
+        output: compliant(frames: 30),
+      ).call(
+          TikTokVideoPreparationRequest(inputFile: input, fileName: 'uhd.mp4'));
+      expect(result.isPassthrough, isFalse);
+      expect(filters(commands.single), 'fps=30,scale=1080:1920');
+      expect((result.width, result.height), (1080, 1920));
       await result.cleanupTemporaryFiles();
     });
 

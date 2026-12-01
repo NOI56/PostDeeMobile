@@ -1,5 +1,15 @@
 # PostDee Staging
 
+## API Staging: สีหน้า Store link อ่านง่ายขึ้น 6 แบบ (PR #427) — 2 ธันวาคม 2026
+
+- **ที่มา:** ชุดตรวจหน้า Store link ด้วยเบราว์เซอร์จริง (Playwright + axe-core, `docs/STORE_LINK_BROWSER_CHECKS.md`) พบตัวหนังสือตัดกับพื้นไม่ถึง 4.5:1 ใน 6 แบบ เจ้าของอนุมัติให้ปรับสีเข้มขึ้นเล็กน้อย
+- **Deploy:** [`dep-dc7g7ju1egvs73c8gf5g`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc7g7ju1egvs73c8gf5g) commit `d7e41d28` (Merge PR #427) Live 2 ธ.ค. 00:30:23 น. (1 ธ.ค. 17:30:23 UTC) แทน `b9482321` (`dep-dc770o8m7kps73df97t0`); โค้ด API ระหว่างสองรุ่นเปลี่ยนเฉพาะหน้า Store link และไฟล์เทสต์ `renderConfig.test.ts`
+- **Migration:** ไม่มีใหม่ (54 migrations, "No pending migrations to apply")
+- **CI:** GitHub Actions เริ่มไม่ได้ (`startup_failure`, run `46701304454` ไม่มี job); รวมด้วยผลในเครื่องครบทุกขั้นของ `ci.yml` บน head `55a96391` ที่มี main `7f9bede8` (API 5,691 ผ่าน, Flutter +8850 ผ่าน, หลักฐานใน PR #427) และชุดตรวจเบราว์เซอร์ 910/910 ผ่าน
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 (database, queue `ok`, `Cache-Control: no-store`); `GET /posts` ไม่ล็อกอินได้ 401; `/profile-fonts/anuphan-regular.ttf` 200; log เริ่มระบบ `publisher=postproxy`, `Free plan publisher: postpeer`, listening ปกติ ไม่มี error; หน้าทดสอบ `/p/cartoon-test-0311` และ `/p/postdee-demo-20261005` ได้ 200 และใช้ป้าย "โปรวันนี้" แบบไม่จาง (สไตล์ใหม่)
+- **ไม่ได้ทำ:** ไม่แตะ Production, environment หรือเว็บไซต์; ไม่ได้สร้าง APK ใหม่ ตัวอย่างหน้าร้านในแอปจะเห็นสีใหม่ในแอปรุ่นถัดไป
+- **ยังไม่ได้พิสูจน์:** ดูด้วยตาบนมือถือจริง
+
 ## Staging ใช้บัญชี PostProxy ร่วมกับ Production, ลิงก์ร้านย้ายออก และเว็บทดสอบย้ายไป `staging.postdee.link` — 1 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของเลือกใช้บัญชี PostProxy แบบเสียเงินบัญชีเดียวกับ Production และลบรหัส TikTok Sandbox (BYOK) ออก (`docs/PRODUCTION.md`, หัวข้อเปิดการโพสต์ 1 ธันวาคม) จากนั้นสั่งย้าย `postdee.link` ไป Production และให้เว็บจริงอยู่ที่ `app.postdee.link`

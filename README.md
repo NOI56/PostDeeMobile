@@ -361,11 +361,16 @@ can be analyzed without changing its metadata. Dimensions may be omitted
 together; when supplied, both must be positive finite integers.
 
 Posting accepts any orientation. Mobile sends each destination the
-highest quality it accepts, and makes at most two extra files:
+highest quality it accepts, at most 1080p class: a 1440p or 4K clip is
+encoded once as a 1080p-class file that every channel shares, YouTube
+included, because short videos are shown at about 1080p and a 4K file
+takes far longer to prepare and upload (owner decision 2026-12-02; the
+website still uploads the original as it is). Mobile makes at most two
+extra files:
 - A 1080x1920 black-bar copy for Facebook Reels (any clip that is not 9:16)
   and YouTube Shorts (landscape clips).
-- A 1080p-class copy for Instagram or Facebook when the clip is larger than
-  they accept (for example 4K or 120 FPS).
+- A 1080p-class copy for Instagram or Facebook when the clip is more than
+  they accept (for example 120 FPS or above 25 Mbps).
 
 Source frame rates up to 60 FPS are kept. `POST /posts.platformVideoS3Keys`
 tells the worker which file goes where. See ARCHITECTURE.md, "Per-destination

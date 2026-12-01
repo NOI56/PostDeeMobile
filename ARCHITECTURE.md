@@ -879,18 +879,29 @@ file each destination receives. When a clip exceeds what a destination accepts,
 it is reduced only to that destination's highest accepted quality. The server
 does no transcoding.
 
+Every file is 1080p class at most (short side up to 1080 pixels; owner
+decision 2026-12-02). Short videos are shown at about 1080p on every
+destination, so a 1440p or 4K clip is encoded once as a 1080p-class main that
+every channel shares, YouTube included, instead of a 4K main plus a compact
+copy. `publishMainSize` applies the cap; the web composer still uploads the
+original untouched because a browser cannot re-encode.
+
 - `features/uploader/publish_video_plan.dart` plans the files from the probed
   source, which is upright after rotation. It makes at most three files:
   - **Main:** `videoS3Key`. TikTok always uses it. Other destinations use it
     when it satisfies them.
     - Without TikTok and without a watermark, main is the untouched original,
       except for an HDR original, which is always re-encoded to SDR (see
-      "HDR clips" below).
+      "HDR clips" below), and a source above 1080p class, which is always
+      re-encoded at 1080p class. Both go through the remux-only request,
+      also for a source that is not the original, such as a stream-copied
+      4K cut.
     - With TikTok, it is a constant-frame-rate H.264 file. An already
-      compliant original passes through without re-encoding.
+      compliant original of 1080p class or smaller passes through without
+      re-encoding.
   - **Compact:** a 1080p-class copy for Instagram or Facebook when main exceeds
-    them, such as 4K, more than 60 FPS, more than 300 MB, or an unsupported
-    codec.
+    them, such as more than 60 FPS, more than 300 MB, above 25 Mbps, or an
+    unsupported codec.
   - **Portrait:** a 1080x1920 canvas padded with black bars and never cropped.
     It goes to Facebook Reels when the clip is not 9:16, and to YouTube Shorts
     when the clip is landscape. Both destinations share this one file.
@@ -904,7 +915,8 @@ does no transcoding.
     failure. That fallback is reported to the seller (see "HDR clips"
     below).
   - **Hardware fallback:** a failed >1080p hardware encode retries once at
-    1080p class.
+    1080p class. Planned files are 1080p class already, so this only guards
+    a larger spec.
 - Extra files upload like main. `POST /posts.platformVideoS3Keys` maps each
   destination to its file. The worker publishes
   `platformVideoS3Keys[platform] ?? videoS3Key`, and media retention deletes

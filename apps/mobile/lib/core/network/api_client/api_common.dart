@@ -237,6 +237,7 @@ class ServiceIncidentResult {
     'YOUTUBE_SHORTS',
     'INSTAGRAM_REELS',
     'FACEBOOK_REELS',
+    'THREADS',
   };
 
   final String id;

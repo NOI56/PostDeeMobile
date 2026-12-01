@@ -1008,7 +1008,7 @@ void main() {
     expect(connectionCalls, 2);
     expect(errorCard, findsNothing);
     expect(
-        find.text('เชื่อมต่อแล้ว 1/${connectablePlatforms.length} ช่องทาง',
+        find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง' /* the list leaves Threads out */,
             skipOffstage: false),
         findsOneWidget);
   });
@@ -1051,7 +1051,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    expect(find.text('เชื่อมต่อแล้ว 1/${connectablePlatforms.length} ช่องทาง'),
+    expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง' /* the list leaves Threads out */),
         findsOneWidget);
 
     await tester.scrollUntilVisible(
@@ -1159,7 +1159,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.text('เชื่อมต่อแล้ว 1/${connectablePlatforms.length} ช่องทาง'),
+        find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง' /* the list leaves Threads out */),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -1405,7 +1405,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ConnectionsScreen), findsOneWidget);
     expect(find.text('Connect channels'), findsOneWidget);
-    expect(findDisplayText('Connected 0/4 channels'), findsOneWidget);
+    expect(findDisplayText('Connected 0/5 channels'), findsOneWidget);
     expect(find.text('Social channels'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('profile-platforms-refresh')));
     await tester.pumpAndSettle();
@@ -1595,7 +1595,7 @@ void main() {
 
       expect(calls, 3);
       expect(find.text('เชื่อมต่อแล้ว 1/4 ช่องทาง'), findsNothing);
-      expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
+      expect(find.text('เชื่อมต่อแล้ว 0/5 ช่องทาง'), findsNothing);
       expect(
         find.byKey(const ValueKey('profile-connections-error')),
         findsOneWidget,

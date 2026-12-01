@@ -89,6 +89,7 @@ const _trimMediaPlatforms = {
   SocialPlatform.youtubeShorts,
   SocialPlatform.instagramReels,
   SocialPlatform.facebookReels,
+  SocialPlatform.threads,
 };
 
 /// Sending with trimmed channels: each channel's own file is cut from the

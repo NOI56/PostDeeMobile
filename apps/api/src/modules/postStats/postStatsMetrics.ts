@@ -34,7 +34,9 @@ export const unavailablePostStatsMetrics: Record<Platform, readonly PostStatsMet
   TIKTOK: [],
   YOUTUBE_SHORTS: ['shares'],
   INSTAGRAM_REELS: [],
-  FACEBOOK_REELS: []
+  FACEBOOK_REELS: [],
+  // Threads: impressions, likes, replies and shares (PostProxy normalizes them).
+  THREADS: []
 };
 
 export const readUnavailablePostStatsMetrics = (platform: Platform): PostStatsMetric[] =>

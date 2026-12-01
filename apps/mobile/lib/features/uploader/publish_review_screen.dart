@@ -46,6 +46,9 @@ String? publishReviewOutcomeFor(
           '${scheduledAt == null ? 'เก็บเป็นร่างบนเพจ Facebook' : _providerDraftTimingLabel(scheduledAt, destination: 'Facebook Page')} · ส่งไปจริงและใช้เครดิตโพสต์',
         null => 'ตั้งค่า Facebook ยังไม่ครบ',
       };
+    case SocialPlatform.threads:
+      // [settings] is resolved for the caption, so this is the topic sent.
+      return threadsTopicOutcome(settings.threadsTopicTag ?? '');
     case SocialPlatform.shopeeVideo:
     case SocialPlatform.lazadaVideo:
       return null;
@@ -53,6 +56,15 @@ String? publishReviewOutcomeFor(
 }
 
 String publishReviewPlatformLabel(SocialPlatform platform) => platform.label;
+
+/// The Threads line of review and of the channel row: the topic the post
+/// gets, or that it has none. Thai source text; the review and channel
+/// localizers translate it and keep the topic as typed.
+String threadsTopicOutcome(String topic) =>
+    topic.isEmpty ? 'ไม่มีหัวข้อ' : 'หัวข้อ: #$topic';
+
+/// Thai source text of the review note that Threads chooses the cover.
+const threadsCoverReviewNote = 'Threads เลือกหน้าปกจากคลิปเอง';
 
 /// The time [platform] will be sent at: its own entry in
 /// [platformScheduledAt] when per-channel times are given (a channel missing
@@ -687,6 +699,8 @@ class _PlatformOutcomeRow extends StatelessWidget {
       SocialPlatform.facebookReels => [
           _optionalAiDeclarationLabel(settings.facebookIsAiGenerated),
         ],
+      // No cover choice is sent to Threads.
+      SocialPlatform.threads => const [threadsCoverReviewNote],
       _ => const <String>[],
     };
 

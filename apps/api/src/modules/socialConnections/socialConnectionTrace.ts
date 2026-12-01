@@ -32,6 +32,8 @@ export type SocialConnectionTraceOutcome =
   | 'invalid_nonce'
   | 'invalid_return_target'
   | 'unsupported_platform'
+  // Threads outside the PostProxy publisher.
+  | 'platform_not_available'
   | 'unauthorized'
   | 'provider_unavailable'
   | 'provider_failed'

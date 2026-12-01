@@ -808,7 +808,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
       mediaContentFingerprint: receipt.mediaContentFingerprint,
       platforms: draft.platformApiValues.toList(),
       platformSettings:
-          settings.toRecoveryApiJson(selectedPlatforms: platforms),
+          settings.toRecoveryApiJson(
+              selectedPlatforms: platforms, caption: draft.caption),
       scheduledAt: draft.scheduledAt,
       coverImageS3Key: receipt.coverImageS3Key,
       coverFrameTimeMs: draft.cover?.design.coverFrameTimeMs,

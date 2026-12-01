@@ -946,6 +946,11 @@ bool _instagramAccepts(PublishMediaMetadata media) {
   return rate == null || rate <= instagramReelsMaxVideoBitsPerSecond;
 }
 
+/// Threads takes the file Instagram would take (2026-12-01): both are Meta
+/// destinations, and the API is sent the Instagram file for Threads, so the
+/// two always get the same file from one source.
+bool threadsAcceptsVideo(PublishMediaMetadata media) => _instagramAccepts(media);
+
 /// Facebook Reels takes a 9:16 file of 1080p class at 24-60 FPS in H.264
 /// or HEVC. 23.976 FPS counts as 24.
 bool facebookReelsAcceptsVideo(PublishMediaMetadata media) {
@@ -1032,8 +1037,10 @@ PublishVideoPlan planPublishVideos({
       : null;
   // A prepared main narrow enough for Instagram may be Instagram's file, so
   // it keeps under Instagram's limit. Wider mains go to Instagram as compact.
+  // Threads takes Instagram's file, so it counts as Instagram here.
   if (main != null &&
-      platforms.contains(SocialPlatform.instagramReels) &&
+      (platforms.contains(SocialPlatform.instagramReels) ||
+          platforms.contains(SocialPlatform.threads)) &&
       main.outputWidth <= publishCompactMaxWidth) {
     main = _mainSpec(source, frameRate, uploadMaxBytes,
         videoBitrateLimit: instagramReelsMaxVideoBitsPerSecond);
@@ -1049,9 +1056,11 @@ PublishVideoPlan planPublishVideos({
   final variants = <SocialPlatform, PublishVideoVariant>{};
   for (final platform in SocialPlatform.values.where(platforms.contains)) {
     variants[platform] = switch (platform) {
-      SocialPlatform.instagramReels => _instagramAccepts(mainMedia)
-          ? PublishVideoVariant.main
-          : PublishVideoVariant.compact,
+      SocialPlatform.instagramReels ||
+      SocialPlatform.threads =>
+        _instagramAccepts(mainMedia)
+            ? PublishVideoVariant.main
+            : PublishVideoVariant.compact,
       SocialPlatform.facebookReels =>
         !isPublishNineBySixteen(mainWidth, mainHeight)
             ? PublishVideoVariant.portrait

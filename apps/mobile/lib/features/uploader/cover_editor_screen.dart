@@ -501,6 +501,8 @@ class CoverPlatformCapabilityNotice extends StatelessWidget {
         'TikTok: โพสต์ตรงใช้เฟรมที่เลือก ถ้าส่งเป็นร่างใน TikTok ให้เลือกหน้าปกใน TikTok',
       if (visiblePlatforms.contains(SocialPlatform.youtubeShorts))
         'YouTube Shorts: เลือกหน้าปกในแอป YouTube',
+      if (visiblePlatforms.contains(SocialPlatform.threads))
+        'Threads: Threads เลือกหน้าปกจากคลิปเอง',
     ];
 
     return Container(

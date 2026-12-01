@@ -1,4 +1,5 @@
 import type { Platform } from '../modules/posts/postStore.js';
+import { PlatformNotAvailableError } from '../modules/posts/threadsPlatform.js';
 import {
   isExplicitYoutubeSettings,
   readEffectivePlatformCaption,
@@ -158,16 +159,21 @@ const unwrapPostPeerPayload = (payload: PostPeerPublishResponse): PostPeerResolv
   };
 };
 
+// Platforms PostPeer can send. Threads is offered only through PostProxy
+// (threadsPlatform.ts); a THREADS row here fails with PLATFORM_NOT_AVAILABLE
+// before any provider call.
+type PostPeerPlatform = Exclude<Platform, 'THREADS'>;
+
 // PostPeer platform identifiers. Confirm exact values against PostPeer docs
 // when activating real publishing.
-const postPeerPlatform: Record<Platform, string> = {
+const postPeerPlatform: Record<PostPeerPlatform, string> = {
   TIKTOK: 'tiktok',
   YOUTUBE_SHORTS: 'youtube',
   INSTAGRAM_REELS: 'instagram',
   FACEBOOK_REELS: 'facebook'
 };
 
-const postPeerAccountIdEnv: Record<Platform, string> = {
+const postPeerAccountIdEnv: Record<PostPeerPlatform, string> = {
   TIKTOK: 'POSTPEER_TIKTOK_ACCOUNT_ID',
   YOUTUBE_SHORTS: 'POSTPEER_YOUTUBE_ACCOUNT_ID',
   INSTAGRAM_REELS: 'POSTPEER_INSTAGRAM_ACCOUNT_ID',
@@ -187,7 +193,7 @@ const readPostPeerAccountId = async ({
   resolveAccountId?: ResolveAccountId;
   resolveCurrentPlatformTarget?: ResolveCurrentPlatformTarget;
   userId?: string;
-  platform: Platform;
+  platform: PostPeerPlatform;
   platformTargets?: PlatformTargets | null;
   expectedTikTokCreatorInfoRevision?: string;
 }) => {
@@ -252,7 +258,7 @@ const readPostPeerAccountId = async ({
   return accountId;
 };
 
-const readPlatformResult = (payload: PostPeerPublishResponse, platform: Platform) => {
+const readPlatformResult = (payload: PostPeerPublishResponse, platform: PostPeerPlatform) => {
   const postPeerPlatformId = postPeerPlatform[platform];
 
   return payload.platforms?.find(
@@ -278,7 +284,7 @@ const createPostPeerFailure = (platform: Platform, message: string) =>
 
 const evaluatePostPeerPayload = (
   rawPayload: PostPeerPublishResponse,
-  platform: Platform,
+  platform: PostPeerPlatform,
   requestedDeliveryOutcome: ReturnType<typeof readRequestedDeliveryOutcome>,
   knownProviderPostId?: string,
   requireTikTokDirectProof = false
@@ -470,7 +476,7 @@ const buildPlatformTarget = ({
   coverFrameTimeMs,
   platformSettings
 }: {
-  platform: Platform;
+  platform: PostPeerPlatform;
   accountId: string;
   caption?: string;
   coverUrl?: string;
@@ -617,6 +623,7 @@ export const createPostPeerPublisher = ({
     platformSettings,
     platformTargets
   }) => {
+    if (platform === 'THREADS') throw new PlatformNotAvailableError(platform);
     const normalizedPlatformSettings = readPlatformSettingsForPublish({
       platform,
       platformSettings

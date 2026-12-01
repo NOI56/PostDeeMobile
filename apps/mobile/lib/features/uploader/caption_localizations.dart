@@ -41,11 +41,12 @@ String _localizeCaptionMessage(BuildContext context, String message) {
     return '${youtubeCount[1]} / 5,000 used · Set the video title in Channels';
   }
   final field =
-      _whole(RegExp(r'^แคปชั่น (TikTok|YouTube|Instagram|Facebook)$'), message);
+      _whole(RegExp(r'^แคปชั่น (TikTok|YouTube|Instagram|Facebook|Threads)$'),
+          message);
   if (field != null) return '${field[1]} caption';
   final required = _whole(
       RegExp(
-          r'^เพิ่มแคปชั่น (TikTok|YouTube Shorts|Instagram Reels|Facebook Reels) ก่อนโพสต์$'),
+          r'^เพิ่มแคปชั่น (TikTok|YouTube Shorts|Instagram Reels|Facebook Reels|Threads) ก่อนโพสต์$'),
       message);
   if (required != null) return 'Add a ${required[1]} caption before posting.';
   final examples = _whole(RegExp(r'^ตัวอย่างที่จำไว้ (\d+)/3$'), message);
@@ -101,7 +102,7 @@ String _localizeCaptionMessage(BuildContext context, String message) {
     }
   }
   final preview = _whole(
-      RegExp(r'^(ตรวจแคปชั่นที่เขียนโดยไม่ได้ดูคลิป|แคปชั่นจาก AI) ([0-4]) ช่องทาง$'),
+      RegExp(r'^(ตรวจแคปชั่นที่เขียนโดยไม่ได้ดูคลิป|แคปชั่นจาก AI) ([0-5]) ช่องทาง$'),
       message);
   if (preview != null) {
     final count = preview[2];
@@ -110,7 +111,7 @@ String _localizeCaptionMessage(BuildContext context, String message) {
         ? 'AI captions for $channels'
         : 'Check the captions written without the video ($channels)';
   }
-  final apply = _whole(RegExp(r'^ใช้(ทั้ง 4| ([0-4])) แคปชั่น$'), message);
+  final apply = _whole(RegExp(r'^ใช้(ทั้ง 4| ([0-5])) แคปชั่น$'), message);
   if (apply != null) {
     final count = apply[2];
     return count == null
@@ -126,7 +127,7 @@ String _localizeCaptionMessage(BuildContext context, String message) {
   final fallback = _fallbackMessages[fallbackBase];
   final review = _whole(
       RegExp(
-          r'^AI วิเคราะห์คลิปไม่สำเร็จ กรุณาตรวจข้อความ ([0-4]) ช่องทางก่อนใช้$'),
+          r'^AI วิเคราะห์คลิปไม่สำเร็จ กรุณาตรวจข้อความ ([0-5]) ช่องทางก่อนใช้$'),
       fallbackBase);
   if (fallback != null || review != null) {
     final text = fallback ??
@@ -150,6 +151,7 @@ const _captionLimits = <String, (String, String, String)>{
   'Instagram': ('2,200', 'ตัวอักษร', 'characters'),
   'Facebook': ('63,206', 'ตัวอักษร', 'characters'),
   'YouTube': ('5,000', 'ไบต์', 'bytes'),
+  'Threads': ('500', 'ตัวอักษร', 'characters'),
 };
 
 const _fallbackMessages = <String, String>{
@@ -221,6 +223,8 @@ const _englishMessages = <String, String>{
       'The Instagram caption must be no longer than 2,200 characters.',
   'แคปชั่น Facebook ต้องไม่เกิน 63,206 ตัวอักษร':
       'The Facebook caption must be no longer than 63,206 characters.',
+  'แคปชั่น Threads ต้องไม่เกิน 500 ตัวอักษร':
+      'The Threads caption must be no longer than 500 characters.',
   'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์':
       'The YouTube description must be no longer than 5,000 bytes. Shorten the caption before posting.',
   'YouTube นับตัวอักษรไทยและอีโมจิมากกว่า 1 ต่อตัว จึงเต็มเร็วกว่าจำนวนตัวอักษรที่เห็น':

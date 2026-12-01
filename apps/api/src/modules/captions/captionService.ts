@@ -163,7 +163,11 @@ export type RealClipCaptionResult = {
 
 export type RealClipPlatformCaptions = Partial<Record<Platform, { caption: string; hashtags: string[] }>>;
 
-const captionPlatforms: readonly Platform[] = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'];
+const captionPlatforms: readonly Platform[] = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS'];
+
+// Threads takes one topic tag instead of inline hashtags: an AI Threads
+// caption keeps at most one hashtag, which the app offers as the topic.
+const maxThreadsCaptionHashtags = 1;
 
 // Require every requested channel. Never silently substitute a shared caption
 // for a missing AI variant or return a partial set as a successful generation.
@@ -178,7 +182,8 @@ export const readRealClipPlatformCaptions = (value: unknown, platforms: readonly
     if (typeof caption !== 'string' || !caption.trim() || !Array.isArray(hashtags) ||
       !hashtags.every((tag) => typeof tag === 'string' && tag.trim().length > 0)) return undefined;
     const normalizedCaption = caption.trim();
-    const normalizedHashtags = hashtags.map((tag: string) => tag.trim());
+    const normalizedHashtags = hashtags.map((tag: string) => tag.trim())
+      .slice(0, platform === 'THREADS' ? maxThreadsCaptionHashtags : undefined);
     // Mobile appends the tags after a blank line. Validate that delivered text,
     // including multibyte Thai characters, before accepting a paid AI result.
     const deliveredCaption = [normalizedCaption, normalizedHashtags.join(' ')].filter(Boolean).join('\n\n');
@@ -295,10 +300,10 @@ export const validateRealClipCaptionRequest = (body: unknown) => {
   const appLanguage = normalizeAppLanguage(payload.appLanguage);
 
   const platforms = payload.platforms;
-  if (platforms !== undefined && (!Array.isArray(platforms) || platforms.length < 1 || platforms.length > 4 ||
+  if (platforms !== undefined && (!Array.isArray(platforms) || platforms.length < 1 || platforms.length > captionPlatforms.length ||
     platforms.some((platform) => typeof platform !== 'string' || !captionPlatforms.includes(platform as Platform)) ||
     new Set(platforms).size !== platforms.length)) {
-    return { ok: false as const, message: 'platforms must contain 1 to 4 unique supported platforms' };
+    return { ok: false as const, message: `platforms must contain 1 to ${captionPlatforms.length} unique supported platforms` };
   }
 
   const selectedFrameKeys = normalizeStringList(payload.selectedFrameKeys);

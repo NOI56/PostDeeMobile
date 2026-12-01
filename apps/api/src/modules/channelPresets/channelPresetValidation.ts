@@ -103,7 +103,8 @@ const settingsKeys: Record<ChannelPresetPlatform, readonly (readonly string[])[]
   FACEBOOK_REELS: [
     ['mode'],
     ['mode', 'isAiGenerated']
-  ]
+  ],
+  THREADS: [[]]
 };
 
 // Reads an optional AI answer. When the key is absent the result is empty, so
@@ -226,6 +227,10 @@ const readChannel = (value: unknown, path: string): ParseResult<ChannelPresetCha
         settings: { shareToFeed: settings.shareToFeed, ...instagramAiLabel.value }
       }
     };
+  }
+
+  if (platform === 'THREADS') {
+    return { ok: true, value: { platform, connectionId: connectionId.value, settings: {} } };
   }
 
   if (settings.mode !== 'pageDraft' && settings.mode !== 'publish' && settings.mode !== null) {

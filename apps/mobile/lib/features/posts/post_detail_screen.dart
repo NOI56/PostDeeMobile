@@ -653,6 +653,12 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       'Facebook did not accept this post. Check the Facebook Page and the video before trying again.' =>
         _text('Facebook ไม่รับโพสต์นี้ กรุณาตรวจเพจ Facebook และคลิปก่อนลองอีกครั้ง',
             message),
+      'Threads did not accept this post. Check the Threads account, the topic and the video before trying again.' =>
+        _text(
+            'Threads ไม่รับโพสต์นี้ กรุณาตรวจบัญชี Threads หัวข้อ และคลิปก่อนลองอีกครั้ง',
+            message),
+      threadsNotAvailableEnglishMessage =>
+        _text(threadsNotAvailableMessage, message),
       'This post could not be prepared for publishing. Check the video and the post settings before trying again.' =>
         _text(
             'เตรียมโพสต์นี้เพื่อส่งไม่สำเร็จ กรุณาตรวจคลิปและการตั้งค่าโพสต์ก่อนลองอีกครั้ง',
@@ -706,6 +712,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       'Facebook captions must not exceed 63206 characters. Shorten the caption before posting.' =>
         _text('แคปชั่น Facebook ยาวได้ไม่เกิน 63,206 ตัวอักษร กรุณาย่อแคปชั่นก่อนโพสต์',
             'Facebook captions can have up to 63,206 characters. Shorten the caption before posting.'),
+      'Threads posts must not exceed 500 characters. Shorten the Threads caption before posting.' =>
+        _text('แคปชั่น Threads ยาวได้ไม่เกิน 500 ตัวอักษร กรุณาย่อแคปชั่น Threads ก่อนโพสต์',
+            'Threads captions can have up to 500 characters. Shorten the Threads caption before posting.'),
       _ => _text('โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง', message),
     };
     return ensureNoticeLanguage(

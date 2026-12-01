@@ -476,6 +476,7 @@ class PostDeeApiClient {
       for (final header in headers.entries) {
         request.headers.set(header.key, header.value);
       }
+      request.headers.set(postDeePlatformsHeader, postDeeListedPlatforms);
       request.headers.set(HttpHeaders.acceptHeader, 'image/png');
       _sessionBinding?.ensureCurrent();
       scope.checkActive();
@@ -968,7 +969,7 @@ class PostDeeApiClient {
       final response = await _getJson('/social-connections/publishing-readiness');
       final connections = response['connections'];
       if (response['status'] != 'ok' || connections is! List ||
-          connections.length > 4) {
+          connections.length > _socialPlatformCodes.length) {
         throw const ApiException(_socialPublishingReadinessMessage,
             code: 'SOCIAL_PUBLISHING_READINESS_UNAVAILABLE');
       }
@@ -2227,6 +2228,7 @@ class PostDeeApiClient {
       for (final header in headers.entries) {
         request.headers.set(header.key, header.value);
       }
+      request.headers.set(postDeePlatformsHeader, postDeeListedPlatforms);
       if (path == '/link-in-bio' || path == '/link-in-bio/publish') {
         request.headers.set('X-PostDee-Profile-Catalog',
             profileTemplateCatalogVersion.toString());
@@ -2279,6 +2281,8 @@ class PostDeeApiClient {
             'แคปชั่น Instagram ต้องไม่เกิน 2,200 ตัวอักษร',
           'FACEBOOK_CAPTION_TOO_LONG' =>
             'แคปชั่น Facebook ต้องไม่เกิน 63,206 ตัวอักษร',
+          'THREADS_CAPTION_TOO_LONG' =>
+            'แคปชั่น Threads ต้องไม่เกิน 500 ตัวอักษร',
           _ => 'ตรวจสอบแคปชั่นให้ตรงกับข้อจำกัดของช่องทางก่อนโพสต์',
         };
         throw ApiException(message, statusCode: response.statusCode,

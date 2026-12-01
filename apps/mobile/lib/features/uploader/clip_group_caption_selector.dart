@@ -43,6 +43,7 @@ const _publishingPlatforms = {
   SocialPlatform.youtubeShorts,
   SocialPlatform.instagramReels,
   SocialPlatform.facebookReels,
+  SocialPlatform.threads,
 };
 
 /// The caller supplies measured original duration: PublishDraft does not store

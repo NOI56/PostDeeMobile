@@ -91,6 +91,7 @@ const _platforms = {
   'YOUTUBE_SHORTS',
   'INSTAGRAM_REELS',
   'FACEBOOK_REELS',
+  'THREADS',
 };
 
 /// Serializes reviewed local drafts through the existing single-post pipeline.

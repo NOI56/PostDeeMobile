@@ -492,7 +492,8 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
           SocialPlatform.tiktok,
           SocialPlatform.youtubeShorts,
           SocialPlatform.instagramReels,
-          SocialPlatform.facebookReels
+          SocialPlatform.facebookReels,
+          SocialPlatform.threads,
         ])
           platform.apiValue: platform.label,
       };
@@ -953,7 +954,7 @@ class _AllPostRow extends StatelessWidget {
                   style: AppTheme.captionText),
               const SizedBox(height: AppTheme.spaceXs),
               Row(children: [
-                for (final entry in platforms.take(4))
+                for (final entry in platforms.take(5))
                   if (entry.platform != null) ...[
                     SocialPlatformLogo(platform: entry.platform!, size: 16),
                     const SizedBox(width: AppTheme.spaceXs),

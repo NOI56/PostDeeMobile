@@ -9,6 +9,7 @@ import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import type { MemberPostingProvider } from './memberPostingProvider.js';
 import type { PostPeerConnectClient } from './postPeerConnectClient.js';
 import { connectionKey, type SocialProviderRules } from './socialConnectionProviders.js';
+import { listSocialConnectionPlatforms, readClientListsThreads } from './socialPlatformListing.js';
 import {
   isSocialAccountSetLocked,
   listSocialAccountSetNumbers,
@@ -16,7 +17,6 @@ import {
   rankSocialAccountSets,
   readConnectionProvider,
   readConnectionSetNumber,
-  supportedSocialConnectionPlatforms,
   type PostProxyProfileGroupRecord,
   type SocialConnection,
   type SocialConnectionStore
@@ -30,7 +30,8 @@ export type PublishingReadiness = {
   reasonCode?: 'NOT_CONNECTED' | 'PROVIDER_PROFILE_MISSING' | 'PROVIDER_INTEGRATION_MISSING' | 'PROVIDER_RECONNECT_REQUIRED' | 'PUBLISH_PERMISSION_MISSING' | 'PUBLISH_CAPABILITY_UNCONFIRMED';
 };
 
-// Readiness of one account set's four platforms.
+// Readiness of one account set's platforms (THREADS only for an app that
+// lists it, socialPlatformListing.ts).
 export type AccountSetPublishingReadiness = {
   setNumber: number;
   locked: boolean;
@@ -44,7 +45,8 @@ const postProxySlugByPlatform: Record<SocialConnection['platform'], string> = {
   TIKTOK: 'tiktok',
   YOUTUBE_SHORTS: 'youtube',
   INSTAGRAM_REELS: 'instagram',
-  FACEBOOK_REELS: 'facebook'
+  FACEBOOK_REELS: 'facebook',
+  THREADS: 'threads'
 };
 
 // PostProxy readiness of one saved connection from its set group's profiles.
@@ -100,7 +102,7 @@ export const registerPublishingReadinessRoutes = (
     readMemberProvider?: (authUser: AuthUser) => Promise<MemberPostingProvider>;
   }
 ) => {
-  router.get('/social-connections/publishing-readiness', authMiddleware, async (_request, response) => {
+  router.get('/social-connections/publishing-readiness', authMiddleware, async (request, response) => {
     response.setHeader('Cache-Control', 'private, no-store');
     const user = readAuthUser(response.locals);
     if (!user) {
@@ -163,7 +165,10 @@ export const registerPublishingReadinessRoutes = (
               if (connection.platform === 'TIKTOK' && await providerRules!.isActive(connection)) directTikTok.add(connectionKey(connection));
             }
           }
-          const readinessOf = (setNumber: number): PublishingReadiness[] => supportedSocialConnectionPlatforms.map((platform) => {
+          const listedPlatforms = listSocialConnectionPlatforms({
+            clientListsThreads: readClientListsThreads(request), postProxy: Boolean(postProxyClient), connections
+          });
+          const readinessOf = (setNumber: number): PublishingReadiness[] => listedPlatforms.map((platform) => {
             const connection = connections.find((candidate) =>
               candidate.platform === platform && readConnectionSetNumber(candidate) === setNumber);
             if (!connection) return { platform, state: 'not_connected', reasonCode: 'NOT_CONNECTED' };

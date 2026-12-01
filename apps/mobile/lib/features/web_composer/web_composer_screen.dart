@@ -35,6 +35,7 @@ import '../uploader/platform_publish_preflight.dart';
 import '../uploader/platform_publish_settings.dart';
 import '../uploader/post_quota_strip.dart';
 import '../uploader/publish_schedule_panel.dart';
+import '../uploader/threads_topic.dart' show threadsCaptionMaxLength;
 import '../uploader/tiktok_publishing_settings_sheet.dart';
 import '../uploader/uploader_localizations.dart' show localizeUploaderMessage;
 import '../uploader/uploader_screen.dart'
@@ -821,12 +822,18 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       'FACEBOOK_CAPTION_TOO_LONG' => _t(
           'แคปชั่น Facebook ต้องไม่เกิน 63,206 ตัวอักษร',
           'The Facebook caption must be no longer than 63,206 characters.'),
+      'THREADS_CAPTION_TOO_LONG' => _t(
+          'แคปชั่น Threads ต้องไม่เกิน 500 ตัวอักษร',
+          'The Threads caption must be no longer than 500 characters.'),
       _ => localizeUploaderMessage(context, problem!.message),
     };
   }
 
   /// The tightest character limit of the selected channels, for the counter.
   int? get _captionCharacterLimit {
+    if (_selected.contains(SocialPlatform.threads)) {
+      return threadsCaptionMaxLength;
+    }
     if (_selected.contains(SocialPlatform.tiktok) ||
         _selected.contains(SocialPlatform.instagramReels)) {
       return 2200;

@@ -126,8 +126,8 @@ final _stagedPreparation = RegExp(
 // "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube...": a destination's own copy
 // being prepared or uploaded. Only platform names may fill the list.
 final _platformVideoProgress = RegExp(
-    r'^กำลัง(เตรียม|อัปโหลด)วิดีโอสำหรับ ((?:TikTok|YouTube|Instagram|Facebook)'
-    r'(?:(?:, | และ )(?:TikTok|YouTube|Instagram|Facebook))*)\.\.\.$');
+    r'^กำลัง(เตรียม|อัปโหลด)วิดีโอสำหรับ ((?:TikTok|YouTube|Instagram|Facebook|Threads)'
+    r'(?:(?:, | และ )(?:TikTok|YouTube|Instagram|Facebook|Threads))*)\.\.\.$');
 final _receiptPattern = RegExp(
     r'^(กำลังส่ง|ส่งสำเร็จ|ส่งสำเร็จเพียงบางช่องทาง|(?:PostDee รับโพสต์สำหรับ|รับรายการ) ([0-6]) ช่องทางแล้ว กำลังส่ง): ([\s\S]+)$');
 const _cleanupWarnings = <String, String>{

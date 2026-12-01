@@ -37,12 +37,13 @@ const videoStorage = (): VideoStorage => ({
   deleteAllVideosForOwner: vi.fn(async () => undefined)
 });
 
-const slugs = { TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook' } as const;
+const slugs = { TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook', THREADS: 'threads' } as const;
 const settingsFor: Record<Platform, Record<string, unknown>> = {
   TIKTOK: { publishMode: 'INBOX_DRAFT' },
   YOUTUBE_SHORTS: { title: 'First title', visibility: 'public', madeForKids: false, containsSyntheticMedia: false },
   INSTAGRAM_REELS: { shareToFeed: true },
-  FACEBOOK_REELS: { publishMode: 'PUBLISH' }
+  FACEBOOK_REELS: { publishMode: 'PUBLISH' },
+  THREADS: {}
 };
 
 const transient = () => new PostProxyRequestError({ operation: 'test', kind: 'network' });

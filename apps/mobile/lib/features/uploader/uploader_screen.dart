@@ -109,6 +109,7 @@ import 'uploader_localizations.dart';
 import 'uploader_plan_locked_channels.dart';
 import 'android_clip_picker.dart';
 import 'video_picker_service.dart';
+import 'threads_settings_panel.dart';
 import 'video_duration_guide.dart';
 import 'video_trim_choice_sheet.dart';
 import 'video_trim_localizations.dart';
@@ -130,6 +131,7 @@ part 'uploader_trim_flow.dart';
 part 'uploader_publish_files.dart';
 part 'uploader_action_bar.dart';
 part 'uploader_clip_editor.dart';
+part 'uploader_platform_settings.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -452,54 +454,6 @@ typedef UploaderTikTokOptionsLoader = Future<TikTokPublishingOptionsResult>
 typedef UploaderTikTokAccountOptionsLoader
     = Future<TikTokPublishingOptionsResult> Function(String connectionId);
 
-/// What a channel's settings remember on this device. TikTok's rules leave
-/// everything but the sending method to each clip; the other channels also
-/// remember their AI answer, which the member checks for each clip
-/// (owner decisions 2026-11-15).
-String _platformMemoryMessage(SocialPlatform platform) => switch (platform) {
-      SocialPlatform.tiktok =>
-        'จำได้เฉพาะวิธีส่ง · ใครดูได้ การโต้ตอบ และการยืนยัน '
-            'ต้องเลือกทุกคลิปตามกฎของ TikTok',
-      SocialPlatform.youtubeShorts =>
-        'บันทึกแล้วเครื่องนี้จะจำใครดูได้ คำตอบเรื่องเนื้อหาสำหรับเด็ก '
-            'และคำตอบเรื่อง AI ของช่องนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป',
-      SocialPlatform.instagramReels =>
-        'บันทึกแล้วเครื่องนี้จะจำการแชร์ไปยังฟีดและคำตอบเรื่อง AI '
-            'ของบัญชีนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป',
-      SocialPlatform.facebookReels =>
-        'บันทึกแล้วเครื่องนี้จะจำวิธีเผยแพร่และคำตอบเรื่อง AI '
-            'ของเพจนี้ · เช็กคำตอบเรื่อง AI ทุกคลิป',
-      _ => '',
-    };
-
-PlatformPublishSettings _resetPlatformSettings(
-        SocialPlatform platform, PlatformPublishSettings settings) =>
-    switch (platform) {
-      SocialPlatform.tiktok => settings.copyWith(
-          tiktokPublishMode: TikTokPublishMode.inboxDraft,
-          tiktokPrivacyLevel: null,
-          tiktokCreatorInfoRevision: null,
-          tiktokAllowComment: false,
-          tiktokAllowDuet: false,
-          tiktokAllowStitch: false,
-          tiktokBrandContentToggle: false,
-          tiktokBrandOrganicToggle: false,
-          tiktokIsAigc: false,
-          tiktokMusicUsageConfirmed: false,
-          tiktokBrandedContentPolicyConfirmed: false,
-          tiktokVideoDurationSeconds: null),
-      SocialPlatform.youtubeShorts => settings.copyWith(
-          youtubeTitle: '',
-          youtubeVisibility: YouTubeVisibility.private,
-          youtubeMadeForKids: null,
-          youtubeContainsSyntheticMedia: null),
-      SocialPlatform.instagramReels => settings.copyWith(
-          instagramShareToFeed: true, instagramIsAiGenerated: null),
-      SocialPlatform.facebookReels => settings.copyWith(
-          facebookPublishMode: null, facebookIsAiGenerated: null),
-      _ => settings,
-    };
-
 class _PublishOwnerChangedException implements Exception {
   const _PublishOwnerChangedException();
 }
@@ -513,7 +467,8 @@ class _PublishCancelledException implements Exception {
 bool _hasPublishMediaRules(SocialPlatform platform) =>
     platform == SocialPlatform.youtubeShorts ||
     platform == SocialPlatform.instagramReels ||
-    platform == SocialPlatform.facebookReels;
+    platform == SocialPlatform.facebookReels ||
+    platform == SocialPlatform.threads;
 
 /// The one rule for whether [platform] takes a file with [media]. It decides
 /// both when a file is made (after measuring it) and when a saved upload is
@@ -531,8 +486,9 @@ bool _publishFileServes(SocialPlatform platform, PublishMediaMetadata? media) {
   return switch (platform) {
     SocialPlatform.facebookReels => facebookReelsAcceptsVideo(media!),
     SocialPlatform.youtubeShorts => media!.width! <= media.height!,
-    SocialPlatform.instagramReels => (media!.videoBitRate ?? 0) <=
-        instagramReelsMaxVideoBitsPerSecond,
+    // Threads takes Instagram's file (publish_video_plan.dart).
+    SocialPlatform.instagramReels || SocialPlatform.threads =>
+      (media!.videoBitRate ?? 0) <= instagramReelsMaxVideoBitsPerSecond,
     _ => true,
   };
 }
@@ -5879,6 +5835,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         return 'เลือกว่าจะเผยแพร่หรือเก็บเป็นร่างบนเพจก่อน';
       case SocialPlatform.instagramReels:
         return 'ตั้งค่า Instagram ให้ครบก่อนโพสต์';
+      case SocialPlatform.threads:
+        return 'ตั้งค่า Threads ให้ครบก่อนโพสต์';
       case SocialPlatform.shopeeVideo:
       case SocialPlatform.lazadaVideo:
         return 'ช่องทางนี้ยังไม่พร้อมให้โพสต์';
@@ -7203,8 +7161,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                   combinedMedia?.mediaContentFingerprint ??
                       receipt.mediaContentFingerprint,
               platforms: draft.platformApiValues.toList(),
-              platformSettings:
-                  settings.toRecoveryApiJson(selectedPlatforms: platforms),
+              platformSettings: settings.toRecoveryApiJson(
+                  selectedPlatforms: platforms, caption: draft.caption),
               scheduledAt: draft.scheduledAt,
               coverImageS3Key: receipt.coverImageS3Key,
               coverFrameTimeMs: combinedMedia == null
@@ -10581,6 +10539,7 @@ class _PlatformSelectorSection extends StatelessWidget {
     SocialPlatform.youtubeShorts: 'อัปขึ้น YouTube Shorts จากคลิปเดียว',
     SocialPlatform.instagramReels: 'เผยแพร่ Reels ตามบัญชีที่เชื่อม',
     SocialPlatform.facebookReels: 'เลือกเผยแพร่หรือร่างบนเพจ',
+    SocialPlatform.threads: 'โพสต์วิดีโอพร้อมหัวข้อขึ้น Threads',
     SocialPlatform.shopeeVideo: 'โพสต์วิดีโอขึ้น Shopee Video',
     SocialPlatform.lazadaVideo: 'โพสต์วิดีโอขึ้น Lazada Video',
   };
@@ -10950,6 +10909,8 @@ class _PlatformSelectorSection extends StatelessWidget {
           FacebookPublishMode.pageDraft => 'ร่างบนเพจ',
           null => 'ต้องตั้งค่า',
         };
+      case SocialPlatform.threads:
+        return _threadsSettingsSummary(settings);
       case SocialPlatform.shopeeVideo:
       case SocialPlatform.lazadaVideo:
         return 'ยังไม่รองรับ';
@@ -11608,6 +11569,12 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
             _buildAiDeclaration(current),
           ],
         );
+      case SocialPlatform.threads:
+        return ThreadsSettingsPanel(
+            caption: current.effectiveCaption(widget.platform, widget.caption),
+            topicTag: current.threadsTopicTag,
+            onTopicChanged: (topic) => setState(() =>
+                _settings = _settings.copyWith(threadsTopicTag: topic)));
       case SocialPlatform.shopeeVideo:
       case SocialPlatform.lazadaVideo:
         return const ChannelText('ช่องทางนี้ยังไม่รองรับการโพสต์');

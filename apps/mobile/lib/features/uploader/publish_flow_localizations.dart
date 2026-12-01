@@ -184,6 +184,7 @@ const _platforms = [
   'YouTube Shorts',
   'Instagram Reels',
   'Facebook Reels',
+  'Threads',
   'Shopee Video',
   'Lazada Video'
 ];

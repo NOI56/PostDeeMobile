@@ -12,7 +12,10 @@ export const channelPresetPlatforms = [
   'TIKTOK',
   'YOUTUBE_SHORTS',
   'INSTAGRAM_REELS',
-  'FACEBOOK_REELS'
+  'FACEBOOK_REELS',
+  // Threads (2026-12-01): only the channel and account; the topic is chosen
+  // for every post, so its settings are always {}.
+  'THREADS'
 ] as const;
 
 export type ChannelPresetPlatform = (typeof channelPresetPlatforms)[number];
@@ -50,6 +53,11 @@ export type ChannelPresetChannel =
         // Absent on presets saved by older app builds; null means not chosen.
         isAiGenerated?: boolean | null;
       };
+    }
+  | {
+      platform: 'THREADS';
+      connectionId: string | null;
+      settings: Record<string, never>;
     };
 
 export type ChannelPreset = {

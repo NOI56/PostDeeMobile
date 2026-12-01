@@ -146,6 +146,10 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
             context,
             'เข้าสู่ระบบ Facebook แล้วเลือกเพจที่จะให้ PostDee โพสต์',
             'Sign in to Facebook and choose the Page PostDee posts to'),
+        SocialPlatform.threads => _text(
+            context,
+            'เข้าสู่ระบบ Threads ด้วยบัญชี Instagram ที่ใช้กับ Threads แล้วกดอนุญาต',
+            'Sign in to Threads with the Instagram account you use for Threads and allow PostDee'),
         _ => _text(context, 'เข้าสู่ระบบ ${platform.label} แล้วกดอนุญาต',
             'Sign in to ${platform.label} and allow PostDee'),
       };

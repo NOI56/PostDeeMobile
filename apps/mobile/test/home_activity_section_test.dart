@@ -378,7 +378,7 @@ void main() {
 
     expect(find.text('เริ่มโพสต์แรกของคุณ'), findsOneWidget);
     expect(find.text('เลือกคลิป แล้วโพสต์ได้หลายช่องทาง'), findsOneWidget);
-    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 0/5 ช่องทาง'), findsOneWidget);
     await _tap(tester, 'home-create-post');
     expect(created, 1);
   });
@@ -757,7 +757,7 @@ void main() {
       onOpenConnections: () {},
     )));
     await tester.pumpAndSettle();
-    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 0/5 ช่องทาง'), findsOneWidget);
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('home-manage-connections')),
@@ -974,7 +974,7 @@ void main() {
     expect(find.text('โพสต์ new-owner'), findsOneWidget);
     expect(find.text('แคปชั่น old-owner'), findsNothing);
     expect(find.text('โพสต์ old-owner'), findsNothing);
-    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 0/5 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets(
@@ -1261,7 +1261,7 @@ void main() {
     final completion = key.currentState!.refresh();
     await tester.pump();
     expect(find.text('เริ่มโพสต์แรกของคุณ'), findsOneWidget);
-    expect(find.text('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
+    expect(find.text('เชื่อมต่อแล้ว 0/5 ช่องทาง'), findsOneWidget);
     expect(find.byType(PostDeeSkeleton), findsNothing);
     expect(find.text('โพสต์ถัดไป'), findsNothing);
     drafts.complete([]);

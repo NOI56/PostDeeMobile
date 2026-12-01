@@ -31,7 +31,8 @@ const wait = async (delayMs: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, delayMs));
 
 // PostPeer platform slugs used in /v1/connect/{slug} and the integrations list.
-const postPeerPlatformSlug: Record<SocialConnectionPlatform, string> = {
+// PostPeer has no Threads: THREADS connects only through PostProxy.
+const postPeerPlatformSlug: Record<Exclude<SocialConnectionPlatform, 'THREADS'>, string> = {
   TIKTOK: 'tiktok',
   YOUTUBE_SHORTS: 'youtube',
   INSTAGRAM_REELS: 'instagram',
@@ -52,7 +53,9 @@ const connectHostnameRootsByPlatform: Record<
   TIKTOK: ['tiktok.com'],
   YOUTUBE_SHORTS: ['accounts.google.com'],
   INSTAGRAM_REELS: ['instagram.com', 'facebook.com'],
-  FACEBOOK_REELS: ['facebook.com']
+  FACEBOOK_REELS: ['facebook.com'],
+  // Threads signs in with Instagram (Meta).
+  THREADS: ['threads.com', 'threads.net', 'instagram.com', 'facebook.com']
 };
 
 const isHostnameWithinRoot = (hostname: string, root: string): boolean =>
@@ -524,6 +527,7 @@ export const createPostPeerConnectClient = ({
         throw new PostPeerConnectProviderError();
       }
 
+      if (platform === 'THREADS') throw new PostPeerConnectUnavailableError();
       const slug = postPeerPlatformSlug[platform];
       const redirectQuery =
         redirectUri === undefined ? '' : `&redirectUri=${encodeURIComponent(redirectUri)}`;

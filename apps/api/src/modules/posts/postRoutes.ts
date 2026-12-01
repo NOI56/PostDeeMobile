@@ -74,6 +74,12 @@ import {
   postCaptionEditWindowMs,
   selectUpcomingPosts
 } from './postStore.js';
+import {
+  findUnavailablePlatform,
+  isValidThreadsTopicTag,
+  platformNotAvailableResponse,
+  threadsTopicInvalidResponse
+} from './threadsPlatform.js';
 import { isValidYoutubeTitle, normalizePersistedPlatformSettings, readEffectivePlatformCaption, readPlatformSettings, type PlatformSettings } from './platformSettings.js';
 import { readCaptionStorageIssue, readPlatformCaptionIssue } from './platformCaptionValidation.js';
 import { encodePostPageCursor, readPostPageRequest } from './postPageCursor.js';
@@ -1161,6 +1167,10 @@ export const registerPostRoutes = (
         sendInvalid();
         return;
       }
+      if (findUnavailablePlatform(platforms.value, options.publishProvider === 'POSTPROXY')) {
+        response.status(409).json(platformNotAvailableResponse);
+        return;
+      }
       // Only the TikTok inbox-draft choice matters here; the full settings
       // are checked when each post is created.
       const settings = item.platformSettings;
@@ -1391,6 +1401,13 @@ export const registerPostRoutes = (
       return;
     }
 
+    // Threads goes only through PostProxy; other publishing modes refuse it
+    // before its settings are read.
+    if (findUnavailablePlatform(platformsResult.value, options.publishProvider === 'POSTPROXY')) {
+      response.status(409).json(platformNotAvailableResponse);
+      return;
+    }
+
     if (!platformSettingsResult.ok) {
       response.status(400).json(invalidPlatformSettingsResponse);
       return;
@@ -1409,6 +1426,12 @@ export const registerPostRoutes = (
 
     const platforms = platformsResult.value;
     const platformSettings = platformSettingsResult.value;
+
+    const threadsTopic = platformSettings.THREADS?.topicTag;
+    if (threadsTopic !== undefined && !isValidThreadsTopicTag(threadsTopic)) {
+      response.status(400).json(threadsTopicInvalidResponse);
+      return;
+    }
 
     // Matching accepted requests were recovered above. Only new publishing
     // intents are subject to these guards, before media/provider/quota work.

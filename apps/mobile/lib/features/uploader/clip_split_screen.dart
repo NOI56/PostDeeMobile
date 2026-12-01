@@ -72,6 +72,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     SocialPlatform.youtubeShorts,
     SocialPlatform.tiktok,
     SocialPlatform.instagramReels,
+    SocialPlatform.threads,
   ];
   final _selected = <SocialPlatform>{};
   final _segmentOverrides = <SocialPlatform, List<ClipSplitSegment>>{};

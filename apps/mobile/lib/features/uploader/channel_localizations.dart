@@ -30,6 +30,8 @@ String _localizeChannelMessage(BuildContext context, String message) {
   if (channelUsesThai(context)) return message;
   final known = _messages[message];
   if (known != null) return known;
+  final topic = _whole(RegExp(r'^หัวข้อ: #(.+)$', dotAll: true), message);
+  if (topic != null) return 'Topic: #${topic[1]}';
   final connected = _whole(RegExp(r'^เชื่อมต่อแล้ว ([0-6]) ช่องทาง$'), message);
   if (connected != null) {
     return '${connected[1]} ${connected[1] == '1' ? 'channel' : 'channels'} connected';
@@ -134,6 +136,7 @@ const _platforms = [
   'Instagram Reels',
   'Facebook Reels',
   'Facebook Page Reels',
+  'Threads',
   'Shopee Video',
   'Lazada Video'
 ];
@@ -158,6 +161,10 @@ const _readiness = {
       "Couldn't check whether posting is allowed. Tap “Check again”.",
 };
 const _messages = <String, String>{
+  'ไม่มีหัวข้อ': 'No topic',
+  'โพสต์วิดีโอพร้อมหัวข้อขึ้น Threads': 'Post videos with a topic to Threads',
+  'ตั้งค่า Threads ให้ครบก่อนโพสต์':
+      'Finish the Threads settings before posting.',
   tikTokDirectPostClosedMessage:
       'Direct Post to TikTok is not available yet. Send this video to TikTok as a draft instead.',
   tikTokDirectPostSwitchedMessage:

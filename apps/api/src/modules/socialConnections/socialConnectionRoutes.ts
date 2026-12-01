@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-import type { RequestHandler, Response, Router } from 'express';
+import type { Request, RequestHandler, Response, Router } from 'express';
 
 import { readAuthUser, type AuthUser } from '../auth/authTypes.js';
 import { socialAccountSetCleanupReasonCodes } from '../notifications/postProxyGroupCleanupNotifier.js';
@@ -62,6 +62,8 @@ import {
   type MemberPostingReader
 } from './memberPostingProvider.js';
 import { socialConnectionErrorTrace, startSocialConnectionTrace } from './socialConnectionTrace.js';
+import { listSocialConnectionPlatforms, readClientListsThreads } from './socialPlatformListing.js';
+import { platformNotAvailableResponse } from '../posts/threadsPlatform.js';
 import { socialAccountSetMaxWithoutExtras, type SocialAccountSetAllowance } from '../subscriptions/socialAccountSetLimit.js';
 
 // The member's account sets for these routes; `purchasable` is true when the
@@ -404,7 +406,7 @@ export const registerSocialConnectionRoutes = (
   // to another PostDee member within the notice window carries `movedAway`.
   // `accountSets` lists every set with its four platform statuses. The TIKTOK
   // entries always carry `directPostEnabled`, connected or not.
-  const connectionsPayload = async (authUser: AuthUser) => {
+  const connectionsPayload = async (authUser: AuthUser, request?: Pick<Request, 'get'>) => {
     const userId = authUser.id;
     const allowance = await allowanceFor(authUser);
     const accountSetLimit = allowance.limit;
@@ -414,6 +416,10 @@ export const registerSocialConnectionRoutes = (
     ]);
     const ranked = rankSocialAccountSets(sets, connections, accountSetLimit);
     const primary = primarySocialAccountSet(ranked);
+    // THREADS only for an app that knows it (socialPlatformListing.ts).
+    const listedPlatforms = listSocialConnectionPlatforms({
+      clientListsThreads: readClientListsThreads(request), postProxy: Boolean(postProxy), connections
+    });
     // With the free plan on PostPeer: the member's plan and provider. A
     // member on PostPeer gets PostPeer's shape below.
     const member = memberPosting ? await memberPosting.read(authUser, { connections }) : undefined;
@@ -461,7 +467,7 @@ export const registerSocialConnectionRoutes = (
     const since = new Date(now().getTime() - movedAwayNoticeLifetimeMs).toISOString();
     // Newest first, so find() picks the latest move for each platform.
     const notices = store.listMovedAway ? await store.listMovedAway({ userId, since }) : [];
-    const legacy = buildSocialAccountSetStatuses(connections, primary).map(withDirectPost).map(withReconnect(primary))
+    const legacy = buildSocialAccountSetStatuses(connections, primary, listedPlatforms).map(withDirectPost).map(withReconnect(primary))
       .map(withPlanLock).map((status) => {
       const notice = status.connected ? undefined : notices.find(({ platform }) => platform === status.platform);
       return notice ? {
@@ -504,7 +510,7 @@ export const registerSocialConnectionRoutes = (
         name: sets.find((set) => set.setNumber === setNumber)?.name ?? null,
         locked: isSocialAccountSetLocked(ranked, setNumber, accountSetLimit),
         primary: setNumber === primary,
-        connections: buildSocialAccountSetStatuses(connections, setNumber).map(withDirectPost).map(withReconnect(setNumber))
+        connections: buildSocialAccountSetStatuses(connections, setNumber, listedPlatforms).map(withDirectPost).map(withReconnect(setNumber))
           .map(withPlanLock)
       }))
     };
@@ -608,7 +614,7 @@ export const registerSocialConnectionRoutes = (
     response.set('Cache-Control', 'private, no-store');
     response.json({
       status: 'ok',
-      ...(await connectionsPayload(authUser)),
+      ...(await connectionsPayload(authUser, response.req)),
       ...(outcome.connectAttemptConsumed === undefined ? {} : { connectAttemptConsumed: outcome.connectAttemptConsumed })
     });
   };
@@ -682,7 +688,7 @@ export const registerSocialConnectionRoutes = (
       });
   }
 
-  router.get('/social-connections', authMiddleware, async (_request, response) => {
+  router.get('/social-connections', authMiddleware, async (request, response) => {
     const authUser = readAuthUser(response.locals);
 
     if (!authUser) {
@@ -692,7 +698,7 @@ export const registerSocialConnectionRoutes = (
 
     response.json({
       status: 'ok',
-      ...(await connectionsPayload(authUser))
+      ...(await connectionsPayload(authUser, request))
     });
   });
 
@@ -740,6 +746,12 @@ export const registerSocialConnectionRoutes = (
       }
 
       trace.set({ platform });
+      // Threads connects only through PostProxy (threadsPlatform.ts).
+      if (platform === 'THREADS' && !postProxyFlow) {
+        trace.set({ outcome: 'platform_not_available' });
+        response.status(409).json(platformNotAvailableResponse);
+        return;
+      }
       const payload =
         request.body && typeof request.body === 'object'
           ? (request.body as Record<string, unknown>)
@@ -1081,7 +1093,7 @@ export const registerSocialConnectionRoutes = (
       response.set('Cache-Control', 'private, no-store');
       response.json({
         status: 'ok',
-        ...(await connectionsPayload(authUser)),
+        ...(await connectionsPayload(authUser, request)),
         ...(nonceHash === undefined ? {} : { connectAttemptConsumed })
       });
     } catch (error) {
@@ -1270,7 +1282,7 @@ export const registerSocialConnectionRoutes = (
         }
         trace.set({ outcome: 'completed' });
         response.set('Cache-Control', 'private, no-store');
-        response.json({ status: 'ok', ...(await connectionsPayload(authUser)), connectAttemptConsumed: true });
+        response.json({ status: 'ok', ...(await connectionsPayload(authUser, request)), connectAttemptConsumed: true });
         return;
       }
 
@@ -1367,7 +1379,7 @@ export const registerSocialConnectionRoutes = (
 
       trace.set({ outcome: 'transferred' });
       response.set('Cache-Control', 'private, no-store');
-      response.json({ status: 'ok', ...(await connectionsPayload(authUser)), connectAttemptConsumed: true });
+      response.json({ status: 'ok', ...(await connectionsPayload(authUser, request)), connectAttemptConsumed: true });
     } catch (error) {
       const errorTrace = socialConnectionErrorTrace(error);
       trace.set({ outcome: undefined, ...errorTrace });
@@ -1574,7 +1586,7 @@ export const registerSocialConnectionRoutes = (
 
     await store.setActiveAccountSets({ userId: authUser.id, setNumbers: setNumbers as number[], now: now().toISOString() });
     response.set('Cache-Control', 'private, no-store');
-    response.json({ status: 'ok', ...(await connectionsPayload(authUser)) });
+    response.json({ status: 'ok', ...(await connectionsPayload(authUser, request)) });
   });
 
   // Account sets: an optional member-chosen name; null or "" resets it.
@@ -1614,6 +1626,6 @@ export const registerSocialConnectionRoutes = (
 
     await store.renameAccountSet({ userId: authUser.id, setNumber, ...(trimmed ? { name: trimmed } : {}) });
     response.set('Cache-Control', 'private, no-store');
-    response.json({ status: 'ok', ...(await connectionsPayload(authUser)) });
+    response.json({ status: 'ok', ...(await connectionsPayload(authUser, request)) });
   });
 };

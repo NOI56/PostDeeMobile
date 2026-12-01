@@ -41,6 +41,8 @@ void main() {
           PlatformVideoDurationRule(minimumSeconds: 3, maximumSeconds: 900),
       SocialPlatform.facebookReels:
           PlatformVideoDurationRule(minimumSeconds: 3, maximumSeconds: 90),
+      // Threads (2026-12-01): up to 5 minutes, checked only in the app.
+      SocialPlatform.threads: PlatformVideoDurationRule(maximumSeconds: 300),
     };
     expect(tikTokPostDeeMaxDurationSeconds, 600);
     for (final platform in SocialPlatform.values) {

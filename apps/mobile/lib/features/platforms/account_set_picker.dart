@@ -9,6 +9,7 @@ import '../shared/postdee_sheet.dart';
 import 'social_account_choice_sheet.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
+import 'threads_availability.dart';
 
 /// The channels an account set ("บัญชี") holds, in the app's order.
 const List<SocialPlatform> accountSetPickerPlatforms = [
@@ -16,7 +17,19 @@ const List<SocialPlatform> accountSetPickerPlatforms = [
   SocialPlatform.youtubeShorts,
   SocialPlatform.instagramReels,
   SocialPlatform.facebookReels,
+  SocialPlatform.threads,
 ];
+
+/// The channels [set] lists: Threads only when the API listed it there,
+/// since the API leaves it out where it cannot post (API.md, "Threads").
+List<SocialPlatform> accountSetPlatforms(SocialAccountSet set) {
+  final listedOut = threadsListedOut(
+      set.connections.map((connection) => connection.platform));
+  return [
+    for (final platform in accountSetPickerPlatforms)
+      if (platform != SocialPlatform.threads || !listedOut) platform,
+  ];
+}
 
 /// Channels of [set] with a connected account.
 int accountSetConnectedCount(SocialAccountSet set) => accountSetPickerPlatforms
@@ -27,7 +40,7 @@ int accountSetConnectedCount(SocialAccountSet set) => accountSetPickerPlatforms
 /// "เชื่อมต่อแล้ว 2/4 ช่องทาง" for [set].
 String accountSetConnectedText(BuildContext context, SocialAccountSet set) {
   final count = accountSetConnectedCount(set);
-  final total = accountSetPickerPlatforms.length;
+  final total = accountSetPlatforms(set).length;
   return postDeeText(context, 'เชื่อมต่อแล้ว $count/$total ช่องทาง',
       'Connected $count/$total channels');
 }
@@ -203,7 +216,7 @@ class AccountSetChannelIcons extends StatelessWidget {
           spacing: AppTheme.spaceXs,
           runSpacing: AppTheme.spaceXs,
           children: [
-            for (final platform in accountSetPickerPlatforms)
+            for (final platform in accountSetPlatforms(set))
               if (set.connectionFor(platform.apiValue)?.connected ?? false)
                 SocialPlatformLogo(
                     key: ValueKey('$prefix-on-${platform.apiValue}'),

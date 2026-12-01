@@ -437,8 +437,9 @@ void main() {
       expect(_key('video-trim-choice-row-YOUTUBE_SHORTS'), findsOneWidget);
       expect(_key('video-trim-choice-row-TIKTOK'), findsNothing);
       expect(_key('video-trim-choice-row-INSTAGRAM_REELS'), findsNothing);
-      // TikTok and Instagram keep the whole clip.
-      expect(findDisplayText('TikTok · Instagram Reels ใช้คลิปเต็มได้'),
+      // TikTok, Instagram and Threads keep the whole clip.
+      expect(
+          findDisplayText('TikTok · Instagram Reels · Threads ใช้คลิปเต็มได้'),
           findsOneWidget);
       expect(_key('video-trim-choice-automatic'), findsOneWidget);
       expect(_key('video-trim-choice-choose'), findsOneWidget);

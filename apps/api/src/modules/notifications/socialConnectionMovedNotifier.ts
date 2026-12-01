@@ -14,7 +14,8 @@ const platformLabels: Record<SocialConnectionPlatform, string> = {
   TIKTOK: 'TikTok',
   YOUTUBE_SHORTS: 'YouTube',
   INSTAGRAM_REELS: 'Instagram',
-  FACEBOOK_REELS: 'Facebook'
+  FACEBOOK_REELS: 'Facebook',
+  THREADS: 'Threads'
 };
 
 export const socialConnectionMovedMessage = (

@@ -276,7 +276,7 @@ void main() {
       expect(find.textContaining('private-provider-details'), findsNothing);
       // Only the attempt failed: the channels stay and need no retry.
       expect(findDisplayText('ตรวจสอบช่องทางไม่ได้'), findsNothing);
-      expect(findDisplayText('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
+      expect(findDisplayText('เชื่อมต่อแล้ว 0/5 ช่องทาง'), findsOneWidget);
       expect(find.byKey(const ValueKey('profile-platforms-retry')),
           findsNothing);
       expect(
@@ -896,8 +896,12 @@ void main() {
           SocialPlatform.youtubeShorts,
           SocialPlatform.instagramReels,
           SocialPlatform.facebookReels,
+          // Listed out by this server: shown as not available.
+          SocialPlatform.threads,
         ],
       );
+      expect(find.byKey(const ValueKey('profile-platform-unavailable-THREADS')),
+          findsOneWidget);
       expect(find.text('Shopee Video'), findsNothing);
       expect(find.text('Lazada Video'), findsNothing);
       expect(find.text('เร็วๆ นี้'), findsNothing);
@@ -922,13 +926,13 @@ void main() {
     ));
     await tester.pump();
 
-    expect(findDisplayText('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
+    expect(findDisplayText('เชื่อมต่อแล้ว 0/5 ช่องทาง'), findsNothing);
     expect(findDisplayText('กำลังตรวจสอบช่องทาง...'), findsOneWidget);
     expect(find.text('เชื่อมต่อ'), findsNothing);
 
     result.complete(const []);
     await tester.pumpAndSettle();
-    expect(findDisplayText('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsOneWidget);
+    expect(findDisplayText('เชื่อมต่อแล้ว 0/5 ช่องทาง'), findsOneWidget);
   });
 
   testWidgets('failed status is unknown and retry confirms real accounts',
@@ -955,8 +959,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(findDisplayText('เชื่อมต่อแล้ว 0/4 ช่องทาง'), findsNothing);
-    expect(find.text('0/4'), findsNothing);
+    expect(findDisplayText('เชื่อมต่อแล้ว 0/5 ช่องทาง'), findsNothing);
+    expect(find.text('0/5'), findsNothing);
     expect(findDisplayText('ตรวจสอบช่องทางไม่ได้'), findsOneWidget);
     expect(find.text('เชื่อมต่อ'), findsNothing);
     expect(changes, isEmpty);

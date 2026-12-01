@@ -20,9 +20,9 @@ import {
   type PostProxyPostStats
 } from './postProxyPostStats.js';
 
-export type PostProxyPlatform = 'tiktok' | 'youtube' | 'instagram' | 'facebook';
+export type PostProxyPlatform = 'tiktok' | 'youtube' | 'instagram' | 'facebook' | 'threads';
 
-export const postProxyPlatforms: readonly PostProxyPlatform[] = ['tiktok', 'youtube', 'instagram', 'facebook'];
+export const postProxyPlatforms: readonly PostProxyPlatform[] = ['tiktok', 'youtube', 'instagram', 'facebook', 'threads'];
 
 export type PostProxyProfileStatus = 'active' | 'expired' | 'inactive';
 

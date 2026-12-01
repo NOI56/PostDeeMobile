@@ -2,6 +2,7 @@ import '../../core/auth/auth_session.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../platforms/social_platform.dart';
 import '../uploader/platform_publish_settings.dart';
+import '../uploader/threads_topic.dart';
 
 typedef PostAgainHandler = Future<void> Function(PostAgainRequest request);
 
@@ -34,6 +35,7 @@ class PostAgainRequest {
     final youtube = settings(SocialPlatform.youtubeShorts);
     final instagram = settings(SocialPlatform.instagramReels);
     final facebook = settings(SocialPlatform.facebookReels);
+    final threads = settings(SocialPlatform.threads);
     final captions = <SocialPlatform, String>{
       for (final platform in platforms)
         if (settings(platform)['caption'] is String)
@@ -80,6 +82,11 @@ class PostAgainRequest {
         },
         facebookIsAiGenerated: facebook['isAiGenerated'] is bool
             ? facebook['isAiGenerated'] as bool
+            : null,
+        // The earlier post's topic; without one the new post follows its
+        // caption's first hashtag again.
+        threadsTopicTag: threads['topicTag'] is String
+            ? cleanThreadsTopic(threads['topicTag'] as String)
             : null,
       ),
     );

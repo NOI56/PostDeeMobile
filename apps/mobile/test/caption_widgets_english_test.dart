@@ -395,6 +395,8 @@ void main() {
                             'คำอธิบาย YouTube ต้องไม่เกิน 5,000 ไบต์ กรุณาย่อแคปชั่นก่อนโพสต์',
                           SocialPlatform.instagramReels =>
                             'แคปชั่น Instagram ต้องไม่เกิน 2,200 ตัวอักษร',
+                          SocialPlatform.threads =>
+                            'แคปชั่น Threads ต้องไม่เกิน 500 ตัวอักษร',
                           _ => 'แคปชั่น Facebook ต้องไม่เกิน 63,206 ตัวอักษร',
                         })),
             dark: dark,
@@ -413,7 +415,11 @@ void main() {
           _readable(tester, find.text(label));
           final error = platform == SocialPlatform.youtubeShorts
               ? 'The YouTube description must be no longer than 5,000 bytes. Shorten the caption before posting.'
-              : 'The $brand caption must be no longer than ${platform == SocialPlatform.facebookReels ? '63,206' : '2,200'} characters.';
+              : 'The $brand caption must be no longer than ${switch (platform) {
+                  SocialPlatform.facebookReels => '63,206',
+                  SocialPlatform.threads => '500',
+                  _ => '2,200',
+                }} characters.';
           _readable(tester, find.text(error));
           await tester.tap(_field(platform));
           await tester.pumpAndSettle();

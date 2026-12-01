@@ -14,6 +14,10 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Threads as a fifth destination (2026-12-01, local candidate)
+
+Owner decision 2026-12-01: add Threads (short videos, popular in Thailand, no extra PostProxy cost) for paid plans. Built through PostProxy; see `docs/superpowers/plans/2026-12-01-threads.md`.
+
 ## Post stats on Home (2026-12-01, local candidate)
 
 Owner decision 2026-12-01: bring back views, likes, comments and shares as a paid-plan feature, on Home (design B) in place of the connected-channels card. Built behind `POST_STATS_SYNC`, default `off`; see `docs/superpowers/plans/2026-12-01-post-stats.md`.

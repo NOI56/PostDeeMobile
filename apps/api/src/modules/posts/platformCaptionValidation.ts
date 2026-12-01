@@ -1,9 +1,10 @@
 import type { Platform } from './postStore.js';
 import { readEffectivePlatformCaption, type PlatformSettings } from './platformSettings.js';
+import { threadsCaptionMaxLength } from './threadsPlatform.js';
 
 export type PlatformCaptionIssue = {
   platform: Platform;
-  reason: 'YOUTUBE_DESCRIPTION_TOO_LONG' | 'YOUTUBE_DESCRIPTION_INVALID_CHARACTERS' | 'INSTAGRAM_CAPTION_TOO_LONG' | 'FACEBOOK_CAPTION_TOO_LONG' | 'CAPTION_TOO_LONG';
+  reason: 'YOUTUBE_DESCRIPTION_TOO_LONG' | 'YOUTUBE_DESCRIPTION_INVALID_CHARACTERS' | 'INSTAGRAM_CAPTION_TOO_LONG' | 'FACEBOOK_CAPTION_TOO_LONG' | 'THREADS_CAPTION_TOO_LONG' | 'CAPTION_TOO_LONG';
   message: string;
   maxLength?: number;
   unit?: 'utf8_bytes' | 'utf16_units';
@@ -50,6 +51,9 @@ export const readPlatformCaptionIssue = (
     // Meta/PostPeer document characters without a Unicode counting contract.
     // Match Mobile's conservative UTF-16 preflight at the documented cap.
     if (platform === 'FACEBOOK_REELS' && value.length > 63206) return { platform, reason: 'FACEBOOK_CAPTION_TOO_LONG', message: 'Facebook captions must not exceed 63206 characters. Shorten the caption before posting.', maxLength: 63206, unit: 'utf16_units' };
+    // Threads enforces 500 characters strictly. UTF-16 units, like the
+    // other caps, are the conservative count; never truncate the user's text.
+    if (platform === 'THREADS' && value.length > threadsCaptionMaxLength) return { platform, reason: 'THREADS_CAPTION_TOO_LONG', message: `Threads posts must not exceed ${threadsCaptionMaxLength} characters. Shorten the Threads caption before posting.`, maxLength: threadsCaptionMaxLength, unit: 'utf16_units' };
   }
   return undefined;
 };

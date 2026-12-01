@@ -290,7 +290,8 @@ void validateClipGroupDraft(ClipGroupDraft group) {
     'TIKTOK',
     'YOUTUBE_SHORTS',
     'INSTAGRAM_REELS',
-    'FACEBOOK_REELS'
+    'FACEBOOK_REELS',
+    'THREADS',
   };
   for (var i = 0; i < group.items.length; i++) {
     final item = group.items[i];

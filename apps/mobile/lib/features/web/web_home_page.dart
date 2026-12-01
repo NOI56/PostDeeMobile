@@ -10,7 +10,8 @@ import '../../core/theme/app_theme.dart';
 import '../home/home_screen.dart';
 import '../home/home_service_status_banner.dart';
 import '../link_in_bio/link_in_bio_publication_status.dart';
-import '../platforms/connections_screen.dart' show connectablePlatforms;
+import '../platforms/connections_screen.dart'
+    show connectablePlatforms, listedConnectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../shared/postdee_copy_feedback.dart';
 import '../shared/postdee_date_format.dart';
@@ -210,6 +211,8 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
   bool _windowFailed = false;
 
   List<SocialPlatform>? _connected;
+  // The channels the count is out of (Threads only where the API lists it).
+  List<SocialPlatform> _listed = connectablePlatforms;
   bool _connectionsFailed = false;
 
   LinkInBioProfileResult? _profile;
@@ -366,9 +369,12 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
           .where((result) => result.usable)
           .map((result) => result.platform)
           .toSet();
-      setState(() => _connected = connectablePlatforms
-          .where((platform) => usable.contains(platform.apiValue))
-          .toList(growable: false));
+      setState(() {
+        _listed = listedConnectablePlatforms(results);
+        _connected = connectablePlatforms
+            .where((platform) => usable.contains(platform.apiValue))
+            .toList(growable: false);
+      });
     } catch (_) {
       if (_current(generation)) setState(() => _connectionsFailed = true);
     }
@@ -540,7 +546,7 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
     final connected = _connected;
     final missing = connected == null
         ? null
-        : connectablePlatforms
+        : _listed
             .where((platform) => !connected.contains(platform))
             .firstOrNull;
     final channelTile = _StatTile(
@@ -548,7 +554,7 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
       label: _text('ช่องทางที่เชื่อม', 'Connected channels'),
       value: connected == null
           ? (_connectionsFailed ? '–' : null)
-          : '${connected.length} / ${connectablePlatforms.length}',
+          : '${connected.length} / ${_listed.length}',
       detail: connected == null
           ? (_connectionsFailed
               ? _text('ตรวจช่องทางไม่ได้', 'Could not check channels')

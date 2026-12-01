@@ -148,7 +148,7 @@ describe('platform-specific real-clip captions', () => {
       .set('x-postdee-user-id', 'platform-caption-owner').set('x-postdee-subscription-plan', 'STARTER')
       .send({ videoS3Key, platforms: selected, expectedCredits: selected.length }).expect(200);
 
-    expect(response.body.platformCaptions).toEqual(Object.fromEntries(selected.map(platform => [platform, platformCaptions[platform]])));
+    expect(response.body.platformCaptions).toEqual(Object.fromEntries(selected.map(platform => [platform, platformCaptions[platform as keyof typeof platformCaptions]])));
     expect(Object.keys(response.body.platformCaptions)).toEqual(selected);
     expect(response.body.quota).toMatchObject({ limit: 50, usedThisMonth: 1,
       remainingThisMonth: 49, chargedCredits: 1 });
@@ -306,5 +306,25 @@ describe('platform-specific real-clip captions', () => {
       expect(entry!.caption).not.toMatch(/49|รับรองผล|source\.mp4/);
       expect(entry!.hashtags).toEqual([]);
     }
+  });
+});
+
+describe('Threads real-clip captions', () => {
+  const writingInstruction = (fetchImpl: ReturnType<typeof makeProvider>['fetchImpl']) =>
+    JSON.parse(fetchImpl.mock.calls[1][1].body as string).contents[0].parts.at(-1).text as string;
+
+  it('adds the Threads rule only when Threads is requested and keeps one hashtag', async () => {
+    const withThreads = makeProvider({ ...providerPayload, platformCaptions: {
+      ...platformCaptions, THREADS: { caption: 'ร้านนี้มีเมนูอะไรน่าลองบ้าง?', hashtags: ['#เมนูร้าน', '#อาหาร'] }
+    } });
+    const threadsInput = input();
+    threadsInput.request.platforms = [...platforms, 'THREADS'];
+    const result = await withThreads.provider.generate(threadsInput);
+    expect(result.platformCaptions?.THREADS).toEqual({ caption: 'ร้านนี้มีเมนูอะไรน่าลองบ้าง?', hashtags: ['#เมนูร้าน'] });
+    expect(writingInstruction(withThreads.fetchImpl)).toContain('THREADS: สั้น');
+
+    const withoutThreads = makeProvider({ ...providerPayload, platformCaptions });
+    await withoutThreads.provider.generate(input());
+    expect(writingInstruction(withoutThreads.fetchImpl)).not.toContain('THREADS');
   });
 });

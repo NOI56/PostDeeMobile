@@ -25,7 +25,8 @@ const day = 24 * 60 * 60 * 1000;
 const hour = 60 * 60 * 1000;
 const iso = (ms: number) => new Date(ms).toISOString();
 const slugs: Record<SocialConnectionPlatform, PostProxyPlatform> = {
-  TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook'
+  TIKTOK: 'tiktok', YOUTUBE_SHORTS: 'youtube', INSTAGRAM_REELS: 'instagram', FACEBOOK_REELS: 'facebook',
+  THREADS: 'threads'
 };
 
 const subscriptionOf = (overrides: Partial<ExtraAccountSetSubscription>): ExtraAccountSetSubscription => ({

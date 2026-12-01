@@ -519,6 +519,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           SocialPlatform.youtubeShorts => 'youtube',
           SocialPlatform.instagramReels => 'instagram',
           SocialPlatform.facebookReels => 'facebook',
+          SocialPlatform.threads => 'threads',
           _ => '',
         };
         final merged = settings.toDraftJson();
@@ -992,6 +993,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       SocialPlatform.youtubeShorts => 'youtube',
       SocialPlatform.instagramReels => 'instagram',
       SocialPlatform.facebookReels => 'facebook',
+      SocialPlatform.threads => 'threads',
       _ => '',
     };
     if (prefix.isEmpty) return;

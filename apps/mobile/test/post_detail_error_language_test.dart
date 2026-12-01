@@ -19,6 +19,9 @@ const _messages = {
       'แคปชั่น Instagram ยาวได้ไม่เกิน 2,200 ตัวอักษร กรุณาย่อแคปชั่นก่อนโพสต์',
   'Facebook captions must not exceed 63206 characters. Shorten the caption before posting.':
       'แคปชั่น Facebook ยาวได้ไม่เกิน 63,206 ตัวอักษร กรุณาย่อแคปชั่นก่อนโพสต์',
+  'Threads posts must not exceed 500 characters. Shorten the Threads caption before posting.':
+      'แคปชั่น Threads ยาวได้ไม่เกิน 500 ตัวอักษร กรุณาย่อแคปชั่น Threads ก่อนโพสต์',
+  'Threads is not available yet': 'Threads ยังใช้ไม่ได้',
   'A new public failure reason.':
       'โพสต์ไปยังช่องทางนี้ไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
 };
@@ -33,6 +36,8 @@ const _englishShown = {
       'Instagram captions can have up to 2,200 characters. Shorten the caption before posting.',
   'Facebook captions must not exceed 63206 characters. Shorten the caption before posting.':
       'Facebook captions can have up to 63,206 characters. Shorten the caption before posting.',
+  'Threads posts must not exceed 500 characters. Shorten the Threads caption before posting.':
+      'Threads captions can have up to 500 characters. Shorten the Threads caption before posting.',
 };
 
 Widget _app(String language, String message) => MaterialApp(

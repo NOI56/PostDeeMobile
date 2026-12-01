@@ -7,6 +7,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../uploader/channel_localizations.dart';
 import '../uploader/platform_publish_settings.dart';
 import '../uploader/platform_settings_scaffold.dart';
+import '../uploader/threads_settings_panel.dart';
 
 /// The longest YouTube Shorts title, in code points.
 const webYouTubeTitleMaxLength = 100;
@@ -111,6 +112,12 @@ class _WebPlatformSettingsSheetState extends State<WebPlatformSettingsSheet> {
       child: switch (widget.platform) {
         SocialPlatform.youtubeShorts => _youtube(context, current),
         SocialPlatform.instagramReels => _instagram(context, current),
+        SocialPlatform.threads => ThreadsSettingsPanel(
+            keyPrefix: 'web-composer-threads',
+            caption: current.effectiveCaption(widget.platform, widget.caption),
+            topicTag: current.threadsTopicTag,
+            onTopicChanged: (topic) => setState(() =>
+                _settings = _settings.copyWith(threadsTopicTag: topic))),
         _ => _facebook(context, current),
       },
     );

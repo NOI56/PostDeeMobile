@@ -930,6 +930,8 @@ are not repeated here.
 | `FACEBOOK_PAGE_DRAFT_UNAVAILABLE` | 400 | `SOCIAL_PUBLISHER=postproxy` only. `POST /posts`: `FACEBOOK_REELS.publishMode` is `PAGE_DRAFT`; PostProxy publishes Facebook Reels at once |
 | `SCHEDULED_POST_NOT_FOUND` | 404 | `POST /posts/:id/publish-now`: no owned `QUEUED` post with a schedule (`PATCH /posts/:id` answers the same case with 404 and no `code`) |
 | `PLATFORM_CAPTION_INVALID` | 400 | `POST /posts` and `PATCH /posts/:id/caption`: an effective caption breaks a platform limit; the body adds `platform`, `reason` and optional `maxLength`/`unit` (see `POST /posts`) |
+| `PLATFORM_NOT_AVAILABLE` | 409 | `POST /posts`, `POST /posts/daily-limit-check` and `POST /social-connections/:platform/connect`: the request names `THREADS` while the server does not publish through PostProxy (`SOCIAL_PUBLISHER` is not `postproxy`). Fixed message `Threads is not available yet`. Checked right after `platforms` is read; nothing is stored, charged, queued or asked of a provider (since 2026-12-01, see "Threads") |
+| `THREADS_TOPIC_INVALID` | 400 | `POST /posts`: `THREADS.topicTag`, after trimming and removing one leading `#`, is empty, longer than 50 characters (code points) or contains `.` or `&` (since 2026-12-01, see "Threads") |
 | `INVALID_CAPTION` | 400 | `PATCH /posts/:id/caption`: `caption` is not a string, or is blank when the post is not a YouTube-only post with a title |
 | `INVALID_PLATFORM_CAPTIONS` | 400 | `PATCH /posts/:id/caption`: `platformCaptions` is not an object, names a platform the post does not use, or holds a value that is neither `null` nor a string (blank allowed only for YouTube) |
 | `INVALID_YOUTUBE_TITLE` | 400 | `PATCH /posts/:id/caption`: `youtubeTitle` is sent for a post without YouTube, or is not 1-100 characters without `<` or `>` |
@@ -1628,7 +1630,12 @@ TIKTOK
 YOUTUBE_SHORTS
 INSTAGRAM_REELS
 FACEBOOK_REELS
+THREADS
 ```
+
+`THREADS` (since 2026-12-01) is accepted only with `SOCIAL_PUBLISHER=postproxy`;
+every other mode answers `409 PLATFORM_NOT_AVAILABLE`. See "Threads" under
+"Devices And Social Connections".
 
 `FACEBOOK_REELS` is retained for mobile/API compatibility. From the 2026-10-24
 contract update, the server always sets PostPeer `platform: 'facebook'` with
@@ -2090,10 +2097,11 @@ Each object accepts only these keys:
 | `YOUTUBE_SHORTS` | `title` (1-100 characters after trimming, no `<` or `>`), `visibility` (`private`, `unlisted` or `public`), and booleans `madeForKids` and `containsSyntheticMedia`. Optional `communityGuidelinesCertified`, if sent, must be exactly `true` and is otherwise ignored (see below) |
 | `INSTAGRAM_REELS` | `shareToFeed` (boolean) and optional boolean `isAiGenerated` |
 | `FACEBOOK_REELS` | `publishMode` (`PUBLISH` or `PAGE_DRAFT`) and optional boolean `isAiGenerated` |
+| `THREADS` | `{}`, or optional `topicTag` (a string, or `null` for none). Stored trimmed without one leading `#`; it must then have 1-50 characters without `.` or `&` (`400 THREADS_TOPIC_INVALID`). Since 2026-12-01 |
 
 - Every object may also carry `caption`, which replaces the shared caption for
-  that destination only. TikTok, Instagram and Facebook overrides must be
-  nonempty after trimming; a blank YouTube override is an explicit empty
+  that destination only. TikTok, Instagram, Facebook and Threads overrides must
+  be nonempty after trimming; a blank YouTube override is an explicit empty
   description. Absence means the shared `caption`. The effective text is part
   of the idempotent intent and is what the worker publishes.
 - `isAiGenerated` is forwarded to PostPeer only when present, including
@@ -2156,6 +2164,7 @@ never truncated. `400 PLATFORM_CAPTION_INVALID` carries `platform`, `reason`,
 | `YOUTUBE_DESCRIPTION_TOO_LONG` | More than 5,000 UTF-8 bytes |
 | `INSTAGRAM_CAPTION_TOO_LONG` | More than 2,200 UTF-16 units |
 | `FACEBOOK_CAPTION_TOO_LONG` | More than 63,206 UTF-16 units |
+| `THREADS_CAPTION_TOO_LONG` | More than 500 UTF-16 units (since 2026-12-01) |
 | `CAPTION_TOO_LONG` | The shared caption or any override is longer than 63,206 UTF-16 units |
 
 TikTok `DIRECT_POST` captions are limited to 2,200 UTF-16 units
@@ -2583,6 +2592,12 @@ their `TIKTOK` entries carry no `directPostPublicOnly` or
 Mobile treats a failed lookup as unknown status, not an empty connected-account
 list or proof of disconnect, and disables connection actions until refresh
 succeeds.
+
+Since 2026-12-01 a `THREADS` entry is added last, in the legacy list and in
+every account set, only for a client that sends `X-PostDee-Platforms: THREADS`
+and only with `SOCIAL_PUBLISHER=postproxy` or while the member still has a
+saved Threads account (see "Threads"). Other clients get the four entries as
+before.
 
 Since 2026-11-14 the body also carries `multiAccountEnabled`, `accountSetLimit`,
 `accountSetMax` and `accountSets` (see "Account sets" below). The legacy
@@ -3481,6 +3496,61 @@ on the `GET /social-connections` family (below), sent only with `on`.
   its migration) before switching the mode to `dry_run`; older Mobile builds
   list the push without opening a screen.
 
+### Threads (`THREADS`, 2026-12-01, local candidate)
+
+Owner decision 2026-12-01: Threads is a fifth destination, for paid plans,
+posted only through PostProxy (`SOCIAL_PUBLISHER=postproxy`). PostPeer has no
+Threads support. Limits come from PostProxy's Threads reference (read
+2026-12-01).
+
+- **Platform value:** `THREADS` (Prisma `Platform` enum, additive migration
+  `20261201110000_threads_platform`:
+  `ALTER TYPE "Platform" ADD VALUE IF NOT EXISTS 'THREADS'`). Deploy order:
+  the migration with the API, before any Mobile build that sends `THREADS`.
+  Older builds never send it.
+- **Availability:** with any other `SOCIAL_PUBLISHER`, `POST /posts`,
+  `POST /posts/daily-limit-check` and `POST /social-connections/THREADS/connect`
+  answer `409 { status: 'error', code: 'PLATFORM_NOT_AVAILABLE', message:
+  'Threads is not available yet' }`. A Threads row that still reaches the
+  PostPeer publisher fails before any provider call with the platform result
+  `Threads is not available yet`. Disconnecting a saved Threads account works
+  in every mode.
+- **Lists (backward compatible):** installed builds before Threads refuse a
+  fifth or unknown platform in publishing readiness. So `GET
+  /social-connections`, the refresh, connect-return, transfer and account-set
+  answers, and `GET /social-connections/publishing-readiness` add a `THREADS`
+  entry (always last, in the legacy list and every account set) only when the
+  request carries the header `X-PostDee-Platforms: THREADS` (comma-separated
+  platform values, case-insensitive), and only with the PostProxy publisher or
+  while the member still has a saved Threads account. A client that sends the
+  header and gets no `THREADS` entry shows Threads as not available.
+- **Connect:** PostProxy platform slug `threads`; connect, return route,
+  refresh, disconnect, transfer, account sets and readiness work as for
+  Instagram, with one Threads account per set. The connect URL may also start
+  on `threads.com`, `threads.net`, `instagram.com` or `facebook.com`.
+- **Posting:** each Threads row becomes a PostProxy post with
+  `platforms.threads = { topic_tag }` (or `{}` without a topic), the effective
+  Threads caption as `body`, and the row's video. There is no cover, AI label
+  or draft: `coverImageS3Key` and `coverFrameTimeMs` are ignored for Threads.
+  The Mobile app sends Threads the Instagram Reels file through
+  `platformVideoS3Keys.THREADS` (the same key as `INSTAGRAM_REELS`). PostDee's
+  own schedule is used (`scheduled_at`), as for the other platforms. A
+  rejected Threads post shows `Threads did not accept this post. Check the
+  Threads account, the topic and the video before trying again.`
+- **Settings:** `platformSettings.THREADS` is `{}` or `{ topicTag }` plus the
+  optional `caption` override (see `POST /posts`). The topic cannot be changed
+  after PostProxy has the post.
+- **Limits:** captions at most 500 UTF-16 units (`PLATFORM_CAPTION_INVALID`
+  with `reason: THREADS_CAPTION_TOO_LONG`); videos up to 300 seconds (5
+  minutes) and 1 GB, mp4 or mov, one per post. The API does not know a clip's
+  length; the app trims Threads to 5 minutes (trim to fit). The daily limit is
+  15 posts per account in any rolling 24 hours, as for the other platforms, and
+  `GET /billing/status` lists `THREADS: 15` in `platformDailyPostLimits`. Post
+  units count Threads like any other platform.
+- **AI captions:** `POST /captions/generate-from-clip` accepts `THREADS` in
+  `platforms` and writes a short Threads version with at most one hashtag.
+- **Channel presets, admin console, service incidents, monitoring:** accept
+  `THREADS`.
 ### Free plan on PostPeer (`SOCIAL_FREE_PLAN_PUBLISHER`, 2026-12-01, local candidate)
 
 PostProxy bills every profile group for its whole lifetime, so a free member
@@ -3589,8 +3659,9 @@ select another owner or account.
 }
 ```
 
-All four platforms are listed. A disconnected entry has only `platform`,
-`state` and `reasonCode`.
+All four platforms are listed, plus `THREADS` last for a client that sends
+`X-PostDee-Platforms: THREADS` (see "Threads"). A disconnected entry has only
+`platform`, `state` and `reasonCode`.
 
 | `state` | `reasonCode` | When |
 | --- | --- | --- |
@@ -4305,7 +4376,7 @@ Requires a paid plan (Starter, Pro or Business); Basic gets `402`.
 | --- | --- |
 | `videoS3Key` or `audioS3Key` | Exactly one, owned by the caller; `audioS3Key` must end in `.m4a` |
 | `selectedFrameKeys` | Optional, up to 10 owned JPEG, PNG or WebP keys |
-| `platforms` | Optional 1-4 unique platform values; the response then adds `platformCaptions` for each |
+| `platforms` | Optional 1-5 unique platform values (`THREADS` since 2026-12-01; 1-4 before); the response then adds `platformCaptions` for each. A `THREADS` caption keeps at most one hashtag (the app offers it as the topic) and, with that hashtag, must fit 500 characters |
 | `captionTier` | Optional `standard` (default) or `smart` |
 | `pricingModel` | Optional; the only accepted value is `"per_generation"` |
 | `expectedCredits` | The price the app showed (rules below) |
@@ -5691,10 +5762,12 @@ Request rules for `POST` and `PUT` (anything else returns
   after trimming (code points, not UTF-16 units, so Thai and emoji names get
   the full 40), with no ASCII control characters (U+0000 to U+001F, U+007F)
   and no unpaired surrogates.
-- `channels` is an array of 1 to 4 entries, at most one per platform. Each
-  entry has exactly `platform`, `connectionId` and `settings`.
-- `platform` is `TIKTOK`, `YOUTUBE_SHORTS`, `INSTAGRAM_REELS` or
-  `FACEBOOK_REELS`. Future targets such as `SHOPEE_VIDEO` are rejected.
+- `channels` is an array of 1 to 5 entries (1 to 4 before 2026-12-01), at
+  most one per platform. Each entry has exactly `platform`, `connectionId` and
+  `settings`.
+- `platform` is `TIKTOK`, `YOUTUBE_SHORTS`, `INSTAGRAM_REELS`,
+  `FACEBOOK_REELS` or (since 2026-12-01) `THREADS`. Future targets such as
+  `SHOPEE_VIDEO` are rejected.
 - `connectionId` is `null` (no account chosen) or a string of 1 to 256
   characters that is not blank and has no control characters. It is opaque:
   the server does not look it up. The app matches it against the member's own
@@ -5711,6 +5784,7 @@ Request rules for `POST` and `PUT` (anything else returns
 | `YOUTUBE_SHORTS` | `visibility`: `"private"`, `"unlisted"` or `"public"`; `madeForKids`: `true`, `false` or `null` (not chosen); optional `containsSyntheticMedia`: `true`, `false` or `null` (not answered) |
 | `INSTAGRAM_REELS` | `shareToFeed`: `true` or `false`; optional `isAiGenerated`: `true`, `false` or `null` (not chosen) |
 | `FACEBOOK_REELS` | `mode`: `"pageDraft"`, `"publish"` or `null` (not chosen); optional `isAiGenerated`: `true`, `false` or `null` (not chosen) |
+| `THREADS` | none: `settings` is exactly `{}`. The topic is chosen for every post and is never stored in a preset |
 
 The settings allowlist is deliberate. Only TikTok's per-clip choices are never
 stored: privacy level, comments, Duet, Stitch, branded content, the TikTok

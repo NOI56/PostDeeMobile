@@ -4,6 +4,37 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## ตั้งกุญแจ Google Play และ webhook Production ของระบบรับเงิน (ยังไม่เปิดขาย) — 1 ธันวาคม 2026
+
+- **ที่มา:**
+  - ผมแจ้ง 4 ขั้นที่เหลือก่อนเปิดขายตามหัวข้อ "ตั้งระบบรับเงินบน Google Play" ข้างล่าง เจ้าของถาม "ทำให้ไม่ได้หรอ" แล้วตอบ "Start now"
+  - ต่อมาเจ้าของสั่ง "ทำให้ฉันเลยควบคุมคอมฉันเลยแล้วก็ทำเลย"
+  - งานที่เป็นกุญแจลับเจ้าของทำเอง คือเลือกไฟล์กุญแจและวางรหัส webhook ส่วนการซื้อทดสอบต้องใช้เงินของเจ้าของ
+- **Google Cloud (โปรเจกต์ `postdee-3c163`, ทำในเบราว์เซอร์ของแอป Claude):**
+  - เปิด Google Play Android Developer API และ Google Play Developer Reporting API (Cloud Pub/Sub API เปิดอยู่แล้ว)
+  - สร้าง service account `revenuecat-play@postdee-3c163.iam.gserviceaccount.com` ชื่อ "RevenueCat Play" บทบาท Pub/Sub Editor และ Monitoring Viewer
+  - สร้างกุญแจ JSON หนึ่งชุด ไฟล์ลงที่โฟลเดอร์ Downloads โดยผมไม่ได้เปิดดูเนื้อหา เจ้าของอัปโหลดเข้า RevenueCat แล้วผมลบไฟล์ทิ้งและล้างคลิปบอร์ด
+- **Play Console:** เชิญ service account นี้แบบสิทธิ์ทั้งบัญชี 3 อย่าง สถานะ "ใช้งานอยู่":
+  - ดูข้อมูลแอปและดาวน์โหลดรายงานจำนวนมาก (อ่านอย่างเดียว)
+  - ดูข้อมูลทางการเงิน คำสั่งซื้อ และคำตอบจากแบบสำรวจการยกเลิก
+  - จัดการคำสั่งซื้อและการสมัครใช้บริการ
+- **RevenueCat แอป Google Play (`appeb4bfab255`):**
+  - เจ้าของอัปโหลดกุญแจในหน้า "PostDee (Play Store)" ตอนนี้ `play_service_account_credentials_configured: true`
+  - ผลตรวจกุญแจ 3 ข้อ: อ่านสินค้าในแอปได้ และอ่านการสมัครใช้บริการกับ base plan ได้ ส่วนข้อตรวจการซื้อการสมัครใช้บริการยังขึ้น "insufficient permissions"
+  - อาการนี้คือ Google ยังกระจายสิทธิ์ด้านการเงินให้บัญชีใหม่ไม่เสร็จ ซึ่งใช้เวลาได้ถึง 36 ชั่วโมง
+- **Webhook Production ของ RevenueCat:**
+  - สร้าง "PostDee Production" (`whintgre0e6b323db6140dea8a0da8f69d5ca44`) ไป `https://postdee-api.onrender.com/billing/revenuecat/webhooks` สภาพแวดล้อม production ทุกเหตุการณ์ทุกแอป
+  - สร้างแบบปิดไว้ก่อน เพราะเครื่องมือของ RevenueCat ตั้ง Authorization header ไม่ได้
+  - ผมกดปุ่ม "Copy value" ของ `REVENUECAT_WEBHOOK_AUTH_TOKEN` ใน Render Production โดยไม่เปิดดูค่า ตรวจแค่ความยาวในคลิปบอร์ด (43 ตัว) แล้วเจ้าของพิมพ์ `Bearer ` และกด Ctrl+V วางในหน้า webhook เอง
+  - ผมเปิดใช้งานแล้ว เจ้าของกด "Send test event" ได้คำตอบ `202` เซิร์ฟเวอร์ตรวจรหัสก่อนทุกอย่าง ถ้ารหัสผิดจะได้ `401` แต่ log ของ Render ช่วงนั้นไม่แสดงอะไรเลย
+- **ยังขาด ก่อนเปิดใช้ base plan:**
+  1. รอให้ข้อตรวจการซื้อการสมัครใช้บริการผ่าน (เช็กด้วย RevenueCat "validate credentials")
+  2. Real-time developer notifications: RevenueCat "Connect to Google" สร้าง topic แล้วนำชื่อ topic ไปใส่ใน Play Console
+  3. ทดสอบซื้อจริงบนมือถือหนึ่งครั้ง (ซื้อจริงแล้วขอคืนเงิน หรือเปลี่ยน `REVENUECAT_SUBSCRIPTION_ENVIRONMENT` ชั่วคราว ซึ่งต้องให้เจ้าของอนุมัติ)
+  4. เปิดใช้ base plan `monthly` ของ Starter, Pro, Business และชุดบัญชีเพิ่ม ส่วน `yearly` ยังปิดตามที่ตัดสินใจขายเฉพาะรายเดือน
+- **ไม่ได้แตะ:** environment และโค้ดของ Production, ราคาและ base plan ใน Play, offering ของ RevenueCat
+- **ย้อนกลับ:** ปิด webhook "PostDee Production" ใน RevenueCat, ลบกุญแจในหน้าแอปของ RevenueCat, ลบ service account `revenuecat-play` ใน Google Cloud และนำออกจาก Play Console
+
 ## เปิด Smart, Business, ลิงก์ร้านสั้น, ชุดบัญชีเพิ่ม และเว็บไซต์ Production — 1 ธันวาคม 2026
 
 - **ที่มา:** ผมทำตารางของที่ทำไว้แล้วแต่ยังไม่เปิดบน Production เจ้าของตอบ:

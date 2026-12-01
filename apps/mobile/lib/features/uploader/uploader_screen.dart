@@ -42,6 +42,7 @@ import '../shared/postdee_motion.dart' show PostDeeMotion;
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_time_picker.dart';
+import '../shared/postdee_toast.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/publishing_availability.dart';
@@ -2785,9 +2786,11 @@ class _UploaderScreenState extends State<UploaderScreen>
       await _adoptClipGroupComposer(batch.group!.id,
           openedSavedDraft: _openedSavedDraft);
       if (toneMapSkipped && mounted && session.isCurrent) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
           key: const ValueKey('uploader-clip-split-hdr-notice'),
-          content: Text(keepWordsTogether(uploaderText(
+          tone: PostDeeToastTone.info,
+          margin: postDeeToastAboveButtonsMargin,
+          Text(keepWordsTogether(uploaderText(
               context,
               'บางช่วงของคลิป HDR นี้ปรับสีไม่สำเร็จ อาจดูซีดกว่าคลิปต้นฉบับ',
               'Colors could not be adjusted in some parts of this HDR clip, so they may look paler than the original.'))),
@@ -3549,9 +3552,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     setState(() => _captionStyleError = message);
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(postDeeToast(
           key: const ValueKey('uploader-ai-style-save-failed'),
-          content: Text(localizeCaptionMessage(context, message))));
+          tone: PostDeeToastTone.error,
+          margin: postDeeToastAboveButtonsMargin,
+          Text(localizeCaptionMessage(context, message))));
   }
 
   /// Tells the seller that an edit was remembered, with Undo, so the memory
@@ -8730,9 +8735,11 @@ class _UploaderScreenState extends State<UploaderScreen>
           isCurrent: isCurrent);
     } catch (_) {
       if (!mounted || !isCurrent() || savedForm != _formSnapshot) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: ChannelText(
-              'ใช้การตั้งค่ากับคลิปนี้แล้ว แต่จำค่าไว้ครั้งถัดไปไม่สำเร็จ')));
+      ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+          const ChannelText(
+              'ใช้การตั้งค่ากับคลิปนี้แล้ว แต่จำค่าไว้ครั้งถัดไปไม่สำเร็จ'),
+          tone: PostDeeToastTone.error,
+          margin: postDeeToastAboveButtonsMargin));
     }
   }
 

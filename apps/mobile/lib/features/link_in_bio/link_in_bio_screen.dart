@@ -15,6 +15,7 @@ import '../shared/postdee_copy_feedback.dart';
 import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_success_mark.dart';
+import '../shared/postdee_toast.dart';
 import '../web/web_page_header.dart';
 import 'link_in_bio_appearance_editor.dart';
 import 'link_in_bio_color_picker.dart' show BioOwnedModalScope;
@@ -1293,13 +1294,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       }
       _markEdited();
     });
-    final toast = ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Builder(builder: (context) => Text(linkInBioText(context,
+    final toast = ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+      Builder(builder: (context) => Text(linkInBioText(context,
           'ลบ “${link.title}” จากฉบับร่างแล้ว',
           'Removed “${link.title}” from the draft.'))),
-      behavior: SnackBarBehavior.floating,
+      tone: PostDeeToastTone.success,
       duration: const Duration(milliseconds: 4500),
-      action: SnackBarAction(label: localizeLinkInBioMessage(context, 'เลิกทำ'), onPressed: () {
+      actionLabel: localizeLinkInBioMessage(context, 'เลิกทำ'), onAction: () {
         if (generation != _deleteUndoGeneration) return;
         _deleteUndoToast = null;
         if (!_canEdit || _customLinks.any((current) => current.id == id)) return;
@@ -1312,7 +1313,7 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
           }
           _markEdited();
         });
-      }),
+      },
     ));
     _deleteUndoToast = toast;
     unawaited(toast.closed.then((_) {

@@ -22,6 +22,7 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
 import '../shared/postdee_success_mark.dart';
+import '../shared/postdee_toast.dart';
 import '../web/web_page_header.dart';
 import '../web/web_shell_scope.dart';
 import 'connect_guide_sheet.dart';
@@ -717,7 +718,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _showMessage(_connectionsText(
           context,
           'ซื้อชุดบัญชีเพิ่มได้ในแอปมือถือ ชุดที่ซื้อไว้ใช้บนเว็บนี้ได้เลย',
-          'Buy extra account sets in the mobile app. Sets you buy there work on this website too.'));
+          'Buy extra account sets in the mobile app. Sets you buy there work on this website too.'),
+          tone: PostDeeToastTone.info);
       return;
     }
     final generation = ++_operationGeneration;
@@ -746,7 +748,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       if (result.timing == SubscriptionChangeTiming.nextRenewal) {
         // Nothing has changed yet, so a plain message and no success mark.
         _showMessage(_text('จำนวนบัญชีใหม่จะเริ่มในรอบบิลถัดไป',
-            'The new number of accounts starts at your next renewal.'));
+            'The new number of accounts starts at your next renewal.'),
+            tone: PostDeeToastTone.info);
       } else {
         _showExtraSetsAdded(result.status.accountSetLimit);
       }
@@ -819,9 +822,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(postDeeToast(
           key: ValueKey('connections-connected-message-${platform.apiValue}'),
-          content: Text(_text('เชื่อม ${platform.label} แล้ว',
+          tone: PostDeeToastTone.success,
+          Text(_text('เชื่อม ${platform.label} แล้ว',
               '${platform.label} is now connected'))));
   }
 
@@ -870,10 +874,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   bool get _actionsLocked =>
       !_statusKnown || _busyPlatform != null || _finishingConnection;
 
-  void _showMessage(String message) {
+  void _showMessage(String message,
+      {PostDeeToastTone tone = PostDeeToastTone.error}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showSnackBar(postDeeToast(Text(message), tone: tone));
   }
 
   /// The accounts just bought are usable now: the same result dialog with
@@ -1387,7 +1392,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     if (_pendingRetryCount >= _maxPendingRetries) {
       _pendingRetryCount = 0;
       setState(() => _finishingConnection = false);
-      _showMessage(_stillFinishingMessage);
+      _showMessage(_stillFinishingMessage, tone: PostDeeToastTone.info);
       return;
     }
     _pendingRetryCount += 1;
@@ -1590,7 +1595,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       });
       widget.onConnectionsChanged?.call(_reportedConnectedCount);
       _showMessage(_text('ย้าย ${platform.label} มาที่บัญชี PostDee นี้แล้ว',
-          'Moved ${platform.label} to this PostDee account.'));
+          'Moved ${platform.label} to this PostDee account.'),
+          tone: PostDeeToastTone.success);
     } on ApiException catch (error) {
       if (!_operationIsCurrent(generation, owner)) return;
       _clearConnectAttempt();
@@ -1742,7 +1748,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         _statusFailure = null;
       });
       widget.onConnectionsChanged?.call(_reportedConnectedCount);
-      _showMessage(_text('ตอนนี้ $name โพสต์ได้แล้ว', '$name can post now.'));
+      _showMessage(_text('ตอนนี้ $name โพสต์ได้แล้ว', '$name can post now.'),
+          tone: PostDeeToastTone.success);
     } catch (error) {
       if (!_operationIsCurrent(generation, owner)) return;
       _showMessage(_setOperationError(

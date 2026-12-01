@@ -237,8 +237,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final toast = tester.widget<SnackBar>(_key('postdee-undo-toast'));
-      expect(toast.backgroundColor,
-          Color.alphaBlend(AppTheme.sel, AppTheme.charcoal));
+      expect(toast.backgroundColor, AppTheme.toastSuccessBackground);
       expect(toast.action!.textColor, AppTheme.statusDoneInk);
       expect(find.text(message), findsOneWidget);
       expect(find.text('เลิกทำ').hitTestable(), findsOneWidget);

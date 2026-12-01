@@ -1,18 +1,18 @@
 ---
 name: postdee-web-deploy
-description: Build the PostDee website from an exact main commit, upload it to the Staging site at staging.postdee.link or, with the owner's approval, the Production site at app.postdee.link on Cloudflare Pages, and prove the site serves that build. Use when the owner asks to put a change on a website or to check what a website runs; API deploys use postdee-staging-deploy.
+description: Build the PostDee website from an exact main commit, upload it to the Staging site at staging.postdee.link or, with the owner's approval, the Production site at postdee.app (also app.postdee.link) on Cloudflare Pages, and prove the site serves that build. Use when the owner asks to put a change on a website or to check what a website runs; API deploys use postdee-staging-deploy.
 ---
 
 # PostDee website deploy (Staging and Production)
 
 ## What the site is
 
-The website is the Flutter app built with `flutter build web`; there is no second codebase (`apps/mobile/README.md`, "Website, phase 1"). There are two sites, both Cloudflare Pages projects with production branch `main` in the account that holds `postdee.link`:
+The website is the Flutter app built with `flutter build web`; there is no second codebase (`apps/mobile/README.md`, "Website, phase 1"). There are two sites, both Cloudflare Pages projects with production branch `main` in the account that holds `postdee.link` and `postdee.app`:
 
 | Site | Pages project | Hosts | Talks to |
 | --- | --- | --- | --- |
 | Staging | `postdee-web-staging` | `https://staging.postdee.link` (proxied CNAME), `https://postdee-web-staging.pages.dev` | Staging API and Staging Firebase project |
-| Production (since 2026-12-01) | `postdee-web` | `https://app.postdee.link` (proxied CNAME), `https://postdee-web.pages.dev` | Production API and Production Firebase project |
+| Production (since 2026-12-01) | `postdee-web` | `https://postdee.app` (main address since 2026-12-02; proxied apex CNAME in the `postdee.app` zone), `https://app.postdee.link` (proxied CNAME), `https://postdee-web.pages.dev` | Production API and Production Firebase project |
 
 `app.postdee.link` was the Staging site until 2026-12-01.
 
@@ -52,9 +52,9 @@ On Windows run the npx cache copy of `wrangler.js` with `node`; `npx.cmd` breaks
 
 ## Traps
 
-- Staging has its own Firebase project. Staging hosts belong in the Staging project only and Production hosts in the Production project only; a Staging host was once added to Production by mistake and reverted (`docs/STAGING.md`, the 2026-11-29 phase 1 website record). Staging authorizes `staging.postdee.link` and `postdee-web-staging.pages.dev`; Production authorizes `app.postdee.link`, `postdee-web.pages.dev` and `postdee.link`.
-- The `postdee.link` zone's Browser Cache TTL must stay "Respect Existing Headers", or browsers keep the old build for hours.
-- Browser uploads need the R2 CORS rule `postdee-website-uploads` on each bucket: `postdee-staging` allows `https://staging.postdee.link`, `https://postdee-web-staging.pages.dev` and `http://localhost:5273`; the Production bucket `postdee` allows `https://app.postdee.link` and `https://postdee-web.pages.dev`.
+- Staging has its own Firebase project. Staging hosts belong in the Staging project only and Production hosts in the Production project only; a Staging host was once added to Production by mistake and reverted (`docs/STAGING.md`, the 2026-11-29 phase 1 website record). Staging authorizes `staging.postdee.link` and `postdee-web-staging.pages.dev`; Production authorizes `postdee.app`, `app.postdee.link`, `postdee-web.pages.dev` and `postdee.link`.
+- The Browser Cache TTL of both zones, `postdee.link` and `postdee.app`, must stay "Respect Existing Headers", or browsers keep the old build for hours. A new zone starts at 4 hours: `postdee.app` served `main.dart.js` with `max-age=14400` until it was set on 2026-12-02. Check `cache-control: no-cache` on `/` and `main.dart.js` for every host.
+- Browser uploads need the R2 CORS rule `postdee-website-uploads` on each bucket: `postdee-staging` allows `https://staging.postdee.link`, `https://postdee-web-staging.pages.dev` and `http://localhost:5273`; the Production bucket `postdee` allows `https://postdee.app`, `https://app.postdee.link` and `https://postdee-web.pages.dev`.
 - The web build has no FFmpeg and sells no plans (`PostDeeLayout.canBuyPlans` is false on the web); trimming, splitting and buying stay in the phone app. Read `postdee-ui-design` → `references/web.md` before changing web screens.
 
 ## Record

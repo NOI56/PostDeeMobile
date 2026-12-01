@@ -73,7 +73,7 @@ Report each item as done or not done from current evidence (Play Console, Revenu
 
 Read the Production service's current state with the Render tools: suspended or running, auto-deploy setting, deployed commit. Do not rely on a remembered state. Production auto-deploy should be off (`autoDeployTrigger: "off"` in `render.yaml`, set 2026-11-17) and its database `ipAllowList` empty; report either as a blocker if it is not. Merges still carry `[skip render]` as a second guard.
 
-The Production website (`app.postdee.link`, since 2026-12-01) is uploaded separately with `postdee-web-deploy` after the owner approves; report which `main` commit it serves. The Staging site (`staging.postdee.link`) is not a release target and proves nothing about Production.
+The Production website (`postdee.app` since 2026-12-02, also `app.postdee.link`; live since 2026-12-01) is uploaded separately with `postdee-web-deploy` after the owner approves; report which `main` commit it serves. The Staging site (`staging.postdee.link`) is not a release target and proves nothing about Production.
 
 ## Report
 

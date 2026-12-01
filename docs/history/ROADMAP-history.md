@@ -14,6 +14,17 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Clip editor scissors on the preview (2026-12-02, Mobile code)
+
+The owner asked for a shortcut to the clip editor in the top-right corner of
+the composer's full-screen preview, as a scissors icon, so a seller can cut
+parts out of any clip, not only one too long for a channel. The scissors show
+on "watch clip" and the review's "พรีวิว" wherever the editor works (phones,
+not the website or clip sets). The editor opens with no channel limit; any
+edit makes a new clip for every channel, as picking a new clip does, and
+closing it changes nothing. The 2026-11-30 decision stands: picking a clip
+does not open the editor and the clip step has no "ตัดต่อคลิป" button.
+
 ## Automatic watermark retired (2026-12-02, local candidate)
 
 Owner decision 2026-12-02: the watermark is not needed, and nothing in the plans may mention it. Starter and Pro no longer list "auto watermark", the "Auto-Branding Watermark" idea is dropped, and the app no longer applies the PostDee logo to any post. See "Retired Features" in `AGENTS.md`.

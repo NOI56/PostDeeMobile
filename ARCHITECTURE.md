@@ -1042,7 +1042,9 @@ history. The seller can add clips (up to 10), trim a piece's head or tail,
 split at the play line, delete a piece, and crop a piece
 (`clip_crop_screen.dart`: 9:16, 4:5, 1:1 or the original frame). The first
 piece's frame after its crop sets the finished shape; other pieces are fitted
-inside it with black bars. Next with nothing changed keeps the original file.
+inside it with black bars. The preview shows that frame centred on a black
+upright 9:16 stage (`clip_edit_stage.dart`, owner pick 2026-12-02), like the
+clip card on the clip step. Next with nothing changed keeps the original file.
 Otherwise `FfmpegClipEditExporter` (`clip_edit_export.dart`) makes one new MP4:
 a single uncropped piece is cut by `FastClipSegmenter`; anything else is one
 render. On Android an SDR export tries Media3 first (see "Media3 renders"

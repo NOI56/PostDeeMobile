@@ -50,12 +50,13 @@ extension _ConnectionsPlanLock on _ConnectedPlatformsCardState {
       {ButtonStyle? style}) {
     final label = _seePlansLabel;
     return PostDeePressFeedback(
-      child: OutlinedButton.icon(
+      // A plain button (owner decision 2026-12-01); the lock beside the
+      // channel name already marks it locked.
+      child: OutlinedButton(
         key: ValueKey('profile-platform-plan-locked-action-${platform.apiValue}'),
         onPressed: _busyPlatform != null ? null : () => unawaited(_openPlans()),
         style: style ?? _actionStyle,
-        icon: const Icon(Icons.lock_outline_rounded, size: 16),
-        label: Text(label,
+        child: Text(label,
             semanticsLabel: '$label ${platform.label} $_planLockedNote'),
       ),
     );
@@ -79,40 +80,23 @@ extension _ConnectionsPlanLock on _ConnectedPlatformsCardState {
   /// right after a new plan, without naming any posting service.
   Widget _buildPlanChangeIntro() => PostDeeCard(
         key: const ValueKey('connections-plan-change-intro'),
-        child: Row(
+        // Owner decision 2026-12-01: no decorative link chip.
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppTheme.mint,
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              ),
-              child: Icon(Icons.link_rounded,
-                  color: AppTheme.accentCyanInk, size: 22),
+            Text(
+              keepWordsTogether(_text(
+                  'เชื่อมช่องทางอีกครั้ง', 'Connect your channels again')),
+              key: const ValueKey('connections-plan-change-intro-title'),
+              style: AppTheme.bodyStrong,
             ),
-            const SizedBox(width: AppTheme.spaceMd),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    keepWordsTogether(_text(
-                        'เชื่อมช่องทางอีกครั้ง', 'Connect your channels again')),
-                    key: const ValueKey('connections-plan-change-intro-title'),
-                    style: AppTheme.bodyStrong,
-                  ),
-                  const SizedBox(height: AppTheme.spaceXs),
-                  Text(
-                    keepWordsTogether(_text(
-                        'แพ็กเกจใหม่ใช้ระบบส่งโพสต์ที่รองรับทุกช่องทาง เชื่อมช่องทางของคุณอีกครั้ง ใช้เวลาไม่กี่วินาที',
-                        'Your new plan posts through a service that supports every channel. Connect your channels again. It only takes a few seconds.')),
-                    key: const ValueKey('connections-plan-change-intro-body'),
-                    style: AppTheme.labelText,
-                  ),
-                ],
-              ),
+            const SizedBox(height: AppTheme.spaceXs),
+            Text(
+              keepWordsTogether(_text(
+                  'แพ็กเกจใหม่ใช้ระบบส่งโพสต์ที่รองรับทุกช่องทาง เชื่อมช่องทางของคุณอีกครั้ง ใช้เวลาไม่กี่วินาที',
+                  'Your new plan posts through a service that supports every channel. Connect your channels again. It only takes a few seconds.')),
+              key: const ValueKey('connections-plan-change-intro-body'),
+              style: AppTheme.labelText,
             ),
           ],
         ),

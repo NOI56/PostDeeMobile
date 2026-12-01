@@ -732,7 +732,7 @@ void main() {
     (
       status: 'PUBLISHED',
       title: 'ส่งสำเร็จ',
-      body: 'ส่ง 1 ช่องทางสำเร็จแล้ว',
+      body: 'ส่งครบ 1 ช่องทาง',
     ),
     (
       status: 'PARTIAL_PUBLISHED',

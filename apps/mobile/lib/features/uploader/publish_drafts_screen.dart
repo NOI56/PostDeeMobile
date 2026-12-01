@@ -402,12 +402,12 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
                     _entries.isEmpty
                         ? uploaderText(
                             context,
-                            'เก็บในเครื่องนี้เท่านั้น · ยังไม่ใช้เครดิตโพสต์',
-                            'Kept on this phone only · No post credits used')
+                            'เก็บในเครื่องนี้เท่านั้น ยังไม่ใช้เครดิตโพสต์',
+                            'Kept on this phone only. No post credits used.')
                         : uploaderText(
                             context,
-                            'เก็บในเครื่องนี้เท่านั้น · ยังไม่ใช้เครดิตโพสต์ · ใช้พื้นที่ประมาณ $storage',
-                            'Kept on this phone only · No post credits used · About $storage of storage'),
+                            'เก็บในเครื่องนี้เท่านั้น ยังไม่ใช้เครดิตโพสต์ ใช้พื้นที่ประมาณ $storage',
+                            'Kept on this phone only. No post credits used. About $storage of storage.'),
                     key: const ValueKey('publish-drafts-storage'),
                     style: AppTheme.labelText
                         .copyWith(color: AppTheme.textSecondary),
@@ -420,15 +420,8 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
                     key: const ValueKey('publish-drafts-empty'),
                     padding: const EdgeInsets.symmetric(
                         horizontal: 24, vertical: 48),
-                    child: Column(
-                      children: [
-                        Icon(Icons.video_library_outlined,
-                            size: 40, color: AppTheme.textMuted),
-                        const SizedBox(height: AppTheme.spaceMd),
-                        const UploaderText('ยังไม่มีฉบับร่าง',
-                            textAlign: TextAlign.center),
-                      ],
-                    ),
+                    child: const UploaderText('ยังไม่มีฉบับร่าง',
+                        textAlign: TextAlign.center),
                   ),
                 )
               else

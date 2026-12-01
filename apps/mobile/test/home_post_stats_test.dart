@@ -254,7 +254,9 @@ void main() {
       expect(find.byKey(const ValueKey('home-stats-teaser-tile-likes')),
           findsOneWidget);
       expect(find.text('• • •'), findsNWidgets(2));
-      expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
+      // Owner decision 2026-12-01: no chart chip and no lock on the button.
+      expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
+      expect(find.byIcon(Icons.bar_chart_rounded), findsNothing);
       await tester.tap(find.text('ดูแพ็กเกจ'));
       expect(opened, 1);
     });

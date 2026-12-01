@@ -94,7 +94,7 @@ void main() {
     expect(find.text('Sent as draft'), findsOneWidget);
     expect(
         find.text(
-            'This post was already sent earlier · Sent to 1 channel as a draft inside that app · Post credits were used.'),
+            'This post was already sent earlier · Sent to 1 channel as a draft inside that app. Post credits were used.'),
         findsOneWidget);
     expect(find.text('TikTok · Sent as draft'), findsOneWidget);
     expect(find.text('Finish posting in TikTok'), findsOneWidget);
@@ -181,7 +181,7 @@ void main() {
       expect(find.text('YouTube Shorts · ${sample.title}'), findsOneWidget);
       expect(
           find.text(
-              'This post was already sent earlier · Sent to 1 channel · ${sample.title}'),
+              'This post was already sent earlier · Sent to 1 channel.'),
           findsOneWidget);
       expect(
           find.byKey(const ValueKey('tiktok-draft-next-step')), findsNothing);
@@ -216,7 +216,7 @@ void main() {
     expect(find.text('Visibility differs'), findsOneWidget);
     expect(
         find.text(
-            'Sent to 2 channels · Visibility differs'),
+            'Sent to 2 channels.'),
         findsOneWidget);
     expect(find.text('TikTok · Sent as draft'), findsOneWidget);
     expect(find.text('YouTube Shorts · Private'), findsOneWidget);

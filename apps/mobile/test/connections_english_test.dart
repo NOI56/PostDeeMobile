@@ -355,7 +355,10 @@ void main() {
     expect(find.text('Connect channels'), findsOneWidget);
     expect(findDisplayText('Connected 0/5 channels'), findsOneWidget);
     expect(find.text('Social channels'), findsOneWidget);
-    expect(find.text('Secure sign-in'), findsOneWidget);
+    // Owner decision 2026-12-01: the sign-in note is one quiet sentence,
+    // without a bold heading or shield icon.
+    expect(find.text('Secure sign-in'), findsNothing);
+    expect(find.byIcon(Icons.verified_user_outlined), findsNothing);
     // Marketing taglines were removed; the count says what the screen is for.
     expect(find.text('Connect once. Post one video to all your channels.'),
         findsNothing);

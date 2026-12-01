@@ -199,7 +199,7 @@ void main() {
         tiktokVideoDurationSeconds: 12,
       ),
     );
-    expect(find.text('ความคิดเห็น: เปิด · Duet: ปิด · Stitch: เปิด'),
+    expect(find.text('ความคิดเห็น: เปิด, Duet: ปิด, Stitch: เปิด'),
         findsOneWidget);
     expect(find.text('โปรโมตแบรนด์ตนเอง: ไม่ใช่'), findsOneWidget);
     expect(find.text('เนื้อหาที่มีผู้สนับสนุน: ใช่'), findsOneWidget);
@@ -325,7 +325,7 @@ void main() {
           facebookPublishMode: FacebookPublishMode.pageDraft),
       scheduledAt: DateTime(2026, 10, 20, 15, 30),
     );
-    expect(outcome, contains('ส่งเข้าร่างเวลา'));
+    expect(outcome, contains('ส่งเข้าร่าง Facebook Page เวลา'));
     expect(outcome, contains('Facebook Page'));
     expect(outcome, contains('ส่งไปจริงและใช้เครดิตโพสต์'));
     expect(outcome, isNot(contains('เผยแพร่เวลา')));
@@ -537,7 +537,7 @@ void main() {
     expect(find.text('ลายน้ำร้าน'), findsNothing);
     expect(find.text('ปิด · TikTok ไม่รับลายน้ำ PostDee'), findsNothing);
     expect(find.byIcon(Icons.branding_watermark_outlined), findsNothing);
-    expect(find.textContaining('ส่งเข้าร่างเวลา'), findsOneWidget);
+    expect(find.textContaining('ส่งเข้าร่าง TikTok เวลา'), findsOneWidget);
     expect(find.textContaining('ส่งไปจริงและใช้เครดิตโพสต์'), findsOneWidget);
   });
 
@@ -868,7 +868,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('ส่งเข้าร่างเวลา'), findsOneWidget);
+    expect(find.textContaining('ส่งเข้าร่าง TikTok เวลา'), findsOneWidget);
     expect(find.textContaining('เผยแพร่เวลา'), findsNothing);
   });
 
@@ -1016,9 +1016,9 @@ void main() {
         SocialPlatform.facebookReels: facebookAt.toUtc(),
       });
       expect(outcomeOf(tester, SocialPlatform.facebookReels),
-          'ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · Facebook Page · ส่งไปจริงและใช้เครดิตโพสต์');
+          'ส่งเข้าร่าง Facebook Page เวลา 15 พ.ย. 18:30 น. ส่งไปจริงและใช้เครดิตโพสต์');
       expect(outcomeOf(tester, SocialPlatform.tiktok),
-          'ส่งเป็นร่างเข้า TikTok · ส่งไปจริงและใช้เครดิตโพสต์');
+          'ส่งเป็นร่างเข้า TikTok ส่งไปจริงและใช้เครดิตโพสต์');
       expect(find.byKey(const ValueKey('publish-review-unknown-outcome')),
           findsNothing);
     });
@@ -1029,18 +1029,18 @@ void main() {
         SocialPlatform.facebookReels: null,
       });
       expect(outcomeOf(tester, SocialPlatform.facebookReels),
-          'เก็บเป็นร่างบนเพจ Facebook · ส่งไปจริงและใช้เครดิตโพสต์');
+          'เก็บเป็นร่างบนเพจ Facebook ส่งไปจริงและใช้เครดิตโพสต์');
       expect(outcomeOf(tester, SocialPlatform.tiktok),
-          startsWith('ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · TikTok'));
+          startsWith('ส่งเข้าร่าง TikTok เวลา 15 พ.ย. 18:30 น.'));
     });
 
     testWidgets('without per-channel times the shared time applies',
         (tester) async {
       await pump(tester, scheduledAt: facebookAt);
       expect(outcomeOf(tester, SocialPlatform.facebookReels),
-          startsWith('ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · Facebook Page'));
+          startsWith('ส่งเข้าร่าง Facebook Page เวลา 15 พ.ย. 18:30 น.'));
       expect(outcomeOf(tester, SocialPlatform.tiktok),
-          startsWith('ส่งเข้าร่างเวลา 15 พ.ย. 18:30 น. · TikTok'));
+          startsWith('ส่งเข้าร่าง TikTok เวลา 15 พ.ย. 18:30 น.'));
     });
 
     test('the confirm rule reads each channel time', () {

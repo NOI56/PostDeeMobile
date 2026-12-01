@@ -528,7 +528,8 @@ void main() {
       ],
     )));
     await tester.pumpAndSettle();
-    expect(find.text('สัปดาห์นี้ 3 โพสต์ · รอส่ง 1 · ต้องตรวจสอบ 2'),
+    // Commas, not middle dots (owner decision 2026-12-01).
+    expect(find.text('สัปดาห์นี้ 3 โพสต์, รอส่ง 1, ต้องตรวจสอบ 2'),
         findsOneWidget);
     final channels =
         find.byKey(const ValueKey('calendar-channels-Four channels'));
@@ -539,7 +540,7 @@ void main() {
     await tester
         .tap(find.byKey(const ValueKey('calendar-filter-INSTAGRAM_REELS')));
     await tester.pumpAndSettle();
-    expect(find.text('สัปดาห์นี้ 2 โพสต์ · รอส่ง 1 · ต้องตรวจสอบ 1'),
+    expect(find.text('สัปดาห์นี้ 2 โพสต์, รอส่ง 1, ต้องตรวจสอบ 1'),
         findsOneWidget);
     expect(find.text('Four channels'), findsOneWidget);
     expect(find.text('Failed clip'), findsNothing);
@@ -616,8 +617,15 @@ void main() {
     final next = find.byKey(const ValueKey('calendar-empty-next'));
     expect(
         find.descendant(
-            of: next, matching: find.text('โพสต์ถัดไป · 3 พ.ย. 2026')),
+            of: next, matching: find.text('โพสต์ถัดไป 3 พ.ย. 2026')),
         findsOneWidget);
+    // Text only: no icon above the title, no chevron on the link (owner
+    // decision 2026-12-01).
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('calendar-empty')),
+            matching: find.byType(Icon)),
+        findsNothing);
     await tester.ensureVisible(next);
     await tester.tap(next);
     await tester.pumpAndSettle();
@@ -657,7 +665,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(
         find.descendant(
-            of: next, matching: find.text('โพสต์ถัดไป · 24 ธ.ค. 2026')),
+            of: next, matching: find.text('โพสต์ถัดไป 24 ธ.ค. 2026')),
         findsOneWidget);
   });
 
@@ -1712,8 +1720,8 @@ void main() {
           of: find.text('ทั้งหมด'),
           matching: find.byType(InkWell),
         );
-        final addButton = find.ancestor(
-          of: find.byIcon(Icons.add_rounded),
+        final addButton = find.descendant(
+          of: find.byKey(const ValueKey('calendar-add-post')),
           matching: find.byType(InkWell),
         );
         final selectedDay = find.ancestor(

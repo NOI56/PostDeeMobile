@@ -62,11 +62,10 @@ class ClipGroupCaptionHeader extends StatelessWidget {
               child: Tooltip(
                 message: clipGroupText(
                     context, 'เก็บร่างทั้งชุด', 'Save the set as a draft'),
-                child: TextButton.icon(
+                child: TextButton(
                   key: const ValueKey('clip-group-header-save'),
                   onPressed: onSave,
-                  icon: const Icon(Icons.save_outlined, size: 20),
-                  label: Text(
+                  child: Text(
                       clipGroupText(context, 'บันทึกร่าง', 'Save draft'),
                       textAlign: TextAlign.center),
                 ),
@@ -229,11 +228,10 @@ class ClipGroupSplitSummary extends StatelessWidget {
           const SizedBox(height: AppTheme.spaceXs),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(
+            child: TextButton(
               key: const ValueKey('clip-group-show-parts'),
               onPressed: onShowParts,
-              icon: const Icon(Icons.view_list_outlined, size: 18),
-              label: Text(
+              child: Text(
                   clipGroupText(context, 'ดูตอนที่แบ่ง', 'View split parts')),
             ),
           ),

@@ -7,7 +7,7 @@ import 'package:postdee_mobile/core/localization/postdee_text.dart';
 /// Play in any language.
 void main() {
   const iPhoneStoreCopy = [
-    'You pay the price the App Store shows · Cancel renewal at any time in your App Store settings',
+    'You pay the price the App Store shows. Cancel renewal at any time in your App Store settings.',
     'Could not open subscription management. Open it from your App Store settings.',
     'Deleting your PostDee account does not cancel Business subscriptions or extra accounts purchased through the App Store or another app store. To stop renewal, cancel them in the app store before deleting your account.',
     'Deleting your PostDee account does not cancel Starter/Pro subscriptions or extra accounts purchased through the App Store or another app store. To stop renewal, cancel them in the app store before deleting your account.',

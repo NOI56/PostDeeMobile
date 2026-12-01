@@ -4,9 +4,8 @@ import '../../core/theme/app_theme.dart';
 import 'support_page_parts.dart';
 
 class SecurityPoint {
-  const SecurityPoint({required this.icon, required this.text});
+  const SecurityPoint({required this.text});
 
-  final IconData icon;
   final SupportText text;
 }
 
@@ -21,7 +20,6 @@ class SecurityContent {
       'PostDee protects your account and data.');
   static const points = [
     SecurityPoint(
-      icon: Icons.lock_outline,
       text: SupportText(
         'แอปไม่เก็บรหัสผ่านของคุณ การเข้าสู่ระบบด้วยอีเมลหรือ Google '
             'ดูแลโดยบริการเข้าสู่ระบบโดยเฉพาะ',
@@ -30,7 +28,6 @@ class SecurityContent {
       ),
     ),
     SecurityPoint(
-      icon: Icons.link_outlined,
       text: SupportText(
         'การเชื่อมต่อบัญชีโซเชียลถูกเก็บอย่างปลอดภัย',
         'Social account connections are stored securely.',
@@ -61,26 +58,17 @@ class SecurityInfoScreen extends StatelessWidget {
             style: AppTheme.bodyText,
           ),
         ),
+        // Rows of plain sentences in one card; the dividers separate them
+        // (no decorative icons, owner decision 2026-12-01).
         SupportGroupCard(
-          // Line the dividers up with the sentences, past the icons.
-          dividerIndent: 49,
           rows: [
             for (final point in SecurityContent.points)
               Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(point.icon, size: 21, color: AppTheme.textSecondary),
-                    const SizedBox(width: 13),
-                    Expanded(
-                      child: Text(
-                        point.text.of(context),
-                        style: AppTheme.bodyText,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  point.text.of(context),
+                  style: AppTheme.bodyText,
                 ),
               ),
           ],

@@ -102,7 +102,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(delete);
     await tester.pumpAndSettle();
-    expect(find.textContaining('โพสต์ 70 เครดิต · AI 25 เครดิต'), findsWidgets);
+    expect(find.textContaining('โพสต์ 70 เครดิต และ AI 25 เครดิต'), findsWidgets);
     expect(find.textContaining('หลังลบบัญชีจะใช้เครดิตเหล่านี้ไม่ได้'), findsOneWidget);
     expect(find.textContaining('ไม่คืนเงิน'), findsNothing);
   });
@@ -157,7 +157,9 @@ void main() {
             'เครดิตรายเดือนเริ่มรอบใหม่ ${postDeeDateTime(localReset, languageCode: 'th')}'),
         findsOneWidget);
     expect(find.textContaining('(เวลาท้องถิ่น)'), findsNothing);
-    expect(find.text('เครดิตซื้อเพิ่มไม่หมดอายุ · ใช้เครดิตรายเดือนก่อน'), findsOneWidget);
+    // Two plain lines, not one "·"-joined line (owner decision 2026-12-01).
+    expect(find.text('เครดิตซื้อเพิ่มไม่หมดอายุ'), findsOneWidget);
+    expect(find.text('ใช้เครดิตรายเดือนก่อน'), findsOneWidget);
   });
 
   testWidgets('account quota separates monthly allowance from the purchased balance', (tester) async {
@@ -168,10 +170,10 @@ void main() {
         addonAiCaptions: 50, canSchedule: true, canUseAiCaptions: true, canUseAnalytics: true));
     await tester.pumpWidget(_hostProfile(apiClient: apiClient));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('ซื้อเพิ่ม: โพสต์ 100 · AI 50'), 200);
+    await tester.scrollUntilVisible(find.text('ซื้อเพิ่ม: โพสต์ 100, AI 50'), 200);
     expect(find.text('เหลือ 348 เครดิตโพสต์'), findsOneWidget);
     expect(find.text('รายเดือน เหลือ 248 จาก 250'), findsOneWidget);
-    expect(find.text('ซื้อเพิ่ม: โพสต์ 100 · AI 50'), findsOneWidget);
+    expect(find.text('ซื้อเพิ่ม: โพสต์ 100, AI 50'), findsOneWidget);
     expect(find.textContaining('โพสต์ได้รวม'), findsNothing);
   });
 
@@ -183,7 +185,7 @@ void main() {
     await tester.pumpWidget(_hostProfile(apiClient: apiClient));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro'), 200);
-    expect(find.text('ซื้อเพิ่ม: โพสต์ 100 · AI 50'), findsOneWidget);
+    expect(find.text('ซื้อเพิ่ม: โพสต์ 100, AI 50'), findsOneWidget);
     expect(find.text('เหลือ 3 เครดิตโพสต์'), findsOneWidget);
     expect(find.textContaining('โพสต์ได้รวม'), findsNothing);
   });
@@ -2140,16 +2142,16 @@ void main() {
           of: sheet, matching: find.byIcon(Icons.info_outline_rounded)));
       expect(infoIcon.color, AppTheme.warning);
 
-      final dangerIcon = tester.widget<Icon>(find.descendant(
-          of: sheet, matching: find.byIcon(Icons.delete_forever_rounded)));
-      expect(dangerIcon.color, AppTheme.danger);
-      final dangerTile = tester.widget<Container>(find
-          .ancestor(
-              of: find.byIcon(Icons.delete_forever_rounded),
-              matching: find.byType(Container))
-          .first);
-      expect((dangerTile.decoration! as BoxDecoration).color,
-          AppTheme.statusProblemBackground);
+      // Owner decision 2026-12-01: no red icon chip above the title and no
+      // drop shadow; the sheet is flat with a hairline edge.
+      expect(
+          find.descendant(
+              of: sheet, matching: find.byIcon(Icons.delete_forever_rounded)),
+          findsNothing);
+      final sheetDecoration =
+          tester.widget<Container>(sheet).decoration! as BoxDecoration;
+      expect(sheetDecoration.boxShadow, isNull);
+      expect((sheetDecoration.border! as Border).top.color, AppTheme.border);
 
       final confirm = tester.widget<FilledButton>(find.ancestor(
           of: find.text('ลบบัญชีถาวร'), matching: find.byType(FilledButton)));
@@ -2209,8 +2211,9 @@ void main() {
       await reveal(tester);
       expect(find.descendant(of: row, matching: find.text('เสียงในแอป')),
           findsOneWidget);
+      // Owner decision 2026-12-01: menu rows are text only, no leading icon.
       expect(find.descendant(of: row, matching: find.byIcon(Icons.volume_up_outlined)),
-          findsOneWidget);
+          findsNothing);
       expect(switchValue(tester), isTrue);
       final theme = tester.getRect(find.byKey(const ValueKey('profile-theme-row')));
       final sound = tester.getRect(row);

@@ -1396,23 +1396,21 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis),
       Wrap(spacing: AppTheme.spaceSm, children: [
-        TextButton.icon(
+        TextButton(
             onPressed: draft != null && _owned && !_actionBusy
                 ? () => _preview(item)
                 : null,
-            icon: const Icon(Icons.play_circle_outline),
-            label: Text(_text('ดูคลิป', 'Preview'))),
+            child: Text(_text('ดูคลิป', 'Preview'))),
         TextButton(
             key: ValueKey('clip-group-caption-${item.draftId}'),
             onPressed: editable ? () => _editCaption(item) : null,
             child: Text(_text('แก้ข้อความ', 'Edit text'))),
-        TextButton.icon(
+        TextButton(
             key: ValueKey('clip-group-ai-${item.draftId}'),
             onPressed: editable
                 ? () => _edit(item, ClipGroupEditSection.caption)
                 : null,
-            icon: const Icon(Icons.edit_note_rounded, size: 16),
-            label: Text(_text('แคปชั่น / AI', 'Caption / AI'))),
+            child: Text(_text('แคปชั่น / AI', 'Caption / AI'))),
         if (!item.usesSharedCaption &&
             !item.isAccepted &&
             !_hasReceipt(item) &&
@@ -1766,13 +1764,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     _owned && !_actionBusy ? () => _preview(item) : null),
             Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton.icon(
+                child: TextButton(
                     key: ValueKey('clip-group-cover-${item.draftId}'),
                     onPressed: _editable(item)
                         ? () => _edit(item, ClipGroupEditSection.cover)
                         : null,
-                    icon: const Icon(Icons.image_outlined),
-                    label: Text(_text('หน้าปก', 'Cover')))),
+                    child: Text(_text('หน้าปก', 'Cover')))),
             if (item.isAccepted)
               Text(_text('PostDee รับแล้ว · ไม่ต้องส่งอีก',
                   'Received by PostDee · No need to send again')),
@@ -1928,20 +1925,18 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       Text(_label(item), style: Theme.of(context).textTheme.titleSmall),
       if (widget.embeddedInWizard) ...[
         Wrap(spacing: AppTheme.spaceSm, children: [
-          TextButton.icon(
+          TextButton(
               key: ValueKey('clip-group-preview-${item.draftId}'),
               onPressed: draft != null && _owned && !_actionBusy
                   ? () => _preview(item)
                   : null,
-              icon: const Icon(Icons.play_circle_outline),
-              label: Text(_text('ดูคลิป', 'Preview'))),
-          TextButton.icon(
+              child: Text(_text('ดูคลิป', 'Preview'))),
+          TextButton(
               key: ValueKey('clip-group-cover-${item.draftId}'),
               onPressed: _editable(item)
                   ? () => _edit(item, ClipGroupEditSection.cover)
                   : null,
-              icon: const Icon(Icons.image_outlined),
-              label: Text(_text('หน้าปก', 'Cover'))),
+              child: Text(_text('หน้าปก', 'Cover'))),
         ]),
       ],
       Text(item.isAccepted

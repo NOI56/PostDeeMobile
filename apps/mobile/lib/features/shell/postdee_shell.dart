@@ -2457,26 +2457,15 @@ class _LoginGate extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.verified_user_outlined,
-                                color: AppTheme.accentCyanInk,
-                                size: 22,
-                              ),
-                              const SizedBox(width: 11),
-                              Expanded(
-                                child: Text(
-                                  requirement,
-                                  style: TextStyle(
-                                    fontSize: AppTheme.fontCaption,
-                                    height: 1.5,
-                                    color: AppTheme.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
+                          // Text only (owner decision 2026-12-01: no
+                          // shield icon before the requirement).
+                          Text(
+                            requirement,
+                            style: TextStyle(
+                              fontSize: AppTheme.fontCaption,
+                              height: 1.5,
+                              color: AppTheme.textSecondary,
+                            ),
                           ),
                           const SizedBox(height: 18),
                           if (showAppleSignIn) ...[

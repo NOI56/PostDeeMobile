@@ -497,11 +497,10 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Center(
-              child: PostDeePressFeedback(child: OutlinedButton.icon(
+              child: PostDeePressFeedback(child: OutlinedButton(
                 key: const ValueKey('support-chat-handoff'),
                 onPressed: _handingOff ? null : _handOff,
-                icon: const Icon(Icons.support_agent_rounded, size: 18),
-                label: Text(_text('ขอคุยกับทีมงาน', 'Talk to the team')),
+                child: Text(_text('ขอคุยกับทีมงาน', 'Talk to the team')),
               )),
             ),
           ),

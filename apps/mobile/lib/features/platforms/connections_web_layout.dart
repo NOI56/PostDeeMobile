@@ -204,7 +204,7 @@ class _ConnectionsWebLayout extends StatelessWidget {
                 ),
                 if (footer != null) ...[
                   const SizedBox(width: AppTheme.spaceLg),
-                  TextButton.icon(
+                  TextButton(
                     key: const ValueKey('web-channels-set-action'),
                     onPressed: footerEnabled
                         ? () => unawaited(footer.action())
@@ -214,8 +214,7 @@ class _ConnectionsWebLayout extends StatelessWidget {
                       minimumSize:
                           const Size(0, PostDeeWebMetrics.tabHeight),
                     ),
-                    icon: Icon(footer.footer.icon, size: 18),
-                    label: Text(footer.footer.label),
+                    child: Text(footer.footer.label),
                   ),
                 ],
               ],

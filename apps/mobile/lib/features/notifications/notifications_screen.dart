@@ -241,11 +241,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           child: _NotificationSessionNotice())
                     else
                       const Expanded(child: _NotificationSessionNotice()),
-                    TextButton.icon(
+                    TextButton(
                       key: const ValueKey('notifications-open-posts'),
                       onPressed: _openAllPosts,
-                      icon: const Icon(Icons.video_library_outlined),
-                      label: Text(_text('ดูโพสต์ทั้งหมด', 'View all posts')),
+                      child: Text(_text('ดูโพสต์ทั้งหมด', 'View all posts')),
                     ),
                   ],
                 ),
@@ -437,13 +436,6 @@ class _NotificationTileState extends State<_NotificationTile>
           color: AppTheme.glass,
           borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           border: Border.all(color: AppTheme.border),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF122018).withValues(alpha: 0.04),
-              blurRadius: 2,
-              offset: const Offset(0, 1),
-            ),
-          ],
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -502,21 +494,8 @@ class _NotificationsEmptyState extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(24, 50, 24, 50),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          // Owner decision 2026-12-01: text only, no decorative icon chip.
           children: [
-            Container(
-              width: 66,
-              height: 66,
-              decoration: BoxDecoration(
-                color: AppTheme.glassDeep,
-                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-              ),
-              child: Icon(
-                Icons.notifications_off_outlined,
-                color: AppTheme.textMuted,
-                size: 34,
-              ),
-            ),
-            const SizedBox(height: 15),
             Text(
               _notificationsText(
                   context, 'ไม่มีการแจ้งเตือน', 'No notifications'),

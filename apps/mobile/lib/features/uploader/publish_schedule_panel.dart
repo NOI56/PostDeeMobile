@@ -206,32 +206,11 @@ class PublishSchedulePanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showTitle)
-          Row(
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppTheme.accent.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(AppTheme.tileRadius),
+          ReviewText(
+            'ตั้งเวลาโพสต์',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.all(7),
-                  child: Icon(
-                    Icons.calendar_month,
-                    color: AppTheme.accentCyanInk,
-                    size: 18,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppTheme.spaceSm),
-              Expanded(
-                child: ReviewText(
-                  'ตั้งเวลาโพสต์',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-              ),
-            ],
           ),
         if (separateSwitch != null) ...[
           if (showTitle) const SizedBox(height: AppTheme.spaceXs),
@@ -245,7 +224,6 @@ class PublishSchedulePanel extends StatelessWidget {
                 child: _ScheduleModeButton(
                   label: 'โพสต์เลย',
                   testKey: nowKey ?? ValueKey('$keyPrefix-schedule-now'),
-                  icon: Icons.flash_on_outlined,
                   isSelected: !hasSchedule,
                   onPressed: enabled && modeEnabled ? onPostNow : null,
                 ),
@@ -255,7 +233,6 @@ class PublishSchedulePanel extends StatelessWidget {
                 child: _ScheduleModeButton(
                   label: 'ตั้งเวลา',
                   testKey: laterKey ?? ValueKey('$keyPrefix-schedule-later'),
-                  icon: Icons.schedule_outlined,
                   isSelected: hasSchedule,
                   onPressed: enabled && modeEnabled ? onSchedule : null,
                 ),
@@ -268,7 +245,7 @@ class PublishSchedulePanel extends StatelessWidget {
           Text(
             reviewText(
                 context,
-                'ตั้งเวลาได้ในแพ็กเกจ Starter ขึ้นไป · เก็บร่างไว้ก่อนได้',
+                'ตั้งเวลาได้ในแพ็กเกจ Starter ขึ้นไป เก็บร่างไว้ก่อนได้',
                 'Scheduling is on Starter and above. You can save a draft for now.'),
             key: ValueKey('$keyPrefix-schedule-access-hint'),
             style: Theme.of(context).textTheme.bodySmall,
@@ -316,8 +293,8 @@ class PublishSchedulePanel extends StatelessWidget {
                             Text(
                               reviewText(
                                   context,
-                                  'วันที่จากปฏิทิน: ${_formatDate(context, selectedDate!)} · กดตั้งเวลาเพื่อเลือกเวลา',
-                                  'Calendar date: ${_formatDate(context, selectedDate!)} · Tap Schedule to choose a time.'),
+                                  'วันที่จากปฏิทิน: ${_formatDate(context, selectedDate!)} กดตั้งเวลาเพื่อเลือกเวลา',
+                                  'Calendar date: ${_formatDate(context, selectedDate!)}. Tap Schedule to choose a time.'),
                               key: ValueKey('$keyPrefix-calendar-date-hint'),
                               style: Theme.of(context)
                                   .textTheme
@@ -337,38 +314,20 @@ class PublishSchedulePanel extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppTheme.spaceSm),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.public,
-              size: 16,
-              color: AppTheme.textSecondary,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    switch (schedulePlan) {
-                      'STARTER' => localizeReviewMessage(context,
-                          'แพ็กเกจ Starter ตั้งเวลาล่วงหน้าได้สูงสุด 14 วัน'),
-                      'PRO' => localizeReviewMessage(context,
-                          'แพ็กเกจ Pro ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
-                      'BUSINESS' => localizeReviewMessage(context,
-                          'แพ็กเกจ Business ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
-                      _ => getSchedulePlanSummary(
-                          languageCode: postDeeLanguageCode(context)),
-                    },
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppTheme.textSecondary,
-                        ),
-                  ),
-                ],
+        Text(
+          switch (schedulePlan) {
+            'STARTER' => localizeReviewMessage(context,
+                'แพ็กเกจ Starter ตั้งเวลาล่วงหน้าได้สูงสุด 14 วัน'),
+            'PRO' => localizeReviewMessage(context,
+                'แพ็กเกจ Pro ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
+            'BUSINESS' => localizeReviewMessage(context,
+                'แพ็กเกจ Business ตั้งเวลาล่วงหน้าได้สูงสุด 30 วัน'),
+            _ => getSchedulePlanSummary(
+                languageCode: postDeeLanguageCode(context)),
+          },
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppTheme.textSecondary,
               ),
-            ),
-          ],
         ),
       ],
     );
@@ -395,29 +354,17 @@ class PublishSchedulePanel extends StatelessWidget {
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.event_available_outlined,
-                      color: AppTheme.accentCyanInk,
-                      size: 17,
-                    ),
-                    const SizedBox(width: AppTheme.spaceSm),
-                    Expanded(
-                      child: Text(
-                        reviewText(
-                            context,
-                            'ลงโพสต์ ${_formatDate(context, selectedDate!)} เวลา ${_formatTime(selectedTime!)} น.',
-                            'Post ${_formatDate(context, selectedDate!)} at ${_formatTime(selectedTime!)}'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppTheme.textPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
+                child: Text(
+                  reviewText(
+                      context,
+                      'ลงโพสต์ ${_formatDate(context, selectedDate!)} เวลา ${_formatTime(selectedTime!)} น.',
+                      'Post ${_formatDate(context, selectedDate!)} at ${_formatTime(selectedTime!)}'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppTheme.textPrimary,
+                        fontWeight: FontWeight.w700,
                       ),
-                    ),
-                  ],
                 ),
               ),
             ),
@@ -438,9 +385,6 @@ class PublishSchedulePanel extends StatelessWidget {
                 PublishSchedulePickerChip(
                   key: ValueKey('$keyPrefix-schedule-day-${option.keySuffix}'),
                   label: option.label,
-                  icon: option.daysFromToday == 0
-                      ? Icons.today_outlined
-                      : Icons.event_outlined,
                   isSelected: quickSelectedDay?.keySuffix == option.keySuffix,
                   onPressed: enabled
                       ? () => onQuickDaySelected(option.daysFromToday)
@@ -452,7 +396,6 @@ class PublishSchedulePanel extends StatelessWidget {
                 label: selectedDate == null || quickSelectedDay != null
                     ? 'เลือกวัน'
                     : _formatDate(context, selectedDate!),
-                icon: Icons.edit_calendar_outlined,
                 isSelected: selectedDate != null && quickSelectedDay == null,
                 onPressed: enabled ? onPickCustomDate : null,
               ),
@@ -475,7 +418,6 @@ class PublishSchedulePanel extends StatelessWidget {
                 PublishSchedulePickerChip(
                   key: ValueKey('$keyPrefix-schedule-time-${option.keySuffix}'),
                   label: option.label,
-                  icon: Icons.schedule_outlined,
                   isSelected: selectedTime != null &&
                       _isSameTime(selectedTime!, option.time),
                   onPressed: enabled && selectedDate != null
@@ -486,7 +428,6 @@ class PublishSchedulePanel extends StatelessWidget {
                 key: customTimeKey ??
                     ValueKey('$keyPrefix-schedule-time-custom'),
                 label: hasCustomTime ? _formatTime(selectedTime!) : 'กำหนดเอง',
-                icon: Icons.edit_calendar_outlined,
                 isSelected: hasCustomTime,
                 onPressed:
                     enabled && selectedDate != null ? onPickCustomTime : null,
@@ -505,14 +446,12 @@ enum _SchedulePart { scheduledBody, calendarHint, pickers }
 class PublishSchedulePickerChip extends StatelessWidget {
   const PublishSchedulePickerChip({
     required this.label,
-    required this.icon,
     required this.isSelected,
     required this.onPressed,
     super.key,
   });
 
   final String label;
-  final IconData icon;
   final bool isSelected;
   final VoidCallback? onPressed;
 
@@ -542,14 +481,6 @@ class PublishSchedulePickerChip extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        icon,
-                        size: 14,
-                        color: isSelected
-                            ? AppTheme.accentCyan
-                            : AppTheme.textSecondary,
-                      ),
-                      const SizedBox(width: 5),
                       Flexible(
                           child: ReviewText(
                         label,
@@ -571,14 +502,12 @@ class PublishSchedulePickerChip extends StatelessWidget {
 class _ScheduleModeButton extends StatelessWidget {
   const _ScheduleModeButton({
     required this.label,
-    required this.icon,
     required this.isSelected,
     required this.onPressed,
     this.testKey,
   });
 
   final String label;
-  final IconData icon;
   final bool isSelected;
   final VoidCallback? onPressed;
   final Key? testKey;
@@ -596,10 +525,8 @@ class _ScheduleModeButton extends StatelessWidget {
       builder: (context, selected, _) => ConstrainedBox(
       key: testKey,
       constraints: const BoxConstraints(minHeight: 48),
-      child: PostDeePressFeedback(child: OutlinedButton.icon(
+      child: PostDeePressFeedback(child: OutlinedButton(
         onPressed: onPressed,
-        icon: Icon(icon, size: 15),
-        label: ReviewText(label),
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           minimumSize: const Size(0, 48),
@@ -616,6 +543,7 @@ class _ScheduleModeButton extends StatelessWidget {
                 AppTheme.border, AppTheme.selectedOutline, selected)!,
           ),
         ),
+        child: ReviewText(label),
       )),
       ),
     );

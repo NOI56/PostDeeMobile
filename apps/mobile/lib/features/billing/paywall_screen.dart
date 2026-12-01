@@ -1287,7 +1287,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                             SubscriptionBillingPeriod.yearly) ...[
                       const SizedBox(height: AppTheme.spaceMd),
                       _PaywallText(
-                        'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · เครดิตรายเดือนยังเริ่มรอบใหม่ทุกเดือน',
+                        'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก เครดิตรายเดือนยังเริ่มรอบใหม่ทุกเดือน',
                         key: const ValueKey('paywall-yearly-renewal-note'),
                         textAlign: TextAlign.center,
                         style: footerNoteStyle,
@@ -1297,7 +1297,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         _billedPlanId != null) ...[
                       const SizedBox(height: AppTheme.spaceSm),
                       _PaywallText(
-                        'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด · อัปเกรดมีผลทันที',
+                        'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด อัปเกรดมีผลทันที',
                         key: const ValueKey('paywall-change-timing-note'),
                         textAlign: TextAlign.center,
                         style: footerNoteStyle,
@@ -1337,15 +1337,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         PostDeeLayout.canBuyPlans) ...[
                       ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 48),
-                        child: PostDeePressFeedback(child: OutlinedButton.icon(
+                        child: PostDeePressFeedback(child: OutlinedButton(
                           onPressed:
                               !_screenBinding.isCurrent ||
                                   _isBillingInProgress ||
                                   _addonService.hasPendingPurchase
                               ? null
                               : _restorePurchase,
-                          icon: const Icon(Icons.restore, size: 19),
-                          label: const _PaywallText('กู้คืนการซื้อ'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppTheme.accentCyanInk,
                             side: BorderSide(color: AppTheme.border),
@@ -1357,6 +1355,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
+                          child: const _PaywallText('กู้คืนการซื้อ'),
                         )),
                       ),
                       const SizedBox(height: 12),
@@ -1365,8 +1364,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
                       // App Store guideline 2.3.10: iPhone copy names only
                       // Apple's store.
                       _isApplePlatform(context)
-                          ? 'ราคาที่ต้องจ่ายคือราคาที่ App Store แสดง · ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store'
-                          : 'ราคาที่ต้องจ่ายคือราคาที่ร้านค้าแอปแสดง · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play',
+                          ? 'ราคาที่ต้องจ่ายคือราคาที่ App Store แสดง ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store'
+                          : 'ราคาที่ต้องจ่ายคือราคาที่ร้านค้าแอปแสดง ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play',
                       textAlign: TextAlign.center,
                       style: footerNoteStyle,
                     ),
@@ -1553,7 +1552,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           if (showsPeriodSwitch && !monthly) ...[
             const SizedBox(height: AppTheme.spaceSm),
             _PaywallText(
-              'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · เครดิตรายเดือนยังเริ่มรอบใหม่ทุกเดือน',
+              'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก เครดิตรายเดือนยังเริ่มรอบใหม่ทุกเดือน',
               key: const ValueKey('paywall-yearly-renewal-note'),
               textAlign: TextAlign.center,
               style: footerNoteStyle,
@@ -1562,7 +1561,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           if (showsPeriodSwitch && _billedPlanId != null) ...[
             const SizedBox(height: AppTheme.spaceSm),
             _PaywallText(
-              'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด · อัปเกรดมีผลทันที',
+              'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด อัปเกรดมีผลทันที',
               key: const ValueKey('paywall-change-timing-note'),
               textAlign: TextAlign.center,
               style: footerNoteStyle,
@@ -1580,8 +1579,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
           const SizedBox(height: AppTheme.spaceSm),
           _PaywallText(
             _isApplePlatform(context)
-                ? 'ราคาที่ต้องจ่ายคือราคาที่ App Store แสดง · ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store'
-                : 'ราคาที่ต้องจ่ายคือราคาที่ร้านค้าแอปแสดง · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play',
+                ? 'ราคาที่ต้องจ่ายคือราคาที่ App Store แสดง ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store'
+                : 'ราคาที่ต้องจ่ายคือราคาที่ร้านค้าแอปแสดง ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play',
             textAlign: TextAlign.center,
             style: footerNoteStyle,
           ),
@@ -1766,11 +1765,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
             : null,
         retryKey: const ValueKey('paywall-retry-addon'),
         retryLabel: 'ตรวจสอบการซื้อแพ็กเติมอีกครั้ง',
-        trailing: TextButton.icon(
+        trailing: TextButton(
             key: const ValueKey('paywall-addon-help'),
             onPressed: _canUpdateScreen ? _showAddonHelp : null,
-            icon: const Icon(Icons.support_agent, size: 18),
-            label: const _PaywallText('ขอความช่วยเหลือเรื่องการซื้อ')),
+            child: const _PaywallText('ขอความช่วยเหลือเรื่องการซื้อ')),
       );
 }
 
@@ -1880,7 +1878,6 @@ class _PlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final subscribeKey = ValueKey('paywall-subscribe-${plan.id}');
-    const subscribeIcon = Icon(Icons.workspace_premium_outlined, size: 19);
     final subscribeLabel = Text(plan.subscribeLabel);
     final subscribeTextStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
           fontSize: AppTheme.fontBody,
@@ -2021,11 +2018,9 @@ class _PlanCard extends StatelessWidget {
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: isPrimary
-                  ? PostDeePressFeedback(child: FilledButton.icon(
+                  ? PostDeePressFeedback(child: FilledButton(
                       key: subscribeKey,
                       onPressed: onSubscribe,
-                      icon: subscribeIcon,
-                      label: subscribeLabel,
                       style: FilledButton.styleFrom(
                         backgroundColor: AppTheme.actionBackground,
                         foregroundColor: Colors.white,
@@ -2036,18 +2031,18 @@ class _PlanCard extends StatelessWidget {
                         ),
                         textStyle: subscribeTextStyle,
                       ),
+                      child: subscribeLabel,
                     ))
                   // Secondary plans keep the theme's outlined look, tinted
                   // like the restore button below the plans.
-                  : PostDeePressFeedback(child: OutlinedButton.icon(
+                  : PostDeePressFeedback(child: OutlinedButton(
                       key: subscribeKey,
                       onPressed: onSubscribe,
-                      icon: subscribeIcon,
-                      label: subscribeLabel,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppTheme.accentCyanInk,
                         textStyle: subscribeTextStyle,
                       ),
+                      child: subscribeLabel,
                     )),
             ),
           ],
@@ -2393,17 +2388,17 @@ const _englishPaywallMessages = <String, String>{
   'ตรวจสอบการซื้ออีกครั้ง': 'Check purchase again',
   'โหลดราคาอีกครั้ง': 'Reload prices',
   'กู้คืนการซื้อ': 'Restore purchases',
-  'ราคาที่ต้องจ่ายคือราคาที่ร้านค้าแอปแสดง · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play':
-      'You pay the price your app store shows · Cancel renewal at any time in the App Store or Google Play',
-  'ราคาที่ต้องจ่ายคือราคาที่ App Store แสดง · ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store':
-      'You pay the price the App Store shows · Cancel renewal at any time in your App Store settings',
+  'ราคาที่ต้องจ่ายคือราคาที่ร้านค้าแอปแสดง ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play':
+      'You pay the price your app store shows. Cancel renewal at any time in the App Store or Google Play.',
+  'ราคาที่ต้องจ่ายคือราคาที่ App Store แสดง ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store':
+      'You pay the price the App Store shows. Cancel renewal at any time in your App Store settings.',
   'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก': 'Renews automatically every month until you cancel',
   'รายเดือน': 'Monthly',
   'รายปี': 'Yearly',
-  'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · เครดิตรายเดือนยังเริ่มรอบใหม่ทุกเดือน':
-      'Renews automatically every year until you cancel · Monthly credits still reset every month',
-  'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด · อัปเกรดมีผลทันที':
-      'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends · Upgrades apply at once',
+  'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก เครดิตรายเดือนยังเริ่มรอบใหม่ทุกเดือน':
+      'Renews automatically every year until you cancel. Monthly credits still reset every month.',
+  'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด อัปเกรดมีผลทันที':
+      'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends. Upgrades apply at once.',
   'ตั้งเปลี่ยนแพ็กเกจแล้ว': 'Plan change scheduled',
   'แพ็กเกจใหม่จะเริ่มเมื่อรอบที่จ่ายแล้วหมด ระหว่างนี้ใช้แพ็กเกจเดิมได้ตามปกติ':
       'Your new plan starts when your current paid period ends. Until then, your current plan stays active.',

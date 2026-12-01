@@ -502,7 +502,7 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     final notice = find.text(
-        'You pay the price your app store shows · Cancel renewal at any time in the App Store or Google Play');
+        'You pay the price your app store shows. Cancel renewal at any time in the App Store or Google Play.');
     await _reveal(tester, notice);
     expect(notice, findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -820,7 +820,7 @@ void main() {
       }
       for (final label in [
         'Restore purchases',
-        'You pay the price your app store shows · Cancel renewal at any time in the App Store or Google Play',
+        'You pay the price your app store shows. Cancel renewal at any time in the App Store or Google Play.',
       ]) {
         await _reveal(tester, find.text(label));
         _readable(tester, find.text(label));

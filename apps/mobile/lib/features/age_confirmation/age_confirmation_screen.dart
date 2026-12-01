@@ -143,24 +143,9 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
                     alignment: AlignmentDirectional.centerStart,
                     child: _buildLanguageMenu(context),
                   ),
+                // Owner decision 2026-12-01: no decorative shield chip above
+                // the heading.
                 const SizedBox(height: AppTheme.spaceXl),
-                ExcludeSemantics(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: AppTheme.mint,
-                        borderRadius:
-                            BorderRadius.circular(AppTheme.radiusLg),
-                      ),
-                      child: Icon(Icons.verified_user_outlined,
-                          size: 28, color: AppTheme.accentCyanInk),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppTheme.spaceLg),
                 Semantics(
                   header: true,
                   child: Text(

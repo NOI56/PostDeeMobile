@@ -1115,7 +1115,7 @@ void main() {
       expect(find.text('Drafts on this device').hitTestable(), findsOneWidget);
       expect(find.byTooltip('Close'), findsOneWidget);
       for (final text in [
-        'Kept on this phone only · No post credits used',
+        'Kept on this phone only. No post credits used.',
         'No drafts yet',
       ]) {
         expectVideoEnglishReadable(tester, find.text(text));

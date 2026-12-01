@@ -370,7 +370,15 @@ Future<void> _completeYouTubeSettings(WidgetTester tester) async {
   expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
   await tester.tap(save);
   await tester.pumpAndSettle();
-  expect(find.text('ส่วนตัว · พร้อม'), findsOneWidget);
+  // The summary names the privacy only; "· พร้อม" was dropped (owner
+  // decision 2026-12-01).
+  expect(
+      find.descendant(
+          of: find.byKey(
+              const ValueKey('uploader-platform-row-YOUTUBE_SHORTS')),
+          matching: find.text('ส่วนตัว')),
+      findsOneWidget);
+  expect(find.text('ส่วนตัว · พร้อม'), findsNothing);
 }
 
 Future<void> _submitDraft(WidgetTester tester) async {

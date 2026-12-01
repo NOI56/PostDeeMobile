@@ -143,7 +143,10 @@ void main() {
     await tester.pumpAndSettle();
     await pending;
     expect(completed, isTrue);
-    expect(find.text('อัปเดตข้อมูลล่าสุดแล้ว'), findsOneWidget);
+    // Owner decision 2026-12-01: a successful refresh shows no "up to date"
+    // line and no failure line.
+    expect(find.text('อัปเดตข้อมูลล่าสุดแล้ว'), findsNothing);
+    expect(find.byKey(const ValueKey('home-refresh-status')), findsNothing);
     for (final key in _RefreshData.keys) {
       expect(data.calls[key], 2, reason: '$key should refresh once');
     }
@@ -266,6 +269,7 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 500));
     await tester.pumpAndSettle();
     expect(data.calls['posts'], 2);
-    expect(find.text('อัปเดตข้อมูลล่าสุดแล้ว'), findsOneWidget);
+    // Owner decision 2026-12-01: success says nothing.
+    expect(find.text('อัปเดตข้อมูลล่าสุดแล้ว'), findsNothing);
   });
 }

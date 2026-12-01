@@ -26,9 +26,9 @@ String? publishReviewOutcomeFor(
     case SocialPlatform.tiktok:
       return switch (settings.tiktokPublishMode) {
         TikTokPublishMode.inboxDraft =>
-          '${_providerDraftTimingLabel(scheduledAt, destination: 'TikTok')} · ส่งไปจริงและใช้เครดิตโพสต์',
+          '${_providerDraftTimingLabel(scheduledAt, destination: 'TikTok')} ส่งไปจริงและใช้เครดิตโพสต์',
         TikTokPublishMode.directPost => settings.canSubmit(platform)
-            ? 'โพสต์ตรง · ${tikTokPrivacyLabel(settings.tiktokPrivacyLevel!)} · TikTok อาจประมวลผลหลายนาที'
+            ? 'โพสต์ตรง (${tikTokPrivacyLabel(settings.tiktokPrivacyLevel!)}) TikTok อาจประมวลผลหลายนาที'
             : 'ตั้งค่า TikTok ยังไม่ครบ',
       };
     case SocialPlatform.youtubeShorts:
@@ -44,7 +44,7 @@ String? publishReviewOutcomeFor(
       return switch (settings.facebookPublishMode) {
         FacebookPublishMode.publish => 'เผยแพร่บนเพจ',
         FacebookPublishMode.pageDraft =>
-          '${scheduledAt == null ? 'เก็บเป็นร่างบนเพจ Facebook' : _providerDraftTimingLabel(scheduledAt, destination: 'Facebook Page')} · ส่งไปจริงและใช้เครดิตโพสต์',
+          '${scheduledAt == null ? 'เก็บเป็นร่างบนเพจ Facebook' : _providerDraftTimingLabel(scheduledAt, destination: 'Facebook Page')} ส่งไปจริงและใช้เครดิตโพสต์',
         null => 'ตั้งค่า Facebook ยังไม่ครบ',
       };
     case SocialPlatform.threads:
@@ -174,14 +174,10 @@ class PublishReviewScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: SizedBox(
               height: 54,
-              child: PostDeePressFeedback(child: FilledButton.icon(
+              child: PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('publish-review-confirm'),
                 onPressed:
                     canConfirm ? () => Navigator.of(context).pop(true) : null,
-                icon: Icon(isScheduled ? Icons.schedule : Icons.bolt, size: 21),
-                label: Text(
-                  isScheduled ? 'ยืนยันตั้งเวลาโพสต์' : 'ยืนยันโพสต์เลย',
-                ),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppTheme.actionBackground,
                   foregroundColor: Colors.white,
@@ -193,6 +189,9 @@ class PublishReviewScreen extends StatelessWidget {
                     fontSize: AppTheme.fontHeading,
                     fontWeight: FontWeight.w700,
                   ),
+                ),
+                child: Text(
+                  isScheduled ? 'ยืนยันตั้งเวลาโพสต์' : 'ยืนยันโพสต์เลย',
                 ),
               )),
             ),
@@ -253,8 +252,6 @@ class PublishReviewSummary extends StatelessWidget {
   /// localized), such as the part of the clip a trimmed channel is sent.
   final Map<SocialPlatform, Widget> platformFooters;
 
-  bool get _isScheduled => scheduledAt != null;
-
   String _scheduleLabel(BuildContext context) {
     final at = scheduledAt;
     if (at == null) {
@@ -298,12 +295,10 @@ class PublishReviewSummary extends StatelessWidget {
                     onPreview: onPreview,
                   ),
                   const SizedBox(height: 4),
-                  TextButton.icon(
+                  TextButton(
                     key: previewButtonKey ??
                         const ValueKey('publish-review-preview'),
                     onPressed: onPreview,
-                    icon: const Icon(Icons.play_circle_outline, size: 16),
-                    label: const ReviewText('พรีวิว', textAlign: TextAlign.center),
                     style: TextButton.styleFrom(
                       foregroundColor: AppTheme.accentCyanInk,
                       padding: const EdgeInsets.symmetric(
@@ -311,6 +306,7 @@ class PublishReviewSummary extends StatelessWidget {
                       textStyle: AppTheme.uiFont(
                           fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w700),
                     ),
+                    child: const ReviewText('พรีวิว', textAlign: TextAlign.center),
                   ),
                 ],
               ),
@@ -390,27 +386,15 @@ class PublishReviewSummary extends StatelessWidget {
         ],
         if (coverResult != null) ...[
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Icon(
-                Icons.photo_outlined,
-                size: 18,
-                color: AppTheme.accentCyanInk,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ReviewText(
-                  'หน้าปกเลือกจากวินาทีที่ '
-                  '${(coverResult!.coverFrameTimeMs / 1000).toStringAsFixed(1)}',
-                  key: const ValueKey('publish-review-cover-time'),
-                  style: TextStyle(
-                    color: AppTheme.textPrimary,
-                    fontSize: AppTheme.fontCaption,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
+          ReviewText(
+            'หน้าปกเลือกจากวินาทีที่ '
+            '${(coverResult!.coverFrameTimeMs / 1000).toStringAsFixed(1)}',
+            key: const ValueKey('publish-review-cover-time'),
+            style: TextStyle(
+              color: AppTheme.textPrimary,
+              fontSize: AppTheme.fontCaption,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 10),
           CoverPlatformCapabilityNotice(
@@ -506,16 +490,8 @@ class PublishReviewSummary extends StatelessWidget {
               color: AppTheme.glass,
               borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               border: Border.all(color: AppTheme.border),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF122018).withValues(alpha: 0.04),
-                  blurRadius: 2,
-                  offset: const Offset(0, 1),
-                ),
-              ],
             ),
             child: _SummaryRow(
-              icon: _isScheduled ? Icons.event : Icons.bolt,
               label: 'ตั้งเวลา',
               value: _scheduleLabel(context),
               valueColor: AppTheme.textPrimary,
@@ -679,7 +655,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
       SocialPlatform.tiktok
           when settings.tiktokPublishMode == TikTokPublishMode.directPost =>
         [
-          'ความคิดเห็น: ${settings.tiktokAllowComment ? 'เปิด' : 'ปิด'} · Duet: ${settings.tiktokAllowDuet ? 'เปิด' : 'ปิด'} · Stitch: ${settings.tiktokAllowStitch ? 'เปิด' : 'ปิด'}',
+          'ความคิดเห็น: ${settings.tiktokAllowComment ? 'เปิด' : 'ปิด'}, Duet: ${settings.tiktokAllowDuet ? 'เปิด' : 'ปิด'}, Stitch: ${settings.tiktokAllowStitch ? 'เปิด' : 'ปิด'}',
           'โปรโมตแบรนด์ตนเอง: ${_answerLabel(settings.tiktokBrandOrganicToggle, yes: 'ใช่', no: 'ไม่ใช่')}',
           'เนื้อหาที่มีผู้สนับสนุน: ${_answerLabel(settings.tiktokBrandContentToggle, yes: 'ใช่', no: 'ไม่ใช่')}',
           'สร้างโดย AI: ${_answerLabel(settings.tiktokIsAigc, yes: 'ใช่', no: 'ไม่ใช่')}',
@@ -712,13 +688,6 @@ class _PlatformOutcomeRow extends StatelessWidget {
         color: AppTheme.glass,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(color: AppTheme.border),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF122018).withValues(alpha: 0.04),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
-          ),
-        ],
       ),
       child: Row(
         children: [
@@ -889,18 +858,16 @@ String _providerDraftTimingLabel(
   // A sentence ("send to drafts at …"), so it keeps "เวลา … น." around the
   // shared short date and clock. review_localizations.dart parses this shape.
   final date = postDeeDate(scheduledAt, languageCode: 'th', withYear: false);
-  return 'ส่งเข้าร่างเวลา $date ${postDeeTime(scheduledAt)} น. · $destination';
+  return 'ส่งเข้าร่าง $destination เวลา $date ${postDeeTime(scheduledAt)} น.';
 }
 
 class _SummaryRow extends StatelessWidget {
   const _SummaryRow({
-    required this.icon,
     required this.label,
     required this.value,
     required this.valueColor,
   });
 
-  final IconData icon;
   final String label;
   final String value;
   final Color valueColor;
@@ -912,8 +879,6 @@ class _SummaryRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: AppTheme.accentCyanInk),
-          const SizedBox(width: 11),
           Expanded(
             flex: 2,
             child: ReviewText(

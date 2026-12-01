@@ -166,27 +166,18 @@ void main() {
       final messages = {
         '$count ช่องทางตอบกลับแล้ว แต่ยังบอกไม่ได้ว่าโพสต์ขึ้นแบบไหน ดูรายละเอียดโพสต์':
             '$channels replied, but we cannot tell yet how the post appears there. Check the post details.',
-        'ส่งเป็นร่างในแอปของ $count ช่องทางแล้ว · ใช้เครดิตโพสต์แล้ว':
-            'Sent to $channels as ${count == 1 ? 'a draft inside that app' : 'drafts inside those apps'} · Post credits were used.',
+        'ส่งเป็นร่างในแอปของ $count ช่องทางแล้ว ใช้เครดิตโพสต์แล้ว':
+            'Sent to $channels as ${count == 1 ? 'a draft inside that app' : 'drafts inside those apps'}. Post credits were used.',
         'ระบบกำลังส่ง $count ช่องทาง กรุณาตรวจผลอีกครั้งในหน้ารายการโพสต์':
             'Sending to $channels. Check the result again in your post list.',
-        'ส่ง $count ช่องทางสำเร็จแล้ว': 'Sent to $channels.',
+        // The body no longer repeats the title's delivery word (owner
+        // decision 2026-12-01).
+        'ส่งครบ $count ช่องทาง': 'Sent to $channels.',
         'PostDee รับโพสต์ตั้งเวลาสำหรับ $count ช่องทางแล้ว':
             'PostDee has your scheduled post for $channels.',
         'PostDee รับโพสต์สำหรับ $count ช่องทางแล้ว กำลังส่ง':
             'PostDee has your post for $channels and is sending it now.',
       };
-      for (final outcome in const {
-        'ส่งเป็นร่างแล้ว': 'Sent as draft',
-        'ส่วนตัว': 'Private',
-        'ไม่แสดงในรายการ': 'Unlisted',
-        'เผยแพร่แล้ว': 'Published',
-        'ผลยังไม่ยืนยัน': 'Result unknown',
-        'ส่งสำเร็จหลายรูปแบบ': 'Visibility differs'
-      }.entries) {
-        messages['ส่ง $count ช่องทางสำเร็จ · ${outcome.key}'] =
-            'Sent to $channels · ${outcome.value}';
-      }
       for (final message in messages.entries) {
         expect(localizePublishFlowMessage(context, message.key), message.value);
         expect(
@@ -250,7 +241,7 @@ void main() {
       '50.0% · ความคืบหน้าตามขั้นตอน',
       '50% · ความคืบหน้าตามขั้นตอน\n',
       'กำลังดำเนินการสำหรับ 7 ช่องทาง',
-      'ส่ง 09 ช่องทางสำเร็จแล้ว',
+      'ส่งครบ 09 ช่องทาง',
       'ส่ง 2 ช่องทางสำเร็จ · provider outcome',
       'TikTok · ส่งสำเร็จบางช่องทาง',
       'My account · ส่งเป็นร่างแล้ว',

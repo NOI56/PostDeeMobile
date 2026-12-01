@@ -502,7 +502,7 @@ void main() {
             ..post = draft());
       for (final value in [
         'Sent as draft',
-        'Sent to 1 channel as a draft inside that app · Post credits were used.',
+        'Sent to 1 channel as a draft inside that app. Post credits were used.',
         'Finish posting in TikTok',
         'Your video is in TikTok as a draft. Nobody can see it yet. Open the TikTok app with your connected account, go to Inbox, and tap the notification to review, edit and post it yourself.',
         'Open TikTok',

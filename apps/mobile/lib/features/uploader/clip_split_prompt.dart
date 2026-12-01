@@ -55,38 +55,23 @@ class ClipSplitPrompt extends StatelessWidget {
               customBorder: shape,
               child: Padding(
                 padding: const EdgeInsets.all(AppTheme.spaceMd),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: AppTheme.mint,
-                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                // Text only: no icon chip or chevron (owner decision
+                // 2026-12-01).
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        keepWordsTogether(uploaderText(
+                            context, 'แบ่งเป็นหลายตอน', 'Split into parts')),
+                        style: AppTheme.bodyStrong,
                       ),
-                      child: Icon(Icons.view_agenda_outlined,
-                          size: 22, color: AppTheme.accentCyanInk),
-                    ),
-                    const SizedBox(width: AppTheme.spaceMd),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            keepWordsTogether(uploaderText(
-                                context, 'แบ่งเป็นหลายตอน', 'Split into parts')),
-                            style: AppTheme.bodyStrong,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(keepWordsTogether(detail),
-                              style: AppTheme.labelText),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: AppTheme.spaceSm),
-                    Icon(Icons.chevron_right_rounded,
-                        color: AppTheme.textSecondary),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(keepWordsTogether(detail),
+                          style: AppTheme.labelText),
+                    ],
+                  ),
                 ),
               ),
             ),

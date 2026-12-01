@@ -570,6 +570,10 @@ const accountUiTranslations = <String, (String, String)>{
     'Bài đăng tiếp theo · {date}',
     'Susunod na post · {date}'
   ),
+  'Next post: {date}': (
+    'Bài đăng tiếp theo: {date}',
+    'Susunod na post: {date}'
+  ),
   'No posts for this channel': (
     'Không có bài đăng cho kênh này',
     'Walang post para sa channel na ito'
@@ -777,7 +781,25 @@ const accountUiTranslations = <String, (String, String)>{
     'Lượt hằng tháng được làm mới vào {date}',
     'Magre-reset ang buwanang credit sa {date}'
   ),
-  'Manage subscription': ('Quản lý đăng ký', 'I-manage ang subscription'),
+  'Resets {date}': ('Làm mới vào {date}', 'Magre-reset sa {date}'),
+  'Purchased credits do not expire': (
+    'Lượt mua thêm không hết hạn',
+    'Hindi nag-e-expire ang biniling credit'
+  ),
+  'Monthly credits are used first': (
+    'Ưu tiên dùng lượt hằng tháng',
+    'Unang ginagamit ang buwanang credit'
+  ),
+  'Purchased: {posts} post, {ai} AI': (
+    'Đã mua: {posts} lượt đăng, {ai} lượt AI',
+    'Binili: {posts} post credit, {ai} AI credit'
+  ),
+  'You have purchased credits left: {posts} post credits and {ai} AI credits. These credits cannot be used after account deletion. Review them before confirming.':
+      (
+    'Bạn còn lượt mua thêm: {posts} lượt đăng và {ai} lượt AI. Không thể dùng số lượt này sau khi xóa tài khoản. Hãy kiểm tra trước khi xác nhận.',
+    'May natitira kang biniling credit: {posts} post credit at {ai} AI credit. Hindi na magagamit ang mga ito matapos i-delete ang account. Suriin bago kumpirmahin.'
+  ),
+  'Manage subscription':('Quản lý đăng ký', 'I-manage ang subscription'),
   'App store on this device': (
     'Cửa hàng ứng dụng trên thiết bị này',
     'App store sa device na ito'
@@ -1259,6 +1281,16 @@ const accountUiTranslations = <String, (String, String)>{
     'Bạn trả theo giá App Store hiển thị · Có thể hủy gia hạn bất cứ lúc nào trong cài đặt App Store',
     'Ang presyong ipinapakita ng App Store ang babayaran mo · Maaaring kanselahin ang renewal anumang oras sa mga setting ng App Store'
   ),
+  'You pay the price your app store shows. Cancel renewal at any time in the App Store or Google Play.':
+      (
+    'Bạn trả theo giá cửa hàng ứng dụng hiển thị. Có thể hủy gia hạn bất cứ lúc nào trong App Store hoặc Google Play.',
+    'Ang presyong ipinapakita ng app store ang babayaran mo. Maaaring kanselahin ang renewal anumang oras sa App Store o Google Play.'
+  ),
+  'You pay the price the App Store shows. Cancel renewal at any time in your App Store settings.':
+      (
+    'Bạn trả theo giá App Store hiển thị. Có thể hủy gia hạn bất cứ lúc nào trong cài đặt App Store.',
+    'Ang presyong ipinapakita ng App Store ang babayaran mo. Maaaring kanselahin ang renewal anumang oras sa mga setting ng App Store.'
+  ),
   'Renews automatically every month until you cancel': (
     'Tự động gia hạn hằng tháng cho đến khi bạn hủy',
     'Awtomatikong nagre-renew buwan-buwan hanggang kanselahin mo'
@@ -1295,6 +1327,16 @@ const accountUiTranslations = <String, (String, String)>{
       (
     'Chuyển giữa gói tháng và gói năm, hoặc xuống gói thấp hơn, sẽ bắt đầu khi kỳ đã thanh toán kết thúc · Nâng cấp có hiệu lực ngay',
     'Ang paglipat sa buwanan o taunan, o sa mas mababang plan, ay magsisimula kapag natapos ang nabayaran mong billing period · Agad na epektibo ang pag-upgrade'
+  ),
+  'Renews automatically every year until you cancel. Monthly credits still reset every month.':
+      (
+    'Tự động gia hạn mỗi năm cho đến khi bạn hủy. Lượt hằng tháng vẫn được làm mới mỗi tháng.',
+    'Awtomatikong nagre-renew bawat taon hanggang kanselahin mo. Nire-reset pa rin ang buwanang credit bawat buwan.'
+  ),
+  'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends. Upgrades apply at once.':
+      (
+    'Chuyển giữa gói tháng và gói năm, hoặc xuống gói thấp hơn, sẽ bắt đầu khi kỳ đã thanh toán kết thúc. Nâng cấp có hiệu lực ngay.',
+    'Ang paglipat sa buwanan o taunan, o sa mas mababang plan, ay magsisimula kapag natapos ang nabayaran mong billing period. Agad na epektibo ang pag-upgrade.'
   ),
   'Plan change scheduled': (
     'Đã lên lịch đổi gói',

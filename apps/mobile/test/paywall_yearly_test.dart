@@ -317,7 +317,7 @@ void main() {
       await _reveal(
           tester,
           find.text(
-              'ราคาที่ต้องจ่ายคือราคาที่ร้านค้าแอปแสดง · ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play'));
+              'ราคาที่ต้องจ่ายคือราคาที่ร้านค้าแอปแสดง ยกเลิกการต่ออายุได้ทุกเมื่อใน App Store หรือ Google Play'));
       expect(tester.takeException(), isNull);
     });
 
@@ -382,7 +382,7 @@ void main() {
       await _reveal(tester, _key('paywall-yearly-renewal-note'));
       expect(
           find.text(
-              'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก · เครดิตรายเดือนยังเริ่มรอบใหม่ทุกเดือน'),
+              'ต่ออายุอัตโนมัติทุกปีจนกว่าจะยกเลิก เครดิตรายเดือนยังเริ่มรอบใหม่ทุกเดือน'),
           findsOneWidget);
       expect(_key('paywall-monthly-renewal-note'), findsNothing);
       // A Basic member has no paid period to change.
@@ -502,7 +502,7 @@ void main() {
       await _reveal(tester, _key('paywall-change-timing-note'));
       expect(
           find.text(
-              'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด · อัปเกรดมีผลทันที'),
+              'สลับรายเดือน/รายปีหรือเปลี่ยนเป็นแพ็กเกจที่เล็กลงจะเริ่มเมื่อรอบที่จ่ายแล้วหมด อัปเกรดมีผลทันที'),
           findsOneWidget);
       await _choose(tester, 'monthly');
       await _expectCurrent(tester, 'pro', current: false);
@@ -809,9 +809,9 @@ void main() {
           tester, find.text('฿249.17/month on average · Save 17% vs monthly'));
       await _expectButton(tester, 'pro', 'Switch to yearly');
       for (final note in [
-        'Renews automatically every year until you cancel · Monthly credits still reset every month',
-        'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends · Upgrades apply at once',
-        'You pay the price your app store shows · Cancel renewal at any time in the App Store or Google Play',
+        'Renews automatically every year until you cancel. Monthly credits still reset every month.',
+        'Switching between monthly and yearly, or to a lower plan, starts when your paid period ends. Upgrades apply at once.',
+        'You pay the price your app store shows. Cancel renewal at any time in the App Store or Google Play.',
       ]) {
         await _reveal(tester, find.text(note));
       }
@@ -895,14 +895,14 @@ void main() {
             vi ? 'Chuyển sang gói năm' : 'Lumipat sa taunan');
         for (final note in vi
             ? [
-                'Tự động gia hạn mỗi năm cho đến khi bạn hủy · Lượt hằng tháng vẫn được làm mới mỗi tháng',
-                'Chuyển giữa gói tháng và gói năm, hoặc xuống gói thấp hơn, sẽ bắt đầu khi kỳ đã thanh toán kết thúc · Nâng cấp có hiệu lực ngay',
-                'Bạn trả theo giá cửa hàng ứng dụng hiển thị · Có thể hủy gia hạn bất cứ lúc nào trong App Store hoặc Google Play',
+                'Tự động gia hạn mỗi năm cho đến khi bạn hủy. Lượt hằng tháng vẫn được làm mới mỗi tháng.',
+                'Chuyển giữa gói tháng và gói năm, hoặc xuống gói thấp hơn, sẽ bắt đầu khi kỳ đã thanh toán kết thúc. Nâng cấp có hiệu lực ngay.',
+                'Bạn trả theo giá cửa hàng ứng dụng hiển thị. Có thể hủy gia hạn bất cứ lúc nào trong App Store hoặc Google Play.',
               ]
             : [
-                'Awtomatikong nagre-renew bawat taon hanggang kanselahin mo · Nire-reset pa rin ang buwanang credit bawat buwan',
-                'Ang paglipat sa buwanan o taunan, o sa mas mababang plan, ay magsisimula kapag natapos ang nabayaran mong billing period · Agad na epektibo ang pag-upgrade',
-                'Ang presyong ipinapakita ng app store ang babayaran mo · Maaaring kanselahin ang renewal anumang oras sa App Store o Google Play',
+                'Awtomatikong nagre-renew bawat taon hanggang kanselahin mo. Nire-reset pa rin ang buwanang credit bawat buwan.',
+                'Ang paglipat sa buwanan o taunan, o sa mas mababang plan, ay magsisimula kapag natapos ang nabayaran mong billing period. Agad na epektibo ang pag-upgrade.',
+                'Ang presyong ipinapakita ng app store ang babayaran mo. Maaaring kanselahin ang renewal anumang oras sa App Store o Google Play.',
               ]) {
           await _reveal(tester, find.text(note));
           expect(tester.takeException(), isNull, reason: note);
@@ -1008,7 +1008,7 @@ void main() {
       await _reveal(
           tester,
           find.text(
-              'ราคาที่ต้องจ่ายคือราคาที่ App Store แสดง · ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store'));
+              'ราคาที่ต้องจ่ายคือราคาที่ App Store แสดง ยกเลิกการต่ออายุได้ทุกเมื่อในการตั้งค่า App Store'));
       expect(find.textContaining('Google Play'), findsNothing);
       expect(tester.takeException(), isNull);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
@@ -1018,11 +1018,11 @@ void main() {
       for (final (language, text) in const [
         (
           'en',
-          'You pay the price the App Store shows · Cancel renewal at any time in your App Store settings'
+          'You pay the price the App Store shows. Cancel renewal at any time in your App Store settings.'
         ),
         (
           'vi',
-          'Bạn trả theo giá App Store hiển thị · Có thể hủy gia hạn bất cứ lúc nào trong cài đặt App Store'
+          'Bạn trả theo giá App Store hiển thị. Có thể hủy gia hạn bất cứ lúc nào trong cài đặt App Store.'
         ),
       ]) {
         final fixture = _Fixture()..billing.yearlySupported = false;

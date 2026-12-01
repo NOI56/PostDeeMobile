@@ -1,5 +1,21 @@
 # PostDee Mobile
 
+## Japanese in the Staging app's language picker (2026-12-01)
+
+- Owner request: show the Japanese translation so it can be tried ("Yes, show
+  it"). `core/localization/postdee_ui_languages.dart` now registers Japanese
+  with `selectable: AppConfig.isStagingBuild`.
+- Staging builds (`POSTDEE_STAGING_BUILD=true`: the Staging APK and the Staging
+  website) offer 日本語 in the picker and start in Japanese on a Japanese
+  phone. Production builds and tests keep it hidden, as before.
+- Still open before Production offers it:
+  - a native review;
+  - a 320 dp layout check;
+  - the iOS language settings;
+  - the Japan market decisions (+81, JPY prices, legal lines).
+- Tests: `japanese_ui_copy_test.dart` checks that Japanese follows the
+  Staging flag and stays hidden in tests.
+
 ## Create post: the small bar stays small until the seller scrolls up (2026-11-30)
 
 Branch `claude/create-post-action-bar-direction`. Trying the shrinking bar

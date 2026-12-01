@@ -10,8 +10,8 @@ import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 /// languages and per-language tables with an English fallback. These tests
 /// pin the four selectable languages to their old behaviour and guard the
 /// rules a new language must follow (docs/ADDING_A_UI_LANGUAGE.md).
-/// Japanese is registered but hidden; its own checks live in
-/// japanese_ui_copy_test.dart.
+/// Japanese is registered and offered only in Staging builds (hidden here);
+/// its own checks live in japanese_ui_copy_test.dart.
 void main() {
   final codes = [for (final language in postDeeUiLanguages) language.code];
 

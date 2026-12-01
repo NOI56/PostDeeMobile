@@ -382,7 +382,9 @@ or `multipart` mode, the response contains an opaque session `id`,
 `partSizeBytes`, `partCount`, and `sessionExpiresAt`. The client requests each
 part URL just in time from `POST /uploads/:uploadId/parts/:partNumber`, uploads
 that exact byte range, and sends the returned ETags to
-`POST /uploads/:uploadId/complete`. A managed `videoS3Key` can be used by
+`POST /uploads/:uploadId/complete`. Since 2026-12-02 the app sends up to three
+parts at once (`multipartPartConcurrency`); a cancel or a part that fails for
+good stops the others and aborts the session. A managed `videoS3Key` can be used by
 `POST /posts` only after the session reaches `COMPLETED`; status and abort are
 available through `GET /uploads/:uploadId` and `DELETE /uploads/:uploadId`.
 Ambiguous completion responses are polled with bounded backoff, and the API can

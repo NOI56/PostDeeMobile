@@ -311,11 +311,18 @@ void main() {
         stopwatch.stop();
         expect(stopwatch.elapsed, lessThan(const Duration(seconds: 1)));
         await Future<void>.delayed(const Duration(milliseconds: 300));
-        expect(server.requests, [
-          'POST /uploads/slow/parts/1',
-          'PUT /objects/part-1',
-          'DELETE /uploads/slow',
-        ], reason: 'no retry or later part, and the server upload is aborted');
+        // Both parts travel side by side; each is sent once, never retried,
+        // and the server upload is aborted.
+        expect(
+            server.requests,
+            unorderedEquals([
+              'POST /uploads/slow/parts/1',
+              'PUT /objects/part-1',
+              'POST /uploads/slow/parts/2',
+              'PUT /objects/part-2',
+              'DELETE /uploads/slow',
+            ]));
+        expect(server.requests.last, 'DELETE /uploads/slow');
       } finally {
         await server.close();
       }
@@ -359,13 +366,17 @@ void main() {
         final client = PostDeeApiClient(baseUrl: server.base);
         await client.uploadVideoFile(multipart('late'), file,
             isCancelled: () => cancelled);
-        expect(server.requests, [
-          'POST /uploads/late/parts/1',
-          'PUT /objects/part-1',
-          'POST /uploads/late/parts/2',
-          'PUT /objects/part-2',
-          'POST /uploads/late/complete',
-        ]);
+        // The parts travel side by side; the completion comes after both.
+        expect(server.requests, hasLength(5));
+        expect(
+            server.requests.take(4),
+            unorderedEquals([
+              'POST /uploads/late/parts/1',
+              'PUT /objects/part-1',
+              'POST /uploads/late/parts/2',
+              'PUT /objects/part-2',
+            ]));
+        expect(server.requests.last, 'POST /uploads/late/complete');
       } finally {
         await server.close();
       }

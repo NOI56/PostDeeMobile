@@ -14,6 +14,10 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Three upload parts at once (2026-12-02, local candidate)
+
+- Owner request for faster posting without uploading ahead of time. The app's multipart upload sends up to three parts side by side (`_sendMultipartParts`, `multipartPartConcurrency = 3`) instead of one after another; the first cancel or failed part fires the shared cancel watch so the parts beside it close at once, the session is aborted, and that first failure is the one reported. Progress sums every part's bytes. Mobile only; the API, its rate limits and the upload contract are unchanged.
+
 ## Threads as a fifth destination (2026-12-01, local candidate)
 
 - New `THREADS` platform (additive enum migration `20261201110000_threads_platform`) through PostProxy only; the app adds it everywhere, sends the `X-PostDee-Platforms: THREADS` capability header, gives Threads its own caption field (500 characters) and an optional topic prefilled from the first hashtag, and enforces the 5-minute limit in trim to fit.

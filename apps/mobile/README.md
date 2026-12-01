@@ -1,5 +1,17 @@
 # PostDee Mobile
 
+## Three upload parts at once (2026-12-02)
+
+Branch `claude/parallel-upload-parts`. The owner asked for faster posting
+without uploading in the background ahead of time, starting with the cheapest
+step. A clip is uploaded in 16 MB parts, and each part asked the server for
+its address and then waited for the previous part; now up to three parts
+travel at once. A cancel or a part that fails after its retries stops the
+others at once and the upload is aborted as before; the progress bar counts
+every part's bytes together. No server change. How much faster depends on
+the connection (most on mobile data, little when the line is already full);
+not yet measured on a device.
+
 ## Clip editor scissors on the preview (2026-12-02)
 
 Branch `claude/preview-edit-shortcut`. The owner asked for a shortcut to the

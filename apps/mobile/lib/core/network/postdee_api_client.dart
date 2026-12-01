@@ -21,6 +21,7 @@ export 'upload_source.dart';
 
 part 'api_client/api_common.dart';
 part 'api_client/api_uploads.dart';
+part 'api_client/api_multipart_parts.dart';
 part 'api_client/api_posts.dart';
 part 'api_client/api_captions.dart';
 part 'api_client/api_store_link.dart';
@@ -1646,8 +1647,8 @@ class PostDeeApiClient {
     UploadProgressCallback? onProgress,
     UploadRetryCallback? onRetry,
   }) async {
-    final cancelWatch =
-        isCancelled == null ? null : _UploadCancelWatch(isCancelled);
+    // Also fired when one part fails, so the parts beside it stop at once.
+    final cancelWatch = _UploadCancelWatch(isCancelled);
     try {
       final partSizeBytes = upload.partSizeBytes;
       final partCount = upload.partCount;
@@ -1682,45 +1683,42 @@ class PostDeeApiClient {
         );
       }
 
-      final completedParts = <_CompletedMultipartPart>[];
-      var reportedBytes = 0;
-      void reportProgress(int sentBytes) {
-        reportedBytes = sentBytes;
-        _reportUploadProgress(onProgress, sentBytes, fileSizeBytes);
-      }
-
-      reportProgress(0);
-      for (var partNumber = 1; partNumber <= partCount; partNumber += 1) {
-        // Stopping here lets the catch below abort the server-side upload.
-        if (isCancelled?.call() ?? false) {
-          throw const UploadCancelledException();
-        }
-        final start = (partNumber - 1) * partSizeBytes;
-        final proposedEnd = start + partSizeBytes;
-        final end = proposedEnd < fileSizeBytes ? proposedEnd : fileSizeBytes;
-
-        completedParts.add(
-          await _uploadMultipartPartWithRetry(
+      final progress = _MultipartProgress((sentBytes) =>
+          _reportUploadProgress(onProgress, sentBytes, fileSizeBytes))
+        ..start();
+      // Several parts travel at once ([multipartPartConcurrency]). A cancel
+      // or a failed part stops them all, and the catch below aborts the
+      // server-side upload.
+      final completedParts = await _sendMultipartParts(
+        partCount: partCount,
+        watch: cancelWatch,
+        isCancelled: () => isCancelled?.call() ?? false,
+        send: (partNumber) async {
+          final start = (partNumber - 1) * partSizeBytes;
+          final proposedEnd = start + partSizeBytes;
+          final end =
+              proposedEnd < fileSizeBytes ? proposedEnd : fileSizeBytes;
+          final part = await _uploadMultipartPartWithRetry(
             upload: upload,
             source: source,
             partNumber: partNumber,
             start: start,
             end: end,
-            // Earlier parts are done, so this part counts from [start].
             onPartBytes: onProgress == null
                 ? null
-                : (partBytes) => reportProgress(start + partBytes),
+                : (partBytes) => progress.part(partNumber, partBytes),
             onRetry: onRetry,
             cancelWatch: cancelWatch,
-          ),
-        );
-        // The part is stored, so its end always shows even when the bytes
-        // were never counted on their way; an equal count is not repeated.
-        if (onProgress != null && reportedBytes != end) reportProgress(end);
-      }
+          );
+          // The part is stored, so its end always shows even when the bytes
+          // were never counted on their way.
+          if (onProgress != null) progress.stored(partNumber, end - start);
+          return part;
+        },
+      );
 
       // Every part is sent: completion is not interrupted by a late cancel.
-      cancelWatch?.stop();
+      cancelWatch.stop();
       await _completeMultipartUpload(upload, completedParts);
     } on _MultipartCompletionStillInProgress catch (pendingCompletion) {
       Error.throwWithStackTrace(
@@ -1731,7 +1729,7 @@ class PostDeeApiClient {
       await _abortMultipartUpload(upload.id);
       rethrow;
     } finally {
-      cancelWatch?.stop();
+      cancelWatch.stop();
     }
   }
 

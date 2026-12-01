@@ -4,6 +4,27 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดต Production API เป็น main `54c728e0`: สีหน้า Store link อ่านง่ายขึ้น — 2 ธันวาคม 2026
+
+- **ที่มา:** ชุดตรวจหน้า Store link ด้วยเบราว์เซอร์จริง (PR #427, `docs/STORE_LINK_BROWSER_CHECKS.md`) พบตัวหนังสือตัดกับพื้นไม่ถึง 4.5:1 ใน 6 แบบ เจ้าของสั่ง "ปรับสีเลย" แล้ว "เตรียมเลย" ผมสรุปผลตรวจก่อนปล่อย (พร้อม) และเจ้าของอนุมัติ "อนุมัติ อัปเลย"
+- **Production API:**
+  - จุดย้อนกลับ: `dep-dc77hleq1p3s73e8l81g` (`b9482321`, 1 ธ.ค.)
+  - deploy [`dep-dc7gijt6e07s73f3v8f0`](https://dashboard.render.com/web/srv-d8uf2sbtqb8s73b6ptmg/deploys/dep-dc7gijt6e07s73f3v8f0) จาก main `54c728e0` (Merge PR #430) ด้วย `trigger_deploy` (ตรวจ `git ls-remote` ก่อนกดว่า main คือ `54c728e0`) Live 2 ธ.ค. 00:54:01 น. (1 ธ.ค. 17:54:01 UTC)
+  - ฝั่ง API ต่างจากรอบก่อนเฉพาะหน้า Store link (PR #427: เลิกทำป้าย "โปรวันนี้" จาง 86%, ธีม shop/garden/cards เข้มขึ้น, แถบหัวของเลย์เอาต์ริบบิ้นจางลงเหลือ 8% เมื่อตัวหนังสืออ่านยาก) กับไฟล์เทสต์ `renderConfig.test.ts`; `render.yaml` เปลี่ยนใน PR #421 แค่จดค่าที่ตั้งไว้แล้วบน Dashboard (Blueprint ไม่ sync อัตโนมัติ) ไม่มี key ใหม่ ไม่ได้แก้ environment
+  - งานแอป (PR #422, #426, #428, #429) อยู่ใน main นี้ด้วยแต่ไม่กระทบเซิร์ฟเวอร์ ไปถึงลูกค้ากับแอปรุ่นถัดไป
+  - CI: GitHub Actions เริ่มไม่ได้เพราะติดค่าบริการ (`startup_failure` ไม่มี job, run `46704377303`); tree ของ `54c728e0` เท่ากับ head `6ffbfecc` ของ PR #430 ที่รันครบทุกขั้นของ `ci.yml` ในเครื่อง (API 5,691 ผ่าน, Flutter +8850 ผ่าน) และชุดตรวจเบราว์เซอร์ 910/910 ผ่านบนโค้ด Store link เดียวกัน; ยังติดค้าง `ci.yml` บน main หนึ่งรอบเมื่อ Actions กลับมา
+  - migration: ไม่มีใหม่ (54 migrations, "No pending migrations to apply.")
+  - Staging รันโค้ดเดียวกัน (`d7e41d28`, `dep-dc7g7ju1egvs73c8gf5g`) และหน้าร้านทดสอบแสดงสไตล์ใหม่
+- **ผลตรวจหลัง deploy:**
+  - log: `Social publishing startup: mode=enabled; publisher=postproxy`, `Free plan publisher: postpeer`, `PostDee API listening on port 10000`, `In-process publish scheduler started (PUBLISH_QUEUE=memory)`
+  - `/health` 200, `/ready` 200 (`database: ok`, `queue: ok`, `Cache-Control: no-store`)
+  - `/posts`, `/publishing/readiness`, `/post-stats/summary` ไม่มี token ได้ 401, `POST /ai-edits/prepare` ได้ 410
+  - `/privacy`, `/terms`, `/account-deletion`, `/admin` ได้ 200 HTML; `https://postdee.link/profile-fonts/anuphan-regular.ttf` 200; ลิงก์ร้านที่ไม่มีอยู่ได้ 404
+  - `Proxy chain shape`: `{"forwardedEntries":2,"fromRight":["public","public"],"peer":"private","resolved":2,"edgeClient":{"cf-connecting-ip":2,"true-client-ip":2}}` ผ่าน
+  - เฝ้าดู 11 นาทีหลัง Live (ถึง 18:05 UTC): ไม่มีบรรทัด error, exception, failed, crash หรือ warn ใน log; `/health` ยัง 200 และ deploy ยัง Live
+- **ไม่ได้ทำ:** ไม่แตะ environment, ฐานข้อมูล, เว็บไซต์ Production (`app.postdee.link` ยังเป็น build `b9482321`) หรือ Google Play; ไม่ได้เปิดหน้าร้านจริงบน Production ดูด้วยตา (ไม่รู้ชื่อร้านที่เผยแพร่อยู่ และไม่อ่านข้อมูลลูกค้าจากฐานข้อมูล)
+- **ย้อนกลับ:** deploy `b9482321` อีกครั้ง (`dep-dc77hleq1p3s73e8l81g`) ไม่มี migration ต้องย้อน
+
 ## สร้างรุ่น 2010 (แถบหน้าสร้างโพสต์) และส่งเข้าการทดสอบแบบปิด — 1 ธันวาคม 2026
 
 - **ที่มา:**

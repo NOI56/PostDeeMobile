@@ -1,5 +1,24 @@
 # PostDee Mobile
 
+## Automatic trim says the cut happens when posting (2026-12-02)
+
+Branch `claude/trim-cut-at-send-hint`. The owner tapped "ตัดอัตโนมัติ" on
+their POCO M6 Pro, saw no render, and asked whether it really cuts. It does:
+choosing only saves the part ("ส่งช่วง 0:00.0–1:29.5"), and the clip is cut
+when the post is sent ("กำลังตัดคลิป..." during preparation). The automatic
+tile in the "ตัดคลิปให้พอดี" sheet now says so: "เก็บช่วงต้นคลิป
+ตัดส่วนท้ายที่เกินออกตอนกดโพสต์", with English, Vietnamese, Filipino and
+Japanese text. "เลือกช่วงเอง" keeps its wording, because a split, deleted
+middle or crop in the clip editor renders at once.
+
+Device check before the change (Staging 10284 on the POCO, 2026-12-02): a
+10:20 test clip with a timer overlay, trimmed automatically for TikTok
+(9:59.5) and YouTube Shorts (2:59.5), was cut at send in about 5 minutes for
+both parts. The phone was put offline before upload, so nothing was posted;
+the copied parts were 599.500 s and 179.500 s, frame-exact (last frames
+00:09:59.467 and 00:02:59.467), 1080x1920 30 fps with audio. Still not run on
+a device: uploading and posting a cut file.
+
 ## Less AI-template decoration across the app (2026-12-01)
 
 Branch `claude/remove-ai-look-clutter-2`, after PR #426. The owner approved

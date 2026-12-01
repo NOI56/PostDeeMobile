@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,9 +6,9 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/shared/growth_tool_settings_store.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
+import 'package:postdee_mobile/features/uploader/publish_review_screen.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
-import 'package:postdee_mobile/features/uploader/watermark_video_processor.dart';
 
 import 'support/publish_preflight_fixtures.dart';
 import 'support/uploader_wizard_test_navigation.dart';
@@ -91,12 +90,6 @@ Future<void> _completeYouTubeSettings(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _waitUntilDeleted(Directory directory) async {
-  for (var attempt = 0; attempt < 100 && directory.existsSync(); attempt += 1) {
-    await Future<void>.delayed(const Duration(milliseconds: 10));
-  }
-}
-
 class _EnabledWatermarkSettingsStore implements PostDeeGrowthToolSettingsStore {
   _EnabledWatermarkSettingsStore({required this.onLoad});
 
@@ -172,31 +165,16 @@ class _WatermarkDraftStore implements PublishDraftStore {
   }
 }
 
-class _TrackedWatermarkedVideoResult extends WatermarkedVideoResult {
-  _TrackedWatermarkedVideoResult({
-    required super.file,
-    required super.fileName,
-    required super.sizeBytes,
-    super.workingDirectory,
-    super.temporaryDirectory,
-    super.cleanup,
-  });
-
-  bool cleanupCalled = false;
-
-  @override
-  Future<void> cleanupTemporaryFiles() async {
-    cleanupCalled = true;
-    await super.cleanupTemporaryFiles();
-  }
-}
-
+// The automatic PostDee watermark was retired by the owner on 2026-12-02.
+// An old device can still hold the growth-tool `auto_watermark` setting, and
+// an old draft can still carry `watermarkEnabled: true`; neither may put a
+// watermark on a post any more.
 void main() {
   testWidgets(
-      'keeps watermark output for a retry after an upload error and cleans '
-      'it when the composer closes', (tester) async {
+      'the old auto_watermark setting no longer watermarks a send or shows a '
+      'watermark note in the review', (tester) async {
     final tempDirectory = Directory.systemTemp.createTempSync(
-      'postdee-watermark-error-test-',
+      'postdee-watermark-retired-test-',
     );
     addTearDown(() {
       if (tempDirectory.existsSync()) {
@@ -207,14 +185,10 @@ void main() {
     final inputFile = File(
       '${tempDirectory.path}${Platform.pathSeparator}postdee-input.mp4',
     )..writeAsBytesSync([1, 2, 3]);
-    final watermarkWorkingDirectory = Directory(
-      '${tempDirectory.path}${Platform.pathSeparator}watermark-output',
-    )..createSync();
-    final watermarkedFile = File(
-      '${watermarkWorkingDirectory.path}${Platform.pathSeparator}postdee-watermarked.mp4',
-    )..writeAsBytesSync([1, 2, 3, 4, 5]);
-    var existedDuringUpload = false;
-    late final _TrackedWatermarkedVideoResult watermarkResult;
+    var watermarkCalls = 0;
+    CreateUploadRequest? createdUploadRequest;
+    File? uploadedFile;
+    CreatePostRequest? postRequest;
     final draftStore = _WatermarkDraftStore();
 
     await tester.pumpWidget(
@@ -247,27 +221,28 @@ void main() {
               canUseAiCaptions: true,
               canUseAnalytics: true,
             ),
-            watermarkVideo: (_) async =>
-                watermarkResult = _TrackedWatermarkedVideoResult(
-              file: watermarkedFile,
-              fileName: 'seller-demo-watermarked.mp4',
-              sizeBytes: watermarkedFile.lengthSync(),
-              temporaryDirectory: watermarkWorkingDirectory,
-            ),
-            createUpload: (_) async => const UploadResult(
-              id: 'upload-watermarked',
-              videoS3Key: 'uploads/watermarked.mp4',
-              storageProvider: 'mock',
-            ),
-            uploadVideoFile: (_, __) async {
-              existedDuringUpload = watermarkWorkingDirectory.existsSync() &&
-                  watermarkedFile.existsSync();
-              throw const ApiException(
-                'upload failed',
-                statusCode: HttpStatus.internalServerError,
+            watermarkVideo: (_) async {
+              watermarkCalls += 1;
+              throw StateError('The retired watermark must not render');
+            },
+            createUpload: (request) async {
+              createdUploadRequest = request;
+              return const UploadResult(
+                id: 'upload-original',
+                videoS3Key: 'uploads/original.mp4',
+                storageProvider: 'mock',
               );
             },
-            createPost: (_) async => throw StateError('must not create post'),
+            uploadVideoFile: (_, file) async => uploadedFile = file,
+            createPost: (request) async {
+              postRequest = request;
+              return QueuedPostResult(
+                id: 'post-original',
+                videoS3Key: request.videoS3Key,
+                platforms: request.platforms,
+                status: 'QUEUED',
+              );
+            },
           ),
         ),
       ),
@@ -286,227 +261,32 @@ void main() {
       500,
       scrollable: uploaderMainScroll,
     );
-    await tester.enterText(captionField, 'Watermark upload error');
+    await tester.enterText(captionField, 'No watermark any more');
     await goToUploaderStep(tester, 3);
+
+    final summary = find.byType(PublishReviewSummary);
+    expect(summary, findsOneWidget);
+    expect(
+        tester.widget<PublishReviewSummary>(summary).watermarkEnabled, isFalse);
+    expect(find.textContaining('ลายน้ำ'), findsNothing);
+
     await tester.tap(
       find.byKey(const ValueKey('publish-review-confirm')),
     );
-    await tester.pumpAndSettle();
-
-    expect(existedDuringUpload, isTrue);
-    // "Try again" sends this copy again instead of watermarking again.
-    expect(find.byKey(const ValueKey('publish-flow-retry')), findsOneWidget);
-    expect(watermarkResult.cleanupCalled, isFalse);
-    expect(watermarkedFile.existsSync(), isTrue);
-
-    await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
-    await tester.runAsync(() => _waitUntilDeleted(watermarkWorkingDirectory));
-
-    expect(watermarkResult.cleanupCalled, isTrue);
-    expect(watermarkWorkingDirectory.existsSync(), isFalse);
-    expect(inputFile.existsSync(), isTrue);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('watermarks a selected video before uploading when enabled', (
-    tester,
-  ) async {
-    final tempDirectory = Directory.systemTemp.createTempSync(
-      'postdee-watermark-flow-test-',
-    );
-    addTearDown(() => tempDirectory.deleteSync(recursive: true));
-
-    final inputFile = File(
-      '${tempDirectory.path}${Platform.pathSeparator}postdee-input.mp4',
-    )..writeAsBytesSync([1, 2, 3]);
-    final watermarkWorkingDirectory = Directory(
-      '${tempDirectory.path}${Platform.pathSeparator}watermark-output',
-    )..createSync();
-    final watermarkedFile = File(
-      '${watermarkWorkingDirectory.path}${Platform.pathSeparator}postdee-watermarked.mp4',
-    )..writeAsBytesSync([1, 2, 3, 4, 5]);
-    final watermarkedFileSize = watermarkedFile.lengthSync();
-    File? processedInputFile;
-    String? processedFileName;
-    CreateUploadRequest? createdUploadRequest;
-    File? uploadedFile;
-    String? loadedToolId;
-    var subscriptionChecks = 0;
-    var existedDuringUpload = false;
-    var createPostCalls = 0;
-    final publishCompletion = Completer<QueuedPostResult>();
-    late final QueuedPostResult queuedPost;
-    late final _TrackedWatermarkedVideoResult watermarkResult;
-    final draftStore = _WatermarkDraftStore();
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: UploaderScreen(
-            probePublishMedia: probeValidPublishMedia,
-            loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
-            draftStore: draftStore,
-            loadSocialConnections: _loadConnectedSocialConnections,
-            checkPublishingReadiness: () async {},
-            growthToolSettingsStore: _EnabledWatermarkSettingsStore(
-              onLoad: (toolId) => loadedToolId = toolId,
-            ),
-            pickVideo: () async => PickedVideoFile(
-              name: 'seller-demo.mp4',
-              path: inputFile.path,
-              sizeBytes: inputFile.lengthSync(),
-            ),
-            loadSubscription: () async {
-              subscriptionChecks += 1;
-
-              return const SubscriptionStatusResult(
-                userId: 'seller-pro',
-                plan: 'PRO',
-                status: 'ACTIVE',
-                phoneVerified: true,
-                requiresPhoneVerification: false,
-                canUseFreePostQuota: false,
-                canSchedule: true,
-                canUseAiCaptions: true,
-                canUseAnalytics: true,
-              );
-            },
-            watermarkVideo: (request) async {
-              processedInputFile = request.inputFile;
-              processedFileName = request.fileName;
-
-              return watermarkResult = _TrackedWatermarkedVideoResult(
-                file: watermarkedFile,
-                fileName: 'seller-demo-watermarked.mp4',
-                sizeBytes: watermarkedFileSize,
-                workingDirectory: watermarkWorkingDirectory,
-                cleanup: () async {
-                  if (watermarkWorkingDirectory.existsSync()) {
-                    watermarkWorkingDirectory.deleteSync(recursive: true);
-                  }
-                },
-              );
-            },
-            createUpload: (request) async {
-              createdUploadRequest = request;
-
-              return const UploadResult(
-                id: 'upload-watermarked',
-                videoS3Key: 'uploads/watermarked.mp4',
-                storageProvider: 'mock',
-              );
-            },
-            uploadVideoFile: (_, file) async {
-              existedDuringUpload = watermarkWorkingDirectory.existsSync() &&
-                  watermarkedFile.existsSync();
-              uploadedFile = file;
-            },
-            createPost: (request) async {
-              createPostCalls += 1;
-              queuedPost = QueuedPostResult(
-                id: 'post-watermarked',
-                videoS3Key: request.videoS3Key,
-                platforms: request.platforms,
-                status: 'QUEUED',
-              );
-              return publishCompletion.future;
-            },
-          ),
-        ),
-      ),
-    );
-
-    final pickVideoButton = find.byKey(
-      const ValueKey('uploader-video-preview-picker'),
-    );
-    await tester.ensureVisible(pickVideoButton);
-    await tester.pump();
-    await tester.tap(pickVideoButton);
-    await _pumpUntilFound(tester, find.text('seller-demo.mp4'));
-    expect(find.text('seller-demo.mp4'), findsOneWidget);
-
-    await _completeYouTubeSettings(tester);
-
-    await goToUploaderStep(tester, 1);
-
-    final captionField = find.byKey(const ValueKey('uploader-caption-field'));
-    await tester.scrollUntilVisible(
-      captionField,
-      500,
-      scrollable: uploaderMainScroll,
-    );
-    await tester.pumpAndSettle();
-    await tester.enterText(captionField, 'Watermarked seller caption');
-    await tester.pumpAndSettle();
-
-    await goToUploaderStep(tester, 3);
-
-    final postButton = find.byKey(const ValueKey('publish-review-confirm'));
-    expect(tester.widget<FilledButton>(postButton).onPressed, isNotNull);
-    await tester.tap(postButton);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(
-      find.byKey(const ValueKey('publish-flow-posting')),
-      findsOneWidget,
-    );
-    await tester.runAsync(() async {
-      for (var attempt = 0;
-          attempt < 100 &&
-              (createPostCalls == 0 || watermarkWorkingDirectory.existsSync());
-          attempt += 1) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-    });
-    expect(createPostCalls, 1);
-    expect(
-      find.byKey(const ValueKey('publish-flow-posting')),
-      findsOneWidget,
-    );
-    publishCompletion.complete(queuedPost);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
     await _pumpUntilFound(
       tester,
       find.byKey(const ValueKey('publish-flow-done')),
       maxPumps: 200,
     );
-    await tester.runAsync(() => _waitUntilDeleted(watermarkWorkingDirectory));
 
-    expect(
-      subscriptionChecks,
-      1,
-      reason: tester
-          .widgetList<Text>(find.byType(Text))
-          .map((widget) => widget.data)
-          .whereType<String>()
-          .join(' | '),
-    );
-    expect(loadedToolId, 'auto_watermark');
-    expect(processedInputFile?.path, inputFile.path);
-    expect(processedFileName, 'seller-demo.mp4');
-    expect(uploadedFile?.path, watermarkedFile.path);
-    expect(existedDuringUpload, isTrue);
-    expect(watermarkResult.cleanupCalled, isTrue);
-    expect(watermarkWorkingDirectory.existsSync(), isFalse);
+    expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+    expect(watermarkCalls, 0);
+    expect(uploadedFile?.path, inputFile.path);
+    expect(createdUploadRequest?.fileName, 'seller-demo.mp4');
+    expect(postRequest, isNotNull);
+    expect(find.textContaining('ลายน้ำ'), findsNothing);
     expect(inputFile.existsSync(), isTrue);
-    expect(createdUploadRequest?.fileName, 'seller-demo-watermarked.mp4');
-    expect(createdUploadRequest?.sizeBytes, watermarkedFileSize);
-    expect(createPostCalls, 1);
-    expect(draftStore.deleteCalls, 1);
-    expect(
-      find.byKey(const ValueKey('publish-flow-done')),
-      findsOneWidget,
-      reason: tester
-          .widgetList<Text>(find.byType(Text))
-          .map((widget) => widget.data)
-          .whereType<String>()
-          .join(' | '),
-    );
-    expect(
-      find.byKey(const ValueKey('publish-flow-posting')),
-      findsNothing,
-    );
+    expect(tester.takeException(), isNull);
   });
 }

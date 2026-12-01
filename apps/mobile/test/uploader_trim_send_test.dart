@@ -671,7 +671,9 @@ void main() {
     });
   }
 
-  testWidgets('the cut is taken from the watermarked clip', (tester) async {
+  testWidgets(
+      'an old draft with the watermark on cuts from the original clip; the '
+      'retired watermark never renders', (tester) async {
     final harness = await _harness(tester);
     await harness.seed(
         platforms: {'FACEBOOK_REELS'},
@@ -680,14 +682,11 @@ void main() {
     await harness.mount(tester);
     await _confirm(tester);
 
-    expect(harness.watermarked, [harness.video.path]);
-    expect(harness.segments.single.inputFile.path,
-        '${harness.root.path}/watermarked.mp4');
+    expect(harness.watermarked, isEmpty);
+    expect(harness.segments.single.inputFile.path, harness.video.path);
     expect(harness.uploads, hasLength(1));
     expect(harness.fileOf(harness.posts.single.videoS3Key),
         contains('cut-0.0-89.5'));
-    // Every temporary file is gone once the post is sent.
-    expect(File('${harness.root.path}/watermarked.mp4').existsSync(), isFalse);
     expect(Directory('${harness.root.path}/cuts-1').existsSync(), isFalse);
     expect(tester.takeException(), isNull);
   });

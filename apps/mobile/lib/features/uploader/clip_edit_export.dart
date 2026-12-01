@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'clip_edit_media3.dart';
 import 'clip_edit_project.dart';
 import 'clip_segmenter.dart';
 import 'fast_clip_segmenter.dart';
+import 'media3_render_check.dart';
 import 'publish_video_plan.dart';
 import 'tiktok_video_preparer.dart';
 
@@ -172,18 +174,60 @@ String _seconds(double value) =>
 
 String _fraction(double value) => value.toStringAsFixed(6);
 
-/// Keeps [crop] inside the frame, so FFmpeg never gets an impossible size.
-String? _cropFilter(ClipEditCrop? crop) {
+/// The part of the upright frame an export keeps for [crop], as fractions
+/// moved inside the frame, so no render gets an impossible size. Null when
+/// it keeps the whole frame (no crop, a full one, or an invalid one).
+({double left, double top, double width, double height})? clipEditExportCrop(
+    ClipEditCrop? crop) {
   if (crop == null || crop.isFull || !crop.isValid) return null;
   final width = crop.width.clamp(0.0, 1.0).toDouble();
   final height = crop.height.clamp(0.0, 1.0).toDouble();
   final left = crop.left.clamp(0.0, 1.0 - width).toDouble();
   final top = crop.top.clamp(0.0, 1.0 - height).toDouble();
-  // No commas inside: they would split the filter chain.
-  return 'crop=trunc(iw*${_fraction(width)}/2)*2'
-      ':trunc(ih*${_fraction(height)}/2)*2'
-      ':trunc(iw*${_fraction(left)}):trunc(ih*${_fraction(top)})';
+  return (left: left, top: top, width: width, height: height);
 }
+
+/// FFmpeg's crop for [crop], in even pixels of the upright frame.
+String? _cropFilter(ClipEditCrop? crop) {
+  final kept = clipEditExportCrop(crop);
+  if (kept == null) return null;
+  // No commas inside: they would split the filter chain.
+  return 'crop=trunc(iw*${_fraction(kept.width)}/2)*2'
+      ':trunc(ih*${_fraction(kept.height)}/2)*2'
+      ':trunc(iw*${_fraction(kept.left)}):trunc(ih*${_fraction(kept.top)})';
+}
+
+/// One piece's picture filters in the export graph: its crop, the fit into
+/// [width] x [height] with black bars, and the SDR handling.
+List<String> _pictureFilters(
+  ClipEditExportInput input, {
+  required int width,
+  required int height,
+  required bool toneMapHdr,
+  required bool marksSdr,
+}) {
+  final crop = _cropFilter(input.crop);
+  return [
+    if (crop != null) crop,
+    ('scale=$width:$height:force_original_aspect_ratio=decrease'
+        ':force_divisible_by=2'),
+    // After the scale, so a 4K source is tone-mapped at the output size.
+    if (toneMapHdr && input.isHdr) publishHdrToneMapFilter,
+    'pad=$width:$height:(ow-iw)/2:(oh-ih)/2:black',
+    'setsar=1',
+    'format=yuv420p',
+    if (marksSdr) publishSdrColorFilter,
+  ];
+}
+
+/// The `-vf` filter that turns one frame of an SDR [input]'s source into
+/// the export's [width] x [height] frame exactly as [clipEditExportArguments]
+/// does (crop, fit, black bars), for comparing another engine's output.
+String clipEditExportPictureFilter(ClipEditExportInput input,
+        {required int width, required int height}) =>
+    _pictureFilters(input,
+            width: width, height: height, toneMapHdr: false, marksSdr: false)
+        .join(',');
 
 /// FFmpeg arguments that render [inputs] one after another into one MP4 of
 /// [width] x [height] at a constant [frameRate]. Each piece is read with its
@@ -209,19 +253,14 @@ List<String> clipEditExportArguments({
   for (var index = 0; index < inputs.length; index++) {
     final input = inputs[index];
     final duration = _seconds(input.durationSeconds);
-    final crop = _cropFilter(input.crop);
     final video = [
       'setpts=PTS-STARTPTS',
       'fps=$frameRate',
-      if (crop != null) crop,
-      ('scale=$width:$height:force_original_aspect_ratio=decrease'
-          ':force_divisible_by=2'),
-      // After the scale, so a 4K source is tone-mapped at the output size.
-      if (toneMapHdr && input.isHdr) publishHdrToneMapFilter,
-      'pad=$width:$height:(ow-iw)/2:(oh-ih)/2:black',
-      'setsar=1',
-      'format=yuv420p',
-      if (marksSdr) publishSdrColorFilter,
+      ..._pictureFilters(input,
+          width: width,
+          height: height,
+          toneMapHdr: toneMapHdr,
+          marksSdr: marksSdr),
     ];
     graph.add('[$index:v:0]${video.join(',')}[v$index]');
     graph.add(input.hasAudio
@@ -364,16 +403,19 @@ class _ExportProgress {
 
 /// Turns a clip editor project into one new MP4 on the phone. A single
 /// trimmed piece is cut by the clip segmenter, which copies most of the
-/// stream. Anything else (several pieces or clips, a crop) is rendered in
-/// one FFmpeg pass: hardware H.264 first (tone-mapping HDR), then hardware
-/// H.264 at up to 30 FPS without tone-mapping, then MPEG-4. Every render is
-/// checked before it is used.
+/// stream. Anything else (several pieces or clips, a crop) is rendered once:
+/// on Android an SDR edit first tries the phone's own media engine (one
+/// checked render, see [clipEditNativePlan]); then, or for HDR and on other
+/// platforms, one FFmpeg pass: hardware H.264 first (tone-mapping HDR), then
+/// hardware H.264 at up to 30 FPS without tone-mapping, then MPEG-4. Every
+/// render is checked before it is used.
 class FfmpegClipEditExporter {
   FfmpegClipEditExporter({
     TikTokVideoRunner? run,
     TikTokVideoProbe? probe,
     TikTokVideoProbe? probeOutput,
     UploaderClipSegmenter? segmentClip,
+    Future<Media3CheckedRender?> Function()? findNativeRender,
     bool? isAndroid,
     bool? isIOS,
     Future<Directory> Function(String prefix)? createTemporaryDirectory,
@@ -395,6 +437,7 @@ class FfmpegClipEditExporter {
             probe ??
             ((path) => probeTikTokVideo(path, countDecodedFrames: true)),
         _segmentClip = segmentClip ?? FastClipSegmenter().call,
+        _findNativeRender = findNativeRender ?? defaultMedia3CheckedRender,
         _createTemporaryDirectory = createTemporaryDirectory,
         _now = now ?? DateTime.now;
 
@@ -421,6 +464,11 @@ class FfmpegClipEditExporter {
   final TikTokVideoProbe _probe;
   final TikTokVideoProbe _probeOutput;
   final UploaderClipSegmenter _segmentClip;
+
+  /// The phone's own checked render, asked for only for an SDR edit on
+  /// Android; null (or a failure) means FFmpeg only. Defaults to
+  /// [defaultMedia3CheckedRender].
+  final Future<Media3CheckedRender?> Function() _findNativeRender;
   final Future<Directory> Function(String prefix)? _createTemporaryDirectory;
   final DateTime Function() _now;
 
@@ -608,6 +656,30 @@ class FfmpegClipEditExporter {
       final fileName = clipEditExportFileName(firstSource.name);
       final separator = Platform.pathSeparator;
       final outputFile = File('${directory.path}$separator$fileName');
+      if (isAndroid && !anyHdr) {
+        final native = await _renderNative(
+          request,
+          progress,
+          directory: directory,
+          inputs: inputs,
+          size: size,
+          frameRate: frameRate,
+          durationSeconds: durationSeconds,
+          timeout: renderTimeout ??
+              publishVideoRenderTimeout(
+                durationSeconds: durationSeconds,
+                width: size.width,
+                height: size.height,
+                frameRate: frameRate,
+                inputWidth: largest.width,
+                inputHeight: largest.height,
+                inputFrameRate: fastestRate,
+              ),
+          outputFile: outputFile,
+          fileName: fileName,
+        );
+        if (native != null) return native;
+      }
       for (var index = 0; index < plans.length; index++) {
         final plan = plans[index];
         // Each render writes its own file, so a session that outlives its
@@ -690,6 +762,87 @@ class FfmpegClipEditExporter {
       await _deleteDirectory(directory);
       rethrow;
     }
+  }
+
+  /// One render on the phone's own media engine, checked by it and then by
+  /// [_isVerified]. Null when there is none or it failed, so the FFmpeg
+  /// renders run as before (its file removed); a cancel throws and never
+  /// falls back.
+  Future<ClipEditExportResult?> _renderNative(
+    ClipEditExportRequest request,
+    _ExportProgress progress, {
+    required Directory directory,
+    required List<ClipEditExportInput> inputs,
+    required ({int width, int height}) size,
+    required int frameRate,
+    required double durationSeconds,
+    required Duration timeout,
+    required File outputFile,
+    required String fileName,
+  }) async {
+    Media3CheckedRender? render;
+    try {
+      render = await _findNativeRender();
+    } catch (_) {
+      render = null;
+    }
+    if (render == null) return null;
+    _checkCancelled(request);
+    final attemptFile = File(
+        '${directory.absolute.path}${Platform.pathSeparator}native-$fileName');
+    File? rendered;
+    try {
+      final plan = clipEditNativePlan(
+        id: 'clip-edit-${_now().microsecondsSinceEpoch}',
+        outputPath: attemptFile.path,
+        inputs: inputs,
+        width: size.width,
+        height: size.height,
+        frameRate: frameRate,
+        videoBitsPerSecond: _videoBitsPerSecond(
+            size.width, size.height, frameRate, durationSeconds),
+        maxSizeBytes: uploadMaxBytes,
+      );
+      final outcome = await render(
+        plan.request,
+        plan.expect,
+        isCancelled: request.isCancelled,
+        onProgress: (fraction) => progress.report(math.min(.99, fraction)),
+        timeout: timeout,
+      );
+      rendered = outcome.file;
+      if (outcome.cancelled) throw _cancelled;
+      _checkCancelled(request);
+      // A file reported with a failure is never used.
+      final file = outcome.failure == null ? rendered : null;
+      if (file != null && await file.exists() && await file.length() > 0) {
+        final output = await _bounded(
+            () => _probeOutput(file.path), probeTimeout, request);
+        if (output != null && _isVerified(output, size, durationSeconds)) {
+          final finished = await file.rename(outputFile.path);
+          final result = ClipEditExportResult(
+            file: finished,
+            fileName: fileName,
+            sizeBytes: await finished.length(),
+            width: output.width,
+            height: output.height,
+            durationSeconds: output.durationSeconds,
+            cleanup: () => _deleteDirectory(directory),
+          );
+          _checkCancelled(request);
+          progress.report(1);
+          return result;
+        }
+      }
+    } on ClipEditExportException {
+      rethrow;
+    } catch (_) {
+      // A failed or rejected native render: FFmpeg renders instead.
+    }
+    if (rendered != null) await _deleteQuietly(rendered);
+    await _deleteQuietly(attemptFile);
+    _checkCancelled(request);
+    return null;
   }
 
   /// A source must be measured: the render needs to know about its audio.

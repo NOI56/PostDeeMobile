@@ -9,7 +9,10 @@ import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffprobe_session.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 
+import 'media3_render_check.dart';
+import 'native_media_render.dart' show nativeMediaRenderEnabled;
 import 'platform_publish_preflight.dart';
+import 'publish_media3_render.dart';
 import 'publish_video_plan.dart';
 
 /// Receipt policy for files prepared under the publish-video rules: the
@@ -91,7 +94,8 @@ class TikTokVideoPreparationRequest {
   final bool remuxOnly;
 
   /// How far this preparation is, from 0 to 1, from FFmpeg's progress
-  /// against the clip's duration. Called on the main isolate. Without
+  /// against the clip's duration (or the Media3 engine's own progress for
+  /// its first try). Called on the main isolate. Without
   /// [onAttempt] it never goes back: a retry in the ladder holds the reached
   /// value until the new render passes it. With [onAttempt], each new
   /// render of the ladder starts again from 0 right after it is announced.
@@ -102,7 +106,9 @@ class TikTokVideoPreparationRequest {
 
   /// Called when the quality ladder renders the file again another way:
   /// [attempt] (2 or later) of at most [maxAttempts] renders this file can
-  /// take. Called on the main isolate; errors it throws are ignored.
+  /// take. A first try on Android's Media3 engine counts as render 1, so
+  /// FFmpeg's first render after it is announced as 2. Called on the main
+  /// isolate; errors it throws are ignored.
   final void Function(int attempt, int maxAttempts)? onAttempt;
 }
 
@@ -606,6 +612,26 @@ Future<void> _deleteTemporaryDirectory(Directory directory) async {
   if (await directory.exists()) await directory.delete(recursive: true);
 }
 
+/// The `-vf` filter chain [publishVideoEncodeArguments] renders [spec] with:
+/// constant frame rate, scale without cropping, optional tone-map and SDR
+/// tag, and black padding. A Media3 render of [spec] is compared with a
+/// frame made with this same filter.
+String publishVideoEncodeFilter(PublishVideoEncodeSpec spec,
+    {bool sourceIsHdr = false}) {
+  final canvas = spec.canvas;
+  final marksSdr = spec.toneMapHdr || sourceIsHdr;
+  return [
+    'fps=${spec.frameRate}',
+    'scale=${spec.width}:${spec.height}',
+    if (spec.toneMapHdr) publishHdrToneMapFilter,
+    if (marksSdr) publishSdrColorFilter,
+    if (canvas != null) ...[
+      'setsar=1',
+      'pad=${canvas.width}:${canvas.height}:${canvas.x}:${canvas.y}:black',
+    ],
+  ].join(',');
+}
+
 /// FFmpeg arguments that render [spec] from [inputPath]: scale without
 /// cropping, optional tone-map and black padding, constant frame rate, the
 /// platform's hardware H.264 encoder and AAC audio. [progressPath] receives
@@ -621,18 +647,7 @@ List<String> publishVideoEncodeArguments({
   bool sourceIsHdr = false,
   String? progressPath,
 }) {
-  final canvas = spec.canvas;
   final marksSdr = spec.toneMapHdr || sourceIsHdr;
-  final filters = [
-    'fps=${spec.frameRate}',
-    'scale=${spec.width}:${spec.height}',
-    if (spec.toneMapHdr) publishHdrToneMapFilter,
-    if (marksSdr) publishSdrColorFilter,
-    if (canvas != null) ...[
-      'setsar=1',
-      'pad=${canvas.width}:${canvas.height}:${canvas.x}:${canvas.y}:black',
-    ],
-  ];
   final reencodesAudioForChannels =
       spec.audioSampleRate != null || spec.audioChannels != null;
   return [
@@ -651,7 +666,7 @@ List<String> publishVideoEncodeArguments({
     // Instagram and Facebook copies carry one stereo track only.
     reencodesAudioForChannels ? '0:a:0?' : '0:a?',
     '-vf',
-    filters.join(','),
+    publishVideoEncodeFilter(spec, sourceIsHdr: sourceIsHdr),
     '-c:v',
     isAndroid ? 'h264_mediacodec' : 'h264_videotoolbox',
     if (isAndroid) ...[
@@ -785,6 +800,12 @@ String _baseName(String fileName) => fileName
 
 /// Prepares one publish file on the phone: TikTok's main file by default, or
 /// any [PublishVideoEncodeSpec] from [planPublishVideos]. It never uploads.
+///
+/// On Android an SDR render is tried once on Media3 first (see
+/// [publishMedia3Request]); a Media3 file is used only when it also passes
+/// every check an FFmpeg render must pass. Otherwise the FFmpeg ladder runs
+/// from its first step exactly as it would without Media3. A stream copy or
+/// an untouched original never involves Media3.
 class FfmpegTikTokVideoPreparer {
   FfmpegTikTokVideoPreparer({
     bool? isAndroid,
@@ -798,6 +819,7 @@ class FfmpegTikTokVideoPreparer {
     this.cancellationPollInterval = const Duration(milliseconds: 100),
     this.progressPollInterval = const Duration(milliseconds: 500),
     this.stallTimeout = publishRenderStallTimeout,
+    Media3CheckedRender? media3Render,
   })  : isAndroid = isAndroid ?? Platform.isAndroid,
         isIOS = isIOS ?? Platform.isIOS,
         _createTemporaryDirectory =
@@ -805,7 +827,10 @@ class FfmpegTikTokVideoPreparer {
         _run = run ?? runTikTokVideo,
         _probe = probe ?? probeTikTokVideo,
         _probeOutput = probe ??
-            ((path) => probeTikTokVideo(path, countDecodedFrames: true));
+            ((path) => probeTikTokVideo(path, countDecodedFrames: true)),
+        _resolveMedia3 = media3Render == null
+            ? defaultMedia3CheckedRender
+            : (() async => media3Render);
 
   final bool isAndroid;
   final bool isIOS;
@@ -813,6 +838,11 @@ class FfmpegTikTokVideoPreparer {
   final TikTokVideoRunner _run;
   final TikTokVideoProbe _probe;
   final TikTokVideoProbe _probeOutput;
+
+  /// The given Media3 renderer, or this phone's (none off Android, when
+  /// switched off or when the phone lacks constant-rate support).
+  final Future<Media3CheckedRender?> Function() _resolveMedia3;
+  Future<Media3CheckedRender?>? _media3;
 
   /// A fixed time for every render. Null (the default) scales each render
   /// with the clip, see [publishVideoRenderTimeout].
@@ -897,6 +927,136 @@ class FfmpegTikTokVideoPreparer {
     try {
       request.onAttempt?.call(attempt, maxAttempts);
     } catch (_) {/* A progress display must never stop preparation. */}
+  }
+
+  void _throwIfCancelled(TikTokVideoPreparationRequest request) {
+    if (request.isCancelled?.call() ?? false) {
+      throw const TikTokVideoPreparationException(_ownerChangedMessage,
+          isCancelled: true);
+    }
+  }
+
+  /// The Media3 renderer to try before FFmpeg, or null: only on Android,
+  /// with the kill switch on, for an SDR [source] and a [spec] Media3 can
+  /// take, and only when this phone has a renderer. HDR, iOS and a missing
+  /// renderer go straight to FFmpeg.
+  Future<Media3CheckedRender?> _media3For(
+      PublishVideoSource source, PublishVideoEncodeSpec spec) async {
+    if (!nativeMediaRenderEnabled ||
+        !isAndroid ||
+        source.isHdr ||
+        !publishSpecFitsMedia3(spec)) {
+      return null;
+    }
+    return _media3 ??= () async {
+      try {
+        return await _resolveMedia3();
+      } catch (_) {
+        return null;
+      }
+    }();
+  }
+
+  /// Renders [spec] once on Media3 into its own file. When that file passes
+  /// the Media3 checks and then today's own ([isCompatibleTikTokPreparedVideo],
+  /// the duration limit, the measured video bitrate against
+  /// [PublishVideoEncodeSpec.maxVideoBitsPerSecond] and the size against
+  /// [PublishVideoEncodeSpec.maxFileBytes]), it becomes [output] and its
+  /// measurement is returned. Any other end deletes what it wrote and
+  /// returns null, so the FFmpeg ladder runs from its first step. A cancel
+  /// or ownership change throws and never falls back.
+  Future<TikTokVideoMetadata?> _tryMedia3(
+    Media3CheckedRender render,
+    TikTokVideoPreparationRequest request,
+    TikTokVideoMetadata probed,
+    PublishVideoSource source,
+    PublishVideoEncodeSpec spec,
+    File output,
+    Duration timeout,
+    void Function(double fraction) onProgress,
+  ) async {
+    _throwIfCancelled(request);
+    // Its own file, so a native render that outlives its stop never writes
+    // into the FFmpeg ladder's output.
+    final target = File('${output.parent.path}${Platform.pathSeparator}'
+        'media3_${output.uri.pathSegments.last}');
+    File? rendered;
+    try {
+      await _deleteQuietly(target);
+      Media3RenderOutcome? outcome;
+      try {
+        outcome = await render(
+          publishMedia3Request(
+            id: 'publish-${spec.variant.name}-'
+                '${DateTime.now().microsecondsSinceEpoch}',
+            inputPath: request.inputFile.path,
+            outputPath: target.path,
+            spec: spec,
+            sourceDurationSeconds: probed.durationSeconds,
+            sourceHasAudio: probed.hasAudio,
+          ),
+          publishMedia3Expectation(
+            spec: spec,
+            inputPath: request.inputFile.path,
+            sourceDurationSeconds: probed.durationSeconds,
+            sourceHasAudio: probed.hasAudio,
+            ffmpegVideoFilter:
+                publishVideoEncodeFilter(spec, sourceIsHdr: source.isHdr),
+          ),
+          isCancelled: request.isCancelled,
+          onProgress: onProgress,
+          timeout: timeout,
+        );
+      } catch (_) {
+        // A broken native path is a failed attempt, never a failed post.
+        outcome = null;
+      }
+      rendered = outcome?.file;
+      if (outcome?.cancelled ?? false) {
+        throw const TikTokVideoPreparationException(_ownerChangedMessage,
+            isCancelled: true);
+      }
+      _throwIfCancelled(request);
+      final file = rendered;
+      if (file == null || !await file.exists() || await file.length() <= 0) {
+        return null;
+      }
+      final metadata =
+          await _bounded(() => _probeOutput(file.path), probeTimeout, request);
+      if (metadata == null) return null;
+      final sizeBytes = await file.length();
+      final durationLimit = request.maxDurationSeconds;
+      final bitrateLimit = spec.maxVideoBitsPerSecond;
+      final measured = metadata
+          .toPublishVideoSource(sizeBytes: sizeBytes)
+          .estimatedVideoBitsPerSecond;
+      if (!isCompatibleTikTokPreparedVideo(metadata,
+              source: probed, spec: spec) ||
+          (durationLimit != null && metadata.durationSeconds > durationLimit) ||
+          (bitrateLimit != null &&
+              measured != null &&
+              measured > bitrateLimit) ||
+          sizeBytes > spec.maxFileBytes) {
+        return null;
+      }
+      await _deleteQuietly(output);
+      try {
+        await file.rename(output.path);
+      } on FileSystemException {
+        await file.copy(output.path);
+      }
+      if (!await file.exists()) rendered = null;
+      return metadata;
+    } on TikTokVideoPreparationException {
+      rethrow;
+    } catch (_) {
+      // Unreadable or unmovable: the FFmpeg ladder makes the file instead.
+      await _deleteQuietly(output);
+      return null;
+    } finally {
+      await _deleteQuietly(rendered);
+      await _deleteQuietly(target);
+    }
   }
 
   /// The most renders the ladder in [_renderVerified] can make from [spec]:
@@ -1187,10 +1347,16 @@ class FfmpegTikTokVideoPreparer {
   /// lower bitrate instead; if that is still above it, a larger-than-1080p
   /// frame gets its 1080p-class step before preparation fails with
   /// [TikTokVideoPreparationException.isOverPlatformLimit]. At most five
-  /// renders; each may take [renderTimeout] or the clip's
+  /// FFmpeg renders; each may take [renderTimeout] or the clip's
   /// [publishVideoRenderTimeout], sized by the larger of the source and the
   /// output, and stops early after [stallTimeout] without progress. A cancel
   /// or ownership change stops immediately.
+  ///
+  /// Before that ladder, an SDR [source] on Android is rendered once on
+  /// Media3 ([_tryMedia3]) at [spec] itself, with the same time allowance as
+  /// the ladder's first step. That try counts as the first render (the
+  /// ladder's first step is then announced as the second); when it fails in
+  /// any way the ladder runs from its first step, unchanged.
   ///
   /// Returns the verified output, and whether it is an HDR [source] rendered
   /// without tone-mapping (the ladder's last step, or a [spec] without it).
@@ -1218,14 +1384,56 @@ class FfmpegTikTokVideoPreparer {
     // Without onAttempt, progress never goes back across the ladder; with
     // it, each new render is announced and counts again from 0.
     var reported = 0.0;
-    final announcesAttempts = request.onAttempt != null;
-    final maxRenders = announcesAttempts ? _ladderRenders(spec, source) : 0;
     _report(request, 0);
+    final media3 = await _media3For(source, spec);
+    // The Media3 try, when there is one, is the first render.
+    final media3Renders = media3 == null ? 0 : 1;
+    final announcesAttempts = request.onAttempt != null;
+    final maxRenders =
+        announcesAttempts ? _ladderRenders(spec, source) + media3Renders : 0;
+    Duration renderBudget(PublishVideoEncodeSpec current) =>
+        renderTimeout ??
+        publishVideoRenderTimeout(
+          durationSeconds: duration,
+          width: current.outputWidth,
+          height: current.outputHeight,
+          frameRate: current.frameRate,
+          inputWidth: probed.width,
+          inputHeight: probed.height,
+          inputFrameRate: source.frameRate,
+          toneMap: current.toneMapHdr,
+        );
+    if (media3 != null) {
+      var listening = true;
+      final TikTokVideoMetadata? verified;
+      try {
+        verified = await _tryMedia3(
+            media3, request, probed, source, spec, output, renderBudget(spec),
+            (fraction) {
+          // A late report after the try ended never moves the ladder's.
+          if (!listening || !fraction.isFinite) return;
+          final value = math.min(.99, fraction);
+          if (value > reported) {
+            reported = value;
+            _report(request, value);
+          }
+        });
+      } finally {
+        listening = false;
+      }
+      if (verified != null) {
+        return (
+          metadata: verified,
+          hdrToneMapSkipped: source.isHdr && !spec.toneMapHdr,
+        );
+      }
+    }
     while (true) {
       attemptNumber += 1;
-      if (attemptNumber > 1 && announcesAttempts) {
-        _announceAttempt(request, attemptNumber,
-            math.max(maxRenders, attemptNumber));
+      final shownAttempt = attemptNumber + media3Renders;
+      if (shownAttempt > 1 && announcesAttempts) {
+        _announceAttempt(
+            request, shownAttempt, math.max(maxRenders, shownAttempt));
         reported = 0;
         _report(request, 0);
       }
@@ -1266,17 +1474,7 @@ class FfmpegTikTokVideoPreparer {
                   sourceIsHdr: source.isHdr,
                   progressPath: progressFile.path,
                 )),
-            renderTimeout ??
-                publishVideoRenderTimeout(
-                  durationSeconds: duration,
-                  width: current.outputWidth,
-                  height: current.outputHeight,
-                  frameRate: current.frameRate,
-                  inputWidth: probed.width,
-                  inputHeight: probed.height,
-                  inputFrameRate: source.frameRate,
-                  toneMap: current.toneMapHdr,
-                ),
+            renderBudget(current),
             request,
             watch: watch);
       } on TimeoutException {

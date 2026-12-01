@@ -36,6 +36,29 @@ card tinted by what the message is about.
   checkout (`final-before-after.png`, `final-tones-before-after.png`). Not
   yet seen on a phone.
 
+## Status lines without decorative icons (2026-12-01)
+
+Branch `claude/remove-ai-look-clutter`. The owner pointed at the green check
+in front of "พอดีกับ Facebook Reels (ไม่เกิน 1:29.5)" in the clip editor: it
+looked cluttered and gave away an AI-made design. Every one-line status or
+hint is now text only.
+
+- `PostDeeNotice(subtle: true)` draws a line of text with no icon (about 30
+  lines across the app: create post, clip split, TikTok settings, caption
+  style examples, connections, paywall, age confirmation, the Instagram
+  hashtag warning). A given `color` now tints the text instead of the icon.
+  Boxed error and warning notices keep their icon.
+- Text-only status lines: the clip editor fit line (both readings), the
+  channel length rows ("ผ่านเกณฑ์เวลา", "ตัดเหลือ …", "ยาวเกินไป …"), the
+  create-post bar summary, the clip-set part note, the store-link save line,
+  the email pill on Edit profile, the cover-editor note heading, and the
+  website composer's channel status and Facebook line.
+- Kept: picker selection checks, post status pills, platform logos, the
+  boxed notices' icons, and the clip editor's moving time ruler.
+- Tests: `clip_editor_screen_test.dart`, `design_level2_test.dart`,
+  `instagram_hashtag_limit_test.dart` and `video_duration_guide_test.dart`
+  check that these lines carry no icon.
+
 ## Japanese in the Staging app's language picker (2026-12-01)
 
 - Owner request: show the Japanese translation so it can be tried ("Yes, show

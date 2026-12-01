@@ -54,7 +54,6 @@ class InstagramHashtagWarning extends StatelessWidget {
       liveRegion: true,
       child: PostDeeNotice(
         subtle: true,
-        icon: Icons.warning_amber_rounded,
         color: AppTheme.warning,
         message: keepWordsTogether(message),
       ),

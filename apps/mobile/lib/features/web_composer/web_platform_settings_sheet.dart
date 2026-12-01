@@ -242,11 +242,8 @@ class _WebPlatformSettingsSheetState extends State<WebPlatformSettingsSheet> {
         PlatformSettingsSection(
           title: 'วิธีเผยแพร่บนเพจ',
           description: 'ส่งเป็น Facebook Reels ไปยังเพจที่แสดงด้านบน',
-          child: Row(children: [
-            Icon(Icons.check_circle_rounded,
-                size: 18, color: AppTheme.accentCyanInk),
-            const SizedBox(width: AppTheme.spaceSm),
-            const Expanded(
+          child: const Row(children: [
+            Expanded(
                 child: ChannelText('เผยแพร่บนเพจ',
                     key: ValueKey('web-composer-facebook-publish'))),
           ]),

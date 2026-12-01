@@ -93,16 +93,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            widget.emailVerified
-                ? Icons.verified_rounded
-                : Icons.info_outline_rounded,
-            size: 13,
-            color: widget.emailVerified
-                ? AppTheme.accentCyanInk
-                : AppTheme.textMuted,
-          ),
-          const SizedBox(width: 3),
           Flexible(
             child: Text(
               widget.emailVerified

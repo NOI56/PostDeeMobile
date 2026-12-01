@@ -7,10 +7,12 @@ import '../../core/theme/app_theme.dart';
 /// per-screen copies so every banner looks and behaves the same.
 ///
 /// Set [subtle] for plain information that needs no attention color: it draws
-/// a quiet icon-and-text line without the tinted box, so errors stay the only
-/// boxed notices on a screen. A subtle notice given a [color] tints its icon
-/// only (a green check for "saved", an amber link for a heads-up); the text
-/// stays the ordinary label colour.
+/// a quiet line of text without the tinted box or an icon, so errors stay the
+/// only boxed notices on a screen and the screen is not dotted with small
+/// decorative icons (owner decision 2026-12-01). A subtle notice given a
+/// [color] tints its text (green for "saved", amber for a heads-up); without
+/// one the text stays the ordinary label colour. [icon] is drawn by the boxed
+/// notice only.
 class PostDeeNotice extends StatelessWidget {
   const PostDeeNotice({
     required this.message,
@@ -26,7 +28,8 @@ class PostDeeNotice extends StatelessWidget {
   final IconData icon;
 
   /// Accent used for the icon, border and tint. Defaults to the error color;
-  /// a [subtle] notice without one uses the muted text colour for its icon.
+  /// a [subtle] notice uses it for its text and, without one, keeps the
+  /// ordinary label colour.
   final Color? color;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -40,15 +43,14 @@ class PostDeeNotice extends StatelessWidget {
     if (subtle) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceXs),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: color ?? AppTheme.textMuted, size: 18),
-            const SizedBox(width: AppTheme.spaceSm),
-            Expanded(
-              child: Text(message, style: AppTheme.labelText),
-            ),
-          ],
+        child: SizedBox(
+          width: double.infinity,
+          child: Text(
+            message,
+            style: color == null
+                ? AppTheme.labelText
+                : AppTheme.labelText.copyWith(color: color),
+          ),
         ),
       );
     }

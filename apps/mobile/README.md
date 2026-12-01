@@ -1,5 +1,18 @@
 # PostDee Mobile
 
+## Next clip of a set prepared during the upload (2026-12-02)
+
+Branch `claude/clip-set-prefetch`. The owner's third step for faster posting:
+when a set of several clips is sent, each clip used to wait for the clip
+before it to finish uploading before its own file was even prepared. Now,
+as soon as one clip starts uploading, the next clip's file is prepared at
+the same time, so its upload can start straight away. The prepared file is
+used only when the clip, channels and settings still match exactly;
+otherwise the clip is prepared again as before. Files made for a clip that
+is not sent (the set stopped, the account changed, the composer closed) are
+deleted. Clips with their own trims or per-channel times are prepared as
+before. Not yet checked on a device.
+
 ## Every posted file at most 1080p (2026-12-02)
 
 Branch `claude/publish-1080p`. The owner asked why a 4K clip is uploaded at

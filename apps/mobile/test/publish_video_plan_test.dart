@@ -269,6 +269,20 @@ void main() {
       expect(tikTokPreparedSize(2, 8192), isNull);
     });
 
+    test('every main is TikTok-sized and at most 1080p class', () {
+      expect(publishMainSize(2160, 3840), (width: 1080, height: 1920));
+      expect(publishMainSize(3840, 2160), (width: 1920, height: 1080));
+      expect(publishMainSize(1440, 2560), (width: 1080, height: 1920));
+      expect(publishMainSize(8000, 4500), (width: 1920, height: 1080));
+      expect(publishMainSize(1080, 2400), (width: 1080, height: 2400),
+          reason: 'a tall 1080-wide recording keeps its size');
+      expect(publishMainSize(180, 320), (width: 360, height: 640),
+          reason: "TikTok's 360 minimum still enlarges tiny clips");
+      expect(publishMainSize(2, 8192), isNull);
+      expect(_source(width: 2160, height: 3840).isAbove1080Class, isTrue);
+      expect(_source(width: 1080, height: 2400).isAbove1080Class, isFalse);
+    });
+
     test('compact copies are 1080p class and at most 1920 wide', () {
       expect(publishCompactSize(3840, 2160), (width: 1920, height: 1080));
       expect(publishCompactSize(2160, 3840), (width: 1080, height: 1920));
@@ -296,8 +310,12 @@ void main() {
           isPublishVideoPassthroughEligible(_source(hasAudio: false)), isTrue);
       expect(
           isPublishVideoPassthroughEligible(
-              _source(width: 3840, height: 2160, fps: 60)),
+              _source(width: 1920, height: 1080, fps: 60)),
           isTrue);
+      expect(
+          isPublishVideoPassthroughEligible(_source(width: 1080, height: 2400)),
+          isTrue,
+          reason: 'a tall 1080-wide recording is still 1080p class');
     });
 
     for (final (label, source) in <(String, PublishVideoSource)>[
@@ -310,6 +328,8 @@ void main() {
       ('missing stream rate', _source(sameRealFps: false)),
       ('below 360', _source(width: 320, height: 568)),
       ('above 4096', _source(width: 2304, height: 4100)),
+      ('4K', _source(width: 3840, height: 2160, fps: 60)),
+      ('1440p', _source(width: 1440, height: 2560)),
       ('PQ HDR', _source(colorTransfer: 'smpte2084')),
       ('HLG HDR', _source(colorTransfer: 'arib-std-b67')),
       ('over the upload limit', _source(sizeBytes: publishUploadMaxBytes + 1)),
@@ -411,38 +431,75 @@ void main() {
         variants: {_youtube: _main, _instagram: _compact, _facebook: _compact},
       ),
       (
-        label: '3840x2160 landscape to all four',
+        label: '3840x2160 landscape to all four is one 1080p main and a '
+            'padded copy',
         source: _source(
             width: 3840, height: 2160, duration: 60, videoBitRate: 45000000),
         platforms: _allFour,
         tikTok: true,
-        main: (3840, 2160, 30),
-        passThrough: true,
-        compact: (1920, 1080, 30),
+        main: (1920, 1080, 30),
+        passThrough: false,
+        compact: null,
         portrait: (1080, 608, 0, 656, 30),
         variants: {
           _tikTok: _main,
           _youtube: _portrait,
-          _instagram: _compact,
+          _instagram: _main,
           _facebook: _portrait
         },
       ),
       (
-        label: '2160x3840 vertical 4K',
+        label: '2160x3840 vertical 4K is one 1080p file for all four',
         source: _source(
             width: 2160, height: 3840, duration: 60, videoBitRate: 45000000),
         platforms: _allFour,
         tikTok: true,
-        main: (2160, 3840, 30),
-        passThrough: true,
-        compact: (1080, 1920, 30),
+        main: (1080, 1920, 30),
+        passThrough: false,
+        compact: null,
         portrait: null,
         variants: {
           _tikTok: _main,
           _youtube: _main,
-          _instagram: _compact,
-          _facebook: _compact
+          _instagram: _main,
+          _facebook: _main
         },
+      ),
+      (
+        label: 'vertical 4K without TikTok is still one 1080p file',
+        source: _source(
+            width: 2160, height: 3840, duration: 60, videoBitRate: 45000000),
+        platforms: {_youtube, _instagram, _facebook},
+        tikTok: false,
+        main: (1080, 1920, 30),
+        passThrough: false,
+        compact: null,
+        portrait: null,
+        variants: {_youtube: _main, _instagram: _main, _facebook: _main},
+      ),
+      (
+        label: 'vertical 4K to YouTube alone is sent at 1080p too',
+        source: _source(
+            width: 2160, height: 3840, duration: 60, videoBitRate: 45000000),
+        platforms: {_youtube},
+        tikTok: false,
+        main: (1080, 1920, 30),
+        passThrough: false,
+        compact: null,
+        portrait: null,
+        variants: {_youtube: _main},
+      ),
+      (
+        label: '1440p at 60 FPS keeps its rate at 1080p class',
+        source: _source(
+            width: 1440, height: 2560, fps: 60, videoBitRate: 40000000),
+        platforms: {_tikTok, _youtube},
+        tikTok: true,
+        main: (1080, 1920, 60),
+        passThrough: false,
+        compact: null,
+        portrait: null,
+        variants: {_tikTok: _main, _youtube: _main},
       ),
       (
         label: '1080x2400 (9:20) gets a padded Facebook copy',
@@ -505,12 +562,13 @@ void main() {
         variants: {_tikTok: _main, _youtube: _main},
       ),
       (
-        label: '4K that fits at a lower rate stays 4K',
+        label: 'compliant 4K is prepared at 1080p class instead of passed '
+            'through',
         source: _source(
             width: 2160, height: 3840, duration: 120, videoBitRate: 45000000),
         platforms: {_tikTok},
         tikTok: true,
-        main: (2160, 3840, 30),
+        main: (1080, 1920, 30),
         passThrough: false,
         compact: null,
         portrait: null,
@@ -649,51 +707,52 @@ void main() {
   });
 
   group('encode settings', () {
-    test('4K landscape files carry their own rates and audio', () {
+    test('4K landscape makes a 1080p main and a padded copy at their own rates',
+        () {
       final plan = planPublishVideos(
           source: _source(
               width: 3840, height: 2160, duration: 60, videoBitRate: 45000000),
           platforms: _allFour,
           mainMustBePrepared: true);
-      expect(plan.main!.videoBitsPerSecond, 40000000);
+      expect((plan.main!.outputWidth, plan.main!.outputHeight), (1920, 1080));
+      // The 1080p30 upload recommendation, not the 40 Mbps of a 4K file.
+      expect(plan.main!.videoBitsPerSecond, 8000000);
       expect(plan.main!.audioSampleRate, isNull);
       expect(plan.main!.audioChannels, isNull);
       expect(plan.main!.audioBitsPerSecond, 192000);
       expect(plan.main!.maxFileBytes, publishUploadMaxBytes);
       expect(plan.main!.canvas, isNull);
-      expect(plan.compact!.videoBitsPerSecond, 8000000);
-      expect(plan.compact!.maxVideoBitsPerSecond,
-          instagramReelsMaxVideoBitsPerSecond);
-      expect(plan.compact!.audioSampleRate, 48000);
-      expect(plan.compact!.audioChannels, 2);
-      expect(plan.compact!.maxFileBytes, instagramReelsMaxFileBytes);
+      expect(plan.main!.maxVideoBitsPerSecond,
+          instagramReelsMaxVideoBitsPerSecond,
+          reason: 'the 1080p main goes to Instagram as well');
+      expect(plan.compact, isNull);
       // Black bars are nearly free: the 1080x608 picture sets the rate.
       expect(plan.portrait!.videoBitsPerSecond, 5000000);
       expect(plan.portrait!.maxVideoBitsPerSecond, isNull);
-      expect(plan.main!.maxVideoBitsPerSecond, isNull,
-          reason: 'a 4K main never goes to Instagram');
       expect(plan.portrait!.audioSampleRate, 48000);
       expect(plan.portrait!.audioChannels, 2);
       expect(plan.portrait!.maxFileBytes, publishUploadMaxBytes);
-      for (final spec in [plan.main!, plan.compact!, plan.portrait!]) {
+      for (final spec in [plan.main!, plan.portrait!]) {
         expect(spec.toneMapHdr, isFalse);
       }
     });
 
-    test('the long 4K main fits the upload limit at 1080p class', () {
+    test('a 4K main is 1080p class at the 1080p rate, lower when long', () {
       final plan = planPublishVideos(
           source: _source(
               width: 2160, height: 3840, duration: 600, videoBitRate: 45000000),
           platforms: {_tikTok},
           mainMustBePrepared: true);
+      // 500 MiB * 0.9 * 8 / 600 s - 192 kbps fits under the 8 Mbps cap.
       expect(plan.main!.videoBitsPerSecond, 6099000);
       final shorter = planPublishVideos(
           source: _source(
               width: 2160, height: 3840, duration: 120, videoBitRate: 45000000),
           platforms: {_tikTok},
           mainMustBePrepared: true);
-      // 500 MiB * 0.9 * 8 / 120 s - 192 kbps, above the 20 Mbps 4K floor.
-      expect(shorter.main!.videoBitsPerSecond, 31265000);
+      expect((shorter.main!.outputWidth, shorter.main!.outputHeight),
+          (1080, 1920));
+      expect(shorter.main!.videoBitsPerSecond, 8000000);
     });
 
     test('tiny and light sources are not inflated to the output floor', () {
@@ -796,8 +855,7 @@ void main() {
           reason: 'an original within the 25 Mbps limit is sent as it is');
     });
 
-    test('a main Instagram may take aims at 20 Mbps under its 25 Mbps limit',
-        () {
+    test('a main Instagram may take keeps under its 25 Mbps limit', () {
       expect(instagramReelsMaxVideoBitsPerSecond, 25000000);
       expect(instagramReelsTargetVideoBitsPerSecond, 20000000);
       final source = _source(
@@ -810,22 +868,25 @@ void main() {
           source: source,
           platforms: {_tikTok, _instagram},
           mainMustBePrepared: true);
-      expect(withInstagram.main!.videoBitsPerSecond, 20000000);
+      // The 1080p60 recommendation is already under the 20 Mbps target.
+      expect(withInstagram.main!.videoBitsPerSecond, 12000000);
       expect(withInstagram.main!.maxVideoBitsPerSecond, 25000000);
       expect(
           withInstagram.platformVariants, {_tikTok: _main, _instagram: _main});
       final tikTokOnly = planPublishVideos(
           source: source, platforms: {_tikTok}, mainMustBePrepared: true);
-      expect(tikTokOnly.main!.videoBitsPerSecond, 24000000);
+      expect(tikTokOnly.main!.videoBitsPerSecond, 12000000);
       expect(tikTokOnly.main!.maxVideoBitsPerSecond, isNull);
       final wide = planPublishVideos(
           source: _source(
               width: 2560, height: 1440, fps: 60, videoBitRate: 40000000),
           platforms: {_tikTok, _instagram},
           mainMustBePrepared: true);
-      expect(wide.main!.videoBitsPerSecond, 24000000,
-          reason: 'too wide for Instagram, which gets compact instead');
-      expect(wide.platformVariants[_instagram], _compact);
+      expect((wide.main!.outputWidth, wide.main!.outputHeight), (1920, 1080));
+      expect(wide.main!.videoBitsPerSecond, 12000000);
+      expect(wide.platformVariants[_instagram], _main,
+          reason: 'the 1920-wide main suits Instagram, so no compact copy');
+      expect(wide.compact, isNull);
     });
 
     test('an over-limit render retries once at 75 percent of its bitrate', () {
@@ -889,14 +950,24 @@ void main() {
           width: 3840, height: 2160, duration: 60, videoBitRate: 45000000);
       final plan = planPublishVideos(
           source: source, platforms: _allFour, mainMustBePrepared: true);
-      final retry = publishVideoSpecAt1080Class(plan.main!, source)!;
+      expect(publishVideoSpecAt1080Class(plan.main!, source), isNull,
+          reason: 'every planned main is 1080p class already');
+      expect(publishVideoSpecAt1080Class(plan.portrait!, source), isNull);
+      // A larger spec (one an older plan made) still has its retry.
+      const large = PublishVideoEncodeSpec(
+        variant: _main,
+        width: 3840,
+        height: 2160,
+        frameRate: 30,
+        videoBitsPerSecond: 40000000,
+        maxFileBytes: publishUploadMaxBytes,
+      );
+      final retry = publishVideoSpecAt1080Class(large, source)!;
       expect((retry.outputWidth, retry.outputHeight), (1920, 1080));
       expect(retry.videoBitsPerSecond, 8000000);
       expect(retry.variant, _main);
       expect(retry.frameRate, 30);
       expect(publishVideoSpecAt1080Class(retry, source), isNull);
-      expect(publishVideoSpecAt1080Class(plan.portrait!, source), isNull);
-      expect(publishVideoSpecAt1080Class(plan.compact!, source), isNull);
     });
   });
 
@@ -1011,8 +1082,9 @@ void main() {
             _source(width: 2160, height: 3840, fps: 60, videoBitRate: 45000000),
         platforms: {_tikTok},
         mainMustBePrepared: true);
-    expect((sdr.main!.outputWidth, sdr.main!.outputHeight), (2160, 3840),
-        reason: 'SDR keeps its own size');
+    expect((sdr.main!.outputWidth, sdr.main!.outputHeight), (1080, 1920),
+        reason: 'SDR above 1080p class is prepared at 1080p class too');
+    expect(sdr.main!.toneMapHdr, isFalse);
   });
 
   test('a higher frame rate has one lower-rate retry with its own bitrate', () {
@@ -1146,7 +1218,8 @@ void main() {
       expect((spec.width, spec.height, spec.frameRate),
           (planned.width, planned.height, planned.frameRate));
       expect(spec.videoBitsPerSecond, planned.videoBitsPerSecond);
-      expect(spec.videoBitsPerSecond, 24000000);
+      expect((spec.width, spec.height), (1080, 1920));
+      expect(spec.videoBitsPerSecond, 12000000);
       expect(spec.maxFileBytes, publishUploadMaxBytes);
       expect(spec.maxVideoBitsPerSecond, isNull);
       expect(spec.audioSampleRate, isNull);
@@ -1166,9 +1239,10 @@ void main() {
       );
       final spec = publishMainSpecWithinCaps(source, caps: caps)!;
       expect(spec.variant, _main);
-      expect((spec.width, spec.height, spec.frameRate), (1440, 2560, 60),
+      expect((spec.width, spec.height, spec.frameRate), (1080, 1920, 60),
           reason: 'the frame and rate come from the source, not the caps');
-      expect(spec.videoBitsPerSecond, instagramReelsTargetVideoBitsPerSecond);
+      // The 1080p60 recommendation is under the caps' 20 Mbps target.
+      expect(spec.videoBitsPerSecond, 12000000);
       expect(spec.maxVideoBitsPerSecond, instagramReelsMaxVideoBitsPerSecond);
       expect(spec.maxFileBytes, instagramReelsMaxFileBytes);
       expect((spec.audioSampleRate, spec.audioChannels), (48000, 2));

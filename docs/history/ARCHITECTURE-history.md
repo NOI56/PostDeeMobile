@@ -14,6 +14,10 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Every posted file at most 1080p class (2026-12-02, local candidate)
+
+- Owner decision: short videos are shown at about 1080p on every destination, so a 1440p or 4K clip is no longer uploaded as a 4K main plus a 1080p compact copy. `publishMainSize` caps every prepared main at 1080p class, `isPublishVideoPassthroughEligible` refuses sources above it, and `planPublishVideos` prepares such a source even without TikTok; the remux-only request encodes it (original or a stream-copied cut). One file now serves all channels, YouTube included. Mobile only; no API change. The web composer still uploads the original.
+
 ## Threads as a fifth destination (2026-12-01, local candidate)
 
 - New `THREADS` platform (additive enum migration `20261201110000_threads_platform`) through PostProxy only; the app adds it everywhere, sends the `X-PostDee-Platforms: THREADS` capability header, gives Threads its own caption field (500 characters) and an optional topic prefilled from the first hashtag, and enforces the 5-minute limit in trim to fit.

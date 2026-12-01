@@ -300,7 +300,7 @@ bool isCompatibleTikTokPreparedVideo(
     height = spec.outputHeight;
     frameRate = spec.frameRate;
   } else {
-    final size = tikTokPreparedSize(source.width, source.height);
+    final size = publishMainSize(source.width, source.height);
     if (size == null) return false;
     width = size.width;
     height = size.height;
@@ -1036,11 +1036,12 @@ class FfmpegTikTokVideoPreparer {
   /// TikTok is not selected. Nothing here blocks the post except a cancel,
   /// an ownership change, or a clip longer than a given duration limit.
   ///
-  /// A probed HDR source is first encoded as main within the request's caps
-  /// ([publishMainSpecWithinCaps]), so it is tone-mapped to SDR. When no
-  /// main fits its shape, or that encode fails, the source goes out as
-  /// [_passThrough] sends it (without its own encode, which was just tried)
-  /// and is marked [TikTokPreparedVideoResult.hdrToneMapSkipped].
+  /// A probed HDR source, or one above 1080p class, is first encoded as main
+  /// within the request's caps ([publishMainSpecWithinCaps]), so it becomes
+  /// an SDR file of 1080p class at most. When no main fits its shape, or
+  /// that encode fails, the source goes out as [_passThrough] sends it
+  /// (without its own encode, which was just tried); an HDR source is then
+  /// marked [TikTokPreparedVideoResult.hdrToneMapSkipped].
   Future<TikTokPreparedVideoResult> _remuxOnly(
       TikTokVideoPreparationRequest request, int sizeBytes) async {
     TikTokVideoMetadata? probed;
@@ -1063,7 +1064,7 @@ class FfmpegTikTokVideoPreparer {
     }
     if (probed == null) return _original(request, sizeBytes, null);
     final source = probed.toPublishVideoSource(sizeBytes: sizeBytes);
-    if (!source.isHdr) {
+    if (!source.isHdr && !source.isAbove1080Class) {
       return _passThrough(request, probed, source, sizeBytes, null);
     }
     final spec = publishMainSpecWithinCaps(source,
@@ -1074,13 +1075,13 @@ class FfmpegTikTokVideoPreparer {
       } on TikTokVideoPreparationException catch (error) {
         if (error.isCancelled) rethrow;
       } catch (_) {
-        // Send the HDR source as it is rather than block the post.
+        // Send the source as it is rather than block the post.
       }
     }
     final fallback = await _passThrough(
         request, probed, source, sizeBytes, null,
         allowEncode: false);
-    return _withHdrToneMapSkipped(fallback);
+    return source.isHdr ? _withHdrToneMapSkipped(fallback) : fallback;
   }
 
   /// Sends the untouched source as an MP4: a stream copy with the index at

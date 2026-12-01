@@ -12,6 +12,18 @@ every part's bytes together. No server change. How much faster depends on
 the connection (most on mobile data, little when the line is already full);
 not yet measured on a device.
 
+## Every posted file at most 1080p (2026-12-02)
+
+Branch `claude/publish-1080p`. The owner asked why a 4K clip is uploaded at
+4K when short-video platforms show about 1080p, and decided that every
+channel, YouTube included, gets one 1080p-class file. A 1440p or 4K clip is
+now encoded once at 1080p class (with or without TikTok, and for a 4K cut
+too) instead of uploading the 4K main plus a 1080p copy for Instagram and
+Facebook. Clips of 1080p or smaller are unchanged. The upload is several
+times smaller and TikTok's preparation of a phone clip runs at 1080p instead
+of 4K. The website composer is unchanged (it uploads the original). Not yet
+checked on a device.
+
 ## Clip editor scissors on the preview (2026-12-02)
 
 Branch `claude/preview-edit-shortcut`. The owner asked for a shortcut to the

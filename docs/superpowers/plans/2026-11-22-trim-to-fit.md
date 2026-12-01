@@ -83,8 +83,16 @@ update above.
   limit (TikTok Direct Post uses the account limit), valid part. Every duration
   gate counts a channel with a part as its part's length.
 - At send time each distinct part of the sent channels is cut from the
-  post-watermark file in one `FfmpegClipSegmenter` call (display size passed for
-  sideways phone recordings). A cut TikTok receives then goes through TikTok
+  post-watermark file in one segmenter call (display size passed for sideways
+  phone recordings): clip split's `FastClipSegmenter` (2026-12-02), held to
+  `ChannelTrimCutPlan`. A part may be stream-copied (at the clip's own rate, up
+  to Instagram's 25 Mbps) or made on the video hardware only when the result
+  needs no render for its channels that FFmpeg's constant-rate part would not
+  (`planPublishVideos`, checked before the cut and again on the part made);
+  otherwise FFmpeg makes it on its own, as before. TikTok passes a file through
+  only at an exact constant rate, so a TikTok part from a variable-rate phone
+  recording stays FFmpeg's; a cut from a watermarked copy always does. Copies,
+  joins and hardware parts get their index at the front. A cut TikTok receives then goes through TikTok
   preparation; the whole clip is TikTok-prepared only if TikTok gets it whole.
   The whole clip is uploaded only when some sent channel uses it. Every file is
   probed and checked against only the channels that receive it.

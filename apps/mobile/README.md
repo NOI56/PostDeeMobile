@@ -12,6 +12,32 @@ every part's bytes together. No server change. How much faster depends on
 the connection (most on mobile data, little when the line is already full);
 not yet measured on a device.
 
+## Faster cuts and renders: fast engine at send, Media3 renders (2026-12-02)
+
+Branch `claude/fast-cuts-and-renders` (`claude/fast-trim-send` +
+`claude/media3-renders`). The owner asked that every cut and render use the
+speed work clip splitting got in PR #333/#341/#357.
+
+- Trims at send time (automatic or a chosen part) go through
+  `FastClipSegmenter`: a part is stream-copied or made on the video hardware
+  only when it then needs no render FFmpeg's part would not
+  (`ChannelTrimCutPlan`); otherwise FFmpeg cuts it as before.
+- Per-channel publish files and clip editor exports try Media3 on the video
+  hardware first (`MediaRenderer.kt`, `ConstantFrameRateEffect.kt`,
+  `runCheckedMedia3Render`), with today's FFmpeg path as the unchanged
+  fallback. HDR and iOS stay on FFmpeg.
+- POCO M6 Pro, APK 10291, every send cut offline before upload (nothing
+  posted): a constant-rate 10:20 clip trimmed for TikTok (9:59.5) and YouTube
+  (2:59.5) was cut in about 11 s by stream copy (about 5 minutes before); a
+  2:00 variable-rate clip's TikTok file was made by Media3 in about 53 s at
+  exactly 30 FPS; a 1:00 landscape clip's 9:16 YouTube copy in about 31 s,
+  picture at y=656 as FFmpeg places it; a clip editor export with the middle
+  deleted (1:37) in about 42 s with a frame-exact seam.
+- Known: a stream-copied part of a B-frame source can swap its very last
+  frame (one 1/30 s skip at the end), within every length limit. A variable-
+  rate TikTok trim still uses FFmpeg. Not yet verified: a real post of a
+  copied or Media3-made file on each platform.
+
 ## Clip editor picture on a black upright stage (2026-12-02)
 
 Branch `claude/clip-editor-stage`. On the POCO the owner saw a landscape clip

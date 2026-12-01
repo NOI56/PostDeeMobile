@@ -108,10 +108,10 @@ class PostDeeAnalytics {
           'edit_size': _editSizeBucket(editLetters),
           'example_count': exampleCount.clamp(0, 3),
           'remember_edits': rememberEdits,
-          'caption_mode': const {'shared', 'per_channel', 'clip_set'}
-                  .contains(mode)
-              ? mode
-              : 'unknown',
+          'caption_mode':
+              const {'shared', 'per_channel', 'clip_set'}.contains(mode)
+                  ? mode
+                  : 'unknown',
           'learned': learned,
         },
       );
@@ -146,8 +146,38 @@ class PostDeeAnalytics {
           'outcome': succeeded ? 'ok' : 'failed',
           'optimization': _code(optimization ?? 'none'),
           'elapsed_bucket': _secondsBucket(elapsed.inMilliseconds / 1000),
-          'speed_bucket': _speedBucket(
-              splitSeconds, elapsed.inMilliseconds / 1000),
+          'speed_bucket':
+              _speedBucket(splitSeconds, elapsed.inMilliseconds / 1000),
+        },
+      );
+
+  /// How one render on Android's own media engine ended (the watermark, a
+  /// publish copy or a clip editor export), so slow or rejected renders can
+  /// be traced to phone models (Firebase adds the model itself). Codes and
+  /// buckets only: never file names, paths, encoder names or clip content.
+  Future<void> logMedia3Render({
+    required String renderKind,
+    required String engine,
+    required String outcome,
+    String? failure,
+    String? nativeError,
+    Duration elapsed = Duration.zero,
+    double videoSeconds = 0,
+  }) =>
+      _log(
+        'media3_render',
+        {
+          'render_kind': _code(renderKind),
+          'engine': _code(engine),
+          'outcome': const {'ok', 'failed', 'cancelled'}.contains(outcome)
+              ? outcome
+              : 'unknown',
+          'failure': _code(failure ?? 'none'),
+          'native_error': _code(nativeError ?? 'none'),
+          'elapsed_bucket': _secondsBucket(elapsed.inMilliseconds / 1000),
+          'video_bucket': _secondsBucket(videoSeconds),
+          'speed_bucket':
+              _speedBucket(videoSeconds, elapsed.inMilliseconds / 1000),
         },
       );
 

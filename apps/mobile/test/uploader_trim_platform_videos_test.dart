@@ -568,6 +568,11 @@ void main() {
     expect(tikTokMain.maxDurationSeconds, 600);
     // The CFR cut already complies, so TikTok gets it as it is.
     expect(tikTokMain.allowPassthrough, isTrue);
+    // A constant-rate clip: TikTok's part may be copied as it is, but never
+    // made on the hardware, whose part keeps the clip's own timing.
+    final range = harness.segments.single.ranges.single;
+    expect(range.copyAllowed, isTrue);
+    expect(range.hardwareAllowed, isFalse);
     final tiktok = harness.postFor(_tiktok);
     expect(harness.uploadedFiles[tiktok.videoS3Key], contains('cut-0.0-599.5'));
     expect(tiktok.toJson().containsKey('platformVideoS3Keys'), isFalse);
@@ -582,6 +587,25 @@ void main() {
     expect(cut.videoPreparationPolicy, tikTokVideoPreparationPolicy);
     expect(cut.platformVideoS3Keys, isEmpty);
     // The cut itself is the TikTok file; only the cut folder removes it.
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      "a trimmed TikTok part from a clip off its exact rate stays FFmpeg's cut",
+      (tester) async {
+    final tikTokRange =
+        ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 599.5);
+    // 29.97 FPS is not the 30 FPS a part is made at, so a copy would be
+    // encoded again for TikTok; FFmpeg's constant-rate cut is not.
+    final harness = await _harness(tester, _media(1080, 1920, 700, fps: 29.97));
+    await harness.seed(platforms: {'TIKTOK'}, ranges: {_tiktok: tikTokRange});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    final range = harness.segments.single.ranges.single;
+    expect(range.copyAllowed, isFalse, reason: _texts(tester));
+    expect(range.hardwareAllowed, isFalse);
+    expect(harness.postFor(_tiktok).platforms, ['TIKTOK']);
     expect(tester.takeException(), isNull);
   });
 

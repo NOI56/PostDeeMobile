@@ -127,7 +127,51 @@ void main() {
     expect(events.last.parameters['outcome'], 'failed');
     expect(events.last.parameters['speed_bucket'], 'unknown');
     // Unexpected text becomes a plain code and never keeps a path.
-    expect(events.last.parameters['optimization'],
-        isNot(contains('/')));
+    expect(events.last.parameters['optimization'], isNot(contains('/')));
+  });
+
+  test('logs Media3 renders with codes and buckets only', () async {
+    final events = <RecordedAnalyticsEvent>[];
+    final analytics = PostDeeAnalytics(
+      isEnabled: true,
+      logEvent: (event) async => events.add(event),
+    );
+
+    await analytics.logMedia3Render(
+      renderKind: 'watermark',
+      engine: 'media3',
+      outcome: 'ok',
+      elapsed: const Duration(seconds: 12),
+      videoSeconds: 59.5,
+    );
+    await analytics.logMedia3Render(
+      renderKind: 'clip_edit',
+      engine: 'media3',
+      outcome: 'failed',
+      failure: 'check_rate',
+      nativeError: 'ERROR_CODE_ENCODER_INIT_FAILED /data/user/0/x.mp4',
+    );
+    await analytics.logMedia3Render(
+      renderKind: 'publish',
+      engine: 'media3',
+      outcome: 'something else',
+    );
+
+    expect(events.first.name, 'media3_render');
+    expect(events.first.parameters, {
+      'render_kind': 'watermark',
+      'engine': 'media3',
+      'outcome': 'ok',
+      'failure': 'none',
+      'native_error': 'none',
+      'elapsed_bucket': '10-30',
+      'video_bucket': '30-60',
+      'speed_bucket': '2-5x',
+    });
+    expect(events[1].parameters['outcome'], 'failed');
+    expect(events[1].parameters['failure'], 'check_rate');
+    expect(events[1].parameters['native_error'], isNot(contains('/')));
+    expect(events[1].parameters['speed_bucket'], 'unknown');
+    expect(events.last.parameters['outcome'], 'unknown');
   });
 }

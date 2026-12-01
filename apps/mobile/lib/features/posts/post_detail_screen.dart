@@ -26,6 +26,7 @@ import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_publishing_motion.dart';
 import '../shared/postdee_shared_clip.dart';
 import '../shared/postdee_notice.dart';
+import '../shared/postdee_toast.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import '../uploader/post_video_preview_screen.dart';
 import '../uploader/publish_post_preview.dart';
@@ -353,8 +354,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       _isWorking = false;
     });
     if (updated != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(postCaptionText(context, 'บันทึกแคปชั่นแล้ว'))));
+      ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+          Text(postCaptionText(context, 'บันทึกแคปชั่นแล้ว')),
+          tone: PostDeeToastTone.success));
       if (widget.embedded) widget.onChanged?.call();
     }
     _syncRefreshTimer();
@@ -739,9 +741,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && mounted && _ownerStillCurrent) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(_text(
-                'เปิดลิงก์โพสต์ไม่สำเร็จ', 'Could not open the post link.'))),
+        postDeeToast(
+            Text(_text(
+                'เปิดลิงก์โพสต์ไม่สำเร็จ', 'Could not open the post link.')),
+            tone: PostDeeToastTone.error),
       );
     }
   }
@@ -752,9 +755,10 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       await Clipboard.setData(ClipboardData(text: value));
     } catch (_) {
       if (mounted && _ownerStillCurrent) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(_text('คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่',
-                'Could not copy the link. Please try again.'))));
+        ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+            Text(_text('คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่',
+                'Could not copy the link. Please try again.')),
+            tone: PostDeeToastTone.error));
       }
       return;
     }
@@ -1016,19 +1020,21 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       if (!mounted || !_ownerStillCurrent) return;
       setState(() => _isWorking = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
+        postDeeToast(
+          Text(
             _publishNowErrorMessage(error),
           ),
+          tone: PostDeeToastTone.error,
         ),
       );
     } catch (_) {
       if (!mounted || !_ownerStillCurrent) return;
       setState(() => _isWorking = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(_text('โพสต์เลยไม่สำเร็จ ลองใหม่อีกครั้ง',
-                'Could not post now. Please try again.'))),
+        postDeeToast(
+            Text(_text('โพสต์เลยไม่สำเร็จ ลองใหม่อีกครั้ง',
+                'Could not post now. Please try again.')),
+            tone: PostDeeToastTone.error),
       );
     } finally {
       _syncRefreshTimer();
@@ -1130,7 +1136,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           'ยังยกเลิกไม่สำเร็จ โพสต์นี้ยังรอส่งตามเวลาเดิม กรุณาลองยกเลิกอีกครั้ง',
                           'Not canceled. This post is still scheduled and will be sent. Please try again.');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
+        postDeeToast(Text(message), tone: PostDeeToastTone.error),
       );
     } finally {
       _syncRefreshTimer();
@@ -1239,10 +1245,11 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     if (!mounted || !_ownerStillCurrent) return;
     final videoUrl = _previewVideoUrl;
     if (!checked || _postUnavailable || !_safePreviewUrl(videoUrl)) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_text(
+      ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+          Text(_text(
               'ตัวอย่างคลิปยังไม่พร้อม กรุณาลองตรวจสถานะอีกครั้ง',
-              'The video preview is not ready. Please refresh the status and try again.'))));
+              'The video preview is not ready. Please refresh the status and try again.')),
+          tone: PostDeeToastTone.error));
       return;
     }
     final videoName = _post.caption.isEmpty

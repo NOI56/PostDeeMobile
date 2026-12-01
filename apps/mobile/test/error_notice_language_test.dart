@@ -49,7 +49,7 @@ void main() {
 
   test('customer error assignments never interpolate caught exceptions', () {
     final unsafe = RegExp(
-      r'''(?:_\w*[Ee]rror\w*\s*=\s*|SnackBar\s*\(\s*content:\s*(?:Text|CaptionText|LinkInBioText)\s*\(\s*)(?:['"][^'"\r\n]*['"]\s*)*['"][^'"\r\n]*\$(?:error\b|\{error(?:\.[^}]*)?\})''',
+      r'''(?:_\w*[Ee]rror\w*\s*=\s*|(?:SnackBar\s*\(\s*content:\s*|postDeeToast\s*\(\s*(?:const\s+)?)(?:Text|CaptionText|LinkInBioText)\s*\(\s*)(?:['"][^'"\r\n]*['"]\s*)*['"][^'"\r\n]*\$(?:error\b|\{error(?:\.[^}]*)?\})''',
     );
     expect(unsafe.hasMatch(r"_errorMessage = 'เลือกวิดีโอไม่ได้: $error'"),
         isTrue);
@@ -58,6 +58,7 @@ void main() {
         unsafe.hasMatch(
             r"SnackBar(content: CaptionText('Failed: ${error.message}'))"),
         isTrue);
+    expect(unsafe.hasMatch(r"postDeeToast(Text('Failed: $error'))"), isTrue);
     expect(unsafe.hasMatch("_errorMessage = 'Failed: '\n" r"'$error'"), isTrue);
     final failures = <String>[];
     for (final file in Directory('lib/features')

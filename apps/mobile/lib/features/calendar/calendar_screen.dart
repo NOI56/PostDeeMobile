@@ -26,6 +26,7 @@ import '../shared/postdee_publishing_motion.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_time_picker.dart';
+import '../shared/postdee_toast.dart';
 import '../shared/publishing_availability.dart';
 import 'calendar_cover_preview_cache.dart';
 import 'calendar_layout_view.dart';
@@ -912,7 +913,8 @@ class _CalendarScreenState extends State<CalendarScreen>
       final limit = postScheduleLimitForPlan(subscription.plan);
       if (!subscription.canSchedule || limit == null) {
         _showScheduleMessage(
-            getSchedulePaidPlanMessage(languageCode: _languageCode));
+            getSchedulePaidPlanMessage(languageCode: _languageCode),
+            tone: PostDeeToastTone.info);
         return;
       }
       setState(() => _pendingAction = null);
@@ -935,8 +937,10 @@ class _CalendarScreenState extends State<CalendarScreen>
   Future<SubscriptionStatusResult> _loadScheduleSubscription() =>
       (widget.loadSubscription ?? _apiClient.loadCurrentSubscription)();
 
-  void _showScheduleMessage(String message) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(message)));
+  void _showScheduleMessage(String message,
+          {PostDeeToastTone tone = PostDeeToastTone.error}) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(postDeeToast(Text(message), tone: tone));
 
   Future<void> _rescheduleWhileLocked(CalendarPostResult post, Duration limit,
       String? ownerUserId, int generation) async {
@@ -981,7 +985,8 @@ class _CalendarScreenState extends State<CalendarScreen>
     if (!subscription.canSchedule ||
         postScheduleLimitForPlan(subscription.plan) == null) {
       _showScheduleMessage(
-          getSchedulePaidPlanMessage(languageCode: _languageCode));
+          getSchedulePaidPlanMessage(languageCode: _languageCode),
+          tone: PostDeeToastTone.info);
       return;
     }
     final validationNow = _now();
@@ -994,9 +999,10 @@ class _CalendarScreenState extends State<CalendarScreen>
 
     if (!next.isAfter(validationNow)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(_text('เวลาที่เลื่อนต้องเป็นเวลาในอนาคต',
-                'The rescheduled time must be in the future.'))),
+        postDeeToast(
+            Text(_text('เวลาที่เลื่อนต้องเป็นเวลาในอนาคต',
+                'The rescheduled time must be in the future.')),
+            tone: PostDeeToastTone.error),
       );
       return;
     }
@@ -1007,9 +1013,10 @@ class _CalendarScreenState extends State<CalendarScreen>
       plan: subscription.plan,
     )) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(postScheduleLimitMessage(subscription.plan,
-                rescheduling: true, languageCode: _languageCode))),
+        postDeeToast(
+            Text(postScheduleLimitMessage(subscription.plan,
+                rescheduling: true, languageCode: _languageCode)),
+            tone: PostDeeToastTone.info),
       );
       return;
     }
@@ -1071,8 +1078,8 @@ class _CalendarScreenState extends State<CalendarScreen>
     } on ApiException catch (error) {
       if (mounted && _loadStillOwned(generation, ownerUserId)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
+          postDeeToast(
+            Text(
               isPublishingUnavailable(error)
                   ? getPublishingUnavailableActionMessage(
                       languageCode: _languageCode)
@@ -1085,6 +1092,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                       _text('เลื่อนเวลาไม่สำเร็จ ลองใหม่อีกครั้ง',
                           'Could not reschedule. Please try again.'),
             ),
+            tone: PostDeeToastTone.error,
           ),
         );
       }
@@ -1092,9 +1100,10 @@ class _CalendarScreenState extends State<CalendarScreen>
     } catch (_) {
       if (mounted && _loadStillOwned(generation, ownerUserId)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(_text('เลื่อนเวลาไม่สำเร็จ ลองใหม่อีกครั้ง',
-                  'Could not reschedule. Please try again.'))),
+          postDeeToast(
+              Text(_text('เลื่อนเวลาไม่สำเร็จ ลองใหม่อีกครั้ง',
+                  'Could not reschedule. Please try again.')),
+              tone: PostDeeToastTone.error),
         );
       }
       return;
@@ -1108,10 +1117,11 @@ class _CalendarScreenState extends State<CalendarScreen>
     if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-          content: Text(_text(
+      postDeeToast(
+          Text(_text(
               'เลื่อนเป็น ${_formatDate(next)} ${_formatTime(next)}',
-              'Rescheduled to ${_formatDate(next)} ${_formatTime(next)}'))),
+              'Rescheduled to ${_formatDate(next)} ${_formatTime(next)}')),
+          tone: PostDeeToastTone.success),
     );
   }
 
@@ -1245,8 +1255,8 @@ class _CalendarScreenState extends State<CalendarScreen>
                   'Could not check if this post was canceled. It may still be sent. Refresh when you are online.');
         }
         if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
+        ScaffoldMessenger.of(context).showSnackBar(
+            postDeeToast(Text(message), tone: PostDeeToastTone.error));
       }
       return;
     } finally {
@@ -1261,7 +1271,8 @@ class _CalendarScreenState extends State<CalendarScreen>
     if (!mounted || !_loadStillOwned(generation, ownerUserId)) return;
     setState(() => _posts = _posts.where((p) => p.id != post.id).toList());
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(_text('ยกเลิกโพสต์แล้ว', 'Post canceled'))),
+      postDeeToast(Text(_text('ยกเลิกโพสต์แล้ว', 'Post canceled')),
+          tone: PostDeeToastTone.success),
     );
   }
 

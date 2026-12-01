@@ -1,5 +1,41 @@
 # PostDee Mobile
 
+## Bottom toasts: one tinted card instead of the dark bar (2026-12-01)
+
+Branch `claude/notice-toast-redesign`. The owner sent a screenshot of the
+plans screen's "ยังโหลดราคาแพ็กเกจนี้ไม่ได้ กรุณาลองใหม่" bar and said it
+did not look good: Material's default snackbar was a dark, square,
+full-width bar stuck to the bottom edge, drawn over the phone's own
+navigation buttons, with no sign of whether the message was a failure or a
+confirmation. Shown three rendered options, the owner picked "แบบ 3": a
+card tinted by what the message is about.
+
+- `features/shared/postdee_toast.dart`: `postDeeToast(content, tone: ...)`
+  returns the SnackBar every screen shows. It floats 16 dp from the sides
+  and 12 dp above the tab bar, a screen's bottom bar or the system buttons,
+  has rounded corners and a hairline border, and a leading icon:
+  `error` (light red, red alert icon), `success` (light green, green check)
+  and `info` (neutral, grey info icon). Actions keep the tone's ink, except a
+  neutral toast's action, which is green so it never looks disabled. Dark
+  mode uses deep opaque tints of the same colours. Create post's toasts sit
+  90 dp up (`postDeeToastAboveButtonsMargin`), above its Back/Next buttons,
+  as its undo toast already did.
+- All 43 hand-made snackbars (Calendar, post detail, the shell, create post
+  and its send screens, Account, Connections, Store link, Home, plans, the
+  website's home, Back to exit) now go through it, each with a tone chosen
+  from its message. `showPostDeeUndoToast` is a success toast built on it.
+- `AppTheme.snackBarTheme` gives a bare `SnackBar` the neutral floating card,
+  so a toast added later without the helper still does not look like the
+  old bar. New tokens: `AppTheme.toast*Background/Border`, `toastMargin`,
+  `toastText`.
+- Tests: `test/postdee_toast_test.dart` (tones in both themes, action
+  colours, a toast with an action still waits for it, the card stays above a
+  48 dp navigation bar, the theme fallback, the undo toast, and a source
+  check that fails on any `SnackBar(` built outside the helper).
+- Renders: `artifacts/notice-toast-redesign-2026-12-01` in the root
+  checkout (`final-before-after.png`, `final-tones-before-after.png`). Not
+  yet seen on a phone.
+
 ## Status lines without decorative icons (2026-12-01)
 
 Branch `claude/remove-ai-look-clutter`. The owner pointed at the green check

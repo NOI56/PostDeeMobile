@@ -424,9 +424,15 @@ extension _UploaderPublishFiles on _UploaderScreenState {
 
   /// Takes the kept files for [key] for this attempt when every one is still
   /// on the phone as it was kept. Any other kept set is deleted first, so
-  /// at most one attempt's files are ever on the phone.
+  /// at most one attempt's files are ever on the phone. Files a clip set
+  /// made ahead for this clip ([_takeClipPrefetch]) come first.
   Future<_KeptPublishPreparation?> _takeKeptPublishPreparation(
       _PublishPreparationKey? key) async {
+    final prefetched = await _takeClipPrefetch(key);
+    if (prefetched != null) {
+      _discardKeptPublishPreparation();
+      return prefetched;
+    }
     final kept = _keptPublishPreparation;
     if (kept == null) return null;
     _keptPublishPreparation = null;
@@ -492,7 +498,9 @@ extension _UploaderPublishFiles on _UploaderScreenState {
   /// [sent] with the metadata of the file it will receive. Every prepared
   /// result is added to [temporaries] as soon as it exists, so the caller's
   /// cleanup removes it, and one made without the HDR-to-SDR colour
-  /// conversion is noted for the done view. Nothing is uploaded. The caller
+  /// conversion is noted for the done view (unless [noteToneMapSkips] is
+  /// false: files made ahead are noted when a send uses them). Nothing is
+  /// uploaded. The caller
   /// counts this source as one render in [budget]; once its files are
   /// planned, that count becomes the renders it really makes, each taking
   /// its slice of the bar.
@@ -512,7 +520,12 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     required void Function(SocialPlatform platform, PublishMediaMetadata? media)
         check,
     Future<void> Function(TikTokPreparedVideoResult prepared)? afterTikTok,
+    bool noteToneMapSkips = true,
   }) async {
+    void noteToneMapSkipped(bool skipped) {
+      if (noteToneMapSkips) _noteHdrToneMapSkipped(skipped);
+    }
+
     final probe =
         widget.probePublishMedia ?? const FfmpegPublishMediaProbe().call;
     Future<PublishMediaMetadata> measure(File file) async {
@@ -679,7 +692,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         progress.close();
       }
       temporaries.add(prepared);
-      _noteHdrToneMapSkipped(prepared.hdrToneMapSkipped);
+      noteToneMapSkipped(prepared.hdrToneMapSkipped);
       files.tikTok = prepared;
       ensureOwned();
       if (prepared.videoPreparationPolicy != tikTokVideoPreparationPolicy) {
@@ -722,7 +735,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         progress.close();
       }
       temporaries.add(remuxed);
-      _noteHdrToneMapSkipped(remuxed.hdrToneMapSkipped);
+      noteToneMapSkipped(remuxed.hdrToneMapSkipped);
       ensureOwned();
       files
         ..mainFile = remuxed.file
@@ -816,7 +829,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         progress.close();
       }
       temporaries.add(prepared);
-      _noteHdrToneMapSkipped(prepared.hdrToneMapSkipped);
+      noteToneMapSkipped(prepared.hdrToneMapSkipped);
       ensureOwned();
       final media = prepared.measuredMedia ?? await measure(prepared.file);
       ensureOwned();

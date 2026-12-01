@@ -927,6 +927,18 @@ original untouched because a browser cannot re-encode.
   Facebook cut uploads the cut plus its black-bar copy, mapped through
   `platformVideoS3Keys`. The shared helper is
   `features/uploader/uploader_publish_files.dart`.
+- Clip sets (2026-12-02): when a clip's upload starts, the next unsent clip's
+  whole-clip files are made beside it (`uploader_clip_prefetch.dart`,
+  `_ClipPrefetch`), so preparing on the phone's video engine overlaps
+  uploading on the network. They are made under the same
+  `_PublishPreparationKey` the clip's own send computes (account, draft,
+  clip path, bytes and fingerprint, channels, TikTok limit), and that send
+  takes them through `_takeKeptPublishPreparation` only on an equal key,
+  waiting for them when they are still being made; any difference prepares
+  from the start. Clips with an upload receipt, per-channel trims or
+  schedules, or a TikTok direct post without its duration limit are not
+  made ahead. A stopped set, an account change or closing the composer
+  cancels the work and deletes its files.
 - Mobile preflight checks each destination against the file it will
   receive.
 - Follow-ups (2026-11-22): a render whose FFmpeg progress stalls for 75 s
@@ -1218,7 +1230,7 @@ sequenceDiagram
   alt Managed multipart in dual/multipart mode
     A->>S: Initiate multipart upload
     A-->>M: Session id + videoS3Key + part plan
-    loop Every part
+    loop Every part, up to three at once
       M->>A: POST /uploads/:id/parts/:number
       A-->>M: Just-in-time signed part URL
       M->>S: PUT exact byte range
@@ -1343,6 +1355,13 @@ Rules:
 - Managed part URLs are issued just in time and can be retried per part. The
   server owns completion and abort, which lets account deletion invalidate
   unfinished sessions before object cleanup.
+- Mobile sends up to three parts at once (`multipartPartConcurrency` in
+  `core/network/api_client/api_multipart_parts.dart`, 2026-12-02): one request
+  rarely fills a phone's uplink, and each part's signing request overlaps the
+  other parts' bytes. A cancel, or a part that fails after its retries, closes
+  the parts on their way, starts no new part, aborts the session and reports
+  that first failure. Completion lists the parts in order. The API is
+  unchanged: signing a part only reads the session.
 - Completion and abort transitions use compare-and-set rules. If R2 completes
   an object before the database acknowledgement survives, `GET /uploads/:id`
   verifies its exact size with `HEAD` and reconciles the session.

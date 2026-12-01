@@ -1,5 +1,17 @@
 # PostDee Mobile
 
+## Three upload parts at once (2026-12-02)
+
+Branch `claude/parallel-upload-parts`. The owner asked for faster posting
+without uploading in the background ahead of time, starting with the cheapest
+step. A clip is uploaded in 16 MB parts, and each part asked the server for
+its address and then waited for the previous part; now up to three parts
+travel at once. A cancel or a part that fails after its retries stops the
+others at once and the upload is aborted as before; the progress bar counts
+every part's bytes together. No server change. How much faster depends on
+the connection (most on mobile data, little when the line is already full);
+not yet measured on a device.
+
 ## Faster cuts and renders: fast engine at send, Media3 renders (2026-12-02)
 
 Branch `claude/fast-cuts-and-renders` (`claude/fast-trim-send` +
@@ -38,6 +50,19 @@ clip leaves black bands above and below with a soft light edge marking where
 the frame ends. The page, buttons and strip keep the app's light or dark
 theme; a hairline keeps the stage apart from the dark page. New widget
 `clip_edit_stage.dart`; `ClipEditStyle.frameEdge` is now a fixed soft white.
+
+## Next clip of a set prepared during the upload (2026-12-02)
+
+Branch `claude/clip-set-prefetch`. The owner's third step for faster posting:
+when a set of several clips is sent, each clip used to wait for the clip
+before it to finish uploading before its own file was even prepared. Now,
+as soon as one clip starts uploading, the next clip's file is prepared at
+the same time, so its upload can start straight away. The prepared file is
+used only when the clip, channels and settings still match exactly;
+otherwise the clip is prepared again as before. Files made for a clip that
+is not sent (the set stopped, the account changed, the composer closed) are
+deleted. Clips with their own trims or per-channel times are prepared as
+before. Not yet checked on a device.
 
 ## Every posted file at most 1080p (2026-12-02)
 

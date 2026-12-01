@@ -653,8 +653,49 @@ extension _UploaderClipGroups on _UploaderScreenState {
           await _requireClipGroupQuota(group.effectivePlatformApiValues(item).length, session);
           guard();
           _clipGroupAcceptedCheckpoint = checkpoint;
+          // Once this clip's files are made and its upload starts, the next
+          // clip's files are made beside it (see _ClipPrefetch).
+          var prefetchStarted = false;
+          void prefetchNextClip() {
+            if (prefetchStarted) return;
+            prefetchStarted = true;
+            ClipGroupItem? next;
+            var passedThis = false;
+            for (final candidate in group.activeItems) {
+              if (passedThis && !candidate.isAccepted) {
+                next = candidate;
+                break;
+              }
+              if (candidate.draftId == item.draftId) passedThis = true;
+            }
+            final nextItem = next;
+            final review =
+                nextItem == null ? null : runtimeReviews[nextItem.draftId];
+            if (nextItem == null || review == null) return;
+            final apiValues = group.effectivePlatformApiValues(nextItem);
+            final platforms = {
+              for (final platform in SocialPlatform.values)
+                if (apiValues.contains(platform.apiValue)) platform
+            };
+            unawaited(() async {
+              final nextDraft = await store.loadDraft(nextItem.draftId);
+              if (nextDraft == null || !mounted || !session.isCurrent) return;
+              _startClipPrefetch(
+                draft: nextDraft,
+                platforms: platforms,
+                settings: review.settings,
+                tikTokOptions: review.tikTokOptions,
+                stillCurrent: () => session.isCurrent,
+              );
+            }()
+                .catchError((Object _) {}));
+          }
+
           try {
             final post = await _createPost((progress) {
+              if (progress.stage == PublishFlowStage.uploadingVideo) {
+                prefetchNextClip();
+              }
               final value = switch (progress.stage) {
                 PublishFlowStage.preparing ||
                 PublishFlowStage.applyingWatermark =>
@@ -695,6 +736,9 @@ extension _UploaderClipGroups on _UploaderScreenState {
           remaining: group.activeItems.length - completed,
           error: error,
           cancelled: !session.isCurrent);
+    } finally {
+      // Files made ahead for a clip that was not sent are deleted.
+      _dropClipPrefetch();
     }
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -49,10 +50,26 @@ void _writeJsonResponse(HttpResponse response, Map<String, Object?> body) {
 
 /// A local stand-in for the API and R2: part URLs, part PUTs, complete and
 /// abort. [onPut] decides each PUT's ETag (null leaves the header out).
+/// Requests are answered side by side, as the real services do.
 class _MultipartServer {
   _MultipartServer._(this._server, this.uploadId, this.partSizes, this.onPut) {
-    _task = _serve();
+    _task = _server.forEach((request) {
+      // A request the client closed on purpose cannot be answered.
+      unawaited(_handle(request).catchError((Object _) {}));
+    });
   }
+
+  /// Holds a PUT, after its body arrived, until the returned future ends
+  /// (or the server closes).
+  Future<void> Function(int partNumber)? holdPut;
+
+  /// The status a PUT is answered with; null answers 200.
+  int? Function(int partNumber)? putStatus;
+
+  /// PUTs being answered now, and the most there ever were at once.
+  int putsInFlight = 0;
+  int maxPutsInFlight = 0;
+  final _closing = Completer<void>();
 
   static Future<_MultipartServer> start({
     required String uploadId,
@@ -78,61 +95,70 @@ class _MultipartServer {
 
   String get baseUrl => 'http://${_server.address.address}:${_server.port}';
 
-  Future<void> _serve() async {
-    await for (final request in _server) {
-      final partMatch = RegExp('^/uploads/$uploadId/parts/([0-9]+)\$')
-          .firstMatch(request.uri.path);
-      final objectMatch =
-          RegExp('^/objects/([0-9]+)\$').firstMatch(request.uri.path);
+  Future<void> _handle(HttpRequest request) async {
+    final partMatch = RegExp('^/uploads/$uploadId/parts/([0-9]+)\$')
+        .firstMatch(request.uri.path);
+    final objectMatch =
+        RegExp('^/objects/([0-9]+)\$').firstMatch(request.uri.path);
 
-      if (partMatch != null) {
-        final partNumber = int.parse(partMatch.group(1)!);
-        log.add('part-url $partNumber');
-        await _readJsonRequest(request);
-        _writeJsonResponse(request.response, {
-          'status': 'ok',
-          'part': {
-            'partNumber': partNumber,
-            'sizeBytes': partSizes[partNumber - 1],
-            'uploadUrl': '$baseUrl/objects/$partNumber',
-            'uploadMethod': 'PUT',
-            'uploadHeaders': <String, String>{},
-            'uploadExpiresAt': '2099-01-01T00:00:00.000Z',
-          },
-        });
-      } else if (objectMatch != null && request.method == 'PUT') {
-        final partNumber = int.parse(objectMatch.group(1)!);
+    if (partMatch != null) {
+      final partNumber = int.parse(partMatch.group(1)!);
+      log.add('part-url $partNumber');
+      await _readJsonRequest(request);
+      _writeJsonResponse(request.response, {
+        'status': 'ok',
+        'part': {
+          'partNumber': partNumber,
+          'sizeBytes': partSizes[partNumber - 1],
+          'uploadUrl': '$baseUrl/objects/$partNumber',
+          'uploadMethod': 'PUT',
+          'uploadHeaders': <String, String>{},
+          'uploadExpiresAt': '2099-01-01T00:00:00.000Z',
+        },
+      });
+    } else if (objectMatch != null && request.method == 'PUT') {
+      final partNumber = int.parse(objectMatch.group(1)!);
+      putsInFlight += 1;
+      if (putsInFlight > maxPutsInFlight) maxPutsInFlight = putsInFlight;
+      try {
         putBodies[partNumber] = await _readRequestBytes(request);
         log.add('put $partNumber');
-        request.response.statusCode = HttpStatus.ok;
-        final etag = onPut(partNumber);
-        if (etag != null) {
-          request.response.headers.set(HttpHeaders.etagHeader, etag);
+        final hold = holdPut;
+        if (hold != null) {
+          await Future.any([hold(partNumber), _closing.future]);
         }
-      } else if (request.uri.path == '/uploads/$uploadId/complete') {
-        completeBody = await _readJsonRequest(request);
-        log.add('complete');
-        _writeJsonResponse(request.response, {
-          'status': 'ok',
-          'upload': {
-            'id': uploadId,
-            'videoS3Key': 'uploads/seller/$uploadId/clip.mp4',
-            'storageProvider': 'private',
-          },
-        });
-      } else if (request.uri.path == '/uploads/$uploadId' &&
-          request.method == 'DELETE') {
-        abortCount += 1;
-        log.add('abort');
-        await request.drain<void>();
-        request.response.statusCode = HttpStatus.noContent;
-      } else {
-        await request.drain<void>();
-        request.response.statusCode = HttpStatus.notFound;
+      } finally {
+        putsInFlight -= 1;
       }
-
-      await request.response.close();
+      final status = putStatus?.call(partNumber) ?? HttpStatus.ok;
+      request.response.statusCode = status;
+      final etag = status == HttpStatus.ok ? onPut(partNumber) : null;
+      if (etag != null) {
+        request.response.headers.set(HttpHeaders.etagHeader, etag);
+      }
+    } else if (request.uri.path == '/uploads/$uploadId/complete') {
+      completeBody = await _readJsonRequest(request);
+      log.add('complete');
+      _writeJsonResponse(request.response, {
+        'status': 'ok',
+        'upload': {
+          'id': uploadId,
+          'videoS3Key': 'uploads/seller/$uploadId/clip.mp4',
+          'storageProvider': 'private',
+        },
+      });
+    } else if (request.uri.path == '/uploads/$uploadId' &&
+        request.method == 'DELETE') {
+      abortCount += 1;
+      log.add('abort');
+      await request.drain<void>();
+      request.response.statusCode = HttpStatus.noContent;
+    } else {
+      await request.drain<void>();
+      request.response.statusCode = HttpStatus.notFound;
     }
+
+    await request.response.close();
   }
 
   UploadResult upload({required int partSizeBytes}) => UploadResult(
@@ -146,13 +172,14 @@ class _MultipartServer {
       );
 
   Future<void> close() async {
+    if (!_closing.isCompleted) _closing.complete();
     await _server.close(force: true);
     await _task;
   }
 }
 
 void main() {
-  test('uploadVideoSource sends each part range in order and completes',
+  test('uploadVideoSource sends every part range and completes in part order',
       () async {
     final bytes = List<int>.generate(10, (index) => 100 + index);
     final source = _MemoryUploadSource(bytes);
@@ -173,7 +200,8 @@ void main() {
         },
       );
 
-      expect(source.ranges, [(0, 4), (4, 8), (8, 10)]);
+      // Parts travel side by side, so their ranges may be read in any order.
+      expect(source.ranges, unorderedEquals([(0, 4), (4, 8), (8, 10)]));
       expect(server.putBodies, {
         1: bytes.sublist(0, 4),
         2: bytes.sublist(4, 8),
@@ -197,12 +225,9 @@ void main() {
       }
       final partUrls =
           server.log.where((event) => event.startsWith('part-url')).toList();
-      expect(partUrls, ['part-url 1', 'part-url 2', 'part-url 3']);
-      // Each part's cumulative total is reported before the next part starts.
-      expect(server.log.indexOf('progress 4'),
-          lessThan(server.log.indexOf('part-url 2')));
-      expect(server.log.indexOf('progress 8'),
-          lessThan(server.log.indexOf('part-url 3')));
+      expect(partUrls,
+          unorderedEquals(['part-url 1', 'part-url 2', 'part-url 3']));
+      // Every byte is counted before the upload is completed.
       expect(server.log.indexOf('progress 10'),
           lessThan(server.log.indexOf('complete')));
     } finally {
@@ -233,15 +258,14 @@ void main() {
     }
   });
 
-  test('uploadVideoSource stops between parts when cancelled and aborts',
-      () async {
-    final source = _MemoryUploadSource(List<int>.generate(6, (i) => i));
+  test('uploadVideoSource starts no part after a cancel and aborts', () async {
+    final source = _MemoryUploadSource(List<int>.generate(15, (i) => i));
     var cancelled = false;
     final server = await _MultipartServer.start(
       uploadId: 'cancel-source-upload',
-      partSizes: const [3, 3],
+      partSizes: const [3, 3, 3, 3, 3],
       onPut: (partNumber) {
-        // The seller cancels while the first part is on its way.
+        // The seller cancels while the first parts are on their way.
         cancelled = true;
         return '"etag-$partNumber"';
       },
@@ -258,11 +282,89 @@ void main() {
         throwsA(isA<UploadCancelledException>()),
       );
 
-      expect(
-        server.log.where((event) => event.startsWith('part-url')),
-        ['part-url 1'],
-        reason: 'the second part is never requested',
+      final partUrls =
+          server.log.where((event) => event.startsWith('part-url')).toList();
+      expect(partUrls, hasLength(lessThanOrEqualTo(multipartPartConcurrency)),
+          reason: 'only the parts already on their way were requested');
+      expect(partUrls, isNot(contains('part-url 4')));
+      expect(partUrls, isNot(contains('part-url 5')));
+      expect(server.completeBody, isNull);
+      expect(server.abortCount, 1);
+    } finally {
+      await server.close();
+    }
+  });
+
+  test('uploadVideoSource sends up to three parts at once', () async {
+    final bytes = List<int>.generate(14, (i) => i);
+    final source = _MemoryUploadSource(bytes);
+    final server = await _MultipartServer.start(
+      uploadId: 'parallel-upload',
+      partSizes: const [2, 2, 2, 2, 2, 2, 2],
+    );
+    // The first PUTs wait until three are on their way together (or a
+    // moment passes, so a slower client still finishes and fails below).
+    final gate = Completer<void>();
+    Timer(const Duration(seconds: 2), () {
+      if (!gate.isCompleted) gate.complete();
+    });
+    server.holdPut = (_) {
+      if (server.putsInFlight >= multipartPartConcurrency &&
+          !gate.isCompleted) {
+        gate.complete();
+      }
+      return gate.future;
+    };
+
+    try {
+      final client = PostDeeApiClient(baseUrl: server.baseUrl);
+      await client.uploadVideoSource(server.upload(partSizeBytes: 2), source);
+
+      expect(multipartPartConcurrency, 3);
+      expect(server.maxPutsInFlight, multipartPartConcurrency);
+      expect(server.putBodies, {
+        for (var part = 1; part <= 7; part += 1)
+          part: bytes.sublist((part - 1) * 2, part * 2),
+      });
+      expect(server.completeBody, {
+        'parts': [
+          for (var part = 1; part <= 7; part += 1)
+            {'partNumber': part, 'etag': '"etag-$part"'},
+        ],
+      });
+      expect(server.abortCount, 0);
+    } finally {
+      await server.close();
+    }
+  });
+
+  test(
+      'uploadVideoSource stops the parts beside a failed one and reports its '
+      'own error', () async {
+    final source = _MemoryUploadSource(List<int>.generate(12, (i) => i));
+    final server = await _MultipartServer.start(
+      uploadId: 'failed-part-upload',
+      partSizes: const [2, 2, 2, 2, 2, 2],
+    );
+    // Part 1 is refused for good; the parts beside it would wait forever.
+    server.putStatus =
+        (partNumber) => partNumber == 1 ? HttpStatus.badRequest : null;
+    server.holdPut = (partNumber) =>
+        partNumber == 1 ? Future<void>.value() : Completer<void>().future;
+
+    try {
+      final client = PostDeeApiClient(baseUrl: server.baseUrl);
+      await expectLater(
+        client.uploadVideoSource(server.upload(partSizeBytes: 2), source),
+        throwsA(isA<ApiException>().having(
+            (error) => error.statusCode, 'status', HttpStatus.badRequest)),
       );
+
+      final partUrls =
+          server.log.where((event) => event.startsWith('part-url')).toList();
+      for (final later in [4, 5, 6]) {
+        expect(partUrls, isNot(contains('part-url $later')));
+      }
       expect(server.completeBody, isNull);
       expect(server.abortCount, 1);
     } finally {

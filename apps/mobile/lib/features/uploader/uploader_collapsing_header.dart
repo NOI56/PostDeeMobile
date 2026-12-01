@@ -13,12 +13,19 @@ typedef UploaderCollapsingHeaderBuilder = Widget Function(
 ///
 /// Scrolling the step toward its end shrinks the header and lifts it a
 /// little, so the step gets more room. Scrolling back toward the start grows
-/// it again, at an unhurried pace: half as fast as the finger moves, and a
-/// release while it grows (or a fling that reaches the top) lets it finish
-/// growing gently. While the seller drags, the step content follows the
-/// finger one to one: the header takes the part of the drag it uses to
-/// shrink or grow. When the seller lets go half way through shrinking, the
-/// header settles on the nearer of the two sizes.
+/// it again straight away, the way a feed header behaves. While the seller
+/// drags, the step content follows the finger one to one: the header takes
+/// the part of the drag it uses to shrink or grow.
+///
+/// When the seller lets go part way, the header finishes changing the way
+/// they were scrolling: small after a scroll down, full size after a scroll
+/// up. It never turns back by itself (the owner found a header that grew
+/// back after a short scroll down bouncy, 2026-12-01), and a finger's wobble
+/// as it lifts does not count as turning back.
+///
+/// A step that fits on screen once the header is small stops scrolling, so
+/// its scroll view should accept drags anyway
+/// ([AlwaysScrollableScrollPhysics]): pulling it down grows the header.
 class UploaderCollapsingHeader extends StatefulWidget {
   const UploaderCollapsingHeader({
     super.key,
@@ -55,11 +62,10 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
   /// the header faster than the finger.
   static const _defaultRange = 200.0;
 
-  /// How fast the header grows back compared with the finger (the owner
-  /// found a header that grew as fast as the finger too quick, 2026-11-30).
-  static const _growPace = 0.5;
-  static const _growDuration = Duration(milliseconds: 450);
-  static const _shrinkDuration = Duration(milliseconds: 200);
+  /// How far the seller has to scroll back the other way before a release
+  /// finishes the header that way instead, so the small wobble of a lifting
+  /// finger never turns the header back.
+  static const _turnDistance = 8.0;
 
   // Created up front: a lazy controller would first be made in dispose()
   // when the step was never scrolled, and a ticker cannot start there.
@@ -67,11 +73,14 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
   double _collapse = 0;
   double _settleFrom = 0;
   double _settleTo = 0;
-  Curve _settleCurve = Curves.easeOutCubic;
 
-  /// The seller's last scroll direction in this gesture: positive toward
-  /// the step's end, negative toward its start, 0 when not known.
-  double _lastDirection = 0;
+  /// Which way a release finishes the header in this gesture: positive to
+  /// small, negative to full size, 0 before the seller has moved.
+  double _heading = 0;
+
+  /// How far the seller has scrolled one way since the last change of
+  /// direction: positive toward the step's end.
+  double _travel = 0;
 
   /// The collapse the header was last built with, and its measured sizes.
   double _builtCollapse = 0;
@@ -91,7 +100,8 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
   @override
   void initState() {
     super.initState();
-    _settle = AnimationController(vsync: this, duration: _shrinkDuration)
+    _settle = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 200))
       ..addListener(_onSettleTick);
   }
 
@@ -101,7 +111,8 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
     if (widget.resetKey != oldWidget.resetKey || !widget.enabled) {
       _settle.stop();
       _collapse = 0;
-      _lastDirection = 0;
+      _heading = 0;
+      _travel = 0;
       _clearFrameDrag();
     }
   }
@@ -172,10 +183,14 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
     if (notification is ScrollStartNotification) {
       _sellerScrolling = notification.dragDetails != null;
       // Only the seller's finger takes over a settling header; a scroll the
-      // step starts by itself lets it finish.
+      // step starts by itself (springing back after the header changed the
+      // step's height) lets it finish.
       if (_sellerScrolling) {
+        // Caught mid-way, the header keeps heading where it was going until
+        // the finger moves.
+        _heading = _settle.isAnimating ? _settleTo - _settleFrom : 0;
+        _travel = 0;
         _settle.stop();
-        _lastDirection = 0;
       }
     } else if (notification is ScrollUpdateNotification) {
       final drag = notification.dragDetails;
@@ -186,20 +201,23 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
       }
       if (drag == null && atStart) {
         // A fling or a jump that reaches the top shows the whole header.
-        _animateTo(0);
+        _settle.stop();
+        _setCollapse(0);
       } else if (delta != 0 && _sellerScrolling) {
-        _lastDirection = delta;
-        _setCollapse(_collapse + _paced(delta) / _range);
+        _follow(delta);
+        _setCollapse(_collapse + delta / _range);
       }
     } else if (notification is OverscrollNotification) {
       final drag = notification.dragDetails;
-      if (drag != null) _recordDrag(drag, 0);
+      if (drag != null) {
+        _recordDrag(drag, 0);
+        _follow(notification.overscroll);
+      }
       // Pulling down at the top grows a small header before anything else.
       // Pushing past the end never shrinks it, so a short step keeps its
       // full header.
       if (drag != null && notification.overscroll < 0 && atStart) {
-        _lastDirection = notification.overscroll;
-        _setCollapse(_collapse + _paced(notification.overscroll) / _range);
+        _setCollapse(_collapse + notification.overscroll / _range);
       }
     } else if (notification is ScrollEndNotification) {
       if (_sellerScrolling) _settleAfterScroll();
@@ -208,38 +226,36 @@ class _UploaderCollapsingHeaderState extends State<UploaderCollapsingHeader>
     return false;
   }
 
-  /// [delta] toward the step's end shrinks the header one to one; toward its
-  /// start it grows the header at [_growPace].
-  double _paced(double delta) => delta < 0 ? delta * _growPace : delta;
+  /// Tracks which way the seller is scrolling: [delta] is positive toward
+  /// the step's end. The first move of a gesture sets the way; turning back
+  /// takes [_turnDistance].
+  void _follow(double delta) {
+    if (delta == 0) return;
+    if ((delta > 0) != (_travel > 0)) _travel = 0;
+    _travel += delta;
+    if (_heading == 0 || _travel.abs() >= _turnDistance) {
+      _heading = _travel.sign;
+    }
+  }
 
   void _settleAfterScroll() {
     if (_collapse <= 0 || _collapse >= 1) return;
-    // A header that was growing finishes growing; one that was shrinking
-    // settles on the nearer size.
-    _animateTo(_lastDirection < 0 || _collapse < 0.5 ? 0.0 : 1.0);
+    // Finish the way the seller was scrolling; never turn back.
+    _animateTo(_heading < 0 ? 0.0 : 1.0);
   }
 
   void _animateTo(double target) {
-    if (_settle.isAnimating && _settleTo == target) return;
-    if (_collapse == target) {
-      _settle.stop();
-      return;
-    }
     if (!_motionAllowed) {
-      _settle.stop();
       _setCollapse(target);
       return;
     }
-    final growing = target < _collapse;
     _settleFrom = _collapse;
     _settleTo = target;
-    _settleCurve = growing ? Curves.easeInOutCubic : Curves.easeOutCubic;
-    _settle.duration = growing ? _growDuration : _shrinkDuration;
     _settle.forward(from: 0);
   }
 
   void _onSettleTick() {
-    final eased = _settleCurve.transform(_settle.value);
+    final eased = Curves.easeOutCubic.transform(_settle.value);
     _setCollapse(lerpDouble(_settleFrom, _settleTo, eased)!);
   }
 

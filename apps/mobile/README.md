@@ -1,5 +1,32 @@
 # PostDee Mobile
 
+## Create post: the header never grows back by itself (2026-12-01)
+
+Branch `claude/create-post-header-direction-snap`. On a phone the owner
+found that a short scroll down made the create-post page scroll back up by
+itself: the header had shrunk part way and, on release, grew back to full
+size (slowly, in 450 ms) and pushed the step down. They asked for the first
+version of the header, where scrolling down shrinks it and only scrolling up
+brings it back.
+
+- `UploaderCollapsingHeader` grows back as fast as the finger moves again,
+  as in the first version (the half-pace growth and the 450 ms grow from
+  2026-11-30 are gone; every settle is 200 ms, ease out).
+- Letting go part way no longer settles on the nearer size: the header
+  finishes the way the seller was scrolling, small after a scroll down and
+  full size after a scroll up. The first move of a gesture sets the way and
+  turning back takes 8 px, so a lifting finger's wobble never turns it back.
+  A fling or jump to the top still shows the whole header at once, and only
+  the seller's own drag stops a settling header.
+- The step's list always takes a drag (`AlwaysScrollableScrollPhysics`): a
+  short step that fits on screen once the header is small can still be
+  pulled down to grow the header back.
+- Unchanged: the Back/Next bar below (direction-snapping since 2026-11-30),
+  full header on a new step, off in the clip-set editor, app scrolls leave
+  the header alone.
+- Tests: `test/uploader_collapsing_header_test.dart` (the release checks fail
+  on the previous header).
+
 ## Create post: the small bar stays small until the seller scrolls up (2026-11-30)
 
 Branch `claude/create-post-action-bar-direction`. Trying the shrinking bar

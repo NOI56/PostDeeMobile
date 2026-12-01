@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/uploader/uploader_collapsing_header.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,7 +14,8 @@ import 'support/uploader_wizard_test_navigation.dart' show uploaderMainScroll;
 
 /// The create-post header (title, draft buttons and step progress) shrinks
 /// and lifts while the seller scrolls a step down, and grows back as soon as
-/// they scroll up, like a feed header.
+/// they scroll up, like a feed header. Letting go part way finishes the way
+/// the seller was scrolling; the header never turns back by itself.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -158,8 +160,8 @@ void main() {
     }
 
     final grown = headerHeight(tester) - startHeader;
-    expect(grown, moreOrLessEquals(20, epsilon: 1),
-        reason: 'the header grows back at half the pace of the finger');
+    expect(grown, moreOrLessEquals(40, epsilon: 1),
+        reason: 'the header grows back as fast as the finger moves');
     // The content moves down by the step's scroll plus the header's growth,
     // which together match the finger.
     expect(startOffset - listOffset(tester) + grown,
@@ -168,7 +170,61 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('letting go while the header grows lets it finish slowly',
+  /// Drags the step slowly (no fling) by [moves], then lets go, and returns
+  /// the header's height at the moment the finger lifted.
+  Future<double> slowDragThenLetGo(
+      WidgetTester tester, List<double> moves) async {
+    final gesture =
+        await tester.startGesture(tester.getCenter(uploaderMainScroll));
+    var time = const Duration(seconds: 1);
+    for (final move in moves) {
+      time += const Duration(milliseconds: 100);
+      await gesture.moveBy(Offset(0, move), timeStamp: time);
+      await tester.pump();
+    }
+    await gesture.up(timeStamp: time);
+    await tester.pump();
+    return headerHeight(tester);
+  }
+
+  /// Lets the header settle frame by frame and fails if it ever grows.
+  Future<void> expectNeverGrows(WidgetTester tester) async {
+    var previous = headerHeight(tester);
+    for (var frame = 0; frame < 30; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final height = headerHeight(tester);
+      expect(height, lessThanOrEqualTo(previous + 0.01),
+          reason: 'the header must not grow back by itself (frame $frame)');
+      previous = height;
+    }
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('letting go after a short scroll down finishes shrinking',
+      (tester) async {
+    await open(tester);
+    final expanded = headerHeight(tester);
+    // Past the touch slop, then a little further: well under half way.
+    final released = await slowDragThenLetGo(tester, [-24, -8, -8]);
+    expect(released, inExclusiveRange(expanded - 60, expanded - 1),
+        reason: 'the finger left the header part way');
+
+    await expectNeverGrows(tester);
+    expect(headerHeight(tester), lessThan(expanded - 60),
+        reason: 'a scroll down ends with the small header');
+  });
+
+  testWidgets('a wobble as the finger lifts does not turn the header back',
+      (tester) async {
+    await open(tester);
+    final expanded = headerHeight(tester);
+    await slowDragThenLetGo(tester, [-24, -8, -8, 3]);
+
+    await expectNeverGrows(tester);
+    expect(headerHeight(tester), lessThan(expanded - 60));
+  });
+
+  testWidgets('letting go while scrolling up lets the header finish growing',
       (tester) async {
     await open(tester);
     final expanded = headerHeight(tester);
@@ -177,30 +233,73 @@ void main() {
     final small = headerHeight(tester);
     expect(small, lessThan(expanded - 60));
 
-    // A short, slow scroll up, then let go part way.
-    final gesture =
-        await tester.startGesture(tester.getCenter(uploaderMainScroll));
-    var time = const Duration(seconds: 1);
-    for (var move = 0; move < 6; move++) {
-      time += const Duration(milliseconds: 100);
-      await gesture.moveBy(const Offset(0, 8), timeStamp: time);
-      await tester.pump();
-    }
-    await gesture.up(timeStamp: time);
-    await tester.pump();
-    final released = headerHeight(tester);
+    final released =
+        await slowDragThenLetGo(tester, [8, 8, 8, 8, 8, 8]);
     expect(released, inExclusiveRange(small, expanded));
 
-    await tester.pump(const Duration(milliseconds: 150));
-    final early = headerHeight(tester);
-    expect(early, greaterThan(released), reason: 'it keeps growing');
-    expect(early, lessThan(expanded - 10),
-        reason: 'it grows gently rather than jumping back');
-    await tester.pump(const Duration(milliseconds: 150));
-    expect(headerHeight(tester), lessThan(expanded - 0.5),
-        reason: 'still on its way after 300 ms');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(headerHeight(tester), greaterThan(released),
+        reason: 'it keeps growing');
     await tester.pumpAndSettle();
     expect(headerHeight(tester), moreOrLessEquals(expanded, epsilon: 0.5));
+  });
+
+  testWidgets('the step takes a drag even when it fits on screen',
+      (tester) async {
+    await open(tester);
+    final list = tester.widget<ListView>(key('uploader-scroll'));
+    expect(list.physics, isA<AlwaysScrollableScrollPhysics>(),
+        reason: 'a step that fits once the header is small must still take '
+            'the pull down that grows the header back');
+  });
+
+  testWidgets('a step that fits once the header is small grows it back',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    // A 100 px header that shrinks to 40 px above a step only 20 px taller
+    // than the room it has at full size.
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: UploaderCollapsingHeader(
+      scrollController: controller,
+      header: (context, collapse) =>
+          SizedBox(key: const ValueKey('short-header'), height: 100 - 60 * collapse),
+      body: ListView(
+        key: const ValueKey('short-step'),
+        controller: controller,
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: const [SizedBox(height: 520)],
+      ),
+    ))));
+    double height() => tester.getSize(key('short-header')).height;
+    Future<void> slowly(List<double> moves) async {
+      final gesture =
+          await tester.startGesture(tester.getCenter(key('short-step')));
+      var time = const Duration(seconds: 1);
+      for (final move in moves) {
+        time += const Duration(milliseconds: 100);
+        await gesture.moveBy(Offset(0, move), timeStamp: time);
+        await tester.pump();
+      }
+      await gesture.up(timeStamp: time);
+      await tester.pumpAndSettle();
+    }
+
+    await slowly([-24, -8, -8, -8, -8]);
+    expect(height(), moreOrLessEquals(40, epsilon: 0.5),
+        reason: 'the scroll down ends with the small header');
+    expect(controller.position.maxScrollExtent, 0,
+        reason: 'the step now fits on screen');
+
+    await slowly([24, 10, 10, 10, 10, 10, 10]);
+    expect(height(), moreOrLessEquals(100, epsilon: 0.5),
+        reason: 'pulling the step down still grows the header back');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('scrolling the app does by itself leaves the header alone',

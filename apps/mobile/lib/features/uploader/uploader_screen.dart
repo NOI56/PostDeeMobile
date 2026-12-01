@@ -8945,6 +8945,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                         child: ListView(
                           key: const ValueKey('uploader-scroll'),
                           controller: _formScrollController,
+                          physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                           children: [
                             if (_activeDraftUploadedMedia != null) ...[

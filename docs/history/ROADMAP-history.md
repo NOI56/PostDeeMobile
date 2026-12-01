@@ -14,6 +14,13 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Clip editor picture on a black upright stage (2026-12-02, Mobile code)
+
+The owner said a landscape clip looked like it floated on the editor page and
+picked a black upright stage ("แบบ 1") over a light grey one: the picture now
+sits on a phone-shaped black panel, like the clip card on the clip step. The
+page itself stays in the app's theme.
+
 ## Clip editor scissors on the preview (2026-12-02, Mobile code)
 
 The owner asked for a shortcut to the clip editor in the top-right corner of

@@ -35,8 +35,9 @@ abstract final class ClipEditStyle {
   /// Outside a crop, drawn over the video.
   static const dim = Color(0x99000000);
 
-  /// The edge of the finished frame in the preview.
-  static Color get frameEdge => AppTheme.border;
+  /// The edge of the finished frame where it leaves black bands on the
+  /// stage: a soft light line, since the stage is black in both themes.
+  static const frameEdge = Color(0x33FFFFFF);
 
   /// The video area and its black bars.
   static const video = Colors.black;

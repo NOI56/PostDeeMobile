@@ -65,6 +65,7 @@ class _Harness {
     bool canAdd = true,
     double? deviceTouchSlop,
     ClipEditorSection? section,
+    PickedVideoFile video = _video,
   }) async {
     final previous = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = platform;
@@ -95,7 +96,7 @@ class _Harness {
                 results.add(await showClipEditor(
                   context,
                   ClipEditorRequest(
-                    video: _video,
+                    video: video,
                     durationSeconds: 60,
                     frameSource: (file, timeMs) async {
                       final gate = stillGate;
@@ -394,6 +395,82 @@ void main() {
     }
   });
 
+  group('the picture sits on a black upright stage', () {
+    // Owner 2026-12-02 ("แบบ 1"): a landscape clip floated on the page; the
+    // picture now sits on a phone-shaped black stage like the clip card.
+    Rect rectOf(WidgetTester tester, String key) =>
+        tester.getRect(find.byKey(ValueKey(key)));
+
+    void expectStage(WidgetTester tester) {
+      final stage = rectOf(tester, 'clip-editor-stage');
+      expect(stage.width / stage.height, closeTo(9 / 16, 0.01));
+      final black = tester.widget<ColoredBox>(find
+          .descendant(
+              of: find.byKey(const ValueKey('clip-editor-stage')),
+              matching: find.byType(ColoredBox))
+          .first);
+      expect(black.color, Colors.black);
+      // As tall as the area allows, centred between the round buttons.
+      final close = rectOf(tester, 'clip-editor-close');
+      final done = rectOf(tester, 'clip-editor-done');
+      expect(stage.left, greaterThan(close.right));
+      expect(stage.right, lessThan(done.left));
+      expect(stage.center.dx, closeTo(390 / 2, 1));
+    }
+
+    testWidgets('an upright clip fills the stage', (tester) async {
+      final harness = _Harness(tester);
+      await harness.open();
+      expectStage(tester);
+      final stage = rectOf(tester, 'clip-editor-stage');
+      final canvas = rectOf(tester, 'clip-editor-canvas');
+      expect(canvas.width, closeTo(stage.width, 1));
+      expect(canvas.height, closeTo(stage.height, 1));
+      expect(harness.key('clip-editor-frame-edge'), findsNothing);
+    });
+
+    testWidgets('a landscape clip sits in the middle with black bands',
+        (tester) async {
+      final harness = _Harness(tester);
+      await harness.open(
+          video: const PickedVideoFile(
+        name: 'wide.mp4',
+        path: 'wide-source.mp4',
+        sizeBytes: 4096,
+        width: 1920,
+        height: 1080,
+        durationSeconds: 60,
+      ));
+      expectStage(tester);
+      final stage = rectOf(tester, 'clip-editor-stage');
+      final canvas = rectOf(tester, 'clip-editor-canvas');
+      expect(canvas.width / canvas.height, closeTo(16 / 9, 0.01));
+      expect(canvas.width, closeTo(stage.width, 1));
+      expect(canvas.center.dy, closeTo(stage.center.dy, 1));
+      // Bands above and below; the frame edge marks where the clip ends.
+      expect(canvas.top - stage.top, greaterThan(stage.height / 4));
+      expect(harness.key('clip-editor-frame-edge'), findsOneWidget);
+      final preview = rectOf(tester, 'clip-editor-preview');
+      expect(preview, canvas);
+    });
+
+    testWidgets('the stage stays black and outlined in the dark theme',
+        (tester) async {
+      addTearDown(() => AppTheme.applyThemeMode(ThemeMode.dark));
+      AppTheme.applyThemeMode(ThemeMode.dark);
+      final harness = _Harness(tester);
+      await harness.open();
+      expectStage(tester);
+      final outline = tester.widget<DecoratedBox>(find
+          .descendant(
+              of: find.byKey(const ValueKey('clip-editor-stage')),
+              matching: find.byType(DecoratedBox))
+          .first);
+      final border = (outline.decoration as BoxDecoration).border! as Border;
+      expect(border.top.color, AppTheme.border);
+    });
+  });
+
   testWidgets('dragging the start handle trims the head', (tester) async {
     final harness = _Harness(tester);
     await harness.open();
@@ -459,9 +536,8 @@ void main() {
     expect(request.title, 'ครอบตัด · คลิป 1');
     expect(find.text('ครอบตัดแล้ว'), findsOneWidget);
 
-    final preview = tester.widget<AspectRatio>(find.ancestor(
-        of: harness.key('clip-editor-preview'),
-        matching: find.byType(AspectRatio)));
+    final preview =
+        tester.widget<AspectRatio>(harness.key('clip-editor-canvas'));
     expect(preview.aspectRatio, closeTo(1, 1e-6));
 
     await tester.pump(const Duration(seconds: 2));

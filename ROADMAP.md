@@ -340,7 +340,9 @@ to the over-length channels only, and any other edit replaces the clip on
 every channel after the seller agrees. Since 2026-12-02 the composer's
 full-screen preview has scissors in its top-right corner (owner request) so
 a seller can cut parts out of a clip of any length, not only one too long
-for a channel; an edit there replaces the clip on every channel. Still open:
+for a channel; an edit there replaces the clip on every channel. Since the
+same day the editor's picture sits on a black upright stage (owner pick), so a
+landscape clip no longer floats on the page. Still open:
 a device check of real exports (speed and memory with several 4K pieces), of
 choosing a part in the editor on a phone, and of the preview scissors.
 

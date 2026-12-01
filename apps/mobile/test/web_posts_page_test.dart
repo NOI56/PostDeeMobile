@@ -85,7 +85,10 @@ List<CalendarPostResult> _samplePosts() => [
           caption: 'Mango sticky rice drop',
           status: 'QUEUED',
           platforms: const ['TIKTOK', 'YOUTUBE_SHORTS'],
-          scheduledAt: _now.add(const Duration(days: 2))),
+          // From the real clock: the post detail offers caption edits only
+          // while the time is still ahead (a fixed date expired on
+          // 2026-12-01 09:00).
+          scheduledAt: DateTime.now().add(const Duration(days: 2))),
       _post('delivered-1',
           caption: 'Sunscreen review',
           createdAt: _now.subtract(const Duration(hours: 2)),

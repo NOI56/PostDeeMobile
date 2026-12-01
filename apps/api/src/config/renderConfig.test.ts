@@ -55,8 +55,12 @@ describe('render.yaml production config', () => {
     expectEnvValue(source, 'GEMINI_CAPTION_MODEL', 'gemini-2.5-flash-lite');
     expectEnvValue(source, 'GEMINI_CAPTION_SMART_MODEL', 'gemini-3.5-flash-lite');
     expectEnvValue(source, 'GEMINI_CAPTION_FALLBACK_MODEL', 'gemini-3.1-flash-lite');
-    // Smart captions stay off in Production until the owner approves a release.
-    expectEnvValue(source, 'AI_CAPTION_SMART_ENABLED', '"false"');
+    // Smart captions are on in Production since 2026-12-01 (owner approval).
+    expectEnvValue(source, 'AI_CAPTION_SMART_ENABLED', '"true"');
+    // Business is offered since 2026-12-01 (owner approval).
+    expectEnvValue(source, 'BILLING_BUSINESS_ENABLED', '"true"');
+    // Short store links on postdee.link since 2026-12-01.
+    expectEnvValue(source, 'PUBLIC_STORE_LINK_BASE_URL', 'https://postdee.link');
     // TikTok Direct Post is on in Production since 2026-12-01 (owner approval,
     // with posting opened).
     expectEnvValue(source, 'TIKTOK_DIRECT_POST_ENABLED', '"true"');

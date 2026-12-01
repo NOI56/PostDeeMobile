@@ -79,8 +79,9 @@ services:
         value: gemini-3.5-flash-lite
       - key: GEMINI_CAPTION_FALLBACK_MODEL
         value: gemini-3.1-flash-lite
+      # Smart captions are on since 2026-12-01 (owner approval).
       - key: AI_CAPTION_SMART_ENABLED
-        value: "false"
+        value: "true"
       - key: GEMINI_API_KEY
         sync: false
       # --- Transcription ---
@@ -110,6 +111,10 @@ services:
         sync: false
       - key: PUBLIC_API_BASE_URL
         value: https://postdee-api.onrender.com
+      # Short public store links (postdee.link/<slug>); the domain is attached
+      # to this service since 2026-12-01 (it was on Staging before).
+      - key: PUBLIC_STORE_LINK_BASE_URL
+        value: https://postdee.link
       # Free (Basic) members connect and post through PostPeer.
       - key: SOCIAL_FREE_PLAN_PUBLISHER
         value: postpeer
@@ -164,6 +169,11 @@ services:
         sync: false
       - key: BILLING_PROVIDER
         value: revenuecat
+      # Business is offered since 2026-12-01 (owner: only yearly was meant to
+      # stay off). Store prices come from Google Play; base plans are activated
+      # there separately.
+      - key: BILLING_BUSINESS_ENABLED
+        value: "true"
       - key: REVENUECAT_WEBHOOK_AUTH_TOKEN
         sync: false
       - key: REVENUECAT_REST_API_V1_KEY

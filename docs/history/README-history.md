@@ -14,6 +14,18 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Store link browser checks (2026-12-01, merged)
+
+- Added a local Playwright + axe-core check that opens all 176 Store link
+  designs (7 simple themes, 160 templates, 9 pages with uploaded images) in
+  Android Chrome, iPhone WebKit, Firefox, a 320 px phone and desktop Chrome,
+  using the real API routes in memory. See
+  [docs/STORE_LINK_BROWSER_CHECKS.md](../STORE_LINK_BROWSER_CHECKS.md).
+- First run found colour contrast below 4.5:1 on six designs (simple themes
+  `shop`, `garden`, `pastel`, `pink`, `cards` and template
+  `minimal-side-lines`); they are listed as known issues pending an owner
+  decision on colours. No page change was made.
+
 ## iPhone in-app connect sheet (2026-11-28, local candidate)
 
 - Connecting a channel on iPhone now opens the connection page in the system's

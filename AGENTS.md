@@ -195,6 +195,8 @@ npm.cmd run build
 $env:DATABASE_URL='postgresql://postdee:postdee_password@localhost:5432/postdee?schema=public'; npm.cmd run prisma:validate
 ```
 
+A change to the public Store link pages (`src/modules/linkInBio/` styles or renderer, `shared/profile-templates.json`, profile fonts, decorations or platform logos, or the page's security headers) also runs `npm.cmd run check:store-link-pages`, which opens every design in Chromium, Firefox and WebKit with axe-core. It is local only, not part of CI; see `docs/STORE_LINK_BROWSER_CHECKS.md`.
+
 To verify Prisma helper files:
 
 ```powershell

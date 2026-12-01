@@ -205,6 +205,18 @@ npm.cmd run build
 $env:DATABASE_URL='postgresql://postdee:postdee_password@localhost:5432/postdee?schema=public'; npm.cmd run prisma:validate
 ```
 
+After changing the public Store link pages (themes, templates, renderer,
+fonts or their security headers), also open every design in real browsers
+with Playwright and axe-core; see
+[docs/STORE_LINK_BROWSER_CHECKS.md](docs/STORE_LINK_BROWSER_CHECKS.md). This
+check runs locally and is not part of CI.
+
+```powershell
+cd apps/api
+npm.cmd run check:store-link-pages:install
+npm.cmd run check:store-link-pages
+```
+
 Prepare a local PostgreSQL database after `DATABASE_URL` is set:
 
 ```powershell

@@ -4,6 +4,25 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดต Production API เป็น main `03d187a9` (โค้ดอย่างเดียว การโพสต์ยังปิด) — 1 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของสั่ง "ถ้างั้นก็อัปเดตโปรดักชันก่อนตามแผนที่เราคุยกันไว้" ผมเสนอแผน 3 ขั้น (1. อัปเดตโค้ดเซิร์ฟเวอร์ การโพสต์ยังปิด 2. เปิดโพสต์จริงวันเปิดตัว 3. ส่งแอปใหม่ขึ้น Google Play) เจ้าของตอบ "Yes, start step 1" อนุมัติเฉพาะขั้นที่ 1
+- **Production API:**
+  - จุดย้อนกลับ: `dep-dc62brp7lnhs73dpjv4g` (`c1d70eb0`, 29 พ.ย.)
+  - deploy `dep-dc7563c9v7es73ae1li0` จาก main `03d187a9` (Merge PR #416) ด้วย `trigger_deploy` (ตรวจ `git ls-remote` ก่อนกดว่า main คือ `03d187a9`) Live 04:56 UTC (11:56 น.)
+  - มี 26 งานที่เพิ่มจากรอบก่อน (PR #389 ถึง #416) รวมทั้งลูกค้าฟรีโพสต์ผ่าน PostPeer (#412), สถิติโพสต์บนหน้าแรก (#413), Threads ช่องทางที่ 5 (#414) และสวิตช์ TikTok "เฉพาะฉัน" (#399) ทุกอย่างอยู่หลังสวิตช์ที่ Production ไม่ได้ตั้ง (`SOCIAL_FREE_PLAN_PUBLISHER`, `POST_STATS_SYNC`, `POSTPROXY_TIKTOK_PRIVATE_ONLY`) และการโพสต์ปิดอยู่ จึงไม่มีอะไรเปลี่ยนสำหรับผู้ทดสอบ
+  - CI: GitHub Actions เริ่มไม่ได้เพราะติดค่าบริการ (`startup_failure` ไม่มี job) ทุก PR ที่มีโค้ดรวมด้วยผลในเครื่องที่รันครบทุกขั้นของ `ci.yml` และแนบไว้ใน PR งานโค้ดสุดท้ายคือ PR #414 head `284a831b` (API 5,679 ผ่าน, แอป 8,830 ผ่าน, analyze ไม่มีปัญหา) main `03d187a9` ต่างจากนั้นแค่เอกสาร (#415, #416)
+  - migration 2 รายการ (เพิ่มอย่างเดียว ไม่ export ฐานข้อมูลตามค่าเริ่มต้นของ skill): `20261201100000_post_stats`, `20261201110000_threads_platform` log: "All migrations have been successfully applied."
+  - ตรวจก่อน deploy ว่าโค้ดใหม่ไม่ต้องการ environment key ใหม่: key ที่เพิ่มมาทุกตัวมีค่าเริ่มต้นและตรวจเฉพาะเมื่อถูกตั้ง `render.yaml` ไม่เปลี่ยน ไม่ได้แก้ environment
+- **ผลตรวจหลัง deploy:**
+  - log: `Social publishing startup: mode=disabled; publisher=disabled`, `PostDee API listening on port 10000`, `In-process publish scheduler started (PUBLISH_QUEUE=memory)` ไม่มีบรรทัด warn หรือ error
+  - `/health` 200, `/ready` 200 (`database: ok`, `queue: ok`, `Cache-Control: no-store`)
+  - `/posts`, `/publishing/readiness` และ `/post-stats/summary` ไม่มี token ได้ 401, `POST /ai-edits/prepare` ได้ 410
+  - `/privacy`, `/terms`, `/account-deletion`, `/admin` ได้ 200 HTML
+  - `Proxy chain shape`: `{"forwardedEntries":2,"fromRight":["public","public"],"peer":"private","resolved":2,"edgeClient":{"cf-connecting-ip":2,"true-client-ip":2}}` ค่า `resolved` เท่ากับตำแหน่ง `cf-connecting-ip` จึงผ่าน
+  - เฝ้าดู 15 นาทีหลัง Live (ถึง 05:11 UTC): ไม่มี log ระดับ error/warn และไม่มีบรรทัด error, exception, failed หรือ crash deploy ยัง Live
+- **ไม่ได้ทำ (รอวันเปิดตัวและอนุมัติแยก):** เปิดการโพสต์ (`SOCIAL_PUBLISHER` ยังเป็น `disabled`), รหัส PostProxy และการย้ายบัญชี PostProxy ตาม `docs/GO_LIVE.md`, แพ็กเกจ PostPeer, `TIKTOK_DIRECT_POST_ENABLED`, AAB ใหม่และ Google Play; ไม่ได้แตะ environment, App Check, Firebase หรือราคาใน Play
+
 ## อัปเดต Production เป็น main `c1d70eb0` และสร้างรุ่น 2007 ให้ผู้ทดสอบ — 29 พฤศจิกายน 2026
 
 - **ที่มา:** เจ้าของสั่ง "ถ้า CI ผ่านแล้วขึ้นให้อัพเดทเลยนะ ให้ผู้ทดลองใช้งาน" หลังแก้ตัวแก้ไขคลิป (PR #387, #390) ผมเสนอแผน 3 ขั้น (อัปเดตเซิร์ฟเวอร์ Production ก่อน, สร้าง AAB 2007, ส่งขึ้นการทดสอบแบบปิด) เจ้าของตอบ "เริ่มเลย" และไม่ขอสำรองฐานข้อมูลก่อน

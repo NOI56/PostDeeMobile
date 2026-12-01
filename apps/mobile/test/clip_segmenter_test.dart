@@ -659,10 +659,24 @@ void main() {
             progress
                 .writeAsStringSync('out_time_us=1000000\nprogress=continue\n');
             File(args.last).writeAsBytesSync([4, 3, 2, 1]);
+            // Finish once the progress poll has read this attempt's 1 s. A
+            // fixed 10 ms often ended before the asynchronous read did on
+            // Windows, whose timers are coarser. The 100 ms cap stays under
+            // the 150 ms stall timeout.
+            final seenBefore = updates.length;
+            Future<bool> finishOnceRead() async {
+              final waited = Stopwatch()..start();
+              while (!updates
+                      .skip(seenBefore)
+                      .any((update) => update.partFraction > 0) &&
+                  waited.elapsed < const Duration(milliseconds: 100)) {
+                await Future<void>.delayed(const Duration(milliseconds: 2));
+              }
+              return true;
+            }
+
             return ClipSegmentTask(
-                result: Future.delayed(
-                    const Duration(milliseconds: 10), () => true),
-                cancel: () async {});
+                result: finishOnceRead(), cancel: () async {});
           }).call(request(onPartProgress: updates.add));
       expect(cancelled, [0]);
       expect(commands.map((command) => command[command.indexOf('-r') + 1]),

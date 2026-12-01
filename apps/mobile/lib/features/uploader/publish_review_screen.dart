@@ -10,6 +10,7 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_toast.dart';
 import 'cover_editor_screen.dart';
 import 'cover_image_processor.dart';
 import 'platform_publish_settings.dart';
@@ -811,9 +812,10 @@ class YouTubeUploadNotice extends StatelessWidget {
       // A missing browser/plugin must not interrupt or confirm a post.
     }
     if (!opened && context.mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
-        content: ReviewText(
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(postDeeToast(
+        const ReviewText(
             'เปิดข้อกำหนด YouTube ไม่สำเร็จ ลองใหม่หรือเปิด m.youtube.com/terms ในเบราว์เซอร์'),
+        tone: PostDeeToastTone.error,
       ));
     }
   }

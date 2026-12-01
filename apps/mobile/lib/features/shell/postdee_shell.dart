@@ -52,6 +52,7 @@ import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_system_bars.dart';
+import '../shared/postdee_toast.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../splash/postdee_splash_screen.dart';
 import '../support/support_chat_screen.dart';
@@ -510,12 +511,11 @@ class _PostDeeShellState extends State<PostDeeShell> {
                 ?.locale
                 .languageCode ??
             'th';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(postDeeTextForLocale(languageCode,
-                  'เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง',
-                  'Could not turn on notifications. Please try again.'))),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+            Text(postDeeTextForLocale(languageCode,
+                'เปิดการแจ้งเตือนไม่สำเร็จ กรุณาลองอีกครั้ง',
+                'Could not turn on notifications. Please try again.')),
+            tone: PostDeeToastTone.error));
       }
     }
   }
@@ -1374,7 +1374,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
           ),
         _ => deletionError(error),
       };
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      messenger.showSnackBar(
+          postDeeToast(Text(message), tone: PostDeeToastTone.error));
     } on ApiException catch (error) {
       _closeAccountDeletionProgress(progress);
       if (!deletionSession.isCurrent || !mounted) return;
@@ -1409,15 +1410,14 @@ class _PostDeeShellState extends State<PostDeeShell> {
           ),
         _ => deletionError(error),
       };
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      messenger.showSnackBar(
+          postDeeToast(Text(message), tone: PostDeeToastTone.error));
     } catch (error) {
       _closeAccountDeletionProgress(progress);
       if (!deletionSession.isCurrent || !mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-            content: Text(
-                deletionTimeoutMessage(error) ?? deletionError(error))),
-      );
+      messenger.showSnackBar(postDeeToast(
+          Text(deletionTimeoutMessage(error) ?? deletionError(error)),
+          tone: PostDeeToastTone.error));
     } finally {
       _closeAccountDeletionProgress(progress);
       screenAwake.release();

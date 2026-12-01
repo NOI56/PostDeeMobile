@@ -19,6 +19,7 @@ import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
+import '../shared/postdee_toast.dart';
 import 'web_page_header.dart';
 import 'web_post_table.dart';
 import 'web_posts_page.dart';
@@ -414,9 +415,10 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
       await Clipboard.setData(ClipboardData(text: url.toString()));
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(_text('คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่',
-                'Could not copy the link. Please try again.'))));
+        ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+            Text(_text('คัดลอกลิงก์ไม่สำเร็จ กรุณาลองใหม่',
+                'Could not copy the link. Please try again.')),
+            tone: PostDeeToastTone.error));
       }
       return;
     }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_toast.dart';
 import 'profile_draft_store.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -59,10 +60,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   void _showAvatarNotice() {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(_text(
+      postDeeToast(
+        Text(_text(
             'ยังเปลี่ยนรูปโปรไฟล์ไม่ได้',
             'Profile photo uploads are not available yet.')),
+        tone: PostDeeToastTone.info,
       ),
     );
   }

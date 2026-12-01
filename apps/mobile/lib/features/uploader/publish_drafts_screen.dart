@@ -10,6 +10,7 @@ import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_spring_motion.dart';
+import '../shared/postdee_toast.dart';
 import 'clip_group_draft_list.dart';
 import 'draft_storage_disclosure.dart';
 import 'publish_draft_label.dart';
@@ -320,9 +321,12 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
             'Deleted ${done.deleted} of $total drafts. Try again for the rest.');
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(postDeeToast(
         key: const ValueKey('publish-drafts-delete-result'),
-        content: Text(message),
+        Text(message),
+        tone: done.failed == 0
+            ? PostDeeToastTone.success
+            : PostDeeToastTone.error,
       ));
   }
 

@@ -343,6 +343,36 @@ class AppTheme {
   static Color get statusNeutralInk =>
       _lerp(const Color(0xFFA0B3A7), const Color(0xFF5F6B61));
 
+  // Bottom toasts (features/shared/postdee_toast.dart): a card tinted by
+  // what the message is about, with the matching status ink for its icon.
+  // Opaque, unlike the status pill tints, because a toast floats over cards.
+  static const _toastInfoBackgroundDark = Color(0xFF26302A);
+  static const _toastInfoBackgroundLight = Color(0xFFEEF2EF);
+  static const _toastInfoBorderDark = Color(0xFF36433B);
+  static const _toastInfoBorderLight = Color(0xFFD7DFD9);
+  static Color get toastInfoBackground =>
+      _lerp(_toastInfoBackgroundDark, _toastInfoBackgroundLight);
+  static Color get toastInfoBorder =>
+      _lerp(_toastInfoBorderDark, _toastInfoBorderLight);
+  static Color get toastSuccessBackground =>
+      _lerp(const Color(0xFF1D3328), const Color(0xFFE2F3EA));
+  static Color get toastSuccessBorder =>
+      _lerp(const Color(0xFF2E5140), const Color(0xFFBEE2CD));
+  static Color get toastErrorBackground =>
+      _lerp(const Color(0xFF3A2526), const Color(0xFFFDECEC));
+  static Color get toastErrorBorder =>
+      _lerp(const Color(0xFF5C3537), const Color(0xFFF4C7C7));
+
+  /// Space between a bottom toast and the screen edges (or the tab bar).
+  static const toastMargin = EdgeInsets.fromLTRB(spaceLg, 0, spaceLg, spaceMd);
+
+  /// Text of a bottom toast: Material's 14 px snackbar size in the app font.
+  static TextStyle toastText(Color color) => uiFont(
+        fontSize: fontButton,
+        fontWeight: FontWeight.w500,
+        color: color,
+      ).copyWith(height: 1.35);
+
   // Readable foreground variants of the brand colors. Dark mode keeps the vivid
   // hue (interpolation factor 0); light mode shifts to the deeper ink shade so
   // the same hue stays legible as text/icons on light surfaces.
@@ -445,6 +475,26 @@ class AppTheme {
         backgroundColor: palette.glass,
         modalBackgroundColor: palette.glass,
         surfaceTintColor: Colors.transparent,
+      ),
+      // A bare SnackBar still floats as the neutral toast card. Screens use
+      // postDeeToast, which adds the tone icon and the success/error tint.
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        insetPadding: toastMargin,
+        elevation: 3,
+        backgroundColor: brightness == Brightness.dark
+            ? _toastInfoBackgroundDark
+            : _toastInfoBackgroundLight,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          side: BorderSide(
+            color: brightness == Brightness.dark
+                ? _toastInfoBorderDark
+                : _toastInfoBorderLight,
+          ),
+        ),
+        contentTextStyle: toastText(palette.textPrimary),
+        actionTextColor: focusInk,
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: palette.navSurface,

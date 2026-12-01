@@ -1487,13 +1487,17 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // A problem keeps its warning mark; a done action is text
-                // only (owner decision 2026-12-01).
-                if (_toastWarning) ...[
-                  Icon(Icons.error_outline_rounded,
-                      size: 16, color: AppTheme.warning),
-                  const SizedBox(width: 6),
-                ],
+                // The icon is the toast's meaning, as in the bottom toasts
+                // the owner picked (2026-12-01, "แบบ 3").
+                Icon(
+                    _toastWarning
+                        ? Icons.error_outline_rounded
+                        : Icons.check_rounded,
+                    size: 16,
+                    color: _toastWarning
+                        ? AppTheme.warning
+                        : ClipEditStyle.toastIcon),
+                const SizedBox(width: 6),
                 Flexible(
                   child: Text(text,
                       style: AppTheme.labelText.copyWith(

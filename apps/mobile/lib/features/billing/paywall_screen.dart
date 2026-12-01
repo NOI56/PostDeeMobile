@@ -17,6 +17,7 @@ import '../shared/postdee_notice.dart';
 import '../shared/postdee_spring_motion.dart' show postDeeMotionAllowed;
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_success_mark.dart';
+import '../shared/postdee_toast.dart';
 import '../web/web_page_header.dart';
 import '../web/web_shell_scope.dart';
 import 'plan_change_reconnect.dart';
@@ -835,13 +836,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   void _showBillingError(String message) {
     if (!_canUpdateScreen) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Builder(builder: (context) => Text(ensureNoticeLanguage(
+    ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
+      Builder(builder: (context) => Text(ensureNoticeLanguage(
         _paywallMessage(context, message),
         postDeeLanguageCode(context),
         'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
         'Could not complete the purchase. Please try again later.',
       ))),
+      tone: PostDeeToastTone.error,
     ));
   }
 

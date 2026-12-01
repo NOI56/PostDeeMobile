@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_text.dart';
+import '../shared/postdee_toast.dart';
 
 /// PostDee's Google Play page, where a seller rates the app (tester feedback
 /// 2026-11-30). It always names the store app's package: Staging builds
@@ -30,8 +31,9 @@ Future<void> openPostDeeStoreListing(BuildContext context,
     opened = false;
   }
   if (opened || !context.mounted) return;
-  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-    content: Text(postDeeText(context, 'เปิด Google Play ไม่ได้ กรุณาลองอีกครั้ง',
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(postDeeToast(
+    Text(postDeeText(context, 'เปิด Google Play ไม่ได้ กรุณาลองอีกครั้ง',
         'Could not open Google Play. Please try again.')),
+    tone: PostDeeToastTone.error,
   ));
 }

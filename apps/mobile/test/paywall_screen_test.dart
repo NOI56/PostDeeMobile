@@ -393,7 +393,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ลายน้ำอัตโนมัติ'), findsOneWidget);
+    // The automatic watermark was retired by the owner on 2026-12-02.
+    expect(find.text('ลายน้ำอัตโนมัติ'), findsNothing);
     expect(find.text('AI ตัดต่อ 200 นาที/เดือน'), findsNothing);
     expect(find.textContaining('ตัดคลิปเป็น EP'), findsNothing);
     expect(find.textContaining('เรดาร์แฮชแท็ก'), findsNothing);

@@ -1431,7 +1431,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Không gồm chú thích AI hoặc lên lịch',
     'Walang AI caption o pag-iskedyul'
   ),
-  'Automatic watermark': ('Watermark tự động', 'Awtomatikong watermark'),
   'Includes Starter features': (
     'Bao gồm tính năng của Starter',
     'Kasama ang mga feature ng Starter'

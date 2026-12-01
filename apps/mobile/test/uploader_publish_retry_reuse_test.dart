@@ -371,7 +371,7 @@ void main() {
   });
 
   testWidgets(
-      'a retry sends the watermarked copy again without a second watermark',
+      'an old draft with the watermark on retries without any watermark',
       (tester) async {
     final harness = await _harness(tester)..failUploads = 1;
     await harness.seed(
@@ -380,17 +380,16 @@ void main() {
     await harness.mount(tester);
     await _confirm(tester);
 
-    expect(harness.watermarks, [harness.video.path]);
-    final watermarked = harness.made.single;
-    expect(harness.sent, [watermarked.path]);
-    expect(watermarked.existsSync(), isTrue);
+    expect(harness.watermarks, isEmpty);
+    expect(harness.sent, hasLength(1));
+    expect(harness.sent.single, isNot(contains('watermarked')));
 
     await _retry(tester);
 
-    expect(harness.watermarks, hasLength(1));
-    expect(harness.sent, [watermarked.path, watermarked.path]);
+    expect(harness.watermarks, isEmpty);
+    expect(harness.sent, hasLength(2));
+    expect(harness.sent.last, isNot(contains('watermarked')));
     expect(harness.posts, hasLength(1));
-    expect(watermarked.existsSync(), isFalse);
     expect(tester.takeException(), isNull);
   });
 

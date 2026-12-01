@@ -307,7 +307,7 @@ caching caused any earlier observation.
 
 When publishing is disabled, the route returns `503` with
 `SOCIAL_PUBLISHING_UNAVAILABLE`. Current mobile clients call this endpoint
-before watermarking or uploading media and show a Thai unavailable message.
+before uploading media and show a Thai unavailable message.
 `POST /posts`, `PATCH /posts/:id`, and `POST /posts/:id/publish-now` repeat the
 same authoritative gate in case the configuration changes after the preflight;
 `DELETE /posts/:id` remains available so an existing queued post can still be
@@ -1028,7 +1028,8 @@ Current mobile pieces:
   pages (sidebar, page headers, tables, side panels and dialogs) over the same
   data and rules; narrow windows keep the phone layout. Trimming, splitting
   and buying plans or extra account sets stay in the mobile app for now. Since 2026-12-01 the
-  Production website runs at `https://app.postdee.link` and Staging at
+  Production website runs at `https://postdee.app` (since 2026-12-02;
+  `https://app.postdee.link` serves the same site) and Staging at
   `https://staging.postdee.link` (both Cloudflare Pages). See
   "Website, phase 1" in `apps/mobile/README.md`.
 - One-time age confirmation after sign-in and before the first-run intro: a
@@ -1102,7 +1103,8 @@ Current mobile pieces:
   Inbox draft is finished in TikTok), and YouTube Shorts leaves final cover
   selection to the YouTube mobile app. The compact
   tool area still exposes only `ตัดคลิปเป็น EP`; the removed manual editor,
-  automatic-watermark, and advanced-mode cards must not return.
+  automatic-watermark, and advanced-mode cards must not return (the automatic
+  watermark itself was retired on 2026-12-02 and no plan includes it).
   The shell does not create a hidden uploader or load its connections before
   the composer is opened. Calendar uses the same full-screen entry; closing it
   keeps the previous calendar state. This mobile-only revision adds no API,

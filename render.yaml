@@ -92,34 +92,42 @@ services:
       # ELEVENLABS_TRANSCRIPTION_KEYTERMS, as render.staging.yaml does.
       - key: TRANSCRIPTION_PROVIDER
         value: disabled
-      # --- Social posting: off for the Google Play closed test ---
-      # Owner decision 2026-11-24: no PostProxy plan yet, so posting stays
-      # off; the app says publishing is not open yet before any upload.
-      # To switch to PostProxy later (owner approval): enter POSTPROXY_API_KEY
-      # and POSTPROXY_WEBHOOK_SECRET, then set this to postproxy. Startup then
-      # fails without them or PUBLIC_API_BASE_URL (where PostProxy sends the
-      # browser back after a connect), and with any POSTPEER_*_ACCOUNT_ID.
+      # --- Social posting: on since 2026-12-01 (owner approval) ---
+      # Paid plans post through PostProxy and free (Basic) members through
+      # PostPeer (TikTok and YouTube Shorts only), each through the provider's
+      # own apps, without BYOK. The PostProxy account is shared with Staging
+      # and must hold no BYOK keys (docs/GO_LIVE.md). Startup fails without
+      # POSTPROXY_API_KEY, POSTPROXY_WEBHOOK_SECRET or PUBLIC_API_BASE_URL
+      # (where PostProxy sends the browser back after a connect), without
+      # POSTPEER_API_KEY for the free plan, and with any POSTPEER_*_ACCOUNT_ID.
+      # Turning posting off again: SOCIAL_PUBLISHER=disabled and remove
+      # SOCIAL_FREE_PLAN_PUBLISHER and POST_STATS_SYNC (they need postproxy).
       - key: SOCIAL_PUBLISHER
-        value: disabled
+        value: postproxy
       - key: POSTPROXY_API_KEY
         sync: false
       - key: POSTPROXY_WEBHOOK_SECRET
         sync: false
       - key: PUBLIC_API_BASE_URL
         value: https://postdee-api.onrender.com
-      # Deleting the PostProxy groups of members who left stays off at the
-      # switch; move to dry_run, then on, only with the owner's approval.
+      # Free (Basic) members connect and post through PostPeer.
+      - key: SOCIAL_FREE_PLAN_PUBLISHER
+        value: postpeer
+      # Hourly post stats for paid plans, read from PostProxy.
+      - key: POST_STATS_SYNC
+        value: "on"
+      # Deleting the PostProxy groups of members who left stays off; move to
+      # dry_run, then on, only with the owner's approval.
       - key: SOCIAL_GROUP_CLEANUP
         value: "off"
-      # Kept so account deletion can still remove PostPeer profiles of members
-      # who connected before the switch.
+      # Publishing key of the free plan on PostPeer; account deletion also
+      # removes PostPeer profiles with it.
       - key: POSTPEER_API_KEY
         sync: false
-      # Member-chosen TikTok Direct Post stays off in Production until the
-      # publishing provider's TikTok audit evidence is recorded and the owner
-      # approves. Inbox drafts are unaffected.
+      # Member-chosen TikTok Direct Post is on since 2026-12-01 (owner
+      # approval, with posting opened). Inbox drafts are unaffected.
       - key: TIKTOK_DIRECT_POST_ENABLED
-        value: "false"
+        value: "true"
       - key: AUTH_PROVIDER
         value: firebase
       - key: FIREBASE_PROJECT_ID

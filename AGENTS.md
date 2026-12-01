@@ -182,7 +182,7 @@ Current Stack:
 - Off/mock/OpenAI support-chat helper (Dot), off by default and switched on by an owner in the admin console
 - Mock and Gemini caption adapters (Standard and Smart tiers with a hedged Gemini backup model), ElevenLabs transcription, and legacy OpenAI adapters; Groq is intentionally rejected by current runtime configuration
 - Mock/Firebase auth plus Firebase Admin push adapter
-- Memory/Prisma stores, PostPeer publisher, PostProxy connections and publishing (`src/modules/postProxy`, `SOCIAL_PUBLISHER=postproxy`, switched on for Staging through a Render Dashboard value on 2026-11-24 while `render.staging.yaml` and `render.yaml` still pin `disabled` and Production keeps publishing disabled), and RevenueCat billing adapters
+- Memory/Prisma stores, PostPeer publisher, PostProxy connections and publishing (`src/modules/postProxy`, `SOCIAL_PUBLISHER=postproxy`, switched on for Staging through a Render Dashboard value on 2026-11-24 while `render.staging.yaml` still pins `disabled`, and on Production since 2026-12-01 with `render.yaml` pinning `postproxy`; free members post through PostPeer with `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`, and both services share one PostProxy account without BYOK keys), and RevenueCat billing adapters
 - Sentry error monitoring (`src/monitoring`), opt-in: off unless `SENTRY_DSN` and `SENTRY_ENVIRONMENT` are set; an optional read-only `SENTRY_SIGNALS_TOKEN` lets Dot and the admin console read recent Sentry issues
 
 Main verification commands:

@@ -564,15 +564,16 @@ void main() {
       final result = await processor(
               sourceVideo: source,
               output: compliant(
-                  width: 1440,
-                  height: 2560,
+                  width: 1080,
+                  height: 1920,
                   frames: 30,
                   videoBitRate: 19000000),
               media3: media3)
           .call(TikTokVideoPreparationRequest(
               inputFile: input, fileName: 'a.mp4', spec: spec));
       final request = media3.requests.single;
-      expect((request.width, request.height), (1440, 2560));
+      // Every prepared main is 1080p class at most (PR #441).
+      expect((request.width, request.height), (1080, 1920));
       expect(request.videoBitsPerSecond, spec.videoBitsPerSecond);
       expect(request.videoBitsPerSecond,
           lessThanOrEqualTo(instagramReelsTargetVideoBitsPerSecond));

@@ -1063,7 +1063,14 @@ step across seams. Every part is probed and
 checked (decode at the tail for copies and at join seams; an SSIM picture
 match for Media3 output); a failure moves that part and the rest to the next
 engine, ending with `FfmpegClipSegmenter`, which also encodes overlapping
-plans once. HDR, iOS and trims at send time use FFmpeg. Part drafts and the
+plans once. HDR and iOS use FFmpeg. Trims at send time use this engine too
+(`channelTrimClipSegmenter`), held to `ChannelTrimCutPlan`
+(`channel_trim_send.dart`): a part may be copied (at the source's own rate,
+up to Instagram's limit) or made on the hardware only when the result needs no
+render for its channels that FFmpeg's constant-rate part would not, judged
+with `planPublishVideos` before the cut and again on the part made; every such
+part gets its index at the front. So a TikTok part from a variable-rate clip,
+and any cut from a watermarked copy, stay on FFmpeg exactly as before. Part drafts and the
 clip group record the real (possibly moved) ranges. Media fingerprints hash
 video files with the platform's SHA-256 (Android `FileDigest.kt`; iOS
 `FileDigest` in `AppDelegate.swift`, CryptoKit; `file_digest` channel) and

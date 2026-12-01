@@ -133,8 +133,9 @@ never optimised on the POCO and always encoded the whole part, so cut points
 the seller chose go to the hardware encode instead; MP4 edit-list trimming
 (players may ignore the pre-roll and the hidden frames stay in the file);
 FFmpeg hardware decoding (the same hardware that failed Media3, and buffer
-colour errors are not cheaply detectable). HDR, iOS and trims at send time
-keep FFmpeg; FFmpeg also encodes overlapping plans once
+colour errors are not cheaply detectable). HDR and iOS keep FFmpeg (trims at
+send time use this engine within the limits in
+`2026-11-22-trim-to-fit.md`); FFmpeg also encodes overlapping plans once
 (`ClipSegmentRequest.bitrateDurationSeconds` keeps joined parts within the
 upload limit). A failed engine is skipped for the rest of the split.
 

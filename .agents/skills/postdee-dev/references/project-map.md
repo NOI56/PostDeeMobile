@@ -22,7 +22,7 @@ Paths are relative to the repository root. Confirm a path still exists before re
 | API rate limit, secret checks, error monitoring | `apps/api/src/modules/security/` (`rateLimit.ts`, `secretCompare.ts`), `apps/api/src/monitoring/` (opt-in Sentry and Sentry signals); Mobile telemetry in `apps/mobile/lib/core/monitoring/` |
 | Retired social post analytics | `apps/api/src/modules/analytics/`: `GET /analytics/summary` answers `410 ANALYTICS_RETIRED`; stores remain for account deletion (see Retired Features in `AGENTS.md`) |
 | Billing, quotas, trials | `apps/api/src/modules/subscriptions/`, `apps/api/src/modules/billing/`, `apps/api/src/modules/admin/trialAccess.ts`, `apps/mobile/lib/features/billing/` |
-| Store link and account | `apps/api/src/modules/linkInBio/`, `apps/api/src/modules/users/`, `apps/mobile/lib/features/link_in_bio/`, `apps/mobile/lib/features/profile/` |
+| Store link and account | `apps/api/src/modules/linkInBio/` (browser checks in `apps/api/browser-checks/`), `apps/api/src/modules/users/`, `apps/mobile/lib/features/link_in_bio/`, `apps/mobile/lib/features/profile/` |
 | Account deletion | `apps/api/src/modules/account/` |
 | Admin, support, push, service notices | `apps/api/src/modules/admin/` (UI in `admin/web/`), `apps/api/src/modules/supportChat/`, `apps/api/src/modules/supportBot/`, `apps/api/src/modules/notifications/`, `apps/api/src/modules/devices/`, `apps/api/src/modules/serviceStatus/`, `docs/ADMIN_CONSOLE.md` |
 | Mobile support and notices | `apps/mobile/lib/features/support/`, `apps/mobile/lib/features/notifications/`, `apps/mobile/lib/features/home/home_service_status_banner.dart` |

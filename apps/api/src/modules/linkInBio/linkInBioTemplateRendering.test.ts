@@ -302,7 +302,9 @@ describe('categorized profile template rendering', () => {
   });
 
   it('keeps the native ribbon title wash and honors all owner button corner choices', () => {
-    const profile = createProfile(profileTemplates.find((entry) => entry.layout.composition === 'ribbon')!.id);
+    // A ribbon template whose text stays readable on the usual 12% wash; the
+    // lighter steps are covered in linkInBioReadability.test.ts.
+    const profile = createProfile('nature-little-wreath');
     for (const [shape, radius] of [['pill', '999px'], ['rounded', '16px'], ['square', '4px']] as const) {
       profile.appearance!.buttonRadius = shape;
       const html = renderLinkInBioPage(profile, 'nonce');

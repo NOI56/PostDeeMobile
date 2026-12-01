@@ -9,14 +9,17 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "admin:preview": "tsx scripts/admin-preview.ts",
+    "store-link:preview": "tsx scripts/store-link-preview.ts",
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node scripts/copy-admin-assets.mjs",
     "start": "node dist/server.js",
     "worker:publish": "tsx src/workers/publishWorkerRunner.ts",
     "benchmark:transcription": "tsx scripts/compareTranscriptions.ts",
     "legal:generate": "tsx scripts/generate-legal-pages.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p browser-checks/tsconfig.json",
     "lint": "eslint src",
     "test": "vitest run",
+    "check:store-link-pages": "playwright test -c browser-checks/playwright.config.ts",
+    "check:store-link-pages:install": "playwright install chromium firefox webkit",
     "prisma:validate": "prisma validate",
     "prisma:generate": "prisma generate",
     "prisma:migrate:dev": "prisma migrate dev",
@@ -39,6 +42,8 @@
     "morgan": "^1.12.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.5",
     "@types/morgan": "^1.9.10",

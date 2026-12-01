@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createDefaultLinkInBioAppearance, createDefaultLinkInBioTemplateAppearance } from './linkInBioAppearance.js';
+import { blendLinkInBioColor, linkInBioColorContrast } from './linkInBioCompositionStyles.js';
 import { renderLinkInBioPage } from './linkInBioRenderer.js';
 import type { LinkInBioLink, LinkInBioProfile } from './linkInBioStore.js';
 import { profileTemplates } from './profileTemplateCatalog.generated.js';
@@ -127,5 +128,67 @@ describe('cartoon storefront readability', () => {
     expect(fillRowIds(html)).toEqual([]);
     expect(html).not.toMatch(/font-size:undefinedpx/);
     expect(html).not.toMatch(/<script\b/);
+  });
+});
+
+// Simple themes are no longer offered in the app (2026-10-26) but older pages
+// still use them, and the server falls back to their presets. Browser check
+// (browser-checks/, 2026-12-01) found shop and garden link text and the faded
+// featured label below WCAG AA 4.5:1.
+describe('simple theme preset readability', () => {
+  const themes = ['minimal', 'shop', 'pastel', 'dark', 'pink', 'garden', 'cards'] as const;
+  it.each(themes)('%s keeps link text and the description at 4.5:1 or more', (themeId) => {
+    const appearance = createDefaultLinkInBioAppearance(themeId);
+    expect(linkInBioColorContrast(appearance.buttonStyle.color, appearance.buttonColor)).toBeGreaterThanOrEqual(4.5);
+    expect(linkInBioColorContrast(appearance.descriptionStyle.color, appearance.surfaceColor)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('shows the featured label at full strength instead of fading it', () => {
+    const appearance = { ...createDefaultLinkInBioAppearance('pastel'), featuredLinkId: 'a' };
+    const html = renderLinkInBioPage(profile('ร้าน', [link('a')], appearance), 'nonce');
+    expect(html).toContain('<span class="featured-label">');
+    expect(html).not.toMatch(/\.featured-label\{[^}]*opacity/);
+  });
+
+  it('keeps the cards featured label readable on its tint', () => {
+    const appearance = { ...createDefaultLinkInBioAppearance('cards'), featuredLinkId: 'a' };
+    const html = renderLinkInBioPage(profile('ร้าน', [link('a')], appearance), 'nonce');
+    const [, background, color] = html.match(/\.featured-label\{[^}]*background:(#[0-9a-f]{6})[^}]*color:(#[0-9a-f]{6})/)!;
+    expect(linkInBioColorContrast(color!, background!)).toBeGreaterThanOrEqual(4.5);
+    // The small "open link" hint under each cards link sits on the white button.
+    const [, hint] = html.match(/\.link-cta\{[^}]*color:(#[0-9a-f]{6})\}/)!;
+    expect(linkInBioColorContrast(hint!, appearance.buttonColor)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+// Published template colours are frozen for saved pages, so the ribbon layout's
+// header band (a tint of the category colour) steps lighter instead when the
+// name or description would fall below 4.5:1 on it.
+describe('ribbon header band readability', () => {
+  const band = (appearance: ReturnType<typeof createDefaultLinkInBioTemplateAppearance>) =>
+    renderLinkInBioPage(profile('ร้าน', [link('a')], appearance), 'nonce')
+      .match(/\.profile-copy\{display:inline-block;max-width:100%;padding:12px 18px;background:([^;}]+)\}/)![1]!;
+
+  it('lightens the band behind a description that would be too faint (minimal-side-lines)', () => {
+    const appearance = createDefaultLinkInBioTemplateAppearance('minimal-side-lines');
+    const value = band(appearance);
+    expect(value).not.toBe(`${appearance.categoryStyle.color}1f`);
+    const shown = value === 'transparent' ? appearance.background.color
+      : blendLinkInBioColor(value.slice(0, 7), appearance.background.color, Number.parseInt(value.slice(7), 16) / 255);
+    for (const ink of [appearance.nameStyle.color, appearance.descriptionStyle.color]) {
+      expect(linkInBioColorContrast(ink, shown)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('keeps the usual 12% band when the text stays readable on it', () => {
+    const appearance = createDefaultLinkInBioTemplateAppearance('minimal-side-lines');
+    appearance.descriptionStyle = { ...appearance.descriptionStyle, color: '#252c3a' };
+    expect(band(appearance)).toBe(`${appearance.categoryStyle.color}1f`);
+  });
+
+  it('keeps the usual band when no lighter step could make the seller colours readable', () => {
+    const appearance = createDefaultLinkInBioTemplateAppearance('minimal-side-lines');
+    appearance.descriptionStyle = { ...appearance.descriptionStyle, color: '#f0f0f0' };
+    expect(band(appearance)).toBe(`${appearance.categoryStyle.color}1f`);
   });
 });

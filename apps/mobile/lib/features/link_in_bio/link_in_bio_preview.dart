@@ -211,10 +211,10 @@ class LinkInBioPreview extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                   if (promoted && appearance.featuredLabel.isNotEmpty)
+                    // Full strength like the live page: a faded label fell
+                    // below WCAG AA 4.5:1 on coloured buttons (2026-12-01).
                     Text(appearance.featuredLabel,
-                        style: bioTextStyle(style, size: 11).copyWith(
-                            color:
-                                bioColor(style.color).withValues(alpha: .86))),
+                        style: bioTextStyle(style, size: 11)),
                   Text(bioKeepNumbersTogether(link.title),
                       style: bioTextStyle(style, weight: FontWeight.w600)),
                 ])),

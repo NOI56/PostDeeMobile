@@ -16,6 +16,27 @@ export const linkInBioColorContrast = (foreground: string, background: string) =
   return (Math.max(first, second) + .05) / (Math.min(first, second) + .05);
 };
 
+// Draws `top` over `bottom` at `alpha` (0 to 1), as a browser draws a
+// translucent background.
+export const blendLinkInBioColor = (top: string, bottom: string, alpha: number) => `#${[1, 3, 5].map((offset) =>
+  Math.round(Number.parseInt(top.slice(offset, offset + 2), 16) * alpha + Number.parseInt(bottom.slice(offset, offset + 2), 16) * (1 - alpha))
+    .toString(16).padStart(2, '0')).join('')}`;
+
+// The ribbon layout tints its header band (name and description) with the
+// category colour at 12%. Published template colours are frozen for saved
+// pages, so when that text would fall below 4.5:1 on the band a lighter step
+// is used: 8%, 4%, then no band. When no step helps (the seller's own colours
+// clash), the usual band stays. Keep in step with the app preview
+// (link_in_bio_ribbon_band.dart).
+const ribbonBandSteps = ['1f', '14', '0a', '00'] as const;
+export const ribbonBandBackground = (appearance: LinkInBioAppearance, under: readonly string[]) => {
+  const line = appearance.categoryStyle.color;
+  const inks = [appearance.nameStyle.color, appearance.descriptionStyle.color];
+  const step = ribbonBandSteps.find((hex) => under.every((color) => inks.every((ink) =>
+    linkInBioColorContrast(ink, blendLinkInBioColor(line, color, Number.parseInt(hex, 16) / 255)) >= 4.5))) ?? ribbonBandSteps[0];
+  return step === '00' ? 'transparent' : `${line}${step}`;
+};
+
 export const hasCustomProfileTemplateBackground = (appearance: LinkInBioAppearance) => {
   const template = getProfileTemplate(appearance.templateId);
   return Boolean(template && (appearance.background.imageKey || appearance.background.mode !== (template.effects.background ? 'gradient' : 'solid') || appearance.background.color !== template.palette.background || appearance.background.gradientColor !== template.palette.gradient));
@@ -267,7 +288,10 @@ export const linkInBioCompositionStyles = (appearance: LinkInBioAppearance) => {
     case 'ribbon': styles = [
       [' main', `border-radius:0;padding-top:44px;background:${openPanel}`], [' .profile-header', 'display:block;text-align:center'],
       [' .logo', `width:60px;height:60px;margin:0 auto 16px;border-radius:${avatarRadius(60)};border:1px solid ${line}66`],
-      [' .profile-copy', `display:inline-block;max-width:100%;padding:12px 18px;background:${line}1f`],
+      // The diagonal page gradient is judged at its midpoint: on a phone the
+      // header sits a quarter to half of the way along it.
+      [' .profile-copy', `display:inline-block;max-width:100%;padding:12px 18px;background:${ribbonBandBackground(appearance,
+        openPanel !== 'transparent' ? [panel] : appearance.background.mode === 'gradient' ? [blendLinkInBioColor(wash, base, .5)] : [base])}`],
       [' .profile-header h1', 'font-size:32px;margin:0 0 8px'],
       [' ul', 'gap:12px;padding:0'], [' a', `min-height:64px;border-radius:${radius};border:1px solid ${line}33;box-shadow:none;padding:12px 16px`],
       [' .link-item[data-rhythm="1"], ' + s + ' .link-item[data-rhythm="3"]', 'margin-left:18px;margin-right:0'],

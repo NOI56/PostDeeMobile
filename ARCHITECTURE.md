@@ -1033,7 +1033,9 @@ piece's frame after its crop sets the finished shape; other pieces are fitted
 inside it with black bars. Next with nothing changed keeps the original file.
 Otherwise `FfmpegClipEditExporter` (`clip_edit_export.dart`) makes one new MP4:
 a single uncropped piece is cut by `FastClipSegmenter`; anything else is one
-FFmpeg render (per-piece input seek, crop, fit, silent audio for silent
+render. On Android an SDR export tries Media3 first (see "Media3 renders"
+below, request from `clip_edit_media3.dart`); otherwise, or when that fails,
+one FFmpeg render (per-piece input seek, crop, fit, silent audio for silent
 clips, concat), hardware H.264 first, then a lower-rate retry, then MPEG-4,
 each checked by a probe. The short side is at most 1080 and the long side at
 most 2560. The edited file then replaces the clip exactly like picking a new
@@ -1085,6 +1087,27 @@ fall back to Dart's identical digest. A `clip_split_engine` analytics
 event records the engines, skip/fallback codes and time buckets; test builds
 also keep `clip-split-debug.log` in the app support folder. See
 `docs/superpowers/plans/2026-11-04-clip-splitting.md`.
+
+Media3 renders (2026-12-02, Mobile only). Full re-encodes ran FFmpeg with
+software decoding. On Android, SDR renders now try Android's Media3
+Transformer on the video hardware first through `MediaRenderer.kt`
+(`media_render` MethodChannel; contract in `native_media_render.dart`):
+clipped pieces with an optional crop, stretched or fitted to one size, an
+optional logo and centred canvas padding, H.264 without B-frames, and
+`ConstantFrameRateEffect.kt`, because Media3 1.9.2 keeps source timestamps
+while every publish file must have an exact constant frame rate.
+`runCheckedMedia3Render` (`media3_render_check.dart`) conforms each output
+with a stream copy (index at the front) and checks size, exact frame rate,
+decoded frame count, duration, sound, the start offset of sound and picture,
+bitrate, size, a clean tail decode and SSIM against one frame made with
+today's FFmpeg filter; the caller's own check then still applies. Any failure
+runs the caller's FFmpeg path unchanged, and HDR, iOS and the
+`nativeMediaRenderEnabled` switch never use Media3. Users: the per-channel
+publish files (`tiktok_video_preparer.dart` with `publish_media3_render.dart`:
+TikTok's file, the compact copy, the 9:16 padded copy and the MOV fallback
+encode) and the clip editor export. A `media3_render` analytics event records
+kind, outcome and time buckets; test builds keep `media3-render-debug.log`
+and the last rejected outputs.
 
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.

@@ -263,11 +263,19 @@ void main() {
     await tester.pumpWidget(guide(duration: 252, trimmed: trimmed));
     await tester.pumpAndSettle();
     expect(statusOf('FACEBOOK_REELS', 'ตัดเหลือ 1:29.5'), findsOneWidget);
+    // The status is text only; the scissors icon beside it was removed as
+    // decoration (owner decision 2026-12-01).
+    expect(
+        tester
+            .widget<Text>(statusOf('FACEBOOK_REELS', 'ตัดเหลือ 1:29.5'))
+            .style
+            ?.color,
+        AppTheme.successInk);
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('video-duration-FACEBOOK_REELS')),
             matching: find.byIcon(Icons.content_cut_rounded)),
-        findsOneWidget);
+        findsNothing);
     expect(find.textContaining('ยาวเกินไป 162'), findsNothing);
     // Shorts has no part and is still too long.
     expect(statusOf('YOUTUBE_SHORTS', 'ยาวเกินไป 72 วินาที'), findsOneWidget);

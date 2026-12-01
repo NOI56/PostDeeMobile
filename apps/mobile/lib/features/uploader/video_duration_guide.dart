@@ -139,7 +139,7 @@ class VideoDurationGuide extends StatelessWidget {
         context, 'สูงสุด $maximum วินาที', 'Up to $maximum seconds');
   }
 
-  (String, Color, IconData)? _status(
+  (String, Color)? _status(
       BuildContext context, SocialPlatform platform) {
     final duration = durationSeconds;
     if (duration == null || !duration.isFinite || duration <= 0) return null;
@@ -148,7 +148,6 @@ class VideoDurationGuide extends StatelessWidget {
       return (
         uploaderText(context, 'ตัดเหลือ $length', 'Trimmed to $length'),
         AppTheme.successInk,
-        Icons.content_cut_rounded,
       );
     }
     final rule = _rule(platform);
@@ -164,7 +163,6 @@ class VideoDurationGuide extends StatelessWidget {
         uploaderText(
             context, 'ยาวเกินไป $excess วินาที', '$excess seconds too long'),
         Theme.of(context).colorScheme.error,
-        Icons.error_outline_rounded,
       );
     }
     if (problem != null) {
@@ -172,7 +170,6 @@ class VideoDurationGuide extends StatelessWidget {
         uploaderText(context, 'ต้องยาวอย่างน้อย ${rule.minimumSeconds} วินาที',
             'At least ${rule.minimumSeconds} seconds required'),
         Theme.of(context).colorScheme.error,
-        Icons.error_outline_rounded,
       );
     }
     // The limit line already says the Direct Post account check is pending.
@@ -184,7 +181,6 @@ class VideoDurationGuide extends StatelessWidget {
     return (
       uploaderText(context, 'ผ่านเกณฑ์เวลา', 'Within time limit'),
       AppTheme.successInk,
-      Icons.check_circle_outline_rounded,
     );
   }
 
@@ -245,21 +241,12 @@ class VideoDurationGuide extends StatelessWidget {
                           ),
                     ),
                     if (status != null)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(status.$3, size: 14, color: status.$2),
-                          const SizedBox(width: AppTheme.spaceXs),
-                          Flexible(
-                            child: Text(
-                              status.$1,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: status.$2),
-                            ),
-                          ),
-                        ],
+                      Text(
+                        status.$1,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: status.$2),
                       ),
                   ],
                 ),

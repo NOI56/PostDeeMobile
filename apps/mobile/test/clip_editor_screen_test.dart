@@ -686,9 +686,11 @@ void main() {
       // Pixel_8, 2026-11-30: the two-line "too long" status pushed the
       // picture up, and back down once the part fit again.
       final harness = _Harness(tester);
+      // Three channels, so the "too long" reading wraps to more lines than
+      // the fitting one now that neither has an icon beside it.
       await harness.open(
           section: ClipEditorSection(
-        channels: const ['YouTube Shorts', 'Facebook Reels'],
+        channels: const ['YouTube Shorts', 'Instagram Reels', 'Facebook Reels'],
         initialRange: ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 60),
         minimumSeconds: 1,
         maximumSeconds: 44.5,
@@ -702,8 +704,8 @@ void main() {
           harness.key('clip-editor-handle-start'), const Offset(300, 0));
       await tester.pumpAndSettle();
       expect(
-          findDisplayText(
-              'พอดีกับ YouTube Shorts · Facebook Reels (ไม่เกิน 0:44.5)'),
+          findDisplayText('พอดีกับ YouTube Shorts · Instagram Reels · '
+              'Facebook Reels (ไม่เกิน 0:44.5)'),
           findsOneWidget);
       // The two readings wrap differently; the picture does not move.
       expect(tester.getSize(status).height, isNot(tooLongStatus));
@@ -714,6 +716,29 @@ void main() {
       await harness.tap('clip-editor-tool-split');
       expect(harness.key('clip-editor-section-every-channel'), findsOneWidget);
       expect(tester.getRect(preview), tooLong);
+    });
+
+    testWidgets('the fit line is text only, with no icon beside it',
+        (tester) async {
+      // Owner, 2026-12-01: the green check before "พอดีกับ ..." looked
+      // cluttered and AI-made. Neither reading draws an icon.
+      final harness = _Harness(tester);
+      await harness.open(section: section(0, 60));
+      final line = harness.key('clip-editor-section');
+      expect(find.descendant(of: line, matching: find.byType(Icon)),
+          findsNothing);
+
+      await tester.drag(
+          harness.key('clip-editor-handle-start'), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<ClipEditRoundButton>(harness.key('clip-editor-done'))
+              .primary,
+          isTrue,
+          reason: 'the part fits now');
+      expect(find.descendant(of: line, matching: find.byType(Icon)),
+          findsNothing);
     });
 
     testWidgets('Next looks ready only while the part fits', (tester) async {

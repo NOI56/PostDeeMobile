@@ -93,13 +93,6 @@ extension _UploaderActionBar on _UploaderScreenState {
               child: Row(
             key: const ValueKey('uploader-sticky-summary'),
             children: [
-              Icon(
-                  _currentStep == 3 && canConfirm
-                      ? Icons.check_circle_outline
-                      : Icons.info_outline,
-                  size: 16,
-                  color: AppTheme.accentCyanInk),
-              const SizedBox(width: 7),
               Expanded(
                 child: UploaderText(
                     reviewController != null

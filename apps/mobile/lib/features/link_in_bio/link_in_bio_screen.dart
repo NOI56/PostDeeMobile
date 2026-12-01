@@ -1624,11 +1624,6 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         padding: const EdgeInsets.fromLTRB(8, 20, 8, 4),
         child: Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(_pendingDraftSaves > 0 ? Icons.sync
-                : saved ? Icons.check_circle_outline
-                : _draftSaveFailed ? Icons.error_outline : Icons.edit_note,
-                size: 16, color: color),
-            const SizedBox(width: 6),
             Flexible(child: LinkInBioText(_draftStatusText,
                 key: const ValueKey('link-in-bio-draft-status'),
                 textAlign: TextAlign.center,

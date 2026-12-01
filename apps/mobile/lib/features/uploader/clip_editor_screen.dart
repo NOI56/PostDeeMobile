@@ -1328,25 +1328,13 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
             key: const ValueKey('clip-editor-section'),
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                      fits
-                          ? Icons.check_circle_rounded
-                          : Icons.error_outline_rounded,
-                      size: _statusIconSize,
-                      color: color),
-                  const SizedBox(width: _statusIconGap),
-                  Flexible(
-                    child: Text(
-                      keepWordsTogether(problem ?? _sectionFits(context)),
-                      key: const ValueKey('clip-editor-section-status'),
-                      textAlign: TextAlign.center,
-                      style: statusStyle,
-                    ),
-                  ),
-                ],
+              // Text only: an icon beside the line was decoration the
+              // owner removed (2026-12-01); the amber text marks a problem.
+              Text(
+                keepWordsTogether(problem ?? _sectionFits(context)),
+                key: const ValueKey('clip-editor-section-status'),
+                textAlign: TextAlign.center,
+                style: statusStyle,
               ),
               if (_plainSection(project) == null) ...[
                 const SizedBox(height: _statusNoteGap),
@@ -1364,8 +1352,6 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     );
   }
 
-  static const _statusIconSize = 16.0;
-  static const _statusIconGap = 6.0;
   static const _statusNoteGap = 2.0;
 
   String _sectionFits(BuildContext context) {
@@ -1422,11 +1408,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       return result;
     }
 
-    final statusWidth = width - _statusIconSize - _statusIconGap;
-    var status = _statusIconSize;
+    var status = 0.0;
     for (final reading in readings) {
       status = math.max(
-          status, height(keepWordsTogether(reading), statusStyle, statusWidth));
+          status, height(keepWordsTogether(reading), statusStyle, width));
     }
     return status +
         _statusNoteGap +

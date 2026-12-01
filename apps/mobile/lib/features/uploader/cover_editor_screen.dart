@@ -518,25 +518,13 @@ class CoverPlatformCapabilityNotice extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                Icons.info_outline_rounded,
-                size: 18,
-                color: AppTheme.accentCyanInk,
-              ),
-              const SizedBox(width: 7),
-              Flexible(
-                child: ReviewText(
-                  'หน้าปกบนแต่ละช่องทาง',
-                  style: TextStyle(
-                    color: AppTheme.textPrimary,
-                    fontSize: compact ? 11.5 : 12.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
+          ReviewText(
+            'หน้าปกบนแต่ละช่องทาง',
+            style: TextStyle(
+              color: AppTheme.textPrimary,
+              fontSize: compact ? 11.5 : 12.5,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 5),
           for (final message in messages)

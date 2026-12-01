@@ -33,6 +33,10 @@ Widget _app(Widget child,
 const _sixTags = 'ของดีราคาถูก #ขายดี #ของแท้ #ส่งไว #ลดราคา #รีวิว #ร้านค้า';
 const _fiveTags = 'ของดีราคาถูก #ขายดี #ของแท้ #ส่งไว #ลดราคา #รีวิว';
 
+/// The warning's line of text, wherever it shows.
+Finder _warningLine() => find.descendant(
+    of: find.byType(InstagramHashtagWarning), matching: find.byType(Text));
+
 void main() {
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.light));
 
@@ -103,11 +107,16 @@ void main() {
               of: find.byKey(const ValueKey('five')),
               matching: find.byType(Text)),
           findsNothing);
+      // Text only: an amber line, no icon (owner decision 2026-12-01).
+      final six = find.descendant(
+          of: find.byKey(const ValueKey('six')), matching: find.byType(Text));
+      expect(six, findsOneWidget);
+      expect(tester.widget<Text>(six).style?.color, AppTheme.warning);
       expect(
           find.descendant(
               of: find.byKey(const ValueKey('six')),
-              matching: find.byIcon(Icons.warning_amber_rounded)),
-          findsOneWidget);
+              matching: find.byType(Icon)),
+          findsNothing);
       expect(
           findDisplayText('Instagram ใส่แฮชแท็กได้ไม่เกิน 5 อันต่อโพสต์ '
               'แคปชั่นนี้มี 6 อัน ควรลบให้เหลือ 5 อัน'),
@@ -129,7 +138,7 @@ void main() {
               dark: dark,
               scale: 2));
           expect(tester.takeException(), isNull);
-          expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+          expect(_warningLine(), findsOneWidget);
         });
       }
     }
@@ -161,7 +170,7 @@ void main() {
                   'Instagram allows up to 5 hashtags per post. '
                       'This caption has 6. Keep 5 or fewer.')),
           findsOneWidget);
-      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget,
+      expect(_warningLine(), findsOneWidget,
           reason: 'TikTok, YouTube and Facebook keep their own rules');
       // A warning is not a field error: the field stays valid.
       final instagram = tester.widget<TextField>(find.byKey(ValueKey(
@@ -173,10 +182,10 @@ void main() {
     testWidgets('the warning leaves once the caption has five hashtags',
         (tester) async {
       await tester.pumpWidget(fields({SocialPlatform.instagramReels: _sixTags}));
-      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+      expect(_warningLine(), findsOneWidget);
       await tester.pumpWidget(fields({SocialPlatform.instagramReels: _fiveTags}));
       await tester.pump();
-      expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+      expect(_warningLine(), findsNothing);
     });
   });
 }

@@ -151,11 +151,14 @@ void main() {
             (widget.decoration as BoxDecoration?)?.color != null));
     expect(boxes, findsNothing);
     expect(find.text('Keep this screen open'), findsOneWidget);
-    expect(tester.widget<Icon>(find.byIcon(Icons.info_outline)).color,
-        AppTheme.textMuted);
+    expect(tester.widget<Text>(find.text('Keep this screen open')).style?.color,
+        AppTheme.labelText.color);
+    // Text only: small icons before quiet lines looked cluttered and AI-made
+    // (owner decision 2026-12-01).
+    expect(find.byType(Icon), findsNothing);
   });
 
-  testWidgets('a subtle notice given a colour tints its icon only',
+  testWidgets('a subtle notice given a colour tints its text',
       (tester) async {
     await tester.pumpWidget(_app(Scaffold(
       body: PostDeeNotice(
@@ -167,15 +170,22 @@ void main() {
       ),
     )));
 
-    expect(tester.widget<Icon>(find.byIcon(Icons.check_circle_outline)).color,
-        AppTheme.successInk);
+    expect(find.byType(Icon), findsNothing);
     expect(tester.widget<Text>(find.text('Draft opened')).style?.color,
-        AppTheme.labelText.color);
+        AppTheme.successInk);
     final boxes = find.descendant(
         of: find.byKey(const ValueKey('notice')),
         matching: find.byWidgetPredicate((widget) =>
             widget is DecoratedBox &&
             (widget.decoration as BoxDecoration?)?.color != null));
     expect(boxes, findsNothing);
+  });
+
+  testWidgets('a boxed notice keeps its icon', (tester) async {
+    await tester.pumpWidget(_app(const Scaffold(
+      body: PostDeeNotice(message: 'Could not load', icon: Icons.error_outline),
+    )));
+
+    expect(find.byIcon(Icons.error_outline), findsOneWidget);
   });
 }

@@ -189,10 +189,6 @@ class _PartRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        if (row.noteTone == ClipGroupPartNoteTone.accepted) ...[
-                          Icon(Icons.check_circle, size: 14, color: noteColor),
-                          const SizedBox(width: AppTheme.spaceXs),
-                        ],
                         Flexible(
                           child: Text(
                             note,

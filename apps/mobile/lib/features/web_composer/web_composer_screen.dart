@@ -1586,14 +1586,15 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           ? (true, _t('ตั้งค่าแล้ว', 'Ready'))
           : (true, _t('ใช้ค่าเริ่มต้น', 'Using default settings')),
     };
+    // Text only, no status icon; the amber text marks a channel that still
+    // needs setup.
     final statusLine = Row(children: [
-      Icon(ready ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-          size: 16, color: ready ? AppTheme.successInk : AppTheme.warning),
-      const SizedBox(width: AppTheme.spaceSm),
       Expanded(
         child: Text(status,
             key: ValueKey('web-composer-settings-status-${platform.apiValue}'),
-            style: AppTheme.captionText),
+            style: ready
+                ? AppTheme.captionText
+                : AppTheme.captionText.copyWith(color: AppTheme.warning)),
       ),
     ]);
     final button = TextButton(

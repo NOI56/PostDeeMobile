@@ -80,6 +80,10 @@ describe('render.yaml production config', () => {
     expectEnvValue(source, 'SOCIAL_FREE_PLAN_PUBLISHER', 'postpeer');
     // Quoted: a bare on is a YAML 1.1 boolean.
     expectEnvValue(source, 'POST_STATS_SYNC', '"on"');
+    // Account sets and paid extra sets are on since 2026-12-01 (owner
+    // approval).
+    expectEnvValue(source, 'SOCIAL_MULTI_ACCOUNT_ENABLED', '"true"');
+    expectEnvValue(source, 'SOCIAL_EXTRA_SETS_ENABLED', '"true"');
     // The free plan cannot combine with direct TikTok publishing.
     expect(source).not.toContain('key: TIKTOK_PUBLISHER');
     // Quoted: a bare off is a YAML 1.1 boolean.

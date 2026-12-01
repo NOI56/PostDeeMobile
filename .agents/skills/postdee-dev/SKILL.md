@@ -16,7 +16,7 @@ description: Locate the PostDee code, contracts, and tests affected by a change 
 | Change a screen, theme, copy, or translation | `postdee-ui-design` |
 | Land a finished change on `main` (pull request, CI wait, merge) | `postdee-pr-delivery` |
 | Deploy or inspect the Staging API on Render | `postdee-staging-deploy` |
-| Build and upload the Staging website | `postdee-web-deploy` |
+| Build and upload the Staging or Production website | `postdee-web-deploy` |
 | Post for real through a connected social account | `postdee-publish-e2e` |
 | Decide whether a candidate is ready for Production or a store | `postdee-release-check` |
 | Carry out an owner-approved Production deploy or Play release | `postdee-production-release` |

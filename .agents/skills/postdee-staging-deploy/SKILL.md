@@ -14,7 +14,7 @@ description: Deploy an exact main commit of the PostDee API to the Render Stagin
 
 Find services by name with the Render tools (`list_services`, `get_service`) every time; do not reuse a remembered service ID or state. Production is out of scope here (see `postdee-production-release`): never trigger, resume, or change it from this workflow, and keep `[skip render]` on commits to `main`.
 
-The Staging website (Cloudflare Pages, `app.postdee.link`) is a separate target with its own skill, `postdee-web-deploy`.
+The Staging website (Cloudflare Pages, `staging.postdee.link`) is a separate target with its own skill, `postdee-web-deploy`.
 
 Staging has its own database (`postdee-postgres-staging`), R2 bucket, Firebase project, and RevenueCat sandbox. Never point Staging at Production resources or at users' real PostPeer connections.
 

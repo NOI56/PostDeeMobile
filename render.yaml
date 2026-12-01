@@ -129,6 +129,14 @@ services:
       # removes PostPeer profiles with it.
       - key: POSTPEER_API_KEY
         sync: false
+      # Account sets and paid extra sets are on since 2026-12-01 (owner
+      # approval). Every plan has one set; paid plans can buy up to 9 more
+      # (the Google Play base plans stay inactive until sales open). Needs
+      # BILLING_PROVIDER=revenuecat and REVENUECAT_REST_API_V1_KEY.
+      - key: SOCIAL_MULTI_ACCOUNT_ENABLED
+        value: "true"
+      - key: SOCIAL_EXTRA_SETS_ENABLED
+        value: "true"
       # Member-chosen TikTok Direct Post is on since 2026-12-01 (owner
       # approval, with posting opened). Inbox drafts are unaffected.
       - key: TIKTOK_DIRECT_POST_ENABLED

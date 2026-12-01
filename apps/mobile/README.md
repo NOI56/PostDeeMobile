@@ -276,10 +276,11 @@ all of its UI is private.
   when the tab is visible again or on "เชื่อมต่อเสร็จแล้ว"; the guide says
   "this tab". No API change.
 - **Storage.** R2 bucket `postdee-staging` has a CORS rule
-  (`postdee-website-uploads`): PUT from `https://app.postdee.link`,
+  (`postdee-website-uploads`): PUT from `https://staging.postdee.link`,
   `https://postdee-web-staging.pages.dev` and `http://localhost:5273`, header
-  `content-type`, exposes `ETag`. The Production bucket has none; a Production
-  website needs the same rule there first.
+  `content-type`, exposes `ETag`. Since 2026-12-01 the Production bucket
+  `postdee` has the same rule for `https://app.postdee.link` and
+  `https://postdee-web.pages.dev`.
 - **Not on the website yet:** trimming and splitting, cover frames, saved
   channel sets, per-channel captions and schedules, the watermark, drafts,
   phone verification, buying plans and notification prompts.
@@ -396,8 +397,10 @@ from a mockup on 2026-11-28 (left sidebar on wide screens, same tokens).
   Production project; the Staging API only accepts Staging tokens.
 - **Staging website (2026-11-29, owner OK "เตรียมเลย").** Cloudflare Pages
   project `postdee-web-staging` in the account that holds `postdee.link`,
-  served at `https://app.postdee.link` (proxied CNAME to
-  `postdee-web-staging.pages.dev`) and `https://postdee-web-staging.pages.dev`.
+  served at `https://staging.postdee.link` (proxied CNAME to
+  `postdee-web-staging.pages.dev`; it was `app.postdee.link` until 2026-12-01)
+  and `https://postdee-web-staging.pages.dev`. Since 2026-12-01 the
+  Production website (project `postdee-web`) holds `https://app.postdee.link`.
   Both hosts are authorized domains in the Staging Firebase project.
   - Build: `flutter build web --release --no-pub
     --dart-define-from-file=<root>/apps/mobile/staging.local.json

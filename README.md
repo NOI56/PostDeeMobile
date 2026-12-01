@@ -1015,8 +1015,9 @@ Current mobile pieces:
   schedules posts from a browser file. Wide browser windows show web-native
   pages (sidebar, page headers, tables, side panels and dialogs) over the same
   data and rules; narrow windows keep the phone layout. Trimming, splitting
-  and buying plans or extra account sets stay in the mobile app for now. Staging runs at
-  `https://app.postdee.link` (Cloudflare Pages); no Production website. See
+  and buying plans or extra account sets stay in the mobile app for now. Since 2026-12-01 the
+  Production website runs at `https://app.postdee.link` and Staging at
+  `https://staging.postdee.link` (both Cloudflare Pages). See
   "Website, phase 1" in `apps/mobile/README.md`.
 - One-time age confirmation after sign-in and before the first-run intro: a
   self-declaration that the member has reached the age of majority where they

@@ -174,7 +174,9 @@ Current mobile pieces:
   of the phone composer (`webCanCreatePosts` routes to the web composer),
   store billing (`canBuyPlans`) and on-device drafts. Phones and tablets never take a web branch. The web
   Firebase app follows `POSTDEE_STAGING_BUILD` (Staging or Production
-  project). Staging is served by Cloudflare Pages at `app.postdee.link`.
+  project). Since 2026-12-01 Cloudflare Pages serves the Production website at
+  `app.postdee.link` (project `postdee-web`) and Staging at
+  `staging.postdee.link` (project `postdee-web-staging`).
 - Home dashboard prioritizes a saved-draft/new-post action, with compact
   subscription status, supported-channel connections, the next future queued
   post, recent posts and store-link publication state. Monthly views/likes

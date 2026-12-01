@@ -419,7 +419,13 @@ public rollout. Do not treat `acceptingPosts: true` as launch approval.
 Provider apps at launch (owner decision 2026-12-01):
 - Production publishes through the providers' own apps, without BYOK: free (Basic) members through PostPeer (`SOCIAL_FREE_PLAN_PUBLISHER=postpeer`), paid plans through PostProxy. TikTok and YouTube then need no approval of PostDee's own apps before launch. TikTok's consent page shows the provider's name, not PostDee.
 - Staging is the BYOK test environment. Its PostProxy account holds PostDee's TikTok Sandbox keys, with `POSTPROXY_TIKTOK_PRIVATE_ONLY=true`.
-- Production must therefore use a PostProxy account of its own, never the Staging one, and keep `POSTPROXY_TIKTOK_PRIVATE_ONLY` unset. BYOK keys apply to every new connect of the PostProxy account that holds them.
+- Production must therefore never share a PostProxy account with Staging, and keeps `POSTPROXY_TIKTOK_PRIVATE_ONLY` unset. BYOK keys apply to every new connect of the PostProxy account that holds them.
+- The owner bought the PostProxy Business plan on 2026-12-01 ($49 a month, 20 groups included) on the account Staging uses now. Until Production go-live, Staging keeps using it, BYOK test keys included. Do not add a Production webhook to it before then, because a PostProxy webhook receives the events of the whole account.
+- Launch-day switch-over (owner approved 2026-12-01), in this order:
+  1. Open a separate free PostProxy account for Staging. BYOK is offered on every plan. Save the TikTok Sandbox keys there, register a Staging webhook, and give Staging its new `POSTPROXY_API_KEY` and `POSTPROXY_WEBHOOK_SECRET`. Staging test accounts reconnect once.
+  2. On the paid account, remove the BYOK keys and delete the Staging test groups.
+  3. Create the Production API key and the Production webhook (`https://postdee-api.onrender.com/webhooks/postproxy`, the six events Staging uses). The owner pastes both secrets into the Production service with "Save only".
+  4. Only then switch Production publishing on, with the owner's approval.
 - Moving Production to BYOK later is a separate owner decision. It needs PostDee's own TikTok/YouTube apps approved first. Only profiles connected after the keys are saved use PostDee's app; earlier profiles keep the provider's app until they reconnect.
 
 ### Account sets (`SOCIAL_MULTI_ACCOUNT_ENABLED`, built 2026-11-14)

@@ -337,9 +337,12 @@ text, music or stickers. Since 2026-11-30 it replaces the per-channel
 "เลือกช่วงคลิป" trim screen instead of opening after a clip is picked, and
 the clip step has no "ตัดต่อคลิป" button (owner decision): a plain part goes
 to the over-length channels only, and any other edit replaces the clip on
-every channel after the seller agrees. Still open: a device check of real
-exports (speed and memory with several 4K pieces), and of choosing a part in
-the editor on a phone.
+every channel after the seller agrees. Since 2026-12-02 the composer's
+full-screen preview has scissors in its top-right corner (owner request) so
+a seller can cut parts out of a clip of any length, not only one too long
+for a channel; an edit there replaces the clip on every channel. Still open:
+a device check of real exports (speed and memory with several 4K pieces), of
+choosing a part in the editor on a phone, and of the preview scissors.
 
 The current app uses the light theme by default and keeps dark theme support.
 The dated 2026-06-06 ultra-dark implementation checklist is a historical visual

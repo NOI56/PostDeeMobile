@@ -5,7 +5,8 @@ import 'publish_post_preview.dart';
 
 /// The full-screen look every clip viewer shares with the review preview:
 /// the clip edge to edge under the post mock-up, a tap anywhere plays or
-/// pauses, and only a back button and a title sit on top.
+/// pauses, and only a back button, a title and an optional [trailing]
+/// button sit on top.
 ///
 /// Playback stays with the caller. Every label is already localized.
 class PostVideoImmersiveFrame extends StatelessWidget {
@@ -23,6 +24,7 @@ class PostVideoImmersiveFrame extends StatelessWidget {
     this.hasStartedPlayback = false,
     this.onShowCover,
     this.message,
+    this.trailing,
   });
 
   /// A clip with no caption or channel yet still gets the same mock-up.
@@ -40,6 +42,11 @@ class PostVideoImmersiveFrame extends StatelessWidget {
   final bool hasStartedPlayback;
   final VoidCallback? onShowCover;
   final String? message;
+
+  /// A 48-wide button in the top-right corner, such as the composer's
+  /// "edit clip" scissors. Null keeps the space empty so the title stays
+  /// centred.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -148,7 +155,7 @@ class PostVideoImmersiveFrame extends StatelessWidget {
                         ),
                       ),
                       // Balances the back button so the title stays centred.
-                      const SizedBox(width: 48),
+                      SizedBox(width: 48, child: trailing),
                     ]),
                   ),
                 ),

@@ -5162,6 +5162,7 @@ const japaneseUiTranslations = <String, String>{
   'Your store link is not published yet':
       'ストアリンクはまだ公開されていません',
   // Clip editor.
+  'Edit clip': 'クリップを編集',
   "Too close to the clip's edge to split": 'クリップの端に近すぎるため分割できません',
   'Clip split': 'クリップを分割しました',
   'Clip deleted': 'クリップを削除しました',

@@ -401,23 +401,30 @@ extension _UploaderTrimSend on _UploaderScreenState {
         : needed.where((need) => need.range != null).toList();
     if (cuts.isNotEmpty) {
       ensureOwned();
-      final segmentRanges = <ClipSegmentRange>[];
-      for (var index = 0; index < cuts.length; index++) {
-        final range = cuts[index].range!;
-        final bounds = channelTrimSegmentBounds([
-          for (final platform in cuts[index].platforms)
-            _channelTrimRule(platform,
-                tikTokMaxDurationSeconds: tikTokMaxDurationSeconds)!,
-        ]);
-        segmentRanges.add(ClipSegmentRange(
-          index: index,
-          startSeconds: range.startSeconds,
-          endSeconds: range.endSeconds,
-          minimumDurationSeconds: bounds.minimumSeconds,
-          maximumDurationSeconds: bounds.maximumSeconds,
-        ));
+      // The clip read as each part's own preparation reads it decides which
+      // parts may be copied or made on the video hardware. A watermarked
+      // copy is cut by FFmpeg as before (see endsMayExceedSource).
+      PublishMediaMetadata? baseMedia;
+      if (!applyWatermark) {
+        try {
+          baseMedia = await (widget.probePublishMedia ??
+              const FfmpegPublishMediaProbe().call)(baseFile);
+        } catch (_) {
+          // Unread: every part is FFmpeg's, as before.
+        }
+        ensureOwned();
       }
-      final segment = widget.segmentClip ?? FfmpegClipSegmenter().call;
+      final cutPlan = ChannelTrimCutPlan(
+        cuts: cuts,
+        ruleFor: (platform) => _channelTrimRule(platform,
+            tikTokMaxDurationSeconds: tikTokMaxDurationSeconds)!,
+        source: baseMedia,
+        displayWidth: draft.videoWidth,
+        displayHeight: draft.videoHeight,
+      );
+      final segmentRanges = cutPlan.ranges;
+      // Clip split's fast engine, held to the plan's choices.
+      final segment = widget.segmentClip ?? channelTrimClipSegmenter().call;
       // The cuts' percent, as the preparation shows its own.
       final slice = renderBudget.next();
       final progress = _renderProgress('กำลังตัดคลิป...',
@@ -446,6 +453,11 @@ extension _UploaderTrimSend on _UploaderScreenState {
           // copy can be a frame shorter, so a range kept to the clip's end
           // still cuts to the copy's end.
           endsMayExceedSource: applyWatermark,
+          // Each part is prepared for its channels as an untrimmed clip is,
+          // but is not rewritten with its index at the front as the clip is.
+          copyAtSourceRate: true,
+          indexAtFront: true,
+          acceptsFastPart: cutPlan.acceptsFastPart,
         ));
       } on ClipSegmentException catch (error) {
         if (error.isCancelled || cancelRequested()) {
@@ -454,6 +466,15 @@ extension _UploaderTrimSend on _UploaderScreenState {
         ensureOwned();
         throw ApiException(error.message,
             statusCode: 400, code: 'PUBLISH_TRIM_FAILED');
+      } catch (_) {
+        // The fast engine can fail before its own checks start (no work
+        // folder); FFmpeg reported every failure as its own.
+        if (cancelRequested()) throw const _PublishCancelledException();
+        ensureOwned();
+        throw const ApiException(
+            'ตัดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่',
+            statusCode: 400,
+            code: 'PUBLISH_TRIM_FAILED');
       } finally {
         progress.close();
       }

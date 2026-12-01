@@ -8,7 +8,11 @@ import 'package:postdee_mobile/features/uploader/native_clip_cutter.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
 
 ClipSegmentRange _range(int index, double start, double end,
-        {double minimum = 0, double maximum = 600, double snap = 0}) =>
+        {double minimum = 0,
+        double maximum = 600,
+        double snap = 0,
+        bool copy = true,
+        bool hardware = true}) =>
     ClipSegmentRange(
       index: index,
       startSeconds: start,
@@ -16,6 +20,8 @@ ClipSegmentRange _range(int index, double start, double end,
       minimumDurationSeconds: minimum,
       maximumDurationSeconds: maximum,
       keyframeSnapSeconds: snap,
+      copyAllowed: copy,
+      hardwareAllowed: hardware,
     );
 
 /// A keyframe every second, as phones record.
@@ -68,6 +74,7 @@ void main() {
   late List<List<String>> joins;
   late List<String> joinLists;
   late List<List<String>> checks;
+  late List<List<String>> moves;
   late List<ClipSplitEngineReport> reports;
   late PublishMediaMetadata source;
   late int ffmpegBatches;
@@ -81,6 +88,7 @@ void main() {
     joins = [];
     joinLists = [];
     checks = [];
+    moves = [];
     reports = [];
     source = _meta(duration: 220.5, sizeBytes: 3);
     ffmpegBatches = 0;
@@ -202,6 +210,7 @@ void main() {
     int Function(double start, double seconds)? sourceFrames,
     List<String>? kept,
     double joinedFps = 30,
+    Future<bool> Function(String path)? indexAtFront,
   }) =>
       FastClipSegmenter(
         ffmpeg: ffmpegSegmenter ?? ffmpeg(),
@@ -213,6 +222,18 @@ void main() {
                 path == input.path ? probed(source) : outputs[path]),
             cancel: () async {}),
         run: (arguments) async {
+          if (arguments.contains('+faststart') &&
+              !arguments.contains('-t') &&
+              !arguments.contains('-bsf:v') &&
+              !arguments.contains('concat')) {
+            // Moving a part's index to the front keeps everything else.
+            moves.add(arguments);
+            final part = arguments[arguments.indexOf('-i') + 1];
+            File(arguments.last).writeAsBytesSync([4, 3, 2, 1]);
+            outputs[arguments.last] = outputs[part]!;
+            return ClipSegmentTask(
+                result: Future.value(true), cancel: () async {});
+          }
           joins.add(arguments);
           // Cutting a part's last picture back to its range keeps everything
           // else, and the shortened file then replaces the part.
@@ -291,6 +312,7 @@ void main() {
             cancel: () async {}),
         keepRejected:
             kept == null ? null : (file, label) async => kept.add(label),
+        readIndexAtFront: indexAtFront,
         createTemporaryDirectory: (prefix) async =>
             Directory('${fixture.path}/work')..createSync(),
         onReport: reports.add,
@@ -473,6 +495,8 @@ void main() {
       for (final command in joins) {
         expect(command, containsAllInOrder(['-c', 'copy']));
         expect(command, isNot(contains('libx264')));
+        // Split parts are rewritten when they are sent.
+        expect(command, isNot(contains('+faststart')));
       }
       // Seeks land just past each keyframe's printed time.
       expect(joins.map((command) => command[command.indexOf('-ss') + 1]), [
@@ -1246,13 +1270,266 @@ void main() {
     expect(reports.single.skipReason, 'not_android');
   });
 
-  test('trims at send time keep the FFmpeg path unchanged', () async {
+  test('trims from a watermarked copy keep the FFmpeg path unchanged',
+      () async {
     final ranges = [_range(0, 0, 180), _range(1, 0, 90)];
     await segmenter(nativeCut: nativeCutter())(
         request(ranges, endsMayExceedSource: true));
     expect(cuts, isEmpty);
     expect(ffmpegCalls.single.ranges, same(ranges));
     expect(reports, isEmpty);
+  });
+
+  group('trims at send time', () {
+    ClipSegmentRequest trim(List<ClipSegmentRange> ranges,
+            {ClipSegmentPartCheck? accepts}) =>
+        ClipSegmentRequest(
+          inputFile: input,
+          fileName: 'original.mp4',
+          ranges: ranges,
+          copyAtSourceRate: true,
+          indexAtFront: true,
+          acceptsFastPart: accepts,
+        );
+
+    List<List<String>> copies() => [
+          for (final command in joins)
+            if (!command.contains('concat')) command
+        ];
+
+    test('a part from a keyframe is copied with its index at the front',
+        () async {
+      final batch = await segmenter(
+          nativeCut: nativeCutter(),
+          keyframes: _everySecond)(trim([_range(0, 0, 179.5)]));
+
+      expect(cuts, isEmpty);
+      expect(ffmpegCalls, isEmpty);
+      final copy = copies().single;
+      expect(copy, containsAllInOrder(['-c', 'copy']));
+      expect(copy, containsAllInOrder(['-movflags', '+faststart']));
+      expect(copy.last, batch.parts.single.file.path);
+      // The range stays exact: a trim never moves a cut point.
+      expect(batch.parts.single.startSeconds, 0);
+      expect(batch.parts.single.endSeconds, 179.5);
+      expect(reports.single.copyParts, 1);
+    });
+
+    test('a source over the split encode rate is still copied', () async {
+      // A 20 Mbps phone recording: a split encodes it at 8 Mbps instead.
+      source = _meta(duration: 220.5, videoBitRate: 20000000, sizeBytes: 3);
+      await segmenter(nativeCut: nativeCutter(), keyframes: _everySecond)(
+          trim([_range(0, 0, 179.5)]));
+      expect(cuts, isEmpty);
+      expect(reports.single.copyParts, 1);
+      expect(reports.single.skipReason, 'none');
+    });
+
+    test("a source over Instagram's hard limit is not copied", () async {
+      source = _meta(duration: 220.5, videoBitRate: 30000000, sizeBytes: 3);
+      await segmenter(
+          nativeCut: nativeCutter(),
+          keyframes: _everySecond,
+          indexAtFront: (_) async => true)(trim([_range(0, 0, 179.5)]));
+      expect(copies(), isEmpty);
+      expect(cuts.single.mode, NativeClipCutMode.transcode);
+      expect(reports.single.skipReason, 'copy_bitrate');
+    });
+
+    test('a part that may not be copied is made on the hardware', () async {
+      final batch = await segmenter(
+          nativeCut: nativeCutter(),
+          keyframes: _everySecond,
+          indexAtFront: (_) async =>
+              true)(trim([_range(0, 0, 89.5, copy: false)]));
+      expect(copies(), isEmpty);
+      expect(cuts.single.mode, NativeClipCutMode.transcode);
+      expect(batch.parts.single.endSeconds, 89.5);
+      expect(reports.single.transcodeParts, 1);
+    });
+
+    test(
+        'a part that may not be made on the hardware is encoded on its own by '
+        'FFmpeg', () async {
+      source = _meta(duration: 700, sizeBytes: 3);
+      final batch = await segmenter(
+          nativeCut: nativeCutter(), indexAtFront: (_) async => true)(trim([
+        _range(0, 0, 599.5, copy: false, hardware: false),
+        _range(1, 0, 179.5, copy: false),
+      ]));
+
+      // Only the part that may use the hardware does.
+      expect(cuts.map((cut) => [cut.startMicroseconds, cut.endMicroseconds]), [
+        [0, 179500000]
+      ]);
+      expect(ffmpegCalls.single.ranges.map((range) => range.index), [0]);
+      expect(joinLists, isEmpty);
+      expect(batch.parts.map((part) => part.index), [0, 1]);
+      expect(reports.single.transcodeParts, 1);
+      expect(reports.single.ffmpegParts, 1);
+    });
+
+    test(
+        "parts that reach FFmpeg are not joined from pieces when one must be "
+        "FFmpeg's own", () async {
+      source = _meta(duration: 700, colorTransfer: 'smpte2084', sizeBytes: 3);
+      await segmenter(nativeCut: nativeCutter())(trim([
+        _range(0, 0, 599.5, copy: false, hardware: false),
+        _range(1, 0, 179.5),
+      ]));
+      expect(cuts, isEmpty);
+      expect(
+          ffmpegCalls.single.ranges
+              .map((range) => [range.startSeconds, range.endSeconds]),
+          [
+            [0, 599.5],
+            [0, 179.5]
+          ]);
+      expect(joinLists, isEmpty);
+    });
+
+    test('a fast part its channels cannot use is made by the next engine',
+        () async {
+      final asked = <(int, double)>[];
+      final batch = await segmenter(
+          nativeCut: nativeCutter(),
+          keyframes: _everySecond,
+          indexAtFront: (_) async =>
+              true)(trim([_range(0, 0, 89.5)], accepts: (range, part) {
+        asked.add((range.index, part.durationSeconds!));
+        return false;
+      }));
+
+      // The copy and the hardware part were both asked about and refused;
+      // FFmpeg's part is used as it is.
+      expect(asked, [(0, 89.5), (0, 89.5)]);
+      expect(copies(), hasLength(1));
+      expect(cuts.single.mode, NativeClipCutMode.transcode);
+      expect(ffmpegCalls.single.ranges.single.index, 0);
+      expect(batch.parts.single.file.path, contains('ffmpeg-'));
+      expect(File(copies().single.last).existsSync(), isFalse);
+      expect(File(cuts.single.outputPath).existsSync(), isFalse);
+      expect(reports.single.copyParts, 0);
+      expect(reports.single.transcodeParts, 0);
+      expect(reports.single.ffmpegParts, 1);
+      expect(reports.single.fallbackReason, 'not_accepted');
+    });
+
+    test('a fast part its channels can use is kept', () async {
+      final batch = await segmenter(
+              nativeCut: nativeCutter(), keyframes: _everySecond)(
+          trim([_range(0, 0, 89.5)], accepts: (range, part) => part.fps == 30));
+      expect(ffmpegCalls, isEmpty);
+      expect(batch.parts.single.file.path, copies().single.last);
+    });
+
+    test('a hardware part gets its index moved to the front', () async {
+      final checked = <String>[];
+      final batch = await segmenter(
+          nativeCut: nativeCutter(),
+          indexAtFront: (path) async {
+            checked.add(path);
+            return false;
+          })(trim([_range(0, 0, 89.5)]));
+
+      expect(checked, [cuts.single.outputPath]);
+      final move = moves.single;
+      expect(move, containsAllInOrder(['-c', 'copy']));
+      expect(move, containsAllInOrder(['-movflags', '+faststart']));
+      expect(move[move.indexOf('-i') + 1], cuts.single.outputPath);
+      expect(batch.parts.single.file.path, cuts.single.outputPath);
+      expect(batch.parts.single.file.existsSync(), isTrue);
+      expect(File(move.last).existsSync(), isFalse);
+      expect(reports.single.transcodeParts, 1);
+    });
+
+    test('a hardware part with its index at the front is kept as it is',
+        () async {
+      await segmenter(
+          nativeCut: nativeCutter(),
+          indexAtFront: (_) async => true)(trim([_range(0, 0, 89.5)]));
+      expect(moves, isEmpty);
+      expect(reports.single.transcodeParts, 1);
+    });
+
+    test('joined hardware parts are written with the index at the front',
+        () async {
+      await segmenter(
+          nativeCut: nativeCutter(), indexAtFront: (_) async => true)(trim([
+        _range(0, 0, 89.5),
+        _range(1, 0, 179.5),
+      ]));
+      final join = joins.where((command) => command.contains('concat')).single;
+      expect(join, containsAllInOrder(['-movflags', '+faststart']));
+    });
+
+    test('a split part never has its index moved', () async {
+      final checked = <String>[];
+      await segmenter(
+          nativeCut: nativeCutter(),
+          indexAtFront: (path) async {
+            checked.add(path);
+            return false;
+          })(request(_facebookAndYouTube));
+      expect(checked, isEmpty);
+      expect(moves, isEmpty);
+      for (final command in joins) {
+        expect(command, isNot(contains('+faststart')));
+      }
+    });
+  });
+
+  group('index at the front', () {
+    List<int> box(String type, int size) => [
+          size >> 24 & 255,
+          size >> 16 & 255,
+          size >> 8 & 255,
+          size & 255,
+          ...type.codeUnits,
+          ...List<int>.filled(size - 8, 0),
+        ];
+
+    Future<bool> read(List<int> bytes) {
+      final file = File('${fixture.path}/boxes.mp4')..writeAsBytesSync(bytes);
+      return mp4IndexAtFront(file.path);
+    }
+
+    test('moov before mdat is at the front', () async {
+      expect(
+          await read(
+              [...box('ftyp', 24), ...box('moov', 40), ...box('mdat', 16)]),
+          isTrue);
+    });
+
+    test('mdat before moov is not', () async {
+      expect(
+          await read([
+            ...box('ftyp', 24),
+            ...box('free', 16),
+            ...box('mdat', 16),
+            ...box('moov', 40),
+          ]),
+          isFalse);
+    });
+
+    test('a box with a 64-bit size is skipped by that size', () async {
+      final large = [
+        ...[0, 0, 0, 1],
+        ...'free'.codeUnits,
+        ...[0, 0, 0, 0, 0, 0, 0, 24],
+        ...List<int>.filled(8, 0),
+      ];
+      expect(await read([...box('ftyp', 24), ...large, ...box('moov', 16)]),
+          isTrue);
+    });
+
+    test('an unreadable or missing file is not', () async {
+      expect(await read([4, 3, 2, 1]), isFalse);
+      // A box that runs to the end of the file hides what follows.
+      expect(await read([...box('ftyp', 24), 0, 0, 0, 0, ...'free'.codeUnits]),
+          isFalse);
+      expect(await mp4IndexAtFront('${fixture.path}/missing.mp4'), isFalse);
+    });
   });
 
   test('cancelling during a native part stops and removes the work', () async {

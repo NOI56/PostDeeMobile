@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/channel_trim.dart';
 import 'package:postdee_mobile/features/uploader/channel_trim_send.dart';
+import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
+import 'package:postdee_mobile/features/uploader/fast_clip_segmenter.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_media_identity.dart';
@@ -20,6 +22,47 @@ const _source =
 final _fbRange = ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 89.5);
 final _laterRange =
     ChannelTrimRange.snapped(startSeconds: 30, endSeconds: 119.5);
+
+/// A clip as the publish probe reads it: [seconds] long, [fps] on average
+/// and [realFps] as its stream rate, at [videoBitRate] with AAC sound.
+PublishMediaMetadata _clip({
+  double seconds = 700,
+  int width = 1080,
+  int height = 1920,
+  double fps = 30,
+  double? realFps,
+  int videoBitRate = 4000000,
+  String? colorTransfer,
+}) =>
+    PublishMediaMetadata(
+      durationSeconds: seconds,
+      width: width,
+      height: height,
+      sizeBytes: ((videoBitRate + 192000) * seconds / 8).round(),
+      hasAudio: true,
+      videoCodec: 'h264',
+      audioCodec: 'aac',
+      fps: fps,
+      realFps: realFps ?? fps,
+      sampleRate: 48000,
+      channels: 2,
+      container: 'mov,mp4,m4a,3gp,3g2,mj2',
+      videoBitRate: videoBitRate,
+      colorTransfer: colorTransfer,
+    );
+
+ChannelTrimCutPlan _cutPlan(PublishMediaMetadata? clip,
+        Map<ChannelTrimRange, Set<SocialPlatform>> cuts) =>
+    ChannelTrimCutPlan(
+      cuts: [
+        for (final cut in cuts.entries)
+          ChannelTrimSendFile(range: cut.key, platforms: cut.value),
+      ],
+      ruleFor: (platform) => platformVideoDurationRule(platform)!,
+      source: clip,
+      displayWidth: clip?.width,
+      displayHeight: clip?.height,
+    );
 
 PublishDraftUploadedVideo _video(String key,
         {ChannelTrimRange? range, bool tikTok = false}) =>
@@ -157,6 +200,143 @@ void main() {
         trimmedMediaContentFingerprint(
             sourceFingerprint: _source, range: _laterRange));
     expect(part.coverFrameTimeMs, 10000);
+  });
+
+  group('cutting a send\'s parts', () {
+    final tikTokRange =
+        ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 599.5);
+    final shortsRange =
+        ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 179.5);
+
+    test('ranges stay exact within every channel of the part', () {
+      final plan = _cutPlan(_clip(), {
+        _laterRange: {_facebook, _shorts},
+        tikTokRange: {_tiktok},
+      });
+      expect(plan.ranges.map((range) => range.index), [0, 1]);
+      final shared = plan.ranges.first;
+      expect([shared.startSeconds, shared.endSeconds], [30, 119.5]);
+      expect([shared.minimumDurationSeconds, shared.maximumDurationSeconds],
+          [3, 90]);
+      // A chosen start is never moved to a keyframe.
+      expect(shared.keyframeSnapSeconds, 0);
+      expect(plan.ranges.last.maximumDurationSeconds, 600);
+    });
+
+    test(
+        'a TikTok part from a constant-rate clip may be copied, never made '
+        'on the hardware', () {
+      // TikTok takes the copy as it is; a hardware part keeps the clip's
+      // own timing and would be encoded again for TikTok.
+      final range = _cutPlan(_clip(), {
+        tikTokRange: {_tiktok}
+      }).ranges.single;
+      expect(range.copyAllowed, isTrue);
+      expect(range.hardwareAllowed, isFalse);
+    });
+
+    test("a TikTok part from a variable-rate clip stays FFmpeg's", () {
+      // A phone recording: 29.6 FPS on average against a 30 FPS stream.
+      final range = _cutPlan(_clip(fps: 29.6, realFps: 30), {
+        tikTokRange: {_tiktok}
+      }).ranges.single;
+      expect(range.copyAllowed, isFalse);
+      expect(range.hardwareAllowed, isFalse);
+    });
+
+    test(
+        'a Facebook part from a variable-rate phone recording takes the '
+        'fast engine', () {
+      final range =
+          _cutPlan(_clip(fps: 59.4, realFps: 60, videoBitRate: 16000000), {
+        _fbRange: {_facebook}
+      }).ranges.single;
+      expect(range.copyAllowed, isTrue);
+      expect(range.hardwareAllowed, isTrue);
+    });
+
+    test("a Facebook part above Facebook's 60 FPS stays FFmpeg's", () {
+      final range = _cutPlan(_clip(fps: 60.3), {
+        _fbRange: {_facebook}
+      }).ranges.single;
+      expect(range.copyAllowed, isFalse);
+      expect(range.hardwareAllowed, isFalse);
+    });
+
+    test('an Instagram part whose copy would pass 300 MB is not copied', () {
+      // Copied at 16 Mbps the part needs Instagram's own copy; made at the
+      // encode rate it does not.
+      final range = _cutPlan(_clip(seconds: 200, videoBitRate: 16000000), {
+        shortsRange: {_instagram}
+      }).ranges.single;
+      expect(range.copyAllowed, isFalse);
+      expect(range.hardwareAllowed, isTrue);
+    });
+
+    test('a copy too large to upload is not tried', () {
+      final range = _cutPlan(_clip(seconds: 200, videoBitRate: 24000000), {
+        shortsRange: {_shorts}
+      }).ranges.single;
+      expect(range.copyAllowed, isFalse);
+      expect(range.hardwareAllowed, isTrue);
+    });
+
+    test('a landscape Shorts part needs its padded copy either way', () {
+      final range = _cutPlan(_clip(width: 1920, height: 1080), {
+        shortsRange: {_shorts}
+      }).ranges.single;
+      expect(range.copyAllowed, isTrue);
+      expect(range.hardwareAllowed, isTrue);
+    });
+
+    test("an HDR or unread clip keeps every part FFmpeg's", () {
+      for (final clip in [_clip(colorTransfer: 'smpte2084'), null]) {
+        final plan = _cutPlan(clip, {
+          _fbRange: {_facebook},
+          tikTokRange: {_tiktok},
+        });
+        for (final range in plan.ranges) {
+          expect(range.copyAllowed, isFalse);
+          expect(range.hardwareAllowed, isFalse);
+        }
+      }
+      final unread = _cutPlan(null, {
+        _fbRange: {_facebook}
+      });
+      expect(unread.acceptsFastPart(unread.ranges.single, _clip(seconds: 89.5)),
+          isFalse);
+    });
+
+    test('a made part is used only when its channels need no more renders', () {
+      final plan = _cutPlan(_clip(), {
+        _fbRange: {_facebook},
+        tikTokRange: {_tiktok},
+      });
+      final facebook = plan.ranges.first;
+      final tiktok = plan.ranges.last;
+      expect(plan.acceptsFastPart(facebook, _clip(seconds: 89.5, fps: 59.4)),
+          isTrue);
+      expect(plan.acceptsFastPart(tiktok, _clip(seconds: 599.5)), isTrue);
+      // A copy that came out off the exact rate would be encoded again.
+      expect(
+          plan.acceptsFastPart(
+              tiktok, _clip(seconds: 599.5, fps: 29.97, realFps: 30)),
+          isFalse);
+      expect(
+          plan.acceptsFastPart(
+              const ClipSegmentRange(
+                  index: 7,
+                  startSeconds: 0,
+                  endSeconds: 1,
+                  minimumDurationSeconds: 0,
+                  maximumDurationSeconds: 1),
+              _clip(seconds: 1)),
+          isFalse);
+    });
+
+    test('the default cutter is the fast engine clip split uses', () {
+      expect(channelTrimClipSegmenter(), isA<FastClipSegmenter>());
+    });
   });
 
   group('receipt', () {

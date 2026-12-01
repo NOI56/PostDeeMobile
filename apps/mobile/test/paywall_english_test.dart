@@ -255,7 +255,6 @@ const _features = {
     'Store link page: up to 7 links',
     'Schedule up to 14 days ahead',
     'AI captions: 50 credits/month',
-    'Automatic watermark',
   ],
   'Pro': [
     '250 post credits/month',

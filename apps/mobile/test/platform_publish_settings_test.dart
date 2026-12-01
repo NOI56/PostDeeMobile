@@ -784,20 +784,21 @@ void main() {
     expect(cleared.facebookPublishMode, isNull);
   });
 
-  test('PostDee watermark is disabled whenever TikTok is selected', () {
-    expect(
-      shouldApplyPostDeeWatermark(
-        requested: true,
-        selectedPlatforms: const {SocialPlatform.tiktok},
-      ),
-      isFalse,
-    );
-    expect(
-      shouldApplyPostDeeWatermark(
-        requested: true,
-        selectedPlatforms: const {SocialPlatform.youtubeShorts},
-      ),
-      isTrue,
-    );
+  test('the retired PostDee watermark never applies, even when requested',
+      () {
+    for (final platforms in const [
+      {SocialPlatform.tiktok},
+      {SocialPlatform.youtubeShorts},
+      {SocialPlatform.instagramReels, SocialPlatform.facebookReels},
+      <SocialPlatform>{},
+    ]) {
+      expect(
+        shouldApplyPostDeeWatermark(
+          requested: true,
+          selectedPlatforms: platforms,
+        ),
+        isFalse,
+      );
+    }
   });
 }

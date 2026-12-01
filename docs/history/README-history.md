@@ -14,6 +14,19 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Automatic watermark retired (2026-12-02, local candidate)
+
+- Owner decision 2026-12-02: the watermark is not needed, and no plan may
+  mention it. The paywall no longer lists "ลายน้ำอัตโนมัติ" under Starter, and
+  `shouldApplyPostDeeWatermark` always returns `false`, so neither the old
+  growth-tool `auto_watermark` setting nor an old draft's `watermarkEnabled`
+  puts the PostDee logo on a post.
+- The Play listing draft, the plan table in `ROADMAP.md`, and the service
+  feature list in both terms-of-service drafts no longer mention a watermark;
+  the API's generated legal pages were regenerated and change on the next API
+  deploy. Mobile-only otherwise: no API contract, schema, entitlement or
+  environment change and no migration.
+
 ## Store link browser checks (2026-12-01, merged)
 
 - Added a local Playwright + axe-core check that opens all 176 Store link

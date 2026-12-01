@@ -17,6 +17,28 @@ closing the editor or keeping the clip changes nothing. The tooltip reads
 `uploader_screen.dart` got smaller: both preview openers moved to
 `uploader_video_preview.dart`. Not yet checked on a device.
 
+## Automatic watermark retired (2026-12-02)
+
+Branch `claude/retire-watermark`. The owner decided the watermark is not
+needed ("ลายน้ำไม่จำเป็นต้องมี") and that nothing in the plans may mention it.
+
+- `shouldApplyPostDeeWatermark` always returns `false`. The old growth-tool
+  `auto_watermark` setting and a draft saved with `watermarkEnabled: true` are
+  still read so older devices and drafts load, but a send uploads the original
+  clip and the review shows no watermark note.
+- The paywall no longer lists "ลายน้ำอัตโนมัติ" under Starter; its English,
+  Vietnamese, Filipino and Japanese entries are gone too.
+- `watermark_video_processor.dart` and `_applyAutoWatermark` stay for now,
+  unreachable, because other branches are editing the send pipeline; delete
+  them after the render-speed work lands (see "Retired Features" in
+  `AGENTS.md`).
+- The service feature list in both terms-of-service drafts no longer mentions a
+  watermark; the API's generated legal pages change on the next API deploy.
+
+Tests: `uploader_watermark_flow_test.dart` now proves the old setting adds no
+watermark; `publish_draft_flow_test.dart` proves an old draft with the
+watermark on sends the same post as one without it.
+
 ## Automatic trim says the cut happens when posting (2026-12-02)
 
 Branch `claude/trim-cut-at-send-hint`. The owner tapped "ตัดอัตโนมัติ" on

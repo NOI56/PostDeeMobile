@@ -1022,8 +1022,6 @@ const japaneseUiTranslations = <String, String>{
       '購入をキャンセルしました',
   'No AI captions or scheduling':
       'AIキャプション・予約投稿なし',
-  'Automatic watermark':
-      '自動ウォーターマーク',
   'Includes Starter features':
       'Starterの機能を含む',
   'Includes Pro features':

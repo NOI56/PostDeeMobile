@@ -25,6 +25,10 @@ edit makes a new clip for every channel, as picking a new clip does, and
 closing it changes nothing. The 2026-11-30 decision stands: picking a clip
 does not open the editor and the clip step has no "ตัดต่อคลิป" button.
 
+## Automatic watermark retired (2026-12-02, local candidate)
+
+Owner decision 2026-12-02: the watermark is not needed, and nothing in the plans may mention it. Starter and Pro no longer list "auto watermark", the "Auto-Branding Watermark" idea is dropped, and the app no longer applies the PostDee logo to any post. See "Retired Features" in `AGENTS.md`.
+
 ## Threads as a fifth destination (2026-12-01, local candidate)
 
 Owner decision 2026-12-01: add Threads (short videos, popular in Thailand, no extra PostProxy cost) for paid plans. Built through PostProxy; see `docs/superpowers/plans/2026-12-01-threads.md`.

@@ -416,6 +416,12 @@ value or secret. This publishing-safety change does not alter that Blueprint;
 resolve the Production fail-closed policy and verify the Dashboard before any
 public rollout. Do not treat `acceptingPosts: true` as launch approval.
 
+Provider apps at launch (owner decision 2026-12-01):
+- Production publishes through the providers' own apps, without BYOK: free (Basic) members through PostPeer (`SOCIAL_FREE_PLAN_PUBLISHER=postpeer`), paid plans through PostProxy. TikTok and YouTube then need no approval of PostDee's own apps before launch. TikTok's consent page shows the provider's name, not PostDee.
+- Staging is the BYOK test environment. Its PostProxy account holds PostDee's TikTok Sandbox keys, with `POSTPROXY_TIKTOK_PRIVATE_ONLY=true`.
+- Production must therefore use a PostProxy account of its own, never the Staging one, and keep `POSTPROXY_TIKTOK_PRIVATE_ONLY` unset. BYOK keys apply to every new connect of the PostProxy account that holds them.
+- Moving Production to BYOK later is a separate owner decision. It needs PostDee's own TikTok/YouTube apps approved first. Only profiles connected after the keys are saved use PostDee's app; earlier profiles keep the provider's app until they reconnect.
+
 ### Account sets (`SOCIAL_MULTI_ACCOUNT_ENABLED`, built 2026-11-14)
 
 Code default and both Blueprints leave it off, so every plan connects one

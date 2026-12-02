@@ -14,7 +14,7 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Audit run-4 rounds 2 to 4 (2026-12-03, local candidate, not yet merged)
+## Audit run-4 rounds 2 to 4 (2026-12-03, merged in PR #465, on Staging and Production)
 
 - ก2, API: `publishScheduler.ts` starts `runSideWork` (the PostProxy work) on every poll beside the due-post round, each with its own single flight (`activeSideRun`), also while the due-post loop is paused; `drain` waits for both. Slow PostPeer publishes of free members no longer delay paid PostProxy posts.
 - Config item 7, API: a PostProxy `403` never pauses anyone (`postProxyPublishing.ts`; Sentry operation `postproxy.forbidden`). The refused post backs off on its own and fails as reconnect required only after five `403`s (other failures not counted) and once another group's create went through after its first `403`; the evidence is kept in memory. This replaced a first rule from the same round that read the member's group after a `403`: that rule could pause every call again and again when the read was refused too, counted earlier timeouts toward the five, and failed every paid post when PostProxy refused only writes for the whole account.

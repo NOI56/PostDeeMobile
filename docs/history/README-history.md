@@ -14,7 +14,7 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Audit run-4 rounds 2 to 4 (2026-12-03, local candidate, not yet merged)
+## Audit run-4 rounds 2 to 4 (2026-12-03, merged in PR #465, on Staging and Production)
 
 - Paid members' posts no longer wait behind free members' slower posts: the
   server sends both kinds side by side.

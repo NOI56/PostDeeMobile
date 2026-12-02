@@ -4,6 +4,34 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดต Production API และเว็บไซต์เป็น main `79d414e1` และสร้างรุ่น 2011 (ผลตรวจความปลอดภัยรอบ 4 และหน้าแอดมินชุด 1 ถึง 3) — 3 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของให้ทำงานแก้ผลตรวจรอบ 4 ต่อจาก session ที่เครดิตหมด แล้วสั่งก่อนเข้านอน "ไล่ทำอันนี้ต่อให้เสร็จครบทุกอย่างเลยอะไรที่คุณต้องขออนุมัติฉันอนุมัติล่วงหน้าเลยนะ" และ "ถ้ามีอะไรที่ต้องให้ฉันเป็นคนทำคุณก็เลื่อนงานนั้นแล้วก็ไปทำอย่างอื่นให้มันเสร็จก่อน" ความอนุมัตินี้ใช้กับงานคืนนี้เท่านั้น ผมทำตามลำดับ API ก่อนแอป และหยุดได้ถ้ามีอะไรกระทบลูกค้า
+- **Production API:**
+  - จุดย้อนกลับ: `dep-dc7gijt6e07s73f3v8f0` (`54c728e0`, 2 ธ.ค.)
+  - deploy [`dep-dc88qb7b9u1s73fvkneg`](https://dashboard.render.com/web/srv-d8uf2sbtqb8s73b6ptmg/deploys/dep-dc88qb7b9u1s73fvkneg) จาก main `79d414e1` (Merge PR #465) ด้วย `trigger_deploy` (ตรวจ `git ls-remote` ก่อนกดว่า main คือ `79d414e1`) Live 3 ธ.ค. 04:29:11 น. (2 ธ.ค. 21:29:11 UTC)
+  - ฝั่ง API ต่างจากรอบก่อน: ยกเลิกลายน้ำอัตโนมัติ (#434), `websocket-driver` 0.8.3 (#437), คำตอบแชตช่วยเหลือเรียงตามข้อความ (#444), ยอดวิวแยกตามบัญชี รูปปก และช่วง 90 วัน (#451, #454, #457), หน้าแอดมินต้นทุนและกำไร รายได้ การเติบโต ตรวจสุขภาพระบบ ค้นหาสมาชิก โน้ต และประวัติการทำงาน (#456, #460, #462), ข้อแก้จากการเดินทดสอบบน POCO (#461) และชุดแก้ผลตรวจรอบ 4 (#463, #465); ไม่มี environment variable ใหม่ ไม่ได้แก้ environment
+  - migration: ใช้ `20261202120000_admin_cost_settings` และ `20261203100000_admin_notes_action_log` สำเร็จ (56 migrations, "All migrations have been successfully applied"): ตารางใหม่ของหน้าแอดมิน (`AdminCostSetting`, `AdminMemberNote`, `AdminActionLog`) และดัชนี `User(createdAt, id)` ไม่แก้ข้อมูลสมาชิกเดิม
+  - CI: GitHub Actions เริ่มไม่ได้ (`startup_failure` ไม่มี job); tree ของ `79d414e1` เท่ากับ head `86436c39` ของ PR #465 ที่รันครบทุกขั้นของ `ci.yml` ในเครื่อง (API 6,123 ผ่าน, audit 0 ช่องโหว่, Flutter 9,162 ผ่าน, analyze ไม่มีปัญหา); ยังติดค้าง `ci.yml` บน main หนึ่งรอบเมื่อ Actions กลับมา
+  - Staging รันโค้ดเดียวกันก่อน (`dep-dc88l359el5s73ffodp0`) และแอป Staging 12303 ผ่านการตรวจบน emulator (`docs/STAGING.md`)
+- **ผลตรวจหลัง deploy:**
+  - log: `Social publishing startup: mode=enabled; publisher=postproxy`, `Social group cleanup startup: mode=off`, `Free plan publisher: postpeer`, `PostDee API listening on port 10000`, `In-process publish scheduler started (PUBLISH_QUEUE=memory)`
+  - `/health` 200, `/ready` 200 (`database: ok`, `queue: ok`, `Cache-Control: no-store`)
+  - `/posts`, `/publishing/readiness` ไม่มี token ได้ 401, `POST /ai-edits/prepare` ได้ 410
+  - `/privacy`, `/terms`, `/account-deletion`, `/admin` ได้ 200 HTML
+  - `Proxy chain shape`: `{"forwardedEntries":2,"fromRight":["public","public"],"peer":"private","resolved":2,"edgeClient":{"cf-connecting-ip":2,"true-client-ip":2}}` ผ่าน
+  - เฝ้าดู log หลัง Live (ถึง 21:39 UTC, 10 นาที): ไม่มีบรรทัด error, exception, failed, crash หรือ warn; `/health` ยัง 200
+- **เว็บไซต์ Production:** build จาก `79d414e1` (ค่า `production.local.json`, `SENTRY_DSN` ว่าง) อัปโหลดขึ้น Cloudflare Pages `postdee-web` (deployment `33078305`) พร้อมไฟล์ `_headers`; `postdee.app`, `app.postdee.link` และ `postdee-web.pages.dev` เสิร์ฟ `main.dart.js` SHA-256 `db15ca481b6667679da3c273f66acd960cd0e19e67a90a3028f20055f2ad85cd` (เดิม `840758fb…` จาก `b9482321`) พร้อม `cache-control: no-cache`, `x-robots-tag: noindex, nofollow`, `x-frame-options: DENY`; ใน bundle ไม่มีคำว่า STAGING และมี API แค่ `postdee-api.onrender.com`; หน้าเข้าสู่ระบบของ `postdee.app` เปิดได้ ไม่มีแถบ STAGING และไม่มี error ใน console
+- **AAB 2011 (ยังไม่ได้อัปโหลดขึ้น Play):**
+  - สร้างจาก main `79d414e1` ใน worktree แยก `E:/PostDeeBuild/prod-2011` (detached ที่ commit นั้น, `.tools` เป็น junction ไปยัง SDK ของ root checkout) ด้วย `tool/postdee-production.ps1 -Command build-appbundle --build-number=2011`; รอบแรกที่เรียกผ่าน PowerShell พร้อม `*>` จบ exit 1 เพราะ PowerShell 5.1 นับคำเตือน Kotlin Gradle Plugin ของ Gradle เป็น error จึงรันใหม่จาก Bash (`powershell.exe -File … > log 2>&1`) แบบเดียวกับรุ่น 2010 และผ่าน
+  - `com.postdee.postdee_mobile` versionCode 2011, versionName 0.1.0, เซ็นด้วย upload key (SHA-1 `42:1E:22:8A…`), sha256 `d87947b741ea498c78ac8898b460551439a227157c3d15601f1f5d815f0dee4c`, ขนาด 171 MB
+  - `resources.txt`: `bool:com_crashlytics_RequireBuildId` "reachable from keep xml file"; สิทธิ์ใน manifest ที่รวมแล้ว 11 รายการเท่ากับรุ่น 2010 ไม่มี `AD_ID`
+  - สำเนา AAB, `mapping.txt` และ symbol อยู่ที่ `E:/PostDeeBuild/aab-prod-2011` และไฟล์สำหรับลากอยู่ที่ `output/play-store/postdee-2011.aab`; ไฟล์กุญแจและ `production.local.json` ที่คัดลอกมาลบหลัง build แล้ว และถอด junction `.tools` แบบลิงก์
+  - ในรุ่นนี้ (เทียบกับ 2010, โค้ดแอป `9ecdb780`): ส่งชุดคลิปในหน้าเดียวกับโพสต์เดียว (#448 ถึง #450), โพสต์เร็วขึ้นด้วยไฟล์ระดับ 1080p ไฟล์เดียว อัปโหลด 3 ส่วนพร้อมกัน และเตรียมคลิปถัดไประหว่างอัปโหลด (#441, #443), ตัดและเรนเดอร์บนเครื่องเร็วขึ้น (#442), กรรไกรในหน้าดูคลิปเปิดตัวตัดต่อ (#435, #440), ยกเลิกลายน้ำอัตโนมัติ (#434, #447), สถิติโพสต์แยกตามบัญชี รูปปก และช่วง 90 วัน (#451 ถึง #457), ข้อความแจ้งแบบแถบลอยเดียวและเลิกไอคอนตกแต่ง (#426, #428, #429), ข้อแก้จากการเดินทดสอบบน POCO (#461) และชุดแก้ผลตรวจรอบ 4 (#463, #465); ไม่มี dependency ใหม่ใน `pubspec.yaml` / `pubspec.lock`
+  - ยังไม่ได้ทำ: อัปโหลดขึ้น Play Console (เจ้าของลากไฟล์เอง เพราะเครื่องมืออัปโหลดของเบราว์เซอร์รับไม่เกิน 10 MB), สร้างรุ่นในแทร็กการทดสอบแบบปิด, ส่งตรวจ และตรวจ App Bundle Explorer หลังอัปโหลด
+- **ไม่ได้ทำ:** ไม่แตะ environment, Firebase, App Check, ราคาและ base plan ใน Play, ข้อมูลหน้าร้าน หรือผู้ทดสอบ; ไม่ได้โพสต์จริงบน Production; ไม่ได้เปิดการล้างกลุ่มบัญชีที่ไม่ใช้ (`SOCIAL_GROUP_CLEANUP` ยัง `off`)
+- **ย้อนกลับ:** deploy `54c728e0` อีกครั้ง (`dep-dc7gijt6e07s73f3v8f0`); migration ทั้งสองเพิ่มแค่ตารางและดัชนีใหม่ที่โค้ดเก่าไม่อ่าน จึงไม่ต้องย้อนฐานข้อมูล; เว็บไซต์ย้อนได้ด้วย rollback ใน Cloudflare Pages ไปยัง deployment ก่อนหน้า (build `b9482321`)
+
 ## เว็บไซต์ Production ย้ายมาอยู่ที่ `postdee.app` — 2 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของอยากได้ชื่อเว็บที่เข้ากับเว็บไซต์มากกว่า `postdee.link` ขอ `postd.app` แต่ถูกจดไปแล้ว (Squarespace, 14 พ.ย. 2025 ถึง 14 พ.ย. 2027) จึงซื้อ `postdee.app` แทน แล้วสั่ง "ใช่ ย้ายไปเลย" ให้ `postdee.app` เป็นที่อยู่หลักของเว็บไซต์

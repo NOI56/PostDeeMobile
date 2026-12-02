@@ -2,7 +2,8 @@
 
 ## Audit run-4 rounds 2 to 4: Store link images on the web, background notifications, schedule dates, kept posts (2026-12-03)
 
-Branch `claude/audit-run4-round2`, local candidate, not yet merged. App-side
+Merged in PR #465 (`79d414e1`); in the Staging app 12303, on both
+websites, and in the Production bundle 2011 (Google Play upload pending). App-side
 findings from the same audit (the server-side ones are in the root docs):
 
 - **Store link images on the website (ก3).** Adding a logo, cover or
@@ -81,7 +82,7 @@ checked on a phone or in a browser.
 
 ## Audit run-4 fixes: account set in drafts, Store link buttons, slow uploads (2026-12-03)
 
-Branch `claude/audit-run4-top-fixes`, local candidate, not yet merged. Four
+Merged in PR #463 (`f2163995`); shipped with PR #465 above. Four
 mobile findings from the security and bug audit of 2026-12-03:
 
 - **Drafts and clip sets remember their account (ส1).** A saved draft keeps

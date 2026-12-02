@@ -15,6 +15,19 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Post stats 90-day range (2026-12-02, local candidate)
+
+`GET /post-stats/summary` and `GET /post-stats/posts` accept `range=90d` besides
+`7d` and `30d` (owner request). The comparison period is the 90 days before.
+The summary answer gains `ranges` (`["7d", "30d", "90d"]`), so the app shows
+the 90-day button only for a server that answers it; an older server sends no
+list and the app keeps 7 and 30 days. The invalid-range message is now
+`range must be one of 7d, 30d, 90d`. Reads still stop 30 days after a post is
+published, because PostProxy stops refreshing its numbers then; a 90-day range
+therefore sums each post's first-month gains. Threads now sorts after Facebook
+in `platforms` (it sorted first before). Additive, no migration; deploy the
+API before the app.
+
 ## Admin cost and profit routes and admin extensions (2026-12-02, local candidate)
 
 Two owner-only routes back the new admin console page "ต้นทุนและกำไร":

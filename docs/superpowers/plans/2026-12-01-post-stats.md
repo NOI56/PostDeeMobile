@@ -19,7 +19,8 @@ Owner decisions of 2026-12-01:
     number, a change badge against the 7 days before (▲/▼ %), a 7-day bar
     chart (one bar per day), and one small row with likes, comments and
     shares. "ดูทั้งหมด" opens the stats screen.
-- **Stats screen:** 7 or 30 days. Totals split by app (TikTok, YouTube,
+- **Stats screen:** 7 or 30 days (90 days added 2026-12-02, offered when the
+  server lists it in `ranges`; each post still counts its first 30 days). Totals split by app (TikTok, YouTube,
   Instagram, Facebook), then the member's posts ranked by views, each with its
   four numbers. A short note says each app counts views its own way.
 - **Post detail:** the four numbers per channel under each delivery result.

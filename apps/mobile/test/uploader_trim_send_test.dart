@@ -1080,8 +1080,16 @@ void main() {
         height: 1920,
         durationSeconds: 252));
     await harness.mount(tester);
-    expect(_key('uploader-duration-warning-FACEBOOK_REELS'), findsNothing);
-    expect(_key('uploader-duration-warning-YOUTUBE_SHORTS'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: await _reveal(tester, 'video-duration-FACEBOOK_REELS'),
+            matching: find.textContaining('ยาวเกินไป')),
+        findsNothing);
+    expect(
+        find.descendant(
+            of: await _reveal(tester, 'video-duration-YOUTUBE_SHORTS'),
+            matching: find.textContaining('ยาวเกินไป')),
+        findsOneWidget);
     await goToUploaderStep(tester, 2);
 
     // Without a part a tap only offers trimming; closing it keeps it out.

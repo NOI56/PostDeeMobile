@@ -1626,10 +1626,14 @@ class _UploaderScreenState extends State<UploaderScreen>
             )
           : const SizedBox.shrink();
 
-  /// The length warnings, and with [includeStatus] the "reading the length"
-  /// line before them. The clip step shows that line with the clip details
-  /// and the warnings after the clip buttons.
-  Widget _buildDurationWarnings({bool includeStatus = true}) => Column(
+  /// The trimmed-channel notes, and with [includeStatus] the "reading the
+  /// length" line before them. The clip step shows that line with the clip
+  /// details and the notes after the clip buttons.
+  ///
+  /// A too-long or too-short channel gets no red box here (owner decision
+  /// 2026-12-02): the length card on the clip step already says how far each
+  /// channel is over, and the channels step marks the row itself.
+  Widget _buildDurationNotes({bool includeStatus = true}) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (includeStatus &&
@@ -1642,20 +1646,7 @@ class _UploaderScreenState extends State<UploaderScreen>
               key: const ValueKey('uploader-duration-status'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
-          for (final entry in _durationWarnings.entries)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Semantics(
-                liveRegion: true,
-                child: PostDeeNotice(
-                  key: ValueKey('uploader-duration-warning-${entry.key.apiValue}'),
-                  message: localizeUploaderMessage(context, entry.value),
-                  icon: Icons.timer_outlined,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              ),
-            ),
-          // A channel with a chosen part fits; say so instead of a warning.
+          // A channel with a chosen part fits; say so.
           for (final entry in _channelTrimStatusLabels(context).entries)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -9087,7 +9078,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                               : 'เปลี่ยนหน้าปก'))),
                                     ]),
                                 if (_clipCaptionComposer == null)
-                                  _buildDurationWarnings(includeStatus: false),
+                                  _buildDurationNotes(includeStatus: false),
                               ],
                               const SizedBox(height: 12),
                               _buildPostQuota(),
@@ -9136,7 +9127,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                               _buildComposerCaption(context),
                             if (_currentStep == 1 && _clipCaptionComposer == null) ...[
                               _buildCaptionCard(context),
-                              _buildDurationWarnings(),
+                              _buildDurationNotes(),
                             ],
                             if (_currentStep == 2 && _clipCaptionComposer != null)
                               _buildComposerChannels(context),

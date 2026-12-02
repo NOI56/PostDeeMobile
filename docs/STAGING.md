@@ -1,5 +1,16 @@
 # PostDee Staging
 
+## API Staging: รูปปกในโพสต์ยอดวิวสูงสุด กดเปิดโพสต์ได้ และประโยคบอกว่านับอะไร (PR #454) — 2 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของให้เลือกเองว่าระบบยอดวิวควรปรับอะไร แล้ว "ทำให้ฉันหน่อย" (PR #454): `GET /post-stats/posts` ส่ง `thumbnailUrl` ของแต่ละโพสต์ (ลิงก์ชั่วคราวไปยังรูปปกเล็กที่เซิร์ฟเวอร์เก็บไว้ ไม่ใช่รูปหน้าปกหรือวิดีโอ) เซ็นเฉพาะไฟล์ในโฟลเดอร์ของเจ้าของบัญชี ถ้าเซ็นไม่ได้หรือช้ากว่า 1.5 วินาทีจะไม่ส่งช่องนี้แต่ยังแสดงโพสต์; ตัวเซ็นลิงก์ย้ายไป `apps/api/src/modules/posts/optionalPreviewUrl.ts` ใช้ร่วมกับ `GET /posts` และ `GET /posts/:id` พฤติกรรมเดิม
+- **Deploy:** [`dep-dc831b40916s738mcl80`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc831b40916s738mcl80) commit `e59ca671` (Merge PR #454) Live 2 ธ.ค. 21:53:54 น. (14:53:54 UTC); ก่อนหน้านี้ Live คือ `01934f86` (PR #451, `dep-dc81q217lnhs738lltk0`); ระหว่างนั้น main ได้บันทึก Staging (PR #452) และหน้าสถิติฝั่งแอป (PR #453) ซึ่งไม่แตะ API
+- **Migration:** ไม่มีใหม่ (54 migrations, "No pending migrations to apply"); อ่านคอลัมน์ `Post.thumbnailS3Key` ที่มีอยู่แล้ว
+- **CI:** GitHub Actions เริ่มไม่ได้ (ไม่มี run เกิดขึ้นสำหรับ branch นี้ และ run ล่าสุดของ branch อื่นกับ main เป็น `startup_failure`); รวมด้วยผลในเครื่องครบทุกขั้นของ `ci.yml` บน head `2df5afa4` ที่มี main `5da1e401` (API 5,706 ผ่าน, audit 0 ช่องโหว่, Flutter 9,013 ผ่าน) ตามความเห็นใน PR #454; merge commit มีโค้ดเท่ากับ head ที่ตรวจ
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 (database, queue `ok`, `Cache-Control: no-store`); `GET /posts` และ `GET /post-stats/posts?range=7d` ไม่ล็อกอินได้ 401; log เริ่มระบบ `publisher=postproxy`, `Free plan publisher: postpeer`, listening ปกติ ไม่มี error หรือ warning
+- **แอป:** เตรียม APK 10306 (sha256 `bc8f0980…9600`) จาก main `e59ca671` ไว้ที่ `E:\PostDeeBuild\apk-10306` ยังไม่ได้ติดตั้งลงมือถือ (รอเจ้าของอนุมัติ); มือถือ POCO ยังเป็น 10305 จาก main `5da1e401`
+- **ไม่ได้ทำ:** ไม่แตะ Production, environment หรือเว็บไซต์
+- **ยังไม่ได้พิสูจน์:** รูปปกจริงในหน้าสถิติและการกดเปิดโพสต์บนมือถือจริง
+
 ## API Staging: ดูยอดวิวแยกตามบัญชี (PR #451) และคำตอบแชตช่วยเหลือเรียงตามข้อความ (PR #444) — 2 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของถามว่าสมาชิกที่มีหลายบัญชีดูยอดวิวของ "บัญชี 2" ได้ไหม แล้วสั่ง "เพิ่มให้หน่อย" (PR #451): `GET /post-stats/summary` และ `GET /post-stats/posts` รับ `accountSet` (1..10) แบบไม่บังคับ ตอบกลับพร้อม `accountSet` ที่เลือก และโพสต์ในอันดับมี `accountSet` ของตัวเอง; โพสต์ที่ไม่มีชุดบัญชี (ก่อน 27 พ.ย.) นับเป็นชุดบัญชีหลักตามปฏิทิน; ค่าไม่ถูกต้องได้ `400 INVALID_POST_STATS_ACCOUNT_SET`; ไม่ส่ง `accountSet` ได้ผลรวมทุกบัญชีเหมือนเดิม (การ์ดหน้าแรก)

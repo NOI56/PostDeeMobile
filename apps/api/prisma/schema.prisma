@@ -280,6 +280,17 @@ model SupportBotSetting {
   updatedAt DateTime
 }
 
+// Monthly running costs an owner typed on the admin "cost and profit" page.
+// One row, id "global"; no row means the built-in starting values. Holds no
+// member data. version rises by one on every save (optimistic check).
+model AdminCostSetting {
+  id        String   @id
+  settings  Json
+  version   Int
+  updatedBy String
+  updatedAt DateTime
+}
+
 model SupportMessage {
   id        String        @id
   userId    String

@@ -59,6 +59,15 @@ describe('administrator extension pages', () => {
     expect(ui.query('nav')!.querySelector('[aria-current=page]')!.textContent).toBe('ต้นทุนทดสอบ');
   });
 
+  it('renders the page while its first load is still running, so it can show a loading line', async () => {
+    const { page } = fixture(); const ui = await open([page]); const gate = deferred<AdminReply>();
+    ui.route('fixture/data', () => gate.promise);
+    const opening = ui.controls.navigate('costs'); await flush();
+    expect(ui.state().busy).toBe(true); expect(ui.query('.fixture-page')!.textContent).toBe('instance 1: ');
+    gate.resolve(data(['ready'])); await opening; await flush();
+    expect(ui.query('.fixture-page')!.textContent).toBe('instance 1: ready');
+  });
+
   it('shows a rejected load in the core error banner with a working retry', async () => {
     const { page } = fixture(); const ui = await open([page]);
     ui.route('fixture/data', () => reply({ code: 'ADMIN_FIXTURE_FAILED' }, 503));

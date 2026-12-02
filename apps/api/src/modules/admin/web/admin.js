@@ -90,6 +90,8 @@ async function refreshData(automatic=false) { if(refreshPaused(automatic))return
 async function load(append=false, options={}) { if(csvBusy || (options.refresh&&refreshPaused(options.automatic)))return;
   readController?.abort();const controller=new AbortController();readController=controller;
   const ticket=++loadEpoch;const generation=epoch;const request={...filters(),...(options.cursor?{cursor:options.cursor}:{}),...(options.refresh?{cursor:undefined}:{})};
+  // The page exists before the first busy render, so it can show its own loading line.
+  if(pageDefs.has(view)&&!extPages.has(view)){try{extPages.set(view,pageDefs.get(view).create(pageContext(view)));}catch{/* loadPage retries and reports it */}}
   const hadLaterPages=!!cursor;busy=true;error='';if(!options.automatic)render();else updateFreshness();
   try { if(pageDefs.has(view)){await loadPage(view,options,controller);if(ticket!==loadEpoch||generation!==epoch)return;loadedFilters=request;refreshFailed=false;refreshReset=false;return;}
     const result=await api('view',request,false,controller);if(ticket!==loadEpoch||generation!==epoch)return;

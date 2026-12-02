@@ -55,7 +55,7 @@ const readTimeCursor = (cursor?: string): { time: Date; id: string } | undefined
 };
 const continuation = <T extends { createdAt: Date }>(rows: T[], key: keyof T) => rows.length > 50
   ? { nextCursor: Buffer.from(JSON.stringify([rows[49].createdAt.toISOString(), rows[49][key]])).toString('base64url') } : {};
-const readSnapshot = <T>(prisma: PrismaClient, now: () => Date,
+export const readSnapshot = <T>(prisma: PrismaClient, now: () => Date,
   run: (client: Prisma.TransactionClient, time: Date) => Promise<T>) => {
   const time = now();
   return prisma.$transaction(async tx => {

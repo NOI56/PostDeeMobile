@@ -9,6 +9,9 @@ import type { RequestHandler, Response, Router } from 'express';
 import type { AuthUser } from '../auth/authTypes.js';
 import type { AdminConsoleConfig } from './adminConfig.js';
 import type { AdminDataSource } from './adminDataSource.js';
+import { createAdminCostExtension } from './adminCostRoutes.js';
+import { createMemoryCostSettingsStore, createMemoryCostUsageSource, createPrismaCostSettingsStore,
+  createPrismaCostUsageSource } from './adminCostStore.js';
 
 export type AdminApiContext = {
   config: AdminConsoleConfig;
@@ -29,4 +32,9 @@ export type AdminApiExtension = (api: Router, context: AdminApiContext) => void;
 /** Everything a feature may need from the server; add new optional fields here, not in app.ts. */
 export type AdminExtensionDeps = { prisma?: PrismaClient; now?: () => Date };
 
-export const createAdminExtensions = (_deps: AdminExtensionDeps = {}): AdminApiExtension[] => [];
+export const createAdminExtensions = (deps: AdminExtensionDeps = {}): AdminApiExtension[] => [
+  // Cost and profit page (owner only). Without a database: starting values and no members.
+  createAdminCostExtension(deps.prisma
+    ? { settings: createPrismaCostSettingsStore(deps.prisma, deps.now), usage: createPrismaCostUsageSource(deps.prisma) }
+    : { settings: createMemoryCostSettingsStore({ now: deps.now }), usage: createMemoryCostUsageSource([]) })
+];

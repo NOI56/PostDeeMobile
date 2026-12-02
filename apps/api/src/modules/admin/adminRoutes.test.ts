@@ -259,8 +259,13 @@ describe('private administrator console', () => {
       expect((await request(app).get(`/admin/assets/${name}`)).status, name).toBe(404);
     }
   });
-  it('builds no extensions for the server yet', () => {
-    expect(createAdminExtensions({ now })).toEqual([]);
+  it('composes the cost extension for the server, on memory stores without a database', async () => {
+    const extensions = createAdminExtensions({ now });
+    expect(extensions).toHaveLength(1);
+    const { app } = setup(true, 'openai', extensions);
+    const r = await adminPost(app, 'owner', 'costs/report', {});
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ month: '2026-10', settingsSaved: false, settingsVersion: 0, members: { total: 0, active: 0, paying: 0 } });
   });
   describe('extension routes', () => {
     const calls = { probe: 0, install: 0 };

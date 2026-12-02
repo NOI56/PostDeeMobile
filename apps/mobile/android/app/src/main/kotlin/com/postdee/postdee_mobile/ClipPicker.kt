@@ -33,6 +33,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * straight away with the clip's name, size and length, so the composer shows
  * the clip immediately, and the copy runs in the background with progress
  * reports, 1 MB at a time. A clip kept only online downloads during that copy.
+ * Copies and stills from earlier runs of the app are deleted when it starts
+ * (see [PickedClipCache]).
  */
 class ClipPicker(
     private val activity: Activity,
@@ -54,6 +56,17 @@ class ClipPicker(
     private val executor = Executors.newSingleThreadExecutor()
     private val cancelledCopies = ConcurrentHashMap<String, AtomicBoolean>()
     private var pendingPick: MethodChannel.Result? = null
+    private val clipCopies = PickedClipCache(File(activity.cacheDir, "picked_clips"))
+    private val clipStills = PickedClipCache(File(activity.cacheDir, "picked_clip_thumbnails"))
+
+    init {
+        // Off the copy queue, so a clip picked right after start never waits
+        // for gigabytes of old copies to be deleted.
+        Thread({
+            val removed = clipCopies.removeEarlierRuns() + clipStills.removeEarlierRuns()
+            if (removed > 0) Log.i(TAG, "Removed $removed picked clip files from earlier runs")
+        }, "PostDeePickedClipCleanup").apply { priority = Thread.MIN_PRIORITY }.start()
+    }
 
     fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -193,7 +206,8 @@ class ClipPicker(
         val cancelled = AtomicBoolean(false)
         cancelledCopies[id] = cancelled
         executor.execute {
-            val directory = File(activity.cacheDir, "picked_clips/${UUID.randomUUID()}")
+            // Kept until the app's next start: Flutter may read it until then.
+            val directory = clipCopies.newEntry(UUID.randomUUID().toString())
             val target = File(directory, safeFileName(name, null))
             val startedAt = SystemClock.elapsedRealtime()
             try {
@@ -231,7 +245,7 @@ class ClipPicker(
                     result.success(mapOf("path" to target.path, "size" to copied))
                 }
             } catch (error: Exception) {
-                directory.deleteRecursively()
+                clipCopies.discard(directory)
                 val wasCancelled = error is CopyCancelledException || cancelled.get()
                 if (!wasCancelled) Log.w(TAG, "Copying the picked clip failed", error)
                 mainHandler.post {
@@ -281,8 +295,8 @@ class ClipPicker(
                 if (bitmap == null) {
                     null
                 } else {
-                    val directory = File(activity.cacheDir, "picked_clip_thumbnails").apply { mkdirs() }
-                    val file = File(directory, "${UUID.randomUUID()}.jpg")
+                    clipStills.root.mkdirs()
+                    val file = clipStills.newEntry("${UUID.randomUUID()}.jpg")
                     FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
                     bitmap.recycle()
                     file.path

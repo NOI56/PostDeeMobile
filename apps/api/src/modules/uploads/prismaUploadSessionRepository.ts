@@ -11,6 +11,7 @@ import {
   type UploadSessionStatus,
   type UploadSessionStore
 } from './uploadSessionStore.js';
+import { createPrismaUnusedUploadRelease, type UnusedUploadReleaseClient } from './unusedUploadRelease.js';
 
 type PrismaUploadOwner = {
   ownerId: string;
@@ -130,6 +131,8 @@ type PrismaUploadSessionTransaction = {
 
 export type PrismaUploadSessionClient = PrismaUploadSessionTransaction & {
   managedUploadOwner: UploadOwnerRetentionDelegate;
+  // Raw queries for the unused-upload release (missing in test doubles).
+  $queryRaw?: UnusedUploadReleaseClient['$queryRaw'];
   $transaction: <T>(
     action: (transaction: PrismaUploadSessionTransaction) => Promise<T>,
     options: {
@@ -565,6 +568,9 @@ export const createPrismaUploadSessionRepository = ({
         },
         limit
       })
-    ).count
+    ).count,
+  ...(prisma.$queryRaw
+    ? { releaseUnusedCompleted: createPrismaUnusedUploadRelease(prisma as UnusedUploadReleaseClient) }
+    : {})
   };
 };

@@ -33,6 +33,19 @@ Additive migration `20261202120000_admin_cost_settings` (`AdminCostSetting`, one
 row); no environment variable, and `ADMIN_COST_RATES_JSON` is unchanged. The
 contract is in the root `API.md` under "Admin Console".
 
+## Post stats top posts link their server still (2026-12-02, local candidate)
+
+Each post in `GET /post-stats/posts` may carry `thumbnailUrl`, a short-lived
+signed link to the post's server still (`Post.thumbnailS3Key`), signed the
+same best-effort way as `GET /posts?includeMedia=true`: only a key in the
+caller's own upload folder, a 1.5 s limit, and any failure leaves the field
+out without dropping the post. The cover and the video are never linked. The
+signer moved from `postRoutes.ts` into
+`apps/api/src/modules/posts/optionalPreviewUrl.ts` and is shared by both
+routes with unchanged behaviour. Additive; no migration (the column exists
+since the server thumbnails). The app's stats screen shows the still beside
+each top post and opens the post's details on a tap.
+
 ## Post stats of one account set (2026-12-02, local candidate)
 
 `GET /post-stats/summary` and `GET /post-stats/posts` accept an optional

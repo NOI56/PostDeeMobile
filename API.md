@@ -6163,6 +6163,7 @@ platform row, the post and the account).
   "posts": [ {
     "postId": "post-1", "captionPreview": "First 80 characters of the caption",
     "publishedAt": "2026-11-28T09:00:00.000Z", "accountSet": 2,
+    "thumbnailUrl": "https://<signed link to the post's server still>",
     "totals": { "views": 1000, "likes": 45, "comments": 7, "shares": 3 },
     "platforms": [ { "platform": "TIKTOK", "views": 900, "likes": 40, "comments": 6, "shares": 3, "unavailable": [] } ]
   } ]
@@ -6175,6 +6176,16 @@ Posts with stats inside the range, sorted by views gained in the range
 `publishedAt` is the post's publish time (else its earliest platform's), or
 `null`. A post's `accountSet` is its stored account set, left out when it was
 stored without one (the app then shows it under the primary set).
+
+`thumbnailUrl` (2026-12-02, additive): a short-lived signed link to the
+post's server still (`Post.thumbnailS3Key`, the same link `GET /posts` sends
+with `includeMedia=true`), kept after media retention deletes the clip and
+cover. Only a key inside the caller's own upload folder is signed; a post
+without a still, a key outside that folder, or a signer that fails or takes
+longer than 1.5 s leaves the field out and the post is still listed. The
+cover image and the video are never linked here. The app shows the still
+beside the caption and opens the post's details (`GET /posts/:id`) on a tap;
+an older server sends no `thumbnailUrl` and the app shows a placeholder.
 
 Data (migration `20261201100000_post_stats`, additive): `PlatformPublish`
 gains `comments` and `shares` (Int, default 0), `statsUpdatedAt` and

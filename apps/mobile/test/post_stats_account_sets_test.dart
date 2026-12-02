@@ -3,12 +3,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
-import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
 import 'package:postdee_mobile/features/stats/post_stats_screen.dart';
 
 // Post stats per account set (2026-12-02): with two or more account sets the
 // stats screen starts on every account together (the number Home shows) and
-// can show one account ("บัญชี 2") at a time.
+// can show one account ("บัญชี 2") at a time. Every choice is a button in
+// sight ("ดูยอดของบัญชี": "ทุกบัญชี", then each account by name), so a new
+// member sees that the accounts can be shown one by one.
 
 const _platforms = [
   'TIKTOK',
@@ -101,7 +102,11 @@ PostStatsPostsResult _posts(PostStatsRange range, int? accountSet,
       ],
     });
 
-Widget _app(Widget home, {Locale locale = const Locale('th')}) => MaterialApp(
+Widget _app(Widget home,
+        {Locale locale = const Locale('th'),
+        Size size = const Size(430, 2400),
+        double textScale = 1}) =>
+    MaterialApp(
       locale: locale,
       supportedLocales: PostDeeLocalizations.supportedLocales,
       localizationsDelegates: const [
@@ -111,15 +116,21 @@ Widget _app(Widget home, {Locale locale = const Locale('th')}) => MaterialApp(
         GlobalCupertinoLocalizations.delegate,
       ],
       home: MediaQuery(
-          data: const MediaQueryData(
-              size: Size(430, 2400), disableAnimations: true),
+          data: MediaQueryData(
+              size: size,
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: true),
           child: home),
     );
 
 Finder _key(String key) => find.byKey(ValueKey(key));
 
-Future<void> _tall(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(430, 2400);
+bool _selected(WidgetTester tester, String key) =>
+    tester.widget<ChoiceChip>(_key(key)).selected;
+
+Future<void> _view(WidgetTester tester,
+    {Size size = const Size(430, 2400)}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -127,9 +138,9 @@ Future<void> _tall(WidgetTester tester) async {
 
 void main() {
   testWidgets(
-      'two accounts: starts on every account, then shows one account at a time',
-      (tester) async {
-    await _tall(tester);
+      'two accounts: every account choice is in sight and a tap shows one '
+      'account', (tester) async {
+    await _view(tester);
     final asked = <(String, PostStatsRange, int?)>[];
     await tester.pumpWidget(_app(PostStatsScreen(
       loadSummary: (range, [accountSet]) async {
@@ -144,10 +155,36 @@ void main() {
     )));
     await tester.pumpAndSettle();
 
-    // Every account together first: the number Home shows.
-    expect(_key('post-stats-account-set-selector-all'), findsOneWidget);
-    expect(find.text('ทุกบัญชี'), findsOneWidget);
-    expect(find.text(keepWordsTogether('รวมยอดของทั้ง 2 บัญชี')), findsOneWidget);
+    // Every choice shows without opening anything, "ทุกบัญชี" selected: the
+    // number Home shows.
+    expect(find.text('ดูยอดของบัญชี'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: _key('post-stats-account-set-all'),
+            matching: find.text('ทุกบัญชี')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: _key('post-stats-account-set-1'),
+            matching: find.text('Shop A')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: _key('post-stats-account-set-2'),
+            matching: find.text('Shop B')),
+        findsOneWidget);
+    expect(_selected(tester, 'post-stats-account-set-all'), isTrue);
+    expect(_selected(tester, 'post-stats-account-set-2'), isFalse);
+    // The choices sit above the range switch.
+    expect(tester.getTopLeft(_key('post-stats-account-sets')).dy,
+        lessThan(tester.getTopLeft(_key('post-stats-range-switch')).dy));
+    for (final key in [
+      'post-stats-account-set-all',
+      'post-stats-account-set-1',
+      'post-stats-account-set-2',
+    ]) {
+      expect(tester.getSize(_key(key)).height, greaterThanOrEqualTo(48));
+    }
     expect(find.text('1,500'), findsOneWidget);
     // Each post names its account; one stored without a set is in the
     // primary account.
@@ -166,16 +203,13 @@ void main() {
       ('posts', PostStatsRange.sevenDays, null),
     ]);
 
-    await tester.tap(_key('post-stats-account-set-selector-all'));
-    await tester.pumpAndSettle();
-    expect(_key('post-stats-account-set-sheet'), findsOneWidget);
-    expect(_key('post-stats-account-set-all'), findsOneWidget);
-    expect(_key('post-stats-account-set-1'), findsOneWidget);
+    // One tap shows one account; no sheet opens.
     await tester.tap(_key('post-stats-account-set-2'));
     await tester.pumpAndSettle();
-
     expect(_key('post-stats-account-set-sheet'), findsNothing);
-    expect(_key('post-stats-account-set-selector-2'), findsOneWidget);
+    expect(_selected(tester, 'post-stats-account-set-2'), isTrue);
+    expect(_selected(tester, 'post-stats-account-set-all'), isFalse);
+    expect(asked.last, ('posts', PostStatsRange.sevenDays, 2));
     expect(find.text('700'), findsWidgets);
     expect(_key('post-stats-post-post-old'), findsNothing);
     // One account on screen: the posts need no account name.
@@ -185,37 +219,85 @@ void main() {
             matching: find.text('Shop B')),
         findsNothing);
 
+    // Tapping the account on screen again reads nothing.
+    final reads = asked.length;
+    await tester.tap(_key('post-stats-account-set-2'));
+    await tester.pumpAndSettle();
+    expect(asked.length, reads);
+
     // The range switch keeps the account.
     await tester.tap(_key('post-stats-range-30d'));
     await tester.pumpAndSettle();
     expect(asked.last, ('posts', PostStatsRange.thirtyDays, 2));
+    expect(_selected(tester, 'post-stats-account-set-2'), isTrue);
 
-    await tester.tap(_key('post-stats-account-set-selector-2'));
-    await tester.pumpAndSettle();
     await tester.tap(_key('post-stats-account-set-all'));
     await tester.pumpAndSettle();
-    expect(_key('post-stats-account-set-selector-all'), findsOneWidget);
+    expect(_selected(tester, 'post-stats-account-set-all'), isTrue);
     expect(asked.last, ('posts', PostStatsRange.thirtyDays, null));
     expect(find.text('1,500'), findsOneWidget);
   });
 
+  testWidgets(
+      'many accounts with long names scroll sideways on a narrow phone with '
+      'large text', (tester) async {
+    const size = Size(360, 2400);
+    await _view(tester, size: size);
+    final sets = _sets([
+      _set(1, [_shopA],
+          name: 'ร้านเสื้อผ้าแฟชั่นผู้หญิงสไตล์เกาหลีราคาส่ง', primary: true),
+      for (var number = 2; number <= 6; number++)
+        _set(number, [_shopB], name: 'ร้านค้าออนไลน์ที่ $number'),
+    ]);
+    await tester.pumpWidget(_app(
+      PostStatsScreen(
+        loadSummary: (range, [accountSet]) async => _summary(range, accountSet),
+        loadPosts: (range, [accountSet]) async => _posts(range, accountSet),
+        loadSocialConnections: () async => sets,
+      ),
+      size: size,
+      textScale: 1.3,
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // A long name stays on one line and ends in "…".
+    final longName = tester.widget<Text>(find.descendant(
+        of: _key('post-stats-account-set-1'),
+        matching: find.text('ร้านเสื้อผ้าแฟชั่นผู้หญิงสไตล์เกาหลีราคาส่ง')));
+    expect(longName.maxLines, 1);
+    expect(longName.overflow, TextOverflow.ellipsis);
+
+    // The last account is off screen until the row scrolls.
+    final last = _key('post-stats-account-set-6');
+    expect(tester.getTopLeft(last).dx, greaterThan(size.width));
+    await tester.dragUntilVisible(
+        last, _key('post-stats-account-set-scroll'), const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(last);
+    await tester.pumpAndSettle();
+    expect(_selected(tester, 'post-stats-account-set-6'), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('one account: no account choice and no account names',
       (tester) async {
-    await _tall(tester);
+    await _view(tester);
     await tester.pumpWidget(_app(PostStatsScreen(
       loadSummary: (range, [accountSet]) async => _summary(range, accountSet),
       loadPosts: (range, [accountSet]) async => _posts(range, accountSet),
       loadSocialConnections: () async => _oneSet,
     )));
     await tester.pumpAndSettle();
-    expect(_key('post-stats-account-set-card'), findsNothing);
+    expect(_key('post-stats-account-sets'), findsNothing);
+    expect(find.text('ดูยอดของบัญชี'), findsNothing);
     expect(find.text('บัญชี 1'), findsNothing);
     expect(find.text('1,500'), findsOneWidget);
   });
 
   testWidgets('a failed account read still shows every account together',
       (tester) async {
-    await _tall(tester);
+    await _view(tester);
     await tester.pumpWidget(_app(PostStatsScreen(
       loadSummary: (range, [accountSet]) async => _summary(range, accountSet),
       loadPosts: (range, [accountSet]) async => _posts(range, accountSet),
@@ -223,7 +305,7 @@ void main() {
           throw const ApiException('offline'),
     )));
     await tester.pumpAndSettle();
-    expect(_key('post-stats-account-set-card'), findsNothing);
+    expect(_key('post-stats-account-sets'), findsNothing);
     expect(_key('post-stats-totals'), findsOneWidget);
     expect(_key('post-stats-error'), findsNothing);
   });
@@ -231,7 +313,7 @@ void main() {
   testWidgets(
       'a server that ignores the account goes back to every account and '
       'hides the choice', (tester) async {
-    await _tall(tester);
+    await _view(tester);
     await tester.pumpWidget(_app(PostStatsScreen(
       loadSummary: (range, [accountSet]) async =>
           _summary(range, null, echo: false),
@@ -240,18 +322,16 @@ void main() {
       loadSocialConnections: () async => _twoSets,
     )));
     await tester.pumpAndSettle();
-    await tester.tap(_key('post-stats-account-set-selector-all'));
-    await tester.pumpAndSettle();
     await tester.tap(_key('post-stats-account-set-2'));
     await tester.pumpAndSettle();
     // Its numbers are every account's, so the screen must not call them
     // "Shop B".
-    expect(_key('post-stats-account-set-card'), findsNothing);
+    expect(_key('post-stats-account-sets'), findsNothing);
     expect(find.text('1,500'), findsOneWidget);
   });
 
   testWidgets('English copy', (tester) async {
-    await _tall(tester);
+    await _view(tester);
     await tester.pumpWidget(_app(
         PostStatsScreen(
           loadSummary: (range, [accountSet]) async =>
@@ -261,8 +341,7 @@ void main() {
         ),
         locale: const Locale('en')));
     await tester.pumpAndSettle();
+    expect(find.text('Show stats for'), findsOneWidget);
     expect(find.text('All accounts'), findsOneWidget);
-    expect(find.text(keepWordsTogether('All 2 accounts combined')),
-        findsOneWidget);
   });
 }

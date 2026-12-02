@@ -1,5 +1,21 @@
 # PostDee Mobile
 
+## Every account in sight on the stats screen (2026-12-02)
+
+Branch `claude/post-stats-account-chips`. The owner worried that a new
+member would not know the views can be split by account, because the stats
+screen only showed "ทุกบัญชี" with a "เปลี่ยน" sheet. From the two drafts
+shown (a hint on Home's card, or buttons on the stats screen) the owner chose
+only the buttons ("แค่แบบ B"). With two or more account sets the stats screen
+now shows "ดูยอดของบัญชี" over one button per choice, side by side like the
+7/30-day switch: "ทุกบัญชี", then each account by its name ("บัญชี N" when
+unnamed). One tap shows that account; many accounts scroll sideways, and a
+long name ends in "…". The "เปลี่ยน" card and the sheet's "ทุกบัญชี" row are
+gone, so the shared account sheet is back to sets only; Home is unchanged.
+New wording "ดูยอดของบัญชี" in Thai, English, Vietnamese, Filipino and
+Japanese ("รวมยอดของทั้ง N บัญชี" removed). Rendered offline at 412 dp
+light/dark and 360 dp with 1.45x text.
+
 ## Post stats per account (2026-12-02)
 
 Branch `claude/post-stats-account-set`. The owner asked whether a member

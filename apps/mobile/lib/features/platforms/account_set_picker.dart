@@ -77,35 +77,22 @@ class AccountSetSheetFooter {
   final bool enabled;
 }
 
-/// What the member picked in the account sheet: a set, every set together
-/// ([all]), or the footer row. The caller runs the footer's action after the
-/// sheet has closed, so a second sheet never opens on top of this one.
+/// What the member picked in the account sheet: a set or the footer row. The
+/// caller runs the footer's action after the sheet has closed, so a second
+/// sheet never opens on top of this one.
 class AccountSetPickerChoice {
-  const AccountSetPickerChoice.set(int this.setNumber)
-      : footer = false,
-        all = false;
+  const AccountSetPickerChoice.set(int this.setNumber) : footer = false;
   const AccountSetPickerChoice.footer()
       : setNumber = null,
-        footer = true,
-        all = false;
-  const AccountSetPickerChoice.all()
-      : setNumber = null,
-        footer = false,
-        all = true;
+        footer = true;
 
   final int? setNumber;
   final bool footer;
-  final bool all;
 }
 
 /// "ทุกบัญชี": every account set together (post stats).
 String allAccountSetsText(BuildContext context) =>
     postDeeText(context, 'ทุกบัญชี', 'All accounts');
-
-/// "รวมยอดของทั้ง 3 บัญชี": what "ทุกบัญชี" adds up.
-String allAccountSetsCountText(BuildContext context, int count) =>
-    postDeeText(context, 'รวมยอดของทั้ง $count บัญชี',
-        'All $count accounts combined');
 
 /// Opens "เลือกบัญชี": one row per set in [sets] with its number, name, the
 /// four channels (full colour when connected, faded when not), a lock for a
@@ -113,9 +100,8 @@ String allAccountSetsCountText(BuildContext context, int count) =>
 /// `'$keyPrefix-<number>'`; lock icons `'$keyPrefix-locked-<number>'`.
 ///
 /// [canChoose] greys out sets that cannot be picked here (for a post, a set
-/// with no channel connected); [subtitle] can say why. [offerAllSets] adds a
-/// first row "ทุกบัญชี" (key `'$keyPrefix-all'`), selected while
-/// [selectedSetNumber] is null. Returns null when the sheet is closed.
+/// with no channel connected); [subtitle] can say why. Returns null when the
+/// sheet is closed.
 Future<AccountSetPickerChoice?> showAccountSetPickerSheet({
   required BuildContext context,
   required List<SocialAccountSet> sets,
@@ -124,7 +110,6 @@ Future<AccountSetPickerChoice?> showAccountSetPickerSheet({
   bool Function(SocialAccountSet set)? canChoose,
   String? subtitle,
   AccountSetSheetFooter? footer,
-  bool offerAllSets = false,
 }) =>
     showPostDeeSheet<AccountSetPickerChoice>(
       context: context,
@@ -144,25 +129,6 @@ Future<AccountSetPickerChoice?> showAccountSetPickerSheet({
                 subtitleMaxLines: null,
                 closeKey: ValueKey('$keyPrefix-sheet-close'),
               ),
-              if (offerAllSets)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg, 0,
-                      AppTheme.spaceLg, AppTheme.spaceSm),
-                  child: _AccountSheetRow(
-                    key: ValueKey('$keyPrefix-all'),
-                    badge: const AllAccountSetsBadge(),
-                    name: allAccountSetsText(sheetContext),
-                    details: Text(
-                        keepWordsTogether(
-                            allAccountSetsCountText(sheetContext, sets.length)),
-                        style: AppTheme.captionText),
-                    semanticsLabel: '${allAccountSetsText(sheetContext)}, '
-                        '${allAccountSetsCountText(sheetContext, sets.length)}',
-                    selected: selectedSetNumber == null,
-                    onTap: () => Navigator.of(sheetContext)
-                        .pop(const AccountSetPickerChoice.all()),
-                  ),
-                ),
               for (final set in sets)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg, 0,
@@ -210,17 +176,6 @@ class AccountSetNumberBadge extends StatelessWidget {
               style:
                   AppTheme.bodyStrong.copyWith(color: AppTheme.accentCyanInk)),
         ),
-      );
-}
-
-/// "ทุกบัญชี" in the same mint square: stacked layers for every set.
-class AllAccountSetsBadge extends StatelessWidget {
-  const AllAccountSetsBadge({super.key});
-
-  @override
-  Widget build(BuildContext context) => _AccountBadgeBox(
-        child: Icon(Icons.layers_rounded,
-            size: 20, color: AppTheme.accentCyanInk),
       );
 }
 
@@ -366,44 +321,7 @@ class AccountSetSelectorTile extends StatelessWidget {
   }
 }
 
-/// [AccountSetSelectorTile] for every set together: "ทุกบัญชี" and
-/// "รวมยอดของทั้ง [setCount] บัญชี" (post stats).
-class AllAccountSetsSelectorTile extends StatelessWidget {
-  const AllAccountSetsSelectorTile({
-    super.key,
-    required this.setCount,
-    required this.onTap,
-    this.padding = const EdgeInsets.all(AppTheme.spaceMd),
-  });
-
-  final int setCount;
-  final VoidCallback? onTap;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final name = allAccountSetsText(context);
-    final details = allAccountSetsCountText(context, setCount);
-    return _AccountSelectorFrame(
-      badge: const AllAccountSetsBadge(),
-      semanticsLabel: '$name, $details',
-      onTap: onTap,
-      padding: padding,
-      texts: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.bodyStrong),
-          Text(keepWordsTogether(details), style: AppTheme.captionText),
-        ],
-      ),
-    );
-  }
-}
-
-/// The selectors' shared layout: badge, texts and a trailing "เปลี่ยน ▾".
+/// The selector's layout: badge, texts and a trailing "เปลี่ยน ▾".
 class _AccountSelectorFrame extends StatelessWidget {
   const _AccountSelectorFrame({
     required this.badge,
@@ -529,7 +447,6 @@ class _AccountSetSheetRow extends StatelessWidget {
 /// optional [lock] and a check while [selected].
 class _AccountSheetRow extends StatelessWidget {
   const _AccountSheetRow({
-    super.key,
     required this.badge,
     required this.name,
     required this.details,

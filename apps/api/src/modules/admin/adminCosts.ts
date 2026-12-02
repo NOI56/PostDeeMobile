@@ -152,6 +152,12 @@ const unitsOf = (row: CostUsageRow, basis: Exclude<CostBasis, 'FIXED'>) =>
     : basis === 'UPLOAD_BYTES' ? row.uploadBytes : row.botReplies;
 const extraSetPrices = new Map(extraAccountSetProducts.map(product => [product.boughtSets, product.referencePriceThb]));
 const maxPricedExtraSets = Math.max(...extraSetPrices.keys());
+/** A VAT-inclusive store price after VAT and the store fee (shared with the revenue page). */
+export const netOfVatAndStoreFee = (settings: Pick<CostSettings, 'vatPercent' | 'storeFeePercent'>, priceThb: number) =>
+  priceThb / (1 + settings.vatPercent / 100) * (1 - settings.storeFeePercent / 100);
+/** Thailand reference price for that many bought extra sets (above the largest product: its price); null below 1. */
+export const extraSetsPriceThb = (boughtSets: number): number | null =>
+  boughtSets < 1 ? null : extraSetPrices.get(Math.min(boughtSets, maxPricedExtraSets)) ?? null;
 const assertFinite = (value: unknown, path = 'report'): void => {
   if (typeof value === 'number' && !Number.isFinite(value)) throw new Error(`Cost report produced a non-finite number at ${path}`);
   if (value && typeof value === 'object') for (const [key, inner] of Object.entries(value)) assertFinite(inner, `${path}.${key}`);
@@ -160,7 +166,7 @@ const assertFinite = (value: unknown, path = 'report'): void => {
 export const computeCostReport = (settings: CostSettings, rows: readonly CostUsageRow[]): CostReportFigures => {
   const rate = settings.thbPerUsd;
   const thb = (value: number, currency: CostCurrency) => currency === 'USD' ? value * rate : value;
-  const net = (priceThb: number) => priceThb / (1 + settings.vatPercent / 100) * (1 - settings.storeFeePercent / 100);
+  const net = (priceThb: number) => netOfVatAndStoreFee(settings, priceThb);
   const missing: string[] = [];
   const miss = (id: string) => { if (!missing.includes(id)) missing.push(id); };
   const usage = new Map<string, number>(rows.map(row => [row.userId, 0]));
@@ -201,7 +207,7 @@ export const computeCostReport = (settings: CostSettings, rows: readonly CostUsa
 
   // 3. Estimated net revenue per member: plan price plus bought extra sets.
   const revenueOf = (row: CostUsageRow) => (row.plan === 'BASIC' ? 0 : net(settings.planPriceThb[row.plan])) +
-    (row.extraSets > 0 ? net(extraSetPrices.get(Math.min(row.extraSets, maxPricedExtraSets)) ?? 0) : 0);
+    (row.extraSets > 0 ? net(extraSetsPriceThb(row.extraSets) ?? 0) : 0);
   const members = rows.map(row => {
     const usageCostThb = usage.get(row.userId)!;
     const revenueThb = revenueOf(row);

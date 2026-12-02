@@ -99,7 +99,7 @@ async function load(append=false, options={}) { if(csvBusy || (options.refresh&&
   } catch(e) { if(ticket===loadEpoch&&generation===epoch&&!controller.signal.aborted){error=e.message;refreshFailed=true;} }
   finally { if(ticket===loadEpoch&&generation===epoch){readController=null;busy=false;render();} }
 }
-function navigate(next) { if(pending||csvBusy||editing||chat||(pageDefs.has(next)&&!pageVisible(next)))return; view=next; selected=null; reviewing=false; page={rows:[]};loadedFilters=null;cursor=undefined;status='';platform='';from='';through='';success='';refreshFailed=false;refreshReset=false;
+function navigate(next) { if(pending||csvBusy||editing||chat||(pageDefs.has(next)&&!pageVisible(next)))return; view=next; window.scrollTo?.(0,0); selected=null; reviewing=false; page={rows:[]};loadedFilters=null;cursor=undefined;status='';platform='';from='';through='';success='';refreshFailed=false;refreshReset=false;
   if(next==='reports'){const today=new Date().toISOString().slice(0,10);from=today.slice(0,7)+'-01';through=today;reportScope='ALL_ACCOUNTS';}return load(); }
 const fieldSelect = (caption, items, value, onChange) => { const e=h('select',{disabled:csvBusy,onchange:event=>{if(!csvBusy)return onChange(event.target.value);}},items.map(([id,name])=>h('option',{value:id,selected:id===value},name))); return h('label',{},caption,e); };
 // Extension pages (web/admin-<name>.js) push { id, name, iconPath, after, ownerOnly, messages, create(ctx) } onto

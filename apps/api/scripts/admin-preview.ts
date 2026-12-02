@@ -13,6 +13,15 @@ import { createMemorySupportBotSettingsStore } from '../src/modules/supportBot/s
 import { createAdminCostExtension } from '../src/modules/admin/adminCostRoutes.js';
 import { createMemoryCostSettingsStore, createMemoryCostUsageSource } from '../src/modules/admin/adminCostStore.js';
 import type { CostUsageRow } from '../src/modules/admin/adminCosts.js';
+import { createAdminRevenueExtension } from '../src/modules/admin/adminRevenueRoutes.js';
+import { createMemoryRevenueSource } from '../src/modules/admin/adminRevenueStore.js';
+import type { RevenueMember, RevenueSnapshot } from '../src/modules/admin/adminRevenue.js';
+import { createAdminGrowthExtension } from '../src/modules/admin/adminGrowthRoutes.js';
+import { createMemoryGrowthSource } from '../src/modules/admin/adminGrowthStore.js';
+import { emptyGrowthSnapshot, type GrowthSnapshot } from '../src/modules/admin/adminGrowth.js';
+import { createAdminHealthExtension } from '../src/modules/admin/adminHealthRoutes.js';
+import { createMemoryHealthSource } from '../src/modules/admin/adminHealthStore.js';
+import { emptyHealthSnapshot, type HealthSnapshot } from '../src/modules/admin/adminHealth.js';
 
 const app = express(); app.use(express.json({ limit: '16kb' }));
 const viewer = process.argv.includes('--viewer'); const emptyTrials = process.argv.includes('--empty-trials');
@@ -93,6 +102,61 @@ const costRows:CostUsageRow[]=[
   costRow('hathai','Hathai L.','BUSINESS',{active:true,groups:6,extraSets:4,captionCredits:210,paidDeliveries:160,uploadBytes:22*GB}),
   costRow('itt','Itt M.','BUSINESS',{active:true,groups:3,captionCredits:40,paidDeliveries:30,uploadBytes:5*GB})
 ];
+// Revenue, growth and health fixtures: invented figures that go through the real routes and
+// arithmetic. The revenue page shares the cost page's settings store, so prices typed on the
+// cost page show up here. Times are placed around the moment of each request.
+const costSettings=createMemoryCostSettingsStore();
+const HOUR=3_600_000;const DAY=24*HOUR;
+const revenueFixture=(asOf:Date):RevenueSnapshot=>{
+  const at=(ms:number)=>new Date(asOf.getTime()+ms).toISOString();
+  const person=(id:string,displayName:string|null,plan:RevenueMember['plan'],ms:number):RevenueMember=>({userId:`fixture-${id}`,email:`${id}@example.com`,displayName,plan,at:at(ms)});
+  return {asOf:asOf.toISOString(),members:12,paying:{STARTER:3,PRO:3,BUSINESS:2},
+    dueIn7Days:{STARTER:1,PRO:1,BUSINESS:1},dueIn30Days:{STARTER:3,PRO:2,BUSINESS:2},
+    dueSoon:[person('narin','Narin P.','STARTER',20*HOUR),person('ploy','Ploy K.','PRO',3*DAY),person('itt','Itt M.','BUSINESS',6*DAY)],
+    lapsed30Days:{STARTER:1,PRO:1,BUSINESS:0},
+    lapsedRecently:[person('chai','Chai W.','PRO',-2*DAY),person('boon',null,'STARTER',-19*DAY)],
+    extraSets:{active:[{boughtSets:1,members:1},{boughtSets:2,members:1},{boughtSets:4,members:1}],billingIssue:1,notRenewing:1,expired30Days:1},
+    trials:{activeNow:{STARTER:0,PRO:1,BUSINESS:0},activeNowPaying:0,ended30Days:4,ended30DaysPaying:1,endedEver:9,endedEverPaying:3}};
+};
+const growthFixture=(input:{asOf:Date;days:30|90}):GrowthSnapshot=>{
+  const empty=emptyGrowthSnapshot(input);
+  // A fixed wave, so the charts keep their shape between reloads.
+  const wave=(index:number,base:number,swing:number)=>Math.max(0,Math.round(base+swing*Math.sin(index/2.3)+(index%7===5?swing:0)));
+  const total=empty.series.length;
+  return {...empty,
+    totals:{signedUp:214,ageConfirmed:201,connected:148,posted:117,delivered:104,paying:8,onTrial:1},
+    signups:{last7:19,previous7:14,last30:63,previous30:48},
+    active:{last24Hours:37,last7Days:96,last30Days:151,tracked:188},
+    series:empty.series.map((day,i)=>({...day,signups:wave(i,2,2),posts:wave(i+3,14,8),deliveries:i===total-9?0:wave(i+5,31,17),captions:wave(i+1,9,6)})),
+    cohort:input.days===30?{signedUp:63,ageConfirmed:58,connected:39,posted:27,delivered:23,paying:2}
+      :{signedUp:139,ageConfirmed:130,connected:94,posted:71,delivered:62,paying:5},
+    weeks:empty.weeks.map((week,i)=>({...week,signedUp:9+((i*5)%8),activeLast7Days:3+((i*3)%5)+(i>5?4:0),posted:2+(i%4),paying:i%3===0?1:0})),
+    plans:{BASIC:206,STARTER:3,PRO:3,BUSINESS:2},
+    channels:[{platform:'TIKTOK',connections:141,members:133},{platform:'YOUTUBE_SHORTS',connections:97,members:95},
+      {platform:'INSTAGRAM_REELS',connections:82,members:80},{platform:'FACEBOOK_REELS',connections:64,members:63},{platform:'THREADS',connections:6,members:5}],
+    devices:[{platform:null,members:119},{platform:'android',members:21},{platform:'ios',members:4}],
+    languages:[{language:'th',members:118},{language:'en',members:14},{language:'vi',members:7},{language:'tl',members:3},{language:null,members:2}],
+    membersWithDevice:144};
+};
+const healthFixture=(asOf:Date):HealthSnapshot=>{
+  const ago=(ms:number)=>new Date(asOf.getTime()-ms).toISOString();
+  const who=(id:string|null)=>id?{userId:`fixture-${id}`,email:`${id}@example.com`}:{userId:null,email:null};
+  return {...emptyHealthSnapshot(asOf),
+    scheduled:{count:2,items:[{at:ago(26*60_000),...who('narin'),platforms:['TIKTOK','YOUTUBE_SHORTS']},{at:ago(14*60_000),...who('ploy'),platforms:['INSTAGRAM_REELS']}]},
+    retrying:{count:1,items:[{at:ago(50*60_000),...who('mali'),platforms:['FACEBOOK_REELS'],attempts:4}]},
+    support:{count:1,items:[{at:ago(15*HOUR),...who('narin')}]},
+    media:{count:2,items:[{at:ago(4*DAY),...who('ploy'),source:'POST',platforms:['TIKTOK']},{at:ago(30*HOUR),...who(null),source:'CANCELLED_POST',platforms:[]}]},
+    providerDeletes:{count:1,oldest:ago(3*HOUR)},
+    deliveries:[{platform:'TIKTOK',published24h:38,failed24h:5,published7d:251,failed7d:19},
+      {platform:'YOUTUBE_SHORTS',published24h:22,failed24h:1,published7d:160,failed7d:6},
+      {platform:'INSTAGRAM_REELS',published24h:17,failed24h:2,published7d:122,failed7d:9},
+      {platform:'FACEBOOK_REELS',published24h:9,failed24h:0,published7d:74,failed7d:2},
+      {platform:'THREADS',published24h:0,failed24h:0,published7d:3,failed7d:0}],
+    failedMessages24h:[...Array<string>(4).fill('TikTok did not accept this post. Check the TikTok account and the video before trying again.'),
+      ...Array<string>(2).fill('Instagram did not accept this post. Check the Instagram account and the video before trying again.'),
+      'SOCIAL_ACCOUNT_RECONNECT_REQUIRED',null],
+    groupCleanup7d:{warned:3,removed:1},statsCheckedAt:ago(40*60_000),uploads24h:{completed:91,total:97}};
+};
 const previewToken = viewer ? 'fixture-viewer' : 'fixture-owner';
 registerAdminConsole(app,{config:{origin:`http://127.0.0.1:${port}`,environment:'LOCAL',ownerUids:['fixture-owner'],viewerUids:['fixture-viewer'],
   firebaseWeb:{apiKey:'fixture',authDomain:'fixture.firebaseapp.com',projectId:'fixture',appId:'fixture'}},data,trials,testOnly:true,testPreviewToken:previewToken,
@@ -104,7 +168,10 @@ registerAdminConsole(app,{config:{origin:`http://127.0.0.1:${port}`,environment:
       issues:[{ shortId:'POSTDEE-API-12', title:'Error: TikTok publish request timed out', permalink:'https://example.sentry.io/issues/12/',
         lastSeen:new Date().toISOString(), count:7 }] }] }) },
   // Fixture deletion only removes the in-memory sample member.
-  extensions:[createAdminCostExtension({ settings:createMemoryCostSettingsStore(), usage:createMemoryCostUsageSource(costRows) })],
+  extensions:[createAdminCostExtension({ settings:costSettings, usage:createMemoryCostUsageSource(costRows) }),
+    createAdminRevenueExtension({ settings:costSettings, source:createMemoryRevenueSource(revenueFixture) }),
+    createAdminGrowthExtension({ source:createMemoryGrowthSource(growthFixture) }),
+    createAdminHealthExtension({ source:createMemoryHealthSource(healthFixture) })],
   accountDeletions,deleteAccount:async userId=>{const index=members.findIndex(r=>r.id===userId);if(index>=0)members.splice(index,1);return {status:200,body:{status:'ok'}};},
   authenticate:(req,res,next)=>{const id=req.get('authorization')?.replace('Bearer ','');
     if(!['fixture-owner','fixture-viewer'].includes(id??'')){res.sendStatus(401);return;}

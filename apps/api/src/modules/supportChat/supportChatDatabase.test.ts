@@ -71,6 +71,22 @@ describe.skipIf(!databaseUrl)('support chat in PostgreSQL', () => {
     expect(listed.rows).toMatchObject([{ userId, email: `${userId}@example.com`, lastSender: 'TEAM' }]);
     expect((await store.readThread(userId))!.messages.map(m => m.sender)).toEqual(['MEMBER', 'TEAM']);
   });
+  it('keeps a reply written in the same millisecond after the message it answers, also for a poll', async () => {
+    const userId = await member();
+    time = new Date('2026-10-28T05:00:00Z');
+    // Message ids are random, so a reply's id can sort before the question's.
+    const question = await store.postFromMember({ userId, id: `ffffffff${randomUUID().slice(8)}`, body: 'ส่ง TikTok ไม่ได้' });
+    const seen = await store.readForMember(userId, {});
+    const reply = await store.replyAsBot({ userId, id: `00000000${randomUUID().slice(8)}`, body: 'Dot ตอบ', handoff: false,
+      triggerMessageId: question.id });
+    expect(reply).toMatchObject({ createdAt: '2026-10-28T05:00:00.001Z' });
+    expect((await store.readForMember(userId, { after: seen.cursor })).messages.map(m => m.sender)).toEqual(['BOT']);
+    await store.replyAsTeam({ userId, id: `00000000${randomUUID().slice(8)}`, actorId: 'fixture-owner', body: 'ทีมงานตอบ' });
+    const all = await store.readForMember(userId, {});
+    expect(all.messages.map(m => m.sender)).toEqual(['MEMBER', 'BOT', 'TEAM']);
+    expect(all.messages.map(m => m.createdAt)).toEqual(['2026-10-28T05:00:00.000Z', '2026-10-28T05:00:00.001Z', '2026-10-28T05:00:00.002Z']);
+    expect(all.thread).toMatchObject({ lastMessageAt: '2026-10-28T05:00:00.002Z' });
+  });
   it('caps member messages per day', async () => {
     const userId = await member();
     await store.postFromMember({ userId, id: randomUUID(), body: 'เริ่ม' });

@@ -4191,6 +4191,10 @@ chat is open.
   team replies never identify the administrator.
 - `cursor` points after the newest returned message. When nothing is new it
   echoes `after`; it is omitted when there are no messages and no `after`.
+- Within one conversation `createdAt` strictly increases in the order messages
+  were stored: a message stored in the same millisecond as the one before it
+  (or with an earlier server clock) is stamped 1 ms after it, so a reply always
+  follows the message it answers and a poll never skips it.
 - `bot.available` is true only when `SUPPORT_BOT_PROVIDER` is not `off` and an
   owner switched Dot on. `botEnabled` is the per-conversation switch.
   `teamRequested` means a person was asked for.

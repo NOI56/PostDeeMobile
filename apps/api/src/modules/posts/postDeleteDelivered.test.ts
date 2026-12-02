@@ -1,3 +1,4 @@
+import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -6,9 +7,13 @@ import { readServerConfig } from '../../config/env.js';
 import { createInMemoryPlatformPublishStore } from '../platformPublishes/platformPublishStore.js';
 import { createFakePostProxyClient } from '../postProxy/fakePostProxyClient.js';
 import type { PostProxyPublishing } from '../postProxy/postProxyPublishing.js';
+import { createInMemoryPublishQueue } from '../queue/publishQueue.js';
 import { createInMemorySocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
 import type { VideoStorage } from '../storage/videoStorage.js';
-import type { Platform } from './postStore.js';
+import { createSubscriptionStore } from '../subscriptions/subscriptionStore.js';
+import { createUserStore } from '../users/userStore.js';
+import { registerPostRoutes } from './postRoutes.js';
+import { createPostStore, type Platform, type PostStore } from './postStore.js';
 
 // DELETE /posts/:id on a PostProxy post that one platform already received:
 // the post and that platform's result stay, its unit is not returned, and
@@ -177,5 +182,53 @@ describe('DELETE /posts/:id after a platform received the post', () => {
     const closed = await harness.as('delete', `/posts/${now}`);
     expect(closed.status).toBe(409);
     expect(closed.body.code).toBe('POST_CANCEL_WINDOW_CLOSED');
+  });
+});
+
+// The other publisher: the database store keeps a waiting post one platform
+// already received (its delete matches nothing), so the answer says the post
+// was kept instead of claiming it does not exist. Nothing is cancelled.
+describe('DELETE /posts/:id of a kept post on the other publisher', () => {
+  const owner = 'kept-owner';
+  const buildApp = (store: PostStore) => {
+    const app = express();
+    app.use(express.json());
+    const router = express.Router();
+    registerPostRoutes(router, store, createInMemoryPublishQueue(), (_request, response, next) => {
+      response.locals.authUser = { id: owner, provider: 'mock' };
+      next();
+    }, createUserStore(), { ...createSubscriptionStore(), getPlan: async () => 'PRO' as const },
+    createInMemoryPlatformPublishStore(), { now: () => new Date(nowMs) });
+    app.use(router);
+    return app;
+  };
+  const createWaiting = (store: PostStore) => store.create({
+    userId: owner, caption: 'kept', videoS3Key: `uploads/${owner}/kept/video.mp4`,
+    platforms: ['TIKTOK', 'INSTAGRAM_REELS'], scheduledAt: new Date(nowMs + 60 * minute).toISOString()
+  });
+
+  it('answers POST_ALREADY_PUBLISHED with the post and no cancelled platforms when the store keeps it', async () => {
+    const store = createPostStore();
+    const post = await createWaiting(store);
+    const keeping: PostStore = { ...store, remove: async () => false };
+
+    const response = await request(buildApp(keeping)).delete(`/posts/${post.id}`);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({
+      status: 'error', code: 'POST_ALREADY_PUBLISHED', cancelledPlatforms: [], post: { id: post.id }
+    });
+    // Nothing was cancelled, so the message does not say so.
+    expect(response.body.message).toBe('This post already reached at least one platform, so it was kept.');
+    expect(await store.findOwned({ postId: post.id, userId: owner })).toBeDefined();
+  });
+
+  it('still answers 404 for a post that is gone or no longer waiting', async () => {
+    const store = createPostStore();
+    const app = buildApp(store);
+    await request(app).delete('/posts/missing').expect(404);
+    const post = await createWaiting(store);
+    await request(app).delete(`/posts/${post.id}`).expect(200);
+    await request(app).delete(`/posts/${post.id}`).expect(404);
   });
 });

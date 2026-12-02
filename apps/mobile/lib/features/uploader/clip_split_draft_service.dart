@@ -449,11 +449,19 @@ class ClipSplitDraftService {
           .updateClipGroupMembership(source.id,
               clipGroupId: clipGroupId,
               isClipGroupSource: isSource,
-              updatedAt: _now().toUtc());
+              updatedAt: _sourceSavedAt(source));
       if (updated != null) return updated;
     }
     return store.saveDraft(_sourceSaveRequest(source,
         clipGroupId: clipGroupId, isSource: isSource));
+  }
+
+  /// Now, but never before the original's own last save: a phone clock set
+  /// back would otherwise stamp an update before its creation, which the
+  /// store refuses, and move it down the newest-first Drafts list.
+  DateTime _sourceSavedAt(PublishDraft source) {
+    final now = _now().toUtc();
+    return now.isBefore(source.updatedAt) ? source.updatedAt.toUtc() : now;
   }
 
   PublishDraftSaveRequest _sourceSaveRequest(PublishDraft source,
@@ -462,7 +470,7 @@ class ClipSplitDraftService {
     return PublishDraftSaveRequest(
       id: source.id,
       createdAt: source.createdAt,
-      updatedAt: _now().toUtc(),
+      updatedAt: _sourceSavedAt(source),
       videoFile: File(source.videoPath),
       videoName: source.videoName,
       videoSizeBytes: source.videoSizeBytes,

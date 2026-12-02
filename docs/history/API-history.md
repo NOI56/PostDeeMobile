@@ -15,7 +15,45 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## Account deletion review for stale owner operations (2026-12-03, local candidate, not yet merged)
+## Audit run-4 rounds 2 to 4 (2026-12-03, local candidate, not yet merged)
+
+Branch `claude/audit-run4-round2`. `DELETE /posts/:id` of a PostProxy post one
+platform already received (`PUBLISHED`, or `FAILED` with its unit kept) no
+longer removes it (ก7): the delivered results and their units stay, platforms
+still waiting are cancelled with their units returned, and the answer is the
+new `409 POST_ALREADY_PUBLISHED` with `cancelledPlatforms` and the latest
+`post`; the Prisma store refuses such a removal inside its transaction for
+every caller, transfers included. The scheduler starts the PostProxy work next
+to the due-post loop with its own single flight, so slow PostPeer publishes of
+free members never delay paid posts (ก2). A PostProxy `403` never pauses
+anyone; the refused post fails as reconnect required only after five `403`s
+and once another group's post went through after its first `403`, so an
+account-wide refusal fails nobody before the 24-hour give-up (config item 7). A Threads `topicTag`
+loses every leading `#`, not one (ต2).
+Publishing readiness reports a ready Facebook row whose saved Page left its
+profile as `reconnect_required` / `PROVIDER_INTEGRATION_MISSING` (ต8). Unpaged
+`GET /posts` and `GET /posts?scheduled=true` return at most the 2000 newest
+posts, the scheduled list still earliest first (ต13). The expired-plan
+schedule guard runs one batch of 50 owners per poll, 30 seconds apart, through
+a cycle started every 10 minutes (ต15). Connecting logs, as counts only, how
+many listed profiles named another group (set aside, as before) and how many
+had no group id (still used, since PostProxy sending the field is not
+confirmed live); no contract change (config item 8). Post creation also
+retries raw-query serialization conflicts
+(`P2010` with `40001`/`40P01`). Sentry operations `postproxy.forbidden` and
+`postproxy.sync.keepSettle` were added. A free member's post that fails before
+any provider call and is retried by the in-process scheduler no longer pushes
+"failed" before a retry that publishes, and pushes `FAILED` once instead of up
+to four times when every attempt fails (ต14). A waiting post of the other
+publishers that the database store keeps because a platform already received
+it answers `409 POST_ALREADY_PUBLISHED` (empty `cancelledPlatforms`, a message
+without the cancelled sentence) instead of `404`. No schema change, no migration and no
+environment variable. Deploy the API first; installed app builds keep working,
+because they treat a refused delete by reading the post again. The contract is
+in the root `API.md` under "Error Code Reference", `GET /posts`,
+`DELETE /posts/:id`, "PostProxy connections" and "PostProxy publishing".
+
+## Account deletion review for stale owner operations (2026-12-03, merged in PR #463)
 
 Audit run-4 finding ส2: a retained owner operation ticket could keep account
 deletion failing forever. `GET /account/deletion-readiness`, `DELETE /account`

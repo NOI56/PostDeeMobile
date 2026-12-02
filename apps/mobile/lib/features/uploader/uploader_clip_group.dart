@@ -219,7 +219,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
         }
         working = await groupStore.saveClipGroup(
             current.copyWith(
-              updatedAt: widget.now().toUtc(),
+              updatedAt: current.savedAt(widget.now()),
               items: [
                 for (final item in current.items)
                   item.draftId == id && caption != current.sharedCaption
@@ -474,7 +474,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
     // Desired form values are durable before applying the per-member edits.
     // A failed local copy is reconciled on reopening, never sent half prepared.
     final saved = await groupStore.saveClipGroup(
-        proposed.copyWith(updatedAt: widget.now().toUtc()),
+        proposed.copyWith(updatedAt: current.savedAt(widget.now())),
         expectedRevision: current.revision);
     _guardClipGroup(session, proposed.ownerUserId);
     for (final request in requests) {
@@ -509,6 +509,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
     }
 
     final runtimeReviews = <String, _ClipGroupRuntimeReview>{};
+    // Set once the set stops, however it stops: nothing is made ahead after.
+    var setStopped = false;
     var completed = group.activeItems.where((item) => item.isAccepted).length;
     void report(ClipGroupSubmissionProgress progress) {
       guard();
@@ -713,15 +715,17 @@ extension _UploaderClipGroups on _UploaderScreenState {
               for (final platform in SocialPlatform.values)
                 if (apiValues.contains(platform.apiValue)) platform
             };
+            bool stillCurrent() => !setStopped && session.isCurrent;
             unawaited(() async {
               final nextDraft = await store.loadDraft(nextItem.draftId);
-              if (nextDraft == null || !mounted || !session.isCurrent) return;
+              // The set may have stopped while the draft was read.
+              if (nextDraft == null || !mounted || !stillCurrent()) return;
               _startClipPrefetch(
                 draft: nextDraft,
                 platforms: platforms,
                 settings: review.settings,
                 tikTokOptions: review.tikTokOptions,
-                stillCurrent: () => session.isCurrent,
+                stillCurrent: stillCurrent,
               );
             }()
                 .catchError((Object _) {}));
@@ -775,6 +779,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
           cancelled: !session.isCurrent);
     } finally {
       // Files made ahead for a clip that was not sent are deleted.
+      setStopped = true;
       _dropClipPrefetch();
     }
   }

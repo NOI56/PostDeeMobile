@@ -1036,7 +1036,8 @@ Current mobile pieces:
   link, Account, connected channels, posts and plans; phase 2 creates and
   schedules posts from a browser file. Wide browser windows show web-native
   pages (sidebar, page headers, tables, side panels and dialogs) over the same
-  data and rules; narrow windows keep the phone layout. Trimming, splitting
+  data and rules; narrow windows keep the phone layout. Store link images can
+  be picked in the browser too. Trimming, splitting
   and buying plans or extra account sets stay in the mobile app for now. Since 2026-12-01 the
   Production website runs at `https://postdee.app` (since 2026-12-02;
   `https://app.postdee.link` serves the same site) and Staging at
@@ -1101,7 +1102,9 @@ Current mobile pieces:
   time and a spacing (every hour, 3 hours, day or 2 days) and fills every part
   that is not yet accepted or started, in row order, inside the plan's window
   and never in the past; any part can still be changed afterwards. Accepted
-  parts stay read-only.
+  parts stay read-only. Every schedule picker counts dates in calendar days,
+  so "Tomorrow", a picked date and the plan's last day stay right across a
+  daylight-saving change (Australia, New Zealand).
   Saved drafts and clip sets remember the account set ("Account N") they were
   made for, on the phone only: a reopened draft and every part of a clip set,
   also when resumed, post to that set; if it was removed or is beyond the plan,
@@ -1184,6 +1187,13 @@ Current mobile pieces:
 - Calendar tab that refreshes when opened, polls queued/publishing posts while
   visible, uses the real publish time, and opens completed results read-only;
   plus AI caption entry points from Upload after a clip is selected
+- In-app notifications list kept on the phone per account (at most 50, for 30
+  days, times stored in UTC so a change of time zone does not shift them). A
+  push that arrives while the app is in the background or closed is kept by
+  the background handler and joins the list when the app opens or comes back,
+  once even if it is also tapped. Bottom toasts with a button leave by
+  themselves after 10 seconds (plain toasts after 4; a toast given its own
+  time, such as an undo toast, keeps it).
 - Mobile API client and Upload UI call `POST /captions/generate-from-clip` for
   the new real-clip caption scaffold after a clip is selected.
 - AI video editing is retired, including automatic cuts, burned subtitles,
@@ -1422,6 +1432,16 @@ Queue/storage scaffold switches:
   deletes each file about a day later unless another post still names it.
   The delete request never waits for storage. See "Files of deleted posts" in
   API.md.
+- Deleting a post that already went out (PostProxy posts): when at least one
+  channel already received the post, `DELETE /posts/:id` keeps it with that
+  result and its used post unit, cancels only the channels still waiting
+  (their units come back) and answers `409 POST_ALREADY_PUBLISHED` with the
+  latest post. Installed app builds read the post again after any refused
+  delete. See `DELETE /posts/:id` in API.md.
+- Unpaged post lists: `GET /posts` and `GET /posts?scheduled=true` without
+  paging, `limit`, `includeMedia` or `upcoming` (how older installed builds
+  read their Calendar) return at most the 2000 newest posts. See "Unpaged
+  lists" under `GET /posts` in API.md.
 - Post thumbnails (2026-11-18): the app uploads the small still it makes for a
   sent post and stores its key as `Post.thumbnailS3Key` (migration
   `20261118090000_post_thumbnail`). Media retention never deletes it, so Home,

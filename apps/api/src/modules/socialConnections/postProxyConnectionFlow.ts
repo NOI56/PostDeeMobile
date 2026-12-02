@@ -397,26 +397,23 @@ export const createPostProxyConnectionFlow = ({
   // The group's profiles as PostProxy lists them, without any profile that
   // names another group (a filter PostProxy ignored must never let a
   // cleanup or a completion touch another member's profile). A profile
-  // without a group id is kept here, so refresh upkeep and completing a
-  // connect never stall over a missing field; deleting a leftover profile
-  // uses ownGroupProfiles instead.
+  // without a group id is kept: whether PostProxy always sends the field is
+  // not confirmed live (audit run-4, config item 8), and dropping those
+  // would leave abandoned profiles that block a new connect. How many lack
+  // it is logged (a count, never ids) so the rule can be tightened once
+  // logs show the field is always present.
   const readGroupProfiles = async (groupId: string) => {
     const listed = await client.listProfiles({ groupId });
     const kept = listed.filter((profile) =>
       profile.profileGroupId === undefined || profile.profileGroupId === groupId);
     reportForeignProfiles(listed.length - kept.length);
+    const withoutGroup = kept.filter((profile) => profile.profileGroupId === undefined).length;
+    if (withoutGroup > 0) {
+      console.info('PostProxy listed profiles without a group id', {
+        code: 'SOCIAL_POSTPROXY_PROFILE_GROUP_MISSING', count: withoutGroup
+      });
+    }
     return kept;
-  };
-
-  // Only profiles that name this group: the only ones a connect may delete
-  // as leftovers (audit run-4, config item 8). Whether PostProxy always sends
-  // the group id in this list is not confirmed, so saving a connection keeps
-  // the tolerant readGroupProfiles rule and a missing field never blocks a
-  // connect; at worst a leftover stays and the connect refreshes it.
-  const ownGroupProfiles = (profiles: PostProxyProfile[], groupId: string) => {
-    const own = profiles.filter((profile) => profile.profileGroupId === groupId);
-    reportForeignProfiles(profiles.length - own.length);
-    return own;
   };
 
   // A group PostProxy confirms it no longer has lists as empty, so its rows
@@ -450,8 +447,7 @@ export const createPostProxyConnectionFlow = ({
     const refreshConnection = Boolean(slot && platformProfiles.some(({ id }) => id === slot.postPeerAccountId));
     // A profile no saved connection uses is left from an abandoned attempt.
     // The group holds one profile per platform, so it would block this one.
-    const leftovers = ownGroupProfiles(platformProfiles, groupId)
-      .filter(({ id }) => !savedProfileIds.has(id) && !profileDeletesInFlight.has(id));
+    const leftovers = platformProfiles.filter(({ id }) => !savedProfileIds.has(id) && !profileDeletesInFlight.has(id));
     for (const leftover of leftovers) await deleteProfile(leftover.id);
 
     const nonce = randomBytes(32).toString('base64url');
@@ -571,11 +567,7 @@ export const createPostProxyConnectionFlow = ({
         setNumber: attempt.setNumber ?? defaultSocialAccountSet
       });
     } catch (error) {
-      // A transfer is offered only for a profile that names this attempt's
-      // group: one PostProxy listed without a group id may belong to another
-      // member if a group filter was ignored (audit run-4, config item 8).
       if (error instanceof SocialAccountAlreadyLinkedError && integration.externalAccountId &&
-          profile.profileGroupId === attempt.profileId &&
           await findTransferableHolder(attempt.userId, attempt.platform, {
             id: profile.id, platformUserId: integration.externalAccountId
           })) {

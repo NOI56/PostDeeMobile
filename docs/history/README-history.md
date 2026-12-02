@@ -14,7 +14,46 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Audit run-4 top fixes (2026-12-03, local candidate, not yet merged)
+## Audit run-4 rounds 2 to 4 (2026-12-03, local candidate, not yet merged)
+
+- Paid members' posts no longer wait behind free members' slower posts: the
+  server sends both kinds side by side.
+- When the posting service refuses one member's post, other members' posts
+  are no longer paused. That post asks the member to reconnect only after
+  five refusals while other members' posts go through; if the service
+  refuses everyone, nobody is told to reconnect and posts wait (up to the
+  usual 24 hours) instead.
+- Deleting a post that already went out on one channel keeps it, with that
+  channel's result and credit; channels still waiting are cancelled and their
+  credits come back. The app shows the post again. A free member's post
+  that already went out on one channel is kept the same way (nothing is
+  cancelled) and the app no longer says the post was not found. Cancel in
+  Post detail and Calendar now says the post was kept because a channel
+  already has it, in every interface language.
+- Old drafts saved with the retired watermark switch on no longer upload
+  their clip again; clip sets save normally with the phone clock set back;
+  files made ahead for the next clip stop when the set stops.
+- Free members no longer get a "post failed" notification before a retry
+  that then posts it, and get one "failed" notification instead of up to
+  four when it really fails.
+- Store link images can be picked on the website.
+- Notifications that arrive while the app is in the background or closed now
+  appear in the in-app list too, and their times stay right after a change
+  of time zone.
+- "Tomorrow" and picked schedule dates stay right across a daylight-saving
+  change (Australia, New Zealand).
+- Smaller fixes: a Threads topic typed with several `#` is accepted; a clip
+  split in progress is never cleaned up as a leftover; a toast with a button
+  goes away after 10 seconds; a Facebook Page removed from its account shows
+  "reconnect needed"; old app builds' full post list is capped at 2000 posts;
+  the expired-plan check runs in small steps; connecting logs how many
+  listed accounts lacked a group, so that check can be tightened later.
+- Not done yet: cleaning up uploads no post used waits for an owner decision
+  (draft pull request #464).
+- No schema change, migration or environment variable. Deploy the API first;
+  installed apps keep working.
+
+## Audit run-4 top fixes (2026-12-03, merged in PR #463)
 
 - Drafts and clip sets now remember which account ("Account N") they were
   made for, on the phone only. Reopening a draft, or reopening or resuming a

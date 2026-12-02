@@ -184,8 +184,17 @@ export const createPublishScheduler = ({
         return publisher.publish(input);
       }
     };
+    const notifyFailed = async () => {
+      try {
+        await notifier.notifyPublishResult({ userId: post.userId, postId: post.id, outcome: 'FAILED' });
+      } catch {
+        // Best-effort notification; the terminal status is already stored.
+      }
+    };
 
     for (let attempt = 1; attempt <= attemptLimit; attempt += 1) {
+      // Set once the worker has stored FAILED for a failure it threw.
+      let failedStatusStored = false;
       try {
         const result = await processPublishJobForPost({
           jobData: {
@@ -218,7 +227,14 @@ export const createPublishScheduler = ({
           now,
           // A refused post goes back to the queue until it has waited too long.
           deferProviderRefusals:
-            Date.parse(post.scheduledAt ?? post.createdAt) + providerRefusalMaxWaitMs > Date.parse(now())
+            Date.parse(post.scheduledAt ?? post.createdAt) + providerRefusalMaxWaitMs > Date.parse(now()),
+          // After a provider call the worker's FAILED push is final (no retry
+          // below). Before one, this loop retries the post and sends the push
+          // itself only when no retry follows.
+          sendThrownFailurePush: () => {
+            failedStatusStored = true;
+            return externalPublishStarted;
+          }
         });
         if (result.providerRefusal) {
           pauseForProviderRefusal(result.providerRefusal);
@@ -242,25 +258,24 @@ export const createPublishScheduler = ({
           return;
         }
 
-        if (attempt === attemptLimit) {
+        // The last attempt ends the post; an earlier one puts it back in the queue.
+        const lastAttempt = attempt === attemptLimit;
+        if (lastAttempt) {
           reportMonitoringError(error, { operation: 'scheduler.process' });
-          await postStore.updateStatus({ postId: post.id, status: 'FAILED' });
+        }
+        try {
+          await postStore.updateStatus({ postId: post.id, status: lastAttempt ? 'FAILED' : 'QUEUED' });
+        } catch (statusError) {
+          // A FAILED status the worker stored stays and nothing tries the
+          // post again: the member hears it once.
+          if (failedStatusStored) await notifyFailed();
+          throw statusError;
+        }
+        if (lastAttempt) {
           await reportSettled(post.id);
-
-          try {
-            await notifier.notifyPublishResult({
-              userId: post.userId,
-              postId: post.id,
-              outcome: 'FAILED'
-            });
-          } catch {
-            // Best-effort notification; the terminal status is already stored.
-          }
-
+          await notifyFailed();
           return;
         }
-
-        await postStore.updateStatus({ postId: post.id, status: 'QUEUED' });
         await sleep(retryBackoffMs * 2 ** (attempt - 1));
       }
     }

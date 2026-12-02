@@ -501,12 +501,16 @@ const postCancelWindowClosedResponse = {
 } as const;
 
 // DELETE of a post one platform already received: the post stays (see the
-// delete route).
-const postAlreadyPublishedResponse = {
+// delete route). The message mentions cancelled platforms only when some
+// were cancelled.
+const postAlreadyPublishedResponse = (cancelledPlatforms: Platform[]) => ({
   status: 'error',
   code: 'POST_ALREADY_PUBLISHED',
-  message: 'This post already reached at least one platform, so it was kept. Platforms still waiting were cancelled.'
-} as const;
+  message: cancelledPlatforms.length > 0
+    ? 'This post already reached at least one platform, so it was kept. Platforms still waiting were cancelled.'
+    : 'This post already reached at least one platform, so it was kept.',
+  cancelledPlatforms
+} as const);
 
 const publishQueueUnavailableResponse = {
   status: 'error',
@@ -2564,14 +2568,17 @@ export const registerPostRoutes = (
         throw error;
       }
 
-      if (kept) {
+      // The database store also keeps a waiting post one platform already
+      // received (the other publisher); nothing was cancelled then.
+      const keptPost = kept || !removed
+        ? await store.findOwned({ postId, userId: authUser.id })
+        : undefined;
+      if (kept || keptPost?.status === 'QUEUED') {
         // Installed apps treat any refusal by reading the post again, and
         // then show it with its latest results.
-        const latest = await store.findOwned({ postId, userId: authUser.id });
         response.status(409).json({
-          ...postAlreadyPublishedResponse,
-          cancelledPlatforms: kept.cancelledPlatforms,
-          ...(latest ? { post: await toAnsweredPost(latest) } : {})
+          ...postAlreadyPublishedResponse(kept?.cancelledPlatforms ?? []),
+          ...(keptPost ? { post: await toAnsweredPost(keptPost) } : {})
         });
         return;
       }

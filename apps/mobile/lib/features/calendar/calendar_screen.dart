@@ -1183,7 +1183,12 @@ class _CalendarScreenState extends State<CalendarScreen>
       // The server kept the post because it is about to go out.
       final windowClosed =
           error is ApiException && error.code == postCancelWindowClosedCode;
+      // A channel already has the post, so the server kept it.
+      final kept =
+          error is ApiException && error.code == postAlreadyPublishedCode;
       if (mounted && _loadStillOwned(generation, ownerUserId)) {
+        final keptMessage = _text(
+            postAlreadyPublishedMessage, postAlreadyPublishedEnglishMessage);
         // A missing response does not prove that cancellation failed. Read the
         // same owned row without retrying the mutation or sending any video.
         String message;
@@ -1233,6 +1238,8 @@ class _CalendarScreenState extends State<CalendarScreen>
           });
           message = windowClosed && latest != null
               ? _cancelClosedMessage
+              : kept && latest != null
+              ? keptMessage
               : latest == null
               ? _text('ไม่พบโพสต์นี้ในรายการแล้ว อาจถูกยกเลิกหรือถูกนำออก',
                   'This post is no longer listed. It may have been canceled or removed.')
@@ -1250,6 +1257,8 @@ class _CalendarScreenState extends State<CalendarScreen>
         } catch (_) {
           message = windowClosed
               ? _cancelClosedMessage
+              : kept
+              ? keptMessage
               : _text(
                   'ตรวจไม่ได้ว่ายกเลิกสำเร็จหรือไม่ โพสต์นี้อาจยังถูกส่ง เมื่อมีอินเทอร์เน็ตให้รีเฟรชเพื่อตรวจอีกครั้ง',
                   'Could not check if this post was canceled. It may still be sent. Refresh when you are online.');

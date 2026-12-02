@@ -727,4 +727,60 @@ void main() {
     final completed = await first;
     expect(completed.completed, 3);
   });
+
+  // Audit 2026-12-03 (ต10): a phone clock set back before the set was made
+  // turned every checkpoint into "createdAt after updatedAt", which the store
+  // refuses, so a post the server had accepted was reported unconfirmed.
+  test('a phone clock set back before the set was made still records each post',
+      () async {
+    // The real store validates every save the same way.
+    groups.onSaved = validateClipGroupDraft;
+    final result = await ClipGroupSubmission(
+      groupStore: groups,
+      draftStore: drafts,
+      now: () => _now.subtract(const Duration(days: 3)),
+      submitOne: (draft, item, checkpoint) async {
+        submissions.add(draft.id);
+        final post = _post(draft.id);
+        await checkpoint(post);
+        await drafts.deleteDraft(draft.id);
+        return post;
+      },
+    )(confirmed, onProgress: progress.add);
+
+    expect(result.error, isNull);
+    expect(submissions, ['part-0', 'part-1', 'part-2']);
+    expect(result.completed, 3);
+    expect(result.group.isComplete, isTrue);
+    // Never earlier than before, so the set keeps its place in the lists.
+    expect(result.group.createdAt, _now);
+    expect(result.group.updatedAt, _now);
+    expect(groups.current!.items.map((item) => item.acceptedPostId),
+        ['post-part-0', 'post-part-1', 'post-part-2']);
+  });
+
+  test('a clock that moves on still stamps the save with the current time',
+      () async {
+    final later = _now.add(const Duration(hours: 2));
+    final result = await ClipGroupSubmission(
+      groupStore: groups,
+      draftStore: drafts,
+      now: () => later,
+      submitOne: (draft, item, checkpoint) async {
+        final post = _post(draft.id);
+        await checkpoint(post);
+        return post;
+      },
+    )(confirmed);
+    expect(result.error, isNull);
+    expect(result.group.updatedAt, later);
+  });
+
+  test('a save time is never before the set\'s own last save', () {
+    final group = _group();
+    expect(group.savedAt(_now.subtract(const Duration(minutes: 1))), _now);
+    final later = _now.add(const Duration(seconds: 1));
+    expect(group.savedAt(later), later);
+    expect(group.savedAt(later.toLocal()).isUtc, isTrue);
+  });
 }

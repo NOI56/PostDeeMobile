@@ -1087,6 +1087,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       // The server kept the post because it is about to go out.
       final windowClosed =
           error is ApiException && error.code == postCancelWindowClosedCode;
+      // A channel already has the post, so the server kept it.
+      final kept =
+          error is ApiException && error.code == postAlreadyPublishedCode;
       // Drain an older read before checking the ambiguous mutation's outcome.
       // Neither reconciliation nor the next refresh can requeue or publish.
       await _readOperation;
@@ -1096,6 +1099,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
       if (!mounted || !_ownerStillCurrent) return;
       final message = windowClosed && !_postUnavailable
           ? _text(postCancelWindowClosedThai, postCancelWindowClosedEnglish)
+          : kept && !_postUnavailable
+          ? _text(postAlreadyPublishedMessage,
+              postAlreadyPublishedEnglishMessage)
           : !checked
           ? _text(
               'ตรวจไม่ได้ว่ายกเลิกสำเร็จหรือไม่ โพสต์นี้อาจยังถูกส่ง เมื่อมีอินเทอร์เน็ตให้รีเฟรชเพื่อตรวจอีกครั้ง',

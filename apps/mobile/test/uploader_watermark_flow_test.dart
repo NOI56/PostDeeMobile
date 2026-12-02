@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/publish_review_screen.dart';
@@ -10,6 +12,7 @@ import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
 
 import 'support/publish_preflight_fixtures.dart';
+import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 import 'support/test_publish_media_identity.dart';
 
@@ -141,12 +144,197 @@ class _WatermarkDraftStore implements PublishDraftStore {
   }
 }
 
+const _legacyOwner = 'legacy-watermark-seller';
+const _legacyDraftId = 'legacy-watermark-draft';
+
+/// Opens a draft saved by an earlier build while the watermark was on, with
+/// the upload receipt that build kept for it (audit 2026-12-03, finding ต4).
+class _LegacyWatermarkHarness {
+  _LegacyWatermarkHarness(this.root);
+
+  final Directory root;
+  final store = TestPublishDraftStore(ownerUserId: _legacyOwner);
+  final uploads = <CreateUploadRequest>[];
+  final posts = <CreatePostRequest>[];
+  late final File video = File('${root.path}/legacy.mp4')
+    ..writeAsBytesSync(List<int>.filled(512, 7));
+
+  PublishDraftSaveRequest _request(
+          {required bool watermarkEnabled,
+          PublishDraftUploadedMedia? uploadedMedia}) =>
+      PublishDraftSaveRequest(
+        id: _legacyDraftId,
+        createdAt: DateTime.utc(2026, 11, 20),
+        updatedAt: DateTime.utc(2026, 11, 20),
+        videoFile: video,
+        videoName: 'legacy.mp4',
+        videoSizeBytes: 512,
+        videoWidth: 1080,
+        videoHeight: 1920,
+        caption: 'Saved before the watermark was retired',
+        aiGuidance: '',
+        watermarkEnabled: watermarkEnabled,
+        platformApiValues: const {'INSTAGRAM_REELS', 'FACEBOOK_REELS'},
+        platformSettings: const PlatformPublishSettings(
+            facebookPublishMode: FacebookPublishMode.pageDraft),
+        uploadedMedia: uploadedMedia,
+      );
+
+  /// Seeds the draft; [receipt] adds the uploads that build already made.
+  Future<void> seed({required bool watermarkEnabled}) async {
+    final plain = _request(watermarkEnabled: watermarkEnabled);
+    await store.saveDraft(_request(
+      watermarkEnabled: watermarkEnabled,
+      uploadedMedia: PublishDraftUploadedMedia(
+        mediaContentFingerprint: testPublishMediaFingerprint(plain),
+        videoS3Key: 'uploads/legacy-watermark.mp4',
+        videoDurationSeconds: 10,
+        videoMetadata: await probeValidPublishMedia(video),
+      ),
+    ));
+    store.savedRequests.clear();
+  }
+
+  Widget app() => MaterialApp(
+        home: Scaffold(
+          body: UploaderScreen(
+            draftStore: store,
+            initialDraftId: _legacyDraftId,
+            enableRevenueCatBilling: false,
+            probePublishMedia: probeValidPublishMedia,
+            readVideoMetadata: (_) async => const VideoDimensions(
+                width: 1080, height: 1920, durationSeconds: 10),
+            loadSubscription: () async => _legacySubscription,
+            loadPostQuota: () async => _legacySubscription,
+            loadSocialConnections: () async => const [
+              SocialConnectionResult(
+                  platform: 'INSTAGRAM_REELS',
+                  connected: true,
+                  displayName: 'IG shop',
+                  externalAccountId: 'ig-seller'),
+              SocialConnectionResult(
+                  platform: 'FACEBOOK_REELS',
+                  connected: true,
+                  displayName: 'FB page',
+                  externalAccountId: 'fb-page'),
+            ],
+            loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
+            checkPublishingReadiness: () async {},
+            createUpload: (request) async {
+              uploads.add(request);
+              return UploadResult(
+                  id: 'upload-${uploads.length}',
+                  videoS3Key: 'uploads/again-${uploads.length}.mp4',
+                  storageProvider: 'mock');
+            },
+            uploadVideoFile: (_, __) async {},
+            createPost: (request) async {
+              posts.add(request);
+              return QueuedPostResult(
+                  id: 'post-legacy',
+                  videoS3Key: request.videoS3Key,
+                  platforms: request.platforms,
+                  status: 'PUBLISHING');
+            },
+          ),
+        ),
+      );
+}
+
+const _legacySubscription = SubscriptionStatusResult(
+  userId: _legacyOwner,
+  plan: 'PRO',
+  status: 'ACTIVE',
+  monthlyPostLimit: 250,
+  usedPostsThisMonth: 0,
+  remainingPostsThisMonth: 250,
+  availablePostUnits: 250,
+  canSchedule: true,
+  canUseAiCaptions: false,
+  canUseAnalytics: false,
+  phoneVerified: true,
+  requiresPhoneVerification: false,
+);
+
+Future<_LegacyWatermarkHarness> _legacyHarness(WidgetTester tester) async {
+  PostDeeAuthSessionStore.instance.signIn(
+      const AuthSession(userId: _legacyOwner, idToken: 'fake-token'));
+  addTearDown(PostDeeAuthSessionStore.instance.clear);
+  final root = Directory.systemTemp.createTempSync('legacy-watermark-');
+  addTearDown(() {
+    if (root.existsSync()) root.deleteSync(recursive: true);
+  });
+  await tester.binding.setSurfaceSize(const Size(430, 1000));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  return _LegacyWatermarkHarness(root);
+}
+
 // The automatic PostDee watermark was retired by the owner on 2026-12-02 and
 // its renderer was deleted. An old device can still hold the growth-tool
 // `auto_watermark` setting, which the composer no longer reads, and an old
 // draft can still carry `watermarkEnabled: true`; neither may put a watermark
 // on a post any more.
 void main() {
+  // The flag is part of the media fingerprint its upload receipt is bound
+  // to. Saving it as false made the fingerprint differ, so the store dropped
+  // the receipt and the clip had to upload again.
+  testWidgets(
+      'an old draft saved with the watermark on keeps its flag and its '
+      'upload receipt when saved again', (tester) async {
+    final harness = await _legacyHarness(tester);
+    await harness.seed(watermarkEnabled: true);
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+
+    final save = find.byKey(const ValueKey('uploader-save-draft-button'));
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(harness.store.savedRequests, isNotEmpty);
+    expect(harness.store.savedRequests.last.watermarkEnabled, isTrue);
+    final saved = harness.store.drafts[_legacyDraftId]!;
+    expect(saved.watermarkEnabled, isTrue);
+    expect(saved.uploadedMedia?.videoS3Key, 'uploads/legacy-watermark.mp4');
+    expect(harness.uploads, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'an old draft saved with the watermark on posts its earlier upload '
+      'without uploading again', (tester) async {
+    final harness = await _legacyHarness(tester);
+    await harness.seed(watermarkEnabled: true);
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+
+    await goToUploaderStep(tester, 3);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('publish-review-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(harness.uploads, isEmpty);
+    expect(harness.posts, hasLength(1));
+    expect(harness.posts.single.videoS3Key, 'uploads/legacy-watermark.mp4');
+    expect(harness.store.savedRequests.map((r) => r.watermarkEnabled),
+        everyElement(isTrue));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a draft without the watermark still saves the flag off',
+      (tester) async {
+    final harness = await _legacyHarness(tester);
+    await harness.seed(watermarkEnabled: false);
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('uploader-save-draft-button')));
+    await tester.pumpAndSettle();
+
+    expect(harness.store.savedRequests.last.watermarkEnabled, isFalse);
+    expect(harness.store.drafts[_legacyDraftId]!.uploadedMedia, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
       'a send uploads the original clip and the review shows no watermark '
       'note', (tester) async {

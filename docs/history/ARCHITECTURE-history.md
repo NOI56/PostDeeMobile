@@ -14,6 +14,11 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Admin revenue, growth and system health pages (2026-12-03, local candidate)
+
+- Three read-only report pages on the admin extension mechanism, each split into a pure file without a clock, a store with a memory source and a Prisma source (one read-only RepeatableRead snapshot through `readSnapshot`, every query bounded by `asOf`), a route file and a page script: the owner-only "รายได้" (`adminRevenue.ts`, `adminRevenueStore.ts`, `adminRevenueRoutes.ts`, `web/admin-revenue.js`), and for owners and viewers "ตรวจสุขภาพระบบ" (`adminHealth.ts`, `adminHealthStore.ts`, `adminHealthRoutes.ts`, `web/admin-health.js`) and "การเติบโต" (`adminGrowth.ts`, `adminGrowthStore.ts`, `adminGrowthRoutes.ts`, `web/admin-growth.js`). The health page is named "ตรวจสุขภาพระบบ" so it is not confused with "สถานะระบบ", the customer service notice page; it reads only PostDee's own database.
+- `createAdminExtensions` now builds one cost settings store and passes it to the cost and revenue extensions, and `adminCosts.ts` exports `netOfVatAndStoreFee` and `extraSetsPriceThb`, so the revenue page prices with what the owner saved on "ต้นทุนและกำไร". `navigate()` in `web/admin.js` scrolls the window back to the top when another page is opened. `scripts/admin-preview.ts` serves the three pages with invented figures. Each page has a pure, a route, a `node:vm` page and an opt-in database test (`ADMIN_TEST_DATABASE_URL`). No table, migration, environment variable or Mobile change.
+
 ## Admin console extension points and the cost and profit page (2026-12-02, local candidate)
 
 - New admin features plug in without growing `adminRoutes.ts` or `admin.js`: an `AdminApiExtension` (`apps/api/src/modules/admin/adminExtensions.ts`) gets the authenticated, role-checked `/admin/api` router after every built-in route, and a browser page is its own classic script `web/admin-<name>.js` registered on `globalThis.PostDeeAdminPages` and loaded by a script tag in `web/admin.html` before `admin.js`. The asset route and `scripts/copy-admin-assets.mjs` accept `admin(-[a-z]+)?.(js|css)`. Tests drive the shipped scripts in `node:vm` through `adminBrowserHarness.mts`.

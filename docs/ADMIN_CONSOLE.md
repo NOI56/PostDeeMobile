@@ -7,6 +7,11 @@
 Since 2026-12-02 owners also see an 11th page, **ต้นทุนและกำไร** (cost and
 profit, after **รายงาน** in the menu); viewers do not see it. See the section
 "Cost and profit page" below.
+Since 2026-12-03 there are three more read-only report pages:
+**ตรวจสุขภาพระบบ** (system health) and **การเติบโต** (growth), right after
+**ภาพรวม** in the menu, for owners and viewers; and **รายได้** (revenue), after
+**ต้นทุนและกำไร**, for owners only. Owners now see 14 pages and viewers 12.
+See "System health page", "Growth page" and "Revenue page" below.
 ระบบปิดอยู่โดยค่าเริ่มต้น และไม่มีบัญชีใดได้รับสิทธิ์จาก source code นี้
 
 ## Support alerts (2026-10-29 candidate)
@@ -303,6 +308,180 @@ other. The API log records who saved and the version, never the amounts. No
 environment variable is needed: `ADMIN_COST_RATES_JSON` still feeds only the
 Reports page's estimated USD column, and this page does not read it.
 
+## Revenue page (รายได้, added 2026-12-03)
+
+An estimate of the monthly revenue from the plans in force right now, with
+renewals coming up, plans that ended recently, extra account sets and how admin
+trials turn into purchases. Every baht figure is the number of members times a
+Thailand reference price; it is not what Google Play or the App Store paid out.
+The real payouts are in the app stores' dashboards.
+
+**Who can see it.** Owners only, after **ต้นทุนและกำไร** in the menu. Viewers
+get no menu entry, and the API answers them `403 ADMIN_OWNER_REQUIRED`
+(`POST /admin/api/revenue/report`; contract in `API.md`, "Admin Console"). The
+page only reads; it has no settings of its own.
+
+**Prices come from the cost page.** The plan prices, VAT %, store fee % and the
+exchange rate are the ones saved on **ต้นทุนและกำไร**, so the two pages always
+agree. While nobody has saved them yet, the page shows the notice
+"ยังใช้ราคาและอัตราเริ่มต้น ตั้งค่าจริงได้ที่หน้า "ต้นทุนและกำไร"" and uses the
+starting values.
+
+**What it shows.**
+
+- Four headline cards: estimated monthly revenue after VAT and the store fee
+  (with the USD equivalent and the amount before deductions under it), paying
+  members (with their share of all members), average monthly revenue per paying
+  member after deductions, and **ถ้าคงที่แบบนี้ทั้งปี** (the monthly figure
+  times 12: a run rate, not a sales forecast).
+- **รายได้ตามแพ็กเกจ**: Starter, Pro and Business with paying members, the
+  reference price (monthly, Thailand, VAT included), revenue before and after
+  deductions, and each plan's share of the plan revenue, with a total row.
+- **ชุดบัญชีเสริม**: members who bought extra account sets and how many sets in
+  total, their monthly revenue before and after deductions, members with a
+  billing problem (not counted as revenue), members who turned renewal off, and
+  members whose bought sets stopped in the last 30 days.
+- **รอบบิลที่จะถึง**: paying members whose current paid period ends within 7
+  and within 30 days, with the revenue before deductions, and a list of up to
+  20 members due within 7 days (earliest first).
+- **แพ็กเกจที่สิ้นสุดใน 30 วันที่ผ่านมา และยังไม่กลับมาจ่าย**: members whose
+  purchased Starter, Pro or Business plan ended in the last 30 days and who do
+  not have a plan in force now, the monthly revenue before deductions that went
+  with them, and a list of up to 20 of them (latest end first).
+- **สิทธิ์ทดลอง**: members on an admin trial now (by trial plan) and how many of
+  them also have a plan they bought; members whose latest trial ended in the
+  last 30 days, and ever, with how many of them pay now and that share.
+- Six fixed notes on the limits of the estimate.
+
+Tapping a member in either list opens the usual member details.
+
+**Counting rules.**
+
+- A paying member has a purchased plan (not Basic) whose subscription is active
+  and whose period has not ended. An admin trial never counts as revenue.
+- Extra account sets count when the subscription is active and its period has
+  not ended; sets with a billing problem are not revenue yet.
+- "Due" means the end of the current paid period. The page cannot tell whether
+  the member turned auto-renewal off for the plan.
+- A trial "converted" when the member's latest trial has ended and the member
+  has a purchased plan in force now.
+
+**Limits.**
+
+- Yearly plans, purchases in other countries and test purchases are not told
+  apart yet, so every plan counts at its Thai monthly reference price.
+- Only the current state is shown; there is no month picker and no history.
+- No database change, migration or environment variable is needed.
+
+## System health page (ตรวจสุขภาพระบบ, added 2026-12-03)
+
+One place that says in plain Thai whether anything in PostDee is stuck or
+failing right now. It reads only what PostDee has recorded in its own database;
+it does not call any outside provider live. The name is
+**ตรวจสุขภาพระบบ** on purpose: **สถานะระบบ** is the page for the service
+notices customers see.
+
+**Who can see it.** Owners and viewers, right after **ภาพรวม** in the menu
+(`POST /admin/api/health/report`). The page only reads.
+
+**What it shows.**
+
+- A headline: "ทุกอย่างปกติ", or how many checks are at **มีปัญหา** (problem)
+  and how many at **ควรดู** (worth a look).
+- **รายการตรวจ**: ten checks as cards, problems first, then worth a look, then
+  normal (**ปกติ**). Each card has the level, a short value, a sentence on what
+  it means and what to do, and for most checks a **ดูรายการ** list of up to 10
+  rows (oldest first, open when the check is not normal). A row with a member
+  has a button that opens the member details.
+- **ผลการส่งตามช่องทาง**: published and failed final results and the success %
+  over 24 hours and 7 days, for all channels together (**ทุกช่องทาง**) and for
+  each channel that had a result in the last 7 days. Deliveries sent as drafts
+  count as published.
+- **สาเหตุที่ส่งไม่สำเร็จบ่อยที่สุดใน 24 ชั่วโมง**: the five most common
+  failure reasons, in the same wording as the Posts page (never the provider's
+  raw message). When there were more
+  than 500 failures, the page says "นับจาก 500 รายการล่าสุด".
+- **ข้อมูลอื่น**: account groups the system warned about or removed in the last
+  7 days, the latest post stats check within the last 30 days, and clip uploads
+  started in the last 24 hours (completed out of total; the rest includes
+  uploads the member cancelled and uploads still running).
+- Four fixed notes.
+
+**The checks and their levels.** A check with nothing in it is normal. The
+levels are starting values set in the code (`healthThresholds` in
+`adminHealth.ts`), not settings.
+
+| Check (title on the page) | What is counted | ควรดู | มีปัญหา |
+| --- | --- | --- | --- |
+| โพสต์ที่เลยเวลาแล้วยังไม่ถูกส่ง | Posts more than 10 minutes past their time and not yet sent | Any | The oldest is more than 60 minutes late, or 10 or more posts |
+| โพสต์ที่ค้างสถานะกำลังส่ง | Posts sent more than 30 minutes ago that still have no result | Any | The oldest is more than 3 hours, or 10 or more posts |
+| อัตราส่งไม่สำเร็จใน 24 ชั่วโมง | Failed share of the final results of the last 24 hours | 10% or more | 30% or more; always normal with fewer than 20 results |
+| โพสต์ที่ระบบกำลังลองส่งซ้ำ | Posts (one row per channel) the posting provider has not accepted after 3 or more attempts | Any | 20 or more |
+| คำสั่งลบโพสต์ที่ยังค้าง | Deletes still owed at the posting provider | The oldest is 24 hours or more | The oldest is more than 72 hours |
+| การอัปโหลดที่ค้าง | Uploads that expired over an hour ago and were not cleaned up, or that have been joining their parts for over 15 minutes | Any | 10 or more |
+| การแจ้งผลจากผู้ให้บริการที่ยังไม่ถูกประมวลผล | Provider result messages of the last 24 hours not processed 10 minutes after they arrived | Any | The oldest is more than 2 hours, or 20 or more |
+| แชตช่วยเหลือที่รอทีมตอบ | Support chats waiting for the team, timed from the member's first message after the last reply | The longest wait is 12 hours or more | The longest wait is more than 48 hours |
+| ไฟล์วิดีโอที่ครบกำหนดลบแต่ยังลบไม่เสร็จ | Video files due for deletion over 24 hours ago that are not confirmed deleted, including files of cancelled posts | Any | The oldest is more than 72 hours |
+| การลบบัญชีที่ยังไม่เสร็จ | Account deletions started over an hour ago that have not finished (by an admin or by the member) | Any | The oldest is more than 24 hours |
+
+**Limits.** AI caption failures and push notification failures are not stored
+in the database, so they are not on this page; look in the error monitoring
+service. Final results are counted by when each channel's result was last
+updated. No database change, migration or environment variable is needed.
+
+## Growth page (การเติบโต, added 2026-12-03)
+
+Are people coming, staying, posting and paying. Counts only, no money.
+
+**Who can see it.** Owners and viewers, after **ตรวจสุขภาพระบบ** in the menu
+(`POST /admin/api/growth/report`). The page only reads.
+
+**What it shows.** Pick **ช่วงเวลา** at the top: **30 วันล่าสุด** (the
+default) or **90 วันล่าสุด**. The period changes the daily series and the
+"signed up in the period" column; the other blocks always use the same windows.
+
+- Six headline cards: all members; sign-ups in the last 7 and last 30 days,
+  each compared with the 7 or 30 days before; members active in the last 7 days
+  (with the share of all members and the count for the last 24 hours) and in
+  the last 30 days (with how many members have an activity date at all); and
+  paying members, with how many are on an admin trial.
+- **แนวโน้มรายวัน**: four bar strips, one per day of the period: sign-ups
+  (**สมัครใหม่**), posts created (**โพสต์ที่สร้าง**), posts delivered to a
+  channel (**โพสต์ที่ส่งถึงช่องทาง**, one per channel, drafts included) and AI
+  caption use (**เครดิต AI แคปชันที่ใช้**), each with the total and the busiest
+  day. The last bar is today, which is not complete yet. **ดูตัวเลขรายวัน**
+  opens the same numbers as a table, newest day first.
+- **การเริ่มใช้งาน**: how many members reached each step: signed up, confirmed
+  their age, connected at least one channel, created a post, had a post
+  delivered, and pay now. One column group counts the members who signed up in
+  the chosen period (**สมัครในช่วงที่เลือก**), the other all members
+  (**สมาชิกทั้งหมด**), each with the share of that group's sign-ups. The steps
+  are each member's state now, not an ordered path in time.
+- **สมาชิกตามสัปดาห์ที่สมัคร**: the last 8 weeks (Monday starts) by the week
+  members signed up, with how many of them were active in the last 7 days, have
+  ever posted and pay now, each with the share of that week's sign-ups.
+- **ส่วนผสม**: members by plan in force (Basic shown as **ฟรี**), connected
+  channels (connections and members), devices and app languages, and the number
+  of members with notifications turned on in the app.
+- Five fixed notes.
+
+**Counting rules.**
+
+- Days and weeks are UTC days and weeks (Thailand is 7 hours ahead), and the
+  latest day and week are not complete yet. Rolling windows (last 24 hours, 7
+  and 30 days) end at the moment the report was read.
+- "Active" comes from the last day a signed-in member used the app or website.
+  The server writes it once a day, at the first use of that day, so the
+  24-hour figure can miss some members, there is no day-by-day history of
+  activity, and members who have not used PostDee since this was first recorded
+  are not counted.
+- Paying means a purchased plan in force; an admin trial does not count.
+- Devices and languages count only members who allowed notifications in the
+  app. Current app builds do not send the device type yet, so most devices show
+  as **ไม่ระบุ**.
+
+**Limits.** No database change, migration or environment variable is needed.
+
 ## Adding a page (developers)
 
 A new console page plugs in without growing `adminRoutes.ts` or `admin.js`.
@@ -317,7 +496,9 @@ Files are under `apps/api/src/modules/admin/`.
    (401 `ADMIN_REAUTH_REQUIRED` after 15 minutes), `fail` (answers `{ code }`),
    `actor`, `role`, `now`, `config` and `data`. Put new server dependencies on
    `AdminExtensionDeps`, not in `app.ts`. Wire memory-backed versions into
-   `scripts/admin-preview.ts` so the page can be previewed.
+   `scripts/admin-preview.ts` so the page can be previewed. Two pages that need
+   the same data share one store built in `createAdminExtensions`: the cost and
+   revenue pages share one cost settings store.
 2. Frontend: write `web/admin-<name>.js` (lower-case letters only after
    `admin-`; the page `id` must also be lower-case letters only and must not
    be a built-in page name). It pushes `{ id, name, iconPath, after, ownerOnly, messages,
@@ -333,9 +514,16 @@ Files are under `apps/api/src/modules/admin/`.
    `admin(-[a-z]+)?.(js|css)`.
 4. Keep the file valid as a classic script (no `import`/`export`;
    `admin-costs.js` wraps itself in a function), because the tests run the shipped files in `node:vm`.
+   The read-only report pages `admin-revenue.js`, `admin-health.js` and
+   `admin-growth.js` are smaller examples: one report request, no settings.
 5. Test with the shared harness `adminBrowserHarness.mts` (see
-   `adminPages.test.ts` and `adminCostsPage.test.ts`), plus route tests for the
-   extension (see `adminCostRoutes.test.ts`).
+   `adminPages.test.ts`, `adminCostsPage.test.ts`, `adminRevenuePage.test.ts`,
+   `adminHealthPage.test.ts` and `adminGrowthPage.test.ts`), plus route tests
+   for the extension (see `adminCostRoutes.test.ts`, `adminRevenueRoutes.test.ts`,
+   `adminHealthRoutes.test.ts` and `adminGrowthRoutes.test.ts`).
+6. The console scrolls the window back to the top whenever another page is
+   opened (`navigate()` in `admin.js`), so a long page needs no scroll handling
+   of its own.
 
 ## ความหมายตัวเลขและการอัปเดต
 
@@ -409,12 +597,25 @@ The owner preview also serves the **ต้นทุนและกำไร** pa
 typed in, fixture member Fah N. on Pro costs more than they pay). The
 `--viewer` preview shows no such menu entry. Saving there changes memory only.
 
+The preview also serves the three report pages with invented figures that go
+through the real routes and arithmetic: **รายได้** (owner preview only; it
+reads the same in-memory settings as the cost page, so prices typed there show
+up on the revenue page), **ตรวจสุขภาพระบบ** (some checks at ควรดู or มีปัญหา,
+delivery results for five channels and sample failure reasons) and
+**การเติบโต** (a fixed daily pattern for both the 30-day and 90-day period).
+The `--viewer` preview shows the health and growth pages but not revenue.
+
 Database tests ใช้ `ADMIN_TEST_DATABASE_URL` เฉพาะ cluster ทดสอบที่
 `127.0.0.1:55439/postdee_admin_fixture` เท่านั้น ต้องใช้ migrations ก่อน
 ค่าอื่นถูกปฏิเสธเพื่อป้องกันการแตะฐานข้อมูลแอปโดยผิดพลาด
 The cost page's opt-in suite `adminCostDatabase.test.ts` uses the same
 variable and the same fixture database rule, and needs the
 `20261202120000_admin_cost_settings` migration applied.
+The report pages' opt-in suites `adminRevenueDatabase.test.ts`,
+`adminGrowthDatabase.test.ts` and `adminHealthDatabase.test.ts` use the same
+variable and the same fixture database rule, and need no new migration. Each
+keeps its rows in its own year (revenue 2019, growth 2020, health 2021) so the
+suites can share the fixture database.
 
 ### ผลตรวจฐานข้อมูลแยก — 20 ตุลาคม 2026
 

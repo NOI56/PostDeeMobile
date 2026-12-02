@@ -15,6 +15,28 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Admin revenue, growth and system health routes (2026-12-03, local candidate)
+
+Three read-only routes back three new admin console pages, all installed
+through the `AdminApiExtension` mechanism. `POST /admin/api/revenue/report`
+(owner only, any JSON object, no filters) returns the estimated monthly revenue
+of the plans in force and the extra account sets at Thailand reference prices,
+revenue by plan, renewals due within 7 and 30 days, plans that ended in the
+last 30 days without coming back, and admin trial conversion; it prices with
+the cost and profit settings, which the cost and revenue routes now share.
+`POST /admin/api/growth/report` (owners and viewers, `{}` or `{ days: 30 | 90 }`)
+returns counts only: member totals, sign-up and activity windows, a daily
+series, the onboarding steps, 8 sign-up weeks, plans, channels, devices and
+languages. `POST /admin/api/health/report` (owners and viewers, exactly `{}`)
+returns ten checks with levels `OK`, `WATCH` or `PROBLEM`, delivery results by
+platform over 24 hours and 7 days, the most common failure reasons and three
+info lines, read only from PostDee's own database. New error codes
+`503 ADMIN_REVENUE_UNAVAILABLE`, `503 ADMIN_GROWTH_UNAVAILABLE` and
+`503 ADMIN_HEALTH_UNAVAILABLE`; a bad body is `400 ADMIN_FILTER_INVALID` and a
+viewer calling the revenue route gets `403 ADMIN_OWNER_REQUIRED`. Additive; no
+migration and no environment variable. The contract is in the root `API.md`
+under "Admin Console".
+
 ## Post stats 90-day range (2026-12-02, local candidate)
 
 `GET /post-stats/summary` and `GET /post-stats/posts` accept `range=90d` besides

@@ -59,6 +59,16 @@ describe('administrator extension pages', () => {
     expect(ui.query('nav')!.querySelector('[aria-current=page]')!.textContent).toBe('ต้นทุนทดสอบ');
   });
 
+  it('returns to the top of the window when another page is opened', async () => {
+    // A long report page leaves the window scrolled down; the next page must start at its heading.
+    const scrolls: string[] = []; const { page } = fixture({ scrolls });
+    const ui = await open([page], { pageScripts: ['window.scrollTo = (x, y) => { globalThis.PostDeeAdminPages[0].scrolls.push(x + "," + y); };'] });
+    expect(scrolls).toEqual([]);
+    await ui.clickNav('ต้นทุนทดสอบ'); expect(scrolls).toEqual(['0,0']);
+    await ui.clickNav('สมาชิก'); expect(scrolls).toEqual(['0,0', '0,0']);
+    await ui.controls.refreshData(); expect(scrolls).toHaveLength(2);
+  });
+
   it('renders the page while its first load is still running, so it can show a loading line', async () => {
     const { page } = fixture(); const ui = await open([page]); const gate = deferred<AdminReply>();
     ui.route('fixture/data', () => gate.promise);

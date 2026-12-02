@@ -9,7 +9,7 @@ Installed Mobile builds keep calling the API after a deploy, and the Staging and
 
 ## Before editing
 
-- Find every caller: the Mobile client (`apps/mobile/lib/core/network/postdee_api_client.dart` and feature services), the admin console (`apps/api/src/modules/admin/web/admin.js`), workers in `apps/api/src/workers/`, and tests.
+- Find every caller: the Mobile client (`apps/mobile/lib/core/network/postdee_api_client.dart` and feature services), the admin console (`apps/api/src/modules/admin/web/admin.js` and the extension pages `web/admin-<name>.js`), workers in `apps/api/src/workers/`, and tests.
 - Find the section in `API.md` that describes the route. `API.md` is the current contract; dated change records, newest first, are in `docs/history/API-history.md` and can be stale.
 - For a persisted feature, locate both the memory store and the Prisma repository and the factory that picks between them by `*_STORE`.
 
@@ -34,7 +34,7 @@ The default `npm.cmd run test` skips real-PostgreSQL tests (`describe.skipIf`). 
 
 | Variable | Required fixture | Suites |
 | --- | --- | --- |
-| `ADMIN_TEST_DATABASE_URL` | `127.0.0.1:55439/postdee_admin_fixture` | admin, admin usage, admin account deletion, deletion evidence retention, service incidents, support chat |
+| `ADMIN_TEST_DATABASE_URL` | `127.0.0.1:55439/postdee_admin_fixture` | admin, admin usage, admin account deletion, admin cost and profit (`adminCostDatabase.test.ts`), deletion evidence retention, service incidents, support chat |
 | `POSTDEE_TEST_DATABASE_URL` | `127.0.0.1:55441/postdee_addon_test` | monthly add-on, store-link slug reservation and theme membership, post claim |
 | `POSTDEE_SOCIAL_LINKING_TEST_DATABASE_URL` | `127.0.0.1:55482/postdee_batch2_test` | social connection linking |
 | `POSTDEE_POSTPROXY_DB_TEST_URL` | `127.0.0.1:55483/postdee_postproxy_test` | PostProxy publishing (post creation with outbox rows, outbox and reconciler reads, compare-and-set row transitions, post finalization, removal, webhook delivery records, account cascade) and group cleanup (cleanup listing, state updates, warning compare-and-set, live connect attempts, set removal, stored cursor and admin records, paid access end). Run the two files with `--no-file-parallelism`: in parallel on the small fixture, owner-lock serialization conflicts exhaust the retries. |

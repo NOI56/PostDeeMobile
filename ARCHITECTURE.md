@@ -72,7 +72,7 @@ worker or Redis service in this Blueprint. Redis/BullMQ and
 deployment. Scaling beyond one API instance requires that queue/worker change
 first. Support chat and service notices use the API's memory/Prisma stores;
 the optional admin console manages support, notices, trials and account
-deletion. Sentry reporting requires explicit configuration and is separate
+deletion, and shows owners an estimated monthly cost and profit page. Sentry reporting requires explicit configuration and is separate
 from the retired social post analytics feature.
 
 Production และ Staging ต้องเป็นคนละ data boundary: `render.yaml` ชี้ไป
@@ -449,7 +449,9 @@ This is a summary; `API.md` is the full route and payload contract.
   `docs/TERMS_OF_SERVICE*.md` by `npm run legal:generate`
 - `GET /support/status` and authenticated support chat/message/handoff routes
 - Account deletion readiness and `DELETE /account`, with public `/account-deletion`
-- Optional `/admin` web console and role-protected `/admin/api/*` routes
+- Optional `/admin` web console and role-protected `/admin/api/*` routes,
+  including the owner-only `POST /admin/api/costs/report` and
+  `/admin/api/costs/settings` (see "Admin console extensions" below)
 - `GET /queue/jobs`
 
 Retired compatibility routes: `/ai-edits/*` (including
@@ -508,6 +510,37 @@ Key idea:
 - Services validate business input.
 - Stores/repositories hide memory vs Prisma persistence.
 - Factories select mock/local implementations from environment config.
+
+### Admin console extensions
+
+New admin console features plug in without growing `adminRoutes.ts` or
+`web/admin.js` (added 2026-12-02):
+
+- Backend: `modules/admin/adminExtensions.ts` defines `AdminApiExtension`, a
+  function that receives the `/admin/api` router and an `AdminApiContext`
+  (`config`, `now`, `data`, `actor`, `role`, and the `ownerOnly`,
+  `recentSignIn` and `fail` helpers). `createAdminExtensions` lists them;
+  `app.ts` passes the result to `registerAdminConsole` as `extensions`, which
+  installs them after every built-in route and after rate limiting,
+  authentication, the role check and the POST origin check, so an extension can
+  add paths but never replace one. The local preview passes its own
+  memory-backed extensions.
+- Browser: each page is its own classic script `web/admin-<name>.js` that pushes
+  `{ id, name, iconPath, after, ownerOnly, messages, create(ctx) }` onto
+  `globalThis.PostDeeAdminPages`; `web/admin.html` loads it with a
+  `<script type="module">` tag before `admin.js`. `admin.js` adds the page to the
+  navigation (hidden from viewers when `ownerOnly`), creates one instance per
+  page and sign-in, calls its `load`/`render`/`asOf`, and skips the 60-second
+  refresh while its optional `paused()` is true. The asset route and
+  `scripts/copy-admin-assets.mjs` serve and copy every `admin(-[a-z]+)?.(js|css)`.
+- The first extension is the owner-only cost and profit page:
+  `adminCosts.ts` (settings validation, the UTC month rule and the pure
+  `computeCostReport`), `adminCostStore.ts` (the `AdminCostSetting` store with an
+  optimistic version, and the usage read: one read-only snapshot with one
+  grouped SQL query, one row per member), `adminCostRoutes.ts`
+  (`/admin/api/costs/report` and `/costs/settings`) and `web/admin-costs.js`.
+  It needs no environment variable; `ADMIN_COST_RATES_JSON` still feeds only
+  the Reports page's `estimatedUsd`.
 
 ## Data Model
 
@@ -569,6 +602,12 @@ Important models:
 - `AdminAccountDeletion`: durable operator deletion requests, retained without
   a `User` relation; `COMPLETED` rows are pruned 1,092 days after `completedAt`
   (see the deletion evidence retention rule below).
+- `AdminCostSetting`: the monthly amounts an owner typed on the admin cost and
+  profit page (JSON `settings`, `version`, `updatedBy`, `updatedAt`); one row,
+  id `global`, enforced by a check constraint. No member data and no `User`
+  relation; without a row the API uses built-in starting values. Added by the
+  additive migration `20261202120000_admin_cost_settings`, which runs before
+  the new code starts; older code ignores the table.
 - `MonthlyAddonPurchase`: add-on purchase/revocation records; consumed
   transaction tombstones survive account deletion to prevent reuse.
 - `ManagedUploadOwner`: durable account lifecycle and deletion-authorization

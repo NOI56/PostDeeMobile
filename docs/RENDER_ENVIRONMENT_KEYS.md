@@ -193,7 +193,7 @@ printing secrets.
 | `ADMIN_CONSOLE_ENABLED` | off | `true` serves the private admin console. It then requires Firebase auth, `TRIAL_ACCESS_ENABLED=true`, an exact HTTPS `ADMIN_CONSOLE_ORIGIN`, `ADMIN_ENVIRONMENT` (`STAGING` or `PRODUCTION`; `LOCAL` is rejected in production), `ADMIN_FIREBASE_WEB_CONFIG` for the same Firebase project as the API, and `ADMIN_OWNER_UIDS`. See `docs/ADMIN_CONSOLE.md`. |
 | `ADMIN_OWNER_UIDS` | — | Comma-separated Firebase UIDs with owner rights. |
 | `ADMIN_VIEWER_UIDS` | empty | Comma-separated Firebase UIDs with viewer rights. Render replaces a key's whole value on update, so append to the current list instead of overwriting it. |
-| `ADMIN_COST_RATES_JSON` | no cost estimate | Optional JSON with `captionRequestUsd`, `editMinuteUsd`, and `postUnitUsd` (each 0–1000) for cost estimates in the admin usage report. |
+| `ADMIN_COST_RATES_JSON` | no cost estimate | Optional JSON with `captionRequestUsd`, `editMinuteUsd`, and `postUnitUsd` (each 0–1000) for cost estimates in the admin usage report. It only feeds the Reports page's estimated USD column; the cost and profit page uses amounts saved in the console and needs no environment variable. |
 | `TRIAL_ACCESS_ENABLED` | off | `true` lets owners grant Pro trials from the admin console. Needs `DATABASE_URL`. |
 | `SUPPORT_BOT_PROVIDER` | `off` | `off`, `mock`, or `openai` for the Dot support helper. `mock` is rejected in production. `openai` sends support chat text to OpenAI and needs `OPENAI_API_KEY`; an owner must also switch Dot on in the admin console. |
 | `OPENAI_SUPPORT_BOT_MODEL` | `gpt-4o-mini` | Model for Dot when `SUPPORT_BOT_PROVIDER=openai`. |

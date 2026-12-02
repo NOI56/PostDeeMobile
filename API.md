@@ -1174,7 +1174,7 @@ environment change.
 | --- | --- | --- |
 | `ADMIN_ACCESS_DENIED` | 403 | Any `/admin/api/*` route: the Firebase UID is not in `ADMIN_OWNER_UIDS` or `ADMIN_VIEWER_UIDS` |
 | `ADMIN_ORIGIN_REQUIRED` | 403 | Any `/admin/api/*` POST without the exact `Origin`, `X-PostDee-Admin: 1` and a JSON content type |
-| `ADMIN_FILTER_INVALID` | 400 | `POST /admin/api/view`, `/member` and the support routes: bad view, query, cursor, status, platform, date range, `reportScope`, `userId` or `enabled` |
+| `ADMIN_FILTER_INVALID` | 400 | `POST /admin/api/view`, `/member` and the support routes: bad view, query, cursor, status, platform, date range, `reportScope`, `userId` or `enabled`; `POST /admin/api/costs/report`: `month` is not `YYYY-MM` from `2026-01` to the current UTC month, or the body is not a JSON object |
 | `ADMIN_EXPORT_INVALID` | 400 | `POST /admin/api/view` with `csv: true` for a view other than `reports` |
 | `ADMIN_DATA_UNAVAILABLE` | 503 | `POST /admin/api/view` and `/member`: the read failed, or the incident/support store is not configured |
 | `ADMIN_TRIAL_INVALID` | 400 | `POST /admin/api/trials`: malformed command, `days` not 7/14/30, or `reason` not 3-500 characters |
@@ -1184,7 +1184,7 @@ environment change.
 | `ADMIN_MEMBER_CHANGED` | 409 | `POST /admin/api/trials` and `/account-deletions`: `expectedEmail` no longer matches the member |
 | `ADMIN_DELETION_INVALID` | 400 | `POST /admin/api/account-deletions`: malformed `requestId`, `userId` or `expectedEmail`, or an invalid `reason` |
 | `ADMIN_ACCOUNT_DELETION_UNAVAILABLE` | 503 | `POST /admin/api/account-deletions`: deletion is not wired, the audit record is missing, an unexpected error occurred, or the saga failed without a code |
-| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents`, `/support/bot-settings` and `/store-pages/unpublish` called by a viewer |
+| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents`, `/support/bot-settings`, `/store-pages/unpublish`, `/costs/report` and `/costs/settings` called by a viewer |
 | `ADMIN_REAUTH_REQUIRED` | 401 | `POST /admin/api/trials` and `/account-deletions`: the Firebase sign-in (`auth_time`) is more than 15 minutes old |
 | `ADMIN_MEMBER_NOT_FOUND` | 404 | `POST /admin/api/member`, `/trials` and the first `/account-deletions` call: no member has that `userId` |
 | `ADMIN_TRIAL_CHANGED` | 409 | `POST /admin/api/trials`: `expectedVersion` is not the stored trial version, or `EXTEND`/`REVOKE` names a plan other than the active trial's |
@@ -1205,6 +1205,9 @@ environment change.
 | `ADMIN_SUPPORT_MEMBER_DELETING` | 409 | `POST /admin/api/support/reply`: the member's account is being deleted |
 | `ADMIN_SUPPORT_UNAVAILABLE` | 503 | Support routes and `GET /admin/api/support/pending-count`: the support store (for `/support/bot-settings`, Dot's settings) is not configured, or an unexpected failure |
 | `ADMIN_SUPPORT_BOT_UNCONFIGURED` | 409 | `POST /admin/api/support/bot-settings` with `enabled: true` while `SUPPORT_BOT_PROVIDER` is `off` |
+| `ADMIN_COSTS_INVALID` | 400 | `POST /admin/api/costs/settings`: the body is not exactly `{ expectedVersion, settings }`, `expectedVersion` is not an integer of at least 0, or `settings` breaks a rule (unknown or missing keys anywhere included) |
+| `ADMIN_COSTS_CHANGED` | 409 | `POST /admin/api/costs/settings`: `expectedVersion` is not the stored version (another save landed first); nothing is written |
+| `ADMIN_COSTS_UNAVAILABLE` | 503 | `POST /admin/api/costs/report` and `/costs/settings`: the settings store or the usage read failed, or another unexpected error |
 
 ### Retired AI video editing (not live)
 
@@ -7209,7 +7212,7 @@ its own limit of 90 requests per minute.
 | --- | --- |
 | `GET /admin` | The console HTML page |
 | `GET /admin/config` | Public boot configuration read by `admin.js` on load: `{firebaseWeb: {apiKey, authDomain, projectId, appId}, environment}` from `ADMIN_FIREBASE_WEB_CONFIG` and `ADMIN_ENVIRONMENT` (`STAGING`, `PRODUCTION` or `LOCAL`). A local fixture preview test may add `previewToken`; startup refuses that outside `LOCAL` test mode. Owner/viewer UID lists and the cost rates are never included. No error codes |
-| `GET /admin/assets/:name` | Fixed allowlist: `admin.js` (`text/javascript`), `admin.css` (`text/css`), and the Anuphan fonts `anuphan-regular.ttf` and `anuphan-semibold.ttf` (`font/ttf`, shared with profile-link images). Any other name returns a bare 404 without a JSON body. Assets are served `no-store`, so a deploy takes effect on the next load |
+| `GET /admin/assets/:name` | Fixed allowlist: names matching `admin(-[a-z]+)?.(js\|css)` (`admin.js`, `admin.css` and the extension page files such as `admin-costs.js`; `.js` as `text/javascript`, `.css` as `text/css`), and the Anuphan fonts `anuphan-regular.ttf` and `anuphan-semibold.ttf` (`font/ttf`, shared with profile-link images). Any other name, or a matching name with no file, returns a bare 404 without a JSON body. Assets are served `no-store`, so a deploy takes effect on the next load |
 
 ### Administrator API (`/admin/api/*`)
 
@@ -7237,6 +7240,115 @@ only. "Recent sign-in" means a Firebase `auth_time` at most 15 minutes old
 | `POST /admin/api/support/close` | Owner, viewer | `{ userId, lastMessageId }`; closes only if no newer message arrived, clears `teamRequested` and switches Dot back on for the conversation. Success: `{ status: "ok", thread }` | `409 ADMIN_SUPPORT_THREAD_CHANGED`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND`, `400 SUPPORT_MESSAGE_INVALID` |
 | `POST /admin/api/support/bot-settings` | Owner | `{ enabled }`: Dot's global switch. Success: `{ status: "ok", bot }` | `409 ADMIN_SUPPORT_BOT_UNCONFIGURED`, `400 ADMIN_FILTER_INVALID`, `503 ADMIN_SUPPORT_UNAVAILABLE` |
 | `POST /admin/api/support/thread-bot` | Owner, viewer | `{ userId, enabled }`: turns Dot on or off for one conversation. Success: `{ status: "ok", thread }` | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND` |
+| `POST /admin/api/costs/report` | Owner (no recent sign-in needed) | Estimated cost and profit for one UTC month: `{ month? }` → the report described under "Cost and profit" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_COSTS_UNAVAILABLE` |
+| `POST /admin/api/costs/settings` | Owner (no recent sign-in needed) | Saves the owner-typed monthly amounts: `{ expectedVersion, settings }` → `{ status: "ok", settings, settingsVersion, settingsUpdatedAt }` | `400 ADMIN_COSTS_INVALID`, `409 ADMIN_COSTS_CHANGED`, `503 ADMIN_COSTS_UNAVAILABLE` |
+
+Routes added by an admin extension (`AdminApiExtension` in
+`apps/api/src/modules/admin/adminExtensions.ts`, added 2026-12-02) are installed
+on the same `/admin/api` router after every built-in route, so they pass the
+same rate limit, authentication, role and POST origin checks and cannot replace
+a built-in path. The cost and profit routes are the first extension.
+
+#### Cost and profit (`/admin/api/costs/*`, added 2026-12-02)
+
+Both routes are owner only: a viewer gets `403 ADMIN_OWNER_REQUIRED` and the
+console shows viewers no navigation entry for the page. Every figure is an
+estimate from recorded usage and the amounts an owner typed, not an invoice.
+Money is rounded to 2 decimal places; `null` means "cannot be worked out" (an
+amount not entered, or no members to divide by) and is never a hidden zero.
+
+`settings` (the same shape in requests and responses):
+
+```json
+{
+  "thbPerUsd": 34,
+  "storeFeePercent": 15,
+  "vatPercent": 7,
+  "planPriceThb": { "STARTER": 199, "PRO": 299, "BUSINESS": 399 },
+  "postingProvider": { "baseMonthlyUsd": 49, "includedGroups": 20, "extraGroupUsd": 2 },
+  "lines": [
+    { "id": "ai", "label": "...", "amount": null, "currency": "USD", "basis": "CAPTION_CREDITS" }
+  ]
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `thbPerUsd` | Number above 0, at most 1,000 |
+| `storeFeePercent`, `vatPercent` | Number 0-100 |
+| `planPriceThb.STARTER` / `PRO` / `BUSINESS` | Number 0-1,000,000 (Thailand reference monthly prices) |
+| `postingProvider.baseMonthlyUsd`, `extraGroupUsd` | Number 0-10,000,000 or `null` (not entered) |
+| `postingProvider.includedGroups` | Integer 0-100,000 or `null` |
+| `lines` | At most 20, unique `id` |
+| `lines[].id` | `^[a-z0-9-]{1,40}$` |
+| `lines[].label` | 1-60 characters after trimming (stored trimmed), no control characters or line/paragraph separators |
+| `lines[].amount` | Number 0-10,000,000 or `null` (not entered) |
+| `lines[].currency` | `USD` or `THB` |
+| `lines[].basis` | `FIXED`, `CAPTION_CREDITS`, `FREE_DELIVERIES`, `UPLOAD_BYTES` or `BOT_REPLIES` |
+
+Every object must have exactly these keys; a missing or unknown key anywhere is
+`400 ADMIN_COSTS_INVALID`. Until an owner saves, the API uses built-in starting
+values (the example above, with four lines `ai` (`CAPTION_CREDITS`),
+`free-posting` (`FREE_DELIVERIES`), `storage` (`UPLOAD_BYTES`) and `server`
+(`FIXED`), all with `amount: null`) and reports `settingsSaved: false`. The
+settings are one `AdminCostSetting` row (id `global`) and apply to every month
+viewed.
+
+`POST /admin/api/costs/settings` body: exactly `{ expectedVersion, settings }`.
+`expectedVersion` is an integer of at least 0 that must equal the stored version
+(0 when nothing is saved); otherwise `409 ADMIN_COSTS_CHANGED` and nothing is
+written. Any other key, a non-integer or negative `expectedVersion`, or invalid
+`settings` is `400 ADMIN_COSTS_INVALID`. A save raises the version by one and
+answers `{ status: "ok", settings, settingsVersion, settingsUpdatedAt }`
+(`settings` normalised, labels trimmed). The API logs
+`Admin cost settings saved` with the actor id and the new version only, never
+the amounts. A stored row that no longer validates is reported as not saved
+(starting values, `settingsSaved: false`, `settingsUpdatedAt: null`) but keeps
+its `settingsVersion`, so the next save with that version replaces it.
+
+`POST /admin/api/costs/report` body: `{}` or `{ month }`. Only `month` is read;
+`month` is `YYYY-MM` from `2026-01` to the current UTC month, and omitting it
+means the current UTC month. Any other `month` value, or a body that is not a
+JSON object, is `400 ADMIN_FILTER_INVALID`. The window is the UTC month
+`[from, until)`; for the current month `until` is the request time. Response:
+
+| Field | Meaning |
+| --- | --- |
+| `month`, `currentMonth` | The month reported and whether it is the current UTC month |
+| `window` | `{ from, until, timezone: "UTC" }` (ISO-8601) |
+| `asOf`, `checkedAt` | Time of the usage snapshot and of the answer |
+| `settings`, `settingsSaved`, `settingsVersion`, `settingsUpdatedAt` | The settings used (see above); `settingsUpdatedAt` is `null` when not saved |
+| `missing` | Ids not counted because no amount was entered: `posting-provider` and line ids |
+| `members` | `{ total, active, paying }`. `total` is every account created before the window ends; `active` had activity, a post, a caption credit or a completed upload in the window; `paying` has a purchased Starter, Pro or Business plan now |
+| `totals` | `{ costThb, costUsd, fixedCostThb, usageCostThb, revenueThb, profitThb, costPerMemberThb, costPerActiveThb, costPerPayingThb }`; the per-member figures are `null` when the count is 0 |
+| `breakEven` | `{ payingNow, payingNeeded, contributionPerPayingThb, reason }`; `reason` is `NO_PAYING_MEMBERS`, `NEGATIVE_CONTRIBUTION` or `null`, and `payingNeeded` is `null` whenever `reason` is set |
+| `provider` | Posting provider of paying members: `{ groupsUsed, includedGroups, extraGroups, baseThb, extraThb, averagePerGroupThb, extraGroupThb, freeDeliveries, paidDeliveries }`. `baseThb` is `null` when `baseMonthlyUsd` is `null`; `extraThb` is `null` when `extraGroupUsd` is `null` and groups exceed the included count (0 when none exceed it); `averagePerGroupThb` is `null` with no groups |
+| `lines[]` | `{ id, label, basis, amountThb, amountUsd, units, perUnitThb, allocated: "USAGE" \| "FIXED" }`. A `FIXED` line has `units: null` and `perUnitThb: null`; a usage line reports its units in the window (gigabytes, 3 decimals, for `UPLOAD_BYTES`) and is `allocated: "FIXED"` when there were none. Amounts are `null` when not entered |
+| `plans[]` | Always `BASIC`, `STARTER`, `PRO`, `BUSINESS` in that order: `{ plan, members, active, usageCostThb, revenueThb, contributionThb, usageCostPerMemberThb, revenuePerMemberThb, contributionPerMemberThb }` (per-member `null` with no members) |
+| `top[]` | Up to 20 members with the highest usage cost above 0: `{ userId, email, displayName, plan, groups, captionCredits, freeDeliveries, paidDeliveries, uploadGb, botReplies, usageCostThb, revenueThb, contributionThb }` |
+| `lossMakingPaying` | Paying members whose usage cost is above their estimated revenue |
+| `notes` | Five fixed Thai notes on the estimate's limits |
+
+How the figures are worked out: amounts in USD are converted with `thbPerUsd`.
+The provider base and every `FIXED` line are fixed costs. Extra groups above
+`includedGroups` cost `extraGroupUsd` each and are split by each member's
+connected groups. A usage line is split in proportion to each member's units in
+the window: `CAPTION_CREDITS` (`RealClipCaptionUsage` rows), `FREE_DELIVERIES`
+(`PlatformPublish` rows with status `PUBLISHED` whose post's `publishProvider`
+is not `POSTPROXY`, `null` included), `UPLOAD_BYTES` (`sizeBytes` of completed
+`ManagedUploadSession` rows) or `BOT_REPLIES` (support messages sent by Dot);
+with no units in the window it counts as fixed. `paidDeliveries` are the same
+rows with `publishProvider = POSTPROXY` and are shown only. Revenue per member
+is the plan's reference price, plus the reference price of the extra account
+sets bought (active `ExtraAccountSetSubscription`), each divided by
+`1 + vatPercent / 100` and multiplied by `1 - storeFeePercent / 100`; `BASIC` has
+no plan revenue. The plan is the purchased plan now (an active `Subscription`
+whose period has not ended, else `BASIC`); an admin trial does not change it.
+Connected groups and extra sets are the current state, not the state during a
+past month. `breakEven.payingNeeded` is the fixed cost plus free members' usage
+cost, divided by the average contribution (revenue minus usage cost) of a paying
+member, rounded up. The usage is read in one read-only snapshot with one grouped
+query.
 
 With trial access on, an active trial raises the effective plan used by billing
 and capability checks; `GET /billing/subscription` reports the purchase
@@ -7366,7 +7478,7 @@ separately as `purchasedPlan` (see that route and
 | `ADMIN_VIEWER_UIDS` | `uid3` | Comma-separated viewer Firebase UIDs |
 | `ADMIN_FIREBASE_WEB_CONFIG` | `{"apiKey":...}` | Public Firebase Web config (`apiKey`, `authDomain`, `projectId`, `appId`); `projectId` must equal `FIREBASE_PROJECT_ID` |
 | `ADMIN_ENVIRONMENT` | `STAGING`, `PRODUCTION`, `LOCAL` | Environment label shown by the console; `LOCAL` is refused in production |
-| `ADMIN_COST_RATES_JSON` | `{"captionRequestUsd":0.01,...}` | Optional USD estimates (`captionRequestUsd`, `editMinuteUsd`, `postUnitUsd`) for report `estimatedUsd`; null without it |
+| `ADMIN_COST_RATES_JSON` | `{"captionRequestUsd":0.01,...}` | Optional USD estimates (`captionRequestUsd`, `editMinuteUsd`, `postUnitUsd`) for report `estimatedUsd`; null without it. The cost and profit routes (`/admin/api/costs/*`) do not read it |
 | `SENTRY_DSN` | empty | Opt-in API error reporting to a Sentry ingest DSN; empty disables it |
 | `SENTRY_ENVIRONMENT` | `development`, `staging`, `production` | Required when `SENTRY_DSN` is set |
 | `SENTRY_RELEASE` | `postdee-api@<commit>` | Optional safe release identifier |

@@ -24,7 +24,7 @@ Paths are relative to the repository root. Confirm a path still exists before re
 | Billing, quotas, trials | `apps/api/src/modules/subscriptions/`, `apps/api/src/modules/billing/`, `apps/api/src/modules/admin/trialAccess.ts`, `apps/mobile/lib/features/billing/` |
 | Store link and account | `apps/api/src/modules/linkInBio/` (browser checks in `apps/api/browser-checks/`), `apps/api/src/modules/users/`, `apps/mobile/lib/features/link_in_bio/`, `apps/mobile/lib/features/profile/` |
 | Account deletion | `apps/api/src/modules/account/` |
-| Admin, support, push, service notices | `apps/api/src/modules/admin/` (UI in `admin/web/`), `apps/api/src/modules/supportChat/`, `apps/api/src/modules/supportBot/`, `apps/api/src/modules/notifications/`, `apps/api/src/modules/devices/`, `apps/api/src/modules/serviceStatus/`, `docs/ADMIN_CONSOLE.md` |
+| Admin, support, push, service notices | `apps/api/src/modules/admin/` (UI in `admin/web/`; extension pages `web/admin-<name>.js` with routes in `adminExtensions.ts`; cost and profit page `adminCosts.ts`, `adminCostStore.ts`, `adminCostRoutes.ts`, `web/admin-costs.js`), `apps/api/src/modules/supportChat/`, `apps/api/src/modules/supportBot/`, `apps/api/src/modules/notifications/`, `apps/api/src/modules/devices/`, `apps/api/src/modules/serviceStatus/`, `docs/ADMIN_CONSOLE.md` |
 | Mobile support and notices | `apps/mobile/lib/features/support/`, `apps/mobile/lib/features/notifications/`, `apps/mobile/lib/features/home/home_service_status_banner.dart` |
 | Shared Mobile widgets | `apps/mobile/lib/features/shared/` |
 | Device build helpers | `apps/mobile/tool/` (see `postdee-android-build`) |
@@ -59,6 +59,7 @@ These are pointers to the code that owns each rule, not a frozen specification.
 ### Admin and support
 
 - Admins are owners (`ADMIN_OWNER_UIDS`) or viewers (`ADMIN_VIEWER_UIDS`). Owner-only operations answer `403 ADMIN_OWNER_REQUIRED`; decide which role a new operation needs and test both roles. Preview the viewer role with `npm.cmd run admin:preview -- --viewer`.
+- New admin features plug in through `adminExtensions.ts` (an `AdminApiExtension` gets the protected `/admin/api` router after the built-in routes, with `ownerOnly`, `recentSignIn` and `fail`) and a `web/admin-<name>.js` page on `globalThis.PostDeeAdminPages`, loaded by a script tag in `web/admin.html` before `admin.js`. Page files must stay classic scripts because `adminBrowserHarness.mts` runs them in `node:vm`. The owner-only cost and profit page is the reference example.
 - Support "waiting for reply" counts and unread counts are different concepts with different triggers.
 - Service notices are visible to every customer. Dot (`supportBot`) sends chat text to an external provider when switched on; it is off unless an owner enables it.
 - Push text must not reveal a customer's chat content or identity on a lock screen.

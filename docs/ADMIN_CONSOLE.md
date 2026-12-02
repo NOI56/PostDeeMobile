@@ -4,6 +4,9 @@
 สิทธิ์ทดลอง ช่องทางที่เชื่อม รายงาน และประวัติผู้ดูแล รุ่น 26 ต.ค. 2026 เพิ่มหน้าที่ 8
 “ประวัติการลบบัญชี” และปุ่มลบบัญชีตามคำขอ (ดูหัวข้อด้านล่าง) รุ่นปัจจุบันเพิ่ม “สถานะระบบ”
 (ประกาศสถานะบริการ) และ “แชทช่วยเหลือ” รวมเป็น 10 หน้า
+Since 2026-12-02 owners also see an 11th page, **ต้นทุนและกำไร** (cost and
+profit, after **รายงาน** in the menu); viewers do not see it. See the section
+"Cost and profit page" below.
 ระบบปิดอยู่โดยค่าเริ่มต้น และไม่มีบัญชีใดได้รับสิทธิ์จาก source code นี้
 
 ## Support alerts (2026-10-29 candidate)
@@ -203,6 +206,137 @@ Apple ข้อ 1.2 กำหนดให้ตรวจและจัดกา
 - CSV ส่งออกครั้งละหน้ารายงาน (ไม่เกิน 50 บัญชี) พร้อมป้องกันสูตรสเปรดชีตจากข้อความที่นำเข้า
   อ่านข้อมูลล่าสุดอีกครั้งตามตัวกรองของหน้าที่โหลดสำเร็จ จึงอาจได้ยอดใหม่กว่าที่เห็นในตาราง
 
+## Cost and profit page (ต้นทุนและกำไร, added 2026-12-02)
+
+An estimate of what PostDee costs to run in one month, what members bring in,
+and the profit or loss. Every figure is an estimate from recorded usage and the
+amounts an owner typed; it is not an invoice.
+
+**Who can see it.** Owners only. Viewers get no menu entry, and the API answers
+them `403 ADMIN_OWNER_REQUIRED` (`POST /admin/api/costs/report` and
+`/costs/settings`; contract in `API.md`, "Admin Console"). Saving needs no
+recent sign-in.
+
+**What it shows.** Pick the month at the top: the current UTC month (up to now)
+or one of the five before it, never before 2026-01. Then:
+
+- Warnings first: a notice while the settings are still the built-in starting
+  values (nobody has saved yet), and a list of costs not counted because no
+  amount was entered.
+- Headline cards: total monthly cost (with the USD equivalent), estimated net
+  revenue, estimated profit (shown as a loss in red when negative), cost per
+  member, per active member and per paying member, and the break-even point
+  (how many paying members are needed, against how many there are now).
+- Posting provider of paying members (PostProxy): account sets (groups) used
+  against the number included in the base fee, a bar, the average cost per set,
+  a warning when the sets are near or over the included number with the extra
+  charge, and the month's successful posts of free and of paying members.
+- Per plan (Basic, Starter, Pro, Business): members, members active in the
+  month, usage cost per member, net revenue per member, and contribution
+  (revenue minus usage cost, before fixed costs) per member and in total.
+- Cost lines: the provider base fee, extra sets above the included number when
+  there are any, and every line the owner entered, each with its amount, how it
+  is split, the units used in the month and the average cost per unit. A usage
+  line with no units in the month is marked as counted as a fixed cost.
+- The 20 members with the highest usage cost, with plan, sets, AI credits,
+  successful posts, upload GB, usage cost, net revenue and the difference. The
+  red "ขาดทุน" flag is shown only for paying members (a free member has no
+  revenue, so their negative figure is shown without a flag); the count above
+  the table is the paying members who cost more than they pay. Tapping a member
+  opens the usual member details.
+- Five fixed notes on the limits of the estimate.
+
+**How an owner uses it.**
+
+1. Press **ตั้งค่าต้นทุน**. Auto refresh pauses while the editor is open.
+2. Copy the month's bill totals into the fields: the exchange rate (baht per
+   USD), store fee %, VAT %, the Thai reference price of each paid plan, the
+   posting provider's base fee, included sets and price per extra set, and the
+   cost lines. Each cost line has a name, a monthly amount, USD or baht, and how
+   it is split among members. Up to 20 lines; add or remove lines as needed.
+   Amounts may be pasted as written on a bill (`1,234.50`, `$49`).
+3. Leave an amount blank if it is not known yet. A blank amount is reported as
+   "not entered" and is never counted as zero.
+4. Press **ตรวจสอบก่อนบันทึก**, check the summary, then **บันทึก**. If another
+   window saved first, the page says so; close the editor to load the latest
+   values and edit again.
+
+**How the numbers are worked out.**
+
+- USD amounts are converted to baht with the saved exchange rate.
+- Fixed costs: the posting provider's base fee and every line split as
+  "ค่าคงที่ ไม่ขึ้นกับการใช้" (FIXED). They are not charged to any member.
+- Usage costs are split among members in proportion to their use in the month,
+  by one of four bases: AI caption credits used, successful posts of free
+  members (deliveries whose post did not go through PostProxy), bytes uploaded
+  (completed uploads), or replies written by the AI support helper. Extra
+  provider sets above the included number are split by each member's connected
+  sets. Successful posts of paying members (through PostProxy) are counted and
+  shown only; the paying members' provider cost is the base fee plus extra
+  sets.
+- Revenue per member: the purchased plan's Thai reference price plus the
+  reference price of any extra account sets bought, with VAT taken out and the
+  store fee taken off. Basic brings no plan revenue.
+- Break-even: the fixed costs plus the usage cost of free members, divided by
+  the average contribution of a paying member, rounded up. With no paying
+  members, or when a paying member costs more on average than they bring in, the
+  page says there is no break-even point yet.
+
+**Limits.**
+
+- Estimates, not invoices. SMS verification, taxes and any cost not entered are
+  not included.
+- The plan and the connected sets (and extra sets bought) are today's state,
+  even when a past month is shown.
+- The saved settings apply to every month viewed, past months included.
+- A member on an admin trial counts by the plan they purchased, so a trial
+  brings no revenue.
+- No per-token AI usage is recorded yet, so AI cost is split by caption credits.
+- Revenue uses Thailand reference prices; prices in other countries may differ.
+- The report reads one row per member in one query. That is fine at the current
+  size; revisit it before the member count reaches tens of thousands.
+
+**Storage.** The settings are one row in `AdminCostSetting` (migration
+`20261202120000_admin_cost_settings`, additive; holds no member data). Each
+save raises its version, so two owners saving at once cannot overwrite each
+other. The API log records who saved and the version, never the amounts. No
+environment variable is needed: `ADMIN_COST_RATES_JSON` still feeds only the
+Reports page's estimated USD column, and this page does not read it.
+
+## Adding a page (developers)
+
+A new console page plugs in without growing `adminRoutes.ts` or `admin.js`.
+Files are under `apps/api/src/modules/admin/`.
+
+1. Backend: write an `AdminApiExtension` (`adminExtensions.ts`), a function
+   that adds routes to the `/admin/api` router it receives, and add it to
+   `createAdminExtensions`. Its routes run after rate limiting, authentication,
+   the role check and the POST origin check, and are installed after every
+   built-in route, so they cannot replace one. The `AdminApiContext` gives
+   `ownerOnly` (403 `ADMIN_OWNER_REQUIRED` for viewers), `recentSignIn`
+   (401 `ADMIN_REAUTH_REQUIRED` after 15 minutes), `fail` (answers `{ code }`),
+   `actor`, `role`, `now`, `config` and `data`. Put new server dependencies on
+   `AdminExtensionDeps`, not in `app.ts`. Wire memory-backed versions into
+   `scripts/admin-preview.ts` so the page can be previewed.
+2. Frontend: write `web/admin-<name>.js` (lower-case letters only after
+   `admin-`; the page `id` must also be lower-case letters only and must not
+   be a built-in page name). It pushes `{ id, name, iconPath, after, ownerOnly, messages,
+   create(ctx) }` onto `globalThis.PostDeeAdminPages`; `create` returns
+   `{ load({ automatic, signal }), render(), asOf(), paused() }`. `ctx` gives
+   the console's helpers (`h`, `button`, `fieldSelect`, `api`, `rerender`,
+   `reload`, `openMember`, `notify` and others). `ownerOnly` pages are hidden
+   from viewers; `paused()` returning true stops the 60-second refresh; page
+   `messages` add error texts but never replace a built-in one.
+3. Add `<script type="module" src="/admin/assets/admin-<name>.js"></script>`
+   to `web/admin.html` before the `admin.js` tag. The asset route and
+   `scripts/copy-admin-assets.mjs` already serve and copy any
+   `admin(-[a-z]+)?.(js|css)`.
+4. Keep the file valid as a classic script (no `import`/`export`;
+   `admin-costs.js` wraps itself in a function), because the tests run the shipped files in `node:vm`.
+5. Test with the shared harness `adminBrowserHarness.mts` (see
+   `adminPages.test.ts` and `adminCostsPage.test.ts`), plus route tests for the
+   extension (see `adminCostRoutes.test.ts`).
+
 ## ความหมายตัวเลขและการอัปเดต
 
 - สมาชิกทั้งหมดหมายถึงบัญชีที่ลงทะเบียนและยังอยู่ในฐานข้อมูล ไม่ใช่คนออนไลน์/ใช้งานวันนี้
@@ -270,9 +404,17 @@ Apple ข้อ 1.2 กำหนดให้ตรวจและจัดกา
 เพื่อเริ่มโดยไม่มีสิทธิ์ทดลอง/รายงาน/ประวัติ หรือเพิ่ม `--viewer` สำหรับบทบาทอ่านอย่างเดียวที่พอร์ต 4177
 การกดยืนยันในตัวอย่างเปลี่ยนเฉพาะข้อมูลจำลองในหน่วยความจำ เริ่มเซิร์ฟเวอร์ใหม่เพื่อกลับสู่ชุดเริ่มต้น
 
+The owner preview also serves the **ต้นทุนและกำไร** page with invented usage for
+12 fixture members across every plan (settings start unsaved; after amounts are
+typed in, fixture member Fah N. on Pro costs more than they pay). The
+`--viewer` preview shows no such menu entry. Saving there changes memory only.
+
 Database tests ใช้ `ADMIN_TEST_DATABASE_URL` เฉพาะ cluster ทดสอบที่
 `127.0.0.1:55439/postdee_admin_fixture` เท่านั้น ต้องใช้ migrations ก่อน
 ค่าอื่นถูกปฏิเสธเพื่อป้องกันการแตะฐานข้อมูลแอปโดยผิดพลาด
+The cost page's opt-in suite `adminCostDatabase.test.ts` uses the same
+variable and the same fixture database rule, and needs the
+`20261202120000_admin_cost_settings` migration applied.
 
 ### ผลตรวจฐานข้อมูลแยก — 20 ตุลาคม 2026
 

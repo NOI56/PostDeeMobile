@@ -908,4 +908,6 @@ model ManagedUploadSession {
 
   @@index([ownerId, status])
   @@index([expiresAt, status])
+  // The unused-upload release walks COMPLETED sessions by completion time.
+  @@index([status, completedAt, id])
 }

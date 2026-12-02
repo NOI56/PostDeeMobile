@@ -162,8 +162,8 @@ const _messages = <String, String>{
   'Threads เลือกหน้าปกจากคลิปเอง': 'Threads picks the cover from the video',
   'ตรวจข้อมูลและเลือกเวลาที่ต้องการโพสต์':
       'Review your details and choose when to post.',
-  'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ขั้นตอนนี้ยังยกเลิกไม่ได้':
-      'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.',
+  'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์':
+      'Keep this screen open while your post is prepared and sent. You can cancel until PostDee starts creating the post.',
   'แก้แคปชั่น': 'Edit caption',
   'แก้ช่องทาง': 'Edit channels',
   'ยังไม่ได้เลือกคลิป': 'No video selected',

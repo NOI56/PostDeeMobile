@@ -289,8 +289,8 @@ class _NotificationSessionNotice extends StatelessWidget {
           child: Text(
             keepWordsTogether(_notificationsText(
                 context,
-                'แสดงเฉพาะแจ้งเตือนที่เครื่องนี้ได้รับตั้งแต่เปิดแอป',
-                'Only notifications this phone received since you opened the app')),
+                'แสดงแจ้งเตือนที่เครื่องนี้ได้รับในช่วง 30 วันล่าสุด',
+                'Notifications this phone received in the last 30 days')),
             style: AppTheme.captionText,
           ),
         ),

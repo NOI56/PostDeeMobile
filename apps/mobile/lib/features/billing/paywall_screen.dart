@@ -20,6 +20,7 @@ import '../shared/postdee_success_mark.dart';
 import '../shared/postdee_toast.dart';
 import '../web/web_page_header.dart';
 import '../web/web_shell_scope.dart';
+import 'paid_plan_platforms.dart';
 import 'plan_change_reconnect.dart';
 import 'store_subscription_service.dart';
 import 'store_addon_service.dart';
@@ -922,9 +923,17 @@ class _PaywallScreenState extends State<PaywallScreen> {
         _service.starterProductId,
         features: [
           const _PlanFeature('โพสต์ 120 เครดิต/เดือน'),
+          if (paidPlanExtraPlatformsList(_subscription, _platformLabel)
+              case final platforms?)
+            _PlanFeature(_paywallText(context,
+                'โพสต์ได้ทุกช่องทาง รวม $platforms',
+                'Posts to every channel, including $platforms')),
           const _PlanFeature('หน้าลิงก์ร้าน: ใส่ได้ 7 ลิงก์'),
           const _PlanFeature('ตั้งเวลาล่วงหน้า 14 วัน'),
           const _PlanFeature('AI แคปชั่น 50 เครดิต/เดือน'),
+          if (_subscription?.postStats.enabled == true)
+            const _PlanFeature('สถิติโพสต์: ยอดวิว ไลก์ คอมเมนต์ และแชร์'),
+          const _PlanFeature('ธีมลิงก์ร้าน: 3D การ์ตูน และพรีเมียม'),
         ],
       ),
       paid(
@@ -2416,6 +2425,10 @@ const _englishPaywallMessages = <String, String>{
   'ตั้งเวลาล่วงหน้า 14 วัน': 'Schedule up to 14 days ahead',
   'AI แคปชั่น 50 เครดิต/เดือน':
       'AI captions: 50 credits/month',
+  'สถิติโพสต์: ยอดวิว ไลก์ คอมเมนต์ และแชร์':
+      'Post stats: views, likes, comments and shares',
+  'ธีมลิงก์ร้าน: 3D การ์ตูน และพรีเมียม':
+      'Store link themes: 3D, Cartoon and Premium',
   'โพสต์ 250 เครดิต/เดือน': '250 post credits/month',
   'หน้าลิงก์ร้าน: ใส่ได้ 20 ลิงก์': 'Store link page: up to 20 links',
   'รวมฟีเจอร์ใน Starter': 'Includes Starter features',

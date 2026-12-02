@@ -145,11 +145,16 @@ class PublishFlowScreen extends StatefulWidget {
     this.readDoneNote,
     this.readSetResult,
     this.describeError,
+    this.tiktokCaption,
   });
 
   final List<SocialPlatform> platforms;
   final bool isScheduled;
   final PublishOperation publish;
+
+  /// The caption sent to TikTok, offered for copying when TikTok confirms a
+  /// draft (the draft may arrive without it). Null offers no copy button.
+  final String? tiktokCaption;
 
   /// Shared with [publish] so the member can stop it before the post request
   /// is sent. Null keeps the screen without a Cancel action.
@@ -450,6 +455,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
                       onOpenPost: _openPost,
                       note: widget.readDoneNote?.call(),
                       setResult: widget.readSetResult?.call(),
+                      tiktokCaption: widget.tiktokCaption,
                     )
                   : _publishError != null
                       ? _PublishErrorView(
@@ -1073,11 +1079,13 @@ class _PublishDoneView extends StatelessWidget {
     required this.onOpenPost,
     this.note,
     this.setResult,
+    this.tiktokCaption,
   });
 
   final List<SocialPlatform> platforms;
   final bool isScheduled;
   final QueuedPostResult post;
+  final String? tiktokCaption;
 
   /// A clip set's own title, body and part rows; null for one post.
   final PublishFlowSetResult? setResult;
@@ -1325,7 +1333,10 @@ class _PublishDoneView extends StatelessWidget {
               const SizedBox(height: 18),
               TikTokDraftNextStepCard(
                   key: const ValueKey('tiktok-draft-next-step'),
-                  languageCode: postDeeLanguageCode(context)),
+                  languageCode: postDeeLanguageCode(context),
+                  // A clip set's parts have their own captions; each part's
+                  // post page offers its own.
+                  caption: setResult == null ? tiktokCaption : null),
             ],
             const SizedBox(height: 30),
             if (separateSchedule == null && setResult == null) ...[

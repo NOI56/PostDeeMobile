@@ -263,6 +263,18 @@ const accountUiTranslations = <String, (String, String)>{
     'Không thể mở TikTok. Hãy tự mở ứng dụng TikTok và kiểm tra Hộp thư.',
     'Hindi mabuksan ang TikTok. Ikaw mismo ang magbukas ng app at tingnan ang Inbox.'
   ),
+  'Copy caption': ('Sao chép chú thích', 'Kopyahin ang caption'),
+  'Caption copied': ('Đã sao chép chú thích', 'Nakopya na ang caption'),
+  'The TikTok draft may not include your caption. Copy it, then paste it when you post in TikTok.':
+      (
+    'Bản nháp trên TikTok có thể không kèm chú thích. Hãy sao chép rồi dán khi đăng trong TikTok.',
+    'Maaaring walang caption ang draft sa TikTok. Kopyahin ito, saka i-paste kapag nag-post ka sa TikTok.'
+  ),
+  'Could not copy. Press and hold the caption on the post page to copy it yourself.':
+      (
+    'Không thể sao chép. Nhấn giữ chú thích trên trang bài đăng để tự sao chép.',
+    'Hindi makopya. Pindutin nang matagal ang caption sa page ng post para ikaw ang kumopya.'
+  ),
   'You have reached the daily message limit. Wait for the team to reply.': (
     'Bạn đã đạt giới hạn tin nhắn trong ngày. Vui lòng chờ đội ngũ trả lời.',
     'Naabot mo na ang pang-araw-araw na limitasyon ng mensahe. Hintayin ang sagot ng team.'
@@ -1458,6 +1470,19 @@ const accountUiTranslations = <String, (String, String)>{
   'Schedule up to 14 days ahead': (
     'Lên lịch trong vòng 14 ngày tới',
     'Mag-iskedyul hanggang 14 araw mula ngayon'
+  ),
+  // What a paid plan adds on the Starter card (2026-12-03).
+  'Posts to every channel, including {platforms}': (
+    'Đăng lên mọi kênh, gồm cả {platforms}',
+    'Makakapag-post sa lahat ng channel, kasama ang {platforms}'
+  ),
+  'Post stats: views, likes, comments and shares': (
+    'Số liệu bài đăng: lượt xem, lượt thích, bình luận và lượt chia sẻ',
+    'Stats ng post: views, likes, comments at shares'
+  ),
+  'Store link themes: 3D, Cartoon and Premium': (
+    'Giao diện Link cửa hàng: 3D, Hoạt hình và Cao cấp',
+    'Mga tema ng Store link: 3D, Cartoon at Premium'
   ),
   '3 free post credits/month after phone verification': (
     '3 lượt đăng miễn phí/tháng sau khi xác minh số điện thoại',

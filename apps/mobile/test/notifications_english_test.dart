@@ -7,6 +7,8 @@ import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/notifications/notifications_screen.dart';
 import 'package:postdee_mobile/features/notifications/push_notification.dart';
 
+import 'support/line_break_expectations.dart';
+
 PostDeeNotification _notification({
   String title = 'Post result received',
   String body = 'Review the result in your post history.',
@@ -54,7 +56,8 @@ void _expectEnglish(WidgetTester tester) {
 }
 
 void _expectReadable(WidgetTester tester, String label) {
-  final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
+  final paragraph =
+      tester.renderObject<RenderParagraph>(findDisplayText(label));
   expect(paragraph.didExceedMaxLines, isFalse);
   expect(
       paragraph.size.height,
@@ -80,12 +83,12 @@ void main() {
     await tester.pumpAndSettle();
     for (final label in [
       'Notifications',
-      'Only notifications this phone received since you opened the app',
+      'Notifications this phone received in the last 30 days',
       'View all posts',
       'No notifications',
       'Post delivery results received on this device will appear here.',
     ]) {
-      expect(find.text(label), findsOneWidget);
+      expect(findDisplayText(label), findsOneWidget);
     }
     _expectEnglish(tester);
   });
@@ -387,7 +390,7 @@ void main() {
       await tester.pumpAndSettle();
       for (final label in [
         'Notifications',
-        'Only notifications this phone received since you opened the app',
+        'Notifications this phone received in the last 30 days',
         'View all posts',
         'No notifications',
         'Post delivery results received on this device will appear here.',

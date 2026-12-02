@@ -810,6 +810,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       draftsById: c.drafts,
       ownerSession: c.session,
       connectionDisplayNames: _reviewIdentities,
+      tiktokDraftCaptionIncluded: _tikTokDraftCaptionIncluded,
       onEditPlatforms: () => _composerGoToStep(2),
       // The set is sent on the app's send page; this review stays as it is.
       showsSendProgress: false,

@@ -105,6 +105,7 @@ class ClipGroupReviewScreen extends StatefulWidget {
     this.pickTime,
     this.previewClip,
     this.connectionDisplayNames = const {},
+    this.tiktokDraftCaptionIncluded = true,
     this.sharedCaptionEditorBuilder,
     this.initialStage = 0,
     this.onOpenPost,
@@ -130,6 +131,9 @@ class ClipGroupReviewScreen extends StatefulWidget {
   final ClipGroupTimePicker? pickTime;
   final Future<void> Function(PublishDraft)? previewClip;
   final Map<SocialPlatform, String> connectionDisplayNames;
+
+  /// See [PublishReviewSummary.tiktokDraftCaptionIncluded].
+  final bool tiktokDraftCaptionIncluded;
   final ClipGroupSharedCaptionEditorBuilder? sharedCaptionEditorBuilder;
   final int initialStage;
   final ValueChanged<String>? onOpenPost;
@@ -1570,6 +1574,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           .resolvedForCaption(_caption(first)),
       platformSettingsByPlatform: settings,
       connectionDisplayNames: widget.connectionDisplayNames,
+      tiktokDraftCaptionIncluded: widget.tiktokDraftCaptionIncluded,
       // Each part keeps its own time, shown on the part.
       scheduledAt: null,
       showYouTubeTitle: false,
@@ -1842,6 +1847,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 scheduledAt: at,
                 platformSettings: draft.platformSettings,
                 connectionDisplayNames: widget.connectionDisplayNames,
+                tiktokDraftCaptionIncluded: widget.tiktokDraftCaptionIncluded,
                 coverResult: draft.cover?.toEditorResult(),
                 videoAspectLabel: draft.videoWidth == null ||
                         draft.videoHeight == null

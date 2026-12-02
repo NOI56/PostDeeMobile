@@ -249,6 +249,124 @@ void main() {
     expect(tester.widget<OutlinedButton>(button).onPressed, isNotNull);
   });
 
+  testWidgets('copies the TikTok caption only after a tap', (tester) async {
+    final copied = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: TikTokDraftNextStepCard(
+            caption: '  ลดราคาวันนี้ #เสื้อยืด  ',
+            copyCaption: (text) async => copied.add(text),
+          ),
+        ),
+      ),
+    ));
+    expect(copied, isEmpty);
+    expect(find.text('คัดลอกแคปชั่น'), findsOneWidget);
+    expect(find.textContaining('ร่างใน TikTok อาจไม่มีแคปชั่น'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tiktok-draft-copy-caption')));
+    await tester.pumpAndSettle();
+    expect(copied, ['ลดราคาวันนี้ #เสื้อยืด']);
+    expect(find.text('คัดลอกแคปชั่นแล้ว'), findsOneWidget);
+  });
+
+  testWidgets('a refused clipboard says how to copy by hand', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: TikTokDraftNextStepCard(
+            caption: 'แคปชั่น',
+            copyCaption: (_) async => throw StateError('clipboard refused'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.byKey(const ValueKey('tiktok-draft-copy-caption')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('คัดลอกไม่สำเร็จ'), findsOneWidget);
+    expect(find.text('คัดลอกแคปชั่น'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a post without a caption offers nothing to copy',
+      (tester) async {
+    for (final caption in [null, '', '   ']) {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TikTokDraftNextStepCard(
+                key: ValueKey('card-$caption'), caption: caption),
+          ),
+        ),
+      ));
+      expect(find.byKey(const ValueKey('tiktok-draft-copy-caption')),
+          findsNothing);
+      expect(find.byKey(const ValueKey('tiktok-draft-copy-caption-hint')),
+          findsNothing);
+    }
+  });
+
+  for (final language in ['en', 'vi', 'tl', 'ja']) {
+    testWidgets('copy caption reads in $language', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TikTokDraftNextStepCard(
+              languageCode: language,
+              caption: 'caption',
+              copyCaption: (_) async {},
+            ),
+          ),
+        ),
+      ));
+      expect(find.text('คัดลอกแคปชั่น'), findsNothing);
+      expect(find.textContaining('TikTok'), findsWidgets);
+      final label = find.descendant(
+          of: find.byKey(const ValueKey('tiktok-draft-copy-caption')),
+          matching: find.byType(Text));
+      final text = tester.widget<Text>(label).data!;
+      if (language == 'en') {
+        expect(text, 'Copy caption');
+      } else {
+        expect(text, isNot('Copy caption'));
+      }
+    });
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets('English copy caption fits 320dp at 2x text (dark=$dark)',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      AppTheme.applyThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
+      addTearDown(() => AppTheme.applyThemeMode(ThemeMode.dark));
+      await tester.pumpWidget(MaterialApp(
+        theme: dark ? AppTheme.dark : AppTheme.light,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: ListView(children: [
+            TikTokDraftNextStepCard(
+                languageCode: 'en',
+                caption: 'Sale today',
+                copyCaption: (_) async {}),
+          ]),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final button = find.byKey(const ValueKey('tiktok-draft-copy-caption'));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      expect(button.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final dark in [false, true]) {
     testWidgets('English TikTok instructions fit 320dp at 2x text (dark=$dark)',
         (tester) async {

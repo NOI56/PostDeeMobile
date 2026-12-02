@@ -793,15 +793,4 @@ T? _nullableEnumByName<T extends Enum>(
   return _enumByName(values, value, fieldName);
 }
 
-/// Always false: the automatic PostDee watermark was retired by the owner on
-/// 2026-12-02 and no plan includes it. The old growth-tool `auto_watermark`
-/// setting and a saved draft's `watermarkEnabled` flag are still read so
-/// older devices and drafts load, but they are ignored here. The signature
-/// stays so existing callers compile while the send pipeline is reworked.
-bool shouldApplyPostDeeWatermark({
-  required bool requested,
-  required Set<SocialPlatform> selectedPlatforms,
-}) =>
-    false;
-
 const _keepSetting = Object();

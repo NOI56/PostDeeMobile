@@ -106,7 +106,6 @@ void main() {
     for (final entry in const {
       'กำลังตรวจความพร้อม': 'Checking readiness',
       'กำลังตรวจสอบแพ็กเกจ': 'Checking plan',
-      'กำลังใส่ลายน้ำ': 'Applying watermark',
       'กำลังเชื่อมต่ออัปโหลดใหม่': 'Reconnecting upload',
       'กำลังอัปโหลดหน้าปก': 'Uploading cover',
       'กำลังสร้างคิวโพสต์': 'Creating post',

@@ -783,22 +783,4 @@ void main() {
     expect(cleared.youtubeContainsSyntheticMedia, isNull);
     expect(cleared.facebookPublishMode, isNull);
   });
-
-  test('the retired PostDee watermark never applies, even when requested',
-      () {
-    for (final platforms in const [
-      {SocialPlatform.tiktok},
-      {SocialPlatform.youtubeShorts},
-      {SocialPlatform.instagramReels, SocialPlatform.facebookReels},
-      <SocialPlatform>{},
-    ]) {
-      expect(
-        shouldApplyPostDeeWatermark(
-          requested: true,
-          selectedPlatforms: platforms,
-        ),
-        isFalse,
-      );
-    }
-  });
 }

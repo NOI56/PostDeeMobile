@@ -718,8 +718,7 @@ class FastClipSegmenter {
   Future<ClipSegmentBatchResult> call(ClipSegmentRequest request) async {
     final stopwatch = Stopwatch()..start();
     _checkCancelled(request);
-    // Trims at send time cut a watermarked copy and keep their own rules.
-    if (request.endsMayExceedSource || (!isAndroid && !isIOS)) {
+    if (!isAndroid && !isIOS) {
       return _ffmpeg(request);
     }
     var ranges = List<ClipSegmentRange>.of(request.ranges);

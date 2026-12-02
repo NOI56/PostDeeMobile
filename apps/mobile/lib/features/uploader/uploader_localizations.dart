@@ -37,10 +37,6 @@ String _localizeUploaderMessage(BuildContext context, String message) {
     return uploaderText(context, 'เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง',
         'Could not select the video. Please try again.');
   }
-  if (message.startsWith('ใส่ลายน้ำวิดีโอไม่สำเร็จ: ')) {
-    return uploaderText(context, 'ใส่ลายน้ำวิดีโอไม่สำเร็จ กรุณาลองใหม่',
-        'Could not apply the watermark. Try again.');
-  }
   if (uploaderUsesThai(context)) return message;
   final known = _englishMessages[message];
   if (known != null) return known;

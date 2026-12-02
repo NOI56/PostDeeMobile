@@ -73,7 +73,6 @@ extension _UploaderClipPrefetch on _UploaderScreenState {
       source: source,
       sourceFingerprint: fingerprint,
       sourceName: draft.videoName,
-      watermark: false,
       tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
       files: _wholeClipPreparationFiles(
           planned: platforms, sent: platforms, prepareTikTok: prepareTikTok),

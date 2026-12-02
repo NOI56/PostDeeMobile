@@ -33,7 +33,6 @@ enum PublishFlowStage {
   preparing,
   checkingAvailability,
   checkingPlan,
-  applyingWatermark,
   uploadingVideo,
   retryingUpload,
   uploadingCover,
@@ -74,7 +73,6 @@ class PublishFlowProgress {
         PublishFlowStage.preparing => 'กำลังเตรียมข้อมูล',
         PublishFlowStage.checkingAvailability => 'กำลังตรวจความพร้อม',
         PublishFlowStage.checkingPlan => 'กำลังตรวจสอบแพ็กเกจ',
-        PublishFlowStage.applyingWatermark => 'กำลังใส่ลายน้ำ',
         PublishFlowStage.uploadingVideo => 'กำลังอัปโหลดวิดีโอ',
         PublishFlowStage.retryingUpload => 'กำลังเชื่อมต่ออัปโหลดใหม่',
         PublishFlowStage.uploadingCover => 'กำลังอัปโหลดหน้าปก',
@@ -606,8 +604,7 @@ class _PublishingViewState extends State<_PublishingView>
   int get _currentStep => switch (widget.progress.stage) {
         PublishFlowStage.preparing ||
         PublishFlowStage.checkingAvailability ||
-        PublishFlowStage.checkingPlan ||
-        PublishFlowStage.applyingWatermark =>
+        PublishFlowStage.checkingPlan =>
           0,
         PublishFlowStage.uploadingVideo ||
         PublishFlowStage.retryingUpload ||

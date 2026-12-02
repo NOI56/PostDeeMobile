@@ -29,7 +29,6 @@ void main() {
     await analytics.logPublishStarted(
       platformCount: 2,
       isScheduled: false,
-      watermarkEnabled: true,
     );
     await analytics.logPublishSucceeded(
       platformCount: 2,
@@ -49,7 +48,6 @@ void main() {
     expect(events[2].parameters, {
       'platform_count': 2,
       'is_scheduled': false,
-      'watermark_enabled': true,
     });
     expect(events[3].parameters, {
       'platform_count': 2,

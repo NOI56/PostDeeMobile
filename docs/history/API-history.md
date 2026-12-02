@@ -15,6 +15,13 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Readiness note without the watermark (2026-12-02, local candidate)
+
+The `GET /publishing/readiness` section no longer says mobile clients call it
+before watermarking: the app's watermark renderer was deleted, so clients call
+it before preparing the video or calling `POST /uploads`. No route, field,
+error code or migration changes.
+
 ## Support chat message order (2026-12-02, local candidate)
 
 Every support chat message (member, team or Dot) is now stamped at least 1 ms

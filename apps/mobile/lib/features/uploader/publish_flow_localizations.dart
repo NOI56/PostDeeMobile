@@ -208,7 +208,6 @@ const _messages = <String, String>{
   'กำลังเตรียมข้อมูล': 'Preparing post',
   'กำลังตรวจความพร้อม': 'Checking readiness',
   'กำลังตรวจสอบแพ็กเกจ': 'Checking plan',
-  'กำลังใส่ลายน้ำ': 'Applying watermark',
   'กำลังอัปโหลดวิดีโอ': 'Uploading video',
   'กำลังเชื่อมต่ออัปโหลดใหม่': 'Reconnecting upload',
   'กำลังอัปโหลดหน้าปก': 'Uploading cover',

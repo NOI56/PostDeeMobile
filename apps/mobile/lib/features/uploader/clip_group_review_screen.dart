@@ -26,7 +26,6 @@ import 'clip_group_send_art.dart';
 import 'clip_group_submission.dart';
 import 'clip_split_localizations.dart';
 import 'platform_publish_preflight.dart';
-import 'platform_publish_settings.dart';
 import 'post_video_preview_screen.dart';
 import 'publish_draft.dart';
 import 'publish_post_preview.dart';
@@ -856,9 +855,6 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       ],
       coverImagePath: cover?.localImagePath,
       coverImageBytes: cover?.imageBytes,
-      watermarkEnabled: shouldApplyPostDeeWatermark(
-          requested: draft.watermarkEnabled,
-          selectedPlatforms: platforms.toSet()),
     );
   }
   List<SocialPlatform> _platforms(ClipGroupItem item) => SocialPlatform.values
@@ -1746,9 +1742,6 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 caption: _caption(item),
                 platforms: platforms,
                 scheduledAt: at,
-                watermarkEnabled: shouldApplyPostDeeWatermark(
-                    requested: draft.watermarkEnabled,
-                    selectedPlatforms: platforms.toSet()),
                 platformSettings: draft.platformSettings,
                 connectionDisplayNames: widget.connectionDisplayNames,
                 coverResult: draft.cover?.toEditorResult(),

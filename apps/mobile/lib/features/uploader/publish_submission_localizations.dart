@@ -43,13 +43,6 @@ String _localizePublishSubmissionMessage(BuildContext context, String message) {
   final apiMessage =
       localizeApiErrorMessage(message, postDeeLanguageCode(context));
   if (apiMessage != message) return apiMessage;
-  const watermarkFailure = 'ใส่ลายน้ำวิดีโอไม่สำเร็จ: ';
-  if (message.startsWith(watermarkFailure) &&
-      message.length > watermarkFailure.length) {
-    return publishFlowUsesThai(context)
-        ? 'ใส่ลายน้ำวิดีโอไม่สำเร็จ กรุณาลองใหม่'
-        : 'Could not apply the watermark. Try again.';
-  }
   if (publishFlowUsesThai(context)) return message;
   final fixed = _messages[message];
   if (fixed != null) return fixed;
@@ -70,17 +63,11 @@ String _localizePublishSubmissionMessage(BuildContext context, String message) {
 String? _receipt(BuildContext context, String message) {
   var body = message;
   var prefix = '';
-  const watermark = 'ใส่ลายน้ำแล้ว · ';
-  if (body.startsWith(watermark)) {
-    body = body.substring(watermark.length);
-    prefix = translatePostDeeEnglish(
-        postDeeLanguageCode(context), 'Watermark applied · ');
-  }
-  final replayAfterWatermark = [publishReplayPrefix, 'พบรายการเดิม · ']
+  final replay = [publishReplayPrefix, 'พบรายการเดิม · ']
       .where(body.startsWith)
       .firstOrNull;
-  if (replayAfterWatermark != null) {
-    body = body.substring(replayAfterWatermark.length);
+  if (replay != null) {
+    body = body.substring(replay.length);
     prefix += translatePostDeeEnglish(
         postDeeLanguageCode(context), 'This post was already sent earlier · ');
   }
@@ -114,11 +101,11 @@ String? _receipt(BuildContext context, String message) {
 }
 
 // "กำลังเตรียมวิดีโอสำหรับ Facebook และ YouTube... 45% · ขั้นที่ 2/3 ·
-// ลองอีกแบบ 2/5 · คลิปยาว...": a preparation, watermark or trim line, then
+// ลองอีกแบบ 2/5 · คลิปยาว...": a preparation or trim line, then
 // the render's percent, which file of the send it is, which try of that
 // render it is, and the long-clip note.
 final _stagedPreparation = RegExp(
-    r'^((?:กำลังเตรียมวิดีโอ[^.]*|กำลังใส่ลายน้ำวิดีโอ|กำลังตัดคลิป)\.\.\.)'
+    r'^((?:กำลังเตรียมวิดีโอ[^.]*|กำลังตัดคลิป)\.\.\.)'
     r'(?: (\d{1,3})%)?(?: · ขั้นที่ (\d{1,2})/(\d{1,2}))?'
     r'(?: · ลองอีกแบบ (\d)/(\d))?'
     r'(?: · (คลิปยาวอาจใช้เวลาหลายนาที))?$');
@@ -146,8 +133,6 @@ const _unavailableBeforeEnglish =
 const _unavailableAfterEnglish =
     'No post was created, so nothing is public. A copy of the video may stay on our server for a short time. Try again later.';
 const _messages = <String, String>{
-  'ใส่ลายน้ำวิดีโอไม่สำเร็จ กรุณาลองใหม่':
-      'Could not apply the watermark. Try again.',
   _unavailableTitle: _unavailableTitleEnglish,
   _unavailableBefore: _unavailableBeforeEnglish,
   _unavailableAfter: _unavailableAfterEnglish,
@@ -174,7 +159,6 @@ const _messages = <String, String>{
   'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต': 'The posting time must be in the future.',
   'ร่างนี้มีการอัปโหลดครั้งก่อนที่ยังไม่เสร็จ ร่างยังอยู่ ดูรายการโพสต์ก่อนส่งอีกครั้ง จะได้ไม่โพสต์ซ้ำ':
       'This draft has an unfinished earlier upload. The draft is kept. Check your post list before sending again, so it is not posted twice.',
-  'กำลังใส่ลายน้ำวิดีโอ...': 'Applying watermark...',
   'กำลังตัดคลิป...': 'Trimming the video...',
   'กำลังเตรียมวิดีโอ...': 'Preparing the video...',
   // An HDR clip's main file, converted to SDR colours while it is prepared.

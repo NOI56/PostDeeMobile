@@ -111,7 +111,6 @@ class PublishReviewScreen extends StatelessWidget {
     required this.caption,
     required this.platforms,
     required this.scheduledAt,
-    required this.watermarkEnabled,
     this.platformSettings = const PlatformPublishSettings(),
     this.connectionDisplayNames = const {},
     this.coverResult,
@@ -121,7 +120,6 @@ class PublishReviewScreen extends StatelessWidget {
   final String caption;
   final List<SocialPlatform> platforms;
   final DateTime? scheduledAt;
-  final bool watermarkEnabled;
   final PlatformPublishSettings platformSettings;
   final Map<SocialPlatform, String> connectionDisplayNames;
   final CoverEditorResult? coverResult;
@@ -154,7 +152,6 @@ class PublishReviewScreen extends StatelessWidget {
                 caption: caption,
                 platforms: platforms,
                 scheduledAt: scheduledAt,
-                watermarkEnabled: watermarkEnabled,
                 platformSettings: resolvedSettings,
                 connectionDisplayNames: connectionDisplayNames,
                 coverResult: coverResult,
@@ -211,7 +208,6 @@ class PublishReviewSummary extends StatelessWidget {
     required this.caption,
     required this.platforms,
     required this.scheduledAt,
-    required this.watermarkEnabled,
     this.platformSettings = const PlatformPublishSettings(),
     this.connectionDisplayNames = const {},
     this.coverResult,
@@ -230,7 +226,6 @@ class PublishReviewSummary extends StatelessWidget {
   final String caption;
   final List<SocialPlatform> platforms;
   final DateTime? scheduledAt;
-  final bool watermarkEnabled;
   final PlatformPublishSettings platformSettings;
   final Map<SocialPlatform, String> connectionDisplayNames;
   final CoverEditorResult? coverResult;

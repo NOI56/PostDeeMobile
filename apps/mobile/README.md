@@ -23,6 +23,41 @@ The same test also showed the line reading "กำลังตรวจควา
 still being finished; that wait now reads "กำลังเตรียมข้อมูล". Not yet
 checked on a device.
 
+## Watermark renderer deleted (2026-12-02)
+
+Branch `claude/remove-watermark-renderer`. The automatic watermark was retired
+earlier the same day and its renderer was left unreachable until the
+render-speed work on the send pipeline (PR #442) landed; it has now landed, so
+the dead code is gone.
+
+- Deleted `watermark_video_processor.dart` and its test. The PostDee logo
+  asset stays because the app's header and web sidebar show it.
+- `UploaderScreen` lost `watermarkVideo`, `growthToolSettingsStore` (it only
+  read the old `auto_watermark` setting), `_applyAutoWatermark` and the
+  watermark preference helpers. A send no longer has a watermark branch or the
+  "ใส่ลายน้ำแล้ว · " result prefix, and `shouldApplyPostDeeWatermark` is gone.
+- Trim to fit always cuts the seller's clip: no watermarked base, no
+  `endsMayExceedSource` (removed from `ClipSegmentRequest` with its end-slack
+  rule), and kept retry files no longer hold a watermarked copy or a separate
+  base size.
+- `PublishFlowStage.applyingWatermark`, the review note "ลายน้ำจริงจะถูกใส่
+  ตอนส่งโพสต์", the stage, progress and failure copy are removed from the Thai,
+  English, Vietnamese, Filipino and Japanese catalogs.
+  `PublishReviewSummary`, `PublishReviewScreen` and `PublishPostPreviewData`
+  lost their `watermarkEnabled` field. The `post_publish_started` analytics
+  event no longer sends `watermark_enabled`, and `watermark` is no longer a
+  publish-failure reason.
+- Kept for compatibility: `PublishDraft.watermarkEnabled` and its manifest
+  field (new saves write `false`), the clip-group and clip-split copies of it,
+  its place in `publishMediaContentFingerprint` (so receipts saved by earlier
+  builds still match), and `growth_tool_settings_store.dart`. The native Media3
+  logo overlay is unused but untouched.
+
+Tests: an old draft with the watermark on still loads and sends the original
+clip (`publish_draft_flow_test.dart`, `uploader_trim_send_test.dart`,
+`uploader_publish_retry_reuse_test.dart`), and a send uploads the original
+clip with no watermark note (`uploader_watermark_flow_test.dart`).
+
 ## Create post: red clip-length boxes removed (2026-12-02)
 
 Owner decision 2026-12-02: the red boxes on the clip step ("TikTok ต้องใช้คลิป

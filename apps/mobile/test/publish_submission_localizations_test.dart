@@ -33,7 +33,7 @@ void main() {
       final context = await _context(tester, language);
       for (final raw in [
         'อัปโหลดหรือส่งโพสต์ไม่สำเร็จ',
-        'ใส่ลายน้ำแล้ว · โพสต์นี้ส่งไปก่อนแล้ว · PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง: raw-id',
+        'โพสต์นี้ส่งไปก่อนแล้ว · PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง: raw-id',
       ]) {
         expect(localizePublishSubmissionMessage(context, raw), raw);
       }
@@ -188,8 +188,8 @@ void main() {
     final context = await _context(tester, 'en');
     expect(
       localizePublishSubmissionMessage(context,
-          'ใส่ลายน้ำแล้ว · โพสต์นี้ส่งไปก่อนแล้ว · PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง: fake: ส่งสำเร็จ'),
-      'Watermark applied · This post was already sent earlier · Received by PostDee for 1 channel · Sending now: fake: ส่งสำเร็จ',
+          'โพสต์นี้ส่งไปก่อนแล้ว · PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง: fake: ส่งสำเร็จ'),
+      'This post was already sent earlier · Received by PostDee for 1 channel · Sending now: fake: ส่งสำเร็จ',
     );
     const raw = 'provider message: PostDee รับโพสต์สำหรับ 1 ช่องทางแล้ว กำลังส่ง';
     expect(localizePublishSubmissionMessage(context, raw), raw);
@@ -232,10 +232,7 @@ void main() {
     };
     for (final prefix in const {
       '': '',
-      'ใส่ลายน้ำแล้ว · ': 'Watermark applied · ',
       'โพสต์นี้ส่งไปก่อนแล้ว · ': 'This post was already sent earlier · ',
-      'ใส่ลายน้ำแล้ว · โพสต์นี้ส่งไปก่อนแล้ว · ':
-          'Watermark applied · This post was already sent earlier · ',
     }.entries) {
       for (final status in statuses.entries) {
         for (final warning in const {
@@ -275,7 +272,8 @@ void main() {
       'ส่งสำเร็จ: ',
       'กำลังส่ง:post',
       'ส่งสำเร็จ:  · ลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ',
-      'ใส่ลายน้ำแล้ว · ใส่ลายน้ำแล้ว · ส่งสำเร็จ: post',
+      // The retired watermark's receipt prefix is no longer recognized.
+      'ใส่ลายน้ำแล้ว · ส่งสำเร็จ: post',
       'โพสต์นี้ส่งไปก่อนแล้ว · โพสต์นี้ส่งไปก่อนแล้ว · ส่งสำเร็จ: post',
       'โพสต์นี้ส่งไปก่อนแล้ว · ใส่ลายน้ำแล้ว · ส่งสำเร็จ: post',
       'ส่งสำเร็จ: post · ลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ · โพสต์เข้าคิวแล้ว แต่ลบร่างในเครื่องไม่สำเร็จ',
@@ -290,33 +288,6 @@ void main() {
         localizePublishSubmissionMessage(context,
             'ส่งสำเร็จ: post · ลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ!'),
         'Post sent: post · ลบร่างแล้ว แต่รีเฟรชรายการร่างไม่สำเร็จ!');
-  });
-
-  testWidgets(
-      'owned watermark failure hides raw encoder details in both languages',
-      (tester) async {
-    for (final language in ['th', 'en']) {
-      final context = await _context(tester, language);
-      for (final details in const [
-        'FFmpeg return code: 1',
-        '<encoder>\n/private/path/filename.mp4',
-        'ส่งสำเร็จ',
-      ]) {
-        final raw = 'ใส่ลายน้ำวิดีโอไม่สำเร็จ: $details';
-        expect(
-            localizePublishSubmissionMessage(context, raw),
-            language == 'th'
-                ? 'ใส่ลายน้ำวิดีโอไม่สำเร็จ กรุณาลองใหม่'
-                : 'Could not apply the watermark. Try again.');
-      }
-      for (final raw in const [
-        'ใส่ลายน้ำวิดีโอไม่สำเร็จ: ',
-        'provider: ใส่ลายน้ำวิดีโอไม่สำเร็จ: details',
-        'ใส่ลายน้ำวิดีโอไม่สำเร็จ details',
-      ]) {
-        expect(localizePublishSubmissionMessage(context, raw), raw);
-      }
-    }
   });
 
   testWidgets(
@@ -368,13 +339,12 @@ void main() {
         stored);
   });
 
-  // Watermark and trim percents, which file of the send it is, and the new
+  // Trim and preparation percents, which file of the send it is, and the new
   // format and quality-limit messages, in every UI language.
   for (final (code, expected) in const [
     (
       'th',
       [
-        'กำลังใส่ลายน้ำวิดีโอ... 45%',
         'กำลังตัดคลิป... 12% · คลิปยาวอาจใช้เวลาหลายนาที',
         'กำลังเตรียมวิดีโอสำหรับ Instagram... 45% · ขั้นที่ 2/3',
         'กำลังเตรียมวิดีโอ... · ขั้นที่ 1/2 · คลิปยาวอาจใช้เวลาหลายนาที',
@@ -386,7 +356,6 @@ void main() {
     (
       'en',
       [
-        'Applying watermark... 45%',
         'Trimming the video... 12% · Long videos can take several minutes.',
         'Preparing the video for Instagram... 45% · Step 2 of 3',
         'Preparing the video... · Step 1 of 2 · Long videos can take several minutes.',
@@ -398,7 +367,6 @@ void main() {
     (
       'vi',
       [
-        'Đang thêm watermark... 45%',
         'Đang cắt video... 12% · Video dài có thể mất vài phút.',
         'Đang chuẩn bị video cho Instagram... 45% · Bước 2/3',
         'Đang chuẩn bị video... · Bước 1/2 · Video dài có thể mất vài phút.',
@@ -410,7 +378,6 @@ void main() {
     (
       'tl',
       [
-        'Inilalagay ang watermark... 45%',
         'Tina-trim ang video... 12% · Maaaring abutin nang ilang minuto ang mahahabang video.',
         'Inihahanda ang video para sa Instagram... 45% · Hakbang 2 sa 3',
         'Inihahanda ang video... · Hakbang 1 sa 2 · Maaaring abutin nang ilang minuto ang mahahabang video.',
@@ -421,11 +388,10 @@ void main() {
     ),
   ]) {
     testWidgets(
-        '$code localizes watermark and trim percents, steps and the format '
+        '$code localizes trim and preparation percents, steps and the format '
         'and quality-limit messages', (tester) async {
       final context = await _context(tester, code);
       const thai = [
-        'กำลังใส่ลายน้ำวิดีโอ... 45%',
         'กำลังตัดคลิป... 12% · คลิปยาวอาจใช้เวลาหลายนาที',
         'กำลังเตรียมวิดีโอสำหรับ Instagram... 45% · ขั้นที่ 2/3',
         'กำลังเตรียมวิดีโอ... · ขั้นที่ 1/2 · คลิปยาวอาจใช้เวลาหลายนาที',
@@ -447,14 +413,14 @@ void main() {
       'th',
       [
         'กำลังเตรียมวิดีโอสำหรับ YouTube... 15% · ขั้นที่ 2/2 · ลองอีกแบบ 2/3',
-        'กำลังใส่ลายน้ำวิดีโอ... 0% · ลองอีกแบบ 2/2 · คลิปยาวอาจใช้เวลาหลายนาที',
+        'กำลังตัดคลิป... 0% · ลองอีกแบบ 2/2 · คลิปยาวอาจใช้เวลาหลายนาที',
       ]
     ),
     (
       'en',
       [
         'Preparing the video for YouTube... 15% · Step 2 of 2 · Trying another way (2 of 3)',
-        'Applying watermark... 0% · Trying another way (2 of 2) · Long videos can take several minutes.',
+        'Trimming the video... 0% · Trying another way (2 of 2) · Long videos can take several minutes.',
       ]
     ),
   ]) {
@@ -463,7 +429,7 @@ void main() {
       final context = await _context(tester, code);
       const thai = [
         'กำลังเตรียมวิดีโอสำหรับ YouTube... 15% · ขั้นที่ 2/2 · ลองอีกแบบ 2/3',
-        'กำลังใส่ลายน้ำวิดีโอ... 0% · ลองอีกแบบ 2/2 · คลิปยาวอาจใช้เวลาหลายนาที',
+        'กำลังตัดคลิป... 0% · ลองอีกแบบ 2/2 · คลิปยาวอาจใช้เวลาหลายนาที',
       ];
       for (var index = 0; index < thai.length; index++) {
         expect(localizePublishSubmissionMessage(context, thai[index]),
@@ -500,7 +466,6 @@ const _knownMessages = <String, String>{
   'เวลาตั้งโพสต์ต้องเป็นเวลาในอนาคต': 'The posting time must be in the future.',
   'ร่างนี้มีการอัปโหลดครั้งก่อนที่ยังไม่เสร็จ ร่างยังอยู่ ดูรายการโพสต์ก่อนส่งอีกครั้ง จะได้ไม่โพสต์ซ้ำ':
       'This draft has an unfinished earlier upload. The draft is kept. Check your post list before sending again, so it is not posted twice.',
-  'กำลังใส่ลายน้ำวิดีโอ...': 'Applying watermark...',
   'กำลังเตรียมวิดีโอ...': 'Preparing the video...',
   'กำลังเตรียมวิดีโอสำหรับ Facebook...':
       'Preparing the video for Facebook...',

@@ -15,7 +15,6 @@ import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
-import 'package:postdee_mobile/features/uploader/watermark_video_processor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
@@ -88,7 +87,6 @@ class _Harness {
   /// Each TikTok preparation (not a remux), with how many files an earlier
   /// call made were still on the phone when it started.
   final prepares = <({String input, int earlierFilesLeft})>[];
-  final watermarks = <String>[];
   final cuts = <ClipSegmentRequest>[];
   int cutCleanups = 0;
 
@@ -180,20 +178,6 @@ class _Harness {
     );
   }
 
-  Future<WatermarkedVideoResult> _watermark(
-      WatermarkVideoRequest request) async {
-    watermarks.add(request.inputFile.path);
-    final output =
-        _make('watermarked-${watermarks.length}.mp4', request.inputFile);
-    return WatermarkedVideoResult(
-      file: output,
-      fileName: 'watermarked.mp4',
-      sizeBytes: output.lengthSync(),
-      cleanup: () async {
-        if (output.existsSync()) output.deleteSync();
-      },
-    );
-  }
 
   Future<ClipSegmentBatchResult> _segment(ClipSegmentRequest request) async {
     cuts.add(request);
@@ -232,7 +216,6 @@ class _Harness {
             now: () => _now,
             probePublishMedia: _probe,
             prepareTikTokVideo: _prepare,
-            watermarkVideo: _watermark,
             segmentClip: _segment,
             readVideoMetadata: (path) async => VideoDimensions(
                 width: 1080, height: 1920, durationSeconds: _duration(path)),
@@ -371,7 +354,7 @@ void main() {
   });
 
   testWidgets(
-      'an old draft with the watermark on retries without any watermark',
+      'an old draft with the retired watermark on retries with the original',
       (tester) async {
     final harness = await _harness(tester)..failUploads = 1;
     await harness.seed(
@@ -380,13 +363,11 @@ void main() {
     await harness.mount(tester);
     await _confirm(tester);
 
-    expect(harness.watermarks, isEmpty);
     expect(harness.sent, hasLength(1));
     expect(harness.sent.single, isNot(contains('watermarked')));
 
     await _retry(tester);
 
-    expect(harness.watermarks, isEmpty);
     expect(harness.sent, hasLength(2));
     expect(harness.sent.last, isNot(contains('watermarked')));
     expect(harness.posts, hasLength(1));

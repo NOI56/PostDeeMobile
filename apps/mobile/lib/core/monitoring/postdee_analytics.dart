@@ -69,14 +69,12 @@ class PostDeeAnalytics {
   Future<void> logPublishStarted({
     required int platformCount,
     required bool isScheduled,
-    required bool watermarkEnabled,
   }) =>
       _log(
         'post_publish_started',
         {
           'platform_count': platformCount,
           'is_scheduled': isScheduled,
-          'watermark_enabled': watermarkEnabled,
         },
       );
 
@@ -256,7 +254,6 @@ class PostDeeAnalytics {
       'tiktok_preparation',
       'unavailable',
       'unknown',
-      'watermark',
     };
 
     return allowedReasons.contains(normalized) ? normalized : 'unknown';

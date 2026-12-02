@@ -7,12 +7,13 @@ import { createMemoryTrialAccessStore } from './trialAccess.js';
 import type { AdminConsoleConfig } from './adminConfig.js';
 import { createInMemoryLinkInBioStore, type LinkInBioStore } from '../linkInBio/linkInBioStore.js';
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
+import { createMemoryAdminActionLog, type AdminActionRecorder } from './adminActionLog.js';
 
 const config: AdminConsoleConfig = { origin: 'http://localhost:4174', environment: 'LOCAL', ownerUids: ['owner'], viewerUids: ['viewer'],
   firebaseWeb: { apiKey: 'fixture', authDomain: 'fixture.firebaseapp.com', projectId: 'fixture', appId: 'fixture' } };
 const now = () => new Date('2026-11-16T00:00:00Z');
 
-const setup = async (withStorePages = true) => {
+const setup = async (withStorePages = true, actionLog?: AdminActionRecorder) => {
   const storePages: LinkInBioStore | undefined = withStorePages ? createInMemoryLinkInBioStore({ now }) : undefined;
   const app = express(); app.use(express.json());
   const calls: string[] = [];
@@ -21,7 +22,7 @@ const setup = async (withStorePages = true) => {
     await storePages.publish({ userId: 'member', storeName: 'Tea shop', slug: 'tea-shop',
       links: [{ id: 'buy', title: 'Buy', url: 'https://shopee.co.th/shop' }] });
   }
-  registerAdminConsole(app, { config, now, trials: createMemoryTrialAccessStore({ now }), runWithTarget, storePages,
+  registerAdminConsole(app, { config, now, trials: createMemoryTrialAccessStore({ now }), runWithTarget, storePages, actionLog,
     data: { member: async () => null, view: async () => ({ rows: [], total: 0 }) } as never,
     authenticate: (req, res, next) => {
       const id = req.get('authorization')?.replace('Bearer ', '');
@@ -79,6 +80,33 @@ describe('admin store page takedown', () => {
     await takedown(app, 'owner', { slug: 'https://postdee.link/Tea-Shop/?utm_source=ig', reason: 'scam links reported' })
       .expect(200, { status: 'ok', page: { slug: 'tea-shop', isPublished: false } });
     expect(await storePages!.getPublishedBySlug('tea-shop')).toBeNull();
+  });
+
+  it('logs a takedown against the page owner, and nothing for a refused one', async () => {
+    const actionLog = createMemoryAdminActionLog({ now });
+    const { app } = await setup(true, actionLog);
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      await takedown(app, 'viewer', { slug: 'tea-shop', reason: 'scam links reported' }).expect(403);
+      await takedown(app, 'owner', { slug: 'other-shop', reason: 'scam links reported' }).expect(404);
+      await takedown(app, 'owner', { slug: 'https://postdee.link/tea-shop', reason: ' scam links reported ' }).expect(200);
+      await takedown(app, 'owner', { slug: 'tea-shop', reason: 'scam links reported' }).expect(404);
+      expect(actionLog.rows().map(r => [r.kind, r.actorId, r.targetUserId, r.detail, r.createdAt])).toEqual([
+        ['STORE_PAGE_UNPUBLISH', 'owner', 'member', { slug: 'tea-shop', reason: 'scam links reported' }, now().toISOString()]]);
+    } finally { vi.restoreAllMocks(); }
+  });
+
+  it('keeps a completed takedown successful when the log write fails', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const { app, storePages } = await setup(true, { record: async () => { throw new Error('log down'); } });
+      await takedown(app, 'owner', { slug: 'tea-shop', reason: 'scam links reported' })
+        .expect(200, { status: 'ok', page: { slug: 'tea-shop', isPublished: false } });
+      expect(await storePages!.getPublishedBySlug('tea-shop')).toBeNull();
+      expect(info).toHaveBeenCalledWith('Store page takedown', expect.any(String));
+      expect(error).toHaveBeenCalledWith('Admin action log write failed', expect.stringContaining('STORE_PAGE_UNPUBLISH'));
+    } finally { vi.restoreAllMocks(); }
   });
 
   it('answers unavailable when the server has no store page store', async () => {

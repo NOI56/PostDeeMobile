@@ -10,8 +10,15 @@ profit, after **รายงาน** in the menu); viewers do not see it. See th
 Since 2026-12-03 there are three more read-only report pages:
 **ตรวจสุขภาพระบบ** (system health) and **การเติบโต** (growth), right after
 **ภาพรวม** in the menu, for owners and viewers; and **รายได้** (revenue), after
-**ต้นทุนและกำไร**, for owners only. Owners now see 14 pages and viewers 12.
+**ต้นทุนและกำไร**, for owners only.
 See "System health page", "Growth page" and "Revenue page" below.
+A later 2026-12-03 batch (built, not yet merged or deployed) adds two pages for
+owners and viewers: **ค้นหาสมาชิกขั้นสูง** (advanced member search, right after
+**สมาชิก**) and **ประวัติรวม** (one history of every administrator action, right
+after **ประวัติผู้ดูแล**), plus a **บันทึกภายใน** (internal notes) section in
+every member's details. Owners now see 16 pages and viewers 14. The menu
+scrolls when it is taller than the window. See "Advanced member search page",
+"Internal member notes" and "Unified history page" below.
 ระบบปิดอยู่โดยค่าเริ่มต้น และไม่มีบัญชีใดได้รับสิทธิ์จาก source code นี้
 
 ## Support alerts (2026-10-29 candidate)
@@ -164,7 +171,10 @@ Apple ข้อ 1.2 กำหนดให้ตรวจและจัดกา
 
 ข้อจำกัด: เฉพาะเจ้าของระบบ ผู้ดูแลแบบดูข้อมูลจะไม่เห็นกล่องนี้ ระบบบันทึก
 `Store page takedown` ใน log ของ API พร้อม UID ผู้ดำเนินการ UID สมาชิก ชื่อหน้าร้าน
-และเหตุผล ยังไม่มีเมนูประวัติแยก ไม่ต้องใช้ migration หรือเปลี่ยนค่า environment
+และเหตุผล
+Each takedown also appears on the **ประวัติรวม** page (category **ปิดหน้าร้าน**)
+with the page name and reason. Takedowns made before that page existed were
+only in the API log and are not shown there.
 
 สิทธิ์ทดลองใช้วันเริ่ม/หมดอายุของ PostDee แยกจากใบเสร็จ RevenueCat
 ใช้แพ็กเกจที่สูงกว่าระหว่างสิทธิ์ซื้อที่ยังมีผลกับสิทธิ์ทดลอง ไม่รีเซ็ตโควตาที่ใช้ไปแล้ว
@@ -482,6 +492,109 @@ default) or **90 วันล่าสุด**. The period changes the daily ser
 
 **Limits.** No database change, migration or environment variable is needed.
 
+## Advanced member search page (ค้นหาสมาชิกขั้นสูง, added 2026-12-03)
+
+Find members by several conditions at once, and (owners) download the result
+as a spreadsheet file.
+
+**Who can use it.** Owners and viewers can search, right after **สมาชิก** in
+the menu (`POST /admin/api/directory/search`). Only owners can download, and
+only within 15 minutes of signing in (`POST /admin/api/directory/export`); a
+viewer sees a note instead of the button. Searching changes nothing.
+
+**What it shows.** A search box (part of the email or name, or the exact
+account id) and filters: purchased plan (**แพ็กเกจที่ซื้อ**; an admin trial does
+not count), trial (**สิทธิ์ทดลอง**: in use, not started, ended, never had one),
+last use (**การใช้งานล่าสุด**: used in the last 7 or 30 days, or not used for
+more than 30 or 90 days), connected channels (**ช่องทางที่เชื่อม**: any, none, or
+one platform), posts (ever created one or not), payment problems
+(**การชำระเงิน**), internal notes (**บันทึกภายใน**: has notes) and a sign-up day
+range (UTC days). The list shows 50 members at a time, newest sign-up first,
+with **โหลดรายการถัดไป** to load the next 50. The count stops at 10,000 (shown as "more
+than 10,000"). Click a member to open the same details drawer as on
+**สมาชิก**.
+
+**Downloading the list (owners).** **ส่งออก CSV ทั้งหมดที่ตรงตัวกรอง** opens a
+confirmation that repeats the filters and lists the columns; nothing is
+downloaded until **ยืนยันส่งออก** is pressed. The file holds every member that
+matches the filters, not just the rows on screen, up to 50,000 members; above
+that the console asks you to narrow the filters and makes no file. The file is
+named `postdee-members-YYYYMMDD.csv` and opens in Excel or Google Sheets with
+Thai headers. Columns: account id, email, name, sign-up time, last use time,
+purchased plan and its end, trial status, trial plan and its end, number of
+posts, number of connections and the connected platforms, whether there is a
+payment problem, and the number of internal notes. It never contains the text
+of internal notes, phone numbers, photos, social account names, captions or
+payment details. Times are UTC.
+
+**The file is personal data.** It holds members' emails and names. Once
+downloaded it is outside PostDee's protection: keep it only on your own
+protected device or drive, do not send it to anyone who does not need it, and
+delete it as soon as you are done. Every download is recorded on **ประวัติรวม**
+(category **ส่งออกรายชื่อ**) with who downloaded, when, how many rows and the
+filters used, search text included. If that record cannot be written, the
+download is refused rather than happening unrecorded.
+
+**Speed.** Tested on 200,000 invented members: every search page answered in
+under 1 second, a 6,667-member download took about 2 seconds, and a download
+over the limit was refused in well under 1 second.
+
+## Internal member notes (บันทึกภายใน, added 2026-12-03)
+
+Short notes the team writes about a member, for example what the member
+reported and what was done. Members never see them.
+
+**Where.** A **บันทึกภายใน** section in the member details drawer (opened from
+**สมาชิก**, **ค้นหาสมาชิกขั้นสูง** or any other list that opens a member).
+
+**Who can use it.** Owners and viewers can read and add notes. A viewer can
+delete only their own notes; an owner can delete any note. Each note shows who
+wrote it (owner or viewer, and "you" for your own) and when.
+
+**Rules.** A note is 1-1,000 characters; line breaks are kept. A member can
+have at most 100 notes; delete old ones to add more. Deleting asks for a
+confirmation and removes the note for good. If saving fails because of the
+network, pressing save again sends the same note, not a second copy. Do not
+write passwords, card numbers or other secrets in a note.
+
+**What is kept.** Notes are stored in PostDee's database and are deleted with
+the member's account. Adding or deleting a note is recorded on **ประวัติรวม**
+(category **บันทึกภายใน**) with who did it and when, never the note text. The
+privacy policy does not mention these notes yet; see
+`docs/LEGAL_REVIEW_QUESTIONS.md` before using them on Production.
+
+## Unified history page (ประวัติรวม, added 2026-12-03)
+
+Every administrator action in one list, newest first. Read only.
+
+**Who can see it.** Owners and viewers, right after **ประวัติผู้ดูแล** in the
+menu (`POST /admin/api/history/list`).
+
+**What it shows.** Trial grants, extensions and cancellations; account
+deletions on request; store page takedowns; service notices created, edited and
+closed; cost settings saves and the Dot switch; internal notes added and
+deleted; and member list downloads. Each row says when, who (owner or viewer),
+which member when there is one, and what happened in a plain Thai sentence.
+Note text and money amounts are never shown. Filters: category, who (**ทุกคน** or **เฉพาะฉัน**), a member search (exact account id, or part of the email or name;
+account deletions match the exact account id only, because the member no
+longer exists) and a day range (UTC days). 50 rows at a time with a button to
+load more.
+
+**What is in it.** The trial history (**ประวัติผู้ดูแล**) and the deletion
+history (**ประวัติการลบบัญชี**) are read from their own records, so they go back
+to the start (completed account deletions are kept at most 3 years). Everything else is recorded from this release on. The update also
+copied in what the database still knew: the creation and closing of each
+service notice (with today's title), the last Dot switch and the last cost
+settings save, marked as copied from earlier records. Earlier store page
+takedowns cannot be recovered.
+
+**Limits.** Rows about a member are removed when that member's account is
+deleted, like the trial history; other rows stay. People with direct database
+access could still change rows, so this is a work record, not tamper-proof
+evidence. One database migration (`20261203100000_admin_notes_action_log`) adds
+the notes and action log tables; it runs before the API starts in the normal
+Render deploy. No environment variable and no app build are needed.
+
 ## Adding a page (developers)
 
 A new console page plugs in without growing `adminRoutes.ts` or `admin.js`.
@@ -524,6 +637,30 @@ Files are under `apps/api/src/modules/admin/`.
 6. The console scrolls the window back to the top whenever another page is
    opened (`navigate()` in `admin.js`), so a long page needs no scroll handling
    of its own.
+7. `ctx.api(path, body, { signal, csv })`: with `csv: true` a successful
+   answer comes back as text instead of parsed JSON (errors are still read as
+   `{ code }`); `admin-directory.js` uses it for the CSV download. A page that
+   needs its own styles adds `web/admin-<name>.css` and a
+   `<link rel="stylesheet">` tag in `web/admin.html` (see
+   `admin-directory.css` and `admin-history.css`).
+8. A section inside the member details drawer is a member panel, not a page:
+   `web/admin-<name>.js` pushes `{ id, messages, create(ctx) }` onto
+   `globalThis.PostDeeAdminMemberPanels` (`id` lower-case letters only).
+   `create` gets `h`, `button`, `when`, `translate`, `role` and `api`, and
+   returns `{ open(member), render(member), close() }` (`render` required,
+   returning a node or a list of nodes). `admin.js` makes one instance per
+   panel and sign-in, calls `open` when a member is opened, `render` on every
+   drawer render (keep your own root node and state, so typing is not redrawn
+   away) and `close` when the drawer closes. `admin-notes.js` is the example.
+9. An action that changes something should write the admin action log
+   (`adminActionLog.ts`): add a kind to `adminActionKinds`, map it to a
+   category in `adminHistory.ts` and give it a Thai label in
+   `admin-history.js`. Use `recordAdminActionSafely` when the action has
+   already happened, `writeAdminActionRow` inside the same transaction when the
+   change and its record must land together, and refuse the action when it
+   must never happen unrecorded (as the member export does). The extension gets
+   the shared log from `AdminExtensionDeps.actionLog`. Never put note text,
+   amounts or exported rows in `detail`.
 
 ## ความหมายตัวเลขและการอัปเดต
 
@@ -605,6 +742,14 @@ delivery results for five channels and sample failure reasons) and
 **การเติบโต** (a fixed daily pattern for both the 30-day and 90-day period).
 The `--viewer` preview shows the health and growth pages but not revenue.
 
+The preview also serves **ค้นหาสมาชิกขั้นสูง** over 14 invented members
+(`scripts/admin-preview-directory.ts`), the **บันทึกภายใน** section with a few
+invented notes, and **ประวัติรวม** with invented actions from the last days.
+Notes, notices, the Dot switch, cost saves, trials, deletions and downloads made
+in the preview join the history and the note counts; everything is in memory
+only. The owner preview can download a CSV of the invented members; the
+`--viewer` preview cannot.
+
 Database tests ใช้ `ADMIN_TEST_DATABASE_URL` เฉพาะ cluster ทดสอบที่
 `127.0.0.1:55439/postdee_admin_fixture` เท่านั้น ต้องใช้ migrations ก่อน
 ค่าอื่นถูกปฏิเสธเพื่อป้องกันการแตะฐานข้อมูลแอปโดยผิดพลาด
@@ -616,6 +761,12 @@ The report pages' opt-in suites `adminRevenueDatabase.test.ts`,
 variable and the same fixture database rule, and need no new migration. Each
 keeps its rows in its own year (revenue 2019, growth 2020, health 2021) so the
 suites can share the fixture database.
+The batch 3 opt-in suites `adminDirectoryDatabase.test.ts`,
+`adminNotesDatabase.test.ts` and `adminHistoryDatabase.test.ts` use the same
+variable and the same fixture database rule, and need the
+`20261203100000_admin_notes_action_log` migration applied. Each scopes every
+read to its own rows (a random prefix in member emails or ids, or its own actor
+id), so they can share the fixture database with the other suites.
 
 ### ผลตรวจฐานข้อมูลแยก — 20 ตุลาคม 2026
 

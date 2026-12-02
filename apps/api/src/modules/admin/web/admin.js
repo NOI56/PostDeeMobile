@@ -5,7 +5,7 @@ const labels = { BASIC:'ฟรี', STARTER:'Starter', PRO:'Pro', BUSINESS:'Busi
 const messages = { ADMIN_ACCESS_DENIED:'บัญชีนี้ยังไม่ได้รับสิทธิ์ผู้ดูแล PostDee', ADMIN_OWNER_REQUIRED:'เฉพาะเจ้าของระบบสามารถเปลี่ยนสิทธิ์ทดลองได้', ADMIN_REAUTH_REQUIRED:'กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่ เพื่อยืนยันตัวตนก่อนเปลี่ยนสิทธิ์', ADMIN_MEMBER_CHANGED:'อีเมลบัญชีเปลี่ยนแล้ว กรุณาค้นหาสมาชิกและตรวจสอบใหม่', ADMIN_TRIAL_CHANGED:'สิทธิ์มีการเปลี่ยนแปลง กรุณาปิดหน้าต่างแล้วโหลดข้อมูลล่าสุดก่อน', ADMIN_TRIAL_ALREADY_ACTIVE:'บัญชีนี้มีสิทธิ์ทดลองอยู่แล้ว ใช้การต่อเวลาแทน', ADMIN_TRIAL_NOT_ACTIVE:'ไม่พบสิทธิ์ทดลองที่ยังใช้งานอยู่', ADMIN_TRIAL_EXTENSION_LIMIT:'ต่อเวลาได้ไม่เกิน 90 วันนับจากวันนี้', ADMIN_TRIAL_INVALID:'กรุณาระบุแพ็กเกจ ระยะเวลา และเหตุผลอย่างน้อย 3 ตัวอักษร', ADMIN_REQUEST_CONFLICT:'หมายเลขคำขอนี้ใช้กับข้อมูลอื่นแล้ว กรุณาตรวจประวัติก่อน', ADMIN_TRIAL_UNAVAILABLE:'ยังยืนยันผลการเปลี่ยนสิทธิ์ไม่ได้ ใช้ปุ่มตรวจผลคำขอเดิม หรือตรวจประวัติผู้ดูแล', ADMIN_DATA_UNAVAILABLE:'ยังโหลดข้อมูลไม่ได้ กรุณาลองใหม่', ADMIN_FILTER_INVALID:'ตัวกรองหรือช่วงวันที่ไม่ถูกต้อง', ADMIN_MEMBER_NOT_FOUND:'ไม่พบบัญชีสมาชิกนี้แล้ว',
   ADMIN_STORE_PAGE_INVALID:'ใส่ลิงก์หรือชื่อหน้าร้าน และเหตุผล 3–300 ตัวอักษรโดยไม่มีอีเมล', ADMIN_STORE_PAGE_NOT_FOUND:'ไม่พบหน้าร้านนี้ที่เผยแพร่อยู่ อาจถูกปิดไปแล้ว', ADMIN_STORE_PAGE_UNAVAILABLE:'ยังปิดหน้าร้านไม่ได้ ลองอีกครั้ง',
   ADMIN_DELETION_INVALID:'กรุณาพิมพ์ยืนยันให้ตรง และระบุเหตุผล 3–500 ตัวอักษรโดยไม่มีอีเมล', ADMIN_DELETE_PROTECTED:'ลบบัญชีผู้ดูแลระบบจากหน้านี้ไม่ได้', ADMIN_ACCOUNT_DELETION_UNAVAILABLE:'ยังยืนยันผลการลบไม่ได้ ใช้ปุ่มลองอีกครั้งด้วยคำขอเดิม หรือตรวจประวัติการลบบัญชี',
-  ACCOUNT_DELETION_UNAVAILABLE:'ระบบลบบัญชียังปิดอยู่บนเซิร์ฟเวอร์นี้ ยังไม่มีข้อมูลใดถูกลบ', ACCOUNT_DELETION_AUTHORIZATION_UNAVAILABLE:'บันทึกการยืนยันการลบไม่สำเร็จ ยังไม่มีข้อมูลใดถูกลบ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_WRITE_DRAIN_FAILED:'บัญชีนี้มีงานที่ยังทำไม่เสร็จ รอสักครู่แล้วลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_UPLOADS_DRAINING:'มีวิดีโอกำลังอัปโหลดเสร็จ รอสักครู่แล้วลองอีกครั้งด้วยคำขอเดิม',
+  ACCOUNT_DELETION_UNAVAILABLE:'ระบบลบบัญชียังปิดอยู่บนเซิร์ฟเวอร์นี้ ยังไม่มีข้อมูลใดถูกลบ', ACCOUNT_DELETION_AUTHORIZATION_UNAVAILABLE:'บันทึกการยืนยันการลบไม่สำเร็จ ยังไม่มีข้อมูลใดถูกลบ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_WRITE_DRAIN_FAILED:'บัญชีนี้มีงานที่ยังทำไม่เสร็จ รอสักครู่แล้วลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_DELETION_NEEDS_REVIEW:'บัญชีนี้มีงานค้างนานเกิน 2 ชั่วโมง ยังไม่มีข้อมูลใดถูกลบ ให้ผู้พัฒนาตรวจงานค้างด้วยสคริปต์ owner-operations ก่อน แล้วลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_UPLOADS_DRAINING:'มีวิดีโอกำลังอัปโหลดเสร็จ รอสักครู่แล้วลองอีกครั้งด้วยคำขอเดิม',
   ACCOUNT_MEDIA_CLEANUP_UNAVAILABLE:'ระบบลบวิดีโอยังไม่พร้อม ยังไม่มีข้อมูลใดถูกลบ', ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE:'ระบบถอดการเชื่อมต่อโซเชียลยังไม่พร้อม ยังไม่มีข้อมูลใดถูกลบ', ACCOUNT_SOCIAL_CLEANUP_FAILED:'ถอดการเชื่อมต่อโซเชียลยังไม่ครบ ข้อมูลบัญชียังอยู่ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_PUBLISH_CLEANUP_FAILED:'ยกเลิกโพสต์ที่รอส่งยังไม่ครบ ลองอีกครั้งด้วยคำขอเดิม',
   ACCOUNT_MEDIA_CLEANUP_FAILED:'ลบวิดีโอยังไม่ครบ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_IDENTITY_DELETE_FAILED:'ลบข้อมูลแล้ว แต่ยังลบการเข้าสู่ระบบไม่สำเร็จ ลองอีกครั้งด้วยคำขอเดิม', ACCOUNT_UPLOAD_STATE_CLEANUP_FAILED:'ลบเกือบเสร็จแล้ว ลองอีกครั้งด้วยคำขอเดิม',
   ADMIN_INCIDENT_INVALID:'กรุณาใส่หัวข้อ 3–80 ตัวอักษร (บรรทัดเดียว) ข้อความถึงลูกค้า 3–500 ตัวอักษร และเลือกสถานะ', ADMIN_INCIDENT_LIMIT:'มีประกาศที่ยังเปิดอยู่ครบ 5 เรื่องแล้ว ปิดเรื่องที่แก้แล้วก่อนสร้างใหม่', ADMIN_INCIDENT_CHANGED:'ประกาศนี้ถูกแก้ไขโดยผู้ดูแลคนอื่นแล้ว ปิดหน้าต่างแล้วโหลดข้อมูลล่าสุดก่อน', ADMIN_INCIDENT_RESOLVED:'ประกาศนี้ปิดแล้ว หากปัญหากลับมาให้สร้างประกาศใหม่', ADMIN_INCIDENT_NOT_FOUND:'ไม่พบประกาศนี้แล้ว', ADMIN_INCIDENT_UNAVAILABLE:'ยังยืนยันการบันทึกประกาศไม่ได้ กดบันทึกอีกครั้ง ระบบจะไม่สร้างประกาศซ้ำ',
@@ -36,7 +36,7 @@ const api = async (path, body, csv=false, controller=new AbortController()) => {
   } catch(e) { if(e.name==='TypeError')throw new Error('เชื่อมต่อระบบไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่');throw e; }
   finally { controllers.delete(controller); }
 };
-const logout = async () => { epoch++; loadEpoch++; stopSupportCount();supportPendingCount=null;supportCountFailed=false;clearInterval(refreshTimer); refreshTimer=null; controllers.forEach(c=>c.abort()); controllers.clear(); readController=null; extPages.clear(); currentUser=null; previewToken=null; session=null; page={rows:[]}; loadedFilters=null; selected=null; editing=null; chat=null; clearInterval(chatTimer); chatTimer=null; pending=null; reason='';deleteConfirm='';takedownSlug='';takedownReason='';busy=false;csvBusy=false;refreshFailed=false;refreshReset=false;
+const logout = async () => { epoch++; loadEpoch++; stopSupportCount();supportPendingCount=null;supportCountFailed=false;clearInterval(refreshTimer); refreshTimer=null; controllers.forEach(c=>c.abort()); controllers.clear(); readController=null; extPages.clear(); panelCall('close'); panels.clear(); currentUser=null; previewToken=null; session=null; page={rows:[]}; loadedFilters=null; selected=null; editing=null; chat=null; clearInterval(chatTimer); chatTimer=null; pending=null; reason='';deleteConfirm='';takedownSlug='';takedownReason='';busy=false;csvBusy=false;refreshFailed=false;refreshReset=false;
   if(auth) await firebase.signOut(auth); renderLogin(); };
 async function login() { const generation=++epoch;error=''; renderLogin(true); try {
   if(boot.previewToken) previewToken=boot.previewToken;
@@ -113,9 +113,17 @@ const extPaused=()=>{try{return !!extPages.get(view)?.paused?.();}catch{return f
 function pageContext(id){const generation=epoch;const live=()=>generation===epoch&&!!session,current=()=>live()&&view===id;
   return {h,button,icon,when,whenUtc,translate,fieldSelect,role:()=>session?.role,environment:()=>session?.environment,busy:()=>busy,
     api:(path,body,options={})=>{if(!live())return Promise.reject(new Error('บัญชีเปลี่ยนแล้ว'));const c=new AbortController(),s=options?.signal;
-      if(s?.aborted)c.abort();else s?.addEventListener('abort',()=>c.abort(),{once:true});return api(path,body,false,c);},
+      if(s?.aborted)c.abort();else s?.addEventListener('abort',()=>c.abort(),{once:true});return api(path,body,!!options?.csv,c);},
     rerender:()=>{if(current())render();},reload:()=>current()?load():Promise.resolve(),openMember:row=>live()?openMember(row):Promise.resolve(),
     notify:message=>{if(!current())return;success=String(message);render();}};}
+// Member panels (web/admin-<name>.js) push { id, messages, create(ctx) } onto globalThis.PostDeeAdminMemberPanels before this script runs;
+// create returns { open(member), render(member), close() } (render required). One instance per panel and sign-in, made on first use and
+// dropped on logout. render runs on every member-details render, so a panel keeps its state and repaints its own root in place.
+const panelDefs=new Map(),panels=new Map();
+for(const p of Array.isArray(globalThis.PostDeeAdminMemberPanels)?globalThis.PostDeeAdminMemberPanels:[]){if(!p||typeof p.id!=='string'||!/^[a-z]+$/.test(p.id)||panelDefs.has(p.id)||typeof p.create!=='function')continue;panelDefs.set(p.id,p);for(const [k,v] of Object.entries(p.messages??{}))messages[k]??=String(v);}
+function panelCall(method,member){const nodes=[];for(const [id,p] of panelDefs){try{if(method!=='close'&&!panels.has(id)){const {h,button,when,translate,role,api}=pageContext();panels.set(id,p.create({h,button,when,translate,role,api}));}
+  const r=panels.get(id)?.[method]?.(member);if(method==='render')nodes.push(...[r].flat(Infinity).filter(n=>n!=null));else void Promise.resolve(r).catch(()=>{});}
+  catch{if(method==='render')nodes.push(h('p',{class:'error',role:'alert'},'แสดงส่วนนี้ไม่ได้ ปิดแล้วเปิดข้อมูลสมาชิกใหม่'));}}return nodes;}
 function loadPage(id,options,controller){if(!extPages.has(id))extPages.set(id,pageDefs.get(id).create(pageContext(id)));
   return extPages.get(id).load({automatic:!!options.automatic,signal:controller.signal});}
 function pageNodes(){const instance=extPages.get(view);if(!instance)return [];
@@ -123,9 +131,9 @@ function pageNodes(){const instance=extPages.get(view);if(!instance)return [];
 async function openMember(member) { if(busy||csvBusy)return;readController?.abort();readController=null;const ticket=++loadEpoch;const generation=epoch;busy=true;error='';render();try {
  if(pending)throw new Error('กรุณาตรวจผลคำขอเดิมให้เสร็จก่อนเปลี่ยนสิทธิ์รายการอื่น');
  const result=await api('member',{userId:member.id});if(ticket!==loadEpoch||generation!==epoch)return;
- selected=result.member;drawerAction='DETAIL';reason='';deleteConfirm='';reviewing=false;pending=null;
+ selected=result.member;drawerAction='DETAIL';reason='';deleteConfirm='';reviewing=false;pending=null;panelCall('open',selected);
  }catch(e){if(ticket===loadEpoch&&generation===epoch)error=e.message;}finally{if(ticket===loadEpoch&&generation===epoch){busy=false;render();}} }
-function closeDrawer() { if(pending||busy)return; selected=null;reviewing=false;error='';render();document.querySelector('.text')?.focus(); }
+function closeDrawer() { if(pending||busy)return; selected=null;panelCall('close');reviewing=false;error='';render();document.querySelector('.text')?.focus(); }
 function startTrial(action) { if(pending||busy||session.role!=='OWNER')return;drawerAction=action;selectedPlan=trialActive(selected.trial)?selected.trial.plan:'PRO';days=7;reason='';reviewing=false;error='';render(); }
 function memberDetails() { if(pending||busy)return;drawerAction='DETAIL';reviewing=false;error='';render(); }
 // Members who signed in by phone may have no email; they confirm with the UID.
@@ -257,6 +265,7 @@ function renderDrawer() { const active=trialActive(selected.trial); const viewer
    if(selected.trial)drawer.append(h('p',{class:'notice'},`ช่วงทดลอง: ${when(selected.trial.startsAt)} ถึง ${when(selected.trial.expiresAt)}`));
    if(selected.groupCleanupEvents?.length){const reasons={SET_LOCKED:'ชุดบัญชีเกินแพ็กเกจ',INACTIVE_FREE_ACCOUNT:'บัญชีฟรีไม่ได้ใช้งาน',CONNECTIONS_UNHEALTHY:'ช่องทางหลุดการเชื่อมต่อ',EXTRA_SET_ENDED:'ชุดที่ซื้อเพิ่มไม่ได้ต่ออายุ'};
      drawer.append(h('p',{class:'notice'},'ยกเลิกการเชื่อมต่ออัตโนมัติ: '+selected.groupCleanupEvents.map(e=>`บัญชี ${e.setNumber} · ${e.action==='REMOVED'?'ยกเลิกแล้ว':'แจ้งเตือน'} · ${reasons[e.reason]??e.reason} · ${when(e.createdAt)}${e.deleteAfter?` (ยกเลิกได้ตั้งแต่ ${when(e.deleteAfter)})`:''}`).join(' / ')));}
+   drawer.append(...panelCall('render',selected));
    if(viewer)drawer.append(h('p',{class:'notice'},'บัญชีผู้ดูแลนี้มีสิทธิ์ดูข้อมูลเท่านั้น'));
    else {drawer.append(h('p',{class:'notice'},'การเปิดข้อมูลสมาชิกยังไม่เปลี่ยนสิทธิ์ เลือกการจัดการด้านล่างเมื่อต้องการทำรายการ'));
      drawer.append(h('div',{class:'stack'},...(active?[button('ต่อเวลาทดลอง',()=>startTrial('EXTEND'),'primary'),button('ยกเลิกสิทธิ์ทดลอง',()=>startTrial('REVOKE'),'danger')]:[button('ให้สิทธิ์ทดลอง',()=>startTrial('GRANT'),'primary')])));

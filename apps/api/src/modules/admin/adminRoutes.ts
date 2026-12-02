@@ -20,6 +20,7 @@ import type { SupportBotSettingsStore } from '../supportBot/supportBot.js';
 import type { SentrySignalSource } from '../../monitoring/sentrySignals.js';
 import type { LinkInBioStore } from '../linkInBio/linkInBioStore.js';
 import type { AdminApiContext, AdminApiExtension } from './adminExtensions.js';
+import { recordAdminActionSafely, type AdminActionEntry, type AdminActionRecorder } from './adminActionLog.js';
 
 type Options = { config?: AdminConsoleConfig; authenticate: RequestHandler; trials?: TrialAccessStore;
   data?: AdminDataSource; now?: () => Date; runWithTarget?: RunWithActiveOwner; incidents?: ServiceIncidentStore;
@@ -28,6 +29,8 @@ type Options = { config?: AdminConsoleConfig; authenticate: RequestHandler; tria
   signals?: SentrySignalSource;
   accountDeletions?: AdminAccountDeletionStore; deleteAccount?: (userId: string) => Promise<AccountDeletionOutcome>;
   storePages?: Pick<LinkInBioStore, 'getPublishedWithOwnerBySlug' | 'unpublish'>;
+  /** Records completed admin actions for the history page; best effort here. */
+  actionLog?: AdminActionRecorder;
   extensions?: AdminApiExtension[];
   testPreviewToken?: string; testOnly?: boolean };
 // Extension pages and their styles: admin.js, admin.css and admin-<name>.js/.css in ./web.
@@ -73,6 +76,7 @@ export const registerAdminConsole = (app: Express, options: Options) => {
     throw new Error('Fixture preview authentication is local-test-only');
   }
   const now = options.now ?? (() => new Date());
+  const logAction = (entry: AdminActionEntry) => recordAdminActionSafely(options.actionLog && (e => options.actionLog!.record(e)), entry);
   const supportBotStatus = async () => {
     const settings = options.supportBot ? await options.supportBot.settings.read() : null;
     return { provider: options.supportBot?.provider ?? 'off', enabled: !!settings?.enabled && options.supportBot?.provider !== 'off',
@@ -250,6 +254,10 @@ export const registerAdminConsole = (app: Express, options: Options) => {
       const command = { id: b.id.toLowerCase(), actorId: actor.id, draft: readServiceIncidentDraft(b) };
       const incident = b.action === 'CREATE' ? await options.incidents.create(command)
         : await options.incidents.update({ ...command, expectedVersion: Number(b.expectedVersion) });
+      // Ids per version, so a replayed create or update is logged once.
+      await logAction({ id: b.action === 'CREATE' ? `incident-create:${incident.id}` : `incident:${incident.id}:v${incident.version}`,
+        actorId: actor.id, kind: b.action === 'CREATE' ? 'INCIDENT_CREATE' : incident.stage === 'RESOLVED' ? 'INCIDENT_RESOLVE' : 'INCIDENT_UPDATE',
+        detail: { incidentId: incident.id, title: incident.title, stage: incident.stage, platforms: incident.platforms } });
       res.json({ status: 'ok', incident });
     } catch (error) {
       const safe = error instanceof AdminError ? error : new AdminError('ADMIN_INCIDENT_UNAVAILABLE', 503);
@@ -266,6 +274,7 @@ export const registerAdminConsole = (app: Express, options: Options) => {
       if (!options.supportBot) throw new AdminError('ADMIN_SUPPORT_UNAVAILABLE', 503);
       if (req.body.enabled && options.supportBot.provider === 'off') throw new AdminError('ADMIN_SUPPORT_BOT_UNCONFIGURED');
       await options.supportBot.settings.set({ enabled: req.body.enabled, actorId: actor.id });
+      await logAction({ actorId: actor.id, kind: 'SUPPORT_BOT_SWITCH', detail: { enabled: req.body.enabled } });
       res.json({ status: 'ok', bot: await supportBotStatus() });
     } catch (error) {
       const safe = supportFailure(error);
@@ -391,6 +400,7 @@ export const registerAdminConsole = (app: Express, options: Options) => {
       const result = options.runWithTarget ? await options.runWithTarget(found.userId, execute) : await execute();
       if ('error' in result) throw result.error;
       console.info('Store page takedown', JSON.stringify({ actorId: actor.id, userId: found.userId, slug, reason }));
+      await logAction({ actorId: actor.id, kind: 'STORE_PAGE_UNPUBLISH', targetUserId: found.userId, detail: { slug, reason } });
       res.json({ status: 'ok', page: { slug, isPublished: false } });
     } catch (error) {
       const safe = error instanceof AdminError ? error : new AdminError('ADMIN_STORE_PAGE_UNAVAILABLE', 503);

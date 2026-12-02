@@ -1,5 +1,35 @@
 # PostDee Mobile
 
+## Android: picked-clip copies no longer fill the phone (2026-12-02)
+
+Found while testing trim to fit on the owner's POCO M6 Pro (Staging build
+10284): `cache/picked_clips` held 67 copies, about 10.9 GB, the oldest from
+2026-11-27. `ClipPicker.kt` copies every picked clip into
+`cache/picked_clips/<uuid>/` (and its still into `cache/picked_clip_thumbnails`)
+and removed a copy only when the copy failed or was cancelled. Production build
+2010 has the same picker.
+
+- Only Flutter's memory points at a picked copy: a saved draft copies the video
+  into `files/publish-drafts/…/media/` and stores relative paths, and no other
+  store keeps an absolute path. So a copy made before the app's process started
+  cannot be in use.
+- New `PickedClipCache.kt`: every copy and still is recorded for the current
+  process before it is created. When the clip picker starts (each Flutter
+  engine), a low-priority background thread deletes every entry in both
+  folders that the current process did not make. Copies made since start stay,
+  because the composer, the clip editor, a clip split or trimming at send may
+  still read them; the next start removes them. A failed or cancelled copy is
+  still deleted at once.
+- No age rule for copies from the current run: a composer left open in the
+  background could lose its clip. Android may also clear the cache folder by
+  itself when the phone runs low on space.
+- Tests: `PickedClipCacheTest.kt` (earlier runs removed, current run kept, a
+  reserved copy never removed, stills and stray files removed, other cache
+  folders untouched) and a draft-store test that a draft outlives removal of
+  the picked copy it was saved from.
+- Not checked on a phone yet. The first start of a build with this change
+  frees the space the old copies took.
+
 ## Three upload parts at once (2026-12-02)
 
 Branch `claude/parallel-upload-parts`. The owner asked for faster posting

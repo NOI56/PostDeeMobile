@@ -29,9 +29,11 @@ typedef PostStatsConnectionsLoader = Future<List<SocialConnectionResult>>
 /// Home stats card's "ดูทั้งหมด".
 ///
 /// With two or more account sets (2026-12-02) it starts on every account
-/// together, the number Home shows, and "เปลี่ยน" shows one account
-/// ("บัญชี 2") at a time; while it shows every account, each post names its
-/// account.
+/// together, the number Home shows. Above the range switch, "ดูยอดของบัญชี"
+/// lists every choice as a button ("ทุกบัญชี", then each account by name) so
+/// a new member sees at once that one account can be shown on its own; a
+/// tap shows that account only. While it shows every account, each post
+/// names its account.
 class PostStatsScreen extends StatefulWidget {
   const PostStatsScreen({
     super.key,
@@ -162,53 +164,72 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
     unawaited(_load());
   }
 
-  Future<void> _chooseAccountSet(SocialConnectionList sets) async {
-    final choice = await showAccountSetPickerSheet(
-      context: context,
-      sets: sets.accountSets,
-      selectedSetNumber: _accountSet,
-      keyPrefix: 'post-stats-account-set',
-      offerAllSets: true,
-    );
-    if (!mounted || choice == null) return;
-    final next = choice.all ? null : choice.setNumber;
-    if ((!choice.all && next == null) || next == _accountSet) return;
+  /// [setNumber] null shows every account together.
+  void _selectAccountSet(int? setNumber) {
+    if (setNumber == _accountSet) return;
     setState(() {
-      _accountSet = next;
+      _accountSet = setNumber;
       _summary = null;
       _posts = null;
     });
     unawaited(_load());
   }
 
-  /// "ทุกบัญชี · รวมยอดของทั้ง 3 บัญชี" or the set on screen, with "เปลี่ยน".
-  Widget _accountSetCard(SocialConnectionList sets) {
-    final shown = _accountSet == null ? null : sets.setNumbered(_accountSet!);
-    void choose() => unawaited(_chooseAccountSet(sets));
-    return DecoratedBox(
-      key: const ValueKey('post-stats-account-set-card'),
-      decoration: BoxDecoration(
-        color: AppTheme.glass,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        border: Border.all(color: AppTheme.border),
-      ),
-      child: shown == null
-          ? AllAccountSetsSelectorTile(
-              key: const ValueKey('post-stats-account-set-selector-all'),
-              setCount: sets.accountSets.length,
-              onTap: choose,
-            )
-          : AccountSetSelectorTile(
-              key: ValueKey(
-                  'post-stats-account-set-selector-${shown.setNumber}'),
-              set: shown,
-              lockKey: const ValueKey('post-stats-account-set-selected-locked'),
-              showChannelIcons: true,
-              channelKeyPrefix: 'post-stats-account-set-selector-channel',
-              onTap: choose,
-            ),
-    );
-  }
+  /// "ดูยอดของบัญชี" over one button per choice, side by side like the range
+  /// switch: "ทุกบัญชี" (key `post-stats-account-set-all`), then each set by
+  /// name (`post-stats-account-set-<number>`). Owner decision 2026-12-02:
+  /// every choice in sight instead of a "เปลี่ยน" sheet, so a new member
+  /// knows the accounts can be shown one by one. Many sets scroll sideways.
+  Widget _accountSetChoices(SocialConnectionList sets) => Column(
+        key: const ValueKey('post-stats-account-sets'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_text('ดูยอดของบัญชี', 'Show stats for'),
+              style: AppTheme.labelText),
+          const SizedBox(height: AppTheme.spaceXs),
+          SingleChildScrollView(
+            key: const ValueKey('post-stats-account-set-scroll'),
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              _accountSetChip(
+                key: const ValueKey('post-stats-account-set-all'),
+                label: allAccountSetsText(context),
+                selected: _accountSet == null,
+                onSelected: () => _selectAccountSet(null),
+              ),
+              for (final set in sets.accountSets) ...[
+                const SizedBox(width: AppTheme.spaceSm),
+                _accountSetChip(
+                  key: ValueKey('post-stats-account-set-${set.setNumber}'),
+                  label: socialAccountSetLabel(context, set),
+                  selected: _accountSet == set.setNumber,
+                  onSelected: () => _selectAccountSet(set.setNumber),
+                ),
+              ],
+            ]),
+          ),
+        ],
+      );
+
+  /// One account button; a long account name ends in "…".
+  Widget _accountSetChip({
+    required Key key,
+    required String label,
+    required bool selected,
+    required VoidCallback onSelected,
+  }) =>
+      PostDeePressFeedback(
+        child: ChoiceChip(
+          key: key,
+          label: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 200),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          selected: selected,
+          showCheckmark: false,
+          onSelected: (_) => onSelected(),
+        ),
+      );
 
   /// The account a post went to, while every account is on screen; a post
   /// stored without a set belongs to the primary set, as on the calendar.
@@ -241,7 +262,7 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
               padding: AppTheme.screenPadding,
               children: [
                 if (_shownAccountSets case final sets?) ...[
-                  _accountSetCard(sets),
+                  _accountSetChoices(sets),
                   const SizedBox(height: AppTheme.spaceMd),
                 ],
                 _rangeSwitch(),

@@ -1,0 +1,22 @@
+/* advanced member search page (web/admin-directory.js); everything is scoped under .dir */
+.dir{min-width:0}
+.dir .dir-filters{align-items:end}
+.dir .dir-filters label{flex:1 1 170px;min-width:0;max-width:260px}
+.dir .dir-filters select,.dir .dir-filters input{width:100%;min-width:0;min-height:44px}
+.dir .dir-clear{min-height:44px;flex:none}
+.dir .dir-tools{flex-wrap:wrap}
+.dir .dir-export{flex:none}
+.dir .dir-viewer-note{margin:0}
+.dir .dir-summary{margin:-8px 0 16px;line-height:1.7;overflow-wrap:anywhere}
+.dir table.dir-table{min-width:1180px}
+.dir .dir-table th,.dir .dir-table td{padding:14px 16px}
+.dir .dir-table th.num,.dir .dir-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+.dir .dir-nowrap{white-space:nowrap}
+.dir .dir-member{min-height:44px;min-width:180px}
+.dir .dir-flag{display:inline-block;margin-top:6px;padding:0 8px;border:1px solid #f2d6d4;border-radius:999px;background:#fff3f2;color:var(--error);font-size:12px;font-weight:700;line-height:20px;white-space:nowrap}
+.dir .dir-confirm{max-width:780px;margin:4px 0 20px;padding:18px 22px;border:1px solid #f1d6b8;background:#fff8f0;border-radius:12px}
+.dir .dir-confirm h2{font-size:17px;line-height:1.5;margin:0 0 8px}
+.dir .dir-confirm p{font-size:14px;line-height:1.7;margin:6px 0;overflow-wrap:anywhere}
+.dir .dir-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.dir .dir-note{margin-top:28px}
+@media(max-width:850px){.dir .dir-filters label{flex:1 1 150px;max-width:none}.dir .dir-clear,.dir .dir-export{width:100%}.dir .dir-confirm{padding:14px 16px}.dir .dir-actions button{flex:1 1 140px}}

@@ -7,6 +7,7 @@ import type { AdminConsoleConfig } from './adminConfig.js';
 import { createAdminCostExtension } from './adminCostRoutes.js';
 import { createMemoryCostSettingsStore, createMemoryCostUsageSource, type AdminCostSettingsStore, type AdminCostUsageSource } from './adminCostStore.js';
 import { costReportNotes, defaultCostSettings, type CostSettings, type CostUsageRow } from './adminCosts.js';
+import { createMemoryAdminActionLog, type AdminActionEntry } from './adminActionLog.js';
 
 const config: AdminConsoleConfig = { origin: 'http://localhost:4174', environment: 'LOCAL', ownerUids: ['owner'], viewerUids: ['viewer'],
   firebaseWeb: { apiKey: 'fixture', authDomain: 'fixture.firebaseapp.com', projectId: 'fixture', appId: 'fixture' } };
@@ -17,13 +18,13 @@ const rows: CostUsageRow[] = [
   { userId: 'u-pro', email: 'pro@example.com', displayName: 'Pro', plan: 'PRO', active: true, groups: 2, extraSets: 1,
     captionCredits: 6, freeDeliveries: 0, paidDeliveries: 9, uploadBytes: 0, botReplies: 0 }
 ];
-const setup = ({ settings = createMemoryCostSettingsStore({ now }), usage = createMemoryCostUsageSource(rows) }:
-  { settings?: AdminCostSettingsStore; usage?: AdminCostUsageSource } = {}) => {
+const setup = ({ settings = createMemoryCostSettingsStore({ now }), usage = createMemoryCostUsageSource(rows), recordAction }:
+  { settings?: AdminCostSettingsStore; usage?: AdminCostUsageSource; recordAction?: (entry: AdminActionEntry) => Promise<void> } = {}) => {
   const app = express(); app.use(express.json());
   const read = vi.spyOn(usage, 'read');
   registerAdminConsole(app, { config, trials: createMemoryTrialAccessStore({ now }), now,
     data: { member: async () => null, view: async () => ({ rows: [] }) },
-    extensions: [createAdminCostExtension({ settings, usage })],
+    extensions: [createAdminCostExtension({ settings, usage, recordAction })],
     authenticate: (req, res, next) => { const id = req.get('authorization')?.replace('Bearer ', '');
       if (!id) { res.sendStatus(401); return; }
       res.locals.authUser = { id, provider: 'firebase', authenticatedAtSeconds: now().getTime() / 1000 };
@@ -177,6 +178,26 @@ describe('admin cost and profit routes', () => {
     expect(r.body.top).toEqual([]);
     expect(alwaysNumbers(r.body)).toBe(true);
     expect(r.text).not.toMatch(/NaN|Infinity|undefined/);
+  });
+  it('logs each saved version without amounts, and nothing for a refused save', async () => {
+    const actionLog = createMemoryAdminActionLog({ now });
+    const { app } = setup({ recordAction: entry => actionLog.record(entry) });
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    await post(app, 'owner', 'settings', { expectedVersion: 0, settings: typed() }).expect(200);
+    await post(app, 'owner', 'settings', { expectedVersion: 0, settings: typed() }).expect(409);
+    await post(app, 'viewer', 'settings', { expectedVersion: 1, settings: typed() }).expect(403);
+    await post(app, 'owner', 'settings', { expectedVersion: 1, settings: { ...typed(), thbPerUsd: 35 } }).expect(200);
+    expect(actionLog.rows().map(r => [r.id, r.kind, r.actorId, r.targetUserId, r.detail])).toEqual([
+      ['cost-settings:v1', 'COST_SETTINGS_SAVE', 'owner', null, { version: 1 }], ['cost-settings:v2', 'COST_SETTINGS_SAVE', 'owner', null, { version: 2 }]]);
+    expect(info).toHaveBeenCalledWith('Admin cost settings saved', JSON.stringify({ actorId: 'owner', version: 2 }));
+  });
+  it('keeps a saved version saved when the log write fails', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { app, settings } = setup({ recordAction: async () => { throw new Error('log down'); } });
+    expect((await post(app, 'owner', 'settings', { expectedVersion: 0, settings: typed() })).body).toMatchObject({ status: 'ok', settingsVersion: 1 });
+    expect(await settings.read()).toMatchObject({ saved: true, version: 1 });
+    expect(error).toHaveBeenCalledWith('Admin action log write failed', expect.stringContaining('COST_SETTINGS_SAVE'));
   });
   it('falls back to starting values when the stored settings no longer validate', async () => {
     const settings = createMemoryCostSettingsStore({ now, initial: { settings: { thbPerUsd: 'old' }, version: 3, updatedBy: 'owner',

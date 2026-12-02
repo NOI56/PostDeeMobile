@@ -16,3 +16,46 @@ table.audit,table.reports{min-width:1500px}table.posts{min-width:1850px}table.ch
 .bot-card{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:18px 22px;border:1px solid #c5ebdd;background:#f1fbf6;border-radius:12px;margin:0 0 22px}.bot-card h2{font-size:17px;margin:0}.bot-card .notice{margin:6px 0 0}.bot-card button{flex:none}.bubble.bot{align-self:flex-start;background:#eef3ff;border:1px solid #d3defa}.drawer .bot-toggle{margin-top:14px;width:100%}.bot-toggle[hidden]{display:none}@media(max-width:850px){.bot-card{flex-direction:column;align-items:stretch}}
 .team-flag{margin-top:6px;font-size:12px;font-weight:700;color:#a3540f}.signals{border:1px solid #f1d6b8;background:#fff8f0;border-radius:12px;padding:18px 22px;margin:0 0 22px}.signals h2{font-size:17px;margin:0}.signals .notice{margin:6px 0 10px}.signal{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;padding:12px 0;border-top:1px solid #f1d6b8}.signal ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.6;overflow-wrap:anywhere}.signal a{color:#146d59}.signal button{flex:none}@media(max-width:850px){.signal{flex-direction:column}}
 .nav button>span{width:100%}.support-badge{margin-left:auto;flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:24px;padding:1px 7px;border-radius:999px;background:var(--error);color:#fff;font-size:12px;font-weight:700;line-height:22px}.support-badge[hidden]{display:none}.support-badge.stale{background:#856222}
+/* costs page */
+.costs .costs-controls{align-items:end;margin-top:0}
+.costs h2{font-size:17px;line-height:1.5;margin:36px 0 12px}
+.costs .costs-line-text{font-size:14px;line-height:1.7;margin:8px 0;color:var(--ink)}
+.costs .costs-warning{color:#8a4a0c;background:#fff8f0;border:1px solid #f1d6b8;border-radius:9px;padding:10px 14px}
+.costs .costs-summary{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:20px}
+.costs .costs-summary .summary-item{min-width:0}
+.costs .costs-summary .summary-value{font-size:28px;line-height:1.3;overflow-wrap:anywhere}
+.costs .costs-summary .summary-value.costs-text{font-size:17px;line-height:1.7;font-weight:600;color:var(--ink)}
+.costs .costs-sub{margin-top:6px}
+.costs .costs-breakeven{grid-column:1/-1}
+.costs .costs-loss-card .summary-value{color:var(--error)}
+.costs progress{display:block;width:100%;max-width:420px;height:12px;margin:4px 0 10px;accent-color:var(--green)}
+.costs .table-wrap{margin-top:12px}
+.costs table.costs-table{min-width:720px}
+.costs table.costs-top{min-width:900px}
+.costs table.costs-top th,.costs table.costs-top td{padding-inline:11px;min-width:0}
+.costs table.costs-top td:nth-child(2){white-space:nowrap}
+.costs .costs-table th{white-space:normal;vertical-align:bottom;padding:14px 16px;min-width:88px}
+.costs .costs-table td{padding:14px 16px}
+.costs .costs-table th.num,.costs .costs-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+.costs .costs-table td.num,.costs .costs-plans td:first-child{white-space:nowrap}
+.costs .costs-table td.costs-loss{color:var(--error);font-weight:600}
+.costs .costs-flag{display:inline-block;margin-left:8px;padding:0 8px;border:1px solid #f2d6d4;border-radius:999px;background:#fff3f2;color:var(--error);font-size:12px;font-weight:700;line-height:20px}
+.costs .costs-member{min-width:176px}
+.costs .costs-notes{margin-top:32px;border-top:1px solid var(--line)}
+.costs-editor{max-width:1040px}
+.costs-editor>h2:first-child{margin-top:8px}
+.costs-editor fieldset{border:1px solid var(--line);border-radius:12px;padding:14px 18px 18px;margin:20px 0 0;min-width:0}
+.costs-editor legend{font-size:15px;font-weight:600;padding:0 6px}
+.costs-editor .costs-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.costs-editor .costs-field{display:grid;gap:6px;align-content:start;min-width:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.costs-editor input,.costs-editor select{width:100%;min-width:0;min-height:44px;padding:8px 12px}
+.costs-editor input[aria-invalid=true]{border-color:var(--error)}
+.costs-editor .costs-field-error{color:var(--error);font-size:12.5px;line-height:1.5}
+.costs-editor .costs-line{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) minmax(0,.9fr) minmax(0,1.9fr) auto;gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+.costs-editor .costs-remove{margin-top:25px}
+.costs-editor .costs-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.costs-editor .costs-review-lines{margin:4px 0 6px;padding-left:20px}
+@media(max-width:850px){.costs .costs-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.costs .costs-summary .summary-value{font-size:22px}.costs h2{margin-top:28px}
+  .costs-editor fieldset{padding:12px 14px 16px}.costs-editor .costs-line{grid-template-columns:repeat(2,minmax(0,1fr))}.costs-editor .costs-line-label,.costs-editor .costs-line-basis{grid-column:1/-1}
+  .costs-editor .costs-remove{margin-top:0;justify-self:start}.costs-editor .costs-actions button{flex:1 1 150px}}
+@media(max-width:520px){.costs .costs-summary{grid-template-columns:minmax(0,1fr)}.costs-editor .costs-line{grid-template-columns:minmax(0,1fr)}.costs-editor .costs-fields{grid-template-columns:minmax(0,1fr)}.costs .costs-controls>*{flex:1 1 100%}.costs .costs-controls select{width:100%}}

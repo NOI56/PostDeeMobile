@@ -2,18 +2,19 @@ import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { registerAdminConsole } from './adminRoutes.js';
-import { createMemoryTrialAccessStore } from './trialAccess.js';
+import { AdminError, createMemoryTrialAccessStore } from './trialAccess.js';
 import { toCsv } from './adminReports.js';
 import type { AdminConsoleConfig } from './adminConfig.js';
 import { createMemoryServiceIncidentStore } from '../serviceStatus/serviceIncident.js';
 import { createMemorySupportChatStore } from '../supportChat/supportChat.js';
 import { createMemorySupportBotSettingsStore } from '../supportBot/supportBot.js';
+import { createAdminExtensions, type AdminApiExtension } from './adminExtensions.js';
 
 const config: AdminConsoleConfig = { origin: 'http://localhost:4174', environment: 'LOCAL', ownerUids: ['owner'], viewerUids: ['viewer'],
   firebaseWeb: { apiKey: 'fixture', authDomain: 'fixture.firebaseapp.com', projectId: 'fixture', appId: 'fixture' } };
 const member = { id: 'member', email: 'mali@example.com', displayName: 'Mali', paidPlan: 'BASIC' };
 const now = () => new Date('2026-10-18T00:00:00Z');
-const setup = (enabled = true, botProvider: 'off' | 'mock' | 'openai' = 'openai') => {
+const setup = (enabled = true, botProvider: 'off' | 'mock' | 'openai' = 'openai', extensions?: AdminApiExtension[]) => {
   const app = express(); app.use(express.json());
   const trials = createMemoryTrialAccessStore({ now });
   const incidents = createMemoryServiceIncidentStore({ now });
@@ -29,7 +30,7 @@ const setup = (enabled = true, botProvider: 'off' | 'mock' | 'openai' = 'openai'
     signals: { read: async () => ({ configured: true, checkedAt: now().toISOString(), failed: false,
       signals: [{ key: 'uploads' as const, label: 'การอัปโหลดวิดีโอ', lastSeen: now().toISOString(),
         issues: [{ shortId: 'API-3', title: 'Error: upload', permalink: 'https://postdee.sentry.io/issues/3/', lastSeen: now().toISOString(), count: 4 }] }] }) },
-    data: { member: async id => id === member.id ? member : null, view },
+    data: { member: async id => id === member.id ? member : null, view }, extensions,
     authenticate: (req, res, next) => { const id = req.get('authorization')?.replace('Bearer ', '');
       if (!id) { res.sendStatus(401); return; }
       res.locals.authUser = { id: id === 'old-owner' ? 'owner' : id, provider: id === 'mock-owner' ? 'mock' : 'firebase', authenticatedAtSeconds: id === 'old-owner' ? 1 : now().getTime() / 1000 };
@@ -244,6 +245,87 @@ describe('private administrator console', () => {
     expect((await adminPost(app, 'owner', 'support/thread-bot', { userId: 'member', enabled: true })).body.thread.botEnabled).toBe(true);
     expect((await adminPost(app, 'owner', 'support/thread-bot', { userId: 'nobody', enabled: true })).status).toBe(404);
     expect((await adminPost(app, 'owner', 'support/thread-bot', { userId: 'member' })).status).toBe(400);
+  });
+  it('serves only existing admin scripts and styles from the web folder', async () => {
+    const { app } = setup();
+    const script = await request(app).get('/admin/assets/admin.js');
+    expect(script.status).toBe(200); expect(script.headers['content-type']).toContain('text/javascript');
+    expect(script.text).toContain('PostDeeAdminPages');
+    const style = await request(app).get('/admin/assets/admin.css');
+    expect(style.status).toBe(200); expect(style.headers['content-type']).toContain('text/css');
+    expect((await request(app).get('/admin/assets/anuphan-regular.ttf')).headers['content-type']).toContain('font/ttf');
+    for (const name of ['admin-doesnotexist.js', 'admin-missing.css', '..%2Fadmin.js', '..%2F..%2Fpackage.json', '%2E%2E%2Fadmin.js',
+      'admin.js.map', 'admin-UPPER.js', 'admin-two-parts.js', 'admin.html', 'admin.ts', 'package.json', 'adminRoutes.ts']) {
+      expect((await request(app).get(`/admin/assets/${name}`)).status, name).toBe(404);
+    }
+  });
+  it('composes the cost extension for the server, on memory stores without a database', async () => {
+    const extensions = createAdminExtensions({ now });
+    expect(extensions).toHaveLength(1);
+    const { app } = setup(true, 'openai', extensions);
+    const r = await adminPost(app, 'owner', 'costs/report', {});
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ month: '2026-10', settingsSaved: false, settingsVersion: 0, members: { total: 0, active: 0, paying: 0 } });
+  });
+  describe('extension routes', () => {
+    const calls = { probe: 0, install: 0 };
+    const probe: AdminApiExtension = (api, context) => {
+      calls.install++;
+      api.get('/probe/whoami', (_req, res) => { calls.probe++;
+        res.json({ role: context.role(res), actor: context.actor(res).id, now: context.now().toISOString(), environment: context.config.environment }); });
+      api.post('/probe/owner', context.ownerOnly, context.recentSignIn, (_req, res) => { calls.probe++; res.json({ status: 'ok' }); });
+      api.post('/probe/write', (_req, res) => { calls.probe++; res.json({ status: 'ok' }); });
+      api.post('/probe/fail', (req, res) => context.fail(res, req.body?.known
+        ? new AdminError('ADMIN_PROBE_INVALID', 400) : new Error('private storage detail'), 'ADMIN_PROBE_UNAVAILABLE'));
+      api.post('/probe/member', async (req, res) => {
+        try { res.json({ member: await context.data.member(String(req.body?.userId)) }); } catch (error) { context.fail(res, error, 'ADMIN_PROBE_UNAVAILABLE'); }
+      });
+      // Built-in routes are registered first and keep answering.
+      api.get('/session', (_req, res) => { res.json({ hijacked: true }); });
+    };
+    const extended = () => { calls.probe = 0; calls.install = 0; return setup(true, 'openai', [probe]); };
+
+    it('installs each extension once behind admin authentication and passes the role', async () => {
+      const { app } = extended(); expect(calls.install).toBe(1);
+      expect((await request(app).get('/admin/api/probe/whoami')).status).toBe(401);
+      expect((await request(app).get('/admin/api/probe/whoami').set('Authorization', 'Bearer customer')).body).toEqual({ code: 'ADMIN_ACCESS_DENIED' });
+      expect((await request(app).get('/admin/api/probe/whoami').set('Authorization', 'Bearer mock-owner')).status).toBe(403);
+      expect(calls.probe).toBe(0);
+      const owner = await request(app).get('/admin/api/probe/whoami').set('Authorization', 'Bearer owner');
+      expect(owner.status).toBe(200); expect(owner.headers['cache-control']).toContain('no-store');
+      expect(owner.body).toEqual({ role: 'OWNER', actor: 'owner', now: now().toISOString(), environment: 'LOCAL' });
+      expect((await request(app).get('/admin/api/probe/whoami').set('Authorization', 'Bearer viewer')).body.role).toBe('VIEWER');
+      expect((await adminPost(app, 'viewer', 'probe/member', { userId: 'member' })).body.member.email).toBe(member.email);
+      expect((await request(app).get('/admin/api/session').set('Authorization', 'Bearer owner')).body).toMatchObject({ role: 'OWNER' });
+    });
+    it('offers owner-only and recent sign-in guards with the console error codes', async () => {
+      const { app } = extended();
+      const viewer = await adminPost(app, 'viewer', 'probe/owner', {});
+      expect(viewer.status).toBe(403); expect(viewer.body).toEqual({ code: 'ADMIN_OWNER_REQUIRED' });
+      const old = await adminPost(app, 'old-owner', 'probe/owner', {});
+      expect(old.status).toBe(401); expect(old.body).toEqual({ code: 'ADMIN_REAUTH_REQUIRED' });
+      expect(calls.probe).toBe(0);
+      expect((await adminPost(app, 'owner', 'probe/owner', {})).body).toEqual({ status: 'ok' });
+    });
+    it('refuses extension writes without the admin origin and header', async () => {
+      const { app } = extended();
+      for (const r of [request(app).post('/admin/api/probe/write').set('Authorization', 'Bearer owner').send({}),
+        request(app).post('/admin/api/probe/write').set('Authorization', 'Bearer owner').set('Origin', 'https://other.example').set('X-PostDee-Admin', '1').send({}),
+        request(app).post('/admin/api/probe/write').set('Authorization', 'Bearer owner').set('Origin', config.origin).send({})]) {
+        const response = await r;
+        expect(response.status).toBe(403); expect(response.body).toEqual({ code: 'ADMIN_ORIGIN_REQUIRED' });
+      }
+      expect(calls.probe).toBe(0);
+      expect((await adminPost(app, 'owner', 'probe/write', {})).status).toBe(200);
+    });
+    it('maps failures to the admin error code or a safe fallback', async () => {
+      const { app } = extended();
+      const known = await adminPost(app, 'owner', 'probe/fail', { known: true });
+      expect(known.status).toBe(400); expect(known.body).toEqual({ code: 'ADMIN_PROBE_INVALID' });
+      const unknown = await adminPost(app, 'owner', 'probe/fail', {});
+      expect(unknown.status).toBe(503); expect(unknown.body).toEqual({ code: 'ADMIN_PROBE_UNAVAILABLE' });
+      expect(unknown.text).not.toContain('private storage detail');
+    });
   });
   it('neutralizes spreadsheet formulas and quotes CSV fields', () => {
     const csv = toCsv([{ email: '=HYPERLINK("https://evil.example")', reason: '\t+cmd', text: 'a,"b"' }]);

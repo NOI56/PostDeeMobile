@@ -36,14 +36,14 @@ const api = async (path, body, csv=false, controller=new AbortController()) => {
   } catch(e) { if(e.name==='TypeError')throw new Error('เชื่อมต่อระบบไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่');throw e; }
   finally { controllers.delete(controller); }
 };
-const logout = async () => { epoch++; loadEpoch++; stopSupportCount();supportPendingCount=null;supportCountFailed=false;clearInterval(refreshTimer); refreshTimer=null; controllers.forEach(c=>c.abort()); controllers.clear(); readController=null; currentUser=null; previewToken=null; session=null; page={rows:[]}; loadedFilters=null; selected=null; editing=null; chat=null; clearInterval(chatTimer); chatTimer=null; pending=null; reason='';deleteConfirm='';takedownSlug='';takedownReason='';busy=false;csvBusy=false;refreshFailed=false;refreshReset=false;
+const logout = async () => { epoch++; loadEpoch++; stopSupportCount();supportPendingCount=null;supportCountFailed=false;clearInterval(refreshTimer); refreshTimer=null; controllers.forEach(c=>c.abort()); controllers.clear(); readController=null; extPages.clear(); currentUser=null; previewToken=null; session=null; page={rows:[]}; loadedFilters=null; selected=null; editing=null; chat=null; clearInterval(chatTimer); chatTimer=null; pending=null; reason='';deleteConfirm='';takedownSlug='';takedownReason='';busy=false;csvBusy=false;refreshFailed=false;refreshReset=false;
   if(auth) await firebase.signOut(auth); renderLogin(); };
 async function login() { const generation=++epoch;error=''; renderLogin(true); try {
   if(boot.previewToken) previewToken=boot.previewToken;
   else { const [{initializeApp}, sdk]=await Promise.all([import('https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js')]);
     firebase=sdk; auth ||= sdk.getAuth(initializeApp(boot.firebaseWeb)); await sdk.setPersistence(auth,sdk.inMemoryPersistence);
     currentUser=(await sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider())).user; }
-  if(generation!==epoch)return;session=await api('session');if(generation!==epoch)return;await load();syncRefreshClock();syncSupportCountClock();
+  if(generation!==epoch)return;session=await api('session');if(generation!==epoch)return;if(pageDefs.has(view)&&!pageVisible(view))view='members';await load();syncRefreshClock();syncSupportCountClock();
 } catch(e) { if(generation!==epoch)return;error=e.message; currentUser=null; previewToken=null; session=null; if(auth) await firebase.signOut(auth); renderLogin(); } }
 function renderLogin(loading=false) { document.body.classList.remove('has-drawer'); app.removeAttribute('aria-busy');
   app.replaceChildren(h('main',{class:'login'},h('section',{class:'login-panel'},h('div',{class:'brand'},'PostDee'),h('h1',{},'เข้าสู่ระบบผู้ดูแล'),
@@ -51,11 +51,11 @@ function renderLogin(loading=false) { document.body.classList.remove('has-drawer
     error?h('p',{class:'error',role:'alert'},error):null,button(loading?'กำลังเข้าสู่ระบบ…':boot?.previewToken?'เปิดข้อมูลตัวอย่าง':'เข้าสู่ระบบด้วย Google',login,'primary',{disabled:loading}),
     h('p',{class:'footer-note'},'บัญชี Google ทั่วไปจะเข้าถึงข้อมูลผู้ดูแลไม่ได้')))); }
 const filters = () => ({ view, query:appliedQuery, ...(cursor?{cursor}:{}), ...(status?{status}:{}), ...(platform?{platform}:{}), ...(from?{from}:{}), ...(through?{through}:{}), ...(view==='reports'?{reportScope}:{}) });
-const refreshPaused = (automatic=false) => !session || document.hidden || busy || csvBusy || !!readController || !!selected || !!editing || !!chat || reviewing || !!pending ||
+const refreshPaused = (automatic=false) => !session || document.hidden || busy || csvBusy || !!readController || !!selected || !!editing || !!chat || reviewing || !!pending || extPaused() ||
   (automatic && ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName?.toUpperCase()));
 function updateFreshness() { const node=app.querySelector('.refresh-status');if(!node)return;
   const stamp=page.asOf||page.checkedAt;const stale=refreshFailed || (stamp && Date.now()-Date.parse(stamp)>=120000);
-  node.classList.toggle('stale',!!stale);node.replaceChildren(document.createTextNode(`${stale?'ข้อมูลอาจไม่เป็นปัจจุบัน · ':''}${stamp?'อ้างอิงข้อมูลเมื่อ '+when(stamp):'ยังไม่มีข้อมูลที่ยืนยันแล้ว'} · ${selected||editing||chat||reviewing||pending||csvBusy?'พักการรีเฟรชระหว่างทำรายการ':'อัปเดตอัตโนมัติทุก 60 วินาทีเมื่อเปิดดูหน้านี้'}`));
+  node.classList.toggle('stale',!!stale);node.replaceChildren(document.createTextNode(`${stale?'ข้อมูลอาจไม่เป็นปัจจุบัน · ':''}${stamp?'อ้างอิงข้อมูลเมื่อ '+when(stamp):'ยังไม่มีข้อมูลที่ยืนยันแล้ว'} · ${selected||editing||chat||reviewing||pending||csvBusy||extPaused()?'พักการรีเฟรชระหว่างทำรายการ':'อัปเดตอัตโนมัติทุก 60 วินาทีเมื่อเปิดดูหน้านี้'}`));
   const refreshButton=app.querySelector('.refresh-button');if(refreshButton)refreshButton.disabled=refreshPaused();
 }
 function syncRefreshClock() { clearInterval(refreshTimer);refreshTimer=null;
@@ -90,15 +90,36 @@ async function refreshData(automatic=false) { if(refreshPaused(automatic))return
 async function load(append=false, options={}) { if(csvBusy || (options.refresh&&refreshPaused(options.automatic)))return;
   readController?.abort();const controller=new AbortController();readController=controller;
   const ticket=++loadEpoch;const generation=epoch;const request={...filters(),...(options.cursor?{cursor:options.cursor}:{}),...(options.refresh?{cursor:undefined}:{})};
+  // The page exists before the first busy render, so it can show its own loading line.
+  if(pageDefs.has(view)&&!extPages.has(view)){try{extPages.set(view,pageDefs.get(view).create(pageContext(view)));}catch{/* loadPage retries and reports it */}}
   const hadLaterPages=!!cursor;busy=true;error='';if(!options.automatic)render();else updateFreshness();
-  try { const result=await api('view',request,false,controller);if(ticket!==loadEpoch||generation!==epoch)return;
+  try { if(pageDefs.has(view)){await loadPage(view,options,controller);if(ticket!==loadEpoch||generation!==epoch)return;loadedFilters=request;refreshFailed=false;refreshReset=false;return;}
+    const result=await api('view',request,false,controller);if(ticket!==loadEpoch||generation!==epoch)return;
     page=append?{...result,rows:[...page.rows,...result.rows]}:result;cursor=request.cursor;loadedFilters=request;refreshFailed=false;refreshReset=!!options.refresh&&hadLaterPages;
   } catch(e) { if(ticket===loadEpoch&&generation===epoch&&!controller.signal.aborted){error=e.message;refreshFailed=true;} }
   finally { if(ticket===loadEpoch&&generation===epoch){readController=null;busy=false;render();} }
 }
-function navigate(next) { if(pending||csvBusy||editing||chat)return; view=next; selected=null; reviewing=false; page={rows:[]};loadedFilters=null;cursor=undefined;status='';platform='';from='';through='';success='';refreshFailed=false;refreshReset=false;
+function navigate(next) { if(pending||csvBusy||editing||chat||(pageDefs.has(next)&&!pageVisible(next)))return; view=next; selected=null; reviewing=false; page={rows:[]};loadedFilters=null;cursor=undefined;status='';platform='';from='';through='';success='';refreshFailed=false;refreshReset=false;
   if(next==='reports'){const today=new Date().toISOString().slice(0,10);from=today.slice(0,7)+'-01';through=today;reportScope='ALL_ACCOUNTS';}return load(); }
 const fieldSelect = (caption, items, value, onChange) => { const e=h('select',{disabled:csvBusy,onchange:event=>{if(!csvBusy)return onChange(event.target.value);}},items.map(([id,name])=>h('option',{value:id,selected:id===value},name))); return h('label',{},caption,e); };
+// Extension pages (web/admin-<name>.js) push { id, name, iconPath, after, ownerOnly, messages, create(ctx) } onto
+// globalThis.PostDeeAdminPages before this script runs; one instance per page and sign-in, dropped on logout.
+const pageDefs=new Map(),extPages=new Map(),navIds=Object.keys(names);
+for(const p of Array.isArray(globalThis.PostDeeAdminPages)?globalThis.PostDeeAdminPages:[]){if(!p||typeof p.id!=='string'||!/^[a-z]+$/.test(p.id)||Object.hasOwn(names,p.id)||typeof p.create!=='function')continue;
+  pageDefs.set(p.id,p);names[p.id]=String(p.name??p.id);paths[p.id]=String(p.iconPath??paths.members);for(const [k,v] of Object.entries(p.messages??{}))messages[k]??=String(v);
+  let i=navIds.indexOf(p.after);if(i<0)i=navIds.length-1;while(pageDefs.has(navIds[i+1]))i++;navIds.splice(i+1,0,p.id);}
+const pageVisible=id=>pageDefs.has(id)?!pageDefs.get(id).ownerOnly||session?.role==='OWNER':Object.hasOwn(names,id);
+const extPaused=()=>{try{return !!extPages.get(view)?.paused?.();}catch{return false;}};
+function pageContext(id){const generation=epoch;const live=()=>generation===epoch&&!!session,current=()=>live()&&view===id;
+  return {h,button,icon,when,whenUtc,translate,fieldSelect,role:()=>session?.role,environment:()=>session?.environment,busy:()=>busy,
+    api:(path,body,options={})=>{if(!live())return Promise.reject(new Error('บัญชีเปลี่ยนแล้ว'));const c=new AbortController(),s=options?.signal;
+      if(s?.aborted)c.abort();else s?.addEventListener('abort',()=>c.abort(),{once:true});return api(path,body,false,c);},
+    rerender:()=>{if(current())render();},reload:()=>current()?load():Promise.resolve(),openMember:row=>live()?openMember(row):Promise.resolve(),
+    notify:message=>{if(!current())return;success=String(message);render();}};}
+function loadPage(id,options,controller){if(!extPages.has(id))extPages.set(id,pageDefs.get(id).create(pageContext(id)));
+  return extPages.get(id).load({automatic:!!options.automatic,signal:controller.signal});}
+function pageNodes(){const instance=extPages.get(view);if(!instance)return [];
+  try{page.asOf=instance.asOf?.()??null;return [instance.render()].flat(Infinity).filter(n=>n!=null);}catch{return [h('p',{class:'error',role:'alert'},'แสดงหน้านี้ไม่ได้ กรุณาโหลดข้อมูลใหม่')];}}
 async function openMember(member) { if(busy||csvBusy)return;readController?.abort();readController=null;const ticket=++loadEpoch;const generation=epoch;busy=true;error='';render();try {
  if(pending)throw new Error('กรุณาตรวจผลคำขอเดิมให้เสร็จก่อนเปลี่ยนสิทธิ์รายการอื่น');
  const result=await api('member',{userId:member.id});if(ticket!==loadEpoch||generation!==epoch)return;
@@ -168,7 +189,7 @@ function table() {
 function render() { if(!session)return renderLogin();const focusedSearch=document.activeElement?.getAttribute('data-focus')==='search';const selection=focusedSearch?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;
  document.body.classList.toggle('has-drawer',!!selected||!!editing||!!chat); app.setAttribute('aria-busy',busy?'true':'false');
  const side=h('aside',{class:'sidebar'},h('div',{class:'brand'},'PostDee'),button('เมนู',()=>side.classList.toggle('open'),'menu-toggle',{'aria-label':'เปิดเมนูผู้ดูแล'}),
-   h('nav',{class:'nav','aria-label':'เมนูผู้ดูแล'},Object.entries(names).map(([id,name])=>button(h('span',{},icon(id),h('span',{},name),id==='support'?supportBadge():null),()=>navigate(id),id===view?'selected':'',{'aria-current':id===view?'page':false,disabled:!!pending||csvBusy}))),
+   h('nav',{class:'nav','aria-label':'เมนูผู้ดูแล'},navIds.filter(pageVisible).map(id=>[id,names[id]]).map(([id,name])=>button(h('span',{},icon(id),h('span',{},name),id==='support'?supportBadge():null),()=>navigate(id),id===view?'selected':'',{'aria-current':id===view?'page':false,disabled:!!pending||csvBusy}))),
    h('div',{class:'role'},icon('members'),h('span',{},session.role==='OWNER'?'เจ้าของระบบ':'ผู้ดูแล · ดูข้อมูล')));
  const searchLabel=view==='deletions'?'ค้นหารหัสบัญชี (UID)':'ค้นหาชื่อหรืออีเมล';
  const q=h('input',{type:'search',placeholder:searchLabel,value:query,maxlength:120,disabled:csvBusy,'data-focus':'search','aria-label':searchLabel,oninput:e=>{if(!csvBusy)query=e.target.value;}});
@@ -178,7 +199,7 @@ function render() { if(!session)return renderLogin();const focusedSearch=documen
  if(refreshFailed&&loadedFilters)content.append(h('p',{class:'notice',role:'status'},'แสดงข้อมูลที่ยืนยันล่าสุด การโหลดข้อมูลหรือตัวกรองใหม่ยังไม่สำเร็จ'));
  if(refreshReset)content.append(h('p',{class:'notice',role:'status'},'อัปเดตข้อมูลแล้ว · แสดงหน้าแรกเพื่อไม่รวมรายการจากคนละรอบข้อมูล'));
  if(pending&&!selected)content.append(h('p',{class:'notice'},pending.kind==='DELETE'?'มีคำขอลบบัญชีที่ยังยืนยันผลไม่ได้ ตรวจคำขอเดิมก่อนทำรายการใหม่':'มีคำขอเปลี่ยนสิทธิ์ที่ยังยืนยันผลไม่ได้ ตรวจคำขอเดิมก่อนทำรายการใหม่'),button('ตรวจผลคำขอเดิม',retryPending,'primary',{disabled:busy}));
- if(!['overview','incidents'].includes(view))content.append(form);
+ if(!['overview','incidents'].includes(view)&&!pageDefs.has(view))content.append(form);
  if(view==='incidents'&&page.signals)content.append(signalsPanel(page.signals));
  if(view==='incidents')content.append(h('p',{class:'notice'},'ประกาศที่ยังเปิดอยู่จะแสดงเป็นแถบแจ้งบนหน้าแรกของแอปให้ลูกค้าทุกคนเห็น เมื่อเปิดหรือรีเฟรชหน้าแรก · ห้ามใส่อีเมล ชื่อ หรือข้อมูลของลูกค้าในประกาศ'),
    session.role==='OWNER'?button('สร้างประกาศใหม่',()=>openIncident(),'primary',{disabled:busy||!!pending}):h('p',{class:'notice'},'บัญชีผู้ดูแลนี้ดูประกาศได้อย่างเดียว'));
@@ -208,7 +229,8 @@ function render() { if(!session)return renderLogin();const focusedSearch=documen
      content.append(h('section',{class:'report-totals','aria-label':'ยอดรวมรายงาน'},h('h2',{},scopeShown==='LATEST_TRIAL'?'ยอดรวมช่วงทดลองล่าสุดที่ตรงเงื่อนไข · ทุกหน้า':'ยอดรวมทุกบัญชีที่ตรงเงื่อนไข · ทุกหน้า'),h('div',{class:'summary'},metrics.map(([key,label])=>h('div',{class:'summary-item'},h('div',{class:'muted'},label),h('div',{class:`summary-value${key==='estimatedUsd'&&page.summary[key]==null?' text-value':''}`},key==='estimatedUsd'?(page.summary[key]==null?'ยังไม่ได้ตั้งอัตรา':Number(page.summary[key]).toFixed(4)):page.summary[key]??'—'))))));
    }
  }
- if(view==='overview')content.append(h('div',{class:'summary'},page.rows.map(r=>h('div',{class:'summary-item'},h('div',{class:'muted'},r.label),h('div',{class:'summary-value'},r.value)))));
+ if(pageDefs.has(view))content.append(...pageNodes());
+ else if(view==='overview')content.append(h('div',{class:'summary'},page.rows.map(r=>h('div',{class:'summary-item'},h('div',{class:'muted'},r.label),h('div',{class:'summary-value'},r.value)))));
  else {const count=page.total!=null?`แสดง ${page.rows.length} จาก ${page.total} ${view==='members'?'สมาชิก':'รายการ'}`:`${page.rows.length} รายการ${view==='reports'?'ในหน้านี้':'ที่โหลด'}`;
    content.append(h('div',{class:'tools'},h('p',{class:'count'},busy?'กำลังโหลด…':count),view==='reports'?button(csvBusy?'กำลังเตรียม CSV…':'ดาวน์โหลด CSV หน้านี้',downloadCsv,'',{disabled:busy||csvBusy||!page.rows.length,'aria-describedby':!busy&&!page.rows.length?'csv-help':null}):null),table());
    if(view==='reports'&&!busy&&!page.rows.length)content.append(h('p',{class:'notice',id:'csv-help'},'ดาวน์โหลด CSV ได้เมื่อหน้านี้มีข้อมูล ลองตรวจช่วงวันที่และขอบเขตรายงาน'));}

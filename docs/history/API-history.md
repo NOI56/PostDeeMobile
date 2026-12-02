@@ -15,6 +15,24 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Admin cost and profit routes and admin extensions (2026-12-02, local candidate)
+
+Two owner-only routes back the new admin console page "ต้นทุนและกำไร":
+`POST /admin/api/costs/report` (`{ month? }`, `YYYY-MM` from `2026-01` to the
+current UTC month) returns the month's estimated cost, net revenue, profit,
+per-plan figures, cost lines, posting-provider capacity, break-even and the 20
+members with the highest usage cost; `POST /admin/api/costs/settings`
+(`{ expectedVersion, settings }`) saves the owner-typed amounts with an
+optimistic version. New error codes `400 ADMIN_COSTS_INVALID`,
+`409 ADMIN_COSTS_CHANGED` and `503 ADMIN_COSTS_UNAVAILABLE`; a bad month is
+`400 ADMIN_FILTER_INVALID` and a viewer gets `403 ADMIN_OWNER_REQUIRED`. Both
+routes are installed through the new `AdminApiExtension` mechanism, after every
+built-in `/admin/api` route. `GET /admin/assets/:name` now serves any
+`admin(-[a-z]+)?.(js|css)` file that exists (for example `admin-costs.js`).
+Additive migration `20261202120000_admin_cost_settings` (`AdminCostSetting`, one
+row); no environment variable, and `ADMIN_COST_RATES_JSON` is unchanged. The
+contract is in the root `API.md` under "Admin Console".
+
 ## Post stats top posts link their server still (2026-12-02, local candidate)
 
 Each post in `GET /post-stats/posts` may carry `thumbnailUrl`, a short-lived

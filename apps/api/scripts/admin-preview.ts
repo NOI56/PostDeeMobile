@@ -10,6 +10,9 @@ import { createMemoryAdminAccountDeletionStore } from '../src/modules/admin/admi
 import { createMemoryServiceIncidentStore } from '../src/modules/serviceStatus/serviceIncident.js';
 import { createMemorySupportChatStore } from '../src/modules/supportChat/supportChat.js';
 import { createMemorySupportBotSettingsStore } from '../src/modules/supportBot/supportBot.js';
+import { createAdminCostExtension } from '../src/modules/admin/adminCostRoutes.js';
+import { createMemoryCostSettingsStore, createMemoryCostUsageSource } from '../src/modules/admin/adminCostStore.js';
+import type { CostUsageRow } from '../src/modules/admin/adminCosts.js';
 
 const app = express(); app.use(express.json({ limit: '16kb' }));
 const viewer = process.argv.includes('--viewer'); const emptyTrials = process.argv.includes('--empty-trials');
@@ -70,6 +73,26 @@ const data: AdminDataSource = { member, view: async (view: AdminView, options) =
     livePostUnits:sum('livePostUnits'),draftPostUnits:sum('draftPostUnits'),otherDeliveredPostUnits:sum('otherDeliveredPostUnits'),failedPostUnits:sum('failedPostUnits'),pendingPostUnits:sum('pendingPostUnits'),estimatedUsd:null}:undefined;
   return { rows, total:rows.length,asOf:asOf.toISOString(),window,...(view==='reports'?{reportScope:options.reportScope??'LATEST_TRIAL',summary}:{}), note:view==='reports'?'รายงานจำลอง ไม่มีค่าใช้จ่ายจริง':view==='overview'||view==='posts'?'ส่งถึงช่องทางแล้วรวมการส่งเป็นร่างด้วย · ข้อมูลตัวอย่าง ไม่ได้โพสต์จริง':undefined };
 } };
+// Cost page fixture: invented usage for the three sample members plus nine more, every plan
+// represented; settings start unsaved (starting values). fixture-fah (PRO) costs more than
+// they pay once amounts are typed in. No real member, bill or provider data.
+const GB=1024**3;
+const costRow=(id:string,displayName:string|null,plan:CostUsageRow['plan'],usage:Partial<CostUsageRow>={}):CostUsageRow=>({userId:`fixture-${id}`,email:`${id}@example.com`,displayName,plan,active:false,
+  groups:0,extraSets:0,captionCredits:0,freeDeliveries:0,paidDeliveries:0,uploadBytes:0,botReplies:0,...usage});
+const costRows:CostUsageRow[]=[
+  costRow('mali','Mali S.','BASIC',{active:true,captionCredits:6,freeDeliveries:14,uploadBytes:Math.round(1.2*GB),botReplies:3}),
+  costRow('narin','Narin P.','STARTER',{active:true,groups:2,extraSets:1,captionCredits:38,paidDeliveries:22,uploadBytes:Math.round(3.5*GB),botReplies:1}),
+  costRow('ploy','Ploy K.','PRO',{active:true,groups:3,captionCredits:64,paidDeliveries:41,uploadBytes:6*GB}),
+  costRow('anong','Anong T.','BASIC',{active:true,captionCredits:2,freeDeliveries:5,uploadBytes:Math.round(0.3*GB)}),
+  costRow('boon',null,'BASIC'),
+  costRow('chai','Chai W.','BASIC',{active:true,captionCredits:10,freeDeliveries:31,uploadBytes:Math.round(2.1*GB),botReplies:5}),
+  costRow('dao','Dao R.','STARTER',{active:true,groups:1,captionCredits:12,paidDeliveries:9,uploadBytes:Math.round(0.8*GB)}),
+  costRow('ekkachai','Ekkachai J.','STARTER',{groups:1}),
+  costRow('fah','Fah N.','PRO',{active:true,groups:4,extraSets:2,captionCredits:120,paidDeliveries:88,uploadBytes:14*GB,botReplies:2}),
+  costRow('gun','Gun S.','PRO',{active:true,groups:2,captionCredits:20,paidDeliveries:15,uploadBytes:Math.round(1.5*GB)}),
+  costRow('hathai','Hathai L.','BUSINESS',{active:true,groups:6,extraSets:4,captionCredits:210,paidDeliveries:160,uploadBytes:22*GB}),
+  costRow('itt','Itt M.','BUSINESS',{active:true,groups:3,captionCredits:40,paidDeliveries:30,uploadBytes:5*GB})
+];
 const previewToken = viewer ? 'fixture-viewer' : 'fixture-owner';
 registerAdminConsole(app,{config:{origin:`http://127.0.0.1:${port}`,environment:'LOCAL',ownerUids:['fixture-owner'],viewerUids:['fixture-viewer'],
   firebaseWeb:{apiKey:'fixture',authDomain:'fixture.firebaseapp.com',projectId:'fixture',appId:'fixture'}},data,trials,testOnly:true,testPreviewToken:previewToken,
@@ -81,6 +104,7 @@ registerAdminConsole(app,{config:{origin:`http://127.0.0.1:${port}`,environment:
       issues:[{ shortId:'POSTDEE-API-12', title:'Error: TikTok publish request timed out', permalink:'https://example.sentry.io/issues/12/',
         lastSeen:new Date().toISOString(), count:7 }] }] }) },
   // Fixture deletion only removes the in-memory sample member.
+  extensions:[createAdminCostExtension({ settings:createMemoryCostSettingsStore(), usage:createMemoryCostUsageSource(costRows) })],
   accountDeletions,deleteAccount:async userId=>{const index=members.findIndex(r=>r.id===userId);if(index>=0)members.splice(index,1);return {status:200,body:{status:'ok'}};},
   authenticate:(req,res,next)=>{const id=req.get('authorization')?.replace('Bearer ','');
     if(!['fixture-owner','fixture-viewer'].includes(id??'')){res.sendStatus(401);return;}

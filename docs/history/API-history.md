@@ -35,6 +35,31 @@ older app shows its generic deletion error for the new `409`. The contract is
 in the root `API.md` under `GET /account/deletion-readiness`, `DELETE /account`
 and the client timeout notes.
 
+## Admin member search, member notes, unified history and the admin action log (2026-12-03, merged in PR #462)
+
+Admin console batch 3. New owner and viewer routes, all installed through the
+`AdminApiExtension` mechanism: `POST /admin/api/directory/search` (filters on
+plan, trial, last activity, channels, posts, payment problems, notes and
+sign-up days; keyset pages of 50, a total capped at 10,000);
+`POST /admin/api/directory/export` (owner with a recent sign-in; the whole
+filtered set as CSV up to 50,000 members, refused above that after one capped
+count with `409 ADMIN_EXPORT_TOO_LARGE`, and sent only after a `MEMBER_EXPORT`
+row is written to the admin action log); `POST /admin/api/notes/list`, `/add`
+and `/delete` (internal member notes, 1-1,000 characters, 100 per member; a
+viewer deletes only their own notes); and `POST /admin/api/history/list`
+(trial audits, account deletion records and the action log merged newest
+first). The built-in store page takedown, incident, Dot switch and cost
+settings routes now also write the new `AdminActionLog` table, best effort; a
+note and its log row are written in one transaction. New error codes
+`ADMIN_EXPORT_TOO_LARGE`, `ADMIN_DIRECTORY_UNAVAILABLE`, `ADMIN_NOTE_INVALID`,
+`ADMIN_NOTE_LIMIT`, `ADMIN_NOTE_NOT_FOUND`, `ADMIN_NOTE_FORBIDDEN`,
+`ADMIN_NOTES_UNAVAILABLE` and `ADMIN_HISTORY_UNAVAILABLE`. Additive migration
+`20261203100000_admin_notes_action_log` (the `User(createdAt, id)` index, the
+`AdminMemberNote` and `AdminActionLog` tables, both cascading with the member,
+and a backfill of past notices, the last Dot switch and the last cost settings
+save) runs before the API starts; no environment variable and no Mobile
+change. The contract is in the root `API.md` under "Admin Console".
+
 ## Admin revenue, growth and system health routes (2026-12-03, local candidate)
 
 Three read-only routes back three new admin console pages, all installed

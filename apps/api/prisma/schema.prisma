@@ -110,8 +110,12 @@ model User {
   monthlyAddonPurchases MonthlyAddonPurchase[]
   extraAccountSetSubscription ExtraAccountSetSubscription?
   supportThread      SupportThread?
+  adminMemberNotes   AdminMemberNote[]
+  adminActionLogs    AdminActionLog[]
 
   @@index([lastActiveAt])
+  // Admin member search pages newest sign-ups first by (createdAt, id).
+  @@index([createdAt, id])
 }
 
 // One row per received provider webhook delivery (PostProxy `whevt_` ids from
@@ -289,6 +293,43 @@ model AdminCostSetting {
   version   Int
   updatedBy String
   updatedAt DateTime
+}
+
+// Internal notes administrators write about a member in the admin console.
+// No member-facing route ever returns them. Cascades from User, so account
+// deletion removes them. id is a browser-made UUID (a retried add replays);
+// authorId is an administrator Firebase UID.
+model AdminMemberNote {
+  id        String   @id
+  userId    String
+  authorId  String
+  body      String
+  createdAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt, id])
+}
+
+// Admin console actions that have no table of their own: store page
+// takedowns, service notice changes, cost settings saves, the Dot switch,
+// member notes added or deleted and member list exports. Trial changes
+// (AdminTrialAudit) and operator account deletions (AdminAccountDeletion)
+// keep their own tables and retention; the unified history page merges all
+// three when it reads. A row about a member cascades from User, like trial
+// audits; rows without a member stay. detail never holds note text, amounts
+// or exported rows. actorId is an administrator Firebase UID.
+model AdminActionLog {
+  id           String   @id
+  actorId      String
+  kind         String
+  targetUserId String?
+  detail       Json
+  createdAt    DateTime
+  target       User?    @relation(fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt, id])
+  @@index([targetUserId, createdAt])
+  @@index([kind, createdAt])
 }
 
 model SupportMessage {

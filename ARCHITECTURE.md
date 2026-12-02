@@ -575,6 +575,58 @@ New admin console features plug in without growing `adminRoutes.ts` or
   service with no members. They add no table, migration or environment
   variable. `navigate()` in `web/admin.js` scrolls the window back to the top
   when another page is opened.
+- Admin action log (added 2026-12-03, not yet merged): `adminActionLog.ts`
+  writes one `AdminActionLog` row per completed admin action that has no audit
+  table of its own (`adminActionKinds`: store page takedown, service notice
+  create/update/resolve, cost settings save, Dot switch, member note add and
+  delete, member export). `app.ts` builds one recorder
+  (`createPrismaAdminActionLog`, or a memory log without a database) and passes
+  it both to `registerAdminConsole` (`actionLog`, used by the built-in routes)
+  and to `createAdminExtensions` (`AdminExtensionDeps.actionLog`). Built-in
+  routes and the cost settings save log best effort through
+  `recordAdminActionSafely` (a failed write is logged, never thrown); the notes
+  store writes the note and its log row in one transaction
+  (`writeAdminActionRow` with the transaction client); the export writes its
+  row before sending the file and refuses without it. Without a database the
+  notes store and the history reader share one memory log.
+- Three more extensions use the action log (added 2026-12-03, not yet merged):
+  - Advanced member search, owners and viewers, export owners only with a
+    recent sign-in: `adminDirectory.ts` (strict filter validation, the
+    `(createdAt, id)` keyset cursor, the memory matcher and the CSV columns
+    `directoryCsvColumns`), `adminDirectoryStore.ts` (one typed Prisma where
+    clause of relation filters, no raw SQL; keyset pages of 50 read backwards
+    on the new `User(createdAt, id)` index, a total count capped at 10,000, and
+    an export that refuses after one capped count above 50,000 or else reads
+    keyset batches of 1,000, each its own read-only snapshot),
+    `adminDirectoryRoutes.ts` (`/admin/api/directory/search` and `/export`),
+    `web/admin-directory.js` and `web/admin-directory.css`. Measured on 200,000
+    synthetic members: every search page under 1 s, a 6,667-row export about
+    2 s, an over-limit export refused well under 1 s.
+  - Member notes, owners and viewers: `adminNotes.ts` (validation, limits and
+    `adminRoleOf`), `adminNotesStore.ts` (memory and Prisma; a per-member
+    `pg_advisory_xact_lock` keeps the 100-note limit under concurrent adds),
+    `adminNotesRoutes.ts` (`/admin/api/notes/list`, `/add`, `/delete`) and
+    `web/admin-notes.js`, a member panel rather than a page.
+  - Unified history, owners and viewers: `adminHistory.ts` (request rules, the
+    kind-to-category map, the `(time, source rank, id)` cursor and a stable
+    merge that never compares ids in JavaScript), `adminHistoryStore.ts` (memory
+    reader, and a Prisma reader that reads `AdminTrialAudit`,
+    `AdminAccountDeletion` and `AdminActionLog` in one read-only snapshot,
+    each already ordered and cut after the cursor by the database),
+    `adminHistoryRoutes.ts` (`/admin/api/history/list`), `web/admin-history.js`
+    and `web/admin-history.css`.
+- Member panels: a section inside the member drawer is a classic script that
+  pushes `{ id, messages, create(ctx) }` onto
+  `globalThis.PostDeeAdminMemberPanels`. `admin.js` creates one instance per
+  panel and sign-in on first use (`ctx` gives `h`, `button`, `when`,
+  `translate`, `role` and `api`), calls `open(member)` when a member is opened,
+  `render(member)` on every drawer render (the panel keeps its own state and
+  root node so typing survives a re-render) and `close()` when the drawer
+  closes; instances are dropped on sign-out. The page and panel `api` helper
+  takes `{ signal, csv }`; with `csv: true` a successful response body comes
+  back as text instead of parsed JSON (errors are still read as `{ code }`),
+  which the member export turns into a download. The sidebar now scrolls when the
+  menu is taller than the window. Owners see 16 menu entries and viewers 14.
 
 ## Data Model
 
@@ -642,6 +694,18 @@ Important models:
   relation; without a row the API uses built-in starting values. Added by the
   additive migration `20261202120000_admin_cost_settings`, which runs before
   the new code starts; older code ignores the table.
+- `AdminMemberNote`: internal notes administrators write about a member in the
+  admin console (`id` a browser-made UUID, `userId`, `authorId` an
+  administrator UID, `body` 1-1,000 characters by a check constraint,
+  `createdAt`). No member-facing route returns them; cascades from `User`.
+- `AdminActionLog`: admin actions without a table of their own (`actorId`,
+  `kind`, optional `targetUserId`, JSON `detail` that never holds note text,
+  amounts or exported rows, `createdAt`). A row about a member cascades from
+  `User`; rows without a member stay. Both tables, the `User(createdAt, id)`
+  index and a backfill of earlier notices, the last Dot switch and the last
+  cost settings save come from the additive migration
+  `20261203100000_admin_notes_action_log`, which runs before the new code
+  starts; older code ignores them.
 - `MonthlyAddonPurchase`: add-on purchase/revocation records; consumed
   transaction tombstones survive account deletion to prevent reuse.
 - `ManagedUploadOwner`: durable account lifecycle and deletion-authorization

@@ -1157,9 +1157,10 @@ reported public store page offline. Body: `{ "slug": "...", "reason": "..." }`.
 URL (`<PUBLIC_STORE_LINK_BASE_URL>/<slug>`); `reason` is 3-300
 characters without `@`. The route unpublishes the page through the owner's
 lifetime lock, keeps its content so the member can fix it and publish again,
-logs `Store page takedown` with the actor UID, member UID, slug and reason, and
+logs `Store page takedown` with the actor UID, member UID, slug and reason,
+writes a `STORE_PAGE_UNPUBLISH` row (with the slug and reason) to the admin
+action log (see "Admin action log" under "Admin Console" below), and
 answers `{ "status": "ok", "page": { "slug": "...", "isPublished": false } }`.
-No schema or environment change.
 
 Usage figures (2026-11-23). `quotaPostUnits` in report rows and the report
 `summary` of `POST /admin/api/view` (`view: "reports"`), and `quotaPostUnits`
@@ -1179,7 +1180,7 @@ environment change.
 | --- | --- | --- |
 | `ADMIN_ACCESS_DENIED` | 403 | Any `/admin/api/*` route: the Firebase UID is not in `ADMIN_OWNER_UIDS` or `ADMIN_VIEWER_UIDS` |
 | `ADMIN_ORIGIN_REQUIRED` | 403 | Any `/admin/api/*` POST without the exact `Origin`, `X-PostDee-Admin: 1` and a JSON content type |
-| `ADMIN_FILTER_INVALID` | 400 | `POST /admin/api/view`, `/member` and the support routes: bad view, query, cursor, status, platform, date range, `reportScope`, `userId` or `enabled`; `POST /admin/api/costs/report`: `month` is not `YYYY-MM` from `2026-01` to the current UTC month, or the body is not a JSON object; `POST /admin/api/revenue/report`: the body is not a JSON object; `POST /admin/api/growth/report`: a key other than `days`, `days` not `30` or `90`, or the body is not a JSON object; `POST /admin/api/health/report`: the body is not an empty JSON object |
+| `ADMIN_FILTER_INVALID` | 400 | `POST /admin/api/view`, `/member` and the support routes: bad view, query, cursor, status, platform, date range, `reportScope`, `userId` or `enabled`; `POST /admin/api/costs/report`: `month` is not `YYYY-MM` from `2026-01` to the current UTC month, or the body is not a JSON object; `POST /admin/api/revenue/report`: the body is not a JSON object; `POST /admin/api/growth/report`: a key other than `days`, `days` not `30` or `90`, or the body is not a JSON object; `POST /admin/api/health/report`: the body is not an empty JSON object; `POST /admin/api/directory/search` and `/directory/export`: the body is not a JSON object, has an unknown key (`cursor` is accepted by search only), a value of the wrong type or outside its choices, a `query` over 120 characters, a day that is not a real `YYYY-MM-DD`, `signedUpFrom` after `signedUpThrough`, or a bad `cursor`; `POST /admin/api/notes/list` and `/notes/delete`: the body is not exactly `{ userId }` / `{ id, userId }`, `userId` is empty or over 128 characters, or `id` is not a UUID; `POST /admin/api/history/list`: an unknown key, a `category` or `actor` outside its choices, a `query` over 120 characters, a bad day, `from` after `through`, or a bad `cursor` |
 | `ADMIN_EXPORT_INVALID` | 400 | `POST /admin/api/view` with `csv: true` for a view other than `reports` |
 | `ADMIN_DATA_UNAVAILABLE` | 503 | `POST /admin/api/view` and `/member`: the read failed, or the incident/support store is not configured |
 | `ADMIN_TRIAL_INVALID` | 400 | `POST /admin/api/trials`: malformed command, `days` not 7/14/30, or `reason` not 3-500 characters |
@@ -1189,12 +1190,12 @@ environment change.
 | `ADMIN_MEMBER_CHANGED` | 409 | `POST /admin/api/trials` and `/account-deletions`: `expectedEmail` no longer matches the member |
 | `ADMIN_DELETION_INVALID` | 400 | `POST /admin/api/account-deletions`: malformed `requestId`, `userId` or `expectedEmail`, or an invalid `reason` |
 | `ADMIN_ACCOUNT_DELETION_UNAVAILABLE` | 503 | `POST /admin/api/account-deletions`: deletion is not wired, the audit record is missing, an unexpected error occurred, or the saga failed without a code |
-| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents`, `/support/bot-settings`, `/store-pages/unpublish`, `/costs/report`, `/costs/settings` and `/revenue/report` called by a viewer |
-| `ADMIN_REAUTH_REQUIRED` | 401 | `POST /admin/api/trials` and `/account-deletions`: the Firebase sign-in (`auth_time`) is more than 15 minutes old |
-| `ADMIN_MEMBER_NOT_FOUND` | 404 | `POST /admin/api/member`, `/trials` and the first `/account-deletions` call: no member has that `userId` |
+| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents`, `/support/bot-settings`, `/store-pages/unpublish`, `/costs/report`, `/costs/settings`, `/revenue/report` and `/directory/export` called by a viewer |
+| `ADMIN_REAUTH_REQUIRED` | 401 | `POST /admin/api/trials`, `/account-deletions` and `/directory/export`: the Firebase sign-in (`auth_time`) is more than 15 minutes old |
+| `ADMIN_MEMBER_NOT_FOUND` | 404 | `POST /admin/api/member`, `/trials`, the first `/account-deletions` call, `/notes/list` and `/notes/add`: no member has that `userId` |
 | `ADMIN_TRIAL_CHANGED` | 409 | `POST /admin/api/trials`: `expectedVersion` is not the stored trial version, or `EXTEND`/`REVOKE` names a plan other than the active trial's |
 | `ADMIN_TRIAL_UNAVAILABLE` | 503 | `POST /admin/api/trials`: unexpected failure; retry with the same `requestId` |
-| `ADMIN_REQUEST_CONFLICT` | 409 | `POST /admin/api/trials`, `/account-deletions` and `/incidents` (`CREATE`): the request id was already used for a different command |
+| `ADMIN_REQUEST_CONFLICT` | 409 | `POST /admin/api/trials`, `/account-deletions` and `/incidents` (`CREATE`): the request id was already used for a different command; `POST /admin/api/notes/add`: the note `id` already exists with a different member, author or body |
 | `ADMIN_STORE_PAGE_INVALID` | 400 | `POST /admin/api/store-pages/unpublish`: `slug` is not a page slug or address, or `reason` is not 3-300 characters without `@` |
 | `ADMIN_STORE_PAGE_NOT_FOUND` | 404 | `POST /admin/api/store-pages/unpublish`: no published page has that slug (it may already be offline) |
 | `ADMIN_STORE_PAGE_UNAVAILABLE` | 503 | `POST /admin/api/store-pages/unpublish`: the store page store is not wired, or an unexpected failure |
@@ -1216,6 +1217,14 @@ environment change.
 | `ADMIN_REVENUE_UNAVAILABLE` | 503 | `POST /admin/api/revenue/report`: the cost settings store or the revenue read failed, or another unexpected error |
 | `ADMIN_GROWTH_UNAVAILABLE` | 503 | `POST /admin/api/growth/report`: the growth read failed or answered another period, or another unexpected error |
 | `ADMIN_HEALTH_UNAVAILABLE` | 503 | `POST /admin/api/health/report`: the health read failed, or another unexpected error |
+| `ADMIN_EXPORT_TOO_LARGE` | 409 | `POST /admin/api/directory/export`: more than 50,000 members match the filters; no file is made and nothing is logged |
+| `ADMIN_DIRECTORY_UNAVAILABLE` | 503 | `POST /admin/api/directory/search` and `/directory/export`: the read failed, the export could not be written to the admin action log (no file is sent), or another unexpected error |
+| `ADMIN_NOTE_INVALID` | 400 | `POST /admin/api/notes/add`: the body is not exactly `{ id, userId, body }`, `id` is not a UUID, `userId` is empty or over 128 characters, or `body` is not 1-1,000 characters after trimming or holds a control character other than a line break |
+| `ADMIN_NOTE_LIMIT` | 409 | `POST /admin/api/notes/add`: the member already has 100 notes |
+| `ADMIN_NOTE_NOT_FOUND` | 404 | `POST /admin/api/notes/delete`: no note with that `id` on that member |
+| `ADMIN_NOTE_FORBIDDEN` | 403 | `POST /admin/api/notes/delete`: a viewer tried to delete a note another administrator wrote |
+| `ADMIN_NOTES_UNAVAILABLE` | 503 | `POST /admin/api/notes/list`, `/notes/add` and `/notes/delete`: the member or note read or write failed, or another unexpected error |
+| `ADMIN_HISTORY_UNAVAILABLE` | 503 | `POST /admin/api/history/list`: the history read failed, or another unexpected error |
 
 ### Retired AI video editing (not live)
 
@@ -7294,13 +7303,158 @@ only. "Recent sign-in" means a Firebase `auth_time` at most 15 minutes old
 | `POST /admin/api/revenue/report` | Owner (no recent sign-in needed) | Estimated monthly revenue at the moment of the request: any JSON object (no filters) → the report described under "Revenue" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_REVENUE_UNAVAILABLE` |
 | `POST /admin/api/growth/report` | Owner, viewer | Growth counts: `{}` or `{ days: 30 \| 90 }` → the report described under "Growth" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_GROWTH_UNAVAILABLE` |
 | `POST /admin/api/health/report` | Owner, viewer | System health from PostDee's own database: exactly `{}` → the report described under "System health" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_HEALTH_UNAVAILABLE` |
+| `POST /admin/api/directory/search` | Owner, viewer | Advanced member search: filters and an optional `cursor` → one page of at most 50 members, described under "Advanced member search" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_DIRECTORY_UNAVAILABLE` |
+| `POST /admin/api/directory/export` | Owner, recent sign-in | The whole filtered set as one CSV file (at most 50,000 members), logged as `MEMBER_EXPORT` before the file is sent | `400 ADMIN_FILTER_INVALID`, `403 ADMIN_OWNER_REQUIRED`, `401 ADMIN_REAUTH_REQUIRED`, `409 ADMIN_EXPORT_TOO_LARGE`, `503 ADMIN_DIRECTORY_UNAVAILABLE` |
+| `POST /admin/api/notes/list` | Owner, viewer | `{ userId }` → `{ notes, limit: 100, checkedAt }`: the member's internal notes, newest first. Read-only | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `503 ADMIN_NOTES_UNAVAILABLE` |
+| `POST /admin/api/notes/add` | Owner, viewer (no recent sign-in needed) | `{ id (UUID), userId, body }` → `{ status: "ok", note }`; stores the note and its `MEMBER_NOTE_ADD` log row together. A retry with the same `id`, member, author and body returns the stored note | `400 ADMIN_NOTE_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `409 ADMIN_NOTE_LIMIT`, `409 ADMIN_REQUEST_CONFLICT`, `503 ADMIN_NOTES_UNAVAILABLE` |
+| `POST /admin/api/notes/delete` | Owner (any note), viewer (own notes only) | `{ id, userId }` → `{ status: "ok" }`; removes the note for good with its `MEMBER_NOTE_DELETE` log row | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_NOTE_NOT_FOUND`, `403 ADMIN_NOTE_FORBIDDEN`, `503 ADMIN_NOTES_UNAVAILABLE` |
+| `POST /admin/api/history/list` | Owner, viewer | The unified administrator history, newest first, 50 per page, described under "Unified history" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_HISTORY_UNAVAILABLE` |
 
 Routes added by an admin extension (`AdminApiExtension` in
 `apps/api/src/modules/admin/adminExtensions.ts`, added 2026-12-02) are installed
 on the same `/admin/api` router after every built-in route, so they pass the
 same rate limit, authentication, role and POST origin checks and cannot replace
 a built-in path. The cost and profit routes were the first extension; the
-revenue, growth and system health routes (added 2026-12-03) are extensions too.
+revenue, growth and system health routes (added 2026-12-03) and the advanced
+member search, member notes and unified history routes (added 2026-12-03, not
+yet merged) are extensions too.
+
+#### Admin action log (`AdminActionLog`, added 2026-12-03)
+
+Completed administrator actions that have no audit table of their own are
+written to one `AdminActionLog` table: `{ id, actorId (administrator Firebase
+UID), kind, targetUserId (the member, or null), detail (JSON object, at most
+2,000 characters), createdAt }`. `detail` never holds note text, money amounts
+or exported rows. Kinds and what writes them:
+
+| `kind` | Written by | `targetUserId` | `detail` |
+| --- | --- | --- | --- |
+| `STORE_PAGE_UNPUBLISH` | `POST /admin/api/store-pages/unpublish` | The page owner | `{ slug, reason }` |
+| `INCIDENT_CREATE` | `POST /admin/api/incidents` `CREATE` | null | `{ incidentId, title, stage, platforms }` |
+| `INCIDENT_UPDATE` / `INCIDENT_RESOLVE` | `POST /admin/api/incidents` `UPDATE` (`INCIDENT_RESOLVE` when the new stage is `RESOLVED`) | null | `{ incidentId, title, stage, platforms }` |
+| `COST_SETTINGS_SAVE` | `POST /admin/api/costs/settings` | null | `{ version }` |
+| `SUPPORT_BOT_SWITCH` | `POST /admin/api/support/bot-settings` | null | `{ enabled }` |
+| `MEMBER_NOTE_ADD` / `MEMBER_NOTE_DELETE` | `POST /admin/api/notes/add` / `/notes/delete` | The member | `{ noteId }`; a delete adds `noteAuthorId` |
+| `MEMBER_EXPORT` | `POST /admin/api/directory/export` | null | `{ rows, filters }` (the row count and the filters used, search text included) |
+
+How each route writes it:
+
+- Store page takedowns, notices, cost settings saves and the Dot switch log
+  best effort after the action succeeded: a failed log write is reported in
+  the API log (`Admin action log write failed`, kind and actor only) and does
+  not undo the action or change the answer. Notice rows have one id per
+  notice version and cost rows one id per settings version, so a replayed
+  request is logged once.
+- A note add or delete writes the note change and its log row in one database
+  transaction; if either fails, neither is stored.
+- An export is fail-closed: the file is sent only after its `MEMBER_EXPORT`
+  row is written. If the write fails the answer is
+  `503 ADMIN_DIRECTORY_UNAVAILABLE` and no file is sent; a refused export
+  (`409 ADMIN_EXPORT_TOO_LARGE`) is not logged.
+
+Rows about a member cascade from `User`, so account deletion removes them (like
+`AdminTrialAudit`); rows without a member stay. The migration
+`20261203100000_admin_notes_action_log` backfilled what existing tables still
+knew, marked `detail.backfilled: true`: the creation and closing of each
+service notice (current titles), the last Dot switch and the last cost settings
+save. Earlier store page takedowns were only in the API log and are not in the
+table. Trial changes (`AdminTrialAudit`) and operator account deletions
+(`AdminAccountDeletion`) keep their own tables; the unified history merges all
+three when it reads.
+
+#### Advanced member search (`/admin/api/directory/*`, added 2026-12-03)
+
+Both routes take the same filters. Every key is optional; a missing key or an
+empty string means "not set". Any other key, a non-string value or a value
+outside its choices is `400 ADMIN_FILTER_INVALID`.
+
+| Filter | Values |
+| --- | --- |
+| `query` | Up to 120 characters, trimmed: part of the email or name (case-insensitive; `%`, `_` and `\` are literal), or the exact account id |
+| `plan` | `BASIC`, `STARTER`, `PRO`, `BUSINESS`: the purchased plan in force (an `ACTIVE` `Subscription` whose `currentPeriodEnd` is `null` or after `asOf`; otherwise `BASIC`). An admin trial never changes it |
+| `trial` | `ACTIVE`, `NOT_STARTED`, `ENDED` (revoked or expired; wins over not started), `NONE` (never had an admin trial) |
+| `signedUpFrom`, `signedUpThrough` | Inclusive UTC days `YYYY-MM-DD` on `User.createdAt`; `signedUpFrom` may not be after `signedUpThrough` |
+| `activity` | `ACTIVE_7D`, `ACTIVE_30D` (`lastActiveAt` within that many days before `asOf`), `INACTIVE_30D`, `INACTIVE_90D` (`COALESCE(lastActiveAt, createdAt)` older than that) |
+| `channel` | `ANY` (at least one connection), `NONE`, or one platform: `TIKTOK`, `YOUTUBE_SHORTS`, `INSTAGRAM_REELS`, `FACEBOOK_REELS`, `THREADS` |
+| `billing` | `PROBLEM`: the `Subscription` is `PAST_DUE`, or the extra account set subscription is `BILLING_ISSUE` and its period has not ended |
+| `posts` | `SOME` or `NONE` |
+| `notes` | `SOME`: the member has at least one internal note |
+
+`POST /admin/api/directory/search` also takes `cursor` (up to 200 characters,
+the opaque `nextCursor` of the previous page). Members are ordered newest
+sign-up first (`createdAt` desc, then `id` desc, served by the
+`User_createdAt_id_idx` index) and paged by keyset, never by offset. Response:
+`{ rows, total, totalCapped, nextCursor?, filters, asOf, checkedAt }`. `rows`
+holds at most 50 members; `total` counts the matches up to 10,000 and
+`totalCapped` is `true` when there are more; `filters` echoes the validated
+filters (only the keys that are set). Each row: `{ id, email, displayName,
+createdAt, lastActiveAt, paidPlan, paidExpiresAt, trial, trialStatus,
+postCount, channelCount, channels, billingProblem, noteCount }`, where `trial`
+is the member's admin trial (`{ userId, plan, startsAt, expiresAt, revokedAt,
+version }`) or `null`, `channelCount` counts connections and `channels` lists
+the distinct connected platforms in the order above. Each page and its total
+come from one read-only snapshot at `asOf`.
+
+`POST /admin/api/directory/export` (owner, recent sign-in) takes the filters
+without `cursor`. When more than 50,000 members match, the API refuses after
+one capped count with `409 ADMIN_EXPORT_TOO_LARGE`; otherwise it reads the set
+in keyset batches of 1,000 (each its own read-only snapshot at the same
+`asOf`), writes the `MEMBER_EXPORT` log row and answers `text/csv` with
+`Content-Disposition: attachment; filename="postdee-members-YYYYMMDD.csv"`
+(the UTC day). The CSV has a UTF-8 BOM, CRLF line ends, formula protection and
+Thai headers, one row per member in the search order, with exactly these
+columns (`directoryCsvColumns` in `adminDirectory.ts`): account id, email,
+name, signed up (UTC), last active (UTC), purchased plan, plan ends (UTC),
+trial status, trial plan, trial ends (UTC), post count, connection count,
+connected platforms, payment problem, internal note count. It never contains
+note text, phone numbers, photos, social account names, captions or payment
+details. No match gives the header line only.
+
+#### Member notes (`/admin/api/notes/*`, added 2026-12-03)
+
+Internal notes administrators write about a member, stored in
+`AdminMemberNote` (`{ id, userId, authorId, body, createdAt }`) and shown in the
+member drawer. No member-facing route returns them; they cascade from `User`, so
+account deletion removes them. `body` is trimmed, CRLF becomes LF, and it must
+be 1-1,000 characters (counted in code points, also a database check) with no
+control character other than a line break. A member has at most 100 notes
+(`409 ADMIN_NOTE_LIMIT`); concurrent adds for one member wait for each other so
+the limit holds. `id` is a UUID made by the browser once per draft, so a retried
+save returns the stored note instead of adding a second one.
+
+A note in a response is `{ id, body, createdAt, author: { id, role: "OWNER" |
+"VIEWER" | null, you }, canDelete }`: `role` is `null` when the author is no
+longer a configured administrator, `you` marks the caller's own notes, and
+`canDelete` is `true` for an owner or the note's author.
+`POST /admin/api/notes/list` returns at most 100 notes, newest first
+(`createdAt` desc, `id` desc).
+
+#### Unified history (`/admin/api/history/list`, added 2026-12-03)
+
+Merges, at read time, trial changes (`AdminTrialAudit`), operator account
+deletions (`AdminAccountDeletion`) and the admin action log, newest first, in
+one read-only snapshot. Body (every key optional; an empty string means "not
+set"):
+
+| Key | Values |
+| --- | --- |
+| `category` | `TRIAL`, `ACCOUNT_DELETION`, `STORE_PAGE` (`STORE_PAGE_UNPUBLISH`), `NOTICE` (`INCIDENT_*`), `SETTINGS` (`COST_SETTINGS_SAVE`, `SUPPORT_BOT_SWITCH`), `NOTE` (`MEMBER_NOTE_*`), `EXPORT` (`MEMBER_EXPORT`) |
+| `actor` | `ME`: only the caller's own actions |
+| `query` | Up to 120 characters, trimmed: the member's exact id, or part of their email or name. Account deletions match the exact stored UID only (the member no longer exists) |
+| `from`, `through` | Inclusive UTC days `YYYY-MM-DD`; `from` may not be after `through` |
+| `cursor` | Up to 300 characters: the opaque `nextCursor` of the previous page |
+
+Rows are ordered by time desc, then source (trial, deletion, log), then the
+source's own id desc. Response: `{ rows, nextCursor?, asOf, checkedAt }` with at
+most 50 rows, each `{ id: "<source>:<sourceId>", source: "TRIAL" | "DELETION" |
+"LOG", kind, category, createdAt, actor: { id, role, you }, member, memberId,
+detail }`. `kind` is `TRIAL_GRANT`, `TRIAL_EXTEND`, `TRIAL_REVOKE`,
+`ACCOUNT_DELETION` or an action log kind; `category` is the category above, or
+`OTHER` for an unknown log kind. `member` is `{ id, email, displayName }` or
+`null` (always `null` for deletions and for log rows without a member).
+`detail` is `{ plan, days, reason, before, after }` for a trial change,
+`{ status, reason, lastErrorCode, completedAt }` for a deletion, and the stored
+log `detail` otherwise.
 
 #### Cost and profit (`/admin/api/costs/*`, added 2026-12-02)
 

@@ -9,12 +9,13 @@ import { createMemoryServiceIncidentStore } from '../serviceStatus/serviceIncide
 import { createMemorySupportChatStore } from '../supportChat/supportChat.js';
 import { createMemorySupportBotSettingsStore } from '../supportBot/supportBot.js';
 import { createAdminExtensions, type AdminApiExtension } from './adminExtensions.js';
+import { createMemoryAdminActionLog, type AdminActionRecorder } from './adminActionLog.js';
 
 const config: AdminConsoleConfig = { origin: 'http://localhost:4174', environment: 'LOCAL', ownerUids: ['owner'], viewerUids: ['viewer'],
   firebaseWeb: { apiKey: 'fixture', authDomain: 'fixture.firebaseapp.com', projectId: 'fixture', appId: 'fixture' } };
 const member = { id: 'member', email: 'mali@example.com', displayName: 'Mali', paidPlan: 'BASIC' };
 const now = () => new Date('2026-10-18T00:00:00Z');
-const setup = (enabled = true, botProvider: 'off' | 'mock' | 'openai' = 'openai', extensions?: AdminApiExtension[]) => {
+const setup = (enabled = true, botProvider: 'off' | 'mock' | 'openai' = 'openai', extensions?: AdminApiExtension[], actionLog?: AdminActionRecorder) => {
   const app = express(); app.use(express.json());
   const trials = createMemoryTrialAccessStore({ now });
   const incidents = createMemoryServiceIncidentStore({ now });
@@ -30,7 +31,7 @@ const setup = (enabled = true, botProvider: 'off' | 'mock' | 'openai' = 'openai'
     signals: { read: async () => ({ configured: true, checkedAt: now().toISOString(), failed: false,
       signals: [{ key: 'uploads' as const, label: 'การอัปโหลดวิดีโอ', lastSeen: now().toISOString(),
         issues: [{ shortId: 'API-3', title: 'Error: upload', permalink: 'https://postdee.sentry.io/issues/3/', lastSeen: now().toISOString(), count: 4 }] }] }) },
-    data: { member: async id => id === member.id ? member : null, view }, extensions,
+    data: { member: async id => id === member.id ? member : null, view }, extensions, actionLog,
     authenticate: (req, res, next) => { const id = req.get('authorization')?.replace('Bearer ', '');
       if (!id) { res.sendStatus(401); return; }
       res.locals.authUser = { id: id === 'old-owner' ? 'owner' : id, provider: id === 'mock-owner' ? 'mock' : 'firebase', authenticatedAtSeconds: id === 'old-owner' ? 1 : now().getTime() / 1000 };
@@ -261,7 +262,8 @@ describe('private administrator console', () => {
   });
   it('composes the cost extension for the server, on memory stores without a database', async () => {
     const extensions = createAdminExtensions({ now });
-    expect(extensions).toHaveLength(4);
+    // Cost, revenue, growth, health, notes, history and the member directory.
+    expect(extensions).toHaveLength(7);
     const { app } = setup(true, 'openai', extensions);
     const r = await adminPost(app, 'owner', 'costs/report', {});
     expect(r.status).toBe(200);
@@ -299,6 +301,84 @@ describe('private administrator console', () => {
     const after = (await adminPost(app, 'owner', 'revenue/report', {})).body;
     expect(after.settingsSaved).toBe(true);
     expect(after.prices).toMatchObject({ planPriceThb: settings.planPriceThb, vatPercent: 10 });
+  });
+  describe('admin action log', () => {
+    it('logs a service notice create once, even when the create is replayed, and each later version', async () => {
+      const actionLog = createMemoryAdminActionLog({ now });
+      const { app } = setup(true, 'openai', undefined, actionLog);
+      await postIncident(app, 'owner').expect(200);
+      await postIncident(app, 'owner').expect(200);
+      await postIncident(app, 'owner', { ...incident, action: 'UPDATE', expectedVersion: 1, stage: 'MONITORING', platforms: ['TIKTOK', 'THREADS'] }).expect(200);
+      // A replayed update returns the stored version and is not logged again.
+      await postIncident(app, 'owner', { ...incident, action: 'UPDATE', expectedVersion: 1, stage: 'MONITORING', platforms: ['TIKTOK', 'THREADS'] }).expect(200);
+      await postIncident(app, 'owner', { ...incident, action: 'UPDATE', expectedVersion: 2, stage: 'RESOLVED' }).expect(200);
+      await postIncident(app, 'viewer').expect(403);
+      expect(actionLog.rows().map(r => [r.id, r.kind, r.actorId, r.targetUserId, r.detail])).toEqual([
+        [`incident-create:${incident.id}`, 'INCIDENT_CREATE', 'owner', null, { incidentId: incident.id, title: incident.title, stage: 'INVESTIGATING', platforms: ['TIKTOK'] }],
+        [`incident:${incident.id}:v2`, 'INCIDENT_UPDATE', 'owner', null, { incidentId: incident.id, title: incident.title, stage: 'MONITORING', platforms: ['TIKTOK', 'THREADS'] }],
+        [`incident:${incident.id}:v3`, 'INCIDENT_RESOLVE', 'owner', null, { incidentId: incident.id, title: incident.title, stage: 'RESOLVED', platforms: ['TIKTOK'] }]]);
+    });
+    it('logs nothing for a refused notice or Dot switch', async () => {
+      const actionLog = createMemoryAdminActionLog({ now });
+      const { app } = setup(true, 'off', undefined, actionLog);
+      await postIncident(app, 'owner', { ...incident, title: 'x' }).expect(400);
+      await adminPost(app, 'owner', 'support/bot-settings', { enabled: true }).expect(409);
+      await adminPost(app, 'viewer', 'support/bot-settings', { enabled: false }).expect(403);
+      expect(actionLog.rows()).toEqual([]);
+    });
+    it('logs each Dot switch', async () => {
+      const actionLog = createMemoryAdminActionLog({ now });
+      const { app } = setup(true, 'openai', undefined, actionLog);
+      await adminPost(app, 'owner', 'support/bot-settings', { enabled: true }).expect(200);
+      await adminPost(app, 'owner', 'support/bot-settings', { enabled: false }).expect(200);
+      expect(actionLog.rows().map(r => [r.kind, r.actorId, r.detail])).toEqual([
+        ['SUPPORT_BOT_SWITCH', 'owner', { enabled: true }], ['SUPPORT_BOT_SWITCH', 'owner', { enabled: false }]]);
+    });
+    it('keeps a completed notice or Dot switch successful when the log write fails', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        const { app, incidents, botSettings } = setup(true, 'openai', undefined, { record: async () => { throw new Error('log down'); } });
+        expect((await postIncident(app, 'owner')).body.incident).toMatchObject({ id: incident.id, version: 1 });
+        expect(await incidents.active()).toHaveLength(1);
+        await adminPost(app, 'owner', 'support/bot-settings', { enabled: true }).expect(200);
+        expect(await botSettings.read()).toMatchObject({ enabled: true });
+        expect(error).toHaveBeenCalledWith('Admin action log write failed', expect.stringContaining('INCIDENT_CREATE'));
+        expect(error).toHaveBeenCalledWith('Admin action log write failed', expect.stringContaining('SUPPORT_BOT_SWITCH'));
+      } finally { error.mockRestore(); }
+    });
+    it('shares one action log between notes, history and the cost page when no database is configured', async () => {
+      const actionLog = createMemoryAdminActionLog({ now });
+      const { app } = setup(true, 'openai', createAdminExtensions({ now, actionLog }), actionLog);
+      const noteId = '3c9d0e21-7a4b-4c5d-8e6f-000000000001';
+      await adminPost(app, 'viewer', 'notes/add', { id: noteId, userId: 'member', body: 'โทรกลับ' }).expect(200);
+      expect((await adminPost(app, 'viewer', 'notes/list', { userId: 'member' })).body.notes).toHaveLength(1);
+      const costs = (await adminPost(app, 'owner', 'costs/report', {})).body;
+      await adminPost(app, 'owner', 'costs/settings', { expectedVersion: 0, settings: costs.settings }).expect(200);
+      await adminPost(app, 'owner', 'support/bot-settings', { enabled: true }).expect(200);
+      const history = await adminPost(app, 'viewer', 'history/list', {});
+      expect(history.status).toBe(200);
+      expect(history.body.rows.map((r: { kind: string }) => r.kind).sort()).toEqual(['COST_SETTINGS_SAVE', 'MEMBER_NOTE_ADD', 'SUPPORT_BOT_SWITCH']);
+    });
+    it('composes the member directory: empty search without a database, export owner-only and logged before the file', async () => {
+      const actionLog = createMemoryAdminActionLog({ now });
+      const { app } = setup(true, 'openai', createAdminExtensions({ now, actionLog }), actionLog);
+      const search = await adminPost(app, 'viewer', 'directory/search', {});
+      expect(search.status).toBe(200);
+      expect(search.body).toMatchObject({ rows: [], total: 0, totalCapped: false });
+      expect((await adminPost(app, 'viewer', 'directory/export', {})).body).toEqual({ code: 'ADMIN_OWNER_REQUIRED' });
+      expect((await adminPost(app, 'old-owner', 'directory/export', {})).body).toEqual({ code: 'ADMIN_REAUTH_REQUIRED' });
+      const file = await adminPost(app, 'owner', 'directory/export', { plan: 'PRO' });
+      expect(file.status).toBe(200);
+      expect(file.headers['content-type']).toMatch(/^text\/csv/);
+      expect(actionLog.rows().map(r => [r.kind, r.actorId, r.detail])).toEqual([['MEMBER_EXPORT', 'owner', { rows: 0, filters: { plan: 'PRO' } }]]);
+      const history = await adminPost(app, 'viewer', 'history/list', { category: 'EXPORT' });
+      expect(history.body.rows.map((r: { kind: string }) => r.kind)).toEqual(['MEMBER_EXPORT']);
+    });
+    it('answers notes and history with empty memory stores when no database or log is given', async () => {
+      const { app } = setup(true, 'openai', createAdminExtensions({ now }));
+      expect((await adminPost(app, 'viewer', 'history/list', {})).body.rows).toEqual([]);
+      expect((await adminPost(app, 'viewer', 'notes/list', { userId: 'member' })).body.notes).toEqual([]);
+    });
   });
   describe('extension routes', () => {
     const calls = { probe: 0, install: 0 };

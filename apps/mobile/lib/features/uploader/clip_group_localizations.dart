@@ -172,6 +172,22 @@ String clipGroupErrorText(BuildContext context, Object? error) {
       fallbackMessage: recognized ?? fallback);
 }
 
+/// Explains a set send that stopped with parts still waiting. "Some did not
+/// go through" only once PostDee has received at least one part ([received]);
+/// before that the cause alone is the whole story (2026-12-02 POCO check: a
+/// daily limit refused the set before anything was sent).
+String clipGroupIncompleteText(
+    BuildContext context, int received, Object? cause) {
+  if (received == 0) return clipGroupErrorText(context, cause);
+  final summary = clipGroupText(
+      context,
+      'บางคลิปส่งไม่สำเร็จ ดูในรายการโพสต์ก่อนส่งส่วนที่เหลือ',
+      'Some did not go through. Check your post list before sending the rest.');
+  if (cause == null) return summary;
+  final reason = clipGroupErrorText(context, cause);
+  return reason == summary ? summary : '$summary\n$reason';
+}
+
 final _knownValidationPattern = RegExp(
     r'^(?:ตั้งเวลาโพสต์ล่วงหน้าได้สูงสุด (?:14|30) วัน กรุณาเลือกเวลาใหม่|บัญชี (?:TikTok|YouTube Shorts|Instagram Reels|Facebook Page Reels) เปลี่ยนแล้ว กรุณารีเฟรชช่องทางและตรวจทานใหม่|TikTok ต้องใช้คลิปยาวไม่เกิน (?:(?:\d+) นาที(?: \d+ วินาที)?|\d+ วินาที))(?: จึงโพสต์ช่องทางนี้ไม่ได้| กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่| กรุณาตรวจรายการเดิมก่อนเริ่มรายการโพสต์ใหม่)?$');
 

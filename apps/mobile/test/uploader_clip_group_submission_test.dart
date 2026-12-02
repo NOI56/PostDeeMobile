@@ -334,6 +334,7 @@ const _instagramDailyLimit = ApiException('Instagram daily limit',
 const _instagramDailyLimitText =
     'Instagram Reels allows up to 50 posts per account each day. '
     'Choose another time.';
+const _someNotSentText = 'Some did not go through.';
 
 Future<void> _settle(WidgetTester tester) async {
   // Media fingerprinting uses real temporary files; let those OS futures run.
@@ -916,6 +917,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'while every part is checked before the first upload, the send page '
+      'names the part that goes first', (tester) async {
+    // The daily check runs after each part's own check; it waits here.
+    final daily = Completer<bool>();
+    final fixture = _Fixture()..onDailyCheck = (_) => daily.future;
+    addTearDown(fixture.dispose);
+    await fixture.seed(scheduled: false);
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+
+    expect(fixture.dailyChecks, hasLength(1));
+    expect(fixture.uploadRequests, isEmpty);
+    expect(find.text('Checking readiness'), findsOneWidget);
+    expect(tester.widget<Text>(_key('publish-flow-part')).data, 'Part 1/2',
+        reason: 'the last part checked is not the one being sent');
+
+    daily.complete(true);
+    await _settle(tester);
+    expect(fixture.postRequests, hasLength(_partIds.length));
+    expect(_key('publish-flow-set-title'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('files made ahead for a part the set never sends are deleted',
       (tester) async {
     final fixture = _Fixture();
@@ -978,8 +1004,18 @@ void main() {
     expect(fixture.store.groups[_groupId]!.items.any((item) => item.isAccepted),
         isFalse);
     expect(fixture.store.drafts.keys.toSet(), {'reviewed-source', ..._partIds});
-    expect(find.textContaining(_instagramDailyLimitText, skipOffstage: false),
-        findsWidgets);
+    // PostDee has no part of the set, so the send page gives the reason
+    // alone, and so does the review after Back.
+    expect(_key('publish-flow-error'), findsOneWidget);
+    expect(find.textContaining(_instagramDailyLimitText), findsOneWidget);
+    expect(find.textContaining(_someNotSentText, skipOffstage: false),
+        findsNothing);
+    await tester.tap(_key('publish-flow-back-after-error'));
+    await _settle(tester);
+    expect(_key('publish-flow-error'), findsNothing);
+    expect(find.textContaining(_instagramDailyLimitText), findsWidgets);
+    expect(find.textContaining(_someNotSentText, skipOffstage: false),
+        findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -1014,6 +1050,9 @@ void main() {
         {'reviewed-source', _partIds.last});
     expect(find.textContaining(_instagramDailyLimitText, skipOffstage: false),
         findsWidgets);
+    // Part 1 was received, so the page still says some did not go through.
+    expect(_key('publish-flow-error'), findsOneWidget);
+    expect(find.textContaining(_someNotSentText), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

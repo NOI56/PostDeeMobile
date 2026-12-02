@@ -1,5 +1,28 @@
 # PostDee Mobile
 
+## A clip set is sent on the same page as one post (2026-12-02)
+
+Branch `claude/clip-set-send-screen`. During a timed test send on the POCO
+the owner noticed that a split clip set was sent inside the review step,
+with clip tiles and lines filling in, while a single post opens the
+full-screen send page, and asked for the two to look the same, with the
+review page itself never changing. Confirming a set now opens that same
+send page: the usual stage title with the part being sent under it ("ตอน
+1/2"), one bar for the whole set, the same steps and notice. When every
+part is received, the done page shows the set's title and one row per part
+(its channels and time), each opening its post, plus the usual TikTok draft
+next step and Done, which closes the composer as after a single post. A
+part PostDee did not receive shows the page's usual failure view with how
+many parts it already has; Try again sends only the rest and Back returns
+to the review, which keeps its layout and only adds a notice. The review
+never shows the clip tiles or a results list any more. No new wording: the
+page reuses the set's existing texts in every language.
+
+The same test also showed the line reading "กำลังตรวจความพร้อม" for about
+40 s while the next part's file, made ahead during the previous upload, was
+still being finished; that wait now reads "กำลังเตรียมข้อมูล". Not yet
+checked on a device.
+
 ## Watermark renderer deleted (2026-12-02)
 
 Branch `claude/remove-watermark-renderer`. The automatic watermark was retired

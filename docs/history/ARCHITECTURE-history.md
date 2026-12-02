@@ -14,6 +14,10 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Clip sets sent on the single-post send page (2026-12-02, local candidate)
+
+- Owner decision: a clip set and a single post are sent on the same page, and the review never changes while sending. `_sendClipGroupOnPublishScreen` (`uploader_clip_group_send.dart`) pushes `PublishFlowScreen` for both set entry points (the composer's review step and a saved set's review route) and runs `_submitSavedClipGroup` as its publish operation: each part's own `PublishFlowProgress` (new `onPublishProgress`) becomes one bar for the set with `PublishFlowProgress.partLabel`; accepted posts (new `onAccepted`) feed the done view's `PublishFlowSetResult` rows (`publish_flow_set_result.dart`); a set with parts not received throws `_ClipGroupSendIncomplete` into the page's failure view (`describeError`, `readErrorNote`), whose Try again resends the rest. `ClipGroupReviewScreen(showsSendProgress: false)` keeps its review layout instead of the send art and results list. Waiting for a part's files made ahead now reports the preparing stage. Mobile only; no API change.
+
 ## Watermark renderer deleted (2026-12-02, local candidate)
 
 - The automatic watermark, retired earlier the same day, no longer has any code on the send path: `watermark_video_processor.dart`, `_applyAutoWatermark`, `shouldApplyPostDeeWatermark`, `PublishFlowStage.applyingWatermark` and `ClipSegmentRequest.endsMayExceedSource` are gone, so main is made from the seller's clip and trim to fit cuts the seller's clip. `PublishDraft.watermarkEnabled` stays in the draft format and in the media fingerprint for drafts saved by earlier builds. Mobile only; the readiness check now runs before the video is prepared or uploaded, as before.

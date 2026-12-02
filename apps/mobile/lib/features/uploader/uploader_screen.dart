@@ -96,6 +96,7 @@ import 'publish_media_identity.dart';
 import 'publish_media_probe.dart';
 import 'publish_flow_localizations.dart';
 import 'publish_flow_screen.dart';
+import 'publish_flow_set_result.dart';
 import 'publish_progress_meter.dart';
 import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
@@ -119,6 +120,7 @@ export '../shared/post_schedule_policy.dart';
 
 part 'uploader_clip_group.dart';
 part 'uploader_clip_group_composer.dart';
+part 'uploader_clip_group_send.dart';
 part 'uploader_caption_controls.dart';
 part 'uploader_separate_schedule.dart';
 part 'uploader_account_sets.dart';
@@ -7558,6 +7560,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                 planned: Set<SocialPlatform>.of(_selectedPlatforms),
                 sent: submittedPlatforms,
                 prepareTikTok: needsTikTokPreparation));
+        // Files a clip set is still making ahead for this clip are waited
+        // for here, which is preparation, not a check (seen on a phone
+        // 2026-12-02: the line read "checking" for 40 s).
+        if (preparationKey != null && _clipPrefetch?.key == preparationKey) {
+          report(PublishFlowStage.preparing, PublishProgressBudget.rendersStart);
+        }
         // Files a failed attempt made from these same inputs are sent again
         // as they are; any other kept set is deleted before anything is made.
         final reused = await _takeKeptPublishPreparation(preparationKey);

@@ -345,7 +345,12 @@ void main() {
     }
     expect(fixture.store.groups[_groupId]!.isComplete, isTrue);
     expect(fixture.store.drafts.keys, [_sourceId]);
-    expect(_key('clip-group-result'), findsOneWidget);
+    // The set ends on the app's send page, one row per part.
+    expect(_key('publish-flow-set-title'), findsOneWidget);
+    for (final id in _partIds) {
+      expect(_key('publish-flow-set-row-$id'), findsOneWidget);
+    }
+    expect(_key('clip-group-result'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -400,7 +405,10 @@ void main() {
       expect(fixture.store.drafts.containsKey(_partIds.first), isFalse);
       expect(fixture.store.drafts[_partIds.last]!.uploadedMedia, isNull);
       expect(fixture.store.drafts.containsKey(_sourceId), isTrue);
-      expect(_key('clip-group-result'), findsOneWidget);
+      // The send page reports the stop and what PostDee already received.
+      expect(_key('publish-flow-error'), findsOneWidget);
+      expect(_key('publish-flow-error-note'), findsOneWidget);
+      expect(_key('clip-group-result'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

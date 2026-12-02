@@ -94,6 +94,9 @@ class _Fixture extends VideoEnglishFixture {
   /// Lets a test hold one file's upload open.
   Future<void> Function(File file)? onUpload;
 
+  /// How often the composer asked its host to close after a send.
+  int publishFinished = 0;
+
   static SubscriptionStatusResult _quota(int remaining) =>
       SubscriptionStatusResult(
         userId: videoEnglishOwner,
@@ -202,6 +205,7 @@ class _Fixture extends VideoEnglishFixture {
             width: 1080, height: 1920, durationSeconds: 10),
         probePublishMedia: probeValidPublishMedia,
         prepareTikTokVideo: prepare,
+        onPublishFinished: () => publishFinished++,
         loadSubscription: () async => quota,
         loadPostQuota: () async => quota,
         loadCaptionQuota: () async => const CaptionQuotaResult(
@@ -685,7 +689,8 @@ void main() {
     });
     expect(fixture.store.groups[_groupId]!.isComplete, isTrue);
     expect(fixture.store.drafts.keys, ['reviewed-source']);
-    expect(_key('clip-group-result'), findsOneWidget);
+    expect(_key('publish-flow-set-title'), findsOneWidget);
+    expect(_key('clip-group-result'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -818,6 +823,96 @@ void main() {
     for (final file in made) {
       expect(file.existsSync(), isFalse, reason: 'sent files are cleaned up');
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'a set is sent on the same send page as one post, names the part being '
+      'sent, leaves the review as it was and closes on Done', (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await fixture.seed(scheduled: false);
+    final firstUpload = Completer<void>();
+    fixture.onUpload = (file) async {
+      if (file.path.contains(_partIds[0])) await firstUpload.future;
+    };
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+
+    // The app's send page, as for a single post, naming the part.
+    expect(_key('publish-flow-posting'), findsOneWidget);
+    expect(
+        tester.widget<Text>(_key('publish-flow-part')).data, 'Part 1/2');
+    // The review never turns into a progress view, not even beneath.
+    expect(_key('clip-group-progress-label', ), findsNothing);
+    expect(find.byKey(const ValueKey('clip-group-progress-label'),
+            skipOffstage: false),
+        findsNothing);
+
+    firstUpload.complete();
+    await _settle(tester);
+    expect(fixture.postRequests, hasLength(_partIds.length));
+    expect(_key('publish-flow-set-title'), findsOneWidget);
+    expect(_key('publish-flow-view-post'), findsNothing,
+        reason: 'each part row opens its own post');
+    for (final id in _partIds) {
+      expect(_key('publish-flow-set-row-$id'), findsOneWidget);
+    }
+    expect(find.byKey(const ValueKey('clip-group-result'), skipOffstage: false),
+        findsNothing);
+
+    await tester.tap(_key('publish-flow-finish'));
+    await _settle(tester);
+    expect(fixture.publishFinished, 1,
+        reason: 'Done closes the composer, as after a single post');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'waiting for a part made ahead reads as preparing on the send page',
+      (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await fixture.seed(scheduled: false);
+    final work = Directory.systemTemp.createTempSync('clip-prefetch-wait-');
+    addTearDown(() => work.deleteSync(recursive: true));
+    final secondPrepare = Completer<void>();
+    fixture.prepare = (request) async {
+      final id = _partIds.firstWhere(
+          (id) => fixture.store.drafts[id]?.videoPath == request.inputFile.path,
+          orElse: () => 'unknown');
+      // The second part's file is still being made when its turn comes.
+      if (id == _partIds[1]) await secondPrepare.future;
+      final copy = File('${work.path}/$id-copy.mp4')
+        ..writeAsBytesSync(request.inputFile.readAsBytesSync());
+      return TikTokPreparedVideoResult(
+        file: copy,
+        fileName: '$id-copy.mp4',
+        sizeBytes: copy.lengthSync(),
+        width: 1080,
+        height: 1920,
+        durationSeconds: 10,
+        isPassthrough: true,
+        cleanup: () async {
+          if (copy.existsSync()) copy.deleteSync();
+        },
+      );
+    };
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+
+    expect(fixture.postRequests, hasLength(1), reason: 'part 1 was received');
+    expect(
+        tester.widget<Text>(_key('publish-flow-part')).data, 'Part 2/2');
+    expect(find.text('Preparing post'), findsOneWidget);
+    expect(find.text('Checking readiness'), findsNothing);
+
+    secondPrepare.complete();
+    await _settle(tester);
+    expect(fixture.postRequests, hasLength(_partIds.length));
+    expect(_key('publish-flow-set-title'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -24,6 +24,7 @@ import '../shared/postdee_success_mark.dart';
 import '../shared/postdee_toast.dart';
 import '../shared/tiktok_draft_next_step.dart';
 import 'publish_flow_localizations.dart';
+import 'publish_flow_set_result.dart';
 import 'publish_submission_localizations.dart';
 
 enum PublishFlowAction { finish }
@@ -46,9 +47,14 @@ class PublishFlowProgress {
     required this.fraction,
     this.detail,
     this.followsBytes = false,
+    this.partLabel,
   }) : assert(fraction >= 0 && fraction <= 1);
 
   final PublishFlowStage stage;
+
+  /// The clip set part being sent, already in the interface language
+  /// ("ตอน 1/2"); null for a single post.
+  final String? partLabel;
 
   /// Progress through the whole send. It moves by steps, except while the
   /// video is uploaded, when it moves by the bytes sent ([followsBytes]).
@@ -137,6 +143,8 @@ class PublishFlowScreen extends StatefulWidget {
     this.readSeparatePosts,
     this.readErrorNote,
     this.readDoneNote,
+    this.readSetResult,
+    this.describeError,
   });
 
   final List<SocialPlatform> platforms;
@@ -166,6 +174,15 @@ class PublishFlowScreen extends StatefulWidget {
   /// an HDR clip's colours could not be converted. Read when the done view is
   /// built; null or unset adds nothing.
   final String? Function()? readDoneNote;
+
+  /// Set when a clip set is sent on this screen: the done view then shows
+  /// the set's title, body and one row per part instead of one post's.
+  /// Read when the done view is built.
+  final PublishFlowSetResult Function()? readSetResult;
+
+  /// Explains a failed attempt in the interface language; null uses the
+  /// standard API error wording.
+  final String Function(BuildContext context, Object error)? describeError;
 
   @override
   State<PublishFlowScreen> createState() => _PublishFlowScreenState();
@@ -352,6 +369,8 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
   }
 
   String get _publishErrorMessage {
+    final describe = widget.describeError;
+    if (describe != null) return describe(context, _publishError!);
     return apiErrorMessage(_publishError!,
         languageCode: postDeeLanguageCode(context),
         fallbackMessage: localizePublishFlowMessage(context,
@@ -430,6 +449,7 @@ class _PublishFlowScreenState extends State<PublishFlowScreen>
                           : widget.readSeparatePosts?.call() ?? const [],
                       onOpenPost: _openPost,
                       note: widget.readDoneNote?.call(),
+                      setResult: widget.readSetResult?.call(),
                     )
                   : _publishError != null
                       ? _PublishErrorView(
@@ -825,6 +845,19 @@ class _PublishingViewState extends State<_PublishingView>
                 color: AppTheme.textPrimary,
               ),
             ),
+            if (widget.progress.partLabel case final part?) ...[
+              const SizedBox(height: 6),
+              Text(
+                part,
+                key: const ValueKey('publish-flow-part'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: AppTheme.fontLabel,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.accentCyanInk,
+                ),
+              ),
+            ],
             if (widget.progress.detail case final detail?) ...[
               const SizedBox(height: 6),
               Text(
@@ -1039,11 +1072,15 @@ class _PublishDoneView extends StatelessWidget {
     this.separatePosts = const [],
     required this.onOpenPost,
     this.note,
+    this.setResult,
   });
 
   final List<SocialPlatform> platforms;
   final bool isScheduled;
   final QueuedPostResult post;
+
+  /// A clip set's own title, body and part rows; null for one post.
+  final PublishFlowSetResult? setResult;
 
   /// App-owned Thai copy for a notice under the result; blank shows none.
   final String? note;
@@ -1056,10 +1093,15 @@ class _PublishDoneView extends StatelessWidget {
   /// Results of every post this screen reports: the one post, or each
   /// separate per-channel post once.
   List<PostPlatformResult> get _allResults {
-    if (separateSchedule == null) return post.platformResults;
+    final set = setResult;
+    if (separateSchedule == null && set == null) return post.platformResults;
     final seen = <String>{};
     return [
-      for (final candidate in [...separatePosts, post])
+      for (final candidate in [
+        ...separatePosts,
+        ...?set?.posts,
+        post,
+      ])
         if (seen.add(candidate.id)) ...candidate.platformResults,
     ];
   }
@@ -1122,6 +1164,13 @@ class _PublishDoneView extends StatelessWidget {
     return post.idempotentReplay ? '$publishReplayPrefix$message' : message;
   }
 
+  /// The done view's title, for one post and for a clip set alike.
+  TextStyle get _titleStyle => TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        color: AppTheme.textPrimary,
+      );
+
   String? _outcomeFor(SocialPlatform platform) {
     for (final result in post.platformResults) {
       if (result.platform == platform.apiValue) {
@@ -1173,25 +1222,41 @@ class _PublishDoneView extends StatelessWidget {
                 animate: animate,
               ),
             const SizedBox(height: 16),
-            PublishFlowText(
-              _title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimary,
+            if (setResult case final set?) ...[
+              // A set's texts arrive in the interface language already.
+              Text(
+                keepWordsTogether(set.title),
+                key: const ValueKey('publish-flow-set-title'),
+                textAlign: TextAlign.center,
+                style: _titleStyle,
               ),
-            ),
-            const SizedBox(height: 8),
-            PublishFlowText(
-              _body,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: AppTheme.fontLabel,
-                height: 1.5,
-                color: AppTheme.textMuted,
+              const SizedBox(height: 8),
+              Text(
+                keepWordsTogether(set.body),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: AppTheme.fontLabel,
+                  height: 1.5,
+                  color: AppTheme.textMuted,
+                ),
               ),
-            ),
+            ] else ...[
+              PublishFlowText(
+                _title,
+                textAlign: TextAlign.center,
+                style: _titleStyle,
+              ),
+              const SizedBox(height: 8),
+              PublishFlowText(
+                _body,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: AppTheme.fontLabel,
+                  height: 1.5,
+                  color: AppTheme.textMuted,
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             if (note case final note? when note.trim().isNotEmpty) ...[
               PostDeeNotice(
@@ -1203,7 +1268,9 @@ class _PublishDoneView extends StatelessWidget {
               ),
               const SizedBox(height: 16),
             ],
-            if (separateSchedule case final schedule?)
+            if (setResult case final set?)
+              PublishFlowSetDoneRows(parts: set.parts, onOpenPost: onOpenPost)
+            else if (separateSchedule case final schedule?)
               _SeparateDoneRows(
                 platforms: platforms,
                 schedule: schedule,
@@ -1261,7 +1328,7 @@ class _PublishDoneView extends StatelessWidget {
                   languageCode: postDeeLanguageCode(context)),
             ],
             const SizedBox(height: 30),
-            if (separateSchedule == null) ...[
+            if (separateSchedule == null && setResult == null) ...[
               SizedBox(
                 width: double.infinity,
                 child: PostDeePressFeedback(child: OutlinedButton(

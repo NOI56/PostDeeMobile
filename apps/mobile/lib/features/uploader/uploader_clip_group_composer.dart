@@ -811,6 +811,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       ownerSession: c.session,
       connectionDisplayNames: _reviewIdentities,
       onEditPlatforms: () => _composerGoToStep(2),
+      // The set is sent on the app's send page; this review stays as it is.
+      showsSendProgress: false,
       now: widget.now,
       loadSubscription: _loadSubscription,
       loadPostQuota: widget.loadPostQuota ??
@@ -842,14 +844,31 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
             platform: _connectionBinding(platform)
         };
         c.submittingReview = true;
+        var finished = false;
+        var saved = false;
         try {
-          final prepared = await _persistClipGroupEdits(
-              c.store, c.groupStore, confirmed, c.session,
-              captionsReviewed: true);
-          c.group = prepared;
-          final result = await _submitSavedClipGroup(
-              prepared, c.store, c.groupStore, c.session, bindings, onProgress);
-          c.group = result.group;
+          final result = await _sendClipGroupOnPublishScreen(
+            group: confirmed,
+            onProgress: onProgress,
+            onFinished: () => finished = true,
+            attempt: (group, onSetProgress,
+                {onPublishProgress, onAccepted}) async {
+              var target = group;
+              if (!saved) {
+                target = await _persistClipGroupEdits(
+                    c.store, c.groupStore, group, c.session,
+                    captionsReviewed: true);
+                saved = true;
+                c.group = target;
+              }
+              final result = await _submitSavedClipGroup(target, c.store,
+                  c.groupStore, c.session, bindings, onSetProgress,
+                  onPublishProgress: onPublishProgress,
+                  onAccepted: onAccepted);
+              c.group = result.group;
+              return result;
+            },
+          );
           if (c.owned) await _reloadComposerGroup(c);
           return result;
         } finally {
@@ -872,6 +891,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
             }
           }
           c.submittingReview = false;
+          if (finished) _finishAfterClipGroupSend();
         }
       },
     );

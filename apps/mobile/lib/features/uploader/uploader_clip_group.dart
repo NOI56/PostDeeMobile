@@ -327,16 +327,40 @@ extension _UploaderClipGroups on _UploaderScreenState {
             await reload();
             return drafts[draft.id];
           },
+          // The set is sent on the app's send page; this review stays as
+          // it is.
+          showsSendProgress: false,
           onSubmit: (confirmed, onProgress) async {
-            final prepared = await _persistClipGroupEdits(
-                store, groupStore, confirmed, session,
-                captionsReviewed: true);
-            working = prepared;
-            final result = await _submitSavedClipGroup(prepared, store,
-                groupStore, session, reviewBindings, onProgress);
-            working = result.group;
-            if (session.isCurrent) await reload();
-            return result;
+            var finished = false;
+            var saved = false;
+            try {
+              final result = await _sendClipGroupOnPublishScreen(
+                group: confirmed,
+                onProgress: onProgress,
+                onFinished: () => finished = true,
+                attempt: (group, onSetProgress,
+                    {onPublishProgress, onAccepted}) async {
+                  var target = group;
+                  if (!saved) {
+                    target = await _persistClipGroupEdits(
+                        store, groupStore, group, session,
+                        captionsReviewed: true);
+                    saved = true;
+                    working = target;
+                  }
+                  final result = await _submitSavedClipGroup(target, store,
+                      groupStore, session, reviewBindings, onSetProgress,
+                      onPublishProgress: onPublishProgress,
+                      onAccepted: onAccepted);
+                  working = result.group;
+                  return result;
+                },
+              );
+              if (session.isCurrent) await reload();
+              return result;
+            } finally {
+              if (finished) _finishAfterClipGroupSend();
+            }
           },
         ),
       );
@@ -466,8 +490,13 @@ extension _UploaderClipGroups on _UploaderScreenState {
     ClipGroupDraftStore groupStore,
     AuthSessionBinding session,
     Map<SocialPlatform, String> reviewedBindings,
-    void Function(ClipGroupSubmissionProgress) onProgress,
-  ) async {
+    void Function(ClipGroupSubmissionProgress) onProgress, {
+    // Each part's own send progress, as a single post reports it.
+    void Function(ClipGroupItem item, PublishFlowProgress progress)?
+        onPublishProgress,
+    // Each post PostDee accepted for a part, new or recovered.
+    void Function(ClipGroupItem item, QueuedPostResult post)? onAccepted,
+  }) async {
     void guard() {
       _guardClipGroup(session, group.ownerUserId);
       for (final entry in reviewedBindings.entries) {
@@ -613,6 +642,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
               await checkpoint(recovered);
               guard();
               widget.onPostAccepted?.call(recovered);
+              onAccepted?.call(item, recovered);
               await _deleteDraftAndConfirmAbsent(store, draft.id);
               return recovered;
             }
@@ -713,6 +743,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
                   ClipGroupSubmissionActivity.finalizing,
               };
               activity(item, value, fraction: progress.fraction);
+              onPublishProgress?.call(item, progress);
             });
             guard();
             if (post == null) {
@@ -721,6 +752,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
                   _submissionInlineError ??
                   'ส่งคลิปนี้ไม่สำเร็จ คลิปที่เหลือยังอยู่ในชุด');
             }
+            onAccepted?.call(item, post);
             return post;
           } finally {
             _clipGroupAcceptedCheckpoint = null;

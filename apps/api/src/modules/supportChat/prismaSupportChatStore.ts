@@ -2,7 +2,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { runActiveOwnerTransaction } from '../account/ownerLifecycle.js';
 import { AdminError } from '../admin/trialAccess.js';
 import {
-  SupportChatError, maxMemberMessagesPerDay, readAdminThreadCursor, readMemberCursor, replaySupportMessage,
+  SupportChatError, maxMemberMessagesPerDay, nextSupportMessageTime, readAdminThreadCursor, readMemberCursor, replaySupportMessage,
   supportAdminThreadMessages, supportMessageCursor, supportPreview, supportReadPageSize, supportThreadCursor,
   supportThreadPageSize,
   type SupportChatStore, type SupportMessage, type SupportSender, type SupportThread, type SupportThreadStatus
@@ -32,7 +32,9 @@ export const createPrismaSupportChatStore = (prisma: PrismaClient, now: () => Da
       return await runActiveOwnerTransaction(prisma, message.userId, async tx => {
         const existing = await tx.supportMessage.findUnique({ where: { id: message.id } });
         if (existing) return { message: replaySupportMessage(mapMessage(existing), expected), created: false };
-        const time = now();
+        // The owner lock serializes this member's writes, so the newest time read here stays newest.
+        const thread = await tx.supportThread.findUnique({ where: { userId: message.userId }, select: { lastMessageAt: true } });
+        const time = nextSupportMessageTime(now(), thread?.lastMessageAt);
         // A guard may decide the final thread state from the locked row.
         const { status: finalStatus = status, ...flags } = { ...change, ...await guard(tx, time) };
         const last = { status: finalStatus, lastSender: message.sender, lastMessageId: message.id,

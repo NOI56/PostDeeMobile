@@ -15,6 +15,19 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Support chat message order (2026-12-02, local candidate)
+
+Every support chat message (member, team or Dot) is now stamped at least 1 ms
+after the newest message already in that conversation, in both the PostgreSQL
+and the memory store. Message times keep milliseconds and ties sort by the
+random message id, so before this a reply stored in the same millisecond as
+the question (Dot with the mock provider often was) sorted before it half of
+the time, and a `GET /support/chat?after=` poll whose cursor already passed
+the question skipped the reply until the chat was reopened. No route, field,
+error code or migration changes; the PostgreSQL store reads the thread's
+`lastMessageAt` inside the existing owner-locked write transaction. Deploy
+order: API only.
+
 ## Threads as a fifth destination (2026-12-01, local candidate)
 
 New platform value `THREADS` (owner decision 2026-12-01, paid plans), posted

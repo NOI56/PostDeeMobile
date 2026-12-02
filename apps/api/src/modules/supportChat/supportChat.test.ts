@@ -74,6 +74,21 @@ describe('memory support chat store', () => {
     expect(idle).toMatchObject({ messages: [], cursor: newer.cursor });
     await expect(store.readForMember('member', { after: 'garbage' })).rejects.toThrow('SUPPORT_CURSOR_INVALID');
   });
+  it('keeps a reply written in the same millisecond after the message it answers, also for a poll', async () => {
+    const store = createMemorySupportChatStore({ now: () => new Date('2026-10-28T03:00:00Z') });
+    // Message ids are random, so a reply's id can sort before the question's.
+    const lowId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    await store.postFromMember({ userId: 'member', id: 'ffffffff-ffff-4fff-bfff-ffffffffffff', body: 'ส่ง TikTok ไม่ได้' });
+    const seen = await store.readForMember('member', {});
+    expect(await store.replyAsBot({ userId: 'member', id: lowId(1), body: 'Dot ตอบ', handoff: false,
+      triggerMessageId: 'ffffffff-ffff-4fff-bfff-ffffffffffff' })).toMatchObject({ createdAt: '2026-10-28T03:00:00.001Z' });
+    expect((await store.readForMember('member', { after: seen.cursor })).messages.map(m => m.sender)).toEqual(['BOT']);
+    await store.replyAsTeam({ userId: 'member', id: lowId(2), actorId: 'owner', body: 'ทีมงานตอบ' });
+    const all = await store.readForMember('member', {});
+    expect(all.messages.map(m => m.sender)).toEqual(['MEMBER', 'BOT', 'TEAM']);
+    expect(all.messages.map(m => m.createdAt)).toEqual(['2026-10-28T03:00:00.000Z', '2026-10-28T03:00:00.001Z', '2026-10-28T03:00:00.002Z']);
+    expect(all.thread).toMatchObject({ lastMessageId: lowId(2), lastMessageAt: '2026-10-28T03:00:00.002Z' });
+  });
   it('caps member messages per day but never team replies', async () => {
     const store = createMemorySupportChatStore({ now: () => new Date('2026-10-28T03:00:00Z') });
     for (let n = 0; n < maxMemberMessagesPerDay; n += 1) await store.postFromMember({ userId: 'member', id: id(n), body: `ข้อความ ${n}` });

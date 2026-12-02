@@ -95,6 +95,15 @@ export const replaySupportMessage = (existing: SupportMessage, expected: Pick<Su
   }
   return existing;
 };
+// Each message in a thread is stamped at least 1 ms after the one before it.
+// Times keep milliseconds and ties sort by the random message id, so a reply
+// stored in the same millisecond as the message it answers (Dot can be that
+// fast) could otherwise sort before it and be skipped by a poll whose cursor
+// already passed the question.
+export const nextSupportMessageTime = (time: Date, lastMessageAt?: Date | string) => {
+  const floor = lastMessageAt === undefined ? undefined : new Date(lastMessageAt).getTime() + 1;
+  return floor !== undefined && time.getTime() < floor ? new Date(floor) : time;
+};
 export const memberMessageView = (message: SupportMessage) =>
   ({ id: message.id, sender: message.sender, body: message.body, createdAt: message.createdAt });
 
@@ -106,8 +115,9 @@ export const createMemorySupportChatStore = ({ now = () => new Date() }: { now?:
   const threads = new Map<string, SupportThread>();
   const messages = new Map<string, SupportMessage>();
   const threadMessages = (userId: string) => [...messages.values()].filter(m => m.userId === userId).sort(oldestFirst);
-  const append = (message: SupportMessage, status: SupportThreadStatus, teamRequested?: boolean) => {
-    const previous = threads.get(message.userId);
+  const append = (input: Omit<SupportMessage, 'createdAt'>, time: Date, status: SupportThreadStatus, teamRequested?: boolean) => {
+    const previous = threads.get(input.userId);
+    const message = { ...input, createdAt: nextSupportMessageTime(time, previous?.lastMessageAt).toISOString() };
     messages.set(message.id, message);
     threads.set(message.userId, { userId: message.userId, status, lastSender: message.sender, lastMessageId: message.id,
       lastPreview: supportPreview(message.body), lastMessageAt: message.createdAt,
@@ -132,7 +142,7 @@ export const createMemorySupportChatStore = ({ now = () => new Date() }: { now?:
     if (threadMessages(userId).filter(m => m.sender === 'MEMBER' && m.createdAt > since).length >= maxMemberMessagesPerDay) {
       throw new SupportChatError('SUPPORT_MESSAGE_LIMIT', 429);
     }
-    return { message: append({ id, userId, sender: 'MEMBER', authorId: null, body, createdAt: time.toISOString() }, 'WAITING_TEAM'),
+    return { message: append({ id, userId, sender: 'MEMBER', authorId: null, body }, time, 'WAITING_TEAM'),
       created: true, ...before };
   };
   return {
@@ -169,7 +179,7 @@ export const createMemorySupportChatStore = ({ now = () => new Date() }: { now?:
       const existing = messages.get(id);
       if (existing) return { message: structuredClone(replaySupportMessage(existing, { userId, sender: 'TEAM', body })), created: false };
       if (!threads.has(userId)) throw new AdminError('ADMIN_SUPPORT_THREAD_NOT_FOUND', 404);
-      return { message: append({ id, userId, sender: 'TEAM', authorId: actorId, body, createdAt: now().toISOString() }, 'WAITING_MEMBER', false), created: true };
+      return { message: append({ id, userId, sender: 'TEAM', authorId: actorId, body }, now(), 'WAITING_MEMBER', false), created: true };
     },
     close: async ({ userId, lastMessageId }) => {
       const thread = threads.get(userId);
@@ -181,7 +191,7 @@ export const createMemorySupportChatStore = ({ now = () => new Date() }: { now?:
       const thread = threads.get(userId);
       if (!thread || !thread.botEnabled || thread.lastMessageId !== triggerMessageId || messages.has(id)) return null;
       const teamRequested = handoff || thread.teamRequested;
-      return append({ id, userId, sender: 'BOT', authorId: null, body, createdAt: now().toISOString() },
+      return append({ id, userId, sender: 'BOT', authorId: null, body }, now(),
         teamRequested ? 'WAITING_TEAM' : 'WAITING_MEMBER', teamRequested);
     },
     requestTeam: async userId => update(userId, { status: 'WAITING_TEAM', teamRequested: true }),

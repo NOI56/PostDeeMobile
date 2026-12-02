@@ -12,6 +12,8 @@ import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_review_parts.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_review_screen.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_submission.dart';
+import 'package:postdee_mobile/features/uploader/clip_split_localizations.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/post_video_preview_screen.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_review_screen.dart';
@@ -44,6 +46,7 @@ class _Harness {
   ClipGroupDraft? submitted;
   DateTime? pickedDate;
   var saves = 0;
+  var platformEdits = 0;
 
   List<DateTime?> get times =>
       [for (final item in group.items) item.scheduledAt?.toLocal()];
@@ -69,6 +72,9 @@ Future<_Harness> _mount(
   double textScale = 1,
   Map<int, DateTime> scheduled = const {},
   bool realPreview = false,
+  Map<int, Set<String>> partPlatforms = const {},
+  PlatformPublishSettings settings = const PlatformPublishSettings(
+      facebookPublishMode: FacebookPublishMode.publish),
 }) async {
   final sessions = PostDeeAuthSessionStore.instance;
   final previous = sessions.session;
@@ -95,7 +101,7 @@ Future<_Harness> _mount(
               index: index,
               sourceStartSeconds: index * 60,
               sourceEndSeconds: (index + 1) * 60,
-              platformApiValues: platforms,
+              platformApiValues: partPlatforms[index] ?? platforms,
               scheduledAt: scheduled[index]?.toUtc(),
               acceptedPostId: accepted.contains(index) ? 'post-$index' : null,
               acceptedPostStatus: accepted.contains(index) ? 'QUEUED' : null,
@@ -121,7 +127,8 @@ Future<_Harness> _mount(
             captionNeedsReview: false,
             aiGuidance: '',
             watermarkEnabled: false,
-            platformApiValues: platforms,
+            platformApiValues: item.platformApiValues,
+            platformSettings: settings,
             clipGroupId: 'group')
   };
   final harness = _Harness(group: group, drafts: drafts, quota: _quota(plan));
@@ -152,7 +159,9 @@ Future<_Harness> _mount(
           connectionDisplayNames: const {
             SocialPlatform.facebookReels: 'Shop page',
             SocialPlatform.instagramReels: 'shop.ig',
+            SocialPlatform.youtubeShorts: 'Shop channel',
           },
+          onEditPlatforms: () => harness.platformEdits++,
           now: () => _now,
           loadSubscription: () async => harness.quota,
           loadPostQuota: () async => harness.quota,
@@ -202,6 +211,15 @@ Future<void> _save(WidgetTester tester, _Harness harness) async {
   await tester.pumpAndSettle();
 }
 
+/// The channel list header, caption label, preview button and scheduled
+/// confirm words of a 3-part set in each translated language.
+const _translatedReview = {
+  'en': ('Post to 2 channels', 'Caption', 'Preview', 'Confirm and schedule 3 parts'),
+  'vi': ('Đăng lên 2 kênh', 'Chú thích', 'Xem trước', 'Xác nhận lên lịch 3 phần'),
+  'tl': ('I-post sa 2 channel', 'Caption', 'Preview',
+      'Kumpirmahin at i-iskedyul ang 3 bahagi'),
+};
+
 void main() {
   tearDown(() => AppTheme.applyThemeMode(ThemeMode.light));
 
@@ -248,39 +266,190 @@ void main() {
     });
   });
 
-  testWidgets('the review shows one short row per part instead of full cards',
+  testWidgets('each part looks like a single post clip, with one channel list',
       (tester) async {
     final harness = await _mount(tester,
-        parts: 5,
+        parts: 3,
         mode: ClipGroupDeliveryMode.immediate,
         size: const Size(390, 2400));
     expect(_key('clip-group-embedded-review'), findsOneWidget);
+    // The part's full summary stays in its sheet.
     expect(find.byType(PublishReviewSummary), findsNothing);
-    // Only the set's own timing card; parts no longer carry a panel each.
+    // Only the set's own timing card; parts carry no panel each.
     expect(find.byType(PublishSchedulePanel), findsOneWidget);
     expect(_key('clip-group-schedule-panel'), findsOneWidget);
     expect(_key('clip-group-mode-immediate'), findsOneWidget);
     expect(_key('clip-group-mode-scheduled'), findsOneWidget);
-    for (var index = 0; index < 5; index++) {
-      final row = _key('clip-group-part-row-part-$index');
-      expect(row, findsOneWidget);
-      expect(
-          find.descendant(of: row, matching: find.text('ตอน ${index + 1}/5')),
+    for (var index = 0; index < 3; index++) {
+      final id = 'part-$index';
+      final part = _key('clip-group-part-$id');
+      expect(part, findsOneWidget);
+      final header = _key('clip-group-part-row-$id');
+      expect(find.descendant(of: header, matching: find.text('ตอน ${index + 1}/3')),
           findsOneWidget);
-      expect(_rowTime(tester, 'part-$index'), 'โพสต์เลย');
-      expect(
-          find.descendant(of: row, matching: find.byType(SocialPlatformLogo)),
-          findsNWidgets(2));
-      expect(
-          find.descendant(of: row, matching: find.byIcon(Icons.chevron_right)),
+      expect(find.descendant(of: header, matching: find.byIcon(Icons.chevron_right)),
           findsOneWidget);
-      expect(tester.getSize(row).height, lessThan(100));
+      expect(_rowTime(tester, id), 'โพสต์เลย');
+      // The clip's picture with "พรีวิว", like a single post.
+      expect(find.descendant(of: part, matching: find.byType(PublishReviewThumbnail)),
+          findsOneWidget);
+      expect(tester.getSize(_key('clip-group-part-thumbnail-$id')),
+          const Size(88, 120));
+      expect(find.descendant(
+              of: _key('clip-group-part-preview-$id'),
+              matching: find.text('พรีวิว')),
+          findsOneWidget);
+      // Its caption and where it sits in the clip.
+      expect(find.descendant(of: part, matching: find.text('แคปชั่น')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('clip-group-part-caption-$id'),
+              matching: find.text('Caption')),
+          findsOneWidget);
+      expect(tester.widget<Text>(_key('clip-group-part-range-$id')).data,
+          '${formatClipSplitTime(index * 60)}–${formatClipSplitTime((index + 1) * 60)}');
+      // Every part goes to the same channels, named once below.
+      expect(_key('clip-group-part-platforms-$id'), findsNothing);
+      expect(_key('clip-group-part-youtube-title-$id'), findsNothing);
     }
+    final channels = _key('clip-group-channel-list');
+    expect(channels, findsOneWidget);
+    expect(find.descendant(of: channels, matching: find.text('โพสต์ไปยัง 2 ช่องทาง')),
+        findsOneWidget);
+    expect(find.descendant(of: channels, matching: find.byType(SocialPlatformLogo)),
+        findsNWidgets(2));
+    expect(find.text('Shop page'), findsOneWidget);
+    expect(find.text('shop.ig'), findsOneWidget);
+    expect(find.text('เผยแพร่บนเพจ'), findsOneWidget);
+    expect(_key('publish-review-unknown-outcome'), findsNothing);
+    expect(_key('publish-review-youtube-notice'), findsNothing);
+    // The channel list sits under the parts.
+    expect(tester.getTopLeft(channels).dy,
+        greaterThan(tester.getBottomLeft(_key('clip-group-part-part-2')).dy));
     // Immediate mode has nothing to fill.
     expect(_key('clip-group-set-time'), findsNothing);
-    expect(tester.getSize(_key('clip-group-embedded-review')).height,
-        lessThan(900));
+    expect(harness.controller.confirmLabel, 'ยืนยันส่ง 3 ตอน');
+
+    await _tap(tester, 'publish-review-edit-platforms');
+    expect(harness.platformEdits, 1);
     expect(harness.saves, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('parts going to different channels carry their own logos',
+      (tester) async {
+    await _mount(tester,
+        parts: 2,
+        mode: ClipGroupDeliveryMode.immediate,
+        size: const Size(390, 2400),
+        partPlatforms: {
+          0: {'FACEBOOK_REELS', 'INSTAGRAM_REELS', 'YOUTUBE_SHORTS'},
+          1: {'FACEBOOK_REELS', 'INSTAGRAM_REELS'},
+        });
+    expect(
+        find.descendant(
+            of: _key('clip-group-part-platforms-part-0'),
+            matching: find.byType(SocialPlatformLogo)),
+        findsNWidgets(3));
+    expect(
+        find.descendant(
+            of: _key('clip-group-part-platforms-part-1'),
+            matching: find.byType(SocialPlatformLogo)),
+        findsNWidgets(2));
+    // Each part names its own YouTube title; the shared list does not.
+    expect(tester.widget<Text>(_key('clip-group-part-youtube-title-part-0')).data,
+        'ชื่อวิดีโอ: Caption');
+    expect(_key('clip-group-part-youtube-title-part-1'), findsNothing);
+    final channels = _key('clip-group-channel-list');
+    expect(find.descendant(of: channels, matching: find.text('โพสต์ไปยัง 3 ช่องทาง')),
+        findsOneWidget);
+    expect(find.descendant(of: channels, matching: find.textContaining('ชื่อวิดีโอ')),
+        findsNothing);
+    expect(find.text('Shop channel'), findsOneWidget);
+    expect(_key('publish-review-youtube-notice'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('separate captions show under each part with their channel',
+      (tester) async {
+    await _mount(tester,
+        parts: 2,
+        mode: ClipGroupDeliveryMode.immediate,
+        size: const Size(390, 2400),
+        settings: const PlatformPublishSettings(
+            facebookPublishMode: FacebookPublishMode.publish,
+            usePlatformCaptions: true,
+            platformCaptions: {
+              SocialPlatform.facebookReels: 'Facebook words',
+              SocialPlatform.instagramReels: 'Instagram words',
+            }));
+    expect(_key('clip-group-part-caption-part-0'), findsNothing);
+    expect(
+        find.descendant(
+            of: _key('clip-group-part-caption-part-0-FACEBOOK_REELS'),
+            matching: find.text('Facebook words')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: _key('clip-group-part-caption-part-1-INSTAGRAM_REELS'),
+            matching: find.text('Instagram words')),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the preview under a part plays that part', (tester) async {
+    final previousPlatform = VideoPlayerPlatform.instance;
+    final platform = PreviewEnglishPlatform();
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
+    await _mount(tester, realPreview: true);
+    await _tap(tester, 'clip-group-part-preview-part-1');
+    final screen =
+        tester.widget<PostVideoPreviewScreen>(find.byType(PostVideoPreviewScreen));
+    expect(screen.videoFile!.path, '/part-1.mp4');
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    expect(find.byType(PostVideoPreviewScreen), findsNothing);
+
+    // The picture opens the same preview.
+    await _tap(tester, 'clip-group-part-thumbnail-part-0');
+    expect(
+        tester
+            .widget<PostVideoPreviewScreen>(find.byType(PostVideoPreviewScreen))
+            .videoFile!
+            .path,
+        '/part-0.mp4');
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a part PostDee received shows no caption or preview',
+      (tester) async {
+    await _mount(tester, accepted: {0}, mode: ClipGroupDeliveryMode.immediate);
+    expect(find.descendant(
+            of: _key('clip-group-part-part-0'), matching: find.text('แคปชั่น')),
+        findsNothing);
+    expect(
+        tester
+            .widget<TextButton>(_key('clip-group-part-preview-part-0'))
+            .onPressed,
+        isNull);
+    expect(
+        tester
+            .widget<TextButton>(_key('clip-group-part-preview-part-1'))
+            .onPressed,
+        isNotNull);
+    // Only the two parts still to send are counted.
+    expect(find.descendant(
+            of: _key('clip-group-channel-list'),
+            matching: find.text('โพสต์ไปยัง 2 ช่องทาง')),
+        findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -501,6 +670,7 @@ void main() {
       _thaiTime(DateTime(2026, 11, 13, 0, 30)),
     ]);
     expect(harness.controller.canSubmit, isTrue);
+    expect(harness.controller.confirmLabel, 'ยืนยันตั้งเวลา 3 ตอน');
     await harness.controller.submit();
     await tester.pumpAndSettle();
     final submitted = harness.submitted!;
@@ -517,7 +687,9 @@ void main() {
   ]) {
     testWidgets('rows and the whole-set helper are translated ($code)',
         (tester) async {
-      await _mount(tester, locale: Locale(code));
+      final (channels, captionLabel, preview, confirm) =
+          _translatedReview[code]!;
+      final harness = await _mount(tester, locale: Locale(code));
       expect(_rowTime(tester, 'part-0'), missing);
       expect(find.text(title), findsOneWidget);
       expect(find.text('ตั้งเวลาทั้งชุด'), findsNothing);
@@ -530,6 +702,19 @@ void main() {
       expect(find.text(spacing), findsOneWidget);
       expect(find.textContaining('ตอน'), findsNothing);
       expect(find.textContaining('ทุก'), findsNothing);
+      await _tap(tester, 'clip-group-set-time-close');
+      expect(find.text(channels), findsOneWidget);
+      // The sample caption is the word "Caption" too.
+      expect(
+          find.descendant(
+              of: _key('clip-group-part-part-0'),
+              matching: find.text(captionLabel)),
+          findsWidgets);
+      expect(find.text(preview), findsNWidgets(3));
+      expect(find.textContaining('ช่องทาง'), findsNothing);
+      expect(find.textContaining('แคปชั่น'), findsNothing);
+      expect(find.textContaining('พรีวิว'), findsNothing);
+      expect(harness.controller.confirmLabel, confirm);
       expect(tester.takeException(), isNull);
     });
   }

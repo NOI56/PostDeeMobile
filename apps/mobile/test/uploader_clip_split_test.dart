@@ -1075,6 +1075,12 @@ void main() {
     expect(_key('clip-group-embedded-review'), findsOneWidget);
     expect(_key('clip-group-review'), findsNothing);
     expect(_key('publish-review-confirm'), findsOneWidget);
+    // Worded like a single post's confirm, counting the one part to send.
+    expect(
+        find.descendant(
+            of: _key('publish-review-confirm'),
+            matching: find.textContaining('1 ตอน')),
+        findsOneWidget);
     await _tap(tester, 'uploader-wizard-back');
     expect(_key('uploader-step-platforms'), findsOneWidget);
     await _tap(tester, 'uploader-select-all-platforms');

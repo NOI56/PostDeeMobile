@@ -633,6 +633,12 @@ void main() {
     expect(fixture.store.groups[_groupId]!.captionContext, isNull);
     await _reviewToFinalConfirmation(tester);
     expect(_key('publish-review-confirm'), findsOneWidget);
+    // A part that may already have been sent is checked, not sent again.
+    expect(
+        find.descendant(
+            of: _key('publish-review-confirm'),
+            matching: find.text('Send the rest')),
+        findsOneWidget);
     expect(fixture.store.groups[_groupId]!.captionContext, isNull);
     expect(
         fixture.store.drafts[_partIds.first]!.uploadedMedia!.videoS3Key, key);

@@ -26,6 +26,7 @@ import 'clip_group_send_art.dart';
 import 'clip_group_submission.dart';
 import 'clip_split_localizations.dart';
 import 'platform_publish_preflight.dart';
+import 'platform_publish_settings.dart';
 import 'post_video_preview_screen.dart';
 import 'publish_draft.dart';
 import 'publish_post_preview.dart';
@@ -57,6 +58,10 @@ class ClipGroupReviewController extends ChangeNotifier {
   bool get isComplete => _state?._group.isComplete == true;
   bool get hasUnsavedChanges => _state?._dirty == true;
   int get freshUnits => _state?._freshUnits ?? 0;
+
+  /// The confirm button's words, like a single post's: how many parts are
+  /// sent or scheduled. Null before the review is shown.
+  String? get confirmLabel => _state?._confirmLabel;
   bool get canSubmit =>
       _state != null &&
       !busy &&
@@ -230,6 +235,14 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
               true))
       .length;
   bool get _missing => _pending.any((item) => _drafts[item.draftId] == null);
+
+  String get _confirmLabel => _hasUnresolved
+      ? _text('ส่งส่วนที่เหลือ', 'Send the rest')
+      : _group.deliveryMode == ClipGroupDeliveryMode.scheduled
+          ? _text('ยืนยันตั้งเวลา ${_pending.length} ตอน',
+              'Confirm and schedule ${_pending.length} parts')
+          : _text('ยืนยันส่ง ${_pending.length} ตอน',
+              'Confirm and send ${_pending.length} parts');
 
   String? get _earlyReadinessNotice {
     if (_freshUnits == 0 || _result) return null;
@@ -1435,18 +1448,24 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             else ...[
               if (_pending.isNotEmpty) ...[
                 _timingCard(),
-                const SizedBox(height: AppTheme.spaceLg),
+                const SizedBox(height: 20),
               ],
-              PostDeeCard(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.spaceMd, vertical: AppTheme.spaceXs),
-                child: ClipGroupReviewPartRows(
-                  rows: [for (final item in _group.activeItems) _rowData(item)],
-                  onOpen: _owned && !_actionBusy && !_navigating
-                      ? _openPartById
-                      : null,
-                ),
+              ClipGroupReviewPartRows(
+                rows: [
+                  for (final item in _group.activeItems)
+                    _rowData(item, showPlatforms: !_sameChannelsForAll)
+                ],
+                onOpen: _owned && !_actionBusy && !_navigating
+                    ? _openPartById
+                    : null,
+                onPreview: _owned && !_actionBusy && !_navigating
+                    ? _previewPartById
+                    : null,
               ),
+              if (_channelList() case final channels?) ...[
+                const SizedBox(height: 18),
+                channels,
+              ],
               const SizedBox(height: AppTheme.spaceLg),
               if (_earlyReadinessNotice case final message?)
                 PostDeeNotice(message: message),
@@ -1510,7 +1529,64 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         ));
   }
 
-  ClipGroupPartRowData _rowData(ClipGroupItem item) {
+  /// Whether every part goes to the same channels, so the channel list under
+  /// the parts names them all and the parts need no logos of their own.
+  bool get _sameChannelsForAll {
+    final items = _group.activeItems;
+    if (items.isEmpty) return true;
+    final first = _platforms(items.first);
+    return items.every((item) {
+      final platforms = _platforms(item);
+      return platforms.length == first.length &&
+          platforms.every(first.contains);
+    });
+  }
+
+  /// The single post's "โพสต์ไปยัง N ช่องทาง" list for the parts still to
+  /// send: every channel any of them goes to, each described by the first
+  /// such part. Null when no part is left to send from this phone.
+  Widget? _channelList() {
+    final items = [
+      for (final item in _pending)
+        if (_drafts[item.draftId] != null) item
+    ];
+    if (items.isEmpty) return null;
+    final settings = <SocialPlatform, PlatformPublishSettings>{};
+    for (final item in items) {
+      final draft = _drafts[item.draftId]!;
+      for (final platform in _platforms(item)) {
+        settings[platform] ??=
+            draft.platformSettings.resolvedForCaption(_caption(item));
+      }
+    }
+    final platforms = SocialPlatform.values.where(settings.containsKey).toList();
+    final first = items.first;
+    final editPlatforms = widget.onEditPlatforms;
+    return PublishReviewChannelList(
+      key: const ValueKey('clip-group-channel-list'),
+      platforms: platforms,
+      platformSettings: _drafts[first.draftId]!
+          .platformSettings
+          .resolvedForCaption(_caption(first)),
+      platformSettingsByPlatform: settings,
+      connectionDisplayNames: widget.connectionDisplayNames,
+      // Each part keeps its own time, shown on the part.
+      scheduledAt: null,
+      showYouTubeTitle: false,
+      onEditPlatforms:
+          _owned && !_actionBusy && !_navigating && editPlatforms != null
+              ? editPlatforms
+              : null,
+    );
+  }
+
+  void _previewPartById(String id) {
+    final item = _group.items.where((item) => item.draftId == id).firstOrNull;
+    if (item != null) unawaited(_preview(item));
+  }
+
+  ClipGroupPartRowData _rowData(ClipGroupItem item,
+      {bool showPlatforms = true}) {
     final draft = _drafts[item.draftId];
     final languageCode = postDeeLanguageCode(context);
     final current = widget.now();
@@ -1558,15 +1634,41 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     ClipGroupPartNoteTone.quiet
                   )
                 : (null, ClipGroupPartNoteTone.quiet);
+    final platforms = _platforms(item);
+    final caption = draft == null ? null : _caption(item);
+    final settings = draft?.platformSettings;
     return ClipGroupPartRowData(
       id: item.draftId,
       label: _label(item),
-      platforms: _platforms(item),
+      platforms: platforms,
       time: time,
       coverPath: draft?.cover?.imagePath,
       timeProblem: problem,
       note: note,
       noteTone: tone,
+      caption: caption,
+      platformCaptions: caption != null &&
+              settings != null &&
+              settings.usePlatformCaptions
+          ? {
+              for (final platform in platforms)
+                platform: settings.effectiveCaption(platform, caption)
+            }
+          : const {},
+      youtubeTitle: caption != null &&
+              settings != null &&
+              platforms.contains(SocialPlatform.youtubeShorts)
+          ? publishReviewYouTubeTitleLine(
+              context, settings.resolvedForCaption(caption).youtubeTitle)
+          : null,
+      range:
+          '${formatClipSplitTime(item.sourceStartSeconds)}–${formatClipSplitTime(item.sourceEndSeconds)}',
+      videoPath: draft?.videoPath ?? '',
+      aspectLabel: draft?.videoWidth == null || draft?.videoHeight == null
+          ? null
+          : videoAspectLabel(
+              width: draft!.videoWidth!, height: draft.videoHeight!),
+      showPlatforms: showPlatforms,
     );
   }
 
@@ -2185,19 +2287,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                           child: Padding(
                               padding: const EdgeInsets.symmetric(
                                   vertical: AppTheme.spaceSm),
-                              child: Text(
-                                  _hasUnresolved
-                                      ? _text(
-                                          'ส่งส่วนที่เหลือ',
-                                          'Send the rest')
-                                      : _group.deliveryMode ==
-                                              ClipGroupDeliveryMode.scheduled
-                                          ? _text(
-                                              'ยืนยันตั้งเวลา ${_pending.length} ตอน',
-                                              'Confirm and schedule ${_pending.length} parts')
-                                          : _text(
-                                              'ยืนยันส่ง ${_pending.length} ตอน',
-                                              'Confirm and send ${_pending.length} parts'),
+                              child: Text(_confirmLabel,
                                   textAlign: TextAlign.center)))),
                     if (!_result)
                       TextButton(

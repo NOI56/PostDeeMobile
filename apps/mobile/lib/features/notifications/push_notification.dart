@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
+import '../../core/auth/auth_session.dart';
+import 'notification_history_store.dart';
 
 /// The `type` the API puts in a push's data when the PostDee team has replied
 /// in the member's support chat (see `supportReplyNotifier.ts`).
@@ -49,9 +54,11 @@ class PostDeeNotification {
   int get hashCode => Object.hash(title, body, receivedAt, postId, type);
 }
 
-/// In-memory store of received notifications, newest first. The notifications
-/// screen listens to this; the push messaging gateway feeds it. Kept in memory
-/// only for now — there is no notification history endpoint yet.
+/// Received notifications, newest first. The notifications screen listens to
+/// this; the push messaging gateway feeds it. Kept in memory unless
+/// [attachHistory] is called (the running app does, at start-up): then each
+/// signed-in account's list is also kept on this phone, so it survives a
+/// restart (see [NotificationHistoryStore]).
 class PostDeeNotificationCenter extends ChangeNotifier {
   PostDeeNotificationCenter();
 
@@ -65,6 +72,13 @@ class PostDeeNotificationCenter extends ChangeNotifier {
   // advances the cursor instead of mutating the immutable items.
   DateTime _lastReadAt = DateTime.fromMillisecondsSinceEpoch(0);
 
+  NotificationHistoryStore? _history;
+  PostDeeAuthSessionStore? _historySessions;
+  // Bumped on every reload, so a late load for an earlier account never lands.
+  int _historyGeneration = 0;
+  String? _historyOwner;
+  bool _historyLoaded = false;
+
   List<PostDeeNotification> get items => List.unmodifiable(_items);
 
   bool get isEmpty => _items.isEmpty;
@@ -75,11 +89,33 @@ class PostDeeNotificationCenter extends ChangeNotifier {
 
   bool get hasUnread => _items.any(isUnread);
 
+  /// Keeps the signed-in account's notifications in [store] and loads them
+  /// now and whenever the signed-in account changes.
+  void attachHistory(NotificationHistoryStore store,
+      {PostDeeAuthSessionStore? sessionStore}) {
+    detachHistory();
+    _history = store;
+    _historySessions = sessionStore ?? PostDeeAuthSessionStore.instance;
+    _historySessions!.addListener(_handleHistorySessionChanged);
+    _reloadHistory();
+  }
+
+  /// Back to a list kept in memory only; what is already shown stays.
+  void detachHistory() {
+    _historySessions?.removeListener(_handleHistorySessionChanged);
+    _history = null;
+    _historySessions = null;
+    _historyGeneration += 1;
+    _historyOwner = null;
+    _historyLoaded = false;
+  }
+
   void markRead(PostDeeNotification notification) {
     // A stale tap from a previous account must not affect the new history.
     if (!_items.contains(notification) || !isUnread(notification)) return;
     _readItems.add(notification);
     notifyListeners();
+    _saveHistory();
   }
 
   void markAllRead() {
@@ -90,21 +126,96 @@ class PostDeeNotificationCenter extends ChangeNotifier {
     _lastReadAt = DateTime.now();
     _readItems.addAll(_items);
     notifyListeners();
+    _saveHistory();
   }
 
   void add(PostDeeNotification notification) {
     _items.insert(0, notification);
+    if (_history != null) _trimToLimit();
     notifyListeners();
+    _saveHistory();
   }
 
+  /// Forgets the list shown now. Called when the signed-in account changes;
+  /// with history attached, the now signed-in account's saved list follows.
   void clear() {
-    if (_items.isEmpty) {
-      return;
-    }
-
+    final hadItems = _items.isNotEmpty;
     _items.clear();
     _readItems.clear();
     _lastReadAt = DateTime.fromMillisecondsSinceEpoch(0);
+    _reloadHistory();
+    if (hadItems) notifyListeners();
+  }
+
+  String? get _signedInOwner {
+    final session = _historySessions?.session;
+    return session != null && session.isSignedIn ? session.stableUserId : null;
+  }
+
+  void _handleHistorySessionChanged() {
+    if (_signedInOwner != _historyOwner) clear();
+  }
+
+  void _trimToLimit() {
+    if (_items.length <= notificationHistoryMaxItems) return;
+    _items.removeRange(notificationHistoryMaxItems, _items.length);
+    _readItems.retainAll(_items);
+  }
+
+  void _reloadHistory() {
+    final store = _history;
+    if (store == null) return;
+    final generation = ++_historyGeneration;
+    final owner = _signedInOwner;
+    _historyOwner = owner;
+    _historyLoaded = false;
+    if (owner != null) unawaited(_loadHistory(store, owner, generation));
+  }
+
+  bool _isCurrentHistory(String owner, int generation) =>
+      generation == _historyGeneration &&
+      _historyOwner == owner &&
+      _signedInOwner == owner;
+
+  Future<void> _loadHistory(
+      NotificationHistoryStore store, String owner, int generation) async {
+    final List<NotificationHistoryEntry> saved;
+    try {
+      saved = await store.load(owner);
+    } catch (_) {
+      // Leave the saved copy alone rather than overwrite it with a partial
+      // list; this session's notifications stay in memory only.
+      return;
+    }
+    if (!_isCurrentHistory(owner, generation)) return;
+    _historyLoaded = true;
+    // Notifications that arrived during the load stay, without duplicates.
+    final shown = _items.toSet();
+    for (final entry in saved) {
+      if (shown.add(entry.notification)) _items.add(entry.notification);
+      if (entry.read) _readItems.add(entry.notification);
+    }
+    mergeSort(_items, compare: (a, b) => b.receivedAt.compareTo(a.receivedAt));
+    _trimToLimit();
     notifyListeners();
+    _saveHistory();
+  }
+
+  void _saveHistory() {
+    final store = _history;
+    final owner = _historyOwner;
+    if (store == null ||
+        owner == null ||
+        !_historyLoaded ||
+        _signedInOwner != owner) {
+      return;
+    }
+    final entries = [
+      for (final notification in _items)
+        NotificationHistoryEntry(notification, read: !isUnread(notification)),
+    ];
+    unawaited(store
+        .save(owner, entries)
+        .then<void>((_) {}, onError: (Object _, StackTrace __) {}));
   }
 }

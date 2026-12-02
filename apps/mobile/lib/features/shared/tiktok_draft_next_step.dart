@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/localization/postdee_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -21,10 +22,21 @@ bool hasConfirmedTikTokDraft(Iterable<PostPlatformResult> results) =>
 /// This opens the public homepage, never a provider-supplied URL or publish API.
 class TikTokDraftNextStepCard extends StatefulWidget {
   const TikTokDraftNextStepCard(
-      {super.key, this.launchTikTokUrl, this.languageCode = 'th'});
+      {super.key,
+      this.launchTikTokUrl,
+      this.languageCode = 'th',
+      this.caption,
+      this.copyCaption});
 
   final TikTokDraftUrlLauncher? launchTikTokUrl;
   final String languageCode;
+
+  /// The caption this post sends to TikTok. A draft may arrive without it, so
+  /// the card offers to copy it for pasting in TikTok. Blank shows no button.
+  final String? caption;
+
+  /// Puts [caption] on the clipboard; tests replace the system clipboard.
+  final Future<void> Function(String text)? copyCaption;
 
   @override
   State<TikTokDraftNextStepCard> createState() =>
@@ -34,6 +46,8 @@ class TikTokDraftNextStepCard extends StatefulWidget {
 class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
   bool _opening = false;
   bool _openFailed = false;
+  bool _captionCopied = false;
+  bool _copyFailed = false;
 
   String _text(String thai, String english) =>
       postDeeTextForLocale(widget.languageCode, thai, english);
@@ -59,8 +73,26 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
     });
   }
 
+  Future<void> _copyCaption(String caption) async {
+    var copied = false;
+    try {
+      await (widget.copyCaption ??
+          (text) => Clipboard.setData(ClipboardData(text: text)))(caption);
+      copied = true;
+    } on Object {
+      // A clipboard the phone refuses leaves the caption on the post page.
+    }
+    if (!mounted) return;
+    setState(() {
+      _captionCopied = copied;
+      _copyFailed = !copied;
+    });
+  }
+
   @override
-  Widget build(BuildContext context) => PostDeeCard(
+  Widget build(BuildContext context) {
+    final caption = widget.caption?.trim() ?? '';
+    return PostDeeCard(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,6 +113,34 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
                   fontSize: AppTheme.fontLabel, height: 1.5, color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 10),
+            if (caption.isNotEmpty) ...[
+              PostDeePressFeedback(child: OutlinedButton.icon(
+                key: const ValueKey('tiktok-draft-copy-caption'),
+                onPressed: () => _copyCaption(caption),
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                label: Text(_captionCopied
+                    ? _text('คัดลอกแคปชั่นแล้ว', 'Caption copied')
+                    : _text('คัดลอกแคปชั่น', 'Copy caption')),
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48)),
+              )),
+              const SizedBox(height: 6),
+              Text(
+                _copyFailed
+                    ? _text('คัดลอกไม่สำเร็จ กดค้างที่แคปชั่นในหน้าโพสต์เพื่อคัดลอกเอง',
+                        'Could not copy. Press and hold the caption on the post page to copy it yourself.')
+                    : _text('ร่างใน TikTok อาจไม่มีแคปชั่น คัดลอกไว้แล้ววางตอนโพสต์ใน TikTok',
+                        'The TikTok draft may not include your caption. Copy it, then paste it when you post in TikTok.'),
+                key: const ValueKey('tiktok-draft-copy-caption-hint'),
+                style: TextStyle(
+                    fontSize: AppTheme.fontCaption,
+                    height: 1.4,
+                    color: _copyFailed
+                        ? Theme.of(context).colorScheme.error
+                        : AppTheme.textMuted),
+              ),
+              const SizedBox(height: 10),
+            ],
             PostDeePressFeedback(child: OutlinedButton.icon(
               key: const ValueKey('tiktok-draft-open'),
               onPressed: _opening ? null : _openTikTok,
@@ -116,4 +176,5 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
           ],
         ),
       );
+  }
 }

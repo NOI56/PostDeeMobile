@@ -82,11 +82,11 @@ void main() {
     addTearDown(() => directory.deleteSync(recursive: true));
   });
 
-  PickedVideoFile clip({int width = 1080, int height = 1920}) {
+  PickedVideoFile clip({int width = 1080, int height = 1920, String? name}) {
     final file = File('${directory.path}/clip-${width}x$height.mp4')
       ..writeAsBytesSync(List.filled(512, 1));
     return PickedVideoFile(
-        name: 'clip-${width}x$height.mp4',
+        name: name ?? 'clip-${width}x$height.mp4',
         path: file.path,
         sizeBytes: 512,
         width: width,
@@ -192,6 +192,36 @@ void main() {
       expect(find.textContaining('โพสต์ไม่ได้'), findsNothing);
       await goToUploaderStep(tester, 1);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the clip card hides a picker id name and shows a real one',
+        (tester) async {
+      await pump(tester, initialClip: clip(name: '1000001709.mp4'));
+      expect(find.byKey(const ValueKey('uploader-video-ratio-ok')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('uploader-video-preview-name')),
+          findsNothing);
+      expect(find.text('1000001709.mp4'), findsNothing);
+      // The badge reads "watch clip" alone: no check mark before it.
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('uploader-video-ratio-ok')),
+              matching: find.byIcon(Icons.check)),
+          findsNothing);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('uploader-video-ratio-ok')),
+              matching: find.text('ดูคลิป')),
+          findsOneWidget);
+    });
+
+    testWidgets('a real clip name stays on the card with a shadow',
+        (tester) async {
+      await pump(tester, initialClip: clip(name: 'โปรเสื้อยืด.mp4'));
+      final name = find.byKey(const ValueKey('uploader-video-preview-name'));
+      expect(name, findsOneWidget);
+      expect(tester.widget<Text>(name).data, 'โปรเสื้อยืด.mp4');
+      expect(tester.widget<Text>(name).style?.shadows, isNotEmpty);
     });
 
     testWidgets('a vertical 9:16 clip shows no ratio note', (tester) async {

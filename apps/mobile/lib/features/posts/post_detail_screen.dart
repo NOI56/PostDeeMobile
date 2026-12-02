@@ -1670,7 +1670,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                   const SizedBox(height: 8),
                   TikTokDraftNextStepCard(
                       key: const ValueKey('tiktok-draft-next-step'),
-                      languageCode: _languageCode),
+                      languageCode: _languageCode,
+                      caption: _post.effectiveCaption('TIKTOK')),
                 ],
                 if (_platforms.isEmpty)
                   Text(

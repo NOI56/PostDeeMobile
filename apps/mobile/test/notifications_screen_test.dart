@@ -143,7 +143,7 @@ void main() {
       ),
     );
 
-    expect(findDisplayText('แสดงเฉพาะแจ้งเตือนที่เครื่องนี้ได้รับตั้งแต่เปิดแอป'),
+    expect(findDisplayText('แสดงแจ้งเตือนที่เครื่องนี้ได้รับในช่วง 30 วันล่าสุด'),
         findsOneWidget);
     expect(
       find.text('ผลการส่งโพสต์ที่เครื่องนี้ได้รับจะแสดงที่นี่'),
@@ -173,7 +173,7 @@ void main() {
 
     expect(find.text('โพสต์เผยแพร่แล้ว'), findsOneWidget);
     expect(find.text('ลงครบทุกแพลตฟอร์ม'), findsOneWidget);
-    expect(findDisplayText('แสดงเฉพาะแจ้งเตือนที่เครื่องนี้ได้รับตั้งแต่เปิดแอป'),
+    expect(findDisplayText('แสดงแจ้งเตือนที่เครื่องนี้ได้รับในช่วง 30 วันล่าสุด'),
         findsOneWidget);
     expect(find.byIcon(Icons.notifications_off_outlined), findsNothing);
   });

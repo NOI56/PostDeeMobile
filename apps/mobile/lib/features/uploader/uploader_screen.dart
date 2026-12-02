@@ -48,6 +48,7 @@ import '../shared/publishing_availability.dart';
 import 'ai_caption_wait_art.dart';
 import 'caption_media/caption_audio_extractor.dart';
 import 'caption_media/caption_visual_proxy_extractor.dart';
+import 'clip_display_name.dart';
 import 'clip_editor_screen.dart';
 import 'clip_frame_extractor.dart';
 import 'uploader_collapsing_header.dart';
@@ -1182,6 +1183,11 @@ class _UploaderScreenState extends State<UploaderScreen>
   /// `directPostEnabled: true` cannot use Direct Post.
   bool get _tikTokDirectPostAvailable =>
       _connectionDetails[SocialPlatform.tiktok]?.directPostEnabled ?? false;
+
+  /// Whether a TikTok inbox draft keeps the caption; review says when not.
+  bool get _tikTokDraftCaptionIncluded =>
+      _connectionDetails[SocialPlatform.tiktok]?.inboxDraftCaptionIncluded ??
+      true;
 
   bool get _tikTokDirectPostKnownClosed =>
       !_isLoadingConnections &&
@@ -6882,6 +6888,9 @@ class _UploaderScreenState extends State<UploaderScreen>
           readSeparatePosts: separatePlan == null ? null : _readSeparatePosts,
           readErrorNote: separatePlan == null ? null : _readSeparateRetryNote,
           readDoneNote: _readHdrDoneNote,
+          tiktokCaption: _selectedPlatforms.contains(SocialPlatform.tiktok)
+              ? _effectiveCaption(SocialPlatform.tiktok)
+              : null,
         ),
       ),
     );
@@ -9035,7 +9044,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 icon: Icons.info_outline,
                                 subtle: true,
                                 message: localizeReviewMessage(context,
-                                    'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ขั้นตอนนี้ยังยกเลิกไม่ได้'),
+                                    'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์'),
                               ),
                               const SizedBox(height: 10),
                             ],
@@ -9126,6 +9135,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 platformScheduledAt: _separateScheduledAt,
                                 platformSettings: _resolvedPlatformSettings,
                                 connectionDisplayNames: _reviewIdentities,
+                                tiktokDraftCaptionIncluded:
+                                    _tikTokDraftCaptionIncluded,
                                 coverResult: _coverResult,
                                 previewImagePath: _videoPoster?.localImagePath,
                                 previewImageBytes: _videoPoster?.imageBytes,
@@ -10043,7 +10054,7 @@ class _VideoPreviewCard extends StatelessWidget {
     );
   }
 
-  // Selected clip: green gradient stand-in with a check badge. Every shape
+  // Selected clip: green gradient stand-in with a "watch" badge. Every shape
   // can be posted, so the badge never warns about the ratio.
   Widget _buildSelected(BuildContext context) {
     final hasCoverBytes = coverImageBytes?.isNotEmpty == true;
@@ -10100,49 +10111,48 @@ class _VideoPreviewCard extends StatelessWidget {
               color: Colors.white.withValues(alpha: 0.92),
             ),
           ),
-          Positioned(
+          // A picker media id ("1000001709.mp4") means nothing to the
+          // seller, so only a real name is shown, shadowed to stay readable.
+          if (isMeaningfulClipName(videoName))
+            Positioned(
               top: AppTheme.spaceSm,
               left: AppTheme.spaceSm,
               right: AppTheme.spaceSm,
               child: Text(
-                videoName ?? '',
+                videoName!.trim(),
+                key: const ValueKey('uploader-video-preview-name'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: AppTheme.fontMicro,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white.withValues(alpha: 0.9),
+                  color: Colors.white.withValues(alpha: 0.95),
+                  shadows: const [
+                    Shadow(color: Color(0xB3000000), blurRadius: 4),
+                  ],
                 ),
               ),
             ),
           Positioned(
             bottom: 10,
             left: 10,
+            // The key predates this label; it marks the badge, not a check.
             child: DecoratedBox(
+              key: const ValueKey('uploader-video-ratio-ok'),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
+                color: Colors.black.withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.check,
-                        key: ValueKey('uploader-video-ratio-ok'),
-                        size: 13,
-                        color: Colors.white),
-                    const SizedBox(width: 4),
-                    const UploaderText(
-                      'ดูคลิป',
-                      style: TextStyle(
-                        fontSize: AppTheme.fontMicro,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: UploaderText(
+                  'ดูคลิป',
+                  style: TextStyle(
+                    fontSize: AppTheme.fontMicro,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),

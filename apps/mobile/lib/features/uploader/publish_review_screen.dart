@@ -11,6 +11,7 @@ import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_toast.dart';
+import 'clip_display_name.dart';
 import 'cover_editor_screen.dart';
 import 'cover_image_processor.dart';
 import 'platform_publish_settings.dart';
@@ -220,6 +221,7 @@ class PublishReviewSummary extends StatelessWidget {
     this.videoAspectLabel,
     this.platformScheduledAt,
     this.platformFooters = const {},
+    this.tiktokDraftCaptionIncluded = true,
   });
 
   final String videoName;
@@ -229,6 +231,10 @@ class PublishReviewSummary extends StatelessWidget {
   final PlatformPublishSettings platformSettings;
   final Map<SocialPlatform, String> connectionDisplayNames;
   final CoverEditorResult? coverResult;
+
+  /// The TikTok connection's `inboxDraftCaptionIncluded`. False adds a line
+  /// to a TikTok draft row saying the caption must be written in TikTok.
+  final bool tiktokDraftCaptionIncluded;
 
   /// Per-channel times when each channel is scheduled separately (null value
   /// = post now). Null keeps the shared [scheduledAt] for every channel.
@@ -324,16 +330,20 @@ class PublishReviewSummary extends StatelessWidget {
                           : AppTheme.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    videoName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: AppTheme.fontMicro,
-                      color: AppTheme.textMuted,
+                  // A picker media id ("1000001709.mp4") tells the seller
+                  // nothing, so only a real clip name is listed.
+                  if (isMeaningfulClipName(videoName)) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      videoName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppTheme.fontMicro,
+                        color: AppTheme.textMuted,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -396,6 +406,7 @@ class PublishReviewSummary extends StatelessWidget {
           platformScheduledAt: platformScheduledAt,
           onEditPlatforms: onEditPlatforms,
           platformFooters: platformFooters,
+          tiktokDraftCaptionIncluded: tiktokDraftCaptionIncluded,
         ),
         if (showSchedule) ...[
           const SizedBox(height: 9),
@@ -434,6 +445,7 @@ class PublishReviewChannelList extends StatelessWidget {
     this.onEditPlatforms,
     this.platformFooters = const {},
     this.showYouTubeTitle = true,
+    this.tiktokDraftCaptionIncluded = true,
   });
 
   final List<SocialPlatform> platforms;
@@ -454,6 +466,9 @@ class PublishReviewChannelList extends StatelessWidget {
   /// False when the YouTube title is shown elsewhere, such as under each part
   /// of a clip set, because every part has its own.
   final bool showYouTubeTitle;
+
+  /// See [PublishReviewSummary.tiktokDraftCaptionIncluded].
+  final bool tiktokDraftCaptionIncluded;
 
   PlatformPublishSettings _settingsFor(SocialPlatform platform) =>
       platformSettingsByPlatform[platform] ?? platformSettings;
@@ -506,6 +521,7 @@ class PublishReviewChannelList extends StatelessWidget {
             connectionDisplayName: connectionDisplayNames[platform],
             footer: platformFooters[platform],
             showYouTubeTitle: showYouTubeTitle,
+            tiktokDraftCaptionIncluded: tiktokDraftCaptionIncluded,
           ),
         if (platforms.contains(SocialPlatform.youtubeShorts)) ...[
           const YouTubeUploadNotice(),
@@ -710,6 +726,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
     this.connectionDisplayName,
     this.footer,
     this.showYouTubeTitle = true,
+    this.tiktokDraftCaptionIncluded = true,
   });
 
   final SocialPlatform platform;
@@ -718,6 +735,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
   final String? connectionDisplayName;
   final Widget? footer;
   final bool showYouTubeTitle;
+  final bool tiktokDraftCaptionIncluded;
 
   @override
   Widget build(BuildContext context) {
@@ -731,6 +749,11 @@ class _PlatformOutcomeRow extends StatelessWidget {
     final isKnown = outcome != null &&
         settings.canSubmit(platform) &&
         hasConnectionIdentity;
+    // The draft carries only the video, so the seller writes the caption in
+    // TikTok; said here as well as in the TikTok settings sheet.
+    final tiktokDraftWithoutCaption = platform == SocialPlatform.tiktok &&
+        settings.tiktokPublishMode == TikTokPublishMode.inboxDraft &&
+        !tiktokDraftCaptionIncluded;
     final details = switch (platform) {
       SocialPlatform.tiktok
           when settings.tiktokPublishMode == TikTokPublishMode.directPost =>
@@ -836,6 +859,24 @@ class _PlatformOutcomeRow extends StatelessWidget {
                         ),
                       ),
                     ),
+                ],
+                if (tiktokDraftWithoutCaption) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    reviewText(
+                        context,
+                        'แคปชั่นจะไม่ถูกส่งไปกับร่างใน TikTok '
+                            'เขียนแคปชั่นในแอป TikTok ตอนโพสต์',
+                        'The caption is not sent with the TikTok draft. '
+                            'Write it in the TikTok app when you post.'),
+                    key: const ValueKey('publish-review-tiktok-draft-no-caption'),
+                    style: TextStyle(
+                      fontSize: AppTheme.fontCaption,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
                 ],
                 if (platform == SocialPlatform.instagramReels) ...[
                   const SizedBox(height: 5),

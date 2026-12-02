@@ -13,6 +13,8 @@ import 'core/platform/ffmpeg_session_history.dart';
 import 'core/platform/system_photo_picker.dart';
 import 'core/theme/theme_controller.dart';
 import 'features/auth/firebase_session_restorer.dart';
+import 'features/notifications/notification_history_store.dart';
+import 'features/notifications/push_notification.dart';
 import 'features/shared/post_thumbnail_server_upload.dart';
 import 'features/shared/post_thumbnail_store.dart';
 
@@ -44,6 +46,11 @@ Future<void> _startPostDee(bool sentryEnabled) async {
   // loading the clip each time, and a sent post's still is uploaded as its
   // server thumbnail. Widget tests leave this off.
   enablePostThumbnailUploads(store: PostThumbnailStore.instance);
+  // The in-app notifications list keeps each signed-in account's last 30 days
+  // on this phone, so it is still there after a restart. Widget tests leave
+  // this off and keep the list in memory.
+  PostDeeNotificationCenter.instance
+      .attachHistory(const SharedPreferencesNotificationHistoryStore());
   // The saved theme, the saved language and Firebase do not depend on each
   // other, so they load together: the first frame waits for the slowest one,
   // not for all three in a row. Both settings are still in place before

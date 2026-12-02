@@ -201,7 +201,7 @@ void main() {
       await _settle(tester);
       expectWordOnOneLine(
           tester,
-          findDisplayText('แสดงเฉพาะแจ้งเตือนที่เครื่องนี้ได้รับตั้งแต่เปิดแอป'),
+          findDisplayText('แสดงแจ้งเตือนที่เครื่องนี้ได้รับในช่วง 30 วันล่าสุด'),
           'แจ้งเตือน');
     });
 

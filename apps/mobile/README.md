@@ -1,5 +1,44 @@
 # PostDee Mobile
 
+## Five fixes from the POCO walkthrough (2026-12-03)
+
+Branch `claude/poco-walk-fixes`. A read-only walk through the Staging app on
+the owner's POCO (build 10307) found five things the app itself could do
+better, and the owner said "แก้เลย":
+
+- **Notifications survive a restart.** The notifications screen was empty
+  every time the app was opened again, because the list lived in memory only.
+  `PostDeeNotificationCenter` now also keeps each signed-in account's list on
+  the phone (`notification_history_store.dart`, SharedPreferences): at most 50
+  notifications, for 30 days, with their read state. It reloads when the
+  signed-in account changes and is removed when the account is deleted in the
+  app. Nothing is sent to the server. The header reads "แสดงแจ้งเตือนที่เครื่องนี้
+  ได้รับในช่วง 30 วันล่าสุด". The privacy policy (Thai and English) and the legal
+  pages generated from it list this on-device data.
+- **TikTok draft without the caption.** When the TikTok connection says a
+  draft does not carry the caption (`inboxDraftCaptionIncluded: false`), the
+  review step now says so on the TikTok row, not only inside the TikTok
+  settings sheet. The "TikTok draft" card on the send result page and on the
+  post's details has a "คัดลอกแคปชั่น" button, so the seller can paste the
+  caption in TikTok. A clip set's result page leaves the button out, because
+  each part has its own caption on its own post page.
+- **What a paid plan adds.** The Starter card now lists the channels a paid
+  plan adds beyond the free plan (built from the server's `freePlanPlatforms`
+  in `paid_plan_platforms.dart`, left out when the server does not limit the
+  free plan), post stats (only when the server says stats are on), and the 3D,
+  Cartoon and Premium Store link themes.
+- **Clip card.** A file name that is only a number, which is what the system
+  photo picker hands out ("1000001709.mp4"), is no longer drawn over the clip
+  or listed in review (`clip_display_name.dart`); a real name gets a shadow so
+  it stays readable on a bright frame. The "ดูคลิป" chip lost its check mark.
+- **Review notice.** It said the send could not be cancelled, although the
+  send page can cancel until the post is created. It now says "เปิดหน้านี้ไว้
+  ระหว่างเตรียมและส่ง ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์".
+
+Copy in Thai, English, Vietnamese, Filipino and Japanese. Sending a clip while
+the app is in the background (a foreground service) is a larger job and is not
+part of this change. Not checked on a phone yet.
+
 ## 90 days on the stats screen (2026-12-02)
 
 Branch `claude/post-stats-90-days`. The owner asked for a longer range

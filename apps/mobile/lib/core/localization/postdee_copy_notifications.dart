@@ -6,9 +6,9 @@ const notificationUiTranslations = <String, (String, String)>{
     'Xem tất cả bài đăng',
     'Lahat ng post'
   ),
-  'Only notifications this phone received since you opened the app': (
-    'Chỉ gồm thông báo máy này nhận được từ khi mở ứng dụng',
-    'Mga notification lang na natanggap ng phone na ito mula nang buksan ang app'
+  'Notifications this phone received in the last 30 days': (
+    'Thông báo máy này nhận được trong 30 ngày gần đây',
+    'Mga notification na natanggap ng phone na ito sa nakaraang 30 araw'
   ),
   'No notifications': ('Chưa có thông báo', 'Wala pang notification'),
   'Post delivery results received on this device will appear here.': (

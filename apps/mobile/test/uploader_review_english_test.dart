@@ -266,7 +266,7 @@ void main() {
     await fixture.mount(tester);
     expect(
         find.text(
-            'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ขั้นตอนนี้ยังยกเลิกไม่ได้'),
+            'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์'),
         findsOneWidget);
     final connections = fixture.connectionReads;
     final readiness = fixture.readinessReads;
@@ -274,7 +274,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text(
-            'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.'),
+            'Keep this screen open while your post is prepared and sent. You can cancel until PostDee starts creating the post.'),
         findsOneWidget);
     await revealReviewEnglishSummary(tester);
     expect(find.text('แคปชั่นลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
@@ -673,7 +673,7 @@ void main() {
       await fixture.seed();
       await fixture.mount(tester);
       await reviewEnglishReadable(tester,
-          'Keep this screen open while your post is prepared and sent. This step cannot be cancelled.');
+          'Keep this screen open while your post is prepared and sent. You can cancel until PostDee starts creating the post.');
       await reviewEnglishReadable(tester, 'แคปชั่นลูกค้าต้องคงเดิม #สินค้า');
       await reviewEnglishReadable(tester, 'Preview');
       await reviewEnglishReadable(tester, 'Post to 4 channels');

@@ -27,6 +27,7 @@ void main() {
     },
     PlatformPublishSettings platformSettings = const PlatformPublishSettings(),
     VoidCallback? onPreview,
+    bool tiktokDraftCaptionIncluded = true,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -44,6 +45,7 @@ void main() {
               videoAspectLabel: videoAspectLabel,
               coverResult: coverResult,
               onPreview: onPreview,
+              tiktokDraftCaptionIncluded: tiktokDraftCaptionIncluded,
             ),
           ),
         ),
@@ -51,6 +53,38 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a picker id clip name is left out of the summary',
+      (tester) async {
+    await pumpSummary(tester, videoName: '1000001709.mp4');
+    expect(find.text('1000001709.mp4'), findsNothing);
+    expect(find.text('แคปชั่นขายสินค้า'), findsOneWidget);
+    await pumpSummary(tester, videoName: 'โปรเสื้อยืด.mp4');
+    expect(find.text('โปรเสื้อยืด.mp4'), findsOneWidget);
+  });
+
+  testWidgets('a TikTok draft without its caption says so in review',
+      (tester) async {
+    const draft = PlatformPublishSettings(
+        tiktokPublishMode: TikTokPublishMode.inboxDraft);
+    await pumpSummary(tester,
+        platformSettings: draft, tiktokDraftCaptionIncluded: false);
+    final note =
+        find.byKey(const ValueKey('publish-review-tiktok-draft-no-caption'));
+    expect(note, findsOneWidget);
+    expect(tester.widget<Text>(note).data,
+        'แคปชั่นจะไม่ถูกส่งไปกับร่างใน TikTok เขียนแคปชั่นในแอป TikTok ตอนโพสต์');
+
+    // A connection that keeps the caption, and Direct Post, say nothing.
+    await pumpSummary(tester, platformSettings: draft);
+    expect(note, findsNothing);
+    await pumpSummary(tester,
+        platformSettings: const PlatformPublishSettings(
+          tiktokPublishMode: TikTokPublishMode.directPost,
+        ),
+        tiktokDraftCaptionIncluded: false);
+    expect(note, findsNothing);
+  });
 
   testWidgets('review shows the effective caption for each selected platform',
       (tester) async {

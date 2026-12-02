@@ -180,6 +180,20 @@ const japaneseUiTranslations = <String, String>{
       'TikTokを開く',
   'Could not open TikTok. Open the TikTok app yourself and check Inbox.':
       'TikTokを開けませんでした。TikTokアプリをご自身で開き、受信トレイを確認してください。',
+  'Copy caption':
+      'キャプションをコピー',
+  'Caption copied':
+      'キャプションをコピーしました',
+  'The TikTok draft may not include your caption. Copy it, then paste it when you post in TikTok.':
+      'TikTokの下書きにはキャプションが入らない場合があります。コピーして、TikTokで投稿するときに貼り付けてください。',
+  'Could not copy. Press and hold the caption on the post page to copy it yourself.':
+      'コピーできませんでした。投稿ページのキャプションを長押ししてご自身でコピーしてください。',
+  'Posts to every channel, including {platforms}':
+      'すべてのチャンネルに投稿できます（{platforms}を含む）',
+  'Post stats: views, likes, comments and shares':
+      '投稿の統計：再生数・いいね・コメント・シェア',
+  'Store link themes: 3D, Cartoon and Premium':
+      'ストアリンクのテーマ：3D・カートゥーン・プレミアム',
   'You have reached the daily message limit. Wait for the team to reply.':
       '1日のメッセージ上限に達しました。チームからの返信をお待ちください。',
   'Could not load the chat. Please try again.':
@@ -4168,8 +4182,8 @@ const japaneseUiTranslations = <String, String>{
       'すべて既読にする',
   'View all posts':
       'すべての投稿を見る',
-  'Only notifications this phone received since you opened the app':
-      'アプリを開いてからこのスマートフォンが受信した通知のみ',
+  'Notifications this phone received in the last 30 days':
+      'このスマートフォンが過去30日間に受信した通知',
   'No notifications':
       '通知はありません',
   'Post delivery results received on this device will appear here.':

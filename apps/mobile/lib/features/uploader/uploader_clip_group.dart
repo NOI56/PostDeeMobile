@@ -238,6 +238,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
           draftsById: drafts,
           ownerSession: session,
           connectionDisplayNames: Map.of(_reviewIdentities),
+          tiktokDraftCaptionIncluded: _tikTokDraftCaptionIncluded,
           onOpenPost: (postId) {
             if (mounted && session.isCurrent) _openOriginalPost(postId);
           },

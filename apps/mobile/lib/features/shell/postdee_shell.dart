@@ -36,6 +36,7 @@ import '../home/home_screen.dart';
 import '../link_in_bio/link_in_bio_draft_store.dart';
 import '../link_in_bio/link_in_bio_screen.dart';
 import '../notifications/firebase_push_messaging_gateway.dart';
+import '../notifications/notification_history_store.dart';
 import '../notifications/notifications_screen.dart';
 import '../notifications/push_messaging_gateway.dart';
 import '../notifications/push_notification.dart';
@@ -1308,6 +1309,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
         }
         try {
           await PostThumbnailStore.instance
+              .clearForDeletedAccount(capturedOwnerUserId);
+        } catch (_) {
+          localDraftCleanupFailed = true;
+        }
+        try {
+          await const SharedPreferencesNotificationHistoryStore()
               .clearForDeletedAccount(capturedOwnerUserId);
         } catch (_) {
           localDraftCleanupFailed = true;

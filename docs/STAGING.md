@@ -1,5 +1,17 @@
 # PostDee Staging
 
+## โพสต์จริงทดสอบการตัดและเรนเดอร์แบบเร็ว (PR #442) — 2 ธันวาคม 2026
+
+- **ผล:** PASS ทั้ง 2 โพสต์ ครบ 4 รายการบนแพลตฟอร์ม เจ้าของเปิดดูใน TikTok และ YouTube Studio แล้วยืนยันว่า "เห็นครบ เล่นได้"
+- **อนุมัติ:** เจ้าของสั่ง "โพสต์ทดสอบเลย" ส่งเฉพาะ TikTok แบบร่างใน TikTok (`INBOX_DRAFT`) และ YouTube Shorts แบบส่วนตัว (Private) ไม่มีโพสต์สาธารณะ
+- **แอป:** POCO M6 Pro, Staging APK 10300 (sha256 `0aebcc745fd7d97b…5efc`) จาก main `bbe1440f` ซึ่งรวม PR #442 (ตัดตอนส่งด้วยทางเร็ว + Media3 render), #441 (ไฟล์ไม่เกิน 1080p) และ #443 (อัปโหลด 3 ส่วนพร้อมกัน); API Staging `a5b0495f` (`dep-dc7ihvafngtc73ed76n0`), ผู้ส่งต่อ PostProxy
+- **บัญชี:** Staging Pro, เครดิตโพสต์ 250 → 246 (4 รายการ นับครั้งเดียว)
+- **โพสต์ A — ตัดอัตโนมัติแบบคัดลอกตรง:** คลิปทดสอบ 1080x1920 30 FPS คงที่ ยาว 10:20 (sha256 `31b94629…`) ตัดอัตโนมัติ TikTok 0:00–9:59.5 และ YouTube 0:00–2:59.5 แคปชั่น "STAGING TEST PostDee 2026-12-02 A copy trim" กดส่ง 13:09:49 → PostDee รับแล้ว 13:10:23 (34 วินาที: ตัดไม่ถึง 20 วินาที อัปโหลด 85 MB); webhook `platform_post.published` 13:11:07 และ 13:13:01 น.
+- **โพสต์ B — Media3 render:** คลิปทดสอบแนวนอน 1920x1080 เฟรมเรตไม่คงที่ ยาว 1:00 (sha256 `1f6010c1…`) แคปชั่น "STAGING TEST PostDee 2026-12-02 B landscape render" กดส่ง 13:12:41 → รับแล้ว 13:13:59 (78 วินาที: ไฟล์ TikTok ราว 30 วินาที ไฟล์ 9:16 เติมขอบดำของ YouTube ราว 30 วินาที อัปโหลด 95 MB); webhook `platform_post.published` 13:15:07 และ 13:16:02 น.
+- **ก่อนหน้านี้:** เช้าวันเดียวกันบน APK 10284 (FFmpeg) การตัดคลิป 9:59.5 + 2:59.5 ชุดเดียวกันใช้ราว 5 นาทีก่อนเริ่มอัปโหลด
+- **เก็บกวาด:** คลิปทดสอบลบออกจากมือถือแล้ว เจ้าของลบร่างใน TikTok 2 รายการและวิดีโอส่วนตัวใน YouTube 2 รายการเอง
+- **ยังไม่ได้ทดสอบ:** Instagram Reels, Facebook Reels และ Threads ด้วยไฟล์จากทางเร็วหรือ Media3; คลิปตัดอัตโนมัติจากคลิปที่ถ่ายจากกล้อง (เฟรมเรตไม่คงที่) ไป TikTok ซึ่งยังใช้ FFmpeg ตามที่ออกแบบ; ไม่แตะ Production
+
 ## API Staging: อัปเดต websocket-driver แก้ช่องโหว่ร้ายแรง (PR #437) — 2 ธันวาคม 2026
 
 - **ที่มา:** `npm audit --omit=dev --omit=optional --audit-level=high` เริ่มล้มทุก PR เพราะประกาศช่องโหว่ใหม่ระดับ critical ของ `websocket-driver` <=0.7.5 (GHSA-c4gv-fww2-jp3r, GHSA-v36f-rjg3-3v46, GHSA-9g4r-f5gq-qjrr) ที่มาจาก `firebase-admin` → `@firebase/database` → `faye-websocket`; API ไม่ได้เปิด websocket ให้ลูกค้าเชื่อม จึงเสี่ยงจริงต่ำ แก้เฉพาะ `apps/api/package-lock.json` (`websocket-driver` 0.8.3, `websocket-extensions` 0.3.0)

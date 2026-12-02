@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
+import '../platforms/social_account_choice_sheet.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_date_format.dart';
 import 'clip_group_draft.dart';
@@ -101,6 +102,12 @@ String clipGroupErrorText(BuildContext context, Object? error) {
         context,
         'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
         'You switched PostDee accounts. Please reopen this set.');
+  }
+  if (error is ClipGroupAccountSetUnavailableException) {
+    return accountSetUnavailableText(
+        context,
+        error.setName ?? socialAccountSetDefaultLabel(context, error.setNumber),
+        canChoose: false);
   }
   if (error is ClipGroupSubmissionException) {
     final (thai, english) = switch (error.problem) {

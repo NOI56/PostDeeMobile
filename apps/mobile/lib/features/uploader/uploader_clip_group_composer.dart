@@ -173,6 +173,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       _updateClipGroupState(() {
         _clipCaptionComposer = composer;
         _openedSavedDraft = wasOpenedSavedDraft;
+        // Before the channels below: they are the clip set's account set's.
+        _adoptClipGroupAccountSet(group);
         _captionController.text = group.sharedCaption;
         _aiGuidanceController.text =
             group.captionContext?.aiGuidance ?? source.aiGuidance;
@@ -274,6 +276,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         }
       }
       final proposed = c.group.copyWith(
+          // Once a part may have been sent, the rest follow its set.
+          accountSet: c.sharedLocked ? c.group.accountSet : _accountSetForDraft,
           sharedCaption:
               c.sharedLocked ? c.group.sharedCaption : _captionController.text,
           captionContext: c.sharedLocked

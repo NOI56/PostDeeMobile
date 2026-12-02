@@ -15,7 +15,27 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## Admin member search, member notes, unified history and the admin action log (2026-12-03, built, not yet merged)
+## Account deletion review for stale owner operations (2026-12-03, local candidate, not yet merged)
+
+Audit run-4 finding ส2: a retained owner operation ticket could keep account
+deletion failing forever. `GET /account/deletion-readiness`, `DELETE /account`
+and operator deletion (`POST /admin/api/account-deletions`) now answer
+`409 ACCOUNT_DELETION_NEEDS_REVIEW` when the owner holds a ticket older than
+120 minutes, before any consent or `DELETING` write; a failed check answers
+`503 ACCOUNT_WRITE_DRAIN_FAILED` without sealing. Mutating GET/HEAD reads
+(`/auth/me`, `/social-connections`, `/billing/subscription`, `/uploads/:id`)
+always release their ticket, and `SOCIAL_CONNECTION_FAILED` joins the codes
+that release one. Operators list and release stale tickets with
+`npm run owner-operations -- list|release --owner <id> --confirm` from a local
+checkout; nothing releases them automatically. Client note (audit ก1, no server
+change): the app's upload PUTs now time out on 60 seconds without progress
+instead of a fixed 180-second whole-request deadline. Additive: no schema
+change, no migration and no environment variable. Deploy the API first; an
+older app shows its generic deletion error for the new `409`. The contract is
+in the root `API.md` under `GET /account/deletion-readiness`, `DELETE /account`
+and the client timeout notes.
+
+## Admin member search, member notes, unified history and the admin action log (2026-12-03, merged in PR #462)
 
 Admin console batch 3. New owner and viewer routes, all installed through the
 `AdminApiExtension` mechanism: `POST /admin/api/directory/search` (filters on

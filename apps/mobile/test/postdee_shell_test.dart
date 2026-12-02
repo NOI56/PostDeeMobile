@@ -3605,6 +3605,7 @@ void main() {
     'ACCOUNT_DELETION_UNAVAILABLE',
     'ACCOUNT_REAUTHENTICATION_REQUIRED',
     'ACCOUNT_DELETION_AUTHORIZATION_UNAVAILABLE',
+    'ACCOUNT_DELETION_NEEDS_REVIEW',
   ]) {
     testWidgets(
         'does not revoke Apple access when deletion preflight fails: $code',
@@ -3643,8 +3644,11 @@ void main() {
               deletionCalls.add('ready');
               throw ApiException(
                 'unavailable',
-                statusCode:
-                    code == 'ACCOUNT_REAUTHENTICATION_REQUIRED' ? 403 : 503,
+                statusCode: switch (code) {
+                  'ACCOUNT_REAUTHENTICATION_REQUIRED' => 403,
+                  'ACCOUNT_DELETION_NEEDS_REVIEW' => 409,
+                  _ => 503,
+                },
                 code: code,
               );
             },
@@ -3676,6 +3680,12 @@ void main() {
       expect(sessionStore.session.isSignedIn, isTrue);
       if (code == 'ACCOUNT_DELETION_UNAVAILABLE') {
         expect(find.text('Account deletion is unavailable. Please try again later.'),
+            findsOneWidget);
+      }
+      if (code == 'ACCOUNT_DELETION_NEEDS_REVIEW') {
+        expect(
+            find.text(
+                'Our team needs to check your account before it can be deleted. Nothing has been deleted yet. Please contact the team and we will finish the deletion for you.'),
             findsOneWidget);
       }
     });

@@ -14,6 +14,28 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Audit run-4 top fixes (2026-12-03, local candidate, not yet merged)
+
+- Drafts and clip sets now remember which account ("Account N") they were
+  made for, on the phone only. Reopening a draft, or reopening or resuming a
+  clip set, posts every part to that account. If that account was removed or
+  is beyond the plan, the app says so and does not send, instead of quietly
+  posting to the first account. While account sets are off, nothing changes.
+  The privacy policy (Thai and English) lists the remembered account among the
+  draft data kept on the device.
+- Account deletion no longer gets stuck forever behind work that never
+  finished. When such work is older than two hours the app says the team must
+  check the account first and that nothing was deleted yet; an operator
+  script (`npm run owner-operations`) lists and releases those leftovers.
+- A Store link page with an email or phone button opens in the app's editor
+  again (it failed to load before).
+- Uploads on slow networks no longer fail just because one part took a long
+  time: a part now fails only after 60 seconds with no progress.
+- The API's error reports keep their operation tag for every operation name.
+- No schema change, migration or environment variable. Deploy the API first,
+  then the app; an older app shows a general error for the new deletion
+  answer.
+
 ## Automatic watermark retired (2026-12-02, local candidate)
 
 - Owner decision 2026-12-02: the watermark is not needed, and no plan may

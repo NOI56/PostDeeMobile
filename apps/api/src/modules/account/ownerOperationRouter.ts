@@ -4,14 +4,19 @@ import { readAuthUser } from '../auth/authTypes.js';
 import type { RunWithActiveOwner } from './ownerOperationQueue.js';
 import { retainCurrentOwnerOperation } from './prismaOwnerOperationCoordinator.js';
 
+// These GET/HEAD routes write only local bootstrap state (the user row, an
+// upload completion check). None starts a publish or a provider post, so a
+// thrown error or a 5xx answer releases their ticket instead of retaining it.
 const mutatingRead = (path: string) =>
   path === '/auth/me' || path === '/social-connections' ||
   path === '/billing/subscription' || /^\/uploads\/[^/]+$/.test(path);
 
 // These checks cannot have created a remote post. TikTok creator-info GETs
 // only read capabilities before any post, quota, queue or publish mutation.
+// SOCIAL_CONNECTION_FAILED comes only from the social connection routes
+// (connect, refresh, Page choice, transfer, disconnect), which never post.
 const unavailableBeforeRemoteWork = new Set([
-  'SOCIAL_CONNECTION_UNAVAILABLE', 'STORE_VERIFIER_NOT_CONFIGURED',
+  'SOCIAL_CONNECTION_UNAVAILABLE', 'SOCIAL_CONNECTION_FAILED', 'STORE_VERIFIER_NOT_CONFIGURED',
   'REVENUECAT_RESYNC_NOT_CONFIGURED', 'GOOGLE_PLAY_ACCESS_TOKEN_NOT_CONFIGURED',
   'APPLE_ROOT_CERTIFICATES_NOT_CONFIGURED',
   'TIKTOK_PUBLISHING_UNAVAILABLE', 'TIKTOK_CREATOR_INFO_UNAVAILABLE',
@@ -40,6 +45,8 @@ export const createOwnerOperationRouter = (router: Router, runWithActiveOwner: R
           if (!user || deletion || (readOnly && !mutatingRead(path))) {
             return (handler as RequestHandler)(request, response, next);
           }
+          // Past this point a GET/HEAD is a mutating read.
+          let readFailure: { error: unknown } | undefined;
           void runWithActiveOwner(user.id, async () => {
             let code: string | undefined;
             let captionCreditsRefunded = false;
@@ -52,7 +59,14 @@ export const createOwnerOperationRouter = (router: Router, runWithActiveOwner: R
               return originalJson.call(this, body);
             };
             try { await (handler as RequestHandler)(request, response, next); }
-            finally { response.json = originalJson; }
+            catch (error) {
+              // A throw inside the lifetime retains it. A mutating read hands
+              // its error to Express only after its ticket is released.
+              if (!readOnly) throw error;
+              readFailure = { error };
+            } finally { response.json = originalJson; }
+            // A mutating read always releases (see mutatingRead).
+            if (readOnly) return;
             // A provider request may have been accepted before a server error.
             // Keep its private blocker until the operator reconciles the result.
             // This POST carries a private lookup intent in the body but never
@@ -71,7 +85,7 @@ export const createOwnerOperationRouter = (router: Router, runWithActiveOwner: R
               (!code || !unavailableBeforeRemoteWork.has(code))) {
               retainCurrentOwnerOperation(user.id);
             }
-          }).catch(next);
+          }).then(() => { if (readFailure) next(readFailure.error); }, next);
         };
         const result = Reflect.apply(registrar, target, [...args.slice(0, -1), wrapped]);
         return result === target ? protectedRouter : result;

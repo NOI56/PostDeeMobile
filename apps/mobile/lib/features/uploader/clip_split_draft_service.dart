@@ -290,6 +290,8 @@ class ClipSplitDraftService {
           deliveryMode: ClipGroupDeliveryMode.immediate,
           createdAt: createdAt,
           updatedAt: createdAt,
+          // The set the original was saved with; every part goes there.
+          accountSet: originalDraft.accountSet,
           items: [
             for (final part in request.plan.groupedParts)
               ClipGroupItem(
@@ -486,6 +488,7 @@ class ClipSplitDraftService {
       coverSourceImageName: cover?.sourceImageName,
       clipGroupId: clipGroupId,
       isClipGroupSource: isSource,
+      accountSet: source.accountSet,
     );
   }
 

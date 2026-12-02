@@ -25,6 +25,19 @@ class ClipGroupDraftException implements Exception {
   String toString() => message;
 }
 
+/// A clip set's remembered account set cannot post now: removed, or beyond
+/// the member's plan. Sending stops before anything goes out, because every
+/// part goes to that one set.
+class ClipGroupAccountSetUnavailableException implements Exception {
+  const ClipGroupAccountSetUnavailableException(this.setNumber, {this.setName});
+  final int setNumber;
+
+  /// The member's own name for the set; null shows "Account N".
+  final String? setName;
+  @override
+  String toString() => 'ClipGroupAccountSetUnavailableException($setNumber)';
+}
+
 class ClipGroupDraftConflictException extends ClipGroupDraftException {
   const ClipGroupDraftConflictException()
       : super('ชุดคลิปเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง');
@@ -133,7 +146,10 @@ class FileClipGroupDraftRepository
         }
         if (current != null) {
           _validateUpdate(current, group);
-          if (!_sameSelection(current, group) &&
+          // The account set binds every part like the channels do: once
+          // one part may have reached PostDee, the rest follow it.
+          if ((!_sameSelection(current, group) ||
+                  current.accountSet != group.accountSet) &&
               !await _canChangeSelection(current)) {
             throw const ClipGroupDraftException(
                 'คลิปนี้เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนแก้ไข');

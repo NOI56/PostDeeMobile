@@ -13,14 +13,120 @@ extension _UploaderAccountSets on _UploaderScreenState {
   List<SocialAccountSet> get _activeAccountSets =>
       _accountSets?.activeSets ?? const [];
 
-  /// The set this post goes to: the chosen active set, else the primary set.
-  /// Null while account sets are off.
-  SocialAccountSet? get _postAccountSet =>
-      _activeAccountSetIn(_accountSets, _chosenAccountSet);
+  /// The set this post goes to. A reopened draft or clip set goes only to
+  /// the set it was saved with ([_requiredAccountSet]), and to none while
+  /// that set cannot post; otherwise the chosen active set, else the primary
+  /// set. Null while account sets are off.
+  SocialAccountSet? get _postAccountSet {
+    final required = _requiredAccountSet;
+    if (required == null) {
+      return _activeAccountSetIn(_accountSets, _chosenAccountSet);
+    }
+    return _activeAccountSets
+        .where((set) => set.setNumber == required)
+        .firstOrNull;
+  }
 
   /// The post's `accountSet` field. Null while account sets are off, so the
-  /// request stays exactly as before.
-  int? get _accountSetForRequest => _postAccountSet?.setNumber;
+  /// request stays exactly as before. A remembered set that cannot post is
+  /// still sent, so the server refuses it instead of using the primary set.
+  int? get _accountSetForRequest => _accountSets == null
+      ? null
+      : _requiredAccountSet ?? _postAccountSet?.setNumber;
+
+  /// The set a saved draft or clip set remembers; null when nothing was
+  /// chosen while account sets are off.
+  int? get _accountSetForDraft =>
+      _requiredAccountSet ?? _postAccountSet?.setNumber ?? _chosenAccountSet;
+
+  /// The member editor of a clip set part posts to its set's account set.
+  int? get _initialRequiredAccountSet =>
+      widget.clipGroupEditor ? widget.clipGroupAccountSet : null;
+
+  /// After the PostDee account changed: no draft is open any more.
+  void _resetAccountSetChoice() {
+    _chosenAccountSet = widget.clipGroupAccountSet;
+    _requiredAccountSet = _initialRequiredAccountSet;
+  }
+
+  /// A single draft posts to the set it was saved with. Clip set parts
+  /// follow their clip set instead ([_adoptClipGroupAccountSet]), and older
+  /// drafts without a set post through the current choice, as before. Call
+  /// inside setState, before the draft's channels are read from
+  /// [_connectedPlatforms].
+  void _restoreDraftAccountSet(PublishDraft draft) {
+    if (widget.clipGroupEditor || draft.clipGroupId != null) return;
+    _requiredAccountSet = draft.accountSet;
+    _applyLoadedConnections();
+  }
+
+  /// Every part of [group] posts to the set the clip set was saved with,
+  /// also after it is reopened or resumed. Clip sets saved before sets were
+  /// remembered post through the current choice. Call inside setState.
+  void _adoptClipGroupAccountSet(ClipGroupDraft group) {
+    _requiredAccountSet = group.accountSet;
+    _applyLoadedConnections();
+  }
+
+  /// Whether this post's set is fixed: a clip set part, or a clip set that
+  /// already started sending.
+  bool get _accountSetLocked =>
+      widget.clipGroupEditor || _clipCaptionComposer?.sharedLocked == true;
+
+  /// The remembered set's number while it cannot post: removed, beyond the
+  /// plan, or not active. Null while account sets are off.
+  int? get _unavailableRequiredAccountSet =>
+      _accountSets != null && _postAccountSet == null
+          ? _requiredAccountSet
+          : null;
+
+  /// Why this post cannot be sent while its remembered set cannot post. The
+  /// text never names the set, so it reads the same in every language; the
+  /// account card names it ([_accountSetUnavailableMessage]).
+  String? get _accountSetIssue => _unavailableRequiredAccountSet == null
+      ? null
+      : _accountSetLocked
+          ? clipGroupAccountSetIssueMessage
+          : accountSetInvalidMessage;
+
+  /// The account card's line naming the remembered set that cannot post.
+  String? _accountSetUnavailableMessage(BuildContext context) {
+    final number = _unavailableRequiredAccountSet;
+    if (number == null) return null;
+    final set = _accountSets?.setNumbered(number);
+    return accountSetUnavailableText(
+        context,
+        set == null
+            ? socialAccountSetDefaultLabel(context, number)
+            : socialAccountSetLabel(context, set),
+        canChoose: !_accountSetLocked);
+  }
+
+  /// Stops a clip set before anything is sent while its set cannot post.
+  /// Call after [_loadConnections].
+  void _requireClipGroupAccountSet() {
+    final number = _unavailableRequiredAccountSet;
+    if (number == null) return;
+    throw ClipGroupAccountSetUnavailableException(number,
+        setName: _accountSets?.setNumbered(number)?.name);
+  }
+
+  /// The first reason the selected channels cannot be posted to now.
+  String? get _selectedReadinessIssue {
+    // First: a remembered set that cannot post may leave no channel chosen.
+    if (_accountSetIssue case final issue?) return issue;
+    if (_selectedPlatforms.isEmpty) return null;
+    if (_channelReadinessError != null) return _channelReadinessError;
+    if (!_channelReadinessSupported) return null;
+    for (final platform in _selectedPlatforms) {
+      final readiness = _channelReadiness[platform];
+      if (readiness == null || readiness.blocksPublishing) {
+        return '${publishReviewPlatformLabel(platform)}: '
+            '${_channelReadinessLabel(readiness)}';
+      }
+    }
+    return null;
+  }
 
   bool get _postsToNonPrimaryAccountSet {
     final set = _postAccountSet;
@@ -67,12 +173,15 @@ extension _UploaderAccountSets on _UploaderScreenState {
   /// answers for the set this post goes to. Call inside setState.
   void _applyLoadedConnections() {
     final sets = _accountSets;
-    final postSet = _activeAccountSetIn(sets, _chosenAccountSet);
-    // A chosen set that is gone or locked falls back to the primary set.
-    _chosenAccountSet = postSet != null &&
-            postSet.setNumber != sets?.primarySet?.setNumber
-        ? postSet.setNumber
+    final chosen = _activeAccountSetIn(sets, _chosenAccountSet);
+    // A chosen set that is gone or locked falls back to the primary set. A
+    // remembered set never does: _postAccountSet is then null, the channels
+    // below are the primary set's and sending waits for a new choice.
+    _chosenAccountSet = chosen != null &&
+            chosen.setNumber != sets?.primarySet?.setNumber
+        ? chosen.setNumber
         : null;
+    final postSet = _postAccountSet;
     final List<SocialConnectionResult> results =
         postSet?.connections ?? _loadedConnections;
 
@@ -162,6 +271,8 @@ extension _UploaderAccountSets on _UploaderScreenState {
         if (connection.connected) _platformFromApiValue(connection.platform),
     };
     _updateAccountSetState(() {
+      // The member's own choice replaces a remembered set.
+      _requiredAccountSet = null;
       _chosenAccountSet =
           setNumber == sets.primarySet?.setNumber ? null : setNumber;
       _selectedPlatforms.removeWhere((platform) => !available.contains(platform));
@@ -174,13 +285,17 @@ extension _UploaderAccountSets on _UploaderScreenState {
   }
 
   /// The "post to which account" control for the channels step, or null
-  /// when only one set may post.
+  /// when only one set may post and no remembered set needs a new choice.
   Widget? _buildAccountSetSelector(BuildContext context) {
-    if (!_showsAccountSetSelector) return null;
+    final unavailable = _accountSetUnavailableMessage(context);
+    if (!_showsAccountSetSelector && unavailable == null) return null;
     return UploaderAccountSetSelector(
       sets: _activeAccountSets,
       value: _accountSetForRequest,
-      onChanged: _accountSetChoiceEnabled ? _chooseAccountSet : null,
+      unavailableMessage: unavailable,
+      onChanged: _accountSetChoiceEnabled && _activeAccountSets.isNotEmpty
+          ? _chooseAccountSet
+          : null,
     );
   }
 
@@ -228,12 +343,17 @@ extension _UploaderAccountSets on _UploaderScreenState {
 /// line. A member may hold up to ten accounts, so the selector opens the
 /// "เลือกบัญชี" sheet instead of listing them. A set with no channel connected
 /// cannot be picked for a post.
+///
+/// With [unavailableMessage] the post's remembered set cannot post: the card
+/// shows that message instead, with "เลือกบัญชี" while a choice is allowed,
+/// and the sheet opens with no set selected.
 class UploaderAccountSetSelector extends StatelessWidget {
   const UploaderAccountSetSelector({
     super.key,
     required this.sets,
     required this.value,
     required this.onChanged,
+    this.unavailableMessage,
   });
 
   final List<SocialAccountSet> sets;
@@ -241,12 +361,13 @@ class UploaderAccountSetSelector extends StatelessWidget {
 
   /// Null disables the control.
   final ValueChanged<int>? onChanged;
+  final String? unavailableMessage;
 
   SocialAccountSet? get _selected {
     for (final set in sets) {
       if (set.setNumber == value) return set;
     }
-    return sets.firstOrNull;
+    return unavailableMessage == null ? sets.firstOrNull : null;
   }
 
   bool _canChoose(SocialAccountSet set) =>
@@ -273,6 +394,7 @@ class UploaderAccountSetSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final onChanged = this.onChanged;
     final selected = _selected;
+    final unavailable = unavailableMessage;
     return PostDeeCard(
       key: const ValueKey('uploader-account-set-card'),
       padding: const EdgeInsets.all(AppTheme.spaceMd),
@@ -282,18 +404,31 @@ class UploaderAccountSetSelector extends StatelessWidget {
           Text(uploaderText(context, 'โพสต์ลงบัญชีไหน', 'Post to which account'),
               style: AppTheme.bodyStrong),
           const SizedBox(height: AppTheme.spaceXs),
-          if (selected != null)
+          if (unavailable != null)
+            PostDeeNotice(
+              key: const ValueKey('uploader-account-set-unavailable'),
+              message: unavailable,
+              icon: Icons.link_off_outlined,
+              actionLabel: onChanged == null
+                  ? null
+                  : uploaderText(context, 'เลือกบัญชี', 'Choose account'),
+              onAction:
+                  onChanged == null ? null : () => _open(context, onChanged),
+            )
+          else if (selected != null)
             AccountSetSelectorTile(
               key: ValueKey('uploader-account-set-selector-$value'),
               set: selected,
               padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceSm),
               onTap: onChanged == null ? null : () => _open(context, onChanged),
             ),
-          const SizedBox(height: AppTheme.spaceXs),
-          Text(
-              uploaderText(context, 'โพสต์หนึ่งส่งไปได้ 1 บัญชี พร้อมทุกช่องทางในบัญชีนั้น',
-                  'Each post goes to one account and all the channels in it.'),
-              style: AppTheme.captionText),
+          if (unavailable == null) ...[
+            const SizedBox(height: AppTheme.spaceXs),
+            Text(
+                uploaderText(context, 'โพสต์หนึ่งส่งไปได้ 1 บัญชี พร้อมทุกช่องทางในบัญชีนั้น',
+                    'Each post goes to one account and all the channels in it.'),
+                style: AppTheme.captionText),
+          ],
         ],
       ),
     );

@@ -56,13 +56,9 @@ class LinkInBioLinkResult {
         RegExp(r'\s').hasMatch(url)) {
       throw const ApiException('Link in Bio response contains invalid links');
     }
-    final uri = Uri.tryParse(url);
-    if (uri == null ||
-        !uri.isAbsolute ||
-        !uri.hasAuthority ||
-        uri.host.isEmpty ||
-        !const {'http', 'https'}.contains(uri.scheme) ||
-        uri.userInfo.isNotEmpty) {
+    // The same rule the editor and the server use, so an email or phone
+    // button the server stored reads back instead of locking the editor.
+    if (!isSafeLinkInBioDestination(url)) {
       throw const ApiException('Link in Bio response contains an unsafe URL');
     }
     for (final key in const [

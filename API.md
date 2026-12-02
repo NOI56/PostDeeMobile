@@ -6105,8 +6105,12 @@ down gains 0 that day. Range totals are the sum of the day gains. Days are UTC
 calendar days.
 
 Both routes need authentication, read only the caller's posts and answer
-`Cache-Control: private, no-store`. `range` is `7d` (default) or `30d`;
-anything else is `400 INVALID_POST_STATS_RANGE`.
+`Cache-Control: private, no-store`. `range` is `7d` (default), `30d` or
+`90d` (2026-12-02); anything else is `400 INVALID_POST_STATS_RANGE` with the
+message `range must be one of 7d, 30d, 90d`. Each post is still read only for
+its first 30 days (PostProxy stops refreshing its numbers then), so a 90-day
+range sums the first-month gains of the posts inside it and leaves out what an
+older post gains later; the app says so under the 90-day totals.
 
 Optional `accountSet` (2026-12-02): one account set's numbers instead of
 every set together, a whole number from 1 to 10 given once; anything else is
@@ -6132,11 +6136,11 @@ plan without stats (Basic). A member who stops paying sees the teaser again;
 the stored numbers stay until account deletion (day rows cascade with their
 platform row, the post and the account).
 
-### `GET /post-stats/summary?range=7d|30d[&accountSet=1..10]`
+### `GET /post-stats/summary?range=7d|30d|90d[&accountSet=1..10]`
 
 ```json
 {
-  "status": "ok", "available": true, "range": "7d", "accountSet": 2,
+  "status": "ok", "available": true, "range": "7d", "ranges": ["7d", "30d", "90d"], "accountSet": 2,
   "updatedAt": "2026-12-01T09:30:00.000Z",
   "totals": { "views": 12400, "likes": 830, "comments": 41, "shares": 17 },
   "previousTotals": { "views": 9800, "likes": 700, "comments": 0, "shares": 20 },
@@ -6146,16 +6150,19 @@ platform row, the post and the account).
 }
 ```
 
+- `ranges` (2026-12-02, additive): every range this server answers, oldest
+  first. The app offers a range button only for a listed range; a server
+  without the list answers `7d` and `30d` only, so the app keeps those two.
 - `updatedAt`: the newest `statsUpdatedAt` of the member's rows, or `null`.
-- `totals`: gains in the range (today and the 6 or 29 UTC days before);
+- `totals`: gains in the range (today and the 6, 29 or 89 UTC days before);
   `previousTotals`: gains in the same number of days before that.
 - `change`: percent against `previousTotals`, one decimal, `null` when the
   previous value is 0.
 - `days`: one entry per UTC day of the range, oldest first, that day's gains.
 - `platforms`: gains in the range per platform that has stats, in the order
-  TikTok, YouTube Shorts, Instagram Reels, Facebook Page Reels.
+  TikTok, YouTube Shorts, Instagram Reels, Facebook Page Reels, Threads.
 
-### `GET /post-stats/posts?range=7d|30d[&accountSet=1..10]`
+### `GET /post-stats/posts?range=7d|30d|90d[&accountSet=1..10]`
 
 ```json
 {

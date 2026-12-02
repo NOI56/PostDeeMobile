@@ -16,9 +16,14 @@ import {
  * 0 that day, never less.
  */
 
-export type PostStatsRange = '7d' | '30d';
+// 90d added 2026-12-02 (owner). Each post is still read only for its first
+// 30 days (PostProxy stops refreshing then), so a 90-day range sums the
+// first-month gains of the posts inside it.
+export const postStatsRanges = ['7d', '30d', '90d'] as const;
 
-export const postStatsRangeDays: Record<PostStatsRange, number> = { '7d': 7, '30d': 30 };
+export type PostStatsRange = typeof postStatsRanges[number];
+
+export const postStatsRangeDays: Record<PostStatsRange, number> = { '7d': 7, '30d': 30, '90d': 90 };
 
 const dayMs = 24 * 60 * 60 * 1000;
 const hourMs = 60 * 60 * 1000;
@@ -31,7 +36,7 @@ export const postStatsBaselineLookbackDays = 32;
 /** undefined (missing) means the default 7d; null means an invalid value. */
 export const readPostStatsRange = (value: unknown): PostStatsRange | null => {
   if (value === undefined) return '7d';
-  return value === '7d' || value === '30d' ? value : null;
+  return postStatsRanges.find((range) => range === value) ?? null;
 };
 
 export const toUtcDay = (value: Date | string): string => new Date(value).toISOString().slice(0, 10);
@@ -126,7 +131,8 @@ export const readPercentChange = (current: number, previous: number): number | n
   return Math.round(((current - previous) / previous) * 1000) / 10;
 };
 
-export const postStatsPlatformOrder: Platform[] = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'];
+// Threads last (it was missing, so it sorted first).
+export const postStatsPlatformOrder: Platform[] = ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS'];
 
 const sortPlatforms = (platforms: Iterable<Platform>) =>
   [...new Set(platforms)].sort((left, right) => postStatsPlatformOrder.indexOf(left) - postStatsPlatformOrder.indexOf(right));
@@ -158,6 +164,9 @@ export const buildPostStatsSummary = ({ rows, now, range, updatedAt }: {
     status: 'ok' as const,
     available: true as const,
     range,
+    // Every range this server answers, so an app shows only those (an older
+    // server sends no list and answers 7d and 30d).
+    ranges: [...postStatsRanges],
     updatedAt: updatedAt ?? null,
     totals,
     previousTotals,

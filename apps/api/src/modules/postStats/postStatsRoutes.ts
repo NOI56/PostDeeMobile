@@ -10,6 +10,7 @@ import { canViewPostStats } from '../subscriptions/subscriptionEntitlements.js';
 import type { SubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import {
   buildPostStatsSummary,
+  postStatsRanges,
   rankPostStatsPosts,
   readCaptionPreview,
   readPostStatsRange,
@@ -124,7 +125,7 @@ export const registerPostStatsRoutes = (
     const range = readPostStatsRange(rangeValue);
     if (!range) {
       response.status(400).json({
-        status: 'error', code: 'INVALID_POST_STATS_RANGE', message: 'range must be 7d or 30d'
+        status: 'error', code: 'INVALID_POST_STATS_RANGE', message: `range must be one of ${postStatsRanges.join(', ')}`
       });
       return undefined;
     }

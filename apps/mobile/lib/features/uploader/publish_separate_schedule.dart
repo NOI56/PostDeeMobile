@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_notice.dart';
@@ -320,8 +321,7 @@ class _PlatformScheduleSheetState extends State<_PlatformScheduleSheet> {
 
   DateTime _dayFromToday(int days) {
     final current = widget.now().toLocal();
-    return DateTime(current.year, current.month, current.day)
-        .add(Duration(days: days));
+    return addCalendarDays(current, days);
   }
 
   /// The chosen local wall-clock time as a UTC instant.
@@ -386,8 +386,8 @@ class _PlatformScheduleSheetState extends State<_PlatformScheduleSheet> {
     final today = _dayFromToday(0);
     // Without a known plan the confirm rule still refuses; the picker only
     // needs a finite range here.
-    final lastDate = today.add(postScheduleLimitForPlan(widget.schedulePlan) ??
-        const Duration(days: 30));
+    final lastDate = addCalendarDays(
+        today, postScheduleLimitForPlan(widget.schedulePlan)?.inDays ?? 30);
     final selected = _date ?? _dayFromToday(1);
     final picked = await showDatePicker(
       context: context,
@@ -402,9 +402,7 @@ class _PlatformScheduleSheetState extends State<_PlatformScheduleSheet> {
       lastDate: lastDate,
     );
     if (picked == null || !mounted) return;
-    _quickDay(DateTime(picked.year, picked.month, picked.day)
-        .difference(today)
-        .inDays);
+    _quickDay(calendarDaysBetween(today, picked));
   }
 
   @override

@@ -130,23 +130,45 @@ void main() {
     }
   });
 
-  testWidgets('a toast with an action stays until used, as before',
-      (tester) async {
+  testWidgets(
+      'a toast with an action stays longer than a plain one, then leaves '
+      'by itself', (tester) async {
     _phone(tester);
     await tester.pumpWidget(_app(ThemeMode.light));
     await _show(
         tester,
         postDeeToast(const Text('message'),
             actionLabel: 'ดูแพ็กเกจ', onAction: () {}));
-    await tester.pump(const Duration(seconds: 10));
-    expect(find.text('message'), findsOneWidget);
-
-    _messengerKey.currentState!.hideCurrentSnackBar();
+    final toast = tester.widget<SnackBar>(find.byType(SnackBar));
+    expect(toast.persist, isFalse);
+    expect(toast.duration, postDeeActionToastDuration);
+    await tester.pump(const Duration(seconds: 9));
+    expect(find.text('message'), findsOneWidget,
+        reason: 'There is time to read it and reach the button.');
+    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
+    expect(find.text('message'), findsNothing);
+
     await _show(tester, postDeeToast(const Text('plain')));
+    expect(tester.widget<SnackBar>(find.byType(SnackBar)).duration,
+        const Duration(milliseconds: 4000));
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(find.text('plain'), findsNothing);
+  });
+
+  testWidgets('a caller can still keep a toast until it is used',
+      (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(_app(ThemeMode.light));
+    await _show(
+        tester,
+        postDeeToast(const Text('kept'),
+            actionLabel: 'ดูแพ็กเกจ', onAction: () {}, persist: true));
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.text('kept'), findsOneWidget);
+    _messengerKey.currentState!.hideCurrentSnackBar();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the toast floats above the system navigation buttons',

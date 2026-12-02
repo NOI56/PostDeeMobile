@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_motion.dart';
@@ -149,7 +150,7 @@ class PublishSchedulePanel extends StatelessWidget {
 
   _ScheduleDayOption? _readQuickSelectedDay(DateTime date, DateTime today) {
     for (final option in _dayOptions) {
-      final optionDate = today.add(Duration(days: option.daysFromToday));
+      final optionDate = addCalendarDays(today, option.daysFromToday);
 
       if (_isSameDate(date, optionDate)) {
         return option;
@@ -176,7 +177,7 @@ class PublishSchedulePanel extends StatelessWidget {
       return reviewText(context, 'วันนี้', 'Today');
     }
 
-    if (_isSameDate(date, today.add(const Duration(days: 1)))) {
+    if (_isSameDate(date, addCalendarDays(today, 1))) {
       return reviewText(context, 'พรุ่งนี้', 'Tomorrow');
     }
 

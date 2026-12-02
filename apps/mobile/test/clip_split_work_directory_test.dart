@@ -51,4 +51,23 @@ void main() {
     expect(unrelated.existsSync(), isTrue);
     expect(created.existsSync(), isTrue);
   });
+
+  test('a folder this app run made is never removed, however old: create '
+      'post may still use its part as the clip', () async {
+    final made = DateTime.now();
+    final inUse = await createClipSplitWorkDirectory('postdee-clip-parts-',
+        supportDirectory: () async => support, now: () => made);
+    final part = File('${inUse.path}${Platform.pathSeparator}part_0000.mp4')
+      ..writeAsBytesSync([1, 2, 3]);
+    part.setLastModifiedSync(made.subtract(const Duration(hours: 7)));
+
+    // Create post left open for hours, then a second split.
+    final later = made.add(const Duration(hours: 8));
+    final next = await createClipSplitWorkDirectory('postdee-clip-parts-',
+        supportDirectory: () async => support, now: () => later);
+
+    expect(part.existsSync(), isTrue);
+    expect(inUse.existsSync(), isTrue);
+    expect(next.existsSync(), isTrue);
+  });
 }

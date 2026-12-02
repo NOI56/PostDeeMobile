@@ -1822,7 +1822,8 @@ export const createApp = (options: AppOptions = {}) => {
       // the due-post loop sends new posts and the PostProxy work keeps
       // serving the posts made for PostProxy. The free plan on PostPeer runs
       // the same pair: the due-post loop sends the free members' PostPeer
-      // posts and the PostProxy work the paid members' posts.
+      // posts and the PostProxy work the paid members' posts. The two run
+      // side by side, so slow PostPeer publishes never delay paid posts.
       ...(runPostProxyWork
         ? postProxyMode && !freePlanOnPostPeer ? { runDueWork: runPostProxyWork } : { runSideWork: runPostProxyWork }
         : {})

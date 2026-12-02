@@ -101,7 +101,14 @@ void main() {
   group('topic', () {
     test('cleans a topic the way Threads takes it', () {
       expect(cleanThreadsTopic('  #ร้าน.เสื้อ&ผ้า '), 'ร้านเสื้อผ้า');
-      expect(cleanThreadsTopic('##two'), '#two');
+      // Every leading '#' goes, as on the server, so '##two' is not sent
+      // as '#two' and '##' is no topic rather than a refused one.
+      expect(cleanThreadsTopic('##two'), 'two');
+      expect(cleanThreadsTopic(' ### three '), 'three');
+      expect(cleanThreadsTopic('# #spaced'), 'spaced');
+      expect(cleanThreadsTopic('.#dot'), 'dot');
+      expect(cleanThreadsTopic('in#side'), 'in#side');
+      expect(cleanThreadsTopic('##'), '');
       expect(cleanThreadsTopic(' . & '), '');
       expect(cleanThreadsTopic('a' * 60).runes.length, threadsTopicMaxLength);
     });

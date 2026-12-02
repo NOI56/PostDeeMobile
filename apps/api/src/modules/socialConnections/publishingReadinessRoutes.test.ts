@@ -191,6 +191,7 @@ describe('PostProxy publishing readiness (SOCIAL_PUBLISHER=postproxy)', () => {
       userId: 'owner', platform: 'FACEBOOK_REELS', provider: 'POSTPROXY', postPeerAccountId: facebook.id,
       externalAccountId: 'page-1', providerPlacementId: 'page-1'
     });
+    fake.setPlacements(facebook.id, [{ id: 'page-1', name: 'Shop Page', avatarUrl: null }]);
     await store.upsert({ userId: 'owner', platform: 'INSTAGRAM_REELS', postPeerAccountId: 'postpeer-ig', externalAccountId: 'ig-1' });
     const response = await request(app).get('/social-connections/publishing-readiness').expect(200);
     expect(stateOf(response.body, 'TIKTOK')).toMatchObject({ state: 'ready' });
@@ -203,6 +204,58 @@ describe('PostProxy publishing readiness (SOCIAL_PUBLISHER=postproxy)', () => {
     await fake.deleteProfile(tiktok.id);
     const afterDelete = await request(app).get('/social-connections/publishing-readiness').expect(200);
     expect(stateOf(afterDelete.body, 'TIKTOK')).toMatchObject({ state: 'reconnect_required', reasonCode: 'PROVIDER_INTEGRATION_MISSING' });
+  });
+
+  it('needs a reconnect when the saved Facebook Page left the profile, and remembers a found Page briefly', async () => {
+    const { app, store, fake, group } = await makePostProxyApp();
+    const facebook = fake.simulateConnection({ groupId: group.id, platform: 'facebook', platformId: 'fb-user' });
+    await store.upsert({
+      userId: 'owner', platform: 'FACEBOOK_REELS', provider: 'POSTPROXY', postPeerAccountId: facebook.id,
+      externalAccountId: 'page-1', providerPlacementId: 'page-1'
+    });
+    const placementReads = () => fake.calls.filter((call) => call === 'listPlacements').length;
+    fake.setPlacements(facebook.id, [{ id: 'page-2', name: 'Other Page', avatarUrl: null }]);
+
+    const gone = await request(app).get('/social-connections/publishing-readiness').expect(200);
+    expect(stateOf(gone.body, 'FACEBOOK_REELS')).toMatchObject({ state: 'reconnect_required', reasonCode: 'PROVIDER_INTEGRATION_MISSING' });
+    expect(placementReads()).toBe(1);
+
+    // A missing Page is never remembered: the next read asks again and sees
+    // the Page back (for example after the member reconnected).
+    fake.setPlacements(facebook.id, [{ id: 'page-1', name: 'Shop Page', avatarUrl: null }]);
+    const back = await request(app).get('/social-connections/publishing-readiness').expect(200);
+    expect(stateOf(back.body, 'FACEBOOK_REELS')).toMatchObject({ state: 'ready' });
+    expect(placementReads()).toBe(2);
+
+    // A found Page is remembered for a short while, so readiness reads do
+    // not ask PostProxy for the Pages every time.
+    await request(app).get('/social-connections/publishing-readiness').expect(200);
+    expect(placementReads()).toBe(2);
+  });
+
+  it('keeps a Facebook Page ready while PostProxy still reads the Pages or cannot list them', async () => {
+    const { app, store, fake, group } = await makePostProxyApp();
+    const facebook = fake.simulateConnection({ groupId: group.id, platform: 'facebook', platformId: 'fb-user', placementsSyncStatus: 'syncing' });
+    await store.upsert({
+      userId: 'owner', platform: 'FACEBOOK_REELS', provider: 'POSTPROXY', postPeerAccountId: facebook.id,
+      externalAccountId: 'page-1', providerPlacementId: 'page-1'
+    });
+    const syncing = await request(app).get('/social-connections/publishing-readiness').expect(200);
+    expect(stateOf(syncing.body, 'FACEBOOK_REELS')).toMatchObject({ state: 'ready' });
+    expect(fake.calls).not.toContain('listPlacements');
+
+    fake.simulateConnection({ groupId: group.id, platform: 'facebook', platformId: 'fb-user', placementsSyncStatus: 'synced' });
+    // listProfiles answers first, then the Page list fails: posting checks
+    // the Page itself, so readiness stays as it was before this check.
+    const listProfiles = fake.listProfiles;
+    fake.listProfiles = async (input) => {
+      const profiles = await listProfiles(input);
+      fake.failNext(new PostProxyApiError({ operation: 'listPlacements', status: 503, kind: 'unavailable' }));
+      return profiles;
+    };
+    const failed = await request(app).get('/social-connections/publishing-readiness').expect(200);
+    expect(stateOf(failed.body, 'FACEBOOK_REELS')).toMatchObject({ state: 'ready' });
+    expect(fake.calls).toContain('listPlacements');
   });
 
   it('needs a reconnect when the set has no group or PostProxy no longer has it', async () => {

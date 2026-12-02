@@ -167,6 +167,7 @@ type PostDelegate = {
       OR?: Array<{ scheduledAt: null } | { scheduledAt: Date }>;
       scheduledAt?: Date | null | { not: null };
       updatedAt?: Date;
+      platformPublishes?: { none: DeliveredPlatformPublishFilter };
     };
     data: { scheduledAt?: Date | null; status?: PrismaPostStatus; publishedAt?: Date;
       caption?: string; platformSettings?: unknown; updatedAt?: Date;
@@ -174,10 +175,24 @@ type PostDelegate = {
       refundedPlatforms?: Platform[] };
   }) => Promise<{ count: number }>;
   deleteMany: (args: {
-    where: { id: string; userId: string; status: PrismaPostStatus };
+    where: { id: string; userId: string; status: PrismaPostStatus; platformPublishes?: { none: DeliveredPlatformPublishFilter } };
   }) => Promise<{ count: number }>;
   findFirst: (args: { where: { id: string; userId?: string } }) => Promise<PrismaPost | null>;
 };
+
+// A platform that received the post, or failed with its unit kept (its
+// failure may have reached the social platform). Removing such a post, or
+// that platform from it, would hide its result and return a used unit, so
+// remove and removePlatform require none (same rule as isDeliveredRow in
+// postProxyPostSync, checked again here inside the transaction).
+type DeliveredPlatformPublishFilter = {
+  platform?: Platform;
+  OR: Array<{ status: 'PUBLISHED' } | { status: 'FAILED'; providerRefundable: false }>;
+};
+const deliveredPlatformPublish = (platform?: Platform): DeliveredPlatformPublishFilter => ({
+  ...(platform ? { platform } : {}),
+  OR: [{ status: 'PUBLISHED' }, { status: 'FAILED', providerRefundable: false }]
+} satisfies Prisma.PlatformPublishWhereInput);
 
 type PrismaPostTransaction = PrismaOwnerLifecycleTransaction & Partial<PrismaMonthlyAddonReadTransaction> & {
   post: PostDelegate;
@@ -339,6 +354,13 @@ const createPost = async (
   return mapPost(post);
 };
 
+// PostgreSQL's serialization failure or deadlock reported through a raw
+// query (P2010); ORM writes report the same conflict as P2034.
+const isRawQuerySerializationConflict = (error: object) =>
+  'code' in error && error.code === 'P2010' && 'meta' in error &&
+  typeof error.meta === 'object' && error.meta !== null && 'code' in error.meta &&
+  (error.meta.code === '40001' || error.meta.code === '40P01');
+
 const isRetryableTransactionConflict = (
   error: unknown,
   hasIdempotencyKey: boolean
@@ -346,7 +368,8 @@ const isRetryableTransactionConflict = (
   typeof error === 'object' &&
   error !== null &&
   'code' in error &&
-  (error.code === 'P2034' || (hasIdempotencyKey && error.code === 'P2002'));
+  (error.code === 'P2034' || isRawQuerySerializationConflict(error) ||
+    (hasIdempotencyKey && error.code === 'P2002'));
 
 const countMonthlyUnits = async (
   postDelegate: PostDelegate,
@@ -937,9 +960,7 @@ export const createPrismaPostRepository = ({
     // Raw SELECT ... FOR UPDATE reports PostgreSQL's serialization/deadlock
     // code through P2010; ORM writes use P2034. Both lost the attempted CAS.
     if (typeof error === 'object' && error !== null && 'code' in error) {
-      if (error.code === 'P2034') return undefined;
-      if (error.code === 'P2010' && 'meta' in error && typeof error.meta === 'object' && error.meta !== null &&
-        'code' in error.meta && (error.meta.code === '40001' || error.meta.code === '40P01')) return undefined;
+      if (error.code === 'P2034' || isRawQuerySerializationConflict(error)) return undefined;
     }
     throw error;
   }),
@@ -980,7 +1001,10 @@ export const createPrismaPostRepository = ({
     const alreadyRefunded = post.refundedPlatforms?.includes(platform) ?? false;
     // The updatedAt match makes this a compare-and-set against concurrent edits.
     const result = await transaction.post.updateMany({
-      where: { id: postId, userId, status: 'QUEUED', updatedAt: post.updatedAt },
+      where: {
+        id: postId, userId, status: 'QUEUED', updatedAt: post.updatedAt,
+        platformPublishes: { none: deliveredPlatformPublish(platform) }
+      },
       data: {
         selectedPlatforms,
         ...(settings ? { platformSettings: settings } : {}),
@@ -1002,7 +1026,7 @@ export const createPrismaPostRepository = ({
     const post = await transaction.post.findFirst({ where: { id: postId, userId } });
     if (!post || post.status !== 'QUEUED') return false;
     const result = await transaction.post.deleteMany({
-      where: { id: postId, userId, status: 'QUEUED' }
+      where: { id: postId, userId, status: 'QUEUED', platformPublishes: { none: deliveredPlatformPublish() } }
     });
     if (result.count === 0) return false;
     await releasePostFiles(transaction, userId, postFileStorageKeys({

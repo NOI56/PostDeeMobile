@@ -20,6 +20,11 @@ enum PostDeeToastTone {
 /// the toast clears those buttons, as the undo toast always has.
 const postDeeToastAboveButtonsMargin = EdgeInsets.fromLTRB(16, 0, 16, 90);
 
+/// How long a toast with a button stays by default: long enough to read it
+/// and reach the button (Material 3's long snackbar time), then it leaves by
+/// itself. A plain toast stays 4 seconds.
+const postDeeActionToastDuration = Duration(seconds: 10);
+
 /// The one bottom toast of the app (owner's pick 2026-12-01, "แบบ 3"): a
 /// floating card above the tab bar and the system buttons, tinted by [tone],
 /// with a leading icon. Inline boxes inside a page are `PostDeeNotice`.
@@ -28,17 +33,19 @@ const postDeeToastAboveButtonsMargin = EdgeInsets.fromLTRB(16, 0, 16, 90);
 /// `ScaffoldMessenger.of(context).showSnackBar(postDeeToast(Text(message)))`.
 /// [content] is normally a `Text`; it takes the toast text style. Give an
 /// [actionLabel] together with [onAction] for a button such as "เลิกทำ".
-/// As with any SnackBar, a toast with an action stays until it is used
-/// unless [persist] is false.
+/// Every toast leaves by itself after [duration] ([postDeeActionToastDuration]
+/// by default when it has a button), unlike a bare SnackBar with an action,
+/// which would stay on screen until it is used. Pass [persist] true only for
+/// a toast that must wait for the member.
 SnackBar postDeeToast(
   Widget content, {
   Key? key,
   PostDeeToastTone tone = PostDeeToastTone.info,
   String? actionLabel,
   VoidCallback? onAction,
-  Duration duration = const Duration(milliseconds: 4000),
+  Duration? duration,
   EdgeInsetsGeometry margin = AppTheme.toastMargin,
-  bool? persist,
+  bool persist = false,
   DismissDirection? dismissDirection,
 }) {
   assert(
@@ -74,7 +81,10 @@ SnackBar postDeeToast(
     margin: margin,
     padding: EdgeInsetsDirectional.fromSTEB(
         14, 13, actionLabel == null ? AppTheme.spaceLg : AppTheme.spaceSm, 13),
-    duration: duration,
+    duration: duration ??
+        (actionLabel == null
+            ? const Duration(milliseconds: 4000)
+            : postDeeActionToastDuration),
     persist: persist,
     dismissDirection: dismissDirection,
     backgroundColor: background,

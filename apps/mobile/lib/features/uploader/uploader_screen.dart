@@ -43,6 +43,7 @@ import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_time_picker.dart';
 import '../shared/postdee_toast.dart';
 import '../shared/postdee_undo_toast.dart';
+import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/publishing_availability.dart';
 import 'ai_caption_wait_art.dart';
@@ -4362,7 +4363,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     final now = widget.now().toLocal();
     final today = DateTime(now.year, now.month, now.day);
 
-    return today.add(Duration(days: daysFromToday));
+    return addCalendarDays(today, daysFromToday);
   }
 
   void _syncScheduledAt() {
@@ -4448,7 +4449,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (subscription == null || !mounted) return;
     final limit = postScheduleLimitForPlan(subscription.plan)!;
     final today = _scheduleDateFromToday(0);
-    final lastDate = today.add(limit);
+    final lastDate = addCalendarDays(today, limit.inDays);
     final selected = _selectedScheduleDate ?? _scheduleDateFromToday(1);
     final picked = await showDatePicker(
       context: context,

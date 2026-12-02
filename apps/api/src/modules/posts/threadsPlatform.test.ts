@@ -40,7 +40,13 @@ describe('Threads platform rules', () => {
   it.each([
     ['#ThaiFood', 'ThaiFood', true],
     ['  # Thai Food ', 'Thai Food', true],
-    ['##twice', '#twice', true],
+    // Every leading '#' goes, so '##topic' from any app build is accepted
+    // and the app and API agree on what a topic is.
+    ['##twice', 'twice', true],
+    ['### Triple ', 'Triple', true],
+    ['# #spaced', 'spaced', true],
+    ['in#side', 'in#side', true],
+    ['##', '', false],
     ['x'.repeat(50), 'x'.repeat(50), true],
     ['x'.repeat(51), 'x'.repeat(51), false],
     ['a.b', 'a.b', false],

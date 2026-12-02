@@ -16,6 +16,7 @@ import '../platforms/connections_screen.dart'
     show ConnectionsScreen, connectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_date_format.dart';
@@ -885,7 +886,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     setState(() {
       _scheduleError = null;
       _scheduled = true;
-      final day = _scheduleDate ?? _today().add(const Duration(days: 1));
+      final day = _scheduleDate ?? addCalendarDays(_today(), 1);
       _scheduleDate = day;
       _scheduleTime ??= _suggestedTime(day);
     });
@@ -905,7 +906,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   void _setScheduleDay(int daysFromToday) {
     if (_busy) return;
     setState(() {
-      _scheduleDate = _today().add(Duration(days: daysFromToday));
+      _scheduleDate = addCalendarDays(_today(), daysFromToday);
       _scheduleTime ??= _suggestedTime(_scheduleDate!);
     });
   }
@@ -913,7 +914,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
   void _setScheduleTime(TimeOfDay time) {
     if (_busy) return;
     setState(() {
-      _scheduleDate ??= _today().add(const Duration(days: 1));
+      _scheduleDate ??= addCalendarDays(_today(), 1);
       _scheduleTime = time;
     });
   }
@@ -924,7 +925,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       context: context,
       languageCode: postDeeLanguageCode(context),
       initialTime: _scheduleTime ?? const TimeOfDay(hour: 18, minute: 30),
-      date: _scheduleDate ?? _today().add(const Duration(days: 1)),
+      date: _scheduleDate ?? addCalendarDays(_today(), 1),
     );
     if (picked != null && mounted) _setScheduleTime(picked);
   }
@@ -937,8 +938,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       return;
     }
     final today = _today();
-    final last = today.add(limit);
-    final selected = _scheduleDate ?? today.add(const Duration(days: 1));
+    final last = addCalendarDays(today, limit.inDays);
+    final selected = _scheduleDate ?? addCalendarDays(today, 1);
     final picked = await showDatePicker(
       context: context,
       initialDate: selected.isBefore(today)

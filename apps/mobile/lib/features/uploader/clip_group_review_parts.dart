@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../home/home_draft_thumbnail.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/post_thumbnail_store.dart';
 import '../shared/postdee_date_format.dart';
@@ -612,8 +613,7 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
 
   DateTime _dayFromToday(int days) {
     final current = widget.now().toLocal();
-    return DateTime(current.year, current.month, current.day)
-        .add(Duration(days: days));
+    return addCalendarDays(current, days);
   }
 
   List<DateTime> get _times => clipGroupSpacedScheduleTimes(
@@ -654,8 +654,8 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
     final today = _dayFromToday(0);
     // Without a known plan the error still refuses; the picker only needs a
     // finite range here.
-    final lastDate = today.add(postScheduleLimitForPlan(widget.schedulePlan) ??
-        const Duration(days: 30));
+    final lastDate = addCalendarDays(
+        today, postScheduleLimitForPlan(widget.schedulePlan)?.inDays ?? 30);
     final initial = _date.isBefore(today)
         ? today
         : _date.isAfter(lastDate)

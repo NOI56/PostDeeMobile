@@ -8,7 +8,7 @@ import { createSubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import type { AccountSetNumberLookup } from '../socialConnections/socialAccountTargets.js';
 import { createUserStore } from '../users/userStore.js';
 import { createPostStore, type PostStore } from './postStore.js';
-import { registerPostRoutes } from './postRoutes.js';
+import { legacyPostListMaxPosts, registerPostRoutes } from './postRoutes.js';
 
 const owner = 'upcoming-owner';
 const fixedNow = new Date('2026-11-28T10:00:00.000Z');
@@ -156,14 +156,14 @@ describe('GET /posts?scheduled=true&upcoming=true', () => {
 });
 
 describe('GET /posts without upcoming=true', () => {
-  it('still returns every scheduled post, finished and past ones included, by schedule time', async () => {
+  it('still returns every scheduled post (up to the legacy cap), finished and past ones included, by schedule time', async () => {
     const store = await seedHistory();
     const list = vi.spyOn(store, 'list');
     const listUpcoming = vi.spyOn(store, 'listUpcoming');
 
     const response = await request(buildApp(store)).get('/posts?scheduled=true').expect(200);
 
-    expect(list).toHaveBeenCalledWith({ userId: owner, scheduledOnly: true });
+    expect(list).toHaveBeenCalledWith({ userId: owner, scheduledOnly: true, limit: legacyPostListMaxPosts });
     expect(listUpcoming).not.toHaveBeenCalled();
     expect(captions(response.body)).toEqual([
       'past-queued', 'just-due',

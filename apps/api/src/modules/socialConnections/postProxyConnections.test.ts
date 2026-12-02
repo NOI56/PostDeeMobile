@@ -263,6 +263,43 @@ describe('PostProxy connect', () => {
     expect(await fixture.connectionsOf('victim')).toEqual([expect.objectContaining({ postPeerAccountId: victim.profile.id })]);
   });
 
+  it('never deletes, or offers to transfer, a listed profile that does not name the member\'s group', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    // PostProxy ignored the group filter and left out each profile's group.
+    const fixture = createFixture({
+      client: (fake) => ({
+        ...fake,
+        listProfiles: async ({ groupId }) => {
+          const all = (await Promise.all(['grp_1', 'grp_2'].map((id) => fake.listProfiles({ groupId: id })))).flat();
+          return all.map((profile) => profile.profileGroupId === groupId
+            ? profile : { ...profile, profileGroupId: undefined });
+        }
+      })
+    });
+    const victim = await fixture.connectAccount('TIKTOK', 'tt-victim', { userId: 'victim' });
+    expect(await fixture.connectionsOf('victim')).toEqual([expect.objectContaining({ postPeerAccountId: victim.profile.id })]);
+    const started = await fixture.connect('TIKTOK', { userId: 'attacker' });
+    expect(started.status).toBe(200);
+    expect(await fixture.groupOf('attacker')).toBe('grp_2');
+    // Not removed as the attacker's leftover.
+    await expect(fixture.fake.getProfile(victim.profile.id)).resolves.toMatchObject({ status: 'active' });
+    const refreshed = await fixture.refresh(started.body.nonce, 'attacker');
+    // Completion keeps the tolerant rule (whether PostProxy always sends the
+    // group id is not confirmed live), so the victim's profile is refused as
+    // already linked, and no transfer is offered for it.
+    expect(refreshed.status).toBe(409);
+    expect(refreshed.body).toMatchObject({ code: 'SOCIAL_ACCOUNT_ALREADY_LINKED' });
+    expect(refreshed.body.transferAvailable).not.toBe(true);
+    expect(await fixture.connectionsOf('attacker')).toEqual([]);
+    expect(await fixture.connectionsOf('victim')).toEqual([expect.objectContaining({ postPeerAccountId: victim.profile.id })]);
+    // Only a count is logged, never ids.
+    expect(warn).toHaveBeenCalledWith('PostProxy listed profiles outside the member group', {
+      code: 'SOCIAL_POSTPROXY_PROFILE_GROUP_MISMATCH', count: expect.any(Number)
+    });
+    for (const call of warn.mock.calls) expect(JSON.stringify(call)).not.toContain(victim.profile.id);
+    warn.mockRestore();
+  });
+
   it('re-authorizes the set\'s own account in place and removes an abandoned leftover profile', async () => {
     const { connect, connectAccount, fake, groupOf } = createFixture();
     const { profile } = await connectAccount('TIKTOK', 'tt-1');

@@ -17,6 +17,7 @@ import { owePostProxyDelete, type PostProxyPendingDeleteStore } from './postProx
 import { buildPostProxyPlatformParameters } from './postProxyPostMapping.js';
 import {
   describePostProxyError,
+  postProxyPostLostMessage,
   postProxyResultCheckDelayMs,
   type SettlePostProxyPost
 } from './postProxyPublishing.js';
@@ -111,15 +112,24 @@ export type PostProxyPostSync = {
     post: QueuedPost;
     commit: () => Promise<QueuedPost | undefined>;
   }) => Promise<QueuedPost | undefined>;
+  // Delete of a post a platform already received (isDeliveredRow): undefined
+  // when none did, so the post may be removed (cancelPost). Otherwise the
+  // post and its results stay: its still-waiting platforms are cancelled like
+  // failWaitingRows (PostProxy first for accepted rows; their units go back)
+  // and the post is settled. Refuses (PostProxyChangeRefusedError) a sent
+  // direct TikTok row before changing anything.
+  keepDeliveredPost: (input: { post: QueuedPost }) => Promise<{ cancelledPlatforms: Platform[] } | undefined>;
   // Delete/cancel: accepted rows are deleted at PostProxy, then `remove`
-  // (the local delete and its refund).
+  // (the local delete and its refund). False without any change when a
+  // platform already received the post (see keepDeliveredPost).
   cancelPost: (input: {
     post: QueuedPost;
     remove: () => Promise<boolean>;
     onProviderFailure?: ProviderFailurePolicy;
   }) => Promise<boolean>;
   // One platform leaves a waiting post: PostProxy first, then `remove`
-  // (the local removal), then the waiting row.
+  // (the local removal), then the waiting row. Undefined without any change
+  // when that platform already received the post.
   removePlatform: (input: {
     post: QueuedPost;
     platform: Platform;
@@ -149,6 +159,16 @@ const isTikTokRow = (row: ProviderPublishRow) => row.deliveryProvider === 'TIKTO
 const isSentTikTokRow = (row: ProviderPublishRow) => isTikTokRow(row) && Boolean(row.providerPostId);
 // PostProxy holds this row.
 const isPostProxyAccepted = (row: ProviderPublishRow) => !isTikTokRow(row) && Boolean(row.providerPostId);
+// The platform received the post, or failed with its unit kept (its
+// failure may have reached the social platform). Such a post is a delivery
+// record: removing it, or this platform from it, would hide that result and
+// return a unit that was used.
+const isDeliveredRow = (row: ProviderPublishRow) =>
+  row.status === 'PUBLISHED' || (row.status === 'FAILED' && !row.refundable);
+
+// Cancelling waiting platforms of a post that stays.
+const keptPostCancelMessage = postProxyPostLostMessage;
+const keptPostCancelLastError = 'cancelled: the member deleted the post after another platform received it';
 
 export const createPostProxyPostSync = ({
   client,
@@ -452,7 +472,35 @@ export const createPostProxyPostSync = ({
       return committed;
     },
 
+    keepDeliveredPost: async ({ post }) => {
+      const rows = await provider.listForPost(post.id);
+      if (!rows.some(isDeliveredRow)) return undefined;
+      const waiting = rows.filter((row) => row.status === 'PENDING');
+      refuseSentTikTok(waiting);
+      const cancelledPlatforms: Platform[] = [];
+      try {
+        for (const row of waiting) {
+          // Never sent, so each platform's unit goes back.
+          if (await failRow(row, {
+            errorMessage: keptPostCancelMessage, lastError: keptPostCancelLastError,
+            onProviderFailure: 'throw', refundable: true
+          })) cancelledPlatforms.push(row.platform);
+        }
+      } finally {
+        // Also when nothing was waiting: a post whose platforms are all final
+        // stops waiting now rather than at the settle sweep.
+        if (settlePost) {
+          await settlePost(post.id, post.userId)
+            .catch((error: unknown) => reportMonitoringError(error, { operation: 'postproxy.sync.keepSettle' }));
+        }
+      }
+      return { cancelledPlatforms };
+    },
+
     cancelPost: async ({ post, remove, onProviderFailure = 'throw' }) => {
+      // A platform already received the post: it is not removed (see
+      // keepDeliveredPost), whatever the caller.
+      if ((await provider.listForPost(post.id)).some(isDeliveredRow)) return false;
       const deleted: ProviderPublishRow[] = [];
       const failed: FailedDeletes = [];
       const deleteAccepted = async (row: ProviderPublishRow) => {
@@ -509,6 +557,10 @@ export const createPostProxyPostSync = ({
     },
 
     removePlatform: async ({ post, platform, remove, onProviderFailure = 'throw' }) => {
+      // Its result and its used unit stay with the post.
+      if ((await provider.listForPost(post.id)).some((row) => row.platform === platform && isDeliveredRow(row))) {
+        return undefined;
+      }
       const failed: FailedDeletes = [];
       const row = (await waitingRows(post.id)).find((candidate) => candidate.platform === platform);
       if (row && onProviderFailure === 'throw') refuseSentTikTok([row]);

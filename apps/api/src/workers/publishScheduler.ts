@@ -120,15 +120,19 @@ export const createPublishScheduler = ({
   // the PostProxy outbox, which never sends through `publisher`). Startup
   // recovery, readiness and the upload sweep stay as they are.
   runDueWork?: () => Promise<void>;
-  // Runs after the due-post loop on every poll, also while the loop is
-  // paused after a provider refusal (a rollback from PostProxy: its outbox
-  // keeps serving the posts made for it). Its failures are reported and
-  // never change readiness. Without it every poll is as before.
+  // Runs on every poll next to the due-post loop, also while the loop is
+  // paused after a provider refusal (the free plan on PostPeer, or a
+  // rollback from PostProxy: its outbox keeps serving the posts made for
+  // it). It has its own single flight, so a slow due-post loop (a PostPeer
+  // publish may poll for minutes) never holds it back and it never overlaps
+  // itself. Its failures are reported and never change readiness. Without
+  // it every poll is as before.
   runSideWork?: () => Promise<void>;
 }): PublishScheduler => {
   let timer: ReturnType<typeof setInterval> | undefined;
   let sweepTimer: ReturnType<typeof setInterval> | undefined;
   let activeRun: Promise<void> | undefined;
+  let activeSideRun: Promise<void> | undefined;
   let activeSweep: Promise<void> | undefined;
   let dueCursor: DuePostCursor | undefined;
   let stopped = false;
@@ -267,18 +271,25 @@ export const createPublishScheduler = ({
       ? runWithActiveOwner(post.userId, () => publishDuePostWork(post))
       : publishDuePostWork(post);
 
-  const runSideWorkSafely = async () => {
-    if (!runSideWork || stopped) return;
+  const runSideWorkSafely = async (work: () => Promise<void>) => {
     try {
-      await runSideWork();
+      await work();
     } catch (error) {
       reportMonitoringError(error, { operation: 'scheduler.sideWork' });
     }
   };
 
-  const runOnce = (): Promise<void> => {
+  // One side-work round at a time, started whatever the due-post loop does.
+  const runSideOnce = (): Promise<void> => {
+    if (!runSideWork || stopped) return Promise.resolve();
+    if (activeSideRun) return activeSideRun;
+    activeSideRun = runSideWorkSafely(runSideWork).finally(() => { activeSideRun = undefined; });
+    return activeSideRun;
+  };
+
+  const runDueOnce = (): Promise<void> => {
     // While paused after a provider refusal, due posts simply wait.
-    if (stopped || (isPaused() && !runSideWork)) return Promise.resolve();
+    if (stopped || isPaused()) return Promise.resolve();
     if (activeRun) return activeRun;
     activeRun = Promise.resolve().then(async () => {
       try {
@@ -287,8 +298,6 @@ export const createPublishScheduler = ({
           pollHealthy = true;
           return;
         }
-        // Paused with side work: only the side work runs.
-        if (isPaused()) return;
         const pollNow = now();
         let persistenceFailed = false;
         for (let batch = 0; batch < maxDueBatchesPerPoll && !stopped && !isPaused(); batch += 1) {
@@ -329,11 +338,21 @@ export const createPublishScheduler = ({
         pollHealthy = false;
         reportMonitoringError(error, { operation: 'scheduler.poll' });
         throw error;
-      } finally {
-        await runSideWorkSafely();
       }
     }).finally(() => { activeRun = undefined; });
     return activeRun;
+  };
+
+  // One poll: the due-post loop and the side work start together, each
+  // joining its own round if one is still running. It settles once both
+  // have; only the due-post loop can reject.
+  const runOnce = async (): Promise<void> => {
+    const sideRun = runSideOnce();
+    try {
+      await runDueOnce();
+    } finally {
+      await sideRun;
+    }
   };
 
   const sweepUploadsOnce = (): Promise<void> => {
@@ -376,7 +395,7 @@ export const createPublishScheduler = ({
       if (timer) return Promise.resolve();
       const startGeneration = generation;
       starting = (async () => {
-        if (activeRun) throw new Error('Publish scheduler is still draining');
+        if (activeRun || activeSideRun) throw new Error('Publish scheduler is still draining');
         if (requireEmptyBacklogOnStart) {
           let pendingPostCount: Awaited<ReturnType<PostStore['countPublishBacklog']>>;
 
@@ -425,7 +444,11 @@ export const createPublishScheduler = ({
     drain: async () => {
       stop();
       await starting;
-      await activeRun;
+      // Both rounds in flight finish. The side work never rejects; a failed
+      // due-post round still fails the drain, as before.
+      const [dueRun, sideRun] = [activeRun, activeSideRun];
+      await sideRun;
+      await dueRun;
       await activeSweep;
     },
     checkReady: async () => {

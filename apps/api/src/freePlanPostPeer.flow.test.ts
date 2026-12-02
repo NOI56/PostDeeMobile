@@ -356,6 +356,38 @@ describe('SOCIAL_FREE_PLAN_PUBLISHER=postpeer', () => {
     expect(paidProfile).toMatch(/^prof_/);
   });
 
+  // A PostPeer publish may poll for minutes; a paid member's post must not
+  // wait for the free members' posts due in the same poll.
+  it('hands a paid post to PostProxy while a free member\'s publish is still running', async () => {
+    const fixture = createFreePlanApp();
+    const { app, fake, postStore, scheduler, published, platformPublisher } = fixture;
+    await savePostPeerRow(fixture, 'free', 'TIKTOK', 'postpeer-free-tiktok');
+    await savePostProxyRow(fixture, 'paid', 'TIKTOK', 'paid-tiktok');
+    let releasePostPeer!: () => void;
+    const postPeerHeld = new Promise<void>((resolve) => { releasePostPeer = resolve; });
+    const publish = vi.mocked(platformPublisher.publish);
+    const publishNormally = publish.getMockImplementation()!;
+    publish.mockImplementationOnce(async (input) => {
+      await postPeerHeld;
+      return publishNormally(input);
+    });
+    const freePost = await createPost(app, 'free', ['TIKTOK']);
+    const paidPost = await createPost(app, 'paid', ['TIKTOK'], 'PRO', inboxDraft);
+    expect([freePost.status, paidPost.status]).toEqual([201, 201]);
+
+    const run = scheduler.runOnce();
+    await vi.waitFor(() => { expect(publish).toHaveBeenCalledOnce(); });
+    // The free publish is still running, and the paid post is already with PostProxy.
+    await vi.waitFor(() => { expect(fake.calls).toContain('createPost'); });
+    expect(published).toEqual([]);
+    expect((await postStore.findOwned({ postId: freePost.body.post.id, userId: 'free' }))?.status).toBe('PUBLISHING');
+
+    releasePostPeer();
+    await run;
+    expect((await postStore.findOwned({ postId: freePost.body.post.id, userId: 'free' }))?.status).toBe('PUBLISHED');
+    expect(fake.calls.filter((call) => call === 'createPost')).toHaveLength(1);
+  });
+
   it('refuses Instagram and Facebook posts for BASIC without creating anything', async () => {
     const fixture = createFreePlanApp();
     const { app, postStore } = fixture;

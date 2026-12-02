@@ -177,6 +177,28 @@ void main() {
     });
   }
 
+  testWidgets('the delete undo toast leaves by itself like every undo toast',
+      (tester) async {
+    final store = _ControlledDraftStore()..saved = const LinkInBioDraft(
+      storeName: 'ร้านมินา', slug: 'mina-shop', autoUpdateFromScheduledPosts: false,
+      enabledLinkIds: {'shop', 'chat'}, customLinks: [
+        _link,
+        LinkInBioCustomLink(id: 'chat', title: 'LINE', url: 'https://line.me/mina'),
+      ]);
+    await _mount(tester, LinkInBioScreen(loadSubscription: loadBioProSubscription, draftStore: store,
+      loadProfile: () async => null));
+    await _tap(tester, 'link-in-bio-link-menu-chat');
+    await _tap(tester, 'link-in-bio-delete-chat');
+    expect(find.text('เลิกทำ'), findsOneWidget);
+    final toast = tester.widget<SnackBar>(find.byType(SnackBar));
+    expect(toast.persist, isFalse);
+    expect(toast.duration, const Duration(milliseconds: 4500));
+    await tester.pump(const Duration(milliseconds: 4500));
+    await tester.pumpAndSettle();
+    expect(find.text('เลิกทำ'), findsNothing);
+    expect(store.saved.customLinks.map((link) => link.id), ['shop']);
+  });
+
   testWidgets(
       'automatic draft saves serialize edits and skip queued work after an owner change',
       (tester) async {

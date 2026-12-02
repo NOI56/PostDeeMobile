@@ -29,7 +29,9 @@ describe('publish scheduler with replacement due work', () => {
     scheduler.stop();
   });
 
-  it('runs side work after the due-post loop, also while the loop is paused, and never changes readiness', async () => {
+  // Since 2026-12-03 the side work no longer waits for the due-post loop
+  // (publishSchedulerSideWork.test.ts); each poll still runs both.
+  it('runs side work next to the due-post loop, also while the loop is paused, and never changes readiness', async () => {
     const postStore = createPostStore();
     await postStore.create({ userId: 'owner', caption: 'due', videoS3Key: 'uploads/owner/a.mp4', platforms: ['TIKTOK'] });
     const order: string[] = [];
@@ -50,12 +52,12 @@ describe('publish scheduler with replacement due work', () => {
     await scheduler.start();
     // The due post is refused, which pauses the due-post loop.
     await scheduler.runOnce();
-    expect(order).toEqual(['publish', 'side']);
+    expect([...order].sort()).toEqual(['publish', 'side']);
     // Paused: only the side work runs; its failure is only reported.
     await scheduler.runOnce();
     await scheduler.runOnce();
     errors.mockRestore();
-    expect(order).toEqual(['publish', 'side', 'side', 'side']);
+    expect(order.slice(2)).toEqual(['side', 'side']);
     expect(publish).toHaveBeenCalledTimes(1);
     await expect(scheduler.checkReady!()).resolves.toBeUndefined();
     scheduler.stop();

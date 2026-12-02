@@ -140,6 +140,7 @@ import { buildPlatformTarget, isSamePlatformTarget } from './modules/posts/platf
 import { buildPostProxyTikTokCreatorInfo } from './modules/posts/tikTokDirectSettings.js';
 import {
   createAccountSetNumberReader,
+  createPrimaryAccountSetReader,
   createPostProxySocialAccountTargetResolver,
   createSocialAccountTargetResolver
 } from './modules/socialConnections/socialAccountTargets.js';
@@ -1310,7 +1311,11 @@ export const createApp = (options: AppOptions = {}) => {
     analyticsStore
   );
   registerPostStatsRoutes(router, accountAwareAuthMiddleware, {
-    readAccess: readPostStatsAccess, store: postStatsStore, ...(options.now ? { now: options.now } : {})
+    readAccess: readPostStatsAccess,
+    store: postStatsStore,
+    // `?accountSet=`: posts stored without a set count in the primary set.
+    readPrimaryAccountSet: createPrimaryAccountSetReader(socialConnectionStore),
+    ...(options.now ? { now: options.now } : {})
   });
   registerBillingRoutes(
     router,

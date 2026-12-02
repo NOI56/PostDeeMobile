@@ -1479,15 +1479,18 @@ class PostDeeApiClient {
   }
 
   /// Post stats (paid plans); see api_client/api_post_stats.dart.
+  /// [accountSet] null reads every account set together.
   Future<PostStatsSummaryResult> loadPostStatsSummary(
-          [PostStatsRange range = PostStatsRange.sevenDays]) async =>
-      PostStatsSummaryResult.fromJson(
-          await _getJson('/post-stats/summary?range=${range.apiValue}'));
+          [PostStatsRange range = PostStatsRange.sevenDays,
+          int? accountSet]) async =>
+      PostStatsSummaryResult.fromJson(await _getJson(
+          '/post-stats/summary?${_postStatsQuery(range, accountSet)}'));
 
   Future<PostStatsPostsResult> loadPostStatsPosts(
-          [PostStatsRange range = PostStatsRange.sevenDays]) async =>
-      PostStatsPostsResult.fromJson(
-          await _getJson('/post-stats/posts?range=${range.apiValue}'));
+          [PostStatsRange range = PostStatsRange.sevenDays,
+          int? accountSet]) async =>
+      PostStatsPostsResult.fromJson(await _getJson(
+          '/post-stats/posts?${_postStatsQuery(range, accountSet)}'));
 
   Future<SubscriptionStatusResult> loadCurrentSubscription() async {
     final response = await _getJson('/billing/subscription');

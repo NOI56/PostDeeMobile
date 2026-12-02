@@ -9,6 +9,7 @@ import { createInMemoryPlatformPublishStore } from '../platformPublishes/platfor
 import { createInMemoryPublishQueue } from '../queue/publishQueue.js';
 import { createPostStore } from '../posts/postStore.js';
 import { registerPostRoutes } from '../posts/postRoutes.js';
+import { createInMemorySocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
 import { createSubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import { createUserStore } from '../users/userStore.js';
 import {
@@ -142,6 +143,110 @@ describe('post stats routes', () => {
   });
 });
 
+describe('post stats of one account set', () => {
+  // post-a is in set 1, post-b in set 2, post-c was stored without a set.
+  const setStore = () => {
+    const store = createInMemoryPostStatsStore();
+    store.seedRow({
+      id: 'a-tt', postId: 'post-a', userId: owner, platform: 'TIKTOK', providerPostId: 'pp_a', accountSet: 1,
+      publishedAt: '2026-11-30T09:00:00.000Z', caption: 'Set one', totals: totals(100, 10),
+      statsUpdatedAt: '2026-12-01T08:00:00.000Z', days: [{ day: '2026-12-01', totals: totals(100, 10) }]
+    });
+    store.seedRow({
+      id: 'b-yt', postId: 'post-b', userId: owner, platform: 'YOUTUBE_SHORTS', providerPostId: 'pp_b', accountSet: 2,
+      publishedAt: '2026-11-30T10:00:00.000Z', caption: 'Set two', totals: totals(700, 70),
+      statsUpdatedAt: '2026-12-01T09:00:00.000Z', days: [{ day: '2026-12-01', totals: totals(700, 70) }]
+    });
+    store.seedRow({
+      id: 'c-ig', postId: 'post-c', userId: owner, platform: 'INSTAGRAM_REELS', providerPostId: 'pp_c',
+      publishedAt: '2026-11-30T11:00:00.000Z', caption: 'Older post', totals: totals(30, 3),
+      statsUpdatedAt: '2026-12-01T07:00:00.000Z', days: [{ day: '2026-12-01', totals: totals(30, 3) }]
+    });
+    return store;
+  };
+
+  const setApp = (readPrimaryAccountSet?: (userId: string) => Promise<number>, store = setStore()) => {
+    const app = express();
+    const router = express.Router();
+    registerPostStatsRoutes(router, (req, res, next) => {
+      res.locals.authUser = { id: owner, provider: 'mock' };
+      next();
+    }, {
+      readAccess: async () => ({ enabled: true, included: true }),
+      store,
+      now: () => now,
+      ...(readPrimaryAccountSet ? { readPrimaryAccountSet } : {})
+    });
+    app.use(router);
+    return app;
+  };
+
+  it('counts only the chosen set and names it in both answers', async () => {
+    const app = setApp(async () => 1);
+    const summary = await request(app).get('/post-stats/summary?accountSet=2').expect(200);
+    expect(summary.body).toMatchObject({
+      available: true, accountSet: 2, totals: totals(700, 70),
+      platforms: [{ platform: 'YOUTUBE_SHORTS', ...totals(700, 70, 0, 0), unavailable: ['shares'] }]
+    });
+    expect(summary.body.platforms).toHaveLength(1);
+    const posts = await request(app).get('/post-stats/posts?range=30d&accountSet=2').expect(200);
+    expect(posts.body).toMatchObject({ available: true, range: '30d', accountSet: 2 });
+    expect(posts.body.posts.map((post: { postId: string }) => post.postId)).toEqual(['post-b']);
+    expect(posts.body.posts[0].accountSet).toBe(2);
+  });
+
+  it('puts a post stored without a set in the primary set', async () => {
+    const readPrimary = vi.fn(async () => 2);
+    const app = setApp(readPrimary);
+    const second = await request(app).get('/post-stats/summary?accountSet=2').expect(200);
+    expect(second.body.totals).toEqual(totals(730, 73));
+    const first = await request(app).get('/post-stats/posts?accountSet=1').expect(200);
+    expect(first.body.posts.map((post: { postId: string }) => post.postId)).toEqual(['post-a']);
+    expect(readPrimary).toHaveBeenCalledWith(owner);
+  });
+
+  it('uses set 1 as the primary set when no reader is wired', async () => {
+    const first = await request(setApp()).get('/post-stats/summary?accountSet=1').expect(200);
+    expect(first.body.totals).toEqual(totals(130, 13));
+  });
+
+  it('keeps every set together without accountSet and reads no primary set', async () => {
+    const readPrimary = vi.fn(async () => 2);
+    const app = setApp(readPrimary);
+    const summary = await request(app).get('/post-stats/summary').expect(200);
+    expect(summary.body.totals).toEqual(totals(830, 83));
+    expect(summary.body).not.toHaveProperty('accountSet');
+    const posts = await request(app).get('/post-stats/posts').expect(200);
+    expect(posts.body).not.toHaveProperty('accountSet');
+    // A post names its set only when it was stored with one.
+    expect(posts.body.posts.map((post: { postId: string; accountSet?: number }) => [post.postId, post.accountSet]))
+      .toEqual([['post-b', 2], ['post-a', 1], ['post-c', undefined]]);
+    expect(readPrimary).not.toHaveBeenCalled();
+  });
+
+  it('reads no primary set when every counted post has a stored set', async () => {
+    const store = setStore();
+    store.removePost('post-c');
+    const readPrimary = vi.fn(async () => 1);
+    const response = await request(setApp(readPrimary, store)).get('/post-stats/summary?accountSet=1').expect(200);
+    expect(response.body.totals).toEqual(totals(100, 10));
+    expect(readPrimary).not.toHaveBeenCalled();
+  });
+
+  it.each(['0', '11', '1.5', 'two', '-1', ''])('refuses accountSet=%s', async (value) => {
+    const response = await request(setApp()).get(`/post-stats/summary?accountSet=${value}`).expect(400);
+    expect(response.body).toEqual({
+      status: 'error', code: 'INVALID_POST_STATS_ACCOUNT_SET',
+      message: 'accountSet must be a whole number from 1 to 10 when provided'
+    });
+  });
+
+  it('refuses a repeated accountSet', async () => {
+    const response = await request(setApp()).get('/post-stats/posts?accountSet=1&accountSet=2').expect(400);
+    expect(response.body.code).toBe('INVALID_POST_STATS_ACCOUNT_SET');
+  });
+});
+
 describe('post detail stats', () => {
   const fixture = async (access: PostStatsAccess) => {
     const posts = createPostStore();
@@ -241,5 +346,23 @@ describe('post stats in the app', () => {
     const business = await request(app).get('/billing/subscription')
       .set('x-postdee-user-id', owner).set('x-postdee-subscription-plan', 'BUSINESS').expect(200);
     expect(business.body.subscription.postStats).toEqual({ enabled: true, included: true });
+  });
+
+  it('puts posts stored without a set in the member\'s primary set (the set chosen as active)', async () => {
+    const socialConnectionStore = createInMemorySocialConnectionStore();
+    await socialConnectionStore.setActiveAccountSets?.({ userId: owner, setNumbers: [2], now: now.toISOString() });
+    const app = createApp({
+      config: readServerConfig({ ...postProxyEnv, POST_STATS_SYNC: 'on' }),
+      postProxyClient: createFakePostProxyClient(),
+      postStatsStore: seededStore(),
+      socialConnectionStore,
+      now: () => now
+    });
+    const second = await request(app).get('/post-stats/summary?accountSet=2')
+      .set('x-postdee-user-id', owner).set('x-postdee-subscription-plan', 'PRO').expect(200);
+    expect(second.body).toMatchObject({ accountSet: 2, totals: totals(3000, 45, 7, 3) });
+    const first = await request(app).get('/post-stats/summary?accountSet=1')
+      .set('x-postdee-user-id', owner).set('x-postdee-subscription-plan', 'PRO').expect(200);
+    expect(first.body).toMatchObject({ accountSet: 1, totals: totals(0), platforms: [] });
   });
 });

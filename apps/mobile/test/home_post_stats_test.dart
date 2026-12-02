@@ -91,7 +91,7 @@ void main() {
     testWidgets('shows views, an up badge, seven bars and the other numbers',
         (tester) async {
       await tester.pumpWidget(_app(HomeStatsCard(
-          loadSummary: (_) async => _summary(), now: () => _now)));
+          loadSummary: (_, [__]) async => _summary(), now: () => _now)));
       await tester.pumpAndSettle();
 
       expect(find.text('ยอดวิว 7 วันล่าสุด'), findsOneWidget);
@@ -123,7 +123,7 @@ void main() {
 
     testWidgets('a drop shows a red down badge', (tester) async {
       await tester.pumpWidget(_app(HomeStatsCard(
-          loadSummary: (_) async => _summary(viewsChange: -15),
+          loadSummary: (_, [__]) async => _summary(viewsChange: -15),
           now: () => _now)));
       await tester.pumpAndSettle();
       expect(
@@ -133,7 +133,7 @@ void main() {
 
     testWidgets('no previous numbers hides the badge', (tester) async {
       await tester.pumpWidget(_app(HomeStatsCard(
-          loadSummary: (_) async => _summary(viewsChange: null),
+          loadSummary: (_, [__]) async => _summary(viewsChange: null),
           now: () => _now)));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('post-stats-change-up')), findsNothing);
@@ -146,7 +146,7 @@ void main() {
     testWidgets('before the first numbers it points to posting',
         (tester) async {
       await tester.pumpWidget(_app(HomeStatsCard(
-          loadSummary: (_) async => _summary(
+          loadSummary: (_, [__]) async => _summary(
               withUpdate: false,
               viewsChange: null,
               totals: const {'views': 0}),
@@ -162,7 +162,7 @@ void main() {
     testWidgets('shows a skeleton while loading', (tester) async {
       final pending = Completer<PostStatsSummaryResult>();
       await tester.pumpWidget(
-          _app(HomeStatsCard(loadSummary: (_) => pending.future)));
+          _app(HomeStatsCard(loadSummary: (_, [__]) => pending.future)));
       await tester.pump();
       expect(find.byKey(const ValueKey('home-stats-loading')), findsOneWidget);
       expect(find.text('12.4K'), findsNothing);
@@ -175,7 +175,7 @@ void main() {
         (tester) async {
       var calls = 0;
       await tester.pumpWidget(_app(HomeStatsCard(
-          loadSummary: (_) async {
+          loadSummary: (_, [__]) async {
             calls++;
             if (calls == 1) throw const ApiException('offline');
             return _summary();
@@ -193,7 +193,7 @@ void main() {
     testWidgets('a plan that no longer includes stats shows the teaser',
         (tester) async {
       await tester.pumpWidget(_app(HomeStatsCard(
-          loadSummary: (_) async => PostStatsSummaryResult.fromJson(const {
+          loadSummary: (_, [__]) async => PostStatsSummaryResult.fromJson(const {
                 'status': 'ok',
                 'available': false,
                 'reason': 'PAID_PLAN_REQUIRED',
@@ -204,8 +204,8 @@ void main() {
 
     testWidgets('"ดูทั้งหมด" opens the stats screen', (tester) async {
       await tester.pumpWidget(_app(HomeStatsCard(
-        loadSummary: (_) async => _summary(),
-        loadPosts: (_) async => const PostStatsPostsResult(),
+        loadSummary: (_, [__]) async => _summary(),
+        loadPosts: (_, [__]) async => const PostStatsPostsResult(),
         now: () => _now,
       )));
       await tester.pumpAndSettle();
@@ -217,7 +217,7 @@ void main() {
 
     testWidgets('English copy and compact numbers', (tester) async {
       await tester.pumpWidget(_app(
-          HomeStatsCard(loadSummary: (_) async => _summary(), now: () => _now),
+          HomeStatsCard(loadSummary: (_, [__]) async => _summary(), now: () => _now),
           locale: const Locale('en')));
       await tester.pumpAndSettle();
       expect(find.text('Views in the last 7 days'), findsOneWidget);
@@ -229,7 +229,7 @@ void main() {
 
     testWidgets('Vietnamese copy, weekdays and decimal comma', (tester) async {
       await tester.pumpWidget(_app(
-          HomeStatsCard(loadSummary: (_) async => _summary(), now: () => _now),
+          HomeStatsCard(loadSummary: (_, [__]) async => _summary(), now: () => _now),
           locale: const Locale('vi')));
       await tester.pumpAndSettle();
       expect(find.text('Lượt xem 7 ngày qua'), findsOneWidget);
@@ -360,14 +360,14 @@ void main() {
           onOpenConnections: () {},
           now: () => _now,
           postStats: postStats,
-          loadPostStatsSummary: loadSummary ?? (_) async => _summary(),
+          loadPostStatsSummary: loadSummary ?? (_, [__]) async => _summary(),
           onOpenPaywall: onOpenPaywall,
         );
 
     testWidgets('switched off keeps the connections card exactly',
         (tester) async {
       var statsCalls = 0;
-      await tester.pumpWidget(_app(section(loadSummary: (_) async {
+      await tester.pumpWidget(_app(section(loadSummary: (_, [__]) async {
         statsCalls++;
         return _summary();
       })));
@@ -412,7 +412,7 @@ void main() {
       var statsCalls = 0;
       await tester.pumpWidget(_app(section(
         postStats: const PostStatsAccess(enabled: true, included: false),
-        loadSummary: (_) async {
+        loadSummary: (_, [__]) async {
           statsCalls++;
           return _summary();
         },
@@ -432,7 +432,7 @@ void main() {
       await tester.pumpWidget(_app(section(
         key: key,
         postStats: const PostStatsAccess(enabled: true, included: true),
-        loadSummary: (_) async {
+        loadSummary: (_, [__]) async {
           statsCalls++;
           return _summary();
         },
@@ -488,7 +488,7 @@ void main() {
             loadScheduledPosts: () async => const [],
             loadLinkProfile: () async => null,
             loadServiceStatus: () async => const [],
-            loadPostStatsSummary: (_) async => _summary(),
+            loadPostStatsSummary: (_, [__]) async => _summary(),
             now: () => _now,
           ),
         ),
@@ -555,7 +555,7 @@ void main() {
                       ]),
                       onOpenConnections: () {}),
                   HomeStatsCard(
-                      loadSummary: (_) async => _summary(viewsChange: -15),
+                      loadSummary: (_, [__]) async => _summary(viewsChange: -15),
                       now: () => _now),
                   HomeStatsTeaser(onOpenPaywall: () {}),
                 ]),

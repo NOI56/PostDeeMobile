@@ -96,6 +96,12 @@ const postStatsUiTranslations = <String, (String, String)>{
     'Số liệu bài đăng chưa có',
     'Hindi pa available ang stats ng post'
   ),
+  // Stats screen per account set, 2026-12-02.
+  'All accounts': ('Tất cả tài khoản', 'Lahat ng account'),
+  'All {count} accounts combined': (
+    'Gộp cả {count} tài khoản',
+    'Pinagsama ang lahat ng {count} account'
+  ),
 };
 
 /// Japanese for the keys of [postStatsUiTranslations].
@@ -130,4 +136,6 @@ const postStatsJapaneseTranslations = <String, String>{
   'No posts with stats in this period yet': 'この期間に統計のある投稿はまだありません',
   'Post stats come with paid plans': '投稿の統計は有料プランで利用できます',
   'Post stats are not available yet': '投稿の統計はまだ利用できません',
+  'All accounts': 'すべてのアカウント',
+  'All {count} accounts combined': '{count}個のアカウントの合計',
 };

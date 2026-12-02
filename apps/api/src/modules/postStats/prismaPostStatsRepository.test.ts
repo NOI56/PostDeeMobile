@@ -81,14 +81,25 @@ describe('Prisma post stats repository', () => {
     const { prisma, store } = client();
     prisma.platformPublishStatsDay.findMany.mockResolvedValueOnce([{
       platformPublishId: 'r1', day: new Date('2026-12-01T00:00:00.000Z'), views: 3, likes: 0, comments: 0, shares: 0,
-      platformPublish: { postId: 'p1', platform: 'TIKTOK' }
+      platformPublish: { postId: 'p1', platform: 'TIKTOK', post: { accountSet: null } }
+    }, {
+      platformPublishId: 'r2', day: new Date('2026-12-01T00:00:00.000Z'), views: 5, likes: 1, comments: 0, shares: 0,
+      platformPublish: { postId: 'p2', platform: 'YOUTUBE_SHORTS', post: { accountSet: 2 } }
     }]);
     await expect(store.listDayRows({ userId: 'u1', fromDay: '2026-10-20', toDay: '2026-12-01' })).resolves.toEqual([
-      { platformPublishId: 'r1', postId: 'p1', platform: 'TIKTOK', day: '2026-12-01', totals: { views: 3, likes: 0, comments: 0, shares: 0 } }
+      { platformPublishId: 'r1', postId: 'p1', platform: 'TIKTOK', day: '2026-12-01', totals: { views: 3, likes: 0, comments: 0, shares: 0 } },
+      {
+        platformPublishId: 'r2', postId: 'p2', platform: 'YOUTUBE_SHORTS', accountSet: 2, day: '2026-12-01',
+        totals: { views: 5, likes: 1, comments: 0, shares: 0 }
+      }
     ]);
-    expect((prisma.platformPublishStatsDay.findMany.mock.calls[0] as unknown as [Record<string, any>])[0].where).toEqual({
+    const dayArgs = (prisma.platformPublishStatsDay.findMany.mock.calls[0] as unknown as [Record<string, any>])[0];
+    expect(dayArgs.where).toEqual({
       day: { gte: new Date('2026-10-20T00:00:00.000Z'), lte: new Date('2026-12-01T00:00:00.000Z') },
       platformPublish: { post: { userId: 'u1' } }
+    });
+    expect(dayArgs.select.platformPublish).toEqual({
+      select: { postId: true, platform: true, post: { select: { accountSet: true } } }
     });
 
     await store.readLatestUpdate({ userId: 'u1' });
@@ -96,12 +107,15 @@ describe('Prisma post stats repository', () => {
       .toEqual({ statsUpdatedAt: { not: null }, post: { userId: 'u1' } });
 
     prisma.post.findMany.mockResolvedValueOnce([
-      { id: 'p1', caption: 'c', publishedAt: null, platformPublishes: [{ publishedAt: new Date('2026-11-30T02:00:00Z') }, { publishedAt: new Date('2026-11-30T01:00:00Z') }] }
+      { id: 'p1', caption: 'c', publishedAt: null, accountSet: null, platformPublishes: [{ publishedAt: new Date('2026-11-30T02:00:00Z') }, { publishedAt: new Date('2026-11-30T01:00:00Z') }] },
+      { id: 'p2', caption: 'd', publishedAt: new Date('2026-11-29T00:00:00Z'), accountSet: 3, platformPublishes: [] }
     ]);
-    await expect(store.listPostInfo({ userId: 'u1', postIds: ['p1'] })).resolves.toEqual([
-      { postId: 'p1', caption: 'c', publishedAt: '2026-11-30T01:00:00.000Z' }
+    await expect(store.listPostInfo({ userId: 'u1', postIds: ['p1', 'p2'] })).resolves.toEqual([
+      { postId: 'p1', caption: 'c', publishedAt: '2026-11-30T01:00:00.000Z' },
+      { postId: 'p2', caption: 'd', publishedAt: '2026-11-29T00:00:00.000Z', accountSet: 3 }
     ]);
-    expect((prisma.post.findMany.mock.calls[0] as unknown as [Record<string, any>])[0].where).toEqual({ id: { in: ['p1'] }, userId: 'u1' });
+    expect((prisma.post.findMany.mock.calls[0] as unknown as [Record<string, any>])[0].select).toMatchObject({ accountSet: true });
+    expect((prisma.post.findMany.mock.calls[0] as unknown as [Record<string, any>])[0].where).toEqual({ id: { in: ['p1', 'p2'] }, userId: 'u1' });
     await expect(store.listPostInfo({ userId: 'u1', postIds: [] })).resolves.toEqual([]);
 
     await store.readPostPlatformStats({ userId: 'u1', postId: 'p1' });

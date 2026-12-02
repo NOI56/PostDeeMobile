@@ -1057,6 +1057,7 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
 | `INVALID_POST_STATS_RANGE` | 400 | `GET /post-stats/summary` and `GET /post-stats/posts`: `range` is present but not `7d` or `30d` (checked only when stats are available to the member) |
+| `INVALID_POST_STATS_ACCOUNT_SET` | 400 | `GET /post-stats/summary` and `GET /post-stats/posts`: `accountSet` is present but not one whole number from 1 to 10 (checked after `range`, only when stats are available to the member) |
 | `POST_STATS_SYNC_PROVIDER_UNAVAILABLE` | log | Internal: the stats sync stopped because PostProxy was down, refused the key or rate limited; the next hourly run tries again |
 | `POST_STATS_SYNC_BATCH_SKIPPED` | log | Internal: one batch of up to 50 posts failed with another PostProxy error; it is read again at its next turn |
 
@@ -6102,8 +6103,21 @@ calendar days.
 
 Both routes need authentication, read only the caller's posts and answer
 `Cache-Control: private, no-store`. `range` is `7d` (default) or `30d`;
-anything else is `400 INVALID_POST_STATS_RANGE`. Unavailable answers are
-`200`:
+anything else is `400 INVALID_POST_STATS_RANGE`.
+
+Optional `accountSet` (2026-12-02): one account set's numbers instead of
+every set together, a whole number from 1 to 10 given once; anything else is
+`400 INVALID_POST_STATS_ACCOUNT_SET` (checked after `range`). A post counts in
+its stored `Post.accountSet`; a post stored without one (before 2026-11-27)
+counts in the member's current primary set (the set chosen as active last,
+else set 1), the same set the calendar shows it under. A set that is locked
+for the plan still answers its numbers. With `accountSet`, both answers carry
+`"accountSet": <n>`; without it they carry none and count every set. An app
+that asked for one set and gets an answer without `accountSet` is talking to
+a server that predates the filter and must treat the numbers as every set's.
+`updatedAt` stays the member's newest read of any set.
+
+Unavailable answers are `200`:
 
 ```json
 { "status": "ok", "available": false, "reason": "NOT_ENABLED" }
@@ -6115,11 +6129,11 @@ plan without stats (Basic). A member who stops paying sees the teaser again;
 the stored numbers stay until account deletion (day rows cascade with their
 platform row, the post and the account).
 
-### `GET /post-stats/summary?range=7d|30d`
+### `GET /post-stats/summary?range=7d|30d[&accountSet=1..10]`
 
 ```json
 {
-  "status": "ok", "available": true, "range": "7d",
+  "status": "ok", "available": true, "range": "7d", "accountSet": 2,
   "updatedAt": "2026-12-01T09:30:00.000Z",
   "totals": { "views": 12400, "likes": 830, "comments": 41, "shares": 17 },
   "previousTotals": { "views": 9800, "likes": 700, "comments": 0, "shares": 20 },
@@ -6138,14 +6152,14 @@ platform row, the post and the account).
 - `platforms`: gains in the range per platform that has stats, in the order
   TikTok, YouTube Shorts, Instagram Reels, Facebook Page Reels.
 
-### `GET /post-stats/posts?range=7d|30d`
+### `GET /post-stats/posts?range=7d|30d[&accountSet=1..10]`
 
 ```json
 {
-  "status": "ok", "available": true, "range": "7d",
+  "status": "ok", "available": true, "range": "7d", "accountSet": 2,
   "posts": [ {
     "postId": "post-1", "captionPreview": "First 80 characters of the caption",
-    "publishedAt": "2026-11-28T09:00:00.000Z",
+    "publishedAt": "2026-11-28T09:00:00.000Z", "accountSet": 2,
     "totals": { "views": 1000, "likes": 45, "comments": 7, "shares": 3 },
     "platforms": [ { "platform": "TIKTOK", "views": 900, "likes": 40, "comments": 6, "shares": 3, "unavailable": [] } ]
   } ]
@@ -6156,7 +6170,8 @@ Posts with stats inside the range, sorted by views gained in the range
 (highest first), at most 50. `totals` and `platforms` are gains in the range;
 `captionPreview` is the first 80 characters of the post caption (trimmed);
 `publishedAt` is the post's publish time (else its earliest platform's), or
-`null`.
+`null`. A post's `accountSet` is its stored account set, left out when it was
+stored without one (the app then shows it under the primary set).
 
 Data (migration `20261201100000_post_stats`, additive): `PlatformPublish`
 gains `comments` and `shares` (Int, default 0), `statsUpdatedAt` and

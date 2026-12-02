@@ -190,8 +190,36 @@ void main() {
       expect(requests.map((uri) => uri.path),
           ['/post-stats/summary', '/post-stats/posts']);
       expect(requests.map((uri) => uri.queryParameters['range']), ['7d', '30d']);
+      // Every account set together: no accountSet in the query.
+      expect(requests.every((uri) => !uri.queryParameters.containsKey('accountSet')),
+          isTrue);
+
+      requests.clear();
+      await client.loadPostStatsSummary(PostStatsRange.sevenDays, 2);
+      await client.loadPostStatsPosts(PostStatsRange.thirtyDays, 3);
+      expect(requests.map((uri) => uri.queryParameters['accountSet']), ['2', '3']);
+      expect(requests.map((uri) => uri.queryParameters['range']), ['7d', '30d']);
     } finally {
       await server.close(force: true);
     }
+  });
+
+  test('reads the account set of the answers and of each post', () {
+    final summary = PostStatsSummaryResult.fromJson({..._summaryJson, 'accountSet': 2});
+    expect(summary.accountSet, 2);
+    expect(PostStatsSummaryResult.fromJson(_summaryJson).accountSet, isNull);
+    final posts = PostStatsPostsResult.fromJson({
+      'status': 'ok',
+      'available': true,
+      'range': '7d',
+      'accountSet': 3,
+      'posts': [
+        {'postId': 'with-set', 'captionPreview': '', 'accountSet': 3},
+        {'postId': 'without-set', 'captionPreview': ''},
+        {'postId': 'bad-set', 'captionPreview': '', 'accountSet': 0},
+      ],
+    });
+    expect(posts.accountSet, 3);
+    expect(posts.posts.map((post) => post.accountSet), [3, null, null]);
   });
 }

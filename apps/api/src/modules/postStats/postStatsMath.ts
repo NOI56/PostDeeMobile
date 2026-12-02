@@ -81,6 +81,9 @@ export type PostStatsDayRow = {
   platformPublishId: string;
   postId: string;
   platform: Platform;
+  // The post's stored account set (Post.accountSet); undefined when it was
+  // stored without one (postStatsRoutes.ts counts it in the primary set).
+  accountSet?: number;
   day: string;
   totals: PostStatsTotals;
 };

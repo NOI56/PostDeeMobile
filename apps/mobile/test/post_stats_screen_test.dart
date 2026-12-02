@@ -90,8 +90,8 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(_app(PostStatsScreen(
-          loadSummary: (range) async => _summary(range),
-          loadPosts: (range) async => _posts(range))));
+          loadSummary: (range, [_]) async => _summary(range),
+          loadPosts: (range, [_]) async => _posts(range))));
       await tester.pumpAndSettle();
 
       expect(find.text('สถิติโพสต์'), findsOneWidget);
@@ -127,11 +127,11 @@ void main() {
     testWidgets('the 30-day switch reads the other range', (tester) async {
       final asked = <PostStatsRange>[];
       await tester.pumpWidget(_app(PostStatsScreen(
-          loadSummary: (range) async {
+          loadSummary: (range, [_]) async {
             asked.add(range);
             return _summary(range);
           },
-          loadPosts: (range) async => _posts(range))));
+          loadPosts: (range, [_]) async => _posts(range))));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('post-stats-range-30d')));
       await tester.pumpAndSettle();
@@ -143,12 +143,12 @@ void main() {
     testWidgets('a failed read offers a retry', (tester) async {
       var calls = 0;
       await tester.pumpWidget(_app(PostStatsScreen(
-          loadSummary: (range) async {
+          loadSummary: (range, [_]) async {
             calls++;
             if (calls == 1) throw const ApiException('offline');
             return _summary(range);
           },
-          loadPosts: (range) async => _posts(range))));
+          loadPosts: (range, [_]) async => _posts(range))));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('post-stats-error')), findsOneWidget);
       await tester.tap(find.text('ลองใหม่'));
@@ -164,9 +164,9 @@ void main() {
         'reason': 'PAID_PLAN_REQUIRED',
       };
       await tester.pumpWidget(_app(PostStatsScreen(
-        loadSummary: (_) async =>
+        loadSummary: (_, [__]) async =>
             PostStatsSummaryResult.fromJson(unavailable),
-        loadPosts: (_) async => PostStatsPostsResult.fromJson(unavailable),
+        loadPosts: (_, [__]) async => PostStatsPostsResult.fromJson(unavailable),
         onOpenPaywall: () => opened++,
       )));
       await tester.pumpAndSettle();
@@ -178,8 +178,8 @@ void main() {
     testWidgets('English copy', (tester) async {
       await tester.pumpWidget(_app(
           PostStatsScreen(
-              loadSummary: (range) async => _summary(range),
-              loadPosts: (range) async => _posts(range)),
+              loadSummary: (range, [_]) async => _summary(range),
+              loadPosts: (range, [_]) async => _posts(range)),
           locale: const Locale('en')));
       await tester.pumpAndSettle();
       expect(find.text('Post stats'), findsOneWidget);
@@ -208,8 +208,8 @@ void main() {
               textScaler: const TextScaler.linear(2), disableAnimations: true),
           child: child!),
       home: PostStatsScreen(
-          loadSummary: (range) async => _summary(range),
-          loadPosts: (range) async => _posts(range)),
+          loadSummary: (range, [_]) async => _summary(range),
+          loadPosts: (range, [_]) async => _posts(range)),
     ));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

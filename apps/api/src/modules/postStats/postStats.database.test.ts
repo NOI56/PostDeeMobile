@@ -32,10 +32,13 @@ describe.skipIf(!databaseUrl).sequential('post stats on real PostgreSQL', () => 
     await prisma.user.create({ data: { id: userId, firebaseUid: userId, email: `${userId}@example.test` } });
     return userId;
   };
-  const publishedRow = async (userId: string, overrides: { deliveryProvider?: string; publishProvider?: string } = {}) => {
+  const publishedRow = async (userId: string, overrides: {
+    deliveryProvider?: string; publishProvider?: string; accountSet?: number;
+  } = {}) => {
     const post = await prisma.post.create({ data: {
       userId, caption: 'Stats fixture', videoS3Key: `uploads/${userId}/v.mp4`, selectedPlatforms: ['TIKTOK'],
-      status: 'PUBLISHED', publishProvider: overrides.publishProvider ?? 'POSTPROXY'
+      status: 'PUBLISHED', publishProvider: overrides.publishProvider ?? 'POSTPROXY',
+      ...(overrides.accountSet !== undefined ? { accountSet: overrides.accountSet } : {})
     } });
     return prisma.platformPublish.create({ data: {
       postId: post.id, platform: 'TIKTOK', status: 'PUBLISHED', providerPostId: `pp-${randomUUID()}`,
@@ -53,7 +56,7 @@ describe.skipIf(!databaseUrl).sequential('post stats on real PostgreSQL', () => 
   it('lists due counted rows, records day rows and reads them for the owner only', async () => {
     const userId = await member();
     const other = await member();
-    const counted = await publishedRow(userId);
+    const counted = await publishedRow(userId, { accountSet: 2 });
     const direct = await publishedRow(userId, { deliveryProvider: 'TIKTOK' });
     const postPeer = await publishedRow(userId, { publishProvider: 'POSTPEER' });
     const foreign = await publishedRow(other);
@@ -78,8 +81,11 @@ describe.skipIf(!databaseUrl).sequential('post stats on real PostgreSQL', () => 
     });
 
     expect(await store.listDayRows({ userId, fromDay: today, toDay: today })).toEqual([
-      { platformPublishId: counted.id, postId: counted.postId, platform: 'TIKTOK', day: today,
+      { platformPublishId: counted.id, postId: counted.postId, platform: 'TIKTOK', accountSet: 2, day: today,
         totals: { views: 60, likes: 6, comments: 1, shares: 2 } }
+    ]);
+    expect(await store.listPostInfo({ userId, postIds: [counted.postId] })).toEqual([
+      expect.objectContaining({ postId: counted.postId, accountSet: 2 })
     ]);
     expect(await store.listDayRows({ userId: other, fromDay: today, toDay: today })).toEqual([]);
     expect(await store.readLatestUpdate({ userId })).toBe(now.toISOString());

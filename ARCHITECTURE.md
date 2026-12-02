@@ -890,7 +890,7 @@ original untouched because a browser cannot re-encode.
   source, which is upright after rotation. It makes at most three files:
   - **Main:** `videoS3Key`. TikTok always uses it. Other destinations use it
     when it satisfies them.
-    - Without TikTok and without a watermark, main is the untouched original,
+    - Without TikTok, main is the untouched original,
       except for an HDR original, which is always re-encoded to SDR (see
       "HDR clips" below), and a source above 1080p class, which is always
       re-encoded at 1080p class. Both go through the remux-only request,
@@ -905,8 +905,8 @@ original untouched because a browser cannot re-encode.
   - **Portrait:** a 1080x1920 canvas padded with black bars and never cropped.
     It goes to Facebook Reels when the clip is not 9:16, and to YouTube Shorts
     when the clip is landscape. Both destinations share this one file.
-- Encoding rules (`tiktok_video_preparer.dart`, which is also used for split parts
-  and the watermark):
+- Encoding rules (`tiktok_video_preparer.dart`, which is also used for split
+  parts):
   - **Frame rate:** keeps the source rate up to 60 FPS (24/25/30/50/60). 120
     and 240 FPS sources become 60.
   - **Bitrate:** follows the source. It is capped by output size and frame
@@ -943,7 +943,7 @@ original untouched because a browser cannot re-encode.
   receive.
 - Follow-ups (2026-11-22): a render whose FFmpeg progress stalls for 75 s
   counts as a failed attempt; time budgets scale with the input size and
-  rate; watermarking and trim cuts honour Cancel and show a percent; a MOV
+  rate; trim cuts honour Cancel and show a percent; a MOV
   whose stream copy fails is re-encoded within the receiving platforms'
   limits and checked against its measured metadata; WebM/MKV originals stop
   before upload with a translated message. Facebook Page Reels keep `contentType: 'reel'`, with no feed-video
@@ -1011,7 +1011,7 @@ Trim to fit (2026-11-22, Mobile only) lets a single clip reach a channel whose
 time limit is shorter than the clip. The composer keeps a per-channel trim plan
 (`channel_trim.dart`, saved in the draft as `channelTrimPlan`); a channel with
 a valid part counts as fitting in every duration gate. At send time the app
-cuts each distinct part from the post-watermark file with the clip-split
+cuts each distinct part from the seller's clip with the clip-split
 segmenter (a part TikTok receives then goes through TikTok preparation),
 uploads only the files a sent channel uses, and records every upload with its
 part in the draft receipt before any post request. A post carries one video
@@ -1066,7 +1066,7 @@ clips, concat), hardware H.264 first, then a lower-rate retry, then MPEG-4,
 each checked by a probe. The short side is at most 1080 and the long side at
 most 2560. The edited file then replaces the clip exactly like picking a new
 one, so drafts copy it and every later step (trim to fit, splitting,
-watermark, AI captions, cover) works on it unchanged. Working folders start
+AI captions, cover) works on it unchanged. Working folders start
 with `postdee-clip-edit-`; a replaced edit is deleted and leftovers older than
 24 hours are removed before the next export. The server contract is unchanged.
 The edit history is not saved: reopening a draft edits its saved file as one
@@ -1104,8 +1104,8 @@ plans once. HDR and iOS use FFmpeg. Trims at send time use this engine too
 up to Instagram's limit) or made on the hardware only when the result needs no
 render for its channels that FFmpeg's constant-rate part would not, judged
 with `planPublishVideos` before the cut and again on the part made; every such
-part gets its index at the front. So a TikTok part from a variable-rate clip,
-and any cut from a watermarked copy, stay on FFmpeg exactly as before. Part drafts and the
+part gets its index at the front. So a TikTok part from a variable-rate clip
+stays on FFmpeg exactly as before. Part drafts and the
 clip group record the real (possibly moved) ranges. Media fingerprints hash
 video files with the platform's SHA-256 (Android `FileDigest.kt`; iOS
 `FileDigest` in `AppDelegate.swift`, CryptoKit; `file_digest` channel) and
@@ -1273,7 +1273,7 @@ sequenceDiagram
 Rules:
 
 - Mobile checks `GET /publishing/readiness` after confirmation and before
-  watermarking or uploading. A disabled response is shown in Thai and stops the
+  preparing or uploading the video. A disabled response is shown in Thai and stops the
   client-side flow.
 - `acceptingPosts: true` is only a configuration signal. It does not prove that
   PostPeer, R2/S3, the queue/worker, or every selected account is operational.

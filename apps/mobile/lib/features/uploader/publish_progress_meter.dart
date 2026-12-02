@@ -7,7 +7,7 @@ import 'publish_flow_screen.dart';
 /// Where the publishing screen's main bar stands at each stage, from 0 to 1.
 ///
 /// The bar never moves back. The checks take the first tenth. The renders
-/// made on the phone (watermark, trimmed cuts, each destination's file)
+/// made on the phone (trimmed cuts, each destination's file)
 /// share [rendersStart]-[rendersEnd] evenly by how many this post needs
 /// (see [PublishRenderBudget]). The upload moves [uploadStart]-[uploadEnd]
 /// by the bytes of every video file actually sent, each weighted by its size

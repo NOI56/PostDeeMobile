@@ -26,7 +26,6 @@ void main() {
       SocialPlatform.tiktok: '@seller',
     },
     PlatformPublishSettings platformSettings = const PlatformPublishSettings(),
-    bool watermarkEnabled = false,
     VoidCallback? onPreview,
   }) async {
     await tester.pumpWidget(
@@ -40,7 +39,6 @@ void main() {
               platformSettings: platformSettings,
               connectionDisplayNames: connectionDisplayNames,
               scheduledAt: null,
-              watermarkEnabled: watermarkEnabled,
               previewImagePath: previewImagePath,
               previewImageBytes: previewImageBytes,
               videoAspectLabel: videoAspectLabel,
@@ -302,7 +300,6 @@ void main() {
                   SocialPlatform.facebookReels: 'Seller page',
                 },
                 scheduledAt: null,
-                watermarkEnabled: false,
               ),
             ),
           ),
@@ -497,7 +494,6 @@ void main() {
               platforms: [SocialPlatform.tiktok],
               connectionDisplayNames: {SocialPlatform.tiktok: '@seller'},
               scheduledAt: null,
-              watermarkEnabled: false,
             ),
           ),
         ),
@@ -525,7 +521,6 @@ void main() {
               platforms: const [SocialPlatform.tiktok],
               connectionDisplayNames: const {SocialPlatform.tiktok: '@seller'},
               scheduledAt: DateTime(2026, 8, 15, 18, 30),
-              watermarkEnabled: false,
               showSchedule: false,
             ),
           ),
@@ -539,20 +534,6 @@ void main() {
     expect(find.byIcon(Icons.branding_watermark_outlined), findsNothing);
     expect(find.textContaining('ส่งเข้าร่าง TikTok เวลา'), findsOneWidget);
     expect(find.textContaining('ส่งไปจริงและใช้เครดิตโพสต์'), findsOneWidget);
-  });
-
-  testWidgets('review hides watermark details even when watermark is enabled',
-      (tester) async {
-    await pumpSummary(
-      tester,
-      platforms: const [SocialPlatform.instagramReels],
-      connectionDisplayNames: const {SocialPlatform.instagramReels: '@seller'},
-      watermarkEnabled: true,
-    );
-
-    expect(find.text('ลายน้ำร้าน'), findsNothing);
-    expect(find.byIcon(Icons.branding_watermark_outlined), findsNothing);
-    expect(find.text('ตั้งเวลา'), findsOneWidget);
   });
 
   testWidgets('summary previews the clip while retaining platform editing',
@@ -573,7 +554,6 @@ void main() {
                   SocialPlatform.tiktok: '@seller'
                 },
                 scheduledAt: null,
-                watermarkEnabled: false,
                 onPreview: () => previews += 1,
                 onEditPlatforms: () => platformEdits += 1,
               ),
@@ -653,7 +633,6 @@ void main() {
                   SocialPlatform.tiktok: '@postdee-long-seller-account',
                 },
                 scheduledAt: DateTime(2026, 8, 15, 18, 30),
-                watermarkEnabled: false,
                 onPreview: () => previews += 1,
                 onEditPlatforms: () => platformEdits += 1,
               ),
@@ -697,7 +676,6 @@ void main() {
                         SocialPlatform.tiktok: '@seller',
                       },
                       scheduledAt: null,
-                      watermarkEnabled: false,
                     ),
                   ),
                 );
@@ -745,7 +723,6 @@ void main() {
             SocialPlatform.facebookReels: 'PostDee Page',
           },
           scheduledAt: null,
-          watermarkEnabled: false,
         ),
       ),
     );
@@ -790,7 +767,6 @@ void main() {
             SocialPlatform.facebookReels: 'PostDee Page',
           },
           scheduledAt: null,
-          watermarkEnabled: false,
         ),
       ),
     );
@@ -816,7 +792,6 @@ void main() {
             SocialPlatform.tiktok: '@seller',
           },
           scheduledAt: null,
-          watermarkEnabled: false,
         ),
       ),
     );
@@ -839,7 +814,6 @@ void main() {
             SocialPlatform.youtubeShorts: 'PostDee Channel',
           },
           scheduledAt: null,
-          watermarkEnabled: false,
         ),
       ),
     );
@@ -863,7 +837,6 @@ void main() {
             SocialPlatform.tiktok: '@seller',
           },
           scheduledAt: DateTime(2026, 8, 15, 18, 30),
-          watermarkEnabled: false,
         ),
       ),
     );
@@ -884,7 +857,6 @@ void main() {
             SocialPlatform.shopeeVideo: 'seller-1',
           },
           scheduledAt: null,
-          watermarkEnabled: false,
         ),
       ),
     );
@@ -912,7 +884,6 @@ void main() {
           caption: 'แคปชั่นขายสินค้า',
           platforms: [SocialPlatform.tiktok],
           scheduledAt: null,
-          watermarkEnabled: false,
         ),
       ),
     );
@@ -946,7 +917,6 @@ void main() {
               SocialPlatform.tiktok: '@postdee-long-seller-account',
             },
             scheduledAt: DateTime(2026, 8, 15, 18, 30),
-            watermarkEnabled: false,
           ),
         ),
       ),
@@ -1001,7 +971,6 @@ void main() {
               connectionDisplayNames: identities,
               scheduledAt: scheduledAt,
               platformScheduledAt: platformScheduledAt,
-              watermarkEnabled: false,
               showSchedule: false,
             ),
           ),

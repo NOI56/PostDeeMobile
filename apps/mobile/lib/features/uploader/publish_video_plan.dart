@@ -148,8 +148,8 @@ double? _validRate(double? value) =>
 
 int? _positive(int? value) => value != null && value > 0 ? value : null;
 
-/// What is known about the file a post starts from (the original or its
-/// watermarked copy). Width and height are upright, with rotation applied.
+/// What is known about the file a post starts from (the original or a
+/// trimmed part). Width and height are upright, with rotation applied.
 class PublishVideoSource {
   const PublishVideoSource({
     required this.width,
@@ -1012,8 +1012,8 @@ class PublishVideoPlan {
       ];
 }
 
-/// Plans the files for one post from its [source] (the original, or the
-/// watermarked copy when a watermark is applied).
+/// Plans the files for one post from its [source] (the original, or a
+/// trimmed part of it).
 ///
 /// [mainMustBePrepared] is true when TikTok is selected: main is then the
 /// prepared file (or the source passed through when it already complies).

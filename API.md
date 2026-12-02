@@ -1314,8 +1314,8 @@ When `SOCIAL_PUBLISHER=disabled`, the response is:
 }
 ```
 
-The status is `503`. Current mobile clients call this route before watermarking
-or `POST /uploads`, but `POST /posts`, `PATCH /posts/:id`, and
+The status is `503`. Current mobile clients call this route before preparing
+the video or calling `POST /uploads`, but `POST /posts`, `PATCH /posts/:id`, and
 `POST /posts/:id/publish-now` repeat the same authoritative check to close the
 race between preflight and mutation.
 

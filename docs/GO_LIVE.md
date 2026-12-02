@@ -199,7 +199,7 @@ and social publishing stays fail-closed `disabled` except during a controlled
 test account run. In this mode authenticated publishing readiness, post create,
 post reschedule, and publish-now return `503 SOCIAL_PUBLISHING_UNAVAILABLE`;
 post cancel stays available. Current mobile clients preflight before
-watermark/upload, but this is only a configuration gate and is not proof that
+preparing or uploading the video, but this is only a configuration gate and is not proof that
 PostPeer, storage, the queue/worker, or an account connection is healthy.
 Complete `docs/STAGING.md` before deploying this release candidate to Production;
 never point Staging at the Production database, R2 bucket, Firebase project, or

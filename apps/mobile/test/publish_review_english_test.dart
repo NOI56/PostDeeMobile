@@ -195,7 +195,6 @@ void main() {
             platforms: const [SocialPlatform.tiktok],
             connectionDisplayNames: const {SocialPlatform.tiktok: 'แคปชั่น'},
             scheduledAt: null,
-            watermarkEnabled: false,
             onPreview: () {},
             onEditPlatforms: () {}))));
     await tester.pumpAndSettle();
@@ -222,8 +221,7 @@ void main() {
             caption: 'Raw caption',
             platforms: [SocialPlatform.tiktok],
             connectionDisplayNames: {SocialPlatform.tiktok: '@fake-store'},
-            scheduledAt: null,
-            watermarkEnabled: false))));
+            scheduledAt: null))));
     await tester.pumpAndSettle();
     expect(
         find.text(
@@ -260,7 +258,6 @@ void main() {
                       SocialPlatform.tiktok: 'โพสต์ทันที'
                     },
                     scheduledAt: at,
-                    watermarkEnabled: false,
                     onPreview: () => previews++,
                     onEditPlatforms: () => edits++)),
             locale: value)));
@@ -311,8 +308,7 @@ void main() {
               SocialPlatform.youtubeShorts: 'พรีวิว'
             },
             platformSettings: settings,
-            scheduledAt: null,
-            watermarkEnabled: false))));
+            scheduledAt: null))));
     await tester.pumpAndSettle();
     expect(find.text('Video title: ตั้งเวลา'), findsOneWidget);
     expect(find.text('Made for kids: No'), findsOneWidget);
@@ -331,8 +327,7 @@ void main() {
             videoName: 'sample.mp4',
             caption: '',
             platforms: [SocialPlatform.shopeeVideo],
-            scheduledAt: null,
-            watermarkEnabled: false))));
+            scheduledAt: null))));
     await tester.pumpAndSettle();
     expect(find.text('(No caption)'), findsOneWidget);
     expect(find.text('Could not check this channel’s account yet'), findsOneWidget);
@@ -429,7 +424,6 @@ void main() {
                                     const CoverDesign(coverFrameTimeMs: 1250),
                                 imageBytes: reviewFixtureCoverBytes),
                             scheduledAt: DateTime(2026, 10, 30, 9, 5),
-                            watermarkEnabled: false,
                             onPreview: () {},
                             onEditPlatforms: () {})))),
             dark: dark,

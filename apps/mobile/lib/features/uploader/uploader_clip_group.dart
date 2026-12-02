@@ -697,8 +697,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
                 prefetchNextClip();
               }
               final value = switch (progress.stage) {
-                PublishFlowStage.preparing ||
-                PublishFlowStage.applyingWatermark =>
+                PublishFlowStage.preparing =>
                   ClipGroupSubmissionActivity.preparingMedia,
                 PublishFlowStage.checkingAvailability ||
                 PublishFlowStage.checkingPlan =>
@@ -899,7 +898,6 @@ extension _UploaderClipGroups on _UploaderScreenState {
         enableRevenueCatBilling: widget.enableRevenueCatBilling,
         captionWritingStyleStore: widget.captionWritingStyleStore,
         platformPublishDefaultsStore: widget.platformPublishDefaultsStore,
-        growthToolSettingsStore: widget.growthToolSettingsStore,
         loadSocialConnections: widget.loadSocialConnections,
         loadSocialPublishingReadiness: widget.loadSocialPublishingReadiness,
         probePublishMedia: widget.probePublishMedia,

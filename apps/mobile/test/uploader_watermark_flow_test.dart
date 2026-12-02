@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
-import 'package:postdee_mobile/features/shared/growth_tool_settings_store.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/publish_review_screen.dart';
@@ -90,29 +89,6 @@ Future<void> _completeYouTubeSettings(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-class _EnabledWatermarkSettingsStore implements PostDeeGrowthToolSettingsStore {
-  _EnabledWatermarkSettingsStore({required this.onLoad});
-
-  final ValueChanged<String> onLoad;
-
-  @override
-  Future<GrowthToolSettings?> loadSettings(String toolId) async {
-    onLoad(toolId);
-
-    return const GrowthToolSettings(
-      isEnabled: true,
-      enabledOptionIds: {
-        'shop_logo',
-        'watermark_position_size',
-        'preview_before_post',
-      },
-    );
-  }
-
-  @override
-  Future<void> saveSettings(String toolId, GrowthToolSettings settings) async {}
-}
-
 class _WatermarkDraftStore implements PublishDraftStore {
   final Map<String, PublishDraft> drafts = {};
   var deleteCalls = 0;
@@ -165,14 +141,15 @@ class _WatermarkDraftStore implements PublishDraftStore {
   }
 }
 
-// The automatic PostDee watermark was retired by the owner on 2026-12-02.
-// An old device can still hold the growth-tool `auto_watermark` setting, and
-// an old draft can still carry `watermarkEnabled: true`; neither may put a
-// watermark on a post any more.
+// The automatic PostDee watermark was retired by the owner on 2026-12-02 and
+// its renderer was deleted. An old device can still hold the growth-tool
+// `auto_watermark` setting, which the composer no longer reads, and an old
+// draft can still carry `watermarkEnabled: true`; neither may put a watermark
+// on a post any more.
 void main() {
   testWidgets(
-      'the old auto_watermark setting no longer watermarks a send or shows a '
-      'watermark note in the review', (tester) async {
+      'a send uploads the original clip and the review shows no watermark '
+      'note', (tester) async {
     final tempDirectory = Directory.systemTemp.createTempSync(
       'postdee-watermark-retired-test-',
     );
@@ -185,7 +162,6 @@ void main() {
     final inputFile = File(
       '${tempDirectory.path}${Platform.pathSeparator}postdee-input.mp4',
     )..writeAsBytesSync([1, 2, 3]);
-    var watermarkCalls = 0;
     CreateUploadRequest? createdUploadRequest;
     File? uploadedFile;
     CreatePostRequest? postRequest;
@@ -200,9 +176,6 @@ void main() {
             draftStore: draftStore,
             loadSocialConnections: _loadConnectedSocialConnections,
             checkPublishingReadiness: () async {},
-            growthToolSettingsStore: _EnabledWatermarkSettingsStore(
-              onLoad: (_) {},
-            ),
             pickVideo: () async => PickedVideoFile(
               name: 'seller-demo.mp4',
               path: inputFile.path,
@@ -221,10 +194,6 @@ void main() {
               canUseAiCaptions: true,
               canUseAnalytics: true,
             ),
-            watermarkVideo: (_) async {
-              watermarkCalls += 1;
-              throw StateError('The retired watermark must not render');
-            },
             createUpload: (request) async {
               createdUploadRequest = request;
               return const UploadResult(
@@ -266,8 +235,6 @@ void main() {
 
     final summary = find.byType(PublishReviewSummary);
     expect(summary, findsOneWidget);
-    expect(
-        tester.widget<PublishReviewSummary>(summary).watermarkEnabled, isFalse);
     expect(find.textContaining('ลายน้ำ'), findsNothing);
 
     await tester.tap(
@@ -281,7 +248,6 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
-    expect(watermarkCalls, 0);
     expect(uploadedFile?.path, inputFile.path);
     expect(createdUploadRequest?.fileName, 'seller-demo.mp4');
     expect(postRequest, isNotNull);

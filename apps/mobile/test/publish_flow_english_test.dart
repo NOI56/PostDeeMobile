@@ -295,7 +295,6 @@ void main() {
         .18
       ),
       (PublishFlowStage.checkingPlan, 'Checking plan', .28),
-      (PublishFlowStage.applyingWatermark, 'Applying watermark', .38),
       (PublishFlowStage.uploadingVideo, 'Uploading video', .55),
       (PublishFlowStage.retryingUpload, 'Reconnecting upload', .56),
       (PublishFlowStage.uploadingCover, 'Uploading cover', .65),

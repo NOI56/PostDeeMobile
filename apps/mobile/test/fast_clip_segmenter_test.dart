@@ -328,8 +328,7 @@ void main() {
   ClipSegmentRequest request(List<ClipSegmentRange> ranges,
           {bool Function()? isCancelled,
           void Function(ClipSegmentProgress)? onPartProgress,
-          void Function(int, int)? onProgress,
-          bool endsMayExceedSource = false}) =>
+          void Function(int, int)? onProgress}) =>
       ClipSegmentRequest(
         inputFile: input,
         fileName: 'original.mp4',
@@ -337,7 +336,6 @@ void main() {
         isCancelled: isCancelled,
         onPartProgress: onPartProgress,
         onProgress: onProgress,
-        endsMayExceedSource: endsMayExceedSource,
       );
 
   group('pieces encoded once', () {
@@ -1268,16 +1266,6 @@ void main() {
     expect(ffmpegCalls.single.ranges, hasLength(4));
     expect(batch.parts, hasLength(5));
     expect(reports.single.skipReason, 'not_android');
-  });
-
-  test('trims from a watermarked copy keep the FFmpeg path unchanged',
-      () async {
-    final ranges = [_range(0, 0, 180), _range(1, 0, 90)];
-    await segmenter(nativeCut: nativeCutter())(
-        request(ranges, endsMayExceedSource: true));
-    expect(cuts, isEmpty);
-    expect(ffmpegCalls.single.ranges, same(ranges));
-    expect(reports, isEmpty);
   });
 
   group('trims at send time', () {

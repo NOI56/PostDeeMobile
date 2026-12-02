@@ -49,6 +49,11 @@ Future<String> publishFileSha256(File file) async {
 
 /// Identifies source bytes and rendering choices independently of upload keys.
 /// Hash files as streams so large videos do not need to fit in memory.
+///
+/// [watermarkEnabled] is the retired watermark's draft flag (retired
+/// 2026-12-02; nothing applies it). It stays in the hashed input so the
+/// fingerprints that drafts saved by earlier builds hold still match their
+/// upload receipts; new saves and sends pass false.
 Future<String> publishMediaContentFingerprint({
   required File videoFile,
   required bool watermarkEnabled,

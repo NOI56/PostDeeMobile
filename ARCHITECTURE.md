@@ -1185,6 +1185,19 @@ review checks the times again (future, plan window, same parts) before
 writing them as ordinary per-part schedules, so saving, confirmation and
 `ClipGroupSubmission` are unchanged.
 
+Clip-set send (2026-12-02): both set reviews (the embedded step and a saved
+set's review route) confirm into `_sendClipGroupOnPublishScreen`
+(`features/uploader/uploader_clip_group_send.dart`), which opens the same
+`PublishFlowScreen` as a single post and runs `_submitSavedClipGroup` as its
+publish operation. Each part's own progress becomes one bar for the set,
+with the part named by `PublishFlowProgress.partLabel`; the done view takes a
+`PublishFlowSetResult` (`publish_flow_set_result.dart`) with one row per part
+opening its post; a set with parts not received fails the attempt with
+`_ClipGroupSendIncomplete`, so Try again resends only the rest and Back
+returns to the review. The reviews pass `showsSendProgress: false`, so they
+keep their layout and only add a notice; Done calls the composer's
+`onPublishFinished` as after a single post.
+
 The inline summary reuses the standalone review's account-identity,
 `canSubmit` and known-outcome checks. Its optional schedule row is hidden when
 the fourth-step schedule panel already displays the same choice. TikTok inbox

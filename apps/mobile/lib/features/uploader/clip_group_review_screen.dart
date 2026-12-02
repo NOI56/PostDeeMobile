@@ -107,6 +107,7 @@ class ClipGroupReviewScreen extends StatefulWidget {
     this.onEditPlatforms,
     this.embeddedInWizard = false,
     this.controller,
+    this.showsSendProgress = true,
   });
   final ClipGroupDraft initialGroup;
   final Map<String, PublishDraft> draftsById;
@@ -131,6 +132,12 @@ class ClipGroupReviewScreen extends StatefulWidget {
   final VoidCallback? onEditPlatforms;
   final bool embeddedInWizard;
   final ClipGroupReviewController? controller;
+
+  /// False when [onSubmit] shows the send on its own screen (the app's send
+  /// page, owner decision 2026-12-02): this review then never turns into a
+  /// progress or results view and stays as it was, with only a notice when
+  /// some parts were not received.
+  final bool showsSendProgress;
   @override
   State<ClipGroupReviewScreen> createState() => _ClipGroupReviewScreenState();
 }
@@ -967,7 +974,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       setState(() {
         _group = result.group;
         _syncDrafts();
-        _result = true;
+        _result = widget.showsSendProgress;
         _justCompleted = result.remaining == 0 && result.group.isComplete;
         _error = result.remaining > 0
             ? _failureMessage(
@@ -982,7 +989,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         await _refreshAfterFailure();
         if (mounted && _owned) {
           setState(() {
-            _result = true;
+            _result = widget.showsSendProgress;
             _error = _failureMessage(
                 _text('ส่งชุดคลิปไม่ครบ กรุณาตรวจผลก่อนลองใหม่',
                     'The set did not finish. Check the results before retrying.'),
@@ -1429,7 +1436,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           children: [
             if (_error != null) PostDeeNotice(message: _error!),
             if (_message != null) PostDeeNotice(message: _message!),
-            if (_progress != null && _busy) _submissionProgress(_progress!),
+            if (_progress != null && _busy && widget.showsSendProgress)
+              _submissionProgress(_progress!),
             if (_result)
               ..._resultWidgets()
             else ...[
@@ -2108,7 +2116,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_progress != null && _busy)
+                    if (_progress != null &&
+                        _busy &&
+                        widget.showsSendProgress)
                       _submissionProgress(_progress!),
                     if (_stage == 0 && !_result)
                       Text(

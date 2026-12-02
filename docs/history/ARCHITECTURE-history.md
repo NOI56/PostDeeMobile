@@ -14,6 +14,10 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Clip sets sent on the single-post send page (2026-12-02, local candidate)
+
+- Owner decision: a clip set and a single post are sent on the same page, and the review never changes while sending. `_sendClipGroupOnPublishScreen` (`uploader_clip_group_send.dart`) pushes `PublishFlowScreen` for both set entry points (the composer's review step and a saved set's review route) and runs `_submitSavedClipGroup` as its publish operation: each part's own `PublishFlowProgress` (new `onPublishProgress`) becomes one bar for the set with `PublishFlowProgress.partLabel`; accepted posts (new `onAccepted`) feed the done view's `PublishFlowSetResult` rows (`publish_flow_set_result.dart`); a set with parts not received throws `_ClipGroupSendIncomplete` into the page's failure view (`describeError`, `readErrorNote`), whose Try again resends the rest. `ClipGroupReviewScreen(showsSendProgress: false)` keeps its review layout instead of the send art and results list. Waiting for a part's files made ahead now reports the preparing stage. Mobile only; no API change.
+
 ## Three upload parts at once (2026-12-02, local candidate)
 
 - Owner request for faster posting without uploading ahead of time. The app's multipart upload sends up to three parts side by side (`_sendMultipartParts`, `multipartPartConcurrency = 3`) instead of one after another; the first cancel or failed part fires the shared cancel watch so the parts beside it close at once, the session is aborted, and that first failure is the one reported. Progress sums every part's bytes. Mobile only; the API, its rate limits and the upload contract are unchanged.

@@ -305,7 +305,6 @@ void main() {
       (PublishFlowStage.preparing, 0),
       (PublishFlowStage.checkingAvailability, 0),
       (PublishFlowStage.checkingPlan, 0),
-      (PublishFlowStage.applyingWatermark, 0),
       (PublishFlowStage.uploadingVideo, 1),
       (PublishFlowStage.retryingUpload, 1),
       (PublishFlowStage.uploadingCover, 1),

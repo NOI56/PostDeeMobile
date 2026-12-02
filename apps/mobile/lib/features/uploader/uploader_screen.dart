@@ -31,7 +31,6 @@ import '../platforms/social_account_choice_sheet.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../posts/posts_screen.dart';
-import '../shared/growth_tool_settings_store.dart';
 import '../shared/post_thumbnail_store.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -115,7 +114,6 @@ import 'video_duration_guide.dart';
 import 'video_trim_choice_sheet.dart';
 import 'video_trim_localizations.dart';
 import 'video_trim_screen.dart';
-import 'watermark_video_processor.dart';
 
 export '../shared/post_schedule_policy.dart';
 
@@ -669,7 +667,6 @@ class UploaderScreen extends StatefulWidget {
     this.onPublishFinished,
     this.onViewPost,
     this.analytics,
-    this.watermarkVideo,
     this.prepareTikTokVideo,
     this.segmentClip,
     this.trimFrameSource,
@@ -700,8 +697,6 @@ class UploaderScreen extends StatefulWidget {
     this.extractCaptionAudio,
     this.extractCaptionVisualProxy,
     this.extractCancellableCaptionVisualProxy,
-    this.growthToolSettingsStore =
-        const SharedPreferencesGrowthToolSettingsStore(),
     this.initialVideoPath,
     this.initialVideoName,
     this.initialVideoSizeBytes,
@@ -774,7 +769,6 @@ class UploaderScreen extends StatefulWidget {
   final VoidCallback? onPublishFinished;
   final ValueChanged<String>? onViewPost;
   final PostDeeAnalytics? analytics;
-  final UploaderWatermarkVideoProcessor? watermarkVideo;
   final UploaderTikTokVideoPreparer? prepareTikTokVideo;
   final UploaderClipSegmenter? segmentClip;
 
@@ -843,7 +837,6 @@ class UploaderScreen extends StatefulWidget {
   // encode cancelled.
   final UploaderCancellableCaptionVisualProxyExtractor?
       extractCancellableCaptionVisualProxy;
-  final PostDeeGrowthToolSettingsStore growthToolSettingsStore;
 
   // Pre-fills the screen with an already-on-device clip (e.g. the editor's
   // rendered output) so the user can post it without re-picking from gallery.
@@ -1118,7 +1111,6 @@ class _UploaderScreenState extends State<UploaderScreen>
   // post that is saved for the first time keeps its "new post" title.
   bool _openedSavedDraft = false;
   DateTime? _activeDraftCreatedAt;
-  bool? _activeDraftWatermarkEnabled;
   PublishDraftUploadedMedia? _activeDraftUploadedMedia;
   String? _activeClipGroupId;
   _ClipCaptionComposer? _clipCaptionComposer;
@@ -1393,7 +1385,6 @@ class _UploaderScreenState extends State<UploaderScreen>
   // The example last learned from this clip, so going back and editing again
   // replaces it instead of filling the memory from one post.
   _LearnedCaptionEdit? _lastLearnedCaptionEdit;
-  bool _requestedAutoWatermark = false;
   SubscriptionStatusResult? _scheduleSubscription;
   bool _isLoadingScheduleSubscription = false;
 
@@ -1890,7 +1881,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         _localFilePathController.text,
         _tikTokIntentScheduleText,
         _coverResult?.localImagePath,
-        _activeDraftWatermarkEnabled ?? _requestedAutoWatermark,
         (_selectedPlatforms.map((p) => p.apiValue).toList()..sort()),
         _platformSettings.tiktokPublishMode.name,
         _platformSettings.tiktokPrivacyLevel?.apiValue,
@@ -2170,7 +2160,6 @@ class _UploaderScreenState extends State<UploaderScreen>
             .toList()
           ..sort()),
         _platformSettings.toDraftJson(),
-        _activeDraftWatermarkEnabled,
         _coverResult?.localImagePath,
         if (_channelTrimPlanForDraft case final plan?) plan.toJson(),
       ]);
@@ -2846,13 +2835,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       ],
       coverImagePath: _coverResult?.localImagePath,
       coverImageBytes: _coverResult?.imageBytes,
-      watermarkEnabled: shouldApplyPostDeeWatermark(
-        requested: _activeDraftWatermarkEnabled ?? _requestedAutoWatermark,
-        selectedPlatforms: {
-          ..._selectedPlatforms,
-          ..._draftUnavailablePlatforms,
-        },
-      ),
     );
   }
 
@@ -2944,7 +2926,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       unawaited(_loadChannelPresets());
     }
     unawaited(_loadDrafts());
-    unawaited(_loadWatermarkPreference());
     for (final controller in [
       _captionController,
       _aiGuidanceController,
@@ -3675,7 +3656,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       _activeClipGroupId = null;
       _activeIsClipGroupSource = false;
       _activeDraftCreatedAt = null;
-      _activeDraftWatermarkEnabled = null;
       _activeDraftUploadedMedia = null;
       _selectedVideoName = null;
       _setVideoDuration(null);
@@ -5754,40 +5734,6 @@ class _UploaderScreenState extends State<UploaderScreen>
           ? 'เครดิตไม่พอ ต้องใช้ $requiredCredits เครดิต ลองโหมดมาตรฐาน หรือเติมเครดิต'
           : 'เครดิตไม่พอ ต้องใช้ $requiredCredits เครดิต เติมเครดิตแล้วลองใหม่';
 
-  Future<bool> _shouldApplyAutoWatermark() async {
-    try {
-      final settings =
-          await widget.growthToolSettingsStore.loadSettings('auto_watermark');
-
-      return settings?.isEnabled == true &&
-          (settings?.isOptionEnabled('shop_logo') ?? true);
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<void> _loadWatermarkPreference() async {
-    final requested = await _shouldApplyAutoWatermark();
-    if (mounted) {
-      setState(() {
-        if (_requestedAutoWatermark != requested) _clearTikTokFreshness();
-        _requestedAutoWatermark = requested;
-      });
-    }
-  }
-
-  Future<bool> _watermarkEnabledForCurrentSelection() async {
-    final requested =
-        _activeDraftWatermarkEnabled ?? await _shouldApplyAutoWatermark();
-    return shouldApplyPostDeeWatermark(
-      requested: requested,
-      selectedPlatforms: {
-        ..._selectedPlatforms,
-        ..._draftUnavailablePlatforms,
-      },
-    );
-  }
-
   String _platformSettingsError(SocialPlatform platform) {
     switch (platform) {
       case SocialPlatform.tiktok:
@@ -5805,48 +5751,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       case SocialPlatform.shopeeVideo:
       case SocialPlatform.lazadaVideo:
         return 'ช่องทางนี้ยังไม่พร้อมให้โพสต์';
-    }
-  }
-
-  /// Applies the watermark to [inputFile]. [isCancelled] stops the render
-  /// promptly (the seller's Cancel or a changed owner); its percent shows in
-  /// the form and on the publishing screen ("กำลังใส่ลายน้ำวิดีโอ... 45%"),
-  /// the main bar moving within [slice].
-  Future<WatermarkedVideoResult> _applyAutoWatermark({
-    required File inputFile,
-    required String fileName,
-    required bool Function() isCancelled,
-    required _PublishProgressReport report,
-    required PublishRenderSlice slice,
-    required void Function() ensureOwned,
-  }) async {
-    final watermarkVideo =
-        widget.watermarkVideo ?? FfmpegWatermarkVideoProcessor().call;
-    final progress = _renderProgress('กำลังใส่ลายน้ำวิดีโอ...',
-        stage: PublishFlowStage.applyingWatermark,
-        start: slice.start,
-        span: slice.span,
-        report: report,
-        longClip: (_videoDurationSeconds ?? 0) > _longPreparationClipSeconds);
-    try {
-      final watermarked = await watermarkVideo(
-        WatermarkVideoRequest(
-          inputFile: inputFile,
-          fileName: fileName,
-          isCancelled: isCancelled,
-          onProgress: progress.onProgress,
-          onAttempt: progress.onAttempt,
-        ),
-      );
-      _noteHdrToneMapSkipped(watermarked.hdrToneMapSkipped);
-      return watermarked;
-    } catch (_) {
-      // A render stopped by a cancel, a changed owner or changed TikTok
-      // options reports that, not a watermark failure.
-      ensureOwned();
-      rethrow;
-    } finally {
-      progress.close();
     }
   }
 
@@ -6289,7 +6193,6 @@ class _UploaderScreenState extends State<UploaderScreen>
           return null;
         }
       }
-      final watermarkEnabled = await _watermarkEnabledForCurrentSelection();
       final desiredPlatforms = {
         ..._selectedPlatforms,
         ..._draftUnavailablePlatforms,
@@ -6319,7 +6222,9 @@ class _UploaderScreenState extends State<UploaderScreen>
           captionNeedsReview: _captionNeedsReview,
           aiGuidance: _aiGuidanceController.text,
           captionLanguage: _captionLanguage,
-          watermarkEnabled: watermarkEnabled,
+          // The retired watermark: kept in the draft format so drafts saved
+          // by earlier builds still load; nothing applies it.
+          watermarkEnabled: false,
           platformApiValues:
               desiredPlatforms.map((platform) => platform.apiValue).toSet(),
           platformSettings: _platformSettings,
@@ -6355,7 +6260,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() {
         _activeDraftId = saved.id;
         _activeDraftCreatedAt = saved.createdAt;
-        _activeDraftWatermarkEnabled = saved.watermarkEnabled;
         _activeDraftUploadedMedia = saved.uploadedMedia;
         _activeClipGroupId = saved.clipGroupId;
         _activeIsClipGroupSource = saved.isClipGroupSource;
@@ -6504,7 +6408,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     _activeClipGroupId = null;
     _activeIsClipGroupSource = false;
     _activeDraftCreatedAt = null;
-    _activeDraftWatermarkEnabled = null;
     _activeDraftUploadedMedia = null;
     _selectedVideoName = null;
     _setVideoDuration(null);
@@ -6579,7 +6482,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       _captionEditingPlatform = SocialPlatform.tiktok;
       _savedPlatformSettingsBindings.clear();
       _activeDraftCreatedAt = draft.createdAt;
-      _activeDraftWatermarkEnabled = draft.watermarkEnabled;
       _activeDraftUploadedMedia = draft.uploadedMedia;
       _selectedVideoName = draft.videoName;
       _setVideoDuration(null);
@@ -7388,7 +7290,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     });
 
     var didUploadVideo = false;
-    WatermarkedVideoResult? generatedWatermarkedVideo;
     // TikTok's prepared main and each destination's own copy; removed once
     // uploaded. A passthrough result is the source and is never deleted.
     final generatedVideos = <TikTokPreparedVideoResult>[];
@@ -7511,8 +7412,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       var uploadVideoFileForRequest = localVideoFile;
       var uploadFileName = fileName;
       var uploadSizeBytes = sizeBytes;
-      var didApplyWatermark = false;
-      final shouldApplyWatermark = await _watermarkEnabledForCurrentSelection();
       final needsTikTokPreparation =
           _selectedPlatforms.contains(SocialPlatform.tiktok);
       final usesCover = submittedDraft.cover != null &&
@@ -7524,7 +7423,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       final mediaContentFingerprint = submittedDraft.mediaContentFingerprint ??
           await publishMediaContentFingerprint(
               videoFile: localVideoFile,
-              watermarkEnabled: shouldApplyWatermark,
+              watermarkEnabled: false,
               coverImageFile:
                   usesCover ? File(submittedDraft.cover!.imagePath) : null);
       // A receipt binds its uploads to this exact source.
@@ -7597,7 +7496,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       unawaited(_analytics.logPublishStarted(
         platformCount: _selectedPlatforms.length,
         isScheduled: scheduledAt != null || _separateSchedulesLater(separatePlan),
-        watermarkEnabled: shouldApplyWatermark,
       ));
 
       if (trimRanges != null) {
@@ -7616,7 +7514,6 @@ class _UploaderScreenState extends State<UploaderScreen>
           receipt: matchingReceipt,
           mediaContentFingerprint: mediaContentFingerprint,
           combined: separatePlan == null,
-          applyWatermark: shouldApplyWatermark,
           tikTokDirect: isTikTokDirect,
           tikTokMaxDurationSeconds: platformVideoDurationRule(
                   SocialPlatform.tiktok,
@@ -7639,7 +7536,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         trimFiles = trimmed.files;
         coverImageS3Key = trimmed.coverImageS3Key;
         requestSettings = trimmed.settings;
-        didApplyWatermark = trimmed.appliedWatermark;
         if (trimmed.uploaded) {
           didUploadVideo = true;
           // The receipt save replaces the cover object, as below.
@@ -7657,7 +7553,6 @@ class _UploaderScreenState extends State<UploaderScreen>
             source: localVideoFile,
             sourceFingerprint: mediaContentFingerprint,
             sourceName: fileName,
-            watermark: shouldApplyWatermark,
             tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
             files: _wholeClipPreparationFiles(
                 planned: Set<SocialPlatform>.of(_selectedPlatforms),
@@ -7667,20 +7562,12 @@ class _UploaderScreenState extends State<UploaderScreen>
         // as they are; any other kept set is deleted before anything is made.
         final reused = await _takeKeptPublishPreparation(preparationKey);
         keepForRetry = reused;
-        // The watermark, then this source's files (one render until
-        // _preparePublishFiles plans them) share the bar's render part.
+        // This source's files (one render until _preparePublishFiles plans
+        // them) take the bar's render part.
         final renderBudget = PublishRenderBudget()
-          ..expect(reused != null ? 0 : (shouldApplyWatermark ? 1 : 0) + 1);
+          ..expect(reused != null ? 0 : 1);
         if (reused != null) {
           // Nothing is rendered again, so the bar passes the render part.
-          final watermarked = reused.watermarked;
-          if (watermarked != null) {
-            generatedWatermarkedVideo = watermarked;
-            uploadVideoFileForRequest = watermarked.file;
-            uploadFileName = watermarked.fileName;
-            uploadSizeBytes = watermarked.sizeBytes;
-            didApplyWatermark = true;
-          }
           generatedVideos.addAll(reused.prepared);
           _noteHdrToneMapSkipped(reused.hdrToneMapSkipped);
           report(PublishFlowStage.preparing, PublishProgressBudget.rendersEnd);
@@ -7696,27 +7583,6 @@ class _UploaderScreenState extends State<UploaderScreen>
           }
           ensureSubmissionStillOwned();
         }
-        if (shouldApplyWatermark && reused == null) {
-          if (!mounted) {
-            return null;
-          }
-
-          final watermarkedVideo = await _applyAutoWatermark(
-            inputFile: localVideoFile,
-            fileName: fileName,
-            isCancelled: () => !submissionStillOwned() || cancelRequested(),
-            report: report,
-            slice: renderBudget.next(),
-            ensureOwned: ensureSubmissionStillOwned,
-          );
-          generatedWatermarkedVideo = watermarkedVideo;
-          ensureSubmissionStillOwned();
-
-          uploadVideoFileForRequest = watermarkedVideo.file;
-          uploadFileName = watermarkedVideo.fileName;
-          uploadSizeBytes = watermarkedVideo.sizeBytes;
-          didApplyWatermark = true;
-        }
 
         void requireAccepted(
             SocialPlatform platform, PublishMediaMetadata? media) {
@@ -7731,13 +7597,12 @@ class _UploaderScreenState extends State<UploaderScreen>
               statusCode: 400, code: problem.code);
         }
 
-        // Every file is made from the watermarked copy when a watermark is
-        // on, so each destination's file carries it. Planned for every
+        // Every file is made from the seller's clip, planned for every
         // channel of this post, sent now or earlier.
         final publishFiles = reused?.wholeClip ?? await _preparePublishFiles(
           source: uploadVideoFileForRequest,
           sourceName: uploadFileName,
-          sourceIsOriginal: !didApplyWatermark,
+          sourceIsOriginal: true,
           planned: Set<SocialPlatform>.of(_selectedPlatforms),
           sent: submittedPlatforms,
           prepareTikTok: needsTikTokPreparation,
@@ -7774,7 +7639,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         // Until every file is uploaded, a failure keeps them for a retry.
         keepForRetry ??= _KeptPublishPreparation.of(
             key: preparationKey,
-            watermarked: generatedWatermarkedVideo,
             prepared: generatedVideos,
             wholeClip: publishFiles);
         // TikTok's file or the remuxed original replaces the source; the
@@ -7862,16 +7726,6 @@ class _UploaderScreenState extends State<UploaderScreen>
             // The final cleanup retries without repeating the remote upload.
           }
         }
-        final uploadedWatermarkedVideo = generatedWatermarkedVideo;
-        if (uploadedWatermarkedVideo != null) {
-          try {
-            await uploadedWatermarkedVideo.cleanupTemporaryFiles();
-            generatedWatermarkedVideo = null;
-          } catch (_) {
-            // The final cleanup block retries. Upload has already completed, so
-            // a local cleanup problem must not create an accidental repost.
-          }
-        }
         ensureSubmissionStillOwned();
         // Keep the chosen image for PostDee history on every destination.
         // Provider-specific thumbnail support remains in the publisher.
@@ -7939,7 +7793,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       } else {
         // The saved upload is sent again; no kept file is needed.
         await _takeKeptPublishPreparation(null);
-        didApplyWatermark = shouldApplyWatermark;
         if (isTikTokDirect) {
           requestSettings = requestSettings.copyWith(
               tiktokVideoDurationSeconds: cachedMedia.videoDurationSeconds);
@@ -8146,7 +7999,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       }
 
       setState(() {
-        final watermarkText = didApplyWatermark ? 'ใส่ลายน้ำแล้ว · ' : '';
         final replayText = post.idempotentReplay ? publishReplayPrefix : '';
         final statusText = switch (postStatus) {
           'PUBLISHING' => 'กำลังส่ง',
@@ -8155,7 +8007,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           _ => 'PostDee รับโพสต์สำหรับ $sentChannels ช่องทางแล้ว กำลังส่ง',
         };
         _successMessage =
-            '$watermarkText$replayText$statusText: ${post.id}$draftCleanupWarning';
+            '$replayText$statusText: ${post.id}$draftCleanupWarning';
       });
       return post;
     } on _PublishOwnerChangedException {
@@ -8201,19 +8053,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                   .contains(SocialPlatform.instagramReels)
               ? _instagramQualityLimitMessage
               : _channelQualityLimitMessage);
-      return null;
-    } on WatermarkVideoException catch (error) {
-      if (cancelRequested()) return _stopCancelledPublish();
-      unawaited(_analytics.logPublishFailed(reason: 'watermark'));
-      if (!mounted) {
-        return null;
-      }
-
-      setState(() {
-        _errorMessage = null;
-        _successMessage = null;
-      });
-      _setUploadStatus(error.message);
       return null;
     } on ApiException catch (error) {
       if (cancelRequested()) return _stopCancelledPublish();
@@ -8306,9 +8145,6 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (kept != null && submissionStillOwned() && !cancelRequested()) {
         _parkKeptPublishPreparation(kept);
         generatedVideos.removeWhere(kept.prepared.contains);
-        if (identical(generatedWatermarkedVideo, kept.watermarked)) {
-          generatedWatermarkedVideo = null;
-        }
         trimWork.release(kept);
       }
       for (final preparedVideo in List.of(generatedVideos)) {
@@ -8324,19 +8160,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
       }
       generatedVideos.clear();
-      final watermarkedVideo = generatedWatermarkedVideo;
-      if (watermarkedVideo != null) {
-        try {
-          await watermarkedVideo.cleanupTemporaryFiles();
-        } catch (_) {
-          if (submissionStillOwned()) {
-            setState(() {
-              _errorMessage ??=
-                  'ล้างไฟล์วิดีโอชั่วคราวไม่สำเร็จ กรุณาตรวจพื้นที่ว่างในเครื่อง';
-            });
-          }
-        }
-      }
       try {
         await trimWork.cleanup();
       } catch (_) {
@@ -9293,13 +9116,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                                     .toList(),
                                 scheduledAt: _readScheduledAt(),
                                 platformScheduledAt: _separateScheduledAt,
-                                watermarkEnabled: shouldApplyPostDeeWatermark(
-                                    requested: _activeDraftWatermarkEnabled ??
-                                        _requestedAutoWatermark,
-                                    selectedPlatforms: {
-                                      ..._selectedPlatforms,
-                                      ..._draftUnavailablePlatforms
-                                    }),
                                 platformSettings: _resolvedPlatformSettings,
                                 connectionDisplayNames: _reviewIdentities,
                                 coverResult: _coverResult,

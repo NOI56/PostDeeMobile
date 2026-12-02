@@ -13,7 +13,6 @@ import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
-import 'package:postdee_mobile/features/uploader/watermark_video_processor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/drafts_grid_test_actions.dart';
@@ -230,12 +229,10 @@ Widget _app({
   ValueChanged<QueuedPostResult>? onPostAccepted,
   DateTime Function()? now,
   Future<PickedVideoFile?> Function()? pickVideo,
-  UploaderWatermarkVideoProcessor? watermarkVideo,
 }) {
   return MaterialApp(
     home: Scaffold(
       body: UploaderScreen(
-        watermarkVideo: watermarkVideo,
         probePublishMedia: probeValidPublishMedia,
         loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
         draftStore: draftStore,
@@ -1556,9 +1553,7 @@ void main() {
     Future<CreatePostRequest> sendReadyDraft(
       WidgetTester tester,
       _MemoryPublishDraftStore store,
-      File video, {
-      UploaderWatermarkVideoProcessor? watermarkVideo,
-    }) async {
+      File video) async {
       final posts = <CreatePostRequest>[];
       var uploads = 0;
       await tester.pumpWidget(_app(
@@ -1585,7 +1580,6 @@ void main() {
           );
         },
         now: () => DateTime.utc(2026, 8, 11, 3),
-        watermarkVideo: watermarkVideo,
       ));
       await tester.pumpAndSettle();
       await _openDraft(tester, 'draft-ready');
@@ -1685,24 +1679,15 @@ void main() {
     });
 
     testWidgets(
-        'an old draft saved with the watermark on sends the original clip; '
-        'the retired watermark never renders', (tester) async {
+        'an old draft saved with the retired watermark on sends the original '
+        'clip', (tester) async {
       final video = _videoFixture();
-      var watermarkCalls = 0;
-      Future<WatermarkedVideoResult> watermark(
-          WatermarkVideoRequest request) async {
-        watermarkCalls++;
-        throw StateError('The retired watermark must not render');
-      }
-
       final plain = _ReceiptInPlaceStore([_readyDraft(video)]);
       final plainPost = await sendReadyDraft(tester, plain, video);
       final store =
           _ReceiptInPlaceStore([_readyDraft(video, watermarkEnabled: true)]);
-      final post =
-          await sendReadyDraft(tester, store, video, watermarkVideo: watermark);
+      final post = await sendReadyDraft(tester, store, video);
 
-      expect(watermarkCalls, 0);
       expect(jsonEncode(post.toJson()), jsonEncode(plainPost.toJson()));
       expect(store.savedRequests, hasLength(1));
       expect(store.savedRequests.single.watermarkEnabled, isFalse);

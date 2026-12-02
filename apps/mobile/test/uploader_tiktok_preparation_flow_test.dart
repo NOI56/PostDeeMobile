@@ -7,7 +7,6 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
-import 'package:postdee_mobile/features/uploader/watermark_video_processor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/publish_preflight_fixtures.dart';
@@ -70,7 +69,6 @@ void main() {
   Widget app({
     UploaderTikTokVideoPreparer? preparer,
     String? initialDraftId,
-    UploaderWatermarkVideoProcessor? watermark,
     UploaderPostCreator? createPost,
   }) =>
       MaterialApp(
@@ -96,7 +94,6 @@ void main() {
           events.add('readiness');
         },
         prepareTikTokVideo: preparer ?? prepare,
-        watermarkVideo: watermark,
         createUpload: (request) async {
           events.add(
               'upload:${request.fileName}:${request.width}x${request.height}');

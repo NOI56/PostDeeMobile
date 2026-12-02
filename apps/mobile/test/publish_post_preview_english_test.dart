@@ -63,14 +63,14 @@ void main() {
               caption: 'เสียงจากคลิป',
               displayName: 'ข้อมูลพรีวิว',
               title: 'ดูหน้าปก')
-        ], caption: 'Raw main caption', watermarkEnabled: true),
+        ], caption: 'Raw main caption'),
         video: const ColoredBox(color: Colors.blue))));
     await tester.pumpAndSettle();
     expect(
         find.text('Preview before sending · Appearance may vary by platform.'),
         findsOneWidget);
     expect(find.text('The watermark will be added when the post is sent.'),
-        findsOneWidget);
+        findsNothing);
     expect(find.text('เสียงจากคลิป'), findsOneWidget);
     expect(find.text('ข้อมูลพรีวิว'), findsOneWidget);
     expect(find.text('ดูหน้าปก'), findsOneWidget);
@@ -189,7 +189,7 @@ void main() {
               caption: 'แคปชั่น',
               displayName: 'ข้อมูลพรีวิว',
               publishingNote: note)
-        ], caption: 'raw', watermarkEnabled: true),
+        ], caption: 'raw'),
         immersive: true,
         video: _VideoFixture(onCreated: () => created++))));
     await tester.pumpAndSettle();
@@ -253,7 +253,7 @@ void main() {
                   caption: caption,
                   displayName: '@sample_store',
                   title: 'Sample video title'),
-          ], caption: caption, watermarkEnabled: true);
+          ], caption: caption);
           await tester.pumpWidget(reviewEnglishApp(
               simulatedReviewFrame(
                   key,
@@ -287,10 +287,6 @@ void main() {
                 tester,
                 find.text(
                     'Preview before sending · Appearance may vary by platform.'));
-            readableReviewText(
-                tester,
-                find.text(
-                    'The watermark will be added when the post is sent.'));
             for (final platform in [
               SocialPlatform.tiktok,
               SocialPlatform.youtubeShorts,

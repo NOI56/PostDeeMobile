@@ -195,8 +195,7 @@ void main() {
         PublishPostPreviewData(
             channels: [_channels.first],
             caption: 'หลัก',
-            coverImageBytes: bytes,
-            watermarkEnabled: true),
+            coverImageBytes: bytes),
         immersive: true,
         onShowCover: () => pauses++,
         onCanvasTap: () => canvasTaps++);
@@ -488,14 +487,11 @@ void main() {
     expect(created, 1);
   });
 
-  testWidgets(
-      'watermark is explained honestly without drawing a fake export watermark',
+  testWidgets('the retired watermark is neither noted nor drawn',
       (tester) async {
     await _pump(
-        tester,
-        PublishPostPreviewData(
-            channels: _channels, caption: 'หลัก', watermarkEnabled: true));
-    expect(find.textContaining('ลายน้ำจริง'), findsOneWidget);
+        tester, PublishPostPreviewData(channels: _channels, caption: 'หลัก'));
+    expect(find.textContaining('ลายน้ำ'), findsNothing);
     expect(
         find.byKey(const ValueKey('preview-watermark-overlay')), findsNothing);
   });
@@ -531,7 +527,7 @@ void main() {
         await _pump(
             tester,
             PublishPostPreviewData(
-                channels: _channels, caption: 'หลัก', watermarkEnabled: true),
+                channels: _channels, caption: 'หลัก'),
             scale: 1.7,
             dark: dark);
         for (final channel in _channels) {

@@ -226,10 +226,6 @@ class _Fixture {
               mediaProcessing++;
               throw StateError('A preview must not prepare a new video');
             },
-            watermarkVideo: (_) async {
-              mediaProcessing++;
-              throw StateError('A preview must not transcode a watermark');
-            },
             extractFrames: (_, {int maxFrames = 6}) async {
               mediaProcessing++;
               throw StateError('A preview must not extract AI frames');
@@ -459,9 +455,8 @@ void main() {
     expect(data.channels.last.title, 'ชื่อ YouTube ที่ตั้งไว้เอง');
     expect(data.channels.last.displayName, 'ช่อง YouTube ของฉัน');
     expect(data.coverImagePath, draft.cover!.imagePath);
-    expect(data.watermarkEnabled, isFalse,
-        reason:
-            'A shared clip sent to TikTok does not use the PostDee watermark');
+    expect(find.textContaining('ลายน้ำ'), findsNothing,
+        reason: 'A draft saved with the retired watermark on shows no note');
     expect(_key('preview-platform-YOUTUBE_SHORTS'), findsNothing);
     expect(find.text(_platformCaptions[SocialPlatform.tiktok]!),
         findsOneWidget);

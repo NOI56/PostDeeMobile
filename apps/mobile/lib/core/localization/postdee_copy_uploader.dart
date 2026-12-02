@@ -237,10 +237,6 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Không chọn được video. Vui lòng thử lại.',
     'Hindi mapili ang video. Subukan muli.'
   ),
-  'Could not apply the watermark. Try again.': (
-    'Không thêm được watermark. Hãy thử lại.',
-    'Hindi mailagay ang watermark. Subukan muli.'
-  ),
   'Could not read this video. Choose another video.': (
     'Không đọc được video này. Chọn video khác.',
     'Hindi mabasa ang video na ito. Pumili ng ibang video.'
@@ -1810,7 +1806,6 @@ const _publishingCopy = <String, (String, String)>{
     'Sinusuri ang serbisyo ng pag-post'
   ),
   'Checking plan': ('Đang kiểm tra gói', 'Sinusuri ang plan'),
-  'Applying watermark': ('Đang thêm watermark', 'Inilalagay ang watermark'),
   'Uploading video': ('Đang tải video lên', 'Ina-upload ang video'),
   'Uploading cover': ('Đang tải ảnh bìa lên', 'Ina-upload ang cover'),
   'Reconnecting upload': (
@@ -2061,10 +2056,6 @@ const _publishingCopy = <String, (String, String)>{
     'Bản nháp có lần tải lên trước chưa xong. Bản nháp vẫn được giữ. Xem danh sách bài đăng trước khi gửi lại để không đăng trùng.',
     'May naunang upload ang draft na hindi natapos. Nandiyan pa ang draft. Tingnan muna ang mga post bago ipadala ulit para hindi madoble.'
   ),
-  'Applying watermark...': (
-    'Đang thêm watermark...',
-    'Inilalagay ang watermark...'
-  ),
   'Preparing the video...': (
     'Đang chuẩn bị video...',
     'Inihahanda ang video...'
@@ -2212,7 +2203,6 @@ const _publishingCopy = <String, (String, String)>{
     ' · Bài đăng đã được đưa vào hàng đợi nhưng không xóa được bản nháp trên thiết bị.',
     ' · Naisama sa pila ang post pero hindi mabura ang draft sa device.'
   ),
-  'Watermark applied · ': ('Đã thêm watermark · ', 'Nailagay ang watermark · '),
   'This post was already sent earlier · ': (
     'Bài này đã được gửi trước đó · ',
     'Naipadala na dati ang post na ito · '
@@ -3333,10 +3323,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
   'Cover selected in PostDee': (
     'Ảnh bìa chọn trong PostDee',
     'Cover na pinili sa PostDee'
-  ),
-  'The watermark will be added when the post is sent.': (
-    'Watermark sẽ được thêm khi gửi bài.',
-    'Ilalagay ang watermark kapag ipinadala ang post.'
   ),
   'Preview before sending · Appearance may vary by platform.': (
     'Xem trước khi gửi · Giao diện có thể khác theo nền tảng.',

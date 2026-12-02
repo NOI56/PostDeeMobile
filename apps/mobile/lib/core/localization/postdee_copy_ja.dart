@@ -1740,8 +1740,6 @@ const japaneseUiTranslations = <String, String>{
       'カバー画像を見る',
   'Cover selected in PostDee':
       'PostDeeで選んだカバー画像',
-  'The watermark will be added when the post is sent.':
-      'ウォーターマークは投稿の送信時に追加されます。',
   'Preview before sending · Appearance may vary by platform.':
       '送信前のプレビュー · 表示はプラットフォームによって異なる場合があります。',
   'Collapse caption':
@@ -1952,8 +1950,6 @@ const japaneseUiTranslations = <String, String>{
       '投稿サービスを確認中',
   'Checking plan':
       'プランを確認中',
-  'Applying watermark':
-      'ウォーターマークを追加中',
   'Uploading video':
       '動画をアップロード中',
   'Uploading cover':
@@ -2102,8 +2098,6 @@ const japaneseUiTranslations = <String, String>{
       '予約時間は有効なISO形式で指定してください。',
   'This draft has an unfinished earlier upload. The draft is kept. Check your post list before sending again, so it is not posted twice.':
       'この下書きには、前回完了しなかったアップロードがあります。下書きは保持されています。二重に投稿されないよう、再送信する前に投稿一覧を確認してください。',
-  'Applying watermark...':
-      'ウォーターマークを追加中...',
   'Preparing the video...':
       '動画を準備中...',
   'Preparing the video and adjusting colors...':
@@ -2178,8 +2172,6 @@ const japaneseUiTranslations = <String, String>{
       ' · 下書きは削除しましたが、下書き一覧を更新できませんでした。',
   ' · The post was queued, but the draft on this device could not be deleted.':
       ' · 投稿は送信待ちに追加されましたが、この端末の下書きを削除できませんでした。',
-  'Watermark applied · ':
-      'ウォーターマーク追加済み · ',
   'This post was already sent earlier · ':
       'この投稿は以前に送信済みです · ',
   'Received by PostDee for {count} channel · Sending now':
@@ -2906,8 +2898,6 @@ const japaneseUiTranslations = <String, String>{
       '連携する',
   'Could not select the video. Please try again.':
       '動画を選択できませんでした。もう一度お試しください。',
-  'Could not apply the watermark. Try again.':
-      '透かしを適用できませんでした。もう一度お試しください。',
   'Allow PostDee to access photos and videos in Settings, then try again.':
       '「設定」でPostDeeに写真と動画へのアクセスを許可してから、もう一度お試しください。',
   'Save a draft on this phone to finish later. Nothing is sent and no post credits are used.':

@@ -1171,34 +1171,11 @@ void main() {
     });
   }
 
-  test('a range ending at the original end still cuts a copy a frame shorter',
-      () async {
-    // The watermarked copy lost its last frame; the range was checked
-    // against the 10 s original.
-    final result = await processor(source: media(duration: 9.967))
-        .call(ClipSegmentRequest(
-      inputFile: input,
-      fileName: 'original_watermarked.mp4',
-      endsMayExceedSource: true,
-      ranges: const [
-        ClipSegmentRange(
-            index: 0,
-            startSeconds: 5,
-            endSeconds: 10,
-            minimumDurationSeconds: 3,
-            maximumDurationSeconds: 5),
-      ],
-    ));
-    expect(result.parts, hasLength(1));
-    expect(durations.values.single, closeTo(4.967, 0.001));
-  });
-
-  test('a range ending well past the copy end still fails', () async {
+  test('a range ending past the source end fails', () async {
     await expectLater(
         processor(source: media(duration: 9.5)).call(ClipSegmentRequest(
           inputFile: input,
-          fileName: 'original_watermarked.mp4',
-          endsMayExceedSource: true,
+          fileName: 'original.mp4',
           ranges: const [
             ClipSegmentRange(
                 index: 0,

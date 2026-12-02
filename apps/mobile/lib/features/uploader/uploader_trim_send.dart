@@ -11,7 +11,6 @@ typedef _PostMedia = ({
 
 /// Temporary files of one trimmed send. The send's `finally` deletes them.
 class _TrimSendWork {
-  WatermarkedVideoResult? watermarked;
   ClipSegmentBatchResult? segments;
   final List<TikTokPreparedVideoResult> prepared = [];
 
@@ -23,7 +22,6 @@ class _TrimSendWork {
   void release(_KeptPublishPreparation kept) {
     prepared.removeWhere(kept.prepared.contains);
     if (identical(segments, kept.segments)) segments = null;
-    if (identical(watermarked, kept.watermarked)) watermarked = null;
     keep = null;
   }
 
@@ -45,15 +43,6 @@ class _TrimSendWork {
       try {
         await batch.cleanupTemporaryFiles();
         segments = null;
-      } catch (error) {
-        failure ??= error;
-      }
-    }
-    final watermark = watermarked;
-    if (watermark != null) {
-      try {
-        await watermark.cleanupTemporaryFiles();
-        watermarked = null;
       } catch (error) {
         failure ??= error;
       }
@@ -220,7 +209,6 @@ extension _UploaderTrimSend on _UploaderScreenState {
         String? coverImageS3Key,
         PlatformPublishSettings settings,
         bool uploaded,
-        bool appliedWatermark,
       })> _prepareTrimmedSend({
     required _TrimSendWork work,
     _PublishPreparationOwner? keepOwner,
@@ -235,7 +223,6 @@ extension _UploaderTrimSend on _UploaderScreenState {
     required PublishDraftUploadedMedia? receipt,
     required String mediaContentFingerprint,
     required bool combined,
-    required bool applyWatermark,
     required bool tikTokDirect,
     required int tikTokMaxDurationSeconds,
     required String caption,
@@ -324,7 +311,6 @@ extension _UploaderTrimSend on _UploaderScreenState {
             source: sourceFile,
             sourceFingerprint: mediaContentFingerprint,
             sourceName: fileName,
-            watermark: applyWatermark,
             tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
             files: _trimPreparationFiles(needed,
                 width: width,
@@ -339,25 +325,19 @@ extension _UploaderTrimSend on _UploaderScreenState {
         coverImageS3Key: receipt?.coverImageS3Key,
         settings: requestSettings,
         uploaded: false,
-        appliedWatermark: applyWatermark,
       );
     }
 
-    var baseFile = sourceFile;
-    var baseFileName = fileName;
-    var baseSizeBytes = reused?.baseSizeBytes ?? sizeBytes;
-    // The watermark, the cuts (one render together) and each needed file
-    // (one render until its files are planned) share the bar's render part.
+    // The cuts (one render together) and each needed file (one render until
+    // its files are planned) share the bar's render part.
     final renderBudget = PublishRenderBudget()
       ..expect(reused != null
           ? 0
-          : (applyWatermark ? 1 : 0) +
-              (needed.any((need) => need.range != null) ? 1 : 0) +
+          : (needed.any((need) => need.range != null) ? 1 : 0) +
               needed.length);
     if (reused != null) {
       // Nothing is cut or rendered again, so the bar passes the render part.
       work
-        ..watermarked = reused.watermarked
         ..segments = reused.segments
         ..keep = reused
         ..prepared.addAll(reused.prepared);
@@ -371,29 +351,13 @@ extension _UploaderTrimSend on _UploaderScreenState {
       }
       ensureOwned();
     }
-    if (applyWatermark && reused == null) {
-      ensureOwned();
-      final watermarked = await _applyAutoWatermark(
-          inputFile: sourceFile,
-          fileName: fileName,
-          isCancelled: isCancelled,
-          report: report,
-          slice: renderBudget.next(),
-          ensureOwned: ensureOwned);
-      work.watermarked = watermarked;
-      ensureOwned();
-      baseFile = watermarked.file;
-      baseFileName = watermarked.fileName;
-      baseSizeBytes = watermarked.sizeBytes;
-    }
 
     final files = <_TrimPreparedFile>[...?reused?.trimFiles];
     for (final need in needed) {
       if (need.range == null && reused == null) {
-        files
-            .add(_TrimPreparedFile(need, file: baseFile, fileName: baseFileName)
-              ..width = width
-              ..height = height);
+        files.add(_TrimPreparedFile(need, file: sourceFile, fileName: fileName)
+          ..width = width
+          ..height = height);
       }
     }
     final cuts = reused != null
@@ -402,18 +366,15 @@ extension _UploaderTrimSend on _UploaderScreenState {
     if (cuts.isNotEmpty) {
       ensureOwned();
       // The clip read as each part's own preparation reads it decides which
-      // parts may be copied or made on the video hardware. A watermarked
-      // copy is cut by FFmpeg as before (see endsMayExceedSource).
+      // parts may be copied or made on the video hardware.
       PublishMediaMetadata? baseMedia;
-      if (!applyWatermark) {
-        try {
-          baseMedia = await (widget.probePublishMedia ??
-              const FfmpegPublishMediaProbe().call)(baseFile);
-        } catch (_) {
-          // Unread: every part is FFmpeg's, as before.
-        }
-        ensureOwned();
+      try {
+        baseMedia = await (widget.probePublishMedia ??
+            const FfmpegPublishMediaProbe().call)(sourceFile);
+      } catch (_) {
+        // Unread: every part is FFmpeg's, as before.
       }
+      ensureOwned();
       final cutPlan = ChannelTrimCutPlan(
         cuts: cuts,
         ruleFor: (platform) => _channelTrimRule(platform,
@@ -440,8 +401,8 @@ extension _UploaderTrimSend on _UploaderScreenState {
       final ClipSegmentBatchResult batch;
       try {
         batch = await segment(ClipSegmentRequest(
-          inputFile: baseFile,
-          fileName: baseFileName,
+          inputFile: sourceFile,
+          fileName: fileName,
           ranges: segmentRanges,
           isCancelled: isCancelled,
           onPartProgress: (update) =>
@@ -449,10 +410,6 @@ extension _UploaderTrimSend on _UploaderScreenState {
           // The upright size the seller sees, as clip split passes it.
           displayWidth: draft.videoWidth,
           displayHeight: draft.videoHeight,
-          // The ranges were checked against the original; the watermarked
-          // copy can be a frame shorter, so a range kept to the clip's end
-          // still cuts to the copy's end.
-          endsMayExceedSource: applyWatermark,
           // Each part is prepared for its channels as an untrimmed clip is,
           // but is not rewritten with its index at the front as the clip is.
           copyAtSourceRate: true,
@@ -510,11 +467,10 @@ extension _UploaderTrimSend on _UploaderScreenState {
       final publishFiles = await _preparePublishFiles(
         source: prepared.file,
         sourceName: prepared.fileName,
-        // The whole clip without a watermark is the seller's original,
-        // which may be a MOV: it is remuxed, or sent in its own container
-        // when that fails. A cut or a watermarked file is an MP4 this app
-        // wrote.
-        sourceIsOriginal: need.range == null && !applyWatermark,
+        // The whole clip is the seller's original, which may be a MOV: it is
+        // remuxed, or sent in its own container when that fails. A cut is an
+        // MP4 this app wrote.
+        sourceIsOriginal: need.range == null,
         planned: need.platforms,
         sent: need.platforms,
         prepareTikTok: need.needsTikTokPreparation,
@@ -572,11 +528,9 @@ extension _UploaderTrimSend on _UploaderScreenState {
     // Until every file is uploaded, a failure keeps them for a retry.
     work.keep ??= _KeptPublishPreparation.of(
         key: keepKey,
-        watermarked: work.watermarked,
         prepared: work.prepared,
         segments: work.segments,
         trimFiles: files,
-        baseSizeBytes: baseSizeBytes,
         tikTok: preparedTikTok);
 
     final rawCreateUpload = widget.createUpload ?? _apiClient.createUpload;
@@ -618,7 +572,7 @@ extension _UploaderTrimSend on _UploaderScreenState {
           contentType: prepared.contentType,
           sizeBytes: prepared.sizeBytes ??
               (prepared.need.range == null && prepared.preparationPolicy == null
-                  ? baseSizeBytes
+                  ? sizeBytes
                   : prepared.file.lengthSync()),
           width: prepared.width,
           height: prepared.height,
@@ -727,7 +681,6 @@ extension _UploaderTrimSend on _UploaderScreenState {
       coverImageS3Key: coverImageS3Key,
       settings: requestSettings,
       uploaded: true,
-      appliedWatermark: applyWatermark,
     );
   }
 }

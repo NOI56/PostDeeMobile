@@ -14,7 +14,6 @@ import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
-import 'package:postdee_mobile/features/uploader/watermark_video_processor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/line_break_expectations.dart';
@@ -101,7 +100,7 @@ class _Harness {
 
   final Directory root;
 
-  /// The probe of the clip the draft holds (and of its watermarked copy).
+  /// The probe of the clip the draft holds.
   final PublishMediaMetadata source;
   late final File video = File('${root.path}/$videoName')
     ..writeAsBytesSync(List<int>.filled(512, 1));
@@ -114,7 +113,6 @@ class _Harness {
   final uploadedFiles = <String>[];
   final posts = <CreatePostRequest>[];
   final rendered = <String, PublishMediaMetadata>{};
-  UploaderWatermarkVideoProcessor? watermark;
 
   /// The video rate every rendered copy measures at, like a hardware encoder
   /// that overshoots its target; null measures the requested rate.
@@ -337,7 +335,6 @@ class _Harness {
             now: () => _now,
             probePublishMedia: probe,
             prepareTikTokVideo: prepare,
-            watermarkVideo: watermark,
             readVideoMetadata: (_) async => VideoDimensions(
                 width: source.width!,
                 height: source.height!,

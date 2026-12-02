@@ -34,7 +34,6 @@ class PublishPostPreviewData {
     required this.caption,
     this.coverImagePath,
     Uint8List? coverImageBytes,
-    this.watermarkEnabled = false,
   })  : channels = List.unmodifiable(channels),
         coverImageBytes = coverImageBytes == null
             ? null
@@ -44,7 +43,6 @@ class PublishPostPreviewData {
   final String caption;
   final String? coverImagePath;
   final Uint8List? coverImageBytes;
-  final bool watermarkEnabled;
 }
 
 const _supportedPlatforms = {
@@ -195,12 +193,6 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
           if (_coverNote(channel?.platform) case final note?)
             ReviewText(note, style: Theme.of(context).textTheme.bodySmall),
         ],
-        if (widget.data.watermarkEnabled)
-          ReviewText('ลายน้ำจริงจะถูกใส่ตอนส่งโพสต์',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: colors.onSurfaceVariant)),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: ReviewText('ภาพตัวอย่างก่อนส่ง · หน้าตาจริงอาจต่างตามแพลตฟอร์ม',

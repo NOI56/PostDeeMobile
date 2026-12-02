@@ -17,7 +17,6 @@ import 'package:postdee_mobile/features/uploader/publish_media_identity.dart';
 import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
-import 'package:postdee_mobile/features/uploader/watermark_video_processor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/line_break_expectations.dart';
@@ -99,7 +98,6 @@ class _Harness {
   final posts = <CreatePostRequest>[];
   final recoveries = <CreatePostRequest>[];
   final picks = <PickedVideoFile>[];
-  final watermarked = <String>[];
   int cutCleanups = 0;
 
   /// The cuts were made without the HDR-to-SDR colour conversion.
@@ -293,20 +291,6 @@ class _Harness {
             probePublishMedia: _probe,
             prepareTikTokVideo: _prepareTikTok,
             segmentClip: _segment,
-            watermarkVideo: (request) async {
-              watermarked.add(request.inputFile.path);
-              final output = File('${root.path}/watermarked.mp4')
-                ..writeAsBytesSync(request.inputFile.readAsBytesSync());
-              durations[output.path] = _duration(request.inputFile.path);
-              return WatermarkedVideoResult(
-                file: output,
-                fileName: 'watermarked.mp4',
-                sizeBytes: output.lengthSync(),
-                cleanup: () async {
-                  if (output.existsSync()) output.deleteSync();
-                },
-              );
-            },
             pickVideo: () async => picks.isEmpty ? null : picks.removeAt(0),
             readVideoMetadata: (path) async => VideoDimensions(
                 width: 1080, height: 1920, durationSeconds: _duration(path)),
@@ -602,7 +586,6 @@ void main() {
     expect(cut.copyAtSourceRate, isTrue);
     expect(cut.indexAtFront, isTrue);
     expect(cut.acceptsFastPart, isNotNull);
-    expect(cut.endsMayExceedSource, isFalse);
     // Only TikTok's whole clip goes through TikTok's preparation.
     expect(harness.tikTokInputs.single.path, harness.video.path);
     expect(harness.videoUploadKeys, hasLength(2));
@@ -687,8 +670,8 @@ void main() {
   }
 
   testWidgets(
-      'an old draft with the watermark on cuts from the original clip; the '
-      'retired watermark never renders', (tester) async {
+      'an old draft with the retired watermark on cuts from the original '
+      'clip', (tester) async {
     final harness = await _harness(tester);
     await harness.seed(
         platforms: {'FACEBOOK_REELS'},
@@ -697,10 +680,7 @@ void main() {
     await harness.mount(tester);
     await _confirm(tester);
 
-    expect(harness.watermarked, isEmpty);
     expect(harness.segments.single.inputFile.path, harness.video.path);
-    // No watermarked copy, so the cut is not held to its end rule.
-    expect(harness.segments.single.endsMayExceedSource, isFalse);
     expect(harness.uploads, hasLength(1));
     expect(harness.fileOf(harness.posts.single.videoS3Key),
         contains('cut-0.0-89.5'));

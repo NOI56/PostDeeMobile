@@ -2312,7 +2312,6 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     expect(started.parameters, {
       'platform_count': 2,
       'is_scheduled': false,
-      'watermark_enabled': false,
     });
 
     final succeeded = events.firstWhere(
@@ -2514,11 +2513,10 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
   });
 
   testWidgets(
-      'blocks unavailable publishing before watermark upload and queue creation',
+      'blocks unavailable publishing before upload and queue creation',
       (tester) async {
     var readinessChecks = 0;
     var subscriptionChecks = 0;
-    var watermarkCalls = 0;
     var createUploadCalls = 0;
     var uploadCalls = 0;
     var createPostCalls = 0;
@@ -2555,10 +2553,6 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
                 canUseAnalytics: true,
               );
             },
-            watermarkVideo: (request) async {
-              watermarkCalls += 1;
-              throw StateError('Watermark must not run');
-            },
             createUpload: (_) async {
               createUploadCalls += 1;
               throw StateError('Upload must not be created');
@@ -2582,7 +2576,6 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
 
     expect(readinessChecks, 1);
     expect(subscriptionChecks, 0);
-    expect(watermarkCalls, 0);
     expect(createUploadCalls, 0);
     expect(uploadCalls, 0);
     expect(createPostCalls, 0);
@@ -2634,10 +2627,9 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
         findsOneWidget);
   });
 
-  testWidgets('blocks an old API before watermark upload and queue creation',
+  testWidgets('blocks an old API before upload and queue creation',
       (tester) async {
     var subscriptionChecks = 0;
-    var watermarkCalls = 0;
     var createUploadCalls = 0;
     var uploadCalls = 0;
     var createPostCalls = 0;
@@ -2671,10 +2663,6 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
                 canUseAnalytics: true,
               );
             },
-            watermarkVideo: (request) async {
-              watermarkCalls += 1;
-              throw StateError('Watermark must not run');
-            },
             createUpload: (_) async {
               createUploadCalls += 1;
               throw StateError('Upload must not be created');
@@ -2697,7 +2685,6 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     await _settlePublishSubmission(tester);
 
     expect(subscriptionChecks, 0);
-    expect(watermarkCalls, 0);
     expect(createUploadCalls, 0);
     expect(uploadCalls, 0);
     expect(createPostCalls, 0);

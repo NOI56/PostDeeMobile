@@ -63,19 +63,18 @@ typedef _PublishPreparationOwner = ({
 
 /// Everything that decides the files a send prepares from its source: the
 /// owner, the source file (path, length and the draft's SHA-256 content
-/// fingerprint, which also covers the watermark choice and the cover), its
-/// name, the watermark, TikTok's duration limit, and [files], which names
-/// each file to make (its channels, so TikTok's preparation and each
-/// channel's quality and size, and each trimmed part). Two attempts with
-/// equal keys prepare the same files. A modified time is not used: every
-/// send saves the draft, which writes a fresh copy of the clip.
+/// fingerprint, which also covers the cover), its name, TikTok's duration
+/// limit, and [files], which names each file to make (its channels, so
+/// TikTok's preparation and each channel's quality and size, and each
+/// trimmed part). Two attempts with equal keys prepare the same files. A
+/// modified time is not used: every send saves the draft, which writes a
+/// fresh copy of the clip.
 typedef _PublishPreparationKey = ({
   _PublishPreparationOwner owner,
   String sourcePath,
   int sourceBytes,
   String sourceFingerprint,
   String sourceName,
-  bool watermark,
   int tikTokMaxDurationSeconds,
   String files,
 });
@@ -91,12 +90,10 @@ typedef _PublishPreparationKey = ({
 class _KeptPublishPreparation {
   _KeptPublishPreparation._({
     required this.key,
-    required this.watermarked,
     required this.prepared,
     required this.segments,
     required this.wholeClip,
     required this.trimFiles,
-    required this.baseSizeBytes,
     required this.tikTok,
     required Map<String, int> fileBytes,
   }) : _fileBytes = fileBytes;
@@ -105,17 +102,14 @@ class _KeptPublishPreparation {
   /// a file cannot be read.
   static _KeptPublishPreparation? of({
     required _PublishPreparationKey? key,
-    WatermarkedVideoResult? watermarked,
     Iterable<TikTokPreparedVideoResult> prepared = const [],
     ClipSegmentBatchResult? segments,
     _PublishFiles? wholeClip,
     List<_TrimPreparedFile>? trimFiles,
-    int? baseSizeBytes,
     ({double? seconds})? tikTok,
   }) {
     if (key == null) return null;
     final files = <File>[
-      if (watermarked != null) watermarked.file,
       for (final video in prepared) video.file,
       ...?segments?.parts.map((part) => part.file),
       if (wholeClip != null) ...[
@@ -137,19 +131,16 @@ class _KeptPublishPreparation {
     }
     return _KeptPublishPreparation._(
       key: key,
-      watermarked: watermarked,
       prepared: List.unmodifiable(prepared),
       segments: segments,
       wholeClip: wholeClip,
       trimFiles: trimFiles == null ? null : List.unmodifiable(trimFiles),
-      baseSizeBytes: baseSizeBytes,
       tikTok: tikTok,
       fileBytes: fileBytes,
     );
   }
 
   final _PublishPreparationKey key;
-  final WatermarkedVideoResult? watermarked;
 
   /// TikTok's file, a remuxed main and each own copy.
   final List<TikTokPreparedVideoResult> prepared;
@@ -163,9 +154,6 @@ class _KeptPublishPreparation {
   /// A trimmed send's files, one per needed part.
   final List<_TrimPreparedFile>? trimFiles;
 
-  /// A trimmed send's base (the clip or its watermarked copy) size.
-  final int? baseSizeBytes;
-
   /// The measured length of TikTok's prepared file, when one was made.
   final ({double? seconds})? tikTok;
 
@@ -174,7 +162,6 @@ class _KeptPublishPreparation {
 
   /// A kept file was made without the HDR-to-SDR colour conversion.
   bool get hdrToneMapSkipped =>
-      (watermarked?.hdrToneMapSkipped ?? false) ||
       (segments?.hdrToneMapSkipped ?? false) ||
       prepared.any((video) => video.hdrToneMapSkipped);
 
@@ -203,11 +190,6 @@ class _KeptPublishPreparation {
     }
     try {
       await segments?.cleanupTemporaryFiles();
-    } catch (error) {
-      failure ??= error;
-    }
-    try {
-      await watermarked?.cleanupTemporaryFiles();
     } catch (error) {
       failure ??= error;
     }
@@ -365,7 +347,6 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     required File source,
     required String sourceFingerprint,
     required String sourceName,
-    required bool watermark,
     required int tikTokMaxDurationSeconds,
     required String files,
   }) {
@@ -379,7 +360,6 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         sourceBytes: stat.size,
         sourceFingerprint: sourceFingerprint,
         sourceName: sourceName,
-        watermark: watermark,
         tikTokMaxDurationSeconds: tikTokMaxDurationSeconds,
         files: files,
       );
@@ -483,8 +463,8 @@ extension _UploaderPublishFiles on _UploaderScreenState {
 
   /// Measures [source], plans with [planned] (TikTok's main is prepared when
   /// [prepareTikTok]), prepares main, then the own copy of every destination
-  /// in [sent] that cannot take main, all from [source], so a watermark or a
-  /// trimmed part carries into every file. Without TikTok, main is [source]
+  /// in [sent] that cannot take main, all from [source], so a trimmed part
+  /// carries into every file. Without TikTok, main is [source]
   /// untouched; when [source] is the seller's original ([sourceIsOriginal])
   /// it is only rewritten as an MP4 with its index at the front (a stream
   /// copy); when that fails a MOV is encoded as an MP4 instead, and only if

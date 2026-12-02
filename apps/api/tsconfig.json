@@ -12,6 +12,6 @@
     "noEmit": true,
     "types": ["node", "vitest"]
   },
-  "include": ["src/**/*.ts", "vitest.config.ts", "scripts/store-link-preview.ts"],
+  "include": ["src/**/*.ts", "vitest.config.ts", "scripts/store-link-preview.ts", "scripts/owner-operations.ts"],
   "exclude": ["node_modules"]
 }

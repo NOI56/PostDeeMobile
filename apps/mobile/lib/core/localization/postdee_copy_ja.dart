@@ -2,11 +2,13 @@
 // `postDeeUiTranslations` in postdee_text.dart for the master list).
 // First translated 2026-11-29; edit entries in place. Keep every
 // {placeholder} exactly as in the English key.
+import 'postdee_copy_draft_account_set.dart';
 import 'postdee_copy_post_stats.dart';
 import 'postdee_copy_threads.dart';
 
 const japaneseUiTranslations = <String, String>{
   ...postStatsJapaneseTranslations,
+  ...draftAccountSetJapaneseTranslations,
   ...threadsJapaneseUiTranslations,
   'Sign out?':
       'ログアウトしますか？',
@@ -4468,6 +4470,8 @@ const japaneseUiTranslations = <String, String>{
       'Appleでサインインのアクセスを取り消せませんでした。アカウントは削除されていません。もう一度お試しください。',
   'Account deletion is unavailable. Please try again later.':
       'アカウントの削除は利用できません。しばらくしてからもう一度お試しください。',
+  'Our team needs to check your account before it can be deleted. Nothing has been deleted yet. Please contact the team and we will finish the deletion for you.':
+      'アカウントを削除する前に、チームによる確認が必要です。まだ何も削除されていません。チームに問い合わせていただければ、削除を完了します。',
   'Video deletion is unavailable. Please try again later.':
       '動画の削除は利用できません。しばらくしてからもう一度お試しください。',
   'Could not delete your videos. Your account still exists. Please try again.':

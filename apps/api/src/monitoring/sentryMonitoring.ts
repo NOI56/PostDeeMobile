@@ -3,13 +3,30 @@ import type { ErrorEvent, EventHint, NodeOptions } from '@sentry/node';
 
 import type { SentryMonitoringConfig } from './sentryConfig.js';
 
-const operations = new Set([
+// Fixed operation names only: any other value loses its `operation` tag (the
+// error is still sent). Every dotted `operation: '...'` literal reported from
+// `src/` must be listed here; sentryMonitoring.test.ts scans the source for it.
+export const monitoringOperations: ReadonlySet<string> = new Set([
   'http.unhandled', 'http.response', 'publishing.platform', 'publishing.cleanup',
   'scheduler.poll', 'scheduler.process', 'scheduler.uploadSweep', 'scheduler.providerRefusal',
+  'scheduler.sideWork',
   'worker.failure', 'worker.connection',
   'server.shutdown', 'server.startup', 'captions.provider', 'ai.transcription', 'ai.planning',
-  'notifications.delivery', 'appcheck.unavailable'
+  'notifications.delivery', 'appcheck.unavailable',
+  'account.deletionReview', 'users.activity',
+  'tiktok.client', 'tiktok.sync.lateSend',
+  'postStats.postDetail', 'postStats.sync', 'postStats.sync.getPostStats', 'postStats.sync.plan',
+  'postStats.sync.record',
+  'postproxy.connect.unkeptGroupDelete', 'postproxy.groupCleanup', 'postproxy.groupCleanup.cursor',
+  'postproxy.groupCleanup.extraSetsRead', 'postproxy.groupCleanup.notify',
+  'postproxy.groupCleanup.recordEvent', 'postproxy.legacy', 'postproxy.legacyRefund',
+  'postproxy.noCredits', 'postproxy.notFound', 'postproxy.owner', 'postproxy.pendingDelete',
+  'postproxy.pendingDelete.enqueue', 'postproxy.refund', 'postproxy.scheduleGuard',
+  'postproxy.settle', 'postproxy.sync.cancelDelete', 'postproxy.sync.latePatch',
+  'postproxy.sync.lateRecreate', 'postproxy.sync.requeue', 'postproxy.sync.revert',
+  'postproxy.unauthorized', 'postproxy.webhook.handler', 'postproxy.webhook.store'
 ]);
+const operations = monitoringOperations;
 const errorNames = new Set([
   'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError',
   'RetryablePublishError', 'ProviderRefusedPublishError', 'PublishOutcomeUnknownError', 'TikTokPublishingError',

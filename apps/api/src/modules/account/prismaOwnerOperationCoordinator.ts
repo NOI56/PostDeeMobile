@@ -17,6 +17,8 @@ const ownerOperationContext = new AsyncLocalStorage<OwnerOperationContext>();
 
 // Unknown remote outcomes must survive a fulfilled HTTP/worker result. These
 // records are reconciled explicitly; elapsed time never proves completion.
+// Past staleOwnerOperationMinutes, account deletion stops for review instead
+// of sealing, and an operator releases them (npm run owner-operations).
 export const retainCurrentOwnerOperation = (ownerId: string): void => {
   const context = ownerOperationContext.getStore();
   if (context?.ownerId === ownerId) context.retained = true;

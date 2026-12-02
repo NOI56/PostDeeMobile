@@ -100,14 +100,18 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                             // The post's account set, chosen here too because
                             // each set keeps its own writing style and AI
                             // writes before the channels step.
-                            if (_showsAccountSetSelector) ...[
+                            if (_showsAccountSetSelector ||
+                                _unavailableRequiredAccountSet != null) ...[
                               const SizedBox(height: AppTheme.spaceMd),
                               UploaderAccountSetSelector(
                                 key: const ValueKey(
                                     'uploader-ai-account-set-selector'),
                                 sets: _activeAccountSets,
                                 value: _accountSetForRequest,
-                                onChanged: _accountSetChoiceEnabled
+                                unavailableMessage:
+                                    _accountSetUnavailableMessage(context),
+                                onChanged: _accountSetChoiceEnabled &&
+                                        _activeAccountSets.isNotEmpty
                                     ? (setNumber) {
                                         if (!current()) return;
                                         _chooseAccountSet(setNumber);

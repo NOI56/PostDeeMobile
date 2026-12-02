@@ -28,10 +28,17 @@ import {
   ManagedUploadServiceError,
   type ManagedUploadService
 } from '../uploads/managedUploadService.js';
+import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
 import { renderAccountDeletionPage } from './accountDeletionPage.js';
 import type { AccountIdentityDeleter } from './firebaseIdentityDeleter.js';
 import type { OwnerMutationCoordinator } from './ownerMutationLock.js';
 import { OwnerOperationBusyError } from './ownerOperationQueue.js';
+import {
+  createStaleOwnerOperationReader,
+  type OwnerOperationReviewDelegate,
+  type StaleOwnerOperationReader,
+  type StaleOwnerOperations
+} from './ownerOperationReview.js';
 import type { UploadSessionStore } from '../uploads/uploadSessionStore.js';
 
 /**
@@ -43,6 +50,8 @@ export type PrismaAccountClient = {
   user: {
     deleteMany: (args: { where: { id: string } }) => Promise<{ count: number }>;
   };
+  // Read only: finds owner operation rows too old to be running work.
+  managedOwnerOperation?: Partial<OwnerOperationReviewDelegate>;
 };
 
 export type AccountRouteDependencies = {
@@ -92,6 +101,9 @@ export type AccountRouteDependencies = {
     'getOwnerDeletionAuthorization' | 'authorizeOwnerDeletion'> &
     Partial<Pick<UploadSessionStore, 'acquireOwnerDeletion'>>;
   prisma?: PrismaAccountClient;
+  // Stale owner operation rows (older than staleOwnerOperationMinutes). Read
+  // through `prisma` when it is not given; without either nothing is checked.
+  readStaleOwnerOperations?: StaleOwnerOperationReader;
   nowSeconds?: () => number;
 };
 
@@ -155,6 +167,15 @@ export const registerAccountRoutes = (
     prisma,
     nowSeconds = () => Math.floor(Date.now() / 1000)
   } = dependencies;
+
+  const reviewDelegate = prisma?.managedOwnerOperation;
+  const readStaleOwnerOperations = dependencies.readStaleOwnerOperations ??
+    (typeof reviewDelegate?.findMany === 'function'
+      ? createStaleOwnerOperationReader({
+          delegate: reviewDelegate as OwnerOperationReviewDelegate,
+          now: () => new Date(nowSeconds() * 1000)
+        })
+      : undefined);
 
   const canCleanPostPeer = Boolean(
     postPeerConnectClient?.supportsIntegrationCleanup && postPeerConnectClient.disconnectIntegration
@@ -238,6 +259,40 @@ export const registerAccountRoutes = (
     });
   };
 
+  // A retained owner operation is reconciled only by an operator, so a
+  // deletion behind one would seal the account and then wait forever. Stop
+  // before anything is written instead; fresh rows are running work and still
+  // drain below. Returns true when it answered.
+  const stopForStaleOwnerOperations = async (userId: string, response: AccountDeletionResponder) => {
+    if (!readStaleOwnerOperations) return false;
+    let stale: StaleOwnerOperations | undefined;
+    try {
+      stale = await readStaleOwnerOperations(userId);
+    } catch {
+      response.status(503).json({
+        status: 'error', code: 'ACCOUNT_WRITE_DRAIN_FAILED',
+        message: 'Could not check active account work. Please try again.'
+      });
+      return true;
+    }
+    if (!stale) return false;
+    const sealed = stale.ownerStatus !== 'ACTIVE';
+    // Codes and counts only; `npm run owner-operations -- list` names the owner.
+    console.error('Account deletion needs review', {
+      code: 'ACCOUNT_DELETION_NEEDS_REVIEW', staleOperations: stale.count,
+      oldestAgeMinutes: Math.floor((nowSeconds() * 1000 - stale.oldestStartedAt.getTime()) / 60_000),
+      ownerState: stale.ownerStatus
+    });
+    reportMonitoringError(new Error('Account deletion needs review'), { operation: 'account.deletionReview' });
+    response.status(409).json({
+      status: 'error', code: 'ACCOUNT_DELETION_NEEDS_REVIEW',
+      message: sealed
+        ? 'Account deletion needs a quick check by support. Please contact support to finish the deletion.'
+        : 'Account deletion needs a quick check by support. Your account keeps working; please contact support to finish the deletion.'
+    });
+    return true;
+  };
+
   // Public, static deletion request page for store listings; no sign-in.
   router.get('/account-deletion', (_request, response) => {
     const nonce = randomBytes(18).toString('base64');
@@ -292,6 +347,10 @@ export const registerAccountRoutes = (
       });
       return;
     }
+
+    // An error, not a field on the OK answer: installed apps stop here, before
+    // revoking Sign in with Apple, only when readiness fails.
+    if (await stopForStaleOwnerOperations(authUser.id, response)) return;
 
     response.json({
       status: 'ok',
@@ -367,6 +426,10 @@ export const registerAccountRoutes = (
       });
       return;
     }
+
+    // Before the consent/DELETING write below: never seal into a drain that
+    // cannot finish. An owner sealed earlier gets the same answer on retry.
+    if (await stopForStaleOwnerOperations(userId, response)) return;
 
     if (authUser.provider === 'firebase') {
       try {

@@ -9,6 +9,7 @@ import type { RequestHandler, Response, Router } from 'express';
 import type { AuthUser } from '../auth/authTypes.js';
 import type { AdminConsoleConfig } from './adminConfig.js';
 import type { AdminDataSource } from './adminDataSource.js';
+import { createMemoryAdminActionLog, isMemoryAdminActionLog, type AdminActionRecorder } from './adminActionLog.js';
 import { createAdminCostExtension } from './adminCostRoutes.js';
 import { createMemoryCostSettingsStore, createMemoryCostUsageSource, createPrismaCostSettingsStore,
   createPrismaCostUsageSource } from './adminCostStore.js';
@@ -21,6 +22,12 @@ import { createMemoryHealthSource, createPrismaHealthSource } from './adminHealt
 import { emptyRevenueSnapshot } from './adminRevenue.js';
 import { createAdminRevenueExtension } from './adminRevenueRoutes.js';
 import { createMemoryRevenueSource, createPrismaRevenueSource } from './adminRevenueStore.js';
+import { createAdminNotesExtension } from './adminNotesRoutes.js';
+import { createMemoryAdminNotesStore, createPrismaAdminNotesStore } from './adminNotesStore.js';
+import { createAdminHistoryExtension } from './adminHistoryRoutes.js';
+import { createMemoryAdminHistoryReader, createPrismaAdminHistoryReader } from './adminHistoryStore.js';
+import { createAdminDirectoryExtension } from './adminDirectoryRoutes.js';
+import { createMemoryDirectorySource, createPrismaDirectorySource } from './adminDirectoryStore.js';
 
 export type AdminApiContext = {
   config: AdminConsoleConfig;
@@ -39,20 +46,41 @@ export type AdminApiContext = {
 export type AdminApiExtension = (api: Router, context: AdminApiContext) => void;
 
 /** Everything a feature may need from the server; add new optional fields here, not in app.ts. */
-export type AdminExtensionDeps = { prisma?: PrismaClient; now?: () => Date };
+export type AdminExtensionDeps = { prisma?: PrismaClient; now?: () => Date;
+  /**
+   * The one action log app.ts also gives registerAdminConsole. Without a
+   * database a memory log (createMemoryAdminActionLog) is also what the notes
+   * store writes to and the history page reads.
+   */
+  actionLog?: AdminActionRecorder };
 
 export const createAdminExtensions = (deps: AdminExtensionDeps = {}): AdminApiExtension[] => {
   const { prisma } = deps;
   // One settings store: the revenue page reads the prices, VAT, store fee and
   // exchange rate the owner saves on the cost page.
   const settings = prisma ? createPrismaCostSettingsStore(prisma, deps.now) : createMemoryCostSettingsStore({ now: deps.now });
+  const { actionLog } = deps;
+  // Without a database, notes and history share a memory log (empty unless one is given).
+  const memoryLog = prisma ? undefined : isMemoryAdminActionLog(actionLog) ? actionLog : createMemoryAdminActionLog({ now: deps.now });
   return [
     // Cost and profit page (owner only). Without a database: starting values and no members.
-    createAdminCostExtension({ settings, usage: prisma ? createPrismaCostUsageSource(prisma) : createMemoryCostUsageSource([]) }),
+    createAdminCostExtension({ settings, usage: prisma ? createPrismaCostUsageSource(prisma) : createMemoryCostUsageSource([]),
+      recordAction: actionLog && (entry => actionLog.record(entry)) }),
     // Read-only report pages. Without a database each one answers for a service with no members.
     createAdminRevenueExtension({ settings,
       source: prisma ? createPrismaRevenueSource(prisma) : createMemoryRevenueSource(asOf => emptyRevenueSnapshot(asOf.toISOString())) }),
     createAdminGrowthExtension({ source: prisma ? createPrismaGrowthSource(prisma) : createMemoryGrowthSource(emptyGrowthSnapshot) }),
-    createAdminHealthExtension({ source: prisma ? createPrismaHealthSource(prisma) : createMemoryHealthSource(emptyHealthSnapshot) })
+    createAdminHealthExtension({ source: prisma ? createPrismaHealthSource(prisma) : createMemoryHealthSource(emptyHealthSnapshot) }),
+    // Internal member notes (member drawer) and the unified action history page, owners and viewers.
+    createAdminNotesExtension({ store: prisma ? createPrismaAdminNotesStore(prisma, deps.now) : createMemoryAdminNotesStore({ now: deps.now, actionLog: memoryLog }) }),
+    createAdminHistoryExtension({ reader: prisma ? createPrismaAdminHistoryReader(prisma) : createMemoryAdminHistoryReader({ actionLog: memoryLog }) }),
+    // Advanced member search and whole-set export. The export is written to the action log before the
+    // file is sent; with no log at all it refuses. Without a database: a service with no members.
+    createAdminDirectoryExtension({ source: prisma ? createPrismaDirectorySource(prisma) : createMemoryDirectorySource([]),
+      recordAction: async entry => {
+        const log = actionLog ?? memoryLog;
+        if (!log) throw new Error('Admin action log is not configured');
+        await log.record(entry);
+      } })
   ];
 };

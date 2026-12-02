@@ -1391,6 +1391,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
             'ระบบลบบัญชียังไม่พร้อม กรุณาลองใหม่ภายหลัง',
             'Account deletion is unavailable. Please try again later.',
           ),
+        // Work for this account has been open for hours; support finishes
+        // the deletion after checking it (audit run-4 ส2).
+        'ACCOUNT_DELETION_NEEDS_REVIEW' => deletionText(
+            'บัญชีนี้ต้องให้ทีมงานตรวจสอบก่อนจึงจะลบได้ ยังไม่มีข้อมูลใดถูกลบ กรุณาติดต่อทีมงาน แล้วเราจะลบให้เรียบร้อย',
+            'Our team needs to check your account before it can be deleted. Nothing has been deleted yet. Please contact the team and we will finish the deletion for you.',
+          ),
         'ACCOUNT_MEDIA_CLEANUP_UNAVAILABLE' => deletionText(
             'ระบบลบวิดีโอยังไม่พร้อม กรุณาลองใหม่ภายหลัง',
             'Video deletion is unavailable. Please try again later.',

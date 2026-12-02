@@ -1,5 +1,46 @@
 # PostDee Mobile
 
+## Audit run-4 fixes: account set in drafts, Store link buttons, slow uploads (2026-12-03)
+
+Branch `claude/audit-run4-top-fixes`, local candidate, not yet merged. Four
+mobile findings from the security and bug audit of 2026-12-03:
+
+- **Drafts and clip sets remember their account (ส1).** A saved draft keeps
+  the account set ("บัญชี N" / "Account N") it was made for in its
+  `manifest.json`, and a clip set keeps it in its journal; splitting a draft
+  passes it to the clip set and its parts. Reopening a draft, and reopening
+  or resuming a clip set, sends every part to that set. If the set was
+  removed or is beyond the plan, the channels step shows "Account N, saved
+  with this post, can no longer be used to post. Choose the account to post
+  to." and sending is blocked; it never falls back to the first account. A
+  single draft can pick another account on purpose; a clip set that already
+  started sending stops before uploading anything. While account sets are off
+  the remembered set is ignored and posts go out as before. Older drafts
+  without the field post through the current choice. The set is not part of
+  the upload fingerprint, so earlier upload receipts still match. The privacy
+  policy (Thai and English) now lists it among the draft data on the device.
+- **Store link with email or phone buttons (ส3).** The editor could not load
+  a page again once it had a `mailto:` or `tel:` button, because the API
+  client accepted only web links. The client now uses the editor's own rule
+  (`core/models/link_in_bio_destination.dart`), the same as the server's.
+- **Slow uploads (ก1).** Each upload part had one fixed 180-second deadline,
+  so three parts sharing a slow uplink could fail. A part now fails only
+  after 60 seconds without progress, or when no answer comes after the last
+  byte (`core/network/api_client/api_upload_deadline.dart`). Cancel still
+  closes a part at once.
+- **Account deletion needs a check (ส2).** For the API's new
+  `409 ACCOUNT_DELETION_NEEDS_REVIEW` the app says "บัญชีนี้ต้องให้ทีมงาน
+  ตรวจสอบก่อนจึงจะลบได้ ยังไม่มีข้อมูลใดถูกลบ กรุณาติดต่อทีมงาน แล้วเราจะลบให้
+  เรียบร้อย" (`postdee_shell.dart`).
+
+Copy in Thai, English, Vietnamese, Filipino and Japanese. Tests added:
+`test/draft_account_set_store_test.dart`,
+`test/uploader_draft_account_set_test.dart`,
+`test/uploader_clip_group_account_set_test.dart`,
+`test/upload_idle_timeout_test.dart`, plus new cases in
+`test/link_in_bio_api_client_test.dart` and `test/postdee_shell_test.dart`.
+No APK was built yet and nothing was checked on a phone.
+
 ## Five fixes from the POCO walkthrough (2026-12-03)
 
 Branch `claude/poco-walk-fixes`. A read-only walk through the Staging app on

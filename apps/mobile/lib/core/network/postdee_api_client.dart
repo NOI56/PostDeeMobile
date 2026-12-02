@@ -12,8 +12,10 @@ import '../config/app_config.dart';
 import '../localization/language_controller.dart';
 import '../models/caption_writing_style.dart';
 import '../models/link_in_bio_appearance.dart';
+import '../models/link_in_bio_destination.dart';
 import '../models/profile_template_catalog.generated.dart';
 import '../monitoring/postdee_sentry_monitoring.dart';
+import 'browser_http_client.dart' show BrowserHttpClient;
 import 'browser_http_client_factory.dart';
 import 'upload_source.dart';
 
@@ -22,6 +24,7 @@ export 'upload_source.dart';
 part 'api_client/api_common.dart';
 part 'api_client/api_uploads.dart';
 part 'api_client/api_multipart_parts.dart';
+part 'api_client/api_upload_deadline.dart';
 part 'api_client/api_posts.dart';
 part 'api_client/api_captions.dart';
 part 'api_client/api_store_link.dart';
@@ -271,12 +274,14 @@ class PostDeeApiClient {
     this.requestTimeout = const Duration(seconds: 20),
     this.aiRequestTimeout = const Duration(seconds: 120),
     this.uploadRequestTimeout = const Duration(seconds: 180),
+    this.uploadIdleTimeout = defaultUploadIdleTimeout,
     this.coldStartReadRetryDelay = defaultColdStartReadRetryDelay,
     bool releaseMode = AppConfig.isReleaseBuild,
     bool enableFirebaseAuth = AppConfig.enableFirebaseAuth,
   })  : assert(requestTimeout > Duration.zero),
         assert(aiRequestTimeout > Duration.zero),
         assert(uploadRequestTimeout > Duration.zero),
+        assert(uploadIdleTimeout > Duration.zero),
         _customHttpClient = httpClient,
         _baseUri = Uri.parse(baseUrl),
         _refusesCleartextApi = releaseMode &&
@@ -295,7 +300,15 @@ class PostDeeApiClient {
   final HttpClient? _customHttpClient;
   final Duration requestTimeout;
   final Duration aiRequestTimeout;
+
+  /// How long an upload waits for the storage answer after its last byte
+  /// (longer when the body itself took longer to hand over). A browser, which
+  /// cannot report body progress, gives each part this per part in flight.
   final Duration uploadRequestTimeout;
+
+  /// An upload request that hands over no body bytes for this long is closed
+  /// as stalled; one that keeps moving is never cut off for taking long.
+  final Duration uploadIdleTimeout;
 
   /// The pause before a read-only `GET` tries once more after it timed out
   /// or could not connect, as happens while a just-deployed or sleeping
@@ -532,13 +545,8 @@ class PostDeeApiClient {
     try {
       _sessionBinding?.ensureCurrent();
       var pending = operation(scope).timeout(timeout, onTimeout: () {
-        const error = ApiException(
-          'ระบบตอบกลับช้าเกินไป กรุณาลองใหม่อีกครั้ง',
-          statusCode: HttpStatus.requestTimeout,
-          code: apiRequestTimeoutCode,
-        );
-        scope.cancel(error);
-        throw error;
+        scope.cancel(_requestTimeoutError);
+        throw _requestTimeoutError;
       });
       if (cancelSignal != null) {
         // Cancel closes the connection like the deadline does; a request that
@@ -1852,7 +1860,12 @@ class PostDeeApiClient {
       );
     }
 
-    return _withRequestDeadline(uploadRequestTimeout, (scope) async {
+    // Parts in flight share the uplink; a browser body cannot be watched, so
+    // there each part's answer window covers its share of the bytes.
+    final answer = _uploadBodyIsBuffered
+        ? uploadRequestTimeout * multipartPartConcurrency
+        : uploadRequestTimeout;
+    return _withUploadDeadline(answer, (scope, deadline) async {
       final request = await scope.open(_httpClient.openUrl(
         part.uploadMethod.toUpperCase(),
         Uri.parse(part.uploadUrl),
@@ -1865,13 +1878,13 @@ class PostDeeApiClient {
         ..contentLength = end - start
         ..bufferOutput = false;
       var partBytes = 0;
-      await request.addStream(onPartBytes == null
-          ? source.openRange(start, end)
-          : _countedSourceStream(source, start: start, end: end,
-              sent: (chunkBytes) {
-              partBytes += chunkBytes;
-              onPartBytes(partBytes);
-            }));
+      await request.addStream(_countedSourceStream(source,
+          start: start, end: end, sent: (chunkBytes) {
+        deadline.moved();
+        partBytes += chunkBytes;
+        onPartBytes?.call(partBytes);
+      }));
+      deadline.bodySent();
       scope.checkActive();
 
       final response = await request.close();
@@ -2080,7 +2093,7 @@ class PostDeeApiClient {
       );
     }
 
-    await _withRequestDeadline(uploadRequestTimeout, (scope) async {
+    await _withUploadDeadline(uploadRequestTimeout, (scope, deadline) async {
       final request =
           await scope.open(_httpClient.putUrl(Uri.parse(upload.uploadUrl!)));
 
@@ -2094,13 +2107,13 @@ class PostDeeApiClient {
       var sentBytes = 0;
       _reportUploadProgress(onProgress, 0, totalBytes);
       // A legacy signed URL takes the whole source in one request.
-      await request.addStream(onProgress == null
-          ? source.openRange(0, totalBytes)
-          : _countedSourceStream(source, start: 0, end: totalBytes,
-              sent: (chunkBytes) {
-              sentBytes += chunkBytes;
-              _reportUploadProgress(onProgress, sentBytes, totalBytes);
-            }));
+      await request.addStream(_countedSourceStream(source,
+          start: 0, end: totalBytes, sent: (chunkBytes) {
+        deadline.moved();
+        sentBytes += chunkBytes;
+        _reportUploadProgress(onProgress, sentBytes, totalBytes);
+      }));
+      deadline.bodySent();
       scope.checkActive();
 
       final response = await request.close();

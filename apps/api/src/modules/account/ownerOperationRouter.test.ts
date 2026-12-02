@@ -9,6 +9,10 @@ import { registerCaptionRoutes } from '../captions/captionRoutes.js';
 import { generateLocalAffiliateCaption, generateLocalRealClipCaption } from '../captions/captionService.js';
 import { createInMemoryRealClipCaptionUsageStore } from '../captions/captionUsageStore.js';
 import { createSubscriptionStore } from '../subscriptions/subscriptionStore.js';
+import { PostPeerConnectProviderError } from '../socialConnections/postPeerConnectClient.js';
+import { registerSocialConnectionRoutes } from '../socialConnections/socialConnectionRoutes.js';
+import { createInMemorySocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
+import { createUserStore } from '../users/userStore.js';
 
 const deferred = () => {
   let resolve!: () => void;
@@ -123,8 +127,10 @@ describe('owner operation route lifetime', () => {
     ['TIKTOK_CREATOR_INFO_INVALID', false],
     ['AI_MEDIA_BUSY', false],
     ['AGE_CONFIRMATION_UNAVAILABLE', false],
+    // Only the social connection routes answer it; they never create a post.
+    ['SOCIAL_CONNECTION_FAILED', false],
     ['PUBLISH_OUTCOME_UNKNOWN', true],
-    ['SOCIAL_CONNECTION_FAILED', true]
+    ['POST_PUBLISH_FAILED', true]
   ])('retains only uncertain remote error %s', async (code, retained) => {
     const release = vi.fn(async () => undefined);
     const run = createOwnerOperationRunner({ admit: async () => 'operation-a', release });
@@ -137,6 +143,84 @@ describe('owner operation route lifetime', () => {
     await request(app).post('/action').expect(503);
     if (retained) expect(release).not.toHaveBeenCalled();
     else await vi.waitFor(() => expect(release).toHaveBeenCalledOnce());
+  });
+
+  const ticketApp = (ticket: string) => {
+    const release = vi.fn(async () => undefined);
+    const run = createOwnerOperationRunner({ admit: async () => ticket, release });
+    const app = express();
+    app.use(express.json());
+    const router = createOwnerOperationRouter(express.Router(), run);
+    const auth: express.RequestHandler = (_request, response, next) => {
+      response.locals.authUser = { id: 'owner', provider: 'mock' }; next();
+    };
+    const errors: unknown[] = [];
+    const finish = () => {
+      app.use(router);
+      app.use((error: unknown, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
+        errors.push(error);
+        response.status(500).json({ status: 'error' });
+      });
+    };
+    return { app, router, auth, release, errors, finish };
+  };
+
+  it('releases a social connection refresh that answers SOCIAL_CONNECTION_FAILED', async () => {
+    const { app, router, auth, release, finish } = ticketApp('refresh-ticket');
+    const store = createInMemorySocialConnectionStore();
+    await store.setProfileId({ userId: 'owner', profileId: 'profile-a' });
+    const listIntegrations = vi.fn(async () => { throw new PostPeerConnectProviderError(503); });
+    registerSocialConnectionRoutes(router, auth, {
+      store, userStore: createUserStore(),
+      connectClient: { supportsIntegrationCleanup: true, createProfile: vi.fn(), createConnectUrl: vi.fn(),
+        listIntegrations, disconnectIntegration: vi.fn() }
+    });
+    finish();
+    const response = await request(app).post('/social-connections/refresh').send({}).expect(502);
+    expect(response.body.code).toBe('SOCIAL_CONNECTION_FAILED');
+    expect(listIntegrations).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(release).toHaveBeenCalledExactlyOnceWith('owner', 'refresh-ticket'));
+  });
+
+  it.each(['/auth/me', '/social-connections', '/billing/subscription', '/uploads/upload-a'])(
+    'releases mutating read %s after a thrown error or a 5xx answer', async (path) => {
+    for (const failure of ['throw', 'answer'] as const) {
+      const { app, router, auth, release, errors, finish } = ticketApp('read-ticket');
+      const failed = new Error('database unavailable');
+      router.get(path, auth, async (_request, response) => {
+        if (failure === 'throw') throw failed;
+        response.status(503).json({ status: 'error', code: 'UNLISTED_READ_FAILURE' });
+      });
+      finish();
+      await request(app).get(path).expect(failure === 'throw' ? 500 : 503);
+      await vi.waitFor(() => expect(release).toHaveBeenCalledExactlyOnceWith('owner', 'read-ticket'));
+      // The original error still reaches Express' error handling.
+      expect(errors).toEqual(failure === 'throw' ? [failed] : []);
+    }
+  });
+
+  it('releases a HEAD request on a mutating read that throws', async () => {
+    const { app, router, auth, release, finish } = ticketApp('head-ticket');
+    router.get('/billing/subscription', auth, async () => { throw new Error('database unavailable'); });
+    finish();
+    await request(app).head('/billing/subscription').expect(500);
+    await vi.waitFor(() => expect(release).toHaveBeenCalledExactlyOnceWith('owner', 'head-ticket'));
+  });
+
+  it.each(['throw', 'answer'] as const)('still retains a posting route after a %s', async (failure) => {
+    const { app, router, auth, release, finish } = ticketApp('post-ticket');
+    const settled = deferred();
+    router.post('/posts', auth, async (_request, response) => {
+      try {
+        if (failure === 'throw') throw new Error('provider outcome unknown');
+        response.status(502).json({ status: 'error' });
+      } finally { settled.resolve(); }
+    });
+    finish();
+    await request(app).post('/posts').send({}).expect(failure === 'throw' ? 500 : 502);
+    await settled.promise;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(release).not.toHaveBeenCalled();
   });
 
   it('does not release running handler work when the HTTP client disconnects', async () => {

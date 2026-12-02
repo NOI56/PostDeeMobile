@@ -149,6 +149,78 @@ void main() {
     });
   }
 
+  // Audit run-4 finding ส3: the editor and the server accept email and phone
+  // buttons, so reading a saved profile back must accept them too.
+  for (final contact in [
+    'mailto:shop+sales@example.com',
+    'mailto:Seller+Deals@Example.com',
+    'tel:+66812345678',
+    'tel:0812345678',
+  ]) {
+    test('reads back a saved contact button $contact', () {
+      final json = _profile()
+        ..['links'] = [
+          {'id': 'shop', 'title': 'ร้านค้า', 'url': 'https://example.com/shop'},
+          {'id': 'contact', 'title': 'ติดต่อร้าน', 'url': contact},
+        ];
+      final profile = LinkInBioProfileResult.fromJson(json,
+          apiBaseUri: Uri.parse('https://api.example.com'));
+      expect(profile.links.map((link) => link.url),
+          ['https://example.com/shop', contact]);
+    });
+  }
+
+  for (final unsafe in [
+    'javascript:alert(1)',
+    'ftp://example.com/file',
+    'https://user:secret@example.com',
+    'example.com',
+    'mailto:a@example.com,b@example.com',
+    'mailto:shop@example.com?subject=hi',
+    'mailto:shop@example.com?bcc=x@example.com',
+    'tel:+66 81 234 5678',
+    'tel:123',
+    'tel:+66812345678;ext=1',
+  ]) {
+    test('still refuses an unsafe saved destination $unsafe', () {
+      final json = _profile()
+        ..['links'] = [
+          {'id': 'bad', 'title': 'ปุ่ม', 'url': unsafe},
+        ];
+      expect(
+          () => LinkInBioProfileResult.fromJson(json,
+              apiBaseUri: Uri.parse('https://api.example.com')),
+          throwsA(isA<ApiException>()));
+    });
+  }
+
+  test('a page published with email and phone buttons loads again', () async {
+    const links = [
+      LinkInBioLinkResult(
+          id: 'email', title: 'ส่งอีเมล', url: 'mailto:shop@example.com'),
+      LinkInBioLinkResult(id: 'phone', title: 'โทรหาร้าน', url: 'tel:+66812345678'),
+    ];
+    Object? storedLinks;
+    await _withServer((client) async {
+      final published = await client.publishLinkInBioProfile(
+          storeName: 'ร้านมินา', slug: 'mina-shop', links: links);
+      expect(published.links.map((link) => link.url),
+          ['mailto:shop@example.com', 'tel:+66812345678']);
+      final loaded = await client.loadLinkInBioProfile();
+      expect(loaded?.links.map((link) => link.url),
+          ['mailto:shop@example.com', 'tel:+66812345678']);
+    }, (request) async {
+      if (request.method == 'POST') {
+        final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+        storedLinks = body['links'];
+      }
+      return {
+        'status': 'ok',
+        'profile': _profile()..['links'] = storedLinks,
+      };
+    });
+  });
+
   test(
       'publish sends optional appearance and rejects invalid styling before a request',
       () async {

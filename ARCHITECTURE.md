@@ -246,7 +246,13 @@ Current mobile pieces:
   templates. Minimal templates are free; other categories need the server's
   `canUsePremiumProfileThemes` flag with an `ACTIVE` Starter/Pro/Business plan
   or admin trial, otherwise the page renders the simple style without changing
-  the saved draft.
+  the saved draft. Button destinations follow one rule on every side of the
+  app (`isSafeLinkInBioDestination` in
+  `core/models/link_in_bio_destination.dart`: http(s), one `mailto:` address
+  or one `tel:` number), the same as the server's `readLinkInBioUrl`; the
+  editor's validator and the API client reading a saved profile back share it,
+  so an email or phone button the server stored no longer makes the editor
+  fail to load (audit run-4 ส3, 2026-12-03).
 - Age confirmation (`features/age_confirmation`): after sign-in and before
   onboarding, an account that has not confirmed sees a one-time self-declaration
   (age of majority where the member lives, at least 18; no date of birth).
@@ -569,6 +575,58 @@ New admin console features plug in without growing `adminRoutes.ts` or
   service with no members. They add no table, migration or environment
   variable. `navigate()` in `web/admin.js` scrolls the window back to the top
   when another page is opened.
+- Admin action log (added 2026-12-03, not yet merged): `adminActionLog.ts`
+  writes one `AdminActionLog` row per completed admin action that has no audit
+  table of its own (`adminActionKinds`: store page takedown, service notice
+  create/update/resolve, cost settings save, Dot switch, member note add and
+  delete, member export). `app.ts` builds one recorder
+  (`createPrismaAdminActionLog`, or a memory log without a database) and passes
+  it both to `registerAdminConsole` (`actionLog`, used by the built-in routes)
+  and to `createAdminExtensions` (`AdminExtensionDeps.actionLog`). Built-in
+  routes and the cost settings save log best effort through
+  `recordAdminActionSafely` (a failed write is logged, never thrown); the notes
+  store writes the note and its log row in one transaction
+  (`writeAdminActionRow` with the transaction client); the export writes its
+  row before sending the file and refuses without it. Without a database the
+  notes store and the history reader share one memory log.
+- Three more extensions use the action log (added 2026-12-03, not yet merged):
+  - Advanced member search, owners and viewers, export owners only with a
+    recent sign-in: `adminDirectory.ts` (strict filter validation, the
+    `(createdAt, id)` keyset cursor, the memory matcher and the CSV columns
+    `directoryCsvColumns`), `adminDirectoryStore.ts` (one typed Prisma where
+    clause of relation filters, no raw SQL; keyset pages of 50 read backwards
+    on the new `User(createdAt, id)` index, a total count capped at 10,000, and
+    an export that refuses after one capped count above 50,000 or else reads
+    keyset batches of 1,000, each its own read-only snapshot),
+    `adminDirectoryRoutes.ts` (`/admin/api/directory/search` and `/export`),
+    `web/admin-directory.js` and `web/admin-directory.css`. Measured on 200,000
+    synthetic members: every search page under 1 s, a 6,667-row export about
+    2 s, an over-limit export refused well under 1 s.
+  - Member notes, owners and viewers: `adminNotes.ts` (validation, limits and
+    `adminRoleOf`), `adminNotesStore.ts` (memory and Prisma; a per-member
+    `pg_advisory_xact_lock` keeps the 100-note limit under concurrent adds),
+    `adminNotesRoutes.ts` (`/admin/api/notes/list`, `/add`, `/delete`) and
+    `web/admin-notes.js`, a member panel rather than a page.
+  - Unified history, owners and viewers: `adminHistory.ts` (request rules, the
+    kind-to-category map, the `(time, source rank, id)` cursor and a stable
+    merge that never compares ids in JavaScript), `adminHistoryStore.ts` (memory
+    reader, and a Prisma reader that reads `AdminTrialAudit`,
+    `AdminAccountDeletion` and `AdminActionLog` in one read-only snapshot,
+    each already ordered and cut after the cursor by the database),
+    `adminHistoryRoutes.ts` (`/admin/api/history/list`), `web/admin-history.js`
+    and `web/admin-history.css`.
+- Member panels: a section inside the member drawer is a classic script that
+  pushes `{ id, messages, create(ctx) }` onto
+  `globalThis.PostDeeAdminMemberPanels`. `admin.js` creates one instance per
+  panel and sign-in on first use (`ctx` gives `h`, `button`, `when`,
+  `translate`, `role` and `api`), calls `open(member)` when a member is opened,
+  `render(member)` on every drawer render (the panel keeps its own state and
+  root node so typing survives a re-render) and `close()` when the drawer
+  closes; instances are dropped on sign-out. The page and panel `api` helper
+  takes `{ signal, csv }`; with `csv: true` a successful response body comes
+  back as text instead of parsed JSON (errors are still read as `{ code }`),
+  which the member export turns into a download. The sidebar now scrolls when the
+  menu is taller than the window. Owners see 16 menu entries and viewers 14.
 
 ## Data Model
 
@@ -636,6 +694,18 @@ Important models:
   relation; without a row the API uses built-in starting values. Added by the
   additive migration `20261202120000_admin_cost_settings`, which runs before
   the new code starts; older code ignores the table.
+- `AdminMemberNote`: internal notes administrators write about a member in the
+  admin console (`id` a browser-made UUID, `userId`, `authorId` an
+  administrator UID, `body` 1-1,000 characters by a check constraint,
+  `createdAt`). No member-facing route returns them; cascades from `User`.
+- `AdminActionLog`: admin actions without a table of their own (`actorId`,
+  `kind`, optional `targetUserId`, JSON `detail` that never holds note text,
+  amounts or exported rows, `createdAt`). A row about a member cascades from
+  `User`; rows without a member stay. Both tables, the `User(createdAt, id)`
+  index and a backfill of earlier notices, the last Dot switch and the last
+  cost settings save come from the additive migration
+  `20261203100000_admin_notes_action_log`, which runs before the new code
+  starts; older code ignores them.
 - `MonthlyAddonPurchase`: add-on purchase/revocation records; consumed
   transaction tombstones survive account deletion to prevent reuse.
 - `ManagedUploadOwner`: durable account lifecycle and deletion-authorization
@@ -747,6 +817,32 @@ from current connections with one read per request (`createAccountSetNumberReade
 `SOCIAL_ACCOUNT_LOCKED` without contacting the provider. A transfer moves only
 the one account into the caller's attempt set and cancels only posts bound to
 it. All sets share the member's one PostPeer profile.
+
+Drafts and clip sets remember their account set (2026-12-03, Mobile only,
+audit run-4 finding ส1). Before, a reopened draft or a resumed clip set posted
+to whatever set the composer currently showed, usually the primary set. Now
+the phone stores the set number next to the rest of the draft: an optional
+`accountSet` in a single draft's `manifest.json` (`PublishDraft.accountSet`,
+`publish_draft_store.dart`) and in the clip-set journal
+(`ClipGroupDraft.accountSet`); splitting a draft copies its set to the clip set
+and to every part. Neither format version changed: an older draft or journal
+has no field and posts through the current choice as before, and a damaged
+value in a manifest reads as none. The set is not media, so it stays out of
+`publishMediaContentFingerprint` and upload receipts saved by earlier builds
+still match. `uploader_account_sets.dart` makes the remembered set the post's
+set (`_requiredAccountSet`): a reopened draft and every part of a clip set,
+also on resume, go only there. A remembered set that is removed, beyond the
+plan or not active never falls back to the primary set: the channels step
+names it ("Account N, saved with this post, can no longer be used to post"),
+sending is blocked, and the request would still carry the remembered number so
+the server refuses it rather than using another set. A single draft may pick a
+set again on purpose; a clip set is fixed once a part may have reached PostDee
+(the journal refuses a set change like a channel change), and an unavailable
+set stops it with `ClipGroupAccountSetUnavailableException` before anything is
+uploaded. While account sets are off (`SOCIAL_MULTI_ACCOUNT_ENABLED=false`, a
+plain connection list) the remembered set is ignored: the post request carries
+no `accountSet`, exactly as before, and new drafts store none. The server
+contract is unchanged.
 
 Paid extra account sets (2026-11-24, local candidate, behind
 `SOCIAL_EXTRA_SETS_ENABLED`, default off; it takes effect only with
@@ -925,9 +1021,45 @@ A default five-second drain polling budget returns `ACCOUNT_WRITE_DRAIN_FAILED`
 before cleanup while preserving committed proof/`DELETING`; normal SQL wait/
 timeout limits still apply. Exact run-token release
 occurs after cleanup settles; a crash or failed release leaves the claim.
-No TTL, automatic takeover, public ticket endpoint or operator repair tool is
-implemented. Verified private reconciliation is required for unresolved work;
-neither ticket age nor process death proves a remote effect has stopped.
+No TTL, automatic takeover or public ticket endpoint is implemented. Verified
+private reconciliation is required for unresolved work; neither ticket age nor
+process death proves a remote effect has stopped.
+
+#### Owner operation review (2026-12-03)
+
+Audit run-4 (finding ส2) found that nothing ever reconciled a retained ticket,
+so a deletion sealed the owner and then failed its drain on every retry: the
+account could be neither used nor deleted. Three changes, none of which
+releases a ticket by elapsed time:
+
+- Fewer retained tickets. Mutating GET/HEAD reads (`/auth/me`,
+  `/social-connections`, `/billing/subscription`, `/uploads/:id`) always
+  release their ticket, even when the handler throws or answers 5xx; the error
+  reaches Express after the release. `SOCIAL_CONNECTION_FAILED` (502, social
+  connection routes only: connect, refresh, Page choice, transfer, disconnect)
+  joins the codes that release, because those routes never create a post.
+  Posting, scheduling and publish workers keep their retention unchanged.
+- No sealing behind a stale ticket. A ticket older than
+  `staleOwnerOperationMinutes` (120 minutes, `ownerOperationReview.ts`; the
+  longest legitimate lifetime found is a PostPeer publish job at about 66
+  minutes worst case) cannot be running work. `GET /account/deletion-readiness`,
+  `DELETE /account` and operator deletion answer
+  `409 ACCOUNT_DELETION_NEEDS_REVIEW` before any consent or `DELETING` write.
+  The log carries codes and counts only, and Sentry gets operation
+  `account.deletionReview`.
+- An explicit operator release. From a local checkout in `apps/api`, with
+  `DATABASE_URL` set to the target database (`.env` files are not read; the
+  script needs `tsx`, a dev dependency, so it does not run on Render):
+  `npm run owner-operations -- list [--older-than-minutes N]` prints one line
+  per owner holding tickets older than N minutes (default and minimum 120):
+  owner id, row count, oldest start (UTC) and account state. After checking
+  that none of that owner's posts or connections is still being processed,
+  `npm run owner-operations -- release --owner <id> --confirm` deletes only that
+  owner's tickets older than N minutes; without `--confirm` it opens no
+  database. A sealed owner's deletion then finishes on the next retry.
+
+A crashed `ManagedOwnerDeletionRun` claim is not covered by the script and
+still needs manual reconciliation.
 `finishOwnerDeletion` requires a sealed owner and no tickets before erasing
 sessions. See the local two-process receipt and remaining gates in
 [`2026-10-14-shared-owner-operation-drain.md`](docs/superpowers/plans/2026-10-14-shared-owner-operation-drain.md).
@@ -1438,7 +1570,9 @@ Rules:
 - Mobile sends up to three parts at once (`multipartPartConcurrency` in
   `core/network/api_client/api_multipart_parts.dart`, 2026-12-02): one request
   rarely fills a phone's uplink, and each part's signing request overlaps the
-  other parts' bytes. A cancel, or a part that fails after its retries, closes
+  other parts' bytes. Each part has its own 60-second idle window (below), so
+  parts sharing a slow uplink slow down but do not time out. A cancel, or a
+  part that fails after its retries, closes
   the parts on their way, starts no new part, aborts the session and reports
   that first failure. Completion lists the parts in order. The API is
   unchanged: signing a part only reads the session.
@@ -1592,9 +1726,17 @@ Rules:
 
 The mobile HTTP client applies an end-to-end 20-second deadline to ordinary
 JSON requests, including token refresh, connection, and body consumption.
-Transcription, prepare, planning, and caption-generation POSTs use 120 seconds;
-legacy upload PUTs and each multipart part PUT use 180 seconds. Constructor
-overrides support deterministic tests. On `API_REQUEST_TIMEOUT` (client-local
+Transcription, prepare, planning, and caption-generation POSTs use 120 seconds.
+Legacy upload PUTs and each multipart part PUT follow progress
+(`_UploadDeadline` in `core/network/api_client/api_upload_deadline.dart`): they
+time out only when the connection takes no body bytes for `uploadIdleTimeout`
+(60 seconds), or when the answer does not come within `uploadRequestTimeout`
+(180 seconds, or the time the body took if longer) after the last byte. A
+browser hands the body to fetch at once without progress, so there a part
+gets `uploadRequestTimeout` × `multipartPartConcurrency`. A slow uplink that
+keeps moving is never cut off; before 2026-12-03 the 180 seconds bounded the
+whole PUT, which three parts in flight turned into a ~2.2 Mbit/s minimum
+(audit run-4 ก1). Constructor overrides support deterministic tests. On `API_REQUEST_TIMEOUT` (client-local
 `ApiException` status `408`), a pending request is aborted or an active response
 subscription is canceled; late completions cannot start the next HTTP stage.
 The client does not close a shared HTTP client to cancel unrelated requests.

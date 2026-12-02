@@ -15,6 +15,7 @@
     "worker:publish": "tsx src/workers/publishWorkerRunner.ts",
     "benchmark:transcription": "tsx scripts/compareTranscriptions.ts",
     "legal:generate": "tsx scripts/generate-legal-pages.ts",
+    "owner-operations": "tsx scripts/owner-operations.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p browser-checks/tsconfig.json",
     "lint": "eslint src",
     "test": "vitest run",

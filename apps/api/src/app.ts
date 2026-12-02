@@ -11,6 +11,7 @@ import {
 import type { PrismaClient } from '@prisma/client';
 import { registerAdminConsole } from './modules/admin/adminRoutes.js';
 import { createAdminExtensions } from './modules/admin/adminExtensions.js';
+import { createMemoryAdminActionLog, createPrismaAdminActionLog } from './modules/admin/adminActionLog.js';
 import { createPrismaAdminDataSource, type AdminDataSource } from './modules/admin/adminDataSource.js';
 import { createPrismaTrialAccessStore } from './modules/admin/prismaTrialAccessStore.js';
 import type { AdminAccountDeletionStore } from './modules/admin/adminAccountDeletion.js';
@@ -1754,6 +1755,9 @@ export const createApp = (options: AppOptions = {}) => {
     const adminVerifier = options.adminFirebaseVerifier ??
       (firebaseAdminAuth ? createFirebaseAdminTokenVerifier(firebaseAdminAuth) : undefined);
     if (!adminVerifier) throw new Error('Admin console requires revocation-checked Firebase Admin authentication');
+    // One action log for the built-in admin routes and the extensions (history page).
+    const adminActionLog = prismaClient ? createPrismaAdminActionLog(prismaClient as unknown as PrismaClient, options.now)
+      : createMemoryAdminActionLog({ now: options.now });
     registerAdminConsole(app, {
       config: config.adminConsole,
       authenticate: createAuthMiddlewareFromConfig({ config, firebaseVerifier: adminVerifier }),
@@ -1764,8 +1768,9 @@ export const createApp = (options: AppOptions = {}) => {
       supportBot: { provider: supportBotProvider?.kind ?? 'off', settings: supportBotSettings },
       accountDeletions: adminAccountDeletionStore,
       deleteAccount: accountRoutes.deleteAccountAsOperator,
-      storePages: linkInBioStore,
-      extensions: createAdminExtensions({ prisma: prismaClient ? prismaClient as unknown as PrismaClient : undefined, now: options.now }),
+      storePages: linkInBioStore, actionLog: adminActionLog,
+      extensions: createAdminExtensions({ prisma: prismaClient ? prismaClient as unknown as PrismaClient : undefined, now: options.now,
+        actionLog: adminActionLog }),
       testOnly: config.nodeEnv === 'test', testPreviewToken: options.adminTestPreviewToken
     });
   }

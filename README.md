@@ -733,8 +733,11 @@ that lifecycle rule. See
 
 Mobile bounds each ordinary JSON request to 20 seconds from authentication
 refresh through connection and response-body completion. AI transcription,
-prepare, planning, and caption-generation POST requests allow 120 seconds;
-legacy file PUTs and each multipart part PUT allow 180 seconds. A local
+prepare, planning, and caption-generation POST requests allow 120 seconds.
+Legacy file PUTs and each multipart part PUT follow progress: they time out
+only after 60 seconds with no body bytes moving, or 180 seconds (or as long as
+the body took) without an answer after the last byte; on the website a part
+allows 180 seconds per part in flight. A local
 `API_REQUEST_TIMEOUT` (`ApiException` status `408`) aborts a pending HTTP request
 or cancels its response-body subscription. It does not prove that server work
 was canceled: Mobile retains the draft and original `clientRequestId`, and does
@@ -1099,6 +1102,11 @@ Current mobile pieces:
   that is not yet accepted or started, in row order, inside the plan's window
   and never in the past; any part can still be changed afterwards. Accepted
   parts stay read-only.
+  Saved drafts and clip sets remember the account set ("Account N") they were
+  made for, on the phone only: a reopened draft and every part of a clip set,
+  also when resumed, post to that set; if it was removed or is beyond the plan,
+  sending stops with a notice naming it instead of falling back to the first
+  account. While account sets are off, posts go out without a set as before.
   per-destination media checks, future schedules capped at 14 days for Starter or 30 days for
   Pro, explicit account selection,
   package/phone gates and required per-platform settings are preserved. The

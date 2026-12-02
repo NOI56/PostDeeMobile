@@ -22,6 +22,14 @@ import { emptyGrowthSnapshot, type GrowthSnapshot } from '../src/modules/admin/a
 import { createAdminHealthExtension } from '../src/modules/admin/adminHealthRoutes.js';
 import { createMemoryHealthSource } from '../src/modules/admin/adminHealthStore.js';
 import { emptyHealthSnapshot, type HealthSnapshot } from '../src/modules/admin/adminHealth.js';
+import { createMemoryAdminActionLog } from '../src/modules/admin/adminActionLog.js';
+import { createAdminNotesExtension } from '../src/modules/admin/adminNotesRoutes.js';
+import { createMemoryAdminNotesStore } from '../src/modules/admin/adminNotesStore.js';
+import { createAdminHistoryExtension } from '../src/modules/admin/adminHistoryRoutes.js';
+import { createMemoryAdminHistoryReader } from '../src/modules/admin/adminHistoryStore.js';
+import { createAdminDirectoryExtension } from '../src/modules/admin/adminDirectoryRoutes.js';
+import { createMemoryDirectorySource } from '../src/modules/admin/adminDirectoryStore.js';
+import { previewDirectoryRows } from './admin-preview-directory.js';
 
 const app = express(); app.use(express.json({ limit: '16kb' }));
 const viewer = process.argv.includes('--viewer'); const emptyTrials = process.argv.includes('--empty-trials');
@@ -157,10 +165,31 @@ const healthFixture=(asOf:Date):HealthSnapshot=>{
       'SOCIAL_ACCOUNT_RECONNECT_REQUIRED',null],
     groupCleanup7d:{warned:3,removed:1},statsCheckedAt:ago(40*60_000),uploads24h:{completed:91,total:97}};
 };
+// Notes and history fixture: invented notes and admin actions spread over the last days. Actions
+// made in the preview (notes, notices, Dot switch, cost saves, trials, deletions) join the history.
+let fixtureAt:Date|null=null;const fixtureNow=()=>fixtureAt??new Date();
+const actionLog=createMemoryAdminActionLog({now:fixtureNow});
+const notesStore=createMemoryAdminNotesStore({now:fixtureNow,actionLog});
+const fixtureNote=async(hoursAgo:number,userId:string,authorId:string,body:string)=>{fixtureAt=new Date(Date.now()-hoursAgo*HOUR);
+  await notesStore.add({id:randomUUID(),userId,authorId,body});fixtureAt=null;};
+const fixtureAction=async(hoursAgo:number,entry:Parameters<typeof actionLog.record>[0])=>{fixtureAt=new Date(Date.now()-hoursAgo*HOUR);
+  await actionLog.record(entry);fixtureAt=null;};
+const fixtureIncident=randomUUID();
+await fixtureAction(72,{actorId:'fixture-owner',kind:'COST_SETTINGS_SAVE',detail:{version:1}});
+await fixtureAction(50,{actorId:'fixture-owner',kind:'INCIDENT_CREATE',detail:{incidentId:fixtureIncident,title:'TikTok ส่งโพสต์ช้า',stage:'INVESTIGATING',platforms:['TIKTOK']}});
+await fixtureAction(46,{actorId:'fixture-owner',kind:'INCIDENT_RESOLVE',detail:{incidentId:fixtureIncident,title:'TikTok ส่งโพสต์ช้า',stage:'RESOLVED',platforms:['TIKTOK']}});
+await fixtureNote(30,'fixture-mali','fixture-owner','ลูกค้าแจ้งว่าโพสต์ TikTok ไม่ขึ้น แนะนำให้ส่งออกไฟล์ใหม่แล้ว');
+await fixtureAction(26,{actorId:'fixture-owner',kind:'STORE_PAGE_UNPUBLISH',targetUserId:'fixture-ploy',detail:{slug:'ploy-shop',reason:'มีผู้แจ้งว่าลิงก์ในหน้าร้านหลอกลวง'}});
+await fixtureNote(20,'fixture-narin','fixture-viewer','สนใจแพ็กเกจ Pro รอทีมงานติดต่อกลับ');
+await fixtureAction(8,{actorId:'fixture-owner',kind:'SUPPORT_BOT_SWITCH',detail:{enabled:true}});
+await fixtureNote(5,'fixture-mali','fixture-viewer','โทรคุยแล้ว ลูกค้าสะดวกช่วงเย็น');
+await fixtureAction(3,{actorId:'fixture-owner',kind:'MEMBER_EXPORT',detail:{rows:2,filters:{plan:'STARTER'}}});
+await fixtureNote(1,'fixture-mali','fixture-owner','สรุปการคุย:\n- ส่งคลิปใหม่แล้วโพสต์ได้\n- ขอให้ติดตามอีกครั้งสัปดาห์หน้า');
+const historyReader=createMemoryAdminHistoryReader({trials,accountDeletions,actionLog,members:member});
 const previewToken = viewer ? 'fixture-viewer' : 'fixture-owner';
 registerAdminConsole(app,{config:{origin:`http://127.0.0.1:${port}`,environment:'LOCAL',ownerUids:['fixture-owner'],viewerUids:['fixture-viewer'],
   firebaseWeb:{apiKey:'fixture',authDomain:'fixture.firebaseapp.com',projectId:'fixture',appId:'fixture'}},data,trials,testOnly:true,testPreviewToken:previewToken,
-  incidents:createMemoryServiceIncidentStore(),support,notifySupportReply:async()=>undefined,
+  incidents:createMemoryServiceIncidentStore(),support,notifySupportReply:async()=>undefined,actionLog,
   supportBot:{ provider:'mock', settings:supportBotSettings },
   // Fixture Sentry signal; no Sentry request is made.
   signals:{ read: async () => ({ configured:true, checkedAt:new Date().toISOString(), failed:false,
@@ -168,10 +197,16 @@ registerAdminConsole(app,{config:{origin:`http://127.0.0.1:${port}`,environment:
       issues:[{ shortId:'POSTDEE-API-12', title:'Error: TikTok publish request timed out', permalink:'https://example.sentry.io/issues/12/',
         lastSeen:new Date().toISOString(), count:7 }] }] }) },
   // Fixture deletion only removes the in-memory sample member.
-  extensions:[createAdminCostExtension({ settings:costSettings, usage:createMemoryCostUsageSource(costRows) }),
+  extensions:[createAdminCostExtension({ settings:costSettings, usage:createMemoryCostUsageSource(costRows), recordAction:entry=>actionLog.record(entry) }),
     createAdminRevenueExtension({ settings:costSettings, source:createMemoryRevenueSource(revenueFixture) }),
     createAdminGrowthExtension({ source:createMemoryGrowthSource(growthFixture) }),
-    createAdminHealthExtension({ source:createMemoryHealthSource(healthFixture) })],
+    createAdminHealthExtension({ source:createMemoryHealthSource(healthFixture) }),
+    createAdminNotesExtension({ store:notesStore }),
+    createAdminHistoryExtension({ reader:historyReader }),
+    // Advanced member search over 14 invented members; the note count follows the notes made in this preview.
+    createAdminDirectoryExtension({ source:createMemoryDirectorySource(asOf=>previewDirectoryRows(asOf).map(row=>({...row,noteCount:notesStore.count(row.id)}))),
+      recordAction:entry=>actionLog.record(entry) })
+  ],
   accountDeletions,deleteAccount:async userId=>{const index=members.findIndex(r=>r.id===userId);if(index>=0)members.splice(index,1);return {status:200,body:{status:'ok'}};},
   authenticate:(req,res,next)=>{const id=req.get('authorization')?.replace('Bearer ','');
     if(!['fixture-owner','fixture-viewer'].includes(id??'')){res.sendStatus(401);return;}

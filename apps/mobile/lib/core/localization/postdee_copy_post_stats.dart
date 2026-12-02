@@ -13,6 +13,10 @@ const postStatsUiTranslations = <String, (String, String)>{
     'Lượt xem 30 ngày qua',
     'Views sa nakaraang 30 araw'
   ),
+  'Views in the last 90 days': (
+    'Lượt xem 90 ngày qua',
+    'Views sa nakaraang 90 araw'
+  ),
   'Post through PostDee and your numbers will show up here': (
     'Đăng bài qua PostDee để số liệu hiện ở đây',
     'Mag-post sa PostDee at lalabas dito ang mga numero mo'
@@ -75,6 +79,7 @@ const postStatsUiTranslations = <String, (String, String)>{
   'Post stats': ('Số liệu bài đăng', 'Stats ng post'),
   '7 days': ('7 ngày', '7 araw'),
   '30 days': ('30 ngày', '30 araw'),
+  '90 days': ('90 ngày', '90 araw'),
   'By app': ('Theo ứng dụng', 'Ayon sa app'),
   'Top posts by views': (
     'Bài đăng nhiều lượt xem nhất',
@@ -105,12 +110,18 @@ const postStatsUiTranslations = <String, (String, String)>{
     'Chỉ tính các bài đăng gửi qua PostDee. Số liệu có thể chậm hơn một chút so với trong từng ứng dụng.',
     'Mga post lang na ipinadala sa PostDee ang binibilang. Puwedeng bahagyang mahuli ang bilang kumpara sa bawat app.'
   ),
+  // The 90-day view, 2026-12-02.
+  "Each post's numbers are counted up to 30 days after posting.": (
+    'Số liệu của mỗi bài đăng được tính đến 30 ngày sau khi đăng.',
+    'Binibilang ang mga numero ng bawat post hanggang 30 araw matapos itong i-post.'
+  ),
 };
 
 /// Japanese for the keys of [postStatsUiTranslations].
 const postStatsJapaneseTranslations = <String, String>{
   'Views in the last 7 days': '過去7日間の再生数',
   'Views in the last 30 days': '過去30日間の再生数',
+  'Views in the last 90 days': '過去90日間の再生数',
   'Post through PostDee and your numbers will show up here':
       'PostDeeで投稿すると、ここに数字が表示されます',
   'Loading post stats...': '投稿の統計を読み込み中...',
@@ -133,6 +144,7 @@ const postStatsJapaneseTranslations = <String, String>{
   'Post stats': '投稿の統計',
   '7 days': '7日間',
   '30 days': '30日間',
+  '90 days': '90日間',
   'By app': 'アプリ別',
   'Top posts by views': '再生数の多い投稿',
   'Each app counts views in its own way': '再生数の数え方はアプリごとに異なります',
@@ -143,4 +155,6 @@ const postStatsJapaneseTranslations = <String, String>{
   'Show stats for': '表示するアカウント',
   'Counts posts sent through PostDee only. Numbers may be a little behind each app.':
       'PostDeeから送った投稿のみを集計します。数字は各アプリより少し遅れることがあります。',
+  "Each post's numbers are counted up to 30 days after posting.":
+      '各投稿の数字は投稿後30日までを集計します。',
 };

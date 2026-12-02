@@ -199,6 +199,12 @@ void main() {
       await client.loadPostStatsPosts(PostStatsRange.thirtyDays, 3);
       expect(requests.map((uri) => uri.queryParameters['accountSet']), ['2', '3']);
       expect(requests.map((uri) => uri.queryParameters['range']), ['7d', '30d']);
+
+      // 90 days (2026-12-02).
+      requests.clear();
+      await client.loadPostStatsSummary(PostStatsRange.ninetyDays);
+      await client.loadPostStatsPosts(PostStatsRange.ninetyDays, 2);
+      expect(requests.map((uri) => uri.queryParameters['range']), ['90d', '90d']);
     } finally {
       await server.close(force: true);
     }

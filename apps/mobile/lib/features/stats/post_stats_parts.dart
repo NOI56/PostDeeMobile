@@ -223,3 +223,19 @@ class PostStatsSourceNote extends StatelessWidget {
         style: AppTheme.captionText,
       );
 }
+
+/// Under [PostStatsSourceNote] in the 90-day view (2026-12-02): each post is
+/// read for its first 30 days only (the provider stops refreshing then), so
+/// an older post's later views are not in the 90-day numbers.
+class PostStatsFirstMonthNote extends StatelessWidget {
+  const PostStatsFirstMonthNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => Text(
+        keepWordsTogether(postDeeText(
+            context,
+            'ยอดของแต่ละโพสต์นับถึง 30 วันหลังโพสต์',
+            "Each post's numbers are counted up to 30 days after posting.")),
+        style: AppTheme.captionText,
+      );
+}

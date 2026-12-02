@@ -10,15 +10,25 @@ part of '../postdee_api_client.dart';
 /// The four numbers, in the order the app shows them.
 enum PostStatsMetric { views, likes, comments, shares }
 
-/// The two ranges the server offers.
+/// The ranges the stats screen can ask for. 90 days (2026-12-02) only from a
+/// server that lists it in `ranges` (PostStatsSummaryResult.ranges).
 enum PostStatsRange {
   sevenDays('7d', 7),
-  thirtyDays('30d', 30);
+  thirtyDays('30d', 30),
+  ninetyDays('90d', 90);
 
   const PostStatsRange(this.apiValue, this.days);
 
   final String apiValue;
   final int days;
+
+  /// Null for anything but a known API value.
+  static PostStatsRange? fromApi(Object? value) {
+    for (final range in values) {
+      if (range.apiValue == value) return range;
+    }
+    return null;
+  }
 }
 
 /// `subscription.postStats` of the billing status. [enabled] is the server
@@ -160,6 +170,7 @@ class PostStatsSummaryResult {
   const PostStatsSummaryResult({
     this.unavailableReason,
     this.range = PostStatsRange.sevenDays,
+    this.ranges = defaultRanges,
     this.accountSet,
     this.updatedAt,
     this.totals = PostStatsTotals.zero,
@@ -172,6 +183,16 @@ class PostStatsSummaryResult {
   /// Null when stats are available.
   final PostStatsUnavailableReason? unavailableReason;
   final PostStatsRange range;
+
+  /// What a server that sends no `ranges` list answers.
+  static const defaultRanges = [
+    PostStatsRange.sevenDays,
+    PostStatsRange.thirtyDays,
+  ];
+
+  /// The ranges this server answers (`ranges`, 2026-12-02), in screen order;
+  /// [defaultRanges] from an older server.
+  final List<PostStatsRange> ranges;
 
   /// The account set these numbers are of (`?accountSet=`); null for every
   /// set together, and from a server that does not know the filter.
@@ -211,9 +232,8 @@ class PostStatsSummaryResult {
     }
     final rawDays = json['days'];
     return PostStatsSummaryResult(
-      range: json['range'] == PostStatsRange.thirtyDays.apiValue
-          ? PostStatsRange.thirtyDays
-          : PostStatsRange.sevenDays,
+      range: PostStatsRange.fromApi(json['range']) ?? PostStatsRange.sevenDays,
+      ranges: _readPostStatsRanges(json['ranges']),
       accountSet: _readSocialAccountSetNumber(json['accountSet']),
       updatedAt: _readPostStatsTime(json['updatedAt']),
       totals: PostStatsTotals.fromJson(json['totals']),
@@ -225,6 +245,15 @@ class PostStatsSummaryResult {
       platforms: _readPlatformTotals(json['platforms']),
     );
   }
+}
+
+/// Known ranges of a `ranges` list in screen order; unknown values are
+/// skipped, and a missing or unusable list is an older server's 7d and 30d.
+List<PostStatsRange> _readPostStatsRanges(Object? raw) {
+  if (raw is! List) return PostStatsSummaryResult.defaultRanges;
+  final listed = raw.map(PostStatsRange.fromApi).nonNulls.toSet();
+  if (listed.isEmpty) return PostStatsSummaryResult.defaultRanges;
+  return List.unmodifiable(PostStatsRange.values.where(listed.contains));
 }
 
 /// One post of `GET /post-stats/posts`: its gains in the range.
@@ -307,9 +336,7 @@ class PostStatsPostsResult {
     if (reason != null) return PostStatsPostsResult(unavailableReason: reason);
     final rawPosts = json['posts'];
     return PostStatsPostsResult(
-      range: json['range'] == PostStatsRange.thirtyDays.apiValue
-          ? PostStatsRange.thirtyDays
-          : PostStatsRange.sevenDays,
+      range: PostStatsRange.fromApi(json['range']) ?? PostStatsRange.sevenDays,
       accountSet: _readSocialAccountSetNumber(json['accountSet']),
       posts: rawPosts is List
           ? rawPosts.map(PostStatsPostResult.tryParse).nonNulls.toList()

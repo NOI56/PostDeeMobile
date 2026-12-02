@@ -1,5 +1,20 @@
 # PostDee Mobile
 
+## 90 days on the stats screen (2026-12-02)
+
+Branch `claude/post-stats-90-days`. The owner asked for a longer range
+than 7 and 30 days; I recommended 90 days now (not "today", because numbers
+refresh every few hours and days are counted in UTC, and not a year until
+there is a year of data). The stats screen shows a third button "90 วัน"
+when the server lists `90d` in the summary's new `ranges`; an older server
+sends no list and the screen keeps 7 and 30 days. Under the 90-day totals a
+note says "ยอดของแต่ละโพสต์นับถึง 30 วันหลังโพสต์", because the posting
+provider stops refreshing a post's numbers 30 days after it is posted, so an
+older post's later views are not counted. Copy in Thai, English, Vietnamese,
+Filipino and Japanese. Home's card stays on 7 days. The top-post covers,
+tap-to-open and the PostDee-only note below were checked on the POCO with
+APK 10306 the same evening.
+
 ## Top posts with covers, and what the stats count (2026-12-02)
 
 Branch `claude/post-stats-top-post-covers`. The owner asked me to pick the
@@ -13,7 +28,8 @@ four numbers moved under the cover and caption so they keep one line on a
 PostDee ยอดอาจช้ากว่าในแอปเล็กน้อย"; Home's stats card shows the same note
 in place of "อัปเดตล่าสุด HH:MM" (no time on Home, as on the calendar). The
 note is in Thai, English, Vietnamese, Filipino and Japanese. Rendered offline
-at 360 dp; not yet checked on a device.
+at 360 dp, then checked on the POCO with APK 10306 (real Staging covers, a tap
+opens the post, both notes shown).
 
 ## Every account in sight on the stats screen (2026-12-02)
 

@@ -77,7 +77,7 @@ describe('post stats routes', () => {
       .get('/post-stats/summary').set('x-test-owner', owner).expect(200);
     expect(response.headers['cache-control']).toBe('private, no-store');
     expect(response.body).toEqual({
-      status: 'ok', available: true, range: '7d', updatedAt: '2026-12-01T09:30:00.000Z',
+      status: 'ok', available: true, range: '7d', ranges: ['7d', '30d', '90d'], updatedAt: '2026-12-01T09:30:00.000Z',
       totals: totals(3000, 45, 7, 3),
       previousTotals: totals(0),
       change: { views: null, likes: null, comments: null, shares: null },
@@ -98,13 +98,42 @@ describe('post stats routes', () => {
     });
   });
 
-  it('answers 30 days on request and refuses other ranges', async () => {
-    const app = routeApp({ enabled: true, included: true });
+  it('answers 30 and 90 days on request and refuses other ranges', async () => {
+    const store = seededStore();
+    // Its first month (still read) lies 42 to 57 days before `now`: inside
+    // 90 days, and in the 30 days before the 30-day range.
+    store.seedRow({
+      id: 'pp-old', postId: 'post-old', userId: owner, platform: 'FACEBOOK_REELS', providerPostId: 'pp_old',
+      publishedAt: '2026-10-05T09:00:00.000Z', caption: 'October',
+      totals: totals(700, 30), statsUpdatedAt: '2026-10-20T09:00:00.000Z',
+      days: [{ day: '2026-10-05', totals: totals(300, 10) }, { day: '2026-10-20', totals: totals(700, 30) }]
+    });
+    const app = routeApp({ enabled: true, included: true }, store);
     const month = await request(app).get('/post-stats/summary?range=30d').set('x-test-owner', owner).expect(200);
+    expect(month.body).toMatchObject({
+      range: '30d', ranges: ['7d', '30d', '90d'], totals: totals(3000, 45, 7, 3), previousTotals: totals(700, 30)
+    });
     expect(month.body.days).toHaveLength(30);
-    expect(month.body.range).toBe('30d');
-    const invalid = await request(app).get('/post-stats/posts?range=90d').set('x-test-owner', owner).expect(400);
-    expect(invalid.body).toEqual({ status: 'error', code: 'INVALID_POST_STATS_RANGE', message: 'range must be 7d or 30d' });
+    const quarter = await request(app).get('/post-stats/summary?range=90d').set('x-test-owner', owner).expect(200);
+    expect(quarter.body).toMatchObject({
+      range: '90d', ranges: ['7d', '30d', '90d'], updatedAt: '2026-12-01T09:30:00.000Z',
+      totals: totals(3700, 75, 7, 3), previousTotals: totals(0)
+    });
+    expect(quarter.body.days).toHaveLength(90);
+    expect(quarter.body.days[0].day).toBe('2026-09-03');
+    expect(quarter.body.platforms.map((entry: { platform: string }) => entry.platform))
+      .toEqual(['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS']);
+    const quarterPosts = await request(app).get('/post-stats/posts?range=90d').set('x-test-owner', owner).expect(200);
+    expect(quarterPosts.body.range).toBe('90d');
+    expect(quarterPosts.body.posts.map((post: { postId: string }) => post.postId)).toEqual(['post-2', 'post-1', 'post-old']);
+    const monthPosts = await request(app).get('/post-stats/posts?range=30d').set('x-test-owner', owner).expect(200);
+    expect(monthPosts.body.posts.map((post: { postId: string }) => post.postId)).toEqual(['post-2', 'post-1']);
+    for (const range of ['1y', '14d', 'today']) {
+      const invalid = await request(app).get(`/post-stats/posts?range=${range}`).set('x-test-owner', owner).expect(400);
+      expect(invalid.body).toEqual({
+        status: 'error', code: 'INVALID_POST_STATS_RANGE', message: 'range must be one of 7d, 30d, 90d'
+      });
+    }
   });
 
   it('ranks the owner\'s posts by views in range with an 80-character caption preview', async () => {

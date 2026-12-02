@@ -32,11 +32,13 @@ describe('post stats days and ranges', () => {
     expect(toUtcDay('2026-12-02T06:30:00+07:00')).toBe('2026-12-01');
   });
 
-  it('reads 7d by default, 7d and 30d explicitly, and refuses anything else', () => {
+  it('reads 7d by default, 7d, 30d and 90d explicitly, and refuses anything else', () => {
     expect(readPostStatsRange(undefined)).toBe('7d');
     expect(readPostStatsRange('7d')).toBe('7d');
     expect(readPostStatsRange('30d')).toBe('30d');
+    expect(readPostStatsRange('90d')).toBe('90d');
     expect(readPostStatsRange('14d')).toBeNull();
+    expect(readPostStatsRange('1y')).toBeNull();
     expect(readPostStatsRange(['7d'])).toBeNull();
   });
 
@@ -47,6 +49,14 @@ describe('post stats days and ranges', () => {
     ]);
     expect(window).toMatchObject({ start: '2026-11-25', end: '2026-12-01', previousStart: '2026-11-18', previousEnd: '2026-11-24' });
     expect(readPostStatsWindow(new Date('2026-12-01T05:00:00Z'), '30d').days).toHaveLength(30);
+  });
+
+  it('builds a 90-day window and the 90 days before it', () => {
+    const window = readPostStatsWindow(new Date('2026-12-01T05:00:00Z'), '90d');
+    expect(window.days).toHaveLength(90);
+    expect(window).toMatchObject({
+      start: '2026-09-03', end: '2026-12-01', previousStart: '2026-06-05', previousEnd: '2026-09-02', fetchFrom: '2026-05-04'
+    });
   });
 });
 
@@ -131,6 +141,20 @@ describe('post stats summary', () => {
       { platform: 'TIKTOK', views: 400, likes: 6, comments: 3, shares: 0, unavailable: [] },
       { platform: 'YOUTUBE_SHORTS', views: 40, likes: 2, comments: 0, shares: 0, unavailable: ['shares'] }
     ]);
+  });
+
+  it('lists every range it answers and puts Threads after the other apps', () => {
+    const summary = buildPostStatsSummary({
+      now, range: '90d',
+      rows: [
+        row('t', '2026-11-30', 70, { platform: 'THREADS', postId: 'post-t' }),
+        row('f', '2026-11-30', 20, { platform: 'FACEBOOK_REELS', postId: 'post-f' }),
+        row('a', '2026-11-30', 10)
+      ]
+    });
+    expect(summary.ranges).toEqual(['7d', '30d', '90d']);
+    expect(summary.platforms.map((entry) => entry.platform)).toEqual(['TIKTOK', 'FACEBOOK_REELS', 'THREADS']);
+    expect(summary.totals.views).toBe(100);
   });
 
   it('answers zeros, null change and null updatedAt with no rows', () => {

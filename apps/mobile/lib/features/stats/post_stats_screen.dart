@@ -86,6 +86,10 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
   /// `accountSet`), so the screen stays on every account.
   bool _accountChoiceUnsupported = false;
 
+  /// The range buttons: the server's `ranges` once a summary arrived (90
+  /// days since 2026-12-02); until then, and from an older server, 7 and 30.
+  List<PostStatsRange> _offeredRanges = PostStatsSummaryResult.defaultRanges;
+
   PostDeeApiClient get _api => _client ??= PostDeeApiClient();
 
   @override
@@ -147,6 +151,7 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
         _summary = summary;
         _posts = posts;
         _loading = false;
+        if (summary.available) _offeredRanges = summary.ranges;
         if (ignored) {
           _accountSet = null;
           _accountChoiceUnsupported = true;
@@ -289,16 +294,19 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
         runSpacing: AppTheme.spaceXs,
         children: [
           for (final range in PostStatsRange.values)
-            PostDeePressFeedback(
-                child: ChoiceChip(
-              key: ValueKey('post-stats-range-${range.apiValue}'),
-              label: Text(range == PostStatsRange.sevenDays
-                  ? _text('7 วัน', '7 days')
-                  : _text('30 วัน', '30 days')),
-              selected: _range == range,
-              showCheckmark: false,
-              onSelected: (_) => _selectRange(range),
-            )),
+            if (range == _range || _offeredRanges.contains(range))
+              PostDeePressFeedback(
+                  child: ChoiceChip(
+                key: ValueKey('post-stats-range-${range.apiValue}'),
+                label: Text(switch (range) {
+                  PostStatsRange.sevenDays => _text('7 วัน', '7 days'),
+                  PostStatsRange.thirtyDays => _text('30 วัน', '30 days'),
+                  PostStatsRange.ninetyDays => _text('90 วัน', '90 days'),
+                }),
+                selected: _range == range,
+                showCheckmark: false,
+                onSelected: (_) => _selectRange(range),
+              )),
         ],
       );
 
@@ -351,6 +359,11 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
       _totalsCard(summary),
       const SizedBox(height: AppTheme.spaceSm),
       const PostStatsSourceNote(key: ValueKey('post-stats-source-note')),
+      if (summary.range == PostStatsRange.ninetyDays) ...[
+        const SizedBox(height: AppTheme.spaceXs),
+        const PostStatsFirstMonthNote(
+            key: ValueKey('post-stats-first-month-note')),
+      ],
       if (summary.platforms.isNotEmpty) ...[
         const SizedBox(height: AppTheme.spaceXl),
         Text(_text('แยกตามแอป', 'By app'), style: AppTheme.sectionTitle),
@@ -430,9 +443,14 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
 
   Widget _totalsCard(PostStatsSummaryResult summary) {
     final code = postDeeLanguageCode(context);
-    final label = summary.range == PostStatsRange.thirtyDays
-        ? _text('ยอดวิว 30 วันล่าสุด', 'Views in the last 30 days')
-        : _text('ยอดวิว 7 วันล่าสุด', 'Views in the last 7 days');
+    final label = switch (summary.range) {
+      PostStatsRange.sevenDays =>
+        _text('ยอดวิว 7 วันล่าสุด', 'Views in the last 7 days'),
+      PostStatsRange.thirtyDays =>
+        _text('ยอดวิว 30 วันล่าสุด', 'Views in the last 30 days'),
+      PostStatsRange.ninetyDays =>
+        _text('ยอดวิว 90 วันล่าสุด', 'Views in the last 90 days'),
+    };
     final views = formatPostStatsCount(summary.totals.views, code);
     return _card(key: const ValueKey('post-stats-totals'), children: [
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

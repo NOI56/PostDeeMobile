@@ -704,7 +704,7 @@ void main() {
   });
 
   group('clip step status', () {
-    testWidgets('the guide and the warnings show a trimmed channel as fitting',
+    testWidgets('the guide and the trim note show a trimmed channel as fitting',
         (tester) async {
       final harness = await _harness(tester);
       await harness.seed(trims: _plan({_facebook: _fbRange}));
@@ -714,8 +714,9 @@ void main() {
       expect(
           findDisplayText('Facebook Reels · ตัดเหลือ 1:29.5 (0:00.0–1:29.5)'),
           findsOneWidget);
+      // No red length box: the length card below says Shorts is too long.
       expect(_key('uploader-duration-warning-FACEBOOK_REELS'), findsNothing);
-      expect(_key('uploader-duration-warning-YOUTUBE_SHORTS'), findsOneWidget);
+      expect(_key('uploader-duration-warning-YOUTUBE_SHORTS'), findsNothing);
       await _reveal(tester, 'video-duration-FACEBOOK_REELS');
       expect(
           find.descendant(
@@ -1143,8 +1144,8 @@ void main() {
       final keys = switch (step) {
         0 => [
             'uploader-duration-trimmed-FACEBOOK_REELS',
-            'uploader-duration-warning-YOUTUBE_SHORTS',
             'video-duration-FACEBOOK_REELS',
+            'video-duration-YOUTUBE_SHORTS',
             'video-duration-edit-trim-FACEBOOK_REELS',
             'video-duration-trim-to-fit',
           ],

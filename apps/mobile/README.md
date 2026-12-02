@@ -35,6 +35,27 @@ clip (`publish_draft_flow_test.dart`, `uploader_trim_send_test.dart`,
 `uploader_publish_retry_reuse_test.dart`), and a send uploads the original
 clip with no watermark note (`uploader_watermark_flow_test.dart`).
 
+## Create post: red clip-length boxes removed (2026-12-02)
+
+Owner decision 2026-12-02: the red boxes on the clip step ("TikTok ต้องใช้คลิป
+ยาวไม่เกิน 10 นาที จึงโพสต์ช่องทางนี้ไม่ได้", one per too-long or too-short
+connected channel) repeated what the length card below them already says
+("ความยาวคลิปที่แต่ละช่องทางรับได้", with "ยาวเกินไป N วินาที" on each channel
+that does not fit), so they are gone.
+
+- `_buildDurationWarnings` in `uploader_screen.dart` is now
+  `_buildDurationNotes`: it keeps the "reading the clip length" line and the
+  green note for a channel with a chosen part, and draws no red box. The boxes
+  are gone from both the clip step and the caption step (they appeared on both).
+- Nothing else changes: the channels step still marks a too-long row and only
+  offers trimming when it is tapped, Next and the final confirm stay blocked
+  for a selected channel that does not fit, and the outgoing file is still
+  checked before upload.
+- Tests: `uploader_duration_alerts_test.dart` now checks the length card rows
+  and that no red box shows on the clip or caption step; the trim flow and trim
+  send tests check the length card instead of the box.
+- Not checked on a phone yet.
+
 ## Android: picked-clip copies no longer fill the phone (2026-12-02)
 
 Found while testing trim to fit on the owner's POCO M6 Pro (Staging build

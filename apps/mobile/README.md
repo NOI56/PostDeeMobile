@@ -1,5 +1,24 @@
 # PostDee Mobile
 
+## Clip set review looks like one post's review (2026-12-02)
+
+Branch `claude/clip-set-review-look`. After the set's send page became the
+single post's, the owner compared the two review steps on the POCO and asked
+for the set's to match ("ปรับเลย"). The set's review step now keeps its one
+timing card, then draws each part like the clip of a single post's review:
+the part's picture (its cover, else the clip's still kept on the phone) with
+"พรีวิว" under it, and beside it the part's name and time (tap for the
+part's own time and full summary, as before), its caption, its YouTube
+title when it goes to YouTube, and where it sits in the clip. Logos appear
+on a part only when the parts go to different channels. Under the parts sits
+the single post's "โพสต์ไปยัง N ช่องทาง" list with its แก้ไข button, one row
+per channel with the account and how it is posted, the YouTube notice, and
+the same warning box (`PublishReviewChannelList`, now shared by both
+reviews). The confirm button reads like a single post's: "ยืนยันส่ง N ตอน",
+"ยืนยันตั้งเวลา N ตอน", or "ส่งส่วนที่เหลือ" when a part may already have
+been sent; the credit line under it is unchanged. Sending, the send page and
+the full-screen review of a finished set do not change. No new wording.
+
 ## Clip set send page: part label and failure text (2026-12-02)
 
 Branch `claude/clip-set-send-polish`, after the POCO check of the set send

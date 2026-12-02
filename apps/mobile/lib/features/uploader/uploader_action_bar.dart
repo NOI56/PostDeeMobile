@@ -59,7 +59,8 @@ extension _UploaderActionBar on _UploaderScreenState {
             child: reviewController != null
                 ? Text(reviewController.isComplete
                     ? uploaderText(context, 'เสร็จแล้ว', 'Done')
-                    : uploaderText(context, 'ยืนยันส่งโพสต์', 'Confirm and send'),
+                    : reviewController.confirmLabel ??
+                        uploaderText(context, 'ยืนยันส่งโพสต์', 'Confirm and send'),
                     textAlign: TextAlign.center)
                 : UploaderText(
               _formBusy

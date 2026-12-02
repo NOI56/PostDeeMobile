@@ -45,6 +45,27 @@ const _connections = [
 
 Finder _key(String key) => find.byKey(ValueKey(key));
 
+/// The length card's row for [platform] says the clip is too long.
+Finder _guideTooLong(String platform) => find.descendant(
+    of: _key('video-duration-$platform'),
+    matching: find.textContaining('ยาวเกินไป'));
+
+/// The length card's row for [platform] says the clip fits.
+Finder _guideFits(String platform) => find.descendant(
+    of: _key('video-duration-$platform'),
+    matching: find.text('ผ่านเกณฑ์เวลา'));
+
+/// The red per-channel length boxes removed on 2026-12-02 (owner: the
+/// length card already shows which channel is too long).
+final _redLengthBoxes = find.byWidgetPredicate((widget) =>
+    widget.key is ValueKey<String> &&
+    (widget.key! as ValueKey<String>)
+        .value
+        .startsWith('uploader-duration-warning-'));
+
+Future<void> _showGuideRow(WidgetTester tester, String platform) =>
+    _show(tester, _key('video-duration-$platform'));
+
 class _Fixture {
   _Fixture({this.sourceDuration = 200, double? finalDuration})
       : finalDuration = finalDuration ?? sourceDuration ?? 10 {
@@ -245,8 +266,8 @@ void main() {
   });
 
   testWidgets(
-      'picking a long clip warns for Facebook and Shorts before posting',
-      (tester) async {
+      'picking a long clip flags Facebook and Shorts in the length card '
+      'without red boxes', (tester) async {
     final fixture = _Fixture();
     fixture.picks.add(fixture.initialVideo);
     await tester.pumpWidget(fixture.app(prefill: false));
@@ -254,21 +275,27 @@ void main() {
     await _pick(tester);
 
     for (final platform in ['YOUTUBE_SHORTS', 'FACEBOOK_REELS']) {
-      await _show(tester, _key('uploader-duration-warning-$platform'));
-      expect(_key('uploader-duration-warning-$platform'), findsOneWidget);
+      await _showGuideRow(tester, platform);
+      expect(_guideTooLong(platform), findsOneWidget);
     }
     expect(_key('uploader-step-body-0'), findsOneWidget);
-    expect(_key('uploader-duration-warning-INSTAGRAM_REELS'), findsNothing);
+    await _showGuideRow(tester, 'INSTAGRAM_REELS');
+    expect(_guideFits('INSTAGRAM_REELS'), findsOneWidget);
+    expect(_redLengthBoxes, findsNothing);
+    await goToUploaderStep(tester, 1);
+    expect(_key('uploader-step-body-1'), findsOneWidget);
+    expect(_redLengthBoxes, findsNothing);
     fixture.expectNoRemoteEffects();
   });
 
-  testWidgets('a clip over ten minutes warns for TikTok before choosing a mode',
+  testWidgets('a clip over ten minutes flags TikTok before choosing a mode',
       (tester) async {
     final fixture = _Fixture(sourceDuration: 601);
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
-    await _show(tester, _key('uploader-duration-warning-TIKTOK'));
-    expect(_key('uploader-duration-warning-TIKTOK'), findsOneWidget);
+    await _showGuideRow(tester, 'TIKTOK');
+    expect(_guideTooLong('TIKTOK'), findsOneWidget);
+    expect(_redLengthBoxes, findsNothing);
     await goToUploaderStep(tester, 2);
     await _expectTrimOfferOnly(tester, 'TIKTOK');
     fixture.expectNoRemoteEffects();
@@ -339,17 +366,20 @@ void main() {
   });
 
   testWidgets(
-      'replacing a long clip clears warnings and enables its destinations',
+      'replacing a long clip clears the flags and enables its destinations',
       (tester) async {
     final fixture = _Fixture();
     fixture.picks.add(fixture.picked('shorter.mp4', 60));
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
-    await _show(tester, _key('uploader-duration-warning-FACEBOOK_REELS'));
+    await _showGuideRow(tester, 'FACEBOOK_REELS');
+    expect(_guideTooLong('FACEBOOK_REELS'), findsOneWidget);
 
     await _pick(tester);
-    expect(_key('uploader-duration-warning-FACEBOOK_REELS'), findsNothing);
-    expect(_key('uploader-duration-warning-YOUTUBE_SHORTS'), findsNothing);
+    for (final platform in ['FACEBOOK_REELS', 'YOUTUBE_SHORTS']) {
+      await _showGuideRow(tester, platform);
+      expect(_guideFits(platform), findsOneWidget);
+    }
     await goToUploaderStep(tester, 2);
     for (final platform in ['YOUTUBE_SHORTS', 'FACEBOOK_REELS']) {
       final row = _key('uploader-platform-$platform');
@@ -366,7 +396,8 @@ void main() {
     final fixture = _Fixture();
     await tester.pumpWidget(fixture.app(passInitialDuration: false));
     await tester.pumpAndSettle();
-    await _show(tester, _key('uploader-duration-warning-FACEBOOK_REELS'));
+    await _showGuideRow(tester, 'FACEBOOK_REELS');
+    expect(_guideTooLong('FACEBOOK_REELS'), findsOneWidget);
     expect(fixture.metadataPaths, contains(fixture.initialVideo.path));
     fixture.expectNoRemoteEffects();
   });
@@ -399,7 +430,8 @@ void main() {
     await tester.pumpWidget(fixture.app(initialDraftId: 'draft'));
     await tester.pumpAndSettle();
     await goToUploaderStep(tester, 0);
-    await _show(tester, _key('uploader-duration-warning-FACEBOOK_REELS'));
+    await _showGuideRow(tester, 'FACEBOOK_REELS');
+    expect(_guideTooLong('FACEBOOK_REELS'), findsOneWidget);
     expect(fixture.metadataPaths, contains(fixture.initialVideo.path));
     await goToUploaderStep(tester, 2);
     await _show(tester, _key('uploader-platform-FACEBOOK_REELS'));
@@ -421,8 +453,10 @@ void main() {
     final fixture = _Fixture(sourceDuration: null);
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
-    expect(_key('uploader-duration-warning-FACEBOOK_REELS'), findsNothing);
-    expect(_key('uploader-duration-warning-YOUTUBE_SHORTS'), findsNothing);
+    for (final platform in ['FACEBOOK_REELS', 'YOUTUBE_SHORTS']) {
+      await _showGuideRow(tester, platform);
+      expect(_guideTooLong(platform), findsNothing);
+    }
     await goToUploaderStep(tester, 2);
     final facebook = _key('uploader-platform-FACEBOOK_REELS');
     await _show(tester, facebook);

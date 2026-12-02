@@ -1,5 +1,16 @@
 # PostDee Staging
 
+## API Staging: ดูยอดวิวย้อนหลัง 90 วัน (PR #457) — 2 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของขอช่วงเวลาที่ยาวกว่า 7 และ 30 วัน แล้วสั่ง "เพิ่ม 90 วันเลย" (PR #457): `GET /post-stats/summary` และ `GET /post-stats/posts` รับ `range=90d` (เทียบกับ 90 วันก่อนหน้า), คำตอบสรุปมีช่องใหม่ `ranges` บอกช่วงที่เซิร์ฟเวอร์ตอบได้ แอปจึงโชว์ปุ่ม "90 วัน" เฉพาะเมื่อเซิร์ฟเวอร์รองรับ; ระบบยังอ่านยอดของแต่ละโพสต์ถึง 30 วันหลังโพสต์เหมือนเดิม เพราะผู้ให้บริการโพสต์หยุดอัปเดตตัวเลขหลังจากนั้น; Threads เรียงหลัง Facebook ในรายการแยกตามแอป
+- **Deploy:** [`dep-dc84avjm8hqs73e4ubtg`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc84avjm8hqs73e4ubtg) commit `d17b17fb` (Merge PR #457) Live 2 ธ.ค. 23:22:46 น. (16:22:46 UTC); ก่อนหน้านี้ Live คือ `597509d5` (PR #456 หน้าต้นทุนและกำไรของแอดมิน, `dep-dc83pv49v7es7381ovk0`)
+- **Migration:** ไม่มีใหม่ (55 migrations, "No pending migrations to apply")
+- **CI:** GitHub Actions เริ่มไม่ได้ (run ของ branch นี้และ branch อื่นจบ `startup_failure` ไม่มี job); รวมด้วยผลในเครื่องครบทุกขั้นของ `ci.yml` บน head `cff447c8` ที่มี main `597509d5` (API 5,779 ผ่าน, audit 0 ช่องโหว่, Flutter 9,020 ผ่าน, analyze ไม่มีปัญหา) ตามความเห็นใน PR #457; merge commit มีโค้ดเท่ากับ head ที่ตรวจ
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 (database, queue `ok`, `Cache-Control: no-store`); `GET /posts` และ `GET /post-stats/summary?range=90d` ไม่ล็อกอินได้ 401; log เริ่มระบบ `publisher=postproxy`, `Free plan publisher: postpeer`, listening ปกติ ไม่มี error; `Proxy chain shape` resolved 2 ตรงกับ `cf-connecting-ip` 2
+- **แอป:** ยังไม่ได้ build APK ที่มีปุ่ม 90 วัน; มือถือ POCO เป็น 10306 จาก main `e59ca671` (ตรวจบนเครื่องแล้ว 22:33 น.: รูปปกในโพสต์ยอดวิวสูงสุดขึ้นจริง กดแล้วเปิดรายละเอียดโพสต์ และประโยคบอกว่านับอะไรแสดงทั้งหน้าหลักและหน้าสถิติ)
+- **ไม่ได้ทำ:** ไม่แตะ Production, environment หรือเว็บไซต์
+- **ยังไม่ได้พิสูจน์:** ปุ่ม 90 วันบนมือถือจริงกับข้อมูล Staging
+
 ## API Staging: รูปปกในโพสต์ยอดวิวสูงสุด กดเปิดโพสต์ได้ และประโยคบอกว่านับอะไร (PR #454) — 2 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของให้เลือกเองว่าระบบยอดวิวควรปรับอะไร แล้ว "ทำให้ฉันหน่อย" (PR #454): `GET /post-stats/posts` ส่ง `thumbnailUrl` ของแต่ละโพสต์ (ลิงก์ชั่วคราวไปยังรูปปกเล็กที่เซิร์ฟเวอร์เก็บไว้ ไม่ใช่รูปหน้าปกหรือวิดีโอ) เซ็นเฉพาะไฟล์ในโฟลเดอร์ของเจ้าของบัญชี ถ้าเซ็นไม่ได้หรือช้ากว่า 1.5 วินาทีจะไม่ส่งช่องนี้แต่ยังแสดงโพสต์; ตัวเซ็นลิงก์ย้ายไป `apps/api/src/modules/posts/optionalPreviewUrl.ts` ใช้ร่วมกับ `GET /posts` และ `GET /posts/:id` พฤติกรรมเดิม

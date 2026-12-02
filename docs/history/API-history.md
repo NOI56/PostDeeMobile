@@ -15,9 +15,9 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
-## Audit run-4 rounds 2 to 4 (2026-12-03, local candidate, not yet merged)
+## Audit run-4 rounds 2 to 4 (2026-12-03, merged in PR #465, on Staging and Production)
 
-Branch `claude/audit-run4-round2`. `DELETE /posts/:id` of a PostProxy post one
+Merged in PR #465 (`79d414e1`). `DELETE /posts/:id` of a PostProxy post one
 platform already received (`PUBLISHED`, or `FAILED` with its unit kept) no
 longer removes it (ก7): the delivered results and their units stay, platforms
 still waiting are cancelled with their units returned, and the answer is the

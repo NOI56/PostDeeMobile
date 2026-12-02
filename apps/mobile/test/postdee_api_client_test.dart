@@ -1134,8 +1134,13 @@ void main() {
           expect(progress[i].$1, greaterThanOrEqualTo(progress[i - 1].$1));
         }
         if (uploadCase.expectedParts.length > 1) {
-          expect(progress.map((entry) => entry.$1),
-              contains(uploadCase.expectedParts.first.length));
+          // Parts travel side by side, so which part's end shows first may
+          // differ, but some count between zero and the whole file shows.
+          expect(
+              progress
+                  .map((entry) => entry.$1)
+                  .where((sent) => sent > 0 && sent < total),
+              isNotEmpty);
         }
 
         expect(
@@ -1353,12 +1358,11 @@ void main() {
     }
   });
 
-  test('uploadVideoFile stops between parts when cancelled and aborts',
-      () async {
+  test('uploadVideoFile starts no part after a cancel and aborts', () async {
     final directory =
         await Directory.systemTemp.createTemp('postdee-multipart-cancel-');
     final file = File('${directory.path}/clip.mp4');
-    await file.writeAsBytes(const <int>[1, 2, 3, 4, 5, 6]);
+    await file.writeAsBytes(List<int>.generate(15, (i) => i + 1));
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final baseUrl = 'http://${server.address.address}:${server.port}';
     final requestedParts = <int>[];
@@ -1386,8 +1390,13 @@ void main() {
             },
           });
         } else if (request.uri.path.startsWith('/objects/cancel-')) {
-          await request.drain<void>();
-          // The member cancels while the first part is on its way.
+          try {
+            await request.drain<void>();
+          } on HttpException {
+            // A part beside it, closed by the client after the cancel.
+            continue;
+          }
+          // The member cancels while the first parts are on their way.
           cancelled = true;
           request.response
             ..statusCode = HttpStatus.ok
@@ -1420,7 +1429,7 @@ void main() {
             storageProvider: 'private',
             uploadProtocol: 'multipart-v1',
             partSizeBytes: 3,
-            partCount: 2,
+            partCount: 5,
             sessionExpiresAt: DateTime.utc(2099),
           ),
           file,
@@ -1429,7 +1438,11 @@ void main() {
         throwsA(isA<UploadCancelledException>()),
       );
 
-      expect(requestedParts, [1], reason: 'the second part is never sent');
+      // Only the parts already on their way were requested.
+      expect(requestedParts,
+          hasLength(lessThanOrEqualTo(multipartPartConcurrency)));
+      expect(requestedParts, isNot(contains(4)));
+      expect(requestedParts, isNot(contains(5)));
       expect(completed, isFalse);
       expect(abortRequestCount, 1);
     } finally {

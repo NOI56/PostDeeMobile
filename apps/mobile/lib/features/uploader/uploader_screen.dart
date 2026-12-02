@@ -130,8 +130,10 @@ part 'uploader_trim_send.dart';
 part 'uploader_plan_lock.dart';
 part 'uploader_trim_flow.dart';
 part 'uploader_publish_files.dart';
+part 'uploader_clip_prefetch.dart';
 part 'uploader_action_bar.dart';
 part 'uploader_clip_editor.dart';
+part 'uploader_video_preview.dart';
 part 'uploader_platform_settings.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
@@ -922,6 +924,9 @@ class _UploaderScreenState extends State<UploaderScreen>
   /// The files a failed send prepared, kept between attempts so "Try again"
   /// does not prepare them from the start (see [_KeptPublishPreparation]).
   _KeptPublishPreparation? _keptPublishPreparation;
+
+  /// The next clip of a clip set, prepared while the one before it uploads.
+  _ClipPrefetch? _clipPrefetch;
   void _noteHdrToneMapSkipped(bool skipped) {
     if (skipped) _hdrToneMapSkippedThisFlow = true;
   }
@@ -2528,21 +2533,6 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
   }
 
-  // "Watch clip" opens the same full-screen look as the review preview.
-  Future<void> _openVideoPreview() async {
-    final path = _localFilePathController.text.trim();
-    if (path.isEmpty) return;
-    final ownerSession = PostDeeAuthSessionStore.instance.captureSession();
-    final preview = _postPreviewData();
-    await Navigator.of(context).push<void>(MaterialPageRoute(
-        builder: (_) => PostVideoPreviewScreen(
-            videoFile: File(path),
-            videoName: _selectedVideoName ??
-                uploaderText(context, 'คลิปของคุณ', 'Your video'),
-            postPreview: preview,
-            ownerSession: ownerSession)));
-  }
-
   Set<SocialPlatform> get _clipSplitPlatforms {
     final selected = {..._selectedPlatforms, ..._draftUnavailablePlatforms};
     return selected.isNotEmpty
@@ -2834,23 +2824,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         setState(() => _isPlanningClipSplit = false);
       }
     }
-  }
-
-  Future<void> _openPostPreview() async {
-    if (_formBusy || _isGeneratingCaption) return;
-    final path = _localFilePathController.text.trim();
-    if (path.isEmpty) return;
-    final ownerSession = PostDeeAuthSessionStore.instance.captureSession();
-    final preview = _postPreviewData();
-    await Navigator.of(context).push<void>(MaterialPageRoute(
-      builder: (_) => PostVideoPreviewScreen(
-        videoFile: File(path),
-        videoName: _selectedVideoName ??
-            reviewText(context, 'คลิปของคุณ', 'Your video'),
-        postPreview: preview,
-        ownerSession: ownerSession,
-      ),
-    ));
   }
 
   /// What the full-screen preview shows: the caption, the first selected
@@ -4238,6 +4211,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _captionSettingsChanges.dispose();
     _replaceCaptionPreparation(null);
     _discardKeptPublishPreparation();
+    _dropClipPrefetch();
     WidgetsBinding.instance.removeObserver(this);
     PostDeeAuthSessionStore.instance
         .removeListener(_handleCaptionQuotaSessionChanged);

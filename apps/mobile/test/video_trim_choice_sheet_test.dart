@@ -110,7 +110,7 @@ void main() {
         findsOneWidget);
     expect(findDisplayText('เลือกวิธีตัด'), findsOneWidget);
     expect(findDisplayText('ตัดอัตโนมัติ'), findsOneWidget);
-    expect(findDisplayText('เก็บช่วงต้นคลิป ตัดส่วนท้ายที่เกินออก'),
+    expect(findDisplayText('เก็บช่วงต้นคลิป ตัดส่วนท้ายที่เกินออกตอนกดโพสต์'),
         findsOneWidget);
     expect(findDisplayText('เลือกช่วงเอง'), findsOneWidget);
     expect(findDisplayText('เลื่อนเลือกช่วงที่อยากโพสต์ได้เอง'), findsOneWidget);
@@ -194,10 +194,29 @@ void main() {
     expect(findDisplayText('Instagram Reels can use the full video'),
         findsOneWidget);
     expect(findDisplayText('Trim automatically'), findsOneWidget);
+    // The automatic trim only saves the part; the cut runs when posting.
+    expect(
+        findDisplayText(
+            'Keeps the start. The extra at the end is cut when you post.'),
+        findsOneWidget);
     expect(findDisplayText('Choose the section yourself'), findsOneWidget);
     expect(findDisplayText('Slide to pick the section you want to post.'),
         findsOneWidget);
     expect(findDisplayText('Split into parts instead'), findsOneWidget);
+  });
+
+  testWidgets('Vietnamese and Filipino say the cut happens when posting',
+      (tester) async {
+    await open(tester, locale: 'vi');
+    expect(
+        findDisplayText('Giữ phần đầu. Phần dư ở cuối được cắt khi bạn đăng.'),
+        findsOneWidget);
+    await tapKey(tester, 'video-trim-choice-close');
+    await open(tester, locale: 'tl');
+    expect(
+        findDisplayText('Pinapanatili ang simula. Puputulin ang sobra sa '
+            'dulo kapag nag-post ka.'),
+        findsOneWidget);
   });
 
   for (final dark in [false, true]) {
@@ -222,7 +241,7 @@ void main() {
         expectWordOnOneLine(tester, findDisplayText('ตัดคลิปให้พอดี'), 'คลิป');
         expectWordOnOneLine(
             tester,
-            findDisplayText('เก็บช่วงต้นคลิป ตัดส่วนท้ายที่เกินออก'),
+            findDisplayText('เก็บช่วงต้นคลิป ตัดส่วนท้ายที่เกินออกตอนกดโพสต์'),
             'ส่วนท้าย');
         await tapKey(tester, 'video-trim-choice-close');
         expect(tester.takeException(), isNull);

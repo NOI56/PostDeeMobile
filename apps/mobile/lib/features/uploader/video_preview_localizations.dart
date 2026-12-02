@@ -46,6 +46,7 @@ const _messages = <String, String>{
   'เปิดเสียงพรีวิว': 'Unmute preview',
   'ปิดเสียงพรีวิว': 'Mute preview',
   'ระดับเสียงพรีวิว': 'Preview volume',
+  'ตัดต่อคลิป': 'Edit clip',
   'กำลังเปิดคลิป…': 'Opening video…',
   'ยังเปิดคลิปไม่ได้': 'Could not open this video',
   'ลองเปิดอีกครั้ง หรือกลับไปเลือกคลิปอื่น':

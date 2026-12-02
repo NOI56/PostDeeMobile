@@ -195,9 +195,15 @@ class UploadCancelledException implements Exception {
 // Turns a polled `isCancelled` check into a signal that fires once, so a
 // request on its way can be closed instead of waiting for its answer.
 class _UploadCancelWatch {
-  _UploadCancelWatch(this._isCancelled) {
-    _timer = Timer.periodic(uploadCancelPollInterval, (_) => check());
+  /// Without [isCancelled] nothing is polled; only [fire] sets it off.
+  _UploadCancelWatch(bool Function()? isCancelled)
+      : _isCancelled = isCancelled ?? _neverCancelled {
+    if (isCancelled != null) {
+      _timer = Timer.periodic(uploadCancelPollInterval, (_) => check());
+    }
   }
+
+  static bool _neverCancelled() => false;
 
   final bool Function() _isCancelled;
   final _fired = Completer<void>();
@@ -217,6 +223,13 @@ class _UploadCancelWatch {
       stop();
     }
     return cancelled;
+  }
+
+  /// Sets the signal off now, as a cancel would: every request listening to
+  /// it is closed, and [check] reads true from here on.
+  void fire() {
+    if (!_fired.isCompleted) _fired.complete();
+    stop();
   }
 
   void stop() {

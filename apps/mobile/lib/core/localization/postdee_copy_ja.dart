@@ -1022,8 +1022,6 @@ const japaneseUiTranslations = <String, String>{
       '購入をキャンセルしました',
   'No AI captions or scheduling':
       'AIキャプション・予約投稿なし',
-  'Automatic watermark':
-      '自動ウォーターマーク',
   'Includes Starter features':
       'Starterの機能を含む',
   'Includes Pro features':
@@ -3360,8 +3358,8 @@ const japaneseUiTranslations = <String, String>{
       '{channels}は動画全体を使えます',
   'Trim automatically':
       '自動でトリミング',
-  'Keeps the start and cuts the extra at the end.':
-      '冒頭を残し、末尾の超過分をカットします。',
+  'Keeps the start. The extra at the end is cut when you post.':
+      '冒頭を残します。末尾の超過分は投稿するときにカットされます。',
   'Choose the section yourself':
       '自分で範囲を選ぶ',
   'Split into parts instead':
@@ -5164,6 +5162,7 @@ const japaneseUiTranslations = <String, String>{
   'Your store link is not published yet':
       'ストアリンクはまだ公開されていません',
   // Clip editor.
+  'Edit clip': 'クリップを編集',
   "Too close to the clip's edge to split": 'クリップの端に近すぎるため分割できません',
   'Clip split': 'クリップを分割しました',
   'Clip deleted': 'クリップを削除しました',

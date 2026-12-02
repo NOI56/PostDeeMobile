@@ -1,5 +1,23 @@
 # PostDee Staging
 
+## API Staging: อัปเดต websocket-driver แก้ช่องโหว่ร้ายแรง (PR #437) — 2 ธันวาคม 2026
+
+- **ที่มา:** `npm audit --omit=dev --omit=optional --audit-level=high` เริ่มล้มทุก PR เพราะประกาศช่องโหว่ใหม่ระดับ critical ของ `websocket-driver` <=0.7.5 (GHSA-c4gv-fww2-jp3r, GHSA-v36f-rjg3-3v46, GHSA-9g4r-f5gq-qjrr) ที่มาจาก `firebase-admin` → `@firebase/database` → `faye-websocket`; API ไม่ได้เปิด websocket ให้ลูกค้าเชื่อม จึงเสี่ยงจริงต่ำ แก้เฉพาะ `apps/api/package-lock.json` (`websocket-driver` 0.8.3, `websocket-extensions` 0.3.0)
+- **Deploy:** [`dep-dc7ihvafngtc73ed76n0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc7ihvafngtc73ed76n0) commit `a5b0495f` (Merge PR #437) Live 2 ธ.ค. 03:08:53 น. (2026-12-01 20:08:53 UTC); ก่อนหน้านี้ Live คือ `8e228499` (PR #434); ระหว่างนั้น main ได้แค่เอกสาร (PR #438)
+- **Migration:** ไม่มีใหม่ ("No pending migrations to apply")
+- **CI:** GitHub Actions เริ่มไม่ได้ (run `46733405440` `startup_failure`); ผลในเครื่องครบทุกขั้นของงาน Backend API บน head `957ff9bd` (API 5,691 ผ่าน, audit 0 ช่องโหว่) ตามความเห็นใน PR #437; Flutter Mobile ข้ามตามที่ออกแบบไว้เพราะแก้แต่ `apps/api/`
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 (database, queue `ok`, `Cache-Control: no-store`); `GET /posts` ไม่ล็อกอินได้ 401; log มี `Proxy chain shape` resolved 2 ไม่มี error
+- **ไม่ได้ทำ:** Production ยังใช้ `websocket-driver` 0.7.5 จนกว่าเจ้าของอนุมัติ deploy; ไม่แตะ environment หรือเว็บไซต์
+
+## API Staging: เลิกใช้ลายน้ำอัตโนมัติ ข้อกำหนดไม่พูดถึงลายน้ำแล้ว (PR #434) — 2 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของตัดสินใจว่าไม่ต้องมีลายน้ำ และให้เอาเรื่องลายน้ำออกจากแพ็กเกจ (PR #434) ฝั่ง API เปลี่ยนแค่หน้าข้อกำหนดที่สร้างจากเอกสาร (`legalDocuments.generated.ts`): รายการบริการเหลือ "เลือกหน้าปกและพรีวิววิดีโอบนอุปกรณ์" / "Choose a cover and preview the video on your device"
+- **Deploy:** [`dep-dc7iahdg1s2s73e2ciq0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc7iahdg1s2s73e2ciq0) commit `8e228499` (Merge PR #434) Live 2 ธ.ค. 02:53:13 น. (2026-12-01 19:53:13 UTC); ก่อนหน้านี้ Live คือ `d7e41d28` (PR #427)
+- **Migration:** ไม่มีใหม่ (54 migrations, "No pending migrations to apply")
+- **CI:** GitHub Actions เริ่มไม่ได้ (`startup_failure`, run `46724678023` ไม่มี job); รวมด้วยผลในเครื่องครบทุกขั้นของ `ci.yml` บน head `96e75159` (API 5,691 ผ่าน, mobile 8,847 ผ่าน) ตามความเห็นใน PR #434; merge commit มีโค้ดเท่ากับ head ที่ตรวจ
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 (database, queue `ok`, `Cache-Control: no-store`); `GET /posts` ไม่ล็อกอินได้ 401; `/terms` ไม่มีคำว่า "ใส่ลายน้ำ" และฉบับอังกฤษไม่มี "add a watermark"; log มี `Proxy chain shape` resolved 2 ไม่มี error
+- **ไม่ได้ทำ:** ไม่แตะ Production (หน้าข้อกำหนดของ Production ยังเป็นฉบับเดิมจนกว่าเจ้าของอนุมัติ deploy), ไม่แตะ environment หรือเว็บไซต์; แอปที่ติดตั้งอยู่เลิกใส่ลายน้ำและเลิกแสดงบรรทัดในแพ็กเกจ Starter หลังอัปเดตแอปเท่านั้น
+
 ## API Staging: สีหน้า Store link อ่านง่ายขึ้น 6 แบบ (PR #427) — 2 ธันวาคม 2026
 
 - **ที่มา:** ชุดตรวจหน้า Store link ด้วยเบราว์เซอร์จริง (Playwright + axe-core, `docs/STORE_LINK_BROWSER_CHECKS.md`) พบตัวหนังสือตัดกับพื้นไม่ถึง 4.5:1 ใน 6 แบบ เจ้าของอนุมัติให้ปรับสีเข้มขึ้นเล็กน้อย

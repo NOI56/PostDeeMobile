@@ -174,8 +174,9 @@ Current mobile pieces:
   of the phone composer (`webCanCreatePosts` routes to the web composer),
   store billing (`canBuyPlans`) and on-device drafts. Phones and tablets never take a web branch. The web
   Firebase app follows `POSTDEE_STAGING_BUILD` (Staging or Production
-  project). Since 2026-12-01 Cloudflare Pages serves the Production website at
-  `app.postdee.link` (project `postdee-web`) and Staging at
+  project). Since 2026-12-01 Cloudflare Pages serves the Production website (project
+  `postdee-web`), at `postdee.app` since 2026-12-02 and still at
+  `app.postdee.link`, and Staging at
   `staging.postdee.link` (project `postdee-web-staging`).
 - Home dashboard prioritizes a saved-draft/new-post action, with compact
   subscription status, supported-channel connections, the next future queued
@@ -878,18 +879,29 @@ file each destination receives. When a clip exceeds what a destination accepts,
 it is reduced only to that destination's highest accepted quality. The server
 does no transcoding.
 
+Every file is 1080p class at most (short side up to 1080 pixels; owner
+decision 2026-12-02). Short videos are shown at about 1080p on every
+destination, so a 1440p or 4K clip is encoded once as a 1080p-class main that
+every channel shares, YouTube included, instead of a 4K main plus a compact
+copy. `publishMainSize` applies the cap; the web composer still uploads the
+original untouched because a browser cannot re-encode.
+
 - `features/uploader/publish_video_plan.dart` plans the files from the probed
   source, which is upright after rotation. It makes at most three files:
   - **Main:** `videoS3Key`. TikTok always uses it. Other destinations use it
     when it satisfies them.
     - Without TikTok and without a watermark, main is the untouched original,
       except for an HDR original, which is always re-encoded to SDR (see
-      "HDR clips" below).
+      "HDR clips" below), and a source above 1080p class, which is always
+      re-encoded at 1080p class. Both go through the remux-only request,
+      also for a source that is not the original, such as a stream-copied
+      4K cut.
     - With TikTok, it is a constant-frame-rate H.264 file. An already
-      compliant original passes through without re-encoding.
+      compliant original of 1080p class or smaller passes through without
+      re-encoding.
   - **Compact:** a 1080p-class copy for Instagram or Facebook when main exceeds
-    them, such as 4K, more than 60 FPS, more than 300 MB, or an unsupported
-    codec.
+    them, such as more than 60 FPS, more than 300 MB, above 25 Mbps, or an
+    unsupported codec.
   - **Portrait:** a 1080x1920 canvas padded with black bars and never cropped.
     It goes to Facebook Reels when the clip is not 9:16, and to YouTube Shorts
     when the clip is landscape. Both destinations share this one file.
@@ -903,7 +915,8 @@ does no transcoding.
     failure. That fallback is reported to the seller (see "HDR clips"
     below).
   - **Hardware fallback:** a failed >1080p hardware encode retries once at
-    1080p class.
+    1080p class. Planned files are 1080p class already, so this only guards
+    a larger spec.
 - Extra files upload like main. `POST /posts.platformVideoS3Keys` maps each
   destination to its file. The worker publishes
   `platformVideoS3Keys[platform] ?? videoS3Key`, and media retention deletes
@@ -914,6 +927,18 @@ does no transcoding.
   Facebook cut uploads the cut plus its black-bar copy, mapped through
   `platformVideoS3Keys`. The shared helper is
   `features/uploader/uploader_publish_files.dart`.
+- Clip sets (2026-12-02): when a clip's upload starts, the next unsent clip's
+  whole-clip files are made beside it (`uploader_clip_prefetch.dart`,
+  `_ClipPrefetch`), so preparing on the phone's video engine overlaps
+  uploading on the network. They are made under the same
+  `_PublishPreparationKey` the clip's own send computes (account, draft,
+  clip path, bytes and fingerprint, channels, TikTok limit), and that send
+  takes them through `_takeKeptPublishPreparation` only on an equal key,
+  waiting for them when they are still being made; any difference prepares
+  from the start. Clips with an upload receipt, per-channel trims or
+  schedules, or a TikTok direct post without its duration limit are not
+  made ahead. A stopped set, an account change or closing the composer
+  cancels the work and deletes its files.
 - Mobile preflight checks each destination against the file it will
   receive.
 - Follow-ups (2026-11-22): a render whose FFmpeg progress stalls for 75 s
@@ -1014,18 +1039,29 @@ the trim plan, drafts and the trimmed send path are unchanged and the other
 channels keep the whole clip. Any other edit (split apart, a deleted middle,
 a crop, an added clip) asks first, then makes a new file that replaces the
 clip on every channel through `_applyPickedVideo`
-(`uploader_clip_editor.dart`). The website and clip sets keep the plain
-trimmer (`video_trim_screen.dart`). The edit is an immutable `ClipEditProject`
+(`uploader_clip_editor.dart`). The composer's full-screen preview
+(`PostVideoPreviewScreen` with `offerClipEdit`, opened from "watch clip" and
+the review's "พรีวิว" in `uploader_video_preview.dart`) shows scissors in its
+top-right corner (owner request 2026-12-02); they close the preview with
+`PostVideoPreviewAction.editClip` and the composer opens the editor with no
+`ClipEditorSection`, so any edit, a plain trim included, makes a new clip for
+every channel and closing the editor changes nothing. Previews of clip set
+parts and sent posts have no scissors. The website and clip sets keep the
+plain trimmer (`video_trim_screen.dart`). The edit is an immutable `ClipEditProject`
 (`clip_edit_project.dart`): source files plus ordered pieces, each a source
 range with an optional crop (fractions of the upright frame), kept in an undo
 history. The seller can add clips (up to 10), trim a piece's head or tail,
 split at the play line, delete a piece, and crop a piece
 (`clip_crop_screen.dart`: 9:16, 4:5, 1:1 or the original frame). The first
 piece's frame after its crop sets the finished shape; other pieces are fitted
-inside it with black bars. Next with nothing changed keeps the original file.
+inside it with black bars. The preview shows that frame centred on a black
+upright 9:16 stage (`clip_edit_stage.dart`, owner pick 2026-12-02), like the
+clip card on the clip step. Next with nothing changed keeps the original file.
 Otherwise `FfmpegClipEditExporter` (`clip_edit_export.dart`) makes one new MP4:
 a single uncropped piece is cut by `FastClipSegmenter`; anything else is one
-FFmpeg render (per-piece input seek, crop, fit, silent audio for silent
+render. On Android an SDR export tries Media3 first (see "Media3 renders"
+below, request from `clip_edit_media3.dart`); otherwise, or when that fails,
+one FFmpeg render (per-piece input seek, crop, fit, silent audio for silent
 clips, concat), hardware H.264 first, then a lower-rate retry, then MPEG-4,
 each checked by a probe. The short side is at most 1080 and the long side at
 most 2560. The edited file then replaces the clip exactly like picking a new
@@ -1062,7 +1098,14 @@ step across seams. Every part is probed and
 checked (decode at the tail for copies and at join seams; an SSIM picture
 match for Media3 output); a failure moves that part and the rest to the next
 engine, ending with `FfmpegClipSegmenter`, which also encodes overlapping
-plans once. HDR, iOS and trims at send time use FFmpeg. Part drafts and the
+plans once. HDR and iOS use FFmpeg. Trims at send time use this engine too
+(`channelTrimClipSegmenter`), held to `ChannelTrimCutPlan`
+(`channel_trim_send.dart`): a part may be copied (at the source's own rate,
+up to Instagram's limit) or made on the hardware only when the result needs no
+render for its channels that FFmpeg's constant-rate part would not, judged
+with `planPublishVideos` before the cut and again on the part made; every such
+part gets its index at the front. So a TikTok part from a variable-rate clip,
+and any cut from a watermarked copy, stay on FFmpeg exactly as before. Part drafts and the
 clip group record the real (possibly moved) ranges. Media fingerprints hash
 video files with the platform's SHA-256 (Android `FileDigest.kt`; iOS
 `FileDigest` in `AppDelegate.swift`, CryptoKit; `file_digest` channel) and
@@ -1070,6 +1113,27 @@ fall back to Dart's identical digest. A `clip_split_engine` analytics
 event records the engines, skip/fallback codes and time buckets; test builds
 also keep `clip-split-debug.log` in the app support folder. See
 `docs/superpowers/plans/2026-11-04-clip-splitting.md`.
+
+Media3 renders (2026-12-02, Mobile only). Full re-encodes ran FFmpeg with
+software decoding. On Android, SDR renders now try Android's Media3
+Transformer on the video hardware first through `MediaRenderer.kt`
+(`media_render` MethodChannel; contract in `native_media_render.dart`):
+clipped pieces with an optional crop, stretched or fitted to one size, an
+optional logo and centred canvas padding, H.264 without B-frames, and
+`ConstantFrameRateEffect.kt`, because Media3 1.9.2 keeps source timestamps
+while every publish file must have an exact constant frame rate.
+`runCheckedMedia3Render` (`media3_render_check.dart`) conforms each output
+with a stream copy (index at the front) and checks size, exact frame rate,
+decoded frame count, duration, sound, the start offset of sound and picture,
+bitrate, size, a clean tail decode and SSIM against one frame made with
+today's FFmpeg filter; the caller's own check then still applies. Any failure
+runs the caller's FFmpeg path unchanged, and HDR, iOS and the
+`nativeMediaRenderEnabled` switch never use Media3. Users: the per-channel
+publish files (`tiktok_video_preparer.dart` with `publish_media3_render.dart`:
+TikTok's file, the compact copy, the 9:16 padded copy and the MOV fallback
+encode) and the clip editor export. A `media3_render` analytics event records
+kind, outcome and time buckets; test builds keep `media3-render-debug.log`
+and the last rejected outputs.
 
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.
@@ -1166,7 +1230,7 @@ sequenceDiagram
   alt Managed multipart in dual/multipart mode
     A->>S: Initiate multipart upload
     A-->>M: Session id + videoS3Key + part plan
-    loop Every part
+    loop Every part, up to three at once
       M->>A: POST /uploads/:id/parts/:number
       A-->>M: Just-in-time signed part URL
       M->>S: PUT exact byte range
@@ -1291,6 +1355,13 @@ Rules:
 - Managed part URLs are issued just in time and can be retried per part. The
   server owns completion and abort, which lets account deletion invalidate
   unfinished sessions before object cleanup.
+- Mobile sends up to three parts at once (`multipartPartConcurrency` in
+  `core/network/api_client/api_multipart_parts.dart`, 2026-12-02): one request
+  rarely fills a phone's uplink, and each part's signing request overlaps the
+  other parts' bytes. A cancel, or a part that fails after its retries, closes
+  the parts on their way, starts no new part, aborts the session and reports
+  that first failure. Completion lists the parts in order. The API is
+  unchanged: signing a part only reads the session.
 - Completion and abort transitions use compare-and-set rules. If R2 completes
   an object before the database acknowledgement survives, `GET /uploads/:id`
   verifies its exact size with `HEAD` and reconciles the session.

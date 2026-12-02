@@ -4,6 +4,23 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## เว็บไซต์ Production ย้ายมาอยู่ที่ `postdee.app` — 2 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของอยากได้ชื่อเว็บที่เข้ากับเว็บไซต์มากกว่า `postdee.link` ขอ `postd.app` แต่ถูกจดไปแล้ว (Squarespace, 14 พ.ย. 2025 ถึง 14 พ.ย. 2027) จึงซื้อ `postdee.app` แทน แล้วสั่ง "ใช่ ย้ายไปเลย" ให้ `postdee.app` เป็นที่อยู่หลักของเว็บไซต์
+- **ซื้อโดเมน:** เจ้าของกด Register เองใน Cloudflare Registrar ($8.20 ปีแรก, ต่ออายุ $14.20/ปี, บัตรที่ผูกไว้) ผมพาไปถึงหน้าชำระเงินเท่านั้น; API ยืนยัน `status: active`, หมดอายุ 2027-12-01T19:56Z, `auto_renew: true`, `privacy_mode: redaction`, `locked: true`; zone `postdee.app` อยู่บัญชีเดียวกับ `postdee.link` (nameserver `anahi`/`vicky.ns.cloudflare.com`)
+- **สิ่งที่แก้ (ทั้งหมดผ่าน Cloudflare API และ Firebase console):**
+  - Cloudflare Pages `postdee-web`: เพิ่ม custom domain `postdee.app` (active ภายในราว 1 นาที, ใบรับรองจาก Google); DNS `postdee.app` CNAME → `postdee-web.pages.dev` แบบ proxied
+  - Zone `postdee.app`: Browser Cache TTL จาก 4 ชั่วโมง (ค่าเริ่มของ zone ใหม่) เป็น "Respect Existing Headers" ให้เหมือน `postdee.link` เพราะก่อนแก้ `main.dart.js` ออกไปพร้อม `max-age=14400` ซึ่งทำให้เบราว์เซอร์จำเว็บรุ่นเก่าไว้ได้ 4 ชั่วโมง
+  - Firebase `postdee-3c163` > Authentication > Authorized domains: เพิ่ม `postdee.app` (Custom)
+  - R2 ถัง `postdee` กฎ CORS `postdee-website-uploads`: เพิ่ม `https://postdee.app` (คง `https://app.postdee.link` และ `https://postdee-web.pages.dev`)
+  - ไม่แก้: API (ใช้ `cors()` รับทุก origin), environment, Render, `app.postdee.link` (ยังเปิดเว็บเดียวกัน), zone `postdee.link`, ลิงก์ร้าน `postdee.link`
+- **ผลตรวจ:**
+  - `https://postdee.app/` 200; `main.dart.js` SHA-256 ขึ้นต้น `840758fb4843036b` เท่ากับ `app.postdee.link` (build main `b9482321`); `/` และ `main.dart.js` มี `cache-control: no-cache`, `x-robots-tag: noindex, nofollow`, `x-frame-options: DENY`, `x-content-type-options: nosniff`; ใน bundle มีแต่ Firebase `postdee-3c163` และ API `postdee-api.onrender.com`
+  - หน้าเข้าสู่ระบบขึ้นในเบราว์เซอร์ ไม่มีแถบ STAGING; กดปุ่ม Google แล้วหน้าเว็บเปิด popup ไป `postdee-3c163.firebaseapp.com` (เบราว์เซอร์ของผมกันไว้ จึงไม่ได้ล็อกอินจริง); config สาธารณะของ Firebase (`identitytoolkit/v1/projects`) มี `postdee.app` ใน `authorizedDomains`
+  - CORS ของ R2: preflight `PUT` จาก `https://postdee.app` และ `https://app.postdee.link` ได้ 204 พร้อม `Access-Control-Allow-Origin` ตรง origin; origin อื่นได้ 403
+- **ยังไม่ได้พิสูจน์:** ล็อกอินบัญชีจริงและอัปโหลดคลิปจริงบน `postdee.app`; `www.postdee.app` ยังไม่ได้ตั้ง; เว็บยังเป็น build `b9482321` (ยังไม่มีงานแอปที่ merge หลังจากนั้น) และยังซ่อนจากเครื่องมือค้นหา (`noindex`)
+- **ย้อนกลับ:** ลบ custom domain `postdee.app` ออกจาก `postdee-web` และลบ CNAME; เอา `postdee.app` ออกจาก Firebase authorized domains และจากกฎ CORS; `app.postdee.link` ใช้ต่อได้ตลอด
+
 ## อัปเดต Production API เป็น main `54c728e0`: สีหน้า Store link อ่านง่ายขึ้น — 2 ธันวาคม 2026
 
 - **ที่มา:** ชุดตรวจหน้า Store link ด้วยเบราว์เซอร์จริง (PR #427, `docs/STORE_LINK_BROWSER_CHECKS.md`) พบตัวหนังสือตัดกับพื้นไม่ถึง 4.5:1 ใน 6 แบบ เจ้าของสั่ง "ปรับสีเลย" แล้ว "เตรียมเลย" ผมสรุปผลตรวจก่อนปล่อย (พร้อม) และเจ้าของอนุมัติ "อนุมัติ อัปเลย"

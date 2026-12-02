@@ -14,6 +14,18 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Three upload parts at once (2026-12-02, local candidate)
+
+- Owner request for faster posting without uploading ahead of time. The app's multipart upload sends up to three parts side by side (`_sendMultipartParts`, `multipartPartConcurrency = 3`) instead of one after another; the first cancel or failed part fires the shared cancel watch so the parts beside it close at once, the session is aborted, and that first failure is the one reported. Progress sums every part's bytes. Mobile only; the API, its rate limits and the upload contract are unchanged.
+
+## Next clip of a set prepared during the upload (2026-12-02, local candidate)
+
+- Owner request (faster posting, method 2). A clip set used to send one clip at a time, with each clip's preparation (TikTok's constant-frame-rate file, a 1080p copy, a remux) waiting for the clip before it to finish uploading. Now the next clip's whole-clip files are made as soon as the current clip starts uploading (`_ClipPrefetch`), under the clip's own `_PublishPreparationKey`; its send reuses them only on an equal key. Mobile only; no API change.
+
+## Every posted file at most 1080p class (2026-12-02, local candidate)
+
+- Owner decision: short videos are shown at about 1080p on every destination, so a 1440p or 4K clip is no longer uploaded as a 4K main plus a 1080p compact copy. `publishMainSize` caps every prepared main at 1080p class, `isPublishVideoPassthroughEligible` refuses sources above it, and `planPublishVideos` prepares such a source even without TikTok; the remux-only request encodes it (original or a stream-copied cut). One file now serves all channels, YouTube included. Mobile only; no API change. The web composer still uploads the original.
+
 ## Threads as a fifth destination (2026-12-01, local candidate)
 
 - New `THREADS` platform (additive enum migration `20261201110000_threads_platform`) through PostProxy only; the app adds it everywhere, sends the `X-PostDee-Platforms: THREADS` capability header, gives Threads its own caption field (500 characters) and an optional topic prefilled from the first hashtag, and enforces the 5-minute limit in trim to fit.

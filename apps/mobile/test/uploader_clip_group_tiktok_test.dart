@@ -384,7 +384,15 @@ void main() {
       await _consentToOnePart(tester);
       expect(fixture.requests, hasLength(1),
           reason: fixture.events.join(' | '));
-      expect(fixture.preparations, hasLength(1));
+      // The second part may already have been prepared beside the first
+      // upload (files made ahead); it is never uploaded or posted.
+      expect(fixture.events.where((event) => event.startsWith('prepare:')),
+          containsAll(['prepare:${_partIds.first}']));
+      expect(
+          fixture.events
+              .where((event) => event == 'prepare:${_partIds.first}'),
+          hasLength(1));
+      expect(fixture.preparations, hasLength(lessThanOrEqualTo(2)));
       expect(fixture.uploads, hasLength(1));
       final group = fixture.store.groups[_groupId]!;
       expect(group.items.first.acceptedPostId, 'accepted-${_partIds.first}');

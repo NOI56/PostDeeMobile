@@ -79,6 +79,18 @@ PublishMediaMetadata _media(int width, int height, double duration,
       videoBitRate: videoBitRate ?? instagramReelsMaxVideoBitsPerSecond ~/ 3,
     );
 
+/// Like the engine for a remux-only request: an SDR source above 1080p class
+/// is encoded once as the 1080p-class main within the request's caps. Null
+/// for any other source, which is stream-copied as before.
+PublishMediaMetadata? _shrunkMain(
+    PublishMediaMetadata input, TikTokVideoPreparationRequest request) {
+  final source = PublishVideoSource.fromMediaMetadata(input);
+  if (source == null || source.isHdr || !source.isAbove1080Class) return null;
+  final spec = publishMainSpecWithinCaps(source, caps: request.spec)!;
+  return _media(spec.outputWidth, spec.outputHeight, input.durationSeconds!,
+      fps: spec.frameRate.toDouble(), sizeBytes: 400);
+}
+
 class _Harness {
   _Harness(this.root, {required this.source, this.videoName = 'long-clip.mp4'});
 
@@ -103,6 +115,9 @@ class _Harness {
   /// moderate rate for cuts and the planned rate for copies.
   int? cutVideoBitRate;
   int? renderedVideoBitRate;
+
+  /// Cuts keep the source's own size, as a stream-copy cut of a 4K clip.
+  bool cutsKeepSourceSize = false;
 
   /// The first post request's response is lost.
   bool loseFirstResponse = false;
@@ -162,7 +177,9 @@ class _Harness {
     await onSegment?.call(request);
     final folder = Directory('${root.path}/cuts-${segments.length}')
       ..createSync();
-    final size = publishShortSideClassSize(source.width!, source.height!);
+    final size = cutsKeepSourceSize
+        ? (width: source.width!, height: source.height!)
+        : publishShortSideClassSize(source.width!, source.height!);
     final parts = <ClipSegmentResult>[];
     for (final range in request.ranges) {
       final file = File(
@@ -213,6 +230,24 @@ class _Harness {
       final folder = Directory('${root.path}/remux-${remuxes.length}')
         ..createSync();
       remuxDirectories.add(folder);
+      final shrunk =
+          _shrunkMain(measured[request.inputFile.path] ?? source, request);
+      if (shrunk != null) {
+        final file = File('${folder.path}/shrunk.mp4')
+          ..writeAsBytesSync(List<int>.filled(400, 4));
+        measured[file.path] = shrunk;
+        return TikTokPreparedVideoResult(
+          file: file,
+          fileName: 'shrunk.mp4',
+          sizeBytes: file.lengthSync(),
+          width: shrunk.width!,
+          height: shrunk.height!,
+          durationSeconds: shrunk.durationSeconds,
+          cleanup: () async {
+            if (folder.existsSync()) folder.deleteSync(recursive: true);
+          },
+        );
+      }
       final copy = File('${folder.path}/remuxed.mp4')
         ..writeAsBytesSync(request.inputFile.readAsBytesSync());
       final original = measured[request.inputFile.path] ?? source;
@@ -458,7 +493,7 @@ void main() {
   });
 
   testWidgets(
-      'from a 4K clip the whole file gets a compact copy for Instagram while '
+      "from a 4K clip the whole file is sent to Instagram at 1080p while "
       "Facebook's 1080p cut already suits it", (tester) async {
     final fbRange = ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 89.5);
     final harness = await _harness(tester, _media(2160, 3840, 120));
@@ -470,30 +505,47 @@ void main() {
 
     final instagram = harness.postFor(_instagram);
     final facebook = harness.postFor(_facebook);
-    // Instagram's channel is not trimmed: the untouched 4K main plus the
-    // compact copy, exactly as without trimming.
+    // Instagram's channel is not trimmed: the 4K original is encoded once
+    // as the 1080p-class main, which Instagram takes without its own copy.
     expect(harness.remuxes, [harness.video.path], reason: _texts(tester));
-    // The remuxed copy is removed after the send; the original stays.
+    // The encoded file is removed after the send; the original stays.
     expect(harness.remuxDirectories.single.existsSync(), isFalse);
     expect(harness.video.existsSync(), isTrue);
+    expect(harness.uploadedFiles[instagram.videoS3Key], endsWith('shrunk.mp4'));
+    expect(harness.sizeOf(instagram.videoS3Key), '1080x1920');
+    expect(instagram.toJson().containsKey('platformVideoS3Keys'), isFalse);
     expect(
-        harness.uploadedFiles[instagram.videoS3Key], endsWith('remuxed.mp4'));
-    expect(harness.sizeOf(instagram.videoS3Key), '2160x3840');
-    final compact = instagram.platformVideoS3Keys['INSTAGRAM_REELS']!;
-    expect(harness.sizeOf(compact), '1080x1920');
-    expect(
-        harness.prepares
-            .singleWhere((request) =>
-                request.spec?.variant == PublishVideoVariant.compact)
-            .inputFile
-            .path,
-        harness.video.path);
+        harness.prepares.where((request) =>
+            request.spec?.variant == PublishVideoVariant.compact),
+        isEmpty);
     // The segmenter's 1080p cut meets Facebook's rules: no extra file.
     expect(
         harness.uploadedFiles[facebook.videoS3Key], contains('cut-0.0-89.5'));
     expect(harness.sizeOf(facebook.videoS3Key), '1080x1920');
     expect(facebook.toJson().containsKey('platformVideoS3Keys'), isFalse);
-    expect(harness.uploads, hasLength(3));
+    expect(harness.uploads, hasLength(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a 4K cut that keeps its size is encoded at 1080p before upload',
+      (tester) async {
+    final fbRange = ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 89.5);
+    final harness = await _harness(tester, _media(2160, 3840, 120))
+      ..cutsKeepSourceSize = true;
+    await harness
+        .seed(platforms: {'FACEBOOK_REELS'}, ranges: {_facebook: fbRange});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    final facebook = harness.postFor(_facebook);
+    // The cut is not the seller's original, yet it is above 1080p class, so
+    // it goes through the same 1080p encode as a 4K original.
+    expect(harness.remuxes.single, contains('cut-0.0-89.5'),
+        reason: _texts(tester));
+    expect(harness.uploadedFiles[facebook.videoS3Key], endsWith('shrunk.mp4'));
+    expect(harness.sizeOf(facebook.videoS3Key), '1080x1920');
+    expect(facebook.toJson().containsKey('platformVideoS3Keys'), isFalse);
+    expect(harness.uploads, hasLength(1));
     expect(tester.takeException(), isNull);
   });
 
@@ -516,6 +568,11 @@ void main() {
     expect(tikTokMain.maxDurationSeconds, 600);
     // The CFR cut already complies, so TikTok gets it as it is.
     expect(tikTokMain.allowPassthrough, isTrue);
+    // A constant-rate clip: TikTok's part may be copied as it is, but never
+    // made on the hardware, whose part keeps the clip's own timing.
+    final range = harness.segments.single.ranges.single;
+    expect(range.copyAllowed, isTrue);
+    expect(range.hardwareAllowed, isFalse);
     final tiktok = harness.postFor(_tiktok);
     expect(harness.uploadedFiles[tiktok.videoS3Key], contains('cut-0.0-599.5'));
     expect(tiktok.toJson().containsKey('platformVideoS3Keys'), isFalse);
@@ -530,6 +587,25 @@ void main() {
     expect(cut.videoPreparationPolicy, tikTokVideoPreparationPolicy);
     expect(cut.platformVideoS3Keys, isEmpty);
     // The cut itself is the TikTok file; only the cut folder removes it.
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      "a trimmed TikTok part from a clip off its exact rate stays FFmpeg's cut",
+      (tester) async {
+    final tikTokRange =
+        ChannelTrimRange.snapped(startSeconds: 0, endSeconds: 599.5);
+    // 29.97 FPS is not the 30 FPS a part is made at, so a copy would be
+    // encoded again for TikTok; FFmpeg's constant-rate cut is not.
+    final harness = await _harness(tester, _media(1080, 1920, 700, fps: 29.97));
+    await harness.seed(platforms: {'TIKTOK'}, ranges: {_tiktok: tikTokRange});
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    final range = harness.segments.single.ranges.single;
+    expect(range.copyAllowed, isFalse, reason: _texts(tester));
+    expect(range.hardwareAllowed, isFalse);
+    expect(harness.postFor(_tiktok).platforms, ['TIKTOK']);
     expect(tester.takeException(), isNull);
   });
 

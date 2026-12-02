@@ -104,6 +104,9 @@ class _Harness {
 
   /// The cuts were made without the HDR-to-SDR colour conversion.
   bool cutsSkipToneMap = false;
+
+  /// Thrown by the cutter instead of cutting.
+  Object? segmentError;
   Future<QueuedPostResult> Function(CreatePostRequest request)? onPost;
   Future<QueuedPostResult?> Function(CreatePostRequest request)? onRecover;
 
@@ -211,6 +214,8 @@ class _Harness {
   Future<ClipSegmentBatchResult> _segment(ClipSegmentRequest request) async {
     segments.add(request);
     events.add('cut');
+    final error = segmentError;
+    if (error != null) throw error;
     final folder = Directory('${root.path}/cuts-${segments.length}')
       ..createSync();
     final parts = <ClipSegmentResult>[];
@@ -588,6 +593,16 @@ void main() {
     expect(cut.ranges.single.endSeconds, 89.5);
     expect(cut.ranges.single.minimumDurationSeconds, 3);
     expect(cut.ranges.single.maximumDurationSeconds, 90);
+    // The fast engine may make it: the range stays exact, a copy keeps the
+    // clip's rate with its index at the front, and each fast part is
+    // checked against Facebook's file rules before it is used.
+    expect(cut.ranges.single.keyframeSnapSeconds, 0);
+    expect(cut.ranges.single.copyAllowed, isTrue);
+    expect(cut.ranges.single.hardwareAllowed, isTrue);
+    expect(cut.copyAtSourceRate, isTrue);
+    expect(cut.indexAtFront, isTrue);
+    expect(cut.acceptsFastPart, isNotNull);
+    expect(cut.endsMayExceedSource, isFalse);
     // Only TikTok's whole clip goes through TikTok's preparation.
     expect(harness.tikTokInputs.single.path, harness.video.path);
     expect(harness.videoUploadKeys, hasLength(2));
@@ -671,7 +686,9 @@ void main() {
     });
   }
 
-  testWidgets('the cut is taken from the watermarked clip', (tester) async {
+  testWidgets(
+      'an old draft with the watermark on cuts from the original clip; the '
+      'retired watermark never renders', (tester) async {
     final harness = await _harness(tester);
     await harness.seed(
         platforms: {'FACEBOOK_REELS'},
@@ -680,15 +697,33 @@ void main() {
     await harness.mount(tester);
     await _confirm(tester);
 
-    expect(harness.watermarked, [harness.video.path]);
-    expect(harness.segments.single.inputFile.path,
-        '${harness.root.path}/watermarked.mp4');
+    expect(harness.watermarked, isEmpty);
+    expect(harness.segments.single.inputFile.path, harness.video.path);
+    // No watermarked copy, so the cut is not held to its end rule.
+    expect(harness.segments.single.endsMayExceedSource, isFalse);
     expect(harness.uploads, hasLength(1));
     expect(harness.fileOf(harness.posts.single.videoS3Key),
         contains('cut-0.0-89.5'));
-    // Every temporary file is gone once the post is sent.
-    expect(File('${harness.root.path}/watermarked.mp4').existsSync(), isFalse);
     expect(Directory('${harness.root.path}/cuts-1').existsSync(), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a cut that fails in any way stops the send before uploading',
+      (tester) async {
+    final harness = await _harness(tester)
+      ..segmentError = const FileSystemException('No space left on device');
+    await harness.seed(
+        platforms: {'FACEBOOK_REELS'},
+        trims: _plan(252, {_facebook: _fbRange}));
+    await harness.mount(tester);
+    await _confirm(tester);
+
+    expect(harness.segments, hasLength(1));
+    expect(harness.uploads, isEmpty);
+    expect(harness.posts, isEmpty);
+    expect(_texts(tester),
+        contains('ตัดคลิปไม่สำเร็จ ยังไม่ได้อัปโหลด กรุณาลองใหม่'));
+    expect(harness.store.drafts[_draftId], isNotNull);
     expect(tester.takeException(), isNull);
   });
 
@@ -783,6 +818,10 @@ void main() {
     expect(prepared.max, 600);
     expect(harness.segments.single.ranges.single.minimumDurationSeconds, 0);
     expect(harness.segments.single.ranges.single.maximumDurationSeconds, 600);
+    // The clip's stream rate is unknown, so TikTok's part stays FFmpeg's
+    // constant-rate cut, which TikTok takes as it is.
+    expect(harness.segments.single.ranges.single.copyAllowed, isFalse);
+    expect(harness.segments.single.ranges.single.hardwareAllowed, isFalse);
     final tiktok = harness.postFor(_tiktok);
     final instagram = harness.postFor(_instagram);
     expect(harness.fileOf(tiktok.videoS3Key), endsWith('.tiktok.mp4'));

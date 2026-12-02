@@ -49,6 +49,7 @@ The owner removed these from the product. Code, tests, the history files under `
 | Credit add-on packs (post/caption top-ups, "แพ็กเกจเสริม" / "แพ็กเติม") | Sales retired 2026-11-24 (owner: Business now has unlimited posts, so packs are not needed) | `GET /billing/addons` reports sales off (`enabled: false`, `eligible: false`, every product off) and still shows leftover `addonPostUnits` / `addonAiCaptions`; `POST /billing/addons/confirm` and the RevenueCat webhook still credit a purchase that was already charged; leftover credits stay usable by Starter and Pro and never expire; the add-on tables stay for purchase history and account deletion. The app has no add-on switch on the paywall and no "ซื้อแพ็กเติม" entry; out-of-quota prompts offer only upgrading. |
 | Cover text and styling (text on the cover, font, weight, size, text/background colours, position) | Removed 2026-11-14 | The cover is one chosen video frame ("เลือกหน้าปก"), because most destinations cannot take a custom cover image (Instagram can, Facebook best effort, TikTok takes only a frame time, YouTube nothing). `CoverDesign` keeps its legacy text and style fields only so drafts saved by earlier builds still load; nothing draws them. |
 | Caption templates (saved reusable caption text) | Removed from customers 2026-11-15 | Nobody could create one after the Account shortcut was removed on 2026-10-08, so Create post no longer shows the "เทมเพลตแคปชั่น" panel and no plan lists templates as a benefit. `GET/POST/DELETE /templates`, the `Template` table and account-deletion cleanup stay so older installed builds keep working and stored rows are still deleted with the account. `apps/mobile/lib/features/templates/templates_screen.dart` and the API client methods remain as unreachable compatibility code; the privacy policy still lists templates because stored rows exist until account deletion. |
+| Automatic watermark (PostDee logo burned into the posted video) | Retired 2026-12-02 (owner): no plan includes it, nothing applies it | `shouldApplyPostDeeWatermark` (`apps/mobile/lib/features/uploader/platform_publish_settings.dart`) always returns `false`. `watermark_video_processor.dart` and `_applyAutoWatermark` in `uploader_screen.dart` stay, unreachable, until the render-speed work on the send pipeline lands; then delete them. `PublishDraft.watermarkEnabled` is still read so drafts saved by earlier builds load, and the old growth-tool `auto_watermark` setting is still read, but both are ignored. The privacy policy still lists watermark settings among stored draft data because old drafts hold that flag. |
 
 The manual clip editor (`apps/mobile/lib/features/uploader/clip_editor_screen.dart`, added 2026-11-29) is a current feature, not the retired AI editor: it has no AI, subtitles, music or credits.
 
@@ -237,7 +238,11 @@ Current Stack:
   no "ตัดต่อคลิป" button. A plain part goes only to the channels being
   trimmed; a split, delete, crop or added clip makes one new file on the
   phone that replaces the clip on every channel, after the seller agrees; see
-  `clip_editor_screen.dart` and `uploader_clip_editor.dart`
+  `clip_editor_screen.dart` and `uploader_clip_editor.dart`. The composer's
+  full-screen preview ("watch clip" and the review's "พรีวิว") has scissors in
+  its top-right corner (owner request 2026-12-02) that open the editor with
+  no channel limit for a clip of any length; any edit there, a plain trim
+  included, makes a new clip for every channel (`uploader_video_preview.dart`)
 - AI video editing is retired; see Retired Features above
 
 Note: Use the workspace Flutter SDK at `.tools/flutter/bin/flutter.bat` in the root checkout (Flutter 3.44.1 / Dart 3.12.1, the version CI pins). It is gitignored, so a linked worktree does not contain it; find the root with `git rev-parse --path-format=absolute --git-common-dir`. A global `flutter` on `PATH` may be a different version. Do not claim `flutter analyze` or `flutter test` passed if they haven't been actually run.

@@ -271,7 +271,17 @@ void main() {
     });
 
     tearDown(() async {
-      if (await root.exists()) await root.delete(recursive: true);
+      // On Windows a scanner can still hold a just-written still open, so
+      // the folder briefly refuses deletion during a busy full suite.
+      for (var attempt = 1;; attempt++) {
+        try {
+          if (await root.exists()) await root.delete(recursive: true);
+          return;
+        } on FileSystemException {
+          if (attempt == 20) rethrow;
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      }
     });
 
     test('a saved still survives a restart, under hashed names', () async {

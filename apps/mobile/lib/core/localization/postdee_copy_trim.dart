@@ -19,9 +19,9 @@ const trimUiTranslations = <String, (String, String)>{
     'Magagamit ng {channels} ang buong video'
   ),
   'Trim automatically': ('Tự động cắt', 'Awtomatikong i-trim'),
-  'Keeps the start and cuts the extra at the end.': (
-    'Giữ phần đầu, cắt phần dư ở cuối.',
-    'Pinapanatili ang simula, pinuputol ang sobra sa dulo.'
+  'Keeps the start. The extra at the end is cut when you post.': (
+    'Giữ phần đầu. Phần dư ở cuối được cắt khi bạn đăng.',
+    'Pinapanatili ang simula. Puputulin ang sobra sa dulo kapag nag-post ka.'
   ),
   'Choose the section yourself': ('Tự chọn đoạn', 'Ikaw ang pumili ng range'),
   'Split into parts instead': (

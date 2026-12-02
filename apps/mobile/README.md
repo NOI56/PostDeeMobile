@@ -30,6 +30,140 @@ and removed a copy only when the copy failed or was cancelled. Production build
 - Not checked on a phone yet. The first start of a build with this change
   frees the space the old copies took.
 
+## Three upload parts at once (2026-12-02)
+
+Branch `claude/parallel-upload-parts`. The owner asked for faster posting
+without uploading in the background ahead of time, starting with the cheapest
+step. A clip is uploaded in 16 MB parts, and each part asked the server for
+its address and then waited for the previous part; now up to three parts
+travel at once. A cancel or a part that fails after its retries stops the
+others at once and the upload is aborted as before; the progress bar counts
+every part's bytes together. No server change. How much faster depends on
+the connection (most on mobile data, little when the line is already full);
+not yet measured on a device.
+
+## Faster cuts and renders: fast engine at send, Media3 renders (2026-12-02)
+
+Branch `claude/fast-cuts-and-renders` (`claude/fast-trim-send` +
+`claude/media3-renders`). The owner asked that every cut and render use the
+speed work clip splitting got in PR #333/#341/#357.
+
+- Trims at send time (automatic or a chosen part) go through
+  `FastClipSegmenter`: a part is stream-copied or made on the video hardware
+  only when it then needs no render FFmpeg's part would not
+  (`ChannelTrimCutPlan`); otherwise FFmpeg cuts it as before.
+- Per-channel publish files and clip editor exports try Media3 on the video
+  hardware first (`MediaRenderer.kt`, `ConstantFrameRateEffect.kt`,
+  `runCheckedMedia3Render`), with today's FFmpeg path as the unchanged
+  fallback. HDR and iOS stay on FFmpeg.
+- POCO M6 Pro, APK 10291, every send cut offline before upload (nothing
+  posted): a constant-rate 10:20 clip trimmed for TikTok (9:59.5) and YouTube
+  (2:59.5) was cut in about 11 s by stream copy (about 5 minutes before); a
+  2:00 variable-rate clip's TikTok file was made by Media3 in about 53 s at
+  exactly 30 FPS; a 1:00 landscape clip's 9:16 YouTube copy in about 31 s,
+  picture at y=656 as FFmpeg places it; a clip editor export with the middle
+  deleted (1:37) in about 42 s with a frame-exact seam.
+- Known: a stream-copied part of a B-frame source can swap its very last
+  frame (one 1/30 s skip at the end), within every length limit. A variable-
+  rate TikTok trim still uses FFmpeg. Not yet verified: a real post of a
+  copied or Media3-made file on each platform.
+
+## Clip editor picture on a black upright stage (2026-12-02)
+
+Branch `claude/clip-editor-stage`. On the POCO the owner saw a landscape clip
+float in the middle of the light editor page and asked whether it should sit
+in a frame. Of the two options shown, the owner picked "แบบ 1": the picture
+now sits on a black 9:16 stage as tall as the preview area allows, like the
+clip card on the clip step and the full-screen preview. The finished frame is
+centred on it at its own shape: an upright clip fills the stage, a landscape
+clip leaves black bands above and below with a soft light edge marking where
+the frame ends. The page, buttons and strip keep the app's light or dark
+theme; a hairline keeps the stage apart from the dark page. New widget
+`clip_edit_stage.dart`; `ClipEditStyle.frameEdge` is now a fixed soft white.
+
+## Next clip of a set prepared during the upload (2026-12-02)
+
+Branch `claude/clip-set-prefetch`. The owner's third step for faster posting:
+when a set of several clips is sent, each clip used to wait for the clip
+before it to finish uploading before its own file was even prepared. Now,
+as soon as one clip starts uploading, the next clip's file is prepared at
+the same time, so its upload can start straight away. The prepared file is
+used only when the clip, channels and settings still match exactly;
+otherwise the clip is prepared again as before. Files made for a clip that
+is not sent (the set stopped, the account changed, the composer closed) are
+deleted. Clips with their own trims or per-channel times are prepared as
+before. Not yet checked on a device.
+
+## Every posted file at most 1080p (2026-12-02)
+
+Branch `claude/publish-1080p`. The owner asked why a 4K clip is uploaded at
+4K when short-video platforms show about 1080p, and decided that every
+channel, YouTube included, gets one 1080p-class file. A 1440p or 4K clip is
+now encoded once at 1080p class (with or without TikTok, and for a 4K cut
+too) instead of uploading the 4K main plus a 1080p copy for Instagram and
+Facebook. Clips of 1080p or smaller are unchanged. The upload is several
+times smaller and TikTok's preparation of a phone clip runs at 1080p instead
+of 4K. The website composer is unchanged (it uploads the original). Not yet
+checked on a device.
+
+## Clip editor scissors on the preview (2026-12-02)
+
+Branch `claude/preview-edit-shortcut`. The owner asked for a shortcut to the
+clip editor in the top-right corner of the full-screen "พรีวิว", as a
+scissors icon, so a seller can cut parts out of a clip even when no channel
+finds it too long (before this, the editor opened only from "ตัดคลิปให้พอดี"
+for an over-length channel). The scissors show on the composer's "watch
+clip" and the review step's preview on phones; the website, clip set parts
+and sent posts have none. Tapping them closes the preview and opens the
+editor with no channel limit. Any edit, a plain trim included, makes a new
+clip that replaces the old one on every channel, as picking a new clip does,
+so that clip's cover, per-channel parts and per-clip settings start over;
+closing the editor or keeping the clip changes nothing. The tooltip reads
+"ตัดต่อคลิป" / "Edit clip" with Vietnamese, Filipino and Japanese text.
+`uploader_screen.dart` got smaller: both preview openers moved to
+`uploader_video_preview.dart`. Not yet checked on a device.
+
+## Automatic watermark retired (2026-12-02)
+
+Branch `claude/retire-watermark`. The owner decided the watermark is not
+needed ("ลายน้ำไม่จำเป็นต้องมี") and that nothing in the plans may mention it.
+
+- `shouldApplyPostDeeWatermark` always returns `false`. The old growth-tool
+  `auto_watermark` setting and a draft saved with `watermarkEnabled: true` are
+  still read so older devices and drafts load, but a send uploads the original
+  clip and the review shows no watermark note.
+- The paywall no longer lists "ลายน้ำอัตโนมัติ" under Starter; its English,
+  Vietnamese, Filipino and Japanese entries are gone too.
+- `watermark_video_processor.dart` and `_applyAutoWatermark` stay for now,
+  unreachable, because other branches are editing the send pipeline; delete
+  them after the render-speed work lands (see "Retired Features" in
+  `AGENTS.md`).
+- The service feature list in both terms-of-service drafts no longer mentions a
+  watermark; the API's generated legal pages change on the next API deploy.
+
+Tests: `uploader_watermark_flow_test.dart` now proves the old setting adds no
+watermark; `publish_draft_flow_test.dart` proves an old draft with the
+watermark on sends the same post as one without it.
+
+## Automatic trim says the cut happens when posting (2026-12-02)
+
+Branch `claude/trim-cut-at-send-hint`. The owner tapped "ตัดอัตโนมัติ" on
+their POCO M6 Pro, saw no render, and asked whether it really cuts. It does:
+choosing only saves the part ("ส่งช่วง 0:00.0–1:29.5"), and the clip is cut
+when the post is sent ("กำลังตัดคลิป..." during preparation). The automatic
+tile in the "ตัดคลิปให้พอดี" sheet now says so: "เก็บช่วงต้นคลิป
+ตัดส่วนท้ายที่เกินออกตอนกดโพสต์", with English, Vietnamese, Filipino and
+Japanese text. "เลือกช่วงเอง" keeps its wording, because a split, deleted
+middle or crop in the clip editor renders at once.
+
+Device check before the change (Staging 10284 on the POCO, 2026-12-02): a
+10:20 test clip with a timer overlay, trimmed automatically for TikTok
+(9:59.5) and YouTube Shorts (2:59.5), was cut at send in about 5 minutes for
+both parts. The phone was put offline before upload, so nothing was posted;
+the copied parts were 599.500 s and 179.500 s, frame-exact (last frames
+00:09:59.467 and 00:02:59.467), 1080x1920 30 fps with audio. Still not run on
+a device: uploading and posting a cut file.
+
 ## Less AI-template decoration across the app (2026-12-01)
 
 Branch `claude/remove-ai-look-clutter-2`, after PR #426. The owner approved

@@ -116,6 +116,8 @@ class ClipSegmentRange {
     required this.minimumDurationSeconds,
     required this.maximumDurationSeconds,
     this.keyframeSnapSeconds = 0,
+    this.copyAllowed = true,
+    this.hardwareAllowed = true,
   });
   final int index;
   final double startSeconds;
@@ -128,6 +130,16 @@ class ClipSegmentRange {
   /// keeps the exact frame). A moved part reports its real range in
   /// [ClipSegmentResult.startSeconds] and [ClipSegmentResult.endSeconds].
   final double keyframeSnapSeconds;
+
+  /// Whether the fast engine may copy this part from the source without
+  /// encoding. A trim at send time allows it only when the copy needs no
+  /// render that FFmpeg's part would not (see `ChannelTrimCutPlan`).
+  final bool copyAllowed;
+
+  /// Whether the fast engine may make this part on the video hardware. When
+  /// it may not, a part that is not copied is FFmpeg's own: encoded on its
+  /// own at a constant frame rate, never joined from pieces.
+  final bool hardwareAllowed;
   int get _durationTicks =>
       (endSeconds * _clipTicksPerSecond).round() -
       (startSeconds * _clipTicksPerSecond).round();
@@ -149,10 +161,32 @@ class ClipSegmentRequest {
     this.displayHeight,
     this.endsMayExceedSource = false,
     this.bitrateDurationSeconds,
+    this.copyAtSourceRate = false,
+    this.indexAtFront = false,
+    this.acceptsFastPart,
   });
   final File inputFile;
   final String fileName;
   final List<ClipSegmentRange> ranges;
+
+  /// Every part is prepared for its channels right after the cut, the way
+  /// an untrimmed clip of this source is (trims at send time), so the fast
+  /// engine may copy a source at its own video rate, up to Instagram's hard
+  /// limit that every copy is checked against. Clip split uploads its parts
+  /// as they are and copies only a source near the rate an encode would use.
+  final bool copyAtSourceRate;
+
+  /// Every part the fast engine writes has its index (`moov`) at the front
+  /// of the file, which Meta asks for, as FFmpeg's parts always have. Trims
+  /// at send time need it: their parts are not rewritten afterwards the way
+  /// an original or a split part is.
+  final bool indexAtFront;
+
+  /// Whether a part the fast engine copied or made on the video hardware
+  /// may be used as it is (it is read as [ClipSegmentResult.metadata]). A
+  /// refused part is made by the next engine, ending with FFmpeg, whose
+  /// parts are always used. Null uses every part that passes its checks.
+  final ClipSegmentPartCheck? acceptsFastPart;
 
   /// The longest file these ranges end up in, when that is longer than any
   /// single range: pieces rendered once and joined into longer parts must
@@ -234,6 +268,10 @@ class ClipSegmentException implements Exception {
 
 typedef UploaderClipSegmenter = Future<ClipSegmentBatchResult> Function(
     ClipSegmentRequest request);
+
+/// See [ClipSegmentRequest.acceptsFastPart].
+typedef ClipSegmentPartCheck = bool Function(
+    ClipSegmentRange range, PublishMediaMetadata part);
 typedef ClipSegmentRunner = Future<ClipSegmentTask<bool>> Function(
     List<String> arguments);
 typedef ClipSegmentProbe = Future<ClipSegmentTask<ClipSegmentProbeResult?>>

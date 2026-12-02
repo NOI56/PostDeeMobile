@@ -81,6 +81,18 @@ PublishMediaMetadata _media(int width, int height,
       videoBitRate: instagramReelsMaxVideoBitsPerSecond ~/ 3,
     );
 
+/// Like the engine for a remux-only request: an SDR source above 1080p class
+/// is encoded once as the 1080p-class main within the request's caps. Null
+/// for any other source, which is stream-copied as before.
+PublishMediaMetadata? _shrunkMain(
+    PublishMediaMetadata input, TikTokVideoPreparationRequest request) {
+  final source = PublishVideoSource.fromMediaMetadata(input);
+  if (source == null || source.isHdr || !source.isAbove1080Class) return null;
+  final spec = publishMainSpecWithinCaps(source, caps: request.spec)!;
+  return _media(spec.outputWidth, spec.outputHeight,
+      fps: spec.frameRate.toDouble(), sizeBytes: 400);
+}
+
 class _Harness {
   _Harness(this.root, {required this.source, this.videoName = 'clip.mp4'});
 
@@ -191,7 +203,8 @@ class _Harness {
       remuxRequests.add(request);
       await onMain?.call(request);
       final remuxSkipped = toneMapSkips.contains('remux');
-      final encoded = remuxEncodes;
+      final encoded = remuxEncodes ??
+          _shrunkMain(rendered[request.inputFile.path] ?? source, request);
       if (encoded != null) {
         final folder = Directory('${root.path}/remux-${remuxes.length}')
           ..createSync();
@@ -619,60 +632,47 @@ void main() {
     expect(harness.video.existsSync(), isTrue);
   });
 
-  testWidgets(
-      'a 4K vertical clip sends a 1080p copy to Instagram and Facebook only',
+  testWidgets('a 4K vertical clip goes out as one 1080p file to every channel',
       (tester) async {
     final harness = await _harness(tester, _media(2160, 3840));
-    await harness
-        .seed(platforms: const {'TIKTOK', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'});
+    await harness.seed();
     await harness.mount(tester);
     await _confirm(tester);
 
     expect(harness.prepares.map((request) => request.spec!.variant),
-        [PublishVideoVariant.main, PublishVideoVariant.compact],
+        [PublishVideoVariant.main],
         reason: _texts(tester));
-    final compact = harness.prepares.last.spec!;
-    expect('${compact.outputWidth}x${compact.outputHeight}', '1080x1920');
+    final main = harness.prepares.single.spec!;
+    expect('${main.outputWidth}x${main.outputHeight}', '1080x1920');
+    expect(harness.prepares.single.allowPassthrough, isFalse);
     expect(harness.uploads.map((upload) => '${upload.width}x${upload.height}'),
-        ['2160x3840', '1080x1920']);
+        ['1080x1920']);
     final post = harness.posts.single;
-    expect(post.toJson()['platformVideoS3Keys'], {
-      'INSTAGRAM_REELS': 'uploads/file-2.mp4',
-      'FACEBOOK_REELS': 'uploads/file-2.mp4',
-    });
+    expect(post.toJson().containsKey('platformVideoS3Keys'), isFalse);
   });
 
   testWidgets(
-      'with a watermark, main and the padded copy both come from the watermarked file',
-      (tester) async {
-    final harness = await _harness(tester, _media(1920, 1080));
-    final watermarked = File('${harness.root.path}/watermarked/clip_wm.mp4')
-      ..createSync(recursive: true)
-      ..writeAsBytesSync(List<int>.filled(300, 3));
-    File? watermarkInput;
-    harness.watermark = (request) async {
-      watermarkInput = request.inputFile;
-      return WatermarkedVideoResult(
-        file: watermarked,
-        fileName: 'clip_wm.mp4',
-        sizeBytes: watermarked.lengthSync(),
-        cleanup: () async => watermarked.parent.deleteSync(recursive: true),
-      );
-    };
-    await harness
-        .seed(platforms: const {'FACEBOOK_REELS'}, watermarkEnabled: true);
+      'a 4K vertical clip without TikTok is encoded once at 1080p for every '
+      'channel', (tester) async {
+    final harness = await _harness(tester, _media(2160, 3840));
+    await harness.seed(
+        platforms: const {
+      'YOUTUBE_SHORTS',
+      'INSTAGRAM_REELS',
+      'FACEBOOK_REELS'
+    });
     await harness.mount(tester);
     await _confirm(tester);
 
-    expect(watermarkInput?.path, harness.video.path, reason: _texts(tester));
-    expect(harness.prepares.single.inputFile.path, watermarked.path);
-    expect(harness.remuxes, isEmpty);
-    expect(harness.prepares.single.spec!.variant, PublishVideoVariant.portrait);
-    expect(harness.probes.first, watermarked.path);
-    expect(harness.uploadedFiles.first, watermarked.path);
-    expect(harness.posts.single.toJson()['platformVideoS3Keys'],
-        {'FACEBOOK_REELS': 'uploads/file-2.mp4'});
-    expect(watermarked.parent.existsSync(), isFalse);
+    expect(harness.remuxes, [harness.video.path], reason: _texts(tester));
+    expect(harness.prepares, isEmpty, reason: 'no own copy is needed');
+    expect(harness.uploads.map((upload) => '${upload.width}x${upload.height}'),
+        ['1080x1920']);
+    final post = harness.posts.single;
+    expect(post.toJson().containsKey('platformVideoS3Keys'), isFalse);
+    // The encoded file is removed after the send; the original stays.
+    expect(harness.remuxDirectories.single.existsSync(), isFalse);
+    expect(harness.video.existsSync(), isTrue);
   });
 
   testWidgets('a TikTok clip no uniform size fits stops before any upload',
@@ -697,8 +697,9 @@ void main() {
   testWidgets(
       'an Instagram copy measuring over 25 Mbps is refused when made and '
       'nothing is uploaded', (tester) async {
-    // 1% over the hard limit, as an encoder that overshoots its target.
-    final harness = await _harness(tester, _media(2160, 3840))
+    // 1% over the hard limit, as an encoder that overshoots its target. A
+    // 120 FPS clip is above Instagram's 60, so it needs the compact copy.
+    final harness = await _harness(tester, _media(1080, 1920, fps: 120))
       ..renderedVideoBitRate = instagramReelsMaxVideoBitsPerSecond * 101 ~/ 100;
     await harness.seed(platforms: const {'INSTAGRAM_REELS'});
     await harness.mount(tester);
@@ -715,7 +716,7 @@ void main() {
   testWidgets(
       'an Instagram copy measuring exactly 25 Mbps is accepted when made and '
       'reused on retry without uploading again', (tester) async {
-    final harness = await _harness(tester, _media(2160, 3840))
+    final harness = await _harness(tester, _media(1080, 1920, fps: 120))
       ..renderedVideoBitRate = instagramReelsMaxVideoBitsPerSecond
       ..loseFirstResponse = true;
     await harness.seed(platforms: const {'INSTAGRAM_REELS'});
@@ -1125,7 +1126,8 @@ void main() {
   ]) {
     testWidgets('a render left over a hard limit $label, not TikTok',
         (tester) async {
-      final harness = await _harness(tester, _media(2160, 3840));
+      // 120 FPS is above what Instagram and Facebook take: a compact copy.
+      final harness = await _harness(tester, _media(1080, 1920, fps: 120));
       harness.onExtra = (request) async {
         throw const TikTokVideoPreparationException(
             'แปลงวิดีโอแล้วภาพหรือเสียงไม่สมบูรณ์ จึงยังไม่อัปโหลด ลองเลือกวิดีโออื่นหรือใช้โทรศัพท์เครื่องอื่น',
@@ -1287,68 +1289,6 @@ void main() {
     expect(harness.posts, hasLength(1));
   });
 
-  testWidgets(
-      'the watermark shows its percent and Cancel stops it before any upload',
-      (tester) async {
-    final harness = await _harness(tester, _media(1080, 1920));
-    final release = Completer<void>();
-    WatermarkVideoRequest? held;
-    harness.watermark = (request) async {
-      held = request;
-      request.onProgress?.call(0.456);
-      await release.future;
-      if (request.isCancelled?.call() ?? false) {
-        throw const WatermarkVideoException('หยุดใส่ลายน้ำแล้ว');
-      }
-      throw StateError('the watermark was not cancelled');
-    };
-    await harness
-        .seed(platforms: const {'INSTAGRAM_REELS'}, watermarkEnabled: true);
-    await harness.mount(tester);
-    await goToUploaderStep(tester, 3);
-    await tester.pumpAndSettle();
-    final confirm = find.byKey(const ValueKey('publish-review-confirm'));
-    await tester.ensureVisible(confirm);
-    await tester.tap(confirm);
-    await tester.pump();
-    for (var attempt = 0; attempt < 40 && held == null; attempt++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(held, isNotNull, reason: _texts(tester));
-    expect(held!.isCancelled!(), isFalse);
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(
-        tester
-            .widget<Text>(
-                find.byKey(const ValueKey('publish-flow-stage-detail')))
-            .data,
-        'กำลังใส่ลายน้ำวิดีโอ... 45%',
-        reason: _texts(tester));
-
-    final sheet = find.byKey(const ValueKey('postdee-system-status-sheet'));
-    final cancel = find.byKey(const ValueKey('publish-flow-cancel'));
-    await tester.ensureVisible(cancel);
-    await tester.pump();
-    await tester.tap(cancel);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester
-        .tap(find.descendant(of: sheet, matching: find.text('ยกเลิกการส่ง')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    // The render reads the seller's Cancel while it runs.
-    expect(held!.isCancelled!(), isTrue);
-
-    release.complete();
-    await tester.pumpAndSettle();
-    expect(harness.prepares, isEmpty);
-    expect(harness.uploads, isEmpty);
-    expect(harness.posts, isEmpty);
-    expect(find.text('ยกเลิกการส่งแล้ว ฉบับร่างยังอยู่ในเครื่อง'), findsOneWidget,
-        reason: _texts(tester));
-    expect(find.textContaining('ลายน้ำ'), findsNothing);
-  });
-
   group('HDR colour conversion', () {
     PublishMediaMetadata hdr(int width, int height) =>
         _media(width, height, colorTransfer: 'arib-std-b67');
@@ -1430,28 +1370,6 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
-
-    testWidgets('a watermarked copy made without the conversion shows the note',
-        (tester) async {
-      final harness = await _harness(tester, hdr(1080, 1920));
-      final watermarked = File('${harness.root.path}/watermarked/clip_wm.mp4')
-        ..createSync(recursive: true)
-        ..writeAsBytesSync(List<int>.filled(300, 3));
-      harness.watermark = (request) async => WatermarkedVideoResult(
-            file: watermarked,
-            fileName: 'clip_wm.mp4',
-            sizeBytes: watermarked.lengthSync(),
-            hdrToneMapSkipped: true,
-            cleanup: () async => watermarked.parent.deleteSync(recursive: true),
-          );
-      await harness
-          .seed(platforms: const {'INSTAGRAM_REELS'}, watermarkEnabled: true);
-      await harness.mount(tester);
-      await _confirm(tester);
-
-      expect(harness.posts, hasLength(1), reason: _texts(tester));
-      expect(find.byKey(doneNote), findsOneWidget, reason: _texts(tester));
-    });
 
     testWidgets('a converted HDR send shows no note', (tester) async {
       final harness = await _harness(tester, hdr(1920, 1080));

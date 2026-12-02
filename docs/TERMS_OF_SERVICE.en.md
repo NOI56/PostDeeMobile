@@ -32,7 +32,7 @@ PostDee is a tool to:
 - Choose and upload vertical videos
 - Keep post drafts, with a copy of the video and the cover, in the app's storage on your device
 - Create captions and hashtags from your clip with AI
-- Choose a cover, add a watermark and preview the video on your device
+- Choose a cover and preview the video on your device
 - Connect social accounts through the external social connection and publishing provider
 - Post immediately or schedule posts to the platforms the system supports and that you have connected
 - See the Calendar, post status and quota

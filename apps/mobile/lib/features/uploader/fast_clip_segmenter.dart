@@ -386,6 +386,46 @@ const _maxLastPictureHoldSeconds = 1.0;
 /// on a POCO M6 Pro and about 12 s to copy.
 const clipSplitCopyBitrateAllowance = 1.1;
 
+/// Whether the MP4 at [path] has its index (`moov`) before its media
+/// (`mdat`), so it can be read from the start ("fast start", which Meta asks
+/// for). False when the media comes first or the top-level boxes cannot be
+/// read. Only box headers are read.
+Future<bool> mp4IndexAtFront(String path) async {
+  RandomAccessFile? file;
+  try {
+    file = await File(path).open();
+    final length = await file.length();
+    var position = 0;
+    for (var boxes = 0; boxes < 64 && position + 8 <= length; boxes++) {
+      await file.setPosition(position);
+      final header = await file.read(16);
+      if (header.length < 8) return false;
+      var size = header[0] << 24 | header[1] << 16 | header[2] << 8 | header[3];
+      final type = String.fromCharCodes(header, 4, 8);
+      if (type == 'moov') return true;
+      if (type == 'mdat') return false;
+      if (size == 1) {
+        // A 64-bit size follows the type.
+        if (header.length < 16) return false;
+        size = 0;
+        for (var index = 8; index < 16; index++) {
+          size = size << 8 | header[index];
+        }
+      }
+      // Size 0 runs to the end of the file, so nothing follows it.
+      if (size < 8) return false;
+      position += size;
+    }
+    return false;
+  } catch (_) {
+    return false;
+  } finally {
+    try {
+      await file?.close();
+    } catch (_) {/* Read only. */}
+  }
+}
+
 /// How Media3 may make this split's parts, decided from the source alone.
 class _NativePlan {
   const _NativePlan({
@@ -519,6 +559,7 @@ class FastClipSegmenter {
     Future<void> Function(File file, String label)? keepRejected,
     ClipSegmentDirectoryCreator? createTemporaryDirectory,
     void Function(ClipSplitEngineReport report)? onReport,
+    Future<bool> Function(String path)? readIndexAtFront,
     this.nativeTimeout,
     this.probeTimeout = const Duration(seconds: 30),
     this.checkTimeout = const Duration(seconds: 90),
@@ -542,7 +583,8 @@ class FastClipSegmenter {
             (!kReleaseMode && Platform.isAndroid ? _keepRejectedFile : null),
         _createTemporaryDirectory =
             createTemporaryDirectory ?? createClipSplitWorkDirectory,
-        _onReport = onReport ?? _logReport;
+        _onReport = onReport ?? _logReport,
+        _readIndexAtFront = readIndexAtFront ?? mp4IndexAtFront;
 
   final bool isAndroid;
   final bool isIOS;
@@ -587,6 +629,9 @@ class FastClipSegmenter {
 
   final ClipSegmentDirectoryCreator _createTemporaryDirectory;
   final void Function(ClipSplitEngineReport report) _onReport;
+
+  /// [mp4IndexAtFront] on a device; see [ClipSegmentRequest.indexAtFront].
+  final Future<bool> Function(String path) _readIndexAtFront;
 
   /// A fixed limit for every Media3 part. Null scales it with the part.
   final Duration? nativeTimeout;
@@ -772,7 +817,9 @@ class FastClipSegmenter {
       // hardware encode. Media3's trim optimization (encode only up to the
       // next keyframe) is not used: on a POCO M6 Pro it never optimised and
       // always encoded the whole part instead.
-      if (plan != null && plan.copy) {
+      if (plan != null &&
+          plan.copy &&
+          ranges.any((range) => range.copyAllowed)) {
         final keyframes = await _keyframesNear(request, ranges, diagnostics);
         if (keyframes != null) {
           ranges = _snapToKeyframes(ranges, keyframes,
@@ -790,7 +837,7 @@ class FastClipSegmenter {
               ? null
               : _keyframeAt(range.startSeconds, keyframes);
           final _NativeOutcome outcome;
-          if (keyframe != null && streamCopyFailures < 2) {
+          if (range.copyAllowed && keyframe != null && streamCopyFailures < 2) {
             outcome = await _streamCopyPart(
               request: request,
               source: source,
@@ -808,9 +855,18 @@ class FastClipSegmenter {
           } else {
             continue;
           }
-          final part = outcome.part;
+          var part = outcome.part;
+          var reason = outcome.reason;
+          if (part != null && !_accepted(request, range, part)) {
+            // Its channels would need a render FFmpeg's part does not.
+            diagnostics.add('stream copy part ${position + 1}: not accepted');
+            await _delete(part.file);
+            part = null;
+            reason = 'not_accepted';
+            streamCopyFailures += 1;
+          }
           if (part == null) {
-            if (fallbackReason == 'none') fallbackReason = outcome.reason;
+            if (fallbackReason == 'none') fallbackReason = reason;
             nativeFailed.add(range.index);
             continue;
           }
@@ -824,8 +880,10 @@ class FastClipSegmenter {
 
       // 2. The hardware encode of whatever copy did not make. Overlapping
       // channel plans are encoded once as pieces and joined.
-      final afterCopy =
-          ranges.where((range) => !done.containsKey(range.index)).toList();
+      final afterCopy = ranges
+          .where((range) =>
+              !done.containsKey(range.index) && range.hardwareAllowed)
+          .toList();
       if (plan != null && plan.transcode && afterCopy.isNotEmpty) {
         final finished = done.length;
         progress.restart(
@@ -851,17 +909,31 @@ class FastClipSegmenter {
                   ? (before + fraction * stageSeconds) / totalSeconds
                   : 0),
         );
-        done.addAll(made.parts);
+        // A part its channels cannot use as made goes to FFmpeg as well.
+        final accepted = <int, ClipSegmentResult>{};
+        for (final range in afterCopy) {
+          final part = made.parts[range.index];
+          if (part == null) continue;
+          if (_accepted(request, range, part)) {
+            accepted[range.index] = part;
+          } else {
+            diagnostics.add('hardware part ${ranges.indexOf(range) + 1}: '
+                'not accepted');
+            await _delete(part.file);
+            if (fallbackReason == 'none') fallbackReason = 'not_accepted';
+          }
+        }
+        done.addAll(accepted);
         nativeFailed.addAll(afterCopy
             .map((range) => range.index)
-            .where((index) => !made.parts.containsKey(index)));
-        transcodeParts += made.parts.length;
+            .where((index) => !accepted.containsKey(index)));
+        transcodeParts += accepted.length;
         joinedParts += made.joined;
         if (fallbackReason == 'none' && made.failure != null) {
           fallbackReason = made.failure!;
         }
         doneSeconds += afterCopy
-            .where((range) => made.parts.containsKey(range.index))
+            .where((range) => accepted.containsKey(range.index))
             .fold<double>(0, (sum, range) => sum + range.durationSeconds);
       }
 
@@ -927,6 +999,19 @@ class FastClipSegmenter {
     try {
       _onReport(report);
     } catch (_) {/* Reporting must never change the split. */}
+  }
+
+  /// [ClipSegmentRequest.acceptsFastPart]'s answer for [part] of [range]. A
+  /// check that throws refuses the part, which FFmpeg then makes.
+  bool _accepted(ClipSegmentRequest request, ClipSegmentRange range,
+      ClipSegmentResult part) {
+    final accepts = request.acceptsFastPart;
+    if (accepts == null) return true;
+    try {
+      return accepts(range, part.metadata);
+    } catch (_) {
+      return false;
+    }
   }
 
   String _baseName(String fileName) {
@@ -1002,14 +1087,19 @@ class FastClipSegmenter {
     // about what an encode would use (an export a little over the rate is
     // copied: encoding it again costs time and quality for nothing); a
     // heavier source is encoded to the recommended rate instead, as before.
+    // A trim at send time is prepared for its channels afterwards, as an
+    // untrimmed clip is, so it is copied up to the limit every copy is
+    // checked against ([_verifyNative]).
+    final copyRateLimit = request.copyAtSourceRate
+        ? instagramReelsMaxVideoBitsPerSecond
+        : bitrate * clipSplitCopyBitrateAllowance;
     final copy = transcode &&
         (codec == 'h264' || fail('copy_codec')) &&
         ((size.width == upright.width && size.height == upright.height) ||
             fail('copy_size')) &&
         ((fps != null && fps <= 60.5 && (fps - frameRate).abs() <= 1) ||
             fail('copy_fps')) &&
-        ((sourceRate != null &&
-                sourceRate <= bitrate * clipSplitCopyBitrateAllowance) ||
+        ((sourceRate != null && sourceRate <= copyRateLimit) ||
             fail('copy_bitrate')) &&
         (audioOk || fail('copy_audio'));
     if (!transcode && !copy) {
@@ -1291,9 +1381,20 @@ class FastClipSegmenter {
         range: range,
         mode: mode,
         output: output);
-    final probe = verified.probe;
+    var probe = verified.probe;
     var detail = 'made in ${encoded.toStringAsFixed(1)} s, '
         'encoder ${result.videoEncoder}, ${verified.detail}';
+    if (probe != null &&
+        request.indexAtFront &&
+        !await _readIndexAtFront(output.path)) {
+      // Media3 writes its index first only while it fits the room it keeps.
+      probe = await _moveIndexToFront(request, output)
+          ? await _probeFile(request, output.path)
+          : null;
+      detail += probe == null
+          ? ', index not moved to the front'
+          : ', index moved to the front';
+    }
     if (probe == null) {
       final keep = _keepRejected;
       if (keep != null && await output.exists()) {
@@ -1324,6 +1425,46 @@ class FastClipSegmenter {
     );
   }
 
+  /// Rewrites [output] with its index at the front by a stream copy that
+  /// replaces it ([ClipSegmentRequest.indexAtFront]). False when it could
+  /// not; a cancel still throws.
+  Future<bool> _moveIndexToFront(
+      ClipSegmentRequest request, File output) async {
+    final moved = File('${output.path}.front.mp4');
+    Future<void> discard() => _delete(moved);
+    try {
+      final succeeded = await _bounded(
+          () => _run([
+                '-y',
+                '-i',
+                output.path,
+                '-map',
+                '0',
+                '-c',
+                'copy',
+                '-movflags',
+                '+faststart',
+                moved.path,
+              ]),
+          joinTimeout,
+          request,
+          discard);
+      if (!succeeded || !await moved.exists() || await moved.length() <= 0) {
+        await discard();
+        return false;
+      }
+      await output.delete();
+      await moved.rename(output.path);
+      return true;
+    } on ClipSegmentException {
+      await discard();
+      rethrow;
+    } catch (_) {
+      await discard();
+      return false;
+    }
+  }
+
   /// Cuts the last picture of a Media3 part back to [seconds], keeping every
   /// picture and the sound, by a stream copy that replaces [output].
   ///
@@ -1348,6 +1489,7 @@ class FastClipSegmenter {
                 '-bsf:v',
                 ('setts=duration=min(DURATION\\,'
                     '${seconds.toStringAsFixed(6)}/TB-PTS)'),
+                if (request.indexAtFront) ...['-movflags', '+faststart'],
                 trimmed.path,
               ]),
           joinTimeout,
@@ -1651,6 +1793,8 @@ class FastClipSegmenter {
           minimumDurationSeconds: range.minimumDurationSeconds,
           maximumDurationSeconds: range.maximumDurationSeconds,
           keyframeSnapSeconds: range.keyframeSnapSeconds,
+          copyAllowed: range.copyAllowed,
+          hardwareAllowed: range.hardwareAllowed,
         ),
     ];
     if (!snapped.every((range) {
@@ -1704,6 +1848,7 @@ class FastClipSegmenter {
           'copy',
           '-avoid_negative_ts',
           'make_zero',
+          if (request.indexAtFront) ...['-movflags', '+faststart'],
           output.path,
         ];
     Future<bool> copy(double seconds) async {
@@ -1961,7 +2106,11 @@ class FastClipSegmenter {
       }
     }
 
-    final pieces = clipSplitPieces(remaining);
+    // A part that may not be made on the hardware is FFmpeg's own: encoded
+    // on its own at a constant rate, as FfmpegClipSegmenter alone makes it.
+    final pieces = remaining.every((range) => range.hardwareAllowed)
+        ? clipSplitPieces(remaining)
+        : null;
     if (pieces == null) {
       await direct(remaining,
           completedBefore: 0, fractionBefore: 0, fractionShare: 1);
@@ -2187,6 +2336,7 @@ class FastClipSegmenter {
         // No output limit: the pieces end the picture and the sound input's
         // own range ends the sound. A limit on the output applied before the
         // move back and dropped the last picture.
+        if (request.indexAtFront) ...['-movflags', '+faststart'],
         output.path,
       ];
       bool succeeded;

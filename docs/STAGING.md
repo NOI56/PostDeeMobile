@@ -1,5 +1,15 @@
 # PostDee Staging
 
+## API Staging: ดูยอดวิวแยกตามบัญชี (PR #451) และคำตอบแชตช่วยเหลือเรียงตามข้อความ (PR #444) — 2 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของถามว่าสมาชิกที่มีหลายบัญชีดูยอดวิวของ "บัญชี 2" ได้ไหม แล้วสั่ง "เพิ่มให้หน่อย" (PR #451): `GET /post-stats/summary` และ `GET /post-stats/posts` รับ `accountSet` (1..10) แบบไม่บังคับ ตอบกลับพร้อม `accountSet` ที่เลือก และโพสต์ในอันดับมี `accountSet` ของตัวเอง; โพสต์ที่ไม่มีชุดบัญชี (ก่อน 27 พ.ย.) นับเป็นชุดบัญชีหลักตามปฏิทิน; ค่าไม่ถูกต้องได้ `400 INVALID_POST_STATS_ACCOUNT_SET`; ไม่ส่ง `accountSet` ได้ผลรวมทุกบัญชีเหมือนเดิม (การ์ดหน้าแรก)
+- **Deploy:** [`dep-dc81q217lnhs738lltk0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc81q217lnhs738lltk0) commit `01934f86` (Merge PR #451) Live 2 ธ.ค. 20:30:13 น. (13:30:13 UTC); ก่อนหน้านี้ Live คือ `a5b0495f` (PR #437); โค้ด API ระหว่างสองรุ่นเปลี่ยนแค่สถิติโพสต์ (#451) และร้านเก็บแชตช่วยเหลือที่เก็บคำตอบไว้หลังข้อความที่ตอบ (#444, merge `bf03a085`) ซึ่งขึ้น Staging ในรอบนี้ด้วย
+- **Migration:** ไม่มีใหม่ (54 migrations, "No pending migrations to apply"); ตัวกรองอ่าน `Post.accountSet` ที่มีอยู่แล้ว
+- **CI:** GitHub Actions เริ่มไม่ได้ (run `46888926108` `startup_failure` ไม่มี job); รวมด้วยผลในเครื่องครบทุกขั้นของ `ci.yml` บน head `5ddc03c3` ที่มี main `aa96bee4` (API 5,705 ผ่าน, audit 0 ช่องโหว่, Flutter 9,007 ผ่าน) ตามความเห็นใน PR #451; merge commit มีโค้ดเท่ากับ head ที่ตรวจ
+- **ตรวจหลัง deploy:** `/health` 200; `/ready` 200 (database, queue `ok`, `Cache-Control: no-store`); `GET /posts` และ `GET /post-stats/summary?range=7d&accountSet=2` ไม่ล็อกอินได้ 401; log เริ่มระบบ `publisher=postproxy`, `Free plan publisher: postpeer`, listening ปกติ, `Proxy chain shape` resolved 2 ไม่มี error หรือ warning
+- **ไม่ได้ทำ:** ไม่แตะ Production, environment หรือเว็บไซต์; ไม่ได้สร้าง APK ใหม่ ตัวเลือกบัญชีในหน้าสถิติจะเห็นในแอปรุ่นถัดไป
+- **ยังไม่ได้พิสูจน์:** หน้าสถิติกับข้อมูลจริงของบัญชีที่มี 2 ชุดบัญชีขึ้นไปบนมือถือจริง (Staging ทดสอบมีชุดบัญชีเดียว)
+
 ## โพสต์จริงทดสอบการตัดและเรนเดอร์แบบเร็ว (PR #442) — 2 ธันวาคม 2026
 
 - **ผล:** PASS ทั้ง 2 โพสต์ ครบ 4 รายการบนแพลตฟอร์ม เจ้าของเปิดดูใน TikTok และ YouTube Studio แล้วยืนยันว่า "เห็นครบ เล่นได้"

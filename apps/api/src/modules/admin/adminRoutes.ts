@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { Router, type Express, type RequestHandler } from 'express';
+import { Router, type Express, type RequestHandler, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { readAuthUser } from '../auth/authTypes.js';
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
@@ -19,6 +19,7 @@ import type { SupportBotProviderKind } from '../../config/env.js';
 import type { SupportBotSettingsStore } from '../supportBot/supportBot.js';
 import type { SentrySignalSource } from '../../monitoring/sentrySignals.js';
 import type { LinkInBioStore } from '../linkInBio/linkInBioStore.js';
+import type { AdminApiContext, AdminApiExtension } from './adminExtensions.js';
 
 type Options = { config?: AdminConsoleConfig; authenticate: RequestHandler; trials?: TrialAccessStore;
   data?: AdminDataSource; now?: () => Date; runWithTarget?: RunWithActiveOwner; incidents?: ServiceIncidentStore;
@@ -27,7 +28,10 @@ type Options = { config?: AdminConsoleConfig; authenticate: RequestHandler; tria
   signals?: SentrySignalSource;
   accountDeletions?: AdminAccountDeletionStore; deleteAccount?: (userId: string) => Promise<AccountDeletionOutcome>;
   storePages?: Pick<LinkInBioStore, 'getPublishedWithOwnerBySlug' | 'unpublish'>;
+  extensions?: AdminApiExtension[];
   testPreviewToken?: string; testOnly?: boolean };
+// Extension pages and their styles: admin.js, admin.css and admin-<name>.js/.css in ./web.
+const adminAssetPattern = /^admin(-[a-z]+)?\.(js|css)$/;
 const requestIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Team replies show who answered only as "you" or "the team"; UIDs stay server side.
 const adminSupportMessage = (m: SupportMessage, actorId: string) => ({ id: m.id, sender: m.sender, body: m.body,
@@ -87,8 +91,10 @@ export const registerAdminConsole = (app: Express, options: Options) => {
     if (['anuphan-regular.ttf', 'anuphan-semibold.ttf'].includes(name)) {
       res.type('font/ttf').send(await readFile(new URL(`../../../assets/profile-fonts/${name}`, import.meta.url))); return;
     }
-    if (!['admin.js', 'admin.css'].includes(name)) { res.sendStatus(404); return; }
-    res.type(name.endsWith('.js') ? 'text/javascript' : 'text/css').send(await readFile(new URL(`./web/${name}`, import.meta.url), 'utf8'));
+    if (!adminAssetPattern.test(name)) { res.sendStatus(404); return; }
+    let body: string;
+    try { body = await readFile(new URL(`./web/${name}`, import.meta.url), 'utf8'); } catch { res.sendStatus(404); return; }
+    res.type(name.endsWith('.js') ? 'text/javascript' : 'text/css').send(body);
   });
   root.get('/config', (_req, res) => res.json({ firebaseWeb: config.firebaseWeb, environment: config.environment,
     ...(options.testPreviewToken ? { previewToken: options.testPreviewToken } : {}) }));
@@ -391,5 +397,22 @@ export const registerAdminConsole = (app: Express, options: Options) => {
       res.status(safe.status).json({ code: safe.code });
     }
   });
+  // Extensions come after the built-in routes, so they can add paths but never replace one.
+  const actor = (res: Response) => readAuthUser(res.locals)!;
+  const context: AdminApiContext = { config, now, data, actor, role: res => res.locals.adminRole as 'OWNER' | 'VIEWER',
+    ownerOnly: (_req, res, next) => {
+      if (res.locals.adminRole !== 'OWNER') { res.status(403).json({ code: 'ADMIN_OWNER_REQUIRED' }); return; }
+      next();
+    },
+    recentSignIn: (_req, res, next) => {
+      const age = now().getTime() / 1000 - (actor(res).authenticatedAtSeconds ?? 0);
+      if (!Number.isFinite(age) || age < -60 || age > 900) { res.status(401).json({ code: 'ADMIN_REAUTH_REQUIRED' }); return; }
+      next();
+    },
+    fail: (res, error, fallbackCode) => {
+      const safe = error instanceof AdminError ? error : new AdminError(fallbackCode, 503);
+      res.status(safe.status).json({ code: safe.code });
+    } };
+  for (const extend of options.extensions ?? []) extend(api, context);
   root.use('/api', api); app.use('/admin', root);
 };

@@ -1,0 +1,177 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deferred, flush, openAdminBrowser, reply, type AdminBrowserOptions, type AdminReply } from './adminBrowserHarness.mjs';
+
+// The extension page registry in web/admin.js, driven through a small fixture page.
+const builtInNav = ['ภาพรวม', 'สถานะระบบ', 'แชทช่วยเหลือ', 'สมาชิก', 'โพสต์', 'สิทธิ์ทดลอง', 'ช่องทางที่เชื่อม', 'รายงาน', 'ประวัติผู้ดูแล', 'ประวัติการลบบัญชี'];
+type Ctx = { h: (...args: unknown[]) => unknown; button: (...args: unknown[]) => unknown; api: (path: string, body?: unknown, options?: { signal?: AbortSignal }) => Promise<{ rows: string[]; asOf: string | null }>;
+  notify(message: string): void; openMember(row: { id: string }): Promise<void>; role(): string };
+const fixture = (extra: Record<string, unknown> = {}) => {
+  const created: Ctx[] = []; const loads: { automatic: boolean; signal: AbortSignal; instance: number }[] = [];
+  const control = { paused: false };
+  const page = { id: 'costs', name: 'ต้นทุนทดสอบ', iconPath: 'M5 21V12', after: 'reports',
+    messages: { ADMIN_FIXTURE_FAILED: 'โหลดต้นทุนทดสอบไม่ได้', ADMIN_DATA_UNAVAILABLE: 'page must not replace core text' },
+    create(ctx: Ctx) {
+      created.push(ctx); const instance = created.length; let rows: string[] = []; let asOf: string | null = null;
+      return {
+        async load({ automatic, signal }: { automatic: boolean; signal: AbortSignal }) {
+          loads.push({ automatic, signal, instance });
+          const data = await ctx.api('fixture/data', undefined, { signal }); rows = data.rows; asOf = data.asOf;
+        },
+        render: () => [ctx.h('p', { class: 'fixture-page' }, `instance ${instance}: ${rows.join(',')}`),
+          ctx.button('บันทึกทดสอบ', () => ctx.notify('บันทึกต้นทุนแล้ว')), ctx.button('เปิดสมาชิก', () => ctx.openMember({ id: 'fixture-member' }))],
+        asOf: () => asOf,
+        paused: () => control.paused
+      };
+    }, ...extra };
+  return { page, created, loads, control };
+};
+const data = (rows: string[], asOf = new Date().toISOString()) => reply({ rows, asOf });
+const open = (pages: Record<string, unknown>[], options: AdminBrowserOptions = {}) =>
+  openAdminBrowser({ pages, routes: { 'fixture/data': () => data(['a', 'b']) }, ...options });
+
+describe('administrator extension pages', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-18T08:00:00Z')); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('keeps today\'s navigation when no page is registered', async () => {
+    const ui = await openAdminBrowser();
+    expect(ui.navLabels()).toEqual(builtInNav);
+    expect(ui.state().view).toBe('members'); expect(ui.query('.search')).not.toBeNull();
+  });
+
+  it('places a page after its anchor, keeps registration order and creates it only when opened', async () => {
+    const first = fixture(); const second = fixture({ id: 'margins', name: 'กำไรทดสอบ' }); const last = fixture({ id: 'extra', name: 'หน้าท้ายสุด', after: undefined });
+    const ui = await open([first.page, second.page, last.page]);
+    expect(ui.navLabels()).toEqual([...builtInNav.slice(0, 8), 'ต้นทุนทดสอบ', 'กำไรทดสอบ', ...builtInNav.slice(8), 'หน้าท้ายสุด']);
+    expect(first.created).toHaveLength(0);
+  });
+
+  it('loads and renders the page without the search form, table, CSV or load-more controls', async () => {
+    const { page, loads } = fixture(); const ui = await open([page]); const viewReads = ui.requestsTo('view').length;
+    await ui.clickNav('ต้นทุนทดสอบ');
+    expect(loads.map(load => load.automatic)).toEqual([false]);
+    expect(ui.query('.fixture-page')!.textContent).toBe('instance 1: a,b');
+    expect(ui.query('h1')!.textContent).toBe('ต้นทุนทดสอบ');
+    for (const selector of ['.search', 'table', '.tools', '.empty', '.next', '.filters']) expect(ui.query(selector), selector).toBeNull();
+    expect(ui.findButton('ดาวน์โหลด CSV หน้านี้')).toBeNull();
+    expect(ui.button('รีเฟรชข้อมูล')).toBeTruthy(); expect(ui.query('.footer-note')).not.toBeNull();
+    expect(ui.requestsTo('view')).toHaveLength(viewReads);
+    expect(ui.query('nav')!.querySelector('[aria-current=page]')!.textContent).toBe('ต้นทุนทดสอบ');
+  });
+
+  it('shows a rejected load in the core error banner with a working retry', async () => {
+    const { page } = fixture(); const ui = await open([page]);
+    ui.route('fixture/data', () => reply({ code: 'ADMIN_FIXTURE_FAILED' }, 503));
+    await ui.clickNav('ต้นทุนทดสอบ');
+    expect(ui.query('.error')!.textContent).toContain('โหลดต้นทุนทดสอบไม่ได้');
+    ui.route('fixture/data', () => data(['retried']));
+    await ui.button('ลองโหลดใหม่').click(); await flush();
+    expect(ui.query('.error')).toBeNull(); expect(ui.query('.fixture-page')!.textContent).toBe('instance 1: retried');
+    // A page message never replaces a core one.
+    ui.route('fixture/data', () => reply({ code: 'ADMIN_DATA_UNAVAILABLE' }, 503));
+    await ui.button('รีเฟรชข้อมูล').click(); await flush();
+    expect(ui.query('.error')!.textContent).toContain('ยังโหลดข้อมูลไม่ได้');
+    expect(ui.query('.fixture-page')!.textContent).toBe('instance 1: retried');
+  });
+
+  it('feeds asOf to the freshness line and marks it stale after two minutes', async () => {
+    const { page } = fixture(); const ui = await open([page], { routes: { 'fixture/data': () => data(['x'], '2026-10-18T07:59:00.000Z') } });
+    await ui.clickNav('ต้นทุนทดสอบ');
+    const status = () => ui.query('.refresh-status')!.textContent;
+    expect(status()).toContain('อ้างอิงข้อมูลเมื่อ'); expect(status()).toContain('18 ต.ค.'); expect(status()).not.toContain('อาจไม่เป็นปัจจุบัน');
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(status()).toContain('ข้อมูลอาจไม่เป็นปัจจุบัน');
+  });
+
+  it('refreshes automatically every 60 seconds and pauses while the page says so', async () => {
+    const { page, loads, control } = fixture(); const ui = await open([page]);
+    await ui.clickNav('ต้นทุนทดสอบ');
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(loads.map(load => load.automatic)).toEqual([false, true]);
+    control.paused = true; ui.controls.render();
+    expect(ui.button('รีเฟรชข้อมูล').disabled).toBe(true);
+    expect(ui.query('.refresh-status')!.textContent).toContain('พักการรีเฟรชระหว่างทำรายการ');
+    await vi.advanceTimersByTimeAsync(180000); expect(loads).toHaveLength(2);
+    control.paused = false;
+    await vi.advanceTimersByTimeAsync(60000); expect(loads).toHaveLength(3);
+  });
+
+  it('never paints a slow load after the administrator moved to a built-in view or signed out', async () => {
+    const { page, loads } = fixture(); const ui = await open([page]);
+    const slow = deferred<AdminReply>(); ui.route('fixture/data', () => slow.promise);
+    void ui.clickNav('ต้นทุนทดสอบ'); await flush();
+    await ui.controls.navigate('members'); await flush();
+    expect(loads[0].signal.aborted).toBe(true);
+    slow.resolve(data(['late'])); await flush();
+    expect(ui.text()).not.toContain('late'); expect(ui.query('h1')!.textContent).toBe('สมาชิก'); expect(ui.query('.search')).not.toBeNull();
+    expect(ui.state().busy).toBe(false); expect(ui.query('.error')).toBeNull();
+    ui.route('fixture/data', () => data(['fresh'])); await ui.clickNav('ต้นทุนทดสอบ');
+    expect(ui.query('.fixture-page')!.textContent).toBe('instance 1: fresh');
+
+    const afterLogout = deferred<AdminReply>(); ui.route('fixture/data', () => afterLogout.promise);
+    void ui.button('รีเฟรชข้อมูล').click(); await flush(); await ui.controls.logout();
+    afterLogout.resolve(data(['late-after-logout'])); await flush();
+    expect(ui.text()).not.toContain('late-after-logout'); expect(ui.query('.login')).not.toBeNull();
+  });
+
+  it('shows ctx.notify as the success line only while the page is open, and opens members', async () => {
+    const { page, created } = fixture(); const ui = await open([page]);
+    await ui.clickNav('ต้นทุนทดสอบ');
+    await ui.button('บันทึกทดสอบ').click();
+    expect(ui.query('.success')!.textContent).toBe('บันทึกต้นทุนแล้ว');
+    await ui.button('เปิดสมาชิก').click(); await flush();
+    expect(ui.query('.drawer')!.textContent).toContain('member@example.com');
+    await ui.button('ปิด').click();
+    await ui.controls.navigate('members'); created[0].notify('ไม่ควรแสดง');
+    expect(ui.query('.success')).toBeNull();
+  });
+
+  it('drops page instances on logout so the next sign-in starts fresh', async () => {
+    const { page, created } = fixture(); const ui = await open([page]);
+    await ui.clickNav('ต้นทุนทดสอบ'); expect(ui.query('.fixture-page')!.textContent).toContain('instance 1');
+    const stale = created[0];
+    await ui.controls.logout(); await ui.controls.login(); await flush();
+    expect(created).toHaveLength(2); expect(ui.query('.fixture-page')!.textContent).toContain('instance 2');
+    await expect(stale.api('fixture/data')).rejects.toThrow();
+  });
+
+  it('ignores invalid, built-in and duplicate page ids without breaking the console', async () => {
+    const valid = fixture();
+    const ui = await open([fixture({ id: 'Costs', name: 'ตัวใหญ่' }).page, fixture({ id: 'members', name: 'ทับสมาชิก' }).page,
+      fixture({ id: 'cost-x', name: 'มีขีด' }).page, fixture({ id: 'nocreate', name: 'ไม่มี create', create: undefined }).page,
+      valid.page, fixture({ id: 'costs', name: 'ซ้ำ' }).page, null as unknown as Record<string, unknown>]);
+    expect(ui.navLabels()).toEqual([...builtInNav.slice(0, 8), 'ต้นทุนทดสอบ', ...builtInNav.slice(8)]);
+    await ui.controls.navigate('members'); expect(ui.query('h1')!.textContent).toBe('สมาชิก');
+  });
+
+  it('registers a classic page script that runs before admin.js', async () => {
+    const script = `(globalThis.PostDeeAdminPages ??= []).push({ id: 'scripted', name: 'หน้าจากสคริปต์', iconPath: 'M3 3h18',
+      create(ctx) { return { async load() {}, render() { return ctx.h('p', { class: 'scripted' }, 'role ' + ctx.role() + ' ' + ctx.environment()); }, asOf() { return null; } }; } });`;
+    const ui = await openAdminBrowser({ pageScripts: [script] });
+    expect(ui.navLabels().at(-1)).toBe('หน้าจากสคริปต์');
+    await ui.clickNav('หน้าจากสคริปต์');
+    expect(ui.query('.scripted')!.textContent).toBe('role OWNER LOCAL');
+    expect(ui.query('.refresh-status')!.textContent).toContain('ยังไม่มีข้อมูลที่ยืนยันแล้ว');
+  });
+
+  it('shows an owner-only page to owners and hides it from viewers', async () => {
+    const owner = fixture({ ownerOnly: true }); const ownerUi = await open([owner.page]);
+    expect(ownerUi.navLabels()).toContain('ต้นทุนทดสอบ');
+    await ownerUi.clickNav('ต้นทุนทดสอบ'); expect(ownerUi.query('.fixture-page')).not.toBeNull();
+
+    const viewer = fixture({ ownerOnly: true }); const viewerUi = await open([viewer.page], { role: 'VIEWER' });
+    expect(viewerUi.navLabels()).toEqual(builtInNav);
+    await viewerUi.controls.navigate('costs'); await flush();
+    expect(viewerUi.state().view).toBe('members'); expect(viewer.created).toHaveLength(0);
+    expect(viewerUi.requestsTo('fixture/data')).toHaveLength(0);
+  });
+
+  it('does not carry an owner-only page into a viewer sign-in on the same browser', async () => {
+    const { page, created } = fixture({ ownerOnly: true }); let role = 'OWNER';
+    const ui = await open([page], { routes: { 'fixture/data': () => data(['a']), session: () => reply({ role, environment: 'LOCAL' }) } });
+    await ui.clickNav('ต้นทุนทดสอบ'); expect(created).toHaveLength(1);
+    await ui.controls.logout(); role = 'VIEWER'; await ui.controls.login(); await flush();
+    expect(ui.state().view).toBe('members'); expect(ui.navLabels()).toEqual(builtInNav); expect(created).toHaveLength(1);
+    expect(ui.query('.fixture-page')).toBeNull();
+  });
+});

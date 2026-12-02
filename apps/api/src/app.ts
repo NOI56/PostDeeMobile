@@ -10,6 +10,7 @@ import {
 } from './monitoring/sentryMonitoring.js';
 import type { PrismaClient } from '@prisma/client';
 import { registerAdminConsole } from './modules/admin/adminRoutes.js';
+import { createAdminExtensions } from './modules/admin/adminExtensions.js';
 import { createPrismaAdminDataSource, type AdminDataSource } from './modules/admin/adminDataSource.js';
 import { createPrismaTrialAccessStore } from './modules/admin/prismaTrialAccessStore.js';
 import type { AdminAccountDeletionStore } from './modules/admin/adminAccountDeletion.js';
@@ -1758,6 +1759,7 @@ export const createApp = (options: AppOptions = {}) => {
       accountDeletions: adminAccountDeletionStore,
       deleteAccount: accountRoutes.deleteAccountAsOperator,
       storePages: linkInBioStore,
+      extensions: createAdminExtensions({ prisma: prismaClient ? prismaClient as unknown as PrismaClient : undefined, now: options.now }),
       testOnly: config.nodeEnv === 'test', testPreviewToken: options.adminTestPreviewToken
     });
   }

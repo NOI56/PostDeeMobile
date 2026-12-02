@@ -42,20 +42,27 @@ import { readPostProxyRowDueMs } from './postProxyPublishing.js';
  * are posts set to publish now (the outbox checks the account set right
  * before it hands one over).
  *
- * Every 10 minutes for a bounded batch of owners with a platform due within
- * the next 30 minutes (or overdue in the outbox), resuming after the last
- * owner checked, so each platform is checked at least twice before its time;
- * and at once for one owner after a RevenueCat subscription event (all of
- * that owner's waiting platforms). One owner is checked at a time inside its
- * owner lifetime; checks of the same owner in this process run one after
- * another. Failing a row is a compare-and-set, so repeated runs change
+ * Every 10 minutes a cycle walks the owners with a platform due within the
+ * next 30 minutes (or overdue in the outbox), a bounded batch per scheduler
+ * poll with a short pause between batches, resuming after the last owner
+ * checked until a short batch ends the cycle, so each platform is checked at
+ * least twice before its time as long as one cycle fits in 15 minutes
+ * (about 1,500 such owners); and at once for one owner after a RevenueCat
+ * subscription event (all of that owner's waiting platforms). One poll never
+ * carries more than one batch, so the guard cannot hold up the outbox. One
+ * owner is checked at a time inside its owner lifetime; checks of the same
+ * owner in this process run one after another. Failing a row is a compare-and-set, so repeated runs change
  * nothing.
  */
 export const postProxyScheduleGuardIntervalMs = 10 * 60_000;
 export const postProxyScheduleGuardWindowMs = 30 * 60_000;
+// Pause between two batches of one cycle. It spreads a long cycle's database
+// reads over the polls instead of running them back to back.
+export const postProxyScheduleGuardBatchPauseMs = 30_000;
 
 export type PostProxyScheduleGuard = {
-  // The 10-minute sweep, when due (called on every scheduler poll).
+  // The next batch of the current cycle, or the first batch of a new cycle
+  // every 10 minutes, when due (called on every scheduler poll).
   runIfDue: () => Promise<void>;
   sweepOnce: () => Promise<void>;
   // One owner now (RevenueCat webhook). Never throws.
@@ -111,6 +118,7 @@ export const createPostProxyScheduleGuard = ({
   const findManyOwned: NonNullable<PostStore['findManyOwned']> = (input) => postStore.findManyOwned!(input);
   const limit = Math.max(1, Math.floor(batchSize));
   let nextSweepAtMs = 0;
+  let nextBatchAtMs = 0;
   let cursor: string | undefined;
   const ownerChecks = new Map<string, Promise<void>>();
   // Nothing to check without a plan reader while Direct Post is allowed.
@@ -253,8 +261,15 @@ export const createPostProxyScheduleGuard = ({
 
   return {
     runIfDue: async () => {
-      if (now().getTime() < nextSweepAtMs) return;
-      nextSweepAtMs = now().getTime() + postProxyScheduleGuardIntervalMs;
+      const currentMs = now().getTime();
+      if (currentMs < nextBatchAtMs) return;
+      // A cycle still in progress continues; otherwise a new one starts
+      // only when the interval since the last start has passed.
+      if (cursor === undefined) {
+        if (currentMs < nextSweepAtMs) return;
+        nextSweepAtMs = currentMs + postProxyScheduleGuardIntervalMs;
+      }
+      nextBatchAtMs = currentMs + postProxyScheduleGuardBatchPauseMs;
       await sweepOnce();
     },
     sweepOnce,

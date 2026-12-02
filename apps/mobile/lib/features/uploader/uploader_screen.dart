@@ -43,6 +43,7 @@ import '../shared/postdee_status_sheet.dart';
 import '../shared/postdee_time_picker.dart';
 import '../shared/postdee_toast.dart';
 import '../shared/postdee_undo_toast.dart';
+import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/publishing_availability.dart';
 import 'ai_caption_wait_art.dart';
@@ -1117,6 +1118,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   bool _openedSavedDraft = false;
   DateTime? _activeDraftCreatedAt;
   PublishDraftUploadedMedia? _activeDraftUploadedMedia;
+  // Drafts opened with the retired watermark flag on; saves keep it.
+  final _watermarkOnDraftIds = <String>{};
   String? _activeClipGroupId;
   _ClipCaptionComposer? _clipCaptionComposer;
   bool _activeIsClipGroupSource = false;
@@ -2710,7 +2713,6 @@ class _UploaderScreenState extends State<UploaderScreen>
           caption: _captionController.text,
           aiGuidance: _aiGuidanceController.text,
           captionLanguage: _captionLanguage,
-          watermarkEnabled: original.watermarkEnabled,
           platformSettings: _platformSettings,
           sourceMetadata: PublishMediaMetadata(
             durationSeconds: sourceDuration,
@@ -4351,7 +4353,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     final now = widget.now().toLocal();
     final today = DateTime(now.year, now.month, now.day);
 
-    return today.add(Duration(days: daysFromToday));
+    return addCalendarDays(today, daysFromToday);
   }
 
   void _syncScheduledAt() {
@@ -4437,7 +4439,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (subscription == null || !mounted) return;
     final limit = postScheduleLimitForPlan(subscription.plan)!;
     final today = _scheduleDateFromToday(0);
-    final lastDate = today.add(limit);
+    final lastDate = addCalendarDays(today, limit.inDays);
     final selected = _selectedScheduleDate ?? _scheduleDateFromToday(1);
     final picked = await showDatePicker(
       context: context,
@@ -6219,9 +6221,10 @@ class _UploaderScreenState extends State<UploaderScreen>
           captionNeedsReview: _captionNeedsReview,
           aiGuidance: _aiGuidanceController.text,
           captionLanguage: _captionLanguage,
-          // The retired watermark: kept in the draft format so drafts saved
-          // by earlier builds still load; nothing applies it.
-          watermarkEnabled: false,
+          // The retired watermark: nothing applies it. A draft an earlier
+          // build saved with it on keeps the flag, which its upload
+          // receipt's fingerprint includes; every other draft writes false.
+          watermarkEnabled: _watermarkOnDraftIds.contains(draftId),
           platformApiValues:
               desiredPlatforms.map((platform) => platform.apiValue).toSet(),
           platformSettings: _platformSettings,
@@ -6482,6 +6485,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _savedPlatformSettingsBindings.clear();
       _activeDraftCreatedAt = draft.createdAt;
       _activeDraftUploadedMedia = draft.uploadedMedia;
+      if (draft.watermarkEnabled) _watermarkOnDraftIds.add(draft.id);
       _selectedVideoName = draft.videoName;
       _setVideoDuration(null);
       _localFilePathController.text = draft.videoPath;
@@ -7425,7 +7429,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       final mediaContentFingerprint = submittedDraft.mediaContentFingerprint ??
           await publishMediaContentFingerprint(
               videoFile: localVideoFile,
-              watermarkEnabled: false,
+              watermarkEnabled: submittedDraft.watermarkEnabled,
               coverImageFile:
                   usesCover ? File(submittedDraft.cover!.imagePath) : null);
       // A receipt binds its uploads to this exact source.

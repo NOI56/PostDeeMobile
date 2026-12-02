@@ -385,12 +385,36 @@ export const createPostProxyConnectionFlow = ({
     }
   };
 
+  // Logs how many listed profiles were set aside, never which.
+  const reportForeignProfiles = (count: number) => {
+    if (count > 0) {
+      console.warn('PostProxy listed profiles outside the member group', {
+        code: 'SOCIAL_POSTPROXY_PROFILE_GROUP_MISMATCH', count
+      });
+    }
+  };
+
   // The group's profiles as PostProxy lists them, without any profile that
   // names another group (a filter PostProxy ignored must never let a
-  // cleanup or a completion touch another member's profile).
-  const readGroupProfiles = async (groupId: string) =>
-    (await client.listProfiles({ groupId })).filter((profile) =>
+  // cleanup or a completion touch another member's profile). A profile
+  // without a group id is kept: whether PostProxy always sends the field is
+  // not confirmed live (audit run-4, config item 8), and dropping those
+  // would leave abandoned profiles that block a new connect. How many lack
+  // it is logged (a count, never ids) so the rule can be tightened once
+  // logs show the field is always present.
+  const readGroupProfiles = async (groupId: string) => {
+    const listed = await client.listProfiles({ groupId });
+    const kept = listed.filter((profile) =>
       profile.profileGroupId === undefined || profile.profileGroupId === groupId);
+    reportForeignProfiles(listed.length - kept.length);
+    const withoutGroup = kept.filter((profile) => profile.profileGroupId === undefined).length;
+    if (withoutGroup > 0) {
+      console.info('PostProxy listed profiles without a group id', {
+        code: 'SOCIAL_POSTPROXY_PROFILE_GROUP_MISSING', count: withoutGroup
+      });
+    }
+    return kept;
+  };
 
   // A group PostProxy confirms it no longer has lists as empty, so its rows
   // read as gone.

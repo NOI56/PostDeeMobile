@@ -268,7 +268,8 @@ extension _UploaderPublishFiles on _UploaderScreenState {
   /// way ([onAttempt], from the second try) the line says which try it is
   /// and its percent starts again at 0, while the bar goes on from where it
   /// stood through the rest of this render's share. A late callback after
-  /// [close] changes nothing.
+  /// [close] changes nothing. Without [showStatus] the line goes only to
+  /// [report], never into the form's status line.
   ({
     void Function(double fraction) onProgress,
     void Function(int attempt, int maxAttempts) onAttempt,
@@ -281,6 +282,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     required _PublishProgressReport report,
     ({int current, int total})? step,
     bool longClip = false,
+    bool showStatus = true,
   }) {
     var open = true;
     var shown = -1;
@@ -292,7 +294,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
     void show(int? percent) {
       final text = _preparationProgressMessage(base,
           percent: percent, step: step, attempt: attempt, longClip: longClip);
-      _updatePublishFilesState(() => _successMessage = text);
+      if (showStatus) _updatePublishFilesState(() => _successMessage = text);
       final value = tryStart + trySpan * (percent ?? 0) / 100;
       if (value > reached) reached = value;
       report(stage, value, detail: text);
@@ -479,7 +481,9 @@ extension _UploaderPublishFiles on _UploaderScreenState {
   /// result is added to [temporaries] as soon as it exists, so the caller's
   /// cleanup removes it, and one made without the HDR-to-SDR colour
   /// conversion is noted for the done view (unless [noteToneMapSkips] is
-  /// false: files made ahead are noted when a send uses them). Nothing is
+  /// false: files made ahead are noted when a send uses them). Without
+  /// [showStatus] the render lines go only to [report], so files made ahead
+  /// leave the status line of the clip being sent alone. Nothing is
   /// uploaded. The caller
   /// counts this source as one render in [budget]; once its files are
   /// planned, that count becomes the renders it really makes, each taking
@@ -501,6 +505,7 @@ extension _UploaderPublishFiles on _UploaderScreenState {
         check,
     Future<void> Function(TikTokPreparedVideoResult prepared)? afterTikTok,
     bool noteToneMapSkips = true,
+    bool showStatus = true,
   }) async {
     void noteToneMapSkipped(bool skipped) {
       if (noteToneMapSkips) _noteHdrToneMapSkipped(skipped);
@@ -649,7 +654,8 @@ extension _UploaderPublishFiles on _UploaderScreenState {
           span: slice.span,
           report: report,
           step: nextStep(),
-          longClip: longClip);
+          longClip: longClip,
+          showStatus: showStatus);
     }
 
     announceRenders();

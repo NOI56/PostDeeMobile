@@ -12,7 +12,11 @@ import { PostProxyRequestError, type PostProxyPlatform } from './postProxyClient
 import { createInMemoryPostProxyPendingDeleteStore } from './postProxyPendingDeleteStore.js';
 import { createPostProxyPostSync } from './postProxyPostSync.js';
 import { createPostProxyPublishing } from './postProxyPublishing.js';
-import { createPostProxyScheduleGuard, postProxyScheduleGuardIntervalMs } from './postProxyScheduleGuard.js';
+import {
+  createPostProxyScheduleGuard,
+  postProxyScheduleGuardBatchPauseMs,
+  postProxyScheduleGuardIntervalMs
+} from './postProxyScheduleGuard.js';
 
 const startedAt = '2026-11-22T10:00:00.000Z';
 const seller = 'seller';
@@ -247,6 +251,37 @@ describe('PostProxy schedule guard', () => {
     harness.readOwnerPlan.mockClear();
     await harness.guard.checkOwner('owner-a');
     expect(harness.readOwnerPlan).toHaveBeenCalledWith('owner-a');
+  });
+
+  it('finishes a cycle with more owners than one batch within minutes instead of one batch per 10 minutes', async () => {
+    const harness = await createHarness({ plan: 'PRO' });
+    const owners = ['owner-a', 'owner-b', 'owner-c', 'owner-d', 'owner-e'];
+    for (const userId of owners) {
+      await harness.connect('TIKTOK', 1, userId);
+      await harness.createPost(['TIKTOK'], later, userId);
+    }
+    const checked = () => harness.readOwnerPlan.mock.calls.map(([userId]) => userId);
+
+    await harness.guard.runIfDue();
+    expect(checked()).toEqual(['owner-a', 'owner-b']);
+    // A poll right after adds no work: the next batch waits its short pause,
+    // so one poll never carries more than one batch.
+    await harness.guard.runIfDue();
+    expect(checked()).toEqual(['owner-a', 'owner-b']);
+    harness.advance(postProxyScheduleGuardBatchPauseMs);
+    await harness.guard.runIfDue();
+    expect(checked()).toEqual(['owner-a', 'owner-b', 'owner-c', 'owner-d']);
+    harness.advance(postProxyScheduleGuardBatchPauseMs);
+    await harness.guard.runIfDue();
+    expect(checked()).toEqual(owners);
+    // The short batch ended the cycle: the next starts 10 minutes after the
+    // previous one started, from the first owner.
+    harness.advance(postProxyScheduleGuardBatchPauseMs);
+    await harness.guard.runIfDue();
+    expect(checked()).toEqual(owners);
+    harness.advance(postProxyScheduleGuardIntervalMs);
+    await harness.guard.runIfDue();
+    expect(checked()).toEqual([...owners, 'owner-a', 'owner-b']);
   });
 
   it('returns the units of every platform it fails, once', async () => {

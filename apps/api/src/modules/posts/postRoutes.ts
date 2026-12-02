@@ -500,6 +500,18 @@ const postCancelWindowClosedResponse = {
   message: 'It is too close to the scheduled time to cancel this post'
 } as const;
 
+// DELETE of a post one platform already received: the post stays (see the
+// delete route). The message mentions cancelled platforms only when some
+// were cancelled.
+const postAlreadyPublishedResponse = (cancelledPlatforms: Platform[]) => ({
+  status: 'error',
+  code: 'POST_ALREADY_PUBLISHED',
+  message: cancelledPlatforms.length > 0
+    ? 'This post already reached at least one platform, so it was kept. Platforms still waiting were cancelled.'
+    : 'This post already reached at least one platform, so it was kept.',
+  cancelledPlatforms
+} as const);
+
 const publishQueueUnavailableResponse = {
   status: 'error',
   code: 'PUBLISH_QUEUE_UNAVAILABLE',
@@ -556,6 +568,13 @@ const maxDailyLimitCheckPosts = 50;
 // and how far back a post still counts as upcoming (small clock differences
 // between the app and the server).
 const defaultUpcomingPostLimit = 10;
+// Most posts an unpaged list (GET /posts or GET /posts?scheduled=true without
+// pageSize, limit or upcoming) returns. Installed builds read their Calendar
+// that way; the newest-created posts are kept. It sits above the 20 pages of
+// 100 posts the current Calendar reads at most, so no member sees less than
+// in the current app, while one request can no longer read an unbounded
+// history.
+export const legacyPostListMaxPosts = 2000;
 const upcomingPostClockToleranceMs = 2 * 60 * 1000;
 
 // The app's still is a 288x512 JPEG of about 20-40 KB.
@@ -919,13 +938,20 @@ export const registerPostRoutes = (
           ...(pageRequest.activeSince ? { activeSince: pageRequest.activeSince } : {})
         })
       : undefined;
+    const isLegacyList = !upcomingPosts && !postPage && !isLimitedList;
     let posts = (upcomingPosts ?? postPage?.posts ?? await store.list({
       userId: authUser.id,
       scheduledOnly,
-      ...(isLimitedList ? { limit: Math.min(parsedLimit ?? 50, 50) } : {})
+      limit: isLimitedList ? Math.min(parsedLimit ?? 50, 50) : legacyPostListMaxPosts
     })).filter((post) => post.userId === authUser.id);
+    // A bounded read comes back newest-created first; the legacy scheduled
+    // list keeps answering earliest scheduled time first.
+    if (isLegacyList && scheduledOnly) {
+      posts = [...posts].sort((left, right) =>
+        Date.parse(left.scheduledAt ?? '') - Date.parse(right.scheduledAt ?? ''));
+    }
     // Bound the optional preview work before signing any private objects.
-    // Legacy lists keep their existing ordering and complete result set.
+    // Legacy lists keep their existing ordering, up to legacyPostListMaxPosts.
     // The upcoming list is already bounded and keeps its schedule order.
     if (isLimitedList && !upcomingPosts) {
       posts = [...posts]
@@ -2520,6 +2546,7 @@ export const registerPostRoutes = (
         : undefined;
       const postProxySync = ownedPost?.status === 'QUEUED' ? postProxySyncFor(ownedPost) : undefined;
       let removed: boolean;
+      let kept: { cancelledPlatforms: Platform[] } | undefined;
       try {
         if (postProxySync && ownedPost) {
           // Rows still only in our outbox may always be cancelled.
@@ -2528,7 +2555,10 @@ export const registerPostRoutes = (
             response.status(409).json(postCancelWindowClosedResponse);
             return;
           }
-          removed = await postProxySync.cancelPost({ post: structuredClone(ownedPost), remove: removePost });
+          // A platform already received the post: the post, that result and
+          // its unit stay; only the platforms still waiting are cancelled.
+          kept = await postProxySync.keepDeliveredPost({ post: structuredClone(ownedPost) });
+          removed = kept ? false : await postProxySync.cancelPost({ post: structuredClone(ownedPost), remove: removePost });
         } else {
           removed = await removePost();
         }
@@ -2536,6 +2566,21 @@ export const registerPostRoutes = (
         if (respondWithPostProxyChangeError(response, error, 'unavailable')) return;
         if (respondWithManagedUploadError(response, error)) return;
         throw error;
+      }
+
+      // The database store also keeps a waiting post one platform already
+      // received (the other publisher); nothing was cancelled then.
+      const keptPost = kept || !removed
+        ? await store.findOwned({ postId, userId: authUser.id })
+        : undefined;
+      if (kept || keptPost?.status === 'QUEUED') {
+        // Installed apps treat any refusal by reading the post again, and
+        // then show it with its latest results.
+        response.status(409).json({
+          ...postAlreadyPublishedResponse(kept?.cancelledPlatforms ?? []),
+          ...(keptPost ? { post: await toAnsweredPost(keptPost) } : {})
+        });
+        return;
       }
 
       if (!removed) {

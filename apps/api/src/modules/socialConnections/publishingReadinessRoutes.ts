@@ -72,6 +72,57 @@ const readPostProxyState = (
   return { state: 'ready' };
 };
 
+// A Facebook row is ready only while its saved Page is still one of the
+// profile's Pages (placements). A Page seen there is remembered for a short
+// while so readiness reads do not ask PostProxy for the Pages every time; a
+// missing Page is never remembered, so a reconnect shows at once.
+export const facebookPageSeenTtlMs = 10 * 60_000;
+const facebookPageSeenMaxEntries = 5000;
+
+const savedFacebookPageId = (connection: SocialConnection) =>
+  connection.providerPlacementId ?? connection.externalAccountId;
+
+const facebookPageKey = (profileId: string, pageId: string) => JSON.stringify([profileId, pageId]);
+
+const createFacebookPageCheck = (now: () => Date) => {
+  const seen = new Map<string, number>();
+  const remember = (key: string) => {
+    seen.delete(key);
+    if (seen.size >= facebookPageSeenMaxEntries) {
+      const oldest = seen.keys().next().value;
+      if (oldest !== undefined) seen.delete(oldest);
+    }
+    seen.set(key, now().getTime() + facebookPageSeenTtlMs);
+  };
+  // Keys (facebookPageKey) of saved Pages the profile no longer has.
+  // One Page list per profile per read. Pages still being read by PostProxy,
+  // or a list it cannot give, keep the row as it was (posting checks the
+  // Page itself); a profile PostProxy no longer has loses its Page.
+  return async (client: PostProxyClient, checks: Array<{ profile: PostProxyProfile; pageId: string }>) => {
+    const missing = new Set<string>();
+    const pagesByProfile = new Map<string, Promise<Set<string> | undefined>>();
+    for (const { profile, pageId } of checks) {
+      const key = facebookPageKey(profile.id, pageId);
+      if ((seen.get(key) ?? 0) > now().getTime()) continue;
+      seen.delete(key);
+      if (profile.placementsSyncStatus === null || profile.placementsSyncStatus === 'syncing') continue;
+      let pages = pagesByProfile.get(profile.id);
+      if (!pages) {
+        pages = client.listPlacements(profile.id).then(
+          (placements) => new Set(placements.flatMap(({ id }) => (id ? [id] : []))),
+          (error: unknown) => (error instanceof PostProxyApiError && error.kind === 'not_found' ? new Set<string>() : undefined)
+        );
+        pagesByProfile.set(profile.id, pages);
+      }
+      const found = await pages;
+      if (!found) continue;
+      if (found.has(pageId)) remember(key);
+      else missing.add(key);
+    }
+    return missing;
+  };
+};
+
 export const registerPublishingReadinessRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
@@ -102,6 +153,7 @@ export const registerPublishingReadinessRoutes = (
     readMemberProvider?: (authUser: AuthUser) => Promise<MemberPostingProvider>;
   }
 ) => {
+  const checkFacebookPages = createFacebookPageCheck(now);
   router.get('/social-connections/publishing-readiness', authMiddleware, async (request, response) => {
     response.setHeader('Cache-Control', 'private, no-store');
     const user = readAuthUser(response.locals);
@@ -165,6 +217,19 @@ export const registerPublishingReadinessRoutes = (
               if (connection.platform === 'TIKTOK' && await providerRules!.isActive(connection)) directTikTok.add(connectionKey(connection));
             }
           }
+          // Facebook rows whose profile reads as ready: is the saved Page
+          // still one of the profile's Pages?
+          const facebookChecks = postProxyClient ? connections.flatMap((connection) => {
+            const pageId = savedFacebookPageId(connection);
+            if (connection.platform !== 'FACEBOOK_REELS' || !pageId ||
+                readPostProxyState(connection, groups, profilesByGroup).state !== 'ready') return [];
+            const group = groups.find(({ setNumber }) => setNumber === readConnectionSetNumber(connection));
+            const profile = (profilesByGroup.get(group?.groupId ?? '') ?? [])
+              .find((candidate) => candidate.id === connection.postPeerAccountId);
+            return profile ? [{ profile, pageId }] : [];
+          }) : [];
+          const missingPages = facebookChecks.length > 0
+            ? await checkFacebookPages(postProxyClient!, facebookChecks) : new Set<string>();
           const listedPlatforms = listSocialConnectionPlatforms({
             clientListsThreads: readClientListsThreads(request), postProxy: Boolean(postProxyClient), connections
           });
@@ -178,7 +243,13 @@ export const registerPublishingReadinessRoutes = (
                 ? { ...identity, state: 'ready' }
                 : { ...identity, state: 'reconnect_required', reasonCode: 'PROVIDER_RECONNECT_REQUIRED' };
             }
-            if (postProxyClient) return { ...identity, ...readPostProxyState(connection, groups, profilesByGroup) };
+            if (postProxyClient) {
+              const pageId = platform === 'FACEBOOK_REELS' ? savedFacebookPageId(connection) : undefined;
+              if (pageId && missingPages.has(facebookPageKey(connection.postPeerAccountId, pageId))) {
+                return { ...identity, state: 'reconnect_required', reasonCode: 'PROVIDER_INTEGRATION_MISSING' };
+              }
+              return { ...identity, ...readPostProxyState(connection, groups, profilesByGroup) };
+            }
             // PostPeer mode (a rollback): PostPeer cannot post with a row
             // saved through PostProxy, and its id is never matched there.
             if (readConnectionProvider(connection) === 'POSTPROXY') {

@@ -24,6 +24,7 @@ class PostDeeNotification {
     required this.receivedAt,
     this.postId,
     this.type,
+    this.messageId,
   });
 
   final String title;
@@ -33,6 +34,11 @@ class PostDeeNotification {
 
   /// The push's data `type`, such as `publish_result` or `support_reply`.
   final String? type;
+
+  /// The push service's id for the message. The same push can reach the app
+  /// twice (kept in the background, then tapped), and this keeps one entry.
+  /// Saved by builds from 2026-12-03; earlier entries have none.
+  final String? messageId;
 
   /// A tap on this notification opens the support chat.
   bool get opensSupportChat => type == supportReplyPushType;
@@ -48,10 +54,12 @@ class PostDeeNotification {
           body == other.body &&
           postId == other.postId &&
           type == other.type &&
+          messageId == other.messageId &&
           receivedAt == other.receivedAt;
 
   @override
-  int get hashCode => Object.hash(title, body, receivedAt, postId, type);
+  int get hashCode =>
+      Object.hash(title, body, receivedAt, postId, type, messageId);
 }
 
 /// Received notifications, newest first. The notifications screen listens to
@@ -130,6 +138,7 @@ class PostDeeNotificationCenter extends ChangeNotifier {
   }
 
   void add(PostDeeNotification notification) {
+    if (_hasMessage(notification.messageId)) return;
     _items.insert(0, notification);
     if (_history != null) _trimToLimit();
     notifyListeners();
@@ -146,6 +155,18 @@ class PostDeeNotificationCenter extends ChangeNotifier {
     _reloadHistory();
     if (hadItems) notifyListeners();
   }
+
+  /// Loads the saved list again, which also brings in notifications that
+  /// arrived while the app was in the background. Called when the app comes
+  /// back to the foreground.
+  void reloadSavedHistory() {
+    if (_history == null || _signedInOwner == null) return;
+    _reloadHistory();
+  }
+
+  bool _hasMessage(String? messageId) =>
+      messageId != null &&
+      _items.any((shown) => shown.messageId == messageId);
 
   String? get _signedInOwner {
     final session = _historySessions?.session;
@@ -192,8 +213,13 @@ class PostDeeNotificationCenter extends ChangeNotifier {
     // Notifications that arrived during the load stay, without duplicates.
     final shown = _items.toSet();
     for (final entry in saved) {
-      if (shown.add(entry.notification)) _items.add(entry.notification);
-      if (entry.read) _readItems.add(entry.notification);
+      final notification = entry.notification;
+      // A push tapped while its background copy was loading keeps one entry.
+      if (_hasMessage(notification.messageId) && !shown.contains(notification)) {
+        continue;
+      }
+      if (shown.add(notification)) _items.add(notification);
+      if (entry.read) _readItems.add(notification);
     }
     mergeSort(_items, compare: (a, b) => b.receivedAt.compareTo(a.receivedAt));
     _trimToLimit();

@@ -45,6 +45,8 @@ import { paidPlanRequiredPublishError, type ReadOwnerPlan } from '../../workers/
 import {
   PostProxyApiError,
   PostProxyRequestError,
+  isPostProxyForbidden,
+  isPostProxyKeyRefused,
   type PostProxyClient,
   type PostProxyCreatePostInput,
   type PostProxyPostPlatform
@@ -77,6 +79,10 @@ import type { ProviderWebhookEventStore } from './providerWebhookEventStore.js';
  *   (scheduled posts) and the account set are checked again right before.
  * - A row not handed over 24 hours after it was due fails, even while
  *   PostProxy refuses calls.
+ * - A 401 (our key refused) pauses every PostProxy call. A 403 never pauses
+ *   anyone: it stays with its own post, which waits with the usual backoff.
+ *   A create PostProxy keeps refusing fails as reconnect required only once
+ *   another group's create went through; see handleForbiddenCreate.
  * - Webhooks: platform_post.* and media.failed move a row from PENDING to
  *   PUBLISHED or FAILED (compare-and-set, so duplicates are harmless).
  * - Reconciler: accepted rows still PENDING 15 minutes after their time are
@@ -130,6 +136,12 @@ export const postProxyResultRetryMs = 5 * 60_000;
 export const postProxyResultGiveUpMs = 72 * 60 * 60_000;
 // The API key was refused: every PostProxy call waits this long.
 export const postProxyUnauthorizedPauseMs = 10 * 60_000;
+// A create PostProxy refuses with 403 (naming no plan or limit) fails on its
+// 403 number this many, counting only those 403s, and only if a create for
+// another group went through after its first 403 (handleForbiddenCreate).
+// With the create retries above, at the earliest about 8.5 minutes after the
+// first 403.
+export const postProxyForbiddenMaxAttempts = 5;
 // A create answered 404 for a profile PostProxy still has (or for every
 // lookup, as a wrong base URL does): creates wait this long.
 export const postProxyNotFoundPauseMs = 10 * 60_000;
@@ -202,7 +214,8 @@ export type PostProxyPublishing = {
   purgeWebhookEventsOnce: () => Promise<void>;
   webhookHandlers: PostProxyWebhookHandlers;
   // Every PostProxy call is paused (401, 429, 5xx, network). A 402 or an
-  // unconfirmed 404 pauses only creates (see isCreatePaused).
+  // unconfirmed 404 pauses only creates (see isCreatePaused). A 403 never
+  // pauses: it stays with its own post.
   isPaused: () => boolean;
   isCreatePaused: () => boolean;
   settlePost: SettlePostProxyPost;
@@ -431,6 +444,37 @@ export const createPostProxyPublishing = ({
   const isPaused = () => nowMs() < callsPausedUntilMs;
   const isCreatePaused = () => isPaused() || nowMs() < createsPausedUntilMs;
 
+  // 403 bookkeeping for handleForbiddenCreate, kept in memory: the scheduler
+  // runs in one instance, and a restart only delays a failure (counts and
+  // evidence start again). Per waiting row: its 403s and how many creates
+  // had gone through before the first one.
+  type ForbiddenRow = { generation: number; refusals: number; createsBefore: number; lastRefusedAtMs: number };
+  const forbiddenRows = new Map<string, ForbiddenRow>();
+  // Accepted creates are numbered; the latest one, and the latest one for
+  // any other group, tell whether a group other than a given one had a
+  // create go through after a given number.
+  let createsAccepted = 0;
+  let latestCreate: { groupId: string; number: number } | undefined;
+  let latestCreateOfAnotherGroup: { groupId: string; number: number } | undefined;
+  const forbiddenKeyOf = (row: Pick<ProviderPublishRow, 'postId' | 'platform'>) => `${row.postId}:${row.platform}`;
+  const noteCreateAccepted = (row: ProviderPublishRow, groupId: string) => {
+    forbiddenRows.delete(forbiddenKeyOf(row));
+    createsAccepted += 1;
+    if (latestCreate && latestCreate.groupId !== groupId) latestCreateOfAnotherGroup = latestCreate;
+    latestCreate = { groupId, number: createsAccepted };
+  };
+  const lastCreateOutsideGroup = (groupId: string) =>
+    (latestCreate?.groupId !== groupId ? latestCreate : latestCreateOfAnotherGroup)?.number ?? 0;
+  // A waiting row is tried at least every 10 minutes unless publishing is
+  // paused, so a row not refused for a day has normally ended. Dropping one
+  // still waiting only starts its count again, which delays a failure.
+  const forgetEndedForbiddenRows = () => {
+    const before = nowMs() - postProxyCreateGiveUpMs;
+    for (const [key, state] of forbiddenRows) {
+      if (state.lastRefusedAtMs < before) forbiddenRows.delete(key);
+    }
+  };
+
   // Codes and seconds only: never owners, posts or provider text.
   const pause = ({ reason, retryAfterMs }: Pause) => {
     const pauseMs = reason === 'UNAUTHORIZED' ? postProxyUnauthorizedPauseMs
@@ -632,13 +676,18 @@ export const createPostProxyPublishing = ({
     };
   };
 
-  const scheduleRetry = async (row: ProviderPublishRow, error: unknown, retryAfterMs?: number) => {
+  const scheduleRetry = async (
+    row: ProviderPublishRow,
+    error: unknown,
+    retryAfterMs?: number,
+    lastError = describePostProxyError(error)
+  ) => {
     const attempts = row.providerAttempts + 1;
     const delayMs = postProxyRetryDelaysMs[Math.min(attempts, postProxyRetryDelaysMs.length) - 1];
     await provider.scheduleRetry({
       postId: row.postId, platform: row.platform, generation: row.providerGeneration, attempts,
       nextAttemptAt: new Date(nowMs() + Math.max(delayMs, retryAfterMs ?? 0)).toISOString(),
-      lastError: describePostProxyError(error)
+      lastError
     });
   };
 
@@ -665,6 +714,58 @@ export const createPostProxyPublishing = ({
     } catch (error) {
       return error instanceof PostProxyApiError && error.kind === 'not_found';
     }
+  };
+
+  // PostProxy answered 403 to one create. A 403 never pauses anyone (a 401
+  // does): pausing on one member's refusal held every paid post back again
+  // and again. The post waits with the usual backoff, so it no longer comes
+  // first in the outbox. It fails only after postProxyForbiddenMaxAttempts
+  // 403s (other failures are not counted) and only if a create for another
+  // group went through after its first 403: PostProxy then takes posts and
+  // refuses this member's. Without that, the refusal may be account-wide
+  // (writes refused while reads work, which a read cannot reveal), so nobody
+  // fails for it and the 24-hour give-up ends each post as before.
+  const handleForbiddenCreate = async (
+    row: ProviderPublishRow,
+    input: PostProxyCreatePostInput,
+    error: PostProxyApiError
+  ) => {
+    // It names a plan or a limit (ours or the member's): a limit passes, so
+    // the row waits with the usual backoff and is never failed for it; the
+    // 24-hour give-up still ends it.
+    if (error.limitReached) {
+      if (row.providerAttempts === 0) {
+        reportMonitoringError(new Error('PostProxy refused a post for a plan limit'), { operation: 'postproxy.forbidden' });
+      }
+      await scheduleRetry(row, error);
+      return;
+    }
+    const key = forbiddenKeyOf(row);
+    const previous = forbiddenRows.get(key);
+    const state: ForbiddenRow = previous?.generation === row.providerGeneration
+      ? { ...previous, refusals: previous.refusals + 1, lastRefusedAtMs: nowMs() }
+      : { generation: row.providerGeneration, refusals: 1, createsBefore: createsAccepted, lastRefusedAtMs: nowMs() };
+    const refusedEnough = state.refusals >= postProxyForbiddenMaxAttempts;
+    if (refusedEnough && lastCreateOutsideGroup(input.groupId) > state.createsBefore) {
+      forbiddenRows.delete(key);
+      // Nothing was created. Connecting the account again is the fix a
+      // member can make; the unit goes back.
+      reportMonitoringError(new Error('PostProxy kept refusing one member\'s post'), { operation: 'postproxy.forbidden' });
+      await failRow(row, readPublicPublishFailureMessage(new SocialAccountReconnectRequiredError(), row.platform), {
+        expectedProviderPostId: null,
+        lastError: `forbidden: refused for this member ${state.refusals} times | ${describePostProxyError(error)}`,
+        refundable: true
+      });
+      return;
+    }
+    forbiddenRows.set(key, state);
+    if (state.refusals === postProxyForbiddenMaxAttempts) {
+      // PostProxy may be refusing every create; someone should look.
+      reportMonitoringError(new Error('PostProxy keeps refusing a post with 403 and no other group\'s post went through'), {
+        operation: 'postproxy.forbidden'
+      });
+    }
+    await scheduleRetry(row, error, undefined, `forbidden: refused ${state.refusals} times | ${describePostProxyError(error)}`);
   };
 
   // Creates one row's post at PostProxy. Returns a pause when PostProxy
@@ -704,6 +805,10 @@ export const createPostProxyPublishing = ({
       created = await client.createPost(input);
     } catch (error) {
       if (error instanceof PostProxyApiError) {
+        if (isPostProxyForbidden(error)) {
+          await handleForbiddenCreate(row, input, error);
+          return undefined;
+        }
         if (error.kind === 'unauthorized') return { reason: 'UNAUTHORIZED' };
         // 402: PostProxy refuses posts until our subscription is paid.
         if (error.status === 402) {
@@ -745,6 +850,7 @@ export const createPostProxyPublishing = ({
       return undefined;
     }
 
+    noteCreateAccepted(row, input.groupId);
     const acceptedAtMs = nowMs();
     const dueAtMs = Math.max(acceptedAtMs, Date.parse(input.scheduledAt ?? new Date(acceptedAtMs).toISOString()));
     const accepted = await provider.markAccepted({
@@ -808,6 +914,7 @@ export const createPostProxyPublishing = ({
   };
 
   const sendOutboxOnce = async () => {
+    forgetEndedForbiddenRows();
     if (isCreatePaused()) return;
     const rows = await provider.listOutbox({ now: nowIso(), limit });
     await runForOwners(rows, sendRow, async (row) => {
@@ -839,6 +946,10 @@ export const createPostProxyPublishing = ({
     }, async () => undefined, () => false);
   };
 
+  // When an accepted row was due, for the 72-hour result limit.
+  const readResultDueMs = (row: ProviderPublishRow, post: QueuedPost) =>
+    Date.parse(row.providerDueAt ?? post.scheduledAt ?? row.providerAcceptedAt ?? post.createdAt);
+
   // Reads one accepted row's result from PostProxy and applies it.
   const checkRow = async (row: ProviderPublishRow): Promise<Pause | undefined> => {
     const providerPostId = row.providerPostId!;
@@ -856,11 +967,19 @@ export const createPostProxyPublishing = ({
       const remote = await client.getPost(providerPostId);
       entry = remote.platforms.find((candidate) => candidate.platform === postProxyPlatformByPlatform[row.platform]);
     } catch (error) {
-      if (error instanceof PostProxyApiError && error.kind === 'unauthorized') return { reason: 'UNAUTHORIZED' };
+      if (isPostProxyKeyRefused(error)) return { reason: 'UNAUTHORIZED' };
       if (error instanceof PostProxyApiError && error.kind === 'not_found') {
         // PostProxy dropped the post before publishing it.
         await failRow(row, postProxyPostLostMessage, {
           expectedProviderPostId: providerPostId, lastError: 'not_found: PostProxy no longer has this post', refundable: true
+        });
+        return undefined;
+      }
+      // A 403 for this one post: only it is checked again later, and the
+      // 72-hour limit still ends it (it may have been published: no refund).
+      if (isPostProxyForbidden(error) && nowMs() > readResultDueMs(row, post) + postProxyResultGiveUpMs) {
+        await failRow(row, readPublicPublishFailureMessage(new PublishOutcomeUnknownError('unconfirmed'), row.platform), {
+          expectedProviderPostId: providerPostId, lastError: `unconfirmed: ${describePostProxyError(error)} for 72 hours`
         });
         return undefined;
       }
@@ -879,8 +998,7 @@ export const createPostProxyPublishing = ({
     }
     const applied = await applyPlatformResult(row, post, entry);
     if (applied) return undefined;
-    const dueMs = Date.parse(row.providerDueAt ?? post.scheduledAt ?? row.providerAcceptedAt ?? post.createdAt);
-    if (nowMs() > dueMs + postProxyResultGiveUpMs) {
+    if (nowMs() > readResultDueMs(row, post) + postProxyResultGiveUpMs) {
       // It may have been published: never refunded.
       await failRow(row, readPublicPublishFailureMessage(new PublishOutcomeUnknownError('unconfirmed'), row.platform), {
         expectedProviderPostId: providerPostId, lastError: 'unconfirmed: no final result within 72 hours'
@@ -983,7 +1101,9 @@ export const createPostProxyPublishing = ({
           // Retries go on hourly; someone should look.
           reportMonitoringError(new Error('A PostProxy post delete is still owed'), { operation: 'postproxy.pendingDelete' });
         }
-        if (error instanceof PostProxyApiError && error.kind === 'unauthorized') {
+        // Only a refused key pauses publishing; a 403 for this one post just
+        // waits for its next retry, like any other failure.
+        if (isPostProxyKeyRefused(error)) {
           pause({ reason: 'UNAUTHORIZED' });
           return;
         }

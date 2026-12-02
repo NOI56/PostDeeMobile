@@ -133,6 +133,8 @@ extension _UploaderClipPrefetch on _UploaderScreenState {
           }
         },
         noteToneMapSkips: false,
+        // The clip being sent owns the status line.
+        showStatus: false,
       );
       if (!stopped() && !files.mainUnsupported) {
         final kept = _KeptPublishPreparation.of(

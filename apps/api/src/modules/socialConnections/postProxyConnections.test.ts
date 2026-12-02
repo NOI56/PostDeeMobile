@@ -263,6 +263,27 @@ describe('PostProxy connect', () => {
     expect(await fixture.connectionsOf('victim')).toEqual([expect.objectContaining({ postPeerAccountId: victim.profile.id })]);
   });
 
+  it('still connects when PostProxy lists profiles without a group id, and logs only how many', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    // Whether PostProxy always sends profile_group_id is not confirmed live
+    // (audit run-4, config item 8): a profile without it is kept, so a
+    // connect never stalls over the missing field.
+    const fixture = createFixture({
+      client: (fake) => ({
+        ...fake,
+        listProfiles: async (input) => (await fake.listProfiles(input))
+          .map((profile) => ({ ...profile, profileGroupId: undefined }))
+      })
+    });
+    const connected = await fixture.connectAccount('TIKTOK', 'tt-own', { userId: 'member' });
+    expect(await fixture.connectionsOf('member')).toEqual([expect.objectContaining({ postPeerAccountId: connected.profile.id })]);
+    expect(info).toHaveBeenCalledWith('PostProxy listed profiles without a group id', {
+      code: 'SOCIAL_POSTPROXY_PROFILE_GROUP_MISSING', count: expect.any(Number)
+    });
+    for (const call of info.mock.calls) expect(JSON.stringify(call)).not.toContain(connected.profile.id);
+    info.mockRestore();
+  });
+
   it('re-authorizes the set\'s own account in place and removes an abandoned leftover profile', async () => {
     const { connect, connectAccount, fake, groupOf } = createFixture();
     const { profile } = await connectAccount('TIKTOK', 'tt-1');

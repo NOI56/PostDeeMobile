@@ -58,11 +58,61 @@ void main() {
 
     expect(preferences.getString(_key('seller/a')), isNotNull);
     final loaded = await store.load('seller/a');
-    expect(loaded.map((entry) => entry.notification).toList(),
-        [newer, utc, older]);
+    expect(loaded.map((entry) => entry.notification.title).toList(),
+        ['Newer', 'Utc', 'Older']);
+    // Phone-time notifications read back as the very same value, so the
+    // in-memory list and a reloaded copy are not shown twice.
+    expect(loaded.first.notification, newer);
+    expect(loaded.last.notification, older);
+    // A UTC time reads back as the same moment, in phone time.
+    expect(loaded[1].notification.receivedAt.isAtSameMomentAs(utc.receivedAt),
+        isTrue);
+    expect(loaded[1].notification.receivedAt.isUtc, isFalse);
     expect(loaded.map((entry) => entry.read).toList(), [false, false, true]);
     expect(loaded.last.notification.postId, 'post-1');
     expect(loaded.last.notification.type, 'publish_result');
+  });
+
+  test('saves the moment in UTC, so a trip to another time zone does not '
+      'shift it', () async {
+    final received = _now.subtract(const Duration(minutes: 30));
+    await store.save('seller/a', [
+      NotificationHistoryEntry(_notice('Trip', received)),
+    ]);
+
+    final stored = jsonDecode(preferences.getString(_key('seller/a'))!)
+        as Map<String, Object?>;
+    final saved = (stored['items'] as List).single as Map<String, Object?>;
+    final text = saved['receivedAt'] as String;
+    expect(text, endsWith('Z'),
+        reason: 'A time without an offset is read in whatever zone the '
+            'phone is in later.');
+    expect(DateTime.parse(text).isAtSameMomentAs(received), isTrue);
+    final loaded = await store.load('seller/a');
+    expect(loaded.single.notification.receivedAt, received);
+    expect(loaded.single.notification.receivedAt.isUtc, isFalse);
+  });
+
+  test('a time saved by an earlier build, without an offset, still loads '
+      'as phone time', () async {
+    final earlier = _now.subtract(const Duration(hours: 2));
+    await preferences.setString(
+        _key('seller/a'),
+        jsonEncode({
+          'version': 1,
+          'items': [
+            {
+              'title': 'Old build',
+              'body': 'Body',
+              'receivedAt': earlier.toIso8601String(),
+              'read': false,
+            },
+          ],
+        }));
+    expect(earlier.toIso8601String(), isNot(endsWith('Z')));
+
+    final loaded = await store.load('seller/a');
+    expect(loaded.single.notification.receivedAt, earlier);
   });
 
   test('keeps at most 50 notifications', () async {

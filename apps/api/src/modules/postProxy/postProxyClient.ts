@@ -187,6 +187,17 @@ export class PostProxyApiError extends Error {
   }
 }
 
+// Plain booleans, not type guards: a guard would narrow a PostProxyApiError
+// to `never` wherever the answer is false.
+
+/** PostProxy answered 403: refused, but not necessarily our API key. */
+export const isPostProxyForbidden = (error: unknown): boolean =>
+  error instanceof PostProxyApiError && error.kind === 'unauthorized' && error.status === 403;
+
+/** PostProxy refused our API key (401, or an 'unauthorized' error without a 403). */
+export const isPostProxyKeyRefused = (error: unknown): boolean =>
+  error instanceof PostProxyApiError && error.kind === 'unauthorized' && error.status !== 403;
+
 /** No answer arrived; the outcome of a write is unknown. */
 export class PostProxyRequestError extends Error {
   readonly operation: string;
@@ -263,6 +274,12 @@ export const parseRetryAfterMs = (header: string | null, nowMs: number): number 
   return Math.min(maxRetryAfterMs, Math.max(minRetryAfterMs, delayMs));
 };
 
+// 401 and 403 share the 'unauthorized' kind, which connect and cleanup
+// callers treat as provider-wide. A 403 is not always about our key: it also
+// answers account-wide refusals such as a plan limit (Staging 2026-11-28,
+// "Profile group limit reached. Upgrade your plan.") and may answer a
+// refusal of one member's post, so publishing tells the two apart with the
+// helpers below.
 const classifyStatus = (status: number): PostProxyApiErrorKind => {
   if (status === 401 || status === 403) return 'unauthorized';
   if (status === 404) return 'not_found';

@@ -392,6 +392,14 @@ Future<void> _deleteDirectory(Directory directory) async {
 /// Parts older than this are leftovers from a split the app never finished.
 const clipSplitWorkStaleAfter = Duration(hours: 6);
 
+// Work folders this app run created. Create post may still hold a part of
+// one as its clip (an editor trim, a split part) for any length of time, and
+// discarded splits remove their own folders, so only folders left by an
+// earlier run (the app was closed mid-split) count as leftovers.
+final _clipSplitWorkThisRun = <String>{};
+
+String _clipSplitWorkName(String path) => path.split(RegExp(r'[\\/]')).last;
+
 /// Split parts can be large (a full-length member is as big as the source).
 /// Android may delete files in the OS cache folder (`Directory.systemTemp`,
 /// which is `code_cache`) while a split is still writing them whenever the
@@ -405,7 +413,9 @@ Future<Directory> createClipSplitWorkDirectory(String prefix,
       Directory('${support.path}${Platform.pathSeparator}clip-split-work');
   await root.create(recursive: true);
   await _removeStaleClipSplitWork(root, prefix, (now ?? DateTime.now)());
-  return root.createTemp(prefix);
+  final created = await root.createTemp(prefix);
+  _clipSplitWorkThisRun.add(_clipSplitWorkName(created.path));
+  return created;
 }
 
 Future<void> _removeStaleClipSplitWork(
@@ -413,8 +423,9 @@ Future<void> _removeStaleClipSplitWork(
   try {
     await for (final entry in root.list(followLinks: false)) {
       if (entry is! Directory) continue;
-      final name = entry.path.split(Platform.pathSeparator).last;
+      final name = _clipSplitWorkName(entry.path);
       if (!name.startsWith(prefix)) continue;
+      if (_clipSplitWorkThisRun.contains(name)) continue;
       // A part being written keeps updating; judge by the newest file, or by
       // the folder itself while it is still empty.
       DateTime? newest;

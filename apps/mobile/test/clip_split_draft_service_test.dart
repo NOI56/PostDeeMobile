@@ -753,6 +753,34 @@ void main() {
     });
   }
 
+  // Audit 2026-12-03 (ต10): with the phone clock set back before the
+  // original was saved, tagging it stamped an update before its creation,
+  // which the store refuses, so the clip set could not be made.
+  for (final inPlace in [false, true]) {
+    test(
+        'a phone clock set back still makes the set and tags the '
+        'original${tagPath(inPlace)}', () async {
+      useStore(inPlace);
+      final source = await f.seed('original');
+      f.source = File(source.videoPath);
+      final result = await ClipSplitDraftService(
+        segmenter: f.segment,
+        now: () => _now.subtract(const Duration(days: 2)),
+        createDraftId: () => 'new_${++f.id}',
+      ).call(f.request(sourceDraftId: source.id));
+
+      final group = result.group!;
+      expect(group.items, hasLength(6));
+      final original = (await f.store.loadDraft(source.id))!;
+      expect(original.clipGroupId, group.id);
+      expect(original.isClipGroupSource, isTrue);
+      expect(original.createdAt, source.createdAt);
+      // Never earlier than its last save, so it keeps its place in Drafts.
+      expect(original.updatedAt, source.updatedAt);
+      expect(original.mediaContentFingerprint, source.mediaContentFingerprint);
+    });
+  }
+
   for (final inPlace in [false, true]) {
     for (final failed in ['group commit', 'source tagging']) {
       test(

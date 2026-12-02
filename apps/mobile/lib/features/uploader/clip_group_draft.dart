@@ -173,6 +173,15 @@ class ClipGroupDraft {
       selectedPlatforms.length != preparedPlatformApiValues.length ||
       !selectedPlatforms.containsAll(preparedPlatformApiValues);
 
+  /// The `updatedAt` a save made at [now] records, in UTC: never before this
+  /// set's own [updatedAt]. A phone clock set back would otherwise put it
+  /// before [createdAt], which [validateClipGroupDraft] refuses, and move
+  /// the set down the newest-first lists.
+  DateTime savedAt(DateTime now) {
+    final utc = now.toUtc();
+    return utc.isBefore(updatedAt) ? updatedAt.toUtc() : utc;
+  }
+
   ClipGroupDraft copyWith({
     String? title,
     String? sharedCaption,

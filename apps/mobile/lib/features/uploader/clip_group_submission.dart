@@ -300,7 +300,7 @@ class ClipGroupSubmission {
           guardSession();
           final expectedRevision = group.revision;
           final candidate = group.copyWith(
-            updatedAt: _now().toUtc(),
+            updatedAt: group.savedAt(_now()),
             items: [
               for (final entry in group.items)
                 if (entry.draftId == item.draftId)

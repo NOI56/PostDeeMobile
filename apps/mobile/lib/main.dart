@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'core/auth/auth_session.dart';
 import 'core/auth/firebase_bootstrap.dart';
 import 'core/config/app_config.dart';
 import 'core/localization/language_controller.dart';
@@ -13,18 +16,35 @@ import 'core/platform/ffmpeg_session_history.dart';
 import 'core/platform/system_photo_picker.dart';
 import 'core/theme/theme_controller.dart';
 import 'features/auth/firebase_session_restorer.dart';
+import 'features/notifications/background_notification_inbox.dart';
+import 'features/notifications/background_push_recorder.dart';
+import 'features/notifications/firebase_push_messaging_gateway.dart';
 import 'features/notifications/notification_history_store.dart';
 import 'features/notifications/push_notification.dart';
 import 'features/shared/post_thumbnail_server_upload.dart';
 import 'features/shared/post_thumbnail_store.dart';
 
 /// Handles push messages that arrive while the app is in the background or
-/// terminated. Runs in its own isolate, so it stays minimal: the OS shows the
-/// notification and the in-app list refreshes from FCM when the app reopens.
+/// terminated. The OS shows the notification; this runs in its own isolate
+/// and only keeps a copy for the in-app list (see
+/// [BackgroundNotificationInbox]). It starts nothing else and never throws.
 @pragma('vm:entry-point')
 Future<void> postDeeFirebaseMessagingBackgroundHandler(
   RemoteMessage message,
-) async {}
+) async {
+  try {
+    // Saved preferences are a plugin, which this isolate must register.
+    DartPluginRegistrant.ensureInitialized();
+    await recordBackgroundPushNotification(
+      pushNotificationMessageFromRemote(message),
+    );
+  } catch (_) {
+    // The list misses this push, as before; the phone still showed it.
+  }
+}
+
+/// Reloads the in-app notifications list whenever the app comes back.
+AppLifecycleListener? _notificationListOnResume;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,6 +69,17 @@ Future<void> _startPostDee(bool sentryEnabled) async {
   // The in-app notifications list keeps each signed-in account's last 30 days
   // on this phone, so it is still there after a restart. Widget tests leave
   // this off and keep the list in memory.
+  if (!kIsWeb && AppConfig.enableFirebaseAuth) {
+    // Pushes that arrive while the app is in the background or closed are
+    // kept by the background handler for the account recorded here, and join
+    // the list when the app loads it again, including on coming back.
+    const inbox = BackgroundNotificationInbox();
+    BackgroundNotificationInbox.enabled = inbox;
+    inbox.trackSignedInOwner(PostDeeAuthSessionStore.instance);
+    _notificationListOnResume ??= AppLifecycleListener(
+      onResume: PostDeeNotificationCenter.instance.reloadSavedHistory,
+    );
+  }
   PostDeeNotificationCenter.instance
       .attachHistory(const SharedPreferencesNotificationHistoryStore());
   // The saved theme, the saved language and Firebase do not depend on each

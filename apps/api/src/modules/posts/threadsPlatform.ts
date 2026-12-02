@@ -40,13 +40,12 @@ export const isPlatformAvailableForPublisher = (platform: Platform, postProxy: b
 export const findUnavailablePlatform = (platforms: readonly Platform[], postProxy: boolean) =>
   platforms.find((platform) => !isPlatformAvailableForPublisher(platform, postProxy));
 
-// Trims and removes one leading '#'. Validity is checked separately, so a
-// wrong topic is answered with THREADS_TOPIC_INVALID instead of a generic
-// settings error.
-export const normalizeThreadsTopicTag = (value: string) => {
-  const trimmed = value.trim();
-  return (trimmed.startsWith('#') ? trimmed.slice(1) : trimmed).trim();
-};
+// Removes every leading '#' (and the spaces around them) and trims, like the
+// app's cleanThreadsTopic, so '##topic' typed in any app build is 'topic'.
+// Validity is checked separately, so a wrong topic is answered with
+// THREADS_TOPIC_INVALID instead of a generic settings error.
+export const normalizeThreadsTopicTag = (value: string) =>
+  value.replace(/^[\s#]+/u, '').trim();
 
 // A normalized topic: 1-50 characters (code points), not blank, without the
 // periods and ampersands PostProxy refuses.

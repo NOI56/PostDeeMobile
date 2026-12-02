@@ -70,6 +70,16 @@ const uploadMediaExpiredMessage =
 const uploadMediaExpiredEnglishMessage =
     'This clip\'s file was deleted because its earlier post finished more than 7 days ago. Choose the clip and upload it again.';
 
+/// The API answers `409 POST_ALREADY_PUBLISHED` to `DELETE /posts/:id` when at
+/// least one channel already has the post: the post is kept with its results.
+/// Channels still waiting may or may not have been cancelled (that depends on
+/// the publisher), so the copy never says they were.
+const postAlreadyPublishedCode = 'POST_ALREADY_PUBLISHED';
+const postAlreadyPublishedMessage =
+    'โพสต์นี้ขึ้นแล้วอย่างน้อย 1 ช่องทาง จึงเก็บโพสต์ไว้';
+const postAlreadyPublishedEnglishMessage =
+    'This post is already live on at least one channel, so it was kept.';
+
 /// The API answers `403 APP_NOT_VERIFIED` when it checks app verification and
 /// the request carried no valid token, for example from a modified copy or one
 /// installed outside the stores. The account is fine, so this never signs the
@@ -211,6 +221,7 @@ const _apiErrorTranslations = <String, String>{
   accountSetInvalidMessage: accountSetInvalidEnglishMessage,
   platformTargetUnavailableMessage: platformTargetUnavailableEnglishMessage,
   uploadMediaExpiredMessage: uploadMediaExpiredEnglishMessage,
+  postAlreadyPublishedMessage: postAlreadyPublishedEnglishMessage,
   socialAccountReconnectRequiredMessage:
       socialAccountReconnectRequiredEnglishMessage,
   appNotVerifiedMessage: appNotVerifiedEnglishMessage,
@@ -317,6 +328,11 @@ String _apiErrorMessage(
   }
   if (error.code == uploadMediaExpiredCode) {
     return isThai ? uploadMediaExpiredMessage : uploadMediaExpiredEnglishMessage;
+  }
+  if (error.code == postAlreadyPublishedCode) {
+    return isThai
+        ? postAlreadyPublishedMessage
+        : postAlreadyPublishedEnglishMessage;
   }
   if (error.code == platformDailyLimitReachedCode) {
     return platformDailyLimitMessage(error.platformDailyLimit,

@@ -1109,6 +1109,11 @@ const commonUiTranslations = <String, (String, String)>{
     'Bài đăng sắp được gửi nên không thể hủy nữa.',
     'Malapit nang maipadala ang post na ito kaya hindi na ito makakansela.'
   ),
+  // DELETE /posts/:id answered POST_ALREADY_PUBLISHED (2026-12-03).
+  'This post is already live on at least one channel, so it was kept.': (
+    'Bài đăng này đã lên ít nhất 1 kênh nên được giữ lại.',
+    'Live na ang post na ito sa kahit 1 channel, kaya pinanatili ito.'
+  ),
   'This post is about to go out, so it can no longer be edited or canceled.':
       (
     'Bài đăng sắp được gửi nên không thể sửa hoặc hủy nữa.',

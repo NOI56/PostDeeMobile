@@ -1,5 +1,84 @@
 # PostDee Mobile
 
+## Audit run-4 rounds 2 to 4: Store link images on the web, background notifications, schedule dates, kept posts (2026-12-03)
+
+Branch `claude/audit-run4-round2`, local candidate, not yet merged. App-side
+findings from the same audit (the server-side ones are in the root docs):
+
+- **Store link images on the website (ก3).** Adding a logo, cover or
+  background on the website failed every time, because the web engine cannot
+  read an image's size from its descriptor. `readLinkInBioImageSize`
+  (`link_in_bio/link_in_bio_image_size.dart`) uses the descriptor where it
+  can (phones) and otherwise decodes the picture once; the size comes from the
+  decoder, so EXIF-rotated photos stay upright.
+- **Notifications that arrive while the app is closed (ก4).** The
+  notifications list showed only pushes the app saw or the member tapped. The
+  Firebase background handler in `main.dart` now keeps each push
+  (`notifications/background_push_recorder.dart`) in
+  `BackgroundNotificationInbox` (`background_notification_inbox.dart`,
+  `SharedPreferencesAsync`, one key per push), only when the push's `userId`
+  is the account the app recorded as signed in. The next load of the list
+  (start-up, sign-in, or coming back to the app) moves them in, at most 50 per
+  account; the push service's message id keeps one entry when the same push
+  is also tapped. Deleting the account in the app clears them too. Not on the
+  website.
+- **Schedule dates across a daylight-saving change (ก5).** Adding 24-hour
+  days could save "Tomorrow" or a picked date one day off around a clock
+  change (Australia, New Zealand). Every schedule picker (single post,
+  separate times per channel, clip-set parts, the website composer) and the
+  plan's last schedulable day now use `features/shared/calendar_days.dart`
+  (`addCalendarDays`, `calendarDaysBetween`).
+- **Clip-split folders (ต3).** A new split removed work folders older than 6
+  hours, which could delete the clip Create post was still using after a long
+  pause. Folders made in the current app run are never removed as leftovers
+  (`clip_segmenter.dart`).
+- **Toasts with a button (ต6).** They stayed on screen until used; they now
+  leave by themselves after 10 seconds (`postDeeActionToastDuration`). Plain
+  toasts still leave after 4 seconds, a toast given its own time (the Store
+  link undo toast, 4.5 s) keeps it, and `persist: true` still keeps one.
+- **Notification times (ต7).** The history saved phone time without an
+  offset, so a trip to another time zone shifted every saved notification. It
+  now saves UTC and shows the phone's current zone; entries saved by earlier
+  builds still load.
+- **Threads topic (ต2).** `cleanThreadsTopic` removes every leading `#`, the
+  same as the server, so "##topic" becomes "topic".
+- **A kept post after Cancel (`409 POST_ALREADY_PUBLISHED`).** The server keeps
+  a post one channel already received. Post detail and Calendar now say so
+  ("This post is already live on at least one channel, so it was kept.", in
+  every interface language) and keep the post listed with its latest results;
+  before, they read the post again but showed a misleading "not canceled,
+  try again" or "the status changed" line. The copy never claims that waiting
+  channels were cancelled, because only paid posts cancel them.
+- **Legacy watermark flag (ต4).** A draft an earlier build saved with the
+  retired watermark flag on keeps it when saved and sent, so its upload
+  receipt's fingerprint still matches and the clip is not uploaded again. New
+  drafts and new split parts still write `false`; nothing applies it.
+- **Phone clock set back (ต10).** Clip-set and split-original saves never
+  stamp an `updatedAt` before the last save (`ClipGroupDraft.savedAt`,
+  `ClipSplitDraftService._sourceSavedAt`), so they no longer fail validation
+  or jump around the newest-first lists.
+- **Files made ahead for the next part (ต11, ต12).** They stop as soon as the
+  set stops (finished, failed or cancelled), even when the stop happens while
+  the next draft is being read, and they no longer write Create post's status
+  line (`showStatus: false`).
+
+New copy: the kept-post message above (th, en, vi, tl and ja). The server
+change that keeps a post one channel already received answers a delete with
+`409 POST_ALREADY_PUBLISHED`; older installed builds read the post again after
+a refused delete and show it with its results. Tests added:
+`test/background_notification_inbox_test.dart`,
+`test/calendar_days_test.dart` and `test/post_already_published_cancel_test.dart`,
+plus new cases in `test/uploader_watermark_flow_test.dart`,
+`test/publish_draft_flow_test.dart`, `test/clip_group_submission_test.dart`,
+`test/clip_split_draft_service_test.dart`,
+`test/uploader_clip_group_submission_test.dart`,
+`test/clip_split_work_directory_test.dart`,
+`test/link_in_bio_image_picker_test.dart`,
+`test/notification_history_store_test.dart`, `test/postdee_toast_test.dart`,
+`test/connections_plan_lock_test.dart`, `test/link_in_bio_manager_test.dart`
+and `test/threads_platform_test.dart`. No APK was built yet and nothing was
+checked on a phone or in a browser.
+
 ## Audit run-4 fixes: account set in drafts, Store link buttons, slow uploads (2026-12-03)
 
 Branch `claude/audit-run4-top-fixes`, local candidate, not yet merged. Four

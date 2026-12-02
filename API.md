@@ -936,7 +936,7 @@ are not repeated here.
 | `SCHEDULED_POST_NOT_FOUND` | 404 | `POST /posts/:id/publish-now`: no owned `QUEUED` post with a schedule (`PATCH /posts/:id` answers the same case with 404 and no `code`) |
 | `PLATFORM_CAPTION_INVALID` | 400 | `POST /posts` and `PATCH /posts/:id/caption`: an effective caption breaks a platform limit; the body adds `platform`, `reason` and optional `maxLength`/`unit` (see `POST /posts`) |
 | `PLATFORM_NOT_AVAILABLE` | 409 | `POST /posts`, `POST /posts/daily-limit-check` and `POST /social-connections/:platform/connect`: the request names `THREADS` while the server does not publish through PostProxy (`SOCIAL_PUBLISHER` is not `postproxy`). Fixed message `Threads is not available yet`. Checked right after `platforms` is read; nothing is stored, charged, queued or asked of a provider (since 2026-12-01, see "Threads") |
-| `THREADS_TOPIC_INVALID` | 400 | `POST /posts`: `THREADS.topicTag`, after trimming and removing one leading `#`, is empty, longer than 50 characters (code points) or contains `.` or `&` (since 2026-12-01, see "Threads") |
+| `THREADS_TOPIC_INVALID` | 400 | `POST /posts`: `THREADS.topicTag`, after removing every leading `#` (and the spaces around them) and trimming, is empty, longer than 50 characters (code points) or contains `.` or `&` (since 2026-12-01, see "Threads") |
 | `INVALID_CAPTION` | 400 | `PATCH /posts/:id/caption`: `caption` is not a string, or is blank when the post is not a YouTube-only post with a title |
 | `INVALID_PLATFORM_CAPTIONS` | 400 | `PATCH /posts/:id/caption`: `platformCaptions` is not an object, names a platform the post does not use, or holds a value that is neither `null` nor a string (blank allowed only for YouTube) |
 | `INVALID_YOUTUBE_TITLE` | 400 | `PATCH /posts/:id/caption`: `youtubeTitle` is sent for a post without YouTube, or is not 1-100 characters without `<` or `>` |
@@ -945,6 +945,7 @@ are not repeated here.
 | `POST_CAPTION_EDIT_WINDOW_CLOSED` | 409 | `PATCH /posts/:id/caption`: the post has no schedule, or is due in 60 seconds or less (checked again at the write) |
 | `POST_EDIT_WINDOW_CLOSED` | 409 | PostProxy posts only (`SOCIAL_PUBLISHER=postproxy`). `PATCH /posts/:id/caption` and `PATCH /posts/:id`: the post's current time is 6 minutes away or less, already past, or the post is set to publish now; also when PostProxy refuses the change (`422`). The body adds `minutesBefore: 6`. Nothing changed |
 | `POST_CANCEL_WINDOW_CLOSED` | 409 | PostProxy posts only. `DELETE /posts/:id`: the post's time is 5 minutes away or less (or past, or publish now) and PostProxy already holds at least one of its platforms. Platforms still only in our outbox can always be cancelled |
+| `POST_ALREADY_PUBLISHED` | 409 | `DELETE /posts/:id`: at least one platform of the waiting post already received it (or failed with its post unit kept). The post is kept with those results and their units; on PostProxy posts the platforms still waiting were cancelled and their units returned, on other posts nothing is cancelled. The body adds `cancelledPlatforms` (possibly empty) and the latest `post`. Message `This post already reached at least one platform, so it was kept.`, plus ` Platforms still waiting were cancelled.` when `cancelledPlatforms` is not empty (see `DELETE /posts/:id`) |
 | `POST_CAPTION_CONFLICT` | 409 | `PATCH /posts/:id/caption`: `expectedUpdatedAt` differs from the stored `updatedAt`, the post has no `updatedAt`, or the atomic write lost a race |
 | `INVALID_POST_SUBMISSION_RECOVERY` | 400 | `POST /posts/submissions/recover`: missing `clientRequestId`, `caption`, `videoS3Key` or valid `platforms` (duplicates included), or a malformed optional field |
 | `POST_SUBMISSION_NOT_FOUND` | 404 | `POST /posts/submissions/recover`: the caller has no post with that `clientRequestId` |
@@ -1675,8 +1676,9 @@ not be treated as Reel limits; the provider validates the actual media.
 ### `GET /posts`
 
 Returns posts for the authenticated user, with `Cache-Control: private,
-no-store`. Plain `GET /posts` retains its existing full payload/order and does
-not sign media URLs. Optional query parameters:
+no-store`. Plain `GET /posts` keeps its existing payload and order (at most
+2000 posts, see "Unpaged lists" below) and does not sign media URLs. Optional
+query parameters:
 
 | Parameter | Behavior |
 | --- | --- |
@@ -1718,12 +1720,17 @@ combined with `limit` or `includeMedia` returns `400 INVALID_POST_PAGE`. The API
 does not sign cursors: a hand-built cursor in the right format is accepted, but
 it only moves the position within the caller's own posts.
 
-Plain `GET /posts` without `pageSize`/`cursor` is unchanged: it still returns
-the complete history with no `nextCursor`, so installed apps keep working. A new
-app talking to an older API gets the complete list (the old API ignores the
-unknown parameters and returns no `nextCursor`), which the app treats as the
-last page. The legacy unbounded list can be capped once every supported app
-version pages.
+Unpaged lists: plain `GET /posts` and `GET /posts?scheduled=true` without
+`pageSize`, `cursor`, `limit`, `includeMedia` or `upcoming` (the form older
+installed builds read their Calendar with) return no `nextCursor` and at most
+2000 posts (`legacyPostListMaxPosts`): the 2000 newest created. The plain list
+is newest created first, as before; the scheduled list keeps answering
+earliest `scheduledAt` first. 2000 is above the 20 pages of 100 the current
+Calendar reads at most, so no member sees fewer posts than in the current app,
+while one request can no longer read an unbounded history. A new app talking
+to an older API gets the complete list (the old API ignores the unknown
+parameters and returns no `nextCursor`), which the app treats as the last
+page.
 
 Media opt-in without a limit defaults to 50 posts. Home requests
 `includeMedia=true&limit=3`. A valid owned cover produces optional
@@ -1747,9 +1754,9 @@ does not also sign the clip. Neither query grants access to another owner's
 keys. These previews do not add cursor pagination; use `pageSize`/`cursor`.
 Since 2026-10-24 (security Batch 5) limited and media requests ask the store for
 only that many newest posts (`take` in Postgres) instead of reading the whole
-history first. Plain `GET /posts` still returns the full history for installed
-apps; Calendar in new app builds uses the cursor pages above. The Prisma post
-store refuses a list without a `userId`.
+history first. Plain `GET /posts` reads at most the 2000 newest posts the same
+way (see "Unpaged lists" above); Calendar in new app builds uses the cursor
+pages above. The Prisma post store refuses a list without a `userId`.
 
 Response:
 
@@ -2118,7 +2125,7 @@ Each object accepts only these keys:
 | `YOUTUBE_SHORTS` | `title` (1-100 characters after trimming, no `<` or `>`), `visibility` (`private`, `unlisted` or `public`), and booleans `madeForKids` and `containsSyntheticMedia`. Optional `communityGuidelinesCertified`, if sent, must be exactly `true` and is otherwise ignored (see below) |
 | `INSTAGRAM_REELS` | `shareToFeed` (boolean) and optional boolean `isAiGenerated` |
 | `FACEBOOK_REELS` | `publishMode` (`PUBLISH` or `PAGE_DRAFT`) and optional boolean `isAiGenerated` |
-| `THREADS` | `{}`, or optional `topicTag` (a string, or `null` for none). Stored trimmed without one leading `#`; it must then have 1-50 characters without `.` or `&` (`400 THREADS_TOPIC_INVALID`). Since 2026-12-01 |
+| `THREADS` | `{}`, or optional `topicTag` (a string, or `null` for none). Stored without any leading `#` (every one is removed, with the spaces around them) and trimmed; it must then have 1-50 characters without `.` or `&` (`400 THREADS_TOPIC_INVALID`). Since 2026-12-01 |
 
 - Every object may also carry `caption`, which replaces the shared caption for
   that destination only. TikTok, Instagram, Facebook and Threads overrides must
@@ -2211,6 +2218,13 @@ Worker behavior:
 - A provider call is retried only for an explicitly safe error proving that no
   external post was accepted. A network/timeout or uncertain PostPeer outcome is
   not submitted again; clients must check the platform before a manual retry.
+- A failure before any provider call (for example a database read after the
+  claim) puts the post back to `QUEUED`, and the in-process scheduler tries it
+  up to 3 times (1 s, then 2 s apart). An attempt that will be retried sends no
+  push: the member gets exactly one `FAILED` push when the last attempt fails or
+  the post cannot be put back in the queue, and the usual result push when a
+  retry publishes (2026-12-03). A failure after a provider call started is never
+  retried and pushes `FAILED` once. The BullMQ worker is unchanged.
 - **Provider refusals (2026-11-18):** PostPeer answers that create nothing are
   `402` (PostDee's PostPeer credits used up), `429` (too many requests) and
   `503` (publishing unavailable; for TikTok Direct Post every `5xx` stays an
@@ -2454,6 +2468,41 @@ no other post of the owner names them (see "Files of deleted posts" under
 `POST /posts`). The answer never waits for storage, so slow or failing
 storage cannot delay or fail it. `409 ACCOUNT_DELETION_IN_PROGRESS` when the
 account started deletion after the request's first check.
+
+A post one platform already received is kept (PostProxy posts, see "Changes
+to a waiting post" under "PostProxy publishing"). When at least one platform
+of the waiting post is `PUBLISHED`, or `FAILED` with its post unit kept (its
+failure may have reached the social platform), the delete does not remove the
+post: those results and their units stay, every platform still waiting is
+cancelled (deleted at PostProxy first when PostProxy holds it) and becomes
+`FAILED` with `This post was not sent. Post it again.` and its unit returned,
+and the post is settled at once when every platform is final. The answer is:
+
+```json
+{
+  "status": "error",
+  "code": "POST_ALREADY_PUBLISHED",
+  "message": "This post already reached at least one platform, so it was kept. Platforms still waiting were cancelled.",
+  "cancelledPlatforms": ["YOUTUBE_SHORTS"],
+  "post": { "...": "the post as GET /posts/:id returns it, with its latest results" }
+}
+```
+
+with status `409`. `cancelledPlatforms` may be empty (nothing was still
+waiting); the message then drops its second sentence (`This post already
+reached at least one platform, so it was kept.`). `post` is left out only if
+the post could not be read again. The cancel window still applies first
+(`409 POST_CANCEL_WINDOW_CLOSED`), and a PostProxy failure while cancelling
+answers `503 PUBLISH_QUEUE_UNAVAILABLE` (platforms already cancelled stay
+cancelled). The Prisma store also refuses to remove such a post, or a
+delivered platform from it, inside its transaction, whichever path asks (the
+same rule applies to a transfer of the account). A waiting post of the other
+publishers that the store keeps this way answers the same `409
+POST_ALREADY_PUBLISHED` with an empty `cancelledPlatforms` (nothing is
+cancelled, its waiting platforms still go out) instead of `404`.
+Installed app builds treat any refusal of a delete by reading the post again,
+so they then show it with its latest results; builds from 2026-12-03 also say
+the post was kept because a channel already has it.
 
 ## Devices And Social Connections
 
@@ -2925,7 +2974,17 @@ Route shapes stay as documented above; only these behaviours differ:
   profile is `reconnect_required` (`PROVIDER_RECONNECT_REQUIRED`,
   `PROVIDER_INTEGRATION_MISSING`; a set without a group
   `PROVIDER_PROFILE_MISSING`); a saved PostPeer connection is
-  `reconnect_required` / `PROVIDER_RECONNECT_REQUIRED`.
+  `reconnect_required` / `PROVIDER_RECONNECT_REQUIRED`. A Facebook row whose
+  profile reads `ready` is ready only while its saved Page is still one of
+  the profile's Pages: one Page list per profile per request
+  (`GET /api/profiles/:id/placements`); a Page that is no longer listed, or a
+  profile PostProxy no longer has, reads `reconnect_required` /
+  `PROVIDER_INTEGRATION_MISSING`. A Page found there is remembered for 10
+  minutes in that API instance (at most 5,000 remembered Pages), so later
+  reads within that time ask PostProxy nothing; a missing Page is never
+  remembered. Pages still being read (`placements_sync_status` `syncing` or
+  null) or a list PostProxy cannot give keep the row as it was (posting checks
+  the Page itself).
 - **`GET /social-connections/TIKTOK/publishing-options`** (since 2026-11-23;
   before that `503 TIKTOK_PUBLISHING_OPTIONS_UNAVAILABLE`) keeps the sign-in,
   `connectionId`, switch (`403 TIKTOK_DIRECT_POST_DISABLED`), owner,
@@ -3227,10 +3286,21 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   timeouts, network errors and unreadable answers retry after 30 s, 1, 2, 5,
   then every 10 minutes (at least `Retry-After`) with the same key. A row not
   handed over 24 hours after its due time fails (checked every 5 minutes,
-  also while PostProxy refuses creates). `401/403` pauses every PostProxy call
-  for 10 minutes (log `PUBLISH_PROVIDER_UNAUTHORIZED`, monitoring alert) and
-  leaves rows as they are; `402` retries and pauses only creates for 10
-  minutes (`PUBLISH_PROVIDER_NO_CREDITS`, monitoring alert), so result checks,
+  also while PostProxy refuses creates). `401` (our key refused) pauses every
+  PostProxy call for 10 minutes (log `PUBLISH_PROVIDER_UNAUTHORIZED`,
+  monitoring alert) and leaves rows as they are. A `403` never pauses
+  anyone: the post waits with the same backoff as other retries. A `403` that
+  names a plan or limit keeps the post waiting (never failed for it). Any
+  other `403` fails the post with `SOCIAL_ACCOUNT_RECONNECT_REQUIRED` (unit
+  returned) only after it was refused with `403` five times (other failures
+  not counted) and only once a post for another PostProxy group went through
+  after its first `403`, as seen by the running API since it started. If
+  PostProxy refuses every post this way, nobody's post fails for it; the
+  24-hour give-up still ends each post, with its unit returned. Monitoring
+  (`postproxy.forbidden`) reports a post refused five times without such
+  evidence.
+  `402` retries and pauses only creates for 10 minutes
+  (`PUBLISH_PROVIDER_NO_CREDITS`, monitoring alert), so result checks,
   the settle sweep, owed deletes and the schedule guard keep running; `429`
   and `5xx` pause every call briefly (`PUBLISH_PROVIDER_RATE_LIMITED`,
   `PUBLISH_PROVIDER_UNAVAILABLE`). When a pause starts, administrators
@@ -3317,9 +3387,10 @@ run in this mode). Request shapes are unchanged; responses gain the additive
 - **Rollback.** With another `SOCIAL_PUBLISHER` and `POSTPROXY_API_KEY` kept,
   posts already made for PostProxy keep their outbox, result webhooks,
   reconciler, settle sweep, owed deletes, schedule guard and change paths
-  (the scheduler runs this work after its due-post loop); new posts follow
-  `SOCIAL_PUBLISHER`, and legacy posts are sent by that mode as usual.
-  PostProxy posts no longer count as backlog for
+  (the scheduler starts this work next to its due-post loop on every poll,
+  with its own single flight, so a slow due-post round never holds it back);
+  new posts follow `SOCIAL_PUBLISHER`, and legacy posts are sent by that mode
+  as usual. PostProxy posts no longer count as backlog for
   `SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG`.
 - **Housekeeping**: processed `ProviderWebhookEvent` rows older than 30 days
   are deleted once a day. Post media retention works as for other posts.
@@ -3362,9 +3433,14 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   - **`DELETE /posts/:id`**: `409 POST_CANCEL_WINDOW_CLOSED` when the time is 5
     minutes away or less (or past, or publish now) and PostProxy holds at
     least one still-waiting platform; platforms still only in our outbox can
-    always be cancelled. Otherwise platforms PostProxy holds are deleted there first
-    (already gone is fine), then the post is deleted and its units are
-    returned as before. A PostProxy failure answers `503
+    always be cancelled. When a platform already received the post (or failed
+    with its unit kept), the post is kept: its delivered results and units
+    stay, the platforms still waiting are cancelled (deleted at PostProxy
+    first) with their units returned, and the answer is `409
+    POST_ALREADY_PUBLISHED` with `cancelledPlatforms` and the latest `post`
+    (see `DELETE /posts/:id`). Otherwise platforms PostProxy holds are deleted
+    there first (already gone is fine), then the post is deleted and its units
+    are returned as before. A PostProxy failure answers `503
     PUBLISH_QUEUE_UNAVAILABLE` and nothing is deleted locally.
   - These `503` answers never stand for a social post created at PostProxy,
     so they do not keep the member's operation ticket (account deletion is
@@ -3380,16 +3456,24 @@ run in this mode). Request shapes are unchanged; responses gain the additive
     one push.
   - Transfer to another member: as today, a post only for that account is
     removed and other posts lose that platform (refund as today), after the
-    platforms are deleted at PostProxy.
+    platforms are deleted at PostProxy. A post whose platform already
+    received it, or that platform itself, is never removed, so its result and
+    its used unit stay.
   - Account deletion: every waiting PostProxy post of the member is deleted at
     PostProxy before the groups. Best effort (`404` is fine): deleting a group
     stops its posts as well and that step must succeed, so a PostProxy failure
     on a post never blocks the deletion by itself.
-- **Schedule guard** (every 10 minutes on the scheduler poll for up to 50
-  owners per run, resuming after the last one, chosen by a platform due within
-  the next 30 minutes or overdue in our outbox; and at once for one owner, all
-  of that owner's waiting platforms, after a RevenueCat subscription event
-  answered `200`): for the owner's scheduled PostProxy posts, when the plan no
+- **Schedule guard** (a cycle starts every 10 minutes on the scheduler poll,
+  once the previous cycle has ended, and walks the owners chosen by a
+  platform due within the next 30 minutes or overdue in our outbox: one batch
+  of 50 owners per poll with at least 30 seconds between batches, resuming
+  after the last owner checked until a batch shorter than 50 ends the cycle.
+  One poll never carries more than one batch, so the guard cannot hold up the
+  outbox, and each platform is still checked at least twice before its time
+  while a cycle fits in 15 minutes, about 1,500 such owners. It also runs at
+  once for one owner, all of that owner's waiting platforms, after a
+  RevenueCat subscription event answered `200`): for the owner's scheduled
+  PostProxy posts, when the plan no
   longer allows scheduling (the same plan read as the old publish-time check)
   every waiting platform is deleted at PostProxy and fails with
   `PAID_PLAN_REQUIRED`; otherwise a platform whose account set is locked by
@@ -3637,9 +3721,12 @@ names either provider.
   Page draft and no legacy Direct Post default). A post of a member on PostPeer
   has no provider marker and is sent by the in-process due-post loop through
   PostPeer, as in PostPeer mode (the legacy TikTok Direct Post default stays
-  allowed there). The scheduler runs the due-post loop and the PostProxy work
-  in every poll (the rollback wiring), and the PostProxy outbox no longer fails
-  waiting posts without a provider marker.
+  allowed there). The scheduler starts the due-post loop and the PostProxy work
+  side by side on every poll (the rollback wiring), each with its own single
+  flight, so a slow PostPeer publish (which may poll PostPeer for minutes)
+  never delays paid members' posts; while the due-post loop is paused after a
+  provider refusal the PostProxy work keeps running. The PostProxy outbox no
+  longer fails waiting posts without a provider marker.
 - **Cleanup.** With `SOCIAL_GROUP_CLEANUP` on or `dry_run`, rule 2 runs with
   the `every_set` scope: every PostProxy set of a member whose paid access
   ended is warned and then deleted after the existing grace, after which the
@@ -3688,7 +3775,7 @@ All four platforms are listed, plus `THREADS` last for a client that sends
 | --- | --- | --- |
 | `not_connected` | `NOT_CONNECTED` | No saved connection |
 | `reconnect_required` | `PROVIDER_PROFILE_MISSING` | No stored PostPeer profile |
-| `reconnect_required` | `PROVIDER_INTEGRATION_MISSING` | Not exactly one matching integration in the profile |
+| `reconnect_required` | `PROVIDER_INTEGRATION_MISSING` | Not exactly one matching integration in the profile (PostProxy: the profile is missing, or a Facebook row's saved Page is no longer one of the profile's Pages; see "PostProxy connections") |
 | `reconnect_required` | `PROVIDER_RECONNECT_REQUIRED` | PostPeer reports that the token needs reconnecting |
 | `permission_missing` | `PUBLISH_PERMISSION_MISSING` | PostPeer reports no publish capability |
 | `ready` | none | PostPeer explicitly reports publish capability |

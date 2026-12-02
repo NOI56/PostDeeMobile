@@ -19,6 +19,7 @@ class PushNotificationMessage {
     this.userId,
     this.type,
     this.outcome,
+    this.messageId,
   });
 
   final String title;
@@ -32,6 +33,9 @@ class PushNotificationMessage {
   /// A `publish_result` push's data `outcome`: `PUBLISHED`,
   /// `PARTIAL_PUBLISHED` or `FAILED`. Older servers do not send it.
   final String? outcome;
+
+  /// The push service's message id, used to keep one list entry per push.
+  final String? messageId;
 }
 
 const _publishResultPushType = 'publish_result';
@@ -51,6 +55,7 @@ PushNotificationMessage pushNotificationMessageFromRemote(
     userId: text('userId'),
     type: text('type'),
     outcome: text('outcome'),
+    messageId: message.messageId,
   );
 }
 
@@ -423,6 +428,7 @@ class FirebasePushMessagingGateway
       receivedAt: _now(),
       postId: message.postId,
       type: message.type,
+      messageId: message.messageId,
     );
     _center.add(notification);
     if (!opened) {

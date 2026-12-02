@@ -10,6 +10,7 @@ import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
+import 'package:postdee_mobile/features/shared/postdee_toast.dart';
 
 import 'support/connect_guide.dart';
 
@@ -372,6 +373,38 @@ void main() {
         of: refusal, matching: find.byType(SnackBarAction)));
     await tester.pumpAndSettle();
     expect(plansOpened, 1);
+  });
+
+  testWidgets('the plan refusal toast leaves by itself when not used',
+      (tester) async {
+    _tallView(tester);
+    final api = _Api(const [
+      SocialConnectionResult(platform: 'TIKTOK', connected: false),
+      SocialConnectionResult(platform: 'YOUTUBE_SHORTS', connected: false),
+      SocialConnectionResult(platform: 'INSTAGRAM_REELS', connected: false),
+      SocialConnectionResult(platform: 'FACEBOOK_REELS', connected: false),
+    ])
+      ..connectError = const ApiException('This platform needs a paid plan',
+          statusCode: 403, code: planPlatformNotIncludedCode);
+    await tester.pumpWidget(_app(ConnectionsScreen(
+        apiClient: api,
+        openPlans: (_) async {},
+        launchConnectUrl: (_) async => true)));
+    await tester.pumpAndSettle();
+
+    api.connections = _basicMember();
+    final connect = _key('profile-platform-connect-INSTAGRAM_REELS');
+    await tester.ensureVisible(connect);
+    await tester.pumpAndSettle();
+    await tester.tap(connect);
+    await continueConnectGuide(tester);
+    await tester.pumpAndSettle();
+
+    final refusal = _key('connections-plan-locked-refusal');
+    expect(refusal, findsOneWidget);
+    await tester.pump(postDeeActionToastDuration);
+    await tester.pumpAndSettle();
+    expect(refusal, findsNothing);
   });
 
   group('website', () {

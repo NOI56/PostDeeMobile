@@ -4,6 +4,8 @@ import {
   PostProxyApiError,
   PostProxyRequestError,
   createPostProxyClient,
+  isPostProxyForbidden,
+  isPostProxyKeyRefused,
   parseRetryAfterMs,
   type PostProxyFetch
 } from './postProxyClient.js';
@@ -433,6 +435,28 @@ describe('createPostProxyClient', () => {
       const unparsed = await expectApiError(
         client.createProfileGroup({ name: 'g', idempotencyKey: 'k' }), { status: 403, kind: 'unauthorized' });
       expect(unparsed.limitReached).toBe(false);
+    });
+
+    // Publishing pauses every member only for a refused key (401); a 403
+    // keeps the same kind for other callers but is told apart.
+    it('tells a refused key (401) apart from a 403', async () => {
+      const { client } = setup({ status: 401, body: { error: 'Invalid API key' } }, { status: 403, body: { error: 'Forbidden' } });
+      const key = await expectApiError(client.createPost({
+        groupId: 'grp_1', body: 'x', profileIds: ['prof_1'], mediaUrls: ['https://r2.test/v.mp4'], idempotencyKey: 'k'
+      }), { status: 401, kind: 'unauthorized' });
+      const refused = await expectApiError(client.getPost('post_1'), { status: 403, kind: 'unauthorized' });
+      expect([isPostProxyKeyRefused(key), isPostProxyForbidden(key)]).toEqual([true, false]);
+      expect([isPostProxyKeyRefused(refused), isPostProxyForbidden(refused)]).toEqual([false, true]);
+      // Without a status (built in code), still read as a refused key.
+      const bare = new PostProxyApiError({ operation: 'createPost', kind: 'unauthorized' });
+      expect([isPostProxyKeyRefused(bare), isPostProxyForbidden(bare)]).toEqual([true, false]);
+      for (const other of [
+        new PostProxyApiError({ operation: 'getPost', status: 404, kind: 'not_found' }),
+        new PostProxyRequestError({ operation: 'getPost', kind: 'network' }),
+        new Error('403')
+      ]) {
+        expect([isPostProxyKeyRefused(other), isPostProxyForbidden(other)]).toEqual([false, false]);
+      }
     });
 
     it('keeps the operation on a request that never got an answer', async () => {

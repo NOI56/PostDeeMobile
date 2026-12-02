@@ -713,6 +713,53 @@ describe('createPrismaPostRepository', () => {
     expect(transactionPost.create).not.toHaveBeenCalled();
   });
 
+  it('retries a raw-query serialization conflict (P2010 40001) like a write conflict', async () => {
+    const transactionPost = {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: 'existing',
+          userId: 'seller-race',
+          caption: 'Existing',
+          videoS3Key: 'uploads/existing.mp4',
+          selectedPlatforms: ['TIKTOK', 'YOUTUBE_SHORTS'],
+          scheduledAt: null,
+          status: 'QUEUED',
+          publishedAt: null,
+          createdAt: new Date('2026-06-15T09:00:00.000Z')
+        }
+      ]),
+      create: vi.fn()
+    };
+    // A released-file claim's raw SELECT ... FOR UPDATE reports PostgreSQL's
+    // serialization failure through P2010 (audit run-4, ก6 review).
+    const conflict = Object.assign(new Error('raw serialization conflict'), { code: 'P2010', meta: { code: '40001' } });
+    const prisma = {
+      post: transactionPost,
+      $transaction: vi
+        .fn()
+        .mockRejectedValueOnce(conflict)
+        .mockImplementationOnce((operation: (client: unknown) => Promise<unknown>) =>
+          operation({ post: transactionPost })
+        )
+    };
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture(prisma) });
+
+    await expect(
+      repository.createWithinMonthlyLimit({
+        userId: 'seller-race',
+        clientRequestId: 'race-request',
+        caption: 'Lost race',
+        videoS3Key: 'uploads/lost.mp4',
+        platforms: ['INSTAGRAM_REELS', 'FACEBOOK_REELS'],
+        monthlyPostUnitLimit: 3,
+        now: '2026-06-15T10:00:00.000Z'
+      })
+    ).resolves.toEqual({ ok: false });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    expect(transactionPost.create).not.toHaveBeenCalled();
+  });
+
   it('creates an unlimited (Business) post without counting monthly units or taking an add-on unit', async () => {
     const createdPost = { id: 'post-unlimited', userId: 'seller-business', caption: 'Unlimited', videoS3Key: 'uploads/b.mp4',
       selectedPlatforms: ['TIKTOK'] as const, scheduledAt: null, status: 'QUEUED' as const, publishedAt: null,

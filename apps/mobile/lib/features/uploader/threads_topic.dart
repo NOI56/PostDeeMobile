@@ -10,14 +10,16 @@ const threadsTopicMaxLength = 50;
 
 final _topicHashtag = RegExp(r'#([\p{L}\p{M}\p{N}_]+)', unicode: true);
 final _refusedTopicCharacters = RegExp(r'[.&]');
+final _leadingHashesAndSpaces = RegExp(r'^[#\s]+');
 
-/// [value] as Threads takes a topic: trimmed, one leading '#' removed,
-/// without '.' and '&' (Threads refuses both), and at most 50 characters
-/// (code points). Empty means no topic.
+/// [value] as Threads takes a topic: without '.' and '&' (Threads refuses
+/// both), every leading '#' removed and trimmed, the same way the server
+/// reads it, and at most 50 characters (code points). Empty means no topic.
 String cleanThreadsTopic(String value) {
-  var text = value.trim();
-  if (text.startsWith('#')) text = text.substring(1);
-  text = text.replaceAll(_refusedTopicCharacters, '').trim();
+  var text = value
+      .replaceAll(_refusedTopicCharacters, '')
+      .replaceFirst(_leadingHashesAndSpaces, '')
+      .trim();
   final runes = text.runes.toList();
   if (runes.length > threadsTopicMaxLength) {
     text = String.fromCharCodes(runes.take(threadsTopicMaxLength)).trim();

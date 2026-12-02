@@ -19,10 +19,10 @@ export const monitoringOperations: ReadonlySet<string> = new Set([
   'postStats.sync.record',
   'postproxy.connect.unkeptGroupDelete', 'postproxy.groupCleanup', 'postproxy.groupCleanup.cursor',
   'postproxy.groupCleanup.extraSetsRead', 'postproxy.groupCleanup.notify',
-  'postproxy.groupCleanup.recordEvent', 'postproxy.legacy', 'postproxy.legacyRefund',
+  'postproxy.forbidden', 'postproxy.groupCleanup.recordEvent', 'postproxy.legacy', 'postproxy.legacyRefund',
   'postproxy.noCredits', 'postproxy.notFound', 'postproxy.owner', 'postproxy.pendingDelete',
   'postproxy.pendingDelete.enqueue', 'postproxy.refund', 'postproxy.scheduleGuard',
-  'postproxy.settle', 'postproxy.sync.cancelDelete', 'postproxy.sync.latePatch',
+  'postproxy.settle', 'postproxy.sync.cancelDelete', 'postproxy.sync.keepSettle', 'postproxy.sync.latePatch',
   'postproxy.sync.lateRecreate', 'postproxy.sync.requeue', 'postproxy.sync.revert',
   'postproxy.unauthorized', 'postproxy.webhook.handler', 'postproxy.webhook.store'
 ]);

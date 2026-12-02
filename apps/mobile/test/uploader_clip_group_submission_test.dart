@@ -26,6 +26,20 @@ class _TrackingStore extends VideoEnglishDrafts {
   final events = <String>[];
   final deletionCheckpoints = <String, String?>{};
 
+  /// Holds the next read of [heldLoadId] until [loadHold] completes.
+  String? heldLoadId;
+  Completer<void>? loadHold;
+
+  @override
+  Future<PublishDraft?> loadDraft(String id) async {
+    final hold = loadHold;
+    if (hold != null && id == heldLoadId) {
+      heldLoadId = null;
+      await hold.future;
+    }
+    return super.loadDraft(id);
+  }
+
   @override
   Future<ClipGroupDraft> saveClipGroup(ClipGroupDraft group,
       {required int? expectedRevision}) async {
@@ -996,6 +1010,133 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Audit 2026-12-03 (ต11): the next part's draft is read before its files
+  // are made ahead. When the set stopped during that read, the files were
+  // still made afterwards, and nothing deleted them.
+  testWidgets('a set that stops while the next part is read makes nothing '
+      'ahead for it', (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await fixture.seed(scheduled: false);
+    final work = Directory.systemTemp.createTempSync('clip-prefetch-stop-');
+    addTearDown(() => work.deleteSync(recursive: true));
+    final made = <String>[];
+    final nextRead = Completer<void>();
+    fixture.prepare = (request) async {
+      final id = _partIds.firstWhere(
+          (id) => fixture.store.drafts[id]?.videoPath == request.inputFile.path,
+          orElse: () => 'unknown');
+      made.add(id);
+      if (id == _partIds[0]) {
+        // The read that starts making the next part's files waits.
+        fixture.store
+          ..heldLoadId = _partIds[1]
+          ..loadHold = nextRead;
+      }
+      final copy = File('${work.path}/$id-copy.mp4')
+        ..writeAsBytesSync(request.inputFile.readAsBytesSync());
+      return TikTokPreparedVideoResult(
+        file: copy,
+        fileName: '$id-copy.mp4',
+        sizeBytes: copy.lengthSync(),
+        width: 1080,
+        height: 1920,
+        durationSeconds: 10,
+        isPassthrough: true,
+        cleanup: () async {
+          if (copy.existsSync()) copy.deleteSync();
+        },
+      );
+    };
+    final firstUpload = Completer<void>();
+    fixture.onUpload = (file) async {
+      if (file.path.contains(_partIds[0])) await firstUpload.future;
+    };
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+    expect(made, [_partIds[0]], reason: fixture.store.events.join(' | '));
+    expect(fixture.store.heldLoadId, isNull,
+        reason: 'the next part is being read');
+
+    // The first part is refused for good, so the set stops there.
+    firstUpload.completeError(
+        const ApiException('Refused', statusCode: 400, code: 'REFUSED'));
+    await _settle(tester);
+    expect(fixture.postRequests, isEmpty);
+    nextRead.complete();
+    await _settle(tester);
+
+    expect(made, [_partIds[0]],
+        reason: 'the set had stopped, so nothing is made ahead');
+    expect(work.listSync().whereType<File>().map((f) => f.path),
+        everyElement(isNot(contains(_partIds[1]))));
+    expect(tester.takeException(), isNull);
+  });
+
+  // Audit 2026-12-03 (ต12): the next part's files, made ahead, wrote their
+  // "preparing" line into Create post's status line, the one the part being
+  // sent uses, rebuilding the screen on every percent.
+  testWidgets('files made ahead for the next part leave Create post\'s '
+      'status line alone', (tester) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await fixture.seed(scheduled: false);
+    final work = Directory.systemTemp.createTempSync('clip-prefetch-status-');
+    addTearDown(() => work.deleteSync(recursive: true));
+    final made = <String>[];
+    final reportPercent = Completer<void>();
+    final nextPrepared = Completer<void>();
+    fixture.prepare = (request) async {
+      final id = _partIds.firstWhere(
+          (id) => fixture.store.drafts[id]?.videoPath == request.inputFile.path,
+          orElse: () => 'unknown');
+      made.add(id);
+      // The part made ahead reports a percent when told to, then waits.
+      if (id == _partIds[1]) {
+        await reportPercent.future;
+        request.onProgress?.call(0.37);
+        await nextPrepared.future;
+      }
+      final copy = File('${work.path}/$id-copy.mp4')
+        ..writeAsBytesSync(request.inputFile.readAsBytesSync());
+      return TikTokPreparedVideoResult(
+        file: copy,
+        fileName: '$id-copy.mp4',
+        sizeBytes: copy.lengthSync(),
+        width: 1080,
+        height: 1920,
+        durationSeconds: 10,
+        isPassthrough: true,
+        cleanup: () async {
+          if (copy.existsSync()) copy.deleteSync();
+        },
+      );
+    };
+    final firstUpload = Completer<void>();
+    fixture.onUpload = (file) async {
+      if (file.path.contains(_partIds[0])) await firstUpload.future;
+    };
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+    expect(made, [_partIds[0], _partIds[1]],
+        reason: fixture.store.events.join(' | '));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    // The first part is still uploading; only the part made ahead moves.
+    reportPercent.complete();
+    await tester.idle();
+    expect(tester.binding.hasScheduledFrame, isFalse,
+        reason: 'the part made ahead does not touch the screen');
+
+    nextPrepared.complete();
+    firstUpload.complete();
+    await _settle(tester);
+    expect(fixture.postRequests, hasLength(_partIds.length));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a daily-limit refusal before the set creates no part',
       (tester) async {
     final fixture = _Fixture()
@@ -1251,6 +1392,53 @@ void main() {
     expect(_key('uploader-step-review'), findsOneWidget);
     expect(fixture.store.groups[_groupId]!.selectedPlatforms, {_platform});
     expect(fixture.postRequests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  // Audit 2026-12-03 (ต10): a phone clock set back before the set was made
+  // stamped saves before its creation, which the store refuses, so edits
+  // were lost and an accepted part was reported as not confirmed.
+  testWidgets('a phone clock set back still saves the edits to a set',
+      (tester) async {
+    final fixture = _Fixture()
+      ..currentTime = _now.subtract(const Duration(days: 2));
+    addTearDown(fixture.dispose);
+    await fixture.seed();
+    await fixture.mount(tester);
+    await _tap(tester, 'uploader-ai-open-panel');
+    await tester.ensureVisible(_key('uploader-ai-guidance-input'));
+    await tester.enterText(
+        _key('uploader-ai-guidance-input'), 'Saved with the clock set back');
+    await tester.pumpAndSettle();
+    await _tap(tester, 'uploader-wizard-back');
+    await _tap(tester, 'uploader-close');
+    await _settle(tester);
+    final group = fixture.store.groups[_groupId]!;
+    expect(group.captionContext!.aiGuidance, 'Saved with the clock set back');
+    // Never earlier than its last save, so it keeps its place in Drafts.
+    expect(group.updatedAt.isAtSameMomentAs(_now), isTrue);
+    expect(group.createdAt.isAtSameMomentAs(_now), isTrue);
+    expect(fixture.postRequests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a phone clock set back still sends the set and records each '
+      'part', (tester) async {
+    final fixture = _Fixture()
+      ..currentTime = _now.subtract(const Duration(days: 2));
+    addTearDown(fixture.dispose);
+    await fixture.seed(scheduled: false);
+    await fixture.mount(tester);
+    await _reviewToFinalConfirmation(tester);
+    await _tap(tester, 'clip-group-confirm');
+    expect(fixture.postRequests, hasLength(2),
+        reason: fixture.store.events.join(' | '));
+    expect(fixture.store.deletionCheckpoints, {
+      for (final id in _partIds) id: 'accepted-$id',
+    });
+    final group = fixture.store.groups[_groupId]!;
+    expect(group.isComplete, isTrue);
+    expect(group.updatedAt.isAtSameMomentAs(_now), isTrue);
     expect(tester.takeException(), isNull);
   });
 }

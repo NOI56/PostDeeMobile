@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_date_format.dart';
@@ -680,8 +681,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       return;
     }
     final now = widget.now().toLocal();
-    final date = DateTime(now.year, now.month, now.day)
-        .add(Duration(days: daysFromToday));
+    final date = addCalendarDays(now, daysFromToday);
     var time = _times[item.draftId] ?? const TimeOfDay(hour: 9, minute: 0);
     var at = DateTime(date.year, date.month, date.day, time.hour, time.minute);
     if (!at.isAfter(now)) {
@@ -747,8 +747,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     }
     final now = widget.now().toLocal();
     final first = DateTime(now.year, now.month, now.day);
-    final last = first.add(postScheduleLimitForPlan(_subscription!.plan)!);
-    final selected = _dates[item.draftId] ?? first.add(const Duration(days: 1));
+    final last = addCalendarDays(
+        first, postScheduleLimitForPlan(_subscription!.plan)!.inDays);
+    final selected = _dates[item.draftId] ?? addCalendarDays(first, 1);
     final initial = selected.isBefore(first)
         ? first
         : selected.isAfter(last)

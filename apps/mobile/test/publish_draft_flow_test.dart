@@ -1688,9 +1688,17 @@ void main() {
           _ReceiptInPlaceStore([_readyDraft(video, watermarkEnabled: true)]);
       final post = await sendReadyDraft(tester, store, video);
 
-      expect(jsonEncode(post.toJson()), jsonEncode(plainPost.toJson()));
+      // The same post and the same original clip. Only the media
+      // fingerprint differs: the draft keeps its own flag (audit 2026-12-03,
+      // ต4), so an upload receipt an earlier build bound to it still matches.
+      Map<String, Object?> withoutFingerprint(CreatePostRequest request) =>
+          request.toJson()..remove('mediaContentFingerprint');
+      expect(jsonEncode(withoutFingerprint(post)),
+          jsonEncode(withoutFingerprint(plainPost)));
       expect(store.savedRequests, hasLength(1));
-      expect(store.savedRequests.single.watermarkEnabled, isFalse);
+      expect(store.savedRequests.single.watermarkEnabled, isTrue);
+      expect(post.mediaContentFingerprint,
+          testPublishMediaFingerprint(store.savedRequests.single));
       expect(store.receiptUpdates, hasLength(1));
       final receipt = store.receiptUpdates.single;
       expectReceiptOnly(receipt, store.savedRequests.single);

@@ -525,7 +525,8 @@ export const processPublishJobForPost = async ({
   readOwnerPlan,
   deleteVideoAfterPublish = false,
   now = () => new Date().toISOString(),
-  deferProviderRefusals = false
+  deferProviderRefusals = false,
+  sendThrownFailurePush = () => true
 }: {
   jobData: BullMqPublishJobData;
   postStore: PostStore;
@@ -545,6 +546,12 @@ export const processPublishJobForPost = async ({
   // notification) instead of failing it. Only the in-process scheduler, which
   // polls due posts again, opts in.
   deferProviderRefusals?: boolean;
+  // Asked once a failure thrown after the claim has stored FAILED: whether
+  // the FAILED push goes out here. Yes by default, since a BullMQ retry finds
+  // the post FAILED and stops. The in-process scheduler answers no while it
+  // takes the failure over (it may try the post again), so a member never
+  // hears "failed" before a retry that may still publish.
+  sendThrownFailurePush?: () => boolean;
 }): Promise<PublishWorkerResult> => {
   // Scheduling is a paid feature. Read the plan before the owner lifetime and
   // the claim: a read failure then leaves the post QUEUED for the caller's
@@ -677,7 +684,9 @@ export const processPublishJobForPost = async ({
       return result;
     } catch (error) {
       await postStore.updateStatus({ postId: jobData.postId, status: 'FAILED' });
-      await notify('FAILED');
+      if (sendThrownFailurePush()) {
+        await notify('FAILED');
+      }
       throw error;
     }
   };

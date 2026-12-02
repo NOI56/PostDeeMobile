@@ -450,8 +450,10 @@ This is a summary; `API.md` is the full route and payload contract.
 - `GET /support/status` and authenticated support chat/message/handoff routes
 - Account deletion readiness and `DELETE /account`, with public `/account-deletion`
 - Optional `/admin` web console and role-protected `/admin/api/*` routes,
-  including the owner-only `POST /admin/api/costs/report` and
-  `/admin/api/costs/settings` (see "Admin console extensions" below)
+  including the owner-only `POST /admin/api/costs/report`,
+  `/admin/api/costs/settings` and `/admin/api/revenue/report`, and
+  `POST /admin/api/growth/report` and `/admin/api/health/report` for owners and
+  viewers (see "Admin console extensions" below)
 - `GET /queue/jobs`
 
 Retired compatibility routes: `/ai-edits/*` (including
@@ -541,6 +543,32 @@ New admin console features plug in without growing `adminRoutes.ts` or
   (`/admin/api/costs/report` and `/costs/settings`) and `web/admin-costs.js`.
   It needs no environment variable; `ADMIN_COST_RATES_JSON` still feeds only
   the Reports page's `estimatedUsd`.
+- Three read-only report pages follow the same split (added 2026-12-03): a pure
+  file with the types, arithmetic and Thai notes and no clock, a store with a
+  memory source and a Prisma source that reads one read-only RepeatableRead
+  snapshot through `readSnapshot` (`adminDataSource.ts`) with every query
+  bounded by `asOf`, a route file, and a page script:
+  - Revenue, owner only: `adminRevenue.ts`, `adminRevenueStore.ts`,
+    `adminRevenueRoutes.ts` (`/admin/api/revenue/report`) and
+    `web/admin-revenue.js`. It reads the prices, VAT, store fee and exchange
+    rate from the cost page's settings: `createAdminExtensions` builds one cost
+    settings store and passes it to both extensions, and `adminCosts.ts`
+    exports `netOfVatAndStoreFee` and `extraSetsPriceThb` so both reports price
+    the same way.
+  - Growth, owners and viewers: `adminGrowth.ts` (the 30/90-day period, the UTC
+    day and Monday-start week calendar), `adminGrowthStore.ts` (five grouped
+    queries, never one per day or per member), `adminGrowthRoutes.ts`
+    (`/admin/api/growth/report`) and `web/admin-growth.js`.
+  - System health, owners and viewers: `adminHealth.ts` (ten checks with levels
+    `OK`, `WATCH` and `PROBLEM` from `healthThresholds`, the deliveries table and
+    the failure reasons through `adminPublishFailure`), `adminHealthStore.ts`,
+    `adminHealthRoutes.ts` (`/admin/api/health/report`) and
+    `web/admin-health.js`. It reads only PostDee's own database and calls no
+    outside provider.
+  Without a database each of the three answers from a memory source for a
+  service with no members. They add no table, migration or environment
+  variable. `navigate()` in `web/admin.js` scrolls the window back to the top
+  when another page is opened.
 
 ## Data Model
 

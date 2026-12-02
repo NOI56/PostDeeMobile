@@ -261,11 +261,44 @@ describe('private administrator console', () => {
   });
   it('composes the cost extension for the server, on memory stores without a database', async () => {
     const extensions = createAdminExtensions({ now });
-    expect(extensions).toHaveLength(1);
+    expect(extensions).toHaveLength(4);
     const { app } = setup(true, 'openai', extensions);
     const r = await adminPost(app, 'owner', 'costs/report', {});
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ month: '2026-10', settingsSaved: false, settingsVersion: 0, members: { total: 0, active: 0, paying: 0 } });
+  });
+  it('composes the revenue, growth and health reports for the server, empty without a database', async () => {
+    const { app } = setup(true, 'openai', createAdminExtensions({ now }));
+    const asOf = now().toISOString();
+    const revenue = await adminPost(app, 'owner', 'revenue/report', {});
+    expect(revenue.status).toBe(200);
+    expect(revenue.body).toMatchObject({ asOf, settingsSaved: false, members: { total: 0, paying: 0, payingPercent: null },
+      monthly: { grossThb: 0, netThb: 0 } });
+    expect((await adminPost(app, 'viewer', 'revenue/report', {})).body).toEqual({ code: 'ADMIN_OWNER_REQUIRED' });
+    for (const days of [30, 90]) {
+      const growth = await adminPost(app, 'viewer', 'growth/report', { days });
+      expect(growth.status).toBe(200);
+      expect(growth.body).toMatchObject({ asOf, days, totals: { signedUp: 0 }, seriesTotals: { signups: 0, posts: 0, deliveries: 0, captions: 0 } });
+      expect(growth.body.series).toHaveLength(days); expect(growth.body.weeks).toHaveLength(8);
+    }
+    const health = await adminPost(app, 'viewer', 'health/report', {});
+    expect(health.status).toBe(200);
+    expect(health.body).toMatchObject({ asOf, overall: { level: 'OK', watch: 0, problem: 0 }, failureReasons: [] });
+    expect(health.body.checks).toHaveLength(10);
+    expect(health.body.checks.every((check: { level: string }) => check.level === 'OK')).toBe(true);
+  });
+  it('shares the cost page prices with the revenue report', async () => {
+    const { app } = setup(true, 'openai', createAdminExtensions({ now }));
+    const costs = (await adminPost(app, 'owner', 'costs/report', {})).body;
+    const before = (await adminPost(app, 'owner', 'revenue/report', {})).body;
+    expect(before.settingsSaved).toBe(false);
+    expect(before.prices.planPriceThb).toEqual(costs.settings.planPriceThb);
+    const settings = { ...costs.settings, planPriceThb: { ...costs.settings.planPriceThb, PRO: costs.settings.planPriceThb.PRO + 100 }, vatPercent: 10 };
+    const saved = await adminPost(app, 'owner', 'costs/settings', { expectedVersion: 0, settings });
+    expect(saved.status).toBe(200);
+    const after = (await adminPost(app, 'owner', 'revenue/report', {})).body;
+    expect(after.settingsSaved).toBe(true);
+    expect(after.prices).toMatchObject({ planPriceThb: settings.planPriceThb, vatPercent: 10 });
   });
   describe('extension routes', () => {
     const calls = { probe: 0, install: 0 };

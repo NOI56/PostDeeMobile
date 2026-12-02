@@ -1174,7 +1174,7 @@ environment change.
 | --- | --- | --- |
 | `ADMIN_ACCESS_DENIED` | 403 | Any `/admin/api/*` route: the Firebase UID is not in `ADMIN_OWNER_UIDS` or `ADMIN_VIEWER_UIDS` |
 | `ADMIN_ORIGIN_REQUIRED` | 403 | Any `/admin/api/*` POST without the exact `Origin`, `X-PostDee-Admin: 1` and a JSON content type |
-| `ADMIN_FILTER_INVALID` | 400 | `POST /admin/api/view`, `/member` and the support routes: bad view, query, cursor, status, platform, date range, `reportScope`, `userId` or `enabled`; `POST /admin/api/costs/report`: `month` is not `YYYY-MM` from `2026-01` to the current UTC month, or the body is not a JSON object |
+| `ADMIN_FILTER_INVALID` | 400 | `POST /admin/api/view`, `/member` and the support routes: bad view, query, cursor, status, platform, date range, `reportScope`, `userId` or `enabled`; `POST /admin/api/costs/report`: `month` is not `YYYY-MM` from `2026-01` to the current UTC month, or the body is not a JSON object; `POST /admin/api/revenue/report`: the body is not a JSON object; `POST /admin/api/growth/report`: a key other than `days`, `days` not `30` or `90`, or the body is not a JSON object; `POST /admin/api/health/report`: the body is not an empty JSON object |
 | `ADMIN_EXPORT_INVALID` | 400 | `POST /admin/api/view` with `csv: true` for a view other than `reports` |
 | `ADMIN_DATA_UNAVAILABLE` | 503 | `POST /admin/api/view` and `/member`: the read failed, or the incident/support store is not configured |
 | `ADMIN_TRIAL_INVALID` | 400 | `POST /admin/api/trials`: malformed command, `days` not 7/14/30, or `reason` not 3-500 characters |
@@ -1184,7 +1184,7 @@ environment change.
 | `ADMIN_MEMBER_CHANGED` | 409 | `POST /admin/api/trials` and `/account-deletions`: `expectedEmail` no longer matches the member |
 | `ADMIN_DELETION_INVALID` | 400 | `POST /admin/api/account-deletions`: malformed `requestId`, `userId` or `expectedEmail`, or an invalid `reason` |
 | `ADMIN_ACCOUNT_DELETION_UNAVAILABLE` | 503 | `POST /admin/api/account-deletions`: deletion is not wired, the audit record is missing, an unexpected error occurred, or the saga failed without a code |
-| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents`, `/support/bot-settings`, `/store-pages/unpublish`, `/costs/report` and `/costs/settings` called by a viewer |
+| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents`, `/support/bot-settings`, `/store-pages/unpublish`, `/costs/report`, `/costs/settings` and `/revenue/report` called by a viewer |
 | `ADMIN_REAUTH_REQUIRED` | 401 | `POST /admin/api/trials` and `/account-deletions`: the Firebase sign-in (`auth_time`) is more than 15 minutes old |
 | `ADMIN_MEMBER_NOT_FOUND` | 404 | `POST /admin/api/member`, `/trials` and the first `/account-deletions` call: no member has that `userId` |
 | `ADMIN_TRIAL_CHANGED` | 409 | `POST /admin/api/trials`: `expectedVersion` is not the stored trial version, or `EXTEND`/`REVOKE` names a plan other than the active trial's |
@@ -1208,6 +1208,9 @@ environment change.
 | `ADMIN_COSTS_INVALID` | 400 | `POST /admin/api/costs/settings`: the body is not exactly `{ expectedVersion, settings }`, `expectedVersion` is not an integer of at least 0, or `settings` breaks a rule (unknown or missing keys anywhere included) |
 | `ADMIN_COSTS_CHANGED` | 409 | `POST /admin/api/costs/settings`: `expectedVersion` is not the stored version (another save landed first); nothing is written |
 | `ADMIN_COSTS_UNAVAILABLE` | 503 | `POST /admin/api/costs/report` and `/costs/settings`: the settings store or the usage read failed, or another unexpected error |
+| `ADMIN_REVENUE_UNAVAILABLE` | 503 | `POST /admin/api/revenue/report`: the cost settings store or the revenue read failed, or another unexpected error |
+| `ADMIN_GROWTH_UNAVAILABLE` | 503 | `POST /admin/api/growth/report`: the growth read failed or answered another period, or another unexpected error |
+| `ADMIN_HEALTH_UNAVAILABLE` | 503 | `POST /admin/api/health/report`: the health read failed, or another unexpected error |
 
 ### Retired AI video editing (not live)
 
@@ -7260,12 +7263,16 @@ only. "Recent sign-in" means a Firebase `auth_time` at most 15 minutes old
 | `POST /admin/api/support/thread-bot` | Owner, viewer | `{ userId, enabled }`: turns Dot on or off for one conversation. Success: `{ status: "ok", thread }` | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND` |
 | `POST /admin/api/costs/report` | Owner (no recent sign-in needed) | Estimated cost and profit for one UTC month: `{ month? }` → the report described under "Cost and profit" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_COSTS_UNAVAILABLE` |
 | `POST /admin/api/costs/settings` | Owner (no recent sign-in needed) | Saves the owner-typed monthly amounts: `{ expectedVersion, settings }` → `{ status: "ok", settings, settingsVersion, settingsUpdatedAt }` | `400 ADMIN_COSTS_INVALID`, `409 ADMIN_COSTS_CHANGED`, `503 ADMIN_COSTS_UNAVAILABLE` |
+| `POST /admin/api/revenue/report` | Owner (no recent sign-in needed) | Estimated monthly revenue at the moment of the request: any JSON object (no filters) → the report described under "Revenue" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_REVENUE_UNAVAILABLE` |
+| `POST /admin/api/growth/report` | Owner, viewer | Growth counts: `{}` or `{ days: 30 \| 90 }` → the report described under "Growth" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_GROWTH_UNAVAILABLE` |
+| `POST /admin/api/health/report` | Owner, viewer | System health from PostDee's own database: exactly `{}` → the report described under "System health" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_HEALTH_UNAVAILABLE` |
 
 Routes added by an admin extension (`AdminApiExtension` in
 `apps/api/src/modules/admin/adminExtensions.ts`, added 2026-12-02) are installed
 on the same `/admin/api` router after every built-in route, so they pass the
 same rate limit, authentication, role and POST origin checks and cannot replace
-a built-in path. The cost and profit routes are the first extension.
+a built-in path. The cost and profit routes were the first extension; the
+revenue, growth and system health routes (added 2026-12-03) are extensions too.
 
 #### Cost and profit (`/admin/api/costs/*`, added 2026-12-02)
 
@@ -7367,6 +7374,122 @@ past month. `breakEven.payingNeeded` is the fixed cost plus free members' usage
 cost, divided by the average contribution (revenue minus usage cost) of a paying
 member, rounded up. The usage is read in one read-only snapshot with one grouped
 query.
+
+#### Revenue (`/admin/api/revenue/report`, added 2026-12-03)
+
+Owner only: a viewer gets `403 ADMIN_OWNER_REQUIRED` and the console shows
+viewers no navigation entry for the page. The body may be any JSON object; no
+key is read. A body that is not a JSON object is `400 ADMIN_FILTER_INVALID`.
+Every amount is an estimate: members times a Thailand reference price, not what
+the app stores paid out. The plan prices, `vatPercent`, `storeFeePercent` and
+`thbPerUsd` are the cost and profit settings above (one settings store serves
+both routes), so a save through `POST /admin/api/costs/settings` changes the
+next revenue report. "Gross" is the reference price (VAT included); "net" is
+the price divided by `1 + vatPercent / 100` and multiplied by
+`1 - storeFeePercent / 100`. Money and percentages are rounded to 2 decimal
+places; a percentage is `null` when the whole it is taken of is 0.
+
+The figures come from one read-only snapshot (RepeatableRead) at `asOf`. A
+member counts only when `User.createdAt` is before `asOf`. "Paying" (a
+purchased plan in force) means a `Subscription` with status `ACTIVE`, a plan
+other than `BASIC` and `currentPeriodEnd` `null` or after `asOf`; an admin trial
+never counts. Response:
+
+| Field | Meaning |
+| --- | --- |
+| `asOf`, `checkedAt` | Time of the database snapshot and of the answer |
+| `settingsSaved` | `false` while the cost settings are still the built-in starting values |
+| `prices` | `{ planPriceThb: { STARTER, PRO, BUSINESS }, vatPercent, storeFeePercent, thbPerUsd }`: the values used |
+| `members` | `{ total, paying, payingPercent }`: accounts created before `asOf`, paying members, and paying as a share of `total` |
+| `monthly` | `{ grossThb, netThb, netUsd, plansGrossThb, plansNetThb, extraSetsGrossThb, extraSetsNetThb, netPerPayingThb, yearlyNetThb }`: plans plus extra account sets; `netUsd` is `netThb / thbPerUsd`; `netPerPayingThb` is `null` with no paying member; `yearlyNetThb` is `netThb` times 12 (a run rate, not a forecast) |
+| `plans[]` | Always `STARTER`, `PRO`, `BUSINESS` in that order: `{ plan, members, priceThb, grossThb, netThb, sharePercent, dueIn7Days, dueIn30Days, lapsed30Days }`. `members` are paying members of that plan; `sharePercent` is the plan's share of `monthly.plansNetThb`; the last three are that plan's counts in `dueSoon` and `lapsed` |
+| `extraSets` | `{ members, sets, grossThb, netThb, billingIssue, notRenewing, expired30Days }`. Counted: `ExtraAccountSetSubscription` rows with status `ACTIVE` and `periodEnd` `null` or after `asOf`; `sets` adds up `boughtSets`; the price is the reference price for that many bought sets (above the largest product, that product's price). `billingIssue`: `BILLING_ISSUE` rows whose period has not ended (not revenue). `notRenewing`: counted rows with `willRenew` false. `expired30Days`: rows no longer counted whose sets stopped in `(asOf - 30 days, asOf]` (an `EXPIRED` row stops at `lapsedAt`, else at the earlier of `periodEnd` and `updatedAt`; an `ACTIVE` or `BILLING_ISSUE` row whose period passed stops at `periodEnd`) |
+| `dueSoon` | `{ members7Days, grossThb7Days, members30Days, grossThb30Days, list }`: paying members whose `currentPeriodEnd` is in `(asOf, asOf + 7 days]` and `(asOf, asOf + 30 days]`, with the gross amount. `list` holds up to 20 of the 7-day members, earliest end first |
+| `lapsed` | `{ members30Days, grossThb30Days, list }`: members whose purchased plan (not `BASIC`) is not in force at `asOf` and ended in `(asOf - 30 days, asOf]`. The plan ended at `currentPeriodEnd` when the status is still `ACTIVE`, else at the earlier of `currentPeriodEnd` and `updatedAt` (a refund can leave `currentPeriodEnd` in the future). `grossThb30Days` is the monthly gross that went with them. `list` holds up to 20, latest end first |
+| `dueSoon.list[]`, `lapsed.list[]` | `{ userId, email, displayName, plan, at, priceThb }`: `at` is the period end (for `lapsed`, when the plan ended) and `priceThb` the plan's reference price |
+| `trials` | `{ activeNow, activeByPlan: { STARTER, PRO, BUSINESS }, activeNowPaying, ended30Days, ended30DaysPaying, conversion30DaysPercent, endedEver, endedEverPaying, conversionEverPercent }` from `AdminTrialAccess` (each member's latest trial). Active: not revoked and `startsAt <= asOf < expiresAt`. Ended: the earlier of `expiresAt` and `revokedAt` is in `(asOf - 30 days, asOf]`, or at or before `asOf` for `endedEver`. The `...Paying` counts are those members who are paying now; the conversion percentages are `...Paying` of the ended count |
+| `notes` | Six fixed Thai notes on the estimate's limits |
+
+#### Growth (`/admin/api/growth/report`, added 2026-12-03)
+
+Owners and viewers. Counts only, no money. Body: `{}` or `{ days }`, where
+`days` is `30` or `90` and defaults to `30`. Any other key or value, or a body
+that is not a JSON object, is `400 ADMIN_FILTER_INVALID`.
+
+Days are UTC days and weeks are UTC weeks starting on Monday. Windows are
+half-open and end at `asOf`: a row exactly at `asOf` is not counted yet. A
+member counts only when `User.createdAt` is before `asOf`, and every other row
+only when its own time column is before `asOf`. The figures come from one
+read-only snapshot. Percentages have one decimal and are `null` when the whole
+is 0. Step definitions, used by `totals`, `funnel` and `weeks`:
+
+- `signedUp`: the member exists at `asOf`.
+- `ageConfirmed`: `User.ageConfirmedAt` before `asOf`.
+- `connected`: a `SocialConnection` created before `asOf`.
+- `posted`: a `Post` that is not `DRAFT` created before `asOf`.
+- `delivered`: a `PlatformPublish` with status `PUBLISHED` whose
+  `COALESCE(publishedAt, updatedAt)` is before `asOf` (draft deliveries
+  included).
+- `paying`: a `Subscription` with status `ACTIVE` and `currentPeriodEnd` `null`
+  or after `asOf` (its plan is the plan in force; otherwise `BASIC`). An admin
+  trial never counts.
+
+Response:
+
+| Field | Meaning |
+| --- | --- |
+| `asOf`, `checkedAt` | Time of the database snapshot and of the answer |
+| `days` | `30` or `90`, the period used |
+| `totals` | `{ signedUp, ageConfirmed, connected, posted, delivered, paying, onTrial }` over every member; `onTrial` has an `AdminTrialAccess` that is not revoked with `startsAt <= asOf < expiresAt` |
+| `signups` | `{ last7, previous7, last30, previous30, change7, change7Percent, change30, change30Percent }`: members created in `[asOf - 7 days, asOf)`, `[asOf - 14 days, asOf - 7 days)`, `[asOf - 30 days, asOf)` and `[asOf - 60 days, asOf - 30 days)`; `change7` is `last7 - previous7` and `change7Percent` that change as a share of `previous7` (the same for 30) |
+| `active` | `{ last24Hours, last7Days, last30Days, tracked, last7DaysPercent, last30DaysPercent }`: members whose `User.lastActiveAt` is in the last 24 hours, 7 or 30 days before `asOf`; `tracked` have any `lastActiveAt` before `asOf`; the percentages are of `totals.signedUp`. `lastActiveAt` is the first signed-in API request of the member's latest active UTC day |
+| `series[]` | Exactly `days` entries, oldest first, the last being the UTC day of `asOf` (not complete yet): `{ day: "YYYY-MM-DD", signups, posts, deliveries, captions }`. `signups` by `User.createdAt`; `posts` by `Post.createdAt` (not `DRAFT`); `deliveries` are `PUBLISHED` `PlatformPublish` rows by `COALESCE(publishedAt, updatedAt)`; `captions` are `RealClipCaptionUsage` rows by `createdAt` |
+| `seriesTotals`, `seriesPeaks` | `{ signups, posts, deliveries, captions }`: the sum and the largest day of `series` |
+| `funnel[]` | The six steps in the order above: `{ step, cohort, cohortPercent, all, allPercent }`. `cohort` counts the members created from 00:00 UTC of `series[0].day` up to `asOf`; `all` equals the `totals` count; each percentage is of that group's `signedUp`. Each member's state at `asOf`, not an ordered path |
+| `weeks[]` | The 8 weeks ending with the week of `asOf`, oldest first: `{ weekStart: "YYYY-MM-DD", signedUp, activeLast7Days, posted, paying, activePercent, postedPercent, payingPercent }`. Members are grouped by the week they were created; `activeLast7Days` is `lastActiveAt` in the 7 days before `asOf` (not during that week); the percentages are of the week's `signedUp` |
+| `plans` | `{ BASIC, STARTER, PRO, BUSINESS }`: members by plan in force |
+| `channels[]` | `{ platform, connections, members }`: `SocialConnection` rows created before `asOf` of members that exist at `asOf`, by platform, most connections first |
+| `devices[]` | `{ platform, members }`: distinct members per `DeviceToken.platform` (upper-cased and trimmed; empty or missing is `null`), most members first, `null` last among equals |
+| `languages[]` | `{ language, members }`: distinct members per `DeviceToken.language` (lower-cased and trimmed, `fil` counted as `tl`; empty or missing is `null`), ordered like `devices` |
+| `membersWithDevice` | Distinct members with any `DeviceToken` created before `asOf` |
+| `notes` | Five fixed Thai notes on these limits |
+
+#### System health (`/admin/api/health/report`, added 2026-12-03)
+
+Owners and viewers. The body must be an empty JSON object (`{}`); any key, or a
+body that is not a JSON object, is `400 ADMIN_FILTER_INVALID`. The report reads
+only PostDee's own database, in one read-only snapshot at `asOf`, and calls no
+outside provider. Every count leaves out rows created after `asOf`. The levels
+and the Thai wording are decided by the server (`computeHealthReport` in
+`adminHealth.ts`, rules in `healthThresholds`). Response:
+
+| Field | Meaning |
+| --- | --- |
+| `asOf`, `checkedAt` | Time of the database snapshot and of the answer |
+| `overall` | `{ level, watch, problem }`: the worst check level (`OK`, `WATCH` or `PROBLEM`) and how many checks are at `WATCH` and at `PROBLEM` |
+| `checks[]` | Always ten, in this order: `scheduled`, `publishing`, `failures`, `retrying`, `providerDeletes`, `uploads`, `webhooks`, `support`, `media`, `accountDeletions`. Each is `{ id, title, level, value, detail, items }`, with Thai `title`, `value` and `detail`. `items` holds up to 10 rows, oldest first: `{ text, at, userId?, email? }`, where `at` is the ISO time the row has waited since; `userId` is left out when no member still exists for the row and `email` when there is none. `failures`, `providerDeletes` and `webhooks` have no items |
+| `deliveries[]` | First `{ platform: "ALL", ... }` (always present), then each platform with at least one final result in the last 7 days, in the order `TIKTOK`, `YOUTUBE_SHORTS`, `INSTAGRAM_REELS`, `FACEBOOK_REELS`, `THREADS`, `SHOPEE_VIDEO`, `LAZADA_VIDEO`: `{ platform, published24h, failed24h, successPercent24h, published7d, failed7d, successPercent7d }`. `PUBLISHED` rows count by `COALESCE(publishedAt, updatedAt)` and `FAILED` rows by `updatedAt`, in `(asOf - 24 hours, asOf]` and `(asOf - 7 days, asOf]`. The success percentage is published of published plus failed, one decimal, `null` with no results |
+| `failureReasons[]` | Up to 5 `{ reason, count }`, most first: the `errorMessage` of the newest (at most 500) `FAILED` rows of the last 24 hours, translated with the same fixed texts as the posts view (`adminPublishFailure`); an unknown or empty message becomes the fixed "no confirmed cause" text, never the raw provider message |
+| `failureReasonsSampled` | `true` when the last 24 hours had more failures than the 500 read |
+| `info[]` | Three `{ title, value, detail, at? }` lines: automatic account group warnings and removals (`SocialGroupCleanupEvent`) in the last 7 days; the latest post stats check (`PlatformPublish.statsCheckedAt` within the last 30 days, on a row published within 60 days; `at` is that time or `null`); and upload sessions started in the last 24 hours, completed out of total |
+| `notes` | Four fixed Thai notes |
+
+Checks (`healthThresholds`; "more than" is strict, "or more" includes the bound):
+
+| `id` | Counts | `WATCH` | `PROBLEM` |
+| --- | --- | --- | --- |
+| `scheduled` | Posts more than 10 minutes past their time and not sent: in-process `QUEUED` posts without a `publishProvider` (due at `scheduledAt`, or `createdAt` for post now), and PostProxy posts whose `PENDING` `PlatformPublish` rows have no `providerPostId` (due at `providerDueAt`), one row per post | Any | Oldest more than 60 minutes late, or 10 or more |
+| `publishing` | Posts more than 30 minutes without a result: in-process posts with `Post.status` `PUBLISHING` (since `updatedAt`), and PostProxy rows accepted by the provider (`providerPostId` set) still `PENDING` (since `providerDueAt`), one row per post | Any | Oldest more than 3 hours, or 10 or more |
+| `failures` | Failed share of the 24-hour final results (`deliveries` row `ALL`) | 10% or more | 30% or more; `OK` with fewer than 20 results |
+| `retrying` | PostProxy `PENDING` rows without `providerPostId` after 3 or more create attempts (`providerAttempts`), one row per platform | Any | 20 or more |
+| `providerDeletes` | `PostProxyPendingDelete` rows (deletes still owed) | Oldest 24 hours or more | Oldest more than 72 hours |
+| `uploads` | `ManagedUploadSession` rows `UPLOADING` whose `expiresAt` passed more than an hour ago, or `COMPLETING` since `COALESCE(operationStartedAt, updatedAt)` more than 15 minutes ago | Any | 10 or more |
+| `webhooks` | `ProviderWebhookEvent` rows received in the last 24 hours, more than 10 minutes ago, not processed by `asOf` | Any | Oldest more than 2 hours, or 20 or more |
+| `support` | `SupportThread` rows in `WAITING_TEAM`, waiting since the member's first message after the last team or Dot reply (else the thread's `updatedAt`) | Longest wait 12 hours or more | Longest wait more than 48 hours |
+| `media` | Video files due for deletion more than 24 hours ago and not confirmed purged: `Post.mediaDeletedAt` without `mediaPurgedAt`, and `ReleasedPostMedia.claimedAt` without `purgedAt` (cancelled posts) | Any | Oldest more than 72 hours |
+| `accountDeletions` | Deletions started more than an hour ago and not finished, one row per member: `AdminAccountDeletion` still `PENDING` (source `ADMIN`) and `ManagedUploadOwner` in `DELETING` (since `COALESCE(deletionAuthorizedAt, updatedAt)`) | Any | Oldest more than 24 hours |
+
+A check with nothing in it is `OK`.
 
 With trial access on, an active trial raises the effective plan used by billing
 and capability checks; `GET /billing/subscription` reports the purchase

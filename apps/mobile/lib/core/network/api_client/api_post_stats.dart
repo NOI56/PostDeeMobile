@@ -234,6 +234,7 @@ class PostStatsPostResult {
     required this.captionPreview,
     this.publishedAt,
     this.accountSet,
+    this.thumbnailUrl,
     this.totals = PostStatsTotals.zero,
     this.platforms = const [],
   });
@@ -247,6 +248,10 @@ class PostStatsPostResult {
   /// The account set the post went to; null when it was stored without one
   /// (it then belongs to the primary set, as on the calendar).
   final int? accountSet;
+
+  /// A short-lived link to the post's server still (2026-12-02); null from a
+  /// server before it, for a post without one, or when signing failed.
+  final Uri? thumbnailUrl;
   final PostStatsTotals totals;
   final List<PostStatsPlatformTotals> platforms;
 
@@ -260,10 +265,23 @@ class PostStatsPostResult {
       captionPreview: caption is String ? caption : '',
       publishedAt: _readPostStatsTime(raw['publishedAt']),
       accountSet: _readSocialAccountSetNumber(raw['accountSet']),
+      thumbnailUrl: _readPostStatsPreviewUrl(raw['thumbnailUrl']),
       totals: PostStatsTotals.fromJson(raw['totals']),
       platforms: _readPlatformTotals(raw['platforms']),
     );
   }
+}
+
+/// An http(s) link with a host and no user info, as the post list accepts.
+Uri? _readPostStatsPreviewUrl(Object? value) {
+  if (value is! String) return null;
+  final uri = Uri.tryParse(value.trim());
+  return uri != null &&
+          (uri.scheme == 'https' || uri.scheme == 'http') &&
+          uri.host.isNotEmpty &&
+          uri.userInfo.isEmpty
+      ? uri
+      : null;
 }
 
 /// `GET /post-stats/posts`: posts ranked by views gained in the range.

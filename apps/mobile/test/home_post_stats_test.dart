@@ -11,7 +11,6 @@ import 'package:postdee_mobile/features/home/home_activity_section.dart';
 import 'package:postdee_mobile/features/home/home_channel_warning_bar.dart';
 import 'package:postdee_mobile/features/home/home_screen.dart';
 import 'package:postdee_mobile/features/home/home_stats_card.dart';
-import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 import 'package:postdee_mobile/features/stats/post_stats_screen.dart';
 
 import 'support/line_break_expectations.dart';
@@ -91,7 +90,7 @@ void main() {
     testWidgets('shows views, an up badge, seven bars and the other numbers',
         (tester) async {
       await tester.pumpWidget(_app(HomeStatsCard(
-          loadSummary: (_, [__]) async => _summary(), now: () => _now)));
+          loadSummary: (_, [__]) async => _summary())));
       await tester.pumpAndSettle();
 
       expect(find.text('ยอดวิว 7 วันล่าสุด'), findsOneWidget);
@@ -117,14 +116,17 @@ void main() {
       expect(find.text('830'), findsOneWidget);
       expect(find.text('41'), findsOneWidget);
       expect(find.text('17'), findsOneWidget);
-      expect(find.text('อัปเดตล่าสุด ${postDeeTime(_updatedAt)}'),
+      // What the numbers count, in place of the last-updated time.
+      expect(
+          findDisplayText(
+              'นับเฉพาะโพสต์ที่ส่งผ่าน PostDee ยอดอาจช้ากว่าในแอปเล็กน้อย'),
           findsOneWidget);
+      expect(find.textContaining('อัปเดตล่าสุด'), findsNothing);
     });
 
     testWidgets('a drop shows a red down badge', (tester) async {
       await tester.pumpWidget(_app(HomeStatsCard(
-          loadSummary: (_, [__]) async => _summary(viewsChange: -15),
-          now: () => _now)));
+          loadSummary: (_, [__]) async => _summary(viewsChange: -15))));
       await tester.pumpAndSettle();
       expect(
           find.byKey(const ValueKey('post-stats-change-down')), findsOneWidget);
@@ -133,8 +135,7 @@ void main() {
 
     testWidgets('no previous numbers hides the badge', (tester) async {
       await tester.pumpWidget(_app(HomeStatsCard(
-          loadSummary: (_, [__]) async => _summary(viewsChange: null),
-          now: () => _now)));
+          loadSummary: (_, [__]) async => _summary(viewsChange: null))));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('post-stats-change-up')), findsNothing);
       expect(
@@ -149,8 +150,7 @@ void main() {
           loadSummary: (_, [__]) async => _summary(
               withUpdate: false,
               viewsChange: null,
-              totals: const {'views': 0}),
-          now: () => _now)));
+              totals: const {'views': 0}))));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('home-stats-empty')), findsOneWidget);
       expect(findDisplayText('โพสต์แรกผ่าน PostDee แล้วตัวเลขจะขึ้นที่นี่'),
@@ -179,8 +179,7 @@ void main() {
             calls++;
             if (calls == 1) throw const ApiException('offline');
             return _summary();
-          },
-          now: () => _now)));
+          })));
       await tester.pumpAndSettle();
       expect(find.text('โหลดสถิติโพสต์ไม่สำเร็จ'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('home-stats-retry')));
@@ -206,7 +205,6 @@ void main() {
       await tester.pumpWidget(_app(HomeStatsCard(
         loadSummary: (_, [__]) async => _summary(),
         loadPosts: (_, [__]) async => const PostStatsPostsResult(),
-        now: () => _now,
       )));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('home-stats-view-all')));
@@ -217,19 +215,22 @@ void main() {
 
     testWidgets('English copy and compact numbers', (tester) async {
       await tester.pumpWidget(_app(
-          HomeStatsCard(loadSummary: (_, [__]) async => _summary(), now: () => _now),
+          HomeStatsCard(loadSummary: (_, [__]) async => _summary()),
           locale: const Locale('en')));
       await tester.pumpAndSettle();
       expect(find.text('Views in the last 7 days'), findsOneWidget);
       expect(find.text('View all'), findsOneWidget);
       expect(find.text('Tue'), findsOneWidget);
-      expect(find.text('Last updated ${postDeeTime(_updatedAt)}'),
+      expect(
+          find.text('Counts posts sent through PostDee only. Numbers may be '
+              'a little behind each app.'),
           findsOneWidget);
+      expect(find.textContaining('Last updated'), findsNothing);
     });
 
     testWidgets('Vietnamese copy, weekdays and decimal comma', (tester) async {
       await tester.pumpWidget(_app(
-          HomeStatsCard(loadSummary: (_, [__]) async => _summary(), now: () => _now),
+          HomeStatsCard(loadSummary: (_, [__]) async => _summary()),
           locale: const Locale('vi')));
       await tester.pumpAndSettle();
       expect(find.text('Lượt xem 7 ngày qua'), findsOneWidget);
@@ -555,8 +556,7 @@ void main() {
                       ]),
                       onOpenConnections: () {}),
                   HomeStatsCard(
-                      loadSummary: (_, [__]) async => _summary(viewsChange: -15),
-                      now: () => _now),
+                      loadSummary: (_, [__]) async => _summary(viewsChange: -15)),
                   HomeStatsTeaser(onOpenPaywall: () {}),
                 ]),
               ),

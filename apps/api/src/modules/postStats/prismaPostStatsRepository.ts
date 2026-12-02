@@ -150,10 +150,11 @@ export const createPrismaPostStatsRepository = ({ prisma }: { prisma: PrismaPost
     const posts = await prisma.post.findMany({
       where: { id: { in: postIds }, userId },
       select: {
-        id: true, caption: true, publishedAt: true, accountSet: true, platformPublishes: { select: { publishedAt: true } }
+        id: true, caption: true, publishedAt: true, accountSet: true, thumbnailS3Key: true,
+        platformPublishes: { select: { publishedAt: true } }
       }
     }) as Array<{
-      id: string; caption: string; publishedAt: Date | null; accountSet: number | null;
+      id: string; caption: string; publishedAt: Date | null; accountSet: number | null; thumbnailS3Key: string | null;
       platformPublishes: Array<{ publishedAt: Date | null }>;
     }>;
     return posts.map((post) => {
@@ -164,7 +165,8 @@ export const createPrismaPostStatsRepository = ({ prisma }: { prisma: PrismaPost
       const publishedAt = post.publishedAt ?? earliest;
       return {
         postId: post.id, caption: post.caption, ...(publishedAt ? { publishedAt: publishedAt.toISOString() } : {}),
-        ...(typeof post.accountSet === 'number' ? { accountSet: post.accountSet } : {})
+        ...(typeof post.accountSet === 'number' ? { accountSet: post.accountSet } : {}),
+        ...(post.thumbnailS3Key ? { thumbnailS3Key: post.thumbnailS3Key } : {})
       };
     });
   },

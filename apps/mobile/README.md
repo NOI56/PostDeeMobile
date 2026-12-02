@@ -1,5 +1,20 @@
 # PostDee Mobile
 
+## Top posts with covers, and what the stats count (2026-12-02)
+
+Branch `claude/post-stats-top-post-covers`. The owner asked me to pick the
+worthwhile stats improvements and build them. Each post under
+"โพสต์ยอดวิวสูงสุด" now shows its small cover beside the caption (the
+post's server still from the new `thumbnailUrl` of `GET /post-stats/posts`;
+a quiet placeholder when there is none or the server is older), and a tap
+opens the post's details, read by its id like a notification's post. The
+four numbers moved under the cover and caption so they keep one line on a
+360 dp phone. Under the totals card a short note says "นับเฉพาะโพสต์ที่ส่งผ่าน
+PostDee ยอดอาจช้ากว่าในแอปเล็กน้อย"; Home's stats card shows the same note
+in place of "อัปเดตล่าสุด HH:MM" (no time on Home, as on the calendar). The
+note is in Thai, English, Vietnamese, Filipino and Japanese. Rendered offline
+at 360 dp; not yet checked on a device.
+
 ## Every account in sight on the stats screen (2026-12-02)
 
 Branch `claude/post-stats-account-chips`. The owner worried that a new

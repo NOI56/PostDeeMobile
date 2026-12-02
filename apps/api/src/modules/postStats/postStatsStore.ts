@@ -36,7 +36,14 @@ export type PostStatsRecordInput = {
 };
 
 // `accountSet`: the post's stored account set, left out when it has none.
-export type PostStatsPostInfo = { postId: string; caption: string; publishedAt?: string; accountSet?: number };
+// `thumbnailS3Key`: the post's server still (kept after media retention).
+export type PostStatsPostInfo = {
+  postId: string;
+  caption: string;
+  publishedAt?: string;
+  accountSet?: number;
+  thumbnailS3Key?: string;
+};
 
 export type PostPlatformStats = {
   platform: Platform;
@@ -76,6 +83,8 @@ type MemoryRow = {
   publishedAt?: string;
   // The post's stored account set (one value per post).
   accountSet?: number;
+  // The post's server still (one value per post).
+  thumbnailS3Key?: string;
   caption: string;
   totals: PostStatsTotals;
   statsUpdatedAt?: string;
@@ -182,7 +191,8 @@ export const createInMemoryPostStatsStore = (): PostStatsStore & {
         const publishedAt = [current?.publishedAt, row.publishedAt].filter(Boolean).sort()[0];
         seen.set(row.postId, {
           postId: row.postId, caption: row.caption, ...(publishedAt ? { publishedAt } : {}),
-          ...(row.accountSet !== undefined ? { accountSet: row.accountSet } : {})
+          ...(row.accountSet !== undefined ? { accountSet: row.accountSet } : {}),
+          ...(row.thumbnailS3Key ? { thumbnailS3Key: row.thumbnailS3Key } : {})
         });
       }
       return [...seen.values()];

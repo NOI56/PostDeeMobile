@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
-import '../shared/postdee_date_format.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
@@ -35,7 +34,6 @@ class HomeStatsCard extends StatefulWidget {
     this.loadSummary,
     this.loadPosts,
     this.onOpenPaywall,
-    this.now,
   });
 
   final bool isActive;
@@ -47,7 +45,6 @@ class HomeStatsCard extends StatefulWidget {
   /// Opens the plans; used when the server says the plan no longer includes
   /// stats.
   final VoidCallback? onOpenPaywall;
-  final DateTime Function()? now;
 
   @override
   State<HomeStatsCard> createState() => HomeStatsCardState();
@@ -151,7 +148,6 @@ class HomeStatsCardState extends State<HomeStatsCard> {
     }
     final code = postDeeLanguageCode(context);
     final views = formatPostStatsCount(summary.totals.views, code);
-    final updatedAt = summary.updatedAt;
     return _card(key: 'home-stats-card', children: [
       if (_failed) ...[_retryRow(), const SizedBox(height: AppTheme.spaceSm)],
       LayoutBuilder(builder: (context, constraints) {
@@ -202,28 +198,11 @@ class HomeStatsCardState extends State<HomeStatsCard> {
           PostStatsMetric.shares,
         ],
       ),
-      if (updatedAt != null) ...[
-        const SizedBox(height: AppTheme.spaceSm),
-        Text(
-          _text('อัปเดตล่าสุด ${_updatedLabel(updatedAt, code)}',
-              'Last updated ${_updatedLabel(updatedAt, code)}'),
-          key: const ValueKey('home-stats-updated'),
-          style: AppTheme.captionText,
-        ),
-      ],
+      // Owner decision 2026-12-02: what the numbers count instead of the
+      // last-updated time.
+      const SizedBox(height: AppTheme.spaceSm),
+      const PostStatsSourceNote(key: ValueKey('home-stats-note')),
     ]);
-  }
-
-  /// "17:44" today, else the date and time.
-  String _updatedLabel(DateTime updatedAt, String code) {
-    final local = updatedAt.toLocal();
-    final now = (widget.now ?? DateTime.now)().toLocal();
-    final today = local.year == now.year &&
-        local.month == now.month &&
-        local.day == now.day;
-    return today
-        ? postDeeTime(local)
-        : postDeeDateTime(local, languageCode: code, now: now);
   }
 
   Widget _retryRow() => Row(children: [

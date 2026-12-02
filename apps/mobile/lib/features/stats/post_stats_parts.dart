@@ -5,6 +5,7 @@ import '../../core/localization/postdee_ui_languages.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 
 /// Shared pieces of post stats: number formatting, the metric labels and
 /// icons, the change badge and the row of numbers used on Home, the stats
@@ -203,5 +204,22 @@ class PostStatsMetricRow extends StatelessWidget {
               unavailable: unavailable.contains(metric),
             ),
         ],
+      );
+}
+
+/// What the numbers count (2026-12-02): only posts sent through PostDee, and
+/// each app may be a little ahead for a while. Under the stats screen's
+/// totals, and on Home's card in place of the last-updated time.
+class PostStatsSourceNote extends StatelessWidget {
+  const PostStatsSourceNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => Text(
+        keepWordsTogether(postDeeText(
+            context,
+            'นับเฉพาะโพสต์ที่ส่งผ่าน PostDee ยอดอาจช้ากว่าในแอปเล็กน้อย',
+            'Counts posts sent through PostDee only. Numbers may be a little '
+                'behind each app.')),
+        style: AppTheme.captionText,
       );
 }

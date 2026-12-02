@@ -7,6 +7,7 @@ import { readServerConfig } from '../../config/env.js';
 import { createFakePostProxyClient } from '../postProxy/fakePostProxyClient.js';
 import { createInMemoryPlatformPublishStore } from '../platformPublishes/platformPublishStore.js';
 import { createInMemoryPublishQueue } from '../queue/publishQueue.js';
+import { createOptionalPreviewUrlReader, type CreateOptionalPreviewUrl } from '../posts/optionalPreviewUrl.js';
 import { createPostStore } from '../posts/postStore.js';
 import { registerPostRoutes } from '../posts/postRoutes.js';
 import { createInMemorySocialConnectionStore } from '../socialConnections/socialConnectionStore.js';
@@ -54,14 +55,18 @@ const seededStore = () => {
   return store;
 };
 
-const routeApp = (access: PostStatsAccess, store = seededStore()) => {
+const routeApp = (
+  access: PostStatsAccess,
+  store = seededStore(),
+  extra: { createPreviewUrl?: CreateOptionalPreviewUrl } = {}
+) => {
   const app = express();
   const router = express.Router();
   registerPostStatsRoutes(router, (req, res, next) => {
     const userId = req.get('x-test-owner');
     if (userId) res.locals.authUser = { id: userId, provider: 'mock' };
     next();
-  }, { readAccess: async () => access, store, now: () => now });
+  }, { readAccess: async () => access, store, now: () => now, ...extra });
   app.use(router);
   return app;
 };
@@ -123,6 +128,44 @@ describe('post stats routes', () => {
       ]
     });
     expect(JSON.stringify(response.body)).not.toContain('Foreign secret');
+  });
+
+  it('links each listed post\'s own server still, best-effort', async () => {
+    const store = createInMemoryPostStatsStore();
+    const stills = [
+      `uploads/${owner}/post-thumbnail/a.jpg`,
+      'uploads/someone-else/post-thumbnail/b.jpg',
+      undefined,
+      `uploads/${owner}/post-thumbnail/broken.jpg`
+    ];
+    for (const [index, still] of stills.entries()) {
+      store.seedRow({
+        id: `pp-${index}`, postId: `post-${index}`, userId: owner, platform: 'TIKTOK', providerPostId: `pp_${index}`,
+        publishedAt: '2026-11-30T12:00:00.000Z', caption: `Post ${index}`,
+        ...(still ? { thumbnailS3Key: still } : {}),
+        totals: totals(100 - index), statsUpdatedAt: '2026-12-01T07:00:00.000Z',
+        days: [{ day: '2026-12-01', totals: totals(100 - index) }]
+      });
+    }
+    const sign = vi.fn(async (key: string) => {
+      if (key.endsWith('broken.jpg')) throw new Error('storage down: internal detail');
+      return `https://media.example.test/${key}?signature=1`;
+    });
+    const response = await request(routeApp({ enabled: true, included: true }, store, {
+      createPreviewUrl: createOptionalPreviewUrlReader(sign)
+    })).get('/post-stats/posts').set('x-test-owner', owner).expect(200);
+
+    expect(response.body.posts.map((post: { postId: string; thumbnailUrl?: string }) =>
+      [post.postId, post.thumbnailUrl])).toEqual([
+      ['post-0', `https://media.example.test/uploads/${owner}/post-thumbnail/a.jpg?signature=1`],
+      // Another member's key is never signed; no still and a failed signer
+      // leave the post listed without one.
+      ['post-1', undefined],
+      ['post-2', undefined],
+      ['post-3', undefined]
+    ]);
+    expect(sign.mock.calls.map(([key]) => key)).toEqual([stills[0], stills[3]]);
+    expect(JSON.stringify(response.body)).not.toContain('internal detail');
   });
 
   it.each([

@@ -107,14 +107,15 @@ describe('Prisma post stats repository', () => {
       .toEqual({ statsUpdatedAt: { not: null }, post: { userId: 'u1' } });
 
     prisma.post.findMany.mockResolvedValueOnce([
-      { id: 'p1', caption: 'c', publishedAt: null, accountSet: null, platformPublishes: [{ publishedAt: new Date('2026-11-30T02:00:00Z') }, { publishedAt: new Date('2026-11-30T01:00:00Z') }] },
-      { id: 'p2', caption: 'd', publishedAt: new Date('2026-11-29T00:00:00Z'), accountSet: 3, platformPublishes: [] }
+      { id: 'p1', caption: 'c', publishedAt: null, accountSet: null, thumbnailS3Key: null, platformPublishes: [{ publishedAt: new Date('2026-11-30T02:00:00Z') }, { publishedAt: new Date('2026-11-30T01:00:00Z') }] },
+      { id: 'p2', caption: 'd', publishedAt: new Date('2026-11-29T00:00:00Z'), accountSet: 3, thumbnailS3Key: 'uploads/u1/post-thumbnail/p2.jpg', platformPublishes: [] }
     ]);
     await expect(store.listPostInfo({ userId: 'u1', postIds: ['p1', 'p2'] })).resolves.toEqual([
       { postId: 'p1', caption: 'c', publishedAt: '2026-11-30T01:00:00.000Z' },
-      { postId: 'p2', caption: 'd', publishedAt: '2026-11-29T00:00:00.000Z', accountSet: 3 }
+      { postId: 'p2', caption: 'd', publishedAt: '2026-11-29T00:00:00.000Z', accountSet: 3, thumbnailS3Key: 'uploads/u1/post-thumbnail/p2.jpg' }
     ]);
-    expect((prisma.post.findMany.mock.calls[0] as unknown as [Record<string, any>])[0].select).toMatchObject({ accountSet: true });
+    expect((prisma.post.findMany.mock.calls[0] as unknown as [Record<string, any>])[0].select)
+      .toMatchObject({ accountSet: true, thumbnailS3Key: true });
     expect((prisma.post.findMany.mock.calls[0] as unknown as [Record<string, any>])[0].where).toEqual({ id: { in: ['p1', 'p2'] }, userId: 'u1' });
     await expect(store.listPostInfo({ userId: 'u1', postIds: [] })).resolves.toEqual([]);
 

@@ -8,6 +8,9 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_account_choice_sheet.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../posts/post_detail_screen.dart' show PostDetailReader;
+import '../posts/posts_screen.dart' show PostDetailLoaderScreen;
+import '../shared/post_video_thumbnail.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -42,6 +45,7 @@ class PostStatsScreen extends StatefulWidget {
     this.loadSocialConnections,
     this.initialRange = PostStatsRange.sevenDays,
     this.onOpenPaywall,
+    this.loadPost,
   });
 
   /// Test seams; null reads the API.
@@ -55,6 +59,9 @@ class PostStatsScreen extends StatefulWidget {
 
   /// Shown as "ดูแพ็กเกจ" when the plan no longer includes stats.
   final VoidCallback? onOpenPaywall;
+
+  /// Reads a tapped post for its details; null reads the API.
+  final PostDetailReader? loadPost;
 
   @override
   State<PostStatsScreen> createState() => _PostStatsScreenState();
@@ -342,6 +349,8 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
         const SizedBox(height: AppTheme.spaceMd),
       ],
       _totalsCard(summary),
+      const SizedBox(height: AppTheme.spaceSm),
+      const PostStatsSourceNote(key: ValueKey('post-stats-source-note')),
       if (summary.platforms.isNotEmpty) ...[
         const SizedBox(height: AppTheme.spaceXl),
         Text(_text('แยกตามแอป', 'By app'), style: AppTheme.sectionTitle),
@@ -374,6 +383,7 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
       else
         _card(
           key: const ValueKey('post-stats-posts'),
+          padChildren: false,
           children: [
             for (final (index, post) in posts.posts.indexed)
               _postRow(
@@ -386,22 +396,37 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
     ];
   }
 
-  Widget _card({required Key key, required List<Widget> children}) =>
-      Container(
-        key: key,
-        decoration: BoxDecoration(
-          color: AppTheme.glass,
-          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-          border: Border.all(color: AppTheme.border),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final (index, child) in children.indexed) ...[
-            if (index > 0) Divider(height: 1, color: AppTheme.border),
-            Padding(
-                padding: const EdgeInsets.all(AppTheme.spaceLg), child: child),
-          ],
-        ]),
-      );
+  /// [padChildren] false: each child brings its own padding, so a tappable
+  /// row's press colour fills the row up to the card's rounded edge.
+  Widget _card({
+    required Key key,
+    required List<Widget> children,
+    bool padChildren = true,
+  }) {
+    final column =
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final (index, child) in children.indexed) ...[
+        if (index > 0) Divider(height: 1, color: AppTheme.border),
+        if (padChildren)
+          Padding(padding: const EdgeInsets.all(AppTheme.spaceLg), child: child)
+        else
+          child,
+      ],
+    ]);
+    return Container(
+      key: key,
+      decoration: BoxDecoration(
+        color: AppTheme.glass,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: padChildren
+          ? column
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+              child: column),
+    );
+  }
 
   Widget _totalsCard(PostStatsSummaryResult summary) {
     final code = postDeeLanguageCode(context);
@@ -469,54 +494,120 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
     );
   }
 
-  /// [accountName]: the account the post went to, shown under the caption
-  /// while every account is on screen.
+  /// Opens the post's details, read by its id like a notification's post.
+  void _openPost(String postId) {
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) =>
+          PostDetailLoaderScreen(postId: postId, loadPost: widget.loadPost),
+    )));
+  }
+
+  /// One ranked post (2026-12-02): rank, the post's small server still (a
+  /// quiet placeholder without one), the caption and its numbers. A tap
+  /// opens the post's details. [accountName]: the account the post went to,
+  /// shown under the caption while every account is on screen.
   Widget _postRow(int rank, PostStatsPostResult post, String? accountName) {
     final caption = post.captionPreview.trim();
     final platforms =
         post.platforms.map((entry) => _platformFor(entry.platform)).nonNulls;
-    return Row(
-      key: ValueKey('post-stats-post-${post.postId}'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 24,
-          child: Text('$rank',
-              style: AppTheme.bodyStrong.copyWith(color: AppTheme.textMuted)),
-        ),
-        const SizedBox(width: AppTheme.spaceSm),
-        Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            // The caption is the member's own text: never translated.
-            Text(caption.isEmpty ? _text('โพสต์ของคุณ', 'Your post') : caption,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTheme.bodyStrong),
-            if (accountName != null)
-              Text(accountName,
-                  key: ValueKey('post-stats-post-account-${post.postId}'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.captionText),
-            if (platforms.isNotEmpty) ...[
-              const SizedBox(height: AppTheme.spaceXs),
-              Wrap(spacing: AppTheme.spaceXs, children: [
-                for (final platform in platforms)
-                  Semantics(
-                    label: platform.label,
-                    child: SocialPlatformLogo(platform: platform, size: 16),
+    return Semantics(
+      button: true,
+      child: PostDeePressFeedback(
+        child: InkWell(
+          key: ValueKey('post-stats-post-${post.postId}'),
+          onTap: () => _openPost(post.postId),
+          child: Padding(
+            padding: const EdgeInsets.all(AppTheme.spaceLg),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: Text('$rank',
+                      style: AppTheme.bodyStrong
+                          .copyWith(color: AppTheme.textMuted)),
+                ),
+                const SizedBox(width: AppTheme.spaceSm),
+                // The numbers sit under the still and the caption, so all
+                // four keep one line on a narrow phone.
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _postStill(post),
+                          const SizedBox(width: AppTheme.spaceMd),
+                          Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // The caption is the member's own text:
+                                  // never translated.
+                                  Text(
+                                      caption.isEmpty
+                                          ? _text('โพสต์ของคุณ', 'Your post')
+                                          : caption,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTheme.bodyStrong),
+                                  if (accountName != null)
+                                    Text(accountName,
+                                        key: ValueKey(
+                                            'post-stats-post-account-${post.postId}'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTheme.captionText),
+                                  if (platforms.isNotEmpty) ...[
+                                    const SizedBox(height: AppTheme.spaceXs),
+                                    Wrap(spacing: AppTheme.spaceXs, children: [
+                                      for (final platform in platforms)
+                                        Semantics(
+                                          label: platform.label,
+                                          child: SocialPlatformLogo(
+                                              platform: platform, size: 16),
+                                        ),
+                                    ]),
+                                  ],
+                                ]),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppTheme.spaceSm),
+                      PostStatsMetricRow(
+                          totals: post.totals,
+                          unavailable: _unavailableFor(post)),
+                    ],
                   ),
-              ]),
-            ],
-            const SizedBox(height: AppTheme.spaceSm),
-            PostStatsMetricRow(
-                totals: post.totals, unavailable: _unavailableFor(post)),
-          ]),
+                ),
+              ],
+            ),
+          ),
         ),
-      ],
+      ),
     );
   }
+
+  /// The post's small server still; the stats list sends no cover or clip
+  /// link, so a post without a still shows a quiet placeholder.
+  Widget _postStill(PostStatsPostResult post) => ClipRRect(
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: PostVideoThumbnail(
+            postId: post.postId,
+            thumbnailUrl: post.thumbnailUrl,
+            coverUrl: null,
+            videoUrl: null,
+            frameTimeMs: null,
+            isActive: true,
+            createController: null,
+            keyPrefix: 'post-stats-still',
+          ),
+        ),
+      );
 
   /// A number is "—" for a post only when none of its platforms reports it.
   Set<PostStatsMetric> _unavailableFor(PostStatsPostResult post) {

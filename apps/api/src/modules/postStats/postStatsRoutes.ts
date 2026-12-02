@@ -3,6 +3,7 @@ import type { RequestHandler, Response, Router } from 'express';
 import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
 import { readAuthUser, type AuthUser } from '../auth/authTypes.js';
 import { maxSocialAccountSetsWithExtras } from '../billing/extraAccountSetCatalog.js';
+import type { CreateOptionalPreviewUrl } from '../posts/optionalPreviewUrl.js';
 import type { Platform } from '../posts/postStore.js';
 import { defaultSocialAccountSet, isSocialAccountSetNumber } from '../socialConnections/socialConnectionStore.js';
 import { canViewPostStats } from '../subscriptions/subscriptionEntitlements.js';
@@ -96,11 +97,14 @@ const unavailableAnswer = (access: PostStatsAccess) => ({
 export const registerPostStatsRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
-  { readAccess, store, readPrimaryAccountSet, now = () => new Date() }: {
+  { readAccess, store, readPrimaryAccountSet, createPreviewUrl, now = () => new Date() }: {
     readAccess: ReadPostStatsAccess;
     store: PostStatsStore;
     // Without it, posts stored without a set count in set 1.
     readPrimaryAccountSet?: ReadPrimaryAccountSet;
+    // Signs each listed post's server still (`thumbnailUrl`); without it, or
+    // when signing fails, the post is listed without one.
+    createPreviewUrl?: CreateOptionalPreviewUrl;
     now?: () => Date;
   }
 ) => {
@@ -163,27 +167,33 @@ export const registerPostStatsRoutes = (
     const prepared = await prepare(request.query.range, request.query.accountSet, response);
     if (!prepared) return;
     const ranked = rankPostStatsPosts({ rows: prepared.rows, now: prepared.at, range: prepared.range });
+    const userId = prepared.authUser.id;
     const info = new Map((await store.listPostInfo({
-      userId: prepared.authUser.id, postIds: ranked.map((post) => post.postId)
+      userId, postIds: ranked.map((post) => post.postId)
     })).map((post) => [post.postId, post]));
+    // The server still only (kept after media retention), never the cover
+    // or the video. Signing is best-effort and runs for the listed posts.
+    const posts = await Promise.all(ranked.map(async (post) => {
+      const details = info.get(post.postId);
+      if (!details) return undefined;
+      const thumbnailUrl = await createPreviewUrl?.(details.thumbnailS3Key, userId);
+      return {
+        postId: post.postId,
+        captionPreview: readCaptionPreview(details.caption),
+        publishedAt: details.publishedAt ?? null,
+        // Only a stored set; the app puts a post without one in the primary set.
+        ...(details.accountSet !== undefined ? { accountSet: details.accountSet } : {}),
+        ...(thumbnailUrl ? { thumbnailUrl } : {}),
+        totals: post.totals,
+        platforms: post.platforms
+      };
+    }));
     response.json({
       status: 'ok',
       available: true,
       range: prepared.range,
       ...(prepared.accountSet !== undefined ? { accountSet: prepared.accountSet } : {}),
-      posts: ranked.flatMap((post) => {
-        const details = info.get(post.postId);
-        if (!details) return [];
-        return [{
-          postId: post.postId,
-          captionPreview: readCaptionPreview(details.caption),
-          publishedAt: details.publishedAt ?? null,
-          // Only a stored set; the app puts a post without one in the primary set.
-          ...(details.accountSet !== undefined ? { accountSet: details.accountSet } : {}),
-          totals: post.totals,
-          platforms: post.platforms
-        }];
-      })
+      posts: posts.filter((post) => post !== undefined)
     });
   });
 };

@@ -16,6 +16,7 @@ import type {
 } from '../platformPublishes/platformPublishStore.js';
 import type { PublishQueue } from '../queue/publishQueue.js';
 import { isStorageKeyOwnedByUser } from '../storage/storageKeyPolicy.js';
+import { createOptionalPreviewUrlReader } from './optionalPreviewUrl.js';
 import {
   canSchedulePosts,
   maxScheduleAheadDaysByPlan,
@@ -764,37 +765,8 @@ export const registerPostRoutes = (
     return toPublicPost(post, { heldAtProvider, accountSetLookup });
   };
 
-  const createOptionalPreviewUrl = async (storageKey: string | undefined, userId: string) => {
-    if (
-      !storageKey ||
-      !options.createMediaDownloadUrl ||
-      !isStorageKeyOwnedByUser({ videoS3Key: storageKey, userId })
-    ) {
-      return undefined;
-    }
-
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const rawUrl = await Promise.race([
-        options.createMediaDownloadUrl(storageKey),
-        new Promise<undefined>((resolve) => {
-          timeout = setTimeout(() => resolve(undefined), 1500);
-        })
-      ]);
-      if (!rawUrl) return undefined;
-      const url = new URL(rawUrl);
-      return (url.protocol === 'https:' || url.protocol === 'http:') &&
-        url.hostname && !url.username && !url.password
-        ? rawUrl
-        : undefined;
-    } catch {
-      // Media is temporary. A removed object or unavailable signer must not
-      // hide an otherwise valid post or expose provider errors/signed URLs.
-      return undefined;
-    } finally {
-      if (timeout !== undefined) clearTimeout(timeout);
-    }
-  };
+  // Best-effort signed links to the member's own files (optionalPreviewUrl.ts).
+  const createOptionalPreviewUrl = createOptionalPreviewUrlReader(options.createMediaDownloadUrl);
 
   const acquireLock = async (locks: Map<string, Promise<void>>, key: string) => {
     const previous = locks.get(key) ?? Promise.resolve();

@@ -99,6 +99,12 @@ const postStatsUiTranslations = <String, (String, String)>{
   // Stats screen per account set, 2026-12-02.
   'All accounts': ('Tất cả tài khoản', 'Lahat ng account'),
   'Show stats for': ('Xem số liệu của', 'Ipakita ang stats ng'),
+  // What the numbers count, 2026-12-02.
+  'Counts posts sent through PostDee only. Numbers may be a little behind each app.':
+      (
+    'Chỉ tính các bài đăng gửi qua PostDee. Số liệu có thể chậm hơn một chút so với trong từng ứng dụng.',
+    'Mga post lang na ipinadala sa PostDee ang binibilang. Puwedeng bahagyang mahuli ang bilang kumpara sa bawat app.'
+  ),
 };
 
 /// Japanese for the keys of [postStatsUiTranslations].
@@ -135,4 +141,6 @@ const postStatsJapaneseTranslations = <String, String>{
   'Post stats are not available yet': '投稿の統計はまだ利用できません',
   'All accounts': 'すべてのアカウント',
   'Show stats for': '表示するアカウント',
+  'Counts posts sent through PostDee only. Numbers may be a little behind each app.':
+      'PostDeeから送った投稿のみを集計します。数字は各アプリより少し遅れることがあります。',
 };

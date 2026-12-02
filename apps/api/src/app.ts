@@ -225,6 +225,7 @@ import { createPushSenderFromConfig } from './modules/notifications/pushSenderFa
 import { createSocialConnectionMovedNotifier } from './modules/notifications/socialConnectionMovedNotifier.js';
 import { createSocialAccountSetCleanupNotifier } from './modules/notifications/postProxyGroupCleanupNotifier.js';
 import { createPostProxyGroupCleanupSweeper } from './modules/postProxy/postProxyGroupCleanup.js';
+import { createOptionalPreviewUrlReader } from './modules/posts/optionalPreviewUrl.js';
 import {
   createPostPlatformStatsReader,
   createPostStatsAccessReader,
@@ -1195,6 +1196,12 @@ export const createApp = (options: AppOptions = {}) => {
   // AI video editing was removed from the app. Answer every legacy route
   // without reaching paid transcription or planning providers.
   registerRetiredAiEditRoutes(router);
+  // Short-lived links to stored files, for the post list, post detail and
+  // the post stats list.
+  const createMediaDownloadUrl = async (storageKey: string) => {
+    const access = await videoStorage.createDownloadAccess(storageKey);
+    return access.accessType === 'signed-url' ? access.downloadUrl : undefined;
+  };
   registerPostRoutes(
     router,
     postStore,
@@ -1284,10 +1291,7 @@ export const createApp = (options: AppOptions = {}) => {
               maxSizeBytes: postThumbnailUploadPolicy.maxSizeBytes
             })
         : undefined,
-      createMediaDownloadUrl: async (storageKey) => {
-        const access = await videoStorage.createDownloadAccess(storageKey);
-        return access.accessType === 'signed-url' ? access.downloadUrl : undefined;
-      },
+      createMediaDownloadUrl,
       now: options.now
     }
   );
@@ -1315,6 +1319,8 @@ export const createApp = (options: AppOptions = {}) => {
     store: postStatsStore,
     // `?accountSet=`: posts stored without a set count in the primary set.
     readPrimaryAccountSet: createPrimaryAccountSetReader(socialConnectionStore),
+    // Each listed post's server still as `thumbnailUrl`.
+    createPreviewUrl: createOptionalPreviewUrlReader(createMediaDownloadUrl),
     ...(options.now ? { now: options.now } : {})
   });
   registerBillingRoutes(

@@ -856,7 +856,6 @@ class HomeActivitySectionState extends State<HomeActivitySection>
           loadSummary: widget.loadPostStatsSummary,
           loadPosts: widget.loadPostStatsPosts,
           onOpenPaywall: widget.onOpenPaywall,
-          now: widget.now,
         )
       else
         HomeStatsTeaser(onOpenPaywall: widget.onOpenPaywall),

@@ -19,6 +19,27 @@ bool uploaderUsesThai(BuildContext context) =>
 String uploaderText(BuildContext context, String thai, String english) =>
     postDeeText(context, thai, english);
 
+/// Why a clip set whose account set cannot post is not sent. It never names
+/// the set, so the stored Thai reads the same in every language; the account
+/// card names it ([accountSetUnavailableText]).
+const clipGroupAccountSetIssueMessage =
+    'บัญชีของชุดคลิปนี้ใช้โพสต์ไม่ได้แล้ว ตรวจบัญชีนี้ในหน้าเชื่อมต่อช่องทางก่อนส่ง';
+
+/// The line for a post whose remembered account set ([label]: its name or
+/// "Account N") cannot post now. A draft asks for a new choice; a clip set
+/// that cannot change set ([canChoose] false) says why its parts wait.
+String accountSetUnavailableText(BuildContext context, String label,
+        {required bool canChoose}) =>
+    canChoose
+        ? uploaderText(
+            context,
+            '$label ที่บันทึกไว้กับโพสต์นี้ใช้โพสต์ไม่ได้แล้ว เลือกบัญชีที่จะโพสต์',
+            '$label, saved with this post, can no longer be used to post. Choose the account to post to.')
+        : uploaderText(
+            context,
+            '$label ใช้โพสต์ไม่ได้แล้ว ชุดคลิปนี้ต้องส่งไปบัญชีนี้ทั้งชุด ตรวจบัญชีนี้ในหน้าเชื่อมต่อช่องทางก่อนส่ง',
+            '$label can no longer be used to post. This clip set goes to that account as a whole, so check it in Connect channels before sending.');
+
 /// Only app-owned copy belongs here. Render filenames, captions, draft names,
 /// and unrecognized provider text directly instead of passing them here.
 String localizeUploaderMessage(BuildContext context, String message) {
@@ -208,6 +229,8 @@ const _recoveryStatuses = <String, String>{
 };
 
 const _englishMessages = <String, String>{
+  clipGroupAccountSetIssueMessage:
+      "This clip set's account can no longer be used to post. Check it in Connect channels before sending.",
   'รอเตรียมคลิปให้เสร็จก่อน แล้วกดถัดไปอีกครั้ง':
       'Wait for the clip to finish preparing, then tap Next again.',
   'รอเตรียมคลิปให้เสร็จก่อน แล้วค่อยบันทึกฉบับร่าง':

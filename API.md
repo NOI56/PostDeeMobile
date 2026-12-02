@@ -584,8 +584,13 @@ status are recorded in
 The Flutter client bounds ordinary JSON requests to 20 seconds end to end,
 including authentication refresh, connection, and response-body completion.
 `POST /ai-edits/transcribe`, `/ai-edits/prepare`, `/ai-edits/plan`, and caption
-generation POSTs allow 120 seconds. Legacy upload PUTs and each multipart PUT
-allow 180 seconds. Timeout aborts a pending request or cancels the body
+generation POSTs allow 120 seconds. Upload PUTs (legacy and each multipart
+part) follow progress instead of a whole-request deadline (since 2026-12-03):
+one times out only when no body bytes move for 60 seconds, or when no answer
+comes within 180 seconds (or as long as the body took to send, if longer)
+after the last byte. On the website, where the browser reports no upload
+progress, a multipart part allows 180 seconds × 3 parts in flight and a legacy
+PUT 180 seconds. Timeout aborts a pending request or cancels the body
 subscription and raises client-local `API_REQUEST_TIMEOUT` with `ApiException`
 status `408`; this is not a new server response or a guarantee that an accepted
 mutation was canceled. `POST /posts` is not automatically retried, and the draft
@@ -3991,6 +3996,13 @@ methods or a proof read failure returns
 `503 ACCOUNT_DELETION_AUTHORIZATION_UNAVAILABLE` before cleanup.
 If a stored PostPeer profile exists but provider cleanup is not configured,
 the endpoint returns `503 ACCOUNT_SOCIAL_CLEANUP_UNAVAILABLE`.
+When the owner holds an owner operation ticket older than 120 minutes (an
+unknown remote outcome that only an operator can reconcile, see
+`DELETE /account`), it returns `409 ACCOUNT_DELETION_NEEDS_REVIEW` as an error,
+not as a field of the OK answer, so installed apps stop before revoking Sign in
+with Apple. If that check itself fails it returns
+`503 ACCOUNT_WRITE_DRAIN_FAILED` ("Could not check active account work. Please
+try again.").
 
 ### `GET /account-deletion`
 
@@ -4054,6 +4066,22 @@ Behavior:
   managed-upload, queue and worker
   lifetimes through `ManagedOwnerOperation`, locking that same owner row before
   recording admission. Remote I/O remains outside SQL transactions.
+- Before any consent or `DELETING` write (and for the operator deletion through
+  `POST /admin/api/account-deletions`), the API checks the owner's operation
+  tickets. A ticket older than 120 minutes (`staleOwnerOperationMinutes`, longer
+  than any legitimate request or worker lifetime) is a retained unknown remote
+  outcome, not running work. Then the answer is
+  `409 ACCOUNT_DELETION_NEEDS_REVIEW` and nothing is written or sealed:
+  `{ "status": "error", "code": "ACCOUNT_DELETION_NEEDS_REVIEW", "message":
+  "Account deletion needs a quick check by support. Your account keeps working;
+  please contact support to finish the deletion." }`. An owner sealed before this
+  check existed gets the same code with "Account deletion needs a quick check by
+  support. Please contact support to finish the deletion." The server logs codes
+  and counts only. An operator lists and releases such tickets with
+  `npm run owner-operations` (see ARCHITECTURE.md, "Owner operation review");
+  nothing releases them automatically. A failed check answers
+  `503 ACCOUNT_WRITE_DRAIN_FAILED` without sealing. Fresher tickets drain as
+  below. (Audit run-4 finding ส2, 2026-12-03.)
 - After sealing, waits for durable operation tickets to drain, then acquires an
   owner-exclusive `ManagedOwnerDeletionRun` before any cleanup snapshot. Profile
   scope and cleanup capabilities are re-read after drain. A drain timeout or

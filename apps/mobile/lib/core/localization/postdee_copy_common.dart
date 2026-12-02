@@ -420,6 +420,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Tính năng xóa tài khoản chưa khả dụng. Vui lòng thử lại sau.',
     'Hindi available ang pag-delete ng account. Subukan muli mamaya.'
   ),
+  'Our team needs to check your account before it can be deleted. Nothing has been deleted yet. Please contact the team and we will finish the deletion for you.': (
+    'Đội ngũ của chúng tôi cần kiểm tra tài khoản của bạn trước khi có thể xóa. Chưa có dữ liệu nào bị xóa. Vui lòng liên hệ đội ngũ để chúng tôi hoàn tất việc xóa cho bạn.',
+    'Kailangan munang suriin ng aming team ang iyong account bago ito mabura. Wala pang nabubura. Kontakin ang team at kami na ang tatapos sa pagbura.'
+  ),
   'Video deletion is unavailable. Please try again later.': (
     'Tính năng xóa video chưa khả dụng. Vui lòng thử lại sau.',
     'Hindi available ang pag-delete ng video. Subukan muli mamaya.'

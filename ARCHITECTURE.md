@@ -246,7 +246,13 @@ Current mobile pieces:
   templates. Minimal templates are free; other categories need the server's
   `canUsePremiumProfileThemes` flag with an `ACTIVE` Starter/Pro/Business plan
   or admin trial, otherwise the page renders the simple style without changing
-  the saved draft.
+  the saved draft. Button destinations follow one rule on every side of the
+  app (`isSafeLinkInBioDestination` in
+  `core/models/link_in_bio_destination.dart`: http(s), one `mailto:` address
+  or one `tel:` number), the same as the server's `readLinkInBioUrl`; the
+  editor's validator and the API client reading a saved profile back share it,
+  so an email or phone button the server stored no longer makes the editor
+  fail to load (audit run-4 ส3, 2026-12-03).
 - Age confirmation (`features/age_confirmation`): after sign-in and before
   onboarding, an account that has not confirmed sees a one-time self-declaration
   (age of majority where the member lives, at least 18; no date of birth).
@@ -748,6 +754,32 @@ from current connections with one read per request (`createAccountSetNumberReade
 the one account into the caller's attempt set and cancels only posts bound to
 it. All sets share the member's one PostPeer profile.
 
+Drafts and clip sets remember their account set (2026-12-03, Mobile only,
+audit run-4 finding ส1). Before, a reopened draft or a resumed clip set posted
+to whatever set the composer currently showed, usually the primary set. Now
+the phone stores the set number next to the rest of the draft: an optional
+`accountSet` in a single draft's `manifest.json` (`PublishDraft.accountSet`,
+`publish_draft_store.dart`) and in the clip-set journal
+(`ClipGroupDraft.accountSet`); splitting a draft copies its set to the clip set
+and to every part. Neither format version changed: an older draft or journal
+has no field and posts through the current choice as before, and a damaged
+value in a manifest reads as none. The set is not media, so it stays out of
+`publishMediaContentFingerprint` and upload receipts saved by earlier builds
+still match. `uploader_account_sets.dart` makes the remembered set the post's
+set (`_requiredAccountSet`): a reopened draft and every part of a clip set,
+also on resume, go only there. A remembered set that is removed, beyond the
+plan or not active never falls back to the primary set: the channels step
+names it ("Account N, saved with this post, can no longer be used to post"),
+sending is blocked, and the request would still carry the remembered number so
+the server refuses it rather than using another set. A single draft may pick a
+set again on purpose; a clip set is fixed once a part may have reached PostDee
+(the journal refuses a set change like a channel change), and an unavailable
+set stops it with `ClipGroupAccountSetUnavailableException` before anything is
+uploaded. While account sets are off (`SOCIAL_MULTI_ACCOUNT_ENABLED=false`, a
+plain connection list) the remembered set is ignored: the post request carries
+no `accountSet`, exactly as before, and new drafts store none. The server
+contract is unchanged.
+
 Paid extra account sets (2026-11-24, local candidate, behind
 `SOCIAL_EXTRA_SETS_ENABLED`, default off; it takes effect only with
 multi-account on, RevenueCat billing and the REST key): a member on a paid plan
@@ -925,9 +957,45 @@ A default five-second drain polling budget returns `ACCOUNT_WRITE_DRAIN_FAILED`
 before cleanup while preserving committed proof/`DELETING`; normal SQL wait/
 timeout limits still apply. Exact run-token release
 occurs after cleanup settles; a crash or failed release leaves the claim.
-No TTL, automatic takeover, public ticket endpoint or operator repair tool is
-implemented. Verified private reconciliation is required for unresolved work;
-neither ticket age nor process death proves a remote effect has stopped.
+No TTL, automatic takeover or public ticket endpoint is implemented. Verified
+private reconciliation is required for unresolved work; neither ticket age nor
+process death proves a remote effect has stopped.
+
+#### Owner operation review (2026-12-03)
+
+Audit run-4 (finding ส2) found that nothing ever reconciled a retained ticket,
+so a deletion sealed the owner and then failed its drain on every retry: the
+account could be neither used nor deleted. Three changes, none of which
+releases a ticket by elapsed time:
+
+- Fewer retained tickets. Mutating GET/HEAD reads (`/auth/me`,
+  `/social-connections`, `/billing/subscription`, `/uploads/:id`) always
+  release their ticket, even when the handler throws or answers 5xx; the error
+  reaches Express after the release. `SOCIAL_CONNECTION_FAILED` (502, social
+  connection routes only: connect, refresh, Page choice, transfer, disconnect)
+  joins the codes that release, because those routes never create a post.
+  Posting, scheduling and publish workers keep their retention unchanged.
+- No sealing behind a stale ticket. A ticket older than
+  `staleOwnerOperationMinutes` (120 minutes, `ownerOperationReview.ts`; the
+  longest legitimate lifetime found is a PostPeer publish job at about 66
+  minutes worst case) cannot be running work. `GET /account/deletion-readiness`,
+  `DELETE /account` and operator deletion answer
+  `409 ACCOUNT_DELETION_NEEDS_REVIEW` before any consent or `DELETING` write.
+  The log carries codes and counts only, and Sentry gets operation
+  `account.deletionReview`.
+- An explicit operator release. From a local checkout in `apps/api`, with
+  `DATABASE_URL` set to the target database (`.env` files are not read; the
+  script needs `tsx`, a dev dependency, so it does not run on Render):
+  `npm run owner-operations -- list [--older-than-minutes N]` prints one line
+  per owner holding tickets older than N minutes (default and minimum 120):
+  owner id, row count, oldest start (UTC) and account state. After checking
+  that none of that owner's posts or connections is still being processed,
+  `npm run owner-operations -- release --owner <id> --confirm` deletes only that
+  owner's tickets older than N minutes; without `--confirm` it opens no
+  database. A sealed owner's deletion then finishes on the next retry.
+
+A crashed `ManagedOwnerDeletionRun` claim is not covered by the script and
+still needs manual reconciliation.
 `finishOwnerDeletion` requires a sealed owner and no tickets before erasing
 sessions. See the local two-process receipt and remaining gates in
 [`2026-10-14-shared-owner-operation-drain.md`](docs/superpowers/plans/2026-10-14-shared-owner-operation-drain.md).
@@ -1438,7 +1506,9 @@ Rules:
 - Mobile sends up to three parts at once (`multipartPartConcurrency` in
   `core/network/api_client/api_multipart_parts.dart`, 2026-12-02): one request
   rarely fills a phone's uplink, and each part's signing request overlaps the
-  other parts' bytes. A cancel, or a part that fails after its retries, closes
+  other parts' bytes. Each part has its own 60-second idle window (below), so
+  parts sharing a slow uplink slow down but do not time out. A cancel, or a
+  part that fails after its retries, closes
   the parts on their way, starts no new part, aborts the session and reports
   that first failure. Completion lists the parts in order. The API is
   unchanged: signing a part only reads the session.
@@ -1592,9 +1662,17 @@ Rules:
 
 The mobile HTTP client applies an end-to-end 20-second deadline to ordinary
 JSON requests, including token refresh, connection, and body consumption.
-Transcription, prepare, planning, and caption-generation POSTs use 120 seconds;
-legacy upload PUTs and each multipart part PUT use 180 seconds. Constructor
-overrides support deterministic tests. On `API_REQUEST_TIMEOUT` (client-local
+Transcription, prepare, planning, and caption-generation POSTs use 120 seconds.
+Legacy upload PUTs and each multipart part PUT follow progress
+(`_UploadDeadline` in `core/network/api_client/api_upload_deadline.dart`): they
+time out only when the connection takes no body bytes for `uploadIdleTimeout`
+(60 seconds), or when the answer does not come within `uploadRequestTimeout`
+(180 seconds, or the time the body took if longer) after the last byte. A
+browser hands the body to fetch at once without progress, so there a part
+gets `uploadRequestTimeout` × `multipartPartConcurrency`. A slow uplink that
+keeps moving is never cut off; before 2026-12-03 the 180 seconds bounded the
+whole PUT, which three parts in flight turned into a ~2.2 Mbit/s minimum
+(audit run-4 ก1). Constructor overrides support deterministic tests. On `API_REQUEST_TIMEOUT` (client-local
 `ApiException` status `408`), a pending request is aborted or an active response
 subscription is canceled; late completions cannot start the next HTTP stage.
 The client does not close a shared HTTP client to cancel unrelated requests.

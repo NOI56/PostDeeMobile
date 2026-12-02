@@ -69,6 +69,7 @@ List<PublishDraft> projectClipGroupDrafts(
           uploadedMedia: draft.uploadedMedia,
           clipGroupId: groupId,
           isClipGroupSource: isSource,
+          accountSet: draft.accountSet,
         );
       }(),
   ]);

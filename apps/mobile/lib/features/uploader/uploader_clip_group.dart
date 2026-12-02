@@ -531,8 +531,13 @@ extension _UploaderClipGroups on _UploaderScreenState {
 
     try {
       guard();
+      // The saved clip set decides the set, also when it is resumed later.
+      if (group.accountSet != null) {
+        _updateClipGroupState(() => _adoptClipGroupAccountSet(group));
+      }
       await _loadConnections();
       guard();
+      _requireClipGroupAccountSet();
       final subscription = await _loadSubscription();
       guard();
       final pending = group.activeItems.where((item) => !item.isAccepted).toList();

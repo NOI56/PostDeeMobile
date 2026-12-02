@@ -966,6 +966,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   String? _readinessLoadError;
   late int? _chosenAccountSet =
       widget.clipGroupAccountSet ?? widget.initialAccountSet;
+  // The set a reopened draft or clip set must post to (uploader_account_sets).
+  late int? _requiredAccountSet = _initialRequiredAccountSet;
   PlatformPublishSettings _platformSettings = const PlatformPublishSettings();
   bool _platformSettingsFromRestoredDraft = false;
   bool _postAgainNeedsFirstVideo = false;
@@ -1658,20 +1660,6 @@ class _UploaderScreenState extends State<UploaderScreen>
         ],
       );
 
-  String? get _selectedReadinessIssue {
-    if (_selectedPlatforms.isEmpty) return null;
-    if (_channelReadinessError != null) return _channelReadinessError;
-    if (!_channelReadinessSupported) return null;
-    for (final platform in _selectedPlatforms) {
-      final readiness = _channelReadiness[platform];
-      if (readiness == null || readiness.blocksPublishing) {
-        return '${publishReviewPlatformLabel(platform)}: '
-            '${_channelReadinessLabel(readiness)}';
-      }
-    }
-    return null;
-  }
-
   Future<List<SocialPublishingConnectionReadiness>?>
       _fetchChannelReadiness() async {
     try {
@@ -2169,6 +2157,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           ..sort()),
         _platformSettings.toDraftJson(),
         _coverResult?.localImagePath,
+        _requiredAccountSet,
         if (_channelTrimPlanForDraft case final plan?) plan.toJson(),
       ]);
 
@@ -3692,7 +3681,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _loadedConnections = const [];
       _loadedReadiness = null;
       _readinessLoadError = null;
-      _chosenAccountSet = widget.clipGroupAccountSet;
+      _resetAccountSetChoice();
       _channelReadinessSupported = false;
       _channelReadinessError = null;
       _platformSettings = const PlatformPublishSettings();
@@ -6248,6 +6237,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           uploadedMedia: _activeDraftUploadedMedia,
           clipGroupId: _activeClipGroupId,
           isClipGroupSource: _activeIsClipGroupSource,
+          accountSet: _accountSetForDraft,
         ),
       );
       if (!_draftOperationStillOwned(
@@ -6480,6 +6470,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         !draft.scheduledAt!.isAfter(widget.now().toUtc());
 
     setState(() {
+      _restoreDraftAccountSet(draft);
       _activeDraftId = draft.id;
       _openedSavedDraft = true;
       _activeClipGroupId = draft.clipGroupId;

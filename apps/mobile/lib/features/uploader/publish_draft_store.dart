@@ -675,6 +675,8 @@ class FilePublishDraftStore
       // Optional like the schedule plan; a draft without trims omits it.
       if (request.channelTrimPlan?.isNotEmpty ?? false)
         'channelTrimPlan': request.channelTrimPlan!.toJson(),
+      // Optional too, and not media: the fingerprint above ignores it.
+      if (request.accountSet != null) 'accountSet': request.accountSet,
     };
   }
 
@@ -941,6 +943,7 @@ class FilePublishDraftStore
             PlatformSchedulePlan.fromJson(manifest['platformSchedulePlan']),
         // Likewise a damaged trim plan reads as no plan.
         channelTrimPlan: _readChannelTrimPlan(manifest['channelTrimPlan']),
+        accountSet: _readAccountSet(manifest['accountSet']),
       );
     } on FormatException {
       return null;
@@ -952,6 +955,11 @@ class FilePublishDraftStore
       return null;
     }
   }
+
+  /// A set number, or null when absent (drafts saved before sets were
+  /// remembered) or damaged, which posts through the current choice.
+  static int? _readAccountSet(Object? value) =>
+      value is int && value > 0 ? value : null;
 
   static ChannelTrimPlan? _readChannelTrimPlan(Object? json) {
     try {
@@ -1019,7 +1027,8 @@ class FilePublishDraftStore
       );
     }
     if (request.videoName.trim().isEmpty ||
-        request.createdAt.isAfter(request.updatedAt)) {
+        request.createdAt.isAfter(request.updatedAt) ||
+        (request.accountSet != null && request.accountSet! < 1)) {
       throw const PublishDraftValidationException('Draft metadata is invalid.');
     }
     if ((request.coverImageFile == null) != (request.coverDesign == null)) {

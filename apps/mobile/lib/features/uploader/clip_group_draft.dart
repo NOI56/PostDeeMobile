@@ -126,6 +126,7 @@ class ClipGroupDraft {
     this.revision = 0,
     this.captionContext,
     Set<String>? selectedPlatformApiValues,
+    this.accountSet,
   })  : items = List.unmodifiable(items),
         _selectedPlatformApiValues = selectedPlatformApiValues == null
             ? null
@@ -143,6 +144,12 @@ class ClipGroupDraft {
   final int revision;
   final ClipGroupCaptionContext? captionContext;
   final Set<String>? _selectedPlatformApiValues;
+
+  /// The account set ("บัญชี N") every part goes to. Null on sets saved
+  /// before it was remembered, which post through the composer's choice.
+  /// Android does not install an older build over this one without wiping
+  /// local drafts, so the version stays unchanged.
+  final int? accountSet;
 
   /// Media destinations prepared by the split plan never change. The user's
   /// current selection is a subset, so deselecting a channel preserves files.
@@ -175,6 +182,7 @@ class ClipGroupDraft {
     int? revision,
     Object? captionContext = _keepClipGroupValue,
     Set<String>? selectedPlatformApiValues,
+    Object? accountSet = _keepClipGroupValue,
   }) =>
       ClipGroupDraft(
         id: id,
@@ -192,6 +200,9 @@ class ClipGroupDraft {
             : captionContext as ClipGroupCaptionContext?,
         selectedPlatformApiValues:
             selectedPlatformApiValues ?? _selectedPlatformApiValues,
+        accountSet: identical(accountSet, _keepClipGroupValue)
+            ? this.accountSet
+            : accountSet as int?,
       );
 
   Map<String, Object?> toJson() => {
@@ -208,6 +219,7 @@ class ClipGroupDraft {
           'selectedPlatformApiValues': selectedPlatformApiValues.toList()
             ..sort(),
         'deliveryMode': deliveryMode.name,
+        if (accountSet != null) 'accountSet': accountSet,
         'items': items.map((item) => item.toJson()).toList(),
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
@@ -221,6 +233,7 @@ class ClipGroupDraft {
     final items = json['items'];
     final captionContext = json['captionContext'];
     final selected = json['selectedPlatformApiValues'];
+    final accountSet = json['accountSet'];
     if (!const {1, 2}.contains(json['version']) ||
         (json['version'] == 1 && selected != null) ||
         (json['version'] == 2 &&
@@ -233,6 +246,7 @@ class ClipGroupDraft {
         json['title'] is! String ||
         json['sharedCaption'] is! String ||
         json['revision'] is! int ||
+        (accountSet != null && accountSet is! int) ||
         (captionContext != null && captionContext is! Map<String, dynamic>) ||
         mode == null ||
         items is! List ||
@@ -259,6 +273,7 @@ class ClipGroupDraft {
               captionContext as Map<String, dynamic>),
       selectedPlatformApiValues:
           selected == null ? null : (selected as List).cast<String>().toSet(),
+      accountSet: accountSet as int?,
     );
     validateClipGroupDraft(group);
     return group;
@@ -276,6 +291,7 @@ void validateClipGroupDraft(ClipGroupDraft group) {
       group.items.isEmpty ||
       group.items.length > 64 ||
       group.revision < 0 ||
+      (group.accountSet != null && group.accountSet! < 1) ||
       !group.preparedPlatformApiValues
           .containsAll(group.selectedPlatformApiValues) ||
       group.createdAt.isAfter(group.updatedAt)) {

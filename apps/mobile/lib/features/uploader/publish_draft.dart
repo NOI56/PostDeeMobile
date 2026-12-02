@@ -76,6 +76,7 @@ class PublishDraft {
     this.isClipGroupSource = false,
     this.platformSchedulePlan,
     this.channelTrimPlan,
+    this.accountSet,
   });
 
   final int version;
@@ -109,6 +110,11 @@ class PublishDraft {
   /// Per-channel trimmed parts of the clip; null when every channel gets the
   /// whole clip.
   final ChannelTrimPlan? channelTrimPlan;
+
+  /// The account set ("บัญชี N") the post goes to; null on drafts saved
+  /// before sets were remembered, which post through the current choice.
+  /// Not media, so it never enters the upload receipt's fingerprint.
+  final int? accountSet;
 }
 
 /// One uploaded video file of a [PublishDraftUploadedMedia] receipt.
@@ -278,6 +284,7 @@ class PublishDraftSaveRequest {
     this.moveVideoFile = false,
     this.platformSchedulePlan,
     this.channelTrimPlan,
+    this.accountSet,
   });
 
   final String id;
@@ -316,4 +323,7 @@ class PublishDraftSaveRequest {
 
   /// Per-channel trimmed parts; null or empty when nothing is trimmed.
   final ChannelTrimPlan? channelTrimPlan;
+
+  /// The account set the post goes to; null when none was chosen.
+  final int? accountSet;
 }

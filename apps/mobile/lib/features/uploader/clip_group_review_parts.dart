@@ -1,16 +1,17 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import '../home/home_draft_thumbnail.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/post_schedule_policy.dart';
+import '../shared/post_thumbnail_store.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_time_picker.dart';
+import 'publish_review_screen.dart';
 import 'publish_schedule_panel.dart';
 import 'review_localizations.dart';
 
@@ -62,7 +63,7 @@ String _spacingLabel(BuildContext context, ClipGroupScheduleSpacing spacing) =>
 /// How a part row's extra line reads.
 enum ClipGroupPartNoteTone { quiet, accepted, problem }
 
-/// One part's row data for [ClipGroupReviewPartRows]. Every text is already
+/// One part's data for [ClipGroupReviewPartRows]. Every text is already
 /// localized by the caller.
 @immutable
 class ClipGroupPartRowData {
@@ -75,6 +76,13 @@ class ClipGroupPartRowData {
     this.timeProblem,
     this.note,
     this.noteTone = ClipGroupPartNoteTone.quiet,
+    this.caption,
+    this.platformCaptions = const {},
+    this.youtubeTitle,
+    this.range,
+    this.videoPath = '',
+    this.aspectLabel,
+    this.showPlatforms = true,
   });
 
   /// The part's draft id, used in keys.
@@ -86,25 +94,54 @@ class ClipGroupPartRowData {
   final String time;
   final String? coverPath;
 
-  /// Screen-reader reason a time cannot be used; paints the time as an error.
+  /// Why the time cannot be used; paints the time as an error.
   final String? timeProblem;
   final String? note;
   final ClipGroupPartNoteTone noteTone;
+
+  /// The caption the part posts with; null hides the caption, such as for a
+  /// part PostDee already received. Ignored while [platformCaptions] is set.
+  final String? caption;
+
+  /// Each channel's own caption when the part uses separate captions.
+  final Map<SocialPlatform, String> platformCaptions;
+
+  /// The "ชื่อวิดีโอ: …" line when the part goes to YouTube.
+  final String? youtubeTitle;
+
+  /// Where the part sits in the source clip, such as 0:00–1:00.
+  final String? range;
+
+  /// The part's file on the phone; empty when it is no longer there.
+  final String videoPath;
+
+  /// The clip's shape, such as 9:16.
+  final String? aspectLabel;
+
+  /// False when every part goes to the same channels, which the channel list
+  /// under the parts already names.
+  final bool showPlatforms;
 }
 
-/// The clip set's parts, one short row each, grouped with hairline dividers
-/// inside the caller's card (no card of its own).
+/// The clip set's parts, each drawn like the clip of a single post's review:
+/// its picture with "พรีวิว" on the left, and on the right its name and time
+/// (tap for its details), its caption and where it sits in the clip. Parts
+/// are separated by hairline dividers and carry no card of their own.
 class ClipGroupReviewPartRows extends StatelessWidget {
   const ClipGroupReviewPartRows({
     super.key,
     required this.rows,
     required this.onOpen,
+    this.onPreview,
   });
 
   final List<ClipGroupPartRowData> rows;
 
-  /// Null disables every row.
+  /// Null disables every part's details.
   final ValueChanged<String>? onOpen;
+
+  /// Null disables every preview.
+  final ValueChanged<String>? onPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -114,16 +151,204 @@ class ClipGroupReviewPartRows extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var index = 0; index < rows.length; index++) ...[
-          if (index > 0) Divider(height: 1, color: AppTheme.borderSoft),
-          _PartRow(row: rows[index], onOpen: onOpen),
+          if (index > 0) ...[
+            const SizedBox(height: AppTheme.spaceMd),
+            Divider(height: 1, color: AppTheme.borderSoft),
+            const SizedBox(height: AppTheme.spaceMd),
+          ],
+          _PartBlock(row: rows[index], onOpen: onOpen, onPreview: onPreview),
         ],
       ],
     );
   }
 }
 
-class _PartRow extends StatelessWidget {
-  const _PartRow({required this.row, required this.onOpen});
+class _PartBlock extends StatelessWidget {
+  const _PartBlock({
+    required this.row,
+    required this.onOpen,
+    required this.onPreview,
+  });
+
+  final ClipGroupPartRowData row;
+  final ValueChanged<String>? onOpen;
+  final ValueChanged<String>? onPreview;
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = onPreview == null || row.videoPath.isEmpty
+        ? null
+        : () => onPreview!(row.id);
+    final coverPath = row.coverPath?.trim() ?? '';
+    // Without a cover, the clip's still kept on the phone stands in. When
+    // stills are off (tests, or before the app enables them) the play mark
+    // shows instead of a video player for every part.
+    final still = coverPath.isEmpty &&
+            row.videoPath.isNotEmpty &&
+            PostThumbnailStore.instance.isEnabled
+        ? HomeDraftThumbnail(
+            key: ValueKey('clip-group-part-still-${row.id}/${row.videoPath}'),
+            videoPath: row.videoPath,
+          )
+        : null;
+    final caption = row.caption;
+    final muted = TextStyle(
+      fontSize: AppTheme.fontMicro,
+      color: AppTheme.textMuted,
+    );
+    return Row(
+      key: ValueKey('clip-group-part-${row.id}'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 88,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PublishReviewThumbnail(
+                coverResult: null,
+                previewImagePath: coverPath.isEmpty ? null : coverPath,
+                videoAspectLabel: row.aspectLabel,
+                onPreview: preview,
+                fallback: still,
+                tapKey: ValueKey('clip-group-part-thumbnail-${row.id}'),
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                key: ValueKey('clip-group-part-preview-${row.id}'),
+                onPressed: preview,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.accentCyanInk,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                  textStyle: AppTheme.uiFont(
+                      fontSize: AppTheme.fontCaption,
+                      fontWeight: FontWeight.w700),
+                ),
+                child: const ReviewText('พรีวิว', textAlign: TextAlign.center),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _PartHeader(row: row, onOpen: onOpen),
+              if (caption != null) ...[
+                const SizedBox(height: AppTheme.spaceSm),
+                ReviewText(
+                  'แคปชั่น',
+                  style: TextStyle(
+                    fontSize: AppTheme.fontCaption,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                if (row.platformCaptions.isEmpty)
+                  _PartCaption(
+                      key: ValueKey('clip-group-part-caption-${row.id}'),
+                      caption: caption,
+                      maxLines: 4)
+                else
+                  for (final entry in row.platformCaptions.entries)
+                    Padding(
+                      key: ValueKey(
+                          'clip-group-part-caption-${row.id}-${entry.key.apiValue}'),
+                      padding: const EdgeInsets.only(bottom: AppTheme.spaceXs),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: SocialPlatformLogo(
+                                platform: entry.key, size: 18),
+                          ),
+                          const SizedBox(width: AppTheme.spaceSm),
+                          Expanded(
+                              child: _PartCaption(
+                                  caption: entry.value, maxLines: 2)),
+                        ],
+                      ),
+                    ),
+              ],
+              if (row.youtubeTitle case final title?) ...[
+                const SizedBox(height: AppTheme.spaceXs),
+                Text(
+                  title,
+                  key: ValueKey('clip-group-part-youtube-title-${row.id}'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: AppTheme.fontCaption,
+                    height: 1.4,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ],
+              if (row.range case final range?) ...[
+                const SizedBox(height: AppTheme.spaceSm),
+                Text(range,
+                    key: ValueKey('clip-group-part-range-${row.id}'),
+                    style: muted),
+              ],
+              if (row.showPlatforms && row.platforms.isNotEmpty) ...[
+                const SizedBox(height: AppTheme.spaceSm),
+                Semantics(
+                  label: row.platforms
+                      .map((platform) => platform.label)
+                      .join(', '),
+                  child: ExcludeSemantics(
+                    child: Wrap(
+                      key: ValueKey('clip-group-part-platforms-${row.id}'),
+                      spacing: AppTheme.spaceXs,
+                      runSpacing: AppTheme.spaceXs,
+                      children: [
+                        for (final platform in row.platforms)
+                          SocialPlatformLogo(platform: platform, size: 18),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PartCaption extends StatelessWidget {
+  const _PartCaption({super.key, required this.caption, required this.maxLines});
+
+  final String caption;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = caption.trim();
+    return Text(
+      trimmed.isEmpty
+          ? localizeReviewMessage(context, '(ไม่มีแคปชั่น)')
+          : trimmed,
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: AppTheme.fontLabel,
+        height: 1.5,
+        color: trimmed.isEmpty ? AppTheme.textMuted : AppTheme.textPrimary,
+      ),
+    );
+  }
+}
+
+/// The part's name, time and note; tapping opens its details.
+class _PartHeader extends StatelessWidget {
+  const _PartHeader({required this.row, required this.onOpen});
 
   final ClipGroupPartRowData row;
   final ValueChanged<String>? onOpen;
@@ -140,98 +365,65 @@ class _PartRow extends StatelessWidget {
     };
     final onTap = onOpen == null ? null : () => onOpen!(row.id);
     final content = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 64),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceSm),
-        child: Row(
-          children: [
-            ExcludeSemantics(child: _PartCover(path: row.coverPath)),
-            const SizedBox(width: AppTheme.spaceMd),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    row.label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.labelText.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary,
-                    ),
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  row.label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.labelText.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimary,
                   ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  row.time,
+                  key: ValueKey('clip-group-part-row-${row.id}-time'),
+                  style: AppTheme.captionText.copyWith(
+                    color: problem != null ? error : AppTheme.textSecondary,
+                    fontWeight:
+                        problem != null ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+                if (problem != null) ...[
                   const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      if (problem != null) ...[
-                        Icon(Icons.error_outline,
-                            size: 14, color: error, semanticLabel: problem),
-                        const SizedBox(width: AppTheme.spaceXs),
-                      ],
-                      Flexible(
-                        child: Text(
-                          row.time,
-                          key: ValueKey('clip-group-part-row-${row.id}-time'),
-                          style: AppTheme.captionText.copyWith(
-                            color: problem != null
-                                ? error
-                                : AppTheme.textSecondary,
-                            fontWeight: problem != null
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                          ),
-                        ),
-                      ),
-                    ],
+                  Text(
+                    problem,
+                    key: ValueKey('clip-group-part-row-${row.id}-problem'),
+                    style: AppTheme.captionText
+                        .copyWith(color: error, fontWeight: FontWeight.w600),
                   ),
-                  if (note != null) ...[
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            note,
-                            key: ValueKey('clip-group-part-row-${row.id}-note'),
-                            style: AppTheme.captionText.copyWith(
-                              color: noteColor,
-                              fontWeight:
-                                  row.noteTone == ClipGroupPartNoteTone.quiet
-                                      ? FontWeight.w400
-                                      : FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: AppTheme.spaceXs),
-                  Semantics(
-                    label: row.platforms
-                        .map((platform) => platform.label)
-                        .join(', '),
-                    child: ExcludeSemantics(
-                      child: Wrap(
-                        spacing: AppTheme.spaceXs,
-                        runSpacing: AppTheme.spaceXs,
-                        children: [
-                          for (final platform in row.platforms)
-                            SocialPlatformLogo(platform: platform, size: 18),
-                        ],
-                      ),
+                ],
+                if (note != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    note,
+                    key: ValueKey('clip-group-part-row-${row.id}-note'),
+                    style: AppTheme.captionText.copyWith(
+                      color: noteColor,
+                      fontWeight: row.noteTone == ClipGroupPartNoteTone.quiet
+                          ? FontWeight.w400
+                          : FontWeight.w600,
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
-            const SizedBox(width: AppTheme.spaceSm),
-            Icon(
-              Icons.chevron_right,
-              size: 20,
-              color: onTap == null ? AppTheme.borderSoft : AppTheme.textMuted,
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: AppTheme.spaceSm),
+          Icon(
+            Icons.chevron_right,
+            size: 20,
+            color: onTap == null ? AppTheme.borderSoft : AppTheme.textMuted,
+          ),
+        ],
       ),
     );
     return MergeSemantics(
@@ -246,46 +438,6 @@ class _PartRow extends StatelessWidget {
             child: content,
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The part's saved cover, or a flat placeholder. Never decodes the video,
-/// so a long set does not hold several players open.
-class _PartCover extends StatelessWidget {
-  const _PartCover({required this.path});
-
-  final String? path;
-
-  static const _width = 36.0;
-  static const _height = 64.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final trimmed = path?.trim();
-    final file = trimmed == null || trimmed.isEmpty ? null : File(trimmed);
-    final placeholder = ColoredBox(
-      color: AppTheme.glassDeep,
-      child: Center(
-        child:
-            Icon(Icons.play_arrow_rounded, size: 18, color: AppTheme.textMuted),
-      ),
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-      child: SizedBox(
-        width: _width,
-        height: _height,
-        child: file != null && file.existsSync()
-            ? Image.file(
-                file,
-                fit: BoxFit.cover,
-                cacheWidth: 108,
-                excludeFromSemantics: true,
-                errorBuilder: (_, __, ___) => placeholder,
-              )
-            : placeholder,
       ),
     );
   }

@@ -260,16 +260,6 @@ class PublishReviewSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final trimmedCaption = caption.trim();
     final resolvedSettings = platformSettings.resolvedForCaption(caption);
-    final hasMissingConnectionIdentity = platforms.any(
-      (platform) => connectionDisplayNames[platform]?.trim().isNotEmpty != true,
-    );
-    final hasUnknownOutcome = !publishReviewCanConfirm(
-      platforms: platforms,
-      platformSettings: resolvedSettings,
-      connectionDisplayNames: connectionDisplayNames,
-      scheduledAt: scheduledAt,
-      platformScheduledAt: platformScheduledAt,
-    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -282,7 +272,7 @@ class PublishReviewSummary extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _ReviewVideoThumbnail(
+                  PublishReviewThumbnail(
                     coverResult: coverResult,
                     previewImagePath: previewImagePath,
                     previewImageBytes: previewImageBytes,
@@ -398,6 +388,93 @@ class PublishReviewSummary extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 18),
+        PublishReviewChannelList(
+          platforms: platforms,
+          platformSettings: resolvedSettings,
+          connectionDisplayNames: connectionDisplayNames,
+          scheduledAt: scheduledAt,
+          platformScheduledAt: platformScheduledAt,
+          onEditPlatforms: onEditPlatforms,
+          platformFooters: platformFooters,
+        ),
+        if (showSchedule) ...[
+          const SizedBox(height: 9),
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: AppTheme.glass,
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+              border: Border.all(color: AppTheme.border),
+            ),
+            child: _SummaryRow(
+              label: 'ตั้งเวลา',
+              value: _scheduleLabel(context),
+              valueColor: AppTheme.textPrimary,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The "โพสต์ไปยัง N ช่องทาง" part of review: one row per channel with its
+/// account and how it will be posted, the YouTube upload notice, and a
+/// warning when something cannot be confirmed. A single post and a clip set
+/// show the same list.
+class PublishReviewChannelList extends StatelessWidget {
+  const PublishReviewChannelList({
+    super.key,
+    required this.platforms,
+    required this.platformSettings,
+    this.platformSettingsByPlatform = const {},
+    this.connectionDisplayNames = const {},
+    this.scheduledAt,
+    this.platformScheduledAt,
+    this.onEditPlatforms,
+    this.platformFooters = const {},
+    this.showYouTubeTitle = true,
+  });
+
+  final List<SocialPlatform> platforms;
+
+  /// Settings already resolved for the caption.
+  final PlatformPublishSettings platformSettings;
+
+  /// A channel's own settings when they come from another draft, such as the
+  /// first part of a clip set that goes to it. Missing channels use
+  /// [platformSettings].
+  final Map<SocialPlatform, PlatformPublishSettings> platformSettingsByPlatform;
+  final Map<SocialPlatform, String> connectionDisplayNames;
+  final DateTime? scheduledAt;
+  final Map<SocialPlatform, DateTime?>? platformScheduledAt;
+  final VoidCallback? onEditPlatforms;
+  final Map<SocialPlatform, Widget> platformFooters;
+
+  /// False when the YouTube title is shown elsewhere, such as under each part
+  /// of a clip set, because every part has its own.
+  final bool showYouTubeTitle;
+
+  PlatformPublishSettings _settingsFor(SocialPlatform platform) =>
+      platformSettingsByPlatform[platform] ?? platformSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasMissingConnectionIdentity = platforms.any(
+      (platform) => connectionDisplayNames[platform]?.trim().isNotEmpty != true,
+    );
+    final hasUnknownOutcome = platforms.isEmpty ||
+        platforms.any((platform) => !publishReviewCanConfirm(
+              platforms: [platform],
+              platformSettings: _settingsFor(platform),
+              connectionDisplayNames: connectionDisplayNames,
+              scheduledAt: scheduledAt,
+              platformScheduledAt: platformScheduledAt,
+            ));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
         Wrap(
           spacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -422,12 +499,13 @@ class PublishReviewSummary extends StatelessWidget {
         for (final platform in platforms)
           _PlatformOutcomeRow(
             platform: platform,
-            settings: resolvedSettings,
+            settings: _settingsFor(platform),
             scheduledAt: publishReviewTimeFor(platform,
                 scheduledAt: scheduledAt,
                 platformScheduledAt: platformScheduledAt),
             connectionDisplayName: connectionDisplayNames[platform],
             footer: platformFooters[platform],
+            showYouTubeTitle: showYouTubeTitle,
           ),
         if (platforms.contains(SocialPlatform.youtubeShorts)) ...[
           const YouTubeUploadNotice(),
@@ -477,34 +555,33 @@ class PublishReviewSummary extends StatelessWidget {
             ),
           ),
         ],
-        if (showSchedule) ...[
-          const SizedBox(height: 9),
-          Container(
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: AppTheme.glass,
-              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-              border: Border.all(color: AppTheme.border),
-            ),
-            child: _SummaryRow(
-              label: 'ตั้งเวลา',
-              value: _scheduleLabel(context),
-              valueColor: AppTheme.textPrimary,
-            ),
-          ),
-        ],
       ],
     );
   }
 }
 
-class _ReviewVideoThumbnail extends StatelessWidget {
-  const _ReviewVideoThumbnail({
+/// The review line naming the YouTube video title, already localized.
+String publishReviewYouTubeTitleLine(BuildContext context, String title) {
+  final trimmed = title.trim();
+  return reviewText(
+      context,
+      'ชื่อวิดีโอ: ${trimmed.isEmpty ? 'ยังไม่ระบุ' : trimmed}',
+      'Video title: ${trimmed.isEmpty ? 'Not specified' : trimmed}');
+}
+
+/// The clip's picture in review: its cover, else [previewImagePath] or
+/// [previewImageBytes], else [fallback], else a play mark. Tapping it calls
+/// [onPreview].
+class PublishReviewThumbnail extends StatelessWidget {
+  const PublishReviewThumbnail({
+    super.key,
     required this.coverResult,
-    required this.previewImagePath,
-    required this.previewImageBytes,
-    required this.videoAspectLabel,
+    this.previewImagePath,
+    this.previewImageBytes,
+    this.videoAspectLabel,
     this.onPreview,
+    this.fallback,
+    this.tapKey = const ValueKey('publish-review-thumbnail'),
   });
 
   final CoverEditorResult? coverResult;
@@ -512,6 +589,10 @@ class _ReviewVideoThumbnail extends StatelessWidget {
   final Uint8List? previewImageBytes;
   final String? videoAspectLabel;
   final VoidCallback? onPreview;
+
+  /// Drawn when there is no cover or preview image, such as the clip's still.
+  final Widget? fallback;
+  final Key tapKey;
 
   @override
   Widget build(BuildContext context) {
@@ -546,6 +627,8 @@ class _ReviewVideoThumbnail extends StatelessWidget {
                   ? Image.memory(bytes!, key: imageKey, fit: BoxFit.cover)
                   : Image.file(file!, key: imageKey, fit: BoxFit.cover),
             )
+          else if (fallback case final fallback?)
+            Positioned.fill(child: fallback)
           else
             const Center(
               child: Icon(
@@ -586,7 +669,7 @@ class _ReviewVideoThumbnail extends StatelessWidget {
       button: true,
       label: localizeReviewMessage(context, 'ดูตัวอย่างคลิป'),
       child: PostDeePressFeedback(child: InkWell(
-        key: const ValueKey('publish-review-thumbnail'),
+        key: tapKey,
         onTap: onPreview,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: thumbnail,
@@ -626,6 +709,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
     required this.scheduledAt,
     this.connectionDisplayName,
     this.footer,
+    this.showYouTubeTitle = true,
   });
 
   final SocialPlatform platform;
@@ -633,6 +717,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
   final DateTime? scheduledAt;
   final String? connectionDisplayName;
   final Widget? footer;
+  final bool showYouTubeTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -659,9 +744,6 @@ class _PlatformOutcomeRow extends StatelessWidget {
             'นโยบายเนื้อหาที่มีผู้สนับสนุน: ${settings.tiktokBrandedContentPolicyConfirmed ? 'ยืนยันแล้ว' : 'ยังไม่ยืนยัน'}',
         ],
       SocialPlatform.youtubeShorts => [
-          reviewText(context,
-              'ชื่อวิดีโอ: ${settings.youtubeTitle.trim().isEmpty ? 'ยังไม่ระบุ' : settings.youtubeTitle.trim()}',
-              'Video title: ${settings.youtubeTitle.trim().isEmpty ? 'Not specified' : settings.youtubeTitle.trim()}'),
           'สำหรับเด็ก: ${_answerLabel(settings.youtubeMadeForKids, yes: 'ใช่', no: 'ไม่ใช่')}',
           'ภาพหรือเสียงจาก AI ที่ดูเหมือนจริง: ${_answerLabel(settings.youtubeContainsSyntheticMedia, yes: 'มี', no: 'ไม่มี')}',
         ],
@@ -675,6 +757,12 @@ class _PlatformOutcomeRow extends StatelessWidget {
       SocialPlatform.threads => const [threadsCoverReviewNote],
       _ => const <String>[],
     };
+    // Every line is localized; the title is localized as a whole sentence.
+    final lines = [
+      if (platform == SocialPlatform.youtubeShorts && showYouTubeTitle)
+        publishReviewYouTubeTitleLine(context, settings.youtubeTitle),
+      for (final detail in details) localizeReviewMessage(context, detail),
+    ];
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
@@ -734,15 +822,13 @@ class _PlatformOutcomeRow extends StatelessWidget {
                         : Theme.of(context).colorScheme.error,
                   ),
                 ),
-                if (details.isNotEmpty) ...[
+                if (lines.isNotEmpty) ...[
                   const SizedBox(height: 5),
-                  for (var detailIndex = 0; detailIndex < details.length; detailIndex++)
+                  for (final line in lines)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        platform == SocialPlatform.youtubeShorts && detailIndex == 0
-                            ? details[detailIndex]
-                            : localizeReviewMessage(context, details[detailIndex]),
+                        line,
                         style: TextStyle(
                           fontSize: AppTheme.fontCaption,
                           height: 1.4,

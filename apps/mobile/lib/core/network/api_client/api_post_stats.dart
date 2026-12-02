@@ -90,6 +90,10 @@ Set<PostStatsMetric> _readUnavailableMetrics(Object? raw) {
 DateTime? _readPostStatsTime(Object? raw) =>
     raw is String ? DateTime.tryParse(raw)?.toUtc() : null;
 
+/// `range=7d`, plus `&accountSet=2` for one account set (2026-12-02).
+String _postStatsQuery(PostStatsRange range, int? accountSet) =>
+    'range=${range.apiValue}${accountSet == null ? '' : '&accountSet=$accountSet'}';
+
 /// One UTC day of the summary: what the member's posts gained that day.
 class PostStatsDay {
   const PostStatsDay({required this.day, required this.totals});
@@ -156,6 +160,7 @@ class PostStatsSummaryResult {
   const PostStatsSummaryResult({
     this.unavailableReason,
     this.range = PostStatsRange.sevenDays,
+    this.accountSet,
     this.updatedAt,
     this.totals = PostStatsTotals.zero,
     this.previousTotals = PostStatsTotals.zero,
@@ -167,6 +172,10 @@ class PostStatsSummaryResult {
   /// Null when stats are available.
   final PostStatsUnavailableReason? unavailableReason;
   final PostStatsRange range;
+
+  /// The account set these numbers are of (`?accountSet=`); null for every
+  /// set together, and from a server that does not know the filter.
+  final int? accountSet;
 
   /// The newest time the server read numbers for this member; null before
   /// the first read.
@@ -205,6 +214,7 @@ class PostStatsSummaryResult {
       range: json['range'] == PostStatsRange.thirtyDays.apiValue
           ? PostStatsRange.thirtyDays
           : PostStatsRange.sevenDays,
+      accountSet: _readSocialAccountSetNumber(json['accountSet']),
       updatedAt: _readPostStatsTime(json['updatedAt']),
       totals: PostStatsTotals.fromJson(json['totals']),
       previousTotals: PostStatsTotals.fromJson(json['previousTotals']),
@@ -223,6 +233,7 @@ class PostStatsPostResult {
     required this.postId,
     required this.captionPreview,
     this.publishedAt,
+    this.accountSet,
     this.totals = PostStatsTotals.zero,
     this.platforms = const [],
   });
@@ -232,6 +243,10 @@ class PostStatsPostResult {
   /// The first 80 characters of the member's own caption: never translated.
   final String captionPreview;
   final DateTime? publishedAt;
+
+  /// The account set the post went to; null when it was stored without one
+  /// (it then belongs to the primary set, as on the calendar).
+  final int? accountSet;
   final PostStatsTotals totals;
   final List<PostStatsPlatformTotals> platforms;
 
@@ -244,6 +259,7 @@ class PostStatsPostResult {
       postId: postId,
       captionPreview: caption is String ? caption : '',
       publishedAt: _readPostStatsTime(raw['publishedAt']),
+      accountSet: _readSocialAccountSetNumber(raw['accountSet']),
       totals: PostStatsTotals.fromJson(raw['totals']),
       platforms: _readPlatformTotals(raw['platforms']),
     );
@@ -255,11 +271,15 @@ class PostStatsPostsResult {
   const PostStatsPostsResult({
     this.unavailableReason,
     this.range = PostStatsRange.sevenDays,
+    this.accountSet,
     this.posts = const [],
   });
 
   final PostStatsUnavailableReason? unavailableReason;
   final PostStatsRange range;
+
+  /// As [PostStatsSummaryResult.accountSet].
+  final int? accountSet;
   final List<PostStatsPostResult> posts;
 
   bool get available => unavailableReason == null;
@@ -272,6 +292,7 @@ class PostStatsPostsResult {
       range: json['range'] == PostStatsRange.thirtyDays.apiValue
           ? PostStatsRange.thirtyDays
           : PostStatsRange.sevenDays,
+      accountSet: _readSocialAccountSetNumber(json['accountSet']),
       posts: rawPosts is List
           ? rawPosts.map(PostStatsPostResult.tryParse).nonNulls.toList()
           : const [],

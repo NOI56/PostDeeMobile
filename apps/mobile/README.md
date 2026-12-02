@@ -1,5 +1,24 @@
 # PostDee Mobile
 
+## Post stats per account (2026-12-02)
+
+Branch `claude/post-stats-account-set`. The owner asked whether a member
+with several accounts can see the views of "บัญชี 2". The stats screen
+("ดูทั้งหมด" on Home's stats card) now has the calendar's account selector
+when the member has two or more account sets. It opens on "ทุกบัญชี ·
+รวมยอดของทั้ง N บัญชี", the same total Home shows, and while every account
+is shown each ranked post names its account under the caption. "เปลี่ยน"
+opens the account sheet, whose first row is "ทุกบัญชี"; picking a set
+reloads the totals, the per-app rows and the ranked posts for that set
+only, and the 7/30-day switch keeps the set. Home's card still counts every
+account. One account: nothing changes. A failed account read keeps every
+account with no error. A server that predates the filter answers without
+`accountSet`; the screen then goes back to every account and hides the
+selector, so it never shows every account's numbers under one account's
+name. New wording ("ทุกบัญชี", "รวมยอดของทั้ง N บัญชี") in Thai, English,
+Vietnamese, Filipino and Japanese. Rendered offline at 412 dp; not yet
+checked on a device (Staging has one account set).
+
 ## Clip set review looks like one post's review (2026-12-02)
 
 Branch `claude/clip-set-review-look`. After the set's send page became the

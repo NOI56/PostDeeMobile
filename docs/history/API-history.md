@@ -15,6 +15,19 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Post stats of one account set (2026-12-02, local candidate)
+
+`GET /post-stats/summary` and `GET /post-stats/posts` accept an optional
+`accountSet` (1..10) and then count only that account set's posts; both
+answers echo `accountSet`, and each ranked post carries its stored
+`accountSet` when it has one. A post stored without a set counts in the
+member's current primary set. A bad value is
+`400 INVALID_POST_STATS_ACCOUNT_SET`. Without `accountSet` the answers are
+unchanged apart from the per-post `accountSet`. No migration: the filter reads
+the existing `Post.accountSet` (`20261127180000_post_account_set`). The app's
+stats screen uses it for its "ทุกบัญชี / บัญชี N" choice; Home's card still
+counts every set.
+
 ## Readiness note without the watermark (2026-12-02, local candidate)
 
 The `GET /publishing/readiness` section no longer says mobile clients call it

@@ -35,7 +35,8 @@ export type PostStatsRecordInput = {
   days: PostStatsDayTotals[];
 };
 
-export type PostStatsPostInfo = { postId: string; caption: string; publishedAt?: string };
+// `accountSet`: the post's stored account set, left out when it has none.
+export type PostStatsPostInfo = { postId: string; caption: string; publishedAt?: string; accountSet?: number };
 
 export type PostPlatformStats = {
   platform: Platform;
@@ -73,6 +74,8 @@ type MemoryRow = {
   publishProvider?: string;
   deliveryProvider?: string;
   publishedAt?: string;
+  // The post's stored account set (one value per post).
+  accountSet?: number;
   caption: string;
   totals: PostStatsTotals;
   statsUpdatedAt?: string;
@@ -162,7 +165,8 @@ export const createInMemoryPostStatsStore = (): PostStatsStore & {
       .flatMap((row) => [...row.days.entries()]
         .filter(([day]) => day >= fromDay && day <= toDay)
         .map(([day, totals]) => ({
-          platformPublishId: row.id, postId: row.postId, platform: row.platform, day, totals: { ...totals }
+          platformPublishId: row.id, postId: row.postId, platform: row.platform,
+          ...(row.accountSet !== undefined ? { accountSet: row.accountSet } : {}), day, totals: { ...totals }
         }))),
     readLatestUpdate: async ({ userId }) => [...rows.values()]
       .filter((row) => row.userId === userId && row.statsUpdatedAt)
@@ -171,12 +175,15 @@ export const createInMemoryPostStatsStore = (): PostStatsStore & {
       .at(-1),
     listPostInfo: async ({ userId, postIds }) => {
       const wanted = new Set(postIds);
-      const seen = new Map<string, { postId: string; caption: string; publishedAt?: string }>();
+      const seen = new Map<string, PostStatsPostInfo>();
       for (const row of rows.values()) {
         if (row.userId !== userId || !wanted.has(row.postId)) continue;
         const current = seen.get(row.postId);
         const publishedAt = [current?.publishedAt, row.publishedAt].filter(Boolean).sort()[0];
-        seen.set(row.postId, { postId: row.postId, caption: row.caption, ...(publishedAt ? { publishedAt } : {}) });
+        seen.set(row.postId, {
+          postId: row.postId, caption: row.caption, ...(publishedAt ? { publishedAt } : {}),
+          ...(row.accountSet !== undefined ? { accountSet: row.accountSet } : {})
+        });
       }
       return [...seen.values()];
     },

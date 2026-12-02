@@ -2,7 +2,9 @@ import type { RequestHandler, Response, Router } from 'express';
 
 import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
 import { readAuthUser, type AuthUser } from '../auth/authTypes.js';
+import { maxSocialAccountSetsWithExtras } from '../billing/extraAccountSetCatalog.js';
 import type { Platform } from '../posts/postStore.js';
+import { defaultSocialAccountSet, isSocialAccountSetNumber } from '../socialConnections/socialConnectionStore.js';
 import { canViewPostStats } from '../subscriptions/subscriptionEntitlements.js';
 import type { SubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import {
@@ -24,9 +26,24 @@ import type { PostStatsStore } from './postStatsStore.js';
  * - POST_STATS_SYNC off: `{ available: false, reason: 'NOT_ENABLED' }`.
  * - A plan without stats (BASIC): `{ available: false, reason: 'PAID_PLAN_REQUIRED' }`.
  * Both are 200 answers so the app can show its card or teaser.
+ *
+ * Optional `accountSet` (2026-12-02): the numbers of one account set
+ * ("บัญชี 2") instead of every set together. A post counts in its stored set;
+ * one stored without a set (before 2026-11-27) counts in the member's current
+ * primary set, as the calendar shows it.
  */
 
 export type PostStatsAccess = { enabled: boolean; included: boolean };
+
+// The member's primary account set (the set chosen as active, else set 1).
+export type ReadPrimaryAccountSet = (userId: string) => Promise<number>;
+
+// The `accountSet` query: absent (every set) or one whole set number 1..10.
+const readPostStatsAccountSet = (value: unknown): { ok: true; value?: number } | { ok: false } => {
+  if (value === undefined) return { ok: true };
+  const number = typeof value === 'string' && /^\d{1,2}$/.test(value) ? Number(value) : Number.NaN;
+  return isSocialAccountSetNumber(number, maxSocialAccountSetsWithExtras) ? { ok: true, value: number } : { ok: false };
+};
 
 export type ReadPostStatsAccess = (authUser: AuthUser) => Promise<PostStatsAccess>;
 
@@ -79,14 +96,16 @@ const unavailableAnswer = (access: PostStatsAccess) => ({
 export const registerPostStatsRoutes = (
   router: Router,
   authMiddleware: RequestHandler,
-  { readAccess, store, now = () => new Date() }: {
+  { readAccess, store, readPrimaryAccountSet, now = () => new Date() }: {
     readAccess: ReadPostStatsAccess;
     store: PostStatsStore;
+    // Without it, posts stored without a set count in set 1.
+    readPrimaryAccountSet?: ReadPrimaryAccountSet;
     now?: () => Date;
   }
 ) => {
   // Answers for the owner, or undefined after it already answered.
-  const prepare = async (rangeValue: unknown, response: Response) => {
+  const prepare = async (rangeValue: unknown, accountSetValue: unknown, response: Response) => {
     response.setHeader('Cache-Control', 'private, no-store');
     const authUser = readAuthUser(response.locals);
     if (!authUser) {
@@ -105,23 +124,43 @@ export const registerPostStatsRoutes = (
       });
       return undefined;
     }
+    const accountSet = readPostStatsAccountSet(accountSetValue);
+    if (!accountSet.ok) {
+      response.status(400).json({
+        status: 'error',
+        code: 'INVALID_POST_STATS_ACCOUNT_SET',
+        message: `accountSet must be a whole number from 1 to ${maxSocialAccountSetsWithExtras} when provided`
+      });
+      return undefined;
+    }
     const at = now();
     const window = readPostStatsWindow(at, range);
-    const rows = await store.listDayRows({ userId: authUser.id, fromDay: window.fetchFrom, toDay: window.end });
-    return { authUser, range, at, rows };
+    let rows = await store.listDayRows({ userId: authUser.id, fromDay: window.fetchFrom, toDay: window.end });
+    const shownSet = accountSet.value;
+    if (shownSet !== undefined) {
+      // The primary set is read only when a post has no stored set.
+      const primary = rows.some((row) => row.accountSet === undefined)
+        ? await readPrimaryAccountSet?.(authUser.id) ?? defaultSocialAccountSet
+        : defaultSocialAccountSet;
+      rows = rows.filter((row) => (row.accountSet ?? primary) === shownSet);
+    }
+    return { authUser, range, at, rows, ...(shownSet !== undefined ? { accountSet: shownSet } : {}) };
   };
 
   router.get('/post-stats/summary', authMiddleware, async (request, response) => {
-    const prepared = await prepare(request.query.range, response);
+    const prepared = await prepare(request.query.range, request.query.accountSet, response);
     if (!prepared) return;
     const updatedAt = await store.readLatestUpdate({ userId: prepared.authUser.id });
-    response.json(buildPostStatsSummary({
-      rows: prepared.rows, now: prepared.at, range: prepared.range, ...(updatedAt ? { updatedAt } : {})
-    }));
+    response.json({
+      ...buildPostStatsSummary({
+        rows: prepared.rows, now: prepared.at, range: prepared.range, ...(updatedAt ? { updatedAt } : {})
+      }),
+      ...(prepared.accountSet !== undefined ? { accountSet: prepared.accountSet } : {})
+    });
   });
 
   router.get('/post-stats/posts', authMiddleware, async (request, response) => {
-    const prepared = await prepare(request.query.range, response);
+    const prepared = await prepare(request.query.range, request.query.accountSet, response);
     if (!prepared) return;
     const ranked = rankPostStatsPosts({ rows: prepared.rows, now: prepared.at, range: prepared.range });
     const info = new Map((await store.listPostInfo({
@@ -131,6 +170,7 @@ export const registerPostStatsRoutes = (
       status: 'ok',
       available: true,
       range: prepared.range,
+      ...(prepared.accountSet !== undefined ? { accountSet: prepared.accountSet } : {}),
       posts: ranked.flatMap((post) => {
         const details = info.get(post.postId);
         if (!details) return [];
@@ -138,6 +178,8 @@ export const registerPostStatsRoutes = (
           postId: post.postId,
           captionPreview: readCaptionPreview(details.caption),
           publishedAt: details.publishedAt ?? null,
+          // Only a stored set; the app puts a post without one in the primary set.
+          ...(details.accountSet !== undefined ? { accountSet: details.accountSet } : {}),
           totals: post.totals,
           platforms: post.platforms
         }];

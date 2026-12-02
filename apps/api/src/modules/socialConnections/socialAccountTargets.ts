@@ -65,6 +65,17 @@ export const createAccountSetNumberReader = (
   };
 };
 
+// The member's primary account set: the set chosen as active last, else set
+// 1. The plan's set limit changes no set's place at the top
+// (rankSocialAccountSets), so it is not read here.
+export const createPrimaryAccountSetReader = (store: AccountTargetReader) => async (userId: string): Promise<number> => {
+  const [connections, sets] = await Promise.all([
+    store.listConnections({ userId }),
+    store.listAccountSets(userId)
+  ]);
+  return primarySocialAccountSet(rankSocialAccountSets(sets, connections));
+};
+
 // SOCIAL_PUBLISHER=postpeer: an account saved through another provider
 // (PostProxy, or direct TikTok, kept after a rollback) throws
 // SocialAccountReconnectRequiredError, since PostPeer cannot post with it.

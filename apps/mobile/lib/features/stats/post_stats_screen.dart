@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../platforms/social_account_choice_sheet.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -13,19 +14,30 @@ import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
 import 'post_stats_parts.dart';
 
+/// [accountSet] null reads every account set together.
 typedef PostStatsSummaryLoader = Future<PostStatsSummaryResult> Function(
-    PostStatsRange range);
+    PostStatsRange range,
+    [int? accountSet]);
 typedef PostStatsPostsLoader = Future<PostStatsPostsResult> Function(
-    PostStatsRange range);
+    PostStatsRange range,
+    [int? accountSet]);
+typedef PostStatsConnectionsLoader = Future<List<SocialConnectionResult>>
+    Function();
 
 /// Post stats (paid plans, 2026-12-01): 7 or 30 days, the totals, the
 /// numbers per app and the member's posts ranked by views. Opened from the
 /// Home stats card's "ดูทั้งหมด".
+///
+/// With two or more account sets (2026-12-02) it starts on every account
+/// together, the number Home shows, and "เปลี่ยน" shows one account
+/// ("บัญชี 2") at a time; while it shows every account, each post names its
+/// account.
 class PostStatsScreen extends StatefulWidget {
   const PostStatsScreen({
     super.key,
     this.loadSummary,
     this.loadPosts,
+    this.loadSocialConnections,
     this.initialRange = PostStatsRange.sevenDays,
     this.onOpenPaywall,
   });
@@ -33,6 +45,10 @@ class PostStatsScreen extends StatefulWidget {
   /// Test seams; null reads the API.
   final PostStatsSummaryLoader? loadSummary;
   final PostStatsPostsLoader? loadPosts;
+
+  /// The account sets. Null reads the API when the stats come from the API
+  /// too; with stats seams and no connections seam nothing is read.
+  final PostStatsConnectionsLoader? loadSocialConnections;
   final PostStatsRange initialRange;
 
   /// Shown as "ดูแพ็กเกจ" when the plan no longer includes stats.
@@ -51,34 +67,81 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
   PostStatsSummaryResult? _summary;
   PostStatsPostsResult? _posts;
 
+  /// The member's account sets, kept only when there are two or more.
+  SocialConnectionList? _accountSets;
+
+  /// The account set on screen; null shows every set together.
+  int? _accountSet;
+
+  /// The server answered a chosen set with every set's numbers (it predates
+  /// `accountSet`), so the screen stays on every account.
+  bool _accountChoiceUnsupported = false;
+
   PostDeeApiClient get _api => _client ??= PostDeeApiClient();
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(_loadAccountSets());
   }
 
   String _text(String thai, String english) =>
       postDeeText(context, thai, english);
 
+  PostStatsConnectionsLoader? get _connectionsLoader =>
+      widget.loadSocialConnections ??
+      (widget.loadSummary == null && widget.loadPosts == null
+          ? _api.listSocialConnections
+          : null);
+
+  /// Best effort: without the sets the screen shows every account together
+  /// with no choice and no error of its own.
+  Future<void> _loadAccountSets() async {
+    final loader = _connectionsLoader;
+    if (loader == null) return;
+    try {
+      final sets = socialAccountSetsOf(await loader());
+      if (!mounted || sets == null || sets.accountSets.length < 2) return;
+      setState(() => _accountSets = sets);
+    } catch (_) {
+      // Keeps every account together.
+    }
+  }
+
+  SocialConnectionList? get _shownAccountSets =>
+      _accountChoiceUnsupported ? null : _accountSets;
+
   Future<void> _load() async {
     final generation = ++_generation;
     final range = _range;
+    final accountSet = _accountSet;
     setState(() {
       _loading = true;
       _failed = false;
     });
     try {
       final results = await Future.wait<Object>([
-        (widget.loadSummary ?? _api.loadPostStatsSummary)(range),
-        (widget.loadPosts ?? _api.loadPostStatsPosts)(range),
+        (widget.loadSummary ?? _api.loadPostStatsSummary)(range, accountSet),
+        (widget.loadPosts ?? _api.loadPostStatsPosts)(range, accountSet),
       ]);
       if (!mounted || generation != _generation) return;
+      final summary = results[0] as PostStatsSummaryResult;
+      final posts = results[1] as PostStatsPostsResult;
+      // An answer that does not name the chosen set holds every set's
+      // numbers; never show them under one account's name.
+      final ignored = accountSet != null &&
+          summary.available &&
+          posts.available &&
+          (summary.accountSet != accountSet || posts.accountSet != accountSet);
       setState(() {
-        _summary = results[0] as PostStatsSummaryResult;
-        _posts = results[1] as PostStatsPostsResult;
+        _summary = summary;
+        _posts = posts;
         _loading = false;
+        if (ignored) {
+          _accountSet = null;
+          _accountChoiceUnsupported = true;
+        }
       });
     } catch (_) {
       if (!mounted || generation != _generation) return;
@@ -99,6 +162,68 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
     unawaited(_load());
   }
 
+  Future<void> _chooseAccountSet(SocialConnectionList sets) async {
+    final choice = await showAccountSetPickerSheet(
+      context: context,
+      sets: sets.accountSets,
+      selectedSetNumber: _accountSet,
+      keyPrefix: 'post-stats-account-set',
+      offerAllSets: true,
+    );
+    if (!mounted || choice == null) return;
+    final next = choice.all ? null : choice.setNumber;
+    if ((!choice.all && next == null) || next == _accountSet) return;
+    setState(() {
+      _accountSet = next;
+      _summary = null;
+      _posts = null;
+    });
+    unawaited(_load());
+  }
+
+  /// "ทุกบัญชี · รวมยอดของทั้ง 3 บัญชี" or the set on screen, with "เปลี่ยน".
+  Widget _accountSetCard(SocialConnectionList sets) {
+    final shown = _accountSet == null ? null : sets.setNumbered(_accountSet!);
+    void choose() => unawaited(_chooseAccountSet(sets));
+    return DecoratedBox(
+      key: const ValueKey('post-stats-account-set-card'),
+      decoration: BoxDecoration(
+        color: AppTheme.glass,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: shown == null
+          ? AllAccountSetsSelectorTile(
+              key: const ValueKey('post-stats-account-set-selector-all'),
+              setCount: sets.accountSets.length,
+              onTap: choose,
+            )
+          : AccountSetSelectorTile(
+              key: ValueKey(
+                  'post-stats-account-set-selector-${shown.setNumber}'),
+              set: shown,
+              lockKey: const ValueKey('post-stats-account-set-selected-locked'),
+              showChannelIcons: true,
+              channelKeyPrefix: 'post-stats-account-set-selector-channel',
+              onTap: choose,
+            ),
+    );
+  }
+
+  /// The account a post went to, while every account is on screen; a post
+  /// stored without a set belongs to the primary set, as on the calendar.
+  /// Null when one account is on screen, or when no post names its set (a
+  /// server before `accountSet`).
+  String? _postAccountName(PostStatsPostResult post, bool namesSets) {
+    final sets = _shownAccountSets;
+    if (sets == null || _accountSet != null || !namesSets) return null;
+    final number = post.accountSet ??
+        sets.primarySet?.setNumber ??
+        sets.accountSets.first.setNumber;
+    return socialAccountSetLabel(
+        context, sets.setNumbered(number) ?? SocialAccountSet(setNumber: number));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -115,6 +240,10 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: AppTheme.screenPadding,
               children: [
+                if (_shownAccountSets case final sets?) ...[
+                  _accountSetCard(sets),
+                  const SizedBox(height: AppTheme.spaceMd),
+                ],
                 _rangeSwitch(),
                 const SizedBox(height: AppTheme.spaceMd),
                 ..._body(),
@@ -226,7 +355,11 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
           key: const ValueKey('post-stats-posts'),
           children: [
             for (final (index, post) in posts.posts.indexed)
-              _postRow(index + 1, post),
+              _postRow(
+                  index + 1,
+                  post,
+                  _postAccountName(post,
+                      posts.posts.any((entry) => entry.accountSet != null))),
           ],
         ),
     ];
@@ -315,7 +448,9 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
     );
   }
 
-  Widget _postRow(int rank, PostStatsPostResult post) {
+  /// [accountName]: the account the post went to, shown under the caption
+  /// while every account is on screen.
+  Widget _postRow(int rank, PostStatsPostResult post, String? accountName) {
     final caption = post.captionPreview.trim();
     final platforms =
         post.platforms.map((entry) => _platformFor(entry.platform)).nonNulls;
@@ -337,6 +472,12 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: AppTheme.bodyStrong),
+            if (accountName != null)
+              Text(accountName,
+                  key: ValueKey('post-stats-post-account-${post.postId}'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.captionText),
             if (platforms.isNotEmpty) ...[
               const SizedBox(height: AppTheme.spaceXs),
               Wrap(spacing: AppTheme.spaceXs, children: [

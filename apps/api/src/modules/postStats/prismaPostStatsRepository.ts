@@ -25,7 +25,7 @@ type DueRowRecord = {
 type DayRecord = Totals & {
   platformPublishId: string;
   day: Date;
-  platformPublish: { postId: string; platform: Platform };
+  platformPublish: { postId: string; platform: Platform; post: { accountSet: number | null } };
 };
 
 type StatsTransaction = {
@@ -125,13 +125,14 @@ export const createPrismaPostStatsRepository = ({ prisma }: { prisma: PrismaPost
       where: { day: { gte: toDate(fromDay), lte: toDate(toDay) }, platformPublish: { post: { userId } } },
       select: {
         platformPublishId: true, day: true, views: true, likes: true, comments: true, shares: true,
-        platformPublish: { select: { postId: true, platform: true } }
+        platformPublish: { select: { postId: true, platform: true, post: { select: { accountSet: true } } } }
       }
     }) as DayRecord[];
     return rows.map((row) => ({
       platformPublishId: row.platformPublishId,
       postId: row.platformPublish.postId,
       platform: row.platformPublish.platform,
+      ...(typeof row.platformPublish.post.accountSet === 'number' ? { accountSet: row.platformPublish.post.accountSet } : {}),
       day: toUtcDay(row.day),
       totals: { views: row.views, likes: row.likes, comments: row.comments, shares: row.shares }
     }));
@@ -148,15 +149,23 @@ export const createPrismaPostStatsRepository = ({ prisma }: { prisma: PrismaPost
     if (postIds.length === 0) return [];
     const posts = await prisma.post.findMany({
       where: { id: { in: postIds }, userId },
-      select: { id: true, caption: true, publishedAt: true, platformPublishes: { select: { publishedAt: true } } }
-    }) as Array<{ id: string; caption: string; publishedAt: Date | null; platformPublishes: Array<{ publishedAt: Date | null }> }>;
+      select: {
+        id: true, caption: true, publishedAt: true, accountSet: true, platformPublishes: { select: { publishedAt: true } }
+      }
+    }) as Array<{
+      id: string; caption: string; publishedAt: Date | null; accountSet: number | null;
+      platformPublishes: Array<{ publishedAt: Date | null }>;
+    }>;
     return posts.map((post) => {
       const earliest = post.platformPublishes
         .map((row) => row.publishedAt)
         .filter((value): value is Date => value !== null)
         .sort((left, right) => left.getTime() - right.getTime())[0];
       const publishedAt = post.publishedAt ?? earliest;
-      return { postId: post.id, caption: post.caption, ...(publishedAt ? { publishedAt: publishedAt.toISOString() } : {}) };
+      return {
+        postId: post.id, caption: post.caption, ...(publishedAt ? { publishedAt: publishedAt.toISOString() } : {}),
+        ...(typeof post.accountSet === 'number' ? { accountSet: post.accountSet } : {})
+      };
     });
   },
   readPostPlatformStats: async ({ userId, postId }) => {

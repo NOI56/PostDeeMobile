@@ -1,5 +1,18 @@
 # PostDee Mobile
 
+## Clip set send page: part label and failure text (2026-12-02)
+
+Branch `claude/clip-set-send-polish`, after the POCO check of the set send
+page below (APK 10301: a 2-part set to YouTube Private reached the done page
+in about 42 s, both parts live). Two things the check showed are fixed. The
+part label named the last part the pre-send checks looked at, so the page
+read "ตอน 2/2" before part 1 was sent; it now always names the next part
+PostDee has not received, from the moment the page opens. And a set refused
+before anything was received (a daily limit) still began with "บางคลิปส่ง
+ไม่สำเร็จ ดูในรายการโพสต์ก่อนส่งส่วนที่เหลือ"; that sentence now appears only
+once at least one part was received, otherwise the send page and the review
+notice give the reason alone. No new wording.
+
 ## A clip set is sent on the same page as one post (2026-12-02)
 
 Branch `claude/clip-set-send-screen`. During a timed test send on the POCO

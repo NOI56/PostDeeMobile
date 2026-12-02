@@ -973,11 +973,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         _result = widget.showsSendProgress;
         _justCompleted = result.remaining == 0 && result.group.isComplete;
         _error = result.remaining > 0
-            ? _failureMessage(
-                _text(
-                    'บางคลิปส่งไม่สำเร็จ ดูในรายการโพสต์ก่อนส่งส่วนที่เหลือ',
-                    'Some did not go through. Check your post list before sending the rest.'),
-                result.error)
+            ? clipGroupIncompleteText(context, result.completed, result.error)
             : null;
       });
     } catch (error) {

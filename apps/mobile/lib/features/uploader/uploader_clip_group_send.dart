@@ -41,9 +41,13 @@ extension _UploaderClipGroupSend on _UploaderScreenState {
     StackTrace? attemptStack;
     final posts = <String, QueuedPostResult>{};
 
-    ClipGroupItem? itemFor(String? draftId) => draftId == null
-        ? null
-        : working.items.where((item) => item.draftId == draftId).firstOrNull;
+    // The part this attempt sends next: the first one PostDee has not
+    // received. The checks run over every part before the first upload, so
+    // the part they checked last is not the one on its way (2026-12-02 POCO
+    // check: the page read "ตอน 2/2" before part 1 was sent).
+    ClipGroupItem? nextPart() => working.activeItems
+        .where((item) => !item.isAccepted && !posts.containsKey(item.draftId))
+        .firstOrNull;
 
     Future<QueuedPostResult?> publish(PublishProgressReporter report) async {
       final total = working.activeItems.length;
@@ -73,10 +77,16 @@ extension _UploaderClipGroupSend on _UploaderScreenState {
               const PublishFlowProgress(
                   stage: PublishFlowStage.checkingAvailability,
                   fraction: PublishProgressBudget.checkingAvailability),
-              itemFor(progress.itemDraftId)));
+              nextPart()));
         }
       }
 
+      // Names the part from the first moment, so the label does not appear
+      // only once the first check reports.
+      report(setStep(
+          const PublishFlowProgress(
+              stage: PublishFlowStage.preparing, fraction: 0),
+          nextPart()));
       try {
         final result = await attempt(
           working,
@@ -157,14 +167,8 @@ extension _UploaderClipGroupSend on _UploaderScreenState {
     if (error is! _ClipGroupSendIncomplete) {
       return clipGroupErrorText(context, error);
     }
-    final summary = clipGroupText(
-        context,
-        'บางคลิปส่งไม่สำเร็จ ดูในรายการโพสต์ก่อนส่งส่วนที่เหลือ',
-        'Some did not go through. Check your post list before sending the rest.');
-    final cause = error.result.error;
-    if (cause == null) return summary;
-    final reason = clipGroupErrorText(context, cause);
-    return reason == summary ? summary : '$summary\n$reason';
+    return clipGroupIncompleteText(
+        context, error.result.completed, error.result.error);
   }
 
   PublishFlowSetResult _clipGroupSetResult(

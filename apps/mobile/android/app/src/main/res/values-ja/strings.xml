@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_channel_name">PostDeeの通知</string>
+    <string name="push_channel_description">投稿の結果、PostDeeチームからの返信、アカウントのお知らせ</string>
+</resources>

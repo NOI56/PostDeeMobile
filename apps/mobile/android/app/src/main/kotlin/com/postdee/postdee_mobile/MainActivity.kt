@@ -56,6 +56,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        PushNotificationChannel.ensure(this)
         val clipPickerChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             ClipPicker.CHANNEL,

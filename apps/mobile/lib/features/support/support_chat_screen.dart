@@ -48,6 +48,7 @@ class SupportChatScreen extends StatefulWidget {
     this.pollInterval = const Duration(seconds: 5),
     this.newMessageId = newSupportMessageId,
     this.now,
+    this.requestReplyNotifications,
   });
 
   final SupportChatLoader? loadChat;
@@ -57,6 +58,11 @@ class SupportChatScreen extends StatefulWidget {
   final Duration pollInterval;
   final String Function() newMessageId;
   final DateTime Function()? now;
+
+  /// Asks for permission to notify the member when the team replies. Called
+  /// once per visit, after the first message is delivered or the team is
+  /// asked to look; it is optional, so a failure is ignored.
+  final Future<void> Function()? requestReplyNotifications;
 
   static var _openCount = 0;
 
@@ -128,6 +134,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
   var _botEnabled = true;
   var _handingOff = false;
   var _teamRequested = false;
+  var _askedForReplyNotifications = false;
   Timer? _timer;
   var _polling = false;
   var _appResumed = true;
@@ -283,6 +290,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
       final message = await _send(id: outgoing.id, body: outgoing.body);
       if (!mounted) return;
       _merge([message]);
+      _askForReplyNotifications();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -302,6 +310,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
       await _requestTeam();
       if (!mounted) return;
       setState(() => _teamRequested = true);
+      _askForReplyNotifications();
     } catch (error) {
       if (!mounted) return;
       setState(() => _sendError =
@@ -309,6 +318,15 @@ class _SupportChatScreenState extends State<SupportChatScreen>
     } finally {
       if (mounted) setState(() => _handingOff = false);
     }
+  }
+
+  // The team's reply may come while the app is closed. The system decides
+  // whether its prompt shows again on a later visit.
+  void _askForReplyNotifications() {
+    final request = widget.requestReplyNotifications;
+    if (request == null || _askedForReplyNotifications) return;
+    _askedForReplyNotifications = true;
+    unawaited(Future.sync(request).catchError((Object _) {}));
   }
 
   // Shown while Dot is expected to answer the member's newest message.

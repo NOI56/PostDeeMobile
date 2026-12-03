@@ -15,6 +15,39 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Plan sales limits on the member API (2026-12-04, local candidate)
+
+`GET /billing/subscription` gains `businessPlanOffered` (the Business
+environment gate that `businessPlanAvailable` used to be) and `planSales`:
+for each of `STARTER`, `PRO`, `BUSINESS` and `EXTRA_ACCOUNT_SETS`,
+`{ open, reason }` with `reason` `null`, `CLOSED` or `FULL`, worked out for
+the caller's purchased plan (a plan the member already pays for, or a lower
+one, is always open; caps and counts are never sent).
+`businessPlanAvailable` is now `businessPlanOffered` and
+`planSales.BUSINESS.open`, and `extraAccountSetsAvailable` follows the
+extra-sets switch. `POST /billing/purchase-readiness` accepts `plan`
+(`STARTER`, `PRO`, `BUSINESS` or `EXTRA_ACCOUNT_SETS`, echoed on success)
+and `salesProtocol: 1`, and adds `400 PURCHASE_PLAN_INVALID`,
+`409 PLAN_SALES_CLOSED` and `409 PLAN_SALES_FULL` (both carry `plan`).
+Installed builds keep `409 BUSINESS_PLAN_UNAVAILABLE` for Business, and a
+request without `plan` from a member who pays for nothing is refused with
+`PLAN_SALES_CLOSED` (`plan: null`) only when neither Starter nor Pro is
+open. The extra-sets `ineligibleReason` gains `SALES_CLOSED` (installed
+builds show it as "cannot buy right now"); the refresh answer and the social
+connections' `extraSetsPurchasable` follow it. The webhook, restore and
+resync routes never read sales limits, so a purchase the store already
+charged is never refused. New table `AdminCapacitySetting` (one row, id
+`global`; additive migration `20261204100000_admin_capacity_settings`)
+holds the owner's sales switches and capacity alert levels. No row means the
+defaults: every plan and extra sets are open, so every request gets the
+answer it got before. If the settings or counts cannot be read, members see
+every product open and the error is reported to monitoring. The admin
+"capacity and sales" routes come in a later change. No environment variable.
+Deploy the API first; installed app builds keep working. The contract is in
+the root `API.md` under "Error Code Reference",
+`POST /billing/purchase-readiness`, `GET /billing/subscription` and
+`GET /billing/extra-account-sets`.
+
 ## Support chat stickers, pictures and typing dots (2026-12-03, local candidate)
 
 Support messages gain `kind` (`TEXT`, `STICKER`, `IMAGE`), `sticker` and

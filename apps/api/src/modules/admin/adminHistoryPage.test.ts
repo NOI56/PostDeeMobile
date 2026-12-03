@@ -9,7 +9,7 @@ import { deferred, flush, openAdminBrowser, reply, type AdminBrowser, type Admin
 // covers the real page set. (admin-directory.js comes from another change; re-run once it exists.)
 const SHIPPED_PAGE_FILES = [...readFileSync(new URL('./web/admin.html', import.meta.url), 'utf8').matchAll(/\/admin\/assets\/(admin-[a-z]+\.js)/g)].map(match => match[1]);
 
-const OWNER_MENU = ['ภาพรวม', 'ตรวจสุขภาพระบบ', 'การเติบโต', 'สถานะระบบ', 'แชทช่วยเหลือ', 'สมาชิก', 'ค้นหาสมาชิกขั้นสูง', 'โพสต์', 'สิทธิ์ทดลอง', 'ช่องทางที่เชื่อม',
+const OWNER_MENU = ['ภาพรวม', 'ตรวจสุขภาพระบบ', 'การเติบโต', 'ความจุและการขาย', 'สถานะระบบ', 'แชทช่วยเหลือ', 'สมาชิก', 'ค้นหาสมาชิกขั้นสูง', 'โพสต์', 'สิทธิ์ทดลอง', 'ช่องทางที่เชื่อม',
   'รายงาน', 'ต้นทุนและกำไร', 'รายได้', 'ประวัติผู้ดูแล', 'ประวัติรวม', 'ประวัติการลบบัญชี'];
 const VIEWER_MENU = OWNER_MENU.filter(label => !['ต้นทุนและกำไร', 'รายได้'].includes(label));
 
@@ -48,6 +48,10 @@ const ROWS = [
   row('MEMBER_EXPORT', { rows: 2, filters: { query: 'ร้าน', plan: 'BASIC', trial: 'NONE', signedUpFrom: '2026-11-01', signedUpThrough: '2026-11-30', activity: 'INACTIVE_30D',
     channel: 'TIKTOK', billing: 'PROBLEM', posts: 'NONE', notes: 'SOME' } }),
   row('MEMBER_EXPORT', { rows: 0, filters: { channel: 'ANY', signedUpFrom: '2026-11-01' } }),
+  row('CAPACITY_SETTINGS_SAVE', { version: 2, changes: [{ field: 'sales.PRO.mode', from: 'OPEN', to: 'CAPPED' }, { field: 'sales.PRO.cap', from: null, to: 1500 },
+    { field: 'sales.EXTRA_ACCOUNT_SETS.mode', from: 'OPEN', to: 'CLOSED' }, { field: 'sales.STARTER.cap', from: 10, to: 20 },
+    { field: 'alerts.youtubePaid.watch', from: 300, to: 250 }, { field: 'alerts.planCapWatchPercent', from: 90, to: 80 }] }),
+  row('CAPACITY_SETTINGS_SAVE', { version: 3, changes: [] }),
   row('SOMETHING_NEW', { anything: 1 })
 ];
 const page = (rows: unknown[], extra: Record<string, unknown> = {}) => reply({ rows: structuredClone(rows), asOf: '2026-12-03T07:59:30.000Z', checkedAt: '2026-12-03T08:00:00.000Z', ...extra });
@@ -77,11 +81,11 @@ describe('administrator unified history page', () => {
   afterEach(() => { vi.useRealTimers(); });
 
   it('appears right after the trial audit for owners and viewers, with every shipped page in its place', async () => {
-    expect(SHIPPED_PAGE_FILES).toEqual(['admin-costs.js', 'admin-revenue.js', 'admin-health.js', 'admin-growth.js', 'admin-directory.js', 'admin-notes.js', 'admin-history.js']);
+    expect(SHIPPED_PAGE_FILES).toEqual(['admin-costs.js', 'admin-revenue.js', 'admin-health.js', 'admin-growth.js', 'admin-capacity.js', 'admin-directory.js', 'admin-notes.js', 'admin-history.js']);
     const owner = await openHistory({ pageFiles: SHIPPED_PAGE_FILES, navigate: false });
-    expect(owner.ui.navLabels()).toEqual(OWNER_MENU); expect(OWNER_MENU).toHaveLength(16);
+    expect(owner.ui.navLabels()).toEqual(OWNER_MENU); expect(OWNER_MENU).toHaveLength(17);
     const viewerUi = await openHistory({ pageFiles: SHIPPED_PAGE_FILES, role: 'VIEWER' });
-    expect(viewerUi.ui.navLabels()).toEqual(VIEWER_MENU); expect(VIEWER_MENU).toHaveLength(14);
+    expect(viewerUi.ui.navLabels()).toEqual(VIEWER_MENU); expect(VIEWER_MENU).toHaveLength(15);
     expect(viewerUi.lists()).toHaveLength(1); expect(viewerUi.ui.query('table')).not.toBeNull();
   });
 
@@ -124,6 +128,8 @@ describe('administrator unified history page', () => {
       ['คุณ', 'ส่งออกรายชื่อสมาชิก', '—', '2 บัญชี · ตัวกรอง: คำค้น “ร้าน” · แพ็กเกจ ฟรี · สิทธิ์ทดลอง: ไม่เคยได้รับ · ไม่ได้ใช้งานเกิน 30 วัน · เชื่อม TikTok · '
         + 'ยังไม่เคยสร้างโพสต์ · มีปัญหาการชำระเงิน · มีบันทึกภายใน · สมัครตั้งแต่ 2026-11-01 ถึง 2026-11-30 (UTC)'],
       ['คุณ', 'ส่งออกรายชื่อสมาชิก', '—', '0 บัญชี · ตัวกรอง: เชื่อมแล้วอย่างน้อย 1 ช่องทาง · สมัครตั้งแต่ 2026-11-01 (UTC)'],
+      ['คุณ', 'บันทึกการตั้งค่าความจุและการขาย', '—', 'ครั้งที่ 2 · Starter: สูงสุด 20 คน · Pro: จำกัดจำนวน สูงสุด 1,500 คน · ชุดบัญชีเสริม: ปิดการขาย · เปลี่ยนระดับแจ้งเตือน 2 ค่า'],
+      ['คุณ', 'บันทึกการตั้งค่าความจุและการขาย', '—', 'ครั้งที่ 3 · ไม่มีค่าที่เปลี่ยน'],
       ['คุณ', 'SOMETHING_NEW', '—', '—']]);
     // Several owners can exist, so the actor id is shown under the role.
     expect(ui.query('tbody')!.querySelectorAll('tr')[1].querySelector('.history-actor-id')!.classList.contains('muted')).toBe(true);

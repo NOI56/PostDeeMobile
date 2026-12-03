@@ -21,7 +21,7 @@ export const historyPageSize = 50;
 
 const logCategoryKinds: Record<Exclude<HistoryCategory, 'TRIAL' | 'ACCOUNT_DELETION'>, string[]> = {
   STORE_PAGE: ['STORE_PAGE_UNPUBLISH'], NOTICE: ['INCIDENT_CREATE', 'INCIDENT_UPDATE', 'INCIDENT_RESOLVE'],
-  SETTINGS: ['COST_SETTINGS_SAVE', 'SUPPORT_BOT_SWITCH'], NOTE: ['MEMBER_NOTE_ADD', 'MEMBER_NOTE_DELETE'], EXPORT: ['MEMBER_EXPORT']
+  SETTINGS: ['COST_SETTINGS_SAVE', 'SUPPORT_BOT_SWITCH', 'CAPACITY_SETTINGS_SAVE'], NOTE: ['MEMBER_NOTE_ADD', 'MEMBER_NOTE_DELETE'], EXPORT: ['MEMBER_EXPORT']
 };
 export const historyKindCategory = (kind: string): HistoryCategory | 'OTHER' => {
   if (['TRIAL_GRANT', 'TRIAL_EXTEND', 'TRIAL_REVOKE'].includes(kind)) return 'TRIAL';

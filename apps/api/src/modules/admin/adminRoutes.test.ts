@@ -10,6 +10,8 @@ import { createMemorySupportChatStore } from '../supportChat/supportChat.js';
 import { createMemorySupportBotSettingsStore } from '../supportBot/supportBot.js';
 import { createAdminExtensions, type AdminApiExtension } from './adminExtensions.js';
 import { createMemoryAdminActionLog, type AdminActionRecorder } from './adminActionLog.js';
+import { createMemoryCapacitySettingsStore } from '../capacity/capacitySettingsStore.js';
+import { createMemorySalesCountsReader, createPlanSalesService } from '../capacity/planSales.js';
 
 const config: AdminConsoleConfig = { origin: 'http://localhost:4174', environment: 'LOCAL', ownerUids: ['owner'], viewerUids: ['viewer'],
   firebaseWeb: { apiKey: 'fixture', authDomain: 'fixture.firebaseapp.com', projectId: 'fixture', appId: 'fixture' } };
@@ -262,8 +264,8 @@ describe('private administrator console', () => {
   });
   it('composes the cost extension for the server, on memory stores without a database', async () => {
     const extensions = createAdminExtensions({ now });
-    // Cost, revenue, growth, health, notes, history and the member directory.
-    expect(extensions).toHaveLength(7);
+    // Cost, revenue, growth, health, capacity, notes, history and the member directory.
+    expect(extensions).toHaveLength(8);
     const { app } = setup(true, 'openai', extensions);
     const r = await adminPost(app, 'owner', 'costs/report', {});
     expect(r.status).toBe(200);
@@ -288,6 +290,41 @@ describe('private administrator console', () => {
     expect(health.body).toMatchObject({ asOf, overall: { level: 'OK', watch: 0, problem: 0 }, failureReasons: [] });
     expect(health.body.checks).toHaveLength(10);
     expect(health.body.checks.every((check: { level: string }) => check.level === 'OK')).toBe(true);
+  });
+  it('composes the capacity page on memory stores without a database, logging saves to the shared log', async () => {
+    const actionLog = createMemoryAdminActionLog({ now });
+    const { app } = setup(true, 'openai', createAdminExtensions({ now, actionLog }), actionLog);
+    const page = await adminPost(app, 'viewer', 'capacity/report', {});
+    expect(page.status).toBe(200);
+    expect(page.body).toMatchObject({ settingsSaved: false, settingsVersion: 0, report: null, extraAccountSets: { mode: 'OPEN' } });
+    expect(page.body.plans.map((p: { paying: number }) => p.paying)).toEqual([0, 0, 0]);
+    const settings = { ...page.body.settings, sales: { ...page.body.settings.sales, PRO: { mode: 'CLOSED', cap: null } } };
+    expect((await adminPost(app, 'viewer', 'capacity/settings', { expectedVersion: 0, settings })).body).toEqual({ code: 'ADMIN_OWNER_REQUIRED' });
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try { await adminPost(app, 'owner', 'capacity/settings', { expectedVersion: 0, settings }).expect(200); } finally { info.mockRestore(); }
+    expect((await adminPost(app, 'viewer', 'capacity/report', {})).body.plans[1]).toMatchObject({ plan: 'PRO', mode: 'CLOSED' });
+    expect(actionLog.rows().map(r => r.kind)).toEqual(['CAPACITY_SETTINGS_SAVE']);
+  });
+  it('uses the capacity store, sales service and report the server passes, on the capacity and health pages', async () => {
+    const store = createMemoryCapacitySettingsStore({ now });
+    const planSales = createPlanSalesService({ settings: store, now,
+      readCounts: createMemorySalesCountsReader({ paying: { STARTER: 0, PRO: 3, BUSINESS: 0 }, trials: { STARTER: 0, PRO: 0, BUSINESS: 0 } }) });
+    const invalidate = vi.spyOn(planSales, 'invalidate');
+    const readReport = vi.fn(async (at: Date) => ({ checkedAt: at.toISOString(), windowHours: 24 as const, checks: [
+      { id: 'credits:FREE', kind: 'FREE_CREDITS' as const, platform: null, provider: 'FREE' as const, plan: null, value: 18, attempts: null,
+        watchAt: 16, problemAt: 20, level: 'WATCH' as const, lastSentLevel: null, lastSentAt: null }] }));
+    const { app } = setup(true, 'openai', createAdminExtensions({ now, capacity: { settings: store, planSales, readReport } }));
+    const page = await adminPost(app, 'owner', 'capacity/report', {});
+    expect(page.body.plans[1]).toMatchObject({ plan: 'PRO', paying: 3 });
+    expect(page.body.report.checks).toHaveLength(1);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try { await adminPost(app, 'owner', 'capacity/settings', { expectedVersion: 0, settings: page.body.settings }).expect(200); } finally { info.mockRestore(); }
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect((await store.read()).version).toBe(1);
+    const health = await adminPost(app, 'viewer', 'health/report', {});
+    expect(health.body.checks).toHaveLength(11);
+    expect(health.body.checks[10]).toMatchObject({ id: 'capacity:credits:FREE', level: 'WATCH' });
+    expect(readReport).toHaveBeenCalledWith(now());
   });
   it('shares the cost page prices with the revenue report', async () => {
     const { app } = setup(true, 'openai', createAdminExtensions({ now }));

@@ -268,7 +268,7 @@ const isOwnerUnavailableError = (error: unknown) =>
 
 // YouTube's limit reasons (quotaExceeded and the like), its quota message, or
 // a note naming the upload limit, anywhere in the failure detail.
-const youTubeUploadLimitPattern =
+export const youTubeUploadLimitPattern =
   /\b(?:quotaExceeded|dailyLimitExceeded|rateLimitExceeded|userRateLimitExceeded|uploadLimitExceeded)\b|\bquota\b|\bupload limit\b|exceeded the number of videos/i;
 const isYouTubeUploadLimit = (platform: Platform, detail: string | undefined) =>
   platform === 'YOUTUBE_SHORTS' && detail !== undefined && youTubeUploadLimitPattern.test(detail);

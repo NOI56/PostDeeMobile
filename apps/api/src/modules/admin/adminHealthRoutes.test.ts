@@ -7,6 +7,7 @@ import type { AdminConsoleConfig } from './adminConfig.js';
 import { createAdminHealthExtension } from './adminHealthRoutes.js';
 import { createMemoryHealthSource, type AdminHealthSource } from './adminHealthStore.js';
 import { emptyHealthSnapshot, healthReportNotes, type HealthSnapshot } from './adminHealth.js';
+import type { CapacityReport, CapacityReportReader } from '../capacity/capacityReport.js';
 
 const config: AdminConsoleConfig = { origin: 'http://localhost:4174', environment: 'LOCAL', ownerUids: ['owner'], viewerUids: ['viewer'],
   firebaseWeb: { apiKey: 'fixture', authDomain: 'fixture.firebaseapp.com', projectId: 'fixture', appId: 'fixture' } };
@@ -18,12 +19,12 @@ const sample = (asOf: Date): HealthSnapshot => ({ ...emptyHealthSnapshot(asOf),
   deliveries: [{ platform: 'TIKTOK', published24h: 3, failed24h: 1, published7d: 10, failed7d: 2 }],
   failedMessages24h: ['SOCIAL_ACCOUNT_RECONNECT_REQUIRED'],
   statsCheckedAt: ago(3600_000) });
-const setup = (source: AdminHealthSource = createMemoryHealthSource(sample)) => {
+const setup = (source: AdminHealthSource = createMemoryHealthSource(sample), readCapacityReport?: CapacityReportReader) => {
   const app = express(); app.use(express.json());
   const read = vi.spyOn(source, 'read');
   registerAdminConsole(app, { config, trials: createMemoryTrialAccessStore({ now }), now,
     data: { member: async () => null, view: async () => ({ rows: [] }) },
-    extensions: [createAdminHealthExtension({ source })],
+    extensions: [createAdminHealthExtension({ source, readCapacityReport })],
     authenticate: (req, res, next) => { const id = req.get('authorization')?.replace('Bearer ', '');
       if (!id) { res.sendStatus(401); return; }
       res.locals.authUser = { id, provider: 'firebase', authenticatedAtSeconds: now().getTime() / 1000 };
@@ -105,6 +106,40 @@ describe('admin system health route', () => {
       const r = await post(app, 'viewer', {});
       expect(r.status).toBe(503); expect(r.body).toEqual({ code: 'ADMIN_HEALTH_UNAVAILABLE' }); expect(r.text).not.toContain('secret');
     }
+  });
+
+  it('adds WATCH and PROBLEM capacity checks as rows after the fixed checks', async () => {
+    const capacity = (at: Date): CapacityReport => ({ checkedAt: at.toISOString(), windowHours: 24, checks: [
+      { id: 'posts:YOUTUBE_SHORTS:PAID', kind: 'POSTS', platform: 'YOUTUBE_SHORTS', provider: 'PAID', plan: null, value: 320, attempts: null,
+        watchAt: 300, problemAt: 800, level: 'WATCH', lastSentLevel: 'WATCH', lastSentAt: null },
+      { id: 'posts:TIKTOK', kind: 'POSTS', platform: 'TIKTOK', provider: null, plan: null, value: 12, attempts: null,
+        watchAt: 1000, problemAt: 3000, level: 'OK', lastSentLevel: null, lastSentAt: null },
+      { id: 'planCap:PRO', kind: 'PLAN_CAP', platform: null, provider: null, plan: 'PRO', value: 50, attempts: null,
+        watchAt: 45, problemAt: 50, level: 'PROBLEM', lastSentLevel: 'PROBLEM', lastSentAt: null }] });
+    const reader = vi.fn(async (at: Date) => capacity(at));
+    const { app } = setup(createMemoryHealthSource(emptyHealthSnapshot(new Date(0))), reader);
+    const r = await post(app, 'viewer', {});
+    expect(r.status).toBe(200);
+    expect(reader).toHaveBeenCalledWith(now());
+    expect(r.body.checks).toHaveLength(12);
+    expect(r.body.checks.slice(10)).toEqual([
+      { id: 'capacity:posts:YOUTUBE_SHORTS:PAID', title: 'โพสต์ YouTube Shorts ผ่านผู้ให้บริการโพสต์ของลูกค้าเสียเงิน ใน 24 ชั่วโมง', level: 'WATCH',
+        value: '320 โพสต์ (ควรดูที่ 300 · มีปัญหาที่ 800)', detail: expect.stringContaining('ยื่นขอเพิ่มโควตา YouTube'), items: [] },
+      { id: 'capacity:planCap:PRO', title: 'สมาชิกที่จ่ายเงินแพ็กเกจ Pro เทียบกับจำนวนสูงสุดที่ตั้งไว้', level: 'PROBLEM',
+        value: '50 คน (ควรดูที่ 45 · มีปัญหาที่ 50)', detail: expect.stringContaining('สมาชิกใหม่ซื้อแพ็กเกจนี้ไม่ได้'), items: [] }]);
+    expect(r.body.overall).toEqual({ level: 'PROBLEM', watch: 1, problem: 1 });
+    expect(r.text).not.toMatch(/PostProxy|PostPeer/);
+  });
+
+  it('shows one WATCH row instead of failing when the capacity report cannot be read', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { app } = setup(createMemoryHealthSource(emptyHealthSnapshot(new Date(0))), async () => { throw new Error('db password=secret'); });
+    const r = await post(app, 'owner', {});
+    expect(r.status).toBe(200);
+    expect(r.body.checks.at(-1)).toMatchObject({ id: 'capacity:unavailable', level: 'WATCH', value: 'อ่านไม่ได้' });
+    expect(r.body.overall).toEqual({ level: 'WATCH', watch: 1, problem: 0 });
+    expect(r.text).not.toContain('secret');
+    expect(error).toHaveBeenCalledWith('Admin capacity report could not be read for the health page');
   });
 
   it('reports an empty service as all OK', async () => {

@@ -19,6 +19,9 @@ after **ประวัติผู้ดูแล**), plus a **บันทึ�
 every member's details. Owners now see 16 pages and viewers 14. The menu
 scrolls when it is taller than the window. See "Advanced member search page",
 "Internal member notes" and "Unified history page" below.
+Since 2026-12-04 owners and viewers also see **ความจุและการขาย** (capacity and
+sales), right after **การเติบโต**: owners now see 17 pages and viewers 15. See
+"Capacity and sales page" below.
 ระบบปิดอยู่โดยค่าเริ่มต้น และไม่มีบัญชีใดได้รับสิทธิ์จาก source code นี้
 
 ## Support alerts (2026-10-29 candidate)
@@ -460,6 +463,14 @@ levels are starting values set in the code (`healthThresholds` in
 | ไฟล์วิดีโอที่ครบกำหนดลบแต่ยังลบไม่เสร็จ | Video files due for deletion over 24 hours ago that are not confirmed deleted, including files of cancelled posts | Any | The oldest is more than 72 hours |
 | การลบบัญชีที่ยังไม่เสร็จ | Account deletions started over an hour ago that have not finished (by an admin or by the member) | Any | The oldest is more than 24 hours |
 
+**Capacity rows (added 2026-12-04).** After the ten checks, the page adds one
+card for each capacity check from the **ความจุและการขาย** page that is at
+**ควรดู** or **มีปัญหา** (ids `capacity:<check>`), with the value, the two alert
+levels and a pointer to that page; normal capacity checks are not shown. When
+the capacity figures cannot be read, one **ควรดู** card says so
+(`capacity:unavailable`) and the rest of the page still loads. These cards count
+in the headline.
+
 **Limits.** AI caption failures and push notification failures are not stored
 in the database, so they are not on this page; look in the error monitoring
 service. Final results are counted by when each channel's result was last
@@ -517,6 +528,80 @@ default) or **90 วันล่าสุด**. The period changes the daily ser
   as **ไม่ระบุ**.
 
 **Limits.** No database change, migration or environment variable is needed.
+
+## Capacity and sales page (ความจุและการขาย, added 2026-12-04)
+
+Two jobs on one page: stop or limit the sale of a paid plan when PostDee is
+close to what its posting services can carry, and see how close it is.
+
+**Who can see it.** Owners and viewers, right after **การเติบโต** in the menu
+(`POST /admin/api/capacity/report`). Only owners change anything
+(`POST /admin/api/capacity/settings`); viewers see the same figures and a note
+that only owners can edit.
+
+**What it shows.**
+
+- **การขายแพ็กเกจ**: one row each for Starter, Pro and Business with how it is
+  sold (**เปิดขาย**, **ปิดการขาย** or **จำกัดจำนวน**), the cap, paying members
+  now, admin trials (which never count against a cap) and how many paying
+  members are above the cap (shown in red). A last row shows whether extra
+  account sets are on sale. Paying members are counted fresh each time the page
+  loads.
+- **ตัวเลขความจุตอนนี้**: every capacity check with its value, a bar coloured
+  by level with marks at the two alert levels, the levels, a badge
+  (**ปกติ**, **ควรดู**, **มีปัญหา**) and when the team was last pushed about it
+  (**ยังไม่เคยแจ้ง** before the first push). The checks are YouTube Shorts posts
+  in 24 hours through the paid members' posting service and through the free
+  members' posting service, posts in 24 hours on each other channel, the free
+  posting service's credits used this month (UTC), failed sends per channel in
+  24 hours, sends refused for a quota or limit, and each capped plan against
+  its cap. Provider names are not shown.
+- Until an owner first saves, a warning says the page still uses the starting
+  values (every plan on sale, starting alert levels).
+- Five fixed notes: who is affected, that admin trials do not count and the cap
+  is soft, older app versions, how soon members see a save, and the alert
+  pushes. App versions released before this page follow the Business switch,
+  but stop selling Starter or Pro only when both are closed or full; to stop a
+  sale at once in those versions, deactivate the base plan in Google Play
+  Console.
+
+**How to change it (owners).** **แก้ไขการขายและระดับแจ้งเตือน** opens a form:
+how each plan is sold and its cap (the current paying count is shown under the
+cap), whether extra account sets are sold, and the alert levels, each with a
+short Thai explanation (for example, 300 YouTube posts a day is the signal to
+ask Google for more quota; the free posting service's numbers come from its
+plan). The form checks the values as the server does. The next step lists what
+changes and, when sales are closed or capped, says plainly what members will
+see, for example that new members cannot buy Pro while current members keep
+it; the button then reads **ยืนยันและบันทึก**. A save clears the server's
+cache at once; members' apps see it within about a minute. If another owner saved in the meantime, the save is refused, the page
+reloads with the newer values and says so; type the change again.
+
+**Who can buy.** A closed plan, or a capped plan at its cap, stops only a
+member moving up into it. Members who already pay for it renew, switch billing
+period and restore as before, moving down is never stopped, and a purchase the
+store already charged is never refused. The cap is soft: it is checked before
+the store's payment sheet opens, so several members buying at once can pass it
+slightly. Members see this as `subscription.planSales` (see `API.md`,
+"Plan sales limits").
+
+**Alert pushes.** Every 15 minutes the API reads the same checks and sends a
+push (type `team_capacity_alert`) to every owner and viewer when a check is at
+**ควรดู** or **มีปัญหา**: at most once per check every 12 hours, or at once when
+its level rises. The last push per check is kept in the database, so a deploy
+does not repeat a push. Normal checks are never pushed. The same checks appear
+on **ตรวจสุขภาพระบบ** (see "System health page").
+
+**Records.** Each save writes the admin action log as `CAPACITY_SETTINGS_SAVE`
+(id `capacity-settings:v<version>`) with the fields that changed, before and
+after; **ประวัติรวม** shows it under settings in a plain Thai sentence.
+
+**Storage and deploy.** The settings are one database row
+(`AdminCapacitySetting`, migration `20261204100000_admin_capacity_settings`) and
+the last pushes another table (`AdminCapacityAlert`, migration
+`20261204110000_admin_capacity_alerts`); both migrations run before the API
+starts in the normal Render deploy. No environment variable is needed, and
+nothing changes for members until an owner saves.
 
 ## Advanced member search page (ค้นหาสมาชิกขั้นสูง, added 2026-12-03)
 
@@ -598,8 +683,8 @@ menu (`POST /admin/api/history/list`).
 
 **What it shows.** Trial grants, extensions and cancellations; account
 deletions on request; store page takedowns; service notices created, edited and
-closed; cost settings saves and the Dot switch; internal notes added and
-deleted; and member list downloads. Each row says when, who (owner or viewer),
+closed; cost settings saves, capacity and sales saves and the Dot switch;
+internal notes added and deleted; and member list downloads. Each row says when, who (owner or viewer),
 which member when there is one, and what happened in a plain Thai sentence.
 Note text and money amounts are never shown. Filters: category, who (**ทุกคน** or **เฉพาะฉัน**), a member search (exact account id, or part of the email or name;
 account deletions match the exact account id only, because the member no
@@ -655,11 +740,15 @@ Files are under `apps/api/src/modules/admin/`.
    `admin-costs.js` wraps itself in a function), because the tests run the shipped files in `node:vm`.
    The read-only report pages `admin-revenue.js`, `admin-health.js` and
    `admin-growth.js` are smaller examples: one report request, no settings.
+   `admin-capacity.js` is the example of a report with an owner-only settings
+   form, a review step and a reload when the save is refused as stale.
 5. Test with the shared harness `adminBrowserHarness.mts` (see
    `adminPages.test.ts`, `adminCostsPage.test.ts`, `adminRevenuePage.test.ts`,
-   `adminHealthPage.test.ts` and `adminGrowthPage.test.ts`), plus route tests
-   for the extension (see `adminCostRoutes.test.ts`, `adminRevenueRoutes.test.ts`,
-   `adminHealthRoutes.test.ts` and `adminGrowthRoutes.test.ts`).
+   `adminHealthPage.test.ts`, `adminGrowthPage.test.ts` and
+   `adminCapacityPage.test.ts`), plus route tests for the extension (see
+   `adminCostRoutes.test.ts`, `adminRevenueRoutes.test.ts`,
+   `adminHealthRoutes.test.ts`, `adminGrowthRoutes.test.ts` and
+   `adminCapacityRoutes.test.ts`).
 6. The console scrolls the window back to the top whenever another page is
    opened (`navigate()` in `admin.js`), so a long page needs no scroll handling
    of its own.
@@ -771,8 +860,12 @@ The `--viewer` preview shows the health and growth pages but not revenue.
 The preview also serves **ค้นหาสมาชิกขั้นสูง** over 14 invented members
 (`scripts/admin-preview-directory.ts`), the **บันทึกภายใน** section with a few
 invented notes, and **ประวัติรวม** with invented actions from the last days.
-Notes, notices, the Dot switch, cost saves, trials, deletions and downloads made
-in the preview join the history and the note counts; everything is in memory
+The preview also serves **ความจุและการขาย** with invented paying counts and
+invented capacity figures that follow the alert levels saved there, and the same
+figures appear as capacity cards on **ตรวจสุขภาพระบบ**; the `--viewer` preview
+shows the page read-only.
+Notes, notices, the Dot switch, cost and capacity saves, trials, deletions and
+downloads made in the preview join the history and the note counts; everything is in memory
 only. The owner preview can download a CSV of the invented members; the
 `--viewer` preview cannot.
 

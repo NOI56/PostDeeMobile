@@ -1,13 +1,13 @@
 // The admin action log: one row per admin console action that has no table of
 // its own (store page takedowns, service notice changes, cost settings saves,
-// the Dot switch, member notes and member exports). Trial changes and operator
+// the Dot switch, member notes, member exports and capacity settings saves). Trial changes and operator
 // account deletions keep their own audit tables; the history page merges all
 // three. Rows about a member are removed with the account (cascade).
 import { randomUUID } from 'node:crypto';
 import { Prisma, type PrismaClient } from '@prisma/client';
 
 export const adminActionKinds = ['STORE_PAGE_UNPUBLISH', 'INCIDENT_CREATE', 'INCIDENT_UPDATE', 'INCIDENT_RESOLVE',
-  'COST_SETTINGS_SAVE', 'SUPPORT_BOT_SWITCH', 'MEMBER_NOTE_ADD', 'MEMBER_NOTE_DELETE', 'MEMBER_EXPORT'] as const;
+  'COST_SETTINGS_SAVE', 'SUPPORT_BOT_SWITCH', 'MEMBER_NOTE_ADD', 'MEMBER_NOTE_DELETE', 'MEMBER_EXPORT', 'CAPACITY_SETTINGS_SAVE'] as const;
 export type AdminActionKind = typeof adminActionKinds[number];
 export type AdminActionEntry = {
   /** Deterministic id for an action that may be replayed; a duplicate id is ignored. */

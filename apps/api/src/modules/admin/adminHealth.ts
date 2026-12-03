@@ -286,6 +286,15 @@ export const computeHealthReport = (snapshot: HealthSnapshot): HealthFigures => 
   };
 };
 
+/** Appends checks built elsewhere (the capacity rows) after the fixed ones and recounts the overall level. */
+export const addHealthChecks = (figures: HealthFigures, extra: HealthCheck[]): HealthFigures => {
+  if (!extra.length) return figures;
+  const checks = [...figures.checks, ...extra];
+  const level = checks.reduce<HealthLevel>((worst, c) => levelRank[c.level] > levelRank[worst] ? c.level : worst, 'OK');
+  return { ...figures, checks,
+    overall: { level, watch: checks.filter(c => c.level === 'WATCH').length, problem: checks.filter(c => c.level === 'PROBLEM').length } };
+};
+
 /** A snapshot with nothing in it, for a server without a database. */
 export const emptyHealthSnapshot = (asOf: Date): HealthSnapshot => ({
   asOf: asOf.toISOString(),

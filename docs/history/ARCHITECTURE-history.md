@@ -14,6 +14,27 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Plan sales limits and capacity alerts (2026-12-04, local candidate)
+
+- New module `apps/api/src/modules/capacity/`:
+  - the owner-saved settings (`AdminCapacitySetting`);
+  - the per-member sales rules and counts (`planSales.ts`);
+  - the capacity checks, their source and the report reader;
+  - a 15-minute alert monitor started by `server.ts`. It claims each push in
+    `AdminCapacityAlert` before it sends `team_capacity_alert`.
+- `app.ts` builds one plan-sales service and gives it to:
+  - the billing routes (`planSales`, `businessPlanOffered`, the readiness
+    codes);
+  - the extra-sets member reader (`SALES_CLOSED`);
+  - the admin extensions (`AdminExtensionDeps.capacity`).
+
+  Member routes fail open when the settings cannot be read.
+- The admin console gains the "capacity and sales" page and capacity rows on
+  the health page.
+- The module list in ARCHITECTURE.md was corrected against the tree: 33
+  tracked module directories.
+- Plan: `docs/superpowers/plans/2026-12-04-plan-sales-limits-and-capacity-alerts.md`.
+
 ## Website front page (2026-12-03, local candidate)
 
 - `apps/mobile/web/index.html` picks a mode in a head script before paint:

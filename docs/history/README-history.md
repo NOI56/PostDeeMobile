@@ -14,6 +14,17 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Audit run-4 leftovers (2026-12-03, local candidate)
+
+- The "clip file was deleted" message (`UPLOAD_MEDIA_EXPIRED`) now has
+  Vietnamese, Filipino/Tagalog and Japanese text; before, those languages
+  showed the English sentence.
+- The opt-in group-cleanup database test (rule 4) matches buy-only account
+  sets (2026-11-24): the plan covers set 1, so the one bought extra set is
+  set 2. The cleanup itself was already right; only the test was stale.
+- Mobile copy and tests only: no API contract, schema, environment variable or
+  migration. The copy reaches phones with the next Android build.
+
 ## Audit run-4 rounds 2 to 4 (2026-12-03, merged in PR #465, on Staging and Production)
 
 - Paid members' posts no longer wait behind free members' slower posts: the

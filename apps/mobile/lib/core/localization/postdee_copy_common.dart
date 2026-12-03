@@ -1114,6 +1114,12 @@ const commonUiTranslations = <String, (String, String)>{
     'Bài đăng này đã lên ít nhất 1 kênh nên được giữ lại.',
     'Live na ang post na ito sa kahit 1 channel, kaya pinanatili ito.'
   ),
+  // A new post named an uploaded clip already deleted (UPLOAD_MEDIA_EXPIRED).
+  "This clip's file was deleted because its earlier post finished more than 7 days ago. Choose the clip and upload it again.":
+      (
+    'Tệp video này đã bị xóa vì bài đăng trước đó đã xong hơn 7 ngày. Hãy chọn video rồi tải lên lại.',
+    'Binura na ang file ng clip na ito dahil mahigit 7 araw na mula nang matapos ang naunang post nito. Piliin ang clip at i-upload itong muli.'
+  ),
   'This post is about to go out, so it can no longer be edited or canceled.':
       (
     'Bài đăng sắp được gửi nên không thể sửa hoặc hủy nữa.',

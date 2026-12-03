@@ -330,7 +330,9 @@ describe.skipIf(!databaseUrl).sequential('PostProxy group cleanup on real Postgr
     current = startedAt - hourMs;
     await refresh(userId);
     current = startedAt;
-    for (const setNumber of [1, 2, 3]) {
+    // Account sets are buy-only (2026-11-24): the plan covers set 1, so the
+    // one bought extra set is set 2.
+    for (const setNumber of [1, 2]) {
       const remote = await fake.createProfileGroup({ name: `${userId}:${setNumber}`, idempotencyKey: `${userId}:${setNumber}` });
       await store.savePostProxyGroup!({ userId, setNumber, groupId: remote.id });
       const profile = fake.simulateConnection({ groupId: remote.id, platform: 'tiktok', platformId: `tiktok-${setNumber}-${randomUUID()}` });
@@ -367,22 +369,22 @@ describe.skipIf(!databaseUrl).sequential('PostProxy group cleanup on real Postgr
 
     await sweeper.runOnce();
     const warned = await store.listPostProxyGroupsForCleanup!({ userId, limit: 10 });
-    expect(warned.map((row) => [row.setNumber, row.cleanupWarnReason ?? null])).toEqual([[1, null], [2, null], [3, 'EXTRA_SET_ENDED']]);
-    expect(warned[2]).toMatchObject({ cleanupDeleteAfter: new Date(periodEnd).toISOString() });
-    expect(notices).toEqual([expect.objectContaining({ stage: 'warning', reason: 'EXTRA_SET_ENDED', setNumber: 3 })]);
+    expect(warned.map((row) => [row.setNumber, row.cleanupWarnReason ?? null])).toEqual([[1, null], [2, 'EXTRA_SET_ENDED']]);
+    expect(warned[1]).toMatchObject({ cleanupDeleteAfter: new Date(periodEnd).toISOString() });
+    expect(notices).toEqual([expect.objectContaining({ stage: 'warning', reason: 'EXTRA_SET_ENDED', setNumber: 2 })]);
 
     current = periodEnd + hourMs;
     await sweeper.runOnce();
     // The stored row passed its end without a webhook: the fresh read wrote the end.
     expect(await extraSets.read(userId)).toMatchObject({ status: 'EXPIRED', lapsedFromSets: 1,
       lapsedAt: new Date(periodEnd).toISOString() });
-    expect((await store.listPostProxyGroupsForCleanup!({ userId, limit: 10 })).map((row) => row.setNumber)).toEqual([1, 2]);
-    expect(await prisma.socialConnection.count({ where: { userId, setNumber: 3 } })).toBe(0);
+    expect((await store.listPostProxyGroupsForCleanup!({ userId, limit: 10 })).map((row) => row.setNumber)).toEqual([1]);
+    expect(await prisma.socialConnection.count({ where: { userId, setNumber: 2 } })).toBe(0);
     expect((await prisma.socialGroupCleanupEvent.findMany({ where: { userId }, orderBy: { createdAt: 'asc' },
       select: { setNumber: true, action: true, reason: true } }))).toEqual([
-      { setNumber: 3, action: 'WARNED', reason: 'EXTRA_SET_ENDED' },
-      { setNumber: 3, action: 'REMOVED', reason: 'EXTRA_SET_ENDED' }
+      { setNumber: 2, action: 'WARNED', reason: 'EXTRA_SET_ENDED' },
+      { setNumber: 2, action: 'REMOVED', reason: 'EXTRA_SET_ENDED' }
     ]);
-    expect(notices.at(-1)).toMatchObject({ stage: 'removed', reason: 'EXTRA_SET_ENDED', setNumber: 3 });
+    expect(notices.at(-1)).toMatchObject({ stage: 'removed', reason: 'EXTRA_SET_ENDED', setNumber: 2 });
   });
 });

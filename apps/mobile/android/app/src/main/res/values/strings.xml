@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The push notification channel shown in Android's app
+         notification settings (PushNotificationChannel.kt). -->
+    <string name="push_channel_name">PostDee notifications</string>
+    <string name="push_channel_description">Post results, replies from the PostDee team and account notices</string>
+</resources>

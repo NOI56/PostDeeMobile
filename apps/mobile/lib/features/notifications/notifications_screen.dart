@@ -643,6 +643,16 @@ final _movedJapaneseTitle =
 final _movedJapaneseBody = RegExp(
     '^($_movedPlatformLabels)アカウント(?:「(.*)」)?が別のPostDeeアカウントに連携されました。'
     '予約していた\\1の投稿はキャンセルされました。心当たりがない場合は、「チャンネルを連携」ページで再連携してください。\$');
+final _movedSpanishTitle =
+    RegExp('^Se movió la cuenta de ($_movedPlatformLabels)\$');
+final _movedSpanishBody = RegExp(
+    '^Tu cuenta de ($_movedPlatformLabels)(?: "(.*)")? se conectó a otra cuenta de PostDee\\. '
+    'Se cancelaron tus publicaciones programadas de \\1\\. Si no fuiste tú, vuelve a conectarla en la página Conectar canales\\.\$');
+final _movedPortugueseTitle =
+    RegExp('^A conta do ($_movedPlatformLabels) foi movida\$');
+final _movedPortugueseBody = RegExp(
+    '^Sua conta do ($_movedPlatformLabels)(?: "(.*)")? foi conectada a outra conta PostDee\\. '
+    'Seus posts agendados no \\1 foram cancelados\\. Se não foi você, reconecte-a na página Conectar canais\\.\$');
 // Notices received before the copy revision must still switch languages.
 final _legacyMovedFilipinoBody = RegExp(
     '^Ang ($_movedPlatformLabels) account mo(?: "(.*)")? ay nakakonekta na sa ibang PostDee account\\. '
@@ -665,6 +675,8 @@ final _legacyMovedFilipinoBody = RegExp(
     (_movedFilipinoTitle, _movedFilipinoBody),
     (_movedFilipinoTitle, _legacyMovedFilipinoBody),
     (_movedJapaneseTitle, _movedJapaneseBody),
+    (_movedSpanishTitle, _movedSpanishBody),
+    (_movedPortugueseTitle, _movedPortugueseBody),
   ]) {
     final candidateTitle = patterns.$1.firstMatch(received.title);
     final candidateBody = patterns.$2.firstMatch(received.body);
@@ -703,6 +715,20 @@ final _legacyMovedFilipinoBody = RegExp(
       body: '$labelアカウント${name == null || name.trim().isEmpty ? '' : '「$name」'}'
           'が別のPostDeeアカウントに連携されました。'
           '予約していた$labelの投稿はキャンセルされました。心当たりがない場合は、「チャンネルを連携」ページで再連携してください。',
+    );
+  }
+  if (languageCode == 'es') {
+    return (
+      title: 'Se movió la cuenta de $label',
+      body: 'Tu cuenta de $label$quoted se conectó a otra cuenta de PostDee. '
+          'Se cancelaron tus publicaciones programadas de $label. Si no fuiste tú, vuelve a conectarla en la página Conectar canales.',
+    );
+  }
+  if (languageCode == 'pt') {
+    return (
+      title: 'A conta do $label foi movida',
+      body: 'Sua conta do $label$quoted foi conectada a outra conta PostDee. '
+          'Seus posts agendados no $label foram cancelados. Se não foi você, reconecte-a na página Conectar canais.',
     );
   }
   if (languageCode == 'tl' || languageCode == 'fil') {

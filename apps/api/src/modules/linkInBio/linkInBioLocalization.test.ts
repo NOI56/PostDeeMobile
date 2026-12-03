@@ -62,6 +62,8 @@ describe('public store page language', () => {
     ['* ; q=0.2, vi ; q=0.8, en ; q=0.5', 'vi', 'Không tìm thấy trang cửa hàng'],
     ['ja-JP, en ; q=0.5', 'ja', 'ショップページが見つかりません'],
     ['th ; q=0.1, ja ; q=0.9', 'ja', 'ショップページが見つかりません'],
+    ['es-MX, en ; q=0.5', 'es', 'No se encontró la página de la tienda'],
+    ['pt-BR, es ; q=0.5', 'pt', 'Página da loja não encontrada'],
   ])('honors quality weights with optional header whitespace: %s', async (header, language, notFound) => {
     const { app, store } = await fixture();
     const result = await request(app).get('/p/tea-shop').set('Accept-Language', header).expect(200);
@@ -190,6 +192,7 @@ describe('public store page language', () => {
     ['th', 'ไม่พบหน้าเว็บร้านค้า'], ['en', 'Store page not found'],
     [undefined, 'Store page not found'], ['ko-KR', 'Store page not found'],
     ['ja-JP', 'ショップページが見つかりません'],
+    ['es-419', 'No se encontró la página de la tienda'], ['pt-BR', 'Página da loja não encontrada'],
     ['th;q=0.2,en;q=0.8', 'Store page not found'],
     ['en-US,th;q=0.9,en;q=0.8', 'Store page not found'],
     ['th-TH,en;q=0.9,th;q=0.8', 'ไม่พบหน้าเว็บร้านค้า']

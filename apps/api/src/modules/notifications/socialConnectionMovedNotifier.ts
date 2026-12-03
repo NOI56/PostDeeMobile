@@ -46,6 +46,20 @@ export const socialConnectionMovedMessage = (
         `予約していた${label}の投稿はキャンセルされました。心当たりがない場合は、「チャンネルを連携」ページで再連携してください。`
     };
   }
+  if (language === 'es') {
+    return {
+      title: `Se movió la cuenta de ${label}`,
+      body: `Tu cuenta de ${label}${name ? ` "${name}"` : ''} se conectó a otra cuenta de PostDee. ` +
+        `Se cancelaron tus publicaciones programadas de ${label}. Si no fuiste tú, vuelve a conectarla en la página Conectar canales.`
+    };
+  }
+  if (language === 'pt') {
+    return {
+      title: `A conta do ${label} foi movida`,
+      body: `Sua conta do ${label}${name ? ` "${name}"` : ''} foi conectada a outra conta PostDee. ` +
+        `Seus posts agendados no ${label} foram cancelados. Se não foi você, reconecte-a na página Conectar canais.`
+    };
+  }
   if (language === 'en') {
     return {
       title: `${label} account moved`,

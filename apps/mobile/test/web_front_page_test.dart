@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The website's front page is plain HTML in web/ (index.html with site/),
-/// not Flutter code, so these checks read the files: every message in five
-/// languages, the Thai copy matching the page, the app still starting at
+/// not Flutter code, so these checks read the files: every message in seven
+/// languages (Spanish and Portuguese offered on the Staging site only), the Thai copy matching the page, the app still starting at
 /// /app/, and only files the web build really ships.
 void main() {
   final indexHtml = File('web/index.html').readAsStringSync();
@@ -29,9 +29,10 @@ void main() {
       .map((match) => match.group(1)!)
       .toSet();
 
-  test('every message in Thai, English, Vietnamese, Filipino and Japanese', () {
+  test('every message in Thai, English, Vietnamese, Filipino, Japanese, '
+      'Spanish and Portuguese', () {
     final copy = readCopy();
-    expect(copy.keys.toSet(), {'th', 'en', 'vi', 'tl', 'ja'});
+    expect(copy.keys.toSet(), {'th', 'en', 'vi', 'tl', 'ja', 'es', 'pt'});
     final thaiKeys = copy['th']!.keys.toSet();
     for (final lang in copy.keys) {
       expect(copy[lang]!.keys.toSet(), thaiKeys, reason: lang);
@@ -55,6 +56,51 @@ void main() {
     expect(indexHtml, contains("ja: 'ja'"));
     expect(indexHtml, contains('<option value="ja">日本語</option>'));
     expect(indexHtml, contains('data-set-lang="ja">日本語</button>'));
+  });
+
+  test('Spanish and Portuguese are offered on the Staging site only', () {
+    // Like the app (selectable: AppConfig.isStagingBuild), the front page
+    // offers them on staging.postdee.link, its Pages hosts and a local
+    // preview, and never on the Production hosts.
+    final hostRule = RegExp(r'var stagingLanguages = (/.+/)\s*\.test')
+        .firstMatch(indexHtml);
+    expect(hostRule, isNotNull);
+    final pattern = hostRule!.group(1)!;
+    final hosts = RegExp(pattern.substring(1, pattern.length - 1));
+    for (final host in [
+      'staging.postdee.link',
+      'postdee-web-staging.pages.dev',
+      'abc123.postdee-web-staging.pages.dev',
+      'localhost',
+    ]) {
+      expect(hosts.hasMatch(host), isTrue, reason: host);
+    }
+    for (final host in [
+      'postdee.app',
+      'app.postdee.link',
+      'postdee-web.pages.dev',
+      'postdee.link',
+      'staging.postdee.link.example.com',
+    ]) {
+      expect(hosts.hasMatch(host), isFalse, reason: host);
+    }
+    expect(indexHtml, contains("supported.es = 'es';"));
+    expect(indexHtml, contains("supported.pt = 'pt';"));
+    for (final (code, name) in const [
+      ('es', 'Español'),
+      ('pt', 'Português (Brasil)'),
+    ]) {
+      expect(indexHtml,
+          contains('<option value="$code" data-staging-language>$name</option>'));
+      expect(indexHtml,
+          contains('data-set-lang="$code" data-staging-language>$name</button>'));
+    }
+    // Elsewhere the entries are removed and the languages cannot be chosen.
+    expect(siteJs, contains("each('[data-staging-language]'"));
+    expect(siteJs, contains('STAGING_ONLY[lang] && !stagingLanguages'));
+    // The page language tells browsers and screen readers the variant.
+    expect(indexHtml, contains("es: 'es-419', pt: 'pt-BR'"));
+    expect(siteJs, contains("es: 'es-419', pt: 'pt-BR'"));
   });
 
   test('every key on the page has copy and every copy key is used', () {
@@ -161,7 +207,7 @@ void main() {
 
     test('site.description exists in every language and the page uses it', () {
       final copy = readCopy();
-      for (final lang in ['th', 'en', 'vi', 'tl', 'ja']) {
+      for (final lang in ['th', 'en', 'vi', 'tl', 'ja', 'es', 'pt']) {
         final text = copy[lang]!['site.description'];
         expect(text, isNotNull, reason: lang);
         expect(text, contains('Threads'), reason: lang);
@@ -174,7 +220,7 @@ void main() {
       expect(siteJs, contains("table['site.description']"));
     });
 
-    test('the loading line is a status with both lines in five languages', () {
+    test('the loading line is a status with both lines in every language', () {
       expect(indexHtml, contains('<div id="postdee-loading" role="status">'));
       expect(indexHtml, isNot(contains('id="postdee-loading" aria-hidden')));
       expect(indexHtml,
@@ -188,6 +234,15 @@ void main() {
           'Mabagal ang koneksyon. Maaaring tumagal pa nang kaunti.'
         ],
         'ja': ['読み込み中…', '通信が遅いため、もう少し時間がかかる場合があります。'],
+        // Spanish and Portuguese reach the loading page on Staging only.
+        'es': [
+          'Cargando…',
+          'La conexión está lenta. Esto puede tardar un poco más.'
+        ],
+        'pt': [
+          'Carregando…',
+          'A conexão está lenta. Isso pode demorar um pouco mais.'
+        ],
       };
       for (final entry in lines.entries) {
         expect(

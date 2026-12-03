@@ -11,13 +11,15 @@ import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 /// pin the selectable languages to their old behaviour and guard the
 /// rules a new language must follow (docs/ADDING_A_UI_LANGUAGE.md).
 /// Japanese is selectable in every build since 2026-12-03; its own checks
-/// live in japanese_ui_copy_test.dart.
+/// live in japanese_ui_copy_test.dart. Spanish and Portuguese (2026-12-03)
+/// are registered and offered by Staging builds only, so they are hidden
+/// here; their own checks live in spanish_portuguese_ui_copy_test.dart.
 void main() {
   final codes = [for (final language in postDeeUiLanguages) language.code];
 
   group('registry', () {
     test('lists the five selectable languages in picker order', () {
-      expect(codes, ['th', 'en', 'vi', 'tl', 'ja']);
+      expect(codes, ['th', 'en', 'vi', 'tl', 'ja', 'es', 'pt']);
       expect(postDeeUiLocales, const [
         Locale('th'),
         Locale('en'),
@@ -44,6 +46,8 @@ void main() {
           const Locale('vi'));
       expect(normalizePostDeeUiLocale(const Locale('ja')), const Locale('ja'));
       expect(normalizePostDeeUiLocale(const Locale('ko')), isNull);
+      expect(normalizePostDeeUiLocale(const Locale('es', 'MX')), isNull);
+      expect(normalizePostDeeUiLocale(const Locale('pt', 'BR')), isNull);
       expect(normalizePostDeeUiLocale(null), isNull);
       expect(postDeeCanonicalLanguageCode('fil'), 'tl');
       expect(postDeeCanonicalLanguageCode('JA'), 'ja');
@@ -51,6 +55,7 @@ void main() {
       expect(postDeeLanguageName(const Locale('fil')), 'Filipino (Tagalog)');
       expect(postDeeLanguageName(const Locale('ja')), '日本語');
       expect(postDeeLanguageName(const Locale('ko')), 'English');
+      expect(postDeeLanguageName(const Locale('es')), 'English');
     });
   });
 

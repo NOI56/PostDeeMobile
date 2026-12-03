@@ -194,6 +194,8 @@ const fallbackCaptionLanguage = (request: RealClipCaptionRequest) => {
     case 'vi': return 'ภาษาเวียดนาม';
     case 'tl': return 'ภาษาฟิลิปปินส์';
     case 'ja': return 'ภาษาญี่ปุ่น';
+    case 'es': return 'ภาษาสเปน';
+    case 'pt': return 'ภาษาโปรตุเกส';
     default: return 'ภาษาไทย';
   }
 };

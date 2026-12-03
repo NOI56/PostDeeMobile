@@ -14,6 +14,16 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Spanish and Portuguese, Staging only (2026-12-03, Staging)
+
+- `postdee_ui_languages.dart` registers `es` and `pt` with
+  `selectable: AppConfig.isStagingBuild`. Their catalogs are split into a
+  main file plus `_create` and `_account` parts so no file passes the
+  3000-line budget. The website front page adds them only when the host is
+  the Staging site or a local host (`web/index.html` sets
+  `data-staging-languages`; `site/site.js` removes the picker entries
+  elsewhere and refuses a saved `es`/`pt` choice).
+
 ## Website front page (2026-12-03, local candidate)
 
 - `apps/mobile/web/index.html` picks a mode in a head script before paint:

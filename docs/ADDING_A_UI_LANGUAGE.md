@@ -19,6 +19,31 @@ included (owner decision 2026-12-03, together with opening Japan as a market).
   (`docs/LEGAL_REVIEW_QUESTIONS.md`). The owner chose to offer Japanese before
   these, knowing the translation is unreviewed.
 
+Spanish and Portuguese progress (2026-12-03): Latin-American Spanish (`es`,
+"Español", neutral wording with `tú`) and Brazilian Portuguese (`pt`,
+"Português (Brasil)", `você`) are registered with
+`selectable: AppConfig.isStagingBuild`, so the owner can look at them in a
+Staging build and on `staging.postdee.link`; Production builds and the
+Production website hide them.
+
+- Done: steps 1-7, 9 (Anuphan covers both; onboarding checked at 320 dp and
+  2x text in `test/spanish_portuguese_widgets_test.dart`), 10 (catalog and
+  table checks in `test/spanish_portuguese_ui_copy_test.dart`), 11 and 12.
+  Each catalog is split into three files to stay under the file size budget:
+  `postdee_copy_es.dart` spreads `postdee_copy_es_create.dart` (create-post,
+  trim, clip editor, Threads) and `postdee_copy_es_account.dart` (the rest);
+  Portuguese has the same `_pt` files. The website front page has both
+  languages on the Staging site only (`web/index.html` checks the host name).
+  The working files (glossary, translation chunks, checks and the Dart
+  generator) are outside the repository in `E:/PostDeeWork/es-pt-work`.
+- Deliberately left for release: step 8 (iOS). Declaring `es`/`pt` in
+  `Info.plist` would make the App Store list them for Production builds,
+  where they are hidden. Step 16 also adds them to `wildcardPageLanguages`.
+- Open: native review of the machine translation, a layout check on a real
+  small phone, the Production API deploy (it must know `es`/`pt` before a
+  Production build offers them), and steps 13-15. No country is opened: the
+  phone list, Firebase SMS policy and Play prices are unchanged.
+
 The interface language is separate from the AI caption output language
 (`caption_language_catalog.generated.dart`), which already covers 109
 languages. This guide is only about the app's own screens, pushes and the
@@ -97,6 +122,12 @@ it hidden.
     `test/*_english_test.dart` and `test/vietnamese_filipino_core_test.dart`
     do. `test/ui_language_registry_test.dart` fails if a selectable language
     has untranslated messages or missing date tables.
+
+The website keeps its own text outside the Dart catalogs: one table per
+language in `apps/mobile/web/site/copy.js` (the front page) and one entry in
+the loading-line table inline in `apps/mobile/web/index.html` (shown at
+`/app/` while the app downloads). A language the head script of `index.html`
+can choose needs both; `test/web_front_page_test.dart` checks them.
 
 ### API (deploy before the app build that makes the language selectable)
 

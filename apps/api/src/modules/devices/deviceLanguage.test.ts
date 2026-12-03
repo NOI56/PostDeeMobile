@@ -30,6 +30,7 @@ const fixture = () => {
 describe('device language', () => {
   it.each([
     ['th', 'th'], ['en', 'en'], ['en-US', 'en'], ['ko', 'en'], ['ja-JP', 'ja'],
+    ['es-MX', 'es'], ['pt-BR', 'pt'],
     ['TH-th', 'th'], ['vi-VN', 'vi'], ['tl-PH', 'tl'], ['fil-PH', 'tl'],
     ['VI_vn', 'vi'], [undefined, null]
   ])('normalizes registration language %s to %s', async (language, expected) => {
@@ -69,7 +70,8 @@ describe('device language', () => {
   });
 
   it.each([
-    ['vi', 'vi'], ['tl', 'tl'], ['fil-PH', 'tl'], ['ja', 'ja'], ['ko', 'en'], [null, null]
+    ['vi', 'vi'], ['tl', 'tl'], ['fil-PH', 'tl'], ['ja', 'ja'], ['es', 'es'], ['pt', 'pt'], ['ko', 'en'],
+    [null, null]
   ])('normalizes persisted Prisma language %s to %s without changing the row', async (language, expected) => {
     const row = { userId: 'member', token: 'token', platform: null, language, updatedAt: new Date() };
     const prisma = { deviceToken: { findMany: vi.fn(async () => [row]) } };

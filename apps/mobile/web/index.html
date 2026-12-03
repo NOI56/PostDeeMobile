@@ -65,6 +65,16 @@
       // browser language, then English. The front page uses it for its copy,
       // the app's loading line for its text.
       var supported = { th: 'th', en: 'en', vi: 'vi', tl: 'tl', fil: 'tl', ja: 'ja' };
+      // Spanish and Portuguese (2026-12-03) are offered on the Staging site
+      // (and a local preview) only, like the Staging app; the Production site
+      // keeps them hidden. site.js removes their picker entries elsewhere.
+      var stagingLanguages = /(^|\.)(staging\.postdee\.link|postdee-web-staging\.pages\.dev)$|^(localhost|127\.0\.0\.1)$/
+        .test(location.hostname);
+      if (stagingLanguages) {
+        supported.es = 'es';
+        supported.pt = 'pt';
+        root.setAttribute('data-staging-languages', '');
+      }
       var lang = null;
       try {
         var saved = localStorage.getItem('flutter.postdee_language');
@@ -78,7 +88,7 @@
       }
       lang = lang || 'en';
       root.setAttribute('data-lang', lang);
-      root.setAttribute('lang', lang === 'tl' ? 'fil' : lang);
+      root.setAttribute('lang', { tl: 'fil', es: 'es-419', pt: 'pt-BR' }[lang] || lang);
       if (isApp) return;
 
       // The markup is Thai; hide it for a moment while another language is
@@ -157,7 +167,10 @@
         en: ['Loading…', 'Slow connection. This may take a little longer.'],
         vi: ['Đang tải…', 'Mạng chậm. Có thể mất thêm chút thời gian.'],
         tl: ['Naglo-load…', 'Mabagal ang koneksyon. Maaaring tumagal pa nang kaunti.'],
-        ja: ['読み込み中…', '通信が遅いため、もう少し時間がかかる場合があります。']
+        ja: ['読み込み中…', '通信が遅いため、もう少し時間がかかる場合があります。'],
+        // Spanish and Portuguese reach this page on the Staging site only.
+        es: ['Cargando…', 'La conexión está lenta. Esto puede tardar un poco más.'],
+        pt: ['Carregando…', 'A conexão está lenta. Isso pode demorar um pouco mais.']
       };
       var root = document.documentElement;
       var text = document.getElementById('postdee-loading-text');
@@ -193,6 +206,8 @@
               <option value="vi">Tiếng Việt</option>
               <option value="tl">Filipino</option>
               <option value="ja">日本語</option>
+              <option value="es" data-staging-language>Español</option>
+              <option value="pt" data-staging-language>Português (Brasil)</option>
             </select>
           </label>
           <a class="btn btn-sign-in js-app" href="/app/" data-i18n="nav.signIn">เข้าสู่ระบบ</a>
@@ -531,6 +546,8 @@
           <button type="button" data-set-lang="vi">Tiếng Việt</button>
           <button type="button" data-set-lang="tl">Filipino</button>
           <button type="button" data-set-lang="ja">日本語</button>
+          <button type="button" data-set-lang="es" data-staging-language>Español</button>
+          <button type="button" data-set-lang="pt" data-staging-language>Português (Brasil)</button>
         </span>
       </div>
     </footer>

@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../config/app_config.dart';
+
 /// One interface language the app knows about.
 ///
 /// The registry below is the single list of interface languages. Every
@@ -45,6 +47,16 @@ const postDeeUiLanguages = <PostDeeUiLanguage>[
   // market: Japan was opened the same day through its own pieces (phone
   // verification countries, store prices and the Japanese seller notice).
   PostDeeUiLanguage(code: 'ja', nativeName: '日本語'),
+  // Latin-American Spanish and Brazilian Portuguese (2026-12-03, owner):
+  // translated, and offered in the picker of Staging builds only so the
+  // owner can look first; Production builds keep them hidden until the
+  // Production API knows them and the owner opens the countries.
+  PostDeeUiLanguage(
+      code: 'es', nativeName: 'Español', selectable: AppConfig.isStagingBuild),
+  PostDeeUiLanguage(
+      code: 'pt',
+      nativeName: 'Português (Brasil)',
+      selectable: AppConfig.isStagingBuild),
 ];
 
 /// The languages with complete feature copy and an entry in the app picker.

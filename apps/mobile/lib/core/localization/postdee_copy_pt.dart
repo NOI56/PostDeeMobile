@@ -4,13 +4,16 @@
 // {placeholder} exactly as in the English key.
 //
 // The whole Portuguese catalog is [portugueseUiTranslations]: the
-// shared messages below plus the two parts it spreads in.
+// shared messages below plus the parts it spreads in (the plan sales
+// copy lives with the other languages in postdee_copy_plan_sales.dart).
 import 'postdee_copy_pt_account.dart';
 import 'postdee_copy_pt_create.dart';
+import 'postdee_copy_plan_sales.dart';
 
 const portugueseUiTranslations = <String, String>{
   ...portugueseCreatePostUiTranslations,
   ...portugueseAccountUiTranslations,
+  ...planSalesPortugueseUiTranslations,
   'Privacy Policy':
       'Política de privacidade',
   'Terms of Service':

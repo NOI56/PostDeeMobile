@@ -1,7 +1,7 @@
 /// App-owned copy for plans and extra accounts that are paused or full for
 /// new members (2026-12-04). Values are Vietnamese and Filipino (Tagalog).
-/// The Japanese copy is [planSalesJapaneseUiTranslations], spread into
-/// `japaneseUiTranslations`.
+/// The Japanese, Spanish and Portuguese copy are the maps below, spread
+/// into their catalogs.
 const planSalesUiTranslations = <String, (String, String)>{
   'Full for now': ('Tạm thời đã đủ chỗ', 'Puno muna sa ngayon'),
   'Not taking new members on this plan yet': (
@@ -30,4 +30,28 @@ const planSalesJapaneseUiTranslations = <String, String>{
   'Extra accounts paused for now': 'アカウントの追加購入は一時停止中です',
   'Extra accounts are paused for now. You have not been charged.':
       'アカウントの追加購入は現在一時停止しています。料金は請求されていません。',
+};
+
+/// Latin-American Spanish, spread into `spanishUiTranslations`.
+const planSalesSpanishUiTranslations = <String, String>{
+  'Full for now': 'Lleno por ahora',
+  'Not taking new members on this plan yet':
+      'Este plan no acepta miembros nuevos por ahora',
+  'This plan is full for now. You have not been charged. Try another plan or come back later.':
+      'Este plan está lleno por ahora. No se te cobró nada. Prueba otro plan o vuelve más tarde.',
+  'Extra accounts paused for now': 'Cuentas adicionales en pausa por ahora',
+  'Extra accounts are paused for now. You have not been charged.':
+      'La compra de cuentas adicionales está en pausa por ahora. No se te cobró nada.',
+};
+
+/// Brazilian Portuguese, spread into `portugueseUiTranslations`.
+const planSalesPortugueseUiTranslations = <String, String>{
+  'Full for now': 'Lotado no momento',
+  'Not taking new members on this plan yet':
+      'Este plano não está aceitando novos membros no momento',
+  'This plan is full for now. You have not been charged. Try another plan or come back later.':
+      'Este plano está lotado no momento. Você não foi cobrado. Tente outro plano ou volte mais tarde.',
+  'Extra accounts paused for now': 'Contas adicionais pausadas no momento',
+  'Extra accounts are paused for now. You have not been charged.':
+      'A compra de contas adicionais está pausada no momento. Você não foi cobrado.',
 };

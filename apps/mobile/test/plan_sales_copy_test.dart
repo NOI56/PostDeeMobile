@@ -3,7 +3,8 @@ import 'package:postdee_mobile/core/localization/postdee_copy_plan_sales.dart';
 import 'package:postdee_mobile/core/localization/postdee_text.dart';
 
 // The "full for now" and "paused" copy exists in every interface language,
-// Japanese included, and names no provider or fixed currency.
+// Japanese, Spanish and Portuguese included, and names no provider or fixed
+// currency.
 
 void main() {
   const english = [
@@ -14,10 +15,12 @@ void main() {
     'Extra accounts are paused for now. You have not been charged.',
   ];
 
-  test('every message is in the master list and the Japanese catalog', () {
+  test('every message is in the master list and every other catalog', () {
     expect(planSalesUiTranslations.keys, unorderedEquals(english));
     expect(planSalesJapaneseUiTranslations.keys, unorderedEquals(english));
-    for (final language in ['vi', 'tl', 'ja']) {
+    expect(planSalesSpanishUiTranslations.keys, unorderedEquals(english));
+    expect(planSalesPortugueseUiTranslations.keys, unorderedEquals(english));
+    for (final language in ['vi', 'tl', 'ja', 'es', 'pt']) {
       final missing = postDeeMissingUiTranslations(language);
       for (final message in english) {
         expect(missing, isNot(contains(message)), reason: '$language: $message');
@@ -33,6 +36,8 @@ void main() {
       ...english,
       for (final pair in planSalesUiTranslations.values) ...[pair.$1, pair.$2],
       ...planSalesJapaneseUiTranslations.values,
+      ...planSalesSpanishUiTranslations.values,
+      ...planSalesPortugueseUiTranslations.values,
     ];
     for (final text in all) {
       expect(

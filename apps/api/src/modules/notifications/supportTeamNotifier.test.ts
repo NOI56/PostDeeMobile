@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createInMemoryDeviceTokenStore } from '../devices/deviceTokenStore.js';
+import { APP_LANGUAGES } from '../shared/appLanguage.js';
 import {
   createCapacityTeamNotifier,
   createPublishingPausedTeamNotifier,
@@ -110,7 +111,7 @@ describe('capacity team alert', () => {
   });
 
   it('words every check in every app language with its number and no provider name', async () => {
-    const languages = ['en', 'th', 'vi', 'tl', 'ja'] as const;
+    const languages = APP_LANGUAGES;
     for (const check of alerts) {
       const deviceTokenStore = createInMemoryDeviceTokenStore();
       for (const language of languages) {
@@ -127,7 +128,8 @@ describe('capacity team alert', () => {
         expect(text).not.toMatch(/PostProxy|PostPeer/i);
         expect(text).not.toMatch(/\bundefined\b|\bnull\b|\bNaN\b/);
         expect(message.body).toMatch(/\d/);
-        expect(text).toContain(new Intl.NumberFormat(language === 'tl' ? 'fil' : language).format(check.value));
+        const numberLocale = { tl: 'fil', es: 'es-419', pt: 'pt-BR' }[language] ?? language;
+        expect(text).toContain(new Intl.NumberFormat(numberLocale).format(check.value));
         if (language !== 'th') expect(text).not.toMatch(/[฀-๿]/);
         if (language === 'ja') expect(message.title).toMatch(/[぀-ヿ一-鿿]/);
       }

@@ -321,7 +321,7 @@ through PostPeer). It reuses the health store queries where it can.
    - migration for `AdminCapacityAlert`;
    - the 15-minute check;
    - the limit-type failure matcher for every channel;
-   - the team push (`team_capacity_alert`, five languages);
+   - the team push (`team_capacity_alert`, every app language);
    - health page rows;
    - the report route.
 

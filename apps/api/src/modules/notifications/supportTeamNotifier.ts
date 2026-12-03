@@ -91,7 +91,9 @@ const capacityPlatformNames: Record<string, string> = {
   TIKTOK: 'TikTok', YOUTUBE_SHORTS: 'YouTube Shorts', INSTAGRAM_REELS: 'Instagram Reels', FACEBOOK_REELS: 'Facebook Reels', THREADS: 'Threads'
 };
 const capacityPlanNames: Record<string, string> = { STARTER: 'Starter', PRO: 'Pro', BUSINESS: 'Business' };
-const numberLocales: Record<AppLanguage, string> = { en: 'en', th: 'th', vi: 'vi', tl: 'fil', ja: 'ja' };
+const numberLocales: Record<AppLanguage, string> = {
+  en: 'en', th: 'th', vi: 'vi', tl: 'fil', ja: 'ja', es: 'es-419', pt: 'pt-BR'
+};
 
 type CapacityCopy = {
   level: Record<CapacityAlertPush['level'], string>;
@@ -167,6 +169,32 @@ const capacityCopy: Record<AppLanguage, CapacityCopy> = {
     limitDetail: v => `24時間で上限到達により${v}件が送信失敗。`,
     planDetail: (v, cap) => `有料会員${v}人、上限${cap}人。`,
     open: '管理コンソールを開いて確認してください。', separator: ''
+  },
+  es: {
+    level: { WATCH: 'PostDee en observación', PROBLEM: 'PostDee con problema' },
+    paidYouTube: 'YouTube Shorts de los planes de pago', freeYouTube: 'YouTube Shorts del plan gratuito',
+    freeMonth: 'Publicaciones del plan gratuito este mes',
+    posts: p => `Publicaciones en ${p}`, failures: p => `Publicaciones fallidas en ${p}`, limit: p => `${p} llegó a su límite`,
+    plan: p => `Miembros del plan ${p}`,
+    postsDetail: (v, w, p) => `${v} publicaciones en 24 horas (observación desde ${w}, problema desde ${p}).`,
+    freeMonthDetail: (v, of) => `${v} de ${of} publicaciones usadas desde el día 1 (hora UTC).`,
+    failuresDetail: (v, a) => `${v} de ${a} publicaciones fallaron en 24 horas.`,
+    limitDetail: v => `${v} publicaciones fallaron en 24 horas porque se llegó a un límite.`,
+    planDetail: (v, cap) => `${v} miembros que pagan, tope ${cap}.`,
+    open: 'Abre la consola de administración para revisarlo.', separator: ' '
+  },
+  pt: {
+    level: { WATCH: 'PostDee em observação', PROBLEM: 'PostDee com problema' },
+    paidYouTube: 'YouTube Shorts dos planos pagos', freeYouTube: 'YouTube Shorts do plano gratuito',
+    freeMonth: 'Posts do plano gratuito neste mês',
+    posts: p => `Posts no ${p}`, failures: p => `Posts com falha no ${p}`, limit: p => `${p} atingiu o limite`,
+    plan: p => `Membros do plano ${p}`,
+    postsDetail: (v, w, p) => `${v} posts em 24 horas (observação a partir de ${w}, problema a partir de ${p}).`,
+    freeMonthDetail: (v, of) => `${v} de ${of} posts usados desde o dia 1 (horário UTC).`,
+    failuresDetail: (v, a) => `${v} de ${a} posts falharam em 24 horas.`,
+    limitDetail: v => `${v} posts falharam em 24 horas porque um limite foi atingido.`,
+    planDetail: (v, cap) => `${v} membros pagantes, limite ${cap}.`,
+    open: 'Abra o painel de administração para verificar.', separator: ' '
   }
 };
 

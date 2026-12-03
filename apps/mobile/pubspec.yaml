@@ -48,6 +48,7 @@ flutter:
     - assets/images/brand/google_g_logo.png
     - assets/images/platforms/
     - assets/images/profile_decorations/
+    - assets/images/support_stickers/
   fonts:
     - family: Anuphan
       fonts:

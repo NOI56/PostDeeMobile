@@ -148,23 +148,61 @@ class ApiHealthResult {
       );
 }
 
+/// A picture a member sent in support chat. Its file is deleted after the
+/// retention period; [expired] is then true and only the message stays.
+class SupportImageResult {
+  const SupportImageResult({
+    required this.id,
+    required this.width,
+    required this.height,
+    this.expired = false,
+  });
+
+  final String id;
+  final int width;
+  final int height;
+  final bool expired;
+
+  static SupportImageResult? tryParse(Object? json) {
+    if (json is! Map<String, Object?>) return null;
+    final id = json['id'];
+    final width = json['width'];
+    final height = json['height'];
+    if (id is! String || width is! int || height is! int || width < 1 || height < 1) {
+      return null;
+    }
+    return SupportImageResult(
+        id: id, width: width, height: height, expired: json['expired'] == true);
+  }
+}
+
 /// One message in the member's support chat. `sender` is `MEMBER`, `TEAM`,
-/// or `BOT` for Dot, the AI helper.
+/// or `BOT` for Dot, the AI helper. [kind] is `TEXT`, `STICKER` (one of the
+/// app's stickers, [stickerId]) or `IMAGE` (a member picture, [image]); an
+/// older server sends text only.
 class SupportMessageResult {
   const SupportMessageResult({
     required this.id,
     required this.sender,
     required this.body,
     required this.createdAt,
+    this.kind = 'TEXT',
+    this.stickerId,
+    this.image,
   });
 
   final String id;
   final String sender;
   final String body;
   final DateTime createdAt;
+  final String kind;
+  final String? stickerId;
+  final SupportImageResult? image;
 
   bool get isFromTeam => sender == 'TEAM';
   bool get isFromBot => sender == 'BOT';
+  bool get isSticker => kind == 'STICKER';
+  bool get isImage => kind == 'IMAGE';
 
   static SupportMessageResult? tryParse(Object? json) {
     if (json is! Map<String, Object?>) return null;
@@ -180,11 +218,20 @@ class SupportMessageResult {
         createdAt == null) {
       return null;
     }
+    // A sticker or picture message missing its details shows as text.
+    final sticker = json['kind'] == 'STICKER' && json['sticker'] is String
+        ? json['sticker'] as String
+        : null;
+    final image =
+        json['kind'] == 'IMAGE' ? SupportImageResult.tryParse(json['image']) : null;
     return SupportMessageResult(
       id: id,
       sender: sender as String,
       body: body,
       createdAt: createdAt.toLocal(),
+      kind: sticker != null ? 'STICKER' : image != null ? 'IMAGE' : 'TEXT',
+      stickerId: sticker,
+      image: image,
     );
   }
 }
@@ -198,6 +245,7 @@ class SupportChatResult {
     this.botAvailable = false,
     this.botEnabled = true,
     this.teamRequested = false,
+    this.teamTyping = false,
   });
 
   /// `WAITING_TEAM`, `WAITING_MEMBER` or `CLOSED`; null before the first message.
@@ -215,6 +263,9 @@ class SupportChatResult {
 
   /// The member or Dot asked the team to look at this chat.
   final bool teamRequested;
+
+  /// A team member typed a reply in the last few seconds.
+  final bool teamTyping;
 
   bool get botActive => botAvailable && botEnabled;
 }

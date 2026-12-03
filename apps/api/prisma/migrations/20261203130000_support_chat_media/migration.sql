@@ -9,6 +9,14 @@ ALTER TABLE "SupportThread" ADD COLUMN "teamTypingAt" TIMESTAMP(3);
 ALTER TABLE "SupportMessage" ADD COLUMN "kind" TEXT NOT NULL DEFAULT 'TEXT';
 ALTER TABLE "SupportMessage" ADD COLUMN "stickerId" TEXT;
 
+-- A sticker or picture message carries no text, so only TEXT messages still
+-- need a body. Older app builds only write TEXT and keep passing this rule.
+ALTER TABLE "SupportMessage" DROP CONSTRAINT "SupportMessage_body_length";
+ALTER TABLE "SupportMessage" ADD CONSTRAINT "SupportMessage_body_length"
+    CHECK (char_length("body") <= 1000 AND ("kind" <> 'TEXT' OR char_length("body") >= 1));
+ALTER TABLE "SupportMessage" ADD CONSTRAINT "SupportMessage_kind"
+    CHECK ("kind" IN ('TEXT', 'STICKER', 'IMAGE') AND (("kind" = 'STICKER') = ("stickerId" IS NOT NULL)));
+
 -- A member's picture on a support message. Removed with the message (and so
 -- with the account); the stored file is deleted after the retention period,
 -- leaving purgedAt set.

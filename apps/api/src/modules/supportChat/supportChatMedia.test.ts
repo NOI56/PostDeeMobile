@@ -150,6 +150,21 @@ const media = (name: string, enabled: boolean, setup: () => Setup) => describe.s
     },
     setTime: next => { time = next; }
   }));
+  describe.skipIf(!databaseUrl)('support message rules in PostgreSQL', () => {
+    it('still refuses an empty text message and a sticker without a sticker', async () => {
+      const userId = `support-media-${randomUUID()}`; userIds.push(userId);
+      await prisma.user.create({ data: { id: userId, firebaseUid: userId, email: `${userId}@example.com` } });
+      await createPrismaSupportChatStore(prisma, () => time).postFromMember({ userId, id: id(), body: 'สวัสดี' });
+      const row = (data: { body: string; kind?: string; stickerId?: string | null }) =>
+        prisma.supportMessage.create({ data: { id: id(), userId, sender: 'MEMBER', createdAt: time, ...data } });
+      await expect(row({ body: '' })).rejects.toThrow('SupportMessage_body_length');
+      await expect(row({ body: 'x'.repeat(1001) })).rejects.toThrow('SupportMessage_body_length');
+      await expect(row({ body: '', kind: 'STICKER' })).rejects.toThrow('SupportMessage_kind');
+      await expect(row({ body: '', kind: 'IMAGE', stickerId: 'ok' })).rejects.toThrow('SupportMessage_kind');
+      await expect(row({ body: '', kind: 'VIDEO' })).rejects.toThrow('SupportMessage_kind');
+      await expect(row({ body: '', kind: 'STICKER', stickerId: 'ok' })).resolves.toMatchObject({ kind: 'STICKER' });
+    });
+  });
   afterAll(async () => {
     if (!databaseUrl) return;
     // The User cascade removes threads, messages and their picture rows.

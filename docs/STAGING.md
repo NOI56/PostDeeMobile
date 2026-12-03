@@ -1,13 +1,14 @@
 # PostDee Staging
 
-## API Staging: ลบไฟล์อัปโหลดที่ไม่ได้ใช้ และอัปโหลดคลิปใหม่ตอนส่งถ้าไฟล์เดิมถูกลบ (PR #469) — 3 ธันวาคม 2026
+## API และเว็บไซต์ Staging: ลบไฟล์อัปโหลดที่ไม่ได้ใช้ และอัปโหลดคลิปใหม่ตอนส่งถ้าไฟล์เดิมถูกลบ (PR #469) — 3 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของสั่ง "เริ่มทำให้ฉันเลย" กับข้อ ก6 ของผลตรวจรอบ 4: ไฟล์คลิปที่อัปโหลดแล้วแต่ไม่ได้ผูกกับโพสต์ใดค้างอยู่ในที่เก็บไฟล์ตลอดไป PR #469 ให้ระบบปล่อยไฟล์ที่อัปโหลดเสร็จแล้วไม่ถูกใช้เกินราว 8 วันเข้าคิวลบ และให้แอปอัปโหลดคลิปใหม่เองตอนกดส่ง ถ้าไฟล์เดิมของฉบับร่างถูกลบไปแล้ว
 - **Deploy:** [`dep-dc8h4n7lot8c73apcib0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dc8h4n7lot8c73apcib0) commit `d9128a4e` (Merge PR #469) Live 3 ธ.ค. 13:57:01 น. (06:57:01 UTC); ก่อนหน้านี้ Live คือ `79d414e1` (PR #465, `dep-dc88l359el5s73ffodp0`)
 - **Migration:** ใช้ `20261203120000_managed_upload_session_completed_index` สำเร็จ (57 migrations, "All migrations have been successfully applied") เพิ่มดัชนีให้การค้นไฟล์อัปโหลดที่เสร็จแล้ว ไม่แก้ข้อมูลเดิม
 - **CI:** GitHub Actions เริ่มไม่ได้ (`startup_failure` ไม่มี job เหมือน branch อื่น); รวมด้วยผลในเครื่องครบทุกขั้นของ `ci.yml` (API 6,131 ผ่าน, audit 0 ช่องโหว่, Flutter 9,171 ผ่าน, analyze ไม่มีปัญหา) ตามความเห็นใน PR #469
 - **ตรวจหลัง deploy:** `/health` และ `/ready` 200; log เริ่มระบบปกติ (`PostDee API listening on port 10000`) ไม่มี error; รอบกวาดครั้งแรก 07:07 UTC ขึ้น `Unused uploads released { count: 983 }` คือไฟล์ทดสอบเก่าที่ค้างบน Staging ถูกปล่อยเข้าคิวลบ
-- **ไม่ได้ทำ:** ไม่แตะ environment; ยังไม่ได้ลองฉบับร่างที่ไฟล์ถูกลบแล้วกดส่งบนมือถือจริง
+- **เว็บไซต์ Staging:** build จาก `d9128a4e` (ค่า `staging.local.json`, `POSTDEE_STAGING_BUILD=true`, `SENTRY_DSN` ว่าง) อัปโหลดขึ้น Cloudflare Pages `postdee-web-staging` (deployment `fcfc738d`) พร้อมไฟล์ `_headers`; `staging.postdee.link` และ `postdee-web-staging.pages.dev` เสิร์ฟ `main.dart.js` SHA-256 ขึ้นต้น `fb40ab2a513ef1e6` (เดิม `357fb4bb…` จาก `79d414e1`) พร้อม `cache-control: no-cache`, `x-robots-tag: noindex, nofollow` และ `x-frame-options: DENY`; ใน bundle มี API แค่ `postdee-api-staging.onrender.com`; หน้าเข้าสู่ระบบเปิดได้ มีแถบ STAGING ไม่มี error ใน console
+- **ไม่ได้ทำ:** ไม่แตะ environment; ยังไม่ได้ลองฉบับร่างที่ไฟล์ถูกลบแล้วกดส่งบนมือถือจริงหรือบนเว็บ (ต้องใช้บัญชีจริง)
 
 ## API Staging เว็บไซต์ Staging และแอป 12303: ชุดแก้ผลตรวจรอบ 4 ที่เหลือ (PR #465) — 3 ธันวาคม 2026
 

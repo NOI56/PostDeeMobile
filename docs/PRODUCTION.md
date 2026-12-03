@@ -4,6 +4,26 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดต Production API เป็น main `d9128a4e` (ลบไฟล์อัปโหลดที่ไม่ได้ใช้) และสร้างรุ่น 2012 — 3 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของตอบเรื่อง deploy ขึ้น Production หลังสร้างรุ่น 2012 ว่า "ทำเลยยังไงคนตอนนี้ก็ไม่มีใครมาทดสอบหรอก" (รับความเสี่ยงข้อล่างแล้ว)
+- **Production API:**
+  - จุดย้อนกลับ: `dep-dc8fog7lot8c73aldq80` (`79d414e1`, deploy ที่เปิด `PUSH_SENDER=firebase`)
+  - deploy [`dep-dc8hi0tg1s2s73a169q0`](https://dashboard.render.com/web/srv-d8uf2sbtqb8s73b6ptmg/deploys/dep-dc8hi0tg1s2s73a169q0) จาก main `d9128a4e` (Merge PR #469) ด้วย `trigger_deploy` Live 3 ธ.ค. 14:25:31 น. (07:25:31 UTC)
+  - ฝั่ง API ต่างจากรอบก่อน: PR #469 ปล่อยไฟล์ที่อัปโหลดเสร็จแล้วแต่ไม่ถูกใช้เกินราว 8 วันเข้าคิวลบ และตอบ `409 UPLOAD_MEDIA_EXPIRED` เมื่อส่งโพสต์ด้วยไฟล์ที่ถูกลบแล้ว; PR #468 แก้แต่แอป; ไม่มี environment variable ใหม่ ไม่ได้แก้ environment
+  - migration: ใช้ `20261203120000_managed_upload_session_completed_index` สำเร็จ (57 migrations, "All migrations have been successfully applied") เพิ่มดัชนีอย่างเดียว ไม่แก้ข้อมูลเดิม
+  - CI: GitHub Actions เริ่มไม่ได้ (`startup_failure`); PR #469 รวมด้วยผลในเครื่องครบทุกขั้นของ `ci.yml` (API 6,131 ผ่าน, audit 0 ช่องโหว่, Flutter 9,171 ผ่าน, analyze ไม่มีปัญหา); ยังติดค้าง `ci.yml` บน main หนึ่งรอบเมื่อ Actions กลับมา
+  - Staging รันโค้ดเดียวกันก่อน (`dep-dc8h4n7lot8c73apcib0`, `docs/STAGING.md`)
+- **ผลตรวจหลัง deploy:** log `Social publishing startup: mode=enabled; publisher=postproxy`, `Social group cleanup startup: mode=off`, `Free plan publisher: postpeer`, `PostDee API listening on port 10000`, `In-process publish scheduler started (PUBLISH_QUEUE=memory)` และ `Proxy chain shape` ตามเดิม; `/health` 200 และ `/ready` 200 (`database: ok`, `queue: ok`); ไม่มี log ระดับ error หรือ warn ถึง 07:35 UTC; รอบกวาดแรก 07:35:28 UTC ขึ้น `Unused uploads released { count: 3 }` (ไฟล์ค้าง 3 ไฟล์ถูกปล่อยเข้าคิวลบ)
+- **ความเสี่ยงที่เจ้าของรับ:** แอปรุ่น 2010 และ 2011 อัปโหลดคลิปใหม่เองไม่ได้ ฉบับร่างที่อัปโหลดไว้นานกว่าราว 8 วันจะส่งไม่ได้ (`UPLOAD_MEDIA_EXPIRED`) จนกว่าผู้ทดสอบจะได้รุ่น 2012 หรือเลือกคลิปใหม่
+- **AAB 2012 (เจ้าของอัปโหลดขึ้น Play เอง):**
+  - สร้างจาก main `d9128a4e` ใน worktree แยก `E:/PostDeeBuild/prod-2012` ด้วย `tool/postdee-production.ps1 -Command build-appbundle --build-number=2012` (เรียกจาก Bash แบบรุ่น 2010 และ 2011)
+  - `com.postdee.postdee_mobile` versionCode 2012, versionName 0.1.0, เซ็นด้วย upload key (SHA-1 `42:1E:22:8A…`), sha256 `42ee6743bd3bfb42c6cc6d9f5cbaa7f355e053e4466e9214ee336d71450930a5`; สิทธิ์ใน manifest 11 รายการเท่ากับรุ่น 2011
+  - สำเนา AAB, `mapping.txt` และ symbol อยู่ที่ `E:/PostDeeBuild/aab-prod-2012` (มี `SHA256SUMS.txt` และ `SOURCE.txt`) และไฟล์สำหรับลากอยู่ที่ `output/play-store/postdee-2012.aab`; ไฟล์กุญแจและ `production.local.json` ที่คัดลอกมาลบหลัง build แล้ว
+  - เพิ่มจากรุ่น 2011 (`79d414e1`): ขอสิทธิ์แจ้งเตือนหลังส่งข้อความในแชทกับทีมงานและช่องแจ้งเตือน Android ที่มีชื่อ (#468), อัปโหลดคลิปใหม่เองตอนส่งถ้าไฟล์เดิมถูกลบ (#469)
+  - รุ่น 2011 ไม่ต้องอัปโหลดแล้ว เพราะ 2012 รวมทุกอย่างของ 2011 ไว้; รุ่นถัดไปต้องใช้เลขมากกว่า 2012
+- **ย้อนกลับ:** deploy `79d414e1` อีกครั้ง (`dep-dc8fog7lot8c73aldq80`); ดัชนีใหม่ไม่กระทบโค้ดเก่า จึงไม่ต้องย้อนฐานข้อมูล แต่ไฟล์ที่ถูกลบไปแล้วเอาคืนไม่ได้
+
 ## เปิดขายแพ็กเกจรายเดือนใน Google Play และชุดบัญชีเพิ่มครบ 14 ประเทศ — 3 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของสั่ง "ทำให้เรียบร้อยเลยแล้วก็อยากให้ปรับเพิ่มอย่างละ20 บาทแต่ไทยก็เป็นราคาปกติ" (เรื่องชุดบัญชีเพิ่ม) แล้วสั่ง "ทำให้เรียบร้อยเลย" กับ 4 ขั้นที่ผมเสนอ: เปิดใช้แพ็กเกจรายเดือน, เพิ่ม 4 ประเทศ, ต่อการแจ้งเตือนแบบเรียลไทม์ของ Google และซื้อจริงหนึ่งครั้งบน POCO แล้วขอคืนเงิน
@@ -29,9 +49,13 @@
   - กัมพูชาและคูเวตขายเป็นดอลลาร์สหรัฐ; บางช่องไม่ขยับจากเดิมเพราะ +20 บาทน้อยกว่าขั้นราคามาตรฐานที่ Google ปัด (เช่น ชุด 5 กัมพูชายังเป็น USD 12.99)
   - ราคาไทยของทุกชุดอ่านกลับแล้วตรงกับเดิม
 - **RevenueCat:** ตรวจกุญแจ Google Play ของแอป `appeb4bfab255` ผ่านครบ 3 ข้อแล้ว รวมข้อ "ตรวจการซื้อการสมัครใช้บริการ" ที่ค้างตั้งแต่ 1 ธ.ค.; `get-product-store-state` ของ Starter รายเดือนเห็น base plan `monthly` เป็น `ACTIVE` ครบ 14 ประเทศ
-- **ยังค้าง:**
-  - การแจ้งเตือนแบบเรียลไทม์ของ Google (ช่อง topic ใน Play Console "การตั้งค่าการสร้างรายได้" ยังว่าง): ต้องกด "Connect to Google" ในหน้าแอปของ RevenueCat ซึ่งต้องให้เจ้าของเข้าสู่ระบบ RevenueCat ก่อน
-  - ซื้อจริงหนึ่งครั้งบน POCO ด้วยบัญชี Google ที่ไม่ใช่ผู้ทดสอบใบอนุญาต แล้วขอคืนเงิน
+- **การแจ้งเตือนแบบเรียลไทม์ของ Google (RTDN) ต่อแล้ว:** เจ้าของเข้าสู่ระบบ RevenueCat ในเบราว์เซอร์ของตัวเองไม่ได้ จึงสั่ง "ควบคุมบนคอมฉันก็ได้" ผมใช้ Chrome ของเจ้าของ (RevenueCat และ Google Cloud ที่ล็อกอินอยู่แล้ว ไม่ได้พิมพ์รหัสผ่านใด)
+  - RevenueCat "Connect to Google" สร้าง topic `projects/postdee-3c163/topics/Play-Store-Notifications` แต่รอบแรกขึ้นว่า service account ไม่มีสิทธิ์เพิ่ม Google Play เป็นผู้ส่ง
+  - ใน Google Cloud (โปรเจกต์ `postdee-3c163`) ให้สิทธิ์เฉพาะ topic นี้ ไม่แตะสิทธิ์ระดับโปรเจกต์: `google-play-developer-notifications@system.gserviceaccount.com` ได้ Pub/Sub Publisher และ `revenuecat-play@postdee-3c163.iam.gserviceaccount.com` ได้ Pub/Sub Admin (RevenueCat ต้องตั้งสิทธิ์ของ topic เอง); กดใหม่แล้วขึ้น "Successfully connected to Google"
+  - Play Console "การตั้งค่าการสร้างรายได้": เปิด "เปิดการแจ้งเตือนแบบเรียลไทม์", ใส่ topic ข้างบน, เลือก "การสมัครใช้บริการ การซื้อที่เป็นโมฆะ และผลิตภัณฑ์แบบเรียกเก็บเงินครั้งเดียวทั้งหมด", บันทึก แล้วกด "ส่งการแจ้งเตือนทดสอบ"; RevenueCat ขึ้น "Last received 2026-12-03, 7:31 a.m. UTC"
+  - ไม่ได้เปิด "Track new purchases from server-to-server notifications" ของ RevenueCat (แอปรายงานการซื้อผ่าน SDK อยู่แล้ว)
+  - ย้อนกลับ: กด "Disconnect from Google" ใน RevenueCat และปิดการแจ้งเตือนใน Play Console; ถอดสิทธิ์สองรายการนี้ออกจาก topic ได้ในหน้า Pub/Sub
+- **ยังค้าง:** ซื้อจริงหนึ่งครั้งบน POCO ด้วยบัญชี Google ที่ไม่ใช่ผู้ทดสอบใบอนุญาต แล้วขอคืนเงิน (หน้า "การทดสอบใบอนุญาต" ของบัญชีนักพัฒนายังไม่มีรายชื่อผู้ทดสอบใบอนุญาต)
 - **ผลต่อผู้ใช้:** แอปรุ่นที่ติดตั้งจาก Play (ซึ่งเปิด `ENABLE_REVENUECAT_BILLING` ไว้แล้ว) จะเห็นราคาและกดซื้อแพ็กเกจรายเดือนกับชุดบัญชีเพิ่มได้จริงตั้งแต่ตอนนี้ ผู้ทดสอบแบบปิดที่ซื้อจะถูกเก็บเงินจริง ยกเว้นบัญชีที่อยู่ในรายชื่อผู้ทดสอบใบอนุญาต
 - **ย้อนกลับ:** ใน Play Console เปิดแพ็กเกจเริ่มต้นแล้วกด "ปิดใช้งาน" (คนที่ซื้อไปแล้วยังใช้ต่อจนจบรอบ); ราคาแก้กลับได้ด้วย "Set prices" แต่ราคาใหม่ใช้กับผู้ซื้อใหม่เท่านั้น
 

@@ -100,9 +100,11 @@ Current status:
   holds the Play service-account key (all three credential checks pass since
   2026-12-03), and the Production RevenueCat webhook is live. On 2026-12-03 the
   `monthly` base plans of Starter, Pro, Business and extra account sets 1–9
-  were activated in 14 countries (yearly stays inactive). Real-time developer
-  notifications and a first real Google Play purchase remain
-  (`docs/PRODUCTION.md`).
+  were activated in 14 countries (yearly stays inactive), and Google Play
+  Real-time Developer Notifications were connected to RevenueCat (Pub/Sub topic
+  `projects/postdee-3c163/topics/Play-Store-Notifications`; the API's own
+  `POST /billing/google-play/notifications` is not subscribed). A first real
+  Google Play purchase and refund remain (`docs/PRODUCTION.md`).
 - Render PostgreSQL and the API service have been created and the live health
   endpoint responds successfully. Secret/provider state remains a dated
   operational check and must be rechecked in the Render dashboard before launch.

@@ -69,6 +69,18 @@ void main() {
     }
   });
 
+  test('every visitor sees the same sign-in buttons', () {
+    // Owner, 2026-12-03: "open the app" read like the phone app; websites
+    // say "sign in", and a browser that is still signed in goes straight to
+    // Home at /app/ anyway.
+    expect(indexHtml.contains('data-auth'), isFalse);
+    expect(siteJs.contains('signed-in'), isFalse);
+    final thai = readCopy()['th']!;
+    expect(thai['nav.signIn'], 'เข้าสู่ระบบ');
+    expect(thai.values.any((text) => text.contains('เปิดแอป')), isFalse);
+    expect(RegExp(r'data-i18n="nav.signIn"').allMatches(indexHtml), isNotEmpty);
+  });
+
   test('customer text names no outside provider', () {
     const internalNames = [
       'PostProxy',

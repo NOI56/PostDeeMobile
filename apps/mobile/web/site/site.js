@@ -1,5 +1,7 @@
-// PostDee front page behaviour: language, "open the app" for signed-in
-// visitors, and fetching the app code early when someone is about to enter.
+// PostDee front page behaviour: language, and fetching the app code early
+// when someone is about to enter. Every visitor sees the same "sign in" and
+// "start free" buttons; a browser that is still signed in goes straight to
+// Home at /app/ (owner, 2026-12-03: "open the app" read like the phone app).
 (function () {
   'use strict';
   var root = document.documentElement;
@@ -55,38 +57,6 @@
       window.scrollTo(0, 0);
     });
   });
-
-  // Signed in already (the app keeps the sign-in in this browser): offer
-  // "open the app" instead of sign-in and sign-up. Read-only; never creates
-  // the app's storage when it is not there.
-  function markSignedIn() { root.classList.add('signed-in'); }
-  function isAuthKey(key) { return String(key).indexOf('firebase:authUser:') === 0; }
-  try {
-    for (var i = 0; i < localStorage.length; i++) {
-      if (isAuthKey(localStorage.key(i))) { markSignedIn(); break; }
-    }
-  } catch (e) {}
-  if (!root.classList.contains('signed-in') && window.indexedDB && indexedDB.databases) {
-    indexedDB.databases().then(function (databases) {
-      var found = databases.some(function (db) { return db.name === 'firebaseLocalStorageDb'; });
-      if (!found) return;
-      var request = indexedDB.open('firebaseLocalStorageDb');
-      request.onupgradeneeded = function () { request.transaction.abort(); };
-      request.onsuccess = function () {
-        var db = request.result;
-        try {
-          if (!db.objectStoreNames.contains('firebaseLocalStorage')) { db.close(); return; }
-          var keys = db.transaction('firebaseLocalStorage', 'readonly')
-            .objectStore('firebaseLocalStorage').getAllKeys();
-          keys.onsuccess = function () {
-            db.close();
-            if ((keys.result || []).some(isAuthKey)) markSignedIn();
-          };
-          keys.onerror = function () { db.close(); };
-        } catch (e) { db.close(); }
-      };
-    }).catch(function () {});
-  }
 
   // Someone pointing at or focusing an app button will likely enter: start
   // downloading the app code then, so the app opens faster. Only once, and

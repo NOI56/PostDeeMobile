@@ -15,6 +15,17 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Unused uploads (2026-12-03, local candidate)
+
+- New rule "Unused uploads": a `COMPLETED` managed upload that no post of
+  its owner names is recorded in `ReleasedPostMedia` 7 days after it
+  completed and deleted by the released-file cleanup about a day later; a
+  later post naming it gets `409 UPLOAD_MEDIA_EXPIRED`. No request or
+  response shape changed. The `UPLOAD_MEDIA_EXPIRED` message is now generic
+  ("The uploaded file expired and was deleted. Upload the clip again.");
+  clients key on the code. Mobile drops the draft's upload receipt on that
+  code. Migration `20261203120000_managed_upload_session_completed_index`.
+
 ## Audit run-4 rounds 2 to 4 (2026-12-03, merged in PR #465, on Staging and Production)
 
 Merged in PR #465 (`79d414e1`). `DELETE /posts/:id` of a PostProxy post one

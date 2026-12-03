@@ -1115,10 +1115,10 @@ const commonUiTranslations = <String, (String, String)>{
     'Live na ang post na ito sa kahit 1 channel, kaya pinanatili ito.'
   ),
   // A new post named an uploaded clip already deleted (UPLOAD_MEDIA_EXPIRED).
-  "This clip's file was deleted because its earlier post finished more than 7 days ago. Choose the clip and upload it again.":
+  'The uploaded clip file expired and was deleted. This post was not sent and used no post credits. Send again and the clip will be uploaded again.':
       (
-    'Tệp video này đã bị xóa vì bài đăng trước đó đã xong hơn 7 ngày. Hãy chọn video rồi tải lên lại.',
-    'Binura na ang file ng clip na ito dahil mahigit 7 araw na mula nang matapos ang naunang post nito. Piliin ang clip at i-upload itong muli.'
+    'Tệp video đã tải lên đã hết hạn và bị xóa. Bài đăng này chưa được gửi và không dùng lượt đăng nào. Hãy gửi lại, video sẽ được tải lên lại.',
+    'Nag-expire at binura na ang na-upload na file ng clip. Hindi naipadala ang post na ito at walang nagamit na post credit. Ipadala muli at ia-upload ulit ang clip.'
   ),
   'This post is about to go out, so it can no longer be edited or canceled.':
       (

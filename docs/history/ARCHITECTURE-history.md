@@ -14,6 +14,17 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Unused uploads (2026-12-03, local candidate)
+
+- The managed-upload sweep releases completed uploads no post names, 7 days
+  after completion, into the existing released-file cleanup
+  (`unusedUploadRelease.ts`, cursor `unused-upload-release`, index on
+  `ManagedUploadSession(status, completedAt, id)`), and logs
+  `Unused uploads released`. The composer's `uploader_publish_refusals.dart`
+  part file handles `UPLOAD_MEDIA_EXPIRED` (drop the receipt, save the
+  draft) together with the two idempotency refusals moved out of
+  `uploader_screen.dart`.
+
 ## Audit run-4 rounds 2 to 4 (2026-12-03, merged in PR #465, on Staging and Production)
 
 - ก2, API: `publishScheduler.ts` starts `runSideWork` (the PostProxy work) on every poll beside the due-post round, each with its own single flight (`activeSideRun`), also while the due-post loop is paused; `drain` waits for both. Slow PostPeer publishes of free members no longer delay paid PostProxy posts.

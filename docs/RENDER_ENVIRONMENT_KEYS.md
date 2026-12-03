@@ -80,7 +80,7 @@ These are present in `render.yaml` with fixed values or a Render-managed source.
 | `TRIAL_ACCESS_ENABLED` | Blueprint value | `true` | Added 2026-11-24. Required by the admin console. |
 | `ADMIN_CONSOLE_ORIGIN` | Blueprint value | `https://postdee-api.onrender.com` | Added 2026-11-24. |
 | `ADMIN_ENVIRONMENT` | Blueprint value | `PRODUCTION` | Added 2026-11-24. |
-| `PUSH_SENDER` | Blueprint value | `mock` | Safe until Firebase service account push is ready. |
+| `PUSH_SENDER` | Blueprint value | `firebase` | Real push notifications since 2026-12-03 (owner set it in the Render Dashboard; a support reply push was received on a real phone the same day), sent with `FIREBASE_SERVICE_ACCOUNT_JSON`; startup fails without that key. `mock` sends nothing and is the way back. |
 | `BILLING_PROVIDER` | Blueprint value | `revenuecat` | Requires the webhook token; current Restore also needs the server REST key below. Production startup refuses `mock` and `store` (direct store verification is not wired into the server). |
 | `REVENUECAT_STARTER_ENTITLEMENT_ID` | Blueprint value | `starter` | Maps RevenueCat entitlement to Starter. |
 | `REVENUECAT_PRO_ENTITLEMENT_ID` | Blueprint value | `pro` | Maps RevenueCat entitlement to Pro. |
@@ -124,7 +124,7 @@ these differences when syncing the Staging Blueprint:
 | `SOCIAL_PUBLISHER` | `disabled` | Fails closed unless an operator intentionally enables a controlled PostPeer test. No `POSTPEER_API_KEY` is declared by the Staging Blueprint. |
 | `SOCIAL_PUBLISH_REQUIRE_EMPTY_BACKLOG` | `true` | Before a controlled `postpeer` activation, the in-process memory scheduler runs one atomic global aggregate count with status in `QUEUED` or `PUBLISHING` (including future schedules). A non-zero total or inspection failure blocks startup before the HTTP listener. This flag is absent from Production. |
 | `FIREBASE_AUTH_DELETE_ENABLED` | `true` | On since 2026-11-23 (owner request); the in-app deletion test passed that day (see `docs/STAGING.md`). Needs `FIREBASE_SERVICE_ACCOUNT_JSON` with the Firebase Authentication Admin role in the Staging Firebase project. Any signed-in Staging account can now be deleted from the app. |
-| `PUSH_SENDER` | `mock` | Does not send real push notifications. |
+| `PUSH_SENDER` | `mock` | Does not send real push notifications (Production sends them since 2026-12-03). |
 | `AI_CAPTION_SMART_ENABLED` | `true` | Offers the Smart AI-caption tier on Staging; Production has `true` too since 2026-12-01. |
 | `TIKTOK_DIRECT_POST_ENABLED` | `true` | Offers member-chosen TikTok Direct Post on Staging; Production's Blueprint has `true` since 2026-12-01. |
 | `POSTPROXY_TIKTOK_PRIVATE_ONLY` | not set (`false`) | Added 2026-11-30; `true` on Staging since 2026-11-30 (owner approved), because the Staging PostProxy account holds PostDee's TikTok Sandbox app keys (BYOK): TikTok Direct Posts are then offered and sent as Only me. Set `true` only while such Sandbox (or unaudited) keys are saved at that PostProxy account. Owner decisions 2026-12-01: Production runs without BYOK (free plan on PostPeer, paid plans on PostProxy, each through the provider's own apps) and keeps it unset. Staging and Production then shared the paid PostProxy account, the Sandbox keys were removed from it, and Staging went back to `false`. A later BYOK test needs a separate PostProxy account. Changing it needs the owner's approval. |

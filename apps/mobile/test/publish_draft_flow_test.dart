@@ -937,6 +937,89 @@ void main() {
   );
 
   testWidgets(
+    'a deleted upload drops the saved receipt and the next send uploads again',
+    (tester) async {
+      final video = _videoFixture();
+      final store = _MemoryPublishDraftStore([_readyDraft(video)]);
+      final requests = <CreatePostRequest>[];
+      var uploadCount = 0;
+
+      await tester.pumpWidget(
+        _app(
+          video: video,
+          draftStore: store,
+          loadSubscription: () async => _proSubscription,
+          checkReadiness: () async {},
+          createUpload: (_) async => UploadResult(
+            id: 'upload-$uploadCount',
+            videoS3Key: 'uploads/clip-$uploadCount.mp4',
+            storageProvider: 'mock',
+          ),
+          uploadVideo: (_, __) async {
+            uploadCount++;
+          },
+          createPost: (request) async {
+            requests.add(request);
+            if (requests.length == 1) {
+              throw const SocketException('response lost');
+            }
+            if (requests.length == 2) {
+              // The upload was kept past its storage time and deleted.
+              throw const ApiException(
+                'The uploaded clip file expired and was deleted. Upload the clip again.',
+                code: uploadMediaExpiredCode,
+                statusCode: HttpStatus.conflict,
+              );
+            }
+            return QueuedPostResult(
+              id: 'post-after-new-upload',
+              videoS3Key: request.videoS3Key,
+              platforms: request.platforms,
+              status: 'QUEUED',
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openDraft(tester, 'draft-ready');
+      await _submitDraft(tester);
+      expect(requests, hasLength(1));
+      expect(store.drafts['draft-ready']!.uploadedMedia, isNotNull);
+
+      // The retry sends the saved upload, which the server deleted.
+      await tester.tap(find.byKey(const ValueKey('publish-flow-retry')));
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(2));
+      expect(requests[1].videoS3Key, requests[0].videoS3Key);
+      expect(uploadCount, 1);
+      expect(find.textContaining(uploadMediaExpiredMessage), findsWidgets);
+      // Nothing was created, so the receipt goes and the draft stays.
+      expect(store.drafts['draft-ready']!.uploadedMedia, isNull);
+      expect(store.deletedIds, isEmpty);
+
+      expect(find.byKey(const ValueKey('postdee-system-status-sheet')),
+          findsOneWidget);
+      await tester.tap(find.text('กลับไปตรวจสอบ'));
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const ValueKey('uploader-recover-submission')),
+          findsNothing);
+      await goToUploaderStep(tester, 3);
+      final confirm = find.byKey(const ValueKey('publish-review-confirm'));
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+
+      // The clip is uploaded again from the phone under the same request ID.
+      expect(requests, hasLength(3));
+      expect(uploadCount, 2);
+      expect(requests[2].videoS3Key, isNot(requests[0].videoS3Key));
+      expect(requests[2].clientRequestId, requests[0].clientRequestId);
+      expect(find.byKey(const ValueKey('publish-flow-done')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'requires an explicit confirmation before starting a new publish attempt',
     (tester) async {
       final video = _videoFixture();

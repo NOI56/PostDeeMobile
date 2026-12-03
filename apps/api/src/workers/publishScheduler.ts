@@ -107,7 +107,7 @@ export const createPublishScheduler = ({
   sleep?: (delayMs: number) => Promise<void>;
   // Best-effort cleanup of expired managed upload sessions. It runs on its own
   // interval and never affects publishing readiness.
-  sweepExpiredUploads?: () => Promise<{ retired: number; failed: number }>;
+  sweepExpiredUploads?: () => Promise<{ retired: number; failed: number; released?: number }>;
   uploadSweepIntervalMs?: number;
   // Posts published at once within a poll (PUBLISH_MAX_CONCURRENT, default 4).
   // Each claim is atomic, so this only bounds load on the provider and the
@@ -375,9 +375,14 @@ export const createPublishScheduler = ({
     if (activeSweep) return activeSweep;
     activeSweep = (async () => {
       try {
-        const { retired, failed } = await sweepExpiredUploads();
+        const { retired, failed, released } = await sweepExpiredUploads();
         if (retired > 0) {
           console.log('Expired upload sessions retired', { count: retired });
+        }
+        // Completed uploads no post uses, handed to the released-file cleanup
+        // (unusedUploadRelease.ts), which deletes them a day later.
+        if (released) {
+          console.log('Unused uploads released', { count: released });
         }
         if (failed > 0) {
           console.error('Expired upload session sweep incomplete', {

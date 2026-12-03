@@ -62,13 +62,15 @@ bool isPlanPlatformNotIncluded(Object error) =>
     error is ApiException && error.code == planPlatformNotIncludedCode;
 
 /// The API answers `409 UPLOAD_MEDIA_EXPIRED` when a new post names an
-/// uploaded clip whose file was deleted about 7 days after its earlier post
-/// finished. Nothing was queued or charged; the clip has to be uploaded again.
+/// uploaded file that was deleted: files of finished posts after media
+/// retention, and uploads no post uses about 8 days after they finished.
+/// Nothing was queued or charged. The composer drops the draft's upload
+/// receipt, so sending again uploads the clip again.
 const uploadMediaExpiredCode = 'UPLOAD_MEDIA_EXPIRED';
 const uploadMediaExpiredMessage =
-    'ไฟล์คลิปนี้ถูกลบจากระบบแล้ว เพราะโพสต์เดิมเสร็จไปเกิน 7 วัน กรุณาเลือกคลิปแล้วอัปโหลดใหม่';
+    'ไฟล์คลิปที่อัปโหลดไว้หมดอายุและถูกลบแล้ว โพสต์นี้ยังไม่ถูกส่งและไม่ใช้เครดิตโพสต์ กดส่งอีกครั้ง ระบบจะอัปโหลดคลิปให้ใหม่';
 const uploadMediaExpiredEnglishMessage =
-    'This clip\'s file was deleted because its earlier post finished more than 7 days ago. Choose the clip and upload it again.';
+    'The uploaded clip file expired and was deleted. This post was not sent and used no post credits. Send again and the clip will be uploaded again.';
 
 /// The API answers `409 POST_ALREADY_PUBLISHED` to `DELETE /posts/:id` when at
 /// least one channel already has the post: the post is kept with its results.

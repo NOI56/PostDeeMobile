@@ -14,7 +14,26 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
-## Audit run-4 leftovers (2026-12-03, local candidate)
+## Unused uploads deleted, Production push on (2026-12-03, local candidate)
+
+- A finished upload that no post uses (a send that never went through, an
+  AI caption clip, an abandoned draft) is now deleted about 8 days after it
+  completed: the upload sweep releases it after 7 days and the released-file
+  cleanup deletes it a day later (owner decision 2026-12-03, audit run-4
+  finding ก6). Before, such files stayed in storage until the account was
+  deleted. Migration `20261203120000_managed_upload_session_completed_index`.
+- The app no longer gets stuck on `409 UPLOAD_MEDIA_EXPIRED`: it drops the
+  draft's saved upload and uploads the clip again on the next send, for a
+  single post, per-channel posts and clip sets. The message is now one
+  generic sentence in every language (nothing was sent or charged; send
+  again).
+- The privacy policy (Thai and English, the public pages and the in-app
+  summary) states the new 8-day rule.
+- Production has sent real push notifications since 2026-12-03
+  (`PUSH_SENDER=firebase`, set by the owner in the Render Dashboard, tested
+  on a real phone); `render.yaml` and the docs now say the same.
+
+## Audit run-4 leftovers (2026-12-03, merged in PR #467)
 
 - The "clip file was deleted" message (`UPLOAD_MEDIA_EXPIRED`) now has
   Vietnamese, Filipino/Tagalog and Japanese text; before, those languages

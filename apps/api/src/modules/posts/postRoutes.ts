@@ -190,7 +190,7 @@ const postThumbnailInvalidResponse = (message: string) => ({
 const uploadMediaExpiredResponse = {
   status: 'error',
   code: 'UPLOAD_MEDIA_EXPIRED',
-  message: 'This uploaded file was deleted after its post finished. Upload the clip again.'
+  message: 'The uploaded file expired and was deleted. Upload the clip again.'
 } as const;
 
 const idempotentPostFailedResponse = (postId: string) => ({

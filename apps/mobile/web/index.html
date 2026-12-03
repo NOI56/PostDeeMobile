@@ -54,7 +54,7 @@
       // The front page follows the app's language rule: the saved choice
       // (the app's own setting, shared through localStorage), then a
       // supported browser language, then English.
-      var supported = { th: 'th', en: 'en', vi: 'vi', tl: 'tl', fil: 'tl' };
+      var supported = { th: 'th', en: 'en', vi: 'vi', tl: 'tl', fil: 'tl', ja: 'ja' };
       var lang = null;
       try {
         var saved = localStorage.getItem('flutter.postdee_language');
@@ -127,6 +127,7 @@
               <option value="en">English</option>
               <option value="vi">Tiếng Việt</option>
               <option value="tl">Filipino</option>
+              <option value="ja">日本語</option>
             </select>
           </label>
           <a class="btn btn-sign-in js-app" href="/app/" data-auth="out" data-i18n="nav.signIn">เข้าสู่ระบบ</a>
@@ -458,6 +459,7 @@
           <b data-i18n="foot.legal">ข้อตกลง</b>
           <a href="https://postdee.link/terms" data-i18n="foot.terms" data-i18n-href="foot.termsUrl">ข้อกำหนดการใช้บริการ</a>
           <a href="https://postdee.link/privacy" data-i18n="foot.privacy" data-i18n-href="foot.privacyUrl">นโยบายความเป็นส่วนตัว</a>
+          <a href="/tokushoho" data-i18n="foot.japanSeller" data-i18n-href="foot.japanSellerUrl">ข้อมูลผู้ขายตามกฎหมายญี่ปุ่น</a>
         </div>
       </div>
       <div class="wrap foot-bottom">
@@ -467,6 +469,7 @@
           <button type="button" data-set-lang="en">English</button>
           <button type="button" data-set-lang="vi">Tiếng Việt</button>
           <button type="button" data-set-lang="tl">Filipino</button>
+          <button type="button" data-set-lang="ja">日本語</button>
         </span>
       </div>
     </footer>

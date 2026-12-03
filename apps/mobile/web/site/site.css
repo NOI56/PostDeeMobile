@@ -38,6 +38,19 @@ html[data-copy-pending] #site { visibility: hidden; }
 #site h1, #site h2, #site h3, #site p { margin: 0; }
 #site section[id] { scroll-margin-top: 88px; }
 
+/* Japanese: Anuphan has no Japanese letters, so the page uses the system's
+   Japanese fonts instead of mixing two typefaces in one line. Headings break
+   between phrases and drop the tight Latin letter spacing. */
+html[lang="ja"] #site,
+html[lang="ja"] #site .btn,
+html[lang="ja"] #site .lang select,
+html[lang="ja"] #site .foot-langs button {
+  font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Yu Gothic', Meiryo, system-ui, sans-serif;
+}
+html[lang="ja"] #site h1,
+html[lang="ja"] #site h2,
+html[lang="ja"] #site h3 { letter-spacing: 0; word-break: auto-phrase; }
+
 #site .wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
 #site .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #site .skip { position: absolute; left: 16px; top: -60px; z-index: 20; background: var(--ink); color: #FFFFFF; padding: 10px 16px; border-radius: 10px; }

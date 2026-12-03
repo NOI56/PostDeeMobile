@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The website's front page is plain HTML in web/ (index.html with site/),
-/// not Flutter code, so these checks read the files: every message in four
+/// not Flutter code, so these checks read the files: every message in five
 /// languages, the Thai copy matching the page, the app still starting at
 /// /app/, and only files the web build really ships.
 void main() {
@@ -29,9 +29,9 @@ void main() {
       .map((match) => match.group(1)!)
       .toSet();
 
-  test('every message has Thai, English, Vietnamese and Filipino', () {
+  test('every message in Thai, English, Vietnamese, Filipino and Japanese', () {
     final copy = readCopy();
-    expect(copy.keys.toSet(), {'th', 'en', 'vi', 'tl'});
+    expect(copy.keys.toSet(), {'th', 'en', 'vi', 'tl', 'ja'});
     final thaiKeys = copy['th']!.keys.toSet();
     for (final lang in copy.keys) {
       expect(copy[lang]!.keys.toSet(), thaiKeys, reason: lang);
@@ -40,6 +40,21 @@ void main() {
             reason: '$lang ${entry.key} is empty');
       }
     }
+  });
+
+  test('the footer links to the Japanese seller notice in every language', () {
+    final copy = readCopy();
+    expect(copy['ja']!['foot.japanSeller'], '特定商取引法に基づく表記');
+    for (final lang in copy.keys) {
+      expect(copy[lang]!['foot.japanSellerUrl'], '/tokushoho', reason: lang);
+    }
+    expect(indexHtml, contains('data-i18n-href="foot.japanSellerUrl"'));
+  });
+
+  test('a saved or browser Japanese choice opens the page in Japanese', () {
+    expect(indexHtml, contains("ja: 'ja'"));
+    expect(indexHtml, contains('<option value="ja">日本語</option>'));
+    expect(indexHtml, contains('data-set-lang="ja">日本語</button>'));
   });
 
   test('every key on the page has copy and every copy key is used', () {

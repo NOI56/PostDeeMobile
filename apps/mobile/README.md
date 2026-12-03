@@ -1,5 +1,39 @@
 # PostDee Mobile
 
+## Japanese in every build; Japan joins the launch countries (2026-12-03)
+
+The owner asked to offer Japanese in Production ("เปิดในรุ่นจริง") and to open
+Japan as a market. Japanese had been selectable only in Staging builds since
+2026-12-01.
+
+- **Language picker:** `postdee_ui_languages.dart` no longer limits `ja` to
+  `AppConfig.isStagingBuild`; every build offers 日本語. The registry tests now
+  expect five selectable languages.
+- **iOS:** `Info.plist` declares `ja`, and `ios/Runner/ja.lproj/InfoPlist.strings`
+  holds the Japanese permission strings (registered in `project.pbxproj`).
+- **Phone verification:** Japan (+81) is a launch country. `070`, `080` and
+  `090` mobiles with eight more digits are accepted, the trunk `0` is
+  dropped, and a Japanese-language phone starts on Japan. The Production
+  Firebase SMS region policy allows the same 18 countries.
+- **Seller notice:** `features/legal/japan_seller_notice.dart` adds a
+  "Seller information (Japan)" link (特定商取引法に基づく表記 in Japanese) to the
+  paywall's legal links, the phone Account menu and the web Account page. It
+  opens `https://postdee.app/tokushoho`, a static page in `web/tokushoho.html`.
+  New copy is in `postdee_copy_japan_seller.dart` (Vietnamese, Filipino and
+  Japanese).
+- **Website front page:** `web/site/copy.js` has a Japanese table, the
+  language picker and footer offer 日本語, the footer links the seller notice,
+  and `site.css` uses the system Japanese fonts when the page is Japanese.
+- **Legal summaries:** the in-app Privacy and Terms summaries list Japan
+  among the countries.
+- **Tests:** `japanese_ui_copy_test.dart`, `ui_language_registry_test.dart`,
+  `ios_locale_config_test.dart`, `ios_store_submission_config_test.dart`,
+  `phone_verification_countries_test.dart`, `japan_seller_notice_test.dart`,
+  `web_front_page_test.dart` and the legal tests.
+- **Not verified:** a real +81 OTP, native review of the Japanese text, a
+  layout check on a small phone with the system Japanese font, and the iOS
+  build.
+
 ## Website front page (2026-12-03)
 
 The owner found that `postdee.app` looked like a phone app in a browser and

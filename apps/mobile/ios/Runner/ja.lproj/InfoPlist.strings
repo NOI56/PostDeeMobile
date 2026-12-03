@@ -1,0 +1,3 @@
+"NSPhotoLibraryUsageDescription" = "投稿する動画を選べるように、PostDee は写真ライブラリへのアクセスを必要とします。";
+"NSCameraUsageDescription" = "PostDee はカメラを使用しません。動画は写真ライブラリから選びます。";
+"NSMicrophoneUsageDescription" = "PostDee は音声を録音しません。音声は選んだ動画に含まれるものです。";

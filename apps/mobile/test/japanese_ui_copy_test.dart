@@ -10,25 +10,26 @@ import 'package:postdee_mobile/features/legal/postdee_legal_translations.dart';
 import 'package:postdee_mobile/features/notifications/notifications_screen.dart';
 import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 
-/// Japanese (2026-11-29) is fully translated. Since 2026-12-01 Staging builds
-/// offer it in the picker; tests and Production builds keep it hidden.
+/// Japanese (2026-11-29) is fully translated. Staging builds offered it from
+/// 2026-12-01; since 2026-12-03 (owner) every build, Production included, does.
 void main() {
   final placeholder = RegExp(r'\{[a-zA-Z][a-zA-Z0-9_]*\}');
   final thaiLetters = RegExp('[฀-๿]');
   final japaneseLetters = RegExp('[぀-ヿ一-鿿]');
 
   group('registry', () {
-    test('Japanese is selectable in Staging builds only', () {
+    test('Japanese is selectable in every build, Production included', () {
       final japanese = postDeeUiLanguageFor('ja');
       expect(japanese, isNotNull);
       expect(japanese!.nativeName, '日本語');
-      // Staging builds pass POSTDEE_STAGING_BUILD=true; tests and Production
-      // builds do not, so Japanese stays out of their picker.
-      expect(japanese.selectable, AppConfig.isStagingBuild);
+      // Tests run without POSTDEE_STAGING_BUILD, like Production builds, so
+      // this proves the picker of a Production build lists Japanese.
       expect(AppConfig.isStagingBuild, isFalse);
-      expect(japanese.selectable, isFalse);
-      expect(postDeeUiLocales, isNot(contains(const Locale('ja'))));
-      expect(normalizePostDeeUiLocale(const Locale('ja', 'JP')), isNull);
+      expect(japanese.selectable, isTrue);
+      expect(postDeeUiLocales, contains(const Locale('ja')));
+      expect(normalizePostDeeUiLocale(const Locale('ja', 'JP')),
+          const Locale('ja'));
+      expect(postDeeLanguageName(const Locale('ja')), '日本語');
     });
   });
 

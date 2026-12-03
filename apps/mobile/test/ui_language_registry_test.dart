@@ -8,18 +8,23 @@ import 'package:postdee_mobile/features/shared/postdee_date_format.dart';
 
 /// Step 0 of adding interface languages (2026-11-29): one registry of
 /// languages and per-language tables with an English fallback. These tests
-/// pin the four selectable languages to their old behaviour and guard the
+/// pin the selectable languages to their old behaviour and guard the
 /// rules a new language must follow (docs/ADDING_A_UI_LANGUAGE.md).
-/// Japanese is registered and offered only in Staging builds (hidden here);
-/// its own checks live in japanese_ui_copy_test.dart.
+/// Japanese is selectable in every build since 2026-12-03; its own checks
+/// live in japanese_ui_copy_test.dart.
 void main() {
   final codes = [for (final language in postDeeUiLanguages) language.code];
 
   group('registry', () {
-    test('lists the four selectable languages in picker order', () {
+    test('lists the five selectable languages in picker order', () {
       expect(codes, ['th', 'en', 'vi', 'tl', 'ja']);
-      expect(postDeeUiLocales,
-          const [Locale('th'), Locale('en'), Locale('vi'), Locale('tl')]);
+      expect(postDeeUiLocales, const [
+        Locale('th'),
+        Locale('en'),
+        Locale('vi'),
+        Locale('tl'),
+        Locale('ja'),
+      ]);
     });
 
     test('codes and aliases are lowercase and never collide', () {
@@ -37,13 +42,15 @@ void main() {
       expect(normalizePostDeeUiLocale(const Locale('fil')), const Locale('tl'));
       expect(normalizePostDeeUiLocale(const Locale('vi', 'VN')),
           const Locale('vi'));
-      expect(normalizePostDeeUiLocale(const Locale('ja')), isNull);
+      expect(normalizePostDeeUiLocale(const Locale('ja')), const Locale('ja'));
+      expect(normalizePostDeeUiLocale(const Locale('ko')), isNull);
       expect(normalizePostDeeUiLocale(null), isNull);
       expect(postDeeCanonicalLanguageCode('fil'), 'tl');
       expect(postDeeCanonicalLanguageCode('JA'), 'ja');
       expect(postDeeCanonicalLanguageCode('KO'), 'ko');
       expect(postDeeLanguageName(const Locale('fil')), 'Filipino (Tagalog)');
-      expect(postDeeLanguageName(const Locale('ja')), 'English');
+      expect(postDeeLanguageName(const Locale('ja')), '日本語');
+      expect(postDeeLanguageName(const Locale('ko')), 'English');
     });
   });
 

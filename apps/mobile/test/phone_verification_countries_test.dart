@@ -10,10 +10,11 @@ PhoneVerificationCountry _country(String iso) =>
 void main() {
   test(
       'launch countries are Thailand, the other ASEAN member states, '
-      'Australia, New Zealand, the UAE, Qatar, Kuwait and Sri Lanka', () {
+      'Australia, New Zealand, the UAE, Qatar, Kuwait, Sri Lanka and Japan',
+      () {
     expect(phoneVerificationCountries.map((c) => c.isoCode).toList(), [
       'TH', 'BN', 'KH', 'ID', 'LA', 'MY', 'MM', 'PH', 'SG', 'TL', 'VN', //
-      'AU', 'NZ', 'AE', 'QA', 'KW', 'LK', //
+      'AU', 'NZ', 'AE', 'QA', 'KW', 'LK', 'JP', //
     ]);
     expect(phoneVerificationCountries.first, same(thailandPhoneCountry));
   });
@@ -41,6 +42,8 @@ void main() {
     expect(_country('VN').nameFor('vi'), 'Việt Nam');
     expect(_country('PH').nameFor('fil'), 'Pilipinas');
     expect(_country('MY').nameFor('ja'), 'マレーシア');
+    expect(_country('JP').nameFor('ja'), '日本');
+    expect(_country('JP').nameFor('th'), 'ญี่ปุ่น');
     expect(_country('MY').nameFor('id'), 'Malaysia');
   });
 
@@ -89,6 +92,10 @@ void main() {
     ('+965 6612 3456', 'PH', '+96566123456', 'KW'),
     ('071 234 5678', 'LK', '+94712345678', 'LK'),
     ('+94 77 123 4567', 'TH', '+94771234567', 'LK'),
+    ('090-1234-5678', 'JP', '+819012345678', 'JP'),
+    ('080 1234 5678', 'JP', '+818012345678', 'JP'),
+    ('07012345678', 'JP', '+817012345678', 'JP'),
+    ('+81 90-1234-5678', 'TH', '+819012345678', 'JP'),
   ];
   for (final (input, selected, e164, detected) in accepted) {
     test('reads "$input" with $selected selected as $e164', () {
@@ -130,6 +137,10 @@ void main() {
     // Sri Lanka landline (011) and a short mobile.
     ('0112345678', 'LK'),
     ('07123456', 'LK'),
+    // Tokyo landline (03), a short mobile and the unused 060 prefix.
+    ('0312345678', 'JP'),
+    ('090123456', 'JP'),
+    ('06012345678', 'JP'),
   ];
   for (final (input, selected) in malformed) {
     test('rejects malformed "$input" for $selected', () {
@@ -166,6 +177,8 @@ void main() {
     expect(pick(const [Locale('ar', 'QA')], 'tl').isoCode, 'QA');
     expect(pick(const [Locale('ar', 'KW')], 'en').isoCode, 'KW');
     expect(pick(const [Locale('si', 'LK')], 'en').isoCode, 'LK');
+    expect(pick(const [Locale('ja', 'JP')], 'en').isoCode, 'JP');
+    expect(pick(const [Locale('en', 'US')], 'ja').isoCode, 'JP');
     expect(pick(const [Locale('en', 'US'), Locale('vi', 'VN')], 'en').isoCode,
         'VN');
     expect(pick(const [Locale('th', 'TH')], 'vi').isoCode, 'TH');

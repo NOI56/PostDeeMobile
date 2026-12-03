@@ -157,6 +157,8 @@ const portugueseUiTranslations = <String, String>{
       'E-mail',
   'Password':
       'Senha',
+  'At least 6 characters':
+      'Pelo menos 6 caracteres',
   'Create an account with email':
       'Criar uma conta com e-mail',
   'Create account':

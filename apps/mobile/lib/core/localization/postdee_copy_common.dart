@@ -138,6 +138,7 @@ const commonUiTranslations = <String, (String, String)>{
   '\nand ': ('\nvà ', '\nat '),
   'Email': ('Email', 'Email'),
   'Password': ('Mật khẩu', 'Password'),
+  'At least 6 characters': ('Ít nhất 6 ký tự', 'Hindi bababa sa 6 na character'),
   'Create an account with email': (
     'Tạo tài khoản bằng email',
     'Gumawa ng account gamit ang email'

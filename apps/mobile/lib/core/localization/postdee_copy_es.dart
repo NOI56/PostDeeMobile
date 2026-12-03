@@ -157,6 +157,8 @@ const spanishUiTranslations = <String, String>{
       'Correo electrónico',
   'Password':
       'Contraseña',
+  'At least 6 characters':
+      'Al menos 6 caracteres',
   'Create an account with email':
       'Crear una cuenta con correo',
   'Create account':

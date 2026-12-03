@@ -70,8 +70,6 @@ import '../uploader/publish_draft_store_factory.dart';
 import '../uploader/publish_media_probe.dart';
 import '../uploader/tiktok_video_preparer.dart';
 import '../uploader/video_picker_service.dart';
-import '../platforms/social_platform.dart';
-import '../platforms/social_platform_logo.dart';
 import '../web/web_account_page.dart';
 import '../web/web_calendar_page.dart';
 import '../web/web_channels_page.dart';
@@ -85,6 +83,7 @@ import '../web_composer/web_composer_screen.dart';
 import 'postdee_back_to_exit.dart';
 import 'postdee_web_sidebar.dart';
 import 'sign_in_web_bar.dart';
+import 'sign_in_web_panel.dart';
 
 // The light "Sign in with Google" button from Google's branding guidelines
 // (developers.google.com/identity/branding-guidelines). Brand values, not
@@ -2370,6 +2369,10 @@ class _LoginGate extends StatelessWidget {
         'One account works on the web and in the mobile app.'));
     final googleLabel = isThai ? 'เข้าสู่ระบบด้วย Google' : l10n.loginButton;
     final emailLabel = postDeeText(context, 'เข้าสู่ระบบด้วยอีเมล', 'Sign in with email');
+    // The website's notes are read at desk distance: larger, darker ink.
+    final web = PostDeeLayout.isWeb;
+    final noteSize = web ? PostDeeWebMetrics.signInNoteSize : AppTheme.fontCaption;
+    final noteInk = web ? AppTheme.textSecondary : AppTheme.textMuted;
 
     return PostDeeSystemBars(child: Scaffold(
       body: _withWebPanel(DecoratedBox(
@@ -2467,7 +2470,16 @@ class _LoginGate extends StatelessWidget {
                       color: AppTheme.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: 38),
+                  // The narrow website keeps the wide panel's channel logos.
+                  if (web) ...[
+                    const SizedBox(height: AppTheme.spaceLg),
+                    const SignInWebChannelLogos(
+                        key: ValueKey('sign-in-web-channels'),
+                        size: PostDeeWebMetrics.signInNarrowLogoSize,
+                        centred: true),
+                    const SizedBox(height: AppTheme.spaceXl),
+                  ] else
+                    const SizedBox(height: 38),
                   ],
                   // One flat card (hairline border, no shadow) with the
                   // security note as a plain row, per the card rules.
@@ -2490,7 +2502,7 @@ class _LoginGate extends StatelessWidget {
                           Text(
                             requirement,
                             style: TextStyle(
-                              fontSize: AppTheme.fontCaption,
+                              fontSize: noteSize,
                               height: 1.5,
                               color: AppTheme.textSecondary,
                             ),
@@ -2654,9 +2666,9 @@ class _LoginGate extends StatelessWidget {
                             helperMessage,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: AppTheme.fontCaption,
+                              fontSize: noteSize,
                               height: 1.5,
-                              color: AppTheme.textMuted,
+                              color: noteInk,
                             ),
                           ),
                           if (controller.errorMessage != null) ...[
@@ -2695,7 +2707,7 @@ class _LoginGate extends StatelessWidget {
                                       MaterialTapTargetSize.shrinkWrap,
                                   foregroundColor: AppTheme.accentCyanInk,
                                   textStyle: AppTheme.uiFont(
-                                      fontSize: AppTheme.fontCaption,
+                                      fontSize: noteSize,
                                       fontWeight: FontWeight.w600),
                                 ),
                                 onPressed: () => Navigator.of(context).push(
@@ -2722,7 +2734,7 @@ class _LoginGate extends StatelessWidget {
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               foregroundColor: AppTheme.accentCyanInk,
                               textStyle: AppTheme.uiFont(
-                                  fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600),
+                                  fontSize: noteSize, fontWeight: FontWeight.w600),
                             ),
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
@@ -2739,9 +2751,9 @@ class _LoginGate extends StatelessWidget {
                     ),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: AppTheme.fontCaption,
+                      fontSize: noteSize,
                       height: 1.6,
-                      color: AppTheme.textMuted,
+                      color: noteInk,
                     ),
                   ),
                 ],
@@ -2765,139 +2777,9 @@ class _LoginGate extends StatelessWidget {
       key: const ValueKey('web-sign-in-split'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Expanded(child: _WebSignInPanel()),
+        const Expanded(child: SignInWebPanel()),
         Expanded(child: form),
       ],
-    );
-  }
-}
-
-/// The left half of the wide website's sign-in page: what PostDee does, on
-/// the mint brand surface, beside the sign-in form.
-class _WebSignInPanel extends StatelessWidget {
-  const _WebSignInPanel();
-
-  static const _channels = [
-    SocialPlatform.tiktok,
-    SocialPlatform.youtubeShorts,
-    SocialPlatform.instagramReels,
-    SocialPlatform.facebookReels,
-  ];
-
-  static const _checkSize = 20.0;
-
-  @override
-  Widget build(BuildContext context) {
-    String text(String thai, String english) =>
-        postDeeText(context, thai, english);
-    // The wordmark's lettering is dark ink in one file and white in the
-    // other, as in the sidebar.
-    final logo = AppTheme.isLightMode
-        ? 'assets/images/brand/postdee_logo.png'
-        : 'assets/images/brand/postdee_logo_dark.png';
-    // The phone's two-line hero subtitle, as one paragraph.
-    final paragraph = keepWordsTogether(text(
-            'โพสต์วิดีโอเดียวไป TikTok, Shorts,\nReels และ Facebook พร้อมกัน',
-            'Post one video to TikTok, Shorts,\nReels and Facebook at once.')
-        .replaceAll('\n', ' '));
-    final benefits = [
-      text('ใช้บัญชีเดียวกับแอปมือถือ',
-          'Use the same account as the mobile app'),
-      text('ช่องทางและโพสต์ที่เคยทำตามมาครบ',
-          'Your channels and posts are all here'),
-      text('อัปโหลดคลิปจากคอมได้เลย',
-          'Upload clips straight from your computer'),
-    ];
-    return ColoredBox(
-      key: const ValueKey('web-sign-in-panel'),
-      color: AppTheme.mint,
-      child: SafeArea(
-        child: Padding(
-          padding: SignInWebBar.panelPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SignInWebWordmark(
-                image: Image.asset(
-                  logo,
-                  key: const ValueKey('web-sign-in-wordmark'),
-                  height: PostDeeWebMetrics.sidebarWordmarkHeight,
-                  semanticLabel: 'PostDee',
-                ),
-              ),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ExcludeSemantics(
-                          child: Wrap(
-                            spacing: AppTheme.spaceMd,
-                            runSpacing: AppTheme.spaceMd,
-                            children: [
-                              for (final platform in _channels)
-                                SocialPlatformLogo(
-                                  platform: platform,
-                                  size: PostDeeWebMetrics.signInLogoSize,
-                                  flat: true,
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: AppTheme.spaceXl),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            keepWordsTogether(text('ลงครั้งเดียว ขายได้ทุกที่',
-                                'Post once. Sell everywhere.')),
-                            key: const ValueKey('web-sign-in-headline'),
-                            style: AppTheme.uiFont(
-                              fontSize: PostDeeWebMetrics.signInHeadlineSize,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.textPrimary,
-                            ).copyWith(height: 1.25),
-                          ),
-                        ),
-                        const SizedBox(height: AppTheme.spaceLg),
-                        Text(
-                          paragraph,
-                          key: const ValueKey('web-sign-in-paragraph'),
-                          style: AppTheme.uiFont(
-                            fontSize: AppTheme.fontHeading,
-                            color: AppTheme.textSecondary,
-                          ).copyWith(height: 1.5),
-                        ),
-                        const SizedBox(height: AppTheme.spaceXl),
-                        for (final benefit in benefits)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                                bottom: AppTheme.spaceMd),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(Icons.check_circle_rounded,
-                                    size: _checkSize,
-                                    color: AppTheme.accentCyanInk),
-                                const SizedBox(width: AppTheme.spaceMd),
-                                Expanded(
-                                  child: Text(keepWordsTogether(benefit),
-                                      style: AppTheme.bodyText),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

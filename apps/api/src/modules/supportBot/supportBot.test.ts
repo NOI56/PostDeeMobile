@@ -119,6 +119,25 @@ describe('Dot replies', () => {
     expect((await store.readThread('member'))!.thread.teamRequested).toBe(true);
   });
 
+  it('tells the model about stickers and pictures without sending the picture', async () => {
+    const { store, bot, answer } = await setup({ answer: vi.fn<SupportBotProvider['answer']>(async () => {
+      throw new Error('provider error');
+    }) });
+    await store.postFromMember({ userId: 'member', id: id(1), body: 'My post did not go out' });
+    await store.postFromMember({ userId: 'member', id: id(2), body: '', attachment: { kind: 'STICKER', stickerId: 'problem' } });
+    await store.postFromMember({ userId: 'member', id: id(3), body: '', attachment: { kind: 'IMAGE', image: {
+      id: id(50), storageKey: 'uploads/member/x/support-image.jpg', contentType: 'image/jpeg', sizeBytes: 10, width: 1, height: 1,
+      sha256: 'a'.repeat(64) } } });
+    await bot.respond(member);
+    expect(answer.mock.calls[0]![0].conversation).toEqual([
+      { sender: 'MEMBER', body: 'My post did not go out' },
+      { sender: 'MEMBER', body: '[sticker: problem]' },
+      { sender: 'MEMBER', body: '[The member sent a picture. Only the PostDee team can see pictures.]' }
+    ]);
+    // The fixed notice follows the newest written message, not the picture.
+    expect((await store.readThread('member'))!.messages.at(-1)!.body).toContain('Dot cannot answer this right now.');
+  });
+
   it('stays silent while the global switch is off', async () => {
     const { store, bot, answer } = await setup({ enabled: false });
     await store.postFromMember({ userId: 'member', id: id(1), body: 'โพสต์ไม่ขึ้น' });

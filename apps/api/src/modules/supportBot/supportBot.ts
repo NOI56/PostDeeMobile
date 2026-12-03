@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
 import type { AuthUser } from '../auth/authTypes.js';
-import { maxSupportMessageLength, type SupportChatStore } from '../supportChat/supportChat.js';
+import { maxSupportMessageLength, type SupportChatStore, type SupportMessage } from '../supportChat/supportChat.js';
 import { scrubSupportText, type SupportBotContext } from './supportBotKnowledge.js';
 import type { SupportBotAnswer, SupportBotProvider } from './supportBotProvider.js';
 
@@ -76,6 +76,12 @@ export const normalizeBotAnswer = (answer: SupportBotAnswer, language: 'th' | 'e
     handoff: answer.handoff };
 };
 
+// Dot never receives a picture: the model only learns that one was sent.
+const botTranscriptText = (message: SupportMessage) =>
+  message.kind === 'STICKER' ? `[sticker: ${message.stickerId ?? 'unknown'}]`
+    : message.kind === 'IMAGE' ? '[The member sent a picture. Only the PostDee team can see pictures.]'
+      : scrubSupportText(message.body);
+
 export type SupportBot = { respond: (member: AuthUser) => Promise<void> };
 export const createSupportBot = ({ store, settings, provider, loadContext, runWithOwner, now = () => new Date(),
   newId = randomUUID }: {
@@ -90,8 +96,11 @@ export const createSupportBot = ({ store, settings, provider, loadContext, runWi
     if (!read || !thread || !thread.botEnabled || thread.lastSender !== 'MEMBER') return;
     // Infer only the fixed notices from the newest member message. Do not
     // translate customer messages or change the model's normal answers.
-    const latestMemberMessage = read.messages.find(message => message.id === thread.lastMessageId)?.body
-      ?? thread.lastPreview;
+    // A sticker or picture has no words, so the newest written message decides.
+    const latest = read.messages.find(message => message.id === thread.lastMessageId);
+    const latestMemberMessage = latest && latest.kind !== 'TEXT'
+      ? [...read.messages].reverse().find(message => message.sender === 'MEMBER' && message.kind === 'TEXT')?.body ?? ''
+      : latest?.body ?? thread.lastPreview;
     const language = /[\u0E00-\u0E7F]/.test(latestMemberMessage) ? 'th' : 'en';
     let answer: SupportBotAnswer;
     const since = new Date(now().getTime() - 86400000);
@@ -102,7 +111,7 @@ export const createSupportBot = ({ store, settings, provider, loadContext, runWi
     } else {
       try {
         const conversation = read.messages.slice(-botConversationTurns)
-          .map(message => ({ sender: message.sender, body: scrubSupportText(message.body) }));
+          .map(message => ({ sender: message.sender, body: botTranscriptText(message) }));
         const context = { ...await loadContext(member), teamAlreadyNotified: thread.teamRequested };
         answer = normalizeBotAnswer(await provider.answer({ conversation, context }), language);
       } catch {

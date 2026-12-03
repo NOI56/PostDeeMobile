@@ -4,12 +4,14 @@
 // {placeholder} exactly as in the English key.
 import 'postdee_copy_draft_account_set.dart';
 import 'postdee_copy_post_stats.dart';
+import 'postdee_copy_support_media.dart';
 import 'postdee_copy_threads.dart';
 
 const japaneseUiTranslations = <String, String>{
   ...postStatsJapaneseTranslations,
   ...draftAccountSetJapaneseTranslations,
   ...threadsJapaneseUiTranslations,
+  ...supportMediaJapaneseUiTranslations,
   'Sign out?':
       'ログアウトしますか？',
   'You\'ll need to sign in again to use PostDee on this phone.':

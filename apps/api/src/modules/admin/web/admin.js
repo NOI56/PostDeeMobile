@@ -30,13 +30,13 @@ const api = async (path, body, csv=false, controller=new AbortController()) => {
     if(captured!==epoch) throw new Error('บัญชีเปลี่ยนแล้ว');
     const r=await fetch(`/admin/api/${path}`,{ method:body?'POST':'GET',headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json','X-PostDee-Admin':'1'}:{})},body:body?JSON.stringify(body):undefined,signal:controller.signal,cache:'no-store'});
     if(captured!==epoch) throw new Error('บัญชีเปลี่ยนแล้ว');let data;
-    try{data=csv&&r.ok?await r.text():await r.json();}catch{const failure=new Error(r.status===429?'โหลดข้อมูลบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่':r.status===401?'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่':r.status===403?'บัญชีนี้ไม่มีสิทธิ์เข้าถึงข้อมูล':'ยังโหลดข้อมูลไม่ได้ กรุณาลองใหม่');failure.status=r.status;throw failure;}
+    try{data=csv&&r.ok?await (csv==='blob'?r.blob():r.text()):await r.json();}catch{const failure=new Error(r.status===429?'โหลดข้อมูลบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่':r.status===401?'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่':r.status===403?'บัญชีนี้ไม่มีสิทธิ์เข้าถึงข้อมูล':'ยังโหลดข้อมูลไม่ได้ กรุณาลองใหม่');failure.status=r.status;throw failure;}
     if(captured!==epoch || controller.signal.aborted) throw new Error('บัญชีเปลี่ยนแล้วหรือยกเลิกการโหลด');
     if(!r.ok) { const failure=new Error(messages[data.code] || `ดำเนินการไม่ได้ (${r.status})`); failure.status=r.status; failure.code=data.code; throw failure; } return data;
   } catch(e) { if(e.name==='TypeError')throw new Error('เชื่อมต่อระบบไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่');throw e; }
   finally { controllers.delete(controller); }
 };
-const logout = async () => { epoch++; loadEpoch++; stopSupportCount();supportPendingCount=null;supportCountFailed=false;clearInterval(refreshTimer); refreshTimer=null; controllers.forEach(c=>c.abort()); controllers.clear(); readController=null; extPages.clear(); panelCall('close'); panels.clear(); currentUser=null; previewToken=null; session=null; page={rows:[]}; loadedFilters=null; selected=null; editing=null; chat=null; clearInterval(chatTimer); chatTimer=null; pending=null; reason='';deleteConfirm='';takedownSlug='';takedownReason='';busy=false;csvBusy=false;refreshFailed=false;refreshReset=false;
+const logout = async () => { epoch++; loadEpoch++; stopSupportCount();supportPendingCount=null;supportCountFailed=false;clearInterval(refreshTimer); refreshTimer=null; controllers.forEach(c=>c.abort()); controllers.clear(); readController=null; extPages.clear(); panelCall('close'); panels.clear(); currentUser=null; previewToken=null; session=null; page={rows:[]}; loadedFilters=null; selected=null; editing=null; dropChatImages(); chat=null; clearInterval(chatTimer); chatTimer=null; pending=null; reason='';deleteConfirm='';takedownSlug='';takedownReason='';busy=false;csvBusy=false;refreshFailed=false;refreshReset=false;
   if(auth) await firebase.signOut(auth); renderLogin(); };
 async function login() { const generation=++epoch;error=''; renderLogin(true); try {
   if(boot.previewToken) previewToken=boot.previewToken;
@@ -352,28 +352,60 @@ async function submitIncident(){ if(busy||csvBusy||!editing||session.role!=='OWN
    success=action==='CREATE'?'ประกาศแล้ว · ลูกค้าจะเห็นแถบแจ้งเมื่อเปิดหรือรีเฟรชหน้าแรกของแอป':stage==='RESOLVED'?'ปิดประกาศแล้ว · แถบแจ้งจะหายจากแอปของลูกค้า':'บันทึกการเปลี่ยนแปลงแล้ว';
    editing=null;reviewing=false;busy=false;await load();}
  catch(e){if(generation!==epoch)return;error=e.message;busy=false;render();}}
-// The open conversation polls every 10 seconds and repaints only its message
-// log, so a reply being typed is never redrawn away.
+// The open conversation checks a light state every 3 seconds (is the member
+// typing, what is the newest message) and reloads the whole thread only when it
+// changed; it repaints only its message log, so a reply being typed is never
+// redrawn away. While a reply is being written the same check tells the
+// member's app that the team is typing.
 let chatNodes=null;
+// Stickers are app art served by the console. Pictures are fetched with the
+// sign-in token, shown as blob URLs and dropped when the chat closes.
+const chatImages=new Map();
+function dropChatImages(){for(const entry of chatImages.values())if(entry.url)URL.revokeObjectURL(entry.url);chatImages.clear();}
+const expiredPicture='รูปหมดอายุแล้ว (เก็บไว้ 30 วัน)';
+function chatImage(m){ if(m.image.expired)return h('p',{class:'muted'},expiredPicture);
+ const entry=chatImages.get(m.image.id);
+ if(entry?.url)return h('a',{href:entry.url,target:'_blank',rel:'noopener'},h('img',{class:'chat-image',src:entry.url,alt:'รูปจากลูกค้า',width:m.image.width,height:m.image.height}));
+ if(entry?.failed)return h('p',{class:'muted'},entry.failed);
+ if(!entry){const current=chat;const generation=epoch;chatImages.set(m.image.id,{});
+  api(`support/images/${encodeURIComponent(m.image.id)}?userId=${encodeURIComponent(current.userId)}`,null,'blob')
+   .then(blob=>{if(generation!==epoch||chat!==current)return;chatImages.set(m.image.id,{url:URL.createObjectURL(blob)});paintChat();})
+   .catch(e=>{if(generation!==epoch||chat!==current)return;chatImages.set(m.image.id,{failed:e.code==='ADMIN_SUPPORT_IMAGE_EXPIRED'?expiredPicture:'โหลดรูปไม่ได้ ปิดแล้วเปิดแชทใหม่เพื่อลองอีกครั้ง'});paintChat();});}
+ return h('p',{class:'muted'},'กำลังโหลดรูป…'); }
+const chatContent=m=>m.kind==='STICKER'?h('img',{class:'chat-sticker',src:`/admin/stickers/${encodeURIComponent(m.sticker)}.svg`,alt:'สติกเกอร์',title:m.sticker,width:96,height:96})
+ :m.kind==='IMAGE'&&m.image?chatImage(m):h('div',{class:'pre-line'},m.body);
+const typingDots=()=>h('div',{class:'bubble member typing',role:'status','aria-label':'ลูกค้ากำลังพิมพ์'},h('span',{class:'typing-dots','aria-hidden':'true'},h('span'),h('span'),h('span')));
 async function openChat(userId) { if(busy||csvBusy||pending||editing||chat)return;const generation=epoch;busy=true;error='';success='';render();
  try{const data=await api('support/thread',{userId});if(generation!==epoch)return;
    chat={userId,...data,botGlobal:!!page.bot?.enabled,draft:'',outgoing:null,error:'',sending:false,refreshing:false};
-   chatTimer=setInterval(()=>{void refreshChat();},10000);
+   chatTimer=setInterval(()=>{void checkChat();},3000);
  }catch(e){if(generation===epoch)error=e.message;}finally{if(generation===epoch){busy=false;render();}} }
-function closeChat() { if(!chat||chat.sending)return;clearInterval(chatTimer);chatTimer=null;chat=null;chatNodes=null;error='';return load(); }
+function closeChat() { if(!chat||chat.sending)return;clearInterval(chatTimer);chatTimer=null;dropChatImages();chat=null;chatNodes=null;error='';return load(); }
 async function refreshChat() { if(!chat||chat.sending||chat.refreshing||document.hidden)return;const current=chat;const generation=epoch;current.refreshing=true;
  try{const data=await api('support/thread',{userId:current.userId});if(generation!==epoch||chat!==current)return;
-   const changed=data.thread.lastMessageId!==current.thread.lastMessageId||data.thread.status!==current.thread.status||!!current.error;
+   const changed=data.thread.lastMessageId!==current.thread.lastMessageId||data.thread.status!==current.thread.status||!!current.error
+     ||!!data.thread.memberTyping!==!!current.thread.memberTyping;
    Object.assign(current,{thread:data.thread,messages:data.messages,hasEarlier:data.hasEarlier,member:data.member,error:''});
    if(changed)paintChat();
  }catch(e){if(generation===epoch&&chat===current){current.error=e.message;paintChat();}}
  finally{current.refreshing=false;} }
+async function checkChat() { if(!chat||chat.sending||chat.refreshing||chat.checking||document.hidden)return;const current=chat;const generation=epoch;current.checking=true;
+ try{const typing=!!current.draft.trim()&&Date.now()-(current.typedAt||0)<5000;
+   const r=await api('support/thread-state',{userId:current.userId,...(typing?{typing:true}:{})});if(generation!==epoch||chat!==current)return;
+   const changed=r.thread.lastMessageId!==current.thread.lastMessageId||r.thread.status!==current.thread.status;
+   const repaint=!!r.memberTyping!==!!current.thread.memberTyping||r.thread.teamRequested!==current.thread.teamRequested
+     ||r.thread.botEnabled!==current.thread.botEnabled||!!current.error;
+   if(!changed){current.thread={...current.thread,...r.thread,memberTyping:!!r.memberTyping};current.error='';if(repaint)paintChat();}
+   else{current.checking=false;await refreshChat();}
+ }catch(e){if(generation===epoch&&chat===current){current.error=e.message;paintChat();}}
+ finally{current.checking=false;} }
 function paintChat() { if(!chat||!chatNodes)return;const {log,status:statusNode,error:errorNode,send,close,reply,botToggle}=chatNodes;
  const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<48;
- log.replaceChildren(...(chat.hasEarlier?[h('p',{class:'muted'},'แสดง 200 ข้อความล่าสุด')]:[]),...chat.messages.map(m=>h('div',{class:`bubble ${m.sender==='TEAM'?'team':m.sender==='BOT'?'bot':'member'}`},
-   h('div',{class:'pre-line'},m.body),h('div',{class:'bubble-meta'},`${m.sender==='TEAM'?(m.byYou?'คุณ':'ทีมงาน'):m.sender==='BOT'?'Dot (AI)':'ลูกค้า'} · ${when(m.createdAt)}`))));
+ log.replaceChildren(...(chat.hasEarlier?[h('p',{class:'muted'},'แสดง 200 ข้อความล่าสุด')]:[]),...chat.messages.map(m=>h('div',{class:`bubble ${m.sender==='TEAM'?'team':m.sender==='BOT'?'bot':'member'}${m.kind==='STICKER'?' sticker':''}`},
+   chatContent(m),h('div',{class:'bubble-meta'},`${m.sender==='TEAM'?(m.byYou?'คุณ':'ทีมงาน'):m.sender==='BOT'?'Dot (AI)':'ลูกค้า'} · ${when(m.createdAt)}`))),
+   ...(chat.thread.memberTyping?[typingDots()]:[]));
  if(atBottom)log.scrollTop=log.scrollHeight;
- statusNode.textContent=`สถานะ: ${translate(chat.thread.status)}${chat.thread.teamRequested?' · ลูกค้าขอคุยกับทีมงาน':''}${chat.member?` · แพ็กเกจที่ซื้อ ${translate(chat.member.paidPlan)}`:''} · อัปเดตทุก 10 วินาทีขณะเปิดแชท`;
+ statusNode.textContent=`สถานะ: ${translate(chat.thread.status)}${chat.thread.teamRequested?' · ลูกค้าขอคุยกับทีมงาน':''}${chat.member?` · แพ็กเกจที่ซื้อ ${translate(chat.member.paidPlan)}`:''} · อัปเดตทุก 3 วินาทีขณะเปิดแชท`;
  errorNode.replaceChildren(...(chat.error?[h('p',{class:'error',role:'alert'},chat.error)]:[]));
  reply.disabled=chat.sending;send.disabled=chat.sending||!chat.draft.trim();
  send.textContent=chat.sending?'กำลังส่ง…':chat.outgoing?'ส่งอีกครั้ง':'ส่งคำตอบ';
@@ -386,6 +418,8 @@ function renderChatDrawer() { const member=chat.member;const name=member?.displa
  const statusNode=h('p',{class:'context chat-status'});
  const log=h('div',{class:'chat-log',role:'log','aria-label':'ข้อความในแชท'});
  const reply=h('textarea',{maxlength:1000,placeholder:'พิมพ์คำตอบถึงลูกค้า','aria-label':'คำตอบถึงลูกค้า',oninput:e=>{chat.draft=e.target.value;
+   // The first keystroke after a pause tells the member at once; the 3-second check keeps it fresh.
+   const idle=Date.now()-(chat.typedAt||0)>=5000;chat.typedAt=Date.now();if(idle&&chat.draft.trim())void checkChat();
    // An edited draft is a new message; keep the old id only for an unchanged retry.
    if(chat.outgoing&&chat.outgoing.body!==chat.draft.trim())chat.outgoing=null;paintChat();}},chat.draft);
  const send=button('ส่งคำตอบ',submitReply,'primary');const close=button('ปิดเรื่อง',closeThread);const errorNode=h('div');

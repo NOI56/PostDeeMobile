@@ -153,6 +153,30 @@ void main() {
       expect('$thai\n$english', isNot(contains('(Dot)')));
     });
 
+    test('support chat pictures: cleaned, kept 30 days, never sent to the AI helper',
+        () {
+      expect(thai, contains('ข้อความ สติกเกอร์ และรูปภาพที่คุณส่งในแชตช่วยเหลือ'));
+      expect(thai, contains('ระบบลบข้อมูลแฝงในรูป เช่น ตำแหน่ง GPS ก่อนเก็บ'));
+      expect(thai, contains('รูปภาพในแชตไม่ถูกส่งไปยังผู้ให้บริการนี้'));
+      expect(thai, contains('รูปภาพในแชตถูกลบเมื่อครบ 30 วันหลังส่ง หรือเมื่อลบบัญชี'));
+      expect(english, contains('Messages, stickers and pictures you send in the support chat'));
+      expect(english, contains('such as its GPS location, is removed before it is stored'));
+      expect(english, contains('Pictures in the chat are not sent to it.'));
+      expect(english,
+          contains('Pictures in the chat are deleted 30 days after they are sent, or when your account is deleted.'));
+      final bodies = postDeeLegalBodiesByLanguage;
+      for (final (code, phrases) in [
+        ('vi', ['nhãn dán và hình ảnh', 'vị trí GPS', 'Hình ảnh trong cuộc trò chuyện không được gửi', 'sau 30 ngày']),
+        ('tl', ['sticker, at larawan', 'lokasyong GPS', 'Hindi ipinapadala sa provider na ito ang mga larawan', '30 araw']),
+        ('ja', ['スタンプ、画像', 'GPS位置情報', '画像はこの事業者に送信されません', '送信から30日後']),
+      ]) {
+        final privacy = bodies[code]!['Privacy policy']!;
+        for (final phrase in phrases) {
+          expect(privacy, contains(phrase), reason: '$code: $phrase');
+        }
+      }
+    });
+
     test('rights requests go by email, not "at any time" (sections 10, 13)',
         () {
       expect(thai, isNot(contains('ได้ทุกเมื่อ')));

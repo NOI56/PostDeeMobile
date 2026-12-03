@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "note": "PostDee's own support chat stickers (owner picked look 1, the green character, 2026-12-03). Original artwork, solid shapes, no words so they work in every language. Edit an SVG in shared/support-stickers/, then run node scripts/generate-support-stickers.mjs --render.",
+  "stickers": ["hello", "thanks", "ok", "waiting", "problem", "question", "please", "yay"]
+}

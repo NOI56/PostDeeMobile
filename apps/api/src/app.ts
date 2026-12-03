@@ -286,6 +286,8 @@ import { registerLegalPageRoutes } from './modules/legal/legalPages.js';
 import { createMemorySupportChatStore, type SupportChatStore } from './modules/supportChat/supportChat.js';
 import { createPrismaSupportChatStore } from './modules/supportChat/prismaSupportChatStore.js';
 import { registerSupportChatRoutes } from './modules/supportChat/supportChatRoutes.js';
+import { createSupportImageFiles } from './modules/supportChat/supportImageFiles.js';
+import { createSupportImageRetentionSweeper } from './modules/supportChat/supportImageRetention.js';
 import { createSupportReplyNotifier } from './modules/notifications/supportReplyNotifier.js';
 import {
   createPublishingPausedTeamNotifier,
@@ -1607,11 +1609,19 @@ export const createApp = (options: AppOptions = {}) => {
     deviceTokenStore, pushSender: lazySupportPushSender,
     adminUserIds: [...config.adminConsole.ownerUids, ...config.adminConsole.viewerUids]
   }) : undefined;
+  // Support chat pictures live in the same private storage as videos, under
+  // the member's own prefix; the retention sweep below deletes them after
+  // supportImageRetentionDays.
+  const supportImageFiles = createSupportImageFiles({ storage: videoStorage });
   registerSupportChatRoutes(router, accountAwareAuthMiddleware, {
     store: supportChatStore,
     userStore,
     notifySupportTeam,
     sendRateLimit: createRateLimitMiddleware({ bucket: 'support-chat', windowMs: 60_000, maxRequests: 20 }),
+    // The app pings about every 4 seconds while the member types.
+    typingRateLimit: createRateLimitMiddleware({ bucket: 'support-typing', windowMs: 60_000, maxRequests: 30 }),
+    images: supportImageFiles,
+    now: options.now,
     bot: {
       available: async () => Boolean(supportBotProvider) && (await supportBotSettings.read()).enabled,
       onMemberMessage: supportBotScheduler.schedule
@@ -1764,7 +1774,7 @@ export const createApp = (options: AppOptions = {}) => {
       trials: trialAccessStore,
       data: options.adminDataSource ?? createPrismaAdminDataSource(prismaClient as unknown as PrismaClient, config.adminConsole, options.now),
       now: options.now, runWithTarget: runWithOwnerLifetime, incidents: serviceIncidentStore,
-      support: supportChatStore, notifySupportReply, signals: sentrySignalSource,
+      support: supportChatStore, supportImages: supportImageFiles, notifySupportReply, signals: sentrySignalSource,
       supportBot: { provider: supportBotProvider?.kind ?? 'off', settings: supportBotSettings },
       accountDeletions: adminAccountDeletionStore,
       deleteAccount: accountRoutes.deleteAccountAsOperator,
@@ -1867,6 +1877,13 @@ export const createApp = (options: AppOptions = {}) => {
       now: options.now
     });
   }
+
+  // Deletes support chat picture files after supportImageRetentionDays; the
+  // messages stay and show the picture as expired. Created but NOT started
+  // here; server.ts starts it.
+  app.locals.supportImageSweeper = createSupportImageRetentionSweeper({
+    store: supportChatStore, files: supportImageFiles, now: options.now
+  });
 
   // Refreshes direct TikTok tokens before their refresh token expires
   // (TIKTOK_PUBLISHER=direct only). Like the scheduler it is created but NOT

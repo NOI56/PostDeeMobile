@@ -1,6 +1,7 @@
 // Local fixture only: no databases, credentials, cloud services or real member records.
 import express from 'express';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { registerAdminConsole } from '../src/modules/admin/adminRoutes.js';
 import { activeTrial, createMemoryTrialAccessStore } from '../src/modules/admin/trialAccess.js';
 import type { AdminDataSource, AdminMember, AdminView } from '../src/modules/admin/adminDataSource.js';
@@ -9,6 +10,8 @@ import { adminChannelResult } from '../src/modules/admin/adminDataSource.js';
 import { createMemoryAdminAccountDeletionStore } from '../src/modules/admin/adminAccountDeletion.js';
 import { createMemoryServiceIncidentStore } from '../src/modules/serviceStatus/serviceIncident.js';
 import { createMemorySupportChatStore } from '../src/modules/supportChat/supportChat.js';
+import { readSupportImage } from '../src/modules/supportChat/supportImage.js';
+import type { SupportImageFiles } from '../src/modules/supportChat/supportImageFiles.js';
 import { createMemorySupportBotSettingsStore } from '../src/modules/supportBot/supportBot.js';
 import { createAdminCostExtension } from '../src/modules/admin/adminCostRoutes.js';
 import { createMemoryCostSettingsStore, createMemoryCostUsageSource } from '../src/modules/admin/adminCostStore.js';
@@ -49,7 +52,22 @@ await support.replyAsBot({ userId:'fixture-mali', id:randomUUID(), handoff:false
 const supportBotSettings = createMemorySupportBotSettingsStore();
 await supportBotSettings.set({ enabled:true, actorId:'fixture-owner' });
 await support.postFromMember({ userId:'fixture-narin', id:randomUUID(), body:'ขอสอบถามเรื่องแพ็กเกจ Pro ครับ' });
+// Fixture sticker and picture (app sticker art stands in for a member's screenshot).
+await support.postFromMember({ userId:'fixture-narin', id:randomUUID(), body:'', attachment:{ kind:'STICKER', stickerId:'question' } });
+const previewPictures = new Map<string, Buffer>();
+const supportImages: SupportImageFiles = { save: async () => { throw new Error('The preview only shows pictures'); },
+  read: async key => { const bytes = previewPictures.get(key); if (!bytes) throw new Error('Missing preview picture'); return bytes; },
+  remove: async key => { previewPictures.delete(key); } };
+const previewPicture = readSupportImage(await readFile(new URL('../../mobile/assets/images/support_stickers/hello.png', import.meta.url)));
+const previewPictureId = randomUUID();
+previewPictures.set(`uploads/fixture-narin/${previewPictureId}/support-image.png`, previewPicture.bytes);
+await support.postFromMember({ userId:'fixture-narin', id:randomUUID(), body:'', attachment:{ kind:'IMAGE', image:{ id:previewPictureId,
+  storageKey:`uploads/fixture-narin/${previewPictureId}/support-image.png`, contentType:previewPicture.contentType,
+  sizeBytes:previewPicture.bytes.length, width:previewPicture.width, height:previewPicture.height, sha256:previewPicture.sha256 } } });
 await support.requestTeam('fixture-narin');
+// Fixture only: Narin always looks like typing, so the dots can be checked.
+setInterval(() => { void support.setTyping({ userId:'fixture-narin', side:'MEMBER' }); }, 4000).unref();
+await support.setTyping({ userId:'fixture-narin', side:'MEMBER' });
 const time = new Date().toISOString();
 const members: AdminMember[] = [
   { id:'fixture-mali',email:'mali@example.com',displayName:'Mali S.',paidPlan:'BASIC',createdAt:time,updatedAt:time,postCount:12,channelCount:2 },
@@ -189,7 +207,7 @@ const historyReader=createMemoryAdminHistoryReader({trials,accountDeletions,acti
 const previewToken = viewer ? 'fixture-viewer' : 'fixture-owner';
 registerAdminConsole(app,{config:{origin:`http://127.0.0.1:${port}`,environment:'LOCAL',ownerUids:['fixture-owner'],viewerUids:['fixture-viewer'],
   firebaseWeb:{apiKey:'fixture',authDomain:'fixture.firebaseapp.com',projectId:'fixture',appId:'fixture'}},data,trials,testOnly:true,testPreviewToken:previewToken,
-  incidents:createMemoryServiceIncidentStore(),support,notifySupportReply:async()=>undefined,actionLog,
+  incidents:createMemoryServiceIncidentStore(),support,supportImages,notifySupportReply:async()=>undefined,actionLog,
   supportBot:{ provider:'mock', settings:supportBotSettings },
   // Fixture Sentry signal; no Sentry request is made.
   signals:{ read: async () => ({ configured:true, checkedAt:new Date().toISOString(), failed:false,

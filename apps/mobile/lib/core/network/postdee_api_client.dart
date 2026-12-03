@@ -31,6 +31,7 @@ part 'api_client/api_store_link.dart';
 part 'api_client/api_social.dart';
 part 'api_client/api_billing.dart';
 part 'api_client/api_post_stats.dart';
+part 'api_client/api_support_chat.dart';
 
 typedef AuthTokenProvider = Future<String?> Function();
 
@@ -607,6 +608,7 @@ class PostDeeApiClient {
       botAvailable: bot is Map<String, Object?> && bot['available'] == true,
       botEnabled: !(thread is Map<String, Object?> && thread['botEnabled'] == false),
       teamRequested: thread is Map<String, Object?> && thread['teamRequested'] == true,
+      teamTyping: thread is Map<String, Object?> && thread['teamTyping'] == true,
       messages: messages
           .map(SupportMessageResult.tryParse)
           .whereType<SupportMessageResult>()

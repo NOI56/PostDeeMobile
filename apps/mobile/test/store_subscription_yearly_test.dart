@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/config/app_config.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/billing/plan_sales_errors.dart';
 import 'package:postdee_mobile/features/billing/store_subscription_service.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' as purchases;
 
@@ -230,6 +231,7 @@ void main() {
       expect(f.sdk.changes.single, isNull);
       expect(f.sdk.genericPurchases, isEmpty);
       expect(f.prepares, 1);
+      expect(f.preparedPlans, ['PRO']);
       expect(f.businessPrepares, 0);
       expect(f.sdk.snapshotReads, 1);
     });
@@ -306,6 +308,7 @@ void main() {
           purchases.StoreReplacementMode.chargeProratedPrice);
       expect(result.changeTiming, SubscriptionChangeTiming.immediate);
       expect(result.subscription.purchasedPlan, 'PRO');
+      expect(f.preparedPlans, ['PRO']);
     });
 
     test('an immediate upgrade still waits for the higher plan', () async {
@@ -350,6 +353,7 @@ void main() {
           purchases.StoreReplacementMode.deferred);
       expect(result.purchase.productId, _starterMonthly);
       expect(f.sdk.genericPurchases, isEmpty);
+      expect(f.preparedPlans, ['STARTER']);
     });
 
     test('a Business member can schedule a downgrade to Pro in-app', () async {
@@ -396,6 +400,9 @@ void main() {
       expect(result.changeTiming, SubscriptionChangeTiming.nextRenewal);
       expect(result.subscription.purchasedPlan, 'BUSINESS');
       expect(f.prepares, 1);
+      // Business readiness would be refused with Business switched off; the
+      // plain check stays without a plan, as before.
+      expect(f.preparedPlans, [null]);
       expect(f.businessPrepares, 0);
     });
 
@@ -410,6 +417,45 @@ void main() {
               'แพ็กเกจ Business ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง')));
       expect(f.sdk.changePurchases, isEmpty);
       expect(f.prepares + f.businessPrepares, 0);
+    });
+
+    test('a full Business is refused as full before any readiness call',
+        () async {
+      final f = _Fixture(
+          subscription: SubscriptionStatusResult.fromJson({
+        'userId': _owner,
+        'plan': 'PRO',
+        'purchasedPlan': 'PRO',
+        'status': 'ACTIVE',
+        'businessPlanAvailable': false,
+        'businessPlanOffered': true,
+        'planSales': {
+          'BUSINESS': {'open': false, 'reason': 'FULL'}
+        },
+        'canSchedule': true,
+        'canUseAiCaptions': true,
+        'canUseAnalytics': false,
+      }));
+      f.sdk.customer = _customer(active: [_proMonthly], basePlan: 'monthly');
+      await expectLater(f.service().startSubscription(_businessYearly),
+          throwsA(isA<StorePlanSalesClosedException>()));
+      expect(f.sdk.changePurchases, isEmpty);
+      expect(f.prepares + f.businessPrepares, 0);
+    });
+
+    test('a plan that filled up at tap time never reaches the store',
+        () async {
+      final f = _Fixture(subscription: _paid('STARTER'))
+        ..prepareError = const ApiException('This plan is full for now.',
+            statusCode: 409, code: 'PLAN_SALES_FULL');
+      f.sdk.customer = _customer(active: [_starterMonthly], basePlan: 'monthly');
+      await expectLater(
+          f.service().startSubscription(_proMonthly),
+          throwsA(isA<StorePlanSalesClosedException>()
+              .having((error) => error.plan, 'plan', 'PRO')));
+      expect(f.preparedPlans, ['PRO']);
+      expect(f.sdk.changePurchases, isEmpty);
+      expect(f.sdk.genericPurchases, isEmpty);
     });
   });
 
@@ -904,6 +950,9 @@ class _Fixture {
   SubscriptionStatusResult subscription;
   var prepares = 0;
   var businessPrepares = 0;
+  // The plan each ordinary readiness call named (null: none).
+  final preparedPlans = <String?>[];
+  Object? prepareError;
 
   late final gateway = PurchasesRevenueCatBillingGateway(
       apiKey: 'fixture-public-key',
@@ -928,8 +977,10 @@ class _Fixture {
         starterYearlyProductId: yearlyIds?[0] ?? _starterYearly,
         proYearlyProductId: yearlyIds?[1] ?? _proYearly,
         businessYearlyProductId: yearlyIds?[2] ?? _businessYearly,
-        prepareSubscriptionPurchase: () async {
+        preparePlanPurchase: (plan) async {
           prepares++;
+          preparedPlans.add(plan);
+          if (prepareError != null) throw prepareError!;
         },
         prepareBusinessSubscriptionPurchase: () async {
           businessPrepares++;

@@ -30,6 +30,7 @@ part 'api_client/api_captions.dart';
 part 'api_client/api_store_link.dart';
 part 'api_client/api_social.dart';
 part 'api_client/api_billing.dart';
+part 'api_client/api_plan_sales.dart';
 part 'api_client/api_post_stats.dart';
 part 'api_client/api_support_chat.dart';
 
@@ -641,10 +642,11 @@ class PostDeeApiClient {
     return message;
   }
 
-  Future<void> prepareSubscriptionPurchase() async {
-    final response = await _postJson('/billing/purchase-readiness', {
-      'purchaseConfirmationProtocol': 2,
-    });
+  /// Asks the server whether a purchase may start. Name [plan] (a
+  /// [PlanSalesProduct] value) for every new sale; a paused or full one then
+  /// throws [PlanSalesClosedException] before the store takes any payment.
+  Future<void> prepareSubscriptionPurchase({String? plan}) async {
+    final response = await _postPurchaseReadiness(plan);
     if (response['status'] != 'ok' || response['purchaseReady'] != true ||
         response['preparationProtocol'] is! int || response['preparationProtocol'] != 1) {
       throw const ApiException('Purchase preparation is not supported by this API.', code: 'PURCHASE_READINESS_UNSUPPORTED');
@@ -652,10 +654,8 @@ class PostDeeApiClient {
   }
 
   Future<void> prepareBusinessSubscriptionPurchase() async {
-    final response = await _postJson('/billing/purchase-readiness', {
-      'purchaseConfirmationProtocol': 2,
-      'plan': 'BUSINESS',
-    });
+    final response =
+        await _postPurchaseReadiness(PlanSalesProduct.business);
     if (response['status'] != 'ok' || response['purchaseReady'] != true ||
         response['preparationProtocol'] is! int ||
         response['preparationProtocol'] != 1 || response['plan'] != 'BUSINESS') {

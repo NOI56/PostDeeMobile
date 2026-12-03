@@ -105,6 +105,9 @@ class _Harness {
 
   /// Holds every refresh while set.
   Completer<void>? refreshGate;
+
+  /// Purchase readiness; ready by default.
+  Future<void> Function() prepare = () async {};
   final gateway = _Gateway();
   final launched = <Uri>[];
   late final service = StoreExtraAccountSetsService(
@@ -116,7 +119,7 @@ class _Harness {
       await refreshGate?.future;
       return status = afterRefresh ?? status;
     },
-    preparePurchase: () async {},
+    preparePurchase: () => prepare(),
     wait: (_) async {},
     confirmationAttempts: 2,
   );
@@ -462,6 +465,53 @@ void main() {
       expect(_key('extra-account-sets-buy'), findsNothing);
       expect(_key('extra-account-sets-stepper'), findsNothing);
       expect(_key('extra-account-sets-manage'), findsOneWidget);
+    });
+  }
+
+  for (final (code, label) in [
+    ('th', 'ปิดรับซื้อบัญชีเพิ่มชั่วคราว'),
+    ('en', 'Extra accounts paused for now'),
+    ('vi', 'Tạm ngừng mua thêm tài khoản'),
+    ('tl', 'Nakahinto muna ang dagdag na account'),
+  ]) {
+    testWidgets('paused sales show a label in place of the buy button ($code)',
+        (tester) async {
+      final h = _Harness(_status(eligible: false, reason: 'SALES_CLOSED'));
+      await h.open(tester, locale: Locale(code));
+      final paused = _key('extra-account-sets-paused-label');
+      expect(tester.widget<FilledButton>(paused).onPressed, isNull);
+      expect(_textIn(tester, paused), label);
+      expect(_key('extra-account-sets-buy'), findsNothing);
+      expect(_key('extra-account-sets-stepper'), findsNothing);
+      expect(_key('extra-account-sets-ineligible'), findsNothing);
+      expect(_key('extra-account-sets-manage'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (code, message) in [
+    ('th', 'ตอนนี้ปิดรับซื้อบัญชีเพิ่มชั่วคราว ยังไม่ได้ตัดเงิน'),
+    ('en', 'Extra accounts are paused for now. You have not been charged.'),
+  ]) {
+    testWidgets('a pause at tap time says nothing was charged ($code)',
+        (tester) async {
+      final h = _Harness(_status());
+      h.prepare = () async {
+        h.status = _status(eligible: false, reason: 'SALES_CLOSED');
+        throw const ApiException('Paused',
+            statusCode: 409, code: 'PLAN_SALES_CLOSED');
+      };
+      await h.open(tester, locale: Locale(code));
+      await _tap(tester, _key('extra-account-sets-buy'));
+      expect(h.gateway.bought, isEmpty);
+      expect(h.closed, isFalse);
+      expect(_textIn(tester, _key('extra-account-sets-message')), message);
+      expect(
+          tester
+              .widget<FilledButton>(_key('extra-account-sets-paused-label'))
+              .onPressed,
+          isNull);
+      expect(_key('extra-account-sets-buy'), findsNothing);
     });
   }
 

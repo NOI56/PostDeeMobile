@@ -25,8 +25,9 @@ import {
   type RevenueCatSubscriberSnapshot
 } from './revenueCatSubscriberClient.js';
 import type { RevenueCatSubscriptionPolicyConfig } from './revenueCatSubscriptionPolicy.js';
+import { readMemberPlanSalesOrOpen, type PlanSalesService } from '../capacity/planSales.js';
 
-export type ExtraAccountSetIneligibleReason = 'DISABLED' | 'BASIC_PLAN' | 'TRIAL_ONLY' | 'AT_MAXIMUM';
+export type ExtraAccountSetIneligibleReason = 'DISABLED' | 'BASIC_PLAN' | 'TRIAL_ONLY' | 'SALES_CLOSED' | 'AT_MAXIMUM';
 
 export type ExtraAccountSetConfig = Pick<ServerConfig,
   'socialExtraSetsEnabled' | 'socialMultiAccountEnabled' | 'billingProvider' | 'revenueCatRestApiV1Key'
@@ -34,25 +35,30 @@ export type ExtraAccountSetConfig = Pick<ServerConfig,
 
 /**
  * Whether the member can buy (more) extra sets now. BASIC cannot buy; a trial
- * without a bought plan cannot buy (trial plans still count bought sets); a
- * member already paying for every set the plan allows to add cannot buy more.
+ * without a bought plan cannot buy (trial plans still count bought sets);
+ * nobody can buy while an owner closed extra-set sales (salesOpen false; bought
+ * sets stay and renew); a member already paying for every set the plan allows
+ * to add cannot buy more.
  */
 export const readExtraAccountSetEligibility = ({
   enabled,
   plan,
   purchasedPlan,
-  allowance
+  allowance,
+  salesOpen = true
 }: {
   enabled: boolean;
   plan: SubscriptionPlan;
   purchasedPlan: SubscriptionPlan;
   allowance: Pick<SocialAccountSetAllowance, 'included' | 'paid'>;
+  salesOpen?: boolean;
 }): { eligible: boolean; ineligibleReason: ExtraAccountSetIneligibleReason | null } => {
   const reason: ExtraAccountSetIneligibleReason | null = !enabled ? 'DISABLED'
     : plan === 'BASIC' ? 'BASIC_PLAN'
       : purchasedPlan === 'BASIC' ? 'TRIAL_ONLY'
-        : allowance.paid >= maxSocialAccountSetsWithExtras - allowance.included ? 'AT_MAXIMUM'
-          : null;
+        : !salesOpen ? 'SALES_CLOSED'
+          : allowance.paid >= maxSocialAccountSetsWithExtras - allowance.included ? 'AT_MAXIMUM'
+            : null;
   return { eligible: reason === null, ineligibleReason: reason };
 };
 
@@ -68,17 +74,22 @@ export type MemberExtraAccountSets = {
 
 /**
  * Reads a member's account-set allowance and extra-sets eligibility. Nothing
- * new is read while extra sets are off.
+ * new is read while extra sets are off. Every eligibility answer (the
+ * extra-sets routes, the subscription answer and the social connections'
+ * `purchasable`) comes from here, so all of them follow the sales switch.
  */
 export const createExtraAccountSetMemberReader = ({
   config,
   store,
   subscriptionStore,
+  planSales,
   now = () => new Date()
 }: {
   config: ExtraAccountSetConfig;
   store?: ExtraAccountSetStore;
   subscriptionStore: Pick<SubscriptionStore, 'getPlan' | 'getPurchasedPlan'>;
+  // Plan sales limits; missing means extra sets are on sale, as before.
+  planSales?: Pick<PlanSalesService, 'readForMember'>;
   now?: () => Date;
 }) => {
   const allowanceReader = createSocialAccountSetAllowanceReader({
@@ -93,13 +104,18 @@ export const createExtraAccountSetMemberReader = ({
     const purchasedPlan = allowanceReader.enabled && subscriptionStore.getPurchasedPlan
       ? await subscriptionStore.getPurchasedPlan(authUser)
       : plan;
+    // Read only when no earlier reason already answers; a failed read counts
+    // as open (reported, never blocking).
+    const salesOpen = planSales && allowanceReader.enabled && plan !== 'BASIC' && purchasedPlan !== 'BASIC'
+      ? (await readMemberPlanSalesOrOpen(planSales, purchasedPlan, 'billing.planSales.extraSets')).EXTRA_ACCOUNT_SETS.open
+      : true;
     return {
       enabled: allowanceReader.enabled,
       plan,
       purchasedPlan,
       allowance,
       ...(subscription ? { subscription } : {}),
-      ...readExtraAccountSetEligibility({ enabled: allowanceReader.enabled, plan, purchasedPlan, allowance })
+      ...readExtraAccountSetEligibility({ enabled: allowanceReader.enabled, plan, purchasedPlan, allowance, salesOpen })
     };
   };
   return { enabled: allowanceReader.enabled, allowanceReader, read };

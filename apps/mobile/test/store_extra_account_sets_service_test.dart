@@ -70,6 +70,7 @@ class _Server {
   /// When set, each refresh takes the next answer (the last one repeats).
   List<ExtraAccountSetsStatus>? refreshAnswers;
   Object? loadError;
+  Object? prepareError;
   var loads = 0;
   var refreshes = 0;
   var prepares = 0;
@@ -155,7 +156,10 @@ class _Fixture {
         supportsPlatform: supportsPlatform,
         loadStatus: server.load,
         refreshStatus: server.refresh,
-        preparePurchase: () async => server.prepares++,
+        preparePurchase: () async {
+          server.prepares++;
+          if (server.prepareError != null) throw server.prepareError!;
+        },
         wait: (_) async => server.waits++,
         confirmationAttempts: attempts,
         storeOperationTimeout: storeOperationTimeout,
@@ -423,6 +427,28 @@ void main() {
           isFalse);
       expect(f.gateway.purchases, isEmpty);
     });
+
+    test('sales paused on the server answer stop before readiness', () async {
+      final f = _Fixture(_status(eligible: false, reason: 'SALES_CLOSED'));
+      await expectLater(
+          f.service().purchase(1), _fails(ExtraAccountSetsFailure.salesClosed));
+      expect(f.server.prepares, 0);
+      expect(f.gateway.purchases, isEmpty);
+    });
+
+    for (final code in ['PLAN_SALES_CLOSED', 'PLAN_SALES_FULL']) {
+      test('$code at tap time stops before the store', () async {
+        final f = _Fixture()
+          ..server.prepareError = ApiException('Paused',
+              statusCode: 409, code: code);
+        final service = f.service();
+        await expectLater(
+            service.purchase(1), _fails(ExtraAccountSetsFailure.salesClosed));
+        expect(f.server.prepares, 1);
+        expect(f.gateway.purchases, isEmpty);
+        expect(service.hasPendingPurchase, isFalse);
+      });
+    }
 
     test('the server sells no extra sets yet', () async {
       for (final (error, failure) in [

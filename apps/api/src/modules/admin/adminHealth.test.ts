@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeHealthReport, emptyHealthSnapshot, healthDuration, healthReportNotes, healthThresholds as t,
+import { addHealthChecks, computeHealthReport, emptyHealthSnapshot, healthDuration, healthReportNotes, healthThresholds as t,
   type HealthCheck, type HealthPlatform, type HealthRawRow, type HealthSnapshot } from './adminHealth.js';
 
 const asOf = new Date('2026-12-02T08:00:00.000Z');
@@ -210,6 +210,18 @@ describe('admin system health report', () => {
     expect(figures.checks.every((c: HealthCheck) => c.level !== 'OK')).toBe(true);
     const text = figures.checks.flatMap(c => [c.title, c.value, c.detail]).concat(figures.info.flatMap(i => [i.title, i.value, i.detail]));
     for (const line of text) expect(line).not.toMatch(/PostProxy|PostPeer|Cloudflare|R2|Firebase|Sentry|RevenueCat|Gemini|Dot\b/);
+  });
+
+  it('adds extra checks after the fixed ones and counts them in the overall level', () => {
+    const base = computeHealthReport(snap({ support: posts([13 * hour]) }));
+    expect(addHealthChecks(base, [])).toEqual(base);
+    const extra: HealthCheck[] = [{ id: 'capacity:a', title: 'ก', level: 'PROBLEM', value: '1', detail: 'd', items: [] },
+      { id: 'capacity:b', title: 'ข', level: 'WATCH', value: '2', detail: 'd', items: [] }];
+    const figures = addHealthChecks(base, extra);
+    expect(figures.checks.map(c => c.id).slice(-2)).toEqual(['capacity:a', 'capacity:b']);
+    expect(figures.checks).toHaveLength(12);
+    expect(figures.overall).toEqual({ level: 'PROBLEM', watch: 2, problem: 1 });
+    expect(base.checks).toHaveLength(10);
   });
 
   it('rejects a snapshot without a valid asOf', () => {

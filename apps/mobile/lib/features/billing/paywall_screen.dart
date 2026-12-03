@@ -22,7 +22,9 @@ import '../shared/postdee_toast.dart';
 import '../web/web_page_header.dart';
 import '../web/web_shell_scope.dart';
 import 'paid_plan_platforms.dart';
+import 'paywall_plan_sales.dart';
 import 'plan_change_reconnect.dart';
+import 'plan_sales_errors.dart';
 import 'store_subscription_service.dart';
 import 'store_addon_service.dart';
 
@@ -49,6 +51,7 @@ class _PlanOption {
     this.subscribeLabel = '',
     this.isCurrent = false,
     this.isRecommended = false,
+    this.salesClosed = false,
   });
 
   final String id;
@@ -67,6 +70,10 @@ class _PlanOption {
   final List<_PlanFeature> features;
   final bool isCurrent;
   final bool isRecommended;
+
+  /// Not taking new members now (paused or full): the card keeps its
+  /// benefits and shows [PlanSalesClosedLabel] instead of its button.
+  final bool salesClosed;
 }
 
 const _paywallPlanOrder = ['basic', 'starter', 'pro', 'business'];
@@ -311,7 +318,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
   // app" label like the other paid plans.
   bool get _showsBusinessPlan =>
       ((_service.supportsBusinessSubscriptions || !PostDeeLayout.canBuyPlans) &&
-          _subscription?.businessPlanAvailable == true) ||
+          (_subscription?.businessPlanAvailable == true ||
+              paywallShowsPausedBusiness(_subscription))) ||
       _currentPlanId == 'business';
 
   // New Business sales need the server's sale gate. A member who already
@@ -355,6 +363,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
   /// replace the member's subscription; older gateways keep the plan calls.
   bool get _usesSubscriptionChange =>
       _service.supportsInAppDowngrade || _service.supportsYearlySubscriptions;
+
+  /// The plan the member pays for always counts as open, so renewals and
+  /// period switches never show as full.
+  bool _planSaleOpen(String planId) =>
+      planId == _billedPlanId || paywallPlanSaleOpen(_subscription, planId);
 
   List<String> get _offeredPaidPlanIds =>
       ['starter', 'pro', if (_showsBusinessPlan) 'business'];
@@ -472,6 +485,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         !_isUnconfirmedOwnPlan(planId) &&
         (period == SubscriptionBillingPeriod.monthly ||
             _yearlyProductFor(planId) != null) &&
+        _planSaleOpen(planId) &&
         (planId != 'business' || _canPurchaseBusinessFor(period));
   }
 
@@ -876,7 +890,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
   ({String? recommendedPlanId, String? primaryPlanId}) get _planEmphasis {
     final plans = _plans;
     return paywallPlanEmphasis(
-      offeredPlanIds: [for (final plan in plans) plan.id],
+      // A full or paused plan is never the recommended or primary one.
+      offeredPlanIds: [for (final plan in plans) if (!plan.salesClosed) plan.id],
       currentPlanId: _settledCurrentPlanId,
       recommendedPlanId:
           plans.where((plan) => plan.isRecommended).firstOrNull?.id,
@@ -902,6 +917,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           subscribeLabel: _subscribeLabel(id, name, period),
           isCurrent: _isCurrentOffer(id, period),
           isRecommended: isRecommended,
+          salesClosed: !_planSaleOpen(id),
           features: features,
           footnote: footnote,
         );
@@ -1017,6 +1033,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
       _showBillingError(error.message);
       // The store disagrees with the badge on screen; read it again.
       unawaited(_loadCurrentProduct());
+    } on StorePlanSalesClosedException catch (error) {
+      // The plan filled up after the page opened; show it as it is now.
+      _showBillingError(error.message);
+      unawaited(_loadSubscription());
     } on StoreSubscriptionException catch (error) {
       // Includes StoreBusinessPurchaseReconciliationException, whose message
       // names the action (Business or a plan change) that needs a restore.
@@ -2033,7 +2053,17 @@ class _PlanCard extends StatelessWidget {
                 ),
               ),
             ),
-          if (showsSubscribe && !plan.isCurrent && plan.id != 'basic') ...[
+          if (plan.salesClosed && !plan.isCurrent && plan.id != 'basic') ...[
+            // The website shows it too, although it sells nothing.
+            const SizedBox(height: 7),
+            PlanSalesClosedLabel(
+              label: planSalesFullLabel(context),
+              note: planSalesFullNote(context),
+              buttonKey: ValueKey('paywall-sales-closed-${plan.id}'),
+              noteKey: ValueKey('paywall-sales-closed-note-${plan.id}'),
+              textStyle: subscribeTextStyle,
+            ),
+          ] else if (showsSubscribe && !plan.isCurrent && plan.id != 'basic') ...[
             const SizedBox(height: 7),
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
@@ -2360,6 +2390,8 @@ const _englishPaywallMessages = <String, String>{
       'Could not complete the purchase. Please try again later.',
   'ระบบซื้อแพ็กเกจยังไม่พร้อม กรุณาลองใหม่ภายหลัง':
       'Purchases are not ready. Please try again later.',
+  planSalesClosedMessage:
+      'This plan is full for now. You have not been charged. Try another plan or come back later.',
   'แพ็กเกจ Business ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง':
       'Business subscriptions are unavailable for purchase. Please try again later.',
   'ยังโหลดราคา Business ไม่ได้ กรุณาลองใหม่':

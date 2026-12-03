@@ -32,6 +32,10 @@ import { createAdminHistoryExtension } from '../src/modules/admin/adminHistoryRo
 import { createMemoryAdminHistoryReader } from '../src/modules/admin/adminHistoryStore.js';
 import { createAdminDirectoryExtension } from '../src/modules/admin/adminDirectoryRoutes.js';
 import { createMemoryDirectorySource } from '../src/modules/admin/adminDirectoryStore.js';
+import { createAdminCapacityExtension } from '../src/modules/admin/adminCapacityRoutes.js';
+import { createMemoryCapacitySettingsStore } from '../src/modules/capacity/capacitySettingsStore.js';
+import { createMemorySalesCountsReader, createPlanSalesService } from '../src/modules/capacity/planSales.js';
+import type { CapacityCheck, CapacityLevel, CapacityReportReader } from '../src/modules/capacity/capacityReport.js';
 import { previewDirectoryRows } from './admin-preview-directory.js';
 
 const app = express(); app.use(express.json({ limit: '16kb' }));
@@ -203,6 +207,32 @@ await fixtureAction(8,{actorId:'fixture-owner',kind:'SUPPORT_BOT_SWITCH',detail:
 await fixtureNote(5,'fixture-mali','fixture-viewer','โทรคุยแล้ว ลูกค้าสะดวกช่วงเย็น');
 await fixtureAction(3,{actorId:'fixture-owner',kind:'MEMBER_EXPORT',detail:{rows:2,filters:{plan:'STARTER'}}});
 await fixtureNote(1,'fixture-mali','fixture-owner','สรุปการคุย:\n- ส่งคลิปใหม่แล้วโพสต์ได้\n- ขอให้ติดตามอีกครั้งสัปดาห์หน้า');
+// Capacity and sales fixture: invented paying members and capacity numbers, measured against the
+// alert levels saved in this preview (memory only), so a save changes the levels shown.
+const capacitySettings=createMemoryCapacitySettingsStore();
+const salesCounts={paying:{STARTER:3,PRO:3,BUSINESS:2},trials:{STARTER:0,PRO:1,BUSINESS:0}};
+const planSales=createPlanSalesService({settings:capacitySettings,readCounts:createMemorySalesCountsReader(salesCounts)});
+const readCapacityReport:CapacityReportReader=async at=>{
+  const {settings:{alerts,sales}}=await capacitySettings.read();
+  const level=(value:number,watch:number|null,problem:number|null):CapacityLevel=>problem!==null&&value>=problem?'PROBLEM':watch!==null&&value>=watch?'WATCH':'OK';
+  const share=(whole:number,percent:number)=>Math.ceil(whole*percent/100);
+  const posts=(id:string,platform:string,provider:'PAID'|'FREE'|null,value:number,watch:number,problem:number|null):CapacityCheck=>
+    ({id,kind:'POSTS',platform,provider,plan:null,value,attempts:null,watchAt:watch,problemAt:problem,level:level(value,watch,problem),lastSentLevel:null,lastSentAt:null});
+  const checks:CapacityCheck[]=[
+    {...posts('posts:YOUTUBE_SHORTS:PAID','YOUTUBE_SHORTS','PAID',214,alerts.youtubePaid.watch,alerts.youtubePaid.problem)},
+    {...posts('posts:YOUTUBE_SHORTS:FREE','YOUTUBE_SHORTS','FREE',4,share(alerts.youtubeFree.dailyCap,alerts.youtubeFree.watchPercent),alerts.youtubeFree.dailyCap),
+      lastSentLevel:'WATCH',lastSentAt:new Date(at.getTime()-5*HOUR).toISOString()},
+    {...posts('credits:FREE','',null,11,share(alerts.freeCredits.monthlyCredits,alerts.freeCredits.watchPercent),alerts.freeCredits.monthlyCredits),kind:'FREE_CREDITS',platform:null,provider:'FREE'},
+    ...([['TIKTOK',38],['INSTAGRAM_REELS',17],['FACEBOOK_REELS',9],['THREADS',0]] as const).map(([platform,value])=>
+      posts(`posts:${platform}`,platform,null,value,alerts.otherChannels.watch,alerts.otherChannels.problem)),
+    {...posts('failures:TIKTOK','TIKTOK',null,5,alerts.failures.watchCount,alerts.failures.problemCount),kind:'FAILURES',attempts:43,
+      level:5>=alerts.failures.problemCount&&5/43*100>=alerts.failures.problemPercent?'PROBLEM':5>=alerts.failures.watchCount&&5/43*100>=alerts.failures.watchPercent?'WATCH':'OK'},
+    {...posts('limitFailure:THREADS','THREADS',null,1,1,null),kind:'LIMIT_FAILURE',level:'WATCH'},
+    ...(['STARTER','PRO','BUSINESS'] as const).flatMap(plan=>{const {mode,cap}=sales[plan];if(mode!=='CAPPED'||cap===null)return [];
+      const watch=share(cap,alerts.planCapWatchPercent);const value=salesCounts.paying[plan];
+      return [{...posts(`planCap:${plan}`,'',null,value,watch,cap),kind:'PLAN_CAP' as const,platform:null,plan}];})];
+  return {checkedAt:at.toISOString(),windowHours:24,checks};
+};
 const historyReader=createMemoryAdminHistoryReader({trials,accountDeletions,actionLog,members:member});
 const previewToken = viewer ? 'fixture-viewer' : 'fixture-owner';
 registerAdminConsole(app,{config:{origin:`http://127.0.0.1:${port}`,environment:'LOCAL',ownerUids:['fixture-owner'],viewerUids:['fixture-viewer'],
@@ -218,7 +248,8 @@ registerAdminConsole(app,{config:{origin:`http://127.0.0.1:${port}`,environment:
   extensions:[createAdminCostExtension({ settings:costSettings, usage:createMemoryCostUsageSource(costRows), recordAction:entry=>actionLog.record(entry) }),
     createAdminRevenueExtension({ settings:costSettings, source:createMemoryRevenueSource(revenueFixture) }),
     createAdminGrowthExtension({ source:createMemoryGrowthSource(growthFixture) }),
-    createAdminHealthExtension({ source:createMemoryHealthSource(healthFixture) }),
+    createAdminHealthExtension({ source:createMemoryHealthSource(healthFixture), readCapacityReport }),
+    createAdminCapacityExtension({ settings:capacitySettings, planSales, readReport:readCapacityReport, recordAction:entry=>actionLog.record(entry) }),
     createAdminNotesExtension({ store:notesStore }),
     createAdminHistoryExtension({ reader:historyReader }),
     // Advanced member search over 14 invented members; the note count follows the notes made in this preview.

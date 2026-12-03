@@ -4,13 +4,16 @@
 // {placeholder} exactly as in the English key.
 //
 // The whole Spanish catalog is [spanishUiTranslations]: the
-// shared messages below plus the two parts it spreads in.
+// shared messages below plus the parts it spreads in (the plan sales
+// copy lives with the other languages in postdee_copy_plan_sales.dart).
 import 'postdee_copy_es_account.dart';
 import 'postdee_copy_es_create.dart';
+import 'postdee_copy_plan_sales.dart';
 
 const spanishUiTranslations = <String, String>{
   ...spanishCreatePostUiTranslations,
   ...spanishAccountUiTranslations,
+  ...planSalesSpanishUiTranslations,
   'Privacy Policy':
       'Política de privacidad',
   'Terms of Service':

@@ -28,6 +28,10 @@ import { createAdminHistoryExtension } from './adminHistoryRoutes.js';
 import { createMemoryAdminHistoryReader, createPrismaAdminHistoryReader } from './adminHistoryStore.js';
 import { createAdminDirectoryExtension } from './adminDirectoryRoutes.js';
 import { createMemoryDirectorySource, createPrismaDirectorySource } from './adminDirectoryStore.js';
+import { createAdminCapacityExtension } from './adminCapacityRoutes.js';
+import type { CapacityReportReader } from '../capacity/capacityReport.js';
+import { createMemoryCapacitySettingsStore, type CapacitySettingsStore } from '../capacity/capacitySettingsStore.js';
+import { createMemorySalesCountsReader, createPlanSalesService, type PlanSalesService } from '../capacity/planSales.js';
 
 export type AdminApiContext = {
   config: AdminConsoleConfig;
@@ -52,7 +56,13 @@ export type AdminExtensionDeps = { prisma?: PrismaClient; now?: () => Date;
    * database a memory log (createMemoryAdminActionLog) is also what the notes
    * store writes to and the history page reads.
    */
-  actionLog?: AdminActionRecorder };
+  actionLog?: AdminActionRecorder;
+  /**
+   * Plan sales limits and capacity alerts: the settings store and the one
+   * per-process sales service the member routes read (call
+   * planSales.invalidate() after a save), plus the alert report when built.
+   */
+  capacity?: { settings: CapacitySettingsStore; planSales: PlanSalesService; readReport?: CapacityReportReader } };
 
 export const createAdminExtensions = (deps: AdminExtensionDeps = {}): AdminApiExtension[] => {
   const { prisma } = deps;
@@ -62,6 +72,14 @@ export const createAdminExtensions = (deps: AdminExtensionDeps = {}): AdminApiEx
   const { actionLog } = deps;
   // Without a database, notes and history share a memory log (empty unless one is given).
   const memoryLog = prisma ? undefined : isMemoryAdminActionLog(actionLog) ? actionLog : createMemoryAdminActionLog({ now: deps.now });
+  // Plan sales and capacity: app.ts passes the one store and sales service the member routes read. Without it
+  // (local preview, no database): settings in memory, no paying members and no alert report.
+  const capacity = deps.capacity ?? (() => {
+    const store = createMemoryCapacitySettingsStore({ now: deps.now });
+    return { settings: store, planSales: createPlanSalesService({ settings: store, readCounts: createMemorySalesCountsReader(), now: deps.now }),
+      readReport: undefined };
+  })();
+  const capacityLog = actionLog ?? memoryLog;
   return [
     // Cost and profit page (owner only). Without a database: starting values and no members.
     createAdminCostExtension({ settings, usage: prisma ? createPrismaCostUsageSource(prisma) : createMemoryCostUsageSource([]),
@@ -70,7 +88,11 @@ export const createAdminExtensions = (deps: AdminExtensionDeps = {}): AdminApiEx
     createAdminRevenueExtension({ settings,
       source: prisma ? createPrismaRevenueSource(prisma) : createMemoryRevenueSource(asOf => emptyRevenueSnapshot(asOf.toISOString())) }),
     createAdminGrowthExtension({ source: prisma ? createPrismaGrowthSource(prisma) : createMemoryGrowthSource(emptyGrowthSnapshot) }),
-    createAdminHealthExtension({ source: prisma ? createPrismaHealthSource(prisma) : createMemoryHealthSource(emptyHealthSnapshot) }),
+    createAdminHealthExtension({ source: prisma ? createPrismaHealthSource(prisma) : createMemoryHealthSource(emptyHealthSnapshot),
+      readCapacityReport: capacity.readReport }),
+    // Capacity and sales page: owners and viewers read, owners save (and the member sales cache is cleared at once).
+    createAdminCapacityExtension({ settings: capacity.settings, planSales: capacity.planSales, readReport: capacity.readReport,
+      recordAction: capacityLog && (entry => capacityLog.record(entry)) }),
     // Internal member notes (member drawer) and the unified action history page, owners and viewers.
     createAdminNotesExtension({ store: prisma ? createPrismaAdminNotesStore(prisma, deps.now) : createMemoryAdminNotesStore({ now: deps.now, actionLog: memoryLog }) }),
     createAdminHistoryExtension({ reader: prisma ? createPrismaAdminHistoryReader(prisma) : createMemoryAdminHistoryReader({ actionLog: memoryLog }) }),

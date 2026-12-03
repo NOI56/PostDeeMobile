@@ -1044,8 +1044,11 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `BUSINESS_DIRECT_STORE_UNSUPPORTED` | 409 | `POST /billing/store/verify` with the Business product outside local mock billing |
 | `STORE_VERIFIER_NOT_CONFIGURED` | 501 | `POST /billing/store/verify` when no store verifier is available (see that endpoint) |
 | `STORE_VERIFICATION_FAILED` | 502 | `POST /billing/store/verify`: any other verifier failure |
-| `BUSINESS_PLAN_UNAVAILABLE` | 409 | `POST /billing/purchase-readiness` with `plan: "BUSINESS"` while `subscription.businessPlanAvailable` is false |
+| `BUSINESS_PLAN_UNAVAILABLE` | 409 | `POST /billing/purchase-readiness` with `plan: "BUSINESS"` while `subscription.businessPlanAvailable` is false: the environment gate is off (any request), or Business is closed or full for the caller and the request lacks `salesProtocol: 1` |
 | `PURCHASE_READINESS_UNSUPPORTED` | 409 | `POST /billing/purchase-readiness`: the caller's effective plan differs from the purchased plan (an active admin trial) and the request lacks `purchaseConfirmationProtocol: 2` |
+| `PURCHASE_PLAN_INVALID` | 400 | `POST /billing/purchase-readiness`: `plan` is present but is not `STARTER`, `PRO`, `BUSINESS` or `EXTRA_ACCOUNT_SETS` |
+| `PLAN_SALES_CLOSED` | 409 | `POST /billing/purchase-readiness`: an owner closed new sales of the requested `plan` (its `subscription.planSales` entry has reason `CLOSED`); or a request without `plan` from a caller who pays for nothing while neither Starter nor Pro is open (`plan: null`). The body carries `plan` |
+| `PLAN_SALES_FULL` | 409 | `POST /billing/purchase-readiness`: the requested `plan` reached the cap an owner set (its `subscription.planSales` entry has reason `FULL`). The body carries `plan` |
 | `EXTRA_ACCOUNT_SETS_NOT_CONFIGURED` | 501 | `POST /billing/extra-account-sets/refresh`: paid extra account sets are off (`SOCIAL_EXTRA_SETS_ENABLED` and its prerequisites) or no RevenueCat REST key is configured |
 | `EXTRA_ACCOUNT_SETS_REFRESH_FAILED` | 502 | `POST /billing/extra-account-sets/refresh`: the RevenueCat read failed or listed an extra-sets subscription it could not read; nothing is written, retry |
 
@@ -1190,7 +1193,7 @@ environment change.
 | --- | --- | --- |
 | `ADMIN_ACCESS_DENIED` | 403 | Any `/admin/api/*` route: the Firebase UID is not in `ADMIN_OWNER_UIDS` or `ADMIN_VIEWER_UIDS` |
 | `ADMIN_ORIGIN_REQUIRED` | 403 | Any `/admin/api/*` POST without the exact `Origin`, `X-PostDee-Admin: 1` and a JSON content type |
-| `ADMIN_FILTER_INVALID` | 400 | `POST /admin/api/view`, `/member` and the support routes: bad view, query, cursor, status, platform, date range, `reportScope`, `userId` or `enabled`; `POST /admin/api/costs/report`: `month` is not `YYYY-MM` from `2026-01` to the current UTC month, or the body is not a JSON object; `POST /admin/api/revenue/report`: the body is not a JSON object; `POST /admin/api/growth/report`: a key other than `days`, `days` not `30` or `90`, or the body is not a JSON object; `POST /admin/api/health/report`: the body is not an empty JSON object; `POST /admin/api/directory/search` and `/directory/export`: the body is not a JSON object, has an unknown key (`cursor` is accepted by search only), a value of the wrong type or outside its choices, a `query` over 120 characters, a day that is not a real `YYYY-MM-DD`, `signedUpFrom` after `signedUpThrough`, or a bad `cursor`; `POST /admin/api/notes/list` and `/notes/delete`: the body is not exactly `{ userId }` / `{ id, userId }`, `userId` is empty or over 128 characters, or `id` is not a UUID; `POST /admin/api/history/list`: an unknown key, a `category` or `actor` outside its choices, a `query` over 120 characters, a bad day, `from` after `through`, or a bad `cursor` |
+| `ADMIN_FILTER_INVALID` | 400 | `POST /admin/api/view`, `/member` and the support routes: bad view, query, cursor, status, platform, date range, `reportScope`, `userId` or `enabled`; `POST /admin/api/costs/report`: `month` is not `YYYY-MM` from `2026-01` to the current UTC month, or the body is not a JSON object; `POST /admin/api/revenue/report`: the body is not a JSON object; `POST /admin/api/growth/report`: a key other than `days`, `days` not `30` or `90`, or the body is not a JSON object; `POST /admin/api/health/report` and `/capacity/report`: the body is not an empty JSON object; `POST /admin/api/directory/search` and `/directory/export`: the body is not a JSON object, has an unknown key (`cursor` is accepted by search only), a value of the wrong type or outside its choices, a `query` over 120 characters, a day that is not a real `YYYY-MM-DD`, `signedUpFrom` after `signedUpThrough`, or a bad `cursor`; `POST /admin/api/notes/list` and `/notes/delete`: the body is not exactly `{ userId }` / `{ id, userId }`, `userId` is empty or over 128 characters, or `id` is not a UUID; `POST /admin/api/history/list`: an unknown key, a `category` or `actor` outside its choices, a `query` over 120 characters, a bad day, `from` after `through`, or a bad `cursor` |
 | `ADMIN_EXPORT_INVALID` | 400 | `POST /admin/api/view` with `csv: true` for a view other than `reports` |
 | `ADMIN_DATA_UNAVAILABLE` | 503 | `POST /admin/api/view` and `/member`: the read failed, or the incident/support store is not configured |
 | `ADMIN_TRIAL_INVALID` | 400 | `POST /admin/api/trials`: malformed command, `days` not 7/14/30, or `reason` not 3-500 characters |
@@ -1200,7 +1203,7 @@ environment change.
 | `ADMIN_MEMBER_CHANGED` | 409 | `POST /admin/api/trials` and `/account-deletions`: `expectedEmail` no longer matches the member |
 | `ADMIN_DELETION_INVALID` | 400 | `POST /admin/api/account-deletions`: malformed `requestId`, `userId` or `expectedEmail`, or an invalid `reason` |
 | `ADMIN_ACCOUNT_DELETION_UNAVAILABLE` | 503 | `POST /admin/api/account-deletions`: deletion is not wired, the audit record is missing, an unexpected error occurred, or the saga failed without a code |
-| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents`, `/support/bot-settings`, `/store-pages/unpublish`, `/costs/report`, `/costs/settings`, `/revenue/report` and `/directory/export` called by a viewer |
+| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents`, `/support/bot-settings`, `/store-pages/unpublish`, `/costs/report`, `/costs/settings`, `/revenue/report`, `/directory/export` and `/capacity/settings` called by a viewer |
 | `ADMIN_REAUTH_REQUIRED` | 401 | `POST /admin/api/trials`, `/account-deletions` and `/directory/export`: the Firebase sign-in (`auth_time`) is more than 15 minutes old |
 | `ADMIN_MEMBER_NOT_FOUND` | 404 | `POST /admin/api/member`, `/trials`, the first `/account-deletions` call, `/notes/list` and `/notes/add`: no member has that `userId` |
 | `ADMIN_TRIAL_CHANGED` | 409 | `POST /admin/api/trials`: `expectedVersion` is not the stored trial version, or `EXTEND`/`REVOKE` names a plan other than the active trial's |
@@ -1229,6 +1232,9 @@ environment change.
 | `ADMIN_REVENUE_UNAVAILABLE` | 503 | `POST /admin/api/revenue/report`: the cost settings store or the revenue read failed, or another unexpected error |
 | `ADMIN_GROWTH_UNAVAILABLE` | 503 | `POST /admin/api/growth/report`: the growth read failed or answered another period, or another unexpected error |
 | `ADMIN_HEALTH_UNAVAILABLE` | 503 | `POST /admin/api/health/report`: the health read failed, or another unexpected error |
+| `ADMIN_CAPACITY_INVALID` | 400 | `POST /admin/api/capacity/settings`: the body is not exactly `{ expectedVersion, settings }`, `expectedVersion` is not an integer of at least 0, or `settings` breaks a rule (unknown or missing keys anywhere included) |
+| `ADMIN_CAPACITY_CHANGED` | 409 | `POST /admin/api/capacity/settings`: `expectedVersion` is not the stored version (another save landed first); nothing is written |
+| `ADMIN_CAPACITY_UNAVAILABLE` | 503 | `POST /admin/api/capacity/report` and `/capacity/settings`: the settings store or the paying-member count failed, or another unexpected error (a failed capacity alert report does not fail the page; see "Capacity and sales") |
 | `ADMIN_EXPORT_TOO_LARGE` | 409 | `POST /admin/api/directory/export`: more than 50,000 members match the filters; no file is made and nothing is logged |
 | `ADMIN_DIRECTORY_UNAVAILABLE` | 503 | `POST /admin/api/directory/search` and `/directory/export`: the read failed, the export could not be written to the admin action log (no file is sent), or another unexpected error |
 | `ADMIN_NOTE_INVALID` | 400 | `POST /admin/api/notes/add`: the body is not exactly `{ id, userId, body }`, `id` is not a UUID, `userId` is empty or over 128 characters, or `body` is not 1-1,000 characters after trimming or holds a control character other than a line break |
@@ -2606,6 +2612,7 @@ Not Disturb settings still decide whether it is heard. `data` always carries
 | `support_new_message` | Each configured owner and viewer administrator with a registered device; no member identity or text |
 | `social_connection_moved` | The previous holder after `POST /social-connections/transfer`; adds `platform`, never names the new owner |
 | `social_account_set_cleanup` | The member, from automatic PostProxy group cleanup (2026-11-23); adds `setNumber` (a string), `stage` (`warning` or `removed`) and `reason` (`set_locked`, `inactive` or `connections_unhealthy`) |
+| `team_capacity_alert` | Each configured owner and viewer administrator, from the capacity alert monitor (2026-12-04; see `docs/ADMIN_CONSOLE.md`, "Capacity and sales page"); adds `checkId` (for example `posts:YOUTUBE_SHORTS:PAID`, `credits:FREE`, `failures:THREADS`, `planCap:PRO`) and `level` (`WATCH` or `PROBLEM`). Names a channel or plan and a number, never a member, post or publishing service |
 
 When the member taps a push, or its row in the in-app notification list,
 Mobile opens the post for a `postId`, the support chat for
@@ -6705,15 +6712,54 @@ allocation/backfill prerequisites.
 Authenticated preparation before a new RevenueCat SDK purchase. Send `{}`;
 body owner selectors cannot choose another principal. Success:
 `{ "status": "ok", "purchaseReady": true, "preparationProtocol": 1 }`.
-Two optional body fields:
+Optional body fields:
 
-- `plan: "BUSINESS"` before a Business checkout. The success response then
-  echoes `"plan": "BUSINESS"`.
-  While Business is not on sale it returns `409 BUSINESS_PLAN_UNAVAILABLE`.
+- `plan`: the product about to be bought, `STARTER`, `PRO`, `BUSINESS` or
+  `EXTRA_ACCOUNT_SETS` (plan changes included). The success response then
+  echoes it, for example `"plan": "BUSINESS"`. Any other value present
+  (`null` and `BASIC` included) returns `400 PURCHASE_PLAN_INVALID`
+  (`"Unknown plan."`). Installed builds send `plan: "BUSINESS"` before a
+  Business checkout and no `plan` for the others.
+- `salesProtocol: 1`, sent by builds that understand plan sales limits
+  (2026-12-04). Any other value counts as absent.
 - `purchaseConfirmationProtocol: 2`. When the caller's effective plan differs
   from the purchased plan (an active admin trial), a request without it returns
   `409 PURCHASE_READINESS_UNSUPPORTED` before payment, because an older app
   could mistake trial access for a confirmed purchase.
+
+Checks, in order: authentication; `400 PURCHASE_PLAN_INVALID`;
+`409 BUSINESS_PLAN_UNAVAILABLE` when `plan` is `BUSINESS` and the Business
+environment gate is off (`subscription.businessPlanOffered` false); the User
+ensure; `409 PURCHASE_READINESS_UNSUPPORTED`; then plan sales limits for the
+caller's purchased plan (a trial without a purchase counts as Basic), as in
+`subscription.planSales`:
+
+- With `plan` and `salesProtocol: 1`: a product that is not open returns
+  `409 { "status": "error", "code": "PLAN_SALES_CLOSED" | "PLAN_SALES_FULL",
+  "plan": "PRO", "message": "..." }` (`CLOSED` reason: `PLAN_SALES_CLOSED`,
+  "New sign-ups for this plan are paused."; `FULL`: `PLAN_SALES_FULL`, "This
+  plan is full for now.").
+- `plan: "BUSINESS"` without `salesProtocol` (installed builds): Business not
+  open for the caller returns `409 BUSINESS_PLAN_UNAVAILABLE` with today's
+  body. Another `plan` without `salesProtocol` gets the `PLAN_SALES_*` answer
+  above.
+- No `plan` (installed builds buying Starter, Pro or extra sets): a caller who
+  pays for nothing can only be buying Starter or Pro, so when neither is open
+  the answer is `409 PLAN_SALES_CLOSED` with `"plan": null`. Every other
+  request is allowed. Known gap on installed builds: a free member can still
+  buy whichever of Starter and Pro is full while the other is open, and a
+  paying member can still move up into a full plan; deactivating the base
+  plan in Google Play is the emergency stop for them.
+
+A closed or full plan stops only a member moving up into it. A member who
+already pays for that plan (renewal, period switch, restore) or moves to a
+lower plan is never stopped, and a purchase the store already charged is
+never refused: the webhook, restore and resync routes do not read sales
+limits. The cap is soft (two purchases at the same moment can both pass).
+While every plan is open (the default) every request gets the answer it got
+before 2026-12-04, and so does every request while the sales limits cannot be
+read (every product then counts as open).
+
 The route ensures the canonical User only for an active owner. Authentication
 errors remain 401 and a deleting/deleted owner returns
 `409 ACCOUNT_DELETION_IN_PROGRESS`. It does not activate entitlement or call a
@@ -6769,13 +6815,45 @@ Returns the current user's plan and feature flags.
 `subscription.plan` is the effective plan. With trial access on
 (`TRIAL_ACCESS_ENABLED=true`) it is the higher of the purchased plan and an
 active admin trial, and `subscription.purchasedPlan` reports the purchase
-alone; a trial never counts as a purchase. Two more fields are always present:
-`businessPlanAvailable` (true only when `BILLING_BUSINESS_ENABLED=true`,
-`BILLING_PROVIDER=revenuecat` and a RevenueCat REST key is set; it is an offer
-flag, not the user's plan) and `canUsePremiumProfileThemes` (an effective
-Starter, Pro or Business plan; see "Template catalog releases and premium
-themes"). A Business snapshot reports 400 monthly post units and 50 profile
-links.
+alone; a trial never counts as a purchase. These fields are always present:
+`businessPlanOffered` (true only when `BILLING_BUSINESS_ENABLED=true`,
+`BILLING_PROVIDER=revenuecat` and a RevenueCat REST key is set),
+`businessPlanAvailable` (`businessPlanOffered` and `planSales.BUSINESS.open`;
+both are offer flags, not the user's plan; installed builds hide and refuse
+Business when `businessPlanAvailable` is false), `planSales` (below) and
+`canUsePremiumProfileThemes` (an effective Starter, Pro or Business plan; see
+"Template catalog releases and premium themes"). A Business snapshot reports
+400 monthly post units and 50 profile links.
+
+Plan sales limits (2026-12-04): `subscription.planSales` says, for this
+member, whether each product can be bought now. An owner closes a plan or
+caps it at a number of paying members on the admin console; the default is
+every product open.
+
+```json
+"planSales": {
+  "STARTER": { "open": true, "reason": null },
+  "PRO": { "open": false, "reason": "FULL" },
+  "BUSINESS": { "open": false, "reason": "CLOSED" },
+  "EXTRA_ACCOUNT_SETS": { "open": true, "reason": null }
+}
+```
+
+- `reason` is `null` when open, `CLOSED` (the owner closed new sales) or
+  `FULL` (paying members of that plan reached the owner's cap). Caps and
+  counts are never sent to members.
+- It is worked out from the purchased plan (`purchasedPlan`; a trial without a
+  purchase counts as Basic): a plan the member already pays for, or a plan
+  below it, is always open. `EXTRA_ACCOUNT_SETS` is the same for everyone.
+- Paying members are counted like the admin revenue page: a Subscription that
+  is `ACTIVE`, not Basic, and not past `currentPeriodEnd`. Admin trials do
+  not count. The API keeps the owner's settings for up to 30 seconds and the
+  counts for up to 60 seconds; an owner's save clears both.
+- `POST /billing/purchase-readiness` enforces the same answer.
+- If the owner's settings or the counts cannot be read, every product counts
+  as open for members (this field, purchase readiness and extra-set
+  eligibility) and the error is reported to monitoring, so a read problem
+  never breaks the plan screen or blocks a purchase.
 
 Since 2026-12-01 (local candidate), only with
 `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`, `subscription.freePlanPlatforms` lists
@@ -6879,8 +6957,9 @@ Paid extra account sets (2026-11-24, local candidate): only while they are on
 sets"), `subscription.socialAccountSets` counts bought sets too and the answer
 adds `socialAccountSetsIncluded`, `socialAccountSetsBought`,
 `socialAccountSetsMax` (10) and `extraAccountSetsAvailable` (the member can buy
-more now). `socialAccountSetsByPlan` is unchanged. While they are off the
-answer is exactly as before.
+more now: `eligible` of `GET /billing/extra-account-sets`, so false while an
+owner closed extra-set sales). `socialAccountSetsByPlan` is unchanged. While
+they are off the answer is exactly as before.
 
 ### `GET /billing/extra-account-sets`
 
@@ -6906,10 +6985,15 @@ empty. No prices are sent: the app reads the store's price strings for
   bills (they differ on BASIC or above the 10-set cap). `subscription` is the
   stored row, also after it ended (`status: "EXPIRED"`); `null` when the member
   never bought.
-- `ineligibleReason`: `DISABLED`, `BASIC_PLAN`, `TRIAL_ONLY` (a trial without a
-  bought plan) or `AT_MAXIMUM` (already paying for 10 − included sets).
-  `products` is empty unless `eligible`, and lists quantities 1..`maxBoughtSets`
-  with `current` on the product being billed.
+- `ineligibleReason`, the first that applies: `DISABLED`, `BASIC_PLAN`,
+  `TRIAL_ONLY` (a trial without a bought plan), `SALES_CLOSED` (2026-12-04: an
+  owner closed new extra-set sales, `subscription.planSales.EXTRA_ACCOUNT_SETS`
+  is closed; sets already bought stay and renew) or `AT_MAXIMUM` (already
+  paying for 10 − included sets). Installed builds treat an unknown reason as
+  "cannot buy right now". `products` is empty unless `eligible`, and lists
+  quantities 1..`maxBoughtSets` with `current` on the product being billed.
+  The refresh answer and the social connections' `extraSetsPurchasable`
+  follow the same eligibility.
 
 ### `POST /billing/extra-account-sets/refresh`
 
@@ -7500,6 +7584,8 @@ only. "Recent sign-in" means a Firebase `auth_time` at most 15 minutes old
 | `POST /admin/api/revenue/report` | Owner (no recent sign-in needed) | Estimated monthly revenue at the moment of the request: any JSON object (no filters) → the report described under "Revenue" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_REVENUE_UNAVAILABLE` |
 | `POST /admin/api/growth/report` | Owner, viewer | Growth counts: `{}` or `{ days: 30 \| 90 }` → the report described under "Growth" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_GROWTH_UNAVAILABLE` |
 | `POST /admin/api/health/report` | Owner, viewer | System health from PostDee's own database: exactly `{}` → the report described under "System health" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_HEALTH_UNAVAILABLE` |
+| `POST /admin/api/capacity/report` | Owner, viewer | Plan sales switches, paying members per plan and the capacity alert checks: exactly `{}` → the report described under "Capacity and sales" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_CAPACITY_UNAVAILABLE` |
+| `POST /admin/api/capacity/settings` | Owner (no recent sign-in needed) | Saves the plan sales switches and capacity alert levels: `{ expectedVersion, settings }` → `{ status: "ok", settings, settingsVersion, settingsUpdatedAt }`, logged as `CAPACITY_SETTINGS_SAVE` | `400 ADMIN_CAPACITY_INVALID`, `403 ADMIN_OWNER_REQUIRED`, `409 ADMIN_CAPACITY_CHANGED`, `503 ADMIN_CAPACITY_UNAVAILABLE` |
 | `POST /admin/api/directory/search` | Owner, viewer | Advanced member search: filters and an optional `cursor` → one page of at most 50 members, described under "Advanced member search" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_DIRECTORY_UNAVAILABLE` |
 | `POST /admin/api/directory/export` | Owner, recent sign-in | The whole filtered set as one CSV file (at most 50,000 members), logged as `MEMBER_EXPORT` before the file is sent | `400 ADMIN_FILTER_INVALID`, `403 ADMIN_OWNER_REQUIRED`, `401 ADMIN_REAUTH_REQUIRED`, `409 ADMIN_EXPORT_TOO_LARGE`, `503 ADMIN_DIRECTORY_UNAVAILABLE` |
 | `POST /admin/api/notes/list` | Owner, viewer | `{ userId }` → `{ notes, limit: 100, checkedAt }`: the member's internal notes, newest first. Read-only | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `503 ADMIN_NOTES_UNAVAILABLE` |
@@ -7533,14 +7619,16 @@ or exported rows. Kinds and what writes them:
 | `SUPPORT_BOT_SWITCH` | `POST /admin/api/support/bot-settings` | null | `{ enabled }` |
 | `MEMBER_NOTE_ADD` / `MEMBER_NOTE_DELETE` | `POST /admin/api/notes/add` / `/notes/delete` | The member | `{ noteId }`; a delete adds `noteAuthorId` |
 | `MEMBER_EXPORT` | `POST /admin/api/directory/export` | null | `{ rows, filters }` (the row count and the filters used, search text included) |
+| `CAPACITY_SETTINGS_SAVE` | `POST /admin/api/capacity/settings` (added 2026-12-04) | null | `{ version, changes: [{ field, from, to }] }`: every changed setting as a dotted path such as `sales.PRO.mode`, `sales.PRO.cap` or `alerts.youtubePaid.watch` (no money amounts); `{ version, changesOmitted: true }` if the list would pass the size limit |
 
 How each route writes it:
 
-- Store page takedowns, notices, cost settings saves and the Dot switch log
-  best effort after the action succeeded: a failed log write is reported in
-  the API log (`Admin action log write failed`, kind and actor only) and does
-  not undo the action or change the answer. Notice rows have one id per
-  notice version and cost rows one id per settings version, so a replayed
+- Store page takedowns, notices, cost and capacity settings saves and the Dot
+  switch log best effort after the action succeeded: a failed log write is
+  reported in the API log (`Admin action log write failed`, kind and actor
+  only) and does not undo the action or change the answer. Notice rows have
+  one id per notice version and cost and capacity rows one id per settings
+  version (`cost-settings:v<n>`, `capacity-settings:v<n>`), so a replayed
   request is logged once.
 - A note add or delete writes the note change and its log row in one database
   transaction; if either fails, neither is stored.
@@ -7635,7 +7723,7 @@ set"):
 
 | Key | Values |
 | --- | --- |
-| `category` | `TRIAL`, `ACCOUNT_DELETION`, `STORE_PAGE` (`STORE_PAGE_UNPUBLISH`), `NOTICE` (`INCIDENT_*`), `SETTINGS` (`COST_SETTINGS_SAVE`, `SUPPORT_BOT_SWITCH`), `NOTE` (`MEMBER_NOTE_*`), `EXPORT` (`MEMBER_EXPORT`) |
+| `category` | `TRIAL`, `ACCOUNT_DELETION`, `STORE_PAGE` (`STORE_PAGE_UNPUBLISH`), `NOTICE` (`INCIDENT_*`), `SETTINGS` (`COST_SETTINGS_SAVE`, `SUPPORT_BOT_SWITCH`, `CAPACITY_SETTINGS_SAVE`), `NOTE` (`MEMBER_NOTE_*`), `EXPORT` (`MEMBER_EXPORT`) |
 | `actor` | `ME`: only the caller's own actions |
 | `query` | Up to 120 characters, trimmed: the member's exact id, or part of their email or name. Account deletions match the exact stored UID only (the member no longer exists) |
 | `from`, `through` | Inclusive UTC days `YYYY-MM-DD`; `from` may not be after `through` |
@@ -7846,7 +7934,7 @@ and the Thai wording are decided by the server (`computeHealthReport` in
 | --- | --- |
 | `asOf`, `checkedAt` | Time of the database snapshot and of the answer |
 | `overall` | `{ level, watch, problem }`: the worst check level (`OK`, `WATCH` or `PROBLEM`) and how many checks are at `WATCH` and at `PROBLEM` |
-| `checks[]` | Always ten, in this order: `scheduled`, `publishing`, `failures`, `retrying`, `providerDeletes`, `uploads`, `webhooks`, `support`, `media`, `accountDeletions`. Each is `{ id, title, level, value, detail, items }`, with Thai `title`, `value` and `detail`. `items` holds up to 10 rows, oldest first: `{ text, at, userId?, email? }`, where `at` is the ISO time the row has waited since; `userId` is left out when no member still exists for the row and `email` when there is none. `failures`, `providerDeletes` and `webhooks` have no items |
+| `checks[]` | Always these ten first, in this order: `scheduled`, `publishing`, `failures`, `retrying`, `providerDeletes`, `uploads`, `webhooks`, `support`, `media`, `accountDeletions`; then, when the capacity alert report is wired (2026-12-04), one row per capacity check at `WATCH` or `PROBLEM` (id `capacity:<check id>`, for example `capacity:posts:YOUTUBE_SHORTS:PAID`, same level, Thai text, no items), or a single `capacity:unavailable` row at `WATCH` when that report could not be read. `overall` counts these rows too. Each is `{ id, title, level, value, detail, items }`, with Thai `title`, `value` and `detail`. `items` holds up to 10 rows, oldest first: `{ text, at, userId?, email? }`, where `at` is the ISO time the row has waited since; `userId` is left out when no member still exists for the row and `email` when there is none. `failures`, `providerDeletes` and `webhooks` have no items |
 | `deliveries[]` | First `{ platform: "ALL", ... }` (always present), then each platform with at least one final result in the last 7 days, in the order `TIKTOK`, `YOUTUBE_SHORTS`, `INSTAGRAM_REELS`, `FACEBOOK_REELS`, `THREADS`, `SHOPEE_VIDEO`, `LAZADA_VIDEO`: `{ platform, published24h, failed24h, successPercent24h, published7d, failed7d, successPercent7d }`. `PUBLISHED` rows count by `COALESCE(publishedAt, updatedAt)` and `FAILED` rows by `updatedAt`, in `(asOf - 24 hours, asOf]` and `(asOf - 7 days, asOf]`. The success percentage is published of published plus failed, one decimal, `null` with no results |
 | `failureReasons[]` | Up to 5 `{ reason, count }`, most first: the `errorMessage` of the newest (at most 500) `FAILED` rows of the last 24 hours, translated with the same fixed texts as the posts view (`adminPublishFailure`); an unknown or empty message becomes the fixed "no confirmed cause" text, never the raw provider message |
 | `failureReasonsSampled` | `true` when the last 24 hours had more failures than the 500 read |
@@ -7869,6 +7957,67 @@ Checks (`healthThresholds`; "more than" is strict, "or more" includes the bound)
 | `accountDeletions` | Deletions started more than an hour ago and not finished, one row per member: `AdminAccountDeletion` still `PENDING` (source `ADMIN`) and `ManagedUploadOwner` in `DELETING` (since `COALESCE(deletionAuthorizedAt, updatedAt)`) | Any | Oldest more than 24 hours |
 
 A check with nothing in it is `OK`.
+
+#### Capacity and sales (`/admin/api/capacity/*`, added 2026-12-04)
+
+The admin page **ความจุและการขาย**. Owners and viewers read; only owners save.
+The settings are one `AdminCapacitySetting` row (id `global`, migration
+`20261204100000_admin_capacity_settings`, no member data); members see their
+effect as `subscription.planSales` (see "Plan sales limits"). `settings` has
+exactly these keys (anything else, anywhere, is invalid):
+
+```json
+{
+  "sales": {
+    "STARTER": { "mode": "OPEN", "cap": null },
+    "PRO": { "mode": "CAPPED", "cap": 500 },
+    "BUSINESS": { "mode": "CLOSED", "cap": null },
+    "EXTRA_ACCOUNT_SETS": { "mode": "OPEN" }
+  },
+  "alerts": {
+    "youtubePaid": { "watch": 300, "problem": 800 },
+    "youtubeFree": { "dailyCap": 5, "watchPercent": 80 },
+    "freeCredits": { "monthlyCredits": 20, "watchPercent": 80 },
+    "otherChannels": { "watch": 1000, "problem": 3000 },
+    "failures": { "watchCount": 10, "watchPercent": 10, "problemCount": 30, "problemPercent": 25 },
+    "planCapWatchPercent": 90
+  }
+}
+```
+
+Plan `mode` is `OPEN`, `CLOSED` or `CAPPED`; `cap` is an integer
+1-1,000,000 when `CAPPED` and `null` otherwise. Extra sets are `OPEN` or
+`CLOSED`. Every count is an integer 1-1,000,000 and every percent 1-100;
+`watch` is below `problem`, `failures.watchCount` is at most `problemCount` and
+`watchPercent` at most `problemPercent`. The defaults are the values above with
+every product `OPEN`.
+
+`POST /admin/api/capacity/report` body: exactly `{}` (any key, or a body that
+is not a JSON object, is `400 ADMIN_FILTER_INVALID`). The settings are read
+from the store and the paying-member counts are read fresh, so the answer never
+shows the 30/60-second member cache. Response:
+
+| Field | Meaning |
+| --- | --- |
+| `checkedAt` | Time of the answer |
+| `settings`, `settingsSaved`, `settingsVersion`, `settingsUpdatedAt` | The saved settings; until an owner saves, the defaults (every product open) with `settingsSaved: false`, `settingsVersion: 0` and `settingsUpdatedAt: null`. A stored row that no longer validates reads as the defaults but keeps its version |
+| `plans[]` | `STARTER`, `PRO`, `BUSINESS` in that order: `{ plan, mode, cap, paying, trials, overshoot }`. `paying` uses the revenue page's rule (active, not Basic, period not ended); `trials` are active admin trials of that plan, never counted as paying; `overshoot` is `max(0, paying - cap)` for a `CAPPED` plan, else `0` |
+| `extraAccountSets` | `{ mode }`: `OPEN` or `CLOSED` |
+| `report` | The capacity alert report `{ checkedAt, windowHours: 24, checks[] }` (each check `{ id, kind, platform, provider, plan, value, attempts, watchAt, problemAt, level, lastSentLevel, lastSentAt }`, see `capacityReport.ts`), or `null` when the server has no report reader |
+| `reportError` | Present (`true`) only when the report reader failed; `report` is then `null` and the rest of the answer is unchanged |
+
+`POST /admin/api/capacity/settings` (owner only; a viewer gets
+`403 ADMIN_OWNER_REQUIRED`): exactly `{ expectedVersion, settings }`. Any other
+key, a non-integer or negative `expectedVersion`, or invalid `settings` is
+`400 ADMIN_CAPACITY_INVALID`; an `expectedVersion` other than the stored version
+(0 when nothing is saved) is `409 ADMIN_CAPACITY_CHANGED` and nothing is
+written. A save raises the version by one, clears the process's plan sales
+cache at once (other API processes follow within their 30/60-second cache),
+writes a `CAPACITY_SETTINGS_SAVE` action log row with the changed fields, logs
+`Admin capacity settings saved` with the actor id and the new version, and
+answers `{ status: "ok", settings, settingsVersion, settingsUpdatedAt }`.
+Without a database (local preview) the routes run on memory settings, zero
+counts and no report.
 
 With trial access on, an active trial raises the effective plan used by billing
 and capability checks; `GET /billing/subscription` reports the purchase
@@ -7944,7 +8093,7 @@ separately as `purchasedPlan` (see that route and
 | `REVENUECAT_STARTER_YEARLY_PRODUCT_ID` | `postdee_starter_yearly` | Optional; RevenueCat yearly product mapped to Starter (default applies when unset) |
 | `REVENUECAT_PRO_YEARLY_PRODUCT_ID` | `postdee_pro_yearly` | Optional; RevenueCat yearly product mapped to Pro (default applies when unset) |
 | `REVENUECAT_BUSINESS_YEARLY_PRODUCT_ID` | `postdee_business_yearly` | Optional; RevenueCat yearly product mapped to Business (default applies when unset). Startup fails if any yearly id equals a monthly or add-on id or maps to two plans |
-| `BILLING_BUSINESS_ENABLED` | `false` | Offers new Business sales (`subscription.businessPlanAvailable`); also needs `BILLING_PROVIDER=revenuecat` and `REVENUECAT_REST_API_V1_KEY` |
+| `BILLING_BUSINESS_ENABLED` | `false` | Offers new Business sales (`subscription.businessPlanOffered`; `businessPlanAvailable` also needs Business open in `planSales`); also needs `BILLING_PROVIDER=revenuecat` and `REVENUECAT_REST_API_V1_KEY` |
 | `BILLING_ADDONS_ENABLED` | `false` | Enables new post/caption consumable sales after rollout verification; existing purchased balances remain usable by paid members |
 | `REVENUECAT_ADDON_PRODUCT_ID` | `postdee_post100_caption50` | Consumable SKU, distinct from all Starter/Pro product identifiers |
 | `REVENUECAT_ADDON_ENVIRONMENT` | `PRODUCTION` | Accept only the configured `PRODUCTION` or isolated `SANDBOX` purchase environment |

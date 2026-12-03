@@ -9,6 +9,7 @@ import 'package:purchases_flutter/purchases_flutter.dart' as purchases;
 import '../../core/auth/auth_session.dart';
 import '../../core/config/app_config.dart';
 import '../../core/network/postdee_api_client.dart';
+import 'plan_sales_errors.dart';
 
 export '../../core/network/postdee_api_client.dart'
     show SubscriptionChangeTiming;
@@ -19,6 +20,8 @@ typedef SubscriptionLoader = Future<SubscriptionStatusResult> Function();
 typedef SubscriptionWait = Future<void> Function(Duration duration);
 typedef RevenueCatSubscriptionResync = Future<String> Function();
 typedef SubscriptionPurchasePreparation = Future<void> Function();
+/// Purchase readiness for [plan] (a `PlanSalesProduct` value, or null).
+typedef SubscriptionPlanPurchasePreparation = Future<void> Function(String? plan);
 typedef BoundSubscriptionApiClientFactory = PostDeeApiClient Function(
     AuthSessionBinding sessionBinding);
 
@@ -56,7 +59,7 @@ class _BillingOperation {
 
   final AuthSessionBinding binding;
   final String? userId;
-  final SubscriptionPurchasePreparation prepare;
+  final SubscriptionPlanPurchasePreparation prepare;
   final SubscriptionPurchasePreparation prepareBusiness;
   final SubscriptionLoader load;
   final SubscriptionLoader loadForPurchase;
@@ -519,6 +522,7 @@ class StoreSubscriptionService {
     SubscriptionWait? revenueCatEntitlementWait,
     RevenueCatSubscriptionResync? resyncRevenueCatSubscription,
     SubscriptionPurchasePreparation? prepareSubscriptionPurchase,
+    SubscriptionPlanPurchasePreparation? preparePlanPurchase,
     SubscriptionPurchasePreparation? prepareBusinessSubscriptionPurchase,
     PostDeeAuthSessionStore? sessionStore,
     BoundSubscriptionApiClientFactory? apiClientFactory,
@@ -537,6 +541,7 @@ class StoreSubscriptionService {
             revenueCatEntitlementWait ?? _defaultSubscriptionWait,
         _resyncRevenueCatSubscription = resyncRevenueCatSubscription,
         _prepareSubscriptionPurchase = prepareSubscriptionPurchase,
+        _preparePlanPurchase = preparePlanPurchase,
         _prepareBusinessSubscriptionPurchase = prepareBusinessSubscriptionPurchase,
         _gateway = gateway ??
             (useRevenueCat
@@ -564,6 +569,7 @@ class StoreSubscriptionService {
   final SubscriptionWait _revenueCatEntitlementWait;
   final RevenueCatSubscriptionResync? _resyncRevenueCatSubscription;
   final SubscriptionPurchasePreparation? _prepareSubscriptionPurchase;
+  final SubscriptionPlanPurchasePreparation? _preparePlanPurchase;
   final SubscriptionPurchasePreparation? _prepareBusinessSubscriptionPurchase;
   final String productId;
   final String starterProductId;
@@ -749,7 +755,9 @@ class StoreSubscriptionService {
     return _BillingOperation(
       binding: binding,
       userId: userId,
-      prepare: _prepareSubscriptionPurchase ?? api.prepareSubscriptionPurchase,
+      prepare: (plan) => _preparePlanPurchase?.call(plan) ??
+          _prepareSubscriptionPurchase?.call() ??
+          api.prepareSubscriptionPurchase(plan: plan),
       prepareBusiness: _prepareBusinessSubscriptionPurchase ??
           api.prepareBusinessSubscriptionPurchase,
       load: _loadSubscription ?? api.loadCurrentSubscription,
@@ -1142,7 +1150,8 @@ class StoreSubscriptionService {
     // A Business member switching period while new Business sales are closed
     // uses the ordinary readiness check, which the sales gate does not refuse.
     await _prepareRevenueCatPurchase(operation,
-        prepare: businessSalesOpen ? operation.prepareBusiness : null);
+        prepare: businessSalesOpen ? operation.prepareBusiness : null,
+        plan: business && !businessSalesOpen ? null : targetPlan);
     _ensureOperationCurrent(operation);
     final subscription =
         await _loadPurchaseSnapshot(operation, operation.loadForPurchase);
@@ -1248,6 +1257,7 @@ class StoreSubscriptionService {
         subscription.status == 'ACTIVE') {
       return false;
     }
+    throwIfBusinessSalesPaused(subscription);
     throw const StoreSubscriptionException(
         'แพ็กเกจ Business ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง');
   }
@@ -1264,6 +1274,7 @@ class StoreSubscriptionService {
     _ensureOperationCurrent(operation);
     _ensureSubscriptionOwner(subscription, operation);
     if (!subscription.businessPlanAvailable) {
+      throwIfBusinessSalesPaused(subscription);
       throw const StoreSubscriptionException('แพ็กเกจ Business ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง');
     }
     return subscription;
@@ -1279,7 +1290,8 @@ class StoreSubscriptionService {
     if (product == null || product.price.trim().isEmpty) {
       throw const StoreSubscriptionException('ยังโหลดราคา Business ไม่ได้ กรุณาลองใหม่');
     }
-    await _prepareRevenueCatPurchase(operation, prepare: operation.prepareBusiness);
+    await _prepareRevenueCatPurchase(operation,
+        prepare: operation.prepareBusiness, plan: PlanSalesProduct.business);
     _ensureOperationCurrent(operation);
     // Read the current sale gate again after asynchronous store/preparation work.
     // This never gates recovery of a receipt that has already been charged.
@@ -1573,7 +1585,7 @@ class StoreSubscriptionService {
     _ensureOperationCurrent(operation);
     await _ensureRevenueCatAvailable(gateway);
     _ensureOperationCurrent(operation);
-    await _prepareRevenueCatPurchase(operation);
+    await _prepareRevenueCatPurchase(operation, plan: expectedPlan);
     _ensureOperationCurrent(operation);
     await _ensureLowerPlanPurchaseAllowed(operation);
     await gateway.buySubscription(productId);
@@ -1615,13 +1627,14 @@ class StoreSubscriptionService {
   }
 
   Future<void> _prepareRevenueCatPurchase(_BillingOperation operation,
-      {SubscriptionPurchasePreparation? prepare}) async {
+      {SubscriptionPurchasePreparation? prepare, String? plan}) async {
     _ensureOperationCurrent(operation);
     try {
-      await (prepare ?? operation.prepare)();
+      await (prepare != null ? prepare() : operation.prepare(plan));
       _ensureOperationCurrent(operation);
     } on ApiException catch (error) {
       _ensureOperationCurrent(operation);
+      throwIfPlanSalesRefused(error, plan);
       if (error.statusCode == HttpStatus.notFound ||
           error.statusCode == HttpStatus.notImplemented ||
           error.code == 'PURCHASE_READINESS_UNSUPPORTED') {

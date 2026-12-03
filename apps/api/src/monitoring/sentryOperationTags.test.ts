@@ -23,6 +23,10 @@ describe('Sentry operation tags', () => {
       for (const match of text.matchAll(/operation: '([a-zA-Z]+(?:\.[a-zA-Z]+)+)'/g)) {
         if (!monitoringOperations.has(match[1]!)) missing.push(`${relative(sourceRoot, file)}: ${match[1]}`);
       }
+      // Plan sales callers pass their operation name as an argument.
+      for (const match of text.matchAll(/'(billing\.planSales\.[a-zA-Z]+)'/g)) {
+        if (!monitoringOperations.has(match[1]!)) missing.push(`${relative(sourceRoot, file)}: ${match[1]}`);
+      }
     }
     expect(missing).toEqual([]);
   });

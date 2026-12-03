@@ -14,6 +14,33 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Plan sales limits and capacity alerts (2026-12-04, API + admin page + app, local candidate)
+
+The posting providers are not truly unlimited. Uploads to YouTube share one
+Google project quota, and PostPeer's YouTube cap is shared by every free
+member. So the owner asked for a way to limit plan sales from the admin
+console, and for alerts on every channel, not only YouTube ("วางแผนเลย",
+then "เริ่มไล่ทำเลย"). They approved building it with every plan open by
+default, the alert levels in the plan, and no waitlist.
+
+- The admin page "ความจุและการขาย" sets each paid plan to open, closed or
+  capped at N paying members, and extra account sets to open or closed. A
+  member who already pays is never stopped, nor is a move down or a
+  purchase the store already charged.
+- Business follows the switch on every installed app. Older apps follow the
+  Starter and Pro switches only when both are closed or full. Google Play's
+  base-plan switch remains the emergency stop.
+- The new app shows "เต็มชั่วคราว" in place of the subscribe button.
+- Capacity alerts every 15 minutes are pushed to owners and viewers and
+  shown on the health page:
+  - YouTube on paid plans: watch at 300 posts, problem at 800;
+  - the free plan's YouTube cap and monthly credits;
+  - other channels: watch at 1,000 posts, problem at 3,000;
+  - failure spikes;
+  - limit-type failures;
+  - capped plans near full.
+- Plan: `docs/superpowers/plans/2026-12-04-plan-sales-limits-and-capacity-alerts.md`.
+
 ## Spanish and Portuguese on Staging (2026-12-03, Staging builds + Staging website)
 
 The owner asked for Latin-American Spanish and Brazilian Portuguese

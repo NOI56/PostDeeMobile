@@ -300,6 +300,30 @@ model AdminCostSetting {
   updatedAt DateTime
 }
 
+// Sales switches and capacity alert levels an owner saved on the admin
+// "capacity and sales" page. One row, id "global"; no row means the defaults
+// (every plan open). Holds no member data. version rises by one on every save.
+model AdminCapacitySetting {
+  id        String   @id
+  settings  Json
+  version   Int
+  updatedBy String
+  updatedAt DateTime
+}
+
+// The last team push of each capacity alert check (checkId such as
+// "posts:YOUTUBE_SHORTS:PAID" or "planCap:PRO"): the level pushed (WATCH or
+// PROBLEM), the check's number then, and when. Kept across deploys so a
+// restart does not repeat a push; a check back at OK keeps its row. Holds no
+// member data.
+model AdminCapacityAlert {
+  checkId    String   @id
+  level      String
+  value      Int
+  lastSentAt DateTime
+  updatedAt  DateTime
+}
+
 // Internal notes administrators write about a member in the admin console.
 // No member-facing route ever returns them. Cascades from User, so account
 // deletion removes them. id is a browser-made UUID (a retried add replays);

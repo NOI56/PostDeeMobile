@@ -1,6 +1,19 @@
 # Plan sales limits and capacity alerts (plan, 2026-12-04)
 
-Status: plan only. The owner asked for it ("วางแผนเลย", 2026-12-04). No code yet.
+Status: being built. The owner asked for the plan ("วางแผนเลย", 2026-12-04), then
+approved building it with the defaults below and without the optional waitlist
+("เริ่มไล่ทำเลย"). Delivery differs from the PR list below:
+
+- One pull request (#490) carries pull requests 1-4 together: the sales rules,
+  the alerts, the admin page and the app, with their docs. That saves local CI
+  runs and a Staging deploy while GitHub Actions cannot start.
+
+Two details changed while building:
+
+- Free-plan posts are those whose `Post.publishProvider` is null. The code
+  never writes `POSTPEER`.
+- Member-facing routes treat every plan as open when the settings cannot be
+  read.
 
 ## Why
 
@@ -308,7 +321,7 @@ through PostPeer). It reuses the health store queries where it can.
    - migration for `AdminCapacityAlert`;
    - the 15-minute check;
    - the limit-type failure matcher for every channel;
-   - the team push (`team_capacity_alert`, five languages);
+   - the team push (`team_capacity_alert`, every app language);
    - health page rows;
    - the report route.
 

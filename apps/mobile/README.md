@@ -62,6 +62,38 @@ unchanged.
   (five logos), `test/japanese_ui_copy_test.dart` and the other sign-in
   tests.
 
+## Plans that are full or paused for new members (2026-12-04)
+
+The app side of the plan sales limits (owner request 2026-12-04, plan
+`docs/superpowers/plans/2026-12-04-plan-sales-limits-and-capacity-alerts.md`;
+server side in PR #490). An owner can close a paid plan, cap it at a number of
+paying members, or pause extra account sets from the admin console.
+
+- **Reading it.** `subscription.planSales` and `businessPlanOffered`
+  (`lib/core/network/api_client/api_plan_sales.dart`, `api_billing.dart`). A
+  missing field, product or malformed entry reads as open, so an older server
+  closes nothing.
+- **Every purchase names its plan.** Purchase readiness sends `plan`
+  (`STARTER`, `PRO`, `BUSINESS` or `EXTRA_ACCOUNT_SETS`) with
+  `salesProtocol: 1`. `409 PLAN_SALES_CLOSED` / `PLAN_SALES_FULL` stops before
+  the store opens and says "แพ็กเกจนี้เต็มชั่วคราว ยังไม่ได้ตัดเงิน
+  ลองแพ็กเกจอื่นหรือกลับมาใหม่ภายหลัง", then the paywall reads the plans again
+  (`lib/features/billing/plan_sales_errors.dart`). A Business period switch
+  while Business sales are switched off still sends no plan, as before.
+- **Paywall (app and website).** A plan that is not open keeps its card and
+  benefits; its button becomes a disabled "เต็มชั่วคราว" with the line
+  "ยังไม่รับสมาชิกใหม่ในแพ็กเกจนี้" (`lib/features/billing/paywall_plan_sales.dart`),
+  and it is never the recommended plan. The plan a member pays for always
+  counts as open, so renewals and period switches are unchanged. Business
+  shows as full when the server offers it but it is paused or full.
+- **Extra account sets.** `SALES_CLOSED` shows a disabled
+  "ปิดรับซื้อบัญชีเพิ่มชั่วคราว" where the buy button was.
+- Copy in Thai, English, Vietnamese, Filipino and Japanese, plus Spanish and
+  Portuguese for Staging builds (`lib/core/localization/postdee_copy_plan_sales.dart`).
+- Tests: `plan_sales_purchase_test.dart`, `paywall_plan_sales_test.dart`,
+  `plan_sales_copy_test.dart` and new cases in the subscription, Business,
+  yearly and extra-set tests. Not checked on a device yet.
+
 ## Spanish and Portuguese in Staging builds (2026-12-03)
 
 The owner asked for Latin-American Spanish and Brazilian Portuguese, to be

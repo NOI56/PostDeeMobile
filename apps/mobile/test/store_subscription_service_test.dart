@@ -1403,8 +1403,11 @@ class _RecordingSubscriptionApi extends PostDeeApiClient {
   final AuthSessionBinding binding;
   final calls = <String>[];
 
+  final preparedPlans = <String?>[];
+
   @override
-  Future<void> prepareSubscriptionPurchase() async {
+  Future<void> prepareSubscriptionPurchase({String? plan}) async {
+    preparedPlans.add(plan);
     calls.add('prepare:${await binding.currentIdToken()}');
   }
 

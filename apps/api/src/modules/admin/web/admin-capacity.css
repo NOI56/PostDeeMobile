@@ -1,0 +1,35 @@
+/* Capacity and sales page "ความจุและการขาย" (web/admin-capacity.js). */
+.rp-capacity table.cap-plans-table{min-width:720px}
+.rp-capacity table.cap-checks-table{min-width:900px}
+.rp-capacity .cap-checks-table td{max-width:none}
+.rp-capacity .cap-checks-table td:first-child{min-width:240px;max-width:360px}
+.rp-capacity td.cap-over{color:var(--error);font-weight:600}
+.rp-capacity .cap-value{min-width:180px;white-space:nowrap}
+.rp-capacity .cap-bar{position:relative;width:100%;max-width:220px;height:10px;margin-top:8px;border-radius:5px;background:#edf2f3}
+.rp-capacity .cap-bar-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:5px;background:var(--green)}
+.rp-capacity .cap-bar-fill.cap-bar-watch{background:#c27a1a}
+.rp-capacity .cap-bar-fill.cap-bar-problem{background:var(--error)}
+.rp-capacity .cap-bar-mark{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#7b8a8c}
+.rp-capacity .cap-bar-mark-problem{background:var(--ink)}
+.cap-editor{max-width:1040px}
+.cap-editor>h2:first-child{margin-top:8px}
+.cap-editor fieldset{border:1px solid var(--line);border-radius:12px;padding:14px 18px 18px;margin:20px 0 0;min-width:0}
+.cap-editor legend{font-size:15px;font-weight:600;padding:0 6px}
+.cap-editor h3{font-size:15px;line-height:1.5;margin:0 0 8px;font-weight:600}
+.cap-editor .notice{margin:6px 0 12px}
+.cap-editor .cap-plans{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.cap-editor .cap-plan{display:grid;gap:10px;align-content:start;min-width:0;border:1px solid var(--line);border-radius:10px;padding:14px}
+.cap-editor .cap-alert-group{padding:14px 0;border-bottom:1px solid var(--line)}
+.cap-editor .cap-alert-group:last-child{border-bottom:0}
+.cap-editor .cap-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.cap-editor .cap-field{display:grid;gap:6px;align-content:start;min-width:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.cap-editor input,.cap-editor select{width:100%;min-width:0;min-height:44px;padding:8px 12px}
+.cap-editor input[aria-invalid=true]{border-color:var(--error)}
+.cap-editor .cap-field-error{color:var(--error);font-size:12.5px;line-height:1.5}
+.cap-editor .cap-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.cap-editor .cap-confirm{color:#8a4a0c;background:#fff8f0;border:1px solid #f1d6b8;border-radius:10px;padding:14px 18px;margin:12px 0 16px;line-height:1.7}
+.cap-editor .cap-confirm p{margin:0}
+.cap-editor .cap-confirm ul{margin:8px 0;padding-left:20px;font-weight:600}
+.cap-editor .cap-review-list{margin:4px 0 6px;padding-left:20px}
+@media(max-width:850px){.cap-editor fieldset{padding:12px 14px 16px}.cap-editor .cap-actions button{flex:1 1 150px}}
+@media(max-width:520px){.cap-editor .cap-plans,.cap-editor .cap-fields{grid-template-columns:minmax(0,1fr)}}

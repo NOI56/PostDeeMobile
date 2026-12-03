@@ -113,6 +113,25 @@ import {
 } from './modules/billing/extraAccountSetRoutes.js';
 import { maxSocialAccountSetsWithExtras } from './modules/billing/extraAccountSetCatalog.js';
 import { createExtraAccountSetRefresher } from './modules/billing/extraAccountSetReconcile.js';
+import {
+  createMemoryCapacitySettingsStore,
+  createPrismaCapacitySettingsStore,
+  type CapacitySettingsStore
+} from './modules/capacity/capacitySettingsStore.js';
+import {
+  createMemorySalesCountsReader,
+  createPlanSalesService,
+  createPrismaSalesCountsReader,
+  type SalesCountsReader
+} from './modules/capacity/planSales.js';
+import {
+  createMemoryCapacityAlertSource,
+  createMemoryCapacityAlertStore,
+  createPrismaCapacityAlertSource,
+  createPrismaCapacityAlertStore
+} from './modules/capacity/capacityAlertSource.js';
+import { createCapacityAlertMonitor } from './modules/capacity/capacityAlertMonitor.js';
+import { createCapacityReportReader } from './modules/capacity/capacityReportReader.js';
 import type {
   AppleSignedNotificationDecoder
 } from './modules/billing/storeNotificationRoutes.js';
@@ -290,6 +309,7 @@ import { createSupportImageFiles } from './modules/supportChat/supportImageFiles
 import { createSupportImageRetentionSweeper } from './modules/supportChat/supportImageRetention.js';
 import { createSupportReplyNotifier } from './modules/notifications/supportReplyNotifier.js';
 import {
+  createCapacityTeamNotifier,
   createPublishingPausedTeamNotifier,
   createSupportTeamNotifier
 } from './modules/notifications/supportTeamNotifier.js';
@@ -361,6 +381,10 @@ type AppOptions = {
   monthlyAddonStore?: MonthlyAddonStore;
   // Paid extra account sets (tests inject the memory store).
   extraAccountSetStore?: ExtraAccountSetStore;
+  // Plan sales limits: the owner's switches and the paying-member counts
+  // (tests inject memory ones; defaults follow the database).
+  capacitySettingsStore?: CapacitySettingsStore;
+  salesCountsReader?: SalesCountsReader;
   revenueCatAddonPurchaseClient?: RevenueCatAddonPurchaseClient;
   appleSignedNotificationDecoder?: AppleSignedNotificationDecoder;
   socialConnectionStore?: SocialConnectionStore;
@@ -927,15 +951,30 @@ export const createApp = (options: AppOptions = {}) => {
     trialStore: trialAccessStore,
     now: options.now
   });
+  // Plan sales limits (admin "capacity and sales" page): one settings store
+  // and one per-process service that caches the settings and paying-member
+  // counts. No saved row means every plan is open, as before. Counts come
+  // from the Subscription table only when purchases are stored there; the
+  // memory subscription store cannot list plans, so without it they are 0.
+  const capacitySettingsStore = options.capacitySettingsStore ?? (prismaClient
+    ? createPrismaCapacitySettingsStore(prismaClient as unknown as PrismaClient, options.now)
+    : createMemoryCapacitySettingsStore({ now: options.now }));
+  const planSales = createPlanSalesService({
+    settings: capacitySettingsStore,
+    readCounts: options.salesCountsReader ?? (config.subscriptionStore === 'prisma' && prismaClient
+      ? createPrismaSalesCountsReader(prismaClient as unknown as PrismaClient)
+      : createMemorySalesCountsReader()),
+    ...(options.now ? { now: options.now } : {})
+  });
   // Paid extra account sets (SOCIAL_EXTRA_SETS_ENABLED). The member reader
   // gives every call site the same set limit: the plan's sets plus counted
   // bought sets. With the switch off it reads nothing new and every limit is
-  // the plan's, as before.
+  // the plan's, as before. Eligibility also follows the extra-sets sales switch.
   const extraAccountSetStore = options.extraAccountSetStore ?? (prismaClient
     ? createPrismaExtraAccountSetRepository({ prisma: prismaClient as unknown as PrismaExtraAccountSetClient })
     : createInMemoryExtraAccountSetStore({ runWithActiveOwner }));
   const extraAccountSets = createExtraAccountSetMemberReader({
-    config, store: extraAccountSetStore, subscriptionStore, ...(options.now ? { now: options.now } : {})
+    config, store: extraAccountSetStore, subscriptionStore, planSales, ...(options.now ? { now: options.now } : {})
   });
   const readOwnerAccountSetLimit = extraAccountSets.enabled ? extraAccountSets.allowanceReader.readLimit : undefined;
   const accountSetMax = extraAccountSets.enabled ? maxSocialAccountSetsWithExtras : undefined;
@@ -1342,7 +1381,9 @@ export const createApp = (options: AppOptions = {}) => {
       now: options.now,
       appleSignedNotificationDecoder: options.appleSignedNotificationDecoder,
       ...(extraAccountSets.enabled ? { readExtraAccountSets: extraAccountSets.read } : {}),
-      ...(freePlanOnPostPeer ? { freePlanPlatforms } : {})
+      ...(freePlanOnPostPeer ? { freePlanPlatforms } : {}),
+      // `planSales` on the subscription answer and the purchase-readiness check.
+      planSales
     }
   );
   const revenueCatSubscriberClient =
@@ -1761,6 +1802,18 @@ export const createApp = (options: AppOptions = {}) => {
   // evidence sweeper below must still prune records written while it was on.
   const adminAccountDeletionStore = options.adminAccountDeletionStore ??
     (prismaClient ? createPrismaAdminAccountDeletionStore(prismaClient as unknown as PrismaClient, options.now) : undefined);
+  // Capacity alerts (admin "capacity and sales" page, health page and team
+  // push): deliveries per channel and publishing provider from the database,
+  // the last push per check, and the report built from them with the owner's
+  // alert levels and the paying-member counts of capped plans.
+  const capacityAlertStore = prismaClient
+    ? createPrismaCapacityAlertStore(prismaClient as unknown as PrismaClient, options.now)
+    : createMemoryCapacityAlertStore({ now: options.now });
+  const readCapacityReport = createCapacityReportReader({
+    planSales,
+    source: prismaClient ? createPrismaCapacityAlertSource(prismaClient as unknown as PrismaClient) : createMemoryCapacityAlertSource(),
+    alertStore: capacityAlertStore
+  });
   if (config.adminConsole) {
     const adminVerifier = options.adminFirebaseVerifier ??
       (firebaseAdminAuth ? createFirebaseAdminTokenVerifier(firebaseAdminAuth) : undefined);
@@ -1780,7 +1833,9 @@ export const createApp = (options: AppOptions = {}) => {
       deleteAccount: accountRoutes.deleteAccountAsOperator,
       storePages: linkInBioStore, actionLog: adminActionLog,
       extensions: createAdminExtensions({ prisma: prismaClient ? prismaClient as unknown as PrismaClient : undefined, now: options.now,
-        actionLog: adminActionLog }),
+        actionLog: adminActionLog,
+        // The same store and service the member routes read, so an owner's save can clear their cache.
+        capacity: { settings: capacitySettingsStore, planSales, readReport: readCapacityReport } }),
       testOnly: config.nodeEnv === 'test', testPreviewToken: options.adminTestPreviewToken
     });
   }
@@ -1853,6 +1908,22 @@ export const createApp = (options: AppOptions = {}) => {
       pruneDeletedOwners: uploadSessionStore.pruneDeletedOwners,
       pruneCompletedAdminDeletions: adminAccountDeletionStore?.pruneCompleted,
       now: options.now
+    });
+  }
+
+  // Pushes owners and viewers when a capacity check reaches WATCH or PROBLEM
+  // (admin console only: they are its allowlisted UIDs). Created but NOT
+  // started here; server.ts starts it.
+  if (config.adminConsole) {
+    app.locals.capacityAlertMonitor = createCapacityAlertMonitor({
+      readReport: readCapacityReport,
+      alertStore: capacityAlertStore,
+      notify: createCapacityTeamNotifier({
+        deviceTokenStore,
+        pushSender: { send: (message) => (teamAlertPushSender ??= createPushSenderFromConfig({ config })).send(message) },
+        adminUserIds: [...config.adminConsole.ownerUids, ...config.adminConsole.viewerUids]
+      }),
+      ...(options.now ? { now: options.now } : {})
     });
   }
 

@@ -96,12 +96,15 @@ Current status:
   Android Emulator, and true Restore/resync E2E passes after the Staging deploy
   and Render server-key configuration. The RevenueCat Play Store app/products,
   entitlements, default offering, production Android public SDK key, and signed
-  AAB are prepared. Since 2026-12-01 the Play subscriptions exist (base plans
-  inactive), RevenueCat holds the Play service-account key (its
-  subscription-purchase check waits for Google's permission propagation), and
-  the Production RevenueCat webhook is live. Real-time developer
-  notifications, a real Google Play purchase, and activating the monthly base
-  plans remain (`docs/PRODUCTION.md`).
+  AAB are prepared. Since 2026-12-01 the Play subscriptions exist, RevenueCat
+  holds the Play service-account key (all three credential checks pass since
+  2026-12-03), and the Production RevenueCat webhook is live. On 2026-12-03 the
+  `monthly` base plans of Starter, Pro, Business and extra account sets 1–9
+  were activated in 14 countries (yearly stays inactive), and Google Play
+  Real-time Developer Notifications were connected to RevenueCat (Pub/Sub topic
+  `projects/postdee-3c163/topics/Play-Store-Notifications`; the API's own
+  `POST /billing/google-play/notifications` is not subscribed). A first real
+  Google Play purchase and refund remain (`docs/PRODUCTION.md`).
 - Render PostgreSQL and the API service have been created and the live health
   endpoint responds successfully. Secret/provider state remains a dated
   operational check and must be rechecked in the Render dashboard before launch.

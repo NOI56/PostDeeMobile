@@ -4,6 +4,72 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดตเว็บไซต์ Production เป็น main `d9128a4e` — 3 ธันวาคม 2026
+
+- **ที่มา:** ผมถามว่า "ให้อัปเดตเว็บจริง postdee.app เป็นรุ่นใหม่ไหมครับ" เจ้าของตอบ "อัปเดตเลย"
+- **Build:** จาก main `d9128a4e` (Merge PR #469, ตัวเดียวกับ Production API) ใน worktree `E:/PostDeeBuild/prod-2012` ด้วยค่า `production.local.json` และ `SENTRY_DSN` ว่าง ไม่ใส่ `POSTDEE_STAGING_BUILD`; ใน bundle ไม่มีคำว่า STAGING และมี API แค่ `postdee-api.onrender.com`
+- **Upload:** Cloudflare Pages `postdee-web` (deployment `9a4be10e`) พร้อมไฟล์ `_headers`
+- **ตรวจ:** `postdee.app`, `app.postdee.link` และ `postdee-web.pages.dev` เสิร์ฟ `main.dart.js` SHA-256 `95287d1f4922b73bfb219ce07185ba5e7bf92e4839c86e144fc51f8b475bf110` (เดิม `db15ca48…` จาก `79d414e1`) พร้อม `cache-control: no-cache`, `x-robots-tag: noindex, nofollow` และ `x-frame-options: DENY`; หน้าเข้าสู่ระบบของ `postdee.app` เปิดได้ ไม่มีแถบ STAGING และไม่มี error ใน console
+- **สิ่งที่ลูกค้าเห็นต่างจากเดิม:** ถ้าไฟล์คลิปของฉบับร่างถูกลบไปแล้ว (#469) เว็บจะอัปโหลดคลิปใหม่ให้เองตอนกดส่ง; ส่วนของ #468 (ขอสิทธิ์แจ้งเตือนหลังส่งข้อความในแชท) มีผลเฉพาะแอปมือถือ
+- **ยังไม่ได้พิสูจน์:** เข้าสู่ระบบด้วยบัญชีจริงบนเว็บและส่งฉบับร่างที่ไฟล์ถูกลบแล้ว (ต้องใช้บัญชีจริง)
+- **ไม่ได้ทำ:** ไม่แตะ Firebase, R2 CORS, DNS, การตั้งค่าโซน Cloudflare หรือ environment
+- **ย้อนกลับ:** rollback ใน Cloudflare Pages `postdee-web` ไปยัง deployment `33078305` (build `79d414e1`)
+
+## อัปเดต Production API เป็น main `d9128a4e` (ลบไฟล์อัปโหลดที่ไม่ได้ใช้) และสร้างรุ่น 2012 — 3 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของตอบเรื่อง deploy ขึ้น Production หลังสร้างรุ่น 2012 ว่า "ทำเลยยังไงคนตอนนี้ก็ไม่มีใครมาทดสอบหรอก" (รับความเสี่ยงข้อล่างแล้ว)
+- **Production API:**
+  - จุดย้อนกลับ: `dep-dc8fog7lot8c73aldq80` (`79d414e1`, deploy ที่เปิด `PUSH_SENDER=firebase`)
+  - deploy [`dep-dc8hi0tg1s2s73a169q0`](https://dashboard.render.com/web/srv-d8uf2sbtqb8s73b6ptmg/deploys/dep-dc8hi0tg1s2s73a169q0) จาก main `d9128a4e` (Merge PR #469) ด้วย `trigger_deploy` Live 3 ธ.ค. 14:25:31 น. (07:25:31 UTC)
+  - ฝั่ง API ต่างจากรอบก่อน: PR #469 ปล่อยไฟล์ที่อัปโหลดเสร็จแล้วแต่ไม่ถูกใช้เกินราว 8 วันเข้าคิวลบ และตอบ `409 UPLOAD_MEDIA_EXPIRED` เมื่อส่งโพสต์ด้วยไฟล์ที่ถูกลบแล้ว; PR #468 แก้แต่แอป; ไม่มี environment variable ใหม่ ไม่ได้แก้ environment
+  - migration: ใช้ `20261203120000_managed_upload_session_completed_index` สำเร็จ (57 migrations, "All migrations have been successfully applied") เพิ่มดัชนีอย่างเดียว ไม่แก้ข้อมูลเดิม
+  - CI: GitHub Actions เริ่มไม่ได้ (`startup_failure`); PR #469 รวมด้วยผลในเครื่องครบทุกขั้นของ `ci.yml` (API 6,131 ผ่าน, audit 0 ช่องโหว่, Flutter 9,171 ผ่าน, analyze ไม่มีปัญหา); ยังติดค้าง `ci.yml` บน main หนึ่งรอบเมื่อ Actions กลับมา
+  - Staging รันโค้ดเดียวกันก่อน (`dep-dc8h4n7lot8c73apcib0`, `docs/STAGING.md`)
+- **ผลตรวจหลัง deploy:** log `Social publishing startup: mode=enabled; publisher=postproxy`, `Social group cleanup startup: mode=off`, `Free plan publisher: postpeer`, `PostDee API listening on port 10000`, `In-process publish scheduler started (PUBLISH_QUEUE=memory)` และ `Proxy chain shape` ตามเดิม; `/health` 200 และ `/ready` 200 (`database: ok`, `queue: ok`); ไม่มี log ระดับ error หรือ warn ถึง 07:35 UTC; รอบกวาดแรก 07:35:28 UTC ขึ้น `Unused uploads released { count: 3 }` (ไฟล์ค้าง 3 ไฟล์ถูกปล่อยเข้าคิวลบ)
+- **ความเสี่ยงที่เจ้าของรับ:** แอปรุ่น 2010 และ 2011 อัปโหลดคลิปใหม่เองไม่ได้ ฉบับร่างที่อัปโหลดไว้นานกว่าราว 8 วันจะส่งไม่ได้ (`UPLOAD_MEDIA_EXPIRED`) จนกว่าผู้ทดสอบจะได้รุ่น 2012 หรือเลือกคลิปใหม่
+- **AAB 2012 (เจ้าของอัปโหลดขึ้น Play เอง):**
+  - สร้างจาก main `d9128a4e` ใน worktree แยก `E:/PostDeeBuild/prod-2012` ด้วย `tool/postdee-production.ps1 -Command build-appbundle --build-number=2012` (เรียกจาก Bash แบบรุ่น 2010 และ 2011)
+  - `com.postdee.postdee_mobile` versionCode 2012, versionName 0.1.0, เซ็นด้วย upload key (SHA-1 `42:1E:22:8A…`), sha256 `42ee6743bd3bfb42c6cc6d9f5cbaa7f355e053e4466e9214ee336d71450930a5`; สิทธิ์ใน manifest 11 รายการเท่ากับรุ่น 2011
+  - สำเนา AAB, `mapping.txt` และ symbol อยู่ที่ `E:/PostDeeBuild/aab-prod-2012` (มี `SHA256SUMS.txt` และ `SOURCE.txt`) และไฟล์สำหรับลากอยู่ที่ `output/play-store/postdee-2012.aab`; ไฟล์กุญแจและ `production.local.json` ที่คัดลอกมาลบหลัง build แล้ว
+  - เพิ่มจากรุ่น 2011 (`79d414e1`): ขอสิทธิ์แจ้งเตือนหลังส่งข้อความในแชทกับทีมงานและช่องแจ้งเตือน Android ที่มีชื่อ (#468), อัปโหลดคลิปใหม่เองตอนส่งถ้าไฟล์เดิมถูกลบ (#469)
+  - รุ่น 2011 ไม่ต้องอัปโหลดแล้ว เพราะ 2012 รวมทุกอย่างของ 2011 ไว้; รุ่นถัดไปต้องใช้เลขมากกว่า 2012
+- **ย้อนกลับ:** deploy `79d414e1` อีกครั้ง (`dep-dc8fog7lot8c73aldq80`); ดัชนีใหม่ไม่กระทบโค้ดเก่า จึงไม่ต้องย้อนฐานข้อมูล แต่ไฟล์ที่ถูกลบไปแล้วเอาคืนไม่ได้
+
+## เปิดขายแพ็กเกจรายเดือนใน Google Play และชุดบัญชีเพิ่มครบ 14 ประเทศ — 3 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของสั่ง "ทำให้เรียบร้อยเลยแล้วก็อยากให้ปรับเพิ่มอย่างละ20 บาทแต่ไทยก็เป็นราคาปกติ" (เรื่องชุดบัญชีเพิ่ม) แล้วสั่ง "ทำให้เรียบร้อยเลย" กับ 4 ขั้นที่ผมเสนอ: เปิดใช้แพ็กเกจรายเดือน, เพิ่ม 4 ประเทศ, ต่อการแจ้งเตือนแบบเรียลไทม์ของ Google และซื้อจริงหนึ่งครั้งบน POCO แล้วขอคืนเงิน
+- **ทำใน Play Console (เบราว์เซอร์ของแอป Claude, บัญชีนักพัฒนาของเจ้าของ):**
+  - ชุดบัญชีเพิ่ม 1–9 (`postdee_extra_sets_N_monthly`, base plan `monthly`): เพิ่มกาตาร์ คูเวต ศรีลังกา และสหรัฐอาหรับเอมิเรตส์ รวม 14 ประเทศ; ตั้งราคาทุกประเทศยกเว้นไทยจากราคาไทย + 20 บาท ให้ Google แปลงเป็นสกุลเงินของแต่ละประเทศ (รวมภาษีแล้ว); ราคาไทยไม่เปลี่ยน; บันทึกแล้วกดเปิดใช้งาน
+  - Starter, Pro และ Business รายเดือน (base plan `monthly`): กดเปิดใช้งานอย่างเดียว ราคาไม่เปลี่ยน (ไทย 199/299/399 บาท ต่างประเทศยังเป็นไทย + 50 บาทตามหัวข้อ 29 พ.ย.) ครบ 14 ประเทศอยู่แล้ว
+  - base plan `yearly` ของ Starter, Pro และ Business ไม่ได้แตะ ยังปิดอยู่ตามการตัดสินใจขายเฉพาะรายเดือน; ไม่ได้ลบสินค้าใด
+  - หน้ารายการการสมัครใช้บริการตอนนี้: รายเดือนทั้ง 12 ตัวขึ้น "แพ็กเกจเริ่มต้นที่ใช้งานอยู่ 1", รายปีทั้ง 3 ตัวขึ้น 0
+- **ราคาชุดบัญชีเพิ่มหลังปรับ** (อ่านกลับจาก Play ผ่าน RevenueCat ทุกชุดเป็น `ACTIVE` และมี 14 ประเทศ):
+
+  | ชุด | ไทย | ฐานต่างประเทศ | กัมพูชา | นิวซีแลนด์ | ฟิลิปปินส์ | มาเลเซีย | สิงคโปร์ | ออสเตรเลีย | อินโดนีเซีย | เมียนมา | เวียดนาม | กาตาร์ | คูเวต | ศรีลังกา | สหรัฐอาหรับเอมิเรตส์ |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 1 | 99 | 119 | USD 3.49 | NZD 7.49 | PHP 250 | MYR 15.99 | SGD 4.98 | AUD 5.99 | IDR 65,000 | MMK 7,000 | VND 92,000 | QAR 13 | USD 3.49 | LKR 1,175 | AED 13.99 |
+  | 2 | 188 | 208 | USD 5.99 | NZD 12.99 | PHP 440 | MYR 27.99 | SGD 8.49 | AUD 9.99 | IDR 109,000 | MMK 13,000 | VND 161,000 | QAR 22 | USD 5.99 | LKR 2,050 | AED 23.99 |
+  | 3 | 267 | 287 | USD 8.49 | NZD 17.99 | PHP 605 | MYR 37.99 | SGD 11.98 | AUD 13.99 | IDR 159,000 | MMK 18,000 | VND 222,000 | QAR 31 | USD 8.49 | LKR 2,825 | AED 32.99 |
+  | 4 | 346 | 366 | USD 10.99 | NZD 22.99 | PHP 775 | MYR 48.99 | SGD 14.99 | AUD 17.99 | IDR 199,000 | MMK 23,000 | VND 283,000 | QAR 39 | USD 10.99 | LKR 3,575 | AED 41.99 |
+  | 5 | 425 | 445 | USD 12.99 | NZD 27.99 | PHP 940 | MYR 58.99 | SGD 18.98 | AUD 21.99 | IDR 239,000 | MMK 28,000 | VND 344,000 | QAR 48 | USD 12.99 | LKR 4,350 | AED 50.99 |
+  | 6 | 504 | 524 | USD 14.99 | NZD 32.99 | PHP 1,100 | MYR 69.99 | SGD 21.98 | AUD 25.99 | IDR 289,000 | MMK 32,000 | VND 405,000 | QAR 56 | USD 14.99 | LKR 5,125 | AED 58.99 |
+  | 7 | 583 | 603 | USD 17.99 | NZD 37.99 | PHP 1,250 | MYR 79.99 | SGD 24.99 | AUD 29.99 | IDR 329,000 | MMK 37,000 | VND 467,000 | QAR 65 | USD 17.99 | LKR 5,900 | AED 67.99 |
+  | 8 | 662 | 682 | USD 19.99 | NZD 42.99 | PHP 1,450 | MYR 89.99 | SGD 27.99 | AUD 32.99 | IDR 369,000 | MMK 42,000 | VND 528,000 | QAR 73 | USD 19.99 | LKR 6,675 | AED 76.99 |
+  | 9 | 741 | 761 | USD 21.99 | NZD 47.99 | PHP 1,600 | MYR 99.99 | SGD 31.98 | AUD 36.99 | IDR 409,000 | MMK 47,000 | VND 590,000 | QAR 82 | USD 21.99 | LKR 7,475 | AED 85.99 |
+
+  - กัมพูชาและคูเวตขายเป็นดอลลาร์สหรัฐ; บางช่องไม่ขยับจากเดิมเพราะ +20 บาทน้อยกว่าขั้นราคามาตรฐานที่ Google ปัด (เช่น ชุด 5 กัมพูชายังเป็น USD 12.99)
+  - ราคาไทยของทุกชุดอ่านกลับแล้วตรงกับเดิม
+- **RevenueCat:** ตรวจกุญแจ Google Play ของแอป `appeb4bfab255` ผ่านครบ 3 ข้อแล้ว รวมข้อ "ตรวจการซื้อการสมัครใช้บริการ" ที่ค้างตั้งแต่ 1 ธ.ค.; `get-product-store-state` ของ Starter รายเดือนเห็น base plan `monthly` เป็น `ACTIVE` ครบ 14 ประเทศ
+- **การแจ้งเตือนแบบเรียลไทม์ของ Google (RTDN) ต่อแล้ว:** เจ้าของเข้าสู่ระบบ RevenueCat ในเบราว์เซอร์ของตัวเองไม่ได้ จึงสั่ง "ควบคุมบนคอมฉันก็ได้" ผมใช้ Chrome ของเจ้าของ (RevenueCat และ Google Cloud ที่ล็อกอินอยู่แล้ว ไม่ได้พิมพ์รหัสผ่านใด)
+  - RevenueCat "Connect to Google" สร้าง topic `projects/postdee-3c163/topics/Play-Store-Notifications` แต่รอบแรกขึ้นว่า service account ไม่มีสิทธิ์เพิ่ม Google Play เป็นผู้ส่ง
+  - ใน Google Cloud (โปรเจกต์ `postdee-3c163`) ให้สิทธิ์เฉพาะ topic นี้ ไม่แตะสิทธิ์ระดับโปรเจกต์: `google-play-developer-notifications@system.gserviceaccount.com` ได้ Pub/Sub Publisher และ `revenuecat-play@postdee-3c163.iam.gserviceaccount.com` ได้ Pub/Sub Admin (RevenueCat ต้องตั้งสิทธิ์ของ topic เอง); กดใหม่แล้วขึ้น "Successfully connected to Google"
+  - Play Console "การตั้งค่าการสร้างรายได้": เปิด "เปิดการแจ้งเตือนแบบเรียลไทม์", ใส่ topic ข้างบน, เลือก "การสมัครใช้บริการ การซื้อที่เป็นโมฆะ และผลิตภัณฑ์แบบเรียกเก็บเงินครั้งเดียวทั้งหมด", บันทึก แล้วกด "ส่งการแจ้งเตือนทดสอบ"; RevenueCat ขึ้น "Last received 2026-12-03, 7:31 a.m. UTC"
+  - ไม่ได้เปิด "Track new purchases from server-to-server notifications" ของ RevenueCat (แอปรายงานการซื้อผ่าน SDK อยู่แล้ว)
+  - ย้อนกลับ: กด "Disconnect from Google" ใน RevenueCat และปิดการแจ้งเตือนใน Play Console; ถอดสิทธิ์สองรายการนี้ออกจาก topic ได้ในหน้า Pub/Sub
+- **ยังค้าง:** ซื้อจริงหนึ่งครั้งบน POCO ด้วยบัญชี Google ที่ไม่ใช่ผู้ทดสอบใบอนุญาต แล้วขอคืนเงิน (หน้า "การทดสอบใบอนุญาต" ของบัญชีนักพัฒนายังไม่มีรายชื่อผู้ทดสอบใบอนุญาต)
+- **ผลต่อผู้ใช้:** แอปรุ่นที่ติดตั้งจาก Play (ซึ่งเปิด `ENABLE_REVENUECAT_BILLING` ไว้แล้ว) จะเห็นราคาและกดซื้อแพ็กเกจรายเดือนกับชุดบัญชีเพิ่มได้จริงตั้งแต่ตอนนี้ ผู้ทดสอบแบบปิดที่ซื้อจะถูกเก็บเงินจริง ยกเว้นบัญชีที่อยู่ในรายชื่อผู้ทดสอบใบอนุญาต
+- **ย้อนกลับ:** ใน Play Console เปิดแพ็กเกจเริ่มต้นแล้วกด "ปิดใช้งาน" (คนที่ซื้อไปแล้วยังใช้ต่อจนจบรอบ); ราคาแก้กลับได้ด้วย "Set prices" แต่ราคาใหม่ใช้กับผู้ซื้อใหม่เท่านั้น
+
 ## เปิดแจ้งเตือนจริง (`PUSH_SENDER=firebase`) และพา `www.postdee.app` ไป `postdee.app` — 3 ธันวาคม 2026
 
 - **แจ้งเตือน:** เจ้าของเปลี่ยน `PUSH_SENDER` จาก `mock` เป็น `firebase` เองใน Render Dashboard ตามขั้นที่ผมบอก (การแก้ environment ของ Production ผ่านเครื่องมือของผมถูกปฏิเสธ จึงให้เจ้าของทำเอง) ใช้ `FIREBASE_SERVICE_ACCOUNT_JSON` ที่มีอยู่แล้ว

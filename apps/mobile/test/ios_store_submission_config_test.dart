@@ -63,7 +63,7 @@ void main() {
       expect(plist, matches(RegExp('<key>$key</key>\\s*<string>[^<]{20,}</string>')),
           reason: key);
     }
-    for (final language in const ['en', 'th', 'vi', 'fil']) {
+    for (final language in const ['en', 'th', 'vi', 'fil', 'ja']) {
       final strings = read('ios/Runner/$language.lproj/InfoPlist.strings');
       for (final key in keys) {
         expect(strings, matches(RegExp('"$key" = "[^"]{10,}";')),

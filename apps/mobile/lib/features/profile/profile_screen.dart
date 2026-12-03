@@ -18,6 +18,7 @@ import '../auth/phone_verification_service.dart' show BoundPhoneAuthOperation;
 import '../billing/paywall_screen.dart';
 import '../captions/ai_caption_consent.dart';
 import '../legal/help_screen.dart';
+import '../legal/japan_seller_notice.dart';
 import '../legal/legal_document_screen.dart';
 import '../legal/security_info_screen.dart';
 import '../platforms/connections_screen.dart';
@@ -1051,6 +1052,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                               context,
                               PostDeeLegalDocuments.termsOfService,
                             ),
+                          ),
+                          _ProfileMenuRow(
+                            label: japanSellerNoticeLabel(context),
+                            onTap: () => openJapanSellerNotice(context),
                           ),
                         ],
                       );

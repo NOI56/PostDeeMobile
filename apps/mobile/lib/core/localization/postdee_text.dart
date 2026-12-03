@@ -4,6 +4,7 @@ import 'postdee_copy_clip_edit.dart';
 import 'postdee_copy_common.dart';
 import 'postdee_copy_draft_account_set.dart';
 import 'postdee_copy_ja.dart';
+import 'postdee_copy_japan_seller.dart';
 import 'postdee_copy_notifications.dart';
 import 'postdee_copy_account.dart';
 import 'postdee_copy_uploader.dart';
@@ -75,6 +76,7 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...draftAccountSetUiTranslations,
   ...notificationUiTranslations,
   ...supportMediaUiTranslations,
+  ...japanSellerUiTranslations,
   ...commonUiTranslations,
 });
 

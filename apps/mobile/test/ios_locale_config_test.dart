@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('iOS advertises the four interface languages to the system', () {
+  test('iOS advertises the five interface languages to the system', () {
     final plist = File('ios/Runner/Info.plist').readAsStringSync();
     final bundleLanguages =
         RegExp(r'<key>CFBundleLocalizations</key>\s*<array>([\s\S]*?)</array>')
@@ -13,11 +13,12 @@ void main() {
         RegExp(r'<string>([^<]+)</string>')
             .allMatches(bundleLanguages)
             .map((match) => match.group(1)),
-        unorderedEquals(['en', 'th', 'vi', 'fil']));
+        unorderedEquals(['en', 'th', 'vi', 'fil', 'ja']));
   });
 
-  test('Vietnamese and Filipino photo permission copy is packaged in Xcode',
-      () {
+  test(
+      'Vietnamese, Filipino and Japanese photo permission copy is packaged '
+      'in Xcode', () {
     final project =
         File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
     final regions = RegExp(r'knownRegions = \(([\s\S]*?)\);')
@@ -32,6 +33,7 @@ void main() {
         'fil',
         'Kailangan ng PostDee ng access sa iyong photo library para makapili ka ng mga video na ipo-post.'
       ),
+      ('ja', '投稿する動画を選べるように、PostDee は写真ライブラリへのアクセスを必要とします。'),
     ]) {
       final file = File('ios/Runner/$code.lproj/InfoPlist.strings');
       expect(file.existsSync(), isTrue, reason: code);

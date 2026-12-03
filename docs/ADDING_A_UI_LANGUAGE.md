@@ -5,12 +5,19 @@ per-language tables with an English fallback). Planned next languages, in the
 owner's order: Japanese (`ja`), then Indonesian (`id`). See `ROADMAP.md`
 "Global Readiness Plan".
 
-Japanese progress (2026-11-29):
+Japanese progress (2026-12-03): selectable in every build, Production
+included (owner decision 2026-12-03, together with opening Japan as a market).
 
-- Done: steps 1-7, 10 (catalog tests in `test/japanese_ui_copy_test.dart`),
-  11 and 12. The working files (glossary, translation chunks, checks and the
-  Dart generator) are outside the repository in `E:/PostDeeWork/ja-work`.
-- Open: steps 8 (iOS), 9 (layout), 13-16, and native review.
+- Done: steps 1-8 (iOS `ja` bundle localization and `ja.lproj` permission
+  strings were added 2026-12-03), 10 (catalog tests in
+  `test/japanese_ui_copy_test.dart`), 11, 12 and 13 (Japan's phone code, store
+  prices and the seller notice). The website front page has Japanese too. The
+  working files (glossary, translation chunks, checks and the Dart generator)
+  are outside the repository in `E:/PostDeeWork/ja-work`.
+- Open: step 9 (layout check on a small phone with the system Japanese font),
+  native review of the machine translation, and the lawyer's answers for Japan
+  (`docs/LEGAL_REVIEW_QUESTIONS.md`). The owner chose to offer Japanese before
+  these, knowing the translation is unreviewed.
 
 The interface language is separate from the AI caption output language
 (`caption_language_catalog.generated.dart`), which already covers 109
@@ -47,8 +54,9 @@ public store page.
 Keep the new language `selectable: false` until every step below is done. A
 registered language that is not selectable can be translated and tested, but
 customers cannot pick it. To let the owner try it first, use
-`selectable: AppConfig.isStagingBuild` (as Japanese does since 2026-12-01):
-Staging builds offer it, while tests and Production builds keep it hidden.
+`selectable: AppConfig.isStagingBuild` (as Japanese did from 2026-12-01 to
+2026-12-03): Staging builds offer it, while tests and Production builds keep
+it hidden.
 
 ### App
 

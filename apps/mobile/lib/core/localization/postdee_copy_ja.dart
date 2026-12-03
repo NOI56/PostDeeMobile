@@ -3,6 +3,7 @@
 // First translated 2026-11-29; edit entries in place. Keep every
 // {placeholder} exactly as in the English key.
 import 'postdee_copy_draft_account_set.dart';
+import 'postdee_copy_japan_seller.dart';
 import 'postdee_copy_post_stats.dart';
 import 'postdee_copy_support_media.dart';
 import 'postdee_copy_threads.dart';
@@ -12,6 +13,7 @@ const japaneseUiTranslations = <String, String>{
   ...draftAccountSetJapaneseTranslations,
   ...threadsJapaneseUiTranslations,
   ...supportMediaJapaneseUiTranslations,
+  ...japanSellerJapaneseTranslations,
   'Sign out?':
       'ログアウトしますか？',
   'You\'ll need to sign in again to use PostDee on this phone.':

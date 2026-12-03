@@ -4,6 +4,17 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดตเว็บไซต์ Production เป็น main `d9128a4e` — 3 ธันวาคม 2026
+
+- **ที่มา:** ผมถามว่า "ให้อัปเดตเว็บจริง postdee.app เป็นรุ่นใหม่ไหมครับ" เจ้าของตอบ "อัปเดตเลย"
+- **Build:** จาก main `d9128a4e` (Merge PR #469, ตัวเดียวกับ Production API) ใน worktree `E:/PostDeeBuild/prod-2012` ด้วยค่า `production.local.json` และ `SENTRY_DSN` ว่าง ไม่ใส่ `POSTDEE_STAGING_BUILD`; ใน bundle ไม่มีคำว่า STAGING และมี API แค่ `postdee-api.onrender.com`
+- **Upload:** Cloudflare Pages `postdee-web` (deployment `9a4be10e`) พร้อมไฟล์ `_headers`
+- **ตรวจ:** `postdee.app`, `app.postdee.link` และ `postdee-web.pages.dev` เสิร์ฟ `main.dart.js` SHA-256 `95287d1f4922b73bfb219ce07185ba5e7bf92e4839c86e144fc51f8b475bf110` (เดิม `db15ca48…` จาก `79d414e1`) พร้อม `cache-control: no-cache`, `x-robots-tag: noindex, nofollow` และ `x-frame-options: DENY`; หน้าเข้าสู่ระบบของ `postdee.app` เปิดได้ ไม่มีแถบ STAGING และไม่มี error ใน console
+- **สิ่งที่ลูกค้าเห็นต่างจากเดิม:** ถ้าไฟล์คลิปของฉบับร่างถูกลบไปแล้ว (#469) เว็บจะอัปโหลดคลิปใหม่ให้เองตอนกดส่ง; ส่วนของ #468 (ขอสิทธิ์แจ้งเตือนหลังส่งข้อความในแชท) มีผลเฉพาะแอปมือถือ
+- **ยังไม่ได้พิสูจน์:** เข้าสู่ระบบด้วยบัญชีจริงบนเว็บและส่งฉบับร่างที่ไฟล์ถูกลบแล้ว (ต้องใช้บัญชีจริง)
+- **ไม่ได้ทำ:** ไม่แตะ Firebase, R2 CORS, DNS, การตั้งค่าโซน Cloudflare หรือ environment
+- **ย้อนกลับ:** rollback ใน Cloudflare Pages `postdee-web` ไปยัง deployment `33078305` (build `79d414e1`)
+
 ## อัปเดต Production API เป็น main `d9128a4e` (ลบไฟล์อัปโหลดที่ไม่ได้ใช้) และสร้างรุ่น 2012 — 3 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของตอบเรื่อง deploy ขึ้น Production หลังสร้างรุ่น 2012 ว่า "ทำเลยยังไงคนตอนนี้ก็ไม่มีใครมาทดสอบหรอก" (รับความเสี่ยงข้อล่างแล้ว)

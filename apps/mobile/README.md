@@ -1,5 +1,52 @@
 # PostDee Mobile
 
+## Sign-in page: easier to read (2026-12-03)
+
+The second group from the owner's review of `postdee.app/app/` (items 7–11),
+approved with "เริ่มเลย". No text of any document changed.
+
+- **Bigger notes on the website's sign-in.** The line above the buttons, the
+  helper under them and the Terms/Privacy line are 14 px
+  (`PostDeeWebMetrics.signInNoteSize`) in secondary ink on the website. The
+  phone app keeps its 12 px caption.
+- **Email sign-in dialog (app and website,
+  `lib/features/auth/email_sign_in_dialog.dart`).** It was about 280 px wide
+  on a big screen; its form is now as wide as the sign-in card (400 px) and
+  still shrinks on a phone. The title uses the app's heading weight and the
+  dialog the same surface as the app's other dialogs. Creating an account
+  shows "อย่างน้อย 6 ตัวอักษร" / "At least 6 characters" under the password;
+  validation and recovery messages are 13 px.
+- **Channel logos on the narrow website.** A narrow browser window showed
+  only the brand, headline and card. It now has one centred row of the four
+  channel logos between the subtitle and the card (`sign-in-web-channels`).
+  The phone app does not get it.
+- **Legal documents (app and website,
+  `lib/features/legal/legal_document_body.dart`).** The Terms, the Privacy
+  Policy and every other `LegalDocumentScreen` were one block of text. The
+  same text is now drawn as bold section headings, paragraphs and bullets
+  with a hanging indent. `parseLegalBody` splits the body on blank lines; a
+  block whose first line is not a bullet and whose other lines all start
+  with `- ` is a section. The parser is lossless (`joinLegalBlocks` gives the
+  input back), so write documents in the same shape and nothing else is
+  needed. Body text is 13 px in the phone app and 15 px on the website.
+- **Short browser windows (`lib/features/shell/sign_in_web_panel.dart`).**
+  The wide page's left panel moved out of the shell into `SignInWebPanel`.
+  In a window too short for everything it drops the channel logos first,
+  then the paragraph, from the measured height of the text in the current
+  language, width and text size; the headline and the three benefits stay.
+  Whatever still does not fit scrolls together with the wordmark, so nothing
+  overlaps. Tall windows look as before.
+- **Checks.** `test/web_sign_in_comfort_test.dart` (note sizes on the website
+  and in the app, the logo row, the short-window panel, the dialog's width
+  and hint, and no overflow at seven window sizes with 1.0x and 1.3x text in
+  five languages), `test/legal_document_body_test.dart` (lossless parsing of
+  both documents in five languages and of odd shapes, and the drawn
+  headings and bullets). `test/terms_english_test.dart` and
+  `test/privacy_english_test.dart` read the document back from the drawn
+  lines through `test/support/legal_body_finders.dart`. Looked at in a
+  browser on a build with Staging settings: wide, 900x420 in Thai and
+  Filipino, 1024x500, 375 px, the dialog in both modes and the Terms page.
+
 ## Sign-in page: clearer for new visitors (2026-12-03)
 
 The owner asked for a review of `postdee.app/app/` and approved the six

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import 'legal_document_body.dart';
 import 'postdee_legal_translations.dart';
 
 class LegalDocument {
@@ -305,14 +306,7 @@ class LegalDocumentScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
             children: [
-              Text(
-                body,
-                style: TextStyle(
-                  fontSize: AppTheme.fontLabel,
-                  height: 1.7,
-                  color: AppTheme.textSecondary,
-                ),
-              ),
+              LegalDocumentBody(body: body),
               if (footer != null) ...[
                 const SizedBox(height: AppTheme.spaceXl),
                 footer!,

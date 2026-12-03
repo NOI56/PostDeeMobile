@@ -17,6 +17,8 @@ import 'package:postdee_mobile/features/profile/profile_draft_store.dart';
 import 'package:postdee_mobile/features/profile/profile_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/legal_body_finders.dart';
+
 const _thaiBody =
     'การใช้งาน PostDee ถือว่าคุณยอมรับข้อกำหนดต่อไปนี้และนโยบายความเป็นส่วนตัว '
     'หากไม่ยอมรับ โปรดอย่าใช้บริการ\n\n'
@@ -232,12 +234,16 @@ Future<void> _loadFonts() async {
   _fontsLoaded = true;
 }
 
-Finder get _englishBody => find.textContaining('postdee.support@gmail.com');
+// The body is drawn as headings, paragraphs and bullets (2026-12-03), so
+// the English body is the drawn document, read back as one string.
+Finder get _englishBody => legalBody;
 
 void _expectEnglish(WidgetTester tester) {
   expect(find.text('Terms of service'), findsOneWidget);
   expect(_englishBody, findsOneWidget);
-  final body = tester.widget<Text>(_englishBody).data!;
+  expect(find.descendant(of: _englishBody, matching: find.textContaining('postdee.support@gmail.com')),
+      findsWidgets);
+  final body = shownLegalBody(tester);
   for (final text in [
     'Using the service',
     'Local drafts',
@@ -343,7 +349,7 @@ void main() {
     await f.mount(tester);
     await f.open(tester);
     expect(find.text('ข้อกำหนดการใช้บริการ'), findsOneWidget);
-    expect(find.text(_thaiBody), findsOneWidget);
+    expectLegalBodyShown(tester, _thaiBody);
     expect(PostDeeLegalDocuments.termsOfService.body, _thaiBody);
     await f.close(tester);
   });
@@ -357,7 +363,7 @@ void main() {
         ModalRoute.of(tester.element(find.byType(LegalDocumentScreen)));
     await f.language.setLocale(const Locale('th'));
     await tester.pumpAndSettle();
-    expect(find.text(_thaiBody), findsOneWidget);
+    expectLegalBodyShown(tester, _thaiBody);
     await f.language.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     _expectEnglish(tester);
@@ -398,9 +404,9 @@ void main() {
       await f.mount(tester);
       await f.open(tester);
       _expectEnglish(tester);
-      final body = tester.widget<Text>(_englishBody).data!;
+      final body = shownLegalBody(tester);
       expect(find.bySemanticsLabel('Terms of service'), findsOneWidget);
-      expect(find.bySemanticsLabel(body), findsOneWidget);
+      expectLegalBodySemantics(body);
       await tester.tap(find.bySemanticsLabel('Back').hitTestable());
       await tester.pumpAndSettle();
       expect(find.byType(LegalDocumentScreen), findsNothing);
@@ -416,7 +422,7 @@ void main() {
     final f = _Fixture(withDelegate: false);
     await f.mount(tester, standalone: true);
     expect(find.text('ข้อกำหนดการใช้บริการ'), findsOneWidget);
-    expect(find.text(_thaiBody), findsOneWidget);
+    expectLegalBodyShown(tester, _thaiBody);
     await f.close(tester);
   });
 
@@ -434,7 +440,8 @@ void main() {
         await f.mount(tester);
         await f.open(tester);
         _expectEnglish(tester);
-        for (final label in [find.text('Terms of service'), _englishBody]) {
+        expectLegalBodyFits(tester, tester.view.physicalSize.width);
+        for (final label in [find.text('Terms of service')]) {
           final paragraph = tester.renderObject<RenderParagraph>(find
               .descendant(of: label, matching: find.byType(RichText))
               .first);
@@ -457,7 +464,7 @@ void main() {
           await f.capture(tester,
               'terms-${dark ? 'dark' : 'light'}-${scale}x-${(fraction * 100).round()}');
         }
-        expect(tester.getRect(_englishBody).bottom,
+        expect(tester.getRect(legalBody).bottom,
             lessThanOrEqualTo(tester.view.physicalSize.height));
         final back = find.byType(BackButton).hitTestable();
         expect(tester.getSize(back).width, greaterThanOrEqualTo(48));

@@ -154,11 +154,13 @@ class _SupportPictureViewState extends State<SupportPictureView> {
           return SupportPictureNote(text('รูปหมดอายุแล้ว', 'Picture expired'));
         }
         if (error != null) {
-          return InkWell(
-            key: const ValueKey('support-picture-retry'),
-            onTap: _retry,
-            child: SupportPictureNote(
-                text('โหลดรูปไม่สำเร็จ แตะเพื่อลองใหม่', 'Could not load the picture. Tap to retry.')),
+          return PostDeePressFeedback(
+            child: InkWell(
+              key: const ValueKey('support-picture-retry'),
+              onTap: _retry,
+              child: SupportPictureNote(
+                  text('โหลดรูปไม่สำเร็จ แตะเพื่อลองใหม่', 'Could not load the picture. Tap to retry.')),
+            ),
           );
         }
         final bytes = snapshot.data;
@@ -205,16 +207,18 @@ class SupportPictureThumbnail extends StatelessWidget {
         cacheWidth: 660,
       ),
     );
-    return InkWell(
-      key: const ValueKey('support-picture'),
-      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => SupportPictureViewer(bytes: bytes, label: label),
-      )),
-      child: size == null
-          ? ConstrainedBox(constraints: const BoxConstraints(maxWidth: 220, maxHeight: 280), child: image)
-          : image,
+    return PostDeePressFeedback(
+      child: InkWell(
+        key: const ValueKey('support-picture'),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => SupportPictureViewer(bytes: bytes, label: label),
+        )),
+        child: size == null
+            ? ConstrainedBox(constraints: const BoxConstraints(maxWidth: 220, maxHeight: 280), child: image)
+            : image,
+      ),
     );
   }
 }

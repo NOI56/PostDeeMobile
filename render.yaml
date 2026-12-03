@@ -145,12 +145,12 @@ services:
         value: firebase
       - key: FIREBASE_PROJECT_ID
         sync: false
-      # --- Push notifications (publish results) ---
-      # firebase-admin is installed. To go live: set FIREBASE_SERVICE_ACCOUNT_JSON
-      # (below) to the service account key, THEN flip PUSH_SENDER to "firebase".
-      # Flipping before the key is set crashes the API on startup.
+      # --- Push notifications (publish results, support replies) ---
+      # Real pushes since 2026-12-03 (owner set it in the Dashboard; phone-
+      # tested the same day). It needs FIREBASE_SERVICE_ACCOUNT_JSON (below):
+      # without the key the API refuses to start.
       - key: PUSH_SENDER
-        value: mock
+        value: firebase
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
         sync: false
       # In-app account deletion, required by Google Play and promised by the

@@ -1736,10 +1736,23 @@ Rules:
   as the display-only thumbnail with `409 POST_THUMBNAIL_INVALID`, which the
   app answers by sending the post again without it. Both phases share the run's de-duplicated
   deletes and its stop-claiming-after-a-failure rule. The table cascades from
-  `User`; owners being deleted are skipped. Only keys a deleted post named are
-  ever released, so store-link images and other uploads no post named are
-  never touched. Completed uploads that no post ever named (an upload the app
-  gave up for a new file) are still kept until account deletion.
+  `User`; owners being deleted are skipped. Store-link images are never
+  released.
+- Unused uploads (2026-12-03, owner decision): the managed-upload sweep
+  (`sweepExpiredSessions`, every 10 minutes in the publish scheduler) also
+  calls the store's optional `releaseUnusedCompleted`
+  (`modules/uploads/unusedUploadRelease.ts`). It walks `COMPLETED` sessions
+  that completed more than 7 days ago, in `(completedAt, id)` order after a
+  `BackgroundJobCursor` row (`unused-upload-release`; index
+  `20261203120000_managed_upload_session_completed_index`), and inserts a
+  `ReleasedPostMedia` row for each file no post of an `ACTIVE`, existing
+  owner names and no `LinkInBioImage` uses. The released-file phases above
+  then delete it after their day of grace and keep the tombstone, so an
+  upload no post used is gone about 8 days after it completed. The cursor
+  moves only from the value the run read, so two API instances at worst
+  repeat a batch. Mobile treats `409 UPLOAD_MEDIA_EXPIRED` as "drop the
+  draft's upload receipt" (`uploader_publish_refusals.dart`), so a draft or
+  clip set resumed later uploads again instead of naming the deleted file.
 - Serializable owner transactions (`retryOwnerSerializationConflict`) retry
   raw-query serialization failures and deadlocks (`P2010` with PostgreSQL
   `40001`/`40P01`) the same way as ORM `P2034` conflicts, up to six attempts,

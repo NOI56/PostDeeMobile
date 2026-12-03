@@ -1432,6 +1432,12 @@ Queue/storage scaffold switches:
   deletes each file about a day later unless another post still names it.
   The delete request never waits for storage. See "Files of deleted posts" in
   API.md.
+- Unused uploads (2026-12-03): a finished upload that no post uses is
+  released 7 days after it completed and deleted about a day later by the
+  same sweep (migration
+  `20261203120000_managed_upload_session_completed_index`). The app then
+  uploads the clip again when the member sends. See "Unused uploads" in
+  API.md.
 - Deleting a post that already went out (PostProxy posts): when at least one
   channel already received the post, `DELETE /posts/:id` keeps it with that
   result and its used post unit, cancels only the channels still waiting

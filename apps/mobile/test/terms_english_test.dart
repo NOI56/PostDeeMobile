@@ -182,7 +182,7 @@ class _Fixture {
   Future<void> open(WidgetTester tester) async {
     final label = language.locale?.languageCode == 'en'
         ? 'Terms of service'
-        : 'ข้อกำหนดการใช้งาน';
+        : 'ข้อกำหนดการใช้บริการ';
     await tester.scrollUntilVisible(find.text(label), 250,
         scrollable: find.byType(Scrollable).first, maxScrolls: 40);
     await tester.ensureVisible(find.text(label));
@@ -342,7 +342,7 @@ void main() {
     final f = _Fixture(locale: const Locale('th'));
     await f.mount(tester);
     await f.open(tester);
-    expect(find.text('ข้อกำหนดการใช้งาน'), findsOneWidget);
+    expect(find.text('ข้อกำหนดการใช้บริการ'), findsOneWidget);
     expect(find.text(_thaiBody), findsOneWidget);
     expect(PostDeeLegalDocuments.termsOfService.body, _thaiBody);
     await f.close(tester);
@@ -415,7 +415,7 @@ void main() {
       (tester) async {
     final f = _Fixture(withDelegate: false);
     await f.mount(tester, standalone: true);
-    expect(find.text('ข้อกำหนดการใช้งาน'), findsOneWidget);
+    expect(find.text('ข้อกำหนดการใช้บริการ'), findsOneWidget);
     expect(find.text(_thaiBody), findsOneWidget);
     await f.close(tester);
   });

@@ -25,6 +25,7 @@ import 'package:postdee_mobile/features/shared/postdee_sheet.dart';
 import 'package:postdee_mobile/features/shared/postdee_status_sheet.dart';
 import 'package:postdee_mobile/features/shell/postdee_shell.dart';
 import 'package:postdee_mobile/features/shell/postdee_web_sidebar.dart';
+import 'package:postdee_mobile/features/shell/sign_in_web_bar.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/web/web_content_navigator.dart';
 import 'package:postdee_mobile/features/web/web_shell_scope.dart';
@@ -127,6 +128,57 @@ Future<void> _pumpShell(
     emailAuthGateway: emailAuthGateway,
   )));
   await tester.pumpAndSettle();
+}
+
+final _homeLink = find.byKey(const ValueKey('sign-in-home-link'));
+final _languageMenu = find.byKey(const ValueKey('sign-in-language'));
+const _oneAccountLine = 'One account works on the web and in the mobile app.';
+
+/// The signed-out shell with the app's locale following [PostDeeShell]'s
+/// language controller, as in the real app. [appLocale] puts the app in a
+/// language the controller does not offer in this build.
+Future<PostDeeLanguageController> _pumpSignIn(
+  WidgetTester tester, {
+  Locale locale = const Locale('en'),
+  Locale? appLocale,
+  double scale = 1,
+}) async {
+  SharedPreferences.setMockInitialValues({'postdee_onboarding_seen': true});
+  final sessions = PostDeeAuthSessionStore.instance..clear();
+  final language = PostDeeLanguageController(initialLocale: locale);
+  final drafts = TestPublishDraftStore(ownerUserId: 'web-frame-user');
+  addTearDown(sessions.clear);
+  addTearDown(language.dispose);
+  await tester.pumpWidget(AnimatedBuilder(
+    animation: language,
+    builder: (_, __) => MaterialApp(
+      theme: _theme,
+      locale: appLocale ?? language.locale,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
+        child: child!,
+      ),
+      localizationsDelegates: const [
+        PostDeeLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: PostDeeLocalizations.supportedLocales,
+      home: PostDeeShell(
+        languageController: language,
+        uploaderDraftStore: drafts,
+        loadSubscription: () async => _basic,
+        pickVideo: () async => null,
+        loadRecentPosts: () async => const [],
+        loadScheduledPosts: () async => const [],
+        loadSocialConnections: () async => const [],
+      ),
+    ),
+  ));
+  await tester.pumpAndSettle();
+  return language;
 }
 
 WebShellScope _scope(WidgetTester tester) => tester
@@ -655,7 +707,8 @@ void main() {
       ]) {
         expect(find.text(benefit), findsOneWidget, reason: benefit);
       }
-      expect(find.text('Sign in to PostDee'), findsOneWidget);
+      expect(find.text('Sign in or sign up for free'), findsOneWidget);
+      expect(find.text('Sign in to PostDee'), findsNothing);
       final email =
           tester.getRect(find.byKey(const ValueKey('login-email-sign-in')));
       expect(email.left, greaterThanOrEqualTo(640));
@@ -676,6 +729,158 @@ void main() {
       expect(_sidebar, findsOneWidget);
       expect(find.byType(WebHomePage), findsOneWidget);
     });
+
+    testWidgets('the wide website has the home link and language menu',
+        (tester) async {
+      _useWeb(true);
+      _setScreen(tester, const Size(1440, 900));
+      await _pumpSignIn(tester);
+
+      expect(find.text('Sign in or sign up for free'), findsOneWidget);
+      // The panel already says one account works on both.
+      expect(find.text(_oneAccountLine), findsNothing);
+      final home = tester.getRect(_homeLink);
+      final language = tester.getRect(_languageMenu);
+      expect(home.left, greaterThanOrEqualTo(720));
+      expect(language.right, closeTo(1440 - 48, 1));
+      expect(home.right, lessThanOrEqualTo(language.left));
+      expect(home.height, greaterThanOrEqualTo(48));
+      expect(language.height, greaterThanOrEqualTo(48));
+      // The wordmark stays where it was and shares the bar's centre line.
+      final wordmark =
+          tester.getRect(find.byKey(const ValueKey('web-sign-in-wordmark')));
+      expect(wordmark.top, 48);
+      expect(wordmark.left, 48);
+      expect(wordmark.center.dy, closeTo(language.center.dy, 1));
+      expect(tester.getSize(find.byType(SignInWebWordmark)).height,
+          greaterThanOrEqualTo(48));
+      // The form is still centred under the bar.
+      final email =
+          tester.getRect(find.byKey(const ValueKey('login-email-sign-in')));
+      expect(email.center.dx, closeTo(1080, 1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the language menu switches the page and keeps the shell',
+        (tester) async {
+      _useWeb(true);
+      _setScreen(tester, const Size(1440, 900));
+      final language = await _pumpSignIn(tester, locale: const Locale('th'));
+      final shell = tester.state(find.byType(PostDeeShell));
+      expect(find.text('เข้าสู่ระบบหรือสมัครใช้ฟรี'), findsOneWidget);
+      expect(find.text('กลับหน้าแรก'), findsOneWidget);
+      expect(find.byTooltip('เปลี่ยนภาษา'), findsOneWidget);
+
+      await _tapKey(tester, 'sign-in-language');
+      await tester.tap(find.text('English').last);
+      await tester.pumpAndSettle();
+
+      expect(language.locale, const Locale('en'));
+      expect(find.text('Sign in or sign up for free'), findsOneWidget);
+      expect(find.text('Back to home page'), findsOneWidget);
+      expect(find.text('Post once. Sell everywhere.'), findsOneWidget);
+      expect(tester.state(find.byType(PostDeeShell)), same(shell));
+      expect(PostDeeAuthSessionStore.instance.session.isSignedIn, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the home link and the wordmark open the front page',
+        (tester) async {
+      _useWeb(true);
+      _setScreen(tester, const Size(1440, 900));
+      final opened = <Uri>[];
+      SignInWebFrontPage.debugOpenOverride = (uri) async {
+        opened.add(uri);
+        return true;
+      };
+      addTearDown(() => SignInWebFrontPage.debugOpenOverride = null);
+      final semantics = tester.ensureSemantics();
+      await _pumpSignIn(tester);
+
+      await tester.tap(_homeLink);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('web-sign-in-wordmark')));
+      await tester.pumpAndSettle();
+
+      expect(opened, hasLength(2));
+      for (final uri in opened) {
+        expect(uri.path, '/');
+        expect(uri.query, isEmpty);
+      }
+      expect(
+          tester.getSemantics(find.byType(SignInWebWordmark)),
+          isSemantics(
+              label: 'Back to home page', isLink: true, hasTapAction: true));
+      expect(find.byTooltip('Back to home page'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('the narrow website shows the bar and the one-account line',
+        (tester) async {
+      _useWeb(true);
+      _setScreen(tester, const Size(390, 844));
+      await _pumpSignIn(tester);
+
+      expect(find.byKey(const ValueKey('web-pre-shell-frame')), findsOneWidget);
+      expect(find.byKey(const ValueKey('web-sign-in-split')), findsNothing);
+      expect(_homeLink, findsOneWidget);
+      expect(_languageMenu, findsOneWidget);
+      expect(find.text(_oneAccountLine), findsOneWidget);
+      expect(find.text('Sign in or sign up for free'), findsNothing);
+      // The bar is pinned to the top of the page, on the right: its 8 dp
+      // inner padding puts the chevron on the form's 28 dp edge.
+      final bar = tester.getRect(find.byKey(const ValueKey('sign-in-web-bar')));
+      final menu = tester.getRect(_languageMenu);
+      expect(bar.top, lessThan(80));
+      expect(menu.right, closeTo(390 - 20, 1));
+      // The brand column is its own scroll view below the bar: at this
+      // height it fills the space, so only its 32 dp top padding separates
+      // them (the bar used to sit 8 dp above the mark inside the column).
+      final mark =
+          tester.getRect(find.byKey(const ValueKey('login-brand-mark-box')));
+      expect(mark.top - bar.bottom, greaterThanOrEqualTo(32));
+      expect(find.ancestor(of: _homeLink, matching: find.byType(Scrollable)),
+          findsNothing);
+
+      // In a taller window the bar stays at the top while the column is
+      // centred in the space below, well clear of it.
+      _setScreen(tester, const Size(600, 1100));
+      await tester.pumpAndSettle();
+      final tallBar =
+          tester.getRect(find.byKey(const ValueKey('sign-in-web-bar')));
+      final tallMark =
+          tester.getRect(find.byKey(const ValueKey('login-brand-mark-box')));
+      expect(tallBar.top, lessThan(80));
+      expect(tallMark.top - tallBar.bottom, greaterThan(80));
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final size in const [
+      Size(1024, 768),
+      Size(900, 420),
+      Size(375, 812),
+      Size(360, 640),
+    ]) {
+      testWidgets('sign-in fits ${size.width.toInt()}x${size.height.toInt()} '
+          'at 1.3x text in every language', (tester) async {
+        _useWeb(true);
+        _setScreen(tester, size);
+        for (final code in const ['th', 'en', 'vi', 'tl', 'ja']) {
+          await tester.pumpWidget(const SizedBox());
+          // Japanese is not selectable in this build, so the app is put in
+          // it directly rather than through the language controller.
+          await _pumpSignIn(tester,
+              locale: Locale(code == 'ja' ? 'en' : code),
+              appLocale: code == 'ja' ? const Locale('ja') : null,
+              scale: 1.3);
+          expect(tester.takeException(), isNull, reason: code);
+          expect(_homeLink, findsOneWidget, reason: code);
+          expect(_languageMenu, findsOneWidget, reason: code);
+          expect(tester.getSize(_homeLink).height, greaterThanOrEqualTo(48),
+              reason: code);
+        }
+      });
+    }
   });
 
   group('phones and tablets', () {
@@ -704,6 +909,17 @@ void main() {
       expect(find.byKey(const ValueKey('web-sign-in-split')), findsNothing);
       expect(find.byKey(const ValueKey('login-brand-mark')), findsOneWidget);
     });
+
+    testWidgets('the phone sign-in has no website bar', (tester) async {
+      _useWeb(false);
+      _setScreen(tester, const Size(390, 844));
+      await _pumpSignIn(tester);
+      expect(_homeLink, findsNothing);
+      expect(_languageMenu, findsNothing);
+      expect(find.byType(SignInWebBar), findsNothing);
+      expect(find.text(_oneAccountLine), findsOneWidget);
+      expect(find.byKey(const ValueKey('web-pre-shell-frame')), findsNothing);
+    });
   });
 
   group('copy', () {
@@ -727,6 +943,51 @@ void main() {
       }
     });
 
+    test('the sign-in lines of 2026-12-03 exist in every language', () {
+      const lines = [
+        (
+          'ยังไม่มีบัญชี? ใช้ปุ่มด้านบนได้เลย เริ่มใช้ฟรี',
+          'New to PostDee? Use the buttons above. It is free to start.'
+        ),
+        (
+          'บัญชีเดียวใช้ได้ทั้งบนเว็บและแอปมือถือ',
+          'One account works on the web and in the mobile app.'
+        ),
+        ('เข้าสู่ระบบหรือสมัครใช้ฟรี', 'Sign in or sign up for free'),
+        ('กลับหน้าแรก', 'Back to home page'),
+      ];
+      for (final (thai, english) in lines) {
+        expect(postDeeTextForLocale('th', thai, english), thai);
+        expect(postDeeTextForLocale('en', thai, english), english);
+        for (final code in ['vi', 'tl', 'fil', 'ja']) {
+          final translated = postDeeTextForLocale(code, thai, english);
+          expect(translated, isNot(english), reason: '$code: $english');
+          expect(translated, isNotEmpty);
+        }
+      }
+      // Widget tests run without Firebase sign-in, so the gate shows its
+      // setup line; the source pins the one default helper for every
+      // platform instead of the old provider lists.
+      final shell =
+          File('lib/features/shell/postdee_shell.dart').readAsStringSync();
+      expect(shell,
+          contains("'New to PostDee? Use the buttons above. It is free to start.'"));
+      expect(shell, isNot(contains('loginDefaultHelper')));
+      expect(shell, isNot(contains('to get started.')));
+      // The replaced lines are gone from every catalog.
+      for (final retired in const [
+        'Sign in with Google or email to get started.',
+        'Sign in with Apple, Google or email to get started.',
+        'Connect your account once. Sign in securely. PostDee does not store your password.',
+      ]) {
+        expect(postDeeUiTranslations.containsKey(retired), isFalse,
+            reason: retired);
+        for (final catalog in postDeeUiTranslationsByLanguage.values) {
+          expect(catalog.containsKey(retired), isFalse, reason: retired);
+        }
+      }
+    });
+
     test('every website frame line has a catalog entry', () {
       final call = RegExp(
           r"""postDeeText\(\s*context\s*,\s*'((?:[^'\\]|\\.)*)'\s*,\s*'((?:[^'\\]|\\.)*)'\s*\)""");
@@ -737,6 +998,7 @@ void main() {
             .whereType<File>()
             .where((file) => file.path.endsWith('.dart')),
         File('lib/features/shell/postdee_web_sidebar.dart'),
+        File('lib/features/shell/sign_in_web_bar.dart'),
       ];
       final missing = <String>{};
       var found = 0;

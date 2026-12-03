@@ -84,6 +84,7 @@ import '../web_composer/web_composer_gateway.dart';
 import '../web_composer/web_composer_screen.dart';
 import 'postdee_back_to_exit.dart';
 import 'postdee_web_sidebar.dart';
+import 'sign_in_web_bar.dart';
 
 // The light "Sign in with Google" button from Google's branding guidelines
 // (developers.google.com/identity/branding-guidelines). Brand values, not
@@ -1571,10 +1572,13 @@ class _PostDeeShellState extends State<PostDeeShell> {
         if (!_authController.session.isSignedIn) {
           // A wide browser window gets the split sign-in page; the narrow
           // one keeps the phone column.
+          final setLocale = widget.languageController.setLocale;
           if (PostDeeLayout.isWideWeb(MediaQuery.sizeOf(context).width)) {
-            return _LoginGate(controller: _authController, webSplit: true);
+            return _LoginGate(controller: _authController, webSplit: true,
+                onLocaleChanged: setLocale);
           }
-          return _framePreShell(_LoginGate(controller: _authController));
+          return _framePreShell(_LoginGate(
+              controller: _authController, onLocaleChanged: setLocale));
         }
 
         final ageConfirmation = _buildAgeConfirmation();
@@ -2319,9 +2323,13 @@ class _ReferenceNavLabel extends StatelessWidget {
 }
 
 class _LoginGate extends StatelessWidget {
-  const _LoginGate({required this.controller, this.webSplit = false});
+  const _LoginGate(
+      {required this.controller, this.webSplit = false, this.onLocaleChanged});
 
   final PostDeeAuthController controller;
+
+  /// The website's language menu; the phone app shows none here.
+  final ValueChanged<Locale>? onLocaleChanged;
 
   /// The wide website's sign-in: a mint panel about PostDee on the left and
   /// the same sign-in card, buttons and links on the right.
@@ -2343,13 +2351,11 @@ class _LoginGate extends StatelessWidget {
                 l10n.locale.languageCode,
                 'ยังเข้าสู่ระบบไม่ได้ กรุณาลองใหม่ภายหลัง',
                 'Sign-in is not available right now. Please try again later.')
-            : showAppleSignIn
-                ? postDeeText(
-                    context,
-                    'เข้าสู่ระบบด้วย Apple, Google หรืออีเมลเพื่อเริ่มใช้งาน',
-                    'Sign in with Apple, Google or email to get started.')
-                : postDeeText(context, l10n.loginDefaultHelper,
-                    'Sign in with Google or email to get started.');
+            // For newcomers; the buttons themselves name the ways in.
+            : keepWordsTogether(postDeeText(
+                context,
+                'ยังไม่มีบัญชี? ใช้ปุ่มด้านบนได้เลย เริ่มใช้ฟรี',
+                'New to PostDee? Use the buttons above. It is free to start.'));
     final appleLabel =
         postDeeText(context, 'เข้าสู่ระบบด้วย Apple', 'Sign in with Apple');
     final appleOnDark = Theme.of(context).brightness == Brightness.dark;
@@ -2358,9 +2364,10 @@ class _LoginGate extends StatelessWidget {
     final heroSubtitle = postDeeText(context,
         'โพสต์วิดีโอเดียวไป TikTok, Shorts,\nReels และ Facebook พร้อมกัน',
         'Post one video to TikTok, Shorts,\nReels and Facebook at once.');
-    final requirement = postDeeText(context,
-        'เชื่อมต่อบัญชีเพียงครั้งเดียว ปลอดภัย ไม่เก็บรหัสผ่านของคุณ',
-        'Connect your account once. Sign in securely. PostDee does not store your password.');
+    final requirement = keepWordsTogether(postDeeText(
+        context,
+        'บัญชีเดียวใช้ได้ทั้งบนเว็บและแอปมือถือ',
+        'One account works on the web and in the mobile app.'));
     final googleLabel = isThai ? 'เข้าสู่ระบบด้วย Google' : l10n.loginButton;
     final emailLabel = postDeeText(context, 'เข้าสู่ระบบด้วยอีเมล', 'Sign in with email');
 
@@ -2368,7 +2375,7 @@ class _LoginGate extends StatelessWidget {
       body: _withWebPanel(DecoratedBox(
         decoration: AppTheme.screenBackground,
         child: SafeArea(
-          child: Center(
+          child: _withWebBar(Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(28, 32, 28, 40),
               child: ConstrainedBox(
@@ -2385,7 +2392,9 @@ class _LoginGate extends StatelessWidget {
                     Semantics(
                       header: true,
                       child: Text(
-                        l10n.loginTitle,
+                        keepWordsTogether(postDeeText(context,
+                            'เข้าสู่ระบบหรือสมัครใช้ฟรี',
+                            'Sign in or sign up for free')),
                         key: const ValueKey('web-sign-in-title'),
                         style: AppTheme.screenTitle,
                       ),
@@ -2474,7 +2483,10 @@ class _LoginGate extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           // Text only (owner decision 2026-12-01: no
-                          // shield icon before the requirement).
+                          // shield icon before the requirement). The wide
+                          // split's panel already says it, so it starts
+                          // with the buttons.
+                          if (!webSplit) ...[
                           Text(
                             requirement,
                             style: TextStyle(
@@ -2484,6 +2496,7 @@ class _LoginGate extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 18),
+                          ],
                           if (showAppleSignIn) ...[
                             ConstrainedBox(
                               constraints: const BoxConstraints(minHeight: 54),
@@ -2693,7 +2706,7 @@ class _LoginGate extends StatelessWidget {
                                           )),
                                 ),
                                 child: Text(postDeeText(context,
-                                    'เงื่อนไขการใช้บริการ', 'Terms of Service')),
+                                    'ข้อกำหนดการใช้บริการ', 'Terms of Service')),
                               ),
                             ),
                           ],
@@ -2735,11 +2748,16 @@ class _LoginGate extends StatelessWidget {
               ),
               ),
             ),
-          ),
+          )),
         ),
       )),
     ));
   }
+
+  Widget _withWebBar(Widget form) => PostDeeLayout.isWeb
+      ? SignInWebBody(
+          form: form, split: webSplit, onLocaleChanged: onLocaleChanged)
+      : form;
 
   Widget _withWebPanel(Widget form) {
     if (!webSplit) return form;
@@ -2795,15 +2813,17 @@ class _WebSignInPanel extends StatelessWidget {
       color: AppTheme.mint,
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(PostDeeWebMetrics.signInPanelPadding),
+          padding: SignInWebBar.panelPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Image.asset(
-                logo,
-                key: const ValueKey('web-sign-in-wordmark'),
-                height: PostDeeWebMetrics.sidebarWordmarkHeight,
-                semanticLabel: 'PostDee',
+              SignInWebWordmark(
+                image: Image.asset(
+                  logo,
+                  key: const ValueKey('web-sign-in-wordmark'),
+                  height: PostDeeWebMetrics.sidebarWordmarkHeight,
+                  semanticLabel: 'PostDee',
+                ),
               ),
               Expanded(
                 child: Align(

@@ -1,5 +1,46 @@
 # PostDee Mobile
 
+## Sign-in page: clearer for new visitors (2026-12-03)
+
+The owner asked for a review of `postdee.app/app/` and approved the six
+fixes that confused a new visitor most. The sign-in gate is one widget for
+the phone app, the narrow website and the wide website
+(`lib/features/shell/postdee_shell.dart`, `_LoginGate`).
+
+- **Helper under the buttons (app and website).** The Thai line said "connect
+  your Google email" although email sign-in sits beside it, and every
+  language only repeated the buttons. It is now one line for newcomers on
+  every platform: "ยังไม่มีบัญชี? ใช้ปุ่มด้านบนได้เลย เริ่มใช้ฟรี" / "New to
+  PostDee? Use the buttons above. It is free to start." The setup and
+  mock-auth messages are unchanged.
+- **Line at the top of the card (app and narrow website).** "Connect your
+  account once ... does not store your password" read like connecting a
+  social channel and clashed with the email form that asks for a password.
+  It now says "บัญชีเดียวใช้ได้ทั้งบนเว็บและแอปมือถือ" / "One account works on
+  the web and in the mobile app." The wide website leaves it out because its
+  left panel already says so.
+- **Wide website title.** "เข้าสู่ระบบหรือสมัครใช้ฟรี" / "Sign in or sign up
+  for free", because the front page's "start free" button lands here.
+- **Website bar (`lib/features/shell/sign_in_web_bar.dart`, website only).**
+  A "กลับหน้าแรก" / "Back to home page" link that opens the front page (`/`)
+  in the same tab, and the language menu used by age confirmation and
+  onboarding. It sits at the top right of the page: level with the wordmark
+  on the wide page's form half, and pinned above the centred column in a
+  narrow browser window. The wide page's wordmark is a link to the front
+  page too. The phone app shows none of this.
+- **One Thai name for the Terms.** The app said "ข้อกำหนดการใช้งาน" and the
+  sign-in link "เงื่อนไขการใช้บริการ"; every label, the screen title and the
+  mention in the privacy summary now use the published document's title,
+  "ข้อกำหนดการใช้บริการ". English keys and translations are unchanged.
+- **Checks.** `test/web_shell_frame_test.dart` (group `sign-in`, phone group
+  and copy group): the wide page's title, bar and wordmark link, a language
+  switch from the menu, the narrow website's bar, no bar in the phone app,
+  no overflow at 1024x768, 900x420 and 360x640 with 1.3x text in five
+  languages, and the new lines in every catalog.
+  `test/login_english_test.dart` and `test/app_test.dart` cover the card
+  line. The helper line shows only when Firebase sign-in is configured, so
+  it was checked in a browser on a Staging build, not in a widget test.
+
 ## Website front page (2026-12-03)
 
 The owner found that `postdee.app` looked like a phone app in a browser and

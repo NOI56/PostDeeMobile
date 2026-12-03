@@ -95,8 +95,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text(
-          'Connect your account once. Sign in securely. PostDee does not store your password.'),
+      find.text('One account works on the web and in the mobile app.'),
       findsOneWidget,
     );
     expect(find.text('Sign in with Google'), findsOneWidget);

@@ -629,7 +629,7 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
         _WebAccountLinkRow(
           key: const ValueKey('web-account-terms'),
           icon: Icons.description_outlined,
-          label: _text('ข้อกำหนดการใช้งาน', 'Terms of service'),
+          label: _text('ข้อกำหนดการใช้บริการ', 'Terms of service'),
           onTap: () =>
               _openLegal(context, PostDeeLegalDocuments.termsOfService),
         ),

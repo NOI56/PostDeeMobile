@@ -197,9 +197,15 @@ void main() {
         find.text(
             'Post one video to TikTok, Shorts,\nReels and Facebook at once.'),
         findsOneWidget);
-    final note = find.text(
-        'Connect your account once. Sign in securely. PostDee does not store your password.');
+    final note =
+        find.text('One account works on the web and in the mobile app.');
     expect(note, findsOneWidget);
+    // The default helper under the buttons ("New to PostDee? ...") needs
+    // Firebase sign-in, which widget tests run without, so this gate shows
+    // the setup line instead; web_shell_frame_test checks its copy.
+    // The phone app has no website bar.
+    expect(find.byKey(const ValueKey('sign-in-home-link')), findsNothing);
+    expect(find.byKey(const ValueKey('sign-in-language')), findsNothing);
     // One flat card: the security note is a plain row inside it, and the
     // card itself has a hairline border instead of a drop shadow.
     final boxes = tester
@@ -265,10 +271,9 @@ void main() {
         find.text(
             'โพสต์วิดีโอเดียวไป TikTok, Shorts,\nReels และ Facebook พร้อมกัน'),
         findsOneWidget);
-    expect(
-        find.text(
-            'เชื่อมต่อบัญชีเพียงครั้งเดียว ปลอดภัย ไม่เก็บรหัสผ่านของคุณ'),
-        findsOneWidget);
+    expect(find.text('บัญชีเดียวใช้ได้ทั้งบนเว็บและแอปมือถือ'), findsOneWidget);
+    expect(find.text('เชื่อมต่อบัญชีเพียงครั้งเดียว ปลอดภัย ไม่เก็บรหัสผ่านของคุณ'),
+        findsNothing);
     expect(find.text('เข้าสู่ระบบด้วย Google'), findsOneWidget);
     expect(find.text('เข้าสู่ระบบด้วยอีเมล'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -413,7 +418,7 @@ void main() {
       for (final label in [
         'Post once. Sell everywhere.',
         'Post one video to TikTok, Shorts,\nReels and Facebook at once.',
-        'Connect your account once. Sign in securely. PostDee does not store your password.',
+        'One account works on the web and in the mobile app.',
         'Sign in with Google',
         'Sign in with email',
       ]) {

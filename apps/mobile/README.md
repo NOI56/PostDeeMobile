@@ -1,5 +1,13 @@
 # PostDee Mobile
 
+## Audit run-4 leftovers: the deleted-clip message in every language (2026-12-03)
+
+The message shown when a new post names a clip whose uploaded file was already
+deleted (`UPLOAD_MEDIA_EXPIRED`, `core/network/api_error_message.dart`) now has
+Vietnamese and Filipino/Tagalog text in `postdee_copy_common.dart` and Japanese
+text in `postdee_copy_ja.dart`; before, those languages showed English.
+`test/api_error_message_test.dart` checks all three.
+
 ## Audit run-4 rounds 2 to 4: Store link images on the web, background notifications, schedule dates, kept posts (2026-12-03)
 
 Merged in PR #465 (`79d414e1`); in the Staging app 12303, on both

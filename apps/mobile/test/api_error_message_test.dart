@@ -72,6 +72,19 @@ void main() {
         uploadMediaExpiredEnglishMessage);
     expect(uploadMediaExpiredMessage, contains('7 วัน'));
     expect(uploadMediaExpiredMessage, isNot(contains('เชื่อมต่อ')));
+    // Every other interface language has its own copy, not the English.
+    const translated = {
+      'vi': 'Tệp video này đã bị xóa vì bài đăng trước đó đã xong hơn 7 ngày. Hãy chọn video rồi tải lên lại.',
+      'tl': 'Binura na ang file ng clip na ito dahil mahigit 7 araw na mula nang matapos ang naunang post nito. Piliin ang clip at i-upload itong muli.',
+      'ja': 'このクリップのファイルは、以前の投稿の完了から7日以上たったため削除されました。クリップを選んで、もう一度アップロードしてください。',
+    };
+    for (final MapEntry(key: language, value: copy) in translated.entries) {
+      expect(apiErrorMessage(error, languageCode: language), copy,
+          reason: language);
+      expect(localizeApiErrorMessage(uploadMediaExpiredMessage, language),
+          copy,
+          reason: language);
+    }
   });
 
   test('an unverified app copy asks for the store version, not a new sign-in',

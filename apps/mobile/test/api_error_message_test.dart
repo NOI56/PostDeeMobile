@@ -57,7 +57,7 @@ void main() {
 
   test('a deleted upload file asks for the clip to be uploaded again', () {
     const error = ApiException(
-        'This uploaded file was deleted after its post finished. Upload the clip again.',
+        'The uploaded clip file expired and was deleted. Upload the clip again.',
         statusCode: 409,
         code: 'UPLOAD_MEDIA_EXPIRED');
     expect(
@@ -70,13 +70,16 @@ void main() {
         uploadMediaExpiredEnglishMessage);
     expect(localizeApiErrorMessage(uploadMediaExpiredMessage, 'en'),
         uploadMediaExpiredEnglishMessage);
-    expect(uploadMediaExpiredMessage, contains('7 วัน'));
+    // One message for every deleted upload, a finished post's file or an
+    // upload no post used: nothing was charged and sending again uploads.
+    expect(uploadMediaExpiredMessage, contains('ไม่ใช้เครดิต'));
+    expect(uploadMediaExpiredMessage, contains('กดส่งอีกครั้ง'));
     expect(uploadMediaExpiredMessage, isNot(contains('เชื่อมต่อ')));
     // Every other interface language has its own copy, not the English.
     const translated = {
-      'vi': 'Tệp video này đã bị xóa vì bài đăng trước đó đã xong hơn 7 ngày. Hãy chọn video rồi tải lên lại.',
-      'tl': 'Binura na ang file ng clip na ito dahil mahigit 7 araw na mula nang matapos ang naunang post nito. Piliin ang clip at i-upload itong muli.',
-      'ja': 'このクリップのファイルは、以前の投稿の完了から7日以上たったため削除されました。クリップを選んで、もう一度アップロードしてください。',
+      'vi': 'Tệp video đã tải lên đã hết hạn và bị xóa. Bài đăng này chưa được gửi và không dùng lượt đăng nào. Hãy gửi lại, video sẽ được tải lên lại.',
+      'tl': 'Nag-expire at binura na ang na-upload na file ng clip. Hindi naipadala ang post na ito at walang nagamit na post credit. Ipadala muli at ia-upload ulit ang clip.',
+      'ja': 'アップロード済みのクリップファイルは期限切れのため削除されました。この投稿は送信されておらず、投稿クレジットも使われていません。もう一度送信すると、クリップをアップロードし直します。',
     };
     for (final MapEntry(key: language, value: copy) in translated.entries) {
       expect(apiErrorMessage(error, languageCode: language), copy,

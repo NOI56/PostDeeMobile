@@ -6,7 +6,7 @@ import { createInMemoryPlatformPublishStore } from '../modules/platformPublishes
 import { createPostStore } from '../modules/posts/postStore.js';
 import { createPublishScheduler } from './publishScheduler.js';
 
-type Sweep = () => Promise<{ retired: number; failed: number }>;
+type Sweep = () => Promise<{ retired: number; failed: number; released?: number }>;
 
 const createScheduler = (sweepExpiredUploads: Sweep, uploadSweepIntervalMs = 60_000) =>
   createPublishScheduler({
@@ -71,6 +71,23 @@ describe('publish scheduler upload session sweep', () => {
     finish();
     await Promise.all([first, second, drain]);
     expect(drained).toBe(true);
+  });
+
+  it('logs only counts of released unused uploads', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      const scheduler = createScheduler(vi.fn<Sweep>(async () => ({ retired: 0, failed: 0, released: 3 })));
+      await scheduler.sweepUploadsOnce!();
+      expect(log).toHaveBeenCalledWith('Unused uploads released', { count: 3 });
+
+      log.mockClear();
+      // Nothing released, or a store that does not release: no line.
+      await createScheduler(vi.fn<Sweep>(async () => ({ retired: 0, failed: 0, released: 0 }))).sweepUploadsOnce!();
+      await createScheduler(vi.fn<Sweep>(async () => ({ retired: 0, failed: 0 }))).sweepUploadsOnce!();
+      expect(log).not.toHaveBeenCalledWith('Unused uploads released', expect.anything());
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('is wired to the managed upload service by the app', async () => {

@@ -918,7 +918,7 @@ are not repeated here.
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
 | `INVALID_PLATFORMS` | 400 | `POST /posts`: `platforms` has no supported platform, or repeats one while `clientRequestId` is sent |
-| `UPLOAD_MEDIA_EXPIRED` | 409 | `POST /posts` (new post only, not a replay): `videoS3Key`, `coverImageS3Key` or a `platformVideoS3Keys` value (since 2026-11-22) is a file that media retention already deleted after an earlier post using it finished, or (since 2026-11-22) one of those files belonged to a deleted post and its deletion has started (see "Files of deleted posts"); upload the clip again (since 2026-11-17) |
+| `UPLOAD_MEDIA_EXPIRED` | 409 | `POST /posts` (new post only, not a replay): `videoS3Key`, `coverImageS3Key` or a `platformVideoS3Keys` value (since 2026-11-22) is a file that media retention already deleted after an earlier post using it finished, or (since 2026-11-22) one of those files belonged to a deleted post and its deletion has started (see "Files of deleted posts"), or (since 2026-12-03) it was a completed upload no post named whose deletion has started (see "Unused uploads"); upload the clip again (since 2026-11-17). Mobile drops the draft's upload receipt on this answer, so its next send uploads again (2026-12-03) |
 | `POST_THUMBNAIL_INVALID` | 400/403/409 | `POST /posts`: the optional display-only `thumbnailS3Key` is malformed or the same as the video/cover (400), belongs to another owner (403), or is not a finished `image/jpeg` upload of at most 256 KiB (409), or (since 2026-11-22, 409) belonged to a deleted post whose files are being deleted; send the post again without it (since 2026-11-18) |
 | `INVALID_PLATFORM_SETTINGS` | 400 | `POST /posts`: `platformSettings` is not exactly one valid object per selected platform |
 | `INVALID_CLIENT_REQUEST_ID` | 400 | `POST /posts`: `clientRequestId` is not 1-128 ASCII letters, digits, `.`, `_`, `:` or `-` |
@@ -1988,7 +1988,8 @@ Rules:
   The check runs again inside the owner-locked insert, so a file given up
   while the request is in flight is refused too (2026-11-17, second change).
   Since 2026-11-22 the same answer covers a file of a deleted post whose
-  deletion has started. A `thumbnailS3Key` of such a post gets
+  deletion has started, and since 2026-12-03 an upload no post used whose
+  deletion has started (see "Unused uploads"). A `thumbnailS3Key` of such a post gets
   `409 POST_THUMBNAIL_INVALID` instead, so the app sends the post again
   without it.
 - **Post media retention (2026-11-17):** the API deletes a post's video and
@@ -2005,9 +2006,12 @@ Rules:
   most 10 batches of 50 posts per run for retries and again for new posts, and
   logs counts only (`Post media expired` with `posts` and `retried`, or
   `Post media expiry incomplete` with code `POST_MEDIA_EXPIRY_INCOMPLETE`). The 7 days are fixed in code
-  (`postMediaRetentionDays`). Mobile shows its own Thai or English message for
-  `409 UPLOAD_MEDIA_EXPIRED` (upload the clip again), and the in-app privacy
-  policy and `docs/PRIVACY_POLICY*.md` state the 7-day rule.
+  (`postMediaRetentionDays`). Mobile shows its own message in every interface
+  language for `409 UPLOAD_MEDIA_EXPIRED` (nothing was sent or charged; send
+  again), drops the draft's upload receipt and saves the draft without it, so
+  the next send uploads the clip from the phone again (2026-12-03); the web
+  composer forgets its upload the same way. The in-app privacy policy and
+  `docs/PRIVACY_POLICY*.md` state the 7-day rule.
 - **Files of deleted posts (2026-11-22):** `DELETE /posts/:id` (and the other
   ways a waiting post is cancelled: a channel whose account left, or a post
   rolled back after the publish queue refused it) records every file the post
@@ -2028,6 +2032,26 @@ Rules:
   `retried`; failures count in `Post media expiry incomplete`). Owners being
   deleted are skipped. Posts deleted before this change left no record, so
   their files are not found by it.
+- **Unused uploads (2026-12-03, owner decision):** a `COMPLETED` managed
+  upload that no post of its owner names (an upload whose post was never
+  sent, an AI caption clip or frame, an abandoned draft) is released for
+  deletion 7 days after it completed (`unusedUploadReleaseDays`, fixed in
+  code; `modules/uploads/unusedUploadRelease.ts`). The managed-upload sweep,
+  which the API process runs every 10 minutes, walks completed sessions in
+  completion order after a `BackgroundJobCursor` row (`unused-upload-release`,
+  at most 5 batches of 200 per run, using the `ManagedUploadSession`
+  `(status, completedAt, id)` index) and records each such file in
+  `ReleasedPostMedia`, skipping owners that are gone or being deleted, files
+  a post names (video, portrait copy, cover, thumbnail or any
+  `platformVideoS3Keys` value) and store link images. From there the files
+  of deleted posts rule above applies: after its 24 hours of grace the
+  retention sweep checks again under the owner lock that no post names the
+  file, deletes it and keeps the record, so a later post naming it gets
+  `409 UPLOAD_MEDIA_EXPIRED`. A post made with the upload before then keeps
+  the file. The file is therefore deleted about 8 days after its upload
+  completed; the session row stays. It logs counts only
+  (`Unused uploads released` with `count`). No request or response shape
+  changed.
 - **Post thumbnails (2026-11-18):** `thumbnailS3Key` is optional. It is a
   small display-only still the app shows for the post (the app's 288x512 JPEG,
   uploaded with `purpose: "post-thumbnail"`). It must be an owner-scoped key,
@@ -2349,8 +2373,8 @@ authoritative and returns `503` without repairing a replay while disabled.
 This protects the post row and quota count, not uploaded objects. The local
 draft currently persists the request ID but not completed remote video/cover
 keys. After a lost response, Mobile can upload replacement objects before the
-API returns the existing post; those unused objects require an explicit
-temporary-media cleanup/lifecycle policy before production.
+API returns the existing post. Since 2026-12-03 such unused objects are
+deleted about 8 days after their upload completed (see "Unused uploads").
 
 Legacy Post rows whose new JSON columns are null normalize to the historical
 settings above. Legacy queued rows with no target snapshot still resolve the

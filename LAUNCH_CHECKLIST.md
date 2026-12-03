@@ -220,10 +220,10 @@
 - ✅ backend ยิงแจ้งเตือนผลโพสต์ (สำเร็จ/บางส่วน/ล้มเหลว) ไปยัง device ของ user หลังโพสต์เสร็จ ผ่าน `PublishNotifier` + `PushSender`
 - ✅ เขียน adapter ส่งจริงด้วย firebase-admin ไว้แล้ว (`createFirebasePushSender`, โหลดแบบ dynamic import)
 - ✅ ติดตั้ง `firebase-admin` ใน `apps/api` แล้ว (test/build ผ่าน, default ยังเป็น mock)
-- ⏳ **เปิดใช้ push จริง** เมื่อพร้อม:
-  1. ตั้ง `FIREBASE_SERVICE_ACCOUNT_JSON` ใน Render (service account key จาก Firebase Console → Project Settings → Service Accounts, เก็บเป็นความลับ)
-  2. สลับ `PUSH_SENDER=firebase` (ทำหลังใส่ key แล้วเท่านั้น ไม่งั้น API จะ crash ตอนเริ่ม)
-  3. ทดสอบส่ง push จริงบนเครื่อง
+- ✅ **เปิดใช้ push จริงบน Production แล้ว (3 ธ.ค. 2026):** เจ้าของตั้ง `PUSH_SENDER=firebase` ใน Render Dashboard
+  (ใช้ `FIREBASE_SERVICE_ACCOUNT_JSON` ที่มีอยู่แล้ว) และ `render.yaml` ตั้งค่าเดียวกัน
+  ทดสอบบนมือถือจริงด้วยแอปจาก Google Play: ทีมงานตอบแชท → แจ้งเตือนเด้งภายในไม่กี่วินาที → แตะแล้วเปิดหน้าแชทถูก
+  ถ้าต้องปิด ให้ตั้งกลับเป็น `mock` (ไม่ส่งแจ้งเตือน) ส่วน Staging ยังเป็น `mock`
 - [x] Production ตั้ง `FIREBASE_AUTH_DELETE_ENABLED=true` แล้วตั้งแต่ 24 พ.ย. 2026
       (เจ้าของอนุมัติ, แก้ใน Render Dashboard และ `render.yaml` ตั้ง `"true"` ตรงกัน)
       ก่อนเปิดเซิร์ฟเวอร์วันเดียวกันตรวจผ่าน Chrome ของเจ้าของว่า
@@ -278,8 +278,8 @@
       งานที่เหลือคือตั้ง `SENTRY_DSN` และ Mobile define ต่อ environment แล้วยืนยันว่ารายงานไปถึงจริง
 - [ ] ไฟล์ symbols ของ build ที่พรางโค้ด — build ขึ้น Store ของ Android และ iOS ใช้ `--obfuscate` กับ `--split-debug-info` แล้ว;
       งานที่เหลือคือตั้งการอัปโหลด symbols ให้ระบบรายงานข้อผิดพลาดอัตโนมัติ ระหว่างนี้ต้องเก็บโฟลเดอร์ symbols คู่กับทุก release แล้วใช้ `flutter symbolize` อ่าน stack trace เอง
-- [x] FCM backend sender + device token endpoint มีในโค้ดแล้ว; งานที่เหลือคือ
-      ใส่ service account, ตั้ง `PUSH_SENDER=firebase`, ตั้ง APNs และทดสอบเครื่องจริง
+- [x] FCM backend sender + device token endpoint มีในโค้ดแล้ว; Production ตั้ง `PUSH_SENDER=firebase`
+      และทดสอบบน Android จริงผ่านแล้ว (3 ธ.ค. 2026); งานที่เหลือคือตั้ง APNs และทดสอบบน iPhone
 - ~~Analytics: ตัวดึง views/likes จริงจากแพลตฟอร์ม (ตอนนี้แสดง 0)~~ — **ยกเลิกแล้ว**
   ตาม [Retired Features ใน AGENTS.md](AGENTS.md#retired-features-do-not-revive);
   การดึงสถิติโพสต์โซเชียลไม่ใช่งานเปิดบริการที่เหลือ

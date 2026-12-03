@@ -107,6 +107,10 @@ export type UploadSessionStore = {
   // strictly before `deletedBefore` that hold no operation or deletion run, and
   // returns the count. DELETING markers are unfinished deletions and are kept.
   pruneDeletedOwners: (input: { deletedBefore: string; limit: number }) => Promise<number>;
+  // Maintenance only, database stores: hands the files of uploads completed
+  // before `completedBefore` that no post names to the released-file cleanup
+  // (unusedUploadRelease.ts). Missing in stores without that cleanup.
+  releaseUnusedCompleted?: (input: { completedBefore: string }) => Promise<{ checked: number; released: number }>;
 };
 
 const accountDeletingError = () =>

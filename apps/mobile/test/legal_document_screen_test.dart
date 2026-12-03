@@ -397,8 +397,9 @@ void main() {
       // 42 since the Terms summary names account sets and the downgrade lock,
       // 43 since it states the store link page content rule (App Store 1.2),
       // 44 since the privacy summary names the account copy of the AI
-      // caption writing style (2026-11-22).
-      expect(thai, inInclusiveRange(25, 44), reason: document.title);
+      // caption writing style (2026-11-22), 45 since it states when unused
+      // uploads are deleted (2026-12-03).
+      expect(thai, inInclusiveRange(25, 45), reason: document.title);
     }
   });
 }

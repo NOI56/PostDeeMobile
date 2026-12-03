@@ -9,6 +9,8 @@ import {
   type UploadSession,
   type UploadSessionStore
 } from './uploadSessionStore.js';
+import { unusedUploadReleaseCutoff } from './unusedUploadRelease.js';
+import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
 
 export const multipartUploadProtocol = 'multipart-v1' as const;
 
@@ -110,11 +112,14 @@ export type ManagedUploadService = {
   // Settles COMPLETING sessions past the completion drain time (COMPLETED or
   // back to UPLOADING), then aborts the R2 multipart upload of each expired
   // UPLOADING session and retires the session, at most `limit` of each per
-  // call. Failures count in `failed` and are retried by a later sweep.
+  // call. Where the store supports it, it then hands completed uploads that
+  // no post names to the released-file cleanup (unusedUploadRelease.ts).
+  // Failures count in `failed` and are retried by a later sweep.
   sweepExpiredSessions: (options?: { limit?: number }) => Promise<ExpiredUploadSweepResult>;
 };
 
-export type ExpiredUploadSweepResult = { retired: number; failed: number };
+// `released` is present only where the store releases unused uploads.
+export type ExpiredUploadSweepResult = { retired: number; failed: number; released?: number };
 
 export const defaultExpiredUploadSweepLimit = 25;
 
@@ -650,6 +655,22 @@ export const createManagedUploadService = ({
         }
       } catch {
         result.failed += 1;
+      }
+    }
+
+    // Completed uploads no post names. Only database work: the files are
+    // deleted later by post media retention's released-file cleanup.
+    if (store.releaseUnusedCompleted) {
+      result.released = 0;
+      try {
+        const { released } = await store.releaseUnusedCompleted({
+          completedBefore: unusedUploadReleaseCutoff(now()).toISOString()
+        });
+        result.released = released;
+        if (released > 0) console.log('Unused uploads released for deletion', { count: released });
+      } catch (error) {
+        result.failed += 1;
+        reportMonitoringError(error, { operation: 'scheduler.uploadSweep' });
       }
     }
 

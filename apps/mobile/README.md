@@ -30,6 +30,25 @@ Tests: `support_chat_reply_notifications_test.dart`,
 `android_push_channel_test.dart`, and two shell tests in
 `postdee_shell_test.dart`. Not checked on a phone yet.
 
+## A deleted upload is uploaded again instead of blocking the send (2026-12-03)
+
+The API now deletes finished uploads that no post uses about 8 days after
+they complete, besides the files of finished and deleted posts. A draft,
+per-channel post or clip set sent again after that gets
+`409 UPLOAD_MEDIA_EXPIRED`. The composer used to keep the saved upload
+receipt, so every later send named the same deleted file. Now
+`uploader_publish_refusals.dart` drops the receipt and saves the draft
+without it, and the next send uploads the clip from the phone under the same
+request ID. Nothing was created or charged by the refused send. The
+message is one generic sentence in Thai, English, Vietnamese,
+Filipino/Tagalog and Japanese. The two idempotency refusals moved into the
+same part file, so `uploader_screen.dart` got shorter. The in-app privacy
+summary (Thai and English) states the 8-day rule. Tests:
+`publish_draft_flow_test.dart` (a deleted upload drops the saved receipt and
+the next send uploads again), `api_error_message_test.dart` and
+`privacy_english_test.dart`.
+
+
 ## Audit run-4 leftovers: the deleted-clip message in every language (2026-12-03)
 
 The message shown when a new post names a clip whose uploaded file was already

@@ -124,6 +124,8 @@ void main() {
         'ms': ['Utama', 'Pautan kedai', 'Akaun'],
         'tl': ['Home', 'Store link', 'Account'],
         'ja': ['ホーム', 'ストアリンク', 'アカウント'],
+        'es': ['Inicio', 'Store link', 'Cuenta'],
+        'pt': ['Início', 'Store link', 'Conta'],
       };
 
       expect(

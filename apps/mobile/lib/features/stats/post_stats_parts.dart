@@ -15,10 +15,11 @@ import '../shared/postdee_line_breaks.dart';
 /// grouping below 10,000, then "12.4K", "1.2M", "3B" (Japanese: "1.2万",
 /// "3億"). Vietnamese writes the decimal with a comma. Shortened values are
 /// cut, never rounded up, so 999,999 shows "999K" and not "1000K".
+/// Brazilian Portuguese writes numbers like Vietnamese ("12,4K", "9.800").
 String formatPostStatsCount(int value, String languageCode) {
   final code = postDeeCanonicalLanguageCode(languageCode);
-  final decimal = code == 'vi' ? ',' : '.';
-  final group = code == 'vi' ? '.' : ',';
+  final decimal = _commaDecimal(code) ? ',' : '.';
+  final group = _commaDecimal(code) ? '.' : ',';
   final count = value < 0 ? 0 : value;
   if (code == 'ja') {
     if (count >= 100000000) return '${_short(count / 100000000, decimal)}億';
@@ -39,6 +40,10 @@ String _short(double value, String decimal) {
   return rest == 0 ? '$whole' : '$whole$decimal$rest';
 }
 
+/// Languages that write a decimal comma and group thousands with a dot.
+/// Latin-American Spanish keeps the dot, as Mexico writes it.
+bool _commaDecimal(String code) => code == 'vi' || code == 'pt';
+
 String _grouped(int value, String group) {
   final digits = value.toString();
   final out = StringBuffer();
@@ -56,7 +61,7 @@ String formatPostStatsPercent(double value, String languageCode) {
   final tenths = (value.abs() * 10).round();
   final whole = tenths ~/ 10;
   final rest = tenths % 10;
-  final decimal = code == 'vi' ? ',' : '.';
+  final decimal = _commaDecimal(code) ? ',' : '.';
   return rest == 0 ? '$whole%' : '$whole$decimal$rest%';
 }
 

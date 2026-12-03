@@ -38,7 +38,8 @@ const promptsFor = async (fields: Record<string, unknown> = {}, clipEvidence = e
 
 describe('app language as the final automatic caption fallback', () => {
   it.each([
-    ['vi', 'ภาษาเวียดนาม'], ['tl', 'ภาษาฟิลิปปินส์'], ['fil-PH', 'ภาษาฟิลิปปินส์']
+    ['vi', 'ภาษาเวียดนาม'], ['tl', 'ภาษาฟิลิปปินส์'], ['fil-PH', 'ภาษาฟิลิปปินส์'],
+    ['es-MX', 'ภาษาสเปน'], ['pt-BR', 'ภาษาโปรตุเกส']
   ])('uses %s only after speech, visible text and guidance without changing explicit output', async (appLanguage, label) => {
     const legacy = await promptsFor();
     const localized = await promptsFor({ appLanguage });
@@ -62,7 +63,8 @@ describe('app language as the final automatic caption fallback', () => {
     { supplied: 'en-US', normalized: 'en' }, { supplied: 'ko', normalized: 'en' },
     { supplied: 'ja-JP', normalized: 'ja' },
     { supplied: 'vi-VN', normalized: 'vi' }, { supplied: 'tl-PH', normalized: 'tl' },
-    { supplied: 'fil-PH', normalized: 'tl' }
+    { supplied: 'fil-PH', normalized: 'tl' }, { supplied: 'es-MX', normalized: 'es' },
+    { supplied: 'pt-BR', normalized: 'pt' }
   ])('normalizes appLanguage $supplied through the HTTP route without changing caption cost', async ({ supplied, normalized }) => {
     const generate = vi.fn(async (_input: RealClipCaptionGenerateInput) => ({
       model: 'test-model', ...caption, affiliateLinkPlaceholder: '',

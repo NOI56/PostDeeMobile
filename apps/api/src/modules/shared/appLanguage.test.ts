@@ -7,7 +7,8 @@ describe('app language normalization', () => {
     ['th', 'th'], ['en', 'en'], ['en-US', 'en'], ['TH-th', 'th'],
     ['th_TH', 'th'], ['ja', 'ja'], ['ja-JP', 'ja'], ['ko', 'en'], [' fr-FR ', 'en'], ['', 'en'],
     [undefined, null], [null, null], [42, 'en'],
-    ['vi-VN', 'vi'], ['fil-PH', 'tl'], ['TL', 'tl'], ['constructor', 'en']
+    ['vi-VN', 'vi'], ['fil-PH', 'tl'], ['TL', 'tl'], ['constructor', 'en'],
+    ['es-419', 'es'], ['ES_mx', 'es'], ['pt-BR', 'pt'], ['pt-PT', 'pt']
   ])('normalizes %s to %s', (input, expected) => {
     expect(normalizeAppLanguage(input)).toBe(expected);
   });
@@ -16,6 +17,8 @@ describe('app language normalization', () => {
     expect(canonicalAppLanguage('fil')).toBe('tl');
     expect(canonicalAppLanguage('VI')).toBe('vi');
     expect(canonicalAppLanguage('JA')).toBe('ja');
+    expect(canonicalAppLanguage('es')).toBe('es');
+    expect(canonicalAppLanguage('PT')).toBe('pt');
     expect(canonicalAppLanguage('ko')).toBeNull();
     expect(canonicalAppLanguage('*')).toBeNull();
   });

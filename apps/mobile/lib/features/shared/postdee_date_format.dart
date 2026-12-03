@@ -49,6 +49,17 @@ const postDeeFilipinoMonthsShort = [
   'Hul', 'Ago', 'Set', 'Okt', 'Nob', 'Dis',
 ];
 
+/// Spanish and Portuguese write short months in lower case: "12 nov 2026".
+const postDeeSpanishMonthsShort = [
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+  'jul', 'ago', 'sept', 'oct', 'nov', 'dic',
+];
+
+const postDeePortugueseMonthsShort = [
+  'jan', 'fev', 'mar', 'abr', 'mai', 'jun',
+  'jul', 'ago', 'set', 'out', 'nov', 'dez',
+];
+
 /// Short month names per interface language (canonical codes). A language
 /// without an entry uses English; see `docs/ADDING_A_UI_LANGUAGE.md`.
 const Map<String, List<String>> postDeeShortMonthsByLanguage = {
@@ -57,6 +68,8 @@ const Map<String, List<String>> postDeeShortMonthsByLanguage = {
   'vi': postDeeVietnameseMonthsShort,
   'tl': postDeeFilipinoMonthsShort,
   'ja': postDeeJapaneseMonths,
+  'es': postDeeSpanishMonthsShort,
+  'pt': postDeePortugueseMonthsShort,
 };
 
 /// Japanese month names, the same in short and full form: "1月" to "12月".
@@ -89,6 +102,14 @@ const Map<String, List<String>> postDeeFullMonthsByLanguage = {
     'Hulyo', 'Agosto', 'Setyembre', 'Oktubre', 'Nobyembre', 'Disyembre',
   ],
   'ja': postDeeJapaneseMonths,
+  'es': [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+  ],
+  'pt': [
+    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+  ],
 };
 
 List<String> postDeeFullMonths(String languageCode) =>
@@ -103,6 +124,8 @@ const Map<String, List<String>> postDeeWeekdayLabelsByLanguage = {
   'vi': ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
   'tl': ['Lun', 'Mar', 'Miy', 'Huw', 'Biy', 'Sab', 'Lin'],
   'ja': ['月', '火', '水', '木', '金', '土', '日'],
+  'es': ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
+  'pt': ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'],
 };
 
 List<String> postDeeWeekdayLabels(String languageCode) =>

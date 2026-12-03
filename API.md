@@ -181,8 +181,9 @@ is answered by the same process.
   because old builds ignore `publicUrl`.
 
 Public `GET /p/:slug` and its missing/unpublished-page 404 negotiate only the
-page chrome through `Accept-Language`: `th`, `en`, `vi`, `tl` (including regional
-forms and the `fil` alias for `tl`). Quality/header order and existing wildcard
+page chrome through `Accept-Language`: `th`, `en`, `vi`, `tl`, `ja`, `es` and `pt`
+(including regional forms such as `es-MX` and `pt-BR`, and the `fil` alias for
+`tl`). A `*` wildcard still falls back only to the earlier four. Quality/header order and existing wildcard
 exclusions are preserved; unsupported or absent preferences fall back to English.
 Quality parameters accept optional spaces/tabs and case-insensitive `q` names:
 `vi; q=0.2, en; q=0.9` selects English, just like the compact header without spaces.
@@ -2551,8 +2552,9 @@ the post was kept because a channel already has it.
 Registers the authenticated user's FCM token. Body:
 `{ "token": "...", "platform": "IOS|ANDROID|WEB", "language": "th" }`;
 `platform` and `language` are optional. `language` is the app interface
-language: region tags are reduced (`en-US` becomes `en`, `vi-VN` becomes `vi`),
-`th`, `en`, `vi` and `tl` are kept, and `fil`/`fil-PH` normalize to `tl`.
+language: region tags are reduced (`en-US` becomes `en`, `vi-VN` becomes `vi`,
+`es-MX` becomes `es`, `pt-BR` becomes `pt`), `th`, `en`, `vi`, `tl`, `ja`, `es`
+and `pt` are kept, and `fil`/`fil-PH` normalize to `tl`.
 Any other value is stored as `en`. A missing or `null` value stores
 no language. Registering the same token again updates its language, including
 clearing it when an older client omits the field.
@@ -2593,7 +2595,8 @@ Recipient filtering alone cannot establish backend cleanup or control OS
 background notifications; that lifecycle still needs runtime verification.
 
 Every push is sent once per language group of the recipient's devices: Thai,
-English, Vietnamese or Filipino/Tagalog for `th`, `en`, `vi` or `tl`; an older
+English, Vietnamese, Filipino/Tagalog, Japanese, Spanish or Portuguese for
+`th`, `en`, `vi`, `tl`, `ja`, `es` or `pt`; an older
 device with no stored language retains Thai. Delivery and dead-token
 cleanup run separately per group. Every push also asks the device for its
 default notification sound (`android.notification.sound` and
@@ -4627,7 +4630,7 @@ Requires a paid plan (Starter, Pro or Business); Basic gets `402`.
 | `pricingModel` | Optional; the only accepted value is `"per_generation"` |
 | `expectedCredits` | The price the app showed (rules below) |
 | `captionLanguage` | Optional `auto` (the default) or one of the 109 codes in `shared/caption-languages.json`; the aliases `iw`, `tl` and `mni` become `he`, `fil` and `mni-Mtei`. Another value returns `400` before media download, provider work or charging |
-| `appLanguage` | Optional app interface language, reduced like `POST /devices` `language` (`th`, `en`, `vi`, `tl`, with `fil` aliasing `tl`). With Automatic output it is the final fallback after clip speech, main readable text and guidance; explicit output always wins. UI `tl` uses the caption catalog's `fil` output. Missing keeps the former Thai default |
+| `appLanguage` | Optional app interface language, reduced like `POST /devices` `language` (`th`, `en`, `vi`, `tl`, `ja`, `es`, `pt`, with `fil` aliasing `tl`). With Automatic output it is the final fallback after clip speech, main readable text and guidance; explicit output always wins. UI `tl` uses the caption catalog's `fil` output. Missing keeps the former Thai default |
 | `guidance`, `writingStyle`, `deleteAfterUse` | Optional; see the notes below |
 | `clientTimeoutMs` | Optional positive number: how long the app still waits for this answer. The route deadline becomes the smaller of the tier budget and this value minus 3,000 ms (2026-11-27, see "App time left sets the deadline" below). Other values are ignored |
 

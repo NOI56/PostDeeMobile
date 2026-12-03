@@ -17,6 +17,14 @@ const Map<String, Map<String, String>> postDeeLegalBodiesByLanguage = {
     'Privacy policy': _privacyJapanese,
     'Terms of service': _termsJapanese,
   },
+  'es': {
+    'Privacy policy': _privacySpanish,
+    'Terms of service': _termsSpanish,
+  },
+  'pt': {
+    'Privacy policy': _privacyPortuguese,
+    'Terms of service': _termsPortuguese,
+  },
 };
 
 /// Unknown documents and Thai/English are deliberately left to their original
@@ -438,3 +446,279 @@ AI
 お問い合わせ：postdee.support@gmail.com
 
 規約全文：https://postdee.link/terms/en（2026年11月24日発効）''';
+
+const _privacySpanish =
+    '''Esta política resumida explica qué información usa PostDee, por qué y quién la recibe cuando eliges videos, escribes descripciones con IA, conectas cuentas de redes sociales, publicas o programas publicaciones, contactas al equipo y administras tu plan.
+
+Qué información recopilamos
+- La cuenta y el correo electrónico que usas para iniciar sesión mediante el servicio de inicio de sesión de Google: tu ID de usuario, tu nombre visible, tu foto de perfil y si tu correo electrónico y tu número de teléfono están verificados. Tu número de teléfono y los códigos de un solo uso los gestiona el servicio de inicio de sesión de Google.
+- El momento en que confirmaste que cumples el requisito de edad. No recopilamos tu fecha de nacimiento.
+- Los videos y las descripciones que subes para publicar o programar, incluidos el audio o los fotogramas tomados del video, los hashtags, las plantillas, las imágenes de portada y la configuración de marca de agua
+- Detalles de las publicaciones: las plataformas y los modos de envío que eliges, las fechas y horas, el estado en la cola y los resultados de éxito o error
+- Cuentas de redes sociales conectadas: la plataforma, el nombre visible de la cuenta, los ID de la cuenta y el ID de conexión que emite el proveedor externo de conexión con redes sociales. PostDee no guarda las contraseñas de las cuentas de redes sociales. Esto incluye el conjunto de cuentas al que pertenece cada cuenta y los nombres que les das a tus conjuntos.
+- Planes y compras: tu plan, el estado de tu membresía, la fecha de fin del período y los eventos de compra de la App Store o Google Play, además de los créditos de publicación y los créditos de descripciones con IA que usas. PostDee no recibe directamente los datos de tu tarjeta de pago.
+- Mensajes, stickers e imágenes que envías en el chat de soporte (los datos adicionales de una imagen, como su ubicación GPS, se eliminan antes de guardarla), las respuestas del equipo y el estado de la conversación, además de un token de notificaciones, la plataforma de tu dispositivo y el idioma de la app cuando permites las notificaciones
+- Medición de uso e informes de errores, como el inicio de sesión, la selección de videos, los resultados de las publicaciones y los errores de la app. Los eventos que define la propia app no incluyen el contenido de los videos, las descripciones ni las direcciones de correo electrónico. Cuando los servicios de Google están activados en la app, esto funciona automáticamente y la app todavía no tiene un interruptor aparte para desactivarlo.
+- Estilo de escritura de las descripciones con IA: tus opciones de tono, longitud y emojis, y hasta 3 descripciones de ejemplo por conjunto de cuentas e idioma de la descripción, aprendidas de descripciones con IA que editas o que agregas tú. Se guardan con tu cuenta de PostDee para que puedas usarlas en cualquier teléfono. La app quita los hashtags, enlaces, direcciones de correo electrónico y números de teléfono antes de guardarlas, envía los ejemplos al proveedor externo de IA con las solicitudes de descripciones mientras la función de recordar está activada, te permite eliminarlos en la pantalla de estilo de escritura y los elimina cuando eliminas tu cuenta. La app también cuenta cuánto editas las descripciones con IA, sin enviar el texto de la descripción.
+- Tu dirección IP y los detalles de las solicitudes necesarios para los límites de solicitudes, la seguridad y la solución de problemas
+
+Borradores en este dispositivo
+- Cuando guardas un borrador, la app copia el video, la imagen de portada y los detalles del borrador en su propio almacenamiento, por separado para cada cuenta con sesión iniciada.
+- Guardar un borrador no lo sube a los servidores de PostDee, no lo envía a ninguna plataforma, no lo agrega a la cola ni usa cuota de publicaciones.
+- Los borradores no se sincronizan entre dispositivos, pero pueden incluirse en las copias de seguridad del sistema operativo según tu configuración: en iOS pueden formar parte de una copia de seguridad del dispositivo o de iCloud, mientras que la app de Android tiene desactivada la copia de seguridad de la app.
+- La app guarda imágenes de vista previa pequeñas de tus publicaciones y borradores (hechas a partir de la portada o de un fotograma del clip) en su almacenamiento en este dispositivo, separadas por cuenta, para que las listas las muestren de inmediato sin volver a cargar el clip. Las imágenes en este dispositivo siguen las mismas reglas de copia de seguridad que los borradores y se eliminan cuando eliminas tu cuenta en la app. Cuando confirmas una publicación, la app también sube una imagen de vista previa pequeña de esa publicación (de unos 288x512 píxeles) para guardarla con la publicación; consulta Conservación y eliminación de datos. Las imágenes de los borradores no se envían a ningún lado.
+- La app intenta eliminar el borrador después de que la API acepta la publicación en la cola. Si un paso falla antes de que la publicación se acepte en la cola, el borrador se conserva. Si no se puede eliminar un archivo, la app te avisa que puede seguir en el dispositivo.
+- Enviar un borrador a TikTok o guardar un borrador en una página de Facebook no es un borrador local. Una vez que confirmas, el video se sube, entra en la cola, usa cuota y se envía según tus instrucciones.
+
+Cómo usamos tus datos
+- Para iniciar tu sesión, verificar los beneficios de tu plan y evitar accesos no autorizados
+- Para subir tus videos, publicar y programar publicaciones en las plataformas que elijas, darles seguimiento e informarte los resultados del envío
+- Para escribir descripciones con IA a partir de los clips que elijas, y mostrar plantillas, el calendario, las cuotas y el estado de envío
+- Para responder preguntas en el chat de soporte, mostrar avisos sobre el estado del servicio y gestionar compras, restauraciones, renovaciones y cancelaciones
+- Para medir la estabilidad de la app, detectar errores, aplicar límites de solicitudes, mantener seguro el servicio y atender las solicitudes de eliminación de cuenta
+
+IA y proveedores externos
+- Cuando usas el asistente de descripciones con IA, el audio del clip y los fotogramas tomados de él se envían a un proveedor externo de IA, incluido Google, para ayudar a escribir descripciones, hashtags y ganchos. En el modo Smart, cuando está activado, también se puede enviar un video de vista previa del clip.
+- El audio del clip puede enviarse a un proveedor externo de transcripción para convertir la voz en texto como forma alternativa de escribir descripciones.
+- El asistente automático del chat está desactivado de forma predeterminada. Si el equipo lo activa, hasta tus últimos 20 mensajes del chat de soporte, tu plan, el estado de tus últimas 5 publicaciones y los avisos de servicio activos pueden enviarse a un proveedor externo de IA para redactar una respuesta. Las direcciones de correo electrónico, los números de teléfono con formato de Tailandia y los números largos de los mensajes se reemplazan antes del envío, pero todo lo demás que escribiste se envía tal como lo escribiste. Las imágenes del chat no se le envían.
+- Los resultados de la IA pueden ser incorrectos, incompletos o inadecuados para el contexto. Revísalos siempre antes de usarlos o publicarlos.
+
+Quién recibe tus datos
+- Google: inicio de sesión, medición de uso, informes de errores y notificaciones. Un proveedor externo de informes de errores (cuando está activado) recibe solo informes técnicos de errores filtrados, sin datos que te identifiquen ni capturas de pantalla.
+- Un proveedor de servidores y bases de datos en Singapur, y un proveedor de almacenamiento de archivos en la nube para los videos subidos. Otros proveedores pueden procesar datos en otros países y conservarlos según sus propios términos. Puedes pedir la lista actual de proveedores en postdee.support@gmail.com.
+- Un proveedor externo de conexión con redes sociales recibe el video, la descripción, la portada, la hora de publicación y la configuración de cada plataforma para enviarlos a la cuenta de TikTok, YouTube, Instagram o Facebook que elijas.
+- Un proveedor de membresías y compras, la App Store y Google Play, para compras y restauraciones
+- No vendemos información personal a terceros, pero podemos divulgar datos cuando sea necesario para cumplir la ley o una orden legal, evitar daños o hacer cumplir los términos del servicio.
+
+Conservación y eliminación de datos
+- Los datos de la cuenta, las publicaciones, las conexiones, el plan y la cuota se conservan mientras tu cuenta esté activa o mientras el servicio los necesite. Los mensajes del chat de soporte se conservan mientras tu cuenta esté activa y se eliminan con ella. Las imágenes del chat se eliminan 30 días después de enviarse, o cuando se elimina tu cuenta.
+- Los videos y las portadas subidos se guardan con el proveedor de almacenamiento de archivos en la nube para la IA y la publicación. Los archivos de video y portada de una publicación se eliminan automáticamente unos 7 días después de que la publicación termina, ya sea que haya tenido éxito, éxito parcial o haya fallado. Los detalles de la publicación, como la descripción y los resultados del envío, se conservan como se describe arriba.
+- Los archivos subidos que ninguna publicación usa (por ejemplo, un clip que nunca se envió como publicación o un archivo subido para escribir descripciones con IA) se eliminan automáticamente a más tardar unos 8 días después de que terminó la subida.
+- Una imagen de vista previa pequeña de cada publicación (de unos 288x512 píxeles) se guarda con el mismo proveedor de almacenamiento de archivos en la nube, para que la publicación siga mostrando una imagen en todos los dispositivos después de que se eliminen su video y su portada. Solo se muestra en la app, nunca se envía a las plataformas sociales y se conserva hasta que se elimina la cuenta.
+- La eliminación de cuentas del lado del servicio está desactivada temporalmente hasta que pase las pruebas con los servicios reales. Una vez que esté activada y una eliminación se complete, se cancelan las publicaciones en cola, se quitan las conexiones con redes sociales, se eliminan tus videos y registros de la base de datos, y la cuenta de inicio de sesión se elimina al final.
+- Después de eliminar una cuenta, el ID interno de la cuenta y la hora en que se confirmó la eliminación se conservan como registro. Cuando el equipo elimina una cuenta por una solicitud por correo electrónico, también se conserva quién lo hizo, el motivo y el resultado. Estos registros no contienen tu dirección de correo electrónico, tu nombre ni tu contenido.
+- Eliminar tu cuenta no cancela tu suscripción de la App Store o Google Play. Adminístrala por separado en la tienda.
+
+Tus derechos
+- Puedes elegir si la app puede acceder a tu galería de fotos y enviarte notificaciones, editar el borrador de tu perfil en la app y desconectar las cuentas de redes sociales compatibles.
+- Envía por correo electrónico a postdee.support@gmail.com tus solicitudes para acceder a tus datos personales o corregirlos, u otras solicitudes sobre ellos. Todavía no hay pasos dentro de la app para estas solicitudes.
+- Cuando la eliminación del lado del servicio esté activada, podrás eliminar tu cuenta desde la página Cuenta para eliminar los datos que guarda el servicio (es posible que debas iniciar sesión de nuevo), o solicitar la eliminación sin la app en postdee.support@gmail.com. Esto puede no eliminar los archivos guardados solo en tu dispositivo ni las copias en copias de seguridad, así que deberías eliminar los borradores o borrar los datos de la app por separado.
+- Puedes eliminar borradores individuales desde la página de borradores, y borrar los datos guardados en este dispositivo borrando los datos de la app o desinstalándola.
+- Ningún sistema puede garantizar una seguridad total. Si crees que alguien accedió a tu cuenta sin permiso, avísanos en postdee.support@gmail.com.
+- Puedes presentar una queja ante la Oficina del Comité de Protección de Datos Personales (PDPC) de Tailandia, o ante la autoridad de protección de datos del país donde vives.
+
+Edad y países
+- PostDee es solo para personas que hayan alcanzado la mayoría de edad según la ley del país donde viven y tengan al menos 18 años (20 en Tailandia), y solo está disponible en Tailandia, otros países miembros de la ASEAN, Australia, Nueva Zelanda, los Emiratos Árabes Unidos, Catar, Kuwait, Sri Lanka y Japón, en cada caso donde la app se pueda descargar de la App Store o Google Play. No tenemos la intención de recopilar datos de menores. Si descubres que un menor está usando el servicio, avísanos por correo electrónico.
+
+Cambios
+- Podemos actualizar esta política cuando cambien las funciones, los proveedores o la ley, y daremos un aviso razonable sobre los cambios importantes.
+
+Contacto: postdee.support@gmail.com
+
+Política completa (en inglés): https://postdee.link/privacy/en (vigente desde el 24 de noviembre de 2026)''';
+
+const _termsSpanish =
+    '''Al usar PostDee, aceptas los siguientes términos y la política de privacidad. Si no estás de acuerdo, por favor no uses el servicio.
+
+Quién puede usar PostDee
+- Debes haber alcanzado la mayoría de edad según la ley del país donde vives y tener al menos 18 años (20 en Tailandia). PostDee no está disponible para menores, y la app te pide que lo confirmes antes de empezar a usarla.
+- Si usas PostDee para una tienda, una empresa u otra persona, confirmas que tienes la autoridad para actuar en su nombre.
+- PostDee está disponible en Tailandia, otros países miembros de la ASEAN, Australia, Nueva Zelanda, los Emiratos Árabes Unidos, Catar, Kuwait, Sri Lanka y Japón, en cada caso donde la app se pueda descargar de la App Store o Google Play. Todavía no está disponible en otros países.
+
+Cuenta y seguridad
+- Proporciona información correcta, mantén seguros tu dispositivo, tu cuenta de inicio de sesión y tus cuentas de redes sociales, y no permitas que otras personas usen tu sesión.
+- Conecta solo cuentas de redes sociales que controles, iniciando sesión y dando permiso en la propia página de esa plataforma. PostDee no guarda las contraseñas de las cuentas de redes sociales.
+- Una cuenta de red social solo puede estar conectada a una cuenta de PostDee a la vez. Si otro miembro conecta la misma cuenta y confirma el traslado, se cancelan tus publicaciones que todavía esperan enviarse a esa cuenta, y recibes un aviso sin que se te diga quién la trasladó. Si no la trasladaste tú, vuelve a conectarla en la página Conectar canales.
+- Las cuentas de redes sociales se agrupan en conjuntos de cuentas, como "Cuenta 1" y "Cuenta 2", cada uno con una cuenta por plataforma. Todos los planes incluyen 1 conjunto, y los planes de pago pueden comprar más conjuntos de forma mensual, hasta 10 en total (cuando esté disponible). Una publicación va a un solo conjunto. Publicar el mismo clip de nuevo en varias cuentas debe cumplir las reglas de cada plataforma y es tu responsabilidad.
+- Avisa rápidamente a postdee.support@gmail.com si crees que tu cuenta se usó sin permiso.
+
+Uso del servicio
+- Usa la app solo para publicar contenido que tengas derecho a publicar.
+- Cumple la ley y las políticas de cada plataforma social conectada.
+- Debes elegir tú los canales y revisar el modo de envío de cada canal antes de confirmar. La app no elige los canales por ti.
+- En TikTok, puedes enviar un borrador para seguir editándolo en TikTok o, cuando PostDee lo haya habilitado, publicar directamente con las opciones de audiencia más recientes de tu cuenta. En una publicación directa, eliges la audiencia y si se permiten los comentarios, Dúo y Stitch entre las opciones que TikTok le da a esa cuenta en ese momento, indicas si es contenido comercial y debes confirmar los derechos de la música y los términos correspondientes antes de enviar. Los resultados de la publicación pueden tardar mientras TikTok la procesa.
+- En YouTube Shorts, eliges la visibilidad Privado, No listado o Público y respondes preguntas sobre contenido para niños y sobre imágenes o audio hechos con IA que parecen reales.
+- Instagram publica en la cuenta conectada, con la opción de compartir en el feed. En los Reels de una página de Facebook, puedes elegir publicar o guardar como borrador. Si todavía no se puede determinar el modo de envío, no confirmes la publicación.
+- Los resultados dependen de la cuenta, la revisión de la API y la plataforma de destino. PostDee no promete que una plataforma vaya a aprobar, mostrar o conservar tu contenido.
+- Las publicaciones programadas deben configurarse para una hora futura: Starter permite hasta 14 días de anticipación y Pro hasta 30 días (Business es igual que Pro). Configurar una nueva hora o reprogramar usa los beneficios de tu plan actual. Las publicaciones ya aceptadas en la cola conservan su hora original si las reglas cambian o si cambias a un plan inferior.
+- Las publicaciones programadas pueden retrasarse o fallar. Revisa su estado después de la hora configurada, sobre todo en publicaciones comerciales o con horario crítico.
+
+IA
+- Las descripciones con IA las escribe un proveedor externo de IA, incluido Google, y se puede usar un proveedor externo de transcripción como respaldo. Los resultados de la IA pueden ser incorrectos, sesgados, incompletos o inadecuados.
+- Debes verificar los hechos, la exactitud, los derechos sobre el contenido y su idoneidad antes de publicar, y no debes basarte en los resultados de la IA como asesoramiento profesional cuando un error podría causar daños.
+
+Borradores locales
+- Los borradores de publicaciones se guardan solo en el almacenamiento local de la app. No son publicaciones en el servidor, no se sincronizan entre dispositivos y no usan créditos de publicación.
+- En iOS, el sistema operativo puede hacer copias de seguridad de los archivos de borradores según tu configuración; la app de Android tiene desactivada la copia de seguridad de la app. Eliminar tu cuenta puede no eliminar las copias guardadas solo en tu dispositivo o en copias de seguridad.
+- Un "borrador" en TikTok o Facebook significa que la publicación se envía a esa plataforma para guardarse como borrador después de que confirmas, así que se sube, entra en la cola, usa cuota y se envía a proveedores, a diferencia de un borrador local de PostDee.
+
+Planes y pagos
+- PostDee ofrece los planes Basic, Starter y Pro. Los beneficios, las cuotas y los precios que aplican se muestran en la app o en la tienda al momento de la compra. Business solo se ofrece para comprar una vez que sale a la venta.
+- Las compras se hacen a través de la Apple App Store o Google Play. PostDee no recibe directamente los datos de tu tarjeta de pago.
+- Las suscripciones pueden renovarse automáticamente según los términos de la tienda. Puedes administrar o cancelar tu suscripción en la configuración de tu cuenta de App Store o Google Play.
+- Los planes de pago se cobran mensualmente. Por ahora no hay facturación anual. Cambiar a un plan superior se aplica de inmediato; cambiar a un plan inferior se aplica cuando termina tu período pagado.
+- Si la cantidad de conjuntos de cuentas que puedes usar disminuye (por ejemplo, si cancelas conjuntos que compraste), los conjuntos que sobran siguen conectados pero bloqueados, no se eliminan. Las publicaciones programadas para un conjunto bloqueado no se envían, y el conjunto vuelve a funcionar cuando tienes suficientes conjuntos.
+- Actualmente no hay prueba gratis a través de la App Store o Google Play.
+- Los reembolsos, impuestos, períodos de facturación y cobros fallidos siguen las reglas de la tienda y la ley aplicable.
+- Eliminar tu cuenta de PostDee no cancela tu suscripción en la tienda. Cancélala antes de eliminar tu cuenta si no quieres que se renueve.
+- Si una compra se completó pero tu plan no se actualizó, usa restaurar compras o contacta al soporte.
+- Cada plan puede limitar los créditos de publicación, las descripciones con IA, la programación y la cantidad de enlaces en tu página de Store link. Los créditos de publicación se cuentan por plataforma cuando confirmas una publicación. En todos los planes, incluidos los de publicaciones ilimitadas, cada cuenta conectada puede publicar hasta 15 veces al día por plataforma, y TikTok acepta hasta 5 borradores por cuenta al día.
+
+Contenido y responsabilidad
+- Sigues siendo titular de los derechos del contenido que subes, y permites que el servicio haga copias temporales, convierta formatos y envíe el contenido a proveedores de IA, al proveedor de conexión con redes sociales y a las plataformas que elijas, solo en la medida en que lo requieran tus instrucciones.
+- Confirmas que tienes derecho a usar y publicar el contenido, que no infringe derechos de autor, marcas, privacidad ni otros derechos de otras personas, y que cuentas con el consentimiento para los datos personales de otras personas que contiene.
+- Eres responsable del contenido y la actividad de tu cuenta, dentro de los límites que permite la ley.
+- No uses la app para spam, estafas, acoso o actividades ilegales, no interfieras con el sistema, no evadas las cuotas ni las medidas de seguridad, ni uses el token o la conexión de otra persona.
+- Las páginas de Store link son públicas. No pongas en ellas contenido ni enlaces sexuales, violentos, de odio, engañosos o ilegales. Cada página tiene un enlace "Reportar contenido inapropiado", y PostDee puede retirar de inmediato una página que incumpla estas reglas.
+- Si crees que algún contenido infringe derechos de autor u otra propiedad intelectual, avisa a postdee.support@gmail.com con los detalles de la obra y dónde está el contenido.
+
+Disponibilidad y eliminación de cuenta
+- El servicio puede tener errores, retrasos o interrupciones causados por dispositivos, redes y proveedores externos. Podemos mantener, cambiar, suspender o finalizar algunas funciones, respetando los derechos de los consumidores y los términos de la tienda.
+- El sistema puede rechazar o limitar solicitudes cuando no tienes el beneficio correspondiente, ya usaste tu cuota, envías demasiadas solicitudes o no pasas las verificaciones de identidad.
+- La eliminación de cuenta existe en la app, pero está desactivada temporalmente hasta que pase las pruebas con los servicios reales.
+- Nada en estos términos elimina derechos de los consumidores ni responsabilidades que la ley no permite excluir.
+
+Cambios
+- Podemos mejorar el servicio y actualizar estos términos cuando cambien el servicio, los proveedores o la ley. En caso de cambios importantes, daremos un aviso previo razonable cuando la ley lo exija.
+
+Contacto: postdee.support@gmail.com
+
+Términos completos (en inglés): https://postdee.link/terms/en (vigentes desde el 24 de noviembre de 2026)''';
+
+const _privacyPortuguese =
+    '''Esta política resumida explica quais informações a PostDee usa, por quê e quem as recebe quando você escolhe vídeos, escreve legendas com IA, conecta contas de redes sociais, publica ou agenda posts, fala com a equipe e gerencia seu plano.
+
+O que coletamos
+- A conta e o endereço de e-mail que você usa para entrar pelo serviço de login do Google: seu ID de usuário, nome de exibição, foto de perfil e se seu endereço de e-mail e seu número de telefone estão verificados. Seu número de telefone e os códigos de uso único são tratados pelo serviço de login do Google.
+- O momento em que você confirmou que atende ao requisito de idade. Não coletamos sua data de nascimento.
+- Vídeos e legendas que você envia para publicar ou agendar, incluindo áudio ou quadros extraídos do vídeo, hashtags, modelos, imagens de capa e configurações de marca d'água
+- Detalhes dos posts: as plataformas e os modos de envio que você escolhe, datas e horários, status na fila e resultados de sucesso ou erro
+- Contas de redes sociais conectadas: a plataforma, o nome de exibição da conta, os IDs da conta e o ID de conexão emitido pelo provedor externo de conexão com redes sociais. A PostDee não armazena senhas de contas de redes sociais. Isso inclui o conjunto de contas em que cada conta está e os nomes que você dá aos seus conjuntos.
+- Planos e compras: seu plano, status da assinatura, data de fim do período e eventos de compra da App Store ou do Google Play, além dos créditos de post e dos créditos de legendas com IA que você usa. A PostDee não recebe diretamente os dados do cartão de pagamento.
+- Mensagens, figurinhas e imagens que você envia no chat de suporte (dados extras de uma imagem, como a localização GPS, são removidos antes de ela ser armazenada), respostas da equipe e o status da conversa, além de um token de notificação, a plataforma do seu dispositivo e o idioma do app quando você permite notificações
+- Medição de uso e relatórios de erro, como login, seleção de vídeo, resultados de posts e erros do app. Os eventos que o próprio app define não incluem conteúdo de vídeo, legendas nem endereços de e-mail. Quando os serviços do Google estão ativados no app, isso funciona automaticamente e o app ainda não tem uma opção separada para desativar.
+- Estilo de escrita das legendas com IA: suas escolhas de tom, tamanho e emojis, e até 3 legendas de exemplo por conjunto de contas e idioma da legenda, aprendidas com legendas com IA que você edita ou adicionadas por você. Elas ficam salvas com sua conta PostDee para que qualquer celular possa usá-las. O app remove hashtags, links, endereços de e-mail e números de telefone antes de salvá-las, envia os exemplos ao provedor externo de IA junto com os pedidos de legenda enquanto a memorização estiver ativada, permite que você os exclua na tela de estilo de escrita e os exclui quando você exclui sua conta. O app também conta o quanto você edita as legendas com IA, sem enviar o texto da legenda.
+- Seu endereço IP e os detalhes das solicitações necessários para limites de solicitações, segurança e solução de problemas
+
+Rascunhos neste dispositivo
+- Quando você salva um rascunho, o app copia o vídeo, a imagem de capa e os detalhes do rascunho para o próprio armazenamento, separadamente para cada conta com a qual você entrou.
+- Salvar um rascunho não o envia aos servidores da PostDee, não o manda para nenhuma plataforma, não o adiciona à fila e não usa a cota de posts.
+- Os rascunhos não são sincronizados entre dispositivos, mas podem ser incluídos nos backups do sistema operacional, dependendo das suas configurações: no iOS, podem fazer parte de um backup do dispositivo ou do iCloud, enquanto o app para Android desativa o backup do app.
+- O app guarda pequenas imagens de prévia dos seus posts e rascunhos (feitas a partir da capa ou de um quadro do clipe) no armazenamento dele neste dispositivo, separadas por conta, para que as listas as mostrem na hora sem carregar o clipe de novo. As imagens neste dispositivo seguem as mesmas regras de backup dos rascunhos e são excluídas quando você exclui sua conta no app. Quando você confirma um post, o app também envia uma pequena imagem de prévia desse post (cerca de 288x512 pixels) para ser guardada com o post; veja Retenção e exclusão de dados. As imagens dos rascunhos não são enviadas para lugar nenhum.
+- O app tenta excluir o rascunho depois que a API aceita o post na fila. Se uma etapa falhar antes de o post ser aceito na fila, o rascunho é mantido. Se um arquivo não puder ser excluído, o app avisa que ele ainda pode estar no dispositivo.
+- Enviar um rascunho para o TikTok ou salvar um rascunho em uma página do Facebook não é um rascunho local. Depois que você confirma, o vídeo é enviado, entra na fila, usa cota e é enviado conforme você instruiu.
+
+Como usamos seus dados
+- Para fazer seu login, verificar os benefícios do seu plano e impedir acessos não autorizados
+- Para enviar seus vídeos, publicar e agendar posts nas plataformas que você escolher, acompanhá-los e informar os resultados do envio
+- Para escrever legendas com IA a partir dos clipes que você escolher e mostrar modelos, o calendário, cotas e o status de envio
+- Para responder perguntas no chat de suporte, mostrar avisos de status do serviço e cuidar de compras, restaurações, renovações e cancelamentos
+- Para medir a estabilidade do app, detectar erros, aplicar limites de solicitações, manter o serviço seguro e atender pedidos de exclusão de conta
+
+IA e provedores externos
+- Quando você usa o assistente de legendas com IA, o áudio do clipe e os quadros extraídos dele são enviados a um provedor externo de IA, incluindo o Google, para ajudar a escrever legendas, hashtags e ganchos. No modo Smart, quando ativado, um vídeo de prévia do clipe também pode ser enviado.
+- O áudio do clipe pode ser enviado a um provedor externo de transcrição para transformar a fala em texto, como forma alternativa de escrever legendas.
+- O assistente automático do chat vem desativado por padrão. Se a equipe ativá-lo, até suas últimas 20 mensagens do chat de suporte, seu plano, o status dos seus últimos 5 posts e os avisos de serviço ativos podem ser enviados a um provedor externo de IA para redigir uma resposta. Endereços de e-mail, números de telefone no formato da Tailândia e números longos nas mensagens são substituídos antes do envio, mas todo o resto que você digitou é enviado como foi escrito. As imagens do chat não são enviadas a ele.
+- Os resultados da IA podem estar errados, incompletos ou inadequados ao contexto. Sempre confira antes de usar ou publicar.
+
+Quem recebe seus dados
+- Google: login, medição de uso, relatórios de erro e notificações. Um provedor externo de relatórios de erro (quando ativado) recebe apenas relatórios técnicos de erro filtrados, sem dados que identifiquem você nem capturas de tela.
+- Um provedor de servidor e banco de dados em Singapura e um provedor de armazenamento de arquivos na nuvem para os vídeos enviados. Outros provedores podem processar dados em outros países e guardá-los conforme os próprios termos. Você pode pedir a lista atual de provedores em postdee.support@gmail.com.
+- Um provedor externo de conexão com redes sociais recebe o vídeo, a legenda, a capa, o horário do post e as configurações de cada plataforma para enviá-los à conta do TikTok, YouTube, Instagram ou Facebook que você escolher.
+- Um provedor de assinaturas e compras, a App Store e o Google Play, para compras e restaurações
+- Não vendemos informações pessoais a terceiros, mas podemos divulgar dados quando necessário para cumprir a lei ou uma ordem legal, evitar danos ou fazer valer os termos de serviço.
+
+Retenção e exclusão de dados
+- Os dados de conta, posts, conexões, plano e cota são mantidos enquanto sua conta estiver ativa ou pelo tempo que o serviço precisar deles. As mensagens do chat de suporte são mantidas enquanto sua conta estiver ativa e são excluídas junto com ela. As imagens do chat são excluídas 30 dias depois de enviadas, ou quando sua conta é excluída.
+- Os vídeos e capas enviados ficam com o provedor de armazenamento de arquivos na nuvem para a IA e a publicação. Os arquivos de vídeo e capa de um post são excluídos automaticamente cerca de 7 dias depois que o post termina, seja com sucesso, sucesso parcial ou falha. Os detalhes do post, como a legenda e os resultados do envio, são mantidos conforme descrito acima.
+- Os arquivos enviados que nenhum post usa (por exemplo, um clipe que nunca foi enviado como post ou um arquivo enviado para escrever legendas com IA) são excluídos automaticamente em no máximo cerca de 8 dias depois que o envio terminou.
+- Uma pequena imagem de prévia de cada post (cerca de 288x512 pixels) fica guardada no mesmo provedor de armazenamento de arquivos na nuvem, para que o post continue mostrando uma imagem em todos os dispositivos depois que o vídeo e a capa forem excluídos. Ela só aparece no app, nunca é enviada às plataformas sociais e é mantida até a conta ser excluída.
+- A exclusão de contas do lado do serviço está temporariamente desativada até passar nos testes com os serviços reais. Depois que ela for ativada e uma exclusão for concluída, os posts na fila são cancelados, as conexões com redes sociais são removidas, seus vídeos e registros no banco de dados são excluídos e a conta de login é excluída por último.
+- Depois que uma conta é excluída, o ID interno da conta e o horário em que a exclusão foi confirmada são mantidos como registro. Quando a equipe exclui uma conta a pedido por e-mail, também ficam registrados quem fez a exclusão, o motivo e o resultado. Esses registros não contêm seu endereço de e-mail, nome nem conteúdo.
+- Excluir sua conta não cancela sua assinatura da App Store ou do Google Play. Gerencie a assinatura separadamente na loja.
+
+Seus direitos
+- Você pode escolher se o app pode acessar sua galeria de fotos e enviar notificações, editar o rascunho do seu perfil no app e desconectar as contas de redes sociais compatíveis.
+- Envie por e-mail para postdee.support@gmail.com pedidos de acesso ou correção dos seus dados pessoais, ou outros pedidos sobre eles. O app ainda não tem etapas próprias para esses pedidos.
+- Quando a exclusão do lado do serviço estiver ativada, você poderá excluir sua conta na página Conta para excluir os dados mantidos pelo serviço (talvez seja preciso entrar de novo), ou pedir a exclusão sem o app em postdee.support@gmail.com. Isso pode não excluir arquivos guardados só no seu dispositivo nem cópias em backups, então você deve excluir os rascunhos ou limpar os dados do app separadamente.
+- Você pode excluir rascunhos individualmente na página de rascunhos e limpar os dados guardados neste dispositivo limpando os dados do app ou desinstalando o app.
+- Nenhum sistema pode garantir segurança total. Se você acha que alguém acessou sua conta sem permissão, avise a gente em postdee.support@gmail.com.
+- Você pode fazer uma reclamação ao Escritório do Comitê de Proteção de Dados Pessoais (PDPC) da Tailândia ou à autoridade de proteção de dados do país onde você mora.
+
+Idade e países
+- A PostDee é apenas para pessoas que atingiram a maioridade segundo a lei do país onde moram e têm pelo menos 18 anos (20 na Tailândia), e só está disponível na Tailândia, em outros países-membros da ASEAN, na Austrália, na Nova Zelândia, nos Emirados Árabes Unidos, no Catar, no Kuwait, no Sri Lanka e no Japão, em cada caso onde o app puder ser baixado da App Store ou do Google Play. Não temos a intenção de coletar dados de menores de idade. Se você souber que um menor de idade está usando o serviço, avise a gente por e-mail.
+
+Alterações
+- Podemos atualizar esta política quando recursos, provedores ou a lei mudarem, e daremos um aviso razoável sobre mudanças importantes.
+
+Contato: postdee.support@gmail.com
+
+Política completa (em inglês): https://postdee.link/privacy/en (em vigor desde 24 de novembro de 2026)''';
+
+const _termsPortuguese =
+    '''Ao usar a PostDee, você concorda com os termos a seguir e com a política de privacidade. Se você não concorda, não use o serviço.
+
+Quem pode usar a PostDee
+- Você precisa ter atingido a maioridade segundo a lei do país onde mora e ter pelo menos 18 anos (20 na Tailândia). A PostDee não está disponível para menores de idade, e o app pede que você confirme isso antes de começar a usá-lo.
+- Se você usa a PostDee para uma loja, uma empresa ou outra pessoa, você confirma que tem autoridade para agir em nome dela.
+- A PostDee está disponível na Tailândia, em outros países-membros da ASEAN, na Austrália, na Nova Zelândia, nos Emirados Árabes Unidos, no Catar, no Kuwait, no Sri Lanka e no Japão, em cada caso onde o app puder ser baixado da App Store ou do Google Play. Ainda não está disponível em outros países.
+
+Conta e segurança
+- Forneça informações corretas, mantenha seguros seu dispositivo, sua conta de login e suas contas de redes sociais, e não deixe outras pessoas usarem sua sessão.
+- Conecte apenas contas de redes sociais que você controla, entrando e dando permissão na própria página dessa plataforma. A PostDee não armazena senhas de contas de redes sociais.
+- Uma conta de rede social só pode estar conectada a uma conta PostDee por vez. Se outro membro conectar a mesma conta e confirmar a transferência, seus posts que ainda aguardam envio para essa conta são cancelados, e você recebe um aviso sem saber quem fez a transferência. Se não foi você, reconecte a conta na página Conectar canais.
+- As contas de redes sociais são agrupadas em conjuntos de contas, como "Conta 1" e "Conta 2", cada um com uma conta por plataforma. Todo plano inclui 1 conjunto, e os planos pagos podem comprar mais conjuntos mensalmente, até 10 no total (quando estiver disponível). Um post vai para apenas um conjunto. Postar o mesmo clipe de novo em várias contas precisa seguir as regras de cada plataforma e é responsabilidade sua.
+- Escreva rapidamente para postdee.support@gmail.com se você acha que sua conta foi usada sem permissão.
+
+Uso do serviço
+- Use o app apenas para postar conteúdo que você tem o direito de publicar.
+- Siga a lei e as políticas de cada plataforma social conectada.
+- É você quem precisa escolher os canais e revisar o modo de envio de cada canal antes de confirmar. O app não escolhe os canais por você.
+- No TikTok, você pode enviar um rascunho para continuar editando no TikTok ou, quando a PostDee tiver disponibilizado, postar diretamente usando as opções de público mais recentes da sua conta. Em um post direto, você escolhe o público e se comentários, Dueto e Costura são permitidos, entre as opções que o TikTok oferece para essa conta no momento, informa se é conteúdo comercial e precisa confirmar os direitos da música e os termos relacionados antes de enviar. Os resultados da publicação podem demorar enquanto o TikTok processa o post.
+- No YouTube Shorts, você escolhe a visibilidade Privado, Não listado ou Público e responde a perguntas sobre conteúdo para crianças e sobre imagens ou áudio feitos com IA que parecem reais.
+- O Instagram posta na conta conectada, com uma opção de compartilhar no feed. Nos Reels de uma página do Facebook, você pode escolher publicar ou salvar como rascunho. Se o modo de envio ainda não puder ser determinado, não confirme o post.
+- Os resultados dependem da conta, da análise da API e da plataforma de destino. A PostDee não promete que uma plataforma vai aprovar, mostrar ou manter seu conteúdo.
+- Os posts agendados precisam ser definidos para um horário futuro: o Starter permite até 14 dias de antecedência e o Pro até 30 dias (o Business é igual ao Pro). Definir um novo horário ou reagendar usa os benefícios do seu plano atual. Os posts já aceitos na fila mantêm o horário original se as regras mudarem ou se você mudar para um plano inferior.
+- Os posts agendados podem atrasar ou falhar. Confira o status depois do horário definido, principalmente em posts comerciais ou com horário crítico.
+
+IA
+- As legendas com IA são escritas por um provedor externo de IA, incluindo o Google, e um provedor externo de transcrição pode ser usado como alternativa. Os resultados da IA podem estar errados, ser tendenciosos, incompletos ou inadequados.
+- Você precisa verificar os fatos, a precisão, os direitos sobre o conteúdo e a adequação antes de publicar, e não deve usar os resultados da IA como aconselhamento profissional quando um erro puder causar danos.
+
+Rascunhos locais
+- Os rascunhos de posts ficam guardados apenas no armazenamento local do app. Eles não são posts no servidor, não são sincronizados entre dispositivos e não usam créditos de post.
+- No iOS, o sistema operacional pode fazer backup dos arquivos de rascunho, dependendo das suas configurações; o app para Android desativa o backup do app. Excluir sua conta pode não excluir cópias guardadas só no seu dispositivo ou em backups.
+- Um "rascunho" no TikTok ou no Facebook significa que o post é enviado para essa plataforma para ser guardado como rascunho depois que você confirma, então ele é enviado, entra na fila, usa cota e é enviado aos provedores, diferente de um rascunho local da PostDee.
+
+Planos e pagamentos
+- A PostDee oferece os planos Basic, Starter e Pro. Os benefícios, cotas e preços que valem são mostrados no app ou na loja no momento da compra. O Business só fica disponível para compra quando começar a ser vendido.
+- As compras são feitas pela Apple App Store ou pelo Google Play. A PostDee não recebe diretamente os dados do cartão de pagamento.
+- As assinaturas podem ser renovadas automaticamente conforme os termos da loja. Você pode gerenciar ou cancelar sua assinatura nas configurações da sua conta da App Store ou do Google Play.
+- Os planos pagos são cobrados mensalmente. No momento, não há cobrança anual. Mudar para um plano superior vale na hora; mudar para um plano inferior vale quando o período pago terminar.
+- Se o número de conjuntos de contas que você pode usar diminuir (por exemplo, se você cancelar conjuntos que comprou), os conjuntos excedentes continuam conectados, mas bloqueados, sem serem excluídos. Os posts agendados para um conjunto bloqueado não são enviados, e o conjunto volta a funcionar quando você tiver conjuntos suficientes.
+- No momento, não há teste grátis pela App Store ou pelo Google Play.
+- Reembolsos, impostos, períodos de cobrança e cobranças que falharam seguem as regras da loja e a lei aplicável.
+- Excluir sua conta PostDee não cancela sua assinatura na loja. Cancele a assinatura antes de excluir sua conta se não quiser que ela seja renovada.
+- Se uma compra foi concluída, mas seu plano não foi atualizado, use restaurar compras ou entre em contato com o suporte.
+- Cada plano pode limitar os créditos de post, as legendas com IA, o agendamento e o número de links na sua página do Store link. Os créditos de post são contados por plataforma quando você confirma um post. Em todos os planos, incluindo os de posts ilimitados, cada conta conectada pode postar até 15 vezes por dia em cada plataforma, e o TikTok aceita até 5 rascunhos por conta por dia.
+
+Conteúdo e responsabilidade
+- Você continua titular dos direitos sobre o conteúdo que envia e permite que o serviço faça cópias temporárias, converta formatos e envie o conteúdo a provedores de IA, ao provedor de conexão com redes sociais e às plataformas que você escolher, somente na medida necessária para cumprir suas instruções.
+- Você confirma que tem o direito de usar e publicar o conteúdo, que ele não viola direitos autorais, marcas, privacidade ou outros direitos de outras pessoas, e que tem consentimento para os dados pessoais de outras pessoas que ele contém.
+- Você é responsável pelo conteúdo e pela atividade da sua conta, dentro dos limites permitidos por lei.
+- Não use o app para spam, golpes, assédio ou atividades ilegais, não interfira no sistema, não contorne cotas ou medidas de segurança e não use o token ou a conexão de outra pessoa.
+- As páginas do Store link são públicas. Não coloque nelas conteúdo ou links sexuais, violentos, de ódio, enganosos ou ilegais. Toda página tem um link "Denunciar conteúdo impróprio", e a PostDee pode tirar do ar na hora uma página que viole essas regras.
+- Se você acha que algum conteúdo viola direitos autorais ou outra propriedade intelectual, escreva para postdee.support@gmail.com com os detalhes da obra e onde o conteúdo está.
+
+Disponibilidade e exclusão de conta
+- O serviço pode ter erros, atrasos ou ficar fora do ar por causa de dispositivos, redes e provedores externos. Podemos manter, alterar, suspender ou encerrar alguns recursos, respeitando os direitos do consumidor e os termos da loja.
+- O sistema pode recusar ou limitar solicitações quando você não tem o benefício correspondente, já usou sua cota, envia solicitações demais ou não passa nas verificações de identidade.
+- A exclusão de conta existe no app, mas está temporariamente desativada até passar nos testes com os serviços reais.
+- Nada nestes termos remove direitos do consumidor ou responsabilidades que a lei não permite excluir.
+
+Alterações
+- Podemos melhorar o serviço e atualizar estes termos quando o serviço, os provedores ou a lei mudarem. Em caso de mudanças importantes, daremos um aviso prévio razoável quando a lei exigir.
+
+Contato: postdee.support@gmail.com
+
+Termos completos (em inglês): https://postdee.link/terms/en (em vigor desde 24 de novembro de 2026)''';

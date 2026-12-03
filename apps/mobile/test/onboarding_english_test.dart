@@ -295,7 +295,9 @@ void main() {
             .widgetList<PopupMenuItem<Locale>>(
                 find.byType(PopupMenuItem<Locale>))
             .map((item) => item.value),
-        // Japanese is selectable in every build since 2026-12-03.
+        // Japanese is selectable in every build since 2026-12-03. Spanish
+        // and Portuguese are offered by Staging builds only, so a test (like
+        // a Production build) does not list them.
         [
           const Locale('th'),
           const Locale('en'),

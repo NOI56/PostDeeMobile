@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'postdee_copy_clip_edit.dart';
 import 'postdee_copy_common.dart';
 import 'postdee_copy_draft_account_set.dart';
+import 'postdee_copy_es.dart';
 import 'postdee_copy_ja.dart';
 import 'postdee_copy_japan_seller.dart';
 import 'postdee_copy_notifications.dart';
@@ -13,6 +14,7 @@ import 'postdee_copy_store.dart';
 import 'postdee_copy_support_media.dart';
 import 'postdee_copy_threads.dart';
 import 'postdee_copy_posts.dart';
+import 'postdee_copy_pt.dart';
 import 'postdee_copy_post_stats.dart';
 import 'postdee_copy_trim.dart';
 import 'postdee_localizations.dart';
@@ -94,6 +96,8 @@ final Map<String, Map<String, String>> postDeeUiTranslationsByLanguage =
   'vi': _pairSide((pair) => pair.$1),
   'tl': _pairSide((pair) => pair.$2),
   'ja': japaneseUiTranslations,
+  'es': spanishUiTranslations,
+  'pt': portugueseUiTranslations,
 });
 
 Map<String, String> _pairSide(String Function((String, String) pair) side) =>

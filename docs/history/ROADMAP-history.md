@@ -41,6 +41,21 @@ default, the alert levels in the plan, and no waitlist.
   - capped plans near full.
 - Plan: `docs/superpowers/plans/2026-12-04-plan-sales-limits-and-capacity-alerts.md`.
 
+## Spanish and Portuguese on Staging (2026-12-03, Staging builds + Staging website)
+
+The owner asked for Latin-American Spanish and Brazilian Portuguese
+interfaces, to look at on Staging before deciding on a release.
+
+- **Language:** `es` ("Español") and `pt` ("Português (Brasil)") are
+  translated across the app, pushes, the public store page and the website
+  front page, and selectable only in Staging builds and on
+  `staging.postdee.link`.
+- **Not changed:** no country opens; Production builds, the Production
+  website and the Production API do not offer them yet.
+- **Open:** native review, a small-phone check, iOS localizations at
+  release, and the owner's decision on releasing them and on opening
+  Latin-American countries or Brazil.
+
 ## Japanese for everyone and Japan opens (2026-12-03, Mobile code + website + store settings)
 
 The owner asked why Japanese was missing from the app and the website (it had

@@ -32,6 +32,7 @@ class WebAccountPage extends StatelessWidget {
       onSendEmailVerification: scope.sendEmailVerification,
       onRefreshEmailVerification: scope.refreshEmailVerification,
       runNativePhoneAuthOperation: scope.runNativePhoneAuthOperation,
+      onOpenSupportChat: scope.openSupportChat,
       webLayout: scope.wide,
     );
     if (!scope.wide) {

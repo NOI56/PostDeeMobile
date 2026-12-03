@@ -292,7 +292,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
                   binding.isCurrent &&
                   owner == _authController.session.stableUserId &&
                   !SupportChatScreen.isOpen) {
-                unawaited(_openNotificationSupportChat());
+                unawaited(_openSupportChat());
               }
             });
           },
@@ -430,6 +430,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
               ? _authController.refreshEmailVerification
               : null,
           runNativePhoneAuthOperation: _authController.runBoundNativeAuthOperation,
+          onOpenSupportChat: () => unawaited(_openSupportChat()),
         ),
       ];
 
@@ -453,11 +454,11 @@ class _PostDeeShellState extends State<PostDeeShell> {
     unawaited(_openNotificationsAfterPermission());
   }
 
-  // A queued post gives notification permission clear context: its result
-  // and any later scheduling failure may arrive while the app is closed.
-  // Asking here keeps sign-in uninterrupted. The system decides whether a
-  // prompt appears again; the bell remains the explicit retry.
-  Future<void> _requestPostResultNotifications() async {
+  // A queued post or a support message gives notification permission clear
+  // context: its result or the team's reply may arrive while the app is
+  // closed. Asking here keeps sign-in uninterrupted. The system decides
+  // whether a prompt appears again; the bell remains the explicit retry.
+  Future<void> _requestOptionalNotifications() async {
     try {
       await _pushMessagingGateway.initialize();
     } catch (_) {
@@ -477,7 +478,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
     final route = MaterialPageRoute<void>(
       builder: (context) => NotificationsScreen(
         onOpenPost: (postId) => unawaited(_openNotificationPost(postId)),
-        onOpenSupportChat: () => unawaited(_openNotificationSupportChat()),
+        onOpenSupportChat: () => unawaited(_openSupportChat()),
         onOpenConnectChannels: () => unawaited(_openHomeConnections()),
         onPostAgain: _postAgain,
       ),
@@ -536,16 +537,18 @@ class _PostDeeShellState extends State<PostDeeShell> {
     _notificationRoutes.remove(route);
   }
 
-  /// Opens the support chat from a "the team replied" notification. Like a
-  /// notification's post, it closes when the signed-in account changes.
-  Future<void> _openNotificationSupportChat() async {
+  /// Opens the support chat from Account or a "the team replied"
+  /// notification. Like a notification's post, it closes when the signed-in
+  /// account changes.
+  Future<void> _openSupportChat() async {
     if (!mounted ||
         !_authController.session.isSignedIn ||
         _authController.session.stableUserId == null) {
       return;
     }
     final route = MaterialPageRoute<void>(
-      builder: (_) => const SupportChatScreen(),
+      builder: (_) => SupportChatScreen(
+          requestReplyNotifications: _requestOptionalNotifications),
     );
     _notificationRoutes.add(route);
     await _pageNavigator.push<void>(route);
@@ -1002,7 +1005,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
               },
               onPostAccepted: (_) {
                 if (_composerBelongsToCurrentOwner(route)) {
-                  unawaited(_requestPostResultNotifications());
+                  unawaited(_requestOptionalNotifications());
                 }
               },
               onPublishFinished: () => _finishPostComposer(route, 0),
@@ -1697,7 +1700,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
       openPostDetailById: _openNotificationPost,
       openNotifications: _openNotifications,
       openConnections: () => unawaited(_openHomeConnections()),
-      openSupportChat: () => unawaited(_openNotificationSupportChat()),
+      openSupportChat: () => unawaited(_openSupportChat()),
       openTemplates: _openTemplates,
       pushPage: _pushWebPage,
       refreshSubscription: _refreshWebSubscription,

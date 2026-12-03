@@ -61,6 +61,12 @@
         <meta-data
             android:name="google_analytics_adid_collection_enabled"
             android:value="false" />
+        <!-- Pushes go to PostDee's own named channel, which MainActivity
+             creates (PushNotificationChannel.kt). Until it exists, Firebase
+             uses its fallback "Miscellaneous" channel. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="postdee_updates" />
         <!-- Asks Google Play services to install its copy of the system photo
              picker on Android 10 and older, so picking a clip looks the same
              as on newer phones (see core/platform/system_photo_picker.dart).

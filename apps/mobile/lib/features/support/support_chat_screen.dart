@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -13,7 +14,9 @@ import '../shared/postdee_date_format.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
+import 'support_chat_media.dart';
 import 'support_chat_motion.dart';
+import 'support_picture.dart';
 
 typedef SupportChatLoader = Future<SupportChatResult> Function({String? after});
 typedef SupportMessageSender = Future<SupportMessageResult> Function({
@@ -21,6 +24,15 @@ typedef SupportMessageSender = Future<SupportMessageResult> Function({
   required String body,
 });
 typedef SupportTeamRequester = Future<void> Function();
+typedef SupportStickerSender = Future<SupportMessageResult> Function({
+  required String id,
+  required String sticker,
+});
+typedef SupportImageSender = Future<SupportMessageResult> Function({
+  required String id,
+  required Uint8List bytes,
+  required String contentType,
+});
 
 /// A random version-4 UUID, made once per message so the server recognizes
 /// a retry after a lost response instead of storing the message twice.
@@ -37,7 +49,9 @@ String newSupportMessageId([Random? random]) {
 /// The member's chat with the PostDee team. Known service problems show at
 /// the top, and new replies are polled while the screen is open. While Dot,
 /// the AI helper, is on it answers most questions; the member can also ask
-/// the team to look, and Dot keeps helping until they reply.
+/// the team to look, and Dot keeps helping until they reply. Members can
+/// also send the app's stickers and pictures (never videos), and both sides
+/// see typing dots (2026-12-03).
 class SupportChatScreen extends StatefulWidget {
   const SupportChatScreen({
     super.key,
@@ -49,6 +63,11 @@ class SupportChatScreen extends StatefulWidget {
     this.newMessageId = newSupportMessageId,
     this.now,
     this.requestReplyNotifications,
+    this.sendSticker,
+    this.sendImage,
+    this.loadImage,
+    this.sendTyping,
+    this.pickPicture,
   });
 
   final SupportChatLoader? loadChat;
@@ -64,6 +83,17 @@ class SupportChatScreen extends StatefulWidget {
   /// asked to look; it is optional, so a failure is ignored.
   final Future<void> Function()? requestReplyNotifications;
 
+  final SupportStickerSender? sendSticker;
+  final SupportImageSender? sendImage;
+  final SupportPictureLoader? loadImage;
+
+  /// Tells the team the member is typing. Without it the signal goes to the
+  /// API only when the chat itself comes from the API ([loadChat] is null).
+  final Future<void> Function()? sendTyping;
+
+  /// Lets the member choose a picture; defaults to the phone's photo picker.
+  final Future<SupportPicture?> Function()? pickPicture;
+
   static var _openCount = 0;
 
   /// Whether a support chat is on screen. A tapped reply notification uses
@@ -76,14 +106,16 @@ class SupportChatScreen extends StatefulWidget {
 }
 
 class _Outgoing {
-  _Outgoing(this.id, this.body);
+  _Outgoing(this.id, this.body, {this.sticker, this.picture});
 
   final String id;
   final String body;
+  final String? sticker;
+  final SupportPicture? picture;
   bool failed = false;
 }
 
-enum _SupportChatOperation { load, send, handoff }
+enum _SupportChatOperation { load, send, handoff, pick }
 
 class _SupportChatFailure {
   const _SupportChatFailure(this.error, this.operation);
@@ -93,12 +125,32 @@ class _SupportChatFailure {
 
   String message(bool isThai) {
     final cause = error;
-    if (operation == _SupportChatOperation.send &&
-        cause is ApiException &&
-        cause.code == 'SUPPORT_MESSAGE_LIMIT') {
-      return isThai
-          ? 'วันนี้ส่งข้อความครบจำนวนแล้ว รอทีมงานตอบกลับก่อน'
-          : 'You have reached the daily message limit. Wait for the team to reply.';
+    String text(String thai, String english) => isThai ? thai : english;
+    if (operation == _SupportChatOperation.send && cause is ApiException) {
+      switch (cause.code) {
+        case 'SUPPORT_MESSAGE_LIMIT':
+          return text('วันนี้ส่งข้อความครบจำนวนแล้ว รอทีมงานตอบกลับก่อน',
+              'You have reached the daily message limit. Wait for the team to reply.');
+        case 'SUPPORT_IMAGE_LIMIT':
+          return text('วันนี้ส่งรูปครบจำนวนแล้ว ลองส่งใหม่ภายหลัง',
+              "You have reached today's picture limit. Try again later.");
+        case 'SUPPORT_IMAGE_TOO_LARGE':
+          return text('รูปนี้ใหญ่เกินไป กรุณาเลือกรูปอื่น',
+              'This picture is too large. Please choose another one.');
+        case 'SUPPORT_IMAGE_INVALID':
+          return text('ส่งรูปนี้ไม่ได้ กรุณาเลือกรูปอื่น',
+              'This picture cannot be sent. Please choose another one.');
+        case 'SUPPORT_IMAGES_UNAVAILABLE':
+          return text('ตอนนี้ยังส่งรูปไม่ได้ กรุณาลองใหม่ภายหลัง',
+              'Pictures cannot be sent right now. Please try again later.');
+      }
+    }
+    if (cause is SupportPictureException) {
+      return cause.problem == SupportPictureProblem.tooDetailed
+          ? text('รูปนี้ใหญ่เกินไป กรุณาเลือกรูปอื่น',
+              'This picture is too large. Please choose another one.')
+          : text('ส่งรูปนี้ไม่ได้ กรุณาเลือกรูปอื่น',
+              'This picture cannot be sent. Please choose another one.');
     }
     final fallback = switch (operation) {
       _SupportChatOperation.load => isThai
@@ -110,6 +162,9 @@ class _SupportChatFailure {
       _SupportChatOperation.handoff => isThai
           ? 'ส่งต่อให้ทีมงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
           : 'Could not send your request to the team. Please try again.',
+      _SupportChatOperation.pick => isThai
+          ? 'เปิดรูปภาพไม่สำเร็จ กรุณาลองใหม่'
+          : 'Could not open your photos. Please try again.',
     };
     return apiErrorMessage(error,
         fallbackMessage: fallback, languageCode: isThai ? 'th' : 'en');
@@ -135,6 +190,14 @@ class _SupportChatScreenState extends State<SupportChatScreen>
   var _handingOff = false;
   var _teamRequested = false;
   var _askedForReplyNotifications = false;
+  var _teamTyping = false;
+  var _pickingPicture = false;
+  late final _pictures = SupportPictureCache(
+      (id) => (widget.loadImage ?? (_client ??= PostDeeApiClient()).loadSupportImage)(id));
+  late final _typing = SupportTypingSignal(() => (widget.sendTyping ??
+      (widget.loadChat == null
+          ? (_client ??= PostDeeApiClient()).sendSupportTyping
+          : () async {}))());
   Timer? _timer;
   var _polling = false;
   var _appResumed = true;
@@ -149,13 +212,21 @@ class _SupportChatScreenState extends State<SupportChatScreen>
   SupportMessageSender get _send =>
       widget.sendMessage ??
       (_client ??= PostDeeApiClient()).sendSupportMessage;
+  SupportStickerSender get _sendSticker =>
+      widget.sendSticker ??
+      (_client ??= PostDeeApiClient()).sendSupportSticker;
+  SupportImageSender get _sendImage =>
+      widget.sendImage ?? (_client ??= PostDeeApiClient()).sendSupportImage;
 
   @override
   void initState() {
     super.initState();
     SupportChatScreen._openCount += 1;
     WidgetsBinding.instance.addObserver(this);
-    _composer.addListener(() => setState(() {}));
+    _composer.addListener(() {
+      _typing.textChanged(_composer.text);
+      setState(() {});
+    });
     _initialLoad();
   }
 
@@ -208,6 +279,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
         _botAvailable = result.botAvailable;
         _botEnabled = result.botEnabled;
         _teamRequested = result.teamRequested;
+        _teamTyping = result.teamTyping;
         _loading = false;
       });
       _scrollToEnd();
@@ -230,11 +302,13 @@ class _SupportChatScreenState extends State<SupportChatScreen>
       if (!mounted || generation != _generation) return;
       if (result.botAvailable != _botAvailable ||
           result.botEnabled != _botEnabled ||
-          result.teamRequested != _teamRequested) {
+          result.teamRequested != _teamRequested ||
+          result.teamTyping != _teamTyping) {
         setState(() {
           _botAvailable = result.botAvailable;
           _botEnabled = result.botEnabled;
           _teamRequested = result.teamRequested;
+          _teamTyping = result.teamTyping;
         });
       }
       _merge(result.messages, cursor: result.cursor);
@@ -271,8 +345,39 @@ class _SupportChatScreenState extends State<SupportChatScreen>
   Future<void> _submit() async {
     final body = _composer.text.trim();
     if (body.isEmpty) return;
-    final outgoing = _Outgoing(widget.newMessageId(), body);
     _composer.clear();
+    _typing.messageSent();
+    await _enqueue(_Outgoing(widget.newMessageId(), body));
+  }
+
+  Future<void> _chooseSticker() async {
+    if (_loading) return;
+    final sticker = await showSupportStickerSheet(context);
+    if (sticker == null || !mounted) return;
+    await _enqueue(_Outgoing(widget.newMessageId(), '', sticker: sticker));
+  }
+
+  Future<void> _choosePicture() async {
+    if (_pickingPicture || _loading) return;
+    setState(() {
+      _pickingPicture = true;
+      _sendError = null;
+    });
+    try {
+      final picture = await (widget.pickPicture ?? pickSupportPicture)();
+      if (picture == null || !mounted) return;
+      unawaited(
+          _enqueue(_Outgoing(widget.newMessageId(), '', picture: picture)));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _sendError = _SupportChatFailure(error,
+          error is SupportPictureException ? _SupportChatOperation.send : _SupportChatOperation.pick));
+    } finally {
+      if (mounted) setState(() => _pickingPicture = false);
+    }
+  }
+
+  Future<void> _enqueue(_Outgoing outgoing) async {
     setState(() {
       _outgoing.add(outgoing);
       _arriving.add(outgoing.id);
@@ -287,7 +392,15 @@ class _SupportChatScreenState extends State<SupportChatScreen>
       _sendError = null;
     });
     try {
-      final message = await _send(id: outgoing.id, body: outgoing.body);
+      final message = await switch (outgoing) {
+        _Outgoing(sticker: final sticker?) =>
+          _sendSticker(id: outgoing.id, sticker: sticker),
+        _Outgoing(picture: final picture?) => _sendImage(
+            id: outgoing.id,
+            bytes: picture.bytes,
+            contentType: picture.contentType),
+        _ => _send(id: outgoing.id, body: outgoing.body),
+      };
       if (!mounted) return;
       _merge([message]);
       _askForReplyNotifications();
@@ -468,6 +581,8 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             onPlayed: () => _arriving.remove(message.id),
             child: _SupportBubble(
               body: message.body,
+              content: _messageContent(message),
+              bare: message.isSticker,
               fromTeam: message.isFromTeam || message.isFromBot,
               isBot: message.isFromBot,
               teamLabel: message.isFromBot
@@ -485,6 +600,12 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             onPlayed: () => _arriving.remove(pending.id),
             child: _SupportBubble(
               body: pending.body,
+              content: pending.sticker != null
+                  ? SupportStickerImage(id: pending.sticker!, size: _stickerSize)
+                  : pending.picture != null
+                      ? SupportPictureThumbnail(bytes: pending.picture!.bytes)
+                      : null,
+              bare: pending.sticker != null,
               fromTeam: false,
               teamLabel: '',
               meta: pending.failed
@@ -500,6 +621,11 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           SupportTypingIndicator(
             key: const ValueKey('support-bot-typing'),
             label: _text('ผู้ช่วย AI กำลังพิมพ์…', 'AI helper is typing…'),
+          )
+        else if (_teamTyping)
+          SupportTypingIndicator(
+            key: const ValueKey('support-team-typing'),
+            label: _text('ทีมงานกำลังพิมพ์…', 'The team is typing…'),
           ),
         if (_teamRequested && _botActive)
           Padding(
@@ -526,6 +652,17 @@ class _SupportChatScreenState extends State<SupportChatScreen>
     );
   }
 
+  static const _stickerSize = 112.0;
+
+  Widget? _messageContent(SupportMessageResult message) {
+    final image = message.image;
+    if (message.isSticker) {
+      return SupportStickerImage(id: message.stickerId!, size: _stickerSize);
+    }
+    if (image != null) return SupportPictureView(image: image, cache: _pictures);
+    return null;
+  }
+
   Widget _buildComposer(bool isThai) {
     final canSend = !_loading &&
         _loadError == null &&
@@ -536,7 +673,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
         border: Border(top: BorderSide(color: AppTheme.borderSoft)),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -556,6 +693,23 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                IconButton(
+                  key: const ValueKey('support-chat-sticker'),
+                  tooltip: _text('ส่งสติกเกอร์', 'Send a sticker'),
+                  visualDensity: VisualDensity.compact,
+                  // Enabled while the chat loads (a tap then does nothing),
+                  // so opening the chat starts no button animation.
+                  onPressed: _loadError == null ? _chooseSticker : null,
+                  icon: const Icon(Icons.emoji_emotions_outlined, size: 22),
+                ),
+                IconButton(
+                  key: const ValueKey('support-chat-picture'),
+                  tooltip: _text('ส่งรูปภาพ', 'Send a picture'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _loadError == null && !_pickingPicture ? _choosePicture : null,
+                  icon: const Icon(Icons.image_outlined, size: 22),
+                ),
+                const SizedBox(width: 4),
                 Expanded(
                   child: TextField(
                     key: const ValueKey('support-chat-input'),
@@ -591,6 +745,8 @@ class _SupportChatScreenState extends State<SupportChatScreen>
 class _SupportBubble extends StatelessWidget {
   const _SupportBubble({
     required this.body,
+    this.content,
+    this.bare = false,
     required this.fromTeam,
     required this.teamLabel,
     required this.meta,
@@ -602,6 +758,12 @@ class _SupportBubble extends StatelessWidget {
   });
 
   final String body;
+
+  /// Shown instead of [body]: a sticker or a picture.
+  final Widget? content;
+
+  /// No bubble behind a sticker, unless it failed to send.
+  final bool bare;
   final bool fromTeam;
   final bool isBot;
   final String teamLabel;
@@ -614,17 +776,23 @@ class _SupportBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final error = Theme.of(context).colorScheme.error;
+    final plain = bare && !failed;
     final bubble = DecoratedBox(
       decoration: BoxDecoration(
-        color: isBot
-            ? AppTheme.sel
-            : fromTeam
-                ? AppTheme.glass
-                : AppTheme.mint,
+        color: plain
+            ? null
+            : isBot
+                ? AppTheme.sel
+                : fromTeam
+                    ? AppTheme.glass
+                    : AppTheme.mint,
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        border: Border.all(
-          color: failed ? error.withValues(alpha: 0.6) : AppTheme.borderSoft,
-        ),
+        border: plain
+            ? null
+            : Border.all(
+                color:
+                    failed ? error.withValues(alpha: 0.6) : AppTheme.borderSoft,
+              ),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
@@ -641,14 +809,15 @@ class _SupportBubble extends StatelessWidget {
                   color: AppTheme.accentCyanInk,
                 ),
               ),
-            Text(
-              body,
-              style: TextStyle(
-                fontSize: AppTheme.fontBody,
-                height: 1.4,
-                color: AppTheme.textPrimary,
-              ),
-            ),
+            content ??
+                Text(
+                  body,
+                  style: TextStyle(
+                    fontSize: AppTheme.fontBody,
+                    height: 1.4,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
             const SizedBox(height: 4),
             Text(
               meta,

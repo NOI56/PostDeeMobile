@@ -35,7 +35,7 @@ Thông tin chúng tôi thu thập
 - Thông tin bài đăng: nền tảng và chế độ gửi bạn chọn, ngày giờ, trạng thái hàng đợi và kết quả thành công hoặc lỗi.
 - Tài khoản mạng xã hội đã kết nối: nền tảng, tên hiển thị, mã tài khoản và mã kết nối do nhà cung cấp kết nối mạng xã hội bên ngoài cấp. PostDee không lưu mật khẩu tài khoản mạng xã hội. Bao gồm cả bộ tài khoản mà mỗi tài khoản thuộc về và tên bạn đặt cho các bộ.
 - Gói dịch vụ và giao dịch mua: gói, trạng thái thành viên, ngày kết thúc kỳ và sự kiện mua từ App Store hoặc Google Play, cùng lượt đăng và tín dụng chú thích AI bạn sử dụng. PostDee không trực tiếp nhận thông tin thẻ thanh toán.
-- Tin nhắn bạn gửi trong cuộc trò chuyện hỗ trợ, câu trả lời của đội ngũ và trạng thái cuộc trò chuyện, cùng mã thông báo, nền tảng thiết bị và ngôn ngữ ứng dụng khi bạn cho phép nhận thông báo.
+- Tin nhắn, nhãn dán và hình ảnh bạn gửi trong cuộc trò chuyện hỗ trợ (dữ liệu ẩn trong ảnh, như vị trí GPS, được xóa trước khi lưu), câu trả lời của đội ngũ và trạng thái cuộc trò chuyện, cùng mã thông báo, nền tảng thiết bị và ngôn ngữ ứng dụng khi bạn cho phép nhận thông báo.
 - Dữ liệu đo lường việc sử dụng và báo cáo lỗi, như đăng nhập, chọn video, kết quả đăng và lỗi ứng dụng. Các sự kiện do ứng dụng tự định nghĩa không bao gồm nội dung video, chú thích hoặc địa chỉ email. Khi dịch vụ của Google được bật trong ứng dụng, chức năng này chạy tự động và hiện chưa có công tắc riêng trong ứng dụng để tắt.
 - Phong cách viết chú thích AI: lựa chọn giọng điệu, độ dài và emoji, cùng tối đa 3 chú thích mẫu cho mỗi bộ tài khoản và ngôn ngữ chú thích, được ghi nhớ từ các chú thích AI bạn sửa hoặc do bạn tự thêm. Chúng được lưu cùng tài khoản PostDee để dùng trên mọi điện thoại. Ứng dụng xóa hashtag, liên kết, địa chỉ email và số điện thoại trước khi lưu, gửi các ví dụ đến nhà cung cấp AI bên ngoài cùng yêu cầu tạo chú thích khi bật ghi nhớ, cho phép bạn xóa chúng trên màn hình phong cách viết, và xóa chúng khi bạn xóa tài khoản. Ứng dụng cũng đếm mức độ bạn sửa chú thích AI mà không gửi nội dung chú thích.
 - Địa chỉ IP và thông tin yêu cầu cần thiết để giới hạn tần suất yêu cầu, bảo mật và khắc phục sự cố.
@@ -58,7 +58,7 @@ Cách chúng tôi sử dụng dữ liệu
 AI và các nhà cung cấp bên ngoài
 - Khi bạn dùng trợ lý chú thích AI, âm thanh từ clip và khung hình trích từ clip được gửi đến nhà cung cấp AI bên ngoài, bao gồm Google, để giúp viết chú thích, hashtag và câu mở đầu. Trong chế độ Smart, khi được bật, video xem trước của clip cũng có thể được gửi đi.
 - Âm thanh từ clip có thể được gửi đến nhà cung cấp chuyển giọng nói thành văn bản bên ngoài như một phương án dự phòng để viết chú thích.
-- Trợ lý trò chuyện tự động được tắt theo mặc định. Nếu đội ngũ bật chức năng này, tối đa 20 tin nhắn hỗ trợ gần nhất, gói dịch vụ, trạng thái của 5 bài đăng gần nhất và các thông báo dịch vụ đang có hiệu lực có thể được gửi đến nhà cung cấp AI bên ngoài để soạn câu trả lời. Địa chỉ email, số điện thoại theo định dạng Thái Lan và chuỗi số dài trong tin nhắn được thay thế trước khi gửi, nhưng các nội dung khác bạn nhập được gửi nguyên văn.
+- Trợ lý trò chuyện tự động được tắt theo mặc định. Nếu đội ngũ bật chức năng này, tối đa 20 tin nhắn hỗ trợ gần nhất, gói dịch vụ, trạng thái của 5 bài đăng gần nhất và các thông báo dịch vụ đang có hiệu lực có thể được gửi đến nhà cung cấp AI bên ngoài để soạn câu trả lời. Địa chỉ email, số điện thoại theo định dạng Thái Lan và chuỗi số dài trong tin nhắn được thay thế trước khi gửi, nhưng các nội dung khác bạn nhập được gửi nguyên văn. Hình ảnh trong cuộc trò chuyện không được gửi đến nhà cung cấp này.
 - Kết quả AI có thể sai, thiếu hoặc không phù hợp với ngữ cảnh. Luôn kiểm tra trước khi sử dụng hoặc đăng.
 
 Ai nhận dữ liệu của bạn
@@ -69,7 +69,7 @@ Ai nhận dữ liệu của bạn
 - Chúng tôi không bán thông tin cá nhân cho bên thứ ba, nhưng có thể tiết lộ dữ liệu khi cần tuân thủ pháp luật hoặc yêu cầu hợp pháp, ngăn thiệt hại hoặc thực thi điều khoản dịch vụ.
 
 Lưu giữ và xóa dữ liệu
-- Dữ liệu tài khoản, bài đăng, kết nối, gói và hạn mức được lưu khi tài khoản còn hoạt động hoặc trong thời gian dịch vụ cần. Tin nhắn hỗ trợ được lưu khi tài khoản còn hoạt động và bị xóa cùng tài khoản.
+- Dữ liệu tài khoản, bài đăng, kết nối, gói và hạn mức được lưu khi tài khoản còn hoạt động hoặc trong thời gian dịch vụ cần. Tin nhắn hỗ trợ được lưu khi tài khoản còn hoạt động và bị xóa cùng tài khoản. Hình ảnh trong cuộc trò chuyện hỗ trợ bị xóa sau 30 ngày kể từ khi gửi, hoặc khi tài khoản bị xóa.
 - Video và ảnh bìa đã tải lên được lưu tại nhà cung cấp lưu trữ tệp đám mây để dùng cho AI và đăng bài. Tệp video và ảnh bìa của bài đăng được tự động xóa khoảng 7 ngày sau khi bài đăng hoàn tất, dù thành công, thành công một phần hay thất bại. Thông tin bài đăng như chú thích và kết quả gửi vẫn được lưu như mô tả ở trên.
 - Các tệp đã tải lên nhưng không bài đăng nào dùng (ví dụ video chưa từng được gửi thành bài đăng, hoặc tệp tải lên để viết chú thích bằng AI) được tự động xóa chậm nhất khoảng 8 ngày sau khi tải lên xong.
 - Một ảnh xem trước nhỏ của mỗi bài đăng (khoảng 288x512 điểm ảnh) được lưu tại cùng nhà cung cấp lưu trữ tệp đám mây, để bài đăng vẫn hiển thị hình trên mọi thiết bị sau khi video và ảnh bìa bị xóa. Ảnh này chỉ hiển thị trong ứng dụng, không bao giờ được gửi đến các nền tảng mạng xã hội và được lưu cho đến khi tài khoản bị xóa.
@@ -105,7 +105,7 @@ Ano ang kinokolekta namin
 - Detalye ng post: mga platform at paraan ng pagpapadalang pinili mo, petsa at oras, status sa pila, at kung nagtagumpay ang post o nagkaroon ng error.
 - Mga nakakonektang social account: platform, display name, account ID, at connection ID na ibinigay ng panlabas na provider ng social connection. Hindi nagtatago ang PostDee ng password ng mga social account. Kasama rito ang account set kung saan nakalagay ang bawat account at ang mga pangalang ibinigay mo sa mga set.
 - Mga plan at pagbili: plan, status ng membership, petsa ng pagtatapos ng kasalukuyang subscription period, at mga purchase event mula sa App Store o Google Play, pati mga post credit at AI caption credit na ginagamit mo. Hindi direktang tumatanggap ang PostDee ng detalye ng payment card.
-- Mga mensahe mo sa support chat, sagot ng team, at status ng pag-uusap, pati notification token, platform ng device, at wika ng app kapag pinapayagan mo ang mga notification.
+- Mga mensahe, sticker, at larawang ipinadala mo sa support chat (binubura muna ang nakatagong data sa larawan, gaya ng lokasyong GPS, bago ito itago), sagot ng team, at status ng pag-uusap, pati notification token, platform ng device, at wika ng app kapag pinapayagan mo ang mga notification.
 - Pagsukat ng paggamit at mga error report, gaya ng pag-sign in, pagpili ng video, resulta ng post, at error ng app. Hindi kasama sa mga event na tinutukoy mismo ng app ang nilalaman ng video, caption, o email address. Kapag naka-on ang mga serbisyo ng Google sa app, awtomatiko itong tumatakbo at wala pang hiwalay na switch sa app para i-off ito.
 - Estilo ng pagsulat ng AI caption: ang mga pinili mong tono, haba at emoji, at hanggang 3 halimbawang caption bawat account set at wika ng caption, na natutunan mula sa mga AI caption na in-edit mo o idinagdag mo mismo. Naka-save ang mga ito sa iyong PostDee account para magamit sa anumang telepono. Inaalis ng app ang mga hashtag, link, email address at numero ng telepono bago i-save, ipinapadala ang mga halimbawa sa panlabas na AI provider kasama ng mga request sa paggawa ng caption habang naka-on ang pagtanda, puwede mong burahin ang mga ito sa screen ng estilo ng pagsulat, at binubura ang mga ito kapag binura mo ang iyong account. Binibilang din ng app kung gaano mo kalaki in-edit ang mga AI caption, nang hindi ipinapadala ang teksto ng caption.
 - IP address at detalye ng request na kailangan sa paglilimita ng dami ng request, seguridad, at pag-aayos ng problema.
@@ -128,7 +128,7 @@ Paano namin ginagamit ang data mo
 AI at mga panlabas na provider
 - Kapag ginagamit mo ang AI caption helper, ipinapadala ang audio at mga still frame mula sa clip sa panlabas na AI provider, kabilang ang Google, para makatulong sa paggawa ng caption, hashtag, at pambungad na linya. Sa Smart mode, kapag naka-on ito, maaari ring ipadala ang preview video ng clip.
 - Maaaring ipadala ang audio mula sa clip sa panlabas na transcription provider para gawing teksto ang pagsasalita bilang alternatibong paraan ng paggawa ng caption.
-- Naka-off bilang default ang awtomatikong chat helper. Kapag ini-on ito ng team, maaaring ipadala sa panlabas na AI provider ang hanggang 20 pinakahuling mensahe mo sa support chat, plan mo, status ng 5 pinakahuling post mo, at mga aktibong abiso ng serbisyo para gumawa ng draft na sagot. Pinapalitan bago ipadala ang email address, numerong pangtelepono sa format ng Thailand, at mahahabang numero sa mga mensahe, pero ang iba pang itinipa mo ay ipinapadala gaya ng pagkakasulat.
+- Naka-off bilang default ang awtomatikong chat helper. Kapag ini-on ito ng team, maaaring ipadala sa panlabas na AI provider ang hanggang 20 pinakahuling mensahe mo sa support chat, plan mo, status ng 5 pinakahuling post mo, at mga aktibong abiso ng serbisyo para gumawa ng draft na sagot. Pinapalitan bago ipadala ang email address, numerong pangtelepono sa format ng Thailand, at mahahabang numero sa mga mensahe, pero ang iba pang itinipa mo ay ipinapadala gaya ng pagkakasulat. Hindi ipinapadala sa provider na ito ang mga larawan sa chat.
 - Maaaring mali, kulang, o hindi angkop sa konteksto ang resulta ng AI. Palaging suriin bago gamitin o i-publish.
 
 Sino ang tumatanggap ng data mo
@@ -139,7 +139,7 @@ Sino ang tumatanggap ng data mo
 - Hindi kami nagbebenta ng personal na impormasyon sa mga third party, pero maaari kaming magbahagi ng data kapag kailangan para sumunod sa batas o legal na utos, maiwasan ang pinsala, o ipatupad ang mga tuntunin ng serbisyo.
 
 Pag-iingat at pagbura ng data
-- Iniingatan ang data ng account, post, koneksyon, plan, at quota habang aktibo ang account mo o hangga't kailangan ito ng serbisyo. Iniingatan ang mga mensahe sa support chat habang aktibo ang account at binubura kasama nito.
+- Iniingatan ang data ng account, post, koneksyon, plan, at quota habang aktibo ang account mo o hangga't kailangan ito ng serbisyo. Iniingatan ang mga mensahe sa support chat habang aktibo ang account at binubura kasama nito. Binubura ang mga larawan sa support chat 30 araw matapos ipadala, o kapag binura ang account.
 - Nasa provider ng cloud file storage ang mga na-upload na video at cover para sa AI at pag-post. Awtomatikong binubura ang video at cover file ng isang post mga 7 araw matapos makumpleto ang post, nagtagumpay man ito, bahagyang nagtagumpay, o nabigo. Iniingatan pa rin ang mga detalye ng post gaya ng caption at resulta ng pagpapadala ayon sa nasa itaas.
 - Awtomatikong binubura ang mga na-upload na file na walang post na gumagamit (halimbawa, isang clip na hindi kailanman naipadala bilang post, o file na in-upload para gumawa ng AI caption) nang hindi lalampas sa mga 8 araw matapos makumpleto ang upload.
 - Iniingatan sa parehong provider ng cloud file storage ang isang maliit na preview image ng bawat post (mga 288x512 pixel), para may larawan pa rin ang post sa bawat device matapos mabura ang video at cover nito. Ipinapakita lang ito sa app, hindi kailanman ipinapadala sa mga social platform, at iniingatan hanggang mabura ang account.
@@ -311,7 +311,7 @@ const _privacyJapanese =
 - 投稿の詳細：お客様が選択したプラットフォームと配信方法、日時、キューの状態、成功またはエラーの結果
 - 連携済みのSNSアカウント：プラットフォーム、アカウントの表示名、アカウントID、外部のSNS連携事業者が発行する連携ID。PostDeeはSNSアカウントのパスワードを保存しません。これには、各アカウントが属するアカウントセットと、お客様がセットに付けた名前も含まれます。
 - プランと購入：お客様のプラン、メンバーシップの状態、期間の終了日、App StoreまたはGoogle Playからの購入イベント、さらにお客様が使用した投稿クレジットとAIキャプションクレジット。PostDeeは決済カードの情報を直接受け取りません。
-- お客様がサポートチャットで送信したメッセージ、チームからの返信、会話の状態、さらに通知を許可した場合は通知トークン、デバイスのプラットフォーム、アプリの言語
+- お客様がサポートチャットで送信したメッセージ、スタンプ、画像（画像に含まれるGPS位置情報などの付加情報は保存前に削除されます）、チームからの返信、会話の状態、さらに通知を許可した場合は通知トークン、デバイスのプラットフォーム、アプリの言語
 - 利用状況の計測とエラーレポート（ログイン、動画の選択、投稿結果、アプリのエラーなど）。アプリが独自に定義するイベントには、動画の内容、キャプション、メールアドレスは含まれません。アプリでGoogleのサービスが有効な場合、これは自動的に行われ、現時点ではアプリにこれをオフにする個別のスイッチはありません。
 - AIキャプションの文体：トーン、長さ、絵文字の選択、およびアカウントセットとキャプションの言語ごとに最大3件のキャプション例（お客様が編集したAIキャプションから学習したもの、またはお客様が追加したもの）。これらはお客様のPostDeeアカウントに保存されるため、どのスマートフォンでも使用できます。アプリは、保存前にハッシュタグ、リンク、メールアドレス、電話番号を取り除き、記憶機能がオンの間はキャプションのリクエストとともにキャプション例を外部のAI事業者に送信し、文体の画面でキャプション例を削除できるようにし、お客様がアカウントを削除するとキャプション例を削除します。また、アプリはキャプションの本文を送信せずに、お客様がAIキャプションをどの程度編集したかを数えます。
 - レート制限、セキュリティ、トラブルシューティングに必要なお客様のIPアドレスとリクエストの詳細
@@ -334,7 +334,7 @@ const _privacyJapanese =
 AIと外部事業者
 - AIキャプション機能を使用すると、キャプション、ハッシュタグ、フックの作成を支援するために、クリップの音声とクリップから取り出した静止画が、Googleを含む外部のAI事業者に送信されます。スマートモードでは、オンになっている場合、クリップのプレビュー動画も送信されることがあります。
 - キャプションを作成する予備の方法として、音声をテキストに変換するために、クリップの音声が外部の文字起こし事業者に送信されることがあります。
-- 自動チャットヘルパーは初期設定ではオフです。チームがオンにした場合、返信の下書きを作成するために、お客様の直近最大20件のサポートチャットのメッセージ、お客様のプラン、直近5件の投稿の状態、有効なサービスのお知らせが外部のAI事業者に送信されることがあります。メッセージ内のメールアドレス、タイ形式の電話番号、長い数字は送信前に置き換えられますが、それ以外にお客様が入力した内容はそのまま送信されます。
+- 自動チャットヘルパーは初期設定ではオフです。チームがオンにした場合、返信の下書きを作成するために、お客様の直近最大20件のサポートチャットのメッセージ、お客様のプラン、直近5件の投稿の状態、有効なサービスのお知らせが外部のAI事業者に送信されることがあります。メッセージ内のメールアドレス、タイ形式の電話番号、長い数字は送信前に置き換えられますが、それ以外にお客様が入力した内容はそのまま送信されます。画像はこの事業者に送信されません。
 - AIの結果は、誤っている、不完全である、または文脈に合わない場合があります。使用または投稿する前に必ず確認してください。
 
 データの提供先
@@ -345,7 +345,7 @@ AIと外部事業者
 - 当社は個人情報を第三者に販売しませんが、法令や適法な命令に従うため、危害を防ぐため、または利用規約を執行するために必要な場合は、データを開示することがあります。
 
 データの保持と削除
-- アカウント、投稿、連携、プラン、利用枠のデータは、お客様のアカウントが有効な間、またはサービスに必要な期間保持されます。サポートチャットのメッセージは、お客様のアカウントが有効な間保持され、アカウントとともに削除されます。
+- アカウント、投稿、連携、プラン、利用枠のデータは、お客様のアカウントが有効な間、またはサービスに必要な期間保持されます。サポートチャットのメッセージは、お客様のアカウントが有効な間保持され、アカウントとともに削除されます。サポートチャットの画像は、送信から30日後、またはアカウントの削除時に削除されます。
 - アップロードされた動画とカバーは、AIと投稿のためにクラウドファイルストレージ事業者に保持されます。投稿の動画とカバーのファイルは、成功、一部成功、失敗のいずれの場合も、投稿の処理が終了してから約7日後に自動的に削除されます。キャプションや配信結果などの投稿の詳細は、上記のとおり保持されます。
 - どの投稿にも使われていないアップロード済みファイル（投稿として送信されなかったクリップや、AIキャプション作成のためにアップロードしたファイルなど）は、アップロード完了から遅くとも約8日後に自動的に削除されます。
 - 各投稿の小さなプレビュー画像（約288x512ピクセル）は同じクラウドファイルストレージ事業者に保持されるため、動画とカバーが削除された後も、どのデバイスでも投稿に画像が表示されます。この画像はアプリ内でのみ表示され、SNSプラットフォームに送信されることはなく、アカウントが削除されるまで保持されます。

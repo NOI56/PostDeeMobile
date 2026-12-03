@@ -15,6 +15,30 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Support chat stickers, pictures and typing dots (2026-12-03, local candidate)
+
+Support messages gain `kind` (`TEXT`, `STICKER`, `IMAGE`), `sticker` and
+`image { id, width, height, expired }`, and the member's thread gains
+`teamTyping`. New member routes: `POST /support/chat/messages` with
+`sticker` instead of `body`, `POST /support/chat/images?id=` (raw JPEG, PNG or
+WebP up to 1 MB, checked by its own bytes and stripped of EXIF/GPS, XMP and
+text chunks; 20 per member per 24 hours), `GET /support/chat/images/:imageId`
+and `POST /support/chat/typing` (30 per minute). Pictures live under the
+member's `uploads/<owner>/` prefix, are deleted by an hourly sweeper after 30
+days (`expired: true` afterwards) and go at once with account deletion. Admin
+console: `POST /admin/api/support/thread-state` (3-second check that also
+carries the team's typing signal), `GET /admin/api/support/images/:imageId`
+and `GET /admin/stickers/:id.svg`; the thread response adds `kind`,
+`sticker`, `image` and `thread.memberTyping`. New error codes
+`SUPPORT_STICKER_INVALID`, `SUPPORT_IMAGE_INVALID`, `SUPPORT_IMAGE_TOO_LARGE`,
+`SUPPORT_IMAGE_LIMIT`, `SUPPORT_IMAGE_NOT_FOUND`, `SUPPORT_IMAGE_EXPIRED`,
+`SUPPORT_IMAGES_UNAVAILABLE`, `ADMIN_SUPPORT_IMAGE_NOT_FOUND` and
+`ADMIN_SUPPORT_IMAGE_EXPIRED`. Migration `20261203130000_support_chat_media`
+is additive apart from relaxing the body check for sticker and picture rows;
+older app builds read the same fields and only the member's own stickers or
+pictures sent from a newer build show as an empty bubble there. No new
+environment variable.
+
 ## Unused uploads (2026-12-03, local candidate)
 
 - New rule "Unused uploads": a `COMPLETED` managed upload that no post of

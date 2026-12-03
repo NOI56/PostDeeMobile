@@ -1041,8 +1041,11 @@ Current mobile pieces:
   and buying plans or extra account sets stay in the mobile app for now. Since 2026-12-01 the
   Production website runs at `https://postdee.app` (since 2026-12-02;
   `https://app.postdee.link` serves the same site) and Staging at
-  `https://staging.postdee.link` (both Cloudflare Pages). See
-  "Website, phase 1" in `apps/mobile/README.md`.
+  `https://staging.postdee.link` (both Cloudflare Pages). Since 2026-12-03
+  the root of each site is a plain front page in four languages (what
+  PostDee does, plans, questions) and the app itself runs at `/app/`; old
+  `/#/...` links move to `/app/#/...`. See "Website, phase 1" and "Website
+  front page" in `apps/mobile/README.md`.
 - One-time age confirmation after sign-in and before the first-run intro: a
   self-declaration that the member has reached the age of majority where they
   live and is at least 18, with no date of birth. It is remembered per account

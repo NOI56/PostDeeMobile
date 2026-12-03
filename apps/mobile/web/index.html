@@ -32,15 +32,70 @@
 
   <title>PostDee</title>
   <link rel="manifest" href="manifest.json">
+  <script>
+    /*
+      One page, two modes (see apps/mobile/README.md, "Website front page").
+      /app/ (and /app) runs the PostDee app; every other address shows the
+      front page, which is plain HTML so it opens at once. Cloudflare Pages
+      answers unknown paths with this file, so /app/ needs no file of its own.
+      App links from before the front page (/#/...) move to /app/#/....
+    */
+    (function () {
+      var root = document.documentElement;
+      var path = location.pathname;
+      var isApp = /^\/app(\/|$)/.test(path);
+      if (!isApp && location.hash.indexOf('#/') === 0) {
+        location.replace('/app/' + location.hash);
+        return;
+      }
+      root.setAttribute('data-mode', isApp ? 'app' : 'site');
+      if (isApp) return;
+
+      // The front page follows the app's language rule: the saved choice
+      // (the app's own setting, shared through localStorage), then a
+      // supported browser language, then English.
+      var supported = { th: 'th', en: 'en', vi: 'vi', tl: 'tl', fil: 'tl' };
+      var lang = null;
+      try {
+        var saved = localStorage.getItem('flutter.postdee_language');
+        if (saved) lang = supported[JSON.parse(saved)] || null;
+      } catch (e) {}
+      if (!lang) {
+        var wanted = navigator.languages || [navigator.language || ''];
+        for (var i = 0; i < wanted.length && !lang; i++) {
+          lang = supported[String(wanted[i]).toLowerCase().split('-')[0]] || null;
+        }
+      }
+      lang = lang || 'en';
+      root.setAttribute('data-lang', lang);
+      root.setAttribute('lang', lang === 'tl' ? 'fil' : lang);
+      // The markup is Thai; hide it for a moment while another language is
+      // filled in, so nobody sees Thai flash first.
+      if (lang !== 'th') {
+        root.setAttribute('data-copy-pending', '');
+        // Never leave the page hidden if the copy fails to load.
+        setTimeout(function () { root.removeAttribute('data-copy-pending'); }, 2000);
+      }
+      var viewport = document.createElement('meta');
+      viewport.name = 'viewport';
+      viewport.content = 'width=device-width, initial-scale=1';
+      document.head.appendChild(viewport);
+    })();
+  </script>
+  <link rel="stylesheet" href="site/site.css">
   <style>
-    /* Shown while the app code downloads, so the first seconds are the
-       PostDee page colour and mark instead of a blank white window. */
-    html, body { height: 100%; margin: 0; background: #F2F5F2; }
-    #postdee-loading {
+    /* App mode: shown while the app code downloads, so the first seconds are
+       the PostDee page colour and mark instead of a blank white window. */
+    html[data-mode="app"], html[data-mode="app"] body {
+      height: 100%; margin: 0; background: #F2F5F2;
+    }
+    #postdee-loading { display: none; }
+    html[data-mode="app"] #postdee-loading {
       position: fixed; inset: 0; display: flex;
       align-items: center; justify-content: center;
     }
     #postdee-loading img { width: 96px; height: 96px; }
+    html[data-mode="app"] #site { display: none; }
     /* No dark variant: the app opens in its light theme by default, so a
        dark loading page would flash before it. */
   </style>
@@ -49,8 +104,391 @@
   <div id="postdee-loading" aria-hidden="true">
     <img src="icons/Icon-192.png" alt="">
   </div>
+
+  <div id="site">
+    <a class="skip" href="#main" data-i18n="skip">ข้ามไปที่เนื้อหา</a>
+
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brand" href="/" aria-label="PostDee"><img src="assets/assets/images/brand/postdee_logo.png" alt="PostDee" width="118" height="34"></a>
+        <nav class="menu" aria-label="Menu" data-i18n-aria="menu.label">
+          <a href="#how" data-i18n="menu.how">วิธีใช้งาน</a>
+          <a href="#features" data-i18n="menu.features">ฟีเจอร์</a>
+          <a href="#storelink" data-i18n="menu.storeLink">Store link</a>
+          <a href="#pricing" data-i18n="menu.pricing">แพ็กเกจ</a>
+          <a href="#faq" data-i18n="menu.faq">คำถามที่พบบ่อย</a>
+        </nav>
+        <div class="top-actions">
+          <label class="lang">
+            <span class="sr" data-i18n="lang.label">ภาษา</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"></path></svg>
+            <select class="js-lang">
+              <option value="th">ไทย</option>
+              <option value="en">English</option>
+              <option value="vi">Tiếng Việt</option>
+              <option value="tl">Filipino</option>
+            </select>
+          </label>
+          <a class="btn btn-sign-in js-app" href="/app/" data-auth="out" data-i18n="nav.signIn">เข้าสู่ระบบ</a>
+          <a class="btn btn-p js-app" href="/app/" data-auth="out" data-i18n="nav.start">เริ่มใช้ฟรี</a>
+          <a class="btn btn-p js-app" href="/app/" data-auth="in" data-i18n="nav.openApp">เปิดแอป</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="wrap hero-in">
+          <div class="logos" aria-hidden="true">
+            <img src="assets/assets/images/platforms/tiktok.png" alt="" width="36" height="36">
+            <img src="assets/assets/images/platforms/youtube_shorts.png" alt="" width="36" height="36">
+            <img src="assets/assets/images/platforms/instagram_reels.png" alt="" width="36" height="36">
+            <img src="assets/assets/images/platforms/facebook_reels.png" alt="" width="36" height="36">
+            <img src="assets/assets/images/platforms/threads.png" alt="" width="36" height="36">
+          </div>
+          <h1 data-i18n="hero.title">ลงครั้งเดียว ขายได้ทุกที่</h1>
+          <p class="lead" data-i18n="hero.lead">โพสต์คลิปสั้นไป TikTok, YouTube Shorts, Instagram Reels, Facebook Reels และ Threads พร้อมกัน ให้ AI ช่วยเขียนแคปชั่น แล้วตั้งเวลาล่วงหน้า จากคอมหรือมือถือก็ได้</p>
+          <div class="cta-row">
+            <a class="btn btn-p btn-lg js-app" href="/app/" data-auth="out" data-i18n="hero.start">เริ่มใช้ฟรี</a>
+            <a class="btn btn-p btn-lg js-app" href="/app/" data-auth="in" data-i18n="nav.openApp">เปิดแอป</a>
+            <a class="btn btn-lg" href="#how" data-i18n="hero.how">ดูวิธีใช้งาน</a>
+          </div>
+          <p class="fine" data-i18n="hero.fine">เริ่มใช้ฟรี ไม่ต้องใช้บัตรเครดิต และใช้บัญชีเดียวกับแอปมือถือ</p>
+
+          <div class="shot" aria-hidden="true">
+            <div class="browser">
+              <div class="browser-bar"><i></i><i></i><i></i><span>postdee.app</span></div>
+              <div class="browser-body">
+                <div class="mock-side">
+                  <span class="mock-create" data-i18n="mock.create">สร้างโพสต์</span>
+                  <span data-i18n="mock.home">หน้าหลัก</span>
+                  <span class="on" data-i18n="mock.calendar">ปฏิทิน</span>
+                  <span data-i18n="mock.posts">โพสต์ทั้งหมด</span>
+                  <span>Store link</span>
+                  <span data-i18n="mock.stats">สถิติ</span>
+                </div>
+                <div class="mock-main">
+                  <div class="mock-head"><b data-i18n="mock.week">สัปดาห์นี้</b><span data-i18n="mock.queued">ตั้งเวลาไว้ 10 โพสต์</span></div>
+                  <div class="week">
+                    <div class="day"><span><em data-i18n="day.mon">จ.</em> 1</span><div class="post"><i class="c1"></i><b>12:00</b></div></div>
+                    <div class="day"><span><em data-i18n="day.tue">อ.</em> 2</span><div class="post"><i class="c2"></i><b>18:00</b></div><div class="post"><i class="c3"></i><b>20:00</b></div></div>
+                    <div class="day today"><span><em data-i18n="day.wed">พ.</em> 3</span><div class="post"><i class="c4"></i><b>09:00</b></div></div>
+                    <div class="day"><span><em data-i18n="day.thu">พฤ.</em> 4</span><div class="post"><i class="c5"></i><b>18:00</b></div><div class="post"><i class="c1"></i><b>21:00</b></div></div>
+                    <div class="day"><span><em data-i18n="day.fri">ศ.</em> 5</span><div class="post"><i class="c3"></i><b>12:30</b></div></div>
+                    <div class="day"><span><em data-i18n="day.sat">ส.</em> 6</span><div class="post"><i class="c2"></i><b>10:00</b></div><div class="post"><i class="c4"></i><b>19:00</b></div></div>
+                    <div class="day"><span><em data-i18n="day.sun">อา.</em> 7</span><div class="post"><i class="c1"></i><b>18:00</b></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="phone">
+              <div class="phone-screen">
+                <b data-i18n="mock.home">หน้าหลัก</b>
+                <div class="phone-card"><span data-i18n="mock.today">รอส่งวันนี้</span><strong data-i18n="mock.todayCount">3 โพสต์</strong></div>
+                <div class="phone-row"><i class="c1"></i><span data-i18n="mock.row1">เปิดกล่องสินค้าล็อตใหม่</span></div>
+                <div class="phone-row"><i class="c2"></i><span data-i18n="mock.row2">รีวิวเซรั่ม 7 วัน</span></div>
+                <div class="phone-row"><i class="c3"></i><span data-i18n="mock.row3">โปรต้นเดือน</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="strip">
+        <div class="wrap strip-in">
+          <span class="strip-label" data-i18n="strip.label">โพสต์ไปที่</span>
+          <span class="chip"><img src="assets/assets/images/platforms/tiktok.png" alt="" width="30" height="30">TikTok</span>
+          <span class="chip"><img src="assets/assets/images/platforms/youtube_shorts.png" alt="" width="30" height="30">YouTube Shorts</span>
+          <span class="chip"><img src="assets/assets/images/platforms/instagram_reels.png" alt="" width="30" height="30">Instagram Reels</span>
+          <span class="chip"><img src="assets/assets/images/platforms/facebook_reels.png" alt="" width="30" height="30">Facebook Reels</span>
+          <span class="chip"><img src="assets/assets/images/platforms/threads.png" alt="" width="30" height="30">Threads</span>
+        </div>
+      </section>
+
+      <section id="how" class="sec">
+        <div class="wrap">
+          <div class="sec-head">
+            <span class="eyebrow" data-i18n="how.eyebrow">วิธีใช้งาน</span>
+            <h2 data-i18n="how.title">โพสต์คลิปแรกได้ใน 3 ขั้นตอน</h2>
+            <p class="sub" data-i18n="how.sub">ไม่ต้องเปิดทีละแอป ไม่ต้องอัปโหลดซ้ำ ทำครั้งเดียวในหน้าเดียว</p>
+          </div>
+          <ol class="steps">
+            <li>
+              <div class="step-art" aria-hidden="true"><div class="drop"><i class="clip"></i><span data-i18n="how.art1">เลือกคลิป</span></div></div>
+              <span class="step-no" data-i18n="how.step1">ขั้นที่ 1</span>
+              <h3 data-i18n="how.t1">เลือกคลิป</h3>
+              <p data-i18n="how.d1">เลือกไฟล์จากคอม หรือจากคลังรูปในมือถือ คลิปแนวตั้งหรือแนวนอนก็ได้</p>
+            </li>
+            <li>
+              <div class="step-art" aria-hidden="true"><div class="ui caption-art"><i class="l1"></i><i class="l2"></i><i class="l3"></i><span class="ai" data-i18n="how.art2">ให้ AI เขียน</span></div></div>
+              <span class="step-no" data-i18n="how.step2">ขั้นที่ 2</span>
+              <h3 data-i18n="how.t2">ให้ AI ช่วยเขียนแคปชั่น</h3>
+              <p data-i18n="how.d2">AI ฟังเสียงและดูภาพในคลิป แล้วเขียนแคปชั่นให้ เลือกภาษาได้ และแก้ต่อเองได้ทุกคำ</p>
+            </li>
+            <li>
+              <div class="step-art" aria-hidden="true"><div class="ui when-art"><span class="logos-sm"><img src="assets/assets/images/platforms/tiktok.png" alt="" width="28" height="28"><img src="assets/assets/images/platforms/youtube_shorts.png" alt="" width="28" height="28"><img src="assets/assets/images/platforms/instagram_reels.png" alt="" width="28" height="28"><img src="assets/assets/images/platforms/facebook_reels.png" alt="" width="28" height="28"></span><span class="when" data-i18n="how.art3">พรุ่งนี้ 18:00</span></div></div>
+              <span class="step-no" data-i18n="how.step3">ขั้นที่ 3</span>
+              <h3 data-i18n="how.t3">เลือกช่องทางและเวลา</h3>
+              <p data-i18n="how.d3">เลือกช่องทางที่อยากลง แล้วกดโพสต์ทันที หรือตั้งเวลาไว้ล่วงหน้า</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="features" class="sec sec-tint">
+        <div class="wrap">
+          <div class="sec-head">
+            <span class="eyebrow" data-i18n="features.eyebrow">ฟีเจอร์</span>
+            <h2 data-i18n="features.title">ทุกอย่างที่ร้านออนไลน์ใช้ลงคลิป อยู่ในที่เดียว</h2>
+          </div>
+          <div class="cards">
+            <article class="card">
+              <div class="card-art" aria-hidden="true">
+                <div class="ui mini-week">
+                  <div><span data-i18n="day.mon">จ.</span><i class="c1"></i></div>
+                  <div><span data-i18n="day.tue">อ.</span><i class="c2"></i><i class="c3"></i></div>
+                  <div><span data-i18n="day.wed">พ.</span><i class="c4"></i></div>
+                  <div><span data-i18n="day.thu">พฤ.</span><i class="c5"></i><i class="c1"></i></div>
+                  <div><span data-i18n="day.fri">ศ.</span><i class="c3"></i></div>
+                </div>
+              </div>
+              <div class="card-text">
+                <span class="eyebrow" data-i18n="f1.eyebrow">ปฏิทินโพสต์</span>
+                <h3 data-i18n="f1.title">เห็นงานทั้งสัปดาห์ในหน้าเดียว</h3>
+                <p data-i18n="f1.body">ทุกโพสต์ที่ตั้งเวลาไว้เรียงตามวัน มีภาพปกช่วยให้จำง่าย จะดูทั้งเดือนก็ได้</p>
+              </div>
+            </article>
+            <article class="card">
+              <div class="card-art" aria-hidden="true">
+                <div class="ui caption-card">
+                  <div class="caption-top"><b data-i18n="f2.artTitle">แคปชั่น</b><span data-i18n="f2.artLang">ภาษา: อัตโนมัติ</span></div>
+                  <p data-i18n="f2.artText">เซรั่มตัวนี้ใช้มา 7 วัน ผิวดูชุ่มชื้นขึ้นจริง เนื้อบางเบา ไม่เหนียวหน้า ใครผิวแห้งต้องลอง</p>
+                  <span class="btn btn-p btn-sm" data-i18n="f2.artButton">เขียนใหม่อีกแบบ</span>
+                </div>
+              </div>
+              <div class="card-text">
+                <span class="eyebrow" data-i18n="f2.eyebrow">แคปชั่น AI</span>
+                <h3 data-i18n="f2.title">ไม่ต้องคิดแคปชั่นเองทุกคลิป</h3>
+                <p data-i18n="f2.body">ให้ AI เลือกภาษาแคปชั่นตามคลิป หรือกำหนดภาษาเองก็ได้ ภาษาแคปชั่นแยกจากภาษาของแอป</p>
+              </div>
+            </article>
+            <article class="card" id="storelink">
+              <div class="card-art store-art" aria-hidden="true">
+                <div class="store-url"><span>postdee.link/</span><b>yourshop</b></div>
+                <div class="mini-phone">
+                  <i class="avatar"></i>
+                  <b data-i18n="f3.artShop">ร้านของคุณ</b>
+                  <span data-i18n="f3.artLink1">ช้อปสินค้า</span>
+                  <span data-i18n="f3.artLink2">โปรโมชันเดือนนี้</span>
+                  <span data-i18n="f3.artLink3">แชตกับร้าน</span>
+                </div>
+              </div>
+              <div class="card-text">
+                <span class="eyebrow">Store link</span>
+                <h3 data-i18n="f3.title">หน้าร้านลิงก์เดียว ใส่ในไบโอได้ทุกช่องทาง</h3>
+                <p data-i18n="f3.body">รวมลิงก์ร้านค้า ช่องทางแชต และโซเชียลไว้ในหน้าเดียว เลือกธีมได้หลายแบบ ลูกค้ากดครั้งเดียวก็ถึงร้าน</p>
+              </div>
+            </article>
+            <article class="card">
+              <div class="card-art" aria-hidden="true">
+                <div class="ui stats-card">
+                  <div class="stats-row">
+                    <div><span data-i18n="f4.views">วิว</span><b>48.2K</b></div>
+                    <div><span data-i18n="f4.likes">ไลก์</span><b>3.1K</b></div>
+                    <div><span data-i18n="f4.comments">คอมเมนต์</span><b>412</b></div>
+                    <div><span data-i18n="f4.shares">แชร์</span><b>268</b></div>
+                  </div>
+                  <div class="bars"><i style="height:38%"></i><i style="height:52%"></i><i style="height:45%"></i><i style="height:70%"></i><i style="height:62%"></i><i style="height:88%"></i><i style="height:74%"></i></div>
+                </div>
+              </div>
+              <div class="card-text">
+                <span class="eyebrow" data-i18n="f4.eyebrow">สถิติโพสต์</span>
+                <h3 data-i18n="f4.title">รู้ว่าคลิปไหนคนดูเยอะ</h3>
+                <p data-i18n="f4.body">ดูยอดวิว ไลก์ คอมเมนต์ และแชร์ ของโพสต์ที่ส่งผ่าน PostDee ในหน้าเดียว สำหรับแพ็กเกจ Starter ขึ้นไป</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="wrap duo">
+          <div class="devices" aria-hidden="true">
+            <div class="laptop"><div class="laptop-screen"><i class="ls-side"></i><div class="ls-grid"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><i class="c5"></i><i class="c6"></i><i class="c1"></i><i class="c2"></i></div></div><div class="laptop-base"></div></div>
+            <div class="phone phone-small"><div class="phone-screen"><i class="ps-title"></i><i class="ps c1"></i><i class="ps c2"></i><i class="ps c3"></i></div></div>
+          </div>
+          <div class="duo-text">
+            <span class="eyebrow" data-i18n="duo.eyebrow">คอมและมือถือ</span>
+            <h2 data-i18n="duo.title">บัญชีเดียว ใช้ได้ทั้งบนคอมและมือถือ</h2>
+            <ul class="ticks">
+              <li data-i18n="duo.t1">โพสต์ ปฏิทิน และ Store link ตรงกันทุกเครื่อง เริ่มบนคอมแล้วไปดูต่อบนมือถือได้</li>
+              <li data-i18n="duo.t2">บนคอมเลือกคลิปจากโฟลเดอร์ได้เลย ไม่ต้องส่งไฟล์เข้ามือถือก่อน</li>
+              <li data-i18n="duo.t3">การตัดคลิป แบ่งคลิป และสมัครแพ็กเกจ ทำในแอปมือถือ</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="pricing" class="sec sec-tint">
+        <div class="wrap">
+          <div class="sec-head center">
+            <span class="eyebrow" data-i18n="pricing.eyebrow">แพ็กเกจ</span>
+            <h2 data-i18n="pricing.title">เริ่มฟรี อัปเกรดเมื่อร้านโต</h2>
+            <p class="sub" data-i18n="pricing.sub">แพ็กเกจที่เสียเงินจ่ายเป็นรายเดือน ยกเลิกการต่ออายุได้ทุกเมื่อ</p>
+          </div>
+          <div class="plans">
+            <div class="plan">
+              <div class="plan-head"><h3>Basic</h3><span data-i18n="plan.basic.who">ลองใช้ก่อน</span></div>
+              <div class="price"><b data-i18n="plan.free">ฟรี</b></div>
+              <a class="btn btn-p js-app" href="/app/" data-auth="out" data-i18n="hero.start">เริ่มใช้ฟรี</a>
+              <a class="btn btn-p js-app" href="/app/" data-auth="in" data-i18n="nav.openApp">เปิดแอป</a>
+              <ul class="ticks small">
+                <li data-i18n="plan.basic.1">โพสต์ฟรี 3 โพสต์ต่อเดือน หลังยืนยันเบอร์โทร</li>
+                <li data-i18n="plan.basic.2">TikTok, YouTube Shorts, Instagram Reels และ Facebook Reels</li>
+                <li data-i18n="plan.basic.3">Store link ใส่ได้ 2 ลิงก์</li>
+                <li class="no" data-i18n="plan.basic.4">ยังไม่มีแคปชั่น AI และการตั้งเวลา</li>
+              </ul>
+            </div>
+            <div class="plan">
+              <div class="plan-head"><h3>Starter</h3><span data-i18n="plan.starter.who">ร้านที่เริ่มลงคลิปทุกวัน</span></div>
+              <div class="price"><b>฿199</b><span data-i18n="plan.perMonth">ต่อเดือน</span></div>
+              <span class="plan-where" data-i18n="plan.buyInApp">สมัครได้ในแอปมือถือ</span>
+              <ul class="ticks small">
+                <li data-i18n="plan.starter.1">120 โพสต์ต่อเดือน</li>
+                <li data-i18n="plan.starter.2">แคปชั่น AI 50 เครดิตต่อเดือน</li>
+                <li data-i18n="plan.starter.3">ตั้งเวลาล่วงหน้าได้ 14 วัน</li>
+                <li data-i18n="plan.starter.4">เพิ่ม Threads และสถิติโพสต์</li>
+                <li data-i18n="plan.starter.5">Store link ใส่ได้ 7 ลิงก์ พร้อมธีม 3D การ์ตูน และพรีเมียม</li>
+              </ul>
+            </div>
+            <div class="plan">
+              <div class="plan-head"><h3>Pro</h3><span data-i18n="plan.pro.who">ร้านที่ลงหลายคลิปต่อวัน</span></div>
+              <div class="price"><b>฿299</b><span data-i18n="plan.perMonth">ต่อเดือน</span></div>
+              <span class="plan-where" data-i18n="plan.buyInApp">สมัครได้ในแอปมือถือ</span>
+              <ul class="ticks small">
+                <li data-i18n="plan.pro.1">250 โพสต์ต่อเดือน</li>
+                <li data-i18n="plan.pro.2">แคปชั่น AI 120 เครดิตต่อเดือน</li>
+                <li data-i18n="plan.pro.3">ตั้งเวลาล่วงหน้าได้ 30 วัน</li>
+                <li data-i18n="plan.pro.4">Store link ใส่ได้ 20 ลิงก์</li>
+                <li data-i18n="plan.pro.5">ทุกอย่างใน Starter</li>
+              </ul>
+            </div>
+            <div class="plan">
+              <div class="plan-head"><h3>Business</h3><span data-i18n="plan.business.who">ร้านที่ลงคลิปเยอะทุกวัน</span></div>
+              <div class="price"><b>฿399</b><span data-i18n="plan.perMonth">ต่อเดือน</span></div>
+              <span class="plan-where" data-i18n="plan.buyInApp">สมัครได้ในแอปมือถือ</span>
+              <ul class="ticks small">
+                <li data-i18n="plan.business.1">โพสต์ไม่จำกัดต่อเดือน</li>
+                <li data-i18n="plan.business.2">แต่ละบัญชีโซเชียลโพสต์ได้วันละไม่เกิน 15 โพสต์</li>
+                <li data-i18n="plan.business.3">แคปชั่น AI 220 เครดิตต่อเดือน</li>
+                <li data-i18n="plan.business.4">Store link ใส่ได้ 50 ลิงก์</li>
+                <li data-i18n="plan.business.5">ทุกอย่างใน Pro</li>
+              </ul>
+            </div>
+          </div>
+          <p class="fine center" data-i18n="pricing.note">ราคาที่แสดงเป็นราคาในประเทศไทย ประเทศอื่นแสดงราคาเป็นสกุลเงินของประเทศนั้นในร้านค้าแอป สมัครแพ็กเกจในแอปมือถือ แล้วใช้บนเว็บนี้ได้เลย</p>
+        </div>
+      </section>
+
+      <section id="faq" class="sec">
+        <div class="wrap faq">
+          <div class="faq-side">
+            <span class="eyebrow" data-i18n="faq.eyebrow">คำถามที่พบบ่อย</span>
+            <h2 data-i18n="faq.title">สงสัยตรงไหน ดูตรงนี้ก่อน</h2>
+            <p class="sub" data-i18n="faq.sub">ยังไม่เจอคำตอบ ส่งอีเมลถึงทีมงานได้เลย</p>
+            <a class="btn" href="mailto:postdee.support@gmail.com" data-i18n="faq.contact">ส่งอีเมลถึงทีมงาน</a>
+          </div>
+          <div class="faq-list">
+            <details open>
+              <summary data-i18n="faq.q1">ต้องลงคลิปทีละช่องทางไหม</summary>
+              <p data-i18n="faq.a1">ไม่ต้อง เลือกคลิปครั้งเดียว เลือกช่องทางที่อยากลง แล้ว PostDee ส่งให้ครบทุกช่องทางที่เลือก</p>
+            </details>
+            <details>
+              <summary data-i18n="faq.q2">เชื่อมบัญชีโซเชียลยังไง</summary>
+              <p data-i18n="faq.a2">หลังเข้าสู่ระบบ กดเชื่อมต่อช่องทาง แล้วเข้าสู่ระบบบัญชีนั้นเพื่ออนุญาตให้ PostDee โพสต์ให้ Facebook ต้องเป็นเพจที่คุณดูแล</p>
+            </details>
+            <details>
+              <summary data-i18n="faq.q3">ใช้บนคอมกับมือถือพร้อมกันได้ไหม</summary>
+              <p data-i18n="faq.a3">ได้ ใช้บัญชีเดียวกัน โพสต์ ปฏิทิน และ Store link ตรงกันทุกเครื่อง ส่วนการตัดคลิป แบ่งคลิป และสมัครแพ็กเกจทำในแอปมือถือ</p>
+            </details>
+            <details>
+              <summary data-i18n="faq.q4">ใช้ฟรีได้จริงไหม</summary>
+              <p data-i18n="faq.a4">ได้ แพ็กเกจ Basic ใช้ฟรี โพสต์ได้ 3 โพสต์ต่อเดือนหลังยืนยันเบอร์โทรในแอปมือถือ ไม่ต้องใช้บัตรเครดิต</p>
+            </details>
+            <details>
+              <summary data-i18n="faq.q5">AI เขียนแคปชั่นภาษาอะไรได้บ้าง</summary>
+              <p data-i18n="faq.a5">ให้ AI เลือกภาษาให้ตามคลิป หรือเลือกภาษาเองก็ได้ แคปชั่น AI ใช้ได้ตั้งแต่แพ็กเกจ Starter</p>
+            </details>
+            <details>
+              <summary data-i18n="faq.q6">ยกเลิกแพ็กเกจได้ไหม</summary>
+              <p data-i18n="faq.a6">ได้ ยกเลิกการต่ออายุได้ทุกเมื่อในร้านค้าแอปที่ใช้สมัคร แพ็กเกจยังใช้ได้จนครบรอบที่จ่ายไว้</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="final">
+        <div class="wrap final-in">
+          <h2 data-i18n="final.title">เริ่มโพสต์คลิปแรกวันนี้</h2>
+          <p data-i18n="final.sub">ใช้ฟรีได้ ไม่ต้องใช้บัตรเครดิต</p>
+          <a class="btn btn-lg btn-white js-app" href="/app/" data-auth="out" data-i18n="hero.start">เริ่มใช้ฟรี</a>
+          <a class="btn btn-lg btn-white js-app" href="/app/" data-auth="in" data-i18n="nav.openApp">เปิดแอป</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-cols">
+        <div class="foot-brand">
+          <img src="assets/assets/images/brand/postdee_logo.png" alt="PostDee" width="104" height="30">
+          <span data-i18n="foot.tagline">โพสต์คลิปสั้นไปทุกช่องทางจากที่เดียว สำหรับร้านออนไลน์และครีเอเตอร์</span>
+        </div>
+        <div class="foot-col">
+          <b data-i18n="foot.product">ผลิตภัณฑ์</b>
+          <a href="#how" data-i18n="menu.how">วิธีใช้งาน</a>
+          <a href="#features" data-i18n="menu.features">ฟีเจอร์</a>
+          <a href="#pricing" data-i18n="menu.pricing">แพ็กเกจ</a>
+        </div>
+        <div class="foot-col">
+          <b data-i18n="foot.help">ช่วยเหลือ</b>
+          <a href="#faq" data-i18n="menu.faq">คำถามที่พบบ่อย</a>
+          <a href="mailto:postdee.support@gmail.com" data-i18n="foot.contact">ติดต่อทีมงาน</a>
+        </div>
+        <div class="foot-col">
+          <b data-i18n="foot.legal">ข้อตกลง</b>
+          <a href="https://postdee.link/terms" data-i18n="foot.terms" data-i18n-href="foot.termsUrl">ข้อกำหนดการใช้บริการ</a>
+          <a href="https://postdee.link/privacy" data-i18n="foot.privacy" data-i18n-href="foot.privacyUrl">นโยบายความเป็นส่วนตัว</a>
+        </div>
+      </div>
+      <div class="wrap foot-bottom">
+        <span>© 2026 PostDee</span>
+        <span class="foot-langs">
+          <button type="button" data-set-lang="th">ไทย</button>
+          <button type="button" data-set-lang="en">English</button>
+          <button type="button" data-set-lang="vi">Tiếng Việt</button>
+          <button type="button" data-set-lang="tl">Filipino</button>
+        </span>
+      </div>
+    </footer>
+  </div>
+
   <script>
     (function () {
+      var mode = document.documentElement.getAttribute('data-mode');
+      function load(src) {
+        var script = document.createElement('script');
+        script.src = src;
+        script.async = false;
+        document.body.appendChild(script);
+      }
+      if (mode !== 'app') {
+        // The front page: no app code loads here.
+        load('site/copy.js');
+        load('site/site.js');
+        return;
+      }
+      var site = document.getElementById('site');
+      if (site) site.remove();
       function hideLoading() {
         var loading = document.getElementById('postdee-loading');
         if (loading) loading.remove();
@@ -66,16 +504,10 @@
       });
       observer.observe(document.body, { childList: true });
       window.addEventListener('flutter-first-frame', hideLoading);
+      // "flutter_bootstrap.js" can be customized; see
+      // https://docs.flutter.dev/platform-integration/web/initialization
+      load('flutter_bootstrap.js');
     })();
   </script>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

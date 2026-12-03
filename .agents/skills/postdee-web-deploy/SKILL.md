@@ -7,7 +7,7 @@ description: Build the PostDee website from an exact main commit, upload it to t
 
 ## What the site is
 
-The website is the Flutter app built with `flutter build web`; there is no second codebase (`apps/mobile/README.md`, "Website, phase 1"). There are two sites, both Cloudflare Pages projects with production branch `main` in the account that holds `postdee.link` and `postdee.app`:
+The website is the Flutter app built with `flutter build web`; there is no second codebase (`apps/mobile/README.md`, "Website, phase 1"). Since 2026-12-03 the root of each site (`/`) is a plain HTML front page (`apps/mobile/web/site/`, built into `build/web/site/`) and the app runs at `/app/`, both from the one `index.html` (`apps/mobile/README.md`, "Website front page"); old `/#/...` links are sent to `/app/#/...`. Pages serves `index.html` for unknown paths, so do not add a `404.html` or a `/app/` folder. There are two sites, both Cloudflare Pages projects with production branch `main` in the account that holds `postdee.link` and `postdee.app`:
 
 | Site | Pages project | Hosts | Talks to |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ On Windows run the npx cache copy of `wrangler.js` with `node`; `npx.cmd` breaks
 
 - `main.dart.js` served by both hosts of the site has the same SHA-256 as `build/web/main.dart.js` (download each with `curl.exe` to a scratch folder outside the repository, compare `Get-FileHash -Algorithm SHA256`).
 - Responses for `/` and `main.dart.js` carry `cache-control: no-cache` and `x-robots-tag: noindex, nofollow` (`curl.exe -sI`).
-- The sign-in page renders in a browser with no console errors: with the STAGING strip on Staging, without it on Production. A brand-new Pages project can answer 522 for a minute or two after its first upload.
+- `/` shows the front page (headline, plans, questions) with no console errors and no app files loaded, and `/app/` shows the sign-in page with no console errors: with the STAGING strip on Staging, without it on Production. `/#/calendar` must end at `/app/#/calendar`. A brand-new Pages project can answer 522 for a minute or two after its first upload.
 - Say plainly what was not proven: a real-account sign-in on the website is the owner's to do, and so are flows that need it (posting, connecting a channel).
 
 ## Traps

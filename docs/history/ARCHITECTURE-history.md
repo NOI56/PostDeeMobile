@@ -14,6 +14,16 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Website front page (2026-12-03, local candidate)
+
+- `apps/mobile/web/index.html` picks a mode in a head script before paint:
+  `/app` and `/app/...` boot Flutter through `flutter_bootstrap.js` with hash
+  routes; any other path shows the `#site` front page, whose script, styles
+  and copy live in `apps/mobile/web/site/` and which loads no app code.
+  Cloudflare Pages' `index.html` fallback serves `/app/`, so the deploy needs
+  no extra folder or rule. Language and the signed-in check read the app's
+  own browser storage without writing to the sign-in store.
+
 ## Unused uploads (2026-12-03, local candidate)
 
 - The managed-upload sweep releases completed uploads no post names, 7 days

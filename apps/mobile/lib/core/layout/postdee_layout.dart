@@ -116,6 +116,13 @@ abstract final class PostDeeWebMetrics {
   static const signInHeadlineSize = 36.0;
   static const signInLogoSize = 44.0;
   static const signInPanelPadding = 48.0;
+
+  /// The sign-in page's notes (requirement, helper and terms lines): the
+  /// phone's 12 px caption is too small at desk distance.
+  static const signInNoteSize = 14.0;
+
+  /// The channel logos above the narrow website's sign-in card.
+  static const signInNarrowLogoSize = 36.0;
 }
 
 /// A page the website draws across the whole content area (its own header

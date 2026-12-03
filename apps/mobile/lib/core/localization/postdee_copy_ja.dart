@@ -4330,6 +4330,8 @@ const japaneseUiTranslations = <String, String>{
       'メールアドレス',
   'Password':
       'パスワード',
+  'At least 6 characters':
+      '6文字以上',
   'Create an account with email':
       'メールでアカウントを作成',
   'Create account':

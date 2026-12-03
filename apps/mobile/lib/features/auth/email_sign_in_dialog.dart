@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -114,9 +115,23 @@ class _EmailSignInDialogState extends State<EmailSignInDialog> {
     return AlertDialog(
       key: const ValueKey('email-sign-in-form'),
       scrollable: true,
-      title: Text(title),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
+      // The same surface as the app's other dialogs.
+      backgroundColor: AppTheme.glass,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+      ),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: AppTheme.fontHeading,
+          fontWeight: FontWeight.w700,
+          color: AppTheme.textPrimary,
+        ),
+      ),
+      // As wide as the website's sign-in form; the dialog's own limits
+      // shrink it on a phone.
+      content: SizedBox(
+        width: PostDeeWebMetrics.signInFormMaxWidth,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -142,6 +157,14 @@ class _EmailSignInDialogState extends State<EmailSignInDialog> {
               onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
                 label: Text(text('รหัสผ่าน', 'Password')),
+                helperText: _createAccount
+                    ? text('อย่างน้อย 6 ตัวอักษร', 'At least 6 characters')
+                    : null,
+                helperMaxLines: 2,
+                helperStyle: TextStyle(
+                  fontSize: AppTheme.fontLabel,
+                  color: AppTheme.textSecondary,
+                ),
                 suffixIcon: IconButton(
                   key: const ValueKey('email-password-visibility'),
                   tooltip: _passwordVisible
@@ -163,14 +186,14 @@ class _EmailSignInDialogState extends State<EmailSignInDialog> {
                 localizeAuthMessage(context, _validationMessage!),
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.error,
-                  fontSize: AppTheme.fontCaption,
+                  fontSize: AppTheme.fontLabel,
                 ),
               ),
             ],
             if (_recoveryMessage != null) ...[
               const SizedBox(height: 12),
               Text(localizeAuthMessage(context, _recoveryMessage!),
-                  style: const TextStyle(fontSize: AppTheme.fontCaption)),
+                  style: const TextStyle(fontSize: AppTheme.fontLabel)),
             ],
             if (!_createAccount && widget.controller.supportsEmailRecovery)
               TextButton(

@@ -226,7 +226,9 @@ Current Stack:
 - Store link: one public profile page per account; Simple themes are free,
   3D/Cartoon/Premium themes need an active Starter/Pro/Business plan
   (purchased or admin trial)
-- Support chat (the Dot AI helper stays off until an owner enables it) and
+- Support chat with app-owned stickers, pictures (JPEG/PNG/WebP up to 1 MB,
+  kept 30 days) and typing dots both ways (the Dot AI helper stays off until
+  an owner enables it) and
   service status notices
 - App interface in Thai, English, Vietnamese and Filipino/Tagalog with a saved language preference
 - One-time age confirmation after sign-in and before onboarding: a self-declaration (age of majority where the member lives, at least 18; no date of birth), kept per account on the device and recorded through `/account/age-confirmation`

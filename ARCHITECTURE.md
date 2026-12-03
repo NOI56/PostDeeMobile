@@ -469,7 +469,17 @@ This is a summary; `API.md` is the full route and payload contract.
 - Public legal pages `GET /privacy`, `/terms`, `/privacy/en` and `/terms/en`
   (`modules/legal`), generated from `docs/PRIVACY_POLICY*.md` and
   `docs/TERMS_OF_SERVICE*.md` by `npm run legal:generate`
-- `GET /support/status` and authenticated support chat/message/handoff routes
+- `GET /support/status` and authenticated support chat/message/handoff routes,
+  plus stickers, pictures and typing signals (2026-12-03): app-owned stickers
+  from `shared/support-stickers/` (`scripts/generate-support-stickers.mjs`
+  writes the TypeScript and Dart lists and the app's PNGs); pictures checked
+  and stripped of metadata byte by byte (`modules/supportChat/supportImage.ts`),
+  stored through `VideoStorage` under the member's `uploads/<owner>/` prefix
+  (`supportImageFiles.ts`, not an upload session, so the unused-upload cleanup
+  never sees them) and deleted after 30 days by an hourly in-process sweeper
+  started by `server.ts` (`supportImageRetention.ts`); typing is a timestamp
+  per side on `SupportThread`, read by the app's 5-second chat poll and the
+  admin console's 3-second `thread-state` check
 - Account deletion readiness and `DELETE /account`, with public `/account-deletion`
 - Optional `/admin` web console and role-protected `/admin/api/*` routes,
   including the owner-only `POST /admin/api/costs/report`,

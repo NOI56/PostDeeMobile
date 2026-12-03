@@ -8,6 +8,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_press_feedback.dart';
+import '../shared/postdee_sheet.dart';
 import 'support_stickers.generated.dart';
 
 /// Loads one of the member's support pictures by its id.
@@ -32,49 +33,43 @@ String supportStickerLabel(BuildContext context, String id) {
 
 /// Opens the sticker picker; returns the chosen sticker id, or null.
 Future<String?> showSupportStickerSheet(BuildContext context) {
-  return showModalBottomSheet<String>(
+  return showPostDeeSheet<String>(
     context: context,
-    showDragHandle: true,
-    builder: (sheetContext) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              postDeeText(sheetContext, 'เลือกสติกเกอร์', 'Choose a sticker'),
-              style: const TextStyle(fontSize: AppTheme.fontHeading, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 12),
-            // Four across on a phone; a wide screen gets more columns, and a
-            // short one scrolls instead of cutting stickers off.
-            Flexible(
-              child: GridView.extent(
-              key: const ValueKey('support-sticker-grid'),
-              maxCrossAxisExtent: 96,
-              shrinkWrap: true,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              children: [
-                for (final id in supportStickerIds)
-                  PostDeePressFeedback(
-                    child: InkWell(
-                      key: ValueKey('support-sticker-$id'),
-                      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                      onTap: () => Navigator.of(sheetContext).pop(id),
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: SupportStickerImage(id: id),
-                      ),
+    builder: (sheetContext) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PostDeeSheetHeader(
+          title: postDeeText(sheetContext, 'เลือกสติกเกอร์', 'Choose a sticker'),
+          closeKey: const ValueKey('support-sticker-close'),
+        ),
+        // Four across on a phone; a wide screen gets more columns, and a
+        // short one scrolls instead of cutting stickers off.
+        Flexible(
+          child: GridView.extent(
+            key: const ValueKey('support-sticker-grid'),
+            maxCrossAxisExtent: 96,
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            children: [
+              for (final id in supportStickerIds)
+                PostDeePressFeedback(
+                  child: InkWell(
+                    key: ValueKey('support-sticker-$id'),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                    onTap: () => Navigator.of(sheetContext).pop(id),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: SupportStickerImage(id: id),
                     ),
                   ),
-              ],
-            ),
-            ),
-          ],
+                ),
+            ],
+          ),
         ),
-      ),
+      ],
     ),
   );
 }

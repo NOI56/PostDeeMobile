@@ -861,7 +861,8 @@ run after the token check and before the account lock.
 | `/social-connections/*` writes (not GET/HEAD) | account | 10 min | 30 |
 | `/social-connections/*` reads (GET/HEAD) | account | 10 min | 120 |
 | `POST /billing/revenuecat/resync` and `POST /billing/extra-account-sets/refresh` (one shared count since 2026-11-24) | account | 10 min | 10 |
-| `POST /support/chat/messages`, `POST /support/chat/handoff` | account | 1 min | 20 |
+| `POST /support/chat/messages`, `POST /support/chat/images`, `POST /support/chat/handoff` (one shared count) | account | 1 min | 20 |
+| `POST /support/chat/typing` | account | 1 min | 30 |
 
 The upload limit leaves room for one AI caption with frames (up to 11 small
 files at 3 `/uploads` requests each, 33) and for managed video uploads (one
@@ -1056,6 +1057,13 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | `SUPPORT_MESSAGE_CONFLICT` | 409 | `POST /support/chat/messages` (and the admin reply route): the message `id` already exists with other content or another sender |
 | `SUPPORT_MESSAGE_LIMIT` | 429 | `POST /support/chat/messages`: the member already sent 100 messages in the last 24 hours |
 | `SUPPORT_THREAD_NOT_FOUND` | 404 | `POST /support/chat/handoff` before the member's first message |
+| `SUPPORT_STICKER_INVALID` | 400 | `POST /support/chat/messages`: `sticker` is not one of the app's sticker ids |
+| `SUPPORT_IMAGE_INVALID` | 400 | `POST /support/chat/images`: the body is not a still JPEG, PNG or WebP picture by its own bytes (a video, an animated WebP, another file or a wrong `Content-Type`), is broken, or is larger than 4,096 pixels on a side |
+| `SUPPORT_IMAGE_TOO_LARGE` | 413 | `POST /support/chat/images`: the body is over 1 MB (1,048,576 bytes) |
+| `SUPPORT_IMAGE_LIMIT` | 429 | `POST /support/chat/images`: the member already sent 20 pictures in the last 24 hours. Text and stickers still go through |
+| `SUPPORT_IMAGE_NOT_FOUND` | 404 | `GET /support/chat/images/:imageId`: no picture with that id in the caller's own conversation |
+| `SUPPORT_IMAGE_EXPIRED` | 410 | `GET /support/chat/images/:imageId`: the picture's file was deleted after the 30-day retention period |
+| `SUPPORT_IMAGES_UNAVAILABLE` | 503 | `POST /support/chat/images` and `GET /support/chat/images/:imageId`: picture storage is not configured or could not be read |
 | `SERVICE_STATUS_UNAVAILABLE` | 503 | `GET /support/status`: the notice store could not be read; sent with `Cache-Control: no-store` |
 
 ### Post stats (mobile app)
@@ -1210,7 +1218,9 @@ environment change.
 | `ADMIN_SUPPORT_THREAD_NOT_FOUND` | 404 | `POST /admin/api/support/thread`, `/reply`, `/close` and `/thread-bot`: the member has no conversation |
 | `ADMIN_SUPPORT_THREAD_CHANGED` | 409 | `POST /admin/api/support/close`: `lastMessageId` is no longer the newest message |
 | `ADMIN_SUPPORT_MEMBER_DELETING` | 409 | `POST /admin/api/support/reply`: the member's account is being deleted |
-| `ADMIN_SUPPORT_UNAVAILABLE` | 503 | Support routes and `GET /admin/api/support/pending-count`: the support store (for `/support/bot-settings`, Dot's settings) is not configured, or an unexpected failure |
+| `ADMIN_SUPPORT_UNAVAILABLE` | 503 | Support routes and `GET /admin/api/support/pending-count`: the support store (for `/support/bot-settings`, Dot's settings; for `/support/images/:imageId`, picture storage) is not configured, or an unexpected failure |
+| `ADMIN_SUPPORT_IMAGE_NOT_FOUND` | 404 | `GET /admin/api/support/images/:imageId`: no picture with that id in that member's conversation |
+| `ADMIN_SUPPORT_IMAGE_EXPIRED` | 410 | `GET /admin/api/support/images/:imageId`: the picture's file was deleted after the 30-day retention period |
 | `ADMIN_SUPPORT_BOT_UNCONFIGURED` | 409 | `POST /admin/api/support/bot-settings` with `enabled: true` while `SUPPORT_BOT_PROVIDER` is `off` |
 | `ADMIN_COSTS_INVALID` | 400 | `POST /admin/api/costs/settings`: the body is not exactly `{ expectedVersion, settings }`, `expectedVersion` is not an integer of at least 0, or `settings` breaks a rule (unknown or missing keys anywhere included) |
 | `ADMIN_COSTS_CHANGED` | 409 | `POST /admin/api/costs/settings`: `expectedVersion` is not the stored version (another save landed first); nothing is written |
@@ -4307,11 +4317,16 @@ chat is open.
     "status": "WAITING_TEAM",
     "lastMessageAt": "2026-10-28T09:20:00.000Z",
     "botEnabled": true,
-    "teamRequested": false
+    "teamRequested": false,
+    "teamTyping": false
   },
   "bot": { "available": false },
   "messages": [
-    { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000001", "sender": "MEMBER", "body": "...", "createdAt": "2026-10-28T09:12:00.000Z" }
+    { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000001", "sender": "MEMBER", "body": "...", "kind": "TEXT", "createdAt": "2026-10-28T09:12:00.000Z" },
+    { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000002", "sender": "MEMBER", "body": "", "kind": "STICKER", "sticker": "thanks", "createdAt": "2026-10-28T09:13:00.000Z" },
+    { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000003", "sender": "MEMBER", "body": "", "kind": "IMAGE",
+      "image": { "id": "4b0e7f52-6c1d-4a8e-9b3f-2d5c7e9a1b04", "width": 900, "height": 1600, "expired": false },
+      "createdAt": "2026-10-28T09:14:00.000Z" }
   ],
   "cursor": "opaque"
 }
@@ -4320,6 +4335,17 @@ chat is open.
 - `thread` is `null` before the first message. `status` is `WAITING_TEAM`,
   `WAITING_MEMBER` or `CLOSED`. `sender` is `MEMBER`, `TEAM` or `BOT`;
   team replies never identify the administrator.
+- `kind` (added 2026-12-03) is `TEXT`, `STICKER` or `IMAGE`; messages stored
+  before then are `TEXT`. A sticker or picture message has an empty `body`.
+  `sticker` names one of the app's own stickers (`hello`, `thanks`, `ok`,
+  `waiting`, `problem`, `question`, `please`, `yay`; drawn from
+  `shared/support-stickers/`); an app that does not know an id shows a plain
+  "Sticker" label. `image` carries the picture's size in pixels and
+  `expired: true` once its file was deleted after 30 days; the bytes come from
+  `GET /support/chat/images/:imageId`. Older app builds ignore these fields and
+  show the empty body.
+- `teamTyping` (added 2026-12-03) is true while an administrator has typed in
+  the reply box within the last 8 seconds; the app shows typing dots.
 - `cursor` points after the newest returned message. When nothing is new it
   echoes `after`; it is omitted when there are no messages and no `after`.
 - Within one conversation `createdAt` strictly increases in the order messages
@@ -4333,13 +4359,18 @@ chat is open.
 
 ### `POST /support/chat/messages`
 
-Body `{ "id": "<UUID>", "body": "..." }`; returns
-`201 { "status": "ok", "message": { id, sender, body, createdAt } }`.
+Body `{ "id": "<UUID>", "body": "..." }` for text, or
+`{ "id": "<UUID>", "sticker": "thanks" }` for a sticker (never both); returns
+`201 { "status": "ok", "message": { id, sender, body, kind, sticker?, createdAt } }`.
 
 - The app makes the UUID once per message and reuses it on retry; a retry
   returns the stored message instead of a duplicate.
 - `body` is 1-1,000 characters after trimming. Newlines are kept (`\r\n`
-  becomes `\n`); other control characters are rejected.
+  becomes `\n`); other control characters are rejected. A `sticker` must be
+  one of the ids listed under `GET /support/chat`
+  (`400 SUPPORT_STICKER_INVALID`); a body sent with a sticker is
+  `400 SUPPORT_MESSAGE_INVALID`.
+- Sending a message clears the member's typing signal.
 - The conversation becomes `WAITING_TEAM`, and a closed one reopens. When Dot
   is available and on for the conversation, it answers the newest member
   message after the response; the reply arrives by polling.
@@ -4350,15 +4381,64 @@ Body `{ "id": "<UUID>", "body": "..." }`; returns
 - Limits: 100 member messages per rolling 24 hours (`429 SUPPORT_MESSAGE_LIMIT`)
   and 20 requests per minute per account, shared with the handoff route
   (`429 RATE_LIMITED`).
-- Errors: `400 SUPPORT_MESSAGE_INVALID`, `409 SUPPORT_MESSAGE_CONFLICT` (id
-  reused with other content), `429 SUPPORT_MESSAGE_LIMIT`.
+- Errors: `400 SUPPORT_MESSAGE_INVALID`, `400 SUPPORT_STICKER_INVALID`,
+  `409 SUPPORT_MESSAGE_CONFLICT` (id reused with other content),
+  `429 SUPPORT_MESSAGE_LIMIT`.
+
+### `POST /support/chat/images?id=<UUID>`
+
+Sends one picture (added 2026-12-03). The body is the raw file with
+`Content-Type` `image/jpeg`, `image/png` or `image/webp`, at most 1 MB; the app
+first shrinks the picture so its longest side is at most 1,600 pixels. Videos
+are never accepted. Returns `201` with the stored `IMAGE` message, as for
+`POST /support/chat/messages`.
+
+- The type is read from the file's own bytes, not from `Content-Type`; a still
+  picture up to 4,096 pixels on a side is accepted, and animation is refused.
+- The server removes what the picture carries besides its pixels before storing
+  it: JPEG EXIF (camera, time and GPS position), XMP, IPTC and comments; PNG
+  text, time and EXIF chunks; WebP EXIF and XMP. A JPEG keeps only its EXIF
+  orientation, and the colour profile is kept. Bytes after the end of the
+  picture are dropped.
+- The file goes to video storage (Cloudflare R2) under the member's own
+  `uploads/<owner>/` prefix. It is not an upload session, so the unused-upload
+  cleanup never sees it. An hourly job deletes each file 30 days after it was
+  sent and keeps the message with `image.expired: true`; account deletion
+  removes the files and rows at once with the rest of the member's data.
+- The `id` works like a message id: a retry with the same picture returns the
+  stored message without storing the file again; another picture under the
+  same id is `409 SUPPORT_MESSAGE_CONFLICT`.
+- 20 pictures per member per rolling 24 hours (`429 SUPPORT_IMAGE_LIMIT`).
+  Pictures and stickers also count toward the 100 messages per 24 hours, and
+  share the 20-requests-per-minute limit with sending a message. Dot does not see pictures; it is told only that the
+  member sent one.
+- Errors: `400 SUPPORT_MESSAGE_INVALID` (bad `id`), `400 SUPPORT_IMAGE_INVALID`,
+  `413 SUPPORT_IMAGE_TOO_LARGE`, `409 SUPPORT_MESSAGE_CONFLICT`,
+  `429 SUPPORT_IMAGE_LIMIT`, `429 SUPPORT_MESSAGE_LIMIT`,
+  `503 SUPPORT_IMAGES_UNAVAILABLE`.
+
+### `GET /support/chat/images/:imageId`
+
+Returns the bytes of one of the caller's own pictures with its stored
+`Content-Type`, `Cache-Control: private, max-age=3600`, `nosniff` and a
+`default-src 'none'; sandbox` CSP. Errors: `404 SUPPORT_IMAGE_NOT_FOUND` (also
+for another member's picture), `410 SUPPORT_IMAGE_EXPIRED`,
+`503 SUPPORT_IMAGES_UNAVAILABLE`.
+
+### `POST /support/chat/typing`
+
+No body; returns `204`. Records that the member is typing (added 2026-12-03).
+The app calls it at most every 4 seconds while the text in the message box
+changes, and the admin console shows typing dots for 8 seconds after the
+latest call. Before the member's first message it records nothing. Limited to
+30 requests per minute per account (`429 RATE_LIMITED`).
 
 ### `POST /support/chat/handoff`
 
 No body. Asks for a person: the conversation becomes `WAITING_TEAM` with
 `teamRequested: true`, and Dot keeps answering meanwhile. Returns
 `200 { "status": "ok", "thread": { status, lastMessageAt, botEnabled,
-teamRequested } }`, or `404 SUPPORT_THREAD_NOT_FOUND` before the first message.
+teamRequested, teamTyping } }`, or `404 SUPPORT_THREAD_NOT_FOUND` before the first message.
 It sends no extra push. A team reply clears `teamRequested` and sets
 `WAITING_MEMBER`; closing clears it and switches Dot back on for the
 conversation.
@@ -7358,6 +7438,7 @@ its own limit of 90 requests per minute.
 | `GET /admin` | The console HTML page |
 | `GET /admin/config` | Public boot configuration read by `admin.js` on load: `{firebaseWeb: {apiKey, authDomain, projectId, appId}, environment}` from `ADMIN_FIREBASE_WEB_CONFIG` and `ADMIN_ENVIRONMENT` (`STAGING`, `PRODUCTION` or `LOCAL`). A local fixture preview test may add `previewToken`; startup refuses that outside `LOCAL` test mode. Owner/viewer UID lists and the cost rates are never included. No error codes |
 | `GET /admin/assets/:name` | Fixed allowlist: names matching `admin(-[a-z]+)?.(js\|css)` (`admin.js`, `admin.css` and the extension page files such as `admin-costs.js`; `.js` as `text/javascript`, `.css` as `text/css`), and the Anuphan fonts `anuphan-regular.ttf` and `anuphan-semibold.ttf` (`font/ttf`, shared with profile-link images). Any other name, or a matching name with no file, returns a bare 404 without a JSON body. Assets are served `no-store`, so a deploy takes effect on the next load |
+| `GET /admin/stickers/:id.svg` | The support chat sticker art (`image/svg+xml`, `Cache-Control: public, max-age=86400`, `nosniff`) for the ids listed under `GET /support/chat`, from `shared/support-stickers/`. Any other name returns a bare 404 |
 
 ### Administrator API (`/admin/api/*`)
 
@@ -7380,7 +7461,9 @@ only. "Recent sign-in" means a Firebase `auth_time` at most 15 minutes old
 | `POST /admin/api/trials` | Owner, recent sign-in | Grants, extends or revokes a member's trial: `{ requestId (UUID), userId, expectedEmail, action: GRANT \| EXTEND \| REVOKE, plan: STARTER \| PRO \| BUSINESS, days: 7 \| 14 \| 30, expectedVersion (0 when there was no trial), reason (3-500 characters) }`. Runs inside the member's owner lifetime and commits the trial and its audit row together; replaying the same `requestId` returns the first result. Extensions keep the trial's plan and may reach at most 90 days ahead. Success: `{ status: "ok", trial: { userId, plan, startsAt, expiresAt, revokedAt, version } }` | `400 ADMIN_TRIAL_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `409 ADMIN_MEMBER_CHANGED`, `409 ADMIN_TRIAL_CHANGED`, `409 ADMIN_TRIAL_ALREADY_ACTIVE`, `409 ADMIN_TRIAL_NOT_ACTIVE`, `400 ADMIN_TRIAL_EXTENSION_LIMIT`, `409 ADMIN_REQUEST_CONFLICT`, `503 ADMIN_TRIAL_UNAVAILABLE` |
 | `POST /admin/api/account-deletions` | Owner, recent sign-in | Deletes a member on their verified request: `{ requestId (UUID), userId, expectedEmail, reason (3-500 characters, no control characters, no `@`) }`. Stores a `PENDING` audit record without the member's email, then runs the same saga as `DELETE /account` without the member's own recent-sign-in check; a failed saga returns its status and `code` and keeps the record for a retry with the same `requestId`. A completed request replays `{ status: "ok", deletion }` without running again | `400 ADMIN_DELETION_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `409 ADMIN_MEMBER_CHANGED`, `409 ADMIN_DELETE_PROTECTED`, `409 ADMIN_REQUEST_CONFLICT`, `503 ADMIN_ACCOUNT_DELETION_UNAVAILABLE`, saga codes such as `503 ACCOUNT_DELETION_UNAVAILABLE` |
 | `POST /admin/api/incidents` | Owner (no recent sign-in needed, so an owner can post during an outage) | Creates or updates a service notice: `{ action: CREATE \| UPDATE, id (UUID, made once per reviewed create and reused on retry), expectedVersion (UPDATE only, at least 1), title (3-80 characters, one line), message (3-500 characters, newlines allowed), platforms (unique subset of the four platforms; empty means the whole app), stage }`. `CREATE` takes an open stage (`INVESTIGATING`, `IDENTIFIED`, `MONITORING`); `UPDATE` may also send `RESOLVED`, which closes the notice for good. A retry that already landed returns the stored notice. Success: `{ status: "ok", incident }` | `400 ADMIN_INCIDENT_INVALID`, `409 ADMIN_REQUEST_CONFLICT`, `409 ADMIN_INCIDENT_LIMIT`, `409 ADMIN_INCIDENT_CHANGED`, `409 ADMIN_INCIDENT_RESOLVED`, `404 ADMIN_INCIDENT_NOT_FOUND`, `503 ADMIN_INCIDENT_UNAVAILABLE` |
-| `POST /admin/api/support/thread` | Owner, viewer | `{ userId }` → `{ thread, messages, hasEarlier, member, checkedAt }`: the latest 200 messages (`byYou` marks the caller's own replies) and the member's id, email, name and purchased plan | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND`, `503 ADMIN_SUPPORT_UNAVAILABLE` |
+| `POST /admin/api/support/thread` | Owner, viewer | `{ userId }` → `{ thread, messages, hasEarlier, member, checkedAt }`: the latest 200 messages (`byYou` marks the caller's own replies) and the member's id, email, name and purchased plan. Each message carries `kind` (`TEXT`, `STICKER`, `IMAGE`), a sticker's `sticker` id and a picture's `image: { id, width, height, expired }`; `thread.memberTyping` is true while the member typed within the last 8 seconds | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND`, `503 ADMIN_SUPPORT_UNAVAILABLE` |
+| `POST /admin/api/support/thread-state` | Owner, viewer | `{ userId, typing? }` → `{ thread: { lastMessageId, status, teamRequested, botEnabled }, memberTyping, checkedAt }`. The open chat calls it every 3 seconds and reloads the whole conversation only when `lastMessageId` or `status` changed; `typing: true` (sent while the reply box has text typed in the last 5 seconds) shows typing dots in the member's app for 8 seconds. Writes nothing else | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND`, `503 ADMIN_SUPPORT_UNAVAILABLE` |
+| `GET /admin/api/support/images/:imageId?userId=` | Owner, viewer | The bytes of a member's picture in that member's conversation, with its stored `Content-Type`, `Cache-Control: private, no-store`, `nosniff` and a `default-src 'none'; sandbox` CSP. The page keeps it as a blob URL only while the chat is open | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_SUPPORT_IMAGE_NOT_FOUND`, `410 ADMIN_SUPPORT_IMAGE_EXPIRED`, `503 ADMIN_SUPPORT_UNAVAILABLE` |
 | `POST /admin/api/support/reply` | Owner, viewer | `{ userId, id (UUID), body (1-1,000 characters) }`. Runs inside the member's owner lifetime, sets `WAITING_MEMBER`, clears `teamRequested` and, the first time the reply is stored, sends the member a `support_reply` push. A retry with the same `id` returns the stored reply. Success: `{ status: "ok", message }` | `400 SUPPORT_MESSAGE_INVALID`, `409 SUPPORT_MESSAGE_CONFLICT`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND`, `409 ADMIN_SUPPORT_MEMBER_DELETING`, `503 ADMIN_SUPPORT_UNAVAILABLE` |
 | `POST /admin/api/support/close` | Owner, viewer | `{ userId, lastMessageId }`; closes only if no newer message arrived, clears `teamRequested` and switches Dot back on for the conversation. Success: `{ status: "ok", thread }` | `409 ADMIN_SUPPORT_THREAD_CHANGED`, `404 ADMIN_SUPPORT_THREAD_NOT_FOUND`, `400 SUPPORT_MESSAGE_INVALID` |
 | `POST /admin/api/support/bot-settings` | Owner | `{ enabled }`: Dot's global switch. Success: `{ status: "ok", bot }` | `409 ADMIN_SUPPORT_BOT_UNCONFIGURED`, `400 ADMIN_FILTER_INVALID`, `503 ADMIN_SUPPORT_UNAVAILABLE` |

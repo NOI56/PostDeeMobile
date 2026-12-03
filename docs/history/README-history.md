@@ -14,6 +14,24 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Support chat stickers, pictures and typing dots (2026-12-03, local candidate)
+
+- "แชทกับทีมงาน" gains two buttons beside the message box: eight "น้องดี"
+  stickers (app-owned art, drawn without a bubble) and a picture from the
+  phone's photos. The app shrinks a picture to 1,600 px on its longest side
+  and 1 MB before sending; videos are never accepted. Pictures load when
+  shown, open full screen with pinch to zoom, and show "รูปหมดอายุแล้ว" after
+  30 days. Three dots show while the team types a reply, and the admin
+  console shows the same while the member types.
+- New copy in Thai, English, Vietnamese, Filipino/Tagalog and Japanese
+  (`postdee_copy_support_media.dart`); the in-app privacy summaries in all
+  five languages and `docs/PRIVACY_POLICY*.md` describe the pictures, their
+  30-day retention and that the chat helper never receives them.
+- Tests: `support_chat_media_test.dart`, `support_chat_media_api_test.dart`,
+  `support_picture_test.dart`, `support_stickers_test.dart` and the capture
+  test `support_chat_media_visual_test.dart` (light and a narrow dark window).
+  Not yet checked on a phone.
+
 ## Audit run-4 leftovers (2026-12-03, local candidate)
 
 - The "clip file was deleted" message (`UPLOAD_MEDIA_EXPIRED`) now has

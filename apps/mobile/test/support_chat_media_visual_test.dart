@@ -100,8 +100,14 @@ void main() {
       await tester.drag(list, const Offset(0, 2000));
       await tester.pump(const Duration(milliseconds: 100));
       if (_captureDirectory.isEmpty) return;
-      for (final (name, offset) in [('top', 0.0), ('bottom', -4000.0)]) {
+      for (final (name, offset) in [('top', 0.0), ('bottom', -4000.0), ('stickers', 0.0)]) {
         if (offset != 0) await tester.drag(list, Offset(0, offset));
+        if (name == 'stickers') {
+          await tester.tap(find.byKey(const ValueKey('support-chat-sticker')));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.byKey(const ValueKey('support-sticker-close')), findsOneWidget);
+        }
         await tester.pump(const Duration(milliseconds: 300));
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
         await tester.pump(const Duration(milliseconds: 100));

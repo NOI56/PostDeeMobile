@@ -458,14 +458,15 @@ the product to Thailand. Working rules are in `AGENTS.md` under
 
 Current source state (verified baseline PR #64 and the pending-work integration):
 
-- The interface supports Thai, English, Vietnamese and Filipino/Tagalog. Startup loads the
+- The interface supports Thai, English, Vietnamese, Filipino/Tagalog and
+  Japanese (Japanese selectable in every build since 2026-12-03). Startup loads the
   saved language, then the first supported phone preference, then English.
   Unsupported/failed preference reads follow that fallback; owner content and
   in-progress forms are preserved during language changes.
 - Schedules use UTC ISO-8601 and display/edit in the phone's local time zone.
 - Phone verification has a country picker limited to the launch countries
   (Thailand, the other ASEAN member states, Australia, New Zealand, the United
-  Arab Emirates, Qatar, Kuwait and Sri Lanka). It takes each country's local
+  Arab Emirates, Qatar, Kuwait, Sri Lanka and Japan). It takes each country's local
   mobile format or a `+` number from one of them, shows that country's example
   and sends E.164; a `+` code from elsewhere is named as not open yet. Firebase's
   SMS region policy must allow the same list (`FIREBASE_SETUP.md`).
@@ -497,7 +498,13 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   works, Play sells subscriptions there, all four platforms work, and a small
   foreign provider needs no local registration or representative. Sri Lanka's
   PDPA applies from 2027-01-01 and asks for a published data protection
-  officer contact. No other region at launch. Google Play sells
+  officer contact. On 2026-12-03 the owner opened Japan: Japanese in every
+  build, +81 phone verification, Google Play prices in yen (the same markups
+  as every other country outside Thailand: plans Thai price + 50 baht,
+  extra account sets Thai price + 20 baht, converted by Google) and the
+  Japanese seller notice (特定商取引法に基づく表記) at
+  `https://postdee.app/tokushoho`, linked from the paywall and Account. No
+  other region at launch. Google Play sells
   subscriptions in neither Brunei nor Timor-Leste (they sit only in its "Rest
   of the world" group, free downloads only). Before Indonesia is switched on
   in the store, PSE registration with Komdigi must be settled; whether an
@@ -508,27 +515,24 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   legal drafts use Thai law with a consumer-rights carve-out, pending a lawyer's
   review. The full legal drafts are Thai with an English translation
   (`docs/TERMS_OF_SERVICE.en.md`, `docs/PRIVACY_POLICY.en.md`); the Thai version
-  prevails. There is no full Vietnamese or Filipino version; the separate in-app
-  Privacy/Terms summaries have all four interface languages.
+  prevails. There is no full Vietnamese, Filipino or Japanese version; the
+  separate in-app Privacy/Terms summaries have all five interface languages.
 
 Remaining gaps:
 
-- Chinese, Indonesian, Malay and Japanese still have only a few app-wide labels
+- Chinese, Indonesian and Malay still have only a few app-wide labels
   and cannot be selected. Next languages (owner decision 2026-11-29):
-  - Japanese first, together with opening Japan.
+  - Japanese first, together with opening Japan (done 2026-12-03).
   - Indonesian second, ready for when Komdigi answers on PSE registration.
   - Step 0, one language registry with per-language tables and an English
     fallback, is done; adding a language follows
     `docs/ADDING_A_UI_LANGUAGE.md`.
-  - Japanese copy is complete but hidden (2026-11-29). This covers all
-    2,596 app messages, dates, legal summaries, country names, pushes and the
-    store page; see `apps/mobile/README.md`. Still open before it is
-    selectable:
-    - iOS localizations;
-    - a layout check;
-    - native review;
-    - the Japan market decisions (+81/SMS, JPY prices, legal line,
-      Specified Commercial Transactions Act).
+  - Japanese is selectable in every build since 2026-12-03 (copy complete
+    2026-11-29: all app messages, dates, legal summaries, country names,
+    pushes and the store page; iOS localizations added 2026-12-03). Still
+    open: a layout check on a small phone, native review of the machine
+    translation, a Japanese Play store listing, and the lawyer's answers for
+    Japan (`docs/LEGAL_REVIEW_QUESTIONS.md`).
   - Simplified Chinese is not planned (mainland China blocks Google Play and
     the four platforms). Traditional Chinese (Taiwan, Hong Kong), Brazilian
     Portuguese and Spanish come after a review of the first two.
@@ -539,8 +543,9 @@ Remaining gaps:
 - Monthly post-unit and caption-credit windows remain UTC calendar months
   (07:00 on the first in Thailand), rather than each user's local month.
 - The owner-only admin console uses Thai date formatting and Bangkok time.
-- The SMS region policy in the Firebase projects has not been set or checked
-  yet, and phone verification has not been tested end to end on a device.
+- The Production Firebase SMS region policy allows exactly the launch
+  countries (`FIREBASE_SETUP.md`, Japan added 2026-12-03), but no OTP has been
+  sent to a newly added country, Japan included.
 - The Privacy Policy and Terms drafts now state the owner's country,
   governing-law, regulator and minimum-age choices (2026-11-13, see "Launch
   scope" above) and have English translations (2026-11-14, model-translated,

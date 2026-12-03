@@ -14,6 +14,34 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Japanese for everyone and Japan opens (2026-12-03, Mobile code + website + store settings)
+
+The owner asked why Japanese was missing from the app and the website (it had
+been Staging-only since 2026-12-01) and decided to offer it in Production and
+open Japan as a market ("เปิดในรุ่นจริง", "เริ่มทำให้เรียบร้อยเลย").
+
+- **Language:** Japanese is selectable in every build, Production included.
+  iOS declares `ja` with Japanese permission strings. The website front page
+  has a Japanese version and picker entry.
+- **Phone verification:** Japan (+81, `070`/`080`/`090` mobiles) joins the
+  launch countries in the app and in the Production Firebase SMS region
+  policy (18 countries). Japanese-language phones start on Japan.
+- **Prices:** the owner kept one rule for every country outside Thailand:
+  plans at the Thai price + 50 baht and extra account sets at the Thai price
+  + 20 baht, converted by Google. Japan's Google Play prices were set that
+  way (records in `docs/PRODUCTION.md`); other countries did not change.
+- **Seller notice:** Japan's Act on Specified Commercial Transactions notice
+  (特定商取引法に基づく表記) is a static page at
+  `https://postdee.app/tokushoho`, linked from the paywall, Account and the
+  website footer. It names the owner and gives the address and phone by email
+  on request (owner's choice), which the lawyer still has to confirm.
+- **Legal drafts:** Terms and Privacy (Thai and English) list Japan among the
+  countries; the public pages on `postdee.link` change only after the next
+  Production API deploy.
+- **Not verified:** a real +81 OTP, native review of the Japanese text, a
+  layout check on a small phone, a Japanese Play store listing, and the App
+  Store (not set up yet).
+
 ## Clip editor picture on a black upright stage (2026-12-02, Mobile code)
 
 The owner said a landscape clip looked like it floated on the editor page and

@@ -10,6 +10,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../legal/japan_seller_notice.dart';
 import '../legal/legal_document_screen.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_motion.dart' show PostDeeFade, PostDeeMotion;
@@ -116,7 +117,12 @@ class PaywallScreen extends StatefulWidget {
     this.reconnectAfterPurchase = true,
     this.loadConnections,
     this.openReconnect,
+    this.launchJapanSellerNotice,
   });
+
+  /// Opens the Japan seller notice; injectable for tests, defaults to the
+  /// browser.
+  final JapanSellerNoticeLauncher? launchJapanSellerNotice;
 
   /// After a purchase or restore that moved the member to another posting
   /// service (some channel reads `reconnectReason: plan_changed`), replace
@@ -1397,6 +1403,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
                               'นโยบายความเป็นส่วนตัว', 'Privacy policy'),
                           document: PostDeeLegalDocuments.privacyPolicy,
                         ),
+                        JapanSellerNoticeLink(
+                            key: const ValueKey('paywall-japan-seller'),
+                            launch: widget.launchJapanSellerNotice),
                       ],
                     ),
                   ],
@@ -1610,6 +1619,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     context, 'นโยบายความเป็นส่วนตัว', 'Privacy policy'),
                 document: PostDeeLegalDocuments.privacyPolicy,
               ),
+              JapanSellerNoticeLink(
+                  key: const ValueKey('paywall-japan-seller'),
+                  launch: widget.launchJapanSellerNotice),
             ],
           ),
         ],

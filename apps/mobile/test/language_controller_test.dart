@@ -54,7 +54,14 @@ void main() {
     });
   }
 
-  for (final phoneLanguage in ['th', 'en', 'ja']) {
+  // Japanese is selectable since 2026-12-03; Korean stands in for a
+  // language the app does not offer.
+  for (final (phoneLanguage, expected) in const [
+    ('th', 'th'),
+    ('en', 'en'),
+    ('ja', 'ja'),
+    ('ko', 'en'),
+  ]) {
     test('uses $phoneLanguage phone preferences on first launch', () async {
       final controller = PostDeeLanguageController(
         preferenceStore: const SharedPreferencesLanguagePreferenceStore(),
@@ -65,7 +72,7 @@ void main() {
         preferredLocales: [Locale(phoneLanguage)],
       );
 
-      expect(controller.locale, Locale(phoneLanguage == 'th' ? 'th' : 'en'));
+      expect(controller.locale, Locale(expected));
     });
   }
 
@@ -79,8 +86,8 @@ void main() {
   });
 
   for (final preferredLocales in [
-    const [Locale('ja'), Locale('th', 'TH'), Locale('en', 'US')],
-    const [Locale('ja'), Locale('en', 'GB'), Locale('th', 'TH')],
+    const [Locale('ko'), Locale('th', 'TH'), Locale('en', 'US')],
+    const [Locale('ko'), Locale('en', 'GB'), Locale('th', 'TH')],
   ]) {
     test('uses the first supported regional locale in $preferredLocales',
         () async {
@@ -95,7 +102,7 @@ void main() {
 
   test('reads the actual phone preferred-language list by default', () async {
     binding.platformDispatcher.localesTestValue = const [
-      Locale('ja'),
+      Locale('ko'),
       Locale('en', 'AU'),
       Locale('th'),
     ];
@@ -126,9 +133,23 @@ void main() {
     });
   }
 
-  test('ignores an unsupported saved preference', () async {
+  test('restores a saved Japanese choice', () async {
     SharedPreferences.setMockInitialValues({
       SharedPreferencesLanguagePreferenceStore.localeKey: 'ja',
+    });
+    final controller = PostDeeLanguageController(
+      preferenceStore: const SharedPreferencesLanguagePreferenceStore(),
+    );
+    addTearDown(controller.dispose);
+
+    await controller.loadSavedLocale(preferredLocales: const [Locale('th')]);
+
+    expect(controller.locale, const Locale('ja'));
+  });
+
+  test('ignores an unsupported saved preference', () async {
+    SharedPreferences.setMockInitialValues({
+      SharedPreferencesLanguagePreferenceStore.localeKey: 'ko',
     });
     final controller = PostDeeLanguageController(
       preferenceStore: const SharedPreferencesLanguagePreferenceStore(),
@@ -179,7 +200,7 @@ void main() {
     final controller = PostDeeLanguageController(preferenceStore: store);
     addTearDown(controller.dispose);
 
-    await controller.setLocale(const Locale('ja'));
+    await controller.setLocale(const Locale('ko'));
 
     expect(controller.locale, const Locale('th'));
     expect(store.saved, isEmpty);

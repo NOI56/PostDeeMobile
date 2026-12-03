@@ -634,6 +634,12 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
               _openLegal(context, PostDeeLegalDocuments.termsOfService),
         ),
         _WebAccountLinkRow(
+          key: const ValueKey('web-account-japan-seller'),
+          icon: Icons.storefront_outlined,
+          label: japanSellerNoticeLabel(context),
+          onTap: () => openJapanSellerNotice(context),
+        ),
+        _WebAccountLinkRow(
           key: const ValueKey('profile-ai-consent-row'),
           icon: Icons.fact_check_outlined,
           label: _text('ความยินยอมให้ AI เขียนแคปชั่น', 'AI caption consent'),

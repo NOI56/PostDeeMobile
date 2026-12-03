@@ -66,7 +66,8 @@ class PhoneVerificationCountry {
 /// Launch scope: Thailand and the other ASEAN member states (owner decision
 /// 2026-11-13), Australia and New Zealand (owner decision 2026-11-28), and
 /// the United Arab Emirates, Qatar, Kuwait and Sri Lanka (owner decision
-/// 2026-11-29). Thailand is first because it is the starting market; the
+/// 2026-11-29), and Japan (owner decision 2026-12-03). Thailand is first
+/// because it is the starting market; the
 /// later countries follow the ASEAN group in the order they were opened.
 /// Firebase Authentication's SMS region policy must allow the same list
 /// (see FIREBASE_SETUP.md); open or close a country in both places together.
@@ -273,6 +274,19 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     mobilePattern: r'7[0-8]\d{7}',
     trunkPrefix: '0',
   ),
+  PhoneVerificationCountry(
+    isoCode: 'JP',
+    dialCode: '81',
+    thaiName: 'ญี่ปุ่น',
+    englishName: 'Japan',
+    vietnameseName: 'Nhật Bản',
+    filipinoName: 'Japan',
+    moreNames: const {'ja': '日本'},
+    example: '09012345678',
+    // Mobile lines are 070, 080 and 090 followed by eight digits.
+    mobilePattern: r'[789]0\d{8}',
+    trunkPrefix: '0',
+  ),
 ]);
 
 PhoneVerificationCountry? phoneVerificationCountryByIso(String? isoCode) {
@@ -286,7 +300,8 @@ PhoneVerificationCountry? phoneVerificationCountryByIso(String? isoCode) {
 
 /// The country the picker starts on before the seller chooses one: the first
 /// device region that is open, then the interface language (Vietnamese ->
-/// Vietnam, Filipino -> Philippines), then Thailand as the starting market.
+/// Vietnam, Filipino -> Philippines, Japanese -> Japan), then Thailand as the
+/// starting market.
 PhoneVerificationCountry defaultPhoneVerificationCountry({
   required Iterable<Locale> deviceLocales,
   required String languageCode,
@@ -298,6 +313,7 @@ PhoneVerificationCountry defaultPhoneVerificationCountry({
   return switch (languageCode) {
         'vi' => phoneVerificationCountryByIso('VN'),
         'tl' || 'fil' => phoneVerificationCountryByIso('PH'),
+        'ja' => phoneVerificationCountryByIso('JP'),
         _ => null,
       } ??
       thailandPhoneCountry;

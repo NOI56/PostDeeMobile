@@ -4312,12 +4312,14 @@ const japaneseUiTranslations = <String, String>{
       '一度の投稿で、どこでも販売',
   'Post one video to TikTok, Shorts,\nReels and Facebook at once.':
       '1本の動画をTikTok、Shorts、\nReels、Facebookへ一度に投稿。',
-  'Connect your account once. Sign in securely. PostDee does not store your password.':
-      'アカウントの連携は一度だけ。安全にログインできます。PostDeeはパスワードを保存しません。',
-  'Sign in with Google or email to get started.':
-      'Googleまたはメールでログインしてはじめましょう。',
-  'Sign in with Apple, Google or email to get started.':
-      'Apple、Google、またはメールでログインしてはじめましょう。',
+  'One account works on the web and in the mobile app.':
+      '1つのアカウントで、ウェブとモバイルアプリの両方を使えます。',
+  'New to PostDee? Use the buttons above. It is free to start.':
+      'アカウントをお持ちでない方も、上のボタンから始められます。無料で使い始められます。',
+  'Sign in or sign up for free':
+      'ログインまたは無料登録',
+  'Back to home page':
+      'トップページへ戻る',
   'By continuing you accept our ':
       '続行すると、次に同意したものとみなされます：',
   '\nand ':

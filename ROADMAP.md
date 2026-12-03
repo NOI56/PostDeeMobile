@@ -104,7 +104,10 @@ Current status:
   Real-time Developer Notifications were connected to RevenueCat (Pub/Sub topic
   `projects/postdee-3c163/topics/Play-Store-Notifications`; the API's own
   `POST /billing/google-play/notifications` is not subscribed). A first real
-  Google Play purchase and refund remain (`docs/PRODUCTION.md`).
+  Google Play purchase (Starter monthly, 199 THB) granted the plan and its
+  refund with entitlement removal ended it at once on 2026-12-03; renewal,
+  self-cancel, restore, extra sets, Pro and Business are not yet tested with
+  real money (`docs/PRODUCTION.md`).
 - Render PostgreSQL and the API service have been created and the live health
   endpoint responds successfully. Secret/provider state remains a dated
   operational check and must be rechecked in the Render dashboard before launch.

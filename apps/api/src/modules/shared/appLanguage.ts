@@ -6,7 +6,7 @@
  * To add a language, see `docs/ADDING_A_UI_LANGUAGE.md`: adding it here makes
  * TypeScript point at every per-language copy table that needs a translation.
  */
-export const APP_LANGUAGES = ['en', 'th', 'vi', 'tl', 'ja'] as const;
+export const APP_LANGUAGES = ['en', 'th', 'vi', 'tl', 'ja', 'es', 'pt'] as const;
 
 export type AppLanguage = (typeof APP_LANGUAGES)[number];
 

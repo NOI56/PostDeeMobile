@@ -1,5 +1,35 @@
 # PostDee Mobile
 
+## Spanish and Portuguese in Staging builds (2026-12-03)
+
+The owner asked for Latin-American Spanish and Brazilian Portuguese, to be
+looked at on Staging first.
+
+- **Language picker:** `postdee_ui_languages.dart` registers `es`
+  ("Español") and `pt` ("Português (Brasil)") with
+  `selectable: AppConfig.isStagingBuild`. Production builds hide them.
+- **Copy:** every app-owned message is translated (machine translation with
+  a glossary, `tú` and `você`, not yet reviewed by native speakers). Each
+  catalog is a main file plus `_create` and `_account` parts
+  (`postdee_copy_es*.dart`, `postdee_copy_pt*.dart`). Legacy app-wide
+  labels, month and weekday names, the in-app Privacy and Terms summaries,
+  phone country names, the moved-account push wording and post stats
+  number formats (Portuguese uses `9.800` and `12,4K`) cover both.
+- **Website front page:** `web/site/copy.js` has both tables; the picker and
+  footer offer them only on the Staging site and local hosts
+  (`web/index.html`, `web/site/site.js`).
+- **Not changed:** no country opens (phone list, Firebase SMS policy and
+  Play prices stay as they are), the Japan seller notice stays Japan-only,
+  and iOS does not declare `es`/`pt` yet (the App Store would list them for
+  Production builds).
+- **Tests:** `spanish_portuguese_ui_copy_test.dart`,
+  `spanish_portuguese_widgets_test.dart` (onboarding at 320 dp and 2x text,
+  Material dialogs, API notices), `ui_language_registry_test.dart`,
+  `language_controller_test.dart`, `postdee_localizations_test.dart` and
+  `web_front_page_test.dart`.
+- **Not verified:** native review of both translations, a real small phone,
+  and a device check of a Staging build.
+
 ## Sign-in page: easier to read (2026-12-03)
 
 The second group from the owner's review of `postdee.app/app/` (items 7–11),

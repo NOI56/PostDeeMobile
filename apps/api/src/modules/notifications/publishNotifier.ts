@@ -69,6 +69,38 @@ const messageForOutcome = (
       };
     }
   }
+  if (language === 'es') {
+    switch (outcome) {
+      case 'PUBLISHED': return {
+        title: 'Video enviado',
+        body: 'Tu video se envió a los canales elegidos. Toca para ver el resultado.'
+      };
+      case 'PARTIAL_PUBLISHED': return {
+        title: 'Video enviado en parte',
+        body: 'Tu video no se pudo enviar a algunos canales. Toca para ver los detalles.'
+      };
+      case 'FAILED': return {
+        title: 'No se pudo enviar el video',
+        body: 'Tu video no se pudo enviar a los canales elegidos. Toca para ver los detalles.'
+      };
+    }
+  }
+  if (language === 'pt') {
+    switch (outcome) {
+      case 'PUBLISHED': return {
+        title: 'Vídeo enviado',
+        body: 'Seu vídeo foi enviado para os canais selecionados. Toque para ver o resultado.'
+      };
+      case 'PARTIAL_PUBLISHED': return {
+        title: 'Vídeo enviado em parte',
+        body: 'Não foi possível enviar seu vídeo para alguns canais. Toque para ver os detalhes.'
+      };
+      case 'FAILED': return {
+        title: 'Falha no envio do vídeo',
+        body: 'Não foi possível enviar seu vídeo para os canais selecionados. Toque para ver os detalhes.'
+      };
+    }
+  }
   if (language === 'en') {
     switch (outcome) {
       case 'PUBLISHED':

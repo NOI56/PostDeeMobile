@@ -33,6 +33,8 @@ const readSetLabel = (language: AppLanguage, setNumber: number, setName?: string
   if (language === 'th') return `บัญชี ${setNumber}`;
   if (language === 'ja') return `アカウント${setNumber}`;
   if (language === 'vi') return `Tài khoản ${setNumber}`;
+  if (language === 'es') return `Cuenta ${setNumber}`;
+  if (language === 'pt') return `Conta ${setNumber}`;
   return `Account ${setNumber}`;
 };
 
@@ -56,6 +58,18 @@ const warningCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
       return {
         title: 'Madidiskonekta ang mga nakakonekta mong channel',
         body: 'Matagal mo nang hindi nagagamit ang PostDee. Madidiskonekta ang mga nakakonekta mong channel sa loob ng ilang araw. Buksan ang app para manatili ang mga ito.'
+      };
+    }
+    if (language === 'es') {
+      return {
+        title: 'Tus canales conectados se desconectarán',
+        body: 'Hace tiempo que no usas PostDee. Tus canales conectados se desconectarán en unos días. Abre la app para conservarlos.'
+      };
+    }
+    if (language === 'pt') {
+      return {
+        title: 'Seus canais conectados serão desconectados',
+        body: 'Você não usa a PostDee há algum tempo. Seus canais conectados serão desconectados em alguns dias. Abra o app para mantê-los.'
       };
     }
     if (language === 'ja') {
@@ -88,6 +102,18 @@ const warningCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
         body: `Dagdag na set ang ${label} na hindi na-renew. Madidiskonekta ang mga nakakonekta nitong channel sa loob ng ilang araw. Magdagdag ulit ng set para manatili ang mga ito.`
       };
     }
+    if (language === 'es') {
+      return {
+        title: `Los canales de ${label} se desconectarán`,
+        body: `${label} es un conjunto adicional que no se renovó. Sus canales conectados se desconectarán en unos días. Vuelve a agregar el conjunto para conservarlos.`
+      };
+    }
+    if (language === 'pt') {
+      return {
+        title: `Os canais em ${label} serão desconectados`,
+        body: `${label} é um conjunto adicional que não foi renovado. Os canais conectados nele serão desconectados em alguns dias. Adicione o conjunto de novo para mantê-los.`
+      };
+    }
     if (language === 'ja') {
       return {
         title: `${label}のチャンネルの連携が解除されます`,
@@ -118,6 +144,18 @@ const warningCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
         body: `Lampas na ang ${label} sa kasama sa kasalukuyan mong plan. Madidiskonekta ang mga nakakonekta nitong channel sa loob ng ilang araw. I-renew ang plan mo para manatili ang mga ito.`
       };
     }
+    if (language === 'es') {
+      return {
+        title: `Los canales de ${label} se desconectarán`,
+        body: `${label} supera lo que incluye tu plan actual. Sus canales conectados se desconectarán en unos días. Renueva tu plan para conservarlos.`
+      };
+    }
+    if (language === 'pt') {
+      return {
+        title: `Os canais em ${label} serão desconectados`,
+        body: `${label} ultrapassa o que o seu plano atual inclui. Os canais conectados nele serão desconectados em alguns dias. Renove seu plano para mantê-los.`
+      };
+    }
     if (language === 'ja') {
       return {
         title: `${label}のチャンネルの連携が解除されます`,
@@ -145,6 +183,18 @@ const warningCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
     return {
       title: `Nawalan ng koneksyon ang mga channel sa ${label}`,
       body: `Nawalan ng koneksyon ang mga channel na nakakonekta sa ${label} at aalisin ang mga ito sa loob ng ilang araw. Ikonekta muli ang mga ito para manatili ang set na ito.`
+    };
+  }
+  if (language === 'es') {
+    return {
+      title: `Los canales de ${label} perdieron la conexión`,
+      body: `Los canales conectados en ${label} perdieron la conexión y se eliminarán en unos días. Vuelve a conectarlos para conservar este conjunto.`
+    };
+  }
+  if (language === 'pt') {
+    return {
+      title: `Os canais em ${label} perderam a conexão`,
+      body: `Os canais conectados em ${label} perderam a conexão e serão removidos em alguns dias. Reconecte-os para manter este conjunto.`
     };
   }
   if (language === 'ja') {
@@ -179,6 +229,18 @@ const removedCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
         body: 'Nadiskonekta ang mga nakakonekta mong channel dahil matagal nang hindi nagamit ang PostDee. Puwede kang kumonekta muli anumang oras sa pahinang "Ikonekta ang mga channel".'
       };
     }
+    if (language === 'es') {
+      return {
+        title: 'Se desconectaron tus canales',
+        body: 'Se desconectaron tus canales conectados porque no usaste PostDee durante un tiempo. Puedes volver a conectarlos cuando quieras en la página Conectar canales.'
+      };
+    }
+    if (language === 'pt') {
+      return {
+        title: 'Seus canais foram desconectados',
+        body: 'Seus canais conectados foram desconectados porque a PostDee não foi usada por um tempo. Você pode conectá-los de novo quando quiser na página Conectar canais.'
+      };
+    }
     if (language === 'ja') {
       return {
         title: 'チャンネルの連携が解除されました',
@@ -206,6 +268,18 @@ const removedCopy = (language: AppLanguage, reason: PostProxyGroupCleanupReason,
     return {
       title: `Nadiskonekta ang mga channel sa ${label}`,
       body: `Nadiskonekta ang mga channel na nakakonekta sa ${label}. Puwede kang kumonekta muli anumang oras sa pahinang "Ikonekta ang mga channel".`
+    };
+  }
+  if (language === 'es') {
+    return {
+      title: `Se desconectaron los canales de ${label}`,
+      body: `Se desconectaron los canales conectados en ${label}. Puedes volver a conectarlos cuando quieras en la página Conectar canales.`
+    };
+  }
+  if (language === 'pt') {
+    return {
+      title: `Os canais em ${label} foram desconectados`,
+      body: `Os canais conectados em ${label} foram desconectados. Você pode conectá-los de novo quando quiser na página Conectar canais.`
     };
   }
   if (language === 'ja') {

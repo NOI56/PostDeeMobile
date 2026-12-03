@@ -14,6 +14,18 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Website front page (2026-12-03, local candidate)
+
+- The root of the website (`/`) is now a plain HTML front page in Thai,
+  English, Vietnamese and Filipino: headline, a browser-and-phone picture,
+  the five channels, three steps, four features, the four plans with
+  Thailand reference prices, six questions and the legal links. The app moved
+  to `/app/`; old `/#/...` links land on `/app/#/...`, and an installed web
+  app starts at `/app/`. Signed-in visitors see "open the app".
+- Files: `apps/mobile/web/index.html` (two modes) and `apps/mobile/web/site/`;
+  test `apps/mobile/test/web_front_page_test.dart`. Checked in a browser at
+  1440, 1200, 1024 and 375 px wide in all four languages.
+
 ## Support chat stickers, pictures and typing dots (2026-12-03, local candidate)
 
 - "แชทกับทีมงาน" gains two buttons beside the message box: eight "น้องดี"

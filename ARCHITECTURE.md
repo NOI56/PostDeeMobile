@@ -177,7 +177,11 @@ Current mobile pieces:
   project). Since 2026-12-01 Cloudflare Pages serves the Production website (project
   `postdee-web`), at `postdee.app` since 2026-12-02 and still at
   `app.postdee.link`, and Staging at
-  `staging.postdee.link` (project `postdee-web-staging`).
+  `staging.postdee.link` (project `postdee-web-staging`). Since 2026-12-03
+  `web/index.html` serves two modes: `/app` and `/app/...` start Flutter
+  (hash routes), every other path shows a plain HTML front page
+  (`web/site/`: styles, script and four-language copy) that loads no app
+  code; `/#/...` links are sent to `/app/#/...`.
 - Home dashboard prioritizes a saved-draft/new-post action, with compact
   subscription status, supported-channel connections, the next future queued
   post, recent posts and store-link publication state. Monthly views/likes

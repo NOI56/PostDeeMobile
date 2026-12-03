@@ -1,5 +1,58 @@
 # PostDee Mobile
 
+## Website front page (2026-12-03)
+
+The owner found that `postdee.app` looked like a phone app in a browser and
+approved a website-style front page (sample canvas 2026-12-03, "เริ่มทำหน้าแรก
+เลย"). The website now has a plain front page at `/` and the Flutter app at
+`/app/`.
+
+- **One page, two modes.** `web/index.html` stays the Flutter template
+  (`<base href="$FLUTTER_BASE_HREF">`, no `{{` placeholders). A small head
+  script decides the mode before anything paints: a path of `/app` or
+  `/app/...` starts Flutter (`flutter_bootstrap.js`, loading mark, hash URLs
+  such as `/app/#/calendar`); any other path shows the front page and loads
+  no app code. A legacy link with a route in the hash (`/#/...`) is sent to
+  `/app/#/...`. Cloudflare Pages answers unknown paths with `index.html`, so
+  `/app/` needs no folder of its own. `web/manifest.json` starts an installed
+  web app at `/app/`.
+- **Front page files.** `web/site/site.css` (styles scoped to `#site`, the
+  app's colours and Anuphan from `assets/fonts/anuphan`), `web/site/site.js`
+  (language, signed-in check, app prefetch) and `web/site/copy.js` (all text
+  in Thai, English, Vietnamese and Filipino). The Thai text is also written in
+  `index.html`, so the page reads correctly before the scripts run. Images are
+  the logo and platform icons the Flutter build already ships
+  (`assets/assets/...`).
+- **Sections.** Header (section menu from 1180 px, language picker, sign in,
+  start free), headline "ลงครั้งเดียว ขายได้ทุกที่" with a browser-and-phone
+  picture, the five channels, three steps, four features (AI captions,
+  calendar, store link, post stats), computer and phone, the four plans with
+  Thailand reference prices in baht ("subscribe in the mobile app" on paid
+  plans, as on the app's web plans page), six questions, a final call to
+  action, and a footer with the legal pages and support email. Store badges
+  are left out until the store listings are public.
+- **Language.** The front page reads the app's saved choice
+  (`localStorage['flutter.postdee_language']`, `fil` read as `tl`), then the
+  browser's languages, then English, and saves the visitor's pick to the same
+  key, so the app opens in the language chosen on the front page.
+- **Signed-in visitors.** If the browser already holds a sign-in
+  (`firebase:authUser:` in localStorage or the `firebaseLocalStorageDb`
+  IndexedDB store, read only and never created), the sign-in and start
+  buttons become "open the app".
+- **Faster entry.** Pointing at or focusing any app button prefetches
+  `flutter_bootstrap.js` and `main.dart.js` once (not with Save-Data).
+- **Unchanged.** No DNS, Firebase authorized domain, R2 CORS or Cloudflare
+  setting changed: sign-in stays a popup on the same host, now from `/app/`.
+  `noindex` stays on both sites through `_headers`.
+- **Checks.** `test/web_front_page_test.dart`: four languages with the same
+  keys, every key on the page has copy, Thai copy equals the page text, no
+  provider names in customer text, `/app/` start and template safety, and
+  only shipped assets. In a browser (Staging build served like Pages):
+  1440, 1200 and 1024 px wide and 375 px phones in all four languages with no
+  sideways scroll, saved language after reload, `/app/` shows the Staging
+  sign-in with no console errors, `/#/x` lands on `/app/#/x`, and a stored
+  sign-in shows "open the app".
+
 ## Support chat asks for notification permission; pushes get a named channel (2026-12-03)
 
 The Production push test on the POCO showed two gaps: a member who only used

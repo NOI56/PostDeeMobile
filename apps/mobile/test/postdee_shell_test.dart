@@ -2327,6 +2327,83 @@ void main() {
   });
 
   testWidgets(
+      'the support chat asks for notifications through the shell gateway',
+      (tester) async {
+    final language = _signInShell();
+    final gateway = _FakePushMessagingGateway();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      pushMessagingGateway: gateway,
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(_referenceNavButton('Account'));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const ValueKey('profile-support-chat-row'));
+    await tester.scrollUntilVisible(row, 300,
+        scrollable: find
+            .descendant(
+                of: find.byType(ProfileScreen),
+                matching: find.byType(Scrollable))
+            .first);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final chat =
+        tester.widget<SupportChatScreen>(find.byType(SupportChatScreen));
+    expect(chat.requestReplyNotifications, isNotNull);
+    expect(gateway.initializeCalls, 0, reason: 'opening the chat asks nothing');
+    await chat.requestReplyNotifications!();
+    expect(gateway.initializeCalls, 1);
+
+    // Optional here, like after a queued post: a failure shows no toast.
+    final failure = Completer<void>();
+    gateway.initialization = failure.future;
+    final pending = chat.requestReplyNotifications!();
+    failure.completeError(StateError('offline'));
+    await pending;
+    await tester.pump();
+    expect(gateway.initializeCalls, 2);
+    expect(find.text('Could not turn on notifications. Please try again.'),
+        findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a chat opened from a reply notification asks the same way',
+      (tester) async {
+    final language = _signInShell();
+    final gateway = _FakePushMessagingGateway();
+    await tester.pumpWidget(_shellApp(PostDeeShell(
+      languageController: language,
+      uploaderDraftStore: _ShellDraftStore(),
+      pushMessagingGateway: gateway,
+    )));
+    await tester.pumpAndSettle();
+    PostDeeNotificationCenter.instance.add(PostDeeNotification(
+        title: 'The PostDee team replied',
+        body: 'Tap to read the reply in your support chat.',
+        receivedAt: DateTime.now(),
+        type: supportReplyPushType));
+    addTearDown(PostDeeNotificationCenter.instance.clear);
+    await tester.tap(find.bySemanticsLabel('Notifications'));
+    await tester.pumpAndSettle();
+    final afterBell = gateway.initializeCalls;
+    await tester.tap(find.text('The PostDee team replied'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final chat =
+        tester.widget<SupportChatScreen>(find.byType(SupportChatScreen));
+    await chat.requestReplyNotifications!();
+    expect(gateway.initializeCalls, afterBell + 1);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
       'Thai notification initialization failure keeps the original toast',
       (tester) async {
     final language = _signInShell();

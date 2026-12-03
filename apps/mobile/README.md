@@ -1,5 +1,35 @@
 # PostDee Mobile
 
+## Support chat asks for notification permission; pushes get a named channel (2026-12-03)
+
+The Production push test on the POCO showed two gaps: a member who only used
+the support chat was never asked for notification permission (the chat says
+the team will notify them of its reply), and Android filed PostDee's pushes
+under Firebase's generic "Miscellaneous" channel.
+
+- **Permission after a support message.** `SupportChatScreen` takes
+  `requestReplyNotifications` and calls it once per visit, after the first
+  message is delivered or the member asks the AI helper to bring in the team.
+  A failed send does not ask; its successful retry does. The shell passes its
+  optional ask (`_requestOptionalNotifications`, the same one a queued post
+  uses: one push gateway, failures ignored, sign-in never interrupted, the
+  system decides whether its prompt shows again). The Account tab, Help,
+  Security and the website's Account page now open the chat through the
+  shell's `_openSupportChat`, like a reply notification, so every chat gets
+  the ask and closes when the signed-in account changes.
+- **Named push channel on Android.** `AndroidManifest.xml` names
+  `postdee_updates` as Firebase Messaging's default channel, and
+  `MainActivity` creates it (`PushNotificationChannel.kt`, default importance
+  like the fallback) with a name and description in English, Thai,
+  Vietnamese, Filipino (`values-tl`) and Japanese. A push that arrives
+  before the first launch after the update still uses the fallback channel.
+  Members who had switched off "Miscellaneous" get pushes on the new channel
+  until they switch it off there; the app-level permission still decides.
+
+Tests: `support_chat_reply_notifications_test.dart`,
+`android_push_channel_test.dart`, and two shell tests in
+`postdee_shell_test.dart`. Not checked on a phone yet.
+
 ## Audit run-4 leftovers: the deleted-clip message in every language (2026-12-03)
 
 The message shown when a new post names a clip whose uploaded file was already

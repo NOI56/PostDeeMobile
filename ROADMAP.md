@@ -459,7 +459,9 @@ the product to Thailand. Working rules are in `AGENTS.md` under
 Current source state (verified baseline PR #64 and the pending-work integration):
 
 - The interface supports Thai, English, Vietnamese, Filipino/Tagalog and
-  Japanese (Japanese selectable in every build since 2026-12-03). Startup loads the
+  Japanese (Japanese selectable in every build since 2026-12-03). Latin-American
+  Spanish and Brazilian Portuguese are translated and selectable in Staging
+  builds and on the Staging website only (2026-12-03). Startup loads the
   saved language, then the first supported phone preference, then English.
   Unsupported/failed preference reads follow that fallback; owner content and
   in-progress forms are preserved during language changes.
@@ -533,9 +535,16 @@ Remaining gaps:
     open: a layout check on a small phone, native review of the machine
     translation, a Japanese Play store listing, and the lawyer's answers for
     Japan (`docs/LEGAL_REVIEW_QUESTIONS.md`).
+  - Latin-American Spanish (`es`) and Brazilian Portuguese (`pt`): translated
+    2026-12-03 (all app messages, dates, legal summaries, country names,
+    pushes, the store page and the website front page) and selectable in
+    Staging builds only, for the owner to look at. Still open before release:
+    native review of the machine translation, a small-phone layout check, iOS
+    bundle localizations, the Production API deploy, and opening countries
+    (phone list, Firebase SMS policy, Play prices) if the owner wants them.
   - Simplified Chinese is not planned (mainland China blocks Google Play and
-    the four platforms). Traditional Chinese (Taiwan, Hong Kong), Brazilian
-    Portuguese and Spanish come after a review of the first two.
+    the four platforms). Traditional Chinese (Taiwan, Hong Kong) comes after
+    a review of the first two.
   Vietnamese/Filipino have a detailed model-assisted
   [copy review](docs/superpowers/plans/2026-11-13-vi-tl-copy-polish.md); source,
   editorial review and automated verification do not establish native-speaker

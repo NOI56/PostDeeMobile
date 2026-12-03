@@ -15,6 +15,20 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Spanish and Portuguese app languages (2026-12-03, Staging)
+
+`APP_LANGUAGES` gains `es` and `pt`, so `POST /devices` keeps `es`/`pt` (and
+reduces `es-MX`, `pt-BR` and other region tags to them) instead of storing
+`en`. Pushes (publish results, support replies, the support team alert,
+publishing paused, account-set cleanup and moved-account notices) have
+Spanish and Portuguese text; the ones Mobile re-words match the app
+catalogs (`spanishPortuguesePush.test.ts`). The public store page and its
+404 answer in Spanish or Portuguese when the visitor's browser names them;
+a `*` wildcard still falls back to the earlier four languages. Automatic
+captions use Spanish or Portuguese as the final UI-language fallback. No
+schema, migration or environment change. Deploy the API before any
+Production build that offers these languages.
+
 ## Support chat stickers, pictures and typing dots (2026-12-03, local candidate)
 
 Support messages gain `kind` (`TEXT`, `STICKER`, `IMAGE`), `sticker` and

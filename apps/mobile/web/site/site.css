@@ -59,11 +59,6 @@ html[data-copy-pending] #site { visibility: hidden; }
 #site .btn-white { background: #FFFFFF; border-color: #FFFFFF; color: var(--green-dark); }
 #site .btn-white:hover { background: var(--mint); color: var(--green-dark); }
 
-/* Signed-in visitors see "open the app" instead of sign-in and sign-up. */
-#site [data-auth="in"] { display: none; }
-html.signed-in #site [data-auth="out"] { display: none; }
-html.signed-in #site [data-auth="in"] { display: inline-flex; }
-
 /* Top bar */
 #site .top { position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, .96); border-bottom: 1px solid #E8EDE9; backdrop-filter: saturate(1.2) blur(8px); }
 #site .top-row { height: 76px; display: flex; align-items: center; gap: 32px; }

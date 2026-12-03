@@ -59,7 +59,7 @@ approved a website-style front page (sample canvas 2026-12-03, "เริ่ม�
   web app at `/app/`.
 - **Front page files.** `web/site/site.css` (styles scoped to `#site`, the
   app's colours and Anuphan from `assets/fonts/anuphan`), `web/site/site.js`
-  (language, signed-in check, app prefetch) and `web/site/copy.js` (all text
+  (language, app prefetch) and `web/site/copy.js` (all text
   in Thai, English, Vietnamese and Filipino). The Thai text is also written in
   `index.html`, so the page reads correctly before the scripts run. Images are
   the logo and platform icons the Flutter build already ships
@@ -76,10 +76,11 @@ approved a website-style front page (sample canvas 2026-12-03, "เริ่ม�
   (`localStorage['flutter.postdee_language']`, `fil` read as `tl`), then the
   browser's languages, then English, and saves the visitor's pick to the same
   key, so the app opens in the language chosen on the front page.
-- **Signed-in visitors.** If the browser already holds a sign-in
-  (`firebase:authUser:` in localStorage or the `firebaseLocalStorageDb`
-  IndexedDB store, read only and never created), the sign-in and start
-  buttons become "open the app".
+- **Same buttons for everyone.** Every visitor sees "sign in" and "start
+  free"; a browser that is still signed in lands on Home at `/app/` without
+  signing in again. The first upload swapped them for "open the app" when the
+  browser held a sign-in; the owner had that removed the same day, because
+  "app" reads like the phone app and websites say "sign in".
 - **Faster entry.** Pointing at or focusing any app button prefetches
   `flutter_bootstrap.js` and `main.dart.js` once (not with Save-Data).
 - **Unchanged.** No DNS, Firebase authorized domain, R2 CORS or Cloudflare
@@ -91,8 +92,7 @@ approved a website-style front page (sample canvas 2026-12-03, "เริ่ม�
   only shipped assets. In a browser (Staging build served like Pages):
   1440, 1200 and 1024 px wide and 375 px phones in all four languages with no
   sideways scroll, saved language after reload, `/app/` shows the Staging
-  sign-in with no console errors, `/#/x` lands on `/app/#/x`, and a stored
-  sign-in shows "open the app".
+  sign-in with no console errors, and `/#/x` lands on `/app/#/x`.
 
 ## Support chat asks for notification permission; pushes get a named channel (2026-12-03)
 

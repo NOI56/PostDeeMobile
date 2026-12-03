@@ -579,7 +579,6 @@ window.PostDeeSiteCopy = {
     "lang.label": "言語",
     "nav.signIn": "ログイン",
     "nav.start": "無料で始める",
-    "nav.openApp": "アプリを開く",
     "hero.title": "投稿は一度。販売はどこでも。",
     "hero.lead": "TikTok、YouTube Shorts、Instagram Reels、Facebook Reels、Threadsにショート動画をまとめて投稿。キャプションはAIにおまかせして、予約投稿もできます。パソコンからでもスマホからでも使えます。",
     "hero.start": "無料で始める",

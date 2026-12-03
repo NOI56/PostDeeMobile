@@ -10,6 +10,8 @@ class SubscriptionStatusResult {
     this.monthlyPostLimit,
     this.monthlyAiCaptionLimit,
     this.businessPlanAvailable = false,
+    bool? businessPlanOffered,
+    this.planSales = PlanSales.allOpen,
     this.canUsePremiumProfileThemes = false,
     this.usedPostsThisMonth,
     this.remainingPostsThisMonth,
@@ -39,7 +41,8 @@ class SubscriptionStatusResult {
     this.platformDailyDraftLimits,
     this.postStats = PostStatsAccess.off,
     this.freePlanPlatforms,
-  }) : _maxProfileLinks = maxProfileLinks;
+  })  : _maxProfileLinks = maxProfileLinks,
+        businessPlanOffered = businessPlanOffered ?? businessPlanAvailable;
 
   final String userId;
   final String plan;
@@ -51,6 +54,15 @@ class SubscriptionStatusResult {
   final int? monthlyAiCaptionLimit;
   /// Explicit server readiness for new Business sales. Old APIs default off.
   final bool businessPlanAvailable;
+
+  /// Whether the server sells Business at all (its switch and store setup),
+  /// even while Business is paused or full for this member. Older APIs
+  /// send only [businessPlanAvailable], which this then repeats.
+  final bool businessPlanOffered;
+
+  /// Which products take new sales for this member now (`planSales`).
+  /// Older APIs mean every product is open.
+  final PlanSales planSales;
   /// Server-owned paid membership. Older APIs fail closed for member themes.
   final bool canUsePremiumProfileThemes;
   final int? usedPostsThisMonth;
@@ -153,6 +165,9 @@ class SubscriptionStatusResult {
         monthlyAiCaptionLimit: json['monthlyAiCaptionLimit'] is int
             ? json['monthlyAiCaptionLimit'] as int : null,
         businessPlanAvailable: json['businessPlanAvailable'] == true,
+        businessPlanOffered: json['businessPlanOffered'] is bool
+            ? json['businessPlanOffered'] as bool : null,
+        planSales: PlanSales.read(json['planSales']),
         canUsePremiumProfileThemes: json['canUsePremiumProfileThemes'] == true,
         usedPostsThisMonth: json['usedPostsThisMonth'] as int?,
         remainingPostsThisMonth: json['remainingPostsThisMonth'] as int?,
@@ -254,6 +269,9 @@ enum ExtraAccountSetsIneligibleReason {
 
   /// A trial alone (no bought plan) cannot buy extra sets.
   trialOnly,
+
+  /// An owner paused new extra set sales for now (`SALES_CLOSED`).
+  salesClosed,
 
   /// The member already has the most sets.
   atMaximum,
@@ -470,6 +488,7 @@ class ExtraAccountSetsStatus {
               'DISABLED' => ExtraAccountSetsIneligibleReason.disabled,
               'BASIC_PLAN' => ExtraAccountSetsIneligibleReason.basicPlan,
               'TRIAL_ONLY' => ExtraAccountSetsIneligibleReason.trialOnly,
+              'SALES_CLOSED' => ExtraAccountSetsIneligibleReason.salesClosed,
               'AT_MAXIMUM' => ExtraAccountSetsIneligibleReason.atMaximum,
               _ when !enabled => ExtraAccountSetsIneligibleReason.disabled,
               _ => ExtraAccountSetsIneligibleReason.other,

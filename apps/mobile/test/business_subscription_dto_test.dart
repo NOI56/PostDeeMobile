@@ -132,7 +132,11 @@ void main() {
         final request = await server.first;
         expect(request.uri.path, '/billing/purchase-readiness');
         final body = jsonDecode(await utf8.decoder.bind(request).join());
-        expect(body, {'purchaseConfirmationProtocol': 2, 'plan': 'BUSINESS'});
+        expect(body, {
+          'purchaseConfirmationProtocol': 2,
+          'plan': 'BUSINESS',
+          'salesProtocol': 1,
+        });
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({
           'status': 'ok',

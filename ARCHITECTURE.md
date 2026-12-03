@@ -513,33 +513,43 @@ apps/api/src
     admin
     aiEdits        (retired: 410 router + usage history for account deletion)
     analytics
+    appCheck
     auth
     billing
+    capacity       (plan sales limits and capacity alerts)
     captions
+    captionStyles
     channelPresets
     clipReviews  (empty local leftover; no tracked source or active routes)
     devices
+    legal
     linkInBio
     notifications
     platformPublishes
+    postProxy
     posts
+    postStats
     queue
     security
     serviceStatus
+    shared
     socialConnections
     storage
     subscriptions
     supportBot
     supportChat
     templates
+    tikTok
+    transcription
     uploads
     users
   routes
   workers
 ```
 
-The local modules directory contains 25 names above; `clipReviews` is an empty
-untracked leftover, so a clean checkout has 24 tracked module directories.
+The local modules directory can contain 34 names above; `clipReviews` is an
+empty untracked leftover, so a clean checkout has 33 tracked module
+directories (list checked against the tree on 2026-12-04).
 `monitoring/` and `readiness.ts` are siblings of `modules/`, not feature modules.
 
 Key idea:
@@ -656,7 +666,34 @@ New admin console features plug in without growing `adminRoutes.ts` or
   takes `{ signal, csv }`; with `csv: true` a successful response body comes
   back as text instead of parsed JSON (errors are still read as `{ code }`),
   which the member export turns into a download. The sidebar now scrolls when the
-  menu is taller than the window. Owners see 16 menu entries and viewers 14.
+  menu is taller than the window. Owners see 17 menu entries and viewers 15.
+- Capacity and sales (added 2026-12-04), owners and viewers, saving owners
+  only. It follows the same split:
+  - `adminCapacity.ts`: plan rows, changed-field paths and Thai check names.
+  - `adminCapacityRoutes.ts`: `/admin/api/capacity/report` and `/settings`.
+  - `web/admin-capacity.js`.
+
+  It reads the settings store and plan-sales service from
+  `modules/capacity/` (`AdminExtensionDeps.capacity`, built once in
+  `app.ts` and shared with the member billing routes):
+  - `capacitySettings.ts`: types, defaults with every plan open, validation.
+  - `capacitySettingsStore.ts`: `AdminCapacitySetting`, optimistic version.
+  - `planSales.ts`: sales rules per member, paying and trial counts, a
+    30 s / 60 s cache cleared on save, and the fail-open helper for
+    member routes.
+  - `capacityReportReader.ts`, which builds the live checks out of:
+    - `capacityAlerts.ts`: checks, levels and the repeat rule;
+    - `capacityAlertSource.ts`: delivery counts that match the health
+      page, split by `Post.publishProvider`; `POSTPROXY` is paid, null is
+      the free plan;
+    - `platformLimitFailure.ts`.
+
+  `capacityAlertMonitor.ts` is created in `app.ts` as
+  `app.locals.capacityAlertMonitor` only while the admin console is
+  configured, and is started and stopped by `server.ts`. Every 15 minutes it
+  claims a push in `AdminCapacityAlert` before sending `team_capacity_alert`
+  to owners and viewers, so two instances during a deploy push once. The
+  health page adds every capacity check at WATCH or PROBLEM as a row.
 
 ## Data Model
 
@@ -736,6 +773,20 @@ Important models:
   cost settings save come from the additive migration
   `20261203100000_admin_notes_action_log`, which runs before the new code
   starts; older code ignores them.
+- `AdminCapacitySetting`: the plan sales switches and capacity alert levels
+  an owner saved on the admin "capacity and sales" page.
+  - Shape: JSON `settings`, `version`, `updatedBy`, `updatedAt`. One row,
+    id `global`, enforced by a check constraint. No member data.
+  - Without a row every plan is open and the alert levels are the built-in
+    defaults.
+  - Added by the additive migration `20261204100000_admin_capacity_settings`.
+- `AdminCapacityAlert`: the last capacity alert push per check.
+  - Shape: `checkId` (primary key), `level` (`WATCH` or `PROBLEM`, checked),
+    `value`, `lastSentAt`, `updatedAt`. No member data and no `User`
+    relation.
+  - Added by the additive migration `20261204110000_admin_capacity_alerts`.
+
+  Both migrations run before the new code starts; older code ignores them.
 - `MonthlyAddonPurchase`: add-on purchase/revocation records; consumed
   transaction tombstones survive account deletion to prevent reuse.
 - `ManagedUploadOwner`: durable account lifecycle and deletion-authorization

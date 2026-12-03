@@ -40,6 +40,13 @@ import type { MonthlyAddonStore } from './monthlyAddonStore.js';
 import type { RealClipCaptionUsageStore } from '../captions/captionUsageStore.js';
 import type { AuthUser } from '../auth/authTypes.js';
 import type { MemberExtraAccountSets } from './extraAccountSetRoutes.js';
+import {
+  planSalesMessages,
+  readMemberPlanSalesOrOpen,
+  readPurchasePlan,
+  readPurchaseSalesRefusal,
+  type PlanSalesService
+} from '../capacity/planSales.js';
 
 const buildSubscriptionStatus = ({
   userId,
@@ -289,12 +296,22 @@ export const registerBillingRoutes = (
     // includes, answered as `freePlanPlatforms` for every plan. Missing (the
     // switch off) leaves the field out.
     freePlanPlatforms?: readonly string[];
+    // Plan sales limits (admin "capacity and sales" page). Missing: every
+    // plan and extra sets are open, as before.
+    planSales?: Pick<PlanSalesService, 'readForMember'>;
     now?: () => Date;
   } = {}
 ) => {
   const config = options.config ?? defaultBillingRoutesConfig;
-  const businessPlanAvailable = config.billingBusinessEnabled === true &&
+  // The environment gate for new Business sales; businessPlanAvailable also
+  // needs Business open for the member (planSales).
+  const businessPlanOffered = config.billingBusinessEnabled === true &&
     config.billingProvider === 'revenuecat' && Boolean(config.revenueCatRestApiV1Key);
+  const businessPlanUnavailable = { status: 'error', code: 'BUSINESS_PLAN_UNAVAILABLE',
+    message: 'The Business subscription is not available for new purchases yet.' } as const;
+  // A failed read counts every product as open (reported, never blocking).
+  const readPlanSales = (purchasedPlan: SubscriptionPlan, operation: string) =>
+    readMemberPlanSalesOrOpen(options.planSales, purchasedPlan, operation);
 
   router.post('/billing/purchase-readiness', authMiddleware, async (request, response) => {
     const authUser = readAuthUser(response.locals);
@@ -302,23 +319,42 @@ export const registerBillingRoutes = (
       response.status(401).json({ status: 'error', message: 'Authenticated user is required' });
       return;
     }
-    if (request.body?.plan === 'BUSINESS' && !businessPlanAvailable) {
-      response.status(409).json({ status: 'error', code: 'BUSINESS_PLAN_UNAVAILABLE',
-        message: 'The Business subscription is not available for new purchases yet.' });
+    const requested = readPurchasePlan(request.body?.plan);
+    if (!requested.ok) {
+      response.status(400).json({ status: 'error', code: 'PURCHASE_PLAN_INVALID', message: planSalesMessages.PURCHASE_PLAN_INVALID });
+      return;
+    }
+    if (requested.plan === 'BUSINESS' && !businessPlanOffered) {
+      response.status(409).json(businessPlanUnavailable);
       return;
     }
     await userStore.ensure(authUser);
+    let purchased: SubscriptionPlan;
     if (subscriptionStore.getPurchasedPlan) {
       const effective = await subscriptionStore.getPlan(authUser);
-      const purchased = await subscriptionStore.getPurchasedPlan(authUser);
+      purchased = await subscriptionStore.getPurchasedPlan(authUser);
       if (effective !== purchased && request.body?.purchaseConfirmationProtocol !== 2) {
         response.status(409).json({ status: 'error', code: 'PURCHASE_READINESS_UNSUPPORTED',
           message: 'Update the app to confirm a purchase separately from trial access.' });
         return;
       }
+    } else {
+      purchased = await subscriptionStore.getPlan(authUser);
+    }
+    // Sales limits stop only new sign-ups; a purchase the store already
+    // charged is never refused (webhooks, restore and resync are unchanged).
+    const refusal = readPurchaseSalesRefusal({ plan: requested.plan, salesProtocol: request.body?.salesProtocol,
+      purchasedPlan: purchased, sales: await readPlanSales(purchased, 'billing.planSales.readiness') });
+    if (refusal?.code === 'BUSINESS_PLAN_UNAVAILABLE') {
+      response.status(409).json(businessPlanUnavailable);
+      return;
+    }
+    if (refusal) {
+      response.status(409).json({ status: 'error', code: refusal.code, plan: refusal.plan, message: planSalesMessages[refusal.code] });
+      return;
     }
     response.json({ status: 'ok', purchaseReady: true, preparationProtocol: 1,
-      ...(request.body?.plan === 'BUSINESS' ? { plan: 'BUSINESS' } : {}) });
+      ...(requested.plan ? { plan: requested.plan } : {}) });
   });
 
   router.get('/billing/subscription', authMiddleware, async (_request, response) => {
@@ -348,6 +384,8 @@ export const registerBillingRoutes = (
       options.realClipCaptionUsageStore?.countAddonUsages({ userId: authUser.id }) ?? 0
     ]);
     const extraSets = options.readExtraAccountSets ? await options.readExtraAccountSets(authUser, plan) : undefined;
+    // Worked out for this member: a plan they already pay for stays open.
+    const planSales = await readPlanSales(purchasedPlan, 'billing.planSales.subscription');
 
     response.json({
       status: 'ok',
@@ -360,7 +398,7 @@ export const registerBillingRoutes = (
           postUnits: Math.max(0, (addonGrants?.postUnits ?? 0) - usedAddonPostUnits),
           aiCaptions: Math.max(0, (addonGrants?.aiCaptions ?? 0) - usedAddonAiCaptions)
         }
-      }), businessPlanAvailable,
+      }), businessPlanAvailable: businessPlanOffered && planSales.BUSINESS.open, businessPlanOffered, planSales,
       ...readSocialAccountEntitlements(plan, config.socialMultiAccountEnabled),
       // Only while extra sets are on: `socialAccountSets` then counts bought
       // sets too (it keeps its place in the answer).

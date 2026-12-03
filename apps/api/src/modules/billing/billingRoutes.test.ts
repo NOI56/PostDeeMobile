@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../../app.js';
 import { readServerConfig } from '../../config/env.js';
+import { openPlanSales } from '../capacity/planSales.js';
 
 const encodeGoogleNotification = (payload: Record<string, unknown>) =>
   Buffer.from(JSON.stringify(payload), 'utf8').toString('base64');
@@ -64,7 +65,7 @@ describe('billing routes', () => {
         maxProfileLinks: 2,
         monthlyPostLimit: 3,
         monthlyAiCaptionLimit: 0,
-        businessPlanAvailable: false,
+        businessPlanAvailable: false, businessPlanOffered: false, planSales: openPlanSales(),
         socialAccountSets: 1,
         unlimitedPosts: false,
         platformDailyPostLimits: { TIKTOK: 15, YOUTUBE_SHORTS: 15, INSTAGRAM_REELS: 15, FACEBOOK_REELS: 15, THREADS: 15 },
@@ -166,7 +167,7 @@ describe('billing routes', () => {
         maxProfileLinks: 20,
         monthlyPostLimit: 250,
         monthlyAiCaptionLimit: 120,
-        businessPlanAvailable: false,
+        businessPlanAvailable: false, businessPlanOffered: false, planSales: openPlanSales(),
         socialAccountSets: 1,
         unlimitedPosts: false,
         platformDailyPostLimits: { TIKTOK: 15, YOUTUBE_SHORTS: 15, INSTAGRAM_REELS: 15, FACEBOOK_REELS: 15, THREADS: 15 },
@@ -234,7 +235,7 @@ describe('billing routes', () => {
         maxProfileLinks: 7,
         monthlyPostLimit: 120,
         monthlyAiCaptionLimit: 50,
-        businessPlanAvailable: false,
+        businessPlanAvailable: false, businessPlanOffered: false, planSales: openPlanSales(),
         socialAccountSets: 1,
         unlimitedPosts: false,
         platformDailyPostLimits: { TIKTOK: 15, YOUTUBE_SHORTS: 15, INSTAGRAM_REELS: 15, FACEBOOK_REELS: 15, THREADS: 15 },

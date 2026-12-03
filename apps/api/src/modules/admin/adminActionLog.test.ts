@@ -10,7 +10,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 describe('admin action log (memory)', () => {
   it('lists the kinds of the shared contract', () => {
     expect(adminActionKinds).toEqual(['STORE_PAGE_UNPUBLISH', 'INCIDENT_CREATE', 'INCIDENT_UPDATE', 'INCIDENT_RESOLVE',
-      'COST_SETTINGS_SAVE', 'SUPPORT_BOT_SWITCH', 'MEMBER_NOTE_ADD', 'MEMBER_NOTE_DELETE', 'MEMBER_EXPORT']);
+      'COST_SETTINGS_SAVE', 'SUPPORT_BOT_SWITCH', 'MEMBER_NOTE_ADD', 'MEMBER_NOTE_DELETE', 'MEMBER_EXPORT', 'CAPACITY_SETTINGS_SAVE']);
   });
   it('writes one row stamped now, with a random id when none is given', async () => {
     const log = createMemoryAdminActionLog({ now });

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/billing/plan_sales_errors.dart';
 import 'package:postdee_mobile/features/billing/store_subscription_service.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' as purchases;
 
@@ -553,6 +554,62 @@ void main() {
       final result = await store.service.purchaseBusiness();
       expect(result.subscription.isBusiness, isTrue);
       expect(store.sdk.changes.single, isNull);
+    });
+  });
+  group('plan sales limits', () {
+    SubscriptionStatusResult paused(String reason, {bool offered = true}) =>
+        SubscriptionStatusResult.fromJson({
+          'userId': 'business-owner',
+          'plan': 'PRO',
+          'purchasedPlan': 'PRO',
+          'status': 'ACTIVE',
+          'businessPlanAvailable': false,
+          'businessPlanOffered': offered,
+          'planSales': {
+            'BUSINESS': {'open': false, 'reason': reason}
+          },
+          'canSchedule': true,
+          'canUseAiCaptions': true,
+          'canUseAnalytics': false
+        });
+
+    for (final reason in ['FULL', 'CLOSED']) {
+      test('Business $reason for this member says full before readiness',
+          () async {
+        final f = _Fixture()..subscription = paused(reason);
+        await expectLater(
+            f.service(rc: true).purchaseBusiness(),
+            throwsA(isA<StorePlanSalesClosedException>()
+                .having((error) => error.plan, 'plan', 'BUSINESS')));
+        expect(f.preparations, 0);
+        expect(f.revenueCat.buys, isEmpty);
+      });
+    }
+
+    test('Business switched off entirely keeps its own message', () async {
+      final f = _Fixture()..subscription = paused('CLOSED', offered: false);
+      await expectLater(
+          f.service(rc: true).purchaseBusiness(),
+          throwsA(isA<StoreSubscriptionException>()
+              .having((error) => error, 'type',
+                  isNot(isA<StorePlanSalesClosedException>()))
+              .having((error) => error.message, 'message',
+                  'แพ็กเกจ Business ยังไม่พร้อมให้ซื้อ กรุณาลองใหม่ภายหลัง')));
+      expect(f.revenueCat.buys, isEmpty);
+    });
+
+    test('a Business readiness refusal at tap time is a plan sales refusal',
+        () async {
+      final f = _Fixture()
+        ..subscription = _status(plan: 'PRO', purchasedPlan: 'PRO')
+        ..preparationFailure = const ApiException('This plan is full for now.',
+            statusCode: 409, code: 'PLAN_SALES_FULL');
+      await expectLater(
+          f.service(rc: true).purchaseBusiness(),
+          throwsA(isA<StorePlanSalesClosedException>()
+              .having((error) => error.plan, 'plan', 'BUSINESS')));
+      expect(f.preparations, 1);
+      expect(f.revenueCat.buys, isEmpty);
     });
   });
 }

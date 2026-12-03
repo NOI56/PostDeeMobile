@@ -12,7 +12,8 @@
   const KIND_LABELS = {
     TRIAL_GRANT: 'ให้สิทธิ์ทดลอง', TRIAL_EXTEND: 'ต่อเวลาทดลอง', TRIAL_REVOKE: 'ยกเลิกสิทธิ์ทดลอง', ACCOUNT_DELETION: 'ลบบัญชีตามคำขอ',
     STORE_PAGE_UNPUBLISH: 'ปิดหน้าร้าน', INCIDENT_CREATE: 'สร้างประกาศสถานะ', INCIDENT_UPDATE: 'แก้ไขประกาศสถานะ', INCIDENT_RESOLVE: 'ปิดประกาศสถานะ',
-    COST_SETTINGS_SAVE: 'บันทึกการตั้งค่าต้นทุน', MEMBER_NOTE_ADD: 'เพิ่มบันทึกภายใน', MEMBER_NOTE_DELETE: 'ลบบันทึกภายใน', MEMBER_EXPORT: 'ส่งออกรายชื่อสมาชิก'
+    COST_SETTINGS_SAVE: 'บันทึกการตั้งค่าต้นทุน', MEMBER_NOTE_ADD: 'เพิ่มบันทึกภายใน', MEMBER_NOTE_DELETE: 'ลบบันทึกภายใน', MEMBER_EXPORT: 'ส่งออกรายชื่อสมาชิก',
+    CAPACITY_SETTINGS_SAVE: 'บันทึกการตั้งค่าความจุและการขาย'
   };
   const ACTOR_ROLES = { OWNER: 'เจ้าของระบบ', VIEWER: 'ผู้ดูแล' };
   const PLAN_LABELS = { BASIC: 'ฟรี', STARTER: 'Starter', PRO: 'Pro', BUSINESS: 'Business' };
@@ -49,6 +50,24 @@
     const signUp = signUpWords(str(filters.signedUpFrom), str(filters.signedUpThrough)); if (signUp) parts.push(signUp);
     for (const [key, value] of Object.entries(filters)) if (!known.has(key) && str(value)) parts.push(`${key} ${value}`);
     return parts.length ? `ตัวกรอง: ${parts.join(' · ')}` : 'ไม่มีตัวกรอง';
+  }
+  // A capacity save in plain words: each plan or extra-set sales change, then how many alert levels changed.
+  const SALES_PRODUCTS = { STARTER: 'Starter', PRO: 'Pro', BUSINESS: 'Business', EXTRA_ACCOUNT_SETS: 'ชุดบัญชีเสริม' };
+  const SALES_MODES = { OPEN: 'เปิดขาย', CLOSED: 'ปิดการขาย', CAPPED: 'จำกัดจำนวน' };
+  function capacityChanges(detail) {
+    const changes = cleanRows(detail.changes).filter(change => str(change.field));
+    const parts = [];
+    for (const [product, label] of Object.entries(SALES_PRODUCTS)) {
+      const mode = changes.find(change => change.field === `sales.${product}.mode`); const cap = changes.find(change => change.field === `sales.${product}.cap`);
+      const capText = cap && num(cap.to) != null ? `สูงสุด ${count(cap.to)} คน` : null;
+      if (mode) parts.push(`${label}: ${SALES_MODES[mode.to] ?? str(mode.to)}${mode.to === 'CAPPED' && capText ? ` ${capText}` : ''}`);
+      else if (capText) parts.push(`${label}: ${capText}`);
+    }
+    const alerts = changes.filter(change => change.field.startsWith('alerts.')).length;
+    if (alerts) parts.push(`เปลี่ยนระดับแจ้งเตือน ${count(alerts)} ค่า`);
+    if (detail.changesOmitted === true) parts.push('เปลี่ยนหลายค่า');
+    else if (Array.isArray(detail.changes) && !changes.length) parts.push('ไม่มีค่าที่เปลี่ยน');
+    return parts;
   }
   function kindLabel(row) {
     const kind = str(row.kind);
@@ -94,6 +113,7 @@
         case 'STORE_PAGE_UNPUBLISH': if (str(detail.slug)) parts.push(`หน้าร้าน ${detail.slug}`); reason(); break;
         case 'INCIDENT_CREATE': case 'INCIDENT_UPDATE': case 'INCIDENT_RESOLVE': if (str(detail.title)) parts.push(detail.title); break;
         case 'COST_SETTINGS_SAVE': if (num(detail.version) != null) parts.push(`ครั้งที่ ${count(detail.version)}`); break;
+        case 'CAPACITY_SETTINGS_SAVE': if (num(detail.version) != null) parts.push(`ครั้งที่ ${count(detail.version)}`); parts.push(...capacityChanges(detail)); break;
         case 'MEMBER_NOTE_DELETE':
           if (str(detail.noteAuthorId)) parts.push(detail.noteAuthorId === str(obj(row.actor).id) ? 'ลบบันทึกของตัวเอง' : 'ลบบันทึกของผู้ดูแลคนอื่น');
           break;

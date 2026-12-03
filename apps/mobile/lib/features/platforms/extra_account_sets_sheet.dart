@@ -9,6 +9,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../billing/paywall_plan_sales.dart';
 import '../billing/paywall_screen.dart' show localizePaywallMessage;
 import '../billing/store_extra_account_sets_service.dart';
 import '../billing/store_subscription_service.dart';
@@ -310,6 +311,7 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
       _offerManage = failure == ExtraAccountSetsFailure.multipleInStore;
     });
     return failure == ExtraAccountSetsFailure.notAvailable ||
+        failure == ExtraAccountSetsFailure.salesClosed ||
         failure == ExtraAccountSetsFailure.alreadyCurrent ||
         failure == ExtraAccountSetsFailure.priceMissing;
   }
@@ -354,6 +356,8 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
         ExtraAccountSetsFailure.accountDeletion => _text(
             'บัญชี PostDee นี้กำลังถูกลบ จึงซื้อเพิ่มไม่ได้',
             'This PostDee account is being deleted, so nothing can be bought.'),
+        ExtraAccountSetsFailure.salesClosed =>
+          extraAccountSetsPausedMessage(context),
       };
 
   String get _pendingText => _text(
@@ -702,7 +706,15 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
         ),
         const SizedBox(height: AppTheme.spaceMd),
       ],
-      if (!status.canBuy || shown == null)
+      if (status.ineligibleReason ==
+          ExtraAccountSetsIneligibleReason.salesClosed)
+        // Paused for everyone: a label where the buy button would be.
+        PlanSalesClosedLabel(
+          key: const ValueKey('extra-account-sets-paused'),
+          label: extraAccountSetsPausedLabel(context),
+          buttonKey: const ValueKey('extra-account-sets-paused-label'),
+        )
+      else if (!status.canBuy || shown == null)
         PostDeeNotice(
           key: const ValueKey('extra-account-sets-ineligible'),
           message: keepWordsTogether(_ineligibleText(status)),

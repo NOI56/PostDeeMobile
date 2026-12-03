@@ -16,11 +16,11 @@ describe('history kinds and categories', () => {
   it('maps every kind to its category and unknown log kinds to OTHER', () => {
     expect(Object.fromEntries(['TRIAL_GRANT', 'TRIAL_EXTEND', 'TRIAL_REVOKE', 'ACCOUNT_DELETION', 'STORE_PAGE_UNPUBLISH', 'INCIDENT_CREATE',
       'INCIDENT_UPDATE', 'INCIDENT_RESOLVE', 'COST_SETTINGS_SAVE', 'SUPPORT_BOT_SWITCH', 'MEMBER_NOTE_ADD', 'MEMBER_NOTE_DELETE',
-      'MEMBER_EXPORT', 'SOMETHING_NEW'].map(kind => [kind, historyKindCategory(kind)]))).toEqual({
+      'MEMBER_EXPORT', 'CAPACITY_SETTINGS_SAVE', 'SOMETHING_NEW'].map(kind => [kind, historyKindCategory(kind)]))).toEqual({
       TRIAL_GRANT: 'TRIAL', TRIAL_EXTEND: 'TRIAL', TRIAL_REVOKE: 'TRIAL', ACCOUNT_DELETION: 'ACCOUNT_DELETION',
       STORE_PAGE_UNPUBLISH: 'STORE_PAGE', INCIDENT_CREATE: 'NOTICE', INCIDENT_UPDATE: 'NOTICE', INCIDENT_RESOLVE: 'NOTICE',
       COST_SETTINGS_SAVE: 'SETTINGS', SUPPORT_BOT_SWITCH: 'SETTINGS', MEMBER_NOTE_ADD: 'NOTE', MEMBER_NOTE_DELETE: 'NOTE',
-      MEMBER_EXPORT: 'EXPORT', SOMETHING_NEW: 'OTHER' });
+      MEMBER_EXPORT: 'EXPORT', CAPACITY_SETTINGS_SAVE: 'SETTINGS', SOMETHING_NEW: 'OTHER' });
   });
 });
 
@@ -37,7 +37,7 @@ describe('history request', () => {
         from: new Date('2026-12-01T00:00:00.000Z'), until: new Date('2026-12-03T00:00:00.000Z'), take: 51 } });
     expect(readHistoryRequest({ category: 'TRIAL' }, 'me').query.sources).toEqual(['TRIAL']);
     expect(readHistoryRequest({ category: 'ACCOUNT_DELETION' }, 'me').query.sources).toEqual(['DELETION']);
-    expect(readHistoryRequest({ category: 'SETTINGS' }, 'me').query.logKinds).toEqual(['COST_SETTINGS_SAVE', 'SUPPORT_BOT_SWITCH']);
+    expect(readHistoryRequest({ category: 'SETTINGS' }, 'me').query.logKinds).toEqual(['COST_SETTINGS_SAVE', 'SUPPORT_BOT_SWITCH', 'CAPACITY_SETTINGS_SAVE']);
     expect(readHistoryRequest({ category: 'NOTE' }, 'me').query.logKinds).toEqual(['MEMBER_NOTE_ADD', 'MEMBER_NOTE_DELETE']);
     expect(readHistoryRequest({ category: 'EXPORT' }, 'me').query.logKinds).toEqual(['MEMBER_EXPORT']);
     expect(readHistoryRequest({ category: 'STORE_PAGE' }, 'me').query.logKinds).toEqual(['STORE_PAGE_UNPUBLISH']);

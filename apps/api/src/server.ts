@@ -9,6 +9,7 @@ import {
 } from './startupDiagnostics.js';
 import type { PublishScheduler } from './workers/publishScheduler.js';
 import type { DeletionEvidenceSweeper } from './modules/account/deletionEvidenceRetention.js';
+import type { CapacityAlertMonitor } from './modules/capacity/capacityAlertMonitor.js';
 import type { PostMediaRetentionSweeper } from './modules/posts/postMediaRetention.js';
 import type { PostProxyGroupCleanupSweeper } from './modules/postProxy/postProxyGroupCleanup.js';
 import type { PostStatsSyncSweeper } from './modules/postStats/postStatsSync.js';
@@ -68,11 +69,16 @@ postStatsSyncSweeper?.start();
 const supportImageSweeper = app.locals.supportImageSweeper as SupportImageRetentionSweeper | undefined;
 supportImageSweeper?.start();
 
+// Present only with the admin console on. First run a minute after start,
+// then every 15 minutes; never affects readiness.
+const capacityAlertMonitor = app.locals.capacityAlertMonitor as CapacityAlertMonitor | undefined;
+capacityAlertMonitor?.start();
+
 const shutdown = createGracefulShutdown({
   markUnavailable: () => { app.locals.shuttingDown = true; },
   stopScheduling: () => { publishScheduler?.stop(); deletionEvidenceSweeper?.stop(); postMediaSweeper?.stop();
     groupCleanupSweeper?.stop(); tikTokRefreshSweeper?.stop(); postStatsSyncSweeper?.stop();
-    supportImageSweeper?.stop(); },
+    supportImageSweeper?.stop(); capacityAlertMonitor?.stop(); },
   stopAcceptingRequests: () => new Promise<void>((resolve, reject) => {
     server.close((error) => { if (error) reject(error); else resolve(); });
   }),
@@ -80,7 +86,7 @@ const shutdown = createGracefulShutdown({
   drainPublishing: async () => {
     await Promise.all([publishScheduler?.drain?.(), deletionEvidenceSweeper?.drain(), postMediaSweeper?.drain(),
       groupCleanupSweeper?.drain(), tikTokRefreshSweeper?.drain(), postStatsSyncSweeper?.drain(),
-      supportImageSweeper?.drain()]);
+      supportImageSweeper?.drain(), capacityAlertMonitor?.drain()]);
   },
   closeResources: async () => {
     try { await app.locals.closeResources(); }

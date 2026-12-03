@@ -12,6 +12,11 @@ typedef ExtraAccountSetsWait = Future<void> Function(Duration duration);
 
 Future<void> _defaultWait(Duration duration) => Future<void>.delayed(duration);
 
+/// Purchase readiness for extra account sets, naming the product so a
+/// paused sale is refused before the store takes any payment.
+Future<void> prepareExtraAccountSetsPurchase(PostDeeApiClient api) =>
+    api.prepareSubscriptionPurchase(plan: PlanSalesProduct.extraAccountSets);
+
 /// Why buying extra account sets stopped. The sheet turns each into the
 /// member's language; store messages keep their own billing copy.
 enum ExtraAccountSetsFailure {
@@ -47,6 +52,9 @@ enum ExtraAccountSetsFailure {
 
   /// The account is being deleted.
   accountDeletion,
+
+  /// An owner paused new extra set sales; nothing was charged.
+  salesClosed,
 }
 
 class StoreExtraAccountSetsException implements Exception {
@@ -513,7 +521,8 @@ class StoreExtraAccountSetsService {
 
   Future<void> _prepare() async {
     try {
-      await (_preparePurchase ?? _api.prepareSubscriptionPurchase)()
+      await (_preparePurchase?.call() ??
+              prepareExtraAccountSetsPurchase(_api))
           .timeout(requestTimeout);
       _binding.ensureCurrent();
     } on ApiException catch (error) {
@@ -531,6 +540,11 @@ class StoreExtraAccountSetsService {
   void _ensureOnSale(
       ExtraAccountSetsStatus status, String productId, int boughtSets) {
     final product = status.productFor(boughtSets);
+    if (status.ineligibleReason ==
+        ExtraAccountSetsIneligibleReason.salesClosed) {
+      throw const StoreExtraAccountSetsException(
+          ExtraAccountSetsFailure.salesClosed);
+    }
     if (!status.canBuy || product == null || product.productId != productId) {
       throw const StoreExtraAccountSetsException(
           ExtraAccountSetsFailure.notAvailable);
@@ -589,6 +603,10 @@ class StoreExtraAccountSetsService {
               ExtraAccountSetsFailure.notConfigured),
         'ACCOUNT_DELETION_IN_PROGRESS' => const StoreExtraAccountSetsException(
             ExtraAccountSetsFailure.accountDeletion),
+        PlanSalesClosedException.closedCode ||
+        PlanSalesClosedException.fullCode =>
+          const StoreExtraAccountSetsException(
+              ExtraAccountSetsFailure.salesClosed),
         // An API from before extra sets has no such route.
         null when error.statusCode == 404 =>
           const StoreExtraAccountSetsException(

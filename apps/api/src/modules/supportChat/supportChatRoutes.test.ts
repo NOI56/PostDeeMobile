@@ -36,7 +36,7 @@ describe('member support chat routes', () => {
     const replies = await Promise.all([1, 2, 3].map(() => send(app, 'member', body).expect(201)));
     expect(notifySupportTeam).toHaveBeenCalledExactlyOnceWith();
     expect(onMemberMessage).toHaveBeenCalledTimes(3);
-    expect(replies[0].body.message).toEqual({ id: messageId, sender: 'MEMBER', body: body.body, createdAt: '2026-10-28T03:00:00.000Z' });
+    expect(replies[0].body.message).toEqual({ id: messageId, sender: 'MEMBER', body: body.body, kind: 'TEXT', createdAt: '2026-10-28T03:00:00.000Z' });
     await send(app, 'member', { ...body, body: 'Changed retry' }).expect(409);
     await send(app, 'member', { id: 'bad', body: 'Invalid' }).expect(400);
     expect(notifySupportTeam).toHaveBeenCalledTimes(1);
@@ -81,13 +81,13 @@ describe('member support chat routes', () => {
   it('sends a message into the member’s own thread and reads it back without team ids', async () => {
     const { app, store, ensured } = setup();
     const sent = await send(app, 'member', { id: messageId, body: 'โพสต์ไม่ขึ้นครับ' }).expect(201);
-    expect(sent.body.message).toEqual({ id: messageId, sender: 'MEMBER', body: 'โพสต์ไม่ขึ้นครับ', createdAt: '2026-10-28T03:00:00.000Z' });
+    expect(sent.body.message).toEqual({ id: messageId, sender: 'MEMBER', body: 'โพสต์ไม่ขึ้นครับ', kind: 'TEXT', createdAt: '2026-10-28T03:00:00.000Z' });
     expect(ensured).toEqual(['member']);
     await store.replyAsTeam({ userId: 'member', id: '7d1f9c3a-2b4e-4c8a-9f10-000000000002', actorId: 'owner-uid', body: 'ทีมงานกำลังดูให้' });
     const read = await request(app).get('/support/chat').set('x-test-user', 'member').expect(200);
     expect(read.headers['cache-control']).toBe('private, no-store');
     // The frozen clock stamps the reply 1 ms after the message it answers.
-    expect(read.body.thread).toEqual({ status: 'WAITING_MEMBER', lastMessageAt: '2026-10-28T03:00:00.001Z', botEnabled: true, teamRequested: false });
+    expect(read.body.thread).toEqual({ status: 'WAITING_MEMBER', lastMessageAt: '2026-10-28T03:00:00.001Z', botEnabled: true, teamRequested: false, teamTyping: false });
     expect(read.body.bot).toEqual({ available: false });
     expect(read.body.messages.map((m: { sender: string }) => m.sender)).toEqual(['MEMBER', 'TEAM']);
     expect(JSON.stringify(read.body)).not.toContain('owner-uid');

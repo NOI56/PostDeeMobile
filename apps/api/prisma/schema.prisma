@@ -269,6 +269,11 @@ model SupportThread {
   botEnabled    Boolean          @default(true)
   // The member or Dot asked for a person; cleared by a team reply or close.
   teamRequested Boolean          @default(false)
+  // Last "is typing" signal from the member's app or from the admin console.
+  // The other side shows typing dots while it is a few seconds old; a sent
+  // message clears its sender's value.
+  memberTypingAt DateTime?
+  teamTypingAt   DateTime?
   messages      SupportMessage[]
 
   @@index([lastMessageAt, userId])
@@ -338,11 +343,43 @@ model SupportMessage {
   thread    SupportThread @relation(fields: [userId], references: [userId], onDelete: Cascade)
   sender    String
   authorId  String?
+  // Empty for a sticker or a picture.
   body      String
   createdAt DateTime
+  // TEXT, STICKER (stickerId names one of the app's own stickers) or IMAGE
+  // (a member's picture, see SupportImage). Rows before 2026-12-03 are TEXT.
+  kind      String        @default("TEXT")
+  stickerId String?
+  image     SupportImage?
 
   @@index([userId, createdAt, id])
   @@index([userId, sender, createdAt])
+}
+
+// A picture a member attached to a support message: a still JPEG, PNG or
+// WebP checked and stripped of metadata by the API (supportImage.ts), stored
+// under the member's own uploads/<owner>/ prefix in video storage, so account
+// deletion's owner cleanup removes the file and the User cascade the row. It
+// is not a managed upload session. The file is deleted 30 days after it was
+// sent (supportImageRetentionDays); the row stays with purgedAt so the chat
+// shows that the picture expired.
+model SupportImage {
+  id          String         @id
+  messageId   String         @unique
+  message     SupportMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId      String
+  storageKey  String         @unique
+  contentType String
+  sizeBytes   Int
+  width       Int
+  height      Int
+  // Of the stored bytes; a retried send with the same message id must match.
+  sha256      String
+  createdAt   DateTime
+  purgedAt    DateTime?
+
+  @@index([userId, createdAt])
+  @@index([purgedAt, createdAt])
 }
 
 model LinkInBioProfile {

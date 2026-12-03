@@ -11,10 +11,12 @@ import { accountDeletionIntentHash, readAccountDeletionReason, type AdminAccount
 import { toCsv } from './adminReports.js';
 import { readServiceIncidentDraft, type ServiceIncidentStore } from '../serviceStatus/serviceIncident.js';
 import {
-  SupportChatError, readSupportMessageBody, readSupportMessageId, supportThreadStatuses,
-  type SupportChatStore, type SupportMessage, type SupportThreadStatus
+  readSupportMessageBody, readSupportMessageId, supportThreadStatuses, type SupportChatStore, type SupportThreadStatus
 } from '../supportChat/supportChat.js';
-import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
+import type { SupportImageFiles } from '../supportChat/supportImageFiles.js';
+import {
+  adminSupportMessage, adminSupportThread, readSupportUserId, registerAdminSupportMedia, registerAdminSupportStickers, supportFailure
+} from './adminSupportChat.js';
 import type { SupportBotProviderKind } from '../../config/env.js';
 import type { SupportBotSettingsStore } from '../supportBot/supportBot.js';
 import type { SentrySignalSource } from '../../monitoring/sentrySignals.js';
@@ -24,7 +26,7 @@ import { recordAdminActionSafely, type AdminActionEntry, type AdminActionRecorde
 
 type Options = { config?: AdminConsoleConfig; authenticate: RequestHandler; trials?: TrialAccessStore;
   data?: AdminDataSource; now?: () => Date; runWithTarget?: RunWithActiveOwner; incidents?: ServiceIncidentStore;
-  support?: SupportChatStore; notifySupportReply?: (userId: string) => Promise<void>;
+  support?: SupportChatStore; supportImages?: SupportImageFiles; notifySupportReply?: (userId: string) => Promise<void>;
   supportBot?: { provider: SupportBotProviderKind; settings: SupportBotSettingsStore };
   signals?: SentrySignalSource;
   accountDeletions?: AdminAccountDeletionStore; deleteAccount?: (userId: string) => Promise<AccountDeletionOutcome>;
@@ -36,13 +38,6 @@ type Options = { config?: AdminConsoleConfig; authenticate: RequestHandler; tria
 // Extension pages and their styles: admin.js, admin.css and admin-<name>.js/.css in ./web.
 const adminAssetPattern = /^admin(-[a-z]+)?\.(js|css)$/;
 const requestIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// Team replies show who answered only as "you" or "the team"; UIDs stay server side.
-const adminSupportMessage = (m: SupportMessage, actorId: string) => ({ id: m.id, sender: m.sender, body: m.body,
-  createdAt: m.createdAt, byYou: m.sender === 'TEAM' && m.authorId === actorId });
-const readSupportUserId = (value: unknown) => {
-  if (typeof value !== 'string' || !value || value.length > 128) throw new AdminError('ADMIN_FILTER_INVALID', 400);
-  return value;
-};
 // Accepts a slug, "/p/<slug>", the API-host page URL or the short-link URL
 // (https://postdee.link/<slug>) pasted from a report email.
 const storePageSlugPattern = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -64,10 +59,6 @@ const readStorePageReason = (value: unknown) => {
   }
   return reason;
 };
-const supportFailure = (error: unknown) => error instanceof AdminError ? error
-  : error instanceof SupportChatError ? new AdminError(error.code, error.status)
-  : error instanceof UploadSessionConflictError ? new AdminError('ADMIN_SUPPORT_MEMBER_DELETING')
-  : new AdminError('ADMIN_SUPPORT_UNAVAILABLE', 503);
 export const registerAdminConsole = (app: Express, options: Options) => {
   const { config, trials, data, authenticate } = options;
   if (!config) return;
@@ -86,7 +77,7 @@ export const registerAdminConsole = (app: Express, options: Options) => {
   root.use((_req, res, next) => {
     res.set('Cache-Control', 'private, no-store'); res.set('Referrer-Policy', 'no-referrer');
     res.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
-    res.set('Content-Security-Policy', `default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src https://${config.firebaseWeb.authDomain} https://accounts.google.com; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`);
+    res.set('Content-Security-Policy', `default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src https://${config.firebaseWeb.authDomain} https://accounts.google.com; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`);
     next();
   });
   root.get(['/', ''], async (_req, res) => res.type('html').send(await readFile(new URL('./web/admin.html', import.meta.url), 'utf8')));
@@ -100,6 +91,7 @@ export const registerAdminConsole = (app: Express, options: Options) => {
     try { body = await readFile(new URL(`./web/${name}`, import.meta.url), 'utf8'); } catch { res.sendStatus(404); return; }
     res.type(name.endsWith('.js') ? 'text/javascript' : 'text/css').send(body);
   });
+  registerAdminSupportStickers(root);
   root.get('/config', (_req, res) => res.json({ firebaseWeb: config.firebaseWeb, environment: config.environment,
     ...(options.testPreviewToken ? { previewToken: options.testPreviewToken } : {}) }));
   const api = Router();
@@ -302,7 +294,8 @@ export const registerAdminConsole = (app: Express, options: Options) => {
       const read = await options.support.readThread(userId);
       if (!read) throw new AdminError('ADMIN_SUPPORT_THREAD_NOT_FOUND', 404);
       const member = await data.member(userId);
-      res.json({ thread: read.thread, messages: read.messages.map(m => adminSupportMessage(m, actor.id)), hasEarlier: read.hasEarlier,
+      res.json({ thread: adminSupportThread(read.thread, now()), messages: read.messages.map(m => adminSupportMessage(m, actor.id)),
+        hasEarlier: read.hasEarlier,
         member: member ? { id: member.id, email: member.email, displayName: member.displayName ?? null, paidPlan: member.paidPlan } : null,
         checkedAt: now().toISOString() });
     } catch (error) {
@@ -332,6 +325,7 @@ export const registerAdminConsole = (app: Express, options: Options) => {
       res.status(safe.status).json({ code: safe.code });
     }
   });
+  registerAdminSupportMedia(api, { support: options.support, images: options.supportImages, now });
   api.post('/support/close', async (req, res) => {
     try {
       const userId = readSupportUserId(req.body?.userId);

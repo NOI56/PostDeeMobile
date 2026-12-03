@@ -91,8 +91,9 @@ class TestDocument {
     for (const listener of this.listeners.get('visibilitychange') ?? []) await listener();
   }
 }
-type Reply = { ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string> };
-const reply = (data: unknown, status = 200): Reply => ({ ok: status < 400, status, json: async () => data, text: async () => String(data) });
+type Reply = { ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string>; blob(): Promise<Blob> };
+const reply = (data: unknown, status = 200): Reply => ({ ok: status < 400, status, json: async () => data, text: async () => String(data),
+  blob: async () => new Blob([String(data)]) });
 const deferred = <T>() => { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done; }); return { promise, resolve }; };
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 const member = { id: 'fixture-member', email: 'member@example.com', paidPlan: 'BASIC', displayName: 'Fixture member', trial: null };
@@ -105,6 +106,12 @@ async function browser(fixtureMember: Record<string, unknown> = member, role = '
   let trialReply = async (): Promise<Reply> => reply({ status: 'ok' });
   let deletionReply = async (): Promise<Reply> => reply({ status: 'ok', deletion: { status: 'COMPLETED' } });
   let pendingReply = async (): Promise<Reply> => reply({ count: 0, checkedAt: new Date().toISOString() });
+  const chatThread = { userId: 'fixture-member', status: 'WAITING_TEAM', botEnabled: true, teamRequested: false,
+    lastMessageId: 'member-message', lastMessageAt: new Date().toISOString(), lastSender: 'MEMBER', memberTyping: false };
+  let threadReply = async (): Promise<Reply> => reply({ thread: chatThread, member: fixtureMember, messages: [], hasEarlier: false });
+  let stateReply = async (_body: Record<string, unknown>): Promise<Reply> => reply({ thread: { lastMessageId: 'member-message',
+    status: 'WAITING_TEAM', teamRequested: false, botEnabled: true }, memberTyping: false, checkedAt: new Date().toISOString() });
+  let imageReply = async (_path: string): Promise<Reply> => reply('fixture picture');
   const fetch = vi.fn(async (url: string, options: { body?: string; signal: AbortSignal }) => {
     if (url === '/admin/config') return reply({ previewToken: 'fixture-owner', environment: 'LOCAL' });
     const path = url.replace('/admin/api/', ''); const body = JSON.parse(options?.body ?? '{}');
@@ -114,9 +121,9 @@ async function browser(fixtureMember: Record<string, unknown> = member, role = '
     if (path === 'trials') return trialReply();
     if (path === 'account-deletions') return deletionReply();
     if (path === 'support/pending-count') return pendingReply();
-    if (path === 'support/thread') return reply({ thread: { userId: 'fixture-member', status: 'WAITING_TEAM',
-      botEnabled: true, teamRequested: false, lastMessageId: 'member-message', lastMessageAt: new Date().toISOString(), lastSender: 'MEMBER' },
-      member: fixtureMember, messages: [], hasEarlier: false });
+    if (path === 'support/thread') return threadReply();
+    if (path === 'support/thread-state') return stateReply(body);
+    if (path.startsWith('support/images/')) return imageReply(path);
     if (path === 'support/reply') return reply({ message: { id: body.id, body: body.body, sender: 'TEAM', createdAt: new Date().toISOString() } });
     if (path === 'support/close') return reply({ thread: { status: 'CLOSED', lastMessageId: body.lastMessageId } });
     if (path === 'store-pages/unpublish') return reply({ status: 'ok', page: { slug: 'tea-shop', isPublished: false } });
@@ -125,8 +132,9 @@ async function browser(fixtureMember: Record<string, unknown> = member, role = '
     throw new Error(`Unexpected fixture request ${path}`);
   });
   const source = await readFile(new URL('./web/admin.js', import.meta.url), 'utf8');
+  const urls = { createObjectURL: vi.fn(() => 'blob:fixture'), revokeObjectURL: vi.fn() };
   const context: Record<string, unknown> = { document, Node: TestNode, fetch, AbortController, Date, Intl, Blob,
-    URL: { createObjectURL: vi.fn(() => 'blob:fixture'), revokeObjectURL: vi.fn() }, crypto: { randomUUID: () => 'fixture-request' },
+    URL: urls, crypto: { randomUUID: () => 'fixture-request' },
     setTimeout, clearTimeout, setInterval, clearInterval, console, window: { confirm: vi.fn(() => true) } };
   await runInNewContext(`(async () => { ${source}\n globalThis.controls = { login, load, navigate, openMember, startTrial, submitTrial, startDeletion, submitDeletion, downloadCsv, logout, openChat, submitReply, closeThread, refreshSupportCount, submitStorePageTakedown }; })()`, context);
   const controls = context.controls as Record<string, (...args: unknown[]) => Promise<void>>;
@@ -136,6 +144,11 @@ async function browser(fixtureMember: Record<string, unknown> = member, role = '
     setDeletionReply: (handler: typeof deletionReply) => { deletionReply = handler; },
     setPendingReply: (handler: typeof pendingReply) => { pendingReply = handler; },
     pendingReads: () => requests.filter(request => request.path === 'support/pending-count'),
+    urls, chatThread,
+    setThreadReply: (handler: typeof threadReply) => { threadReply = handler; },
+    setStateReply: (handler: typeof stateReply) => { stateReply = handler; },
+    setImageReply: (handler: typeof imageReply) => { imageReply = handler; },
+    paths: (prefix: string) => requests.filter(request => request.path.startsWith(prefix)),
     button: (text: string) => { const button = document.app.querySelectorAll('button').find(item => item.textContent === text); if (!button) throw new Error(`Missing button: ${text}`); return button; } };
 }
 
@@ -229,6 +242,70 @@ describe('administrator pending support badge', () => {
     ui.setPendingReply(async () => reply({ count: 0 })); const beforeClose = ui.pendingReads().length;
     await ui.controls.closeThread(); await flush(); expect(ui.pendingReads().length).toBeGreaterThan(beforeClose);
     expect(ui.document.app.querySelector('.support-badge')!.getAttribute('hidden')).not.toBeNull();
+  });
+});
+
+describe('administrator support chat extras', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-03T03:00:00Z')); });
+  afterEach(() => { vi.useRealTimers(); });
+  const at = '2026-12-03T02:59:00.000Z';
+
+  it('shows member stickers and pictures, fetching each picture once and dropping it on close', async () => {
+    const ui = await browser();
+    ui.setThreadReply(async () => reply({ thread: ui.chatThread, member, hasEarlier: false, messages: [
+      { id: 'm1', sender: 'MEMBER', kind: 'STICKER', sticker: 'thanks', body: '', createdAt: at },
+      { id: 'm2', sender: 'MEMBER', kind: 'IMAGE', body: '', image: { id: 'picture-1', width: 40, height: 30, expired: false }, createdAt: at },
+      { id: 'm3', sender: 'MEMBER', kind: 'IMAGE', body: '', image: { id: 'picture-2', width: 40, height: 30, expired: true }, createdAt: at }] }));
+    await ui.controls.openChat('fixture-member'); await flush();
+    const drawer = ui.document.app.querySelector('.chat-drawer')!;
+    expect(drawer.querySelector('.chat-sticker')!.getAttribute('src')).toBe('/admin/stickers/thanks.svg');
+    expect(drawer.querySelector('.chat-image')!.getAttribute('src')).toBe('blob:fixture');
+    expect(drawer.textContent).toContain('รูปหมดอายุแล้ว');
+    expect(ui.paths('support/images/').map(request => request.path)).toEqual(['support/images/picture-1?userId=fixture-member']);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(ui.paths('support/images/')).toHaveLength(1);
+    await ui.button('×').click(); await flush();
+    expect(ui.urls.revokeObjectURL).toHaveBeenCalledWith('blob:fixture');
+  });
+
+  it('shows an expired notice when the picture is gone by the time it loads', async () => {
+    const ui = await browser();
+    ui.setThreadReply(async () => reply({ thread: ui.chatThread, member, hasEarlier: false, messages: [
+      { id: 'm2', sender: 'MEMBER', kind: 'IMAGE', body: '', image: { id: 'picture-1', width: 40, height: 30, expired: false }, createdAt: at }] }));
+    ui.setImageReply(async () => reply({ code: 'ADMIN_SUPPORT_IMAGE_EXPIRED' }, 410));
+    await ui.controls.openChat('fixture-member'); await flush();
+    expect(ui.document.app.querySelector('.chat-drawer')!.textContent).toContain('รูปหมดอายุแล้ว');
+    expect(ui.document.app.querySelector('.chat-image')).toBeNull();
+  });
+
+  it('checks a light chat state every 3 seconds, shows typing dots and reloads only on a new message', async () => {
+    const ui = await browser(); await ui.controls.openChat('fixture-member'); await flush();
+    expect(ui.paths('support/thread')).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(ui.paths('support/thread-state')).toHaveLength(1);
+    expect(ui.requests.filter(request => request.path === 'support/thread')).toHaveLength(1);
+    expect(ui.document.app.querySelector('.typing')).toBeNull();
+    ui.setStateReply(async () => reply({ thread: { lastMessageId: 'member-message', status: 'WAITING_TEAM', teamRequested: false,
+      botEnabled: true }, memberTyping: true, checkedAt: at }));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(ui.document.app.querySelector('.typing')!.getAttribute('aria-label')).toBe('ลูกค้ากำลังพิมพ์');
+    ui.setStateReply(async () => reply({ thread: { lastMessageId: 'newer-message', status: 'WAITING_TEAM', teamRequested: false,
+      botEnabled: true }, memberTyping: false, checkedAt: at }));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(ui.requests.filter(request => request.path === 'support/thread')).toHaveLength(2);
+    expect(ui.document.app.querySelector('.typing')).toBeNull();
+  });
+
+  it('tells the member the team is typing only while a reply is being written', async () => {
+    const ui = await browser(); await ui.controls.openChat('fixture-member'); await flush();
+    const replyInput = ui.document.app.querySelector('.chat-drawer')!.querySelector('textarea')!;
+    replyInput.value = 'กำลังตอบ'; await replyInput.emit('input'); await flush();
+    const typingChecks = () => ui.paths('support/thread-state').filter(request => request.body.typing === true);
+    expect(typingChecks()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(typingChecks()).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(ui.paths('support/thread-state').at(-1)!.body).toEqual({ userId: 'fixture-member' });
   });
 });
 

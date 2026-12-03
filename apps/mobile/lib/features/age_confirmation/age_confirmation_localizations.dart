@@ -54,7 +54,7 @@ abstract final class AgeConfirmationCopy {
       ageConfirmationText(context, 'ตกลง', 'OK');
 
   static String terms(BuildContext context) =>
-      ageConfirmationText(context, 'ข้อกำหนดการใช้งาน', 'Terms of service');
+      ageConfirmationText(context, 'ข้อกำหนดการใช้บริการ', 'Terms of service');
 
   static String privacy(BuildContext context) => ageConfirmationText(
       context, 'นโยบายความเป็นส่วนตัว', 'Privacy policy');

@@ -116,19 +116,19 @@ const commonUiTranslations = <String, (String, String)>{
     'Đăng cùng lúc một video lên TikTok, Shorts,\nReels và Facebook.',
     'I-post ang isang video sa TikTok, Shorts,\nReels at Facebook nang sabay-sabay.'
   ),
-  'Connect your account once. Sign in securely. PostDee does not store your password.':
-      (
-    'Kết nối tài khoản một lần. Đăng nhập an toàn. PostDee không lưu mật khẩu của bạn.',
-    'Ikonekta ang account nang isang beses. Ligtas ang pag-sign in. Hindi iniimbak ng PostDee ang password mo.'
+  'One account works on the web and in the mobile app.': (
+    'Một tài khoản dùng được trên cả web và ứng dụng di động.',
+    'Iisang account para sa web at sa mobile app.'
   ),
-  'Sign in with Google or email to get started.': (
-    'Đăng nhập bằng Google hoặc email để bắt đầu.',
-    'Mag-sign in gamit ang Google o email para magsimula.'
+  'New to PostDee? Use the buttons above. It is free to start.': (
+    'Chưa có tài khoản? Dùng các nút ở trên. Bắt đầu miễn phí.',
+    'Wala pang account? Gamitin ang mga button sa itaas. Libre ang pagsisimula.'
   ),
-  'Sign in with Apple, Google or email to get started.': (
-    'Đăng nhập bằng Apple, Google hoặc email để bắt đầu.',
-    'Mag-sign in gamit ang Apple, Google o email para magsimula.'
+  'Sign in or sign up for free': (
+    'Đăng nhập hoặc đăng ký miễn phí',
+    'Mag-sign in o mag-sign up nang libre'
   ),
+  'Back to home page': ('Về trang chủ', 'Bumalik sa home page'),
   'By continuing you accept our ': (
     'Khi tiếp tục, bạn đồng ý với ',
     'Sa pagpapatuloy, tinatanggap mo ang aming '

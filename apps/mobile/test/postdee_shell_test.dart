@@ -1592,7 +1592,7 @@ void main() {
     expect(find.text('Terms of service'), findsOneWidget);
     expect(find.textContaining('Facebook Page Reels'), findsOneWidget);
     expect(find.textContaining('Full terms: https://postdee.link/terms/en'), findsOneWidget);
-    expect(find.text('ข้อกำหนดการใช้งาน'), findsNothing);
+    expect(find.text('ข้อกำหนดการใช้บริการ'), findsNothing);
     expect(PostDeeAuthSessionStore.instance.session.isSignedIn, isFalse);
     await tester.pageBack();
     await tester.pumpAndSettle();

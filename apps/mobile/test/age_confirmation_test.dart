@@ -503,7 +503,7 @@ void main() {
         _thaiNote,
         _thaiConfirm,
         _thaiUnderAge,
-        'ข้อกำหนดการใช้งาน',
+        'ข้อกำหนดการใช้บริการ',
         'นโยบายความเป็นส่วนตัว',
       ]) {
         expect(findDisplayText(text), findsOneWidget, reason: text);

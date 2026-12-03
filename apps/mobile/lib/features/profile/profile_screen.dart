@@ -1045,7 +1045,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                             ),
                           ),
                           _ProfileMenuRow(
-                            label: _profileText(context, 'ข้อกำหนดการใช้งาน',
+                            label: _profileText(context, 'ข้อกำหนดการใช้บริการ',
                                 'Terms of service'),
                             onTap: () => _openLegal(
                               context,

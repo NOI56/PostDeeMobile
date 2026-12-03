@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_text.dart';
 
-/// English copy added for the App Store review fixes (Apple sign-in helper,
+/// English copy added for the App Store review fixes (sign-in helper,
 /// iPhone-only store wording, paywall renewal note, AI caption consent) has
 /// Vietnamese and Filipino text, and the iPhone wording never names Google
 /// Play in any language.
@@ -14,7 +14,9 @@ void main() {
     'Do not buy again while your previous purchase is awaiting confirmation. You can close this page and check the credit pack purchase again later.\n\nIf you have paid but your credits have not arrived, contact postdee.support@gmail.com with your order number or proof of purchase from the App Store and the PostDee account email used for the purchase. Do not send your password.',
   ];
   const otherCopy = [
-    'Sign in with Apple, Google or email to get started.',
+    // The sign-in helper (one line for Apple, Google and email since
+    // 2026-12-03).
+    'New to PostDee? Use the buttons above. It is free to start.',
     'Renews automatically every month until you cancel',
     'Let AI write your caption',
     'To write captions, hashtags and hooks, PostDee sends data from this clip to an external AI provider, including Google. Audio may also go to an external transcription provider as a backup.',

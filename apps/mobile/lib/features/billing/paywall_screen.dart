@@ -1388,7 +1388,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         _PaywallLegalLink(
                           key: const ValueKey('paywall-terms'),
                           label: _paywallText(
-                              context, 'ข้อกำหนดการใช้งาน', 'Terms of service'),
+                              context, 'ข้อกำหนดการใช้บริการ', 'Terms of service'),
                           document: PostDeeLegalDocuments.termsOfService,
                         ),
                         _PaywallLegalLink(
@@ -1601,7 +1601,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
               _PaywallLegalLink(
                 key: const ValueKey('paywall-terms'),
                 label: _paywallText(
-                    context, 'ข้อกำหนดการใช้งาน', 'Terms of service'),
+                    context, 'ข้อกำหนดการใช้บริการ', 'Terms of service'),
                 document: PostDeeLegalDocuments.termsOfService,
               ),
               _PaywallLegalLink(

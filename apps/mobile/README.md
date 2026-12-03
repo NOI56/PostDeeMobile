@@ -1,5 +1,66 @@
 # PostDee Mobile
 
+## Sign-in page: help line, Threads, tab title and loading line (2026-12-04)
+
+The third group from the owner's review of `postdee.app/app/` (items
+12–16). Everything here is website-only; the phone app's sign-in is
+unchanged.
+
+- **Help line (`lib/features/shell/sign_in_web_extras.dart`).** Under the
+  Terms/Privacy line the website's sign-in (wide and narrow) says
+  "เข้าสู่ระบบไม่ได้? เขียนถึงเราที่ postdee.support@gmail.com" / "Trouble
+  signing in? Write to us at …" in the same 14 px note style. The address is
+  shown as text, so it still helps someone with no mail app, and is a link
+  (`login-help-email`) that opens a new mail; when no mail app opens, an
+  error toast repeats the address. The address is `postDeeSupportEmail`.
+- **"Get the app" for Android phones.** A visitor on an Android phone sees
+  a note that trimming clips and buying plans happen in the mobile app and
+  one outlined "ดาวน์โหลดแอปจาก Google Play" / "Get the app on Google Play"
+  button (`sign-in-get-the-app`, the look of the email button) that opens
+  the Google Play page. Desktop and iPhone browsers do not see it (iPhone
+  waits for an App Store page, like "Rate PostDee"). The Google Play page is
+  still in closed testing, so outside Staging builds the offer stays hidden
+  until `postDeePlayListingIsPublic` in
+  `lib/features/profile/postdee_store_listing.dart` is set to true
+  (`postDeeShowsGetTheApp`; listed in `LAUNCH_CHECKLIST.md`). Staging builds
+  show it so the owner can look at it on a phone before launch.
+- **Threads among the logos.** `signInWebChannels` has Threads as the fifth
+  logo on the wide panel and the narrow page's row, and the website's
+  sentence names five channels ("โพสต์วิดีโอเดียวไป TikTok, Shorts, Reels,
+  Facebook และ Threads พร้อมกัน", `signInWebChannelsSentence`), used by the
+  wide panel's paragraph and the narrow website's subtitle. The phone app
+  keeps its two-line, four-channel subtitle.
+- **Tab title (`lib/core/layout/postdee_web_tab_title.dart`).**
+  `PostDeeWebTabTitle` names the page in the browser tab while it is shown
+  ("เข้าสู่ระบบ | PostDee", "Sign in | PostDee Staging"), follows a language
+  change from the page's menu and puts the app title back when the page goes
+  away. In the phone app it does nothing, so the Android recent-apps label
+  stays "PostDee". Only the sign-in page uses it.
+- **Share description and tags (`web/index.html`).** The head's description
+  is one Thai-first bilingual sentence, with `og:` tags (title, description,
+  the public site's 512 px icon) and a `twitter:card`. The front page swaps
+  the description for its language from `site.description` in
+  `web/site/copy.js` (th, en, vi, tl, ja), as it already does for the title.
+- **Loading line at `/app/`.** While the app code downloads, the PostDee
+  mark has "กำลังโหลด…" / "Loading…" under it and a thin moving bar (it stands
+  still under reduced motion). After 10 seconds the line says the connection is
+  slow. The text follows the front page's language rule (saved choice, then
+  the browser language, then English), which the head script now works out
+  for both modes without changing anything the front page does; its table is
+  inline in `index.html` because the app mode does not load `copy.js`. The
+  block is a `role="status"` region.
+- **Checks.** `test/web_sign_in_extras_test.dart` (help line on the wide and
+  narrow website and not in the app, the mail launch and its failure toast,
+  when "Get the app" shows and what it opens, five logos and the five-channel
+  sentence, the tab title through the platform channel, and no overflow at
+  1440x900, 1024x768, 900x420, 600x800, 375x812 and 360x640 at 1.0x and 1.3x
+  text in th/en/vi/tl/ja with the app offer shown),
+  `test/web_front_page_test.dart` (head tags, `site.description`, the loading
+  table and the unchanged front-page language rule), plus the updated
+  `test/web_sign_in_comfort_test.dart` and `test/web_shell_frame_test.dart`
+  (five logos), `test/japanese_ui_copy_test.dart` and the other sign-in
+  tests.
+
 ## Sign-in page: easier to read (2026-12-03)
 
 The second group from the owner's review of `postdee.app/app/` (items 7–11),

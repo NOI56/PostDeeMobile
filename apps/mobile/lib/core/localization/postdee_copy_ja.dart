@@ -4322,6 +4322,16 @@ const japaneseUiTranslations = <String, String>{
       'ログインまたは無料登録',
   'Back to home page':
       'トップページへ戻る',
+  'Post one video to TikTok, Shorts, Reels, Facebook and Threads at once.':
+      '1本の動画をTikTok、Shorts、Reels、Facebook、Threadsへ一度に投稿。',
+  'Trouble signing in? Write to us at ':
+      'ログインできない場合のお問い合わせ先：',
+  'Could not open your mail app. Write to us at {email}.':
+      'メールアプリを開けませんでした。{email} までご連絡ください。',
+  'Trimming clips and buying plans happen in the mobile app.':
+      'クリップの編集とプランの購入はモバイルアプリで行えます。',
+  'Get the app on Google Play':
+      'Google Playでアプリを入手',
   'By continuing you accept our ':
       '続行すると、次に同意したものとみなされます：',
   '\nand ':

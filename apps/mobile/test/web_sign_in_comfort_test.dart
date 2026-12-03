@@ -15,6 +15,7 @@ import 'package:postdee_mobile/features/shell/sign_in_web_bar.dart';
 import 'package:postdee_mobile/features/shell/sign_in_web_panel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/line_break_expectations.dart';
 import 'support/test_publish_draft_store.dart';
 
 // The sign-in comfort fixes of 2026-12-03 (review items 7-11): note size,
@@ -112,8 +113,10 @@ double? _linkSize(WidgetTester tester, String key) => tester
     .textStyle!
     .resolve(<WidgetState>{})!.fontSize;
 
+/// The website's subtitle names five channels (2026-12-04, Threads added);
+/// the phone app keeps its two-line, four-channel one.
 const _subtitle =
-    'Post one video to TikTok, Shorts,\nReels and Facebook at once.';
+    'Post one video to TikTok, Shorts, Reels, Facebook and Threads at once.';
 const _oneAccountLine = 'One account works on the web and in the mobile app.';
 
 void main() {
@@ -193,7 +196,7 @@ void main() {
         expect(row, findsOneWidget);
         final logos =
             find.descendant(of: row, matching: find.byType(SocialPlatformLogo));
-        expect(logos, findsNWidgets(4));
+        expect(logos, findsNWidgets(5));
         final rects = [
           for (final e in logos.evaluate())
             tester.getRect(find.byWidget(e.widget))
@@ -201,7 +204,7 @@ void main() {
         final union = rects.reduce((a, b) => a.expandToInclude(b));
         expect(union.center.dx, closeTo(size.width / 2, 1));
         expect(rects.first.height, PostDeeWebMetrics.signInNarrowLogoSize);
-        final subtitle = tester.getRect(find.text(_subtitle));
+        final subtitle = tester.getRect(findDisplayText(_subtitle));
         final requirement = tester.getRect(find.text(_oneAccountLine));
         expect(union.top, greaterThan(subtitle.bottom));
         expect(union.bottom, lessThan(requirement.top));
@@ -217,7 +220,7 @@ void main() {
       expect(find.byType(SocialPlatformLogo), findsNothing);
     });
 
-    testWidgets('the wide panel uses the same four channels', (tester) async {
+    testWidgets('the wide panel uses the same five channels', (tester) async {
       _useWeb(true);
       _setScreen(tester, const Size(1440, 900));
       await _pumpSignIn(tester);
@@ -227,6 +230,7 @@ void main() {
           .map((logo) => logo.platform)
           .toList();
       expect(shown, signInWebChannels);
+      expect(shown, hasLength(5));
     });
   });
 
@@ -271,7 +275,7 @@ void main() {
           find.descendant(
               of: _key('web-sign-in-panel'),
               matching: find.byType(SocialPlatformLogo)),
-          findsNWidgets(4));
+          findsNWidgets(5));
       expect(_key('web-sign-in-paragraph'), findsOneWidget);
       for (var i = 0; i < 3; i++) {
         expect(_key('web-sign-in-benefit-$i'), findsOneWidget);

@@ -130,6 +130,94 @@ void main() {
     expect(manifest['start_url'], '/app/');
   });
 
+  group('head and loading line (2026-12-04)', () {
+    const description =
+        'โพสต์คลิปสั้นไป TikTok, YouTube Shorts, Instagram Reels, Facebook '
+        'Reels และ Threads พร้อมกันจากที่เดียว | Post one short video to all '
+        'your channels from one place.';
+
+    test('the head has a Thai-first description and share tags', () {
+      expect(indexHtml,
+          contains('<meta name="description" content="$description">'));
+      expect(indexHtml, isNot(contains('Upload one video, then post')));
+      expect(indexHtml,
+          contains('<meta property="og:description" content="$description">'));
+      expect(indexHtml, contains('<meta property="og:type" content="website">'));
+      expect(indexHtml,
+          contains('<meta property="og:site_name" content="PostDee">'));
+      expect(
+          indexHtml,
+          contains('<meta property="og:title" content="PostDee: ลงครั้งเดียว '
+              'ขายได้ทุกที่ | Post once. Sell everywhere.">'));
+      expect(
+          indexHtml,
+          contains('<meta property="og:image" '
+              'content="https://postdee.app/icons/Icon-512.png">'));
+      expect(File('web/icons/Icon-512.png').existsSync(), isTrue);
+      expect(indexHtml, contains('<meta name="twitter:card" content="summary">'));
+      // The loading page and the front page script still set the title.
+      expect(indexHtml, contains('<title>PostDee</title>'));
+    });
+
+    test('site.description exists in every language and the page uses it', () {
+      final copy = readCopy();
+      for (final lang in ['th', 'en', 'vi', 'tl', 'ja']) {
+        final text = copy[lang]!['site.description'];
+        expect(text, isNotNull, reason: lang);
+        expect(text, contains('Threads'), reason: lang);
+        // One language each, not the head's bilingual sentence.
+        expect(text, isNot(contains(' | ')), reason: lang);
+      }
+      expect(copy['th']!['site.description'],
+          description.substring(0, description.indexOf(' | ')));
+      expect(siteJs, contains('meta[name="description"]'));
+      expect(siteJs, contains("table['site.description']"));
+    });
+
+    test('the loading line is a status with both lines in five languages', () {
+      expect(indexHtml, contains('<div id="postdee-loading" role="status">'));
+      expect(indexHtml, isNot(contains('id="postdee-loading" aria-hidden')));
+      expect(indexHtml,
+          contains('<div class="postdee-loading-bar" aria-hidden="true">'));
+      const lines = {
+        'th': ['กำลังโหลด…', 'อินเทอร์เน็ตช้า อาจใช้เวลาอีกสักครู่'],
+        'en': ['Loading…', 'Slow connection. This may take a little longer.'],
+        'vi': ['Đang tải…', 'Mạng chậm. Có thể mất thêm chút thời gian.'],
+        'tl': [
+          'Naglo-load…',
+          'Mabagal ang koneksyon. Maaaring tumagal pa nang kaunti.'
+        ],
+        'ja': ['読み込み中…', '通信が遅いため、もう少し時間がかかる場合があります。'],
+      };
+      for (final entry in lines.entries) {
+        expect(
+            indexHtml,
+            contains("${entry.key}: ['${entry.value[0]}', "
+                "'${entry.value[1]}']"),
+            reason: entry.key);
+      }
+      expect(indexHtml, contains('}, 10000);'));
+      expect(indexHtml, contains('clearTimeout(window.postdeeLoadingSlowTimer)'));
+      expect(indexHtml, contains('prefers-reduced-motion: reduce'));
+    });
+
+    test('both modes get the language; the front page rule is unchanged', () {
+      final head = indexHtml.substring(0, indexHtml.indexOf('</head>'));
+      final language = head.indexOf("localStorage.getItem('flutter.postdee_language')");
+      final appReturn = head.indexOf('if (isApp) return;');
+      expect(language, isNonNegative);
+      expect(appReturn, greaterThan(language),
+          reason: 'the app mode leaves only after choosing the language');
+      expect(head.indexOf("root.setAttribute('data-lang', lang);"),
+          lessThan(appReturn));
+      // Front page only, as before: the Thai-flash guard and the viewport.
+      expect(head.indexOf("root.setAttribute('data-copy-pending', '');"),
+          greaterThan(appReturn));
+      expect(head.indexOf("viewport.name = 'viewport';"), greaterThan(appReturn));
+      expect(head, contains("lang = lang || 'en';"));
+    });
+  });
+
   test('the page only uses images and fonts the web build ships', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final paths = {

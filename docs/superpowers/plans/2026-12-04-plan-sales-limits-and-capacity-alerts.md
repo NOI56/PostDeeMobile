@@ -4,10 +4,9 @@ Status: being built. The owner asked for the plan ("วางแผนเลย"
 approved building it with the defaults below and without the optional waitlist
 ("เริ่มไล่ทำเลย"). Delivery differs from the PR list below:
 
-- One API pull request carries pull requests 1-3 together: the sales rules, the
-  alerts and the admin page, with their docs. That saves one local CI run and
-  one Staging deploy while GitHub Actions cannot start.
-- A second pull request carries the app (pull request 4).
+- One pull request (#490) carries pull requests 1-4 together: the sales rules,
+  the alerts, the admin page and the app, with their docs. That saves local CI
+  runs and a Staging deploy while GitHub Actions cannot start.
 
 Two details changed while building:
 

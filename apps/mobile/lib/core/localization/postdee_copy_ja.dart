@@ -4822,8 +4822,8 @@ const japaneseUiTranslations = <String, String>{
       'この投稿はまもなく送信されるため、キャンセルできなくなりました。',
   'This post is already live on at least one channel, so it was kept.':
       'この投稿はすでに1つ以上のチャンネルで公開されているため、削除せずに残しました。',
-  "This clip's file was deleted because its earlier post finished more than 7 days ago. Choose the clip and upload it again.":
-      'このクリップのファイルは、以前の投稿の完了から7日以上たったため削除されました。クリップを選んで、もう一度アップロードしてください。',
+  'The uploaded clip file expired and was deleted. This post was not sent and used no post credits. Send again and the clip will be uploaded again.':
+      'アップロード済みのクリップファイルは期限切れのため削除されました。この投稿は送信されておらず、投稿クレジットも使われていません。もう一度送信すると、クリップをアップロードし直します。',
   'This post is about to go out, so it can no longer be edited or canceled.':
       'この投稿はまもなく送信されるため、編集やキャンセルができなくなりました。',
   'Saving as a Facebook Page draft is not available right now, so this post was not sent. Choose Publish to Page and try again.':

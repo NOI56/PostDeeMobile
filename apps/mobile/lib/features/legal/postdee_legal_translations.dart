@@ -71,6 +71,7 @@ Ai nhận dữ liệu của bạn
 Lưu giữ và xóa dữ liệu
 - Dữ liệu tài khoản, bài đăng, kết nối, gói và hạn mức được lưu khi tài khoản còn hoạt động hoặc trong thời gian dịch vụ cần. Tin nhắn hỗ trợ được lưu khi tài khoản còn hoạt động và bị xóa cùng tài khoản.
 - Video và ảnh bìa đã tải lên được lưu tại nhà cung cấp lưu trữ tệp đám mây để dùng cho AI và đăng bài. Tệp video và ảnh bìa của bài đăng được tự động xóa khoảng 7 ngày sau khi bài đăng hoàn tất, dù thành công, thành công một phần hay thất bại. Thông tin bài đăng như chú thích và kết quả gửi vẫn được lưu như mô tả ở trên.
+- Các tệp đã tải lên nhưng không bài đăng nào dùng (ví dụ video chưa từng được gửi thành bài đăng, hoặc tệp tải lên để viết chú thích bằng AI) được tự động xóa chậm nhất khoảng 8 ngày sau khi tải lên xong.
 - Một ảnh xem trước nhỏ của mỗi bài đăng (khoảng 288x512 điểm ảnh) được lưu tại cùng nhà cung cấp lưu trữ tệp đám mây, để bài đăng vẫn hiển thị hình trên mọi thiết bị sau khi video và ảnh bìa bị xóa. Ảnh này chỉ hiển thị trong ứng dụng, không bao giờ được gửi đến các nền tảng mạng xã hội và được lưu cho đến khi tài khoản bị xóa.
 - Chức năng xóa tài khoản phía dịch vụ tạm thời bị tắt cho đến khi vượt qua kiểm thử với các dịch vụ thực tế. Khi được bật và việc xóa thành công, bài đăng trong hàng đợi bị hủy, kết nối mạng xã hội bị gỡ, video và bản ghi cơ sở dữ liệu của bạn bị xóa, sau đó tài khoản đăng nhập được xóa cuối cùng.
 - Sau khi xóa tài khoản, mã tài khoản nội bộ và thời điểm xác nhận xóa được giữ làm hồ sơ. Nếu đội ngũ xóa tài khoản theo yêu cầu qua email, người thực hiện, lý do và kết quả cũng được lưu. Hồ sơ này không chứa địa chỉ email, tên hoặc nội dung của bạn.
@@ -140,6 +141,7 @@ Sino ang tumatanggap ng data mo
 Pag-iingat at pagbura ng data
 - Iniingatan ang data ng account, post, koneksyon, plan, at quota habang aktibo ang account mo o hangga't kailangan ito ng serbisyo. Iniingatan ang mga mensahe sa support chat habang aktibo ang account at binubura kasama nito.
 - Nasa provider ng cloud file storage ang mga na-upload na video at cover para sa AI at pag-post. Awtomatikong binubura ang video at cover file ng isang post mga 7 araw matapos makumpleto ang post, nagtagumpay man ito, bahagyang nagtagumpay, o nabigo. Iniingatan pa rin ang mga detalye ng post gaya ng caption at resulta ng pagpapadala ayon sa nasa itaas.
+- Awtomatikong binubura ang mga na-upload na file na walang post na gumagamit (halimbawa, isang clip na hindi kailanman naipadala bilang post, o file na in-upload para gumawa ng AI caption) nang hindi lalampas sa mga 8 araw matapos makumpleto ang upload.
 - Iniingatan sa parehong provider ng cloud file storage ang isang maliit na preview image ng bawat post (mga 288x512 pixel), para may larawan pa rin ang post sa bawat device matapos mabura ang video at cover nito. Ipinapakita lang ito sa app, hindi kailanman ipinapadala sa mga social platform, at iniingatan hanggang mabura ang account.
 - Pansamantalang naka-off ang pagbura ng account sa panig ng serbisyo hanggang pumasa ito sa pagsusuri gamit ang mga totoong serbisyo. Kapag naka-on na at matagumpay ang pagbura, kinakansela ang mga post sa pila, inaalis ang mga social connection, binubura ang mga video at tala sa database mo, at huling binubura ang sign-in account.
 - Pagkabura ng account, iniingatan bilang tala ang internal account ID at oras ng pagkumpirma ng pagbura. Kapag team ang nagbura batay sa kahilingan sa email, iniingatan din kung sino ang gumawa, ang dahilan, at resulta. Walang email address, pangalan, o nilalaman mo ang mga talang ito.
@@ -345,6 +347,7 @@ AIと外部事業者
 データの保持と削除
 - アカウント、投稿、連携、プラン、利用枠のデータは、お客様のアカウントが有効な間、またはサービスに必要な期間保持されます。サポートチャットのメッセージは、お客様のアカウントが有効な間保持され、アカウントとともに削除されます。
 - アップロードされた動画とカバーは、AIと投稿のためにクラウドファイルストレージ事業者に保持されます。投稿の動画とカバーのファイルは、成功、一部成功、失敗のいずれの場合も、投稿の処理が終了してから約7日後に自動的に削除されます。キャプションや配信結果などの投稿の詳細は、上記のとおり保持されます。
+- どの投稿にも使われていないアップロード済みファイル（投稿として送信されなかったクリップや、AIキャプション作成のためにアップロードしたファイルなど）は、アップロード完了から遅くとも約8日後に自動的に削除されます。
 - 各投稿の小さなプレビュー画像（約288x512ピクセル）は同じクラウドファイルストレージ事業者に保持されるため、動画とカバーが削除された後も、どのデバイスでも投稿に画像が表示されます。この画像はアプリ内でのみ表示され、SNSプラットフォームに送信されることはなく、アカウントが削除されるまで保持されます。
 - サービス側でのアカウント削除は、実際のサービスでのテストに合格するまで一時的にオフになっています。オンになった後に削除が成功すると、キュー内の投稿はキャンセルされ、SNSとの連携は解除され、お客様の動画とデータベースの記録は削除され、最後にログイン用のアカウントが削除されます。
 - アカウントの削除後、内部のアカウントIDと削除が確定した日時は記録として保持されます。メールでのリクエストに基づいてチームがアカウントを削除した場合は、実施者、理由、結果も保持されます。これらの記録には、お客様のメールアドレス、氏名、コンテンツは含まれません。

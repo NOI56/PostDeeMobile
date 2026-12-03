@@ -26,10 +26,11 @@ import { Prisma } from '@prisma/client';
  * batch.
  */
 
-// Owner choice to confirm: a week, the same as post media retention, so a
+// Owner decision 2026-12-03: a week, the same as post media retention, so a
 // member who uploads and schedules or finishes a draft days later is never
 // hurt. With the day of grace the file is deleted 8 days after its upload
-// completed.
+// completed. The app drops a draft's upload receipt on
+// UPLOAD_MEDIA_EXPIRED and uploads the clip again on the next send.
 export const unusedUploadReleaseDays = 7;
 export const unusedUploadReleaseBatchSize = 200;
 export const unusedUploadReleaseMaxBatchesPerRun = 5;

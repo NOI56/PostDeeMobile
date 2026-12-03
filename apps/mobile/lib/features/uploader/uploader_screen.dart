@@ -132,6 +132,7 @@ part 'uploader_trim_send.dart';
 part 'uploader_plan_lock.dart';
 part 'uploader_trim_flow.dart';
 part 'uploader_publish_files.dart';
+part 'uploader_publish_refusals.dart';
 part 'uploader_clip_prefetch.dart';
 part 'uploader_action_bar.dart';
 part 'uploader_clip_editor.dart';
@@ -8091,14 +8092,9 @@ class _UploaderScreenState extends State<UploaderScreen>
         unawaited(_loadConnections());
       } else if (isPlanPlatformNotIncluded(error)) {
         _setPlanPlatformRefusedStatus();
-      } else if (error.code == idempotentPostFailedCode ||
-          error.code == idempotencyKeyReusedCode) {
-        setState(() => _blockedSubmissionDraftIds.add(submittedDraftId));
-        _setUploadStatus(
-          error.code == idempotentPostFailedCode
-              ? 'โพสต์ครั้งก่อนส่งไม่สำเร็จ ร่างยังอยู่ในเครื่อง ตรวจช่องทางก่อนส่งอีกครั้ง'
-              : 'ร่างนี้เปลี่ยนไปจากที่เคยส่ง ร่างยังอยู่ในเครื่อง ตรวจช่องทางก่อนส่งอีกครั้ง',
-        );
+      } else if (_isDraftRefusal(error)) {
+        await _handleDraftRefusal(error,
+            draftId: submittedDraftId, stillOwned: submissionStillOwned);
       } else {
         _setUploadStatus(postScheduleApiErrorMessage(error,
                 plan: _scheduleSubscription?.plan) ??

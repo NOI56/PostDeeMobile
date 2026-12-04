@@ -27,6 +27,12 @@ so the README describes only the current state.
   step, and again after a run that timed out or found the AI busy, and (3)
   starts the 60 s / 90 s limit again when the request is sent, so the AI gets
   the whole limit. The server and every message on screen are unchanged.
+- Checked on the POCO M6 Pro with a Staging profile build (version code
+  10308) and the same clip split into five parts: Smart gave its caption
+  choices 31 s after the tap with nothing prepared ahead (preparing 14 s) and
+  21.5 s after the tap when the set had been open for 25 s; Standard took
+  26 s. The server trace showed the whole limit each time (`clientTimeoutMs`
+  89,999 and 59,999). Customers get it with the next store build.
 - Files: `apps/mobile/lib/features/uploader/caption_media/caption_visual_proxy_extractor.dart`,
   `uploader_screen.dart`, `uploader_clip_group_composer.dart` and their
   tests; details in `apps/mobile/README.md` under the same date.

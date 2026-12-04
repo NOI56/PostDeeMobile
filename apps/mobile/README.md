@@ -40,6 +40,23 @@
   `test/uploader_caption_prep_speed_test.dart` (prepare again after a busy AI,
   not after a caption that arrived) and `test/uploader_caption_tiers_test.dart`
   (after a 70 s preparation the request still carries the whole 90 s).
+- Checked on the POCO M6 Pro with a Staging profile build of this change
+  (version code 10308, `docs/STAGING.md`), the same 4:00 clip split into five
+  parts, on Wi-Fi:
+  - Smart, mode picked and generate tapped at once (nothing prepared ahead):
+    preparing ended 14 s after the tap, uploading took 3 s, the AI 14 s; the
+    caption choices showed after 31 s. Before, preparing alone took 64-68 s.
+  - Smart, the saved set reopened and generate tapped after 25 s on the
+    caption step: the clip was already prepared (uploading within 5 s of the
+    tap), choices after 21.5 s.
+  - Standard, mode picked and generate tapped at once: preparing 8 s,
+    uploading 6 s, the AI 13 s; choices after 26 s.
+  - The Staging `AI caption trace` showed `clientTimeoutMs` 89,999 with
+    `deadlineMs` 85,000 for both Smart runs and 59,999 with 55,000 for
+    Standard, all `ok` with ten frames.
+- Not checked on a device: a run that really fails and then prepares again
+  (tests cover it), mobile data, other phones, and the Production app, which
+  gets the change with its next store build.
 
 ## Seven more phone countries, Brunei and Timor-Leste closed, SMS fraud check SDK (2026-12-04)
 

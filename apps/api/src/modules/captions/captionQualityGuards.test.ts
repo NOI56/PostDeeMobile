@@ -327,3 +327,100 @@ describe('hashtags and keywords', () => {
     expect((await pending).hashtags).toEqual(['#หูฟัง']);
   });
 });
+
+// Search wording (owner request 2026-12-04, from the same 32 live captions):
+// Standard wrote hashtags nobody searches for ("#ของถูกและไม่ดี"), a channel
+// caption came back with one or two hashtags, and the two tiers spelled the
+// same product word differently.
+describe('search wording in the prompts', () => {
+  it('asks for three to five hashtags that are real search terms, never a sentence', async () => {
+    const { fetchImpl, pending } = run(englishSpeech, draft(english(120), 'en'));
+    await pending;
+    for (const call of [1, 2]) {
+      const prompt = promptOf(fetchImpl, call);
+      expect(prompt).toContain('เมื่อหลักฐานพอ ให้มี hashtags 3–5 รายการ แต่ละรายการเป็นคำที่คนใช้ค้นหาจริง');
+      expect(prompt).toContain('เลือกคำที่เจาะจงกับคลิปก่อนคำกว้าง');
+      expect(prompt).toContain('ห้ามแฮชแท็กที่เป็นประโยค คำบรรยาย ความเห็น หรือวลีที่แต่งขึ้นเอง');
+    }
+  });
+
+  it('asks for the main search word in the first sentence of every text', async () => {
+    const { fetchImpl, pending } = run(englishSpeech, draft(english(120), 'en'));
+    await pending;
+    for (const call of [1, 2]) {
+      expect(promptOf(fetchImpl, call)).toContain(
+        'ประโยคแรกของ caption, captionOptions ทุกข้อ และทุก platformCaptions ต้องมีคำหลักที่คนใช้ค้นหาเรื่องนี้'
+      );
+    }
+  });
+
+  it('asks for the common spelling of a product word, the same in every field, and the clip spelling for names', async () => {
+    const { fetchImpl, pending } = run(englishSpeech, draft(english(120), 'en'));
+    await pending;
+    for (const call of [1, 2]) {
+      const prompt = promptOf(fetchImpl, call);
+      expect(prompt).toContain('คำทับศัพท์และชื่อประเภทสินค้าให้สะกดแบบที่คนใช้ค้นหาทั่วไปในภาษานั้น');
+      expect(prompt).toContain('สะกดแบบเดียวกันทั้ง caption, captionOptions, hashtags และ seoKeywords');
+      expect(prompt).toContain('ส่วนชื่อแบรนด์ ชื่อรุ่น และข้อความที่อ่านได้จากคลิปให้สะกดตามหลักฐาน');
+    }
+  });
+
+  it('asks every channel for three to five hashtags only when channel captions are requested', async () => {
+    const perChannel = 'hashtags ของแต่ละช่องให้มี 3–5 รายการตามกฎแฮชแท็กเดียวกับ hashtags หลัก';
+    const shared = run(englishSpeech, draft(english(120), 'en'));
+    await shared.pending;
+    expect(promptOf(shared.fetchImpl, 1)).not.toContain(perChannel);
+    const channels = run(englishSpeech, draft(english(120), 'en', {
+      platformCaptions: { TIKTOK: { caption: english(100), hashtags: ['#earbuds'] } }
+    }), { request: { platforms: ['TIKTOK'] } });
+    await channels.pending;
+    expect(promptOf(channels.fetchImpl, 1)).toContain(perChannel);
+  });
+});
+
+describe('channel hashtags topped up from the shared list', () => {
+  const shared = ['#AirBeatMini', '#WirelessEarbuds', '#Unboxing', '#Earbuds'];
+  const channelRun = (platformCaptions: Record<string, { caption: string; hashtags: string[] }>, hashtags = shared) =>
+    run(englishSpeech, draft(english(120), 'en', { hashtags, platformCaptions }), {
+      request: { platforms: Object.keys(platformCaptions) as NonNullable<RealClipCaptionGenerateInput['request']['platforms']> }
+    }).pending;
+
+  it('fills a channel that has fewer than three, its own hashtags first and none twice', async () => {
+    const result = await channelRun({
+      TIKTOK: { caption: english(100), hashtags: ['#airbeatmini', '#Tech'] },
+      YOUTUBE_SHORTS: { caption: english(110), hashtags: [] }
+    });
+    expect(result.platformCaptions?.TIKTOK?.hashtags).toEqual(['#airbeatmini', '#Tech', '#WirelessEarbuds']);
+    expect(result.platformCaptions?.YOUTUBE_SHORTS?.hashtags).toEqual(['#AirBeatMini', '#WirelessEarbuds', '#Unboxing']);
+  });
+
+  it('leaves a channel that already has three or more as the AI wrote it', async () => {
+    const own = ['#Earbuds', '#TechReview', '#BudgetAudio', '#Unboxing'];
+    const result = await channelRun({ INSTAGRAM_REELS: { caption: english(100), hashtags: own } });
+    expect(result.platformCaptions?.INSTAGRAM_REELS?.hashtags).toEqual(own);
+  });
+
+  it('keeps the single topic tag on Threads', async () => {
+    const result = await channelRun({
+      TIKTOK: { caption: english(100), hashtags: ['#AirBeatMini'] },
+      THREADS: { caption: english(100), hashtags: ['#AirBeatMini'] }
+    });
+    expect(result.platformCaptions?.THREADS?.hashtags).toEqual(['#AirBeatMini']);
+    expect(result.platformCaptions?.TIKTOK?.hashtags).toEqual(['#AirBeatMini', '#WirelessEarbuds', '#Unboxing']);
+  });
+
+  it('never invents a hashtag when the shared list is short', async () => {
+    const result = await channelRun({ TIKTOK: { caption: english(100), hashtags: ['#Tech'] } }, ['#AirBeatMini']);
+    expect(result.platformCaptions?.TIKTOK?.hashtags).toEqual(['#Tech', '#AirBeatMini']);
+  });
+
+  it('does not bring back a hashtag the script check dropped', async () => {
+    const sunscreen = speech('กันแดดตัวนี้ใช้มาสองอาทิตย์แล้วค่ะ เนื้อบางเบา ซึมไว แต่กลิ่นแรงไปนิดหนึ่ง', 'th');
+    const sunscreenCaption = 'กันแดดตัวนี้ใช้มาสองอาทิตย์ เนื้อบางเบา ซึมไว แต่กลิ่นแรงไปนิด';
+    const { pending } = run(sunscreen, draft(sunscreenCaption, 'th', {
+      hashtags: ['#กันแดด', '#สกิน케어', '#รีวิวกันแดด'],
+      platformCaptions: { TIKTOK: { caption: sunscreenCaption, hashtags: ['#กันแดด'] } }
+    }), { request: { platforms: ['TIKTOK'] } });
+    expect((await pending).platformCaptions?.TIKTOK?.hashtags).toEqual(['#กันแดด', '#รีวิวกันแดด']);
+  });
+});

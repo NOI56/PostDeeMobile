@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { CaptionProviderError } from './captionGeneratorFactory.js';
 import { captionLanguageAliases, captionLanguageCatalog, type CaptionLanguageCode } from './captionLanguages.generated.js';
 import { readRealClipPlatformCaptions } from './captionService.js';
+import { topUpChannelHashtags } from './realClipCaptionHashtags.js';
 import {
   captionLanguageScripts, countCaptionLetters, findJoinedSourceSpelling, onScreenTextCarriesLanguage
 } from './realClipCaptionScripts.js';
@@ -422,6 +423,7 @@ const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEv
   const platformInstruction = input.request.platforms ? (
     '\nเพิ่ม platformCaptions เป็น object โดยใช้เฉพาะ keys ที่ขอ: ' + input.request.platforms.join(', ') + '. ' +
     'ต้องมีครบทุก key แต่ละค่าเป็น {"caption": string, "hashtags": string[0..5]}. ' +
+    'hashtags ของแต่ละช่องให้มี 3–5 รายการตามกฎแฮชแท็กเดียวกับ hashtags หลัก. ' +
     'คิดแคปชั่นแยกให้แต่ละช่องทางในครั้งเดียว ไม่คัดลอกข้อความเดียวทั้งชุด ปรับจังหวะภาษาโดยรักษาข้อเท็จจริงจากคลิปเดียวกันและสไตล์ที่เลือก. ' +
     'TIKTOK: เปิดสั้น กระชับ ชวนติดตามเรื่องที่เห็นจริง. ' +
     'YOUTUBE_SHORTS: ให้บริบทชัดและคำค้นธรรมชาติ เป็นคำอธิบายวิดีโอ ไม่ใช่ชื่อวิดีโอ และห้ามมี < หรือ >. ' +
@@ -431,7 +433,7 @@ const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEv
     // requested, so the other platforms' prompts stay as they were.
     (input.request.platforms.includes('THREADS')
       ? 'THREADS: สั้น เป็นกันเอง ชวนคุย caption รวมแฮชแท็กยาวไม่เกิน 450 ตัวอักษร (Threads รับได้ 500) ' +
-        'ไม่ใส่แฮชแท็กหลายคำ hashtags มีได้ไม่เกิน 1 คำ ใช้เป็นหัวข้อของโพสต์ ห้ามมีจุดหรือ &. '
+        'ไม่ใส่แฮชแท็กหลายคำ hashtags มีได้ไม่เกิน 1 คำ (ไม่ใช้กฎ 3–5 รายการ) ใช้เป็นหัวข้อของโพสต์ ห้ามมีจุดหรือ &. '
       : '') +
     `ข้อความ caption ของแต่ละช่อง${characterLimit}เหมือน caption หลัก ` +
     'ทุก caption รวมแฮชแท็กต้องกระชับไม่เกิน 1000 ตัวอักษร ไม่ต้องเติมข้อมูลเพื่อให้ต่างกัน ' +
@@ -465,7 +467,15 @@ const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEv
     'ไม่เปิดแบบรายงานว่า "แอปแสดง...", "วิดีโอนี้แสดง...", "ผู้ใช้สามารถ...", "The app shows..." หรือ "The app displays..." ' +
     `captionOptions แต่ละรายการเป็นแคปชั่นพร้อมโพสต์ ${sentenceCount} ประโยคที่มี Hook ของตัวเอง ${characterLimit} ไม่ใช่แค่ชื่อหัวข้อ ` +
     'ใช้คำค้นที่ตรงกับเรื่องที่เห็นจริงอย่างเป็นธรรมชาติ ไม่ใส่รายการ SEO: หรือแฮชแท็กใน caption และ captionOptions ' +
+    // Search wording (owner request 2026-12-04; see API.md, "Caption quality guards").
+    'ประโยคแรกของ caption, captionOptions ทุกข้อ และทุก platformCaptions ต้องมีคำหลักที่คนใช้ค้นหาเรื่องนี้ ' +
+    'คือประเภทสินค้าหรือหัวข้อของคลิป และชื่อแบรนด์หรือชื่อรุ่นถ้าหลักฐานมี ' +
+    'คำทับศัพท์และชื่อประเภทสินค้าให้สะกดแบบที่คนใช้ค้นหาทั่วไปในภาษานั้น และสะกดแบบเดียวกันทั้ง caption, captionOptions, hashtags และ seoKeywords ' +
+    'ส่วนชื่อแบรนด์ ชื่อรุ่น และข้อความที่อ่านได้จากคลิปให้สะกดตามหลักฐาน ' +
     'metadata ใช้ภาษาเดียวกับแคปชั่น ยกเว้นชื่อเฉพาะที่เห็นจริง คำค้นและแฮชแท็กไม่ซ้ำ สูงสุดอย่างละ 5 รายการ ถ้าหลักฐานไม่พอให้ส่ง [] ' +
+    'เมื่อหลักฐานพอ ให้มี hashtags 3–5 รายการ แต่ละรายการเป็นคำที่คนใช้ค้นหาจริง เช่น ประเภทสินค้า หมวดเนื้อหา ชื่อแบรนด์หรือรุ่น หรือชื่อสถานที่ ' +
+    'เลือกคำที่เจาะจงกับคลิปก่อนคำกว้าง ' +
+    'ห้ามแฮชแท็กที่เป็นประโยค คำบรรยาย ความเห็น หรือวลีที่แต่งขึ้นเอง เช่น #ของดีบอกต่อ #อร่อยมากต้องลอง #ใช้แล้วชอบ #bestproductever ' +
     'ถ้าหลักฐานมีชื่อแบรนด์หรือชื่อรุ่น ให้มีแฮชแท็กชื่อนั้น 1 รายการ สะกดตามหลักฐาน ' +
     'แฮชแท็กหนึ่งคำใช้ตัวอักษรของภาษาแคปชั่นหรือสะกดตามชื่อเฉพาะในหลักฐาน ไม่ผสมตัวอักษรของภาษาอื่นในคำเดียวกัน ' +
     'ไม่เติมแท็กการตลาดทั่วไป เช่น #affiliate #marketing #onlinestore หากคลิปไม่ได้เกี่ยวกับเรื่องนั้น.\n' +
@@ -1099,6 +1109,7 @@ export const createGeminiRealClipCaptionProvider = ({
         input,
         evidence
       );
+      topUpChannelHashtags(result.hashtags, result.platformCaptions);
     } catch {
       throw new CaptionGroundingAuditError();
     }

@@ -72,7 +72,8 @@ describe('labels in another script', () => {
     expect(result.caption).toBe(caption.caption);
     expect(result.hashtags).toEqual(['#จตุจักร', '#นั่งเรือ']);
     expect(result.seoKeywords).toEqual(['จตุจักร', 'นั่งเรือ']);
-    expect(result.platformCaptions?.TIKTOK).toEqual({ caption: 'จตุจักรวันเดียวไม่พอจริง ๆ ค่ะ', hashtags: ['#จตุจักร'] });
+    // The channel's own English tag is dropped, then it takes the shared Thai one.
+    expect(result.platformCaptions?.TIKTOK).toEqual({ caption: 'จตุจักรวันเดียวไม่พอจริง ๆ ค่ะ', hashtags: ['#จตุจักร', '#นั่งเรือ'] });
   });
 
   it('still rejects a caption whose text is in the wrong language', async () => {

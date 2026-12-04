@@ -4952,6 +4952,27 @@ with `isFallback: true`.
   counts as that name, whole words only: `#NovaSoundPro` for "NovaSound Pro"
   on screen is kept beside a Thai caption. The writer is asked for one hashtag
   of the brand or model name the clip shows.
+- **Search wording (second change the same day):** the same 32 captions were
+  read for search. The topic word was already in the first sentence and the
+  hashtags were on topic, but Standard wrote hashtags nobody searches for
+  ("#ของถูกและไม่ดี"), some results carried one or two hashtags, and the two
+  tiers spelled one product word differently. The writing rules, which the
+  audit also receives, now ask for: the main search word (product type or
+  topic, plus the brand or model the clip shows) in the first sentence of
+  `caption`, every `captionOptions` entry and every channel `caption`; the
+  spelling people commonly search for a loanword or product type, the same in
+  every field, while brand names, model names and on-screen text keep the
+  clip's spelling; and, when the evidence allows, 3–5 `hashtags` that are
+  real search terms (product type, content category, brand or model, place),
+  specific before broad, never a sentence, description, opinion or made-up
+  phrase. Each channel's `hashtags` follow the same rule, except Threads,
+  which keeps one topic tag. In code, after the script check, a channel with
+  fewer than three hashtags is filled up to three from the shared `hashtags`
+  list, in its order and without repeats; nothing is invented when that list
+  is short, and a hashtag the checks dropped does not come back. Whether a
+  hashtag is a real search term is not checked in code. `seoKeywords` are
+  unchanged: the app shows them to the seller and does not add them to the
+  post.
 - **Not covered:** the script check is not language identification (Spanish
   and Indonesian share Latin), speech recognition in languages other than Thai
   and English is unmeasured, and reading small on-screen text still depends

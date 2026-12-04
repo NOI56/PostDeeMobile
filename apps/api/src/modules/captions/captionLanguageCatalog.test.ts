@@ -149,12 +149,13 @@ describe('complete documented caption output catalog', () => {
       platformCaptions: { TIKTOK: { caption: 'Notebook review', hashtags: [] } } });
     await expect(narrative.generate(makeInput('ru'))).rejects.toMatchObject({ code: 'AI_CAPTION_GROUNDING_FAILED' });
     // Metadata labels in the wrong script are dropped; the caption is kept.
+    // The channel then takes the shared hashtag that passed (2026-12-04).
     const { provider: labels } = mockProvider({ ...payloadFor('ru', 'В этой тетради шестьдесят страниц.'),
       seoKeywords: ['notebook', 'тетрадь'], hashtags: ['#notebook', '#тетрадь'],
       platformCaptions: { TIKTOK: { caption: 'В этой тетради шестьдесят страниц.', hashtags: ['#notebook'] } } });
     await expect(labels.generate(makeInput('ru'))).resolves.toMatchObject({
       caption: 'В этой тетради шестьдесят страниц.', seoKeywords: ['тетрадь'], hashtags: ['#тетрадь'],
-      platformCaptions: { TIKTOK: { caption: 'В этой тетради шестьдесят страниц.', hashtags: [] } } });
+      platformCaptions: { TIKTOK: { caption: 'В этой тетради шестьдесят страниц.', hashtags: ['#тетрадь'] } } });
   });
 
   it('preserves speech-first handling of an automatic language outside the product catalog', async () => {

@@ -4893,8 +4893,69 @@ response field and no price changes.
 - **Code guard:** past 120 % of the limit (180 / 360 visible characters), a
   `caption` or channel `caption` that the audit made longer keeps the draft's
   text. `captionOptions` entries past the guard are dropped; if none remain,
-  the option list is the main caption. The main caption never fails for length
-  alone, and the language checks still run afterwards.
+  the option list is the main caption. Since 2026-12-04 a main `caption` past
+  the guard is replaced by the longest option that fits (see "Caption quality
+  guards"). The main caption never fails for length alone, and the language
+  checks still run afterwards.
+
+#### Caption quality guards (2026-12-04)
+
+A live check of 32 captions on a phone (15 test clips, 10 languages, both
+tiers) found seven weaknesses, mostly in Standard. No request or response
+field, no price and no number of AI calls changes; an installed app needs no
+update. A caption the checks refuse answers as before: the uncharged template
+with `isFallback: true`.
+
+- **Main caption length:** the app shows `caption` as the first choice, and
+  the guard above used to exempt it, so Standard returned main captions of
+  226 characters beside options that fit. A main `caption` past the guard now
+  becomes the longest `captionOptions` entry that fits; with no such entry it
+  stays as written. The audit prompt also lists every text past the guard with
+  its counted length and asks for a shorter text that keeps the key facts and
+  the main drawback. The writing rules add a word budget for languages that
+  put spaces between words (about 25 words, 50 for `medium`) and ask for 1–2
+  key points (2–3 for `medium`) instead of everything in the clip.
+- **Drawbacks and praise:** when the clip states a drawback or limitation,
+  every text keeps the main one: `caption`, each `captionOptions` entry and
+  each channel `caption`. No drawback is invented when the clip has none. The
+  writer adds no praise, value judgement or cheering the clip did not state
+  ("game-changer", "must-have", "only" before a price), and the audit removes
+  them and restores a dropped drawback.
+- **On-screen text:** the evidence stage copies readable text letter by
+  letter, compares the same text across frames and skips a word it cannot
+  read instead of guessing. It also reports `onScreenTextLanguage`: the
+  language of text the creator put on screen for viewers (captions, headings,
+  subtitles) as a phrase or sentence, or `und`. Brand names, prices, numbers
+  and text on products, packaging, signs or app and web screens do not count.
+  This field stays inside the provider; it is not in the response.
+- **Automatic language for a clip without speech:** the order is unchanged
+  (seller's choice, speech, main on-screen text, guidance, app language), but
+  the on-screen step is now decided in code. When `onScreenTextLanguage` is a
+  catalog language and the readable text holds enough letters of its scripts
+  (about one short sentence: 30 alphabet letters or 15 Han, kana or Hangul
+  characters), the writing and audit stages are told to use that language and
+  the result must declare it. Otherwise the writing stage chooses as before,
+  defaulting to the app language. A seller who wants another language picks
+  it in the caption language setting, which still wins.
+- **Script check in automatic mode:** it used to cover only Thai and English.
+  For every catalog language fixed by speech or on-screen text, a `caption`,
+  option or channel `caption` is refused when the language's own script is
+  missing (more than four other letters and none of its own) or outnumbered
+  by letters of a third script, for example a Thai caption labelled `ja`.
+  Latin letters never count against a non-Latin language, so brand and model
+  names stay. Text that appears verbatim in the evidence is exempt as before.
+- **Hashtags and keywords:** an entry with letters of a script that is neither
+  the caption language's nor Latin is dropped unless the clip shows exactly
+  that text (a Thai hashtag came back with Korean letters in it). When no rule
+  fixed the language, the language the caption declares is used for this
+  check. A hashtag that joins the words of a name the clip shows apart now
+  counts as that name, whole words only: `#NovaSoundPro` for "NovaSound Pro"
+  on screen is kept beside a Thai caption. The writer is asked for one hashtag
+  of the brand or model name the clip shows.
+- **Not covered:** the script check is not language identification (Spanish
+  and Indonesian share Latin), speech recognition in languages other than Thai
+  and English is unmeasured, and reading small on-screen text still depends
+  on the tier's model.
 
 #### Seller cancel keeps the charge (2026-11-16)
 

@@ -100,8 +100,17 @@ describe('length guard after the audit', () => {
   });
 
   it('never fails a caption only because the main text is long', async () => {
-    const { pending } = run(draft({ caption: thai(260) }), { noChange: true });
+    const { pending } = run(draft({ caption: thai(260), captionOptions: [thai(260), thai(250)] }), { noChange: true });
     expect((await pending).caption).toBe(thai(260));
+  });
+
+  // Since 2026-12-04 (see captionQualityGuards.test.ts): the app shows the main
+  // caption as the first choice, so it gives way to an option that fits.
+  it('replaces a main caption past the limit with the longest option that fits', async () => {
+    const { pending } = run(draft({ caption: thai(260) }), { noChange: true });
+    const result = await pending;
+    expect(result.caption).toBe(thai(50));
+    expect(result.captionOptions).toEqual([thai(50), thai(40)]);
   });
 
   it('allows medium captions up to their larger limit', async () => {

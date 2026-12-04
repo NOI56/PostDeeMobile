@@ -216,36 +216,45 @@ void main() {
       expect(thai, contains('อายุไม่ต่ำกว่า 18 ปี (ในประเทศไทยคือ 20 ปีบริบูรณ์)'));
       expect(english, contains('at least 18 (20 in Thailand)'));
       expect(thai,
-          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย นิวซีแลนด์ สหรัฐอาหรับเอมิเรตส์ กาตาร์ คูเวต ศรีลังกา และญี่ปุ่น'));
+          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย นิวซีแลนด์ สหรัฐอาหรับเอมิเรตส์ กาตาร์ คูเวต ศรีลังกา ญี่ปุ่น ฮ่องกง บาฮามาส หมู่เกาะโซโลมอน วานูอาตู สหพันธรัฐไมโครนีเซีย ปาปัวนิวกินี และเบลีซ'));
       expect(english, contains(
-          'Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka and Japan'));
+          'Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, the Federated States of Micronesia, Papua New Guinea and Belize'));
     });
   });
 
   // Owner decisions: Australia and New Zealand (2026-11-28), then the UAE,
-  // Qatar, Kuwait and Sri Lanka (2026-11-29), then Japan (2026-12-03) open
-  // beside Thailand and ASEAN. Every summary language must name them.
+  // Qatar, Kuwait and Sri Lanka (2026-11-29), then Japan, Hong Kong, the
+  // Bahamas, the Solomon Islands, Vanuatu, Micronesia, Papua New Guinea and
+  // Belize (2026-12-03) open beside Thailand and ASEAN. Every summary
+  // language must name them.
   group('launch countries include the countries opened after ASEAN', () {
     for (final title in ['Privacy policy', 'Terms of service']) {
       test('$title names them in Vietnamese and Filipino', () {
         expect(postDeeLegalBody(title, 'vi'),
-            contains('Thái Lan, các nước thành viên ASEAN khác, Úc, New Zealand, Các Tiểu vương quốc Ả Rập Thống nhất, Qatar, Kuwait, Sri Lanka và Nhật Bản'));
+            contains('Thái Lan, các nước thành viên ASEAN khác, Úc, New Zealand, Các Tiểu vương quốc Ả Rập Thống nhất, Qatar, Kuwait, Sri Lanka, Nhật Bản, Hồng Kông, Bahamas, Quần đảo Solomon, Vanuatu, Liên bang Micronesia, Papua New Guinea và Belize'));
         expect(postDeeLegalBody(title, 'tl'), contains(
-            'Thailand, iba pang bansang kasapi ng ASEAN, Australia, New Zealand, United Arab Emirates, Qatar, Kuwait, Sri Lanka at Japan'));
+            'Thailand, iba pang bansang kasapi ng ASEAN, Australia, New Zealand, United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, Bahamas, Solomon Islands, Vanuatu, Federated States of Micronesia, Papua New Guinea at Belize'));
         expect(postDeeLegalBody(title, 'fil'), postDeeLegalBody(title, 'tl'));
+      });
+
+      test('$title names them in Spanish and Portuguese', () {
+        expect(postDeeLegalBody(title, 'es'), contains(
+            'Sri Lanka, Japón, Hong Kong, las Bahamas, las Islas Salomón, Vanuatu, los Estados Federados de Micronesia, Papúa Nueva Guinea y Belice'));
+        expect(postDeeLegalBody(title, 'pt'), contains(
+            'no Sri Lanka, no Japão, em Hong Kong, nas Bahamas, nas Ilhas Salomão, em Vanuatu, nos Estados Federados da Micronésia, em Papua-Nova Guiné e em Belize'));
       });
 
       test('$title names them in Japanese', () {
         expect(postDeeLegalBody(title, 'ja'), contains(
-            'タイ、その他のASEAN加盟国、オーストラリア、ニュージーランド、アラブ首長国連邦、カタール、クウェート、スリランカ、日本'));
+            'タイ、その他のASEAN加盟国、オーストラリア、ニュージーランド、アラブ首長国連邦、カタール、クウェート、スリランカ、日本、香港、バハマ、ソロモン諸島、バヌアツ、ミクロネシア連邦、パプアニューギニア、ベリーズ'));
       });
     }
 
     test('the terms summary names them in Thai and English', () {
       expect(PostDeeLegalDocuments.termsOfService.body,
-          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย นิวซีแลนด์ สหรัฐอาหรับเอมิเรตส์ กาตาร์ คูเวต ศรีลังกา และญี่ปุ่น'));
+          contains('ประเทศไทย ประเทศสมาชิกอาเซียนอื่น ออสเตรเลีย นิวซีแลนด์ สหรัฐอาหรับเอมิเรตส์ กาตาร์ คูเวต ศรีลังกา ญี่ปุ่น ฮ่องกง บาฮามาส หมู่เกาะโซโลมอน วานูอาตู สหพันธรัฐไมโครนีเซีย ปาปัวนิวกินี และเบลีซ'));
       expect(PostDeeLegalDocuments.termsOfService.englishBody, contains(
-          'Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka and Japan'));
+          'Thailand, other ASEAN member countries, Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka, Japan, Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, the Federated States of Micronesia, Papua New Guinea and Belize'));
     });
   });
 

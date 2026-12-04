@@ -15,13 +15,24 @@ class PhoneVerificationCountry {
     required String mobilePattern,
     this.trunkPrefix,
     this.moreNames = const {},
-  }) : _mobile = RegExp('^(?:$mobilePattern)\$');
+    String? dialCodeLabel,
+  })  : _dialCodeLabel = dialCodeLabel,
+        _mobile = RegExp('^(?:$mobilePattern)\$');
 
   /// ISO 3166-1 alpha-2 code, for example `TH`.
   final String isoCode;
 
-  /// Country calling code without `+`, for example `66`.
+  /// Country calling code without `+`, for example `66`. For a country that
+  /// shares a calling code with others (the Bahamas in the `+1` zone) this
+  /// also holds its area code (`1242`), so a `+` number finds one country.
   final String dialCode;
+
+  /// How the calling code is written for people, when the digits alone read
+  /// badly (`1 242` for the Bahamas).
+  final String? _dialCodeLabel;
+
+  /// The calling code as shown on screen, for example `+66` or `+1 242`.
+  String get dialCodeText => '+${_dialCodeLabel ?? dialCode}';
 
   final String thaiName;
   final String englishName;
@@ -45,9 +56,10 @@ class PhoneVerificationCountry {
   /// A mobile number as it is dialled inside the country; the field hint.
   final String example;
 
-  /// The digit dropped before the country code when a local number is
-  /// written in international form (`0` in most of the region). Null where
-  /// local numbers have none.
+  /// The digits dropped from a locally typed number before the country code
+  /// goes in front (`0` in most of the region; the area code `242` in the
+  /// Bahamas, whose [dialCode] already holds it). Null where local numbers
+  /// have none.
   final String? trunkPrefix;
 
   /// Matches the national significant number of a mobile line, that is the
@@ -66,9 +78,13 @@ class PhoneVerificationCountry {
 /// Launch scope: Thailand and the other ASEAN member states (owner decision
 /// 2026-11-13), Australia and New Zealand (owner decision 2026-11-28), and
 /// the United Arab Emirates, Qatar, Kuwait and Sri Lanka (owner decision
-/// 2026-11-29), and Japan (owner decision 2026-12-03). Thailand is first
-/// because it is the starting market; the
-/// later countries follow the ASEAN group in the order they were opened.
+/// 2026-11-29), Japan (owner decision 2026-12-03), and Hong Kong, the
+/// Bahamas, the Solomon Islands, Vanuatu, Micronesia, Papua New Guinea and
+/// Belize (owner decision 2026-12-03). Brunei and Timor-Leste were closed on
+/// 2026-12-04 because Google Play cannot sell subscriptions there (owner
+/// rule: no verification SMS where plans cannot be bought). Thailand is
+/// first because it is the starting market; the later countries follow the
+/// ASEAN group in the order they were opened.
 /// Firebase Authentication's SMS region policy must allow the same list
 /// (see FIREBASE_SETUP.md); open or close a country in both places together.
 final thailandPhoneCountry = PhoneVerificationCountry(
@@ -87,21 +103,6 @@ final thailandPhoneCountry = PhoneVerificationCountry(
 final List<PhoneVerificationCountry> phoneVerificationCountries =
     List.unmodifiable([
   thailandPhoneCountry,
-  PhoneVerificationCountry(
-    isoCode: 'BN',
-    dialCode: '673',
-    thaiName: 'บรูไน',
-    englishName: 'Brunei',
-    vietnameseName: 'Brunei',
-    filipinoName: 'Brunei',
-    moreNames: const {
-      'ja': 'ブルネイ',
-      'es': 'Brunéi',
-      'pt': 'Brunei',
-    },
-    example: '7123456',
-    mobilePattern: r'[78]\d{6}',
-  ),
   PhoneVerificationCountry(
     isoCode: 'KH',
     dialCode: '855',
@@ -212,21 +213,6 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     },
     example: '81234567',
     mobilePattern: r'[89]\d{7}',
-  ),
-  PhoneVerificationCountry(
-    isoCode: 'TL',
-    dialCode: '670',
-    thaiName: 'ติมอร์-เลสเต',
-    englishName: 'Timor-Leste',
-    vietnameseName: 'Đông Timor',
-    filipinoName: 'Timor-Leste',
-    moreNames: const {
-      'ja': '東ティモール',
-      'es': 'Timor Oriental',
-      'pt': 'Timor-Leste',
-    },
-    example: '77234567',
-    mobilePattern: r'7\d{7}',
   ),
   PhoneVerificationCountry(
     isoCode: 'VN',
@@ -354,6 +340,120 @@ final List<PhoneVerificationCountry> phoneVerificationCountries =
     // Mobile lines are 070, 080 and 090 followed by eight digits.
     mobilePattern: r'[789]0\d{8}',
     trunkPrefix: '0',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'HK',
+    dialCode: '852',
+    thaiName: 'ฮ่องกง',
+    englishName: 'Hong Kong',
+    vietnameseName: 'Hồng Kông',
+    filipinoName: 'Hong Kong',
+    moreNames: const {
+      'ja': '香港',
+      'es': 'Hong Kong',
+      'pt': 'Hong Kong',
+    },
+    example: '51234567',
+    // Eight digits; mobile lines start with 4 to 9 (landlines with 2 or 3).
+    mobilePattern: r'[4-9]\d{7}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'BS',
+    // The Bahamas share +1 with North America, so the area code 242 is part
+    // of the code here: a + number from the US or Canada stays closed.
+    dialCode: '1242',
+    dialCodeLabel: '1 242',
+    thaiName: 'บาฮามาส',
+    englishName: 'Bahamas',
+    vietnameseName: 'Bahamas',
+    filipinoName: 'Bahamas',
+    moreNames: const {
+      'ja': 'バハマ',
+      'es': 'Bahamas',
+      'pt': 'Bahamas',
+    },
+    example: '3591234',
+    // Seven-digit local number after 242; the first digit is never 0 or 1.
+    mobilePattern: r'[2-9]\d{6}',
+    // Numbers are often written with the area code (242-359-1234); no
+    // exchange starts with 242, so dropping it is safe.
+    trunkPrefix: '242',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'SB',
+    dialCode: '677',
+    thaiName: 'หมู่เกาะโซโลมอน',
+    englishName: 'Solomon Islands',
+    vietnameseName: 'Quần đảo Solomon',
+    filipinoName: 'Solomon Islands',
+    moreNames: const {
+      'ja': 'ソロモン諸島',
+      'es': 'Islas Salomón',
+      'pt': 'Ilhas Salomão',
+    },
+    example: '7412345',
+    mobilePattern: r'[78]\d{6}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'VU',
+    dialCode: '678',
+    thaiName: 'วานูอาตู',
+    englishName: 'Vanuatu',
+    vietnameseName: 'Vanuatu',
+    filipinoName: 'Vanuatu',
+    moreNames: const {
+      'ja': 'バヌアツ',
+      'es': 'Vanuatu',
+      'pt': 'Vanuatu',
+    },
+    example: '5912345',
+    mobilePattern: r'[57]\d{6}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'FM',
+    dialCode: '691',
+    thaiName: 'ไมโครนีเซีย',
+    englishName: 'Micronesia',
+    vietnameseName: 'Micronesia',
+    filipinoName: 'Micronesia',
+    moreNames: const {
+      'ja': 'ミクロネシア連邦',
+      'es': 'Micronesia',
+      'pt': 'Micronésia',
+    },
+    example: '9201234',
+    mobilePattern: r'9\d{6}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'PG',
+    dialCode: '675',
+    thaiName: 'ปาปัวนิวกินี',
+    englishName: 'Papua New Guinea',
+    vietnameseName: 'Papua New Guinea',
+    filipinoName: 'Papua New Guinea',
+    moreNames: const {
+      'ja': 'パプアニューギニア',
+      'es': 'Papúa Nueva Guinea',
+      'pt': 'Papua-Nova Guiné',
+    },
+    example: '70123456',
+    // Mobile lines moved to eight digits starting with 7 in 2014.
+    mobilePattern: r'7\d{7}',
+  ),
+  PhoneVerificationCountry(
+    isoCode: 'BZ',
+    dialCode: '501',
+    thaiName: 'เบลีซ',
+    englishName: 'Belize',
+    vietnameseName: 'Belize',
+    filipinoName: 'Belize',
+    moreNames: const {
+      'ja': 'ベリーズ',
+      'es': 'Belice',
+      'pt': 'Belize',
+    },
+    example: '6221234',
+    mobilePattern: r'6\d{6}',
   ),
 ]);
 

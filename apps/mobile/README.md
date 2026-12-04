@@ -1,5 +1,37 @@
 # PostDee Mobile
 
+## Seven more phone countries, Brunei and Timor-Leste closed, SMS fraud check SDK (2026-12-04)
+
+- Owner decisions 2026-12-03/04. Phone verification now lists 23 countries,
+  the same list the Production Firebase SMS policy allows:
+  - Added after Japan, in this order: Hong Kong (+852, 8-digit mobiles
+    starting 4 to 9), the Bahamas (+1 242, 7-digit numbers; a typed
+    `242-359-1234` drops the area code), the Solomon Islands (+677, 7 digits
+    starting 7 or 8), Vanuatu (+678, 7 digits starting 5 or 7), Micronesia
+    (+691, 7 digits starting 9), Papua New Guinea (+675, 8 digits starting 7)
+    and Belize (+501, 7 digits starting 6). Names in Thai, English,
+    Vietnamese, Filipino, Japanese, Spanish and Portuguese.
+  - Removed: Brunei and Timor-Leste, because Google Play cannot sell plans
+    there (owner rule: no verification SMS where plans cannot be bought). A
+    `+673` or `+670` number is now named as not open.
+  - The Bahamas share `+1` with North America, so the country keeps `1242` as
+    its code and shows it as "+1 242" (`dialCodeText`); a US or Canadian `+1`
+    number stays closed.
+- The in-app Privacy and Terms summaries (all seven languages), the full
+  drafts and the generated API pages name the seven new countries. The full
+  Privacy Policy adds that the sign-in system may check device and phone
+  number signals before it sends an OTP, to stop fraudulent SMS requests.
+- Android now ships the reCAPTCHA SDK 18.7.1
+  (`com.google.android.recaptcha:recaptcha`) for reCAPTCHA SMS defense, which
+  scores each SMS request for toll fraud. It does nothing until the Firebase
+  project turns SMS defense on; the plan is audit mode first, Staging first
+  (`FIREBASE_SETUP.md`, "SMS fraud check"). 18.8.0 was skipped because it
+  requires core library desugaring, and 18.9.x because it bundles a large
+  network library and needs a newer Kotlin than this project uses.
+- Not checked on a device yet. Play prices for the seven countries and Laos
+  are a separate console step.
+
+
 ## Sign-in page: help line, Threads, tab title and loading line (2026-12-04)
 
 The third group from the owner's review of `postdee.app/app/` (items

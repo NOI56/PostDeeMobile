@@ -15,6 +15,32 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## AI caption on-screen language: English named with an exception (2026-12-04, local candidate)
+
+The change below was measured on Staging the same evening (5 runs, emulator
+build 12315). Tagalog text on screen came back in Tagalog twice out of two,
+but a clip with only English text on screen was refused twice out of two
+(uncharged template, trace result `grounding_failed`). Before the change it
+got English captions. The instruction "use the language of the text on
+screen" does not name a language, so the writing stage's general rule won
+(the app language unless sure of another, and never English because of
+brand-like words), Standard wrote Thai, and the new script guard refused it.
+
+- For a clip without speech whose on-screen text is labelled `en`, the
+  writing and audit stages are now told the language is English, with one
+  exception: sentences in another Latin-script language with English words
+  only mixed in keep that language. The script guard is unchanged.
+- The `AI caption trace` line gains `languages`: per model, the language
+  codes the evidence stage reported (`spoken`, `onScreen`), the `rule` that
+  fixed the caption language and the language the writing stage declared
+  (`written`). Codes only; the earlier checks could not tell which rule
+  applied to a request.
+
+`POST /captions/generate-from-clip` keeps its request and response shape,
+its prices and its three AI calls. Tests in `captionQualityGuards.test.ts`
+and `captionTrace.test.ts`. Reference: `API.md`, "Caption quality guards
+(2026-12-04)" and "Caption trace log".
+
 ## AI caption re-run fixes: on-screen language and the clip's look (2026-12-04, local candidate)
 
 The quality guards and the search wording below were measured again in the

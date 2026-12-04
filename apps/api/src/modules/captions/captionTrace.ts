@@ -13,7 +13,8 @@ export type CaptionTraceOutcome =
 
 /**
  * One operations-log line per AI caption request, written when the response
- * closes: tier, timings, which models ran and how each Gemini request ended.
+ * closes: tier, timings, which models ran, how each Gemini request ended and
+ * the language codes behind the caption language.
  * Never logs media, storage keys, user ids, transcripts, caption text, keys or
  * error messages.
  */
@@ -31,6 +32,7 @@ export const createCaptionRequestTrace = (base: {
   const details: Record<string, unknown> = {};
   const requests: Omit<Extract<RealClipCaptionTraceEvent, { type: 'request' }>, 'type'>[] = [];
   const models: Omit<Extract<RealClipCaptionTraceEvent, { type: 'model' }>, 'type'>[] = [];
+  const languages: Omit<Extract<RealClipCaptionTraceEvent, { type: 'language' }>, 'type'>[] = [];
   let outcome: CaptionTraceOutcome | undefined;
   let logged = false;
 
@@ -51,6 +53,7 @@ export const createCaptionRequestTrace = (base: {
       const { type, ...fields } = event;
       if (event.type === 'request') requests.push(fields as (typeof requests)[number]);
       else if (event.type === 'model') models.push(fields as (typeof models)[number]);
+      else if (event.type === 'language') languages.push(fields as (typeof languages)[number]);
       else details.backup = fields;
     },
     setOutcome: (value: CaptionTraceOutcome, answer?: { answeredBy?: string; model?: string }) => {
@@ -68,7 +71,8 @@ export const createCaptionRequestTrace = (base: {
         totalMs: at(),
         ...details,
         requests,
-        models
+        models,
+        ...(languages.length > 0 ? { languages } : {})
       }));
     }
   };

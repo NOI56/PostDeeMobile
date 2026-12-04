@@ -2580,17 +2580,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     PostDeeScreenAwakeHold? screenHold;
     try {
       final plan = await navigator.push<ClipSplitPlan>(MaterialPageRoute(
-        builder: (_) => ClipSplitScreen(
-          sourceDurationSeconds: sourceDuration,
-          videoName: _selectedVideoName ?? _readFileNameFromPath(sourcePath),
-          videoFile: File(sourcePath),
-          ownerSession: session,
-          initialPlatforms: _clipSplitPlatforms,
-          tikTokDirectPost: _platformSettings.tiktokPublishMode ==
-              TikTokPublishMode.directPost,
-          tikTokMaxDurationSeconds: _tikTokGuideMaximum,
-          frameSource: widget.trimFrameSource,
-        ),
+        builder: (_) => _clipSplitScreen(sourcePath, sourceDuration, session),
       ));
       if (plan == null || isCancelled() || !mounted) return;
       if (owner == null ||

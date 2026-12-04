@@ -14,6 +14,15 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## "ปรับ" on a split part opens the clip editor (2026-12-04, Mobile code)
+
+The owner found the split screen's "ปรับตอน" (a still, a short strip and
+frame buttons) hard to use and asked to use the clip editor as it is. "ปรับ"
+on a part now opens the same editor as "ตัดคลิปให้พอดี", tool row included;
+the part stays between the parts beside it, crop is greyed out, no clip can
+be added, and Next needs one piece. Nothing is cut until the split is
+confirmed.
+
 ## Seven more phone countries, Brunei and Timor-Leste closed, SMS fraud check SDK (2026-12-04, app + legal drafts, build 2014 candidate)
 
 After a check of small English-speaking markets and their SMS-pumping risk,

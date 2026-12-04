@@ -105,6 +105,12 @@ const clipEditUiTranslations = <String, (String, String)>{
   'Original': ('Gốc', 'Orihinal'),
   'Crop frame': ('Khung cắt', 'Frame ng crop'),
 
+  // Adjusting one part of a split clip in the editor.
+  'A part keeps only one section. Delete the extra piece first.': (
+    'Mỗi phần chỉ giữ một đoạn. Hãy xóa đoạn thừa trước.',
+    'Isang seksiyon lang ang puwede sa bawat bahagi. Burahin muna ang sobrang piraso.'
+  ),
+
   // Choosing a channel's part in the editor.
   'Fits {channels} (up to {limit})': (
     'Vừa với {channels} (tối đa {limit})',

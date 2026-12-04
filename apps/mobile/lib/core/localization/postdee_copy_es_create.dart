@@ -2392,6 +2392,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Original',
   'Crop frame':
       'Marco de encuadre',
+  'A part keeps only one section. Delete the extra piece first.':
+      'Una parte conserva solo una sección. Borra primero la pieza de más.',
   'Fits {channels} (up to {limit})':
       'Cabe en {channels} (hasta {limit})',
   '{over} too long · {channels} takes up to {limit}':

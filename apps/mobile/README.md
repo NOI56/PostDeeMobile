@@ -58,6 +58,26 @@
   (tests cover it), mobile data, other phones, and the Production app, which
   gets the change with its next store build.
 
+## "ปรับ" on a split part opens the clip editor (2026-12-04)
+
+Branch `claude/clip-split-part-editor`. The owner found the "ปรับตอน" screen
+of "แบ่งคลิปเป็นตอน" hard to use (a still, a short strip and frame buttons)
+and asked to use the clip editor exactly as it is ("ตัดคลิปให้พอดี"). "ปรับ"
+on a part now opens that same editor on the part: the video plays, the strip
+scrolls under the play line, the edges are dragged, and the tool row
+(ยกเลิกการเลือก, แยก, ครอบตัด, ลบ), undo and the fit line are unchanged. The
+edges stop at the parts beside it, so parts never overlap. Crop is greyed out
+and no clip can be added, because a split set cuts each part from the
+original clip; split and delete work, and Next needs one piece ("ตอนหนึ่ง
+เก็บได้ช่วงเดียว ลบส่วนที่เกินก่อน"). A part that is too long or that the set
+refuses keeps the editor open with the reason. Shared parts say
+"ใช้ช่วงเวลานี้กับทุกช่องทางที่เลือก". Nothing is cut or uploaded until the seller
+confirms the split. The one new message has Vietnamese, Filipino, Japanese,
+Spanish and Portuguese text. The frame-button screen stays only for a split screen
+opened without its clip file (tests). `uploader_screen.dart` got smaller: the
+split screen is built in `uploader_clip_editor.dart`. Checked with widget
+tests and offline renders, not yet on a device.
+
 ## Seven more phone countries, Brunei and Timor-Leste closed, SMS fraud check SDK (2026-12-04)
 
 - Owner decisions 2026-12-03/04. Phone verification now lists 23 countries,

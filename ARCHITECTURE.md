@@ -1326,7 +1326,20 @@ top-right corner (owner request 2026-12-02); they close the preview with
 `PostVideoPreviewAction.editClip` and the composer opens the editor with no
 `ClipEditorSection`, so any edit, a plain trim included, makes a new clip for
 every channel and closing the editor changes nothing. Previews of clip set
-parts and sent posts have no scissors. The website and clip sets keep the
+parts and sent posts have no scissors. On the clip split screen "ปรับ" on a
+part opens the editor too (owner request 2026-12-04, in place of the
+frame-button `ClipSplitPartScreen`, which stays only for a plan without its
+clip file): `clip_split_part_editor.dart` gives the `ClipEditorSection` a
+`ClipEditorPart` (`clip_editor_part.dart`: where the parts beside it end and
+start, whether the parts are shared, and the plan's own check). The editor
+looks and works as it does for trim to fit (the owner asked for the same
+screen): trim, split, delete, undo and the fit line, with every edge kept
+between the part's neighbours. Crop is greyed out and no clip can be added,
+since the split engines cut each part from the original clip; Next needs one
+uncropped piece (else a toast asks the seller to delete the extra piece), asks
+the plan and shows its reason when the plan refuses, and gives the part's
+microsecond range back to the plan. Nothing is exported or cut until the
+seller confirms the split. The website and clip sets keep the
 plain trimmer (`video_trim_screen.dart`). The edit is an immutable `ClipEditProject`
 (`clip_edit_project.dart`): source files plus ordered pieces, each a source
 range with an optional crop (fractions of the upright frame), kept in an undo

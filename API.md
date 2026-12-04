@@ -4951,17 +4951,22 @@ with `isFallback: true`.
   text `en` because it borrows English words, and the script check cannot
   tell two languages of one script apart, so the rule above then forced
   English. For a clip without speech whose on-screen text is labelled `en`,
-  code now fixes only the script. The writing and audit stages are told the
-  language is English, with one exception: when the sentences on screen are
-  another Latin-script language with English words only mixed in, they use
-  that language and declare it in `captionLanguage`. A `caption`, option or
-  channel `caption` with more letters of another script than Latin letters is
-  refused, so the app language cannot take over. English has to be named:
-  a first version that only said "use the language of the text on screen"
-  made Standard fall back to the app language for English text, and both
-  test requests were refused. Every other label still fixes its language as
-  above. The evidence prompt also asks for the code of the sentence's own
-  language when English words are mixed in.
+  code now fixes only the script. The writing and audit stages are told to
+  use the language of the sentences on screen (that language, not English,
+  when English words are only mixed in; English when the text is all
+  English) and to declare it in `captionLanguage`. For such a clip the
+  default language of the writing prompts is English instead of the app
+  language, and their caution against choosing English because of brand
+  names is left out. A `caption`, option or channel `caption` with more
+  letters of another script than Latin letters is refused, so the app
+  language cannot take over. Two earlier versions were measured and
+  dropped: with the app language as the default, Standard wrote English
+  text in Thai (refused twice out of two); with English named as the
+  language and Tagalog as an exception, it translated the Tagalog text into
+  English again (twice out of two). The evidence stage keeps labelling that
+  Tagalog text `en` although its prompt asks for the sentence's own
+  language code, as the `languages` trace field shows. Every other label
+  still fixes its language as above.
 - **The clip's look is not caption content (same change):** one Standard
   caption in the re-run ended with a description of the frame ("dark text on
   a light background"). The writing rules, which the audit also receives,

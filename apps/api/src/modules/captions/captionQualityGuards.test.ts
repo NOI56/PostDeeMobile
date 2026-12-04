@@ -245,9 +245,11 @@ describe('on-screen text the evidence stage calls English', () => {
   const tagalogCaption = 'Bagong milk tea shop sa Quezon City. Malambot ang pearls, pero medyo matamis para sa akin.';
   const englishSlides = ['Handmade soy candles', 'Lavender, cedar and citrus scents', 'Burn time 40 hours each'];
   const englishCaption = 'Handmade soy candles in lavender, cedar and citrus. Each one burns for 40 hours.';
-  const mixedException = 'ข้อยกเว้นเดียว: ถ้าประโยคบนคลิปเป็นภาษาอื่นที่เขียนด้วยอักษรละตินและมีแค่คำอังกฤษปน';
+  const openLanguage = 'ให้ใช้ภาษาของข้อความที่ผู้สร้างใส่บนคลิปกับข้อความทั้งหมด';
+  const brandCaution = 'ไม่เลือกภาษาอังกฤษเพราะชื่อแบรนด์';
+  const systemOf = (fetchImpl: Run['fetchImpl'], call: number) => bodyOf(fetchImpl, call).systemInstruction.parts[0]!.text!;
 
-  it('names English with one exception, so the writing stage can keep the language of that text', async () => {
+  it('lets the writing stage choose the language of that text, with English as the default', async () => {
     const { fetchImpl, pending } = run(textOnly(tagalogSlides, 'en'), draft(tagalogCaption, 'tl', { hashtags: ['#milktea'] }));
     const result = await pending;
     expect(result.caption).toBe(tagalogCaption);
@@ -255,9 +257,15 @@ describe('on-screen text the evidence stage calls English', () => {
     expect(result.context).toMatchObject({ selectedCaptionLanguage: 'tl' });
     for (const call of [1, 2]) {
       const prompt = promptOf(fetchImpl, call);
-      // Left open, the writing stage fell back to the app language for English text.
-      expect(prompt).toContain(`${forcedLanguage('en')} (English) ตามข้อความที่ผู้สร้างใส่บนคลิป`);
-      expect(prompt).toContain(mixedException);
+      // Naming English made Standard translate Tagalog text into English.
+      expect(prompt).not.toContain('ภาษาที่ต้องใช้ในข้อความทั้งหมดคือ');
+      expect(prompt).toContain(openLanguage);
+      expect(prompt).toContain('ถ้าประโยคบนคลิปเป็นภาษาอื่นที่มีคำอังกฤษปน ให้ใช้ภาษานั้น ไม่ใช่ภาษาอังกฤษ');
+      // With the app language as the default, Standard wrote English text in Thai.
+      expect(prompt).toContain('→ คำแนะนำผู้ขาย → ภาษาอังกฤษ ');
+      expect(prompt).not.toContain('อย่าให้ชื่อแบรนด์ภาษาอังกฤษเปลี่ยนภาษา');
+      expect(systemOf(fetchImpl, call)).toContain('ใช้ภาษาอังกฤษเป็นค่าเริ่มต้น');
+      expect(systemOf(fetchImpl, call)).not.toContain(brandCaution);
     }
   });
 
@@ -280,7 +288,14 @@ describe('on-screen text the evidence stage calls English', () => {
       draft('Brigadeiro de 3 ingredientes: leite condensado, chocolate em pó e manteiga.', 'pt'));
     await pending;
     expect(promptOf(fetchImpl, 1)).toContain(forcedLanguage('pt'));
-    expect(promptOf(fetchImpl, 1)).not.toContain(mixedException);
+    expect(promptOf(fetchImpl, 1)).not.toContain(openLanguage);
+    // Every other clip keeps the app language as the default and the brand caution.
+    for (const call of [1, 2]) {
+      expect(promptOf(fetchImpl, call)).toContain('→ คำแนะนำผู้ขาย → ภาษาไทย ');
+      expect(promptOf(fetchImpl, call)).toContain('อย่าให้ชื่อแบรนด์ภาษาอังกฤษเปลี่ยนภาษา');
+      expect(systemOf(fetchImpl, call)).toContain('ใช้ภาษาไทยเป็นค่าเริ่มต้น');
+      expect(systemOf(fetchImpl, call)).toContain(brandCaution);
+    }
   });
 
   it('asks the evidence stage for the sentence language when English words are mixed in', async () => {

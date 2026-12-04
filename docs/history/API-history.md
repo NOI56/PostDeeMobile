@@ -15,6 +15,29 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## AI caption on-screen language: English as the default, not as the rule (2026-12-04, local candidate)
+
+The change below was measured on Staging too (4 runs). English text on
+screen came back in English twice out of two, but the Tagalog text came back
+in English twice out of two: Standard obeys a named language and ignores the
+exception. The new `languages` trace field showed the same for all four
+requests: `onScreen: "en"`, `rule: "on_screen_english"`, `written: "en"`.
+So the evidence stage still labels the Tagalog text English, and the choice
+has to be made by the writing stage without a named language.
+
+- The writing and audit stages get the first instruction back (use the
+  language of the sentences on screen; another language with English words
+  mixed in keeps that language), which gave Tagalog twice out of two.
+- What made that version write English text in Thai was the default of the
+  writing prompts: the app language, plus a caution against choosing
+  English because of brand names. For a clip without speech whose on-screen
+  text is labelled `en`, the default is now English and the caution is left
+  out. Every other clip keeps the app language and the caution.
+
+No request or response field, price or number of AI calls changes. Tests in
+`captionQualityGuards.test.ts`. Reference: `API.md`, "Caption quality guards
+(2026-12-04)", "On-screen text labelled English".
+
 ## AI caption on-screen language: English named with an exception (2026-12-04, local candidate)
 
 The change below was measured on Staging the same evening (5 runs, emulator

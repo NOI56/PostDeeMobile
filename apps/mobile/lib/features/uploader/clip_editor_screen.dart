@@ -20,9 +20,12 @@ import 'clip_edit_project.dart';
 import 'clip_edit_seek.dart';
 import 'clip_edit_stage.dart';
 import 'clip_edit_style.dart';
+import 'clip_editor_part.dart';
 import 'video_picker_service.dart';
 import 'video_trim_localizations.dart';
 import 'video_trim_screen.dart' show VideoTrimFrameSource;
+
+export 'clip_editor_part.dart' show ClipEditorPart;
 
 /// The most video files one edit can hold.
 const clipEditorMaxSources = 10;
@@ -89,6 +92,7 @@ class ClipEditorSection {
     required this.initialRange,
     required this.minimumSeconds,
     required this.maximumSeconds,
+    this.part,
   });
 
   /// The channel names shown with the limit, such as "Facebook Reels".
@@ -100,6 +104,9 @@ class ClipEditorSection {
   /// The shortest and longest edit every channel in [channels] takes.
   final double minimumSeconds;
   final double maximumSeconds;
+
+  /// Set when the editor adjusts one part of a split clip.
+  final ClipEditorPart? part;
 }
 
 /// The clip to use after the editor: [video] is the original when nothing
@@ -270,6 +277,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
 
   ClipEditorSection? get _section => _request.section;
 
+  ClipEditorPart? get _part => _request.section?.part;
+
   @override
   void initState() {
     super.initState();
@@ -359,7 +368,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
           section.initialRange.startSeconds.clamp(0.0, duration).toDouble();
       final end =
           section.initialRange.endSeconds.clamp(start, duration).toDouble();
-      if (end - start >= clipEditMinPieceSeconds) {
+      // A part keeps its range however short, so it stays between the
+      // parts beside it.
+      if (end - start >= clipEditMinPieceSeconds ||
+          (section.part != null && end > start)) {
         project = ClipEditProject(
           sources: project.sources,
           pieces: [
@@ -766,7 +778,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
 
   Future<void> _crop() async {
     final index = _selectedIndex;
-    if (index < 0) return;
+    if (index < 0 || _part != null) return;
     _pause();
     final project = _history!.current;
     final piece = project.pieces[index];
@@ -942,9 +954,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     _dragDistance += dx;
     final piece = origin.pieces[index];
     final seconds = _dragDistance / pixels;
-    final next = start
-        ? origin.trimStart(index, piece.startSeconds + seconds)
-        : origin.trimEnd(index, piece.endSeconds + seconds);
+    final next = _trimmed(origin, index,
+        start: start,
+        seconds: (start ? piece.startSeconds : piece.endSeconds) + seconds);
     final changed = next.pieces[index];
     double scrollTarget = _dragScrollOrigin;
     if (start) {
@@ -972,14 +984,27 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     unawaited(_showFrameAt(_time));
   }
 
+  /// [project] with an edge of piece [index] moved to [seconds]; a part
+  /// stays between the parts beside it.
+  ClipEditProject _trimmed(ClipEditProject project, int index,
+      {required bool start, required double seconds}) {
+    final part = _part;
+    if (part != null) {
+      return part.trim(project, index, start: start, seconds: seconds);
+    }
+    return start
+        ? project.trimStart(index, seconds)
+        : project.trimEnd(index, seconds);
+  }
+
   void _nudgeTrim(bool start, double seconds) {
     final index = _selectedIndex;
     if (index < 0) return;
     final project = _history!.current;
     final piece = project.pieces[index];
-    final next = start
-        ? project.trimStart(index, piece.startSeconds + seconds)
-        : project.trimEnd(index, piece.endSeconds + seconds);
+    final next = _trimmed(project, index,
+        start: start,
+        seconds: (start ? piece.startSeconds : piece.endSeconds) + seconds);
     if (next == project) return;
     _commit(next);
     _jumpAfterLayout(_layout(next).offsetOf(_time));
@@ -1036,8 +1061,19 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       }
       final range = _plainSection(project);
       if (range != null) {
+        final refused = _part?.check?.call(context, range);
+        if (refused != null) {
+          _showToast(refused, warning: true);
+          return;
+        }
         Navigator.of(context).pop(ClipEditorResult(
             video: _request.video, edited: false, section: range));
+        return;
+      }
+      // A split set cuts each part from the original clip, so a part is one
+      // piece of it and is never exported.
+      if (_part != null) {
+        _showToast(ClipEditorPart.onePieceText(context), warning: true);
         return;
       }
       if (!identical(_everyChannelAgreed, project)) {
@@ -1289,7 +1325,14 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
         color: fits ? ClipEditStyle.text : color, fontWeight: FontWeight.w600);
     final noteStyle =
         AppTheme.captionText.copyWith(color: ClipEditStyle.textSecondary);
-    final note = _everyChannelNote(context);
+    final part = _part;
+    // A shared part says so; any other section says when an edit makes a
+    // new clip for every channel.
+    final note = part != null
+        ? part.note(context)
+        : _plainSection(project) == null
+            ? _everyChannelNote(context)
+            : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
           AppTheme.spaceLg, AppTheme.spaceSm, AppTheme.spaceLg, 0),
@@ -1315,11 +1358,13 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                 textAlign: TextAlign.center,
                 style: statusStyle,
               ),
-              if (_plainSection(project) == null) ...[
+              if (note != null) ...[
                 const SizedBox(height: _statusNoteGap),
                 Text(
                   note,
-                  key: const ValueKey('clip-editor-section-every-channel'),
+                  key: ValueKey(part != null
+                      ? 'clip-editor-part-every-channel'
+                      : 'clip-editor-section-every-channel'),
                   textAlign: TextAlign.center,
                   style: noteStyle,
                 ),
@@ -1374,9 +1419,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       status = math.max(
           status, height(keepWordsTogether(reading), statusStyle, width));
     }
-    return status +
-        _statusNoteGap +
-        height(_everyChannelNote(context), noteStyle, width);
+    final part = _part;
+    final note = part == null ? _everyChannelNote(context) : part.note(context);
+    return note == null
+        ? status
+        : status + _statusNoteGap + height(note, noteStyle, width);
   }
 
   /// The laid-out height of [text], centred in [maxWidth], as a [Text] here
@@ -1642,7 +1689,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
           final layout = _layout(project);
           final half = viewport / 2;
           final selected = _selectedIndex;
-          final showAdd = _request.pickVideo != null && selected < 0;
+          final showAdd =
+              _request.pickVideo != null && selected < 0 && _part == null;
           return Stack(
             children: [
               Positioned.fill(
@@ -1849,9 +1897,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       double edge(ClipEditProject value) => start
           ? value.pieces[index].startSeconds
           : value.pieces[index].endSeconds;
-      ClipEditProject nudged(double seconds) => start
-          ? project.trimStart(index, piece.startSeconds + seconds)
-          : project.trimEnd(index, piece.endSeconds + seconds);
+      ClipEditProject nudged(double seconds) => _trimmed(project, index,
+          start: start,
+          seconds: (start ? piece.startSeconds : piece.endSeconds) + seconds);
       final label = start
           ? clipEditText(
               context, 'จุดเริ่มของคลิป $number', 'Start of clip $number')
@@ -2022,7 +2070,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final selected = _selectedIndex;
     final tiles = <Widget>[];
     if (selected < 0) {
-      if (_request.pickVideo != null) {
+      // A part of a split set never takes another clip.
+      if (_request.pickVideo != null && _part == null) {
         tiles.add(ClipEditToolTile(
           key: const ValueKey('clip-editor-tool-add'),
           icon: Icons.add_rounded,
@@ -2048,7 +2097,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
           key: const ValueKey('clip-editor-tool-crop'),
           icon: Icons.crop_rounded,
           label: clipEditText(context, 'ครอบตัด', 'Crop'),
-          onPressed: () => unawaited(_crop()),
+          // A split set cannot crop one part.
+          onPressed: _part != null ? null : () => unawaited(_crop()),
         ),
         ClipEditToolTile(
           key: const ValueKey('clip-editor-tool-delete'),

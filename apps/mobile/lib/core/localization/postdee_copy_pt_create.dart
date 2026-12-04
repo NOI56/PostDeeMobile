@@ -2392,6 +2392,8 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Original',
   'Crop frame':
       'Área de recorte',
+  'A part keeps only one section. Delete the extra piece first.':
+      'Uma parte mantém só um trecho. Apague primeiro o pedaço a mais.',
   'Fits {channels} (up to {limit})':
       'Serve para {channels} (até {limit})',
   '{over} too long · {channels} takes up to {limit}':

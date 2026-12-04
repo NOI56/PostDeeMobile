@@ -16,12 +16,16 @@ import '../shared/postdee_motion.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
+import 'clip_editor_screen.dart'
+    show UploaderClipEditorLauncher, showClipEditor;
 import 'clip_split_localizations.dart';
+import 'clip_split_part_editor.dart';
 import 'clip_split_part_screen.dart';
 import 'clip_split_plan.dart';
 import 'clip_split_timeline.dart';
 import 'platform_publish_preflight.dart';
 import 'post_video_immersive_frame.dart';
+import 'video_picker_service.dart' show VideoMetadataReader;
 import 'video_trim_screen.dart' show VideoTrimFrameSource;
 
 /// Stills read across the whole clip, like the trimmer's strip.
@@ -44,6 +48,10 @@ class ClipSplitScreen extends StatefulWidget {
     this.previewSegment,
     this.ownerSession,
     this.frameSource,
+    this.videoWidth,
+    this.videoHeight,
+    this.readVideoMetadata,
+    this.openClipEditor,
   });
 
   final double sourceDurationSeconds;
@@ -61,6 +69,16 @@ class ClipSplitScreen extends StatefulWidget {
   /// Reads one still of [videoFile]; null uses FFmpeg. Without a video file no
   /// stills are read and the pictures stay plain.
   final VideoTrimFrameSource? frameSource;
+
+  /// [videoFile]'s frame size when known, so the clip editor need not read
+  /// it.
+  final int? videoWidth;
+  final int? videoHeight;
+  final VideoMetadataReader? readVideoMetadata;
+
+  /// Opens the clip editor on a part for "ปรับ"; null uses [showClipEditor].
+  /// Without [videoFile] the part's own range screen opens instead.
+  final UploaderClipEditorLauncher? openClipEditor;
 
   @override
   State<ClipSplitScreen> createState() => _ClipSplitScreenState();
@@ -350,25 +368,57 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
       });
     }
 
-    final plan = await showClipSplitPartScreen(
-      context,
-      platform: channel.platform,
-      index: index,
-      segment: channel.segments[index],
-      sourceDurationSeconds: _ticks(widget.sourceDurationSeconds) / 1000000,
-      availableStartSeconds:
-          index == 0 ? 0 : channel.segments[index - 1].endSeconds,
-      availableEndSeconds: index + 1 < channel.segments.length
-          ? channel.segments[index + 1].startSeconds
-          : _ticks(widget.sourceDurationSeconds) / 1000000,
-      minimumDurationSeconds: channel.minimumDurationSeconds,
-      maximumDurationSeconds: channel.maximumDurationSeconds,
-      shared: _mode == ClipSplitMode.sameParts,
-      owner: _owner,
-      validate: validate,
-      frames: _frames,
-      onPreview: _canPreview ? _preview : null,
-    );
+    final source = _ticks(widget.sourceDurationSeconds) / 1000000;
+    final segment = channel.segments[index];
+    final availableStart =
+        index == 0 ? 0.0 : channel.segments[index - 1].endSeconds;
+    final availableEnd = index + 1 < channel.segments.length
+        ? channel.segments[index + 1].startSeconds
+        : source;
+    final shared = _mode == ClipSplitMode.sameParts;
+    final video = widget.videoFile;
+    // The clip editor, like "trim to fit" (owner request 2026-12-04); the
+    // part's own range screen stays for a plan without its clip file.
+    final plan = video != null
+        ? await openClipSplitPartEditor(
+            context,
+            open: widget.openClipEditor ?? showClipEditor,
+            videoFile: video,
+            videoName: widget.videoName,
+            videoWidth: widget.videoWidth,
+            videoHeight: widget.videoHeight,
+            sourceDurationSeconds: source,
+            platforms: shared
+                ? _platformOrder.where(_selected.contains).toList()
+                : [channel.platform],
+            segment: segment,
+            availableStartSeconds: availableStart,
+            availableEndSeconds: availableEnd,
+            minimumDurationSeconds: channel.minimumDurationSeconds,
+            maximumDurationSeconds: channel.maximumDurationSeconds,
+            shared: shared,
+            owner: _owner,
+            validate: validate,
+            frameSource: widget.frameSource,
+            readVideoMetadata: widget.readVideoMetadata,
+            poster: _stillAt(segment.startSeconds),
+          )
+        : await showClipSplitPartScreen(
+            context,
+            platform: channel.platform,
+            index: index,
+            segment: segment,
+            sourceDurationSeconds: source,
+            availableStartSeconds: availableStart,
+            availableEndSeconds: availableEnd,
+            minimumDurationSeconds: channel.minimumDurationSeconds,
+            maximumDurationSeconds: channel.maximumDurationSeconds,
+            shared: shared,
+            owner: _owner,
+            validate: validate,
+            frames: _frames,
+            onPreview: _canPreview ? _preview : null,
+          );
     if (plan == null || !mounted || _ownerChanged || !_owner.isCurrent) return;
     _update(() {
       if (_mode == ClipSplitMode.sameParts) {
@@ -383,6 +433,16 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
       _lastRemoval = null;
       _partsMotionEpoch++;
     });
+  }
+
+  /// The loaded still nearest [seconds] of the clip, or null.
+  Uint8List? _stillAt(double seconds) {
+    final frames = _frames.value;
+    final duration = widget.sourceDurationSeconds;
+    if (frames.isEmpty || duration <= 0 || !_owner.isCurrent) return null;
+    final index =
+        (seconds / duration * frames.length).floor().clamp(0, frames.length - 1);
+    return frames[index];
   }
 
   Future<void> _preview(ClipSplitSegment segment) async {

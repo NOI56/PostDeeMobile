@@ -4,6 +4,38 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## ราคา Play 8 ประเทศใหม่ แอปรุ่น 2014 (ยังไม่อัปโหลด) และระบบกัน SMS ปลอมบน Staging — 4 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของตอบ "เริ่มทำเลยเรียบร้อย" ให้ทำแอปรุ่น 2014 ที่มีรายชื่อประเทศใหม่และระบบกัน SMS ปลอม (PR #493) แล้วตอบ "ทำให้เลย" ให้ตั้งราคา Play ของ 8 ประเทศและเปิดระบบกัน SMS ปลอมแบบเฝ้าดู (audit) บน Staging
+- **Play Console:** เพิ่มฮ่องกง บาฮามาส หมู่เกาะโซโลมอน วานูอาตู ไมโครนีเซีย ปาปัวนิวกินี เบลีซ และลาว ใน base plan `monthly` ของทั้ง 12 ตัว (15 → 23 ประเทศ) ใช้ "ตั้งราคา" ใส่ราคาฐานเป็นบาทตามกฎเดิม (แพ็กเกจ = ราคาไทย + 50 บาท, ชุดบัญชีเพิ่ม = ราคาไทย + 20 บาท) ให้ Google แปลง; เลือกเฉพาะฮ่องกง ไมโครนีเซีย และกลุ่ม "ประเทศ/ภูมิภาคอื่นๆ (USD)" (บาฮามาส ปาปัวนิวกินี ลาว วานูอาตู หมู่เกาะโซโลมอน เบลีซ) ราคาประเทศเดิมไม่เปลี่ยน; บันทึกทีละตัว Play แจ้งว่าราคาใหม่ใช้กับผู้สมัครใหม่เท่านั้น
+
+  | สินค้า | ราคาไทย | ราคาฐานที่ใส่ | ฮ่องกง | อีก 7 ประเทศ (USD) |
+  | --- | --- | --- | --- | --- |
+  | `postdee_starter_monthly` | 199 | 249 | HKD 58.00 | 7.49 |
+  | `postdee_pro_monthly` | 299 | 349 | HKD 79.90 | 9.99 |
+  | `postdee_business_monthly` | 399 | 449 | HKD 99.90 | 12.99 |
+  | `postdee_extra_sets_1_monthly` | 99 | 119 | HKD 28.00 | 3.49 |
+  | `postdee_extra_sets_2_monthly` | 188 | 208 | HKD 48.00 | 5.99 |
+  | `postdee_extra_sets_3_monthly` | 267 | 287 | HKD 65.90 | 8.49 |
+  | `postdee_extra_sets_4_monthly` | 346 | 366 | HKD 85.90 | 10.99 |
+  | `postdee_extra_sets_5_monthly` | 425 | 445 | HKD 99.90 | 12.99 |
+  | `postdee_extra_sets_6_monthly` | 504 | 524 | HKD 119.00 | 14.99 |
+  | `postdee_extra_sets_7_monthly` | 583 | 603 | HKD 139.00 | 17.99 |
+  | `postdee_extra_sets_8_monthly` | 662 | 682 | HKD 158.00 | 19.99 |
+  | `postdee_extra_sets_9_monthly` | 741 | 761 | HKD 178.00 | 21.99 |
+
+  - ตรวจด้วย RevenueCat `get-product-store-state` (06:24–06:28 UTC) ของ Starter, ชุดบัญชีเพิ่ม 1, 2, 8 และ 9: base plan `monthly` เป็น `ACTIVE` ขาย 23 ประเทศ ราคาตรงตาราง; ตัวอื่นตรวจจากตารางราคาในหน้า Play หลังกดตั้งราคา
+  - base plan `yearly` ไม่ได้แตะ
+- **แอปรุ่น 2014 (สร้างแล้ว ยังไม่อัปโหลด):** worktree แบบผสม `E:/PostDeeBuild/hybrid-2014` = ซอร์สรุ่น 2013 (tree `51d0f593`, ฐาน `d9128a4e` ตัวเดียวกับ Production API) + งานแอปของ PR #493 (merge เป็น main `d4505cc9`) โดยไม่มีชื่อประเทศภาษาสเปน/โปรตุเกสเพราะฐานนี้ยังไม่มีสองภาษานั้น; commit ในเครื่อง `93103a99` (tree `1fc091d4`)
+  - `tool/postdee-production.ps1 -Command build-appbundle --build-number=2014` versionCode 2014 / versionName 0.1.0 เซ็นด้วย upload key เดิม สิทธิ์ 11 ตัวเท่ารุ่น 2013
+  - SHA-256 `dc65c30d32e4ed07383e9b2b389e0b94fad4f7785ce5b278d26c7c46571ce5a9` เก็บพร้อม `mapping.txt`, symbols และ `SOURCE.txt` ที่ `E:/PostDeeBuild/aab-prod-2014`; สำเนาสำหรับลากเข้า Play อยู่ที่ `output/play-store/postdee-2014.aab` ในเครื่องเจ้าของ
+  - รอบแรกล้มที่ `checkReleaseAarMetadata` เพราะ reCAPTCHA SDK 18.8.0 ต้องเปิด core library desugaring จึงใช้ 18.7.1 (ไม่ต้องเปิด) ทั้งใน PR และ build
+  - มีอะไรใหม่: หน้ายืนยันเบอร์มี 23 ประเทศ (เพิ่ม 7 ประเทศ ตัดบรูไนกับติมอร์-เลสเต) บาฮามาสแสดงรหัส "+1 242" และรับเฉพาะเบอร์ 242; สรุปข้อกำหนดและนโยบายในแอปเอ่ยถึง 7 ประเทศ; มี reCAPTCHA SDK สำหรับระบบให้คะแนน SMS
+  - ยังไม่ได้ทดสอบบนเครื่องจริง และยังไม่ได้ OTP จริงไปเบอร์ของ 7 ประเทศ
+- **ระบบกัน SMS ปลอมบน Staging (`project-798caf7e-85b8-45e3-af7`):** เปิด reCAPTCHA Enterprise API ในโปรเจกต์ Staging แล้ว (ฟรี ไม่มีผลกับแอป) แต่ Firebase console → Authentication → Settings → Fraud Defense กดปุ่ม "Enable reCAPTCHA SMS defense for your project" ไม่ได้ ขึ้นว่า "reCAPTCHA Enterprise integration can only be enabled with a valid billing account" เพราะโปรเจกต์ Staging ไม่มีบัญชีเรียกเก็บเงิน จึงยังไม่ได้เปิดโหมด audit ทั้ง Staging และ Production
+- **ไม่ได้ทำ:** ไม่ได้อัปโหลด AAB ขึ้น Play (เจ้าของลากเอง), ไม่ได้ผูกบัญชีเรียกเก็บเงินกับ Staging, ไม่ได้แตะ Production API หรือ Firebase ของ Production
+- **ย้อนกลับ:** ราคา: เอา 8 ประเทศออกจาก base plan `monthly` ของทั้ง 12 ตัวใน Play Console (ผู้ที่สมัครแล้วยังต่ออายุได้ตามกฎของ Google); API บน Staging: ปิด reCAPTCHA Enterprise API ในหน้า APIs & Services ของโปรเจกต์ Staging
+
 ## แอปรุ่น 2013 (ภาษาญี่ปุ่น) ส่งให้ Google ตรวจบนแทร็ก Alpha — 4 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของ "ตอนนี้อยากเอาระบบภาษาขึ้น Google Play ก่อน" แล้วลากไฟล์เข้าเองและตอบ "อัปโหลดแล้ว"

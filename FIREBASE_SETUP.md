@@ -240,7 +240,14 @@ Staging before Production, then decide on blocking from the scores.
   metrics `identitytoolkit.googleapis.com/recaptcha/sms_tf_risk_scores`
   (score spread), `.../recaptcha/token_count` (`MISSING` = an old build) and
   `.../recaptcha/verdict_count`.
-- **State:** not switched on in any project yet (2026-12-04).
+- **Billing account:** Firebase enables SMS defense only in a project linked
+  to a billing account ("reCAPTCHA Enterprise integration can only be enabled
+  with a valid billing account").
+- **State (2026-12-04):** not switched on in any project. In Staging the
+  reCAPTCHA Enterprise API is enabled, but the Firebase console's "Enable
+  reCAPTCHA SMS defense for your project" button stays disabled because the
+  Staging project has no billing account; linking one needs the owner.
+  Production is untouched.
 
 ## Backend Checklist
 

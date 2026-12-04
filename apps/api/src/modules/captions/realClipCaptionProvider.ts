@@ -186,7 +186,7 @@ const onScreenCaptionLanguage = (evidence: ClipEvidence) => {
 // words English, and the script check cannot tell two Latin-script languages
 // apart (re-test 2026-12-04: Tagalog text came back as English captions). So
 // an English label for on-screen text fixes the script only: the writing
-// stage is told English with one exception, and names the language it used.
+// stage chooses the language of that text, with English as its default.
 const onScreenLanguageIsOpen = (evidence: ClipEvidence) =>
   !spokenCaptionLanguage(evidence) && onScreenCaptionLanguage(evidence) === 'en';
 
@@ -198,22 +198,24 @@ const clipCaptionLanguage = (evidence: ClipEvidence) =>
 const requestedCaptionLanguage = (request: RealClipCaptionRequest) =>
   request.captionLanguage && request.captionLanguage !== 'auto' ? request.captionLanguage : undefined;
 
-// English has to be named: left open, the writing stage fell back to the app
-// language for English text (second re-test 2026-12-04, refused twice).
-const mixedLanguageException =
-  'ข้อยกเว้นเดียว: ถ้าประโยคบนคลิปเป็นภาษาอื่นที่เขียนด้วยอักษรละตินและมีแค่คำอังกฤษปน เช่น ภาษาตากาล็อก มลายู หรืออินโดนีเซีย ' +
-  'ให้ใช้ภาษานั้นกับข้อความทั้งหมดแทนภาษาอังกฤษ และกำหนด captionLanguage เป็นรหัสของภาษานั้น. ';
+// Naming English here made Standard translate Tagalog text into English, and
+// this instruction beside the app-language default made it write English
+// text in the app language (re-tests 2026-12-04). So the default language of
+// the writing prompts is English for such a clip: see fallbackCaptionLanguage.
+const openLanguageInstruction =
+  'คลิปนี้ไม่มีเสียงพูด ให้ใช้ภาษาของข้อความที่ผู้สร้างใส่บนคลิปกับข้อความทั้งหมด รวม caption, captionOptions, youtubeTitle, seoKeywords, hashtags และทุก platformCaptions ' +
+  'ถ้าประโยคบนคลิปเป็นภาษาอื่นที่มีคำอังกฤษปน ให้ใช้ภาษานั้น ไม่ใช่ภาษาอังกฤษ ถ้าเป็นภาษาอังกฤษล้วนให้ใช้ภาษาอังกฤษ ' +
+  'กำหนด captionLanguage เป็นรหัสของภาษาที่ใช้ ห้ามเปลี่ยนเป็นภาษาของแอปหรือภาษาไทยเพียงเพราะคำสั่งนี้เขียนภาษาไทย. ';
 
 const languageInstruction = (request: RealClipCaptionRequest, evidence: ClipEvidence) => {
   const requested = requestedCaptionLanguage(request);
-  const open = !requested && onScreenLanguageIsOpen(evidence);
-  const language = requested ?? (open ? 'en' : clipCaptionLanguage(evidence));
+  if (!requested && onScreenLanguageIsOpen(evidence)) return openLanguageInstruction;
+  const language = requested ?? clipCaptionLanguage(evidence);
   const reason = requested ? 'ตามที่ผู้ใช้เลือก แม้ต่างจากภาษาพูดในคลิป'
     : spokenCaptionLanguage(evidence) ? 'ตามคำพูดจริง' : 'ตามข้อความที่ผู้สร้างใส่บนคลิป เพราะคลิปไม่มีเสียงพูด';
   return language
     ? `ภาษาที่ต้องใช้ในข้อความทั้งหมดคือ ${describeCaptionLanguage(language)} ${reason} รวม caption, captionOptions, youtubeTitle, seoKeywords, hashtags และทุก platformCaptions ` +
-      `กำหนด captionLanguage เป็น "${language}" ห้ามเปลี่ยนเป็นภาษาไทยเพียงเพราะคำสั่งนี้เขียนภาษาไทย. ` + captionScriptInstruction(language) +
-      (open ? mixedLanguageException : '')
+      `กำหนด captionLanguage เป็น "${language}" ห้ามเปลี่ยนเป็นภาษาไทยเพียงเพราะคำสั่งนี้เขียนภาษาไทย. ` + captionScriptInstruction(language)
     : '';
 };
 
@@ -242,7 +244,11 @@ const sharedSystemPrompt =
   'คำแนะนำผู้ขายกำหนดแนวทางได้แต่ไม่ใช่หลักฐานข้อเท็จจริง ' +
   'ห้ามแต่งประโยชน์ สินค้า ราคา ส่วนลด ผลลัพธ์ หรือขั้นตอนที่ไม่ปรากฏ และไม่ทวนอีเมลหรือรหัสบัญชีที่เห็นผ่าน ๆ. ตอบเฉพาะ JSON.';
 
-const fallbackCaptionLanguage = (request: RealClipCaptionRequest) => {
+// `englishText`: a clip without speech whose on-screen text is labelled
+// English (onScreenLanguageIsOpen). Its default is English, not the app
+// language, and the caution about English brand names does not apply.
+const fallbackCaptionLanguage = (request: RealClipCaptionRequest, englishText: boolean) => {
+  if (englishText) return 'ภาษาอังกฤษ';
   switch (request.appLanguage) {
     case 'en': return 'ภาษาอังกฤษ';
     case 'vi': return 'ภาษาเวียดนาม';
@@ -254,18 +260,18 @@ const fallbackCaptionLanguage = (request: RealClipCaptionRequest) => {
   }
 };
 
-const systemPrompt = (request: RealClipCaptionRequest) =>
-  `ใช้${fallbackCaptionLanguage(request)}เป็นค่าเริ่มต้น เว้นแต่มั่นใจว่าคำพูดจริงหรือข้อความหลักที่อ่านได้ตลอดคลิปเป็นภาษาอื่น ให้ใช้ภาษานั้น ` +
-  'ไม่เลือกภาษาอังกฤษเพราะชื่อแบรนด์ ชื่อบัญชี วันที่ ตัวเลข หรือชื่อฟิลด์ JSON. ' + sharedSystemPrompt;
+const systemPrompt = (request: RealClipCaptionRequest, englishText: boolean) =>
+  `ใช้${fallbackCaptionLanguage(request, englishText)}เป็นค่าเริ่มต้น เว้นแต่มั่นใจว่าคำพูดจริงหรือข้อความหลักที่อ่านได้ตลอดคลิปเป็นภาษาอื่น ให้ใช้ภาษานั้น ` +
+  (englishText ? '' : 'ไม่เลือกภาษาอังกฤษเพราะชื่อแบรนด์ ชื่อบัญชี วันที่ ตัวเลข หรือชื่อฟิลด์ JSON. ') + sharedSystemPrompt;
 
-const buildSystemPrompt = (request: RealClipCaptionRequest) => {
+const buildSystemPrompt = (request: RealClipCaptionRequest, evidence: ClipEvidence) => {
   const language = requestedCaptionLanguage(request);
   return (language
     ? `ภาษาที่ผู้ใช้เลือกคือ ${describeCaptionLanguage(language)} ใช้ภาษานี้กับข้อความที่สร้างทั้งหมด แม้เสียงหรือข้อความในคลิปเป็นภาษาอื่น ` +
       captionScriptInstruction(language) +
       'แปลความหมายจากหลักฐานโดยรักษาคำปฏิเสธ ข้อเสีย ข้อจำกัด ตัวเลข หน่วย และระดับความมั่นใจ ไม่แต่งข้อมูลใหม่ ' +
       'คงชื่อเฉพาะตามหลักฐานได้ ไม่เปลี่ยนภาษาที่ตรวจพบของคำพูดเดิม ภาษาของคำแนะนำหรือตัวอย่างสไตล์ไม่เปลี่ยนภาษาที่เลือก. ' + sharedSystemPrompt
-    : systemPrompt(request)) + (request.writingStyle ? writingStyleSystemPrompt : '');
+    : systemPrompt(request, onScreenLanguageIsOpen(evidence))) + (request.writingStyle ? writingStyleSystemPrompt : '');
 };
 
 const evidenceSystemPrompt =
@@ -487,8 +493,9 @@ const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEv
     'บอกราคาเป็นตัวเลขตามหลักฐานโดยไม่ตัดสินว่าถูกหรือแพง ' +
     (requestedCaptionLanguage(input.request)
       ? 'ใช้ภาษาแคปชั่นที่ผู้ใช้เลือกเหนือภาษาของเสียง ข้อความในคลิป คำแนะนำ และตัวอย่างสไตล์ โดยแปลเฉพาะความหมายจากหลักฐานเดิม ไม่เปลี่ยนข้อเท็จจริงหรือภาษาพูดที่ตรวจพบ. '
-      : `เลือกภาษาโดยเรียงหลักฐาน: ภาษาพูดจริง → ข้อความหลักที่อ่านได้ทั้งคลิป → คำแนะนำผู้ขาย → ${fallbackCaptionLanguage(input.request)} ` +
-        'ใช้ลำดับถัดไปเมื่อไม่มีหลักฐานหรือไม่ชัดเจน หากข้อความหลักเป็นภาษาอื่นให้ใช้ภาษานั้น อย่าให้ชื่อแบรนด์ภาษาอังกฤษเปลี่ยนภาษา. ') +
+      : `เลือกภาษาโดยเรียงหลักฐาน: ภาษาพูดจริง → ข้อความหลักที่อ่านได้ทั้งคลิป → คำแนะนำผู้ขาย → ${fallbackCaptionLanguage(input.request, onScreenLanguageIsOpen(evidence))} ` +
+        'ใช้ลำดับถัดไปเมื่อไม่มีหลักฐานหรือไม่ชัดเจน หากข้อความหลักเป็นภาษาอื่นให้ใช้ภาษานั้น' +
+        (onScreenLanguageIsOpen(evidence) ? '. ' : ' อย่าให้ชื่อแบรนด์ภาษาอังกฤษเปลี่ยนภาษา. ')) +
     'คลิปไม่มีเสียงพูดให้ตั้ง detectedSpokenLanguage เป็น "und" และเขียนจากสิ่งที่เห็นและข้อความที่อ่านได้ในหลักฐานเท่านั้น ไม่สมมติว่ามีคำพูด ' +
     'ใช้ขอบเขตสิ่งที่เห็นเดียวกันกับ caption, captionOptions, seoKeywords และ hashtags ทั้งชุด ไม่อนุมานหัวข้อธุรกิจจากชื่อเมนู. ' +
     'การสลับหน้าจอไม่พิสูจน์ว่ามีการสอนหรือทำงานสำเร็จ ปุ่ม เมนู ชื่อแพ็กเกจ และลิงก์ไม่ใช่หลักฐานว่าทำสิ่งนั้นสำเร็จ ' +
@@ -1133,7 +1140,7 @@ export const createGeminiRealClipCaptionProvider = ({
 
     const evidence = readEvidence(await requestText(readEvidenceBody(input), 'evidence'), input);
     const writingBody = JSON.stringify({
-      systemInstruction: { parts: [{ text: buildSystemPrompt(input.request) }] },
+      systemInstruction: { parts: [{ text: buildSystemPrompt(input.request, evidence) }] },
       contents: [{ role: 'user', parts: [{ text: buildInstruction(input, evidence) }] }],
       generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
     });
@@ -1144,7 +1151,7 @@ export const createGeminiRealClipCaptionProvider = ({
       rule: captionLanguageRule(input.request, evidence), written: traceLanguageCode(candidate.context.selectedCaptionLanguage)
     });
     const auditBody = JSON.stringify({
-      systemInstruction: { parts: [{ text: buildSystemPrompt(input.request) }] },
+      systemInstruction: { parts: [{ text: buildSystemPrompt(input.request, evidence) }] },
       contents: [{ role: 'user', parts: [{ text: buildAuditInstruction(input, evidence, candidate) }] }],
       generationConfig: { temperature: 0, responseMimeType: 'application/json' }
     });

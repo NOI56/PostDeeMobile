@@ -52,7 +52,12 @@ describe('slim audit stage', () => {
     const result = await pending;
     expect(result.caption).toBe(draft.caption);
     expect(result.captionOptions).toEqual(draft.captionOptions);
-    expect(result.platformCaptions).toEqual(draft.platformCaptions);
+    // Channel captions stay; each channel's single hashtag is filled from the
+    // shared list (see captionQualityGuards.test.ts, 2026-12-04).
+    expect(result.platformCaptions).toEqual({
+      TIKTOK: { caption: draft.platformCaptions.TIKTOK.caption, hashtags: ['#สมุด', '#ส่งฟรี'] },
+      INSTAGRAM_REELS: { caption: draft.platformCaptions.INSTAGRAM_REELS.caption, hashtags: ['#สมุด', '#ส่งฟรี'] }
+    });
     expect(result.hashtags).toEqual(draft.hashtags);
   });
 
@@ -97,6 +102,6 @@ describe('slim audit stage', () => {
     const { pending } = await run(corrected);
     const result = await pending;
     expect(result.caption).toBe('สมุด60หน้า ราคา49บาทค่ะ');
-    expect(result.platformCaptions?.TIKTOK).toEqual({ caption: 'สมุด60หน้า', hashtags: [] });
+    expect(result.platformCaptions?.TIKTOK).toEqual({ caption: 'สมุด60หน้า', hashtags: ['#สมุด', '#ส่งฟรี'] });
   });
 });

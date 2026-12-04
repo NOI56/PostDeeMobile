@@ -15,6 +15,36 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## AI caption search wording and hashtags (2026-12-04, local candidate)
+
+The owner then asked about search (SEO) in the captions the phone app writes.
+Reading the same 32 live captions for search showed a sound base: the topic
+word sits in the first sentence, hashtags are on topic, in the caption
+language and follow local habits, and there are at most five (Instagram has
+capped a post at five since December 2025). It also showed four weaknesses,
+and the owner approved fixing them on Staging. `POST
+/captions/generate-from-clip` keeps its request and response shape, its
+prices and its three AI calls.
+
+- Standard wrote hashtags nobody searches for ("#ของถูกและไม่ดี",
+  "#เผ็ดระดับ3"): the writing rules now ask for 3–5 hashtags that are real
+  search terms (product type, content category, brand or model, place),
+  specific before broad, never a sentence, opinion or made-up phrase.
+- Smart returned one or two hashtags for some clips, and channel captions one
+  or two each: the rule above asks for at least three, each channel follows
+  it too (Threads keeps one topic tag), and code fills a channel that still
+  has fewer than three from the shared `hashtags` list.
+- The two tiers spelled one product word differently: the rules ask for the
+  spelling people commonly search, the same in every field; brand names,
+  model names and on-screen text keep the clip's spelling.
+- The main search word must be in the first sentence of every text.
+
+New file `apps/api/src/modules/captions/realClipCaptionHashtags.ts`; tests in
+`captionQualityGuards.test.ts`. No schema, environment or app change. The
+effect on real captions is not measured yet: the re-run of the 15 test clips
+waits for the phone. Reference: `API.md`, "Caption quality guards
+(2026-12-04)", "Search wording".
+
 ## AI caption quality guards (2026-12-04, local candidate)
 
 After the split-set caption fix the owner asked whether AI captions follow

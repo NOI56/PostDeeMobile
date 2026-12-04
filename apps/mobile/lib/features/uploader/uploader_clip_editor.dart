@@ -162,6 +162,28 @@ extension _UploaderClipEditor on _UploaderScreenState {
         startSeconds: 0, endSeconds: source < maximum ? source : maximum);
   }
 
+  /// The split screen for the clip at [path]. Its "ปรับ" opens the clip
+  /// editor on one part (owner request 2026-12-04).
+  ClipSplitScreen _clipSplitScreen(
+      String path, double duration, AuthSessionBinding session) {
+    final video = _clipEditorVideo(path);
+    return ClipSplitScreen(
+      sourceDurationSeconds: duration,
+      videoName: _selectedVideoName ?? _readFileNameFromPath(path),
+      videoFile: File(path),
+      videoWidth: video.width,
+      videoHeight: video.height,
+      ownerSession: session,
+      initialPlatforms: _clipSplitPlatforms,
+      tikTokDirectPost:
+          _platformSettings.tiktokPublishMode == TikTokPublishMode.directPost,
+      tikTokMaxDurationSeconds: _tikTokGuideMaximum,
+      frameSource: widget.trimFrameSource,
+      readVideoMetadata: widget.readVideoMetadata,
+      openClipEditor: widget.openClipEditor,
+    );
+  }
+
   PickedVideoFile _clipEditorVideo(String path) {
     final name = _selectedVideoName ?? _fileNameController.text.trim();
     return PickedVideoFile(

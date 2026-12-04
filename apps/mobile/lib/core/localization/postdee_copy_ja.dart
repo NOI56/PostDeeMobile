@@ -5234,6 +5234,8 @@ const japaneseUiTranslations = <String, String>{
   'Drag the frame to choose what to keep': '枠をドラッグして残す部分を選びます',
   'Original': '元のサイズ',
   'Crop frame': '切り抜き枠',
+  'A part keeps only one section. Delete the extra piece first.':
+      'パートに残せる区間は1つだけです。余分な部分を先に削除してください。',
   'Fits {channels} (up to {limit})': '{channels}に収まります（最大{limit}）',
   '{over} too long · {channels} takes up to {limit}':
       '{over}長すぎます · {channels}は最大{limit}',

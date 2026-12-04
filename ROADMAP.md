@@ -348,9 +348,13 @@ full-screen preview has scissors in its top-right corner (owner request) so
 a seller can cut parts out of a clip of any length, not only one too long
 for a channel; an edit there replaces the clip on every channel. Since the
 same day the editor's picture sits on a black upright stage (owner pick), so a
-landscape clip no longer floats on the page. Still open:
-a device check of real exports (speed and memory with several 4K pieces), of
-choosing a part in the editor on a phone, and of the preview scissors.
+landscape clip no longer floats on the page. Since 2026-12-04 "ปรับ" on a
+part of a split clip opens the same editor, looking and working as for trim
+to fit (owner request: the frame-button screen was hard to use); the part's
+edges stay between the parts beside it, crop is greyed out and the part must
+end as one piece. Still open: a device check of real exports (speed and memory with several
+4K pieces), of choosing a part in the editor on a phone, of the preview
+scissors, and of adjusting a split part.
 
 The current app uses the light theme by default and keeps dark theme support.
 The dated 2026-06-06 ultra-dark implementation checklist is a historical visual

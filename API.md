@@ -4937,6 +4937,25 @@ with `isFallback: true`.
   the result must declare it. Otherwise the writing stage chooses as before,
   defaulting to the app language. A seller who wants another language picks
   it in the caption language setting, which still wins.
+- **On-screen text labelled English (third change the same day):** a re-run
+  of the same clips showed Tagalog slides ("Sulit ba ang milk tea na ito?")
+  answered in English three times out of three. The evidence stage called the
+  text `en` because it borrows English words, and the script check cannot
+  tell two languages of one script apart, so the rule above then forced
+  English. For a clip without speech whose on-screen text is labelled `en`,
+  code now fixes only the script: the writing and audit stages are told to
+  use the language of the sentences on screen (that language, not English,
+  when English words are only mixed in; English when the text is all
+  English) and to declare it in `captionLanguage`, and a `caption`, option or
+  channel `caption` with more letters of another script than Latin letters is
+  refused, so the app language cannot take over. Every other label still
+  fixes its language as above. The evidence prompt also asks for the code of
+  the sentence's own language when English words are mixed in.
+- **The clip's look is not caption content (same change):** one Standard
+  caption in the re-run ended with a description of the frame ("dark text on
+  a light background"). The writing rules, which the audit also receives,
+  now forbid describing how the clip looks: letter and background colours,
+  fonts and text layout.
 - **Script check in automatic mode:** it used to cover only Thai and English.
   For every catalog language fixed by speech or on-screen text, a `caption`,
   option or channel `caption` is refused when the language's own script is
@@ -4976,7 +4995,10 @@ with `isFallback: true`.
 - **Not covered:** the script check is not language identification (Spanish
   and Indonesian share Latin), speech recognition in languages other than Thai
   and English is unmeasured, and reading small on-screen text still depends
-  on the tier's model.
+  on the tier's model: in the re-run Standard still misread one Thai word on
+  screen three times out of three ("เดรสลินิน" came back as "เดรสสลิม") while
+  Smart read it correctly, so the letter-by-letter instruction alone does not
+  fix it.
 
 #### Seller cancel keeps the charge (2026-11-16)
 

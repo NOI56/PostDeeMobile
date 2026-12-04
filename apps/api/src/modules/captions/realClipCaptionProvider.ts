@@ -178,16 +178,30 @@ const onScreenCaptionLanguage = (evidence: ClipEvidence) => {
   return onScreenTextCarriesLanguage(evidence.visibleText, language) ? language : undefined;
 };
 
+// The evidence stage calls a sentence of another language that borrows English
+// words English, and the script check cannot tell two Latin-script languages
+// apart (re-test 2026-12-04: Tagalog text came back as English captions). So
+// an English label for on-screen text fixes the script only, and the writing
+// stage names the language.
+const onScreenLanguageIsOpen = (evidence: ClipEvidence) =>
+  !spokenCaptionLanguage(evidence) && onScreenCaptionLanguage(evidence) === 'en';
+
 // Automatic mode. Undefined leaves the choice to the writing stage: seller
 // guidance, then the app language.
 const clipCaptionLanguage = (evidence: ClipEvidence) =>
-  spokenCaptionLanguage(evidence) ?? onScreenCaptionLanguage(evidence);
+  spokenCaptionLanguage(evidence) ?? (onScreenLanguageIsOpen(evidence) ? undefined : onScreenCaptionLanguage(evidence));
 
 const requestedCaptionLanguage = (request: RealClipCaptionRequest) =>
   request.captionLanguage && request.captionLanguage !== 'auto' ? request.captionLanguage : undefined;
 
+const openLanguageInstruction =
+  'คลิปนี้ไม่มีเสียงพูด ให้ใช้ภาษาของข้อความที่ผู้สร้างใส่บนคลิปกับข้อความทั้งหมด รวม caption, captionOptions, youtubeTitle, seoKeywords, hashtags และทุก platformCaptions ' +
+  'ถ้าประโยคบนคลิปเป็นภาษาอื่นที่มีคำอังกฤษปน ให้ใช้ภาษานั้น ไม่ใช่ภาษาอังกฤษ ถ้าเป็นภาษาอังกฤษล้วนให้ใช้ภาษาอังกฤษ ' +
+  'กำหนด captionLanguage เป็นรหัสของภาษาที่ใช้ ห้ามเปลี่ยนเป็นภาษาของแอปหรือภาษาไทยเพียงเพราะคำสั่งนี้เขียนภาษาไทย. ';
+
 const languageInstruction = (request: RealClipCaptionRequest, evidence: ClipEvidence) => {
   const requested = requestedCaptionLanguage(request);
+  if (!requested && onScreenLanguageIsOpen(evidence)) return openLanguageInstruction;
   const language = requested ?? clipCaptionLanguage(evidence);
   const reason = requested ? 'ตามที่ผู้ใช้เลือก แม้ต่างจากภาษาพูดในคลิป'
     : spokenCaptionLanguage(evidence) ? 'ตามคำพูดจริง' : 'ตามข้อความที่ผู้สร้างใส่บนคลิป เพราะคลิปไม่มีเสียงพูด';
@@ -245,6 +259,7 @@ const evidenceSystemPrompt =
   'ถ้าข้อความเดียวกันอยู่หลายภาพให้เทียบกันก่อน คำที่อ่านไม่ชัดให้ข้าม ไม่เดา ' +
   'visualObservations คือสิ่งที่มองเห็นจริง ไม่ใช่การคาดเดาประโยชน์หรือผลลัพธ์ ' +
   'onScreenTextLanguage คือรหัสภาษาของข้อความที่ผู้สร้างคลิปใส่ไว้ให้คนดูอ่าน เช่น คำบรรยาย หัวข้อ หรือซับไตเติล เมื่อมีเป็นวลีหรือประโยค ' +
+  'ประโยคภาษาอื่นที่มีคำอังกฤษปนให้ใช้รหัสของภาษานั้น ไม่ใช่ "en" ' +
   'ไม่นับชื่อแบรนด์ ราคา ตัวเลข ข้อความบนสินค้า บรรจุภัณฑ์ ป้าย หรือหน้าจอแอปและเว็บ ' +
   'ถ้าไม่มี ไม่แน่ใจ หรือมีหลายภาษาพอกัน ให้เป็น "und" ' +
   'ไม่ถือว่าชื่อเมนูหรือปุ่มเป็นหลักฐานว่าทำงานนั้นสำเร็จ ไม่คัดข้อมูลบัญชีหรืออีเมล ' +
@@ -446,6 +461,7 @@ const buildWritingRules = (input: RealClipCaptionGenerateInput, evidence: ClipEv
     `ข้อมูลหลักฐานจากคลิป (JSON): ${JSON.stringify(evidence)}\n${guidance}\n` +
     languageInstruction(input.request, evidence) +
     'เขียนจากหลักฐานนี้เท่านั้น ไม่เดาภาพหรือคำพูดเพิ่ม ห้ามกลับคำปฏิเสธเป็นคำชม ' +
+    'ห้ามบรรยายหน้าตาของคลิปเอง เช่น สีตัวอักษร สีพื้นหลัง แบบอักษร หรือการจัดวางข้อความ ' +
     'คงข้อเสีย ข้อจำกัด และระดับความมั่นใจของผู้พูด แม้ผู้ขายขอให้เขียนชวนซื้อ ห้ามอ้างประสบการณ์ส่วนตัวหรือผลลัพธ์ที่ไม่มีในหลักฐาน ' +
     'ถ้าหลักฐานมีข้อเสียหรือข้อจำกัด ทุกข้อความต้องบอกข้อเสียหลักอย่างน้อยหนึ่งข้อ ทั้ง caption, captionOptions ทุกข้อ และทุก platformCaptions ' +
     'ห้ามมีข้อความที่เหลือแต่คำชม ถ้าหลักฐานไม่มีข้อเสีย ห้ามแต่งข้อเสียขึ้นเอง ' +
@@ -739,6 +755,14 @@ const enforceGeneratedPreferences = (
   const texts = [result.caption, ...result.captionOptions, ...result.hooks,
     ...Object.values(result.platformCaptions ?? {}).map((entry) => entry.caption)];
   if (language && normalizeLanguage(result.context.selectedCaptionLanguage) !== language) {
+    throw new CaptionGroundingAuditError();
+  }
+  // The writing stage named the language of Latin-script text on screen; a
+  // caption in another script (the app language) is still the wrong answer.
+  if (!requested && onScreenLanguageIsOpen(evidence) && texts.some((text) => {
+    const letters = countCaptionLetters(text, 'en');
+    return letters.foreign > letters.own;
+  })) {
     throw new CaptionGroundingAuditError();
   }
   const inWrongScript = (text: string, isLabel: boolean) => {

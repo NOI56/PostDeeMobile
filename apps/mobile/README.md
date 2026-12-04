@@ -1,5 +1,22 @@
 # PostDee Mobile
 
+## Clip editor picture follows the finger while scrubbing (2026-12-04)
+
+Branch `claude/clip-editor-live-scrub`. On the POCO the owner saw that while
+the strip of the clip editor slides, the picture above it stays on the old
+frame and changes only once the finger stops. The editor asked the player for
+a new frame on every move, and Android's player starts a seek over whenever
+the next one arrives, so no frame was ever finished until the strip stopped.
+`ClipEditSeekQueue` (`clip_edit_seek.dart`) now sends one seek at a time and
+waits until the player has drawn that picture (its buffering ends, at most
+2 s) before it sends the newest wanted time; older wanted times are skipped.
+Frames now keep coming while the strip or a trim handle moves, and the last
+frame is still exact. Moving into another clip does not wait for the old
+clip's picture. Other players finish a seek before it returns, so they do not
+wait. How many frames show per second depends on the clip: a phone recording
+(a key frame about every second) updates several times a second, while a clip
+with key frames far apart updates more slowly.
+
 ## Seven more phone countries, Brunei and Timor-Leste closed, SMS fraud check SDK (2026-12-04)
 
 - Owner decisions 2026-12-03/04. Phone verification now lists 23 countries,

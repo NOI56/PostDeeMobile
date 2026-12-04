@@ -191,6 +191,9 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
         _savedFormSnapshot = _formSnapshot;
       });
       if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
+      // The set lands on the caption step without _goToStep, so the AI
+      // caption's local preparation starts here, as it does there.
+      if (!composer.sharedLocked) _requestCaptionPreparation();
     } catch (error) {
       if (mounted && session.isCurrent) {
         _updateClipGroupState(() {

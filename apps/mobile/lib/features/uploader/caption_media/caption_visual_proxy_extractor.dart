@@ -17,9 +17,19 @@ typedef CaptionVisualProxyFfmpegRunner = Future<bool> Function(
 typedef CaptionVisualProxyFfmpegStarter = Future<CaptionVisualProxyFfmpegJob>
     Function(List<String> arguments);
 
-/// Reads the largest gap between keyframes (seconds) near the start of the
-/// clip without decoding it, or null when it cannot tell.
-typedef CaptionVisualProxyKeyframeProbe = Future<double?> Function(File source);
+/// Reads the largest gap between keyframes near the start of the clip and the
+/// clip's duration without decoding it, or null when it cannot tell the gap.
+typedef CaptionVisualProxyKeyframeProbe = Future<CaptionPreviewKeyframes?>
+    Function(File source);
+
+/// What the keyframe probe read from a clip.
+class CaptionPreviewKeyframes {
+  const CaptionPreviewKeyframes(
+      {required this.largestGapSeconds, this.durationSeconds});
+
+  final double largestGapSeconds;
+  final double? durationSeconds;
+}
 
 /// One running FFmpeg job: its result and a way to stop it early.
 class CaptionVisualProxyFfmpegJob {
@@ -49,6 +59,31 @@ class CaptionVisualProxyCancellation {
 /// still gives the 1 frame per second the AI watches, without decoding every
 /// frame in software (about 25 frames per second on a POCO M6 Pro).
 const captionPreviewMaxKeyframeGapSeconds = 1.2;
+
+/// A long clip also decodes only keyframes when they are at most this far
+/// apart and still give the AI [captionPreviewLongClipMinKeyframes] pictures.
+/// A 4:00 clip with a keyframe every 2 s took about 68 s to decode in full on
+/// a POCO M6 Pro (2026-12-04), most of the 90 s caption limit.
+const captionPreviewLongClipMaxKeyframeGapSeconds = 10.0;
+
+/// The fewest keyframes a long clip needs for the keyframes-only decode.
+const captionPreviewLongClipMinKeyframes = 20;
+
+/// Whether the caption preview can decode only keyframes: always when they
+/// are close together, and on a long clip when its keyframes alone still give
+/// enough pictures. Anything unknown keeps the full decode.
+bool captionPreviewDecodesKeyframesOnly(CaptionPreviewKeyframes? keyframes) {
+  if (keyframes == null) return false;
+  final gap = keyframes.largestGapSeconds;
+  if (!gap.isFinite || gap < 0) return false;
+  if (gap <= captionPreviewMaxKeyframeGapSeconds) return true;
+  final duration = keyframes.durationSeconds;
+  return gap <= captionPreviewLongClipMaxKeyframeGapSeconds &&
+      duration != null &&
+      duration.isFinite &&
+      duration > 0 &&
+      duration / gap >= captionPreviewLongClipMinKeyframes;
+}
 
 /// How much of the clip the keyframe probe reads (packets only, no decoding).
 const captionPreviewKeyframeProbeSeconds = 20;
@@ -113,8 +148,11 @@ class CaptionVisualProxyExtractor {
   /// the short side at 480 px, and mono audio at the caption M4A quality
   /// (16 kHz, 64 kbps) so Smart never hears worse than Standard.
   ///
-  /// When the clip's keyframes are close together it decodes only those
-  /// (see [captionPreviewMaxKeyframeGapSeconds]); otherwise every frame.
+  /// It decodes only keyframes when they are close together (see
+  /// [captionPreviewMaxKeyframeGapSeconds]), or when the clip is long enough
+  /// that its keyframes alone still give the AI enough pictures (see
+  /// [captionPreviewLongClipMinKeyframes]); otherwise every frame. With
+  /// sparse keyframes `fps=1` repeats the last picture until the next one.
   CaptionVisualProxyExtractor.captionPreview({
     CaptionVisualProxyFfmpegRunner? runFfmpeg,
     CaptionVisualProxyFfmpegStarter? startFfmpeg,
@@ -126,7 +164,7 @@ class CaptionVisualProxyExtractor {
         // A test that fakes FFmpeg never reaches the native probe either.
         _probeKeyframeGap = probeKeyframeGap ??
             (runFfmpeg == null && startFfmpeg == null
-                ? _nativeLargestKeyframeGap
+                ? _nativeKeyframeProbe
                 : null),
         _videoFilter =
             'fps=1,scale=480:480:force_original_aspect_ratio=increase:force_divisible_by=2',
@@ -205,11 +243,7 @@ class CaptionVisualProxyExtractor {
     final probe = _probeKeyframeGap;
     if (probe == null) return false;
     try {
-      final gap = await probe(source);
-      return gap != null &&
-          gap.isFinite &&
-          gap >= 0 &&
-          gap <= captionPreviewMaxKeyframeGapSeconds;
+      return captionPreviewDecodesKeyframesOnly(await probe(source));
     } catch (_) {
       return false;
     }
@@ -273,7 +307,7 @@ void _throwIfCancelled(CaptionVisualProxyCancellation? cancellation) {
 /// The largest keyframe gap in an ffprobe packet listing
 /// (`-show_entries packet=pts_time,flags -of json=c=1`), counting the stretch
 /// before the first keyframe and after the last one. Null when the listing
-/// has no keyframe.
+/// has no keyframe. A `format` object has no `pts_time`, so it is skipped.
 @visibleForTesting
 double? largestKeyframeGapSeconds(String probeOutput) {
   final packetPattern = RegExp(r'\{[^{}]*\}');
@@ -301,19 +335,31 @@ double? largestKeyframeGapSeconds(String probeOutput) {
   return gap;
 }
 
+/// The clip duration in the probe's `format` object
+/// (`-show_entries packet=pts_time,flags:format=duration -of json=c=1`).
+/// Null when it is missing, not a number or not positive.
+@visibleForTesting
+double? captionProbeDurationSeconds(String probeOutput) {
+  final match =
+      RegExp(r'"duration"\s*:\s*"([^"]*)"').firstMatch(probeOutput);
+  final duration = double.tryParse(match?.group(1) ?? '');
+  if (duration == null || !duration.isFinite || duration <= 0) return null;
+  return duration;
+}
+
 /// The keyframe probe's own time limit: reading packets takes well under a
 /// second, so a slower probe falls back to the full decode.
 const _keyframeProbeTimeLimit = Duration(seconds: 5);
 const _keyframeProbeMaxOutputLength = 1048576;
 
-Future<double?> _nativeLargestKeyframeGap(File source) async {
+Future<CaptionPreviewKeyframes?> _nativeKeyframeProbe(File source) async {
   final session = await FFprobeSession.create([
     '-v',
     'error',
     '-select_streams',
     'v:0',
     '-show_entries',
-    'packet=pts_time,flags',
+    'packet=pts_time,flags:format=duration',
     '-read_intervals',
     '%+$captionPreviewKeyframeProbeSeconds',
     '-of',
@@ -322,14 +368,18 @@ Future<double?> _nativeLargestKeyframeGap(File source) async {
     source.path,
   ]);
   final id = session.getSessionId();
-  Future<double?> read() async {
+  Future<CaptionPreviewKeyframes?> read() async {
     await FFmpegKitConfig.ffprobeExecute(session);
     if (!ReturnCode.isSuccess(await session.getReturnCode())) return null;
     final output = await session.getOutput();
     if (output == null || output.length > _keyframeProbeMaxOutputLength) {
       return null;
     }
-    return largestKeyframeGapSeconds(output);
+    final gap = largestKeyframeGapSeconds(output);
+    if (gap == null) return null;
+    return CaptionPreviewKeyframes(
+        largestGapSeconds: gap,
+        durationSeconds: captionProbeDurationSeconds(output));
   }
 
   return read().timeout(_keyframeProbeTimeLimit, onTimeout: () {

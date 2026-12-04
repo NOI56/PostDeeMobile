@@ -2296,10 +2296,17 @@ at 2 credits per channel whichever model answers (the backup gets the same
 Smart media), keeps all inline media under 15,000,000 bytes (frames dropped
 from the end), and uses separate Standard/Smart deadlines. Every paid plan
 sends up to 10 frames; Smart large clips send a 480p 1-fps preview video.
-Mobile prepares this media on the device when the AI section opens, uploads
-only after the tap, and stops at 60 s (Standard) or 90 s (Smart) from the tap
-with an uncharged "try again" (30 s / 60 s before 2026-11-28). Older notes below about a single model without
-a secondary are superseded.
+Mobile prepares this media on the device when the caption step opens (also
+when a clip split or a reopened clip set lands on it, since 2026-12-04) and
+uploads only after the tap. The preview decodes only keyframes when they are
+at most 1.2 s apart, or, since 2026-12-04, when the clip is long enough that
+keyframes at most 10 s apart still give at least 20 pictures; other clips
+decode every frame. The phone has 60 s (Standard) or 90 s (Smart) from the
+tap to prepare and upload, and the same limit starts again when the request
+is sent, so slow preparation is no longer taken out of the AI's time; either
+limit ends with an uncharged "try again" (one limit of 30 s / 60 s from the
+tap before 2026-11-28, one of 60 s / 90 s until 2026-12-04). Older notes
+below about a single model without a secondary are superseded.
 
 The configured primary caption model retries transient failures, then falls
 back directly to the existing local template; no secondary Gemini model is

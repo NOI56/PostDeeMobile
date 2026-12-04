@@ -69,6 +69,8 @@ class _Fixture extends VideoEnglishFixture {
   // Set only by tests that ask AI for a clip-set caption; AI media uploads
   // are then allowed, while splitting itself still must not upload.
   UploaderRealClipCaptionGenerator? generateCaption;
+  // Counts the AI caption's local preparation (stills of the source clip).
+  var frameExtractions = 0;
 
   @override
   Future<void> mount(WidgetTester tester, {bool settle = true}) async {
@@ -146,6 +148,11 @@ class _Fixture extends VideoEnglishFixture {
           return segmentGate == null ? result(request) : segmentGate!.future;
         },
         captionWritingStyleStore: styleStore,
+        // No FFmpeg in widget tests: the AI caption gets no stills.
+        extractFrames: (_, {int maxFrames = 10}) async {
+          frameExtractions++;
+          return const [];
+        },
         generateRealClipCaption: generateCaption,
         uploadVideoFile: generateCaption == null ? null : (_, __) async {},
         createUpload: (request) async {
@@ -649,6 +656,30 @@ void main() {
     await _tap(tester, 'uploader-wizard-next');
     expect(_key('uploader-step-platforms'), findsOneWidget);
     expect(styles.profile.style.examples, ['ทุกตอนใช้ข้อความที่ฉันแก้เองค่ะ']);
+    expect(fixture.apiWrites, 0);
+  });
+
+  testWidgets(
+      'a clip set landing on the caption step prepares the AI caption on the '
+      'phone at once and uploads nothing', (tester) async {
+    // On a real phone (2026-12-04) the preparation only began at the tap and
+    // left the AI too little of the time limit.
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await prepare(tester, fixture);
+    expect(_key('uploader-step-caption'), findsOneWidget);
+    expect(fixture.frameExtractions, 1);
+    expect(fixture.apiWrites, 0);
+
+    // Reopening the saved set lands on the caption step and prepares too.
+    await _tap(tester, 'uploader-save-draft-button');
+    final group = (await fixture.store.listClipGroups()).single;
+    await tester.pumpWidget(const SizedBox.shrink());
+    fixture.initialVideo = null;
+    fixture.initialDraftId = group.sourceDraftId;
+    await fixture.mount(tester);
+    expect(_key('uploader-step-caption'), findsOneWidget);
+    expect(fixture.frameExtractions, 2);
     expect(fixture.apiWrites, 0);
   });
 

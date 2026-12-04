@@ -4728,9 +4728,12 @@ three-frame, retry-only and 90-second notes further down.
 - **Time budget:** the route deadline is `CAPTION_GENERATION_TIMEOUT_MS`
   (default 55,000) for Standard and `CAPTION_SMART_GENERATION_TIMEOUT_MS`
   (default 85,000) for Smart; the provider keeps 3 s of it for download and the
-  reply. Mobile adds its own limits from the tap: 60 s Standard, 90 s Smart.
-  Since 2026-11-27 the app also sends `clientTimeoutMs`, which can only
-  shorten the route deadline; see the next section.
+  reply. Mobile adds its own limits: 60 s Standard, 90 s Smart. The phone has
+  that long from the tap to prepare and upload the clip, and since 2026-12-04
+  the limit starts again when the request is sent (see "Phone time no longer
+  shortens the AI's time" below). Since 2026-11-27 the app also sends
+  `clientTimeoutMs`, which can only shorten the route deadline; see the next
+  section.
 - **Longer limits (2026-11-28, owner):** sellers can wait longer, and 30 s /
   60 s from the tap left little room for uploading on a slow mobile network.
   The app limits went from 30 s / 60 s to 60 s / 90 s and the server defaults
@@ -4741,6 +4744,15 @@ three-frame, retry-only and 90-second notes further down.
   needed unless a service sets the two keys explicitly; Staging and Production
   blueprints do not. Deploy order: API first, then Mobile; a new app against
   an older API still gets the older 25 s / 50 s server deadline.
+- **Phone time no longer shortens the AI's time (2026-12-04):** a real-phone
+  Smart run on a 4-minute clip from a split set spent 64 to 68 s preparing
+  and 5 s uploading, sent `clientTimeoutMs` of about 24,000, and got the
+  uncharged `504 CAPTION_GENERATION_TIMEOUT` although the AI needed only
+  about 25 s. The app now keeps the mode's limit from the tap for preparing
+  and uploading, and starts the limit again when it sends the request, so a
+  current app sends `clientTimeoutMs` of the whole 60,000 / 90,000 ms and the
+  route deadline is the tier budget. The server is unchanged; installed apps
+  keep sending what is left of their single limit.
 
 #### App time left sets the deadline (2026-11-27)
 

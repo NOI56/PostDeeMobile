@@ -224,11 +224,11 @@ const aiCaptionClipMaxBytes = 15000000;
 const aiCaptionFrameBudgetBytes = 1500000;
 const aiCaptionWholeClipMaxBytes = aiCaptionClipMaxBytes - aiCaptionFrameBudgetBytes;
 
-/// From the tap to a result: Standard answers within 60 s and Smart, which
-/// watches the clip, within 90 s. Otherwise nothing is charged. Owner,
-/// 2026-11-28: sellers can wait longer; 30 s / 60 s left little room for
-/// uploading on a slow mobile network (a real-phone run on Wi-Fi already took
-/// about 23 s). A caption usually arrives well before the limit.
+/// Standard answers within 60 s and Smart, which watches the clip, within
+/// 90 s; otherwise nothing is charged. The phone gets this limit from the tap
+/// to prepare and upload, and the AI gets it again from the send: on a POCO
+/// M6 Pro (2026-12-04) preparing a 4:00 clip took 64-68 s and left Smart 21 s
+/// of one shared 90 s limit. Owner, 2026-11-28: sellers can wait longer.
 const aiCaptionStandardTimeLimit = Duration(seconds: 60);
 const aiCaptionSmartTimeLimit = Duration(seconds: 90);
 
@@ -5242,10 +5242,12 @@ class _UploaderScreenState extends State<UploaderScreen>
     final generation = ++_captionGeneration;
     final cancellation =
         _CaptionCancellation(tier: tier, credits: requiredCredits);
-    // The limit counts from the tap and includes preparing and uploading.
+    // Preparing and uploading get the limit from the tap; the AI gets it
+    // again from the send, so a slow phone does not use up the AI's time.
     final timeLimit = aiCaptionTimeLimit(tier);
     final startedAt = clock.now();
-    Duration remaining() => timeLimit - clock.now().difference(startedAt);
+    var limitStartedAt = startedAt;
+    Duration remaining() => timeLimit - clock.now().difference(limitStartedAt);
     // Every awaited step also ends at once when the seller taps Cancel, and
     // its time-limit timer stops with it.
     Future<T> withinTimeLimit<T>(Future<T> step) {
@@ -5312,6 +5314,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     // True when the limit ran out while the phone was still preparing the
     // clip: nothing was uploaded or requested yet, so nothing is charged.
     var phoneStillPreparing = false;
+    // A run that timed out or found the AI busy used its preparation, so the
+    // phone prepares the retry at once instead of after the next tap.
+    var prepareAgain = false;
     final quotaRequestId = ++_captionQuotaRequestId;
     setState(() {
       _isGeneratingCaption = true;
@@ -5454,6 +5459,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       // either stopped the flow before this point or names a sent request.
       if (cancellation.isClosed) throw const _CaptionCancelledException();
       cancellation.paidRequestSent = true;
+      limitStartedAt = clock.now();
       // Past the mode's usual time the seller learns why it takes longer.
       // When preparing or uploading already used that time, no note shows.
       final usualLeft =
@@ -5584,7 +5590,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         cancellation.serverCancelled = true;
         return;
       }
-
+      prepareAgain = error.code == 'CAPTION_GENERATION_TIMEOUT' ||
+          error.code == apiRequestTimeoutCode || error.code == _aiMediaBusyCode;
       setState(() {
         _aiCaptionErrorMessage = switch (error.code) {
           'PAID_PLAN_REQUIRED' ||
@@ -5616,7 +5623,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!stillCurrent()) {
         return;
       }
-
+      prepareAgain = true;
       setState(() {
         _aiCaptionErrorMessage = 'เชื่อมต่อ PostDee ไม่ได้';
       });
@@ -5626,7 +5633,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!stillCurrent()) {
         return;
       }
-
+      prepareAgain = true;
       setState(() {
         if (phoneStillPreparing) {
           // The phone, not the AI, used the time; the preview it is still
@@ -5658,6 +5665,9 @@ class _UploaderScreenState extends State<UploaderScreen>
           _aiCaptionProgressMessage = null;
           _aiCaptionWaitStage = null;
         });
+        // Before the balance reload, which hides the plan until it answers. A
+        // preparation the phone is still making was handed back and is kept.
+        if (prepareAgain) _maybeStartCaptionPreparation();
       }
       if (mounted && !quotaUpdated) {
         if (cancellation.awaitsRefund) {

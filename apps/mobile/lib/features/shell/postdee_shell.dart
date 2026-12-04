@@ -9,6 +9,7 @@ import '../../core/auth/auth_session.dart';
 import '../../core/auth/firebase_bootstrap.dart';
 import '../../core/config/app_config.dart';
 import '../../core/layout/postdee_layout.dart';
+import '../../core/layout/postdee_web_tab_title.dart';
 import '../../core/localization/language_controller.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/postdee_api_client.dart';
@@ -83,6 +84,7 @@ import '../web_composer/web_composer_screen.dart';
 import 'postdee_back_to_exit.dart';
 import 'postdee_web_sidebar.dart';
 import 'sign_in_web_bar.dart';
+import 'sign_in_web_extras.dart';
 import 'sign_in_web_panel.dart';
 
 // The light "Sign in with Google" button from Google's branding guidelines
@@ -2360,7 +2362,8 @@ class _LoginGate extends StatelessWidget {
     final appleOnDark = Theme.of(context).brightness == Brightness.dark;
     final heroTitle = keepWordsTogether(postDeeText(context,
         'ลงครั้งเดียว ขายได้ทุกที่', 'Post once. Sell everywhere.'));
-    final heroSubtitle = postDeeText(context,
+    // The website names Threads too; the phone keeps its two lines.
+    final heroSubtitle = PostDeeLayout.isWeb ? signInWebChannelsSentence(context) : postDeeText(context,
         'โพสต์วิดีโอเดียวไป TikTok, Shorts,\nReels และ Facebook พร้อมกัน',
         'Post one video to TikTok, Shorts,\nReels and Facebook at once.');
     final requirement = keepWordsTogether(postDeeText(
@@ -2374,7 +2377,8 @@ class _LoginGate extends StatelessWidget {
     final noteSize = web ? PostDeeWebMetrics.signInNoteSize : AppTheme.fontCaption;
     final noteInk = web ? AppTheme.textSecondary : AppTheme.textMuted;
 
-    return PostDeeSystemBars(child: Scaffold(
+    return PostDeeWebTabTitle(page: postDeeText(context, 'เข้าสู่ระบบ', 'Sign in'),
+        child: PostDeeSystemBars(child: Scaffold(
       body: _withWebPanel(DecoratedBox(
         decoration: AppTheme.screenBackground,
         child: SafeArea(
@@ -2756,6 +2760,7 @@ class _LoginGate extends StatelessWidget {
                       color: noteInk,
                     ),
                   ),
+                  const SignInWebExtras(),
                 ],
               ),
               ),
@@ -2763,7 +2768,7 @@ class _LoginGate extends StatelessWidget {
           )),
         ),
       )),
-    ));
+    )));
   }
 
   Widget _withWebBar(Widget form) => PostDeeLayout.isWeb

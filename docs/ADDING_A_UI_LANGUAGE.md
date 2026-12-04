@@ -123,6 +123,12 @@ it hidden.
     do. `test/ui_language_registry_test.dart` fails if a selectable language
     has untranslated messages or missing date tables.
 
+The website keeps its own text outside the Dart catalogs: one table per
+language in `apps/mobile/web/site/copy.js` (the front page) and one entry in
+the loading-line table inline in `apps/mobile/web/index.html` (shown at
+`/app/` while the app downloads). A language the head script of `index.html`
+can choose needs both; `test/web_front_page_test.dart` checks them.
+
 ### API (deploy before the app build that makes the language selectable)
 
 11. **Language list:** add the code (and aliases) to `APP_LANGUAGES` and

@@ -15,7 +15,17 @@ const signInWebChannels = [
   SocialPlatform.youtubeShorts,
   SocialPlatform.instagramReels,
   SocialPlatform.facebookReels,
+  SocialPlatform.threads,
 ];
+
+/// The website sign-in's sentence naming [signInWebChannels], for the wide
+/// panel's paragraph and the narrow page's subtitle. The phone app keeps its
+/// own two-line subtitle.
+String signInWebChannelsSentence(BuildContext context) =>
+    keepWordsTogether(postDeeText(
+        context,
+        'โพสต์วิดีโอเดียวไป TikTok, Shorts, Reels, Facebook และ Threads พร้อมกัน',
+        'Post one video to TikTok, Shorts, Reels, Facebook and Threads at once.'));
 
 /// One row of [signInWebChannels] logos, hidden from screen readers (the
 /// text around it names the channels).
@@ -79,11 +89,7 @@ class SignInWebPanel extends StatelessWidget {
         : 'assets/images/brand/postdee_logo_dark.png';
     final headline = keepWordsTogether(
         text('ลงครั้งเดียว ขายได้ทุกที่', 'Post once. Sell everywhere.'));
-    // The phone's two-line hero subtitle, as one paragraph.
-    final paragraph = keepWordsTogether(text(
-            'โพสต์วิดีโอเดียวไป TikTok, Shorts,\nReels และ Facebook พร้อมกัน',
-            'Post one video to TikTok, Shorts,\nReels and Facebook at once.')
-        .replaceAll('\n', ' '));
+    final paragraph = signInWebChannelsSentence(context);
     final benefits = [
       for (final benefit in [
         text('ใช้บัญชีเดียวกับแอปมือถือ',

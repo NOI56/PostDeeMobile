@@ -699,7 +699,8 @@ void main() {
       expect(panel.left, 0);
       expect(panel.width, 640);
       expect(find.text('Post once. Sell everywhere.'), findsOneWidget);
-      expect(find.byType(SocialPlatformLogo), findsNWidgets(4));
+      // Threads joined the website's logos on 2026-12-04.
+      expect(find.byType(SocialPlatformLogo), findsNWidgets(5));
       for (final benefit in [
         'Use the same account as the mobile app',
         'Your channels and posts are all here',
@@ -999,6 +1000,8 @@ void main() {
             .where((file) => file.path.endsWith('.dart')),
         File('lib/features/shell/postdee_web_sidebar.dart'),
         File('lib/features/shell/sign_in_web_bar.dart'),
+        File('lib/features/shell/sign_in_web_panel.dart'),
+        File('lib/features/shell/sign_in_web_extras.dart'),
       ];
       final missing = <String>{};
       var found = 0;

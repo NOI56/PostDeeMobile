@@ -141,7 +141,8 @@ window.PostDeeSiteCopy = {
     "foot.termsUrl": "https://postdee.link/terms",
     "foot.privacyUrl": "https://postdee.link/privacy",
     "foot.japanSellerUrl": "/tokushoho",
-    "site.title": "PostDee โพสต์คลิปสั้นไปทุกช่องทางจากที่เดียว"
+    "site.title": "PostDee โพสต์คลิปสั้นไปทุกช่องทางจากที่เดียว",
+    "site.description": "โพสต์คลิปสั้นไป TikTok, YouTube Shorts, Instagram Reels, Facebook Reels และ Threads พร้อมกันจากที่เดียว"
   },
   "en": {
     "skip": "Skip to content",
@@ -283,7 +284,8 @@ window.PostDeeSiteCopy = {
     "foot.termsUrl": "https://postdee.link/terms/en",
     "foot.privacyUrl": "https://postdee.link/privacy/en",
     "foot.japanSellerUrl": "/tokushoho",
-    "site.title": "PostDee: post short videos to every channel from one place"
+    "site.title": "PostDee: post short videos to every channel from one place",
+    "site.description": "Post one short video to TikTok, YouTube Shorts, Instagram Reels, Facebook Reels and Threads at once, from one place."
   },
   "vi": {
     "skip": "Chuyển đến nội dung",
@@ -425,7 +427,8 @@ window.PostDeeSiteCopy = {
     "foot.termsUrl": "https://postdee.link/terms/en",
     "foot.privacyUrl": "https://postdee.link/privacy/en",
     "foot.japanSellerUrl": "/tokushoho",
-    "site.title": "PostDee: đăng video ngắn lên mọi kênh từ một nơi"
+    "site.title": "PostDee: đăng video ngắn lên mọi kênh từ một nơi",
+    "site.description": "Đăng một video ngắn lên TikTok, YouTube Shorts, Instagram Reels, Facebook Reels và Threads cùng lúc, từ một nơi."
   },
   "tl": {
     "skip": "Lumaktaw sa nilalaman",
@@ -567,7 +570,8 @@ window.PostDeeSiteCopy = {
     "foot.termsUrl": "https://postdee.link/terms/en",
     "foot.privacyUrl": "https://postdee.link/privacy/en",
     "foot.japanSellerUrl": "/tokushoho",
-    "site.title": "PostDee: mag-post ng maiikling video sa bawat channel mula sa iisang lugar"
+    "site.title": "PostDee: mag-post ng maiikling video sa bawat channel mula sa iisang lugar",
+    "site.description": "I-post ang isang maikling video sa TikTok, YouTube Shorts, Instagram Reels, Facebook Reels at Threads nang sabay-sabay, mula sa iisang lugar."
   },
   "ja": {
     "skip": "本文へスキップ",
@@ -709,7 +713,8 @@ window.PostDeeSiteCopy = {
     "foot.termsUrl": "https://postdee.link/terms/en",
     "foot.privacyUrl": "https://postdee.link/privacy/en",
     "foot.japanSellerUrl": "/tokushoho",
-    "site.title": "PostDee｜ショート動画をひとつの場所からすべてのチャンネルに投稿"
+    "site.title": "PostDee｜ショート動画をひとつの場所からすべてのチャンネルに投稿",
+    "site.description": "1本のショート動画を、TikTok、YouTube Shorts、Instagram Reels、Facebook Reels、Threadsへひとつの場所からまとめて投稿。"
   },
   "es": {
     "skip": "Saltar al contenido",
@@ -851,7 +856,8 @@ window.PostDeeSiteCopy = {
     "foot.termsUrl": "https://postdee.link/terms/en",
     "foot.privacyUrl": "https://postdee.link/privacy/en",
     "foot.japanSellerUrl": "/tokushoho",
-    "site.title": "PostDee: publica videos cortos en todos tus canales desde un solo lugar"
+    "site.title": "PostDee: publica videos cortos en todos tus canales desde un solo lugar",
+    "site.description": "Publica un video corto en TikTok, YouTube Shorts, Instagram Reels, Facebook Reels y Threads al mismo tiempo, desde un solo lugar."
   },
   "pt": {
     "skip": "Pular para o conteúdo",
@@ -993,6 +999,7 @@ window.PostDeeSiteCopy = {
     "foot.termsUrl": "https://postdee.link/terms/en",
     "foot.privacyUrl": "https://postdee.link/privacy/en",
     "foot.japanSellerUrl": "/tokushoho",
-    "site.title": "PostDee: poste vídeos curtos em todos os canais de um só lugar"
+    "site.title": "PostDee: poste vídeos curtos em todos os canais de um só lugar",
+    "site.description": "Poste um vídeo curto no TikTok, YouTube Shorts, Instagram Reels, Facebook Reels e Threads ao mesmo tempo, de um só lugar."
   }
 };

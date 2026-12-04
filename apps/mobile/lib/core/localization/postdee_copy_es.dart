@@ -144,6 +144,16 @@ const spanishUiTranslations = <String, String>{
       'Publica una vez. Vende en todas partes.',
   'Post one video to TikTok, Shorts,\nReels and Facebook at once.':
       'Publica un video en TikTok, Shorts,\nReels y Facebook a la vez.',
+  'Post one video to TikTok, Shorts, Reels, Facebook and Threads at once.':
+      'Publica un video en TikTok, Shorts, Reels, Facebook y Threads a la vez.',
+  'Trouble signing in? Write to us at ':
+      '¿No puedes iniciar sesión? Escríbenos a ',
+  'Could not open your mail app. Write to us at {email}.':
+      'No se pudo abrir tu app de correo. Escríbenos a {email}.',
+  'Trimming clips and buying plans happen in the mobile app.':
+      'Recortar clips y comprar planes se hace en la app del celular.',
+  'Get the app on Google Play':
+      'Descarga la app en Google Play',
   'One account works on the web and in the mobile app.':
       'Una sola cuenta funciona en el sitio web y en la app del celular.',
   'New to PostDee? Use the buttons above. It is free to start.':

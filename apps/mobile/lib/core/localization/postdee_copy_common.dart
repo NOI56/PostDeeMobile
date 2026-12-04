@@ -129,6 +129,26 @@ const commonUiTranslations = <String, (String, String)>{
     'Mag-sign in o mag-sign up nang libre'
   ),
   'Back to home page': ('Về trang chủ', 'Bumalik sa home page'),
+  'Post one video to TikTok, Shorts, Reels, Facebook and Threads at once.': (
+    'Đăng cùng lúc một video lên TikTok, Shorts, Reels, Facebook và Threads.',
+    'I-post ang isang video sa TikTok, Shorts, Reels, Facebook at Threads nang sabay-sabay.'
+  ),
+  'Trouble signing in? Write to us at ': (
+    'Không đăng nhập được? Hãy viết cho chúng tôi tại ',
+    'Hindi makapag-sign in? Sumulat sa amin sa '
+  ),
+  'Could not open your mail app. Write to us at {email}.': (
+    'Không mở được ứng dụng email. Hãy viết cho chúng tôi tại {email}.',
+    'Hindi mabuksan ang email app mo. Sumulat sa amin sa {email}.'
+  ),
+  'Trimming clips and buying plans happen in the mobile app.': (
+    'Cắt video và mua gói được thực hiện trong ứng dụng di động.',
+    'Sa mobile app ginagawa ang pag-trim ng clip at pagbili ng plan.'
+  ),
+  'Get the app on Google Play': (
+    'Tải ứng dụng trên Google Play',
+    'Kunin ang app sa Google Play'
+  ),
   'By continuing you accept our ': (
     'Khi tiếp tục, bạn đồng ý với ',
     'Sa pagpapatuloy, tinatanggap mo ang aming '

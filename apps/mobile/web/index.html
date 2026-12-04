@@ -18,8 +18,18 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Upload one video, then post or schedule it to your social channels from one place.">
+  <meta name="description" content="โพสต์คลิปสั้นไป TikTok, YouTube Shorts, Instagram Reels, Facebook Reels และ Threads พร้อมกันจากที่เดียว | Post one short video to all your channels from one place.">
   <meta name="theme-color" content="#0E9F6E">
+
+  <!-- Share cards (chat apps and social posts). They need an absolute
+       address, so the image is the public site's icon; the Staging site is
+       not indexed, so its cards may show the same picture. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PostDee">
+  <meta property="og:title" content="PostDee: ลงครั้งเดียว ขายได้ทุกที่ | Post once. Sell everywhere.">
+  <meta property="og:description" content="โพสต์คลิปสั้นไป TikTok, YouTube Shorts, Instagram Reels, Facebook Reels และ Threads พร้อมกันจากที่เดียว | Post one short video to all your channels from one place.">
+  <meta property="og:image" content="https://postdee.app/icons/Icon-512.png">
+  <meta name="twitter:card" content="summary">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -49,11 +59,11 @@
         return;
       }
       root.setAttribute('data-mode', isApp ? 'app' : 'site');
-      if (isApp) return;
 
-      // The front page follows the app's language rule: the saved choice
-      // (the app's own setting, shared through localStorage), then a
-      // supported browser language, then English.
+      // Both modes follow the app's language rule: the saved choice (the
+      // app's own setting, shared through localStorage), then a supported
+      // browser language, then English. The front page uses it for its copy,
+      // the app's loading line for its text.
       var supported = { th: 'th', en: 'en', vi: 'vi', tl: 'tl', fil: 'tl', ja: 'ja' };
       // Spanish and Portuguese (2026-12-03) are offered on the Staging site
       // (and a local preview) only, like the Staging app; the Production site
@@ -79,6 +89,8 @@
       lang = lang || 'en';
       root.setAttribute('data-lang', lang);
       root.setAttribute('lang', { tl: 'fil', es: 'es-419', pt: 'pt-BR' }[lang] || lang);
+      if (isApp) return;
+
       // The markup is Thai; hide it for a moment while another language is
       // filled in, so nobody sees Thai flash first.
       if (lang !== 'th') {
@@ -101,19 +113,75 @@
     }
     #postdee-loading { display: none; }
     html[data-mode="app"] #postdee-loading {
-      position: fixed; inset: 0; display: flex;
-      align-items: center; justify-content: center;
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px;
     }
-    #postdee-loading img { width: 96px; height: 96px; }
+    /* Rounded like an app icon: the mark's own white square is not the page
+       colour. */
+    #postdee-loading img { width: 96px; height: 96px; border-radius: 22px; }
+    /* One line in the visitor's language and a thin moving bar, so a slow
+       download does not look like a stuck page. */
+    #postdee-loading p {
+      margin: 0; padding: 0 24px; text-align: center;
+      font-family: 'Anuphan', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      font-size: 15px; line-height: 1.5; color: #566A5E;
+    }
+    html[lang="ja"] #postdee-loading p {
+      font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Yu Gothic', Meiryo, system-ui, sans-serif;
+    }
+    .postdee-loading-bar {
+      position: relative; overflow: hidden;
+      width: 120px; height: 3px; border-radius: 3px; background: #E3EAE4;
+    }
+    .postdee-loading-bar span {
+      position: absolute; top: 0; left: 0; width: 40%; height: 100%;
+      border-radius: 3px; background: #0E9F6E;
+      animation: postdee-loading-move 1.2s ease-in-out infinite;
+    }
+    @keyframes postdee-loading-move {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(250%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .postdee-loading-bar span { animation: none; left: 30%; }
+    }
     html[data-mode="app"] #site { display: none; }
     /* No dark variant: the app opens in its light theme by default, so a
        dark loading page would flash before it. */
   </style>
 </head>
 <body>
-  <div id="postdee-loading" aria-hidden="true">
+  <div id="postdee-loading" role="status">
     <img src="icons/Icon-192.png" alt="">
+    <p id="postdee-loading-text"></p>
+    <div class="postdee-loading-bar" aria-hidden="true"><span></span></div>
   </div>
+  <script>
+    // The loading line, filled at once in the language the head script
+    // chose. The app mode does not load site/copy.js, so the text is here.
+    // After 10 seconds it says the connection is slow; hideLoading (end of
+    // the page) cancels that when the app appears.
+    (function () {
+      var lines = {
+        th: ['กำลังโหลด…', 'อินเทอร์เน็ตช้า อาจใช้เวลาอีกสักครู่'],
+        en: ['Loading…', 'Slow connection. This may take a little longer.'],
+        vi: ['Đang tải…', 'Mạng chậm. Có thể mất thêm chút thời gian.'],
+        tl: ['Naglo-load…', 'Mabagal ang koneksyon. Maaaring tumagal pa nang kaunti.'],
+        ja: ['読み込み中…', '通信が遅いため、もう少し時間がかかる場合があります。'],
+        // Spanish and Portuguese reach this page on the Staging site only.
+        es: ['Cargando…', 'La conexión está lenta. Esto puede tardar un poco más.'],
+        pt: ['Carregando…', 'A conexão está lenta. Isso pode demorar um pouco mais.']
+      };
+      var root = document.documentElement;
+      var text = document.getElementById('postdee-loading-text');
+      if (!text || root.getAttribute('data-mode') !== 'app') return;
+      var pair = lines[root.getAttribute('data-lang')] || lines.en;
+      text.textContent = pair[0];
+      window.postdeeLoadingSlowTimer = setTimeout(function () {
+        if (document.getElementById('postdee-loading')) text.textContent = pair[1];
+      }, 10000);
+    })();
+  </script>
 
   <div id="site">
     <a class="skip" href="#main" data-i18n="skip">ข้ามไปที่เนื้อหา</a>
@@ -503,6 +571,7 @@
       var site = document.getElementById('site');
       if (site) site.remove();
       function hideLoading() {
+        clearTimeout(window.postdeeLoadingSlowTimer);
         var loading = document.getElementById('postdee-loading');
         if (loading) loading.remove();
       }

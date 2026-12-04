@@ -42,6 +42,12 @@
       if (typeof href === 'string') el.setAttribute('href', href);
     });
     if (table['site.title']) document.title = table['site.title'];
+    // Search results and share cards read the head's description; the
+    // markup holds a bilingual one for visitors without scripts.
+    var description = document.querySelector('meta[name="description"]');
+    if (description && table['site.description']) {
+      description.setAttribute('content', table['site.description']);
+    }
     root.setAttribute('data-lang', lang);
     root.setAttribute('lang', { tl: 'fil', es: 'es-419', pt: 'pt-BR' }[lang] || lang);
     each('.js-lang', function (select) { select.value = lang; });

@@ -244,7 +244,11 @@ Current Stack:
   full-screen preview ("watch clip" and the review's "พรีวิว") has scissors in
   its top-right corner (owner request 2026-12-02) that open the editor with
   no channel limit for a clip of any length; any edit there, a plain trim
-  included, makes a new clip for every channel (`uploader_video_preview.dart`)
+  included, makes a new clip for every channel (`uploader_video_preview.dart`).
+  "ปรับ" on a part of a split clip opens the same editor on that part (owner
+  request 2026-12-04): edges stay between the parts beside it, crop is
+  greyed out, no clip can be added, and Next needs one piece
+  (`clip_split_part_editor.dart`, `clip_editor_part.dart`)
 - AI video editing is retired; see Retired Features above
 
 Note: Use the workspace Flutter SDK at `.tools/flutter/bin/flutter.bat` in the root checkout (Flutter 3.44.1 / Dart 3.12.1, the version CI pins). It is gitignored, so a linked worktree does not contain it; find the root with `git rev-parse --path-format=absolute --git-common-dir`. A global `flutter` on `PATH` may be a different version. Do not claim `flutter analyze` or `flutter test` passed if they haven't been actually run.

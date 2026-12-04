@@ -467,11 +467,15 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   in-progress forms are preserved during language changes.
 - Schedules use UTC ISO-8601 and display/edit in the phone's local time zone.
 - Phone verification has a country picker limited to the launch countries
-  (Thailand, the other ASEAN member states, Australia, New Zealand, the United
-  Arab Emirates, Qatar, Kuwait, Sri Lanka and Japan). It takes each country's local
+  (Thailand, the other ASEAN member states except Brunei and Timor-Leste,
+  Australia, New Zealand, the United Arab Emirates, Qatar, Kuwait, Sri Lanka,
+  Japan, Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, Micronesia,
+  Papua New Guinea and Belize). It takes each country's local
   mobile format or a `+` number from one of them, shows that country's example
   and sends E.164; a `+` code from elsewhere is named as not open yet. Firebase's
-  SMS region policy must allow the same list (`FIREBASE_SETUP.md`).
+  SMS region policy must allow the same list (`FIREBASE_SETUP.md`). From
+  build 2014 the Android app carries the reCAPTCHA SDK for SMS fraud scoring
+  (audit mode first, owner approval 2026-12-03).
 - Checkout reads the selected store product's localized price; scheduling and
   top-up copy no longer hard-code THB amounts. Internal `priceThb` fields and
   Thailand reference prices retain their existing compatibility meaning.
@@ -505,10 +509,16 @@ Current source state (verified baseline PR #64 and the pending-work integration)
   as every other country outside Thailand: plans Thai price + 50 baht,
   extra account sets Thai price + 20 baht, converted by Google) and the
   Japanese seller notice (特定商取引法に基づく表記) at
-  `https://postdee.app/tokushoho`, linked from the paywall and Account. No
-  other region at launch. Google Play sells
+  `https://postdee.app/tokushoho`, linked from the paywall and Account. Also on 2026-12-03 the owner opened
+  Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, Micronesia, Papua New
+  Guinea and Belize (English works, no registration found; small markets with
+  SMS-pumping risk, watched through the SMS fraud score and a monthly SMS
+  budget alert). Fourteen further Pacific and Caribbean islands wait for about
+  a week of SMS fraud scores. No other region at launch. Google Play sells
   subscriptions in neither Brunei nor Timor-Leste (they sit only in its "Rest
-  of the world" group, free downloads only). Before Indonesia is switched on
+  of the world" group, free downloads only), so on 2026-12-04 the owner closed
+  phone verification there: no verification SMS where plans cannot be
+  bought. Laos can now be priced in the Play subscription setup. Before Indonesia is switched on
   in the store, PSE registration with Komdigi must be settled; whether an
   individual developer can register is still being asked. Users must
   have reached the age of majority where they live and be at least 18. The app

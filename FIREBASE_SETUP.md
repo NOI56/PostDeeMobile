@@ -139,17 +139,21 @@ cd apps/mobile
 
 ## Phone verification countries (SMS region policy)
 
-Launch scope is Thailand and the other ASEAN member states (owner decision
-2026-11-13), Australia and New Zealand (owner decision 2026-11-28), and the
-United Arab Emirates, Qatar, Kuwait and Sri Lanka (owner decision
-2026-11-29), and Japan (owner decision 2026-12-03). The app's phone verification screen offers only these countries in its
-country picker and refuses a typed `+` number from anywhere else
+Launch scope is Thailand and the other ASEAN member states except Brunei and
+Timor-Leste (owner decision 2026-11-13; Brunei and Timor-Leste closed on
+2026-12-04 because Google Play cannot sell subscriptions there, and the owner's
+rule is no verification SMS where plans cannot be bought), Australia and New
+Zealand (owner decision 2026-11-28), the United Arab Emirates, Qatar, Kuwait
+and Sri Lanka (owner decision 2026-11-29), Japan (owner decision 2026-12-03),
+and Hong Kong, the Bahamas, the Solomon Islands, Vanuatu, Micronesia, Papua
+New Guinea and Belize (owner decision 2026-12-03). The app's phone
+verification screen offers only these countries in its country picker and
+refuses a typed `+` number from anywhere else
 (`apps/mobile/lib/features/auth/phone_verification_countries.dart`):
 
 | Country | ISO | Code |
 | --- | --- | --- |
 | Thailand | TH | +66 |
-| Brunei | BN | +673 |
 | Cambodia | KH | +855 |
 | Indonesia | ID | +62 |
 | Laos | LA | +856 |
@@ -157,7 +161,6 @@ country picker and refuses a typed `+` number from anywhere else
 | Myanmar | MM | +95 |
 | Philippines | PH | +63 |
 | Singapore | SG | +65 |
-| Timor-Leste | TL | +670 |
 | Vietnam | VN | +84 |
 | Australia | AU | +61 |
 | New Zealand | NZ | +64 |
@@ -166,6 +169,17 @@ country picker and refuses a typed `+` number from anywhere else
 | Kuwait | KW | +965 |
 | Sri Lanka | LK | +94 |
 | Japan | JP | +81 |
+| Hong Kong | HK | +852 |
+| Bahamas | BS | +1 242 |
+| Solomon Islands | SB | +677 |
+| Vanuatu | VU | +678 |
+| Micronesia | FM | +691 |
+| Papua New Guinea | PG | +675 |
+| Belize | BZ | +501 |
+
+The Bahamas share `+1` with the United States and Canada. The app keeps the
+area code 242 inside the Bahamas' code, so a `+1` number from anywhere else is
+refused; the Firebase policy can only allow the whole of `BS`.
 
 The app check runs on the phone and can be bypassed, so set the same list in
 every Firebase project that sends real SMS:
@@ -177,11 +191,15 @@ every Firebase project that sends real SMS:
 
 Current state:
 
-- **Production (`postdee-3c163`):** "Allow" with exactly the 18 countries in
+- **Production (`postdee-3c163`):** "Allow" with exactly the 23 countries in
   the table. The first 13 were set on 2026-11-28 (before that day it allowed
   Thailand only), the UAE, Qatar, Kuwait and Sri Lanka were added on
-  2026-11-29, and Japan on 2026-12-03. Firebase names Myanmar "Myanmar
-  (Burma)". No real OTP has been sent to a newly added country yet.
+  2026-11-29, Japan on 2026-12-03, the seven from Hong Kong to Belize on
+  2026-12-03, and Brunei and Timor-Leste were removed on 2026-12-04. Firebase
+  names Myanmar "Myanmar (Burma)". Installed builds up to 2013 still list
+  Brunei and Timor-Leste and not the seven; from those builds an SMS to Brunei
+  or Timor-Leste is refused by the policy. No real OTP has been sent to a newly
+  added country yet.
 - **Staging (`project-798caf7e-85b8-45e3-af7`):** "Allow" with an empty list.
   It was not changed.
 
@@ -189,6 +207,40 @@ To open or close a country, change the list in
 `phone_verification_countries.dart`, this table and the Firebase policy in the
 same change. Changing the policy is a Firebase setting and needs the owner's
 approval.
+
+### SMS fraud check (reCAPTCHA SMS defense)
+
+SMS pumping (bots requesting codes to premium numbers) is the main cost risk of
+phone verification. reCAPTCHA SMS defense lets the sign-in system score every
+SMS request from 0.0 (looks genuine) to 1.0 (looks like toll fraud) before it
+sends the code. Owner approval (2026-12-03): turn it on in audit mode first,
+Staging before Production, then decide on blocking from the scores.
+
+- **App:** the Android app depends on
+  `com.google.android.recaptcha:recaptcha` 18.7.1 (`android/app/build.gradle.kts`,
+  checked by `test/sms_defense_config_test.dart`); Firebase Auth Android
+  24.x comes from the plugin's BoM. Google requires 18.5.1 or later and Firebase
+  Auth 23.1.0 or later. The first build with it is 2014. iOS would need the
+  reCAPTCHA iOS SDK (Firebase iOS 11.6.0 or later) and is not set up; phone
+  verification runs in the Android app only today.
+- **Project setting** (Identity Toolkit `projects.updateConfig`, field
+  `recaptchaConfig`): `phoneEnforcementState` is `OFF`, `AUDIT` ("assessment is
+  created, result is not used to enforce") or `ENFORCE`;
+  `useSmsTollFraudProtection: true` turns on the toll fraud score;
+  `tollFraudManagedRules: [{ startScore, action: BLOCK }]` blocks requests whose
+  score is above `startScore` (0.0 to 0.9; Google suggests starting at 0.8)
+  and only acts in `ENFORCE`. It needs the reCAPTCHA Enterprise API enabled in
+  the same Google Cloud project.
+- **Audit first:** `AUDIT` blocks nothing, so builds without the SDK keep
+  working. `ENFORCE` refuses requests from app versions without reCAPTCHA
+  (Google: enforcing "breaks prior app versions that are not integrated with
+  reCAPTCHA"), so switch to it only after almost every installed build is 2014
+  or later, and only with the owner's approval.
+- **Reading the scores:** Cloud Monitoring, resource "Identity Toolkit Tenant",
+  metrics `identitytoolkit.googleapis.com/recaptcha/sms_tf_risk_scores`
+  (score spread), `.../recaptcha/token_count` (`MISSING` = an old build) and
+  `.../recaptcha/verdict_count`.
+- **State:** not switched on in any project yet (2026-12-04).
 
 ## Backend Checklist
 

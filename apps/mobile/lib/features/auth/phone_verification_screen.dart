@@ -261,7 +261,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
       _chosenCountry = picked;
       _errorMessage = null;
       // A full number from another country would overrule the new choice.
-      final typed = _phoneController.text.trim();
+      final typed = _phoneController.text.replaceAll(RegExp(r'[\s\-().]'), '');
       if (typed.startsWith('+') && !typed.startsWith('+${picked.dialCode}')) {
         _phoneController.clear();
       }
@@ -489,12 +489,12 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                   ),
                   child: Semantics(
                     label:
-                        '${_phoneVerificationText(context, 'เปลี่ยนประเทศ', 'Change country')}: $countryName +${country.dialCode}',
+                        '${_phoneVerificationText(context, 'เปลี่ยนประเทศ', 'Change country')}: $countryName ${country.dialCodeText}',
                     excludeSemantics: true,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('+${country.dialCode}'),
+                        Text(country.dialCodeText),
                         const Icon(Icons.expand_more, size: 20),
                       ],
                     ),
@@ -790,7 +790,7 @@ class _PhoneCountrySheet extends StatelessWidget {
                               ),
                               const SizedBox(width: AppTheme.spaceMd),
                               Text(
-                                '+${country.dialCode}',
+                                country.dialCodeText,
                                 style: textTheme.bodyMedium
                                     ?.copyWith(color: AppTheme.textSecondary),
                               ),

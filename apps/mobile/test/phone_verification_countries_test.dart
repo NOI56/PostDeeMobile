@@ -9,12 +9,13 @@ PhoneVerificationCountry _country(String iso) =>
 
 void main() {
   test(
-      'launch countries are Thailand, the other ASEAN member states, '
-      'Australia, New Zealand, the UAE, Qatar, Kuwait, Sri Lanka and Japan',
-      () {
+      'launch countries are Thailand, ASEAN without Brunei and Timor-Leste, '
+      'Australia, New Zealand, the UAE, Qatar, Kuwait, Sri Lanka, Japan and '
+      'the seven countries opened on 2026-12-03', () {
     expect(phoneVerificationCountries.map((c) => c.isoCode).toList(), [
-      'TH', 'BN', 'KH', 'ID', 'LA', 'MY', 'MM', 'PH', 'SG', 'TL', 'VN', //
+      'TH', 'KH', 'ID', 'LA', 'MY', 'MM', 'PH', 'SG', 'VN', //
       'AU', 'NZ', 'AE', 'QA', 'KW', 'LK', 'JP', //
+      'HK', 'BS', 'SB', 'VU', 'FM', 'PG', 'BZ', //
     ]);
     expect(phoneVerificationCountries.first, same(thailandPhoneCountry));
   });
@@ -45,6 +46,17 @@ void main() {
     expect(_country('JP').nameFor('ja'), '日本');
     expect(_country('JP').nameFor('th'), 'ญี่ปุ่น');
     expect(_country('MY').nameFor('id'), 'Malaysia');
+    expect(_country('HK').nameFor('th'), 'ฮ่องกง');
+    expect(_country('PG').nameFor('vi'), 'Papua New Guinea');
+    expect(_country('BZ').nameFor('es'), 'Belice');
+  });
+
+  test('the calling code reads as people write it', () {
+    expect(_country('TH').dialCodeText, '+66');
+    expect(_country('HK').dialCodeText, '+852');
+    // The Bahamas keep area code 242 inside the +1 zone.
+    expect(_country('BS').dialCode, '1242');
+    expect(_country('BS').dialCodeText, '+1 242');
   });
 
   test('every hint example is a valid number of its own country', () {
@@ -73,8 +85,6 @@ void main() {
     ('012 345 678', 'KH', '+85512345678', 'KH'),
     ('+856 20 5512 3456', 'TH', '+8562055123456', 'LA'),
     ('09 1234 5678', 'MM', '+95912345678', 'MM'),
-    ('712 3456', 'BN', '+6737123456', 'BN'),
-    ('+670 7723 4567', 'TH', '+67077234567', 'TL'),
     ('0412 345 678', 'AU', '+61412345678', 'AU'),
     ('412 345 678', 'AU', '+61412345678', 'AU'),
     ('+61 412 345 678', 'TH', '+61412345678', 'AU'),
@@ -96,6 +106,21 @@ void main() {
     ('080 1234 5678', 'JP', '+818012345678', 'JP'),
     ('07012345678', 'JP', '+817012345678', 'JP'),
     ('+81 90-1234-5678', 'TH', '+819012345678', 'JP'),
+    ('5123 4567', 'HK', '+85251234567', 'HK'),
+    ('+852 9123 4567', 'TH', '+85291234567', 'HK'),
+    ('359-1234', 'BS', '+12423591234', 'BS'),
+    ('242-359-1234', 'BS', '+12423591234', 'BS'),
+    ('+1 (242) 359-1234', 'TH', '+12423591234', 'BS'),
+    ('741 2345', 'SB', '+6777412345', 'SB'),
+    ('+677 874 1234', 'TH', '+6778741234', 'SB'),
+    ('591 2345', 'VU', '+6785912345', 'VU'),
+    ('+678 771 2345', 'TH', '+6787712345', 'VU'),
+    ('920 1234', 'FM', '+6919201234', 'FM'),
+    ('+691 970 1234', 'TH', '+6919701234', 'FM'),
+    ('7012 3456', 'PG', '+67570123456', 'PG'),
+    ('+675 7123 4567', 'TH', '+67571234567', 'PG'),
+    ('622-1234', 'BZ', '+5016221234', 'BZ'),
+    ('+501 610 1234', 'TH', '+5016101234', 'BZ'),
   ];
   for (final (input, selected, e164, detected) in accepted) {
     test('reads "$input" with $selected selected as $e164', () {
@@ -117,7 +142,6 @@ void main() {
     ('', 'TH'),
     ('0212345678', 'TH'),
     ('08123456', 'SG'),
-    ('0712 3456', 'BN'),
     ('0812345678', 'PH'),
     // Australian landline (02) and a short mobile.
     ('0212345678', 'AU'),
@@ -141,6 +165,20 @@ void main() {
     ('0312345678', 'JP'),
     ('090123456', 'JP'),
     ('06012345678', 'JP'),
+    // Hong Kong landline (2) and a short mobile.
+    ('21234567', 'HK'),
+    ('5123456', 'HK'),
+    // Bahamas numbers starting with 1, and the area code with a short number.
+    ('1591234', 'BS'),
+    ('24235912', 'BS'),
+    // Solomon Islands landline (2), Vanuatu landline (2), Micronesia
+    // landline (3), Papua New Guinea old seven-digit mobile, Belize
+    // landline (2).
+    ('2123456', 'SB'),
+    ('2212345', 'VU'),
+    ('3201234', 'FM'),
+    ('7123456', 'PG'),
+    ('2221234', 'BZ'),
   ];
   for (final (input, selected) in malformed) {
     test('rejects malformed "$input" for $selected', () {
@@ -156,6 +194,11 @@ void main() {
     '+000123456789',
     '+1234567890123456',
     '+86 138 0013 8000',
+    // Closed on 2026-12-04: Google Play cannot sell plans there.
+    '+673 712 3456',
+    '+670 7723 4567',
+    // The +1 zone outside the Bahamas.
+    '+1 416 555 0123',
   ]) {
     test('reports "$input" as a country that is not open yet', () {
       final read = readPhoneVerificationInput(input, thailandPhoneCountry);
@@ -179,6 +222,9 @@ void main() {
     expect(pick(const [Locale('si', 'LK')], 'en').isoCode, 'LK');
     expect(pick(const [Locale('ja', 'JP')], 'en').isoCode, 'JP');
     expect(pick(const [Locale('en', 'US')], 'ja').isoCode, 'JP');
+    expect(pick(const [Locale('zh', 'HK')], 'en').isoCode, 'HK');
+    expect(pick(const [Locale('en', 'BS')], 'en').isoCode, 'BS');
+    expect(pick(const [Locale('ms', 'BN')], 'en').isoCode, 'TH');
     expect(pick(const [Locale('en', 'US'), Locale('vi', 'VN')], 'en').isoCode,
         'VN');
     expect(pick(const [Locale('th', 'TH')], 'vi').isoCode, 'TH');

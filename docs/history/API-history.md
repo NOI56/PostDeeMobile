@@ -15,6 +15,39 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## AI caption re-run fixes: on-screen language and the clip's look (2026-12-04, local candidate)
+
+The quality guards and the search wording below were measured again in the
+Staging app (emulator build 12315, the same 15 clips, 39 Staging credits, 31
+saved results). Most items improved, and two things got worse or appeared.
+`POST /captions/generate-from-clip` keeps its request and response shape, its
+prices and its three AI calls.
+
+- Tagalog text on screen came back as English captions three times out of
+  three (before the guards it was Tagalog). The evidence stage labels a
+  Tagalog sentence with English words in it `en`, and the new on-screen
+  language rule then forced English. For a clip without speech whose
+  on-screen text is labelled `en`, code now fixes only the script: the
+  writing and audit stages choose the language of the sentences on screen
+  and declare it, and a text in another script is still refused. Every other
+  label fixes its language as before. The evidence prompt asks for the
+  sentence's own language code when English words are mixed in.
+- One Standard caption ended with a description of the frame ("dark text on
+  a light background"). The writing rules now forbid describing how the clip
+  looks.
+
+Measured and unchanged by this record: Standard still misreads one Thai word
+on screen ("เดรสลินิน" as "เดรสสลิม", three of three; Smart reads it
+correctly), Smart still returns one to three hashtags for some clips, and a
+"longer" caption with soft selling is still about 275 characters. The backup
+model of Standard started on 22 of 23 requests before the guards and 21 of
+23 after, so the guards did not add model calls; the first stage of Standard
+takes longer than the 8-second backup timer for these clips either way.
+
+Tests in `captionQualityGuards.test.ts`. No schema, environment or app
+change. Reference: `API.md`, "Caption quality guards (2026-12-04)",
+"On-screen text labelled English".
+
 ## AI caption search wording and hashtags (2026-12-04, local candidate)
 
 The owner then asked about search (SEO) in the captions the phone app writes.

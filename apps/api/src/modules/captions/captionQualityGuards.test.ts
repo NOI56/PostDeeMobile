@@ -235,6 +235,76 @@ describe('caption language for a clip with on-screen text and no speech', () => 
   });
 });
 
+// Re-test on Staging (2026-12-04): Tagalog text on a milk tea clip came back
+// as English captions three times of three, where it was Tagalog before the
+// on-screen rule. The evidence stage calls such text English, and the script
+// check cannot tell two Latin-script languages apart.
+describe('on-screen text the evidence stage calls English', () => {
+  const tagalogSlides = ['Bagong milk tea shop sa Quezon City', 'Brown Sugar Milk Tea – ₱120', 'Malambot ang pearls, mabango ang tsaa',
+    'Medyo matamis para sa akin', 'Next time, kalahating sugar na lang'];
+  const tagalogCaption = 'Bagong milk tea shop sa Quezon City. Malambot ang pearls, pero medyo matamis para sa akin.';
+  const englishSlides = ['Handmade soy candles', 'Lavender, cedar and citrus scents', 'Burn time 40 hours each'];
+  const englishCaption = 'Handmade soy candles in lavender, cedar and citrus. Each one burns for 40 hours.';
+  const openLanguage = 'ให้ใช้ภาษาของข้อความที่ผู้สร้างใส่บนคลิปกับข้อความทั้งหมด';
+
+  it('lets the writing stage name the language of that text instead of fixing English', async () => {
+    const { fetchImpl, pending } = run(textOnly(tagalogSlides, 'en'), draft(tagalogCaption, 'tl', { hashtags: ['#milktea'] }));
+    const result = await pending;
+    expect(result.caption).toBe(tagalogCaption);
+    expect(result.hashtags).toEqual(['#milktea']);
+    expect(result.context).toMatchObject({ selectedCaptionLanguage: 'tl' });
+    for (const call of [1, 2]) {
+      const prompt = promptOf(fetchImpl, call);
+      expect(prompt).not.toContain('ภาษาที่ต้องใช้ในข้อความทั้งหมดคือ');
+      expect(prompt).toContain(openLanguage);
+      expect(prompt).toContain('ถ้าประโยคบนคลิปเป็นภาษาอื่นที่มีคำอังกฤษปน ให้ใช้ภาษานั้น ไม่ใช่ภาษาอังกฤษ');
+    }
+  });
+
+  it('still writes English for text that is English', async () => {
+    const { pending } = run(textOnly(englishSlides, 'en'), draft(englishCaption, 'en'));
+    const result = await pending;
+    expect(result.caption).toBe(englishCaption);
+    expect(result.context).toMatchObject({ selectedCaptionLanguage: 'en' });
+  });
+
+  it('refuses an app-language caption in another script for that clip', async () => {
+    const thaiCandleCaption = 'เทียนหอมไขถั่วเหลืองทำมือ มีกลิ่นลาเวนเดอร์ ซีดาร์ และซิตรัส จุดได้ 40 ชั่วโมง';
+    await expect(run(textOnly(englishSlides, 'en'), draft(thaiCandleCaption, 'th')).pending).rejects.toMatchObject(groundingFailed);
+    await expect(run(textOnly(tagalogSlides, 'en'), draft(thaiCandleCaption, 'tl')).pending).rejects.toMatchObject(groundingFailed);
+  });
+
+  it('keeps fixing a language the evidence stage names other than English', async () => {
+    const portugueseSlides = ['Brigadeiro de 3 ingredientes', 'Leite condensado, chocolate em pó e manteiga', 'Mexa em fogo baixo por 10 minutos'];
+    const { fetchImpl, pending } = run(textOnly(portugueseSlides, 'pt'),
+      draft('Brigadeiro de 3 ingredientes: leite condensado, chocolate em pó e manteiga.', 'pt'));
+    await pending;
+    expect(promptOf(fetchImpl, 1)).toContain(forcedLanguage('pt'));
+    expect(promptOf(fetchImpl, 1)).not.toContain(openLanguage);
+  });
+
+  it('asks the evidence stage for the sentence language when English words are mixed in', async () => {
+    const { fetchImpl, pending } = run(textOnly(tagalogSlides, 'tl'), draft(tagalogCaption, 'tl'));
+    await pending;
+    expect(bodyOf(fetchImpl, 0).systemInstruction.parts[0]!.text)
+      .toContain('ประโยคภาษาอื่นที่มีคำอังกฤษปนให้ใช้รหัสของภาษานั้น ไม่ใช่ "en"');
+    // The catalog code for Tagalog is "fil".
+    expect(promptOf(fetchImpl, 1)).toContain(forcedLanguage('fil'));
+  });
+});
+
+// Same re-test: one Standard caption of four for a text-only clip ended with
+// "ข้อความสีเข้มบนพื้นหลังอ่อน" (dark text on a light background).
+describe('how the clip looks is not caption content', () => {
+  it('tells the writing and audit stages not to describe the look of the clip', async () => {
+    const { fetchImpl, pending } = run(englishSpeech, draft(english(120), 'en'));
+    await pending;
+    for (const call of [1, 2]) {
+      expect(promptOf(fetchImpl, call)).toContain('ห้ามบรรยายหน้าตาของคลิปเอง เช่น สีตัวอักษร สีพื้นหลัง แบบอักษร หรือการจัดวางข้อความ');
+    }
+  });
+});
+
 describe('script check for every language in automatic mode', () => {
   const japaneseSpeech = speech('京都の小さなカフェに来ました。抹茶ラテは六百五十円です。朝は静かで、窓際の席から庭が見えます。', 'ja');
   const vietnameseSpeech = speech('Hôm nay mình thử áo sơ mi linen này nha. Vải mát, mặc rất thoải mái, có bốn size từ S đến XL.', 'vi');

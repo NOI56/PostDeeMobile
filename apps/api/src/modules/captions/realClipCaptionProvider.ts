@@ -58,7 +58,11 @@ export type RealClipCaptionGenerateInput = {
 export type RealClipCaptionTraceEvent =
   | { type: 'request'; model: string; stage: 'evidence' | 'write' | 'audit'; atMs: number; ms: number; result: string }
   | { type: 'backup'; reason: 'hedge' | 'error'; atMs: number }
-  | { type: 'model'; model: string; role: 'primary' | 'backup'; atMs: number; ms: number; result: string };
+  | { type: 'model'; model: string; role: 'primary' | 'backup'; atMs: number; ms: number; result: string }
+  // Language codes only: what the evidence stage heard and read, which rule
+  // fixed the caption language, and the language the writing stage declared.
+  | { type: 'language'; model: string; atMs: number; spoken: string; onScreen: string;
+      rule: 'requested' | 'speech' | 'on_screen' | 'on_screen_english' | 'none'; written: string };
 
 // Same shape the route returns, but `model` is the real provider/model id
 // instead of the local template literal. `answeredBy` says whether the tier's
@@ -181,8 +185,8 @@ const onScreenCaptionLanguage = (evidence: ClipEvidence) => {
 // The evidence stage calls a sentence of another language that borrows English
 // words English, and the script check cannot tell two Latin-script languages
 // apart (re-test 2026-12-04: Tagalog text came back as English captions). So
-// an English label for on-screen text fixes the script only, and the writing
-// stage names the language.
+// an English label for on-screen text fixes the script only: the writing
+// stage is told English with one exception, and names the language it used.
 const onScreenLanguageIsOpen = (evidence: ClipEvidence) =>
   !spokenCaptionLanguage(evidence) && onScreenCaptionLanguage(evidence) === 'en';
 
@@ -194,22 +198,36 @@ const clipCaptionLanguage = (evidence: ClipEvidence) =>
 const requestedCaptionLanguage = (request: RealClipCaptionRequest) =>
   request.captionLanguage && request.captionLanguage !== 'auto' ? request.captionLanguage : undefined;
 
-const openLanguageInstruction =
-  'คลิปนี้ไม่มีเสียงพูด ให้ใช้ภาษาของข้อความที่ผู้สร้างใส่บนคลิปกับข้อความทั้งหมด รวม caption, captionOptions, youtubeTitle, seoKeywords, hashtags และทุก platformCaptions ' +
-  'ถ้าประโยคบนคลิปเป็นภาษาอื่นที่มีคำอังกฤษปน ให้ใช้ภาษานั้น ไม่ใช่ภาษาอังกฤษ ถ้าเป็นภาษาอังกฤษล้วนให้ใช้ภาษาอังกฤษ ' +
-  'กำหนด captionLanguage เป็นรหัสของภาษาที่ใช้ ห้ามเปลี่ยนเป็นภาษาของแอปหรือภาษาไทยเพียงเพราะคำสั่งนี้เขียนภาษาไทย. ';
+// English has to be named: left open, the writing stage fell back to the app
+// language for English text (second re-test 2026-12-04, refused twice).
+const mixedLanguageException =
+  'ข้อยกเว้นเดียว: ถ้าประโยคบนคลิปเป็นภาษาอื่นที่เขียนด้วยอักษรละตินและมีแค่คำอังกฤษปน เช่น ภาษาตากาล็อก มลายู หรืออินโดนีเซีย ' +
+  'ให้ใช้ภาษานั้นกับข้อความทั้งหมดแทนภาษาอังกฤษ และกำหนด captionLanguage เป็นรหัสของภาษานั้น. ';
 
 const languageInstruction = (request: RealClipCaptionRequest, evidence: ClipEvidence) => {
   const requested = requestedCaptionLanguage(request);
-  if (!requested && onScreenLanguageIsOpen(evidence)) return openLanguageInstruction;
-  const language = requested ?? clipCaptionLanguage(evidence);
+  const open = !requested && onScreenLanguageIsOpen(evidence);
+  const language = requested ?? (open ? 'en' : clipCaptionLanguage(evidence));
   const reason = requested ? 'ตามที่ผู้ใช้เลือก แม้ต่างจากภาษาพูดในคลิป'
     : spokenCaptionLanguage(evidence) ? 'ตามคำพูดจริง' : 'ตามข้อความที่ผู้สร้างใส่บนคลิป เพราะคลิปไม่มีเสียงพูด';
   return language
     ? `ภาษาที่ต้องใช้ในข้อความทั้งหมดคือ ${describeCaptionLanguage(language)} ${reason} รวม caption, captionOptions, youtubeTitle, seoKeywords, hashtags และทุก platformCaptions ` +
-      `กำหนด captionLanguage เป็น "${language}" ห้ามเปลี่ยนเป็นภาษาไทยเพียงเพราะคำสั่งนี้เขียนภาษาไทย. ` + captionScriptInstruction(language)
+      `กำหนด captionLanguage เป็น "${language}" ห้ามเปลี่ยนเป็นภาษาไทยเพียงเพราะคำสั่งนี้เขียนภาษาไทย. ` + captionScriptInstruction(language) +
+      (open ? mixedLanguageException : '')
     : '';
 };
+
+// Model output: only a short language code may reach the log.
+const traceLanguageCode = (value: string) => {
+  const code = normalizeLanguage(value);
+  return /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(code) ? code : 'und';
+};
+
+const captionLanguageRule = (request: RealClipCaptionRequest, evidence: ClipEvidence) =>
+  requestedCaptionLanguage(request) ? 'requested' as const
+    : spokenCaptionLanguage(evidence) ? 'speech' as const
+      : onScreenLanguageIsOpen(evidence) ? 'on_screen_english' as const
+        : onScreenCaptionLanguage(evidence) ? 'on_screen' as const : 'none' as const;
 
 const retryableStatuses = new Set([429, 500, 502, 503, 504]);
 
@@ -1120,6 +1138,11 @@ export const createGeminiRealClipCaptionProvider = ({
       generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
     });
     const candidate = mapResult(await requestText(writingBody, 'write'), input, candidateModel);
+    tracer.emit({
+      type: 'language', model: candidateModel, atMs: tracer.at(),
+      spoken: traceLanguageCode(evidence.detectedSpokenLanguage), onScreen: traceLanguageCode(evidence.onScreenTextLanguage),
+      rule: captionLanguageRule(input.request, evidence), written: traceLanguageCode(candidate.context.selectedCaptionLanguage)
+    });
     const auditBody = JSON.stringify({
       systemInstruction: { parts: [{ text: buildSystemPrompt(input.request) }] },
       contents: [{ role: 'user', parts: [{ text: buildAuditInstruction(input, evidence, candidate) }] }],

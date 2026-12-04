@@ -4861,6 +4861,14 @@ AI caption trace {"tier":"smart","mode":"AUDIO_WITH_FRAMES","channels":1,"status
 - **`models`:** each model's final result (`ok`, `insufficient_evidence`,
   `grounding_failed`, `invalid_output`, `http_<status>`, `stage_timeout`,
   `aborted`). `backup` holds the backup start `reason` and `atMs`.
+- **`languages` (2026-12-04):** one entry per model once its writing stage
+  has answered, absent otherwise: `spoken` and `onScreen` are the language
+  codes the evidence stage reported, `rule` says what fixed the caption
+  language (`requested`, `speech`, `on_screen`, `on_screen_english` for the
+  English label with its exception, or `none` when the writing stage chose),
+  and `written` is the language the writing stage declared. Each value is a
+  short language code or `und`; anything else a model returns is logged as
+  `und`.
 - **Never logged:** user or account ids, storage keys, media, transcripts,
   caption text, guidance, API keys and error messages. No response field
   changes.
@@ -4943,14 +4951,17 @@ with `isFallback: true`.
   text `en` because it borrows English words, and the script check cannot
   tell two languages of one script apart, so the rule above then forced
   English. For a clip without speech whose on-screen text is labelled `en`,
-  code now fixes only the script: the writing and audit stages are told to
-  use the language of the sentences on screen (that language, not English,
-  when English words are only mixed in; English when the text is all
-  English) and to declare it in `captionLanguage`, and a `caption`, option or
+  code now fixes only the script. The writing and audit stages are told the
+  language is English, with one exception: when the sentences on screen are
+  another Latin-script language with English words only mixed in, they use
+  that language and declare it in `captionLanguage`. A `caption`, option or
   channel `caption` with more letters of another script than Latin letters is
-  refused, so the app language cannot take over. Every other label still
-  fixes its language as above. The evidence prompt also asks for the code of
-  the sentence's own language when English words are mixed in.
+  refused, so the app language cannot take over. English has to be named:
+  a first version that only said "use the language of the text on screen"
+  made Standard fall back to the app language for English text, and both
+  test requests were refused. Every other label still fixes its language as
+  above. The evidence prompt also asks for the code of the sentence's own
+  language when English words are mixed in.
 - **The clip's look is not caption content (same change):** one Standard
   caption in the re-run ended with a description of the frame ("dark text on
   a light background"). The writing rules, which the audit also receives,

@@ -245,9 +245,9 @@ describe('on-screen text the evidence stage calls English', () => {
   const tagalogCaption = 'Bagong milk tea shop sa Quezon City. Malambot ang pearls, pero medyo matamis para sa akin.';
   const englishSlides = ['Handmade soy candles', 'Lavender, cedar and citrus scents', 'Burn time 40 hours each'];
   const englishCaption = 'Handmade soy candles in lavender, cedar and citrus. Each one burns for 40 hours.';
-  const openLanguage = 'ให้ใช้ภาษาของข้อความที่ผู้สร้างใส่บนคลิปกับข้อความทั้งหมด';
+  const mixedException = 'ข้อยกเว้นเดียว: ถ้าประโยคบนคลิปเป็นภาษาอื่นที่เขียนด้วยอักษรละตินและมีแค่คำอังกฤษปน';
 
-  it('lets the writing stage name the language of that text instead of fixing English', async () => {
+  it('names English with one exception, so the writing stage can keep the language of that text', async () => {
     const { fetchImpl, pending } = run(textOnly(tagalogSlides, 'en'), draft(tagalogCaption, 'tl', { hashtags: ['#milktea'] }));
     const result = await pending;
     expect(result.caption).toBe(tagalogCaption);
@@ -255,9 +255,9 @@ describe('on-screen text the evidence stage calls English', () => {
     expect(result.context).toMatchObject({ selectedCaptionLanguage: 'tl' });
     for (const call of [1, 2]) {
       const prompt = promptOf(fetchImpl, call);
-      expect(prompt).not.toContain('ภาษาที่ต้องใช้ในข้อความทั้งหมดคือ');
-      expect(prompt).toContain(openLanguage);
-      expect(prompt).toContain('ถ้าประโยคบนคลิปเป็นภาษาอื่นที่มีคำอังกฤษปน ให้ใช้ภาษานั้น ไม่ใช่ภาษาอังกฤษ');
+      // Left open, the writing stage fell back to the app language for English text.
+      expect(prompt).toContain(`${forcedLanguage('en')} (English) ตามข้อความที่ผู้สร้างใส่บนคลิป`);
+      expect(prompt).toContain(mixedException);
     }
   });
 
@@ -280,7 +280,7 @@ describe('on-screen text the evidence stage calls English', () => {
       draft('Brigadeiro de 3 ingredientes: leite condensado, chocolate em pó e manteiga.', 'pt'));
     await pending;
     expect(promptOf(fetchImpl, 1)).toContain(forcedLanguage('pt'));
-    expect(promptOf(fetchImpl, 1)).not.toContain(openLanguage);
+    expect(promptOf(fetchImpl, 1)).not.toContain(mixedException);
   });
 
   it('asks the evidence stage for the sentence language when English words are mixed in', async () => {

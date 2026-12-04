@@ -217,7 +217,7 @@ sends the code. Owner approval (2026-12-03): turn it on in audit mode first,
 Staging before Production, then decide on blocking from the scores.
 
 - **App:** the Android app depends on
-  `com.google.android.recaptcha:recaptcha` 18.8.0 (`android/app/build.gradle.kts`,
+  `com.google.android.recaptcha:recaptcha` 18.7.1 (`android/app/build.gradle.kts`,
   checked by `test/sms_defense_config_test.dart`); Firebase Auth Android
   24.x comes from the plugin's BoM. Google requires 18.5.1 or later and Firebase
   Auth 23.1.0 or later. The first build with it is 2014. iOS would need the

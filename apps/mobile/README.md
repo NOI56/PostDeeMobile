@@ -21,13 +21,13 @@
   drafts and the generated API pages name the seven new countries. The full
   Privacy Policy adds that the sign-in system may check device and phone
   number signals before it sends an OTP, to stop fraudulent SMS requests.
-- Android now ships the reCAPTCHA SDK 18.8.0
+- Android now ships the reCAPTCHA SDK 18.7.1
   (`com.google.android.recaptcha:recaptcha`) for reCAPTCHA SMS defense, which
   scores each SMS request for toll fraud. It does nothing until the Firebase
   project turns SMS defense on; the plan is audit mode first, Staging first
-  (`FIREBASE_SETUP.md`, "SMS fraud check"). 18.9.x was skipped because it
-  bundles a large network library and needs a newer Kotlin than this project
-  uses.
+  (`FIREBASE_SETUP.md`, "SMS fraud check"). 18.8.0 was skipped because it
+  requires core library desugaring, and 18.9.x because it bundles a large
+  network library and needs a newer Kotlin than this project uses.
 - Not checked on a device yet. Play prices for the seven countries and Laos
   are a separate console step.
 

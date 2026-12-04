@@ -105,10 +105,9 @@ dependencies {
     // reCAPTCHA SMS defense: lets the sign-in system score each phone
     // verification SMS request for toll fraud before it sends the code
     // (FIREBASE_SETUP.md, "SMS fraud check"). Needs 18.5.1 or later with
-    // Firebase Auth Android 23.1.0 or later. 18.8.0 is the newest release
-    // without the bundled network library of 18.9.x (several MB of native
-    // code) and the Kotlin 2.4 standard library, which is newer than this
-    // project's Kotlin plugin.
-    implementation("com.google.android.recaptcha:recaptcha:18.8.0")
+    // Firebase Auth Android 23.1.0 or later. 18.7.1 is the newest release
+    // that needs no core library desugaring (18.8.0 requires it) and no
+    // bundled network library or Kotlin 2.4 standard library (18.9.x).
+    implementation("com.google.android.recaptcha:recaptcha:18.7.1")
     testImplementation("junit:junit:4.13.2")
 }

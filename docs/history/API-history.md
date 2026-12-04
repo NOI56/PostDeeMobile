@@ -15,6 +15,41 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## AI caption quality guards (2026-12-04, local candidate)
+
+After the split-set caption fix the owner asked whether AI captions follow
+sound caption-writing principles for many kinds of clips and countries. A
+live check in the Staging app on a phone (build 10320, 32 captions over 15
+synthetic clips in 10 languages, both tiers, 39 Staging credits) found the
+core rules working: facts and prices match the clip, an instruction planted
+in the clip is ignored, a blank clip is refused without a charge, and a
+chosen output language was right five times out of five. It also found seven
+weaknesses, six of them in Standard, and the owner approved fixing them
+("งั้นแก้เลย"). `POST /captions/generate-from-clip` keeps its request and
+response shape, its prices and its three AI calls.
+
+- A main `caption` past the length guard becomes the longest option that
+  fits (Standard wrote 226 characters of English against the 150 limit); the
+  audit is told which texts are past the guard and how long they are; the
+  writing rules gain a word budget for languages that space their words.
+- Every text keeps the clip's main drawback, and no praise or value judgement
+  the clip did not state is added ("game-changer", "ราคาแค่").
+- The evidence stage copies on-screen text letter by letter (Standard read
+  "เดรสลินิน" as "เดรสสลิม" twice) and reports the language of the text the
+  creator added. A clip without speech now gets that language by a rule in
+  code instead of by chance (Vietnamese, Tagalog, Spanish and Arabic text had
+  given that language; Japanese, Portuguese, Indonesian and English text had
+  given Thai, the app language).
+- Automatic mode checks the script for every catalog language, not only Thai
+  and English: a Thai caption labelled `ja`, `vi` or `ar` is refused.
+- A hashtag or keyword with letters of a third script is dropped (`#สกิน케어`),
+  and a brand hashtag that joins the words the clip shows apart is kept
+  (`#NovaSoundPro` for "NovaSound Pro").
+
+New file `apps/api/src/modules/captions/realClipCaptionScripts.ts`; tests in
+`captionQualityGuards.test.ts`. No schema, environment or app change.
+Reference: `API.md`, "Caption quality guards (2026-12-04)".
+
 ## Plan sales limits on the member API (2026-12-04, local candidate)
 
 `GET /billing/subscription` gains `businessPlanOffered` (the Business

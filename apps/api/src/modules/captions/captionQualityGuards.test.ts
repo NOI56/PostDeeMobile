@@ -1,0 +1,329 @@
+import { Buffer } from 'node:buffer';
+
+import { describe, expect, it, vi } from 'vitest';
+
+import { createGeminiRealClipCaptionProvider, type RealClipCaptionGenerateInput } from './realClipCaptionProvider.js';
+
+// Live check on a phone (2026-12-04, Staging, 32 captions over 15 clips in 10
+// languages). Standard wrote main captions of 226 characters against the 150
+// limit, added praise the clip never said, dropped the drawback in other
+// options, and lost a brand hashtag; a clip with on-screen text and no speech
+// got its language by chance; a Thai hashtag came back with Korean letters in
+// it; and automatic mode checked the script only for Thai and English.
+
+type Evidence = {
+  transcript: string;
+  detectedSpokenLanguage: string;
+  visibleText: string[];
+  visualObservations: string[];
+  enoughEvidence: boolean;
+  onScreenTextLanguage?: string;
+};
+const speech = (transcript: string, detectedSpokenLanguage: string, visibleText: string[] = []): Evidence => ({
+  transcript, detectedSpokenLanguage, visibleText, visualObservations: [], enoughEvidence: true
+});
+const textOnly = (visibleText: string[], onScreenTextLanguage?: string): Evidence => ({
+  transcript: '', detectedSpokenLanguage: 'und', visibleText, visualObservations: ['text on a plain background'],
+  enoughEvidence: true, ...(onScreenTextLanguage ? { onScreenTextLanguage } : {})
+});
+const draft = (caption: string, captionLanguage: string, overrides: Record<string, unknown> = {}) => ({
+  caption, captionOptions: [caption], hashtags: [], seoKeywords: [],
+  detectedSpokenLanguage: 'und', captionLanguage, targetMarket: 'auto', ...overrides
+});
+const reply = (payload: unknown) => ({
+  ok: true,
+  json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }] })
+});
+const run = (
+  evidence: Evidence,
+  writeAnswer: unknown,
+  options: { auditAnswer?: unknown; request?: Partial<RealClipCaptionGenerateInput['request']> } = {}
+) => {
+  const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => reply(options.auditAnswer ?? { noChange: true }));
+  fetchImpl.mockResolvedValueOnce(reply(evidence)).mockResolvedValueOnce(reply(writeAnswer));
+  const input: RealClipCaptionGenerateInput = {
+    request: {
+      videoS3Key: 'uploads/quality-owner/clip/clip.mp4', selectedFrameKeys: ['frame-1.jpg'], deleteAfterUse: false,
+      appLanguage: 'th', captionLanguage: 'auto', ...options.request
+    },
+    mode: 'AUDIO_WITH_FRAMES',
+    audio: { data: new Uint8Array([1, 2, 3]), mimeType: 'video/mp4' },
+    frames: [{ data: new Uint8Array([1, 2, 3]), mimeType: 'image/jpeg' }]
+  };
+  const provider = createGeminiRealClipCaptionProvider({ apiKey: 'test-key', model: 'test-model', fetchImpl });
+  return { fetchImpl, pending: provider.generate(input) };
+};
+type Run = ReturnType<typeof run>;
+const bodyOf = (fetchImpl: Run['fetchImpl'], call: number) => {
+  const body = fetchImpl.mock.calls[call]![1].body as string | Uint8Array;
+  return JSON.parse(typeof body === 'string' ? body : Buffer.from(body).toString('utf8')) as {
+    systemInstruction: { parts: Array<{ text: string }> };
+    contents: Array<{ parts: Array<{ text?: string }> }>;
+  };
+};
+const promptOf = (fetchImpl: Run['fetchImpl'], call: number) => bodyOf(fetchImpl, call).contents[0]!.parts.at(-1)!.text!;
+const groundingFailed = { code: 'AI_CAPTION_GROUNDING_FAILED' };
+
+const englishSpeech = speech(
+  'Unboxing the AirBeat Mini wireless earbuds. The case feels a bit plastic, but the earbuds are really light. They cost 39 dollars.',
+  'en'
+);
+const english = (length: number) => 'earbuds '.repeat(40).slice(0, length - 1) + '.';
+
+describe('main caption length', () => {
+  it('uses the longest option that fits when the main caption is past the limit', async () => {
+    const { pending } = run(englishSpeech, draft(english(226), 'en', {
+      captionOptions: [english(226), english(122), english(176)]
+    }));
+    const result = await pending;
+    expect(result.caption).toBe(english(176));
+    expect(result.searchTitle).toBe(english(176));
+    expect(result.captionOptions).toEqual([english(122), english(176)]);
+  });
+
+  it('keeps a long main caption when no option fits, and still answers', async () => {
+    const { pending } = run(englishSpeech, draft(english(226), 'en', { captionOptions: [english(226), english(210)] }));
+    const result = await pending;
+    expect(result.caption).toBe(english(226));
+    expect(result.captionOptions).toEqual([english(226)]);
+  });
+
+  it('leaves a main caption inside the limit alone, even when an option is longer', async () => {
+    const { pending } = run(englishSpeech, draft(english(170), 'en', { captionOptions: [english(170), english(178)] }));
+    expect((await pending).caption).toBe(english(170));
+  });
+
+  it('tells the audit which texts are past the limit and how long they are', async () => {
+    const { fetchImpl, pending } = run(englishSpeech, draft(english(226), 'en', {
+      captionOptions: [english(226), english(122), english(200)],
+      platformCaptions: { TIKTOK: { caption: english(190), hashtags: [] }, THREADS: { caption: english(90), hashtags: [] } }
+    }), { request: { platforms: ['TIKTOK', 'THREADS'] } });
+    await pending;
+    const audit = promptOf(fetchImpl, 2);
+    expect(audit).toContain('ข้อความต่อไปนี้ยาวเกิน 150 ตัวอักษร ต้องเขียนใหม่ให้สั้นลงโดยคงข้อเท็จจริงสำคัญและข้อเสียหลัก');
+    expect(audit).toContain('caption (226 ตัวอักษร)');
+    expect(audit).toContain('captionOptions ข้อที่ 1 (226 ตัวอักษร)');
+    expect(audit).toContain('captionOptions ข้อที่ 3 (200 ตัวอักษร)');
+    expect(audit).toContain('platformCaptions.TIKTOK (190 ตัวอักษร)');
+    expect(audit).not.toContain('captionOptions ข้อที่ 2 (');
+    expect(audit).not.toContain('platformCaptions.THREADS (');
+  });
+
+  it('does not ask the audit to shorten anything when every text fits', async () => {
+    const { fetchImpl, pending } = run(englishSpeech, draft(english(140), 'en', { captionOptions: [english(140), english(176)] }));
+    await pending;
+    expect(promptOf(fetchImpl, 2)).not.toContain('ข้อความต่อไปนี้ยาวเกิน');
+  });
+
+  it.each([
+    { length: undefined, words: 25, points: '1–2' },
+    { length: 'medium' as const, words: 50, points: '2–3' }
+  ])('gives a word budget for languages that put spaces between words ($words words)', async ({ length, words, points }) => {
+    const { fetchImpl, pending } = run(englishSpeech, draft(english(120), 'en'), {
+      request: length ? { writingStyle: { tone: 'auto', length, emoji: 'none', examples: [] } } : {}
+    });
+    await pending;
+    for (const call of [1, 2]) {
+      const prompt = promptOf(fetchImpl, call);
+      expect(prompt).toContain(`ไม่เกินราว ${words} คำ`);
+      expect(prompt).toContain(`เลือกเล่าเฉพาะ ${points} จุดสำคัญกับข้อเสียหลัก ไม่ต้องเล่าครบทุกอย่างในคลิป`);
+      expect(prompt).toContain('caption หลักต้องสั้นตามกำหนดเช่นเดียวกับ captionOptions');
+    }
+  });
+});
+
+describe('praise and drawbacks in the prompts', () => {
+  it('keeps the main drawback in every text and adds no praise the clip did not say', async () => {
+    const { fetchImpl, pending } = run(englishSpeech, draft(english(120), 'en'));
+    await pending;
+    for (const call of [1, 2]) {
+      const prompt = promptOf(fetchImpl, call);
+      expect(prompt).toContain('ถ้าหลักฐานมีข้อเสียหรือข้อจำกัด ทุกข้อความต้องบอกข้อเสียหลักอย่างน้อยหนึ่งข้อ');
+      expect(prompt).toContain('ห้ามเติมคำชม คำตัดสินคุณค่า หรือคำเชียร์ที่หลักฐานไม่ได้บอก');
+      expect(prompt).toContain('บอกราคาเป็นตัวเลขตามหลักฐานโดยไม่ตัดสินว่าถูกหรือแพง');
+    }
+    const audit = promptOf(fetchImpl, 2);
+    expect(audit).toContain('ลบคำชมหรือคำตัดสินคุณค่าที่หลักฐานไม่ได้บอก');
+    expect(audit).toContain('ถ้าข้อความใดตัดข้อเสียหลักที่หลักฐานมี ให้เติมกลับแบบสั้น');
+  });
+
+  it('asks for the brand or model name seen in the clip as one hashtag', async () => {
+    const { fetchImpl, pending } = run(englishSpeech, draft(english(120), 'en'));
+    await pending;
+    expect(promptOf(fetchImpl, 1)).toContain('ถ้าหลักฐานมีชื่อแบรนด์หรือชื่อรุ่น ให้มีแฮชแท็กชื่อนั้น 1 รายการ สะกดตามหลักฐาน');
+  });
+});
+
+describe('reading text on the screen', () => {
+  it('asks for exact spelling and for the language of the text the creator added', async () => {
+    const { fetchImpl, pending } = run(englishSpeech, draft(english(120), 'en'));
+    await pending;
+    const evidenceBody = bodyOf(fetchImpl, 0);
+    const system = evidenceBody.systemInstruction.parts[0]!.text;
+    expect(system).toContain('คัดลอกตัวสะกดตามที่เห็นทีละตัวอักษร ห้ามแก้เป็นคำที่คุ้นกว่า');
+    expect(system).toContain('คำที่อ่านไม่ชัดให้ข้าม ไม่เดา');
+    expect(system).toContain('onScreenTextLanguage คือรหัสภาษาของข้อความที่ผู้สร้างคลิปใส่ไว้ให้คนดูอ่าน');
+    expect(system).toContain('ไม่นับชื่อแบรนด์ ราคา ตัวเลข ข้อความบนสินค้า บรรจุภัณฑ์ ป้าย หรือหน้าจอแอปและเว็บ');
+    expect(promptOf(fetchImpl, 0)).toContain('"onScreenTextLanguage": string');
+  });
+});
+
+const japaneseSlides = ['京都の小さなカフェ', '抹茶ラテ 650円', '朝は静かで、窓際の席から庭が見えます', '席が少ないので、週末は少し待つかもしれません'];
+const japaneseCaption = '京都の小さなカフェ。抹茶ラテは650円です。席が少ないので、週末は少し待つかもしれません。';
+const thaiCafeCaption = 'คาเฟ่เล็ก ๆ ในเกียวโต มัทฉะลาเต้ 650 เยน ที่นั่งน้อย วันหยุดอาจต้องรอหน่อย';
+const forcedLanguage = (code: string) => `ภาษาที่ต้องใช้ในข้อความทั้งหมดคือ ${code}`;
+
+describe('caption language for a clip with on-screen text and no speech', () => {
+  it('writes in the language of the text the creator added, whatever the app language', async () => {
+    const { fetchImpl, pending } = run(textOnly(japaneseSlides, 'ja'), draft(japaneseCaption, 'ja', { hashtags: ['#京都カフェ'] }));
+    const result = await pending;
+    expect(result.caption).toBe(japaneseCaption);
+    expect(result.hashtags).toEqual(['#京都カフェ']);
+    expect(result.context).toMatchObject({ selectedCaptionLanguage: 'ja', detectedSpokenLanguage: 'und' });
+    for (const call of [1, 2]) {
+      expect(promptOf(fetchImpl, call)).toContain(forcedLanguage('ja'));
+      expect(promptOf(fetchImpl, call)).toContain('ตามข้อความที่ผู้สร้างใส่บนคลิป เพราะคลิปไม่มีเสียงพูด');
+    }
+  });
+
+  it('refuses an app-language caption for that clip instead of returning the wrong language', async () => {
+    const { pending } = run(textOnly(japaneseSlides, 'ja'), draft(thaiCafeCaption, 'th'));
+    await expect(pending).rejects.toMatchObject(groundingFailed);
+  });
+
+  it.each([
+    { name: 'a price tag and a product name', visibleText: ['抹茶ラテ 650円'], language: 'ja' },
+    { name: 'a few English heading words', visibleText: ['NEW ARRIVAL', 'SALE 50% OFF', 'FREE SHIPPING'], language: 'en' },
+    { name: 'a language whose letters are not on screen', visibleText: ['เดรสลินิน ลด 20% ถึงวันอาทิตย์นี้ มี 3 สี ขาว ครีม เขียวมะกอก'], language: 'ja' },
+    { name: 'no language from the evidence stage', visibleText: japaneseSlides, language: undefined },
+    { name: 'an undetermined language', visibleText: japaneseSlides, language: 'und' }
+  ])('leaves the choice to the writing stage for $name', async ({ visibleText, language }) => {
+    const { fetchImpl, pending } = run(textOnly(visibleText, language), draft(thaiCafeCaption, 'th'));
+    expect((await pending).caption).toBe(thaiCafeCaption);
+    expect(promptOf(fetchImpl, 1)).not.toContain('ภาษาที่ต้องใช้ในข้อความทั้งหมดคือ');
+    expect(promptOf(fetchImpl, 1)).toContain('เลือกภาษาโดยเรียงหลักฐาน');
+  });
+
+  it('keeps speech first when the clip has both speech and on-screen text in another language', async () => {
+    const evidence = { ...speech('วันนี้พามาคาเฟ่เล็ก ๆ ที่เกียวโตค่ะ มัทฉะลาเต้แก้วละหกร้อยห้าสิบเยน', 'th', japaneseSlides), onScreenTextLanguage: 'ja' };
+    const { fetchImpl, pending } = run(evidence, draft(thaiCafeCaption, 'th'));
+    expect((await pending).caption).toBe(thaiCafeCaption);
+    expect(promptOf(fetchImpl, 1)).toContain(forcedLanguage('th'));
+    expect(promptOf(fetchImpl, 1)).toContain('ตามคำพูดจริง');
+  });
+
+  it('keeps the language the seller chose above the on-screen text', async () => {
+    const { fetchImpl, pending } = run(textOnly(japaneseSlides, 'ja'), draft(thaiCafeCaption, 'th'), {
+      request: { captionLanguage: 'th' }
+    });
+    expect((await pending).caption).toBe(thaiCafeCaption);
+    expect(promptOf(fetchImpl, 1)).toContain(forcedLanguage('th'));
+    expect(promptOf(fetchImpl, 1)).toContain('ตามที่ผู้ใช้เลือก');
+  });
+
+  it('ignores on-screen language for a clip sent as audio only', async () => {
+    const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => reply({ noChange: true }));
+    fetchImpl.mockResolvedValueOnce(reply({ ...speech('สวัสดีค่ะ วันนี้มารีวิวคาเฟ่', 'th'), visibleText: japaneseSlides, onScreenTextLanguage: 'ja' }))
+      .mockResolvedValueOnce(reply(draft(thaiCafeCaption, 'th')));
+    const provider = createGeminiRealClipCaptionProvider({ apiKey: 'test-key', model: 'test-model', fetchImpl });
+    const result = await provider.generate({
+      request: { videoS3Key: 'uploads/quality-owner/clip/clip.m4a', selectedFrameKeys: [], deleteAfterUse: false },
+      mode: 'AUDIO_ONLY', audio: { data: new Uint8Array([1, 2, 3]), mimeType: 'audio/mp4' }
+    });
+    expect(result.caption).toBe(thaiCafeCaption);
+    expect(promptOf(fetchImpl, 1)).toContain('"onScreenTextLanguage":"und"');
+  });
+});
+
+describe('script check for every language in automatic mode', () => {
+  const japaneseSpeech = speech('京都の小さなカフェに来ました。抹茶ラテは六百五十円です。朝は静かで、窓際の席から庭が見えます。', 'ja');
+  const vietnameseSpeech = speech('Hôm nay mình thử áo sơ mi linen này nha. Vải mát, mặc rất thoải mái, có bốn size từ S đến XL.', 'vi');
+  const arabicSpeech = speech('هذا عطر عود جديد بحجم خمسين مل وسعره مئة وعشرون درهما والرائحة تدوم حوالي ست ساعات', 'ar');
+  const thaiShirtCaption = 'เสื้อเชิ้ตลินินตัวนี้ผ้าเย็น ใส่สบาย มี 4 ไซซ์';
+
+  it.each([
+    { name: 'Japanese speech, Thai caption labelled ja', evidence: japaneseSpeech, answer: draft(thaiCafeCaption, 'ja') },
+    { name: 'Vietnamese speech, Thai caption labelled vi', evidence: vietnameseSpeech, answer: draft(thaiShirtCaption, 'vi') },
+    { name: 'Vietnamese speech, Thai caption with a Latin brand labelled vi', evidence: vietnameseSpeech,
+      answer: draft(`${thaiShirtCaption} จากแบรนด์ LinenLab`, 'vi') },
+    { name: 'Arabic speech, English caption labelled ar', evidence: arabicSpeech,
+      answer: draft('New oud perfume, 50 ml for 120 dirhams. Lasts about 6 hours.', 'ar') },
+    { name: 'Thai speech, mostly Japanese caption labelled th',
+      evidence: speech('วันนี้พามาคาเฟ่เล็ก ๆ ที่เกียวโตค่ะ มัทฉะลาเต้แก้วละหกร้อยห้าสิบเยน', 'th'),
+      answer: draft(`คาเฟ่ ${japaneseCaption}`, 'th') }
+  ])('refuses $name', async ({ evidence, answer }) => {
+    await expect(run(evidence, answer).pending).rejects.toMatchObject(groundingFailed);
+  });
+
+  it.each([
+    { name: 'a Japanese caption with a Latin brand', evidence: japaneseSpeech,
+      answer: draft('京都の小さなカフェ。抹茶ラテは650円。KyotoCafeで朝の静かな時間を。', 'ja') },
+    { name: 'a Vietnamese caption', evidence: vietnameseSpeech,
+      answer: draft('Áo sơ mi linen vải mát, mặc rất thoải mái, có bốn size từ S đến XL.', 'vi') },
+    { name: 'an Arabic caption with a number', evidence: arabicSpeech,
+      answer: draft('عطر عود جديد بحجم 50 مل، والرائحة تدوم حوالي ست ساعات.', 'ar') },
+    { name: 'a Thai caption naming Latin-letter products',
+      evidence: speech('วันนี้เทียบ iPhone 16 Pro Max กับ Samsung Galaxy S25 Ultra ค่ะ กล้องต่างกันพอสมควร', 'th'),
+      answer: draft('เทียบ iPhone 16 Pro Max กับ Samsung Galaxy S25 Ultra กล้องต่างกันพอสมควร', 'th') },
+    { name: 'an English caption that quotes a Thai place name',
+      evidence: speech('Today we are at Amphawa floating market, the sign says ตลาดน้ำอัมพวา and the boat noodles are great.', 'en'),
+      answer: draft('A morning at Amphawa floating market (ตลาดน้ำอัมพวา) with a bowl of boat noodles.', 'en') }
+  ])('accepts $name', async ({ evidence, answer }) => {
+    expect((await run(evidence, answer).pending).caption).toBe(answer.caption);
+  });
+});
+
+describe('hashtags and keywords', () => {
+  const thaiSunscreen = speech('กันแดดตัวนี้ใช้มาสองอาทิตย์แล้วค่ะ เนื้อบางเบา ซึมไว ไม่ทิ้งคราบขาว แต่กลิ่นแรงไปนิดหนึ่ง', 'th');
+  const thaiSunscreenCaption = 'กันแดดตัวนี้ใช้มาสองอาทิตย์ เนื้อบางเบา ซึมไว แต่กลิ่นแรงไปนิด';
+
+  it('drops a hashtag that mixes in letters of another script', async () => {
+    const { pending } = run(thaiSunscreen, draft(thaiSunscreenCaption, 'th', {
+      hashtags: ['#กันแดด', '#สกิน케어', '#SPF50', '#รีวิวกันแดด'], seoKeywords: ['กันแดด', '스킨케어 รีวิว']
+    }));
+    const result = await pending;
+    expect(result.hashtags).toEqual(['#กันแดด', '#SPF50', '#รีวิวกันแดด']);
+    expect(result.seoKeywords).toEqual(['กันแดด']);
+  });
+
+  it('drops it from per-channel hashtags too', async () => {
+    const { pending } = run(thaiSunscreen, draft(thaiSunscreenCaption, 'th', {
+      platformCaptions: { TIKTOK: { caption: thaiSunscreenCaption, hashtags: ['#กันแดด', '#สกิน케어'] } }
+    }), { request: { platforms: ['TIKTOK'] } });
+    expect((await pending).platformCaptions?.TIKTOK?.hashtags).toEqual(['#กันแดด']);
+  });
+
+  it('keeps a name in another script when the clip shows exactly that text', async () => {
+    const evidence = speech(thaiSunscreen.transcript, 'th', ['쿠션', 'SPF50 PA++++']);
+    const { pending } = run(evidence, draft(thaiSunscreenCaption, 'th', { hashtags: ['#กันแดด', '#쿠션'] }));
+    expect((await pending).hashtags).toEqual(['#กันแดด', '#쿠션']);
+  });
+
+  it('drops a mixed-script hashtag when the writing stage chose the language itself', async () => {
+    const { pending } = run(textOnly(['抹茶ラテ 650円']), draft(thaiCafeCaption, 'th', { hashtags: ['#คาเฟ่เกียวโต', '#มัทฉะ라떼'] }));
+    expect((await pending).hashtags).toEqual(['#คาเฟ่เกียวโต']);
+  });
+
+  const headphones = speech(
+    'วันนี้แกะกล่องหูฟังค่ะ ตัดเสียงรบกวนได้ดีมาก แบตใช้ได้สามสิบชั่วโมงตามที่กล่องบอก แต่เคสค่อนข้างใหญ่',
+    'th', ['NovaSound Pro', 'Active Noise Cancelling', '30h battery']
+  );
+  const headphonesCaption = 'แกะกล่องหูฟัง ตัดเสียงรบกวนได้ดีมาก แบต 30 ชั่วโมงตามที่กล่องบอก แต่เคสค่อนข้างใหญ่';
+
+  // "#unboxing" is not in the clip, so it still goes. A short Latin tag such as
+  // "#ANC" stays in automatic mode and goes when the seller chose Thai, as before.
+  it.each([
+    { name: 'automatic language', request: {}, kept: ['#NovaSoundPro', '#หูฟัง', '#ANC'] },
+    { name: 'a chosen language', request: { captionLanguage: 'th' as const }, kept: ['#NovaSoundPro', '#หูฟัง'] }
+  ])('keeps a brand hashtag written without the spaces the clip shows ($name)', async ({ request, kept }) => {
+    const { pending } = run(headphones, draft(headphonesCaption, 'th', {
+      hashtags: ['#NovaSoundPro', '#หูฟัง', '#unboxing', '#ANC']
+    }), { request });
+    expect((await pending).hashtags).toEqual(kept);
+  });
+
+  it('still drops a made-up Latin hashtag that only looks like words from the clip', async () => {
+    const { pending } = run(headphones, draft(headphonesCaption, 'th', { hashtags: ['#NovaSoundMax', '#หูฟัง'] }));
+    expect((await pending).hashtags).toEqual(['#หูฟัง']);
+  });
+});

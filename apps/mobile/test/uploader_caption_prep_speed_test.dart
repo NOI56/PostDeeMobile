@@ -88,8 +88,11 @@ void main() {
     String plan = 'STARTER',
     int frameCount = 2,
     Future<void> Function(UploadResult upload)? uploadFile,
+    Future<RealClipCaptionResult> Function()? answer,
+    Future<void>? quotaReloadGate,
   }) async {
     final harness = _Harness();
+    var quotaLoads = 0;
     final frames = _frameFixtures(frameCount);
     final directory = Directory.systemTemp.createTempSync('caption-prep-ui-');
     final video = File('${directory.path}/clip.mp4')
@@ -103,14 +106,18 @@ void main() {
         theme: AppTheme.light,
         home: Scaffold(
             body: UploaderScreen(
-          loadCaptionQuota: () async => CaptionQuotaResult(
+          loadCaptionQuota: () async {
+            // Only reloads after the first load wait for the gate.
+            if (quotaLoads++ > 0) await quotaReloadGate;
+            return CaptionQuotaResult(
               plan: plan,
               quota: const RealClipCaptionQuota(
                   limit: 50,
                   usedThisMonth: 12,
                   remainingThisMonth: 38,
                   addonRemaining: 0,
-                  availableGenerations: 38)),
+                  availableGenerations: 38));
+          },
           draftStore: TestPublishDraftStore(ownerUserId: 'owner-a'),
           probePublishMedia: probeValidPublishMedia,
           loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
@@ -149,7 +156,7 @@ void main() {
           uploadVideoFile: (upload, _) async => uploadFile?.call(upload),
           generateRealClipCaption: (request) async {
             harness.requests.add(request);
-            return _generated();
+            return answer == null ? _generated() : answer();
           },
         ))));
     await tester.pumpAndSettle();
@@ -203,6 +210,45 @@ void main() {
     expect(harness.audioExtractions, 0);
     expect(harness.frameExtractions, 0);
     expect(harness.uploads, isEmpty);
+  });
+
+  testWidgets(
+      'a run the busy AI ended prepares again at once for the retry, without '
+      'waiting for the balance', (tester) async {
+    final harness = await pumpComposer(tester,
+        answer: () async => throw const ApiException(
+            'AI caption is busy right now. Please try again in a moment.',
+            statusCode: 503,
+            code: 'AI_MEDIA_BUSY'),
+        // The balance read after the run is slow (or fails on a weak
+        // network); the retry's preparation does not wait for it.
+        quotaReloadGate: Completer<void>().future);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+    expect(harness.audioExtractions, 1);
+
+    await tapGenerate(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text(aiCaptionBusyMessage), findsOneWidget);
+    expect(harness.requests, hasLength(1));
+    // The run used its preparation; the next one starts without a tap.
+    expect(harness.audioExtractions, 2);
+    expect(harness.frameExtractions, 2);
+    expect(harness.uploads.where((upload) => !isFrame(upload)), hasLength(1));
+  });
+
+  testWidgets('a caption that arrived prepares nothing more', (tester) async {
+    final harness = await pumpComposer(tester);
+    await goToUploaderStep(tester, 1);
+    await tester.pumpAndSettle();
+
+    await tapGenerate(tester);
+    await tester.pumpAndSettle();
+
+    expect(harness.requests, hasLength(1));
+    expect(harness.audioExtractions, 1);
+    expect(harness.frameExtractions, 1);
   });
 
   testWidgets('frames upload while the clip is still uploading', (tester) async {

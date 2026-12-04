@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,6 +110,8 @@ class _Fixture {
   int maxActivePreviews = 0;
   final uploads = <CreateUploadRequest>[];
   final requests = <GenerateRealClipCaptionRequest>[];
+  /// When the latest generate request was sent, on the test's fake clock.
+  DateTime? requestSentAt;
   int quotaLoads = 0;
   int previewExtractions = 0;
   int audioExtractions = 0;
@@ -224,6 +227,7 @@ class _Fixture {
           },
           generateRealClipCaption: (request) async {
             requests.add(request);
+            requestSentAt = clock.now();
             return generatorGate?.future ?? result ?? _result();
           },
         ),
@@ -612,9 +616,11 @@ void main() {
       expect(find.text(aiCaptionBusyMessage), findsNothing);
       expect(fixture.quotaLoads, loadsBefore);
 
-      final beforeDeadline = tappedAt.add(limit)
+      // The AI's limit starts when the request is sent, not at the tap.
+      // requestSentAt is on the zone clock, which has another start time.
+      final beforeDeadline = fixture.requestSentAt!.add(limit)
           .subtract(const Duration(milliseconds: 1));
-      final untilBeforeDeadline = beforeDeadline.difference(tester.binding.clock.now());
+      final untilBeforeDeadline = beforeDeadline.difference(clock.now());
       expect(untilBeforeDeadline, greaterThan(Duration.zero));
       await tester.pump(untilBeforeDeadline);
       expect(find.text(aiCaptionBusyMessage), findsNothing);
@@ -793,6 +799,53 @@ void main() {
       expect(fixture.uploads.first.fileName, 'caption-preview.mp4');
       expect(find.text(aiCaptionPhoneSlowSmartMessage), findsNothing);
       expect(PostDeeScreenAwake.activeHolds, 0);
+    });
+
+    testWidgets(
+        'a slow preview does not take the AI\'s time: the request gets the '
+        'whole Smart limit from the send', (tester) async {
+      // POCO M6 Pro, 2026-12-04: preparing a 4:00 clip took 64-68 s and left
+      // the AI 21 s of the 90 s limit, so a split set's Smart caption failed.
+      final fixture = _Fixture(
+          videoSizeBytes: 20000000,
+          storedTiers: {'owner-a': captionTierSmart},
+          previewGate: Completer<void>(),
+          generatorGate: Completer<RealClipCaptionResult>());
+      await tester.pumpWidget(fixture.app());
+      await _openAiCard(tester);
+      await _reveal(tester, _action);
+      await tester.tap(find.byKey(_action));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(seconds: 70));
+      expect(fixture.requests, isEmpty);
+
+      fixture.previewGate!.complete();
+      for (var i = 0; i < 20 && fixture.requests.isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      final request = fixture.requests.single;
+      final sentAt = fixture.requestSentAt!;
+      expect(request.clientTimeout, isNotNull);
+      expect(request.clientTimeout! <= aiCaptionSmartTimeLimit, isTrue);
+      expect(request.clientTimeout! > const Duration(seconds: 89), isTrue,
+          reason: 'got ${request.clientTimeout}');
+
+      // Past the old limit from the tap the AI is still writing.
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.text(aiCaptionBusyMessage), findsNothing);
+      expect(find.text(aiCaptionPhoneSlowSmartMessage), findsNothing);
+
+      // requestSentAt is on the zone clock, which has another start time.
+      await tester.pump(sentAt
+          .add(aiCaptionSmartTimeLimit)
+          .subtract(const Duration(milliseconds: 1))
+          .difference(clock.now()));
+      expect(find.text(aiCaptionBusyMessage), findsNothing);
+      await tester.pump(const Duration(milliseconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text(aiCaptionBusyMessage), findsOneWidget);
+      expect(find.text(aiCaptionPhoneSlowSmartMessage), findsNothing);
+      expect(fixture.requests, hasLength(1));
     });
 
     testWidgets('the phone-side limit message reads in English',

@@ -129,7 +129,8 @@ void main() {
 
     test('close keyframes decode only keyframes, still at 1 frame a second',
         () async {
-      final runs = await runWith((_) async => 1.0);
+      final runs = await runWith((_) async =>
+          const CaptionPreviewKeyframes(largestGapSeconds: 1.0));
       final arguments = runs.single;
       // A decoder option: it only works in front of the input it applies to.
       expect(arguments, containsAllInOrder(['-skip_frame:v', 'nokey', '-i']));
@@ -145,15 +146,36 @@ void main() {
     });
 
     test('a keyframe gap at the limit still decodes keyframes only', () async {
-      final runs =
-          await runWith((_) async => captionPreviewMaxKeyframeGapSeconds);
+      final runs = await runWith((_) async => const CaptionPreviewKeyframes(
+          largestGapSeconds: captionPreviewMaxKeyframeGapSeconds));
       expect(runs.single, contains('-skip_frame:v'));
     });
 
     test('far-apart keyframes keep the full decode', () async {
-      final runs = await runWith((_) async => 2.5);
-      expect(runs.single, isNot(contains('-skip_frame:v')));
-      expect(runs.single, isNot(contains('nokey')));
+      // Duration unknown.
+      final unknown = await runWith(
+          (_) async => const CaptionPreviewKeyframes(largestGapSeconds: 2.5));
+      expect(unknown.single, isNot(contains('-skip_frame:v')));
+      expect(unknown.single, isNot(contains('nokey')));
+      // A short clip: 12 keyframes are too few pictures.
+      final short = await runWith((_) async => const CaptionPreviewKeyframes(
+          largestGapSeconds: 2.5, durationSeconds: 30));
+      expect(short.single, isNot(contains('-skip_frame:v')));
+      expect(short.single, isNot(contains('nokey')));
+    });
+
+    test('a long clip with 2 s keyframes decodes keyframes only', () async {
+      // The 4:00 POCO M6 Pro clip that used up the caption limit.
+      final runs = await runWith((_) async => const CaptionPreviewKeyframes(
+          largestGapSeconds: 2.0, durationSeconds: 240.006));
+      final arguments = runs.single;
+      expect(arguments, containsAllInOrder(['-skip_frame:v', 'nokey', '-i']));
+      expect(arguments.indexOf('-skip_frame:v'),
+          lessThan(arguments.indexOf('-i')));
+      expect(
+          arguments,
+          contains('fps=1,scale=480:480:force_original_aspect_ratio=increase:'
+              'force_divisible_by=2'));
     });
 
     test('an unknown or failed probe keeps the full decode', () async {
@@ -165,7 +187,8 @@ void main() {
 
     test('a keyframes-only failure retries once with the full decode',
         () async {
-      final runs = await runWith((_) async => 0.5,
+      final runs = await runWith(
+          (_) async => const CaptionPreviewKeyframes(largestGapSeconds: 0.5),
           succeeds: (arguments) => !arguments.contains('-skip_frame:v'));
       expect(runs, hasLength(2));
       expect(runs.first, contains('-skip_frame:v'));
@@ -194,7 +217,8 @@ void main() {
       var cancelCalls = 0;
       late Directory workingDirectory;
       final extractor = CaptionVisualProxyExtractor.captionPreview(
-        probeKeyframeGap: (_) async => 1.0,
+        probeKeyframeGap: (_) async =>
+            const CaptionPreviewKeyframes(largestGapSeconds: 1.0),
         createWorkingDirectory: () async => workingDirectory =
             Directory.systemTemp.createTempSync('postdee-cancel-work-'),
         startFfmpeg: (arguments) async {
@@ -231,7 +255,8 @@ void main() {
     test('a preview cancelled before it starts runs no FFmpeg job', () async {
       var jobs = 0;
       final extractor = CaptionVisualProxyExtractor.captionPreview(
-        probeKeyframeGap: (_) async => 1.0,
+        probeKeyframeGap: (_) async =>
+            const CaptionPreviewKeyframes(largestGapSeconds: 1.0),
         startFfmpeg: (arguments) async {
           jobs++;
           return CaptionVisualProxyFfmpegJob(
@@ -297,6 +322,89 @@ void main() {
     test('is null with no keyframe or unreadable output', () {
       expect(largestKeyframeGapSeconds(listing([('0.5', '___')])), isNull);
       expect(largestKeyframeGapSeconds('error: invalid data'), isNull);
+    });
+
+    test('ignores the format object the probe also asks for', () {
+      final packets = [
+        ('0.000000', 'K__'),
+        ('0.100100', '___'),
+        ('2.000000', 'K__'),
+        ('2.902900', '___'),
+      ];
+      final withFormat = [
+        '{',
+        '    "packets": [',
+        for (final (time, flags) in packets)
+          '        { "pts_time": "$time", "flags": "$flags" },',
+        '    ],',
+        '    "format": { "duration": "240.006000" }',
+        '}',
+      ].join('\n');
+      expect(largestKeyframeGapSeconds(withFormat),
+          closeTo(largestKeyframeGapSeconds(listing(packets))!, 1e-9));
+      expect(largestKeyframeGapSeconds(withFormat), closeTo(2.0, 1e-9));
+    });
+  });
+
+  group('captionProbeDurationSeconds', () {
+    String output(String duration) => [
+          '{',
+          '    "packets": [',
+          '        { "pts_time": "0.000000", "flags": "K__" }',
+          '    ],',
+          '    "format": { "duration": "$duration" }',
+          '}',
+        ].join('\n');
+
+    test('reads the clip duration', () {
+      expect(captionProbeDurationSeconds(output('240.006000')),
+          closeTo(240.006, 1e-9));
+    });
+
+    test('is null when missing, not a number or not positive', () {
+      expect(
+          captionProbeDurationSeconds(
+              '{ "packets": [ { "pts_time": "0.0", "flags": "K__" } ] }'),
+          isNull);
+      expect(captionProbeDurationSeconds(output('N/A')), isNull);
+      expect(captionProbeDurationSeconds(output('0.000000')), isNull);
+      expect(captionProbeDurationSeconds(output('-3')), isNull);
+    });
+  });
+
+  group('captionPreviewDecodesKeyframesOnly', () {
+    bool decide(double gap, [double? duration]) =>
+        captionPreviewDecodesKeyframesOnly(CaptionPreviewKeyframes(
+            largestGapSeconds: gap, durationSeconds: duration));
+
+    test('close keyframes need no duration', () {
+      expect(decide(captionPreviewMaxKeyframeGapSeconds), isTrue);
+      expect(decide(0.5), isTrue);
+    });
+
+    test('a long clip needs at least 20 keyframes', () {
+      expect(captionPreviewLongClipMinKeyframes, 20);
+      expect(decide(2.0, 2.0 * captionPreviewLongClipMinKeyframes), isTrue);
+      expect(decide(2.0, 2.0 * captionPreviewLongClipMinKeyframes - 0.01),
+          isFalse);
+    });
+
+    test('a long clip allows gaps up to 10 s', () {
+      expect(captionPreviewLongClipMaxKeyframeGapSeconds, 10.0);
+      expect(decide(10.0, 600), isTrue);
+      expect(decide(10.5, 600), isFalse);
+    });
+
+    test('unknown or unusable values keep the full decode', () {
+      expect(captionPreviewDecodesKeyframesOnly(null), isFalse);
+      expect(decide(double.nan, 600), isFalse);
+      expect(decide(-1, 600), isFalse);
+      expect(decide(double.infinity, 600), isFalse);
+      expect(decide(2.0), isFalse);
+      expect(decide(2.0, double.nan), isFalse);
+      expect(decide(2.0, double.infinity), isFalse);
+      expect(decide(2.0, 0), isFalse);
+      expect(decide(2.0, -240), isFalse);
     });
   });
 }

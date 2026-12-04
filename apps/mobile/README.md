@@ -1,5 +1,46 @@
 # PostDee Mobile
 
+## AI captions on long clips and split sets (2026-12-04)
+
+- Owner report 2026-12-04 from the Production app (2013): after a clip split,
+  the Smart (2-credit) AI caption stayed on "กำลังเตรียมคลิปให้ AI ดู" for about
+  a minute and then answered "AI ยังไม่ว่างตอนนี้", while Standard (1 credit)
+  worked. A split set writes its caption from the whole original clip, not
+  from the parts, so the clip is long. Reproduced on the POCO M6 Pro with a
+  4:00 clip (1080x1920, 30 fps, a keyframe every 2.0 s): the phone prepared
+  for 64-68 s and uploaded for 5 s, which left the AI about 21 s of the single
+  90 s limit while it needed about 25 s. The server closed the request
+  uncharged; the owner's own runs had left it 3 s and 12 s.
+- Three causes, three changes, all in the app (the server is unchanged, and
+  no text on screen changed):
+  1. **Long clips decode only keyframes.** The Smart preview decoded every
+     frame whenever keyframes were more than 1.2 s apart (7,193 frames for
+     this clip). That rule stays for short clips, and a second one covers
+     long clips: keyframes up to 10 s apart are enough when the clip still
+     gives at least 20 pictures (`captionPreviewDecodesKeyframesOnly` in
+     `caption_media/caption_visual_proxy_extractor.dart`; the packet probe
+     now also reads the clip's duration). The same command on a desktop went
+     from 30.4 s to 3.3 s for the test clip.
+  2. **Preparation starts when the caption step appears, also after a split.**
+     A split, or a reopened clip set, lands on the caption step without
+     `_goToStep`, so nothing was prepared until the tap
+     (`_adoptClipGroupComposer` now asks for it). After a run that timed out,
+     found the AI busy or lost the network, the phone also prepares again at
+     once, so a retry no longer starts from nothing.
+  3. **The phone's time no longer comes out of the AI's time.** The limit
+     (60 s Standard, 90 s Smart) still covers preparing and uploading from the
+     tap, and now starts again when the request is sent, so `clientTimeout`
+     is always the whole limit. In the worst case a seller waits for the
+     phone's limit and then the AI's.
+- Standard gains from 2 and 3 as well; 1 applies only to Smart, the mode
+  that builds a preview video.
+- Tests: `test/caption_visual_proxy_extractor_test.dart` (the 240 s / 2.0 s
+  case, the rule's edges, the duration read), `test/uploader_clip_split_test.dart`
+  (a split and a reopened set prepare without a tap and upload nothing),
+  `test/uploader_caption_prep_speed_test.dart` (prepare again after a busy AI,
+  not after a caption that arrived) and `test/uploader_caption_tiers_test.dart`
+  (after a 70 s preparation the request still carries the whole 90 s).
+
 ## Seven more phone countries, Brunei and Timor-Leste closed, SMS fraud check SDK (2026-12-04)
 
 - Owner decisions 2026-12-03/04. Phone verification now lists 23 countries,

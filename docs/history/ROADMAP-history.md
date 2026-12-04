@@ -14,6 +14,29 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Seven more phone countries, Brunei and Timor-Leste closed, SMS fraud check SDK (2026-12-04, app + legal drafts, build 2014 candidate)
+
+After a check of small English-speaking markets and their SMS-pumping risk,
+the owner opened Hong Kong, the Bahamas, the Solomon Islands, Vanuatu,
+Micronesia, Papua New Guinea and Belize ("โอเคตามนั้นเลย", 2026-12-03). The
+next day the owner set a rule: no verification SMS where Google Play cannot
+sell plans. A check of every planned country in the Play subscription setup
+found only Brunei and Timor-Leste missing, so both were closed.
+
+- The Production Firebase SMS policy allows the 23 countries (set in the
+  console on 2026-12-03/04); the app's phone picker lists the same 23 from
+  this change.
+- The Terms and Privacy drafts, their generated API pages and the in-app
+  summaries in seven languages name the seven countries; "other ASEAN member
+  countries" stays, because the app is still a free download in Brunei and
+  Timor-Leste (a lawyer question was added).
+- reCAPTCHA SMS defense, approved in audit mode, needs the reCAPTCHA SDK in
+  the Android app, which this change adds. The project setting comes after a
+  build with the SDK is out, Staging first.
+- A monthly SMS budget alert of 1,000 baht watches the cost. Fourteen more
+  Pacific and Caribbean islands wait for about a week of fraud scores.
+- Still open: Play prices for the seven countries and Laos.
+
 ## Plan sales limits and capacity alerts (2026-12-04, API + admin page + app, local candidate)
 
 The posting providers are not truly unlimited. Uploads to YouTube share one

@@ -183,7 +183,7 @@ Play Console / App Store Connect และแอปอ่านจากร้�
 | --- | --- | --- | --- |
 | Name | ชื่อจาก Firebase/Google, ชื่อแสดงผล | Account management, app functionality | โปรไฟล์ที่แก้ในแอปยังเป็น local draft; แยกข้อมูลที่ส่ง backend จริง |
 | Email address | Email/Google sign-in | Authentication, account management, support | Firebase production flow และ retention |
-| Phone number | Firebase Phone Auth สำหรับ Basic quota | Authentication, fraud/abuse prevention | เป็น optional หรือ required ต่อผู้ใช้แต่ละแพ็กเกจ |
+| Phone number | Firebase Phone Auth สำหรับ Basic quota | Authentication, fraud/abuse prevention | เป็น optional หรือ required ต่อผู้ใช้แต่ละแพ็กเกจ ตั้งแต่ build 2014 แอปมี reCAPTCHA SDK ให้ Firebase ประเมินความเสี่ยง SMS ปลอม (สัญญาณอุปกรณ์ + หมายเลข) ตรวจหน้า Data safety ของ reCAPTCHA ว่าต้องเพิ่มหมวด Device or other IDs / App info and performance ไหม |
 | User IDs | Firebase UID, internal user ID, social connection IDs | Account management, cross-service linking | การส่งต่อ Firebase, RevenueCat, PostPeer และ backend |
 | Other info (personal info) | เวลาที่ผู้ใช้กดยืนยันเกณฑ์อายุในแอป เก็บกับบัญชีใน backend ของ PostDee; ไม่เก็บวันเกิดหรืออายุจริง | Account management, compliance | ยืนยันว่าหมวดนี้คือหมวดที่ถูกต้องใน Play Console และ App Store ก่อนตอบ |
 | Purchase history | product, entitlement, renewal/cancel/refund state | Purchases, subscription entitlement | Google Play Billing และ RevenueCat Data Safety docs |
@@ -222,7 +222,7 @@ Play Console / App Store Connect และแอปอ่านจากร้�
 
 | หมวดที่ใช้ในนโยบาย | ผู้ให้บริการจริง | ข้อมูลที่ได้รับ | วัตถุประสงค์ | เปิดใช้โดยค่าเริ่มต้นหรือไม่ | ยืนยันจากโค้ด |
 | --- | --- | --- | --- | --- | --- |
-| บริการของ Google: ระบบเข้าสู่ระบบ | Firebase Authentication | Firebase UID, อีเมล, ชื่อที่แสดง, URL รูปโปรไฟล์, สถานะยืนยันอีเมล/เบอร์, หมายเลขโทรศัพท์และ OTP | เข้าสู่ระบบ ยืนยันตัวตน และลบ identity เมื่อลบบัญชี | Production เปิด (`AUTH_PROVIDER=firebase`; production ห้าม mock); แอปเปิดเมื่อ build ด้วย `ENABLE_FIREBASE_AUTH=true` (ค่าเริ่มต้น `false`); การลบ identity อยู่หลัง `FIREBASE_AUTH_DELETE_ENABLED` (ปิด) | `apps/api/src/config/env.ts` (`readAuthProvider`, production guard), `render.yaml`, `apps/mobile/lib/core/config/app_config.dart` |
+| บริการของ Google: ระบบเข้าสู่ระบบ | Firebase Authentication (และ reCAPTCHA SMS defense ตั้งแต่ build 2014 เมื่อเปิดในโปรเจกต์) | Firebase UID, อีเมล, ชื่อที่แสดง, URL รูปโปรไฟล์, สถานะยืนยันอีเมล/เบอร์, หมายเลขโทรศัพท์และ OTP, สัญญาณอุปกรณ์สำหรับประเมิน SMS ปลอม | เข้าสู่ระบบ ยืนยันตัวตน ป้องกัน SMS ปลอม และลบ identity เมื่อลบบัญชี | Production เปิด (`AUTH_PROVIDER=firebase`; production ห้าม mock); แอปเปิดเมื่อ build ด้วย `ENABLE_FIREBASE_AUTH=true` (ค่าเริ่มต้น `false`); การลบ identity อยู่หลัง `FIREBASE_AUTH_DELETE_ENABLED` (ปิด) | `apps/api/src/config/env.ts` (`readAuthProvider`, production guard), `render.yaml`, `apps/mobile/lib/core/config/app_config.dart` |
 | บริการของ Google: การวัดการใช้งาน และรายงานข้อผิดพลาด | Firebase Analytics และ Firebase Crashlytics | หมวดเหตุการณ์การใช้งาน (ไม่มีวิดีโอ แคปชั่น หรืออีเมลใน parameter), exception และ stack trace | วัดความเสถียรและตรวจจับข้อผิดพลาดของแอป | เปิดอัตโนมัติเมื่อแอปเปิด Firebase และ initialize สำเร็จ; ไม่มีสวิตช์ opt-out ในแอป | `apps/mobile/lib/core/monitoring/postdee_firebase_monitoring.dart`, `postdee_analytics.dart` |
 | บริการของ Google: การแจ้งเตือน | Firebase Cloud Messaging (FCM) | FCM token, ชนิดแพลตฟอร์มของอุปกรณ์, ภาษาแอป | ส่งการแจ้งเตือนผลโพสต์และประกาศ | ฝั่ง server อยู่หลัง `PUSH_SENDER=firebase`; `render.yaml` และ `render.staging.yaml` ตั้งเป็น `mock` ปัจจุบัน | `apps/api/src/config/env.ts` (`readPushSender`), `render.yaml` |
 | ผู้ให้บริการเซิร์ฟเวอร์และฐานข้อมูล | Render (web service `postdee-api` และ Render PostgreSQL `postdee-postgres`, region singapore) | ข้อมูลทั้งหมดที่ API เก็บ: บัญชี โพสต์ เทมเพลต ชุดช่องทางที่บันทึกไว้ สมาชิก โควตา device token รหัสการเชื่อมต่อ แชตช่วยเหลือ | โฮสต์ API และฐานข้อมูล | เปิด (โครงสร้างหลักของ Production) | `render.yaml` |
@@ -384,6 +384,12 @@ Google Play กำหนดอย่างน้อย 2 ภาพ; สำหร
       รวมเป็น 14 ประเทศที่ขายได้ ได้แก่ ไทย กัมพูชา อินโดนีเซีย มาเลเซีย เมียนมา
       ฟิลิปปินส์ สิงคโปร์ เวียดนาม ออสเตรเลีย นิวซีแลนด์ สหรัฐอาหรับเอมิเรตส์ กาตาร์ คูเวต
       และศรีลังกา เมื่อได้สิทธิ์ track Production ให้เลือกเฉพาะประเทศเหล่านี้
+      **เพิ่ม 3–4 ธ.ค. 2026:** ญี่ปุ่น (JPY) ตั้งราคาแล้ว 3 ธ.ค. เจ้าของเปิดฮ่องกง
+      บาฮามาส หมู่เกาะโซโลมอน วานูอาตู ไมโครนีเซีย ปาปัวนิวกินี และเบลีซ และลาว
+      ตั้งราคาได้แล้วในหน้า subscription (ดอลลาร์สหรัฐ) ทั้งแปดประเทศยังรอตั้งราคา
+      ตามกติกาเดิม (แพ็กเกจ = ราคาไทย + 50 บาท, ชุดบัญชีเสริม = ราคาไทย + 20 บาท)
+      ส่วนบรูไนและติมอร์-เลสเตยังไม่มีในรายการประเทศของ subscription จึงปิดการยืนยัน
+      เบอร์ที่นั่นแล้ว (4 ธ.ค.) และไม่ต้องเลือกใน track Production
 - [ ] Developer account เป็นของบุคคลธรรมดา: ตรวจก่อนกรอกว่า Play Console และ
       App Store Connect จะแสดงชื่อและที่อยู่ใดต่อสาธารณะในหน้าร้าน
 - [ ] Ads: เสนอ “No”; ตรวจ final SDK และ manifest ก่อนตอบ

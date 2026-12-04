@@ -17,6 +17,7 @@ import 'channel_trim.dart';
 import 'clip_crop_screen.dart';
 import 'clip_edit_export.dart';
 import 'clip_edit_project.dart';
+import 'clip_edit_seek.dart';
 import 'clip_edit_stage.dart';
 import 'clip_edit_style.dart';
 import 'clip_editor_part.dart';
@@ -248,8 +249,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
   bool _playing = false;
   String? _activePieceId;
   String? _activeSourceId;
-  (String, Duration)? _pendingSeek;
-  bool _seekBusy = false;
+  late final _seeks = ClipEditSeekQueue(
+    playerFor: (sourceId) =>
+        _playerReady.contains(sourceId) ? _players[sourceId] : null,
+    isActive: () => _current,
+  );
 
   bool _adding = false;
   String? _toast;
@@ -293,6 +297,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     PostDeeAuthSessionStore.instance.removeListener(_sessionChanged);
     _toastTimer?.cancel();
     _scroll.dispose();
+    _seeks.dispose();
     for (final controller in _players.values) {
       unawaited(controller.dispose().catchError((_) {}));
     }
@@ -629,48 +634,21 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final source = project.sourceOf(piece);
     _activeSourceId = source.id;
     _activePieceId = piece.id;
-    _pendingSeek =
-        (source.id, _duration(piece.startSeconds + position.offsetSeconds));
+    _seeks.want(
+        source.id, _duration(piece.startSeconds + position.offsetSeconds));
     final controller = await _player(source);
     if (controller == null || !_current) return;
-    if (_seekBusy) return;
-    _seekBusy = true;
-    try {
-      while (_pendingSeek != null && _current) {
-        final (sourceId, target) = _pendingSeek!;
-        _pendingSeek = null;
-        final player = _players[sourceId];
-        if (player == null || !_playerReady.contains(sourceId)) continue;
-        await player.seekTo(target);
-      }
-    } catch (_) {
-      // A failed seek keeps the last picture.
-    } finally {
-      _seekBusy = false;
-    }
+    await _seeks.drain();
   }
 
   void _showSourceTime(ClipEditPiece piece, double sourceSeconds) {
     final source = _project.sourceOf(piece);
     _activeSourceId = source.id;
-    _pendingSeek = (source.id, _duration(sourceSeconds));
+    _seeks.want(source.id, _duration(sourceSeconds));
     unawaited(() async {
       final controller = await _player(source);
-      if (controller == null || !_current || _seekBusy) return;
-      _seekBusy = true;
-      try {
-        while (_pendingSeek != null && _current) {
-          final (sourceId, target) = _pendingSeek!;
-          _pendingSeek = null;
-          final player = _players[sourceId];
-          if (player == null || !_playerReady.contains(sourceId)) continue;
-          await player.seekTo(target);
-        }
-      } catch (_) {
-        // A failed seek keeps the last picture.
-      } finally {
-        _seekBusy = false;
-      }
+      if (controller == null || !_current) return;
+      await _seeks.drain();
     }());
   }
 

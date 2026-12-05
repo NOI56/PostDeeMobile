@@ -92,6 +92,18 @@ and moves to the Developer Device Platform on Google Cloud; the test itself
 
 Newest first. Times are seconds.
 
+### 2026-12-06: the B-frame exact-cut fix on the virtual phone
+
+Branch `claude/exact-cut-bframes` (PR #511, main 107ee4db plus the fix),
+Test Lab run `postdee-bench-20261206-014335` on `MediumPhone.arm:34`. All
+9 steps passed. Step 07 made its three parts on the video hardware
+(`transcodeParts 3`, `ffmpegParts 0`, `fallback none`). The parts were
+20.400, 20.300 and 19.300 s long; the first two were "made 0.500 s past
+its cut and cut back". The same virtual phone fell back to FFmpeg
+(`ffmpegParts 3`, `check_failed`) on both runs before the fix. A virtual
+phone encodes in software, so its times are not compared. The real phones
+still have to be run again (the day's free quota was used up).
+
 ### 2026-12-06: first run on four low and mid-range phones
 
 Branch `claude/device-benchmark` (main a041561f plus the benchmark), debug
@@ -132,6 +144,8 @@ Findings:
   at 20.4 s itself. Media3 drops those three frames when the clip ends there.
   Phone camera recordings usually have no B-frames, but clips exported by
   editing apps or saved from social platforms often do, so sellers who choose
-  their own cut points on such clips get the slow path.
+  their own cut points on such clips get the slow path. Fixed in PR #511
+  (see the run above): such parts are now encoded 0.5 s past the cut and cut
+  back by a stream copy.
 - Automatic split points (step 06) and every other hardware step passed their
   checks on every phone.

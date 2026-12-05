@@ -1,5 +1,42 @@
 # PostDee Mobile
 
+## Exact cuts of B-frame clips stay on the video hardware (2026-12-06)
+
+- Found by the device benchmark (`docs/DEVICE_BENCHMARK.md`, PR #510): a
+  split at cut points the seller chose, of a clip with B-frames, always fell
+  back to FFmpeg. Media3 stops reading a source at the first frame past a
+  part's end in decode order, and with B-frames that frame is the reference
+  the three pictures just before the cut need. The part 0-20.4 s came out
+  20.300 s, failed the length check (about 0.058 s), and every part was made
+  again on FFmpeg: about 12-15 s lost per split on four Test Lab phones.
+  Phone camera recordings usually have no B-frames; clips exported by
+  editing apps or saved from social platforms often do.
+- Fix (`fast_clip_segmenter.dart`, PR #511): the source probe records
+  FFprobe `has_b_frames` (`ClipSegmentProbeResult.videoReorderFrames`). For
+  such a source, a Media3 part or piece that ends anywhere but the source's
+  end is encoded 0.5 s past its cut (`_reorderedEndPadSeconds`), then cut
+  back to its range by a stream copy (`_cutBack`; nothing is encoded twice,
+  and it is copied once more, shorter, if the phone's own encoder wrote
+  B-frames). Its last two seconds are then decoded like a copied part's. A
+  failed cut back sends the part to FFmpeg as before. Sources without
+  B-frames, stream-copied parts, FFmpeg, HDR and iOS are unchanged. The clip
+  editor's one-piece trim uses this path; the multi-piece editor export
+  (`MediaRenderer.kt`) is unchanged, since its 1 s length allowance never
+  rejected it. It may still drop the same three pictures at a join inside a
+  B-frame clip (a 0.1 s hold), which has not been checked.
+- Tests: `test/fast_clip_segmenter_test.dart`, group "B-frame sources cut at
+  chosen points" (5 tests; the first reproduced the fallback before the
+  fix). Full `flutter test --concurrency=4`: 9444 passed, 15 skipped.
+  `flutter analyze`: clean.
+- Test Lab virtual phone (`MediumPhone.arm:34`, run
+  `postdee-bench-20261206-014335`): all 9 benchmark steps passed. The
+  exact-cut split made its three parts on the video hardware (20.400,
+  20.300 and 19.300 s, each "made 0.500 s past its cut and cut back"), with
+  no FFmpeg fallback. Before the fix the same phone fell back on both runs.
+  Its times mean nothing (software encoder).
+- Not yet verified: real Test Lab phones (the free daily quota was used up)
+  and the POCO M6 Pro.
+
 ## AI captions on long clips and split sets (2026-12-04)
 
 - Owner report 2026-12-04 from the Production app (2013): after a clip split,

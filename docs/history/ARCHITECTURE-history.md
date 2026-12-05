@@ -14,6 +14,24 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Exact cuts of B-frame clips on Media3 (2026-12-06, PR #511)
+
+- `ClipSegmentProbeResult.videoReorderFrames` carries FFprobe
+  `has_b_frames` from the source probe (`clip_segmenter.dart`).
+- `FastClipSegmenter` (`fast_clip_segmenter.dart`) keeps it on
+  `_NativePlan.reordersFrames`. For such a source, `_nativePart` asks Media3
+  for a transcoded part or piece 0.5 s past its end
+  (`_reorderedEndPadSeconds`) unless it ends at the source's end. `_cutBack`
+  then cuts it to its range by a stream copy, once more shorter if it still
+  runs over, and `_verifyNative(cutBack: true)` decodes its tail. A failed
+  cut back is `check_failed`, so the part goes to the next engine.
+- Why: Media3's clipping stops at the first sample past the end in decode
+  order, which dropped the B-frames shown just before the cut. The part
+  failed the length check and the split fell back to FFmpeg
+  (`docs/DEVICE_BENCHMARK.md`).
+- Unchanged: stream copies, FFmpeg, HDR, iOS, and the clip editor's
+  multi-piece export (`MediaRenderer.kt`).
+
 ## Plan sales limits and capacity alerts (2026-12-04, local candidate)
 
 - New module `apps/api/src/modules/capacity/`:

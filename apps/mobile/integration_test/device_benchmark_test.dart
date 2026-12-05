@@ -1,0 +1,231 @@
+// Times the work PostDee does on the phone itself (copying a picked clip,
+// reading it, AI caption files, clip splits, the clip editor export and the
+// files made for posting) on real phones, for example in Firebase Test Lab.
+// It calls the same code the app uses, makes local files only and deletes
+// them: nothing is uploaded, posted, or charged. See docs/DEVICE_BENCHMARK.md.
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_audio_extractor.dart';
+import 'package:postdee_mobile/features/uploader/caption_media/caption_visual_proxy_extractor.dart';
+import 'package:postdee_mobile/features/uploader/clip_edit_export.dart';
+import 'package:postdee_mobile/features/uploader/clip_edit_project.dart';
+import 'package:postdee_mobile/features/uploader/clip_frame_extractor.dart';
+import 'package:postdee_mobile/features/uploader/clip_segmenter.dart';
+import 'package:postdee_mobile/features/uploader/fast_clip_segmenter.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
+import 'package:postdee_mobile/features/uploader/publish_media_probe.dart';
+import 'package:postdee_mobile/features/uploader/publish_video_plan.dart';
+import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
+
+import 'device_benchmark_support.dart';
+
+const _stepTimeout = Timeout(Duration(minutes: 15));
+
+/// What one split reported about its engines.
+Map<String, Object?> _splitDetails(
+        ClipSegmentBatchResult batch, ClipSplitEngineReport? report) =>
+    {
+      'parts': batch.parts.length,
+      'engine': report?.firstEngine.name,
+      'copyParts': report?.copyParts,
+      'transcodeParts': report?.transcodeParts,
+      'ffmpegParts': report?.ffmpegParts,
+      'fallback': report?.fallbackReason,
+      'skip': report?.skipReason,
+      // What each engine attempt did and why a check failed (no paths).
+      'why': report?.diagnostics.join(' | '),
+    };
+
+ClipSegmentRange _range(int index, double start, double end,
+        {required bool automatic}) =>
+    ClipSegmentRange(
+      index: index,
+      startSeconds: start,
+      endSeconds: end,
+      minimumDurationSeconds: 3,
+      maximumDurationSeconds: 90,
+      keyframeSnapSeconds: automatic ? clipSplitKeyframeSnapSeconds : 0,
+    );
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final recorder = BenchRecorder();
+  late BenchClips clips;
+  late PublishMediaMetadata portraitMedia;
+
+  setUpAll(() async {
+    clips = await locateBenchClips();
+    recorder.device = await readBenchDevice();
+    recorder.record('device', Duration.zero,
+        ok: true, details: recorder.device);
+  });
+
+  tearDownAll(() => recorder.writeSummary());
+
+  testWidgets('01 copy a picked clip into the app', (tester) async {
+    final temporary = await getTemporaryDirectory();
+    final copy = await recorder.time(
+      'copy picked clip (92 MB)',
+      () => clips.portrait.copy('${temporary.path}/postdee-bench-copy.mp4'),
+    );
+    await copy.delete();
+  }, timeout: _stepTimeout);
+
+  testWidgets('02 read the clip', (tester) async {
+    portraitMedia = await recorder.time(
+      'read clip details',
+      () => const FfmpegPublishMediaProbe().call(clips.portrait),
+      details: (media) => {
+        'width': media.width,
+        'height': media.height,
+        'duration': media.durationSeconds,
+      },
+    );
+    expect(portraitMedia.width, 1080);
+  }, timeout: _stepTimeout);
+
+  testWidgets('03 pictures for the cover and AI caption', (tester) async {
+    final frames = await recorder.time(
+      'extract 10 still pictures',
+      () => FfmpegClipFrameExtractor().call(clips.portrait),
+      details: (frames) => {'pictures': frames.length},
+    );
+    await cleanupExtractedCaptionFrames(frames, clips.portrait);
+    expect(frames, isNotEmpty);
+  }, timeout: _stepTimeout);
+
+  testWidgets('04 AI caption Standard: sound file', (tester) async {
+    final audio = await recorder.time(
+      'AI caption Standard (sound)',
+      () => CaptionAudioExtractor().extract(clips.portrait),
+      details: (audio) => {'kb': audio.file.lengthSync() ~/ 1024},
+    );
+    await audio.cleanup();
+  }, timeout: _stepTimeout);
+
+  testWidgets('05 AI caption Smart: preview video', (tester) async {
+    final preview = await recorder.time(
+      'AI caption Smart (preview video)',
+      () =>
+          CaptionVisualProxyExtractor.captionPreview().extract(clips.portrait),
+      details: (preview) => {'kb': preview.file.lengthSync() ~/ 1024},
+    );
+    await preview.cleanup();
+  }, timeout: _stepTimeout);
+
+  testWidgets('06 split into 2 parts at automatic points', (tester) async {
+    ClipSplitEngineReport? report;
+    final batch = await recorder.time(
+      'split 60 s into 2 parts (automatic)',
+      () => FastClipSegmenter(onReport: (value) => report = value)
+          .call(ClipSegmentRequest(
+        inputFile: clips.portrait,
+        fileName: benchPortraitClipName,
+        ranges: [
+          _range(0, 0, 30, automatic: true),
+          _range(1, 30, 60, automatic: true),
+        ],
+        displayWidth: portraitMedia.width,
+        displayHeight: portraitMedia.height,
+      )),
+      details: (batch) => _splitDetails(batch, report),
+    );
+    await batch.cleanupTemporaryFiles();
+    expect(batch.parts, hasLength(2));
+  }, timeout: _stepTimeout);
+
+  testWidgets('07 split into 3 parts at exact points', (tester) async {
+    ClipSplitEngineReport? report;
+    final batch = await recorder.time(
+      'split 60 s into 3 parts (exact cuts)',
+      () => FastClipSegmenter(onReport: (value) => report = value)
+          .call(ClipSegmentRequest(
+        inputFile: clips.portrait,
+        fileName: benchPortraitClipName,
+        ranges: [
+          _range(0, 0, 20.4, automatic: false),
+          _range(1, 20.4, 40.7, automatic: false),
+          _range(2, 40.7, 60, automatic: false),
+        ],
+        displayWidth: portraitMedia.width,
+        displayHeight: portraitMedia.height,
+      )),
+      details: (batch) => _splitDetails(batch, report),
+    );
+    await batch.cleanupTemporaryFiles();
+    expect(batch.parts, hasLength(3));
+  }, timeout: _stepTimeout);
+
+  testWidgets('08 clip editor: split, delete the middle, export',
+      (tester) async {
+    final source = ClipEditSource(
+      id: 's0',
+      path: clips.portrait.path,
+      name: benchPortraitClipName,
+      sizeBytes: clips.portrait.lengthSync(),
+      durationSeconds: portraitMedia.durationSeconds ?? 60,
+      width: portraitMedia.width,
+      height: portraitMedia.height,
+    );
+    final project =
+        ClipEditProject.single(source).splitAt(20)!.splitAt(40)!.remove(1);
+    final result = await recorder.time(
+      'clip editor export (40 s from 2 pieces)',
+      () => FfmpegClipEditExporter()
+          .call(ClipEditExportRequest(project: project)),
+      details: (result) => {
+        'width': result.width,
+        'height': result.height,
+        'duration': result.durationSeconds,
+      },
+    );
+    await result.cleanupTemporaryFiles();
+  }, timeout: _stepTimeout);
+
+  testWidgets('09 files for posting a landscape clip to 4 channels',
+      (tester) async {
+    final media = await const FfmpegPublishMediaProbe().call(clips.landscape);
+    final source = PublishVideoSource.fromMediaMetadata(media)!;
+    final plan = planPublishVideos(
+      source: source,
+      platforms: {
+        SocialPlatform.tiktok,
+        SocialPlatform.youtubeShorts,
+        SocialPlatform.instagramReels,
+        SocialPlatform.facebookReels,
+      },
+      mainMustBePrepared: true,
+    );
+    final prepare = FfmpegTikTokVideoPreparer().call;
+    final files = <(String, PublishVideoEncodeSpec?, bool)>[
+      ('main', plan.main, plan.mainMayPassThrough),
+      for (final variant in plan.extraVariants)
+        (variant.name, plan.specFor(variant), false),
+    ];
+    for (final (name, spec, passThrough) in files) {
+      var renders = 1;
+      final prepared = await recorder.time(
+        'post file "$name" from 30 s landscape',
+        () => prepare(TikTokVideoPreparationRequest(
+          inputFile: clips.landscape,
+          fileName: benchLandscapeClipName,
+          maxDurationSeconds: 600,
+          spec: spec,
+          allowPassthrough: passThrough,
+          onAttempt: (attempt, _) => renders = attempt,
+        )),
+        details: (prepared) => {
+          'width': prepared.width,
+          'height': prepared.height,
+          'untouched': prepared.isPassthrough,
+          // 1 is the phone's hardware engine; 2 or more means it fell back.
+          'renders': renders,
+        },
+      );
+      await prepared.cleanupTemporaryFiles();
+    }
+  }, timeout: _stepTimeout);
+}

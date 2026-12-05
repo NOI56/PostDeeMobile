@@ -47,6 +47,10 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         manifestPlaceholders["socialConnectScheme"] = "postdee"
+        // Runs integration_test/ on a phone or in Firebase Test Lab
+        // (src/androidTest, docs/DEVICE_BENCHMARK.md). Store builds are not
+        // affected: the test APK is built only by assembleAndroidTest.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -110,4 +114,6 @@ dependencies {
     // bundled network library or Kotlin 2.4 standard library (18.9.x).
     implementation("com.google.android.recaptcha:recaptcha:18.7.1")
     testImplementation("junit:junit:4.13.2")
+    // The instrumentation runner and ActivityTestRule used by
+    // src/androidTest come with the integration_test plugin.
 }

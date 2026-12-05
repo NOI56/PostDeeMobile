@@ -35,6 +35,7 @@ Claude Code อ่านไฟล์นี้อัตโนมัติทุ�
 - [docs/RENDER_ENVIRONMENT_KEYS.md](docs/RENDER_ENVIRONMENT_KEYS.md) — รายการ environment variable บน Render ของ Production และ Staging (ห้ามใส่ค่าลับจริง)
 - [docs/ADMIN_CONSOLE.md](docs/ADMIN_CONSOLE.md) — หน้าแอดมิน `/admin` วิธีใช้และวิธีเปิดใช้
 - [docs/STORE_LINK_BROWSER_CHECKS.md](docs/STORE_LINK_BROWSER_CHECKS.md) — ชุดตรวจหน้า Store link ด้วยเบราว์เซอร์จริง (Playwright + axe-core) วิธีรันและปัญหาที่รู้แล้ว
+- [docs/DEVICE_BENCHMARK.md](docs/DEVICE_BENCHMARK.md) — วัดเวลางานวิดีโอบนมือถือจริงหลายรุ่นผ่าน Firebase Test Lab (ไม่ต้องมีเครื่อง) วิธีรันและผลที่วัดได้
 - [docs/LEGAL_REVIEW_QUESTIONS.md](docs/LEGAL_REVIEW_QUESTIONS.md) — รายการคำถามสำหรับทนายก่อนเผยแพร่ข้อกำหนดการใช้บริการและนโยบายความเป็นส่วนตัว (เอกสารภายใน ไม่เผยแพร่)
 - [docs/history/](docs/history/) — บันทึกการส่งมอบย้อนหลังที่ย้ายออกจาก README, ROADMAP, ARCHITECTURE และ API (`README-history.md`, `ROADMAP-history.md`, `ARCHITECTURE-history.md`, `API-history.md`) เป็นประวัติ ไม่ใช่สถานะปัจจุบัน; บันทึกใหม่ให้เพิ่มที่ไฟล์ประวัติของเอกสารนั้น ส่วนไฟล์หลักให้แก้ส่วนอ้างอิงให้ตรงปัจจุบัน
 

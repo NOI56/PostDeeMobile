@@ -1383,7 +1383,12 @@ frame, so 40 FPS stays 40 and 120 becomes 60); rates it cannot bring to 54-60
 FPS that way (70, 90 or 144 FPS) go straight to FFmpeg, and a part is checked
 against the source's own frame count, so a variable-rate screen recording
 passes (a part whose last picture Media3 held past the range, up to 1 s, has
-that picture's time cut back by a stream copy). Overlapping channel plans are encoded once as pieces and joined by
+that picture's time cut back by a stream copy). Media3 stops reading a source
+at the first frame past a part's end in decode order, so with B-frames it
+lost the pictures just before the cut; a Media3 part (or piece) of a source
+whose probe reports B-frames (`has_b_frames`), ending anywhere but the
+source's end, is encoded 0.5 s past its cut and cut back to its range by a
+stream copy, and its tail is decoded. Overlapping channel plans are encoded once as pieces and joined by
 stream copy with the source's AAC sound for each part's exact range; each
 piece is placed at its planned start (a concat `duration` line) and the
 picture is moved back to start at 0 (`setts`), so sound and picture stay in

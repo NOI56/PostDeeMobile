@@ -91,3 +91,47 @@ and moves to the Developer Device Platform on Google Cloud; the test itself
 ## Results
 
 Newest first. Times are seconds.
+
+### 2026-12-06: first run on four low and mid-range phones
+
+Branch `claude/device-benchmark` (main a041561f plus the benchmark), debug
+build, Test Lab run `postdee-bench-20261206-000640`. All 9 steps passed on
+every phone; none crashed or ran out of memory. A TECNO POP 7 (API 31) was in
+the same run but Test Lab reported "An unexpected problem arose" before the
+test started (0 s, inconclusive): a Test Lab fault, not the app. Try it again
+on another day.
+
+| Step (seconds) | Galaxy A06 | Galaxy A15 | Galaxy A23 5G | realme C53 |
+| --- | ---: | ---: | ---: | ---: |
+| Chip | MediaTek MT6769 (Helio G85) | MediaTek MT6789 (Helio G99) | Qualcomm SM6375 (Snapdragon 695) | Unisoc UMS9230 (T612) |
+| RAM, Android | 4 GB, 15 | 6 GB, 14 | 4 GB, 14 | 6 GB, 15 |
+| 01 copy picked clip (92 MB) | 0.2 | 0.3 | 0.2 | 0.3 |
+| 02 read the clip | 0.4 | 0.4 | 0.3 | 0.4 |
+| 03 10 still pictures | 4.0 | 4.9 | 3.5 | 4.1 |
+| 04 AI caption Standard (sound) | 3.9 | 4.7 | 2.6 | 4.1 |
+| 05 AI caption Smart (preview) | 12.2 | 13.9 | 7.3 | 12.0 |
+| 06 split 60 s into 2 parts, automatic | 31.2 | 41.4 | 41.9 | 54.4 |
+| 07 split 60 s into 3 parts, exact cuts | 53.2 | 53.2 | 59.4 | 57.5 |
+| 08 clip editor export (40 s) | 22.0 | 28.5 | 28.8 | 37.3 |
+| 09 post file "main" (landscape kept as is) | 1.1 | 1.1 | 0.8 | 0.8 |
+| 09 post file "portrait" (30 s to 9:16) | 16.2 | 21.5 | 21.3 | 27.7 |
+| App memory at its peak | 827 MB | 759 MB | 711 MB | 773 MB |
+
+Findings:
+
+- Hardware video encoding decides the times, not the price of the phone: the
+  cheapest phone (A06) encoded fastest and the Unisoc phone slowest (about
+  1.75x the A06 for the same work).
+- **Exact-cut splits always fell back to FFmpeg (step 07, `check_failed`).**
+  The first Media3 part (0-20.4 s) came out 20.300 s long, and the length
+  check allows about 0.058 s, so that part was thrown away and all three
+  parts were made again with FFmpeg (about 12-15 s lost per split on these
+  phones). The virtual phone's diagnostics show the cause: the clip has
+  B-frames (H.264 High, three B-frames between P-frames), and 20.4 s falls
+  right after a run of three B-frames whose next reference frame is the frame
+  at 20.4 s itself. Media3 drops those three frames when the clip ends there.
+  Phone camera recordings usually have no B-frames, but clips exported by
+  editing apps or saved from social platforms often do, so sellers who choose
+  their own cut points on such clips get the slow path.
+- Automatic split points (step 06) and every other hardware step passed their
+  checks on every phone.

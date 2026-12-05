@@ -35,6 +35,8 @@ Map<String, Object?> _splitDetails(
       'ffmpegParts': report?.ffmpegParts,
       'fallback': report?.fallbackReason,
       'skip': report?.skipReason,
+      // What each engine attempt did and why a check failed (no paths).
+      'why': report?.diagnostics.join(' | '),
     };
 
 ClipSegmentRange _range(int index, double start, double end,

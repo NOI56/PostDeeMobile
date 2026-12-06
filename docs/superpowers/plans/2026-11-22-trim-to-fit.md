@@ -72,9 +72,26 @@ explanation. This replaces the two positions chosen on 2026-11-23:
   on either tile closes it and runs that action. It is remembered per account
   on the device (`long_clip_guide_store.dart`) and cleared with the account.
 
+## Update 2026-12-06: channels come before the clip
+
+In the same change the owner moved the channels step to the front: the seller
+walks channels, clip, caption, review. For trim to fit this means:
+
+- The length card, the box, its count, "trim video to fit", the "fits" line in
+  the trim sheet, the split offer and the first-time guide follow the
+  **chosen** channels. With none chosen they follow the connected ones, and
+  with none connected all five (`_lengthGuidePlatforms`).
+- Next on the clip step still shows no prompt. While a chosen channel is too
+  long and has no part, Next stays on the clip step and shows that channel's
+  message; the box on the same step is the way out. Before this change the
+  channels step, which came after the caption, was where that message
+  appeared.
+- Entering review checks the clip again, so a channel added later that the
+  clip is too long for takes the seller back to the clip step.
+
 The numbered flow below is the 2026-11-22 design; item 1 is replaced by the
-2026-11-23 update, and the button and split-row positions by the 2026-12-06
-update.
+2026-11-23 update, and the button and split-row positions and the step order
+by the 2026-12-06 updates.
 
 ## What the seller sees
 

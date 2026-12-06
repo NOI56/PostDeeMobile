@@ -427,12 +427,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('system back at the clip step behaves like Close',
+  // Channels are the first step: system back there asks to leave, as Close
+  // does. From the clip step it only walks back to the channels.
+  testWidgets('system back at the first step (channels) behaves like Close',
       (tester) async {
     final fixture = _Fixture();
     await _startCaption(tester, fixture);
     final closed = _watchClose(fixture);
     await goToUploaderStep(tester, 0);
+    await tester.binding.handlePopRoute();
+    await _pumpSheet(tester);
+    expect(find.byKey(_sheet), findsNothing);
+    expect(find.byKey(const ValueKey('uploader-step-platforms')),
+        findsOneWidget);
+    expect(closed(), isFalse);
 
     await tester.binding.handlePopRoute();
     await _pumpSheet(tester);

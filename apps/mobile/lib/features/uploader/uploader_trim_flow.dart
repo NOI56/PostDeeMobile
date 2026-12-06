@@ -3,9 +3,9 @@ part of 'uploader_screen.dart';
 /// Where the seller meets "trim to fit" in the wizard: the clip step's
 /// long-clip box ("Trim video to fit", uploader_long_clip.dart), the length
 /// card's "Edit part" on each trimmed channel, the channel rows and the
-/// review lines. Next never stops to
-/// ask: a channel that is still too long stays marked on the clip step and
-/// the channels step. Choices only record ranges through
+/// review lines. Next never opens a trim sheet: a channel that is still too
+/// long stays marked on the clip step and the channels step, and the clip
+/// step's Next refuses while a selected one is. Choices only record ranges through
 /// [_setChannelTrimRanges]; nothing is cut until the post is sent
 /// (uploader_trim_send.dart). On phones "Choose" opens the clip editor,
 /// where any edit beyond a plain part replaces the clip on every channel
@@ -23,8 +23,8 @@ extension _UploaderTrimFlow on _UploaderScreenState {
 
   /// The channels the length card lists as too long that have no part yet:
   /// what the long-clip box's "Trim video to fit" trims. Only the listed
-  /// channels count (the connected ones, or all while none is), so no red
-  /// row is left after a trim and no hidden channel is trimmed.
+  /// channels count (the selected ones, else the connected ones, else all),
+  /// so no red row is left after a trim and no hidden channel is trimmed.
   Map<SocialPlatform, PlatformVideoDurationRule> get _guideTrimRules =>
       _channelTrimRulesFor(_lengthGuidePlatforms.where(_channelNeedsTrimRange));
 

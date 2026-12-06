@@ -1672,6 +1672,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Edita la descripción antes de enviar',
   'Check destinations before sending':
       'Revisa los destinos antes de enviar',
+  'Next: Video':
+      'Siguiente: Video',
   'Next: Caption':
       'Siguiente: Descripción',
   'Next: Channels':

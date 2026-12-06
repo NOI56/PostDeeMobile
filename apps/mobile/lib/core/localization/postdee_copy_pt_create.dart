@@ -1672,6 +1672,8 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Edite a legenda antes de enviar',
   'Check destinations before sending':
       'Confira os destinos antes de enviar',
+  'Next: Video':
+      'Avançar: Vídeo',
   'Next: Caption':
       'Avançar: Legenda',
   'Next: Channels':

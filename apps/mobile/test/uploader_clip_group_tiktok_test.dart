@@ -262,8 +262,9 @@ Future<void> _tap(WidgetTester tester, String key) async {
 Future<void> _confirmSet(WidgetTester tester, _Fixture fixture) async {
   await revealVideoEnglishControl(tester, _key('clip-group-unify-captions'));
   await _tap(tester, 'clip-group-unify-captions');
+  // The caption is the set's last step before review.
   await _tap(tester, 'uploader-wizard-next');
-  await _tap(tester, 'uploader-wizard-next');
+  expect(_key('uploader-step-review'), findsOneWidget);
   expect(_key('clip-group-embedded-review'), findsOneWidget);
   expect(_key('uploader-platform-settings-sheet'), findsNothing);
   expect(fixture.preparations, isEmpty);

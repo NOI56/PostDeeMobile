@@ -67,6 +67,9 @@ class _Fixture extends VideoEnglishFixture {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await super.mount(tester, settle: settle);
+    // A new post opens on the channels step; the length card is on the clip
+    // step.
+    await goToUploaderStep(tester, 0);
     await _revealGuide(tester, settle: settle);
   }
 

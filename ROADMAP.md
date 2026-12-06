@@ -403,12 +403,18 @@ Reference direction:
   AI starts only from the user's button, and local draft saving remains explicit.
   For a single clip sent to two or more channels, an optional switch gives each
   channel its own time and creates one post per channel from one upload.
+  Since 2026-12-06 (owner decision) the steps are walked channels, clip,
+  caption, review, so the clip step speaks about exactly the channels chosen;
+  each Next checks its own step and entering review checks everything, taking
+  the seller to the step that owns the first problem.
   Trim to fit (owner request 2026-11-22, simplified 2026-11-23): when the clip
-  is longer than a connected channel allows, a box above the clip step's
+  is longer than a chosen channel allows, a box above the clip step's
   length card offers "trim video to fit" beside "split into parts"
-  (2026-12-06: the card lists only connected channels, and a first-time guide
-  that can be closed explains both). Trim asks "trim automatically" (keep the
-  start up to the limit) or a part picker; Next no longer prompts; only the copy
+  (2026-12-06: the card lists the chosen channels, or the connected ones while
+  none is chosen, and a first-time guide that can be closed explains both).
+  Trim asks "trim automatically" (keep the start up to the limit) or a part
+  picker; Next shows no prompt, and stays on the clip step while a chosen
+  channel is too long with no part; only the copy
   sent to that channel is cut, other channels keep the whole clip, and channels
   with different files go as one post per channel at the shared time on every
   plan. Splitting into parts stays available. No API change.
@@ -434,8 +440,8 @@ Planned order:
    widgets.
 2. Finish Home dashboard: greeting, plan card, latest-post status rows, quick
    actions, and connection summary.
-3. Redesign Upload: full-screen clip → caption → destinations → review/send
-   steps, small local poster and full-screen player, manual AI, explicit draft
+3. Redesign Upload: full-screen destinations → clip → caption → review/send
+   steps (destinations first since 2026-12-06), small local poster and full-screen player, manual AI, explicit draft
    save/changed-form exit, and a frame-only cover picker (one video
    frame rendered as a plain 1080x1920 image, secure upload, preview, and
    platform-aware delivery; cover text and styling were removed on

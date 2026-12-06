@@ -180,6 +180,13 @@ void main() {
       await tester.pumpWidget(fixture.app(
           dark: dark, textScale: textScale, initialClip: initialClip));
       await tester.pumpAndSettle();
+      // A new post opens on the channels step; the post-credit strip
+      // belongs to the clip step that follows it.
+      expect(find.byKey(const ValueKey('uploader-step-platforms')),
+          findsOneWidget);
+      expect(find.byType(PostQuotaStrip), findsNothing);
+      await goToUploaderStep(tester, 0);
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);
       expect(find.byKey(const ValueKey('uploader-step-caption')), findsNothing);
       final strip = find.byType(PostQuotaStrip);

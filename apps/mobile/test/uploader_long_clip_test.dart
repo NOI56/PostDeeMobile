@@ -268,8 +268,8 @@ void main() {
         previous.isSignedIn ? sessions.signIn(previous) : sessions.clear());
   });
 
-  group('the length card lists the connected channels', () {
-    testWidgets('only the connected rows and their own notes', (tester) async {
+  group('the length card lists the chosen channels', () {
+    testWidgets('only the selected rows and their own notes', (tester) async {
       final harness = await _harness(tester)
         ..connected = const ['TIKTOK', 'FACEBOOK_REELS'];
       await harness.seed();
@@ -279,6 +279,26 @@ void main() {
       expect(_key('video-duration-note-tiktok'), findsOneWidget);
       expect(_key('video-duration-note-shorts'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('two of three connected channels selected: two rows',
+        (tester) async {
+      final harness = await _harness(tester)
+        ..connected = const ['TIKTOK', 'FACEBOOK_REELS', 'YOUTUBE_SHORTS'];
+      await harness.seed(platforms: const {'TIKTOK', 'YOUTUBE_SHORTS'});
+      await harness.openClipStep(tester);
+      await _reveal(tester, _card);
+      expect(_listedRows(), ['TIKTOK', 'YOUTUBE_SHORTS']);
+      expect(_key('video-duration-note-shorts'), findsOneWidget);
+    });
+
+    testWidgets('the connected rows while none is selected', (tester) async {
+      final harness = await _harness(tester)
+        ..connected = const ['TIKTOK', 'FACEBOOK_REELS'];
+      await harness.seed(platforms: const {});
+      await harness.openClipStep(tester);
+      await _reveal(tester, _card);
+      expect(_listedRows(), ['TIKTOK', 'FACEBOOK_REELS']);
     });
 
     testWidgets('all five rows while nothing is connected', (tester) async {
@@ -359,6 +379,26 @@ void main() {
       expect(_tooLong('FACEBOOK_REELS'), findsNothing);
     });
 
+    testWidgets('counts and trims only the selected channels', (tester) async {
+      // Shorts is connected and too long too, but not chosen for this post.
+      final harness = await _harness(tester)
+        ..connected = const ['TIKTOK', 'FACEBOOK_REELS', 'YOUTUBE_SHORTS'];
+      await harness.seed();
+      await harness.openClipStep(tester);
+      await _reveal(tester, _box);
+      expect(
+          find.descendant(
+              of: _key('uploader-long-clip-heading'),
+              matching: findDisplayText('คลิปนี้ยาวเกิน 1 ช่องทาง'),
+              matchRoot: true),
+          findsOneWidget);
+      expect(_key('video-duration-YOUTUBE_SHORTS'), findsNothing);
+      await tester.tap(await _reveal(tester, _key('video-duration-trim-to-fit')));
+      await tester.pumpAndSettle();
+      expect(_key('video-trim-choice-row-FACEBOOK_REELS'), findsOneWidget);
+      expect(_key('video-trim-choice-row-YOUTUBE_SHORTS'), findsNothing);
+    });
+
     testWidgets('no box when only an unconnected channel is too long',
         (tester) async {
       final harness = await _harness(tester)
@@ -412,11 +452,15 @@ void main() {
     Future<_Harness> guided(WidgetTester tester) async =>
         (await _harness(tester))..guideStore = guides;
 
-    // A restored draft opens on the clip step; the guide's barrier would
-    // swallow a tap on the progress control, so do not navigate there.
+    // A restored draft opens on the channels step, where the guide never
+    // shows; once on the clip step its barrier would swallow a tap on the
+    // progress control, so nothing is tapped there before the guide.
     Future<void> openOnClipStep(WidgetTester tester, _Harness harness) async {
       await harness.mount(tester);
-      expect(_key('uploader-step-video'), findsOneWidget);
+      expect(_key('uploader-step-platforms'), findsOneWidget);
+      expect(_guide, findsNothing);
+      await goToUploaderStep(tester, 0);
+      await tester.pumpAndSettle();
     }
 
     testWidgets('appears for a long clip and Got it closes it for good',
@@ -509,6 +553,7 @@ void main() {
       await harness.seed();
       await harness.mount(tester);
       // The answer is still loading: nothing covers the clip step yet.
+      await goToUploaderStep(tester, 0);
       expect(_guide, findsNothing);
       await goToUploaderStep(tester, 1);
       guides.gate!.complete();

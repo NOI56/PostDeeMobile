@@ -2804,6 +2804,8 @@ const japaneseUiTranslations = <String, String>{
       '送信前にキャプションを編集してください',
   'Check destinations before sending':
       '送信前に投稿先を確認してください',
+  'Next: Video':
+      '次へ：動画',
   'Next: Caption':
       '次へ：キャプション',
   'Next: Channels':

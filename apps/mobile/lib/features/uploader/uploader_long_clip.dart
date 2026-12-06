@@ -10,14 +10,20 @@ class _LongClipGuideState {
 }
 
 /// The clip step's answer to a clip that is too long (owner decision
-/// 2026-12-06): the length card lists only the connected channels, one box
-/// above it offers "trim to fit" and "split into parts", and the first time
-/// an account meets that box a dismissible guide explains it.
+/// 2026-12-06): the length card lists the channels chosen on the channels
+/// step before it, one box above it offers "trim to fit" and "split into
+/// parts", and the first time an account meets that box a dismissible guide
+/// explains it.
 extension _UploaderLongClip on _UploaderScreenState {
-  /// The channels the length card lists: the connected ones in the card's
-  /// order, or all of them while none is connected (nothing connected, still
-  /// loading, or the load failed).
+  /// The channels the length card lists, in the card's order: the selected
+  /// ones; with none selected the connected ones; with none connected
+  /// (nothing connected, still loading, or the load failed) all of them.
   List<SocialPlatform> get _lengthGuidePlatforms {
+    final selected = [
+      for (final platform in VideoDurationGuide.platforms)
+        if (_selectedPlatforms.contains(platform)) platform,
+    ];
+    if (selected.isNotEmpty) return selected;
     final connected = [
       for (final platform in VideoDurationGuide.platforms)
         if (_connectedPlatforms.contains(platform)) platform,
@@ -86,8 +92,8 @@ extension _UploaderLongClip on _UploaderScreenState {
   }
 
   /// The guide shows once per account, the first time both actions are
-  /// offered for a clip too long for a connected channel, and waits while
-  /// anything else is happening on the step.
+  /// offered for a clip too long for a listed connected channel, and waits
+  /// while anything else is happening on the step.
   bool get _showsLongClipGuide =>
       _currentStep == 0 &&
       _longClipGuide.seen == false &&

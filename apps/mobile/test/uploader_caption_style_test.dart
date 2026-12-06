@@ -239,12 +239,36 @@ Future<void> _show(WidgetTester tester, Finder finder) async {
   await _pumpUi(tester);
 }
 
-Future<void> _showAiPanel(WidgetTester tester, _Fixture fixture) async {
+SocialConnectionResult _connection(String platform) => SocialConnectionResult(
+    platform: platform,
+    connected: true,
+    displayName: 'ร้าน $platform',
+    externalAccountId: 'owner-a-$platform');
+
+Finder get _review => find.byKey(const ValueKey('uploader-step-review'));
+
+/// Opens the caption step. With [select], that channel is connected (unless
+/// the fixture connects others) and chosen on the first step, so caption
+/// Next can reach review, where an edited AI caption is remembered.
+Future<void> _showAiPanel(WidgetTester tester, _Fixture fixture,
+    {String? select}) async {
+  if (select != null && fixture.connections.isEmpty) {
+    fixture.connections = [_connection(select)];
+  }
   await tester.binding.setSurfaceSize(const Size(430, 1000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(fixture.app());
   await tester.pumpAndSettle();
+  if (select != null) await _tap(tester, 'uploader-platform-$select');
   await goToUploaderStep(tester, 1);
+}
+
+Future<void> _tap(WidgetTester tester, String key) async {
+  final control = find.byKey(ValueKey(key));
+  await tester.ensureVisible(control);
+  await tester.pumpAndSettle();
+  await tester.tap(control);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _generate(WidgetTester tester) async {
@@ -630,15 +654,17 @@ void main() {
     expect(style.toJson()['emoji'], 'none');
   });
 
-  testWidgets('only Caption Next learns a changed accepted AI caption',
+  testWidgets(
+      'arriving at review from Caption Next learns a changed accepted AI '
+      'caption',
       (tester) async {
     final fixture = _Fixture();
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     expect(fixture.store.saves, isEmpty);
     await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
     expect(
-        find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
+        _review, findsOneWidget);
     expect(fixture.store.saves.single.profile.style.examples,
         ['ข้อความที่ฉันแก้ให้เป็นตัวเอง']);
     expect(fixture.store.saves.single.owner, 'owner-a');
@@ -649,7 +675,7 @@ void main() {
     final fixture = _Fixture();
     fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
         style: CaptionWritingStyle(examples: ['ตัวอย่างเดิม']));
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
     expect(fixture.store.profiles['owner-a']!.style.examples,
@@ -673,7 +699,7 @@ void main() {
   testWidgets('Undo does not replace a memory that changed after the notice',
       (tester) async {
     final fixture = _Fixture();
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
     final undo = find.descendant(
@@ -811,7 +837,7 @@ void main() {
             style: CaptionWritingStyle(
                 tone: CaptionWritingTone.playful,
                 examples: ['ตัวอย่างภาษาไทย']));
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await openCaptionSettings(tester);
     final language = find.byKey(const ValueKey('uploader-caption-language'));
     await _show(tester, language);
@@ -922,7 +948,7 @@ void main() {
     final fixture = _Fixture();
     fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
         style: CaptionWritingStyle(examples: ['หนึ่ง', 'สอง', 'สาม']));
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _openStyle(tester);
     await _tapStyleAction(tester,
         find.byKey(const ValueKey('uploader-ai-style-example-pin-2')));
@@ -950,9 +976,10 @@ void main() {
         style: CaptionWritingStyle(
             examples: ['หนึ่ง', 'สอง', 'สาม'],
             pinnedExamples: ['หนึ่ง', 'สอง', 'สาม']));
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    expect(_review, findsOneWidget);
     expect(fixture.store.saves, isEmpty);
     expect(find.byKey(const ValueKey('postdee-undo-toast')), findsNothing);
     await goToUploaderStep(tester, 1);
@@ -966,7 +993,7 @@ void main() {
     final fixture = _Fixture();
     fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
         style: CaptionWritingStyle(examples: ['ตัวอย่างเดิม']));
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     await _editAndNext(tester, 'แก้รอบแรกให้เป็นสไตล์ฉัน');
     await goToUploaderStep(tester, 1);
@@ -1007,14 +1034,14 @@ void main() {
         findsOneWidget);
   });
 
-  testWidgets('leaving the caption step records only the size of the edit',
+  testWidgets('arriving at review records only the size of the edit',
       (tester) async {
     final events = <RecordedAnalyticsEvent>[];
     PostDeeAnalytics.instance
         .configure(isEnabled: true, logEvent: (event) async => events.add(event));
     addTearDown(() => PostDeeAnalytics.instance.configure(isEnabled: false));
     final fixture = _Fixture();
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
     final edit = events.singleWhere((event) => event.name == 'caption_ai_edit');
@@ -1074,12 +1101,12 @@ void main() {
   testWidgets('a learned edit that cannot be saved says so on the next step',
       (tester) async {
     final fixture = _Fixture();
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     fixture.store.onSave = (_, __) async => throw const ApiException(
         'Too many', statusCode: 409, code: 'CAPTION_STYLE_SLOT_LIMIT');
     await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
-    expect(find.byKey(const ValueKey('uploader-step-platforms')),
+    expect(_review,
         findsOneWidget);
     final failure = find.byKey(const ValueKey('uploader-ai-style-save-failed'));
     expect(failure, findsOneWidget);
@@ -1110,7 +1137,7 @@ void main() {
   ]) {
     testWidgets('$kind never becomes a learned edit', (tester) async {
       final fixture = _Fixture()..fallback = kind == 'fallback';
-      await _showAiPanel(tester, fixture);
+      await _showAiPanel(tester, fixture, select: 'TIKTOK');
       if (kind != 'manual') await _generate(tester);
       if (kind == 'fallback') {
         expect(
@@ -1128,30 +1155,81 @@ void main() {
             'typo fix' => 'ข้อความจากก AI\n\n#review',
             _ => 'ข้อความแก้แล้ว',
           });
+      expect(_review, findsOneWidget);
       expect(fixture.store.saves, isEmpty);
       expect(find.byKey(const ValueKey('postdee-undo-toast')), findsNothing);
     });
   }
 
-  testWidgets('leaving the caption step from the progress bar learns too',
-      (tester) async {
+  testWidgets('tapping review in the progress bar learns too', (tester) async {
     final fixture = _Fixture();
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     await _show(tester, find.byKey(_captionField));
     await tester.enterText(
         find.byKey(_captionField), 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
-    await goToUploaderStep(tester, 2);
+    await goToUploaderStep(tester, 3);
     await tester.pumpAndSettle();
+    expect(_review, findsOneWidget);
     expect(fixture.store.saves.single.profile.style.examples,
         ['ข้อความที่ฉันแก้ให้เป็นตัวเอง']);
     expect(find.byKey(const ValueKey('postdee-undo-toast')), findsOneWidget);
   });
 
+  testWidgets(
+      'caption Next sent back for a channel setting remembers nothing until '
+      'review is reached', (tester) async {
+    final fixture = _Fixture()..connections = [_connection('FACEBOOK_REELS')];
+    await _showAiPanel(tester, fixture, select: 'FACEBOOK_REELS');
+    await _generate(tester);
+    await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    // Facebook's settings are not chosen yet, so review sends the seller to
+    // the channels step and nothing is remembered.
+    expect(
+        find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
+    expect(
+        find.byKey(
+            const ValueKey('uploader-platform-validation-FACEBOOK_REELS')),
+        findsOneWidget);
+    expect(fixture.store.saves, isEmpty);
+    expect(find.byKey(const ValueKey('postdee-undo-toast')), findsNothing);
+
+    for (final key in [
+      'uploader-platform-settings-FACEBOOK_REELS',
+      'uploader-facebook-ai-no',
+      'uploader-facebook-publish',
+      'uploader-platform-settings-save',
+    ]) {
+      await _tap(tester, key);
+    }
+    await goToUploaderStep(tester, 3);
+    expect(_review, findsOneWidget);
+    expect(fixture.store.saves.single.profile.style.examples,
+        ['ข้อความที่ฉันแก้ให้เป็นตัวเอง']);
+    expect(find.byKey(const ValueKey('postdee-undo-toast')), findsOneWidget);
+  });
+
+  testWidgets('leaving the caption backwards remembers nothing',
+      (tester) async {
+    final fixture = _Fixture();
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
+    await _generate(tester);
+    await _show(tester, find.byKey(_captionField));
+    await tester.enterText(
+        find.byKey(_captionField), 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await _tap(tester, 'uploader-wizard-back');
+    expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);
+    await goToUploaderStep(tester, 2);
+    expect(fixture.store.saves, isEmpty);
+    expect(find.byKey(const ValueKey('postdee-undo-toast')), findsNothing);
+  });
+
   testWidgets('a learned edit drops hashtags, links and phone numbers',
       (tester) async {
     final fixture = _Fixture();
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     await _editAndNext(
         tester,
@@ -1166,7 +1244,7 @@ void main() {
     final fixture = _Fixture();
     fixture.store.profiles['owner-a'] = const CaptionWritingStyleProfile(
         style: CaptionWritingStyle(examples: ['ตัวอย่างเดิม']));
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     await _editAndNext(tester, 'แก้รอบแรกให้เป็นสไตล์ฉัน');
     expect(fixture.store.profiles['owner-a']!.style.examples,
@@ -1179,10 +1257,21 @@ void main() {
 
   testWidgets('per-channel captions learn only the most edited channel',
       (tester) async {
+    // Every channel is connected so the AI writes for all four; only TikTok
+    // is posted to.
     final fixture = _Fixture()
       ..generatedResult = _platformResult()
-      ..loadQuota = true;
-    await _showAiPanel(tester, fixture);
+      ..loadQuota = true
+      ..connections = [
+        for (final platform in const [
+          'TIKTOK',
+          'YOUTUBE_SHORTS',
+          'INSTAGRAM_REELS',
+          'FACEBOOK_REELS'
+        ])
+          _connection(platform)
+      ];
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _enableAdvancedCaptions(tester);
     for (final platform in const [
       'TIKTOK',
@@ -1218,7 +1307,7 @@ void main() {
     await tester.ensureVisible(next);
     await tester.tap(next);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('uploader-step-platforms')),
+    expect(_review,
         findsOneWidget);
     expect(fixture.store.saves.single.profile.style.examples,
         ['ไอจีเขียนเองทั้งหมดเลยค่ะ ชอบมาก']);
@@ -1659,7 +1748,7 @@ void main() {
     final fixture = _Fixture()..replacement = _video();
     final saveGate = Completer<void>();
     fixture.store.onSave = (_, __) => saveGate.future;
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     await _editAndNext(tester, 'ข้อความแก้ของคลิปแรก');
     await goToUploaderStep(tester, 0);
@@ -1683,12 +1772,15 @@ void main() {
   testWidgets('owner switch clears the accepted learning baseline',
       (tester) async {
     final fixture = _Fixture();
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     PostDeeAuthSessionStore.instance.signIn(
         AuthSession.authenticated(userId: 'owner-b', idToken: 'token-b'));
     await tester.pumpAndSettle();
     await _editAndNext(tester, 'ข้อความแก้หลังเปลี่ยนบัญชี');
+    // Review is where an edit would be remembered, so reaching it is what
+    // makes "nothing saved" mean the baseline was cleared.
+    expect(_review, findsOneWidget);
     expect(fixture.store.saves, isEmpty);
     expect(fixture.store.loads, ['owner-a', 'owner-b']);
   });
@@ -1714,7 +1806,7 @@ void main() {
   testWidgets('A to B to A cannot accept the first account generation result',
       (tester) async {
     final fixture = _Fixture()..resultGate = Completer<RealClipCaptionResult>();
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     final sessions = PostDeeAuthSessionStore.instance;
     sessions.signIn(
@@ -1726,6 +1818,7 @@ void main() {
     expect(tester.widget<TextField>(find.byKey(_captionField)).controller!.text,
         isEmpty);
     await _editAndNext(tester, 'ข้อความของรอบบัญชีใหม่');
+    expect(_review, findsOneWidget);
     expect(fixture.store.saves, isEmpty);
   });
 
@@ -1734,7 +1827,7 @@ void main() {
     final fixture = _Fixture();
     final saveGate = Completer<void>();
     fixture.store.onSave = (_, __) => saveGate.future;
-    await _showAiPanel(tester, fixture);
+    await _showAiPanel(tester, fixture, select: 'TIKTOK');
     await _generate(tester);
     await _editAndNext(tester, 'ข้อความที่กำลังจำ');
     await goToUploaderStep(tester, 1);

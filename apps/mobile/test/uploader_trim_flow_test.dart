@@ -404,8 +404,8 @@ void main() {
   });
 
   group('clip step length card', () {
-    testWidgets('Next goes straight to the caption step without a trim sheet',
-        (tester) async {
+    testWidgets('Next opens no trim sheet and stops while a chosen channel '
+        'is too long', (tester) async {
       final harness = await _harness(tester);
       await harness.seed();
       await _openClipStep(tester, harness);
@@ -413,7 +413,11 @@ void main() {
       await _next(tester);
 
       expect(_key('video-trim-choice-sheet'), findsNothing);
-      expect(_onStep(1), isTrue, reason: _texts(tester));
+      // Facebook and Shorts were chosen on the channels step before this
+      // one, so the clip step keeps the seller until they fit.
+      expect(_onStep(0), isTrue, reason: _texts(tester));
+      expect(find.textContaining('กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่'),
+          findsOneWidget);
       // The channels stay too long and are marked on the channels step.
       await goToUploaderStep(tester, 2);
       await _reveal(tester, 'uploader-platform-duration-FACEBOOK_REELS');
@@ -424,7 +428,13 @@ void main() {
     testWidgets('the box asks about every over-length channel on the card',
         (tester) async {
       final harness = await _harness(tester);
-      await harness.seed();
+      // The card lists the chosen channels: all four connected ones here.
+      await harness.seed(platforms: const {
+        'TIKTOK',
+        'YOUTUBE_SHORTS',
+        'INSTAGRAM_REELS',
+        'FACEBOOK_REELS',
+      });
       await _openClipStep(tester, harness);
       final button = await _reveal(tester, 'video-duration-trim-to-fit');
       // The long-clip box above the card holds it now.
@@ -639,7 +649,8 @@ void main() {
       expect(_key('video-duration-trim-to-fit'), findsNothing);
       await _next(tester);
       expect(_key('video-trim-choice-sheet'), findsNothing);
-      expect(_onStep(1), isTrue);
+      // Facebook and Shorts are chosen and still too long.
+      expect(_onStep(0), isTrue);
 
       await goToUploaderStep(tester, 2);
       final row = await _reveal(tester, 'uploader-platform-INSTAGRAM_REELS');
@@ -1194,7 +1205,11 @@ void main() {
         width: 1080,
         height: 1920,
         durationSeconds: 252));
-    await _openClipStep(tester, harness);
+    await harness.mount(tester);
+    // Channels come first; the draft chose Facebook and Shorts.
+    expect(_onStep(2), isTrue, reason: _texts(tester));
+    await _next(tester);
+    expect(_onStep(0), isTrue, reason: _texts(tester));
     await tester.tap(await _reveal(tester, 'uploader-video-preview-picker'));
     await tester.pumpAndSettle();
 
@@ -1205,10 +1220,12 @@ void main() {
     expect(_onStep(0), isTrue, reason: _texts(tester));
     await _next(tester);
     expect(_onStep(1), isTrue, reason: _texts(tester));
+    // The new clip started fresh channel settings, so entering review takes
+    // the seller back to the channels to answer them.
     await _next(tester);
     expect(_onStep(2), isTrue, reason: _texts(tester));
     await _setUpFacebookAndShorts(tester);
-    await _next(tester);
+    await goToUploaderStep(tester, 3);
     expect(_onStep(3), isTrue, reason: _texts(tester));
     expect(_plain(tester, 'publish-review-trim-FACEBOOK_REELS'),
         'ส่งช่วง 0:00.0–1:29.5 (1:29.5)');

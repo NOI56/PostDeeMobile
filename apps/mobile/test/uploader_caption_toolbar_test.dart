@@ -119,14 +119,20 @@ void main() {
     await tapCaptionEnglishControl(tester, 'uploader-ai-settings-button');
     expect(_control('uploader-ai-settings-sheet'), findsNothing);
 
+    // The caption's Next asks for review, whose first check (no channel
+    // chosen) takes the seller to Channels.
     await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
     expect(_control('uploader-step-platforms'), findsOneWidget);
+    expect(find.text('Connect and select at least 1 channel first.'),
+        findsOneWidget);
     loaded.complete(const CaptionWritingStyleProfile());
     await tester.pumpAndSettle();
     expect(_control('uploader-ai-settings-sheet'), findsNothing,
         reason: 'A late preferences read must not open settings on Channels');
 
-    await tapCaptionEnglishControl(tester, 'uploader-wizard-back');
+    // Channels are the first step and have no Back; the header goes back.
+    expect(_control('uploader-wizard-back'), findsNothing);
+    await tapCaptionEnglishControl(tester, 'uploader-progress-1');
     expect(_control('uploader-step-caption'), findsOneWidget);
     expect(tester.widget<TextField>(_control('uploader-caption-field'))
         .controller!.text, 'Keep my caption');

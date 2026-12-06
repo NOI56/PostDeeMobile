@@ -70,8 +70,13 @@ const _platforms = [
   'FACEBOOK_REELS',
 ];
 
+/// The caption quota lives on the caption step; the wizard opens on
+/// channels, so go there first.
 Future<void> _show(WidgetTester tester, Finder target) async {
-  if (find.byKey(const ValueKey('uploader-step-video')).evaluate().isNotEmpty) {
+  if (find
+      .byKey(const ValueKey('uploader-step-caption'), skipOffstage: false)
+      .evaluate()
+      .isEmpty) {
     await goToUploaderStep(tester, 1);
   }
   await revealCaptionControl(tester, target);

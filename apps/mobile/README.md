@@ -1,17 +1,53 @@
 # PostDee Mobile
 
-## Clip step: one box for a clip that is too long, connected channels only, first-time guide (2026-12-06)
+## Create post: channels first; clip step: one box for a clip that is too long, first-time guide (2026-12-06)
 
-Branch `claude/long-clip-guide`. Owner request 2026-12-06: on the clip step
-the two ways out of a clip that is too long were easy to miss ("ตัดคลิปให้พอดี"
-sat under the length card's rows and "แบ่งเป็นหลายตอน" under the card), the
-card listed channels the member had never connected, and a first-time member
-got no explanation of either action.
+Branch `claude/long-clip-guide`. Owner request 2026-12-06: move the channels
+to the front of Create post ("ช่องทางมาอันที่ 1 คลิปอันที่ 2 แคปชั่นอันที่ 3"),
+so the clip step can speak about the channels the seller chose; and on the
+clip step the two ways out of a clip that is too long were easy to miss
+("ตัดคลิปให้พอดี" sat under the length card's rows and "แบ่งเป็นหลายตอน" under
+the card), the card listed channels the member had never connected, and a
+first-time member got no explanation of either action.
 
-- **Length card lists connected channels only.** "ความยาวคลิปที่แต่ละช่องทางรับได้"
-  (`VideoDurationGuide`, new `visiblePlatforms`) shows a row for each connected
-  channel, in the card's own order. While nothing is connected, the list is
-  still loading or the load failed, it shows all five as before. Its two notes
+- **Channels first.** The wizard walks channels, clip, caption, review. A
+  step keeps its identity number in keys and code (0 clip, 1 caption,
+  2 channels, 3 review); the order lives in `UploaderStepOrder`
+  (`uploader_step_order.dart`) and the header numbers, Next labels, Back and
+  the system back button follow it. A new post, and "start over" after a send
+  or a cleared form, open on channels; a clip that failed to load still lands
+  on the clip step. `uploader_step_navigation.dart` (a part file) holds the
+  step changes; `uploader_screen.dart` is 150 lines shorter and its ceiling
+  in `test/file_size_budget_test.dart` is lowered to 12,200.
+- **Each Next checks its own step.** Channels: the channel list is loaded,
+  a channel is chosen, ready and has a known account, and no draft channel
+  has lost its connection. Clip: a clip is chosen (one still copying passes),
+  and no chosen channel is too long without a part; the message is the one
+  the channels step used to show, and the box above the length card is the
+  way out. Caption: the caption checks, then the review check.
+- **Entering review checks everything**, from the caption step's Next or a
+  tap on review in the header: channels, remembered channel settings, clip,
+  caption, whole-post text, each chosen channel's settings. The first problem
+  takes the seller to the step that owns it, shown the way that step shows
+  it. A clip set does the same: a channel problem takes the seller to the
+  set's channels step, and a caption or post-text problem stays on the
+  caption step with the page moved up to the message.
+- **Small moves that follow from the order.** The "ก่อนเริ่มโพสต์" box
+  (phone verification) sits on the first step; its "connect a channel" row is
+  gone because the channels step's status card already says nothing is
+  connected. An edited AI caption is remembered when the seller reaches
+  review. Home's draft card says "ถัดไป: ช่องทาง" before "แคปชั่น". Help's
+  "Getting started" lists channels before the clip. The saved-set editor's
+  system back always asks to leave. A resumed draft opens on channels, except
+  one whose video is no longer on the phone, which opens on the clip step
+  with that message. One new label, "ถัดไป: เลือกคลิป", has all seven
+  languages.
+
+- **Length card lists the chosen channels.** "ความยาวคลิปที่แต่ละช่องทางรับได้"
+  (`VideoDurationGuide`, new `visiblePlatforms`) shows a row for each channel
+  chosen on the channels step, in the card's own order; with none chosen, the
+  connected ones. While nothing is connected, the list is still loading or
+  the load failed, it shows all five as before. Its two notes
   are separate now: the TikTok draft note shows only with the TikTok row and
   the black-bars note only with the YouTube Shorts row.
 - **One box above the card** (`LongClipActions`, `long_clip_actions.dart`): a
@@ -24,7 +60,7 @@ got no explanation of either action.
 - **Trim and split follow the listed channels.** "ตัดคลิปให้พอดี" trims only the
   listed channels that are too long, its sheet names only listed channels as
   fitting, and splitting is offered (in the box and in the trim sheet) when a
-  listed channel is too long. A channel the member has not connected is no
+  listed channel is too long. A channel the member has not chosen is no
   longer trimmed or counted.
 - **First-time guide** (`LongClipGuideLayer`, `long_clip_guide_layer.dart`),
   in the style of the caption step's guide but dismissible: the screen dims,
@@ -33,20 +69,22 @@ got no explanation of either action.
   closes it and runs that action. It shows once per account on the device
   (`LongClipGuideStore`, key `postdee.long_clip_guide.v1.<account>`, removed
   with the account's other local data on account deletion), only when both
-  tiles can be used and a connected channel is too long, never in a clip set's
+  tiles can be used and a listed channel is too long, never in a clip set's
   editor and never while the step is busy. No rings, no loop.
 - Ten new messages have Thai, English, Vietnamese, Filipino, Japanese, Spanish
   and Portuguese text; the old combined note and the old split sentence are
   removed from every catalog.
-- The wiring lives in `uploader_long_clip.dart` (a part file);
-  `uploader_screen.dart` is three lines shorter. The step order is unchanged
-  (clip, caption, channels, review).
+- The long-clip wiring lives in `uploader_long_clip.dart` (a part file).
 - Tests: `test/long_clip_actions_test.dart`, `test/long_clip_guide_layer_test.dart`,
   `test/long_clip_guide_store_test.dart` and `test/uploader_long_clip_test.dart`
   are new; `test/video_duration_guide_test.dart`, `test/uploader_trim_flow_test.dart`,
   `test/uploader_clip_split_test.dart`, `test/clip_split_visual_test.dart` and
   `test/uploader_runtime_copy_gaps_test.dart` follow the move.
   `test/flutter_test_config.dart` marks the guide as seen for every other test.
+  For the order: `test/uploader_step_order_test.dart` and
+  `test/uploader_channels_first_test.dart` are new, and the composer tests
+  that walked the old order (about 300 cases in 41 files) now walk the new
+  one; none was removed.
 - Checked with `flutter analyze` and the full `flutter test`; not yet on a
   device.
 

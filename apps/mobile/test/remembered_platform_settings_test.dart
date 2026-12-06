@@ -539,7 +539,11 @@ void main() {
       if (jumpToReview) {
         await goToUploaderStep(tester, 3);
       } else {
-        await tapKey(tester, const ValueKey('uploader-wizard-next'));
+        // Channels, clip and caption: the caption step's Next enters review,
+        // which applies the remembered choice first.
+        for (var step = 0; step < 3; step++) {
+          await tapKey(tester, const ValueKey('uploader-wizard-next'));
+        }
       }
       expect(
           find.byKey(const ValueKey('uploader-step-review')), findsOneWidget);
@@ -708,6 +712,9 @@ void main() {
     defaults.onLoad = (_) => pending.future;
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'INSTAGRAM_REELS');
+    // Remembered settings are read on the way into review: from the caption
+    // step's Next. A read that times out stops the seller on channels.
+    await goToUploaderStep(tester, 1);
     final next = find.byKey(const ValueKey('uploader-wizard-next'));
     final scroll = tester.state<ScrollableState>(uploaderMainScroll);
     scroll.position.jumpTo(scroll.position.maxScrollExtent);

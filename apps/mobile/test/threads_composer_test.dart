@@ -96,14 +96,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('The Threads caption must be no longer than 500 characters.'),
         findsWidgets);
+    // The caption step's Next leads to review; the limit keeps the seller
+    // on the caption.
     await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
-    expect(_control('uploader-step-body-2'), findsNothing);
+    expect(_control('uploader-step-body-1'), findsOneWidget);
+    expect(_control('uploader-step-body-3'), findsNothing);
 
     await revealCaptionControl(tester, main);
     await tester.enterText(main, '${'x' * 400} #shop');
     await tester.pumpAndSettle();
     await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
-    expect(_control('uploader-step-body-2'), findsOneWidget);
+    expect(_control('uploader-step-body-1'), findsNothing);
+    expect(_control('uploader-step-body-3'), findsOneWidget);
     expect(fixture.uploadRequests, isEmpty);
   });
 

@@ -56,6 +56,7 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Kiểm tra nơi đăng trước khi gửi',
     'Suriin ang patutunguhan bago ipadala'
   ),
+  'Next: Video': ('Tiếp: Video', 'Susunod: Video'),
   'Next: Caption': ('Tiếp: Chú thích', 'Susunod: Caption'),
   'Next: Channels': ('Tiếp: Kênh', 'Susunod: Mga channel'),
   'Next: Review': ('Tiếp: Xem lại', 'Susunod: Suriin'),

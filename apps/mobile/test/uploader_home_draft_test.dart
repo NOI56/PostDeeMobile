@@ -90,6 +90,11 @@ void main() {
     store.drafts['latest-draft'] = _draft(video);
     await tester.pumpWidget(_app(store));
     await tester.pumpAndSettle();
+    // A resumed draft opens on the channels step, the first one; its clip
+    // is on the clip step.
+    expect(find.byKey(const ValueKey('uploader-step-platforms')),
+        findsOneWidget);
+    await goToUploaderStep(tester, 0);
     expect(find.text('ร่างล่าสุด.mp4'), findsOneWidget);
     await goToUploaderStep(tester, 1);
     final caption = tester.widget<TextField>(
@@ -132,8 +137,10 @@ void main() {
     store.drafts['latest-draft'] = _draft(video, owner: 'other-owner');
     await tester.pumpWidget(_app(store));
     await tester.pumpAndSettle();
-    expect(find.text('ร่างล่าสุด.mp4'), findsNothing);
+    // The account message shows on the first step; changing step clears it.
     expect(find.textContaining('บัญชี'), findsWidgets);
+    await goToUploaderStep(tester, 0);
+    expect(find.text('ร่างล่าสุด.mp4'), findsNothing);
     expect(store.savedRequests, isEmpty);
   });
 
@@ -149,6 +156,7 @@ void main() {
     _signIn('other-owner');
     pending.complete(_draft(video));
     await tester.pumpAndSettle();
+    await goToUploaderStep(tester, 0);
     expect(find.text('ร่างล่าสุด.mp4'), findsNothing);
     expect(store.savedRequests, isEmpty);
     expect(tester.takeException(), isNull);
@@ -161,6 +169,7 @@ void main() {
     store.drafts['latest-draft'] = _draft(video);
     await tester.pumpWidget(_app(store, initialVideo: video));
     await tester.pumpAndSettle();
+    await goToUploaderStep(tester, 0);
     expect(find.text('เลือกใหม่.mp4'), findsOneWidget);
     expect(store.loadedIds, isEmpty);
     await goToUploaderStep(tester, 1);
@@ -215,6 +224,7 @@ void main() {
     expect(find.textContaining('เปิดฉบับร่างไม่สำเร็จ'), findsWidgets);
     pending.complete(_draft(video));
     await tester.pumpAndSettle();
+    await goToUploaderStep(tester, 0);
     expect(find.text('ร่างล่าสุด.mp4'), findsNothing);
     expect(store.savedRequests, isEmpty);
     expect(tester.takeException(), isNull);

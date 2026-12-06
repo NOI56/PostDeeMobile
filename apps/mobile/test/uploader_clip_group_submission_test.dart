@@ -385,9 +385,9 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await _settle(tester);
 }
 
+/// A set opens on its caption step, the last one before review, so its
+/// Next enters review after the caption and channel checks.
 Future<void> _reviewToFinalConfirmation(WidgetTester tester) async {
-  await _tap(tester, 'uploader-wizard-next');
-  expect(_key('uploader-step-platforms'), findsOneWidget);
   await _tap(tester, 'uploader-wizard-next');
   expect(_key('uploader-step-review'), findsOneWidget);
   expect(_key('clip-group-embedded-review'), findsOneWidget);
@@ -1346,7 +1346,9 @@ void main() {
     addTearDown(fixture.dispose);
     await fixture.seed();
     await fixture.mount(tester);
-    await _tap(tester, 'uploader-wizard-next');
+    // The set's channels step comes first in the order; the header reaches
+    // it from the caption, where the set opens.
+    await _tap(tester, 'uploader-progress-2');
     expect(_key('uploader-step-platforms'), findsOneWidget);
     expect(find.text('Selected in this draft but not connected: TikTok'),
         findsOneWidget);
@@ -1360,7 +1362,11 @@ void main() {
         _key('uploader-draft-unavailable-notice'));
     expect(notice().icon, Icons.link_off_rounded);
     expect(errorBoxes, findsNothing);
+    // The caption's Next runs the review check; the unconnected channel
+    // belongs to the channels step, so the seller is taken back there.
+    await _tap(tester, 'uploader-progress-1');
     await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-platforms'), findsOneWidget);
     // One notice: the channels-step warning turns into the error in place
     // of the form's top error box.
     expect(find.text(blocked), findsOneWidget);
@@ -1376,11 +1382,13 @@ void main() {
     // Leaving the step and coming back shows the warning until Next again.
     await _tap(tester, 'uploader-progress-1');
     expect(errorBoxes, findsNothing);
-    await _tap(tester, 'uploader-wizard-next');
+    await _tap(tester, 'uploader-progress-2');
     expect(_key('uploader-step-platforms'), findsOneWidget);
     expect(notice().icon, Icons.link_off_rounded);
     expect(errorBoxes, findsNothing);
+    await _tap(tester, 'uploader-progress-1');
     await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-platforms'), findsOneWidget);
     expect(notice().message, blocked);
 
     await _tap(tester, 'uploader-remove-unavailable-channels');
@@ -1388,6 +1396,11 @@ void main() {
         findsNothing);
     expect(find.textContaining('This draft includes channels'), findsNothing);
     expect(_key('uploader-remove-unavailable-channels'), findsNothing);
+    // Next walks the prepared clips and the caption to review.
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-video'), findsOneWidget);
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-caption'), findsOneWidget);
     await _tap(tester, 'uploader-wizard-next');
     expect(_key('uploader-step-review'), findsOneWidget);
     expect(fixture.store.groups[_groupId]!.selectedPlatforms, {_platform});

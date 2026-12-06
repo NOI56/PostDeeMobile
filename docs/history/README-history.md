@@ -14,6 +14,20 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## YouTube without a channel (2026-12-06, local candidate)
+
+- Owner report: connecting YouTube Shorts with a Google account that has no
+  YouTube channel did nothing, and the app did not say why. Neither
+  connection service reports a missing channel, so the app cannot detect it
+  for certain.
+- The YouTube connect guide now says a channel is needed. When a YouTube
+  attempt comes back without an account (or the link fails), Connect
+  channels says the chosen Google account may have no channel and offers a
+  "สร้างช่อง YouTube" button that opens YouTube's create-channel page. A
+  failed YouTube link no longer hides every channel. Other platforms are
+  unchanged. The API is unchanged.
+- Details in `apps/mobile/README.md` under the same date.
+
 ## AI captions on long clips and split sets (2026-12-04, local candidate)
 
 - Owner report from the Production app: after a clip split the Smart

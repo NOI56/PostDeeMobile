@@ -8,8 +8,10 @@ import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_post_stats.dart';
 import 'postdee_copy_support_media.dart';
 import 'postdee_copy_threads.dart';
+import 'postdee_copy_youtube_channel.dart';
 
 const japaneseUiTranslations = <String, String>{
+  ...youTubeChannelJapaneseUiTranslations,
   ...postStatsJapaneseTranslations,
   ...draftAccountSetJapaneseTranslations,
   ...threadsJapaneseUiTranslations,

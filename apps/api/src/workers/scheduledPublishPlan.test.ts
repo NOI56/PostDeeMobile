@@ -52,14 +52,16 @@ describe('scheduled posts after a paid plan ends', () => {
     });
   });
 
-  it('keeps the post units used: a failed post still counts for its month', async () => {
-    const { postStore, platformPublishStore, publish } = await createFixture();
+  it('returns the post units: nothing was sent (owner rule 2026-12-06)', async () => {
+    const { postStore, platformPublishStore, post, publish } = await createFixture();
     const before = await postStore.countMonthlyPostUnits({ userId: 'seller-plan', now: new Date().toISOString() });
     await createPublishScheduler({
       postStore, platformPublishStore, publisher: { publish }, readOwnerPlan: async () => 'BASIC'
     }).runOnce();
     expect(before).toBe(2);
-    expect(await postStore.countMonthlyPostUnits({ userId: 'seller-plan', now: new Date().toISOString() })).toBe(2);
+    expect(await postStore.countMonthlyPostUnits({ userId: 'seller-plan', now: new Date().toISOString() })).toBe(0);
+    expect((await postStore.findOwned({ postId: post.id, userId: 'seller-plan' }))?.refundedPlatforms)
+      .toEqual(['TIKTOK', 'YOUTUBE_SHORTS']);
   });
 
   it.each(['STARTER', 'PRO'] as const)('publishes a due scheduled post while the owner is on %s', async (plan) => {

@@ -1179,7 +1179,8 @@ Usage figures (2026-11-23). `quotaPostUnits` in report rows and the report
 `summary` of `POST /admin/api/view` (`view: "reports"`), and `quotaPostUnits`
 plus its legacy alias `postUnits` in `POST /admin/api/member`, sum the selected
 platforms of posts created in the window minus the units returned because the
-post never reached a platform (PostProxy publishing, `Post.refundedPlatforms`):
+post never reached a platform (PostProxy publishing and, since 2026-12-06,
+failed platforms of the in-process publisher, `Post.refundedPlatforms`):
 each returned platform counts once, only while it is still selected, and no post
 goes below zero, the same rule as the app's monthly count. Add-on units are not
 subtracted; the figure is selected channel units actually used, whether the
@@ -1820,9 +1821,10 @@ failure text. Post objects also carry `updatedAt`, which
 Since 2026-10-24 a scheduled post whose owner's plan is `BASIC` when it comes
 due (for example a subscription expired, was refunded, or a trial ended) is not
 sent. The post becomes `FAILED`, and each selected platform gets a `FAILED`
-result with `errorMessage: "PAID_PLAN_REQUIRED"`. The post units charged when it
-was accepted are not refunded. Post-now posts and downgrades between paid plans
-are unaffected.
+result with `errorMessage: "PAID_PLAN_REQUIRED"`. Since 2026-12-06 the post
+units charged when it was accepted are returned (each result carries
+`refunded: true`), as PostProxy's schedule guard already did. Post-now posts and
+downgrades between paid plans are unaffected.
 
 The 2026-10-18 Mobile publishing-activity follow-up uses these existing reads
 and result fields. Home refreshes recent posts every 30 seconds only while a
@@ -2283,8 +2285,26 @@ Worker behavior:
   now) fails as before. If at least one platform was accepted, the refused ones
   get `FAILED` results and the post `PARTIAL_PUBLISHED`, so nothing is posted
   twice. Post units are charged when a post is accepted, as before; a refused
-  post that later fails is not refunded. The BullMQ worker keeps the old
-  behaviour (refusals fail the post).
+  platform that later fails gets its unit back (see "Post units of failed
+  platforms" below). The BullMQ worker keeps the old behaviour (refusals fail
+  the post).
+- **Post units of failed platforms (owner rule 2026-12-06):** a post credit is
+  spent only on a platform that went out. The in-process scheduler and the
+  BullMQ worker (PostPeer, which the free plan uses with
+  `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`, and every post sent outside
+  PostProxy) return the unit of a platform, once, when it failed for sure:
+  any `FAILED` result except an unknown outcome (a network timeout, an
+  unreadable answer, or a post still processing after the status checks,
+  which may have been published), a scheduled post failed with
+  `PAID_PLAN_REQUIRED`, and a post that ends before any provider call (the
+  scheduler's last attempt, or a BullMQ job that fails for good). A failure
+  after a provider call started keeps the units. The step and its effects are
+  the PostProxy ones below: an add-on unit goes back first, the monthly count
+  and `usedPostsThisMonth` drop, the platform result carries `refunded: true`,
+  the platform stops counting toward the daily per-platform limit, and a
+  later cancel or platform removal never returns it again. It runs after the
+  final status is stored and before the result push; a failed return is
+  reported to error monitoring and does not change the post's result.
 - Retry or duplicate jobs are skipped when the post is already `PUBLISHING`,
   `PUBLISHED`, `PARTIAL_PUBLISHED`, or `FAILED`.
 - Stale scheduled jobs are skipped when the job `runAt` no longer matches the
@@ -2587,7 +2607,20 @@ owner as device-token selection. `outcome` (since 2026-11-28) is the finished
 post's result as a string: `PUBLISHED`, `PARTIAL_PUBLISHED` or `FAILED`. A
 client may use it to react without fetching the post, for example to play a
 success or needs-attention sound while the app is open; a client must treat a
-missing or unknown value as "no outcome" because older servers do not send it. Mobile clears its in-app list
+missing or unknown value as "no outcome" because older servers do not send it.
+The notification text of a `PARTIAL_PUBLISHED` or `FAILED` push names the
+destinations that failed (since 2026-12-06) when there are one to three of
+them, for example Thai "YouTube Shorts ส่งไม่สำเร็จ แตะเพื่อดูรายละเอียด"
+or English "Your video could not be sent to TikTok and YouTube Shorts. Tap
+for details.", in a fixed order (TikTok, YouTube Shorts, Instagram Reels,
+Facebook Reels, Threads) and in every push language; the title is the
+outcome's usual title. Four or more failed destinations, a failure of the
+whole post (a scheduled post whose paid plan ended, or an error thrown while
+publishing) and any result the server cannot attribute keep the generic
+"some channels" or "the selected channels" text. Only social platform names
+appear, never a publishing provider. `data` is unchanged, so a client must
+not parse the text; the app's notification list translates only the generic
+texts after a language change and shows a named text as it was received. Mobile clears its in-app list
 on session transitions and accepts only exact matching recipient UIDs. Old
 recipientless messages are ignored. Existing token rotation, authenticated
 `DELETE /devices` unregistration and cold-start tap handling are retained.
@@ -3206,8 +3239,9 @@ default `postproxy` nothing below exists and every answer is unchanged.
   public post id when it gives one; `deliveryOutcome` `PRIVATE` for
   `SELF_ONLY`, else `LIVE`); `SEND_TO_USER_INBOX` -> `PUBLISHED` with
   `deliveryOutcome` `DRAFT`; `FAILED` -> `FAILED` with `TikTok did not accept
-  this post. Check the TikTok account and the video before trying again.` (no
-  refund; TikTok's `fail_reason` stays internal). A row still
+  this post. Check the TikTok account and the video before trying again.` (its
+  unit is returned since 2026-12-06, owner rule: nothing was posted; TikTok's
+  `fail_reason` stays internal). A row still
   `PROCESSING_UPLOAD` 2 hours after TikTok accepted it is sent again. No final
   status 72 hours after acceptance, or a token that can no longer read it,
   fails with `Publishing result could not be confirmed. Check the platform
@@ -3379,28 +3413,34 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   `PAID_PLAN_REQUIRED`, as before), with the usual post status and push, and
   their units are returned. This runs only with `SOCIAL_PUBLISHER=postproxy`.
 - **Post units for platforms that were never sent** (owner decision
-  2026-11-23, PostProxy posts and legacy posts failed by this mode only;
-  PostPeer mode is unchanged). A platform's unit is returned, once, when it
+  2026-11-23, PostProxy posts and legacy posts failed by this mode; posts
+  sent by the in-process publisher follow "Post units of failed platforms"
+  above since 2026-12-06). A platform's unit is returned, once, when it
   failed before reaching the social platform: PostProxy `422`, a confirmed
   missing profile (`404`), a local preparation failure (account missing,
   changed, locked or saved through PostPeer, caption, TikTok Direct Post,
   paid plan ended), the 24-hour give-up, `media.failed`, a post PostProxy
   lost or kept without the platform, the schedule guard (`PAID_PLAN_REQUIRED`,
   `SOCIAL_ACCOUNT_LOCKED`, TikTok Direct Post switched off), a disconnect or a different account saved into
-  the slot, and a legacy post failed as above. Not returned: a failure the
-  platform reported after PostProxy handed the post over
-  (`platform_post.failed`, or `failed`/`deleted`/`pending_deletion` read by the
-  reconciler; PostProxy's data cannot always tell a real attempt apart, so
-  these are kept) and a result that could not be confirmed in 72 hours (it
-  may have been published). One exception (owner decision 2026-11-28): a
-  YouTube Shorts `platform_post.failed`, or a reconciler `failed` result,
-  whose error, `platform_error_code`, `platform_error_message` or
-  `postproxy_note` names an upload limit (`quotaExceeded`,
-  `dailyLimitExceeded`, `rateLimitExceeded`, `userRateLimitExceeded`,
-  `uploadLimitExceeded`, the word "quota", "upload limit", or YouTube's
-  "exceeded the number of videos") is returned, because nothing was posted
-  and PostProxy does not retry it; other platforms and other YouTube
-  refusals stay as above. An add-on unit is returned first, as with a
+  the slot, and a legacy post failed as above. Since 2026-12-06 (owner rule: a
+  credit is spent only on a post that went out) a failure the platform
+  reported after PostProxy handed the post over is returned too:
+  `platform_post.failed`, and a `failed` result read by the reconciler, on
+  every platform. Before, only a YouTube upload limit (owner decision
+  2026-11-28) was returned; that case keeps its own message (below). Not
+  returned: a `deleted` or `pending_deletion` result read by the reconciler
+  (the post may have been live before it was removed) and a result that could
+  not be confirmed in 72 hours (it may have been published). A failed
+  platform whose unit was returned no longer makes its post a delivery
+  record, so the post (or that platform) can still be cancelled while other
+  platforms wait. A YouTube Shorts failure whose error,
+  `platform_error_code`, `platform_error_message` or `postproxy_note` names
+  an upload limit (`quotaExceeded`, `dailyLimitExceeded`, `rateLimitExceeded`,
+  `userRateLimitExceeded`, `uploadLimitExceeded`, the word "quota", "upload
+  limit", or YouTube's "exceeded the number of videos") shows
+  `The YouTube upload limit was reached, so this video was not posted. This
+  is not a problem with your video. Try again later.` instead of the generic
+  YouTube text. An add-on unit is returned first, as with a
   platform removal; the monthly count and `GET /billing/subscription`
   `usedPostsThisMonth` drop with it. The return is recorded on the post, so a
   later cancel, platform removal or transfer never returns the same unit

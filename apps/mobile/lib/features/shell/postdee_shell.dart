@@ -39,6 +39,7 @@ import '../link_in_bio/link_in_bio_screen.dart';
 import '../notifications/firebase_push_messaging_gateway.dart';
 import '../notifications/notification_history_store.dart';
 import '../notifications/notifications_screen.dart';
+import '../notifications/post_result_banner.dart';
 import '../notifications/push_messaging_gateway.dart';
 import '../notifications/push_notification.dart';
 import '../onboarding/onboarding_flow.dart';
@@ -311,6 +312,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
               }
             });
           },
+          onForegroundPostResult: _showPostResultBanner,
         );
     _notificationOwnerUserId = _authController.session.stableUserId;
     widget.languageController.addListener(_handlePushLanguageChanged);
@@ -438,6 +440,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
 
   @override
   void dispose() {
+    _postResultBanner.dispose();
     widget.languageController.removeListener(_handlePushLanguageChanged);
     unawaited(_pushMessagingGateway.dispose());
     _authController.removeListener(_handleComposerOwnerChanged);
@@ -524,6 +527,20 @@ class _PostDeeShellState extends State<PostDeeShell> {
     }
   }
 
+  /// A post result that arrives while the app is open drops down from the
+  /// top of the screen; a tap opens the post like the phone's notification.
+  final _postResultBanner = PostResultBannerPresenter();
+
+  // Called from the push stream, never during a build, so the banner goes on
+  // screen at once; the gateway has already checked the push's account.
+  void _showPostResultBanner(PushNotificationMessage message) {
+    if (!mounted || !_authController.session.isSignedIn) return;
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+    _postResultBanner.showMessage(overlay, message,
+        onOpenPost: (postId) => unawaited(_openNotificationPost(postId)));
+  }
+
   Future<void> _openNotificationPost(String postId) async {
     if (!mounted ||
         !_authController.session.isSignedIn ||
@@ -561,6 +578,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
     if (_notificationSession.isCurrent) return;
     _notificationSession = PostDeeAuthSessionStore.instance.captureSession();
     _linkSessionGeneration += 1;
+    _postResultBanner.hide();
     PostDeeNotificationCenter.instance.clear();
     for (final route in _notificationRoutes.toList()) {
       if (route.isActive) route.navigator?.removeRoute(route);

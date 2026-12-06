@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { PostStore } from '../modules/posts/postStore.js';
 import type { BullMqPublishJobData } from '../modules/queue/bullMqPublishQueue.js';
-import { processPublishJobForPost } from './publishWorker.js';
+import { processPublishJobForPost, type PlatformPublisher } from './publishWorker.js';
 
 const baseJob = {
   userId: 'u1',
@@ -34,6 +34,34 @@ describe('processPublishJobForPost notifications', () => {
       userId: 'u1',
       postId: 'p1',
       outcome: 'PUBLISHED'
+    });
+  });
+
+  it('names the platform that failed when only part of the post went out', async () => {
+    const notifyPublishResult = vi.fn(async () => undefined);
+    const postStore = {
+      ...createPostStoreStub(),
+      findOwned: vi.fn(async () => ({
+        id: 'p1', userId: 'u1', status: 'PUBLISHING', caption: '', platforms: ['TIKTOK', 'YOUTUBE_SHORTS']
+      }))
+    } as unknown as PostStore;
+    const publisher: PlatformPublisher = {
+      publish: async ({ platform }) => {
+        if (platform === 'YOUTUBE_SHORTS') throw new Error('upload rejected');
+        return { platform, status: 'PUBLISHED', deliveryOutcome: 'LIVE', publishedAt: '2026-06-26T00:00:00.000Z' };
+      }
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    try {
+      await processPublishJobForPost({
+        jobData: { ...baseJob, platforms: ['TIKTOK', 'YOUTUBE_SHORTS'] },
+        postStore, publisher, notifier: { notifyPublishResult }
+      });
+    } finally { vi.restoreAllMocks(); }
+
+    expect(notifyPublishResult).toHaveBeenCalledExactlyOnceWith({
+      userId: 'u1', postId: 'p1', outcome: 'PARTIAL_PUBLISHED', failedPlatforms: ['YOUTUBE_SHORTS']
     });
   });
 

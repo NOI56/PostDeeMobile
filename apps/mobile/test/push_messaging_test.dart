@@ -1079,4 +1079,81 @@ void main() {
           isNull);
     });
   });
+
+  // A result that arrives while the app is open also drops down a banner at
+  // the top (post_result_banner.dart), since Android shows nothing itself.
+  group('in-app post result banner', () {
+    const signedIn = AuthSession(userId: 'owner', idToken: 'owner-token');
+
+    Future<({FakeFirebaseMessagingClient client,
+            List<PushNotificationMessage> banners})>
+        start({bool permissionGranted = true}) async {
+      final client =
+          FakeFirebaseMessagingClient(permissionGranted: permissionGranted);
+      final banners = <PushNotificationMessage>[];
+      final gateway = FirebasePushMessagingGateway(
+        client: client,
+        center: PostDeeNotificationCenter(),
+        sessionStore: PostDeeAuthSessionStore(initialSession: signedIn),
+        playSuccessSound: () {},
+        playFailureSound: () {},
+        onForegroundPostResult: banners.add,
+      );
+      addTearDown(gateway.dispose);
+      await gateway.start();
+      return (client: client, banners: banners);
+    }
+
+    PushNotificationMessage result(String? outcome,
+            {String userId = 'owner', String? type = 'publish_result'}) =>
+        PushNotificationMessage(
+            title: '  ส่งคลิปไม่สำเร็จ ',
+            body: ' แตะเพื่อดูรายละเอียด ',
+            postId: 'post-1',
+            userId: userId,
+            type: type,
+            outcome: outcome);
+
+    for (final outcome in ['PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED', null]) {
+      test('a $outcome result received while open shows a banner', () async {
+        final s = await start();
+        s.client.foreground.add(result(outcome));
+        await Future<void>.delayed(Duration.zero);
+        expect(s.banners, hasLength(1));
+        expect(s.banners.single.title, 'ส่งคลิปไม่สำเร็จ');
+        expect(s.banners.single.body, 'แตะเพื่อดูรายละเอียด');
+        expect(s.banners.single.postId, 'post-1');
+        expect(s.banners.single.outcome, outcome);
+      });
+    }
+
+    test('a result tapped to open the app shows no banner', () async {
+      final s = await start();
+      s.client.opened.add(result('FAILED'));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.banners, isEmpty);
+    });
+
+    test('other push types show no banner', () async {
+      final s = await start();
+      s.client.foreground.add(result('FAILED', type: supportReplyPushType));
+      s.client.foreground.add(result('FAILED', type: null));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.banners, isEmpty);
+    });
+
+    test("another account's result shows no banner", () async {
+      final s = await start();
+      s.client.foreground.add(result('FAILED', userId: 'someone-else'));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.banners, isEmpty);
+    });
+
+    test('no notification permission shows no banner', () async {
+      final s = await start(permissionGranted: false);
+      s.client.foreground.add(result('FAILED'));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.banners, isEmpty);
+    });
+  });
 }

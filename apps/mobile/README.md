@@ -76,6 +76,21 @@ the owner approved fixing them ("แก้เลย").
   answer held back, two of them for the notice at the top.
 - Not checked on a device when written.
 
+## Cover picker picture follows the finger while sliding (2026-12-06)
+
+Branch `claude/cover-picker-live-scrub`. On the POCO the owner saw that on
+"เลือกหน้าปก" the picture changes only once the finger stops on the slider.
+The screen sent a new seek every 100 ms while the slider moved, and Android's
+player starts a seek over whenever the next one arrives, so a picture that
+took longer than 100 ms to fetch was never drawn. The cover picker now uses
+the clip editor's `ClipEditSeekQueue` (`clip_edit_seek.dart`, 2026-12-04): one
+seek at a time, the newest frame next once the player has drawn the last one,
+and the frame under the lifted finger is exact. The saved cover frame and the
+cover file are unchanged. `test/cover_editor_live_scrub_test.dart` covers it.
+As in the clip editor, a clip with key frames far apart (such as a synthetic
+test clip) updates more slowly than a phone recording. Not checked on a
+device yet.
+
 ## Create post: channels first; clip step: one box for a clip that is too long, first-time guide (2026-12-06)
 
 Branch `claude/long-clip-guide`. Owner request 2026-12-06: move the channels

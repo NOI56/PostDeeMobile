@@ -55,7 +55,7 @@ Future<void> _chooseFrame(WidgetTester tester, double milliseconds) async {
   await revealCoverEnglish(tester, slider);
   tester.widget<Slider>(slider).onChanged!(milliseconds);
   tester.widget<Slider>(slider).onChangeEnd!(milliseconds);
-  // Let the editor's 100 ms seek timer fire.
+  // Let the seek queue finish its short wait for the picture.
   await tester.pump(const Duration(milliseconds: 150));
 }
 

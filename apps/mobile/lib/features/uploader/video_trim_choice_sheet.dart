@@ -110,11 +110,11 @@ class VideoTrimChoiceSheet extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: AppTheme.spaceLg),
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   trimText(context, 'เลือกวิธีตัด', 'How to trim'),
                   style: AppTheme.labelText
                       .copyWith(fontWeight: FontWeight.w600),
-                ),
+                )),
                 const SizedBox(height: AppTheme.spaceSm),
                 _TrimChoiceTile(
                   key: const ValueKey('video-trim-choice-automatic'),
@@ -218,12 +218,12 @@ class _TrimChoiceTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(keepWordsTogether(title), style: AppTheme.bodyStrong),
+                    PostDeeBalancedWrap(child: Text(keepWordsTogether(title), style: AppTheme.bodyStrong)),
                     const SizedBox(height: 2),
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       keepWordsTogether(detail),
                       style: AppTheme.labelText,
-                    ),
+                    )),
                   ],
                 ),
               ),
@@ -261,12 +261,12 @@ class _ChannelLimitRow extends StatelessWidget {
               spacing: AppTheme.spaceSm,
               runSpacing: 2,
               children: [
-                Text(platform.label, style: AppTheme.bodyStrong),
-                Text(
+                PostDeeBalancedWrap(child: Text(platform.label, style: AppTheme.bodyStrong)),
+                PostDeeBalancedWrap(child: Text(
                   keepWordsTogether(trimText(context,
                       'รับได้ไม่เกิน $limit นาที', 'Up to $limit min')),
                   style: AppTheme.labelText.copyWith(color: AppTheme.danger),
-                ),
+                )),
               ],
             ),
           ),

@@ -4,6 +4,7 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../platforms/social_platform.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'caption_localizations.dart';
 import 'channel_localizations.dart';
 import 'review_localizations.dart';
@@ -405,11 +406,11 @@ class UploaderText extends StatelessWidget {
   final TextOverflow? overflow;
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => PostDeeBalancedWrap(child: Text(
         localizeUploaderMessage(context, message),
         style: style,
         textAlign: textAlign,
         maxLines: maxLines,
         overflow: overflow,
-      );
+      ));
 }

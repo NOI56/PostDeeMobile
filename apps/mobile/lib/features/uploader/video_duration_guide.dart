@@ -222,42 +222,42 @@ class VideoDurationGuide extends StatelessWidget {
                     spacing: AppTheme.spaceXs,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(platform.label, style: labelStyle),
-                      Text('·',
+                      PostDeeBalancedWrap(child: Text(platform.label, style: labelStyle)),
+                      PostDeeBalancedWrap(child: Text('·',
                           style: labelStyle?.copyWith(
-                              color: AppTheme.textSecondary)),
-                      Text(
+                              color: AppTheme.textSecondary))),
+                      PostDeeBalancedWrap(child: Text(
                         _tikTokModeLabel(context),
                         style: labelStyle?.copyWith(
                           fontWeight: FontWeight.w400,
                           color: AppTheme.textSecondary,
                         ),
-                      ),
+                      )),
                     ],
                   )
                 else
-                  Text(platform.label, style: labelStyle),
+                  PostDeeBalancedWrap(child: Text(platform.label, style: labelStyle)),
                 const SizedBox(height: AppTheme.spaceXs),
                 Wrap(
                   spacing: AppTheme.spaceMd,
                   runSpacing: AppTheme.spaceXs,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       _range(context, platform),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: AppTheme.textPrimary,
                           ),
-                    ),
+                    )),
                     if (status != null)
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         status.$1,
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall
                             ?.copyWith(color: status.$2),
-                      ),
+                      )),
                   ],
                 ),
                 if (trimmed != null) ...[
@@ -270,7 +270,7 @@ class VideoDurationGuide extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(
                             vertical: AppTheme.spaceXs),
-                        child: Text(
+                        child: PostDeeBalancedWrap(child: Text(
                           keepWordsTogether(uploaderText(
                               context,
                               'ส่งช่วง ${formatTrimTime(trimmed.startSeconds)}–${formatTrimTime(trimmed.endSeconds)}',
@@ -281,7 +281,7 @@ class VideoDurationGuide extends StatelessWidget {
                               Theme.of(context).textTheme.bodySmall?.copyWith(
                                     color: AppTheme.textSecondary,
                                   ),
-                        ),
+                        )),
                       ),
                       if (editTrim != null)
                         TextButton(
@@ -299,10 +299,10 @@ class VideoDurationGuide extends StatelessWidget {
                     (_isTikTokDirect || tikTokDirectPostAvailable)) ...[
                   if (tikTokNote != null) ...[
                     const SizedBox(height: AppTheme.spaceXs),
-                    Text(tikTokNote,
+                    PostDeeBalancedWrap(child: Text(tikTokNote,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: AppTheme.textSecondary,
-                            )),
+                            ))),
                   ],
                   if (isLoadingTikTokLimit)
                     Padding(
@@ -314,22 +314,22 @@ class VideoDurationGuide extends StatelessWidget {
                               child: CircularProgressIndicator(strokeWidth: 2)),
                           const SizedBox(width: AppTheme.spaceSm),
                           Expanded(
-                              child: Text(
+                              child: PostDeeBalancedWrap(child: Text(
                                   uploaderText(
                                       context,
                                       'กำลังตรวจบัญชี TikTok...',
                                       'Checking TikTok account...'),
                                   style:
-                                      Theme.of(context).textTheme.bodySmall)),
+                                      Theme.of(context).textTheme.bodySmall))),
                         ])),
                   if (tikTokLimitFailed && tikTokConnected) ...[
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                         uploaderText(context, 'ตรวจขีดจำกัดบัญชีไม่สำเร็จ',
                             'Could not check the account limit'),
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall
-                            ?.copyWith(color: AppTheme.textSecondary)),
+                            ?.copyWith(color: AppTheme.textSecondary))),
                     Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton(
@@ -337,7 +337,7 @@ class VideoDurationGuide extends StatelessWidget {
                           onPressed:
                               isLoadingTikTokLimit ? null : onRetryTikTokLimit,
                           child:
-                              Text(uploaderText(context, 'ลองใหม่', 'Retry')),
+                              PostDeeBalancedWrap(child: Text(uploaderText(context, 'ลองใหม่', 'Retry'))),
                         )),
                   ],
                 ],
@@ -366,22 +366,29 @@ class VideoDurationGuide extends StatelessWidget {
     // Each note belongs to one channel's row and shows only with it.
     final notes = [
       if (listed.contains(SocialPlatform.tiktok))
-        Text(
-          keepWordsTogether(trimText(
-              context,
-              'ร่างใน TikTok ต้องโพสต์ต่อในแอป TikTok ความยาวขึ้นกับบัญชี',
-              'Finish TikTok drafts in the TikTok app. Length limits depend on your account.')),
+        // One short sentence per line (owner, 2026-12-06): the TikTok row
+        // already shows the account's limit, so the note no longer repeats
+        // that the length depends on the account.
+        PostDeeBalancedWrap(
           key: const ValueKey('video-duration-note-tiktok'),
-          style: noteStyle,
+          child: Text(
+            keepWordsTogether(trimText(
+                context,
+                'ร่างใน TikTok ต้องไปโพสต์ต่อในแอป TikTok',
+                'Finish TikTok drafts in the TikTok app.')),
+            style: noteStyle,
+          ),
         ),
       if (listed.contains(SocialPlatform.youtubeShorts))
-        Text(
-          keepWordsTogether(trimText(
-              context,
-              'คลิปแนวนอนจะเติมแถบดำให้เป็น Shorts อัตโนมัติ',
-              'Landscape clips get black bars automatically so they post as Shorts.')),
+        PostDeeBalancedWrap(
           key: const ValueKey('video-duration-note-shorts'),
-          style: noteStyle,
+          child: Text(
+            keepWordsTogether(trimText(
+                context,
+                'คลิปแนวนอนจะเติมแถบดำให้เป็น Shorts อัตโนมัติ',
+                'Landscape clips get black bars to post as Shorts.')),
+            style: noteStyle,
+          ),
         ),
     ];
     return PostDeeCard(
@@ -389,16 +396,16 @@ class VideoDurationGuide extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          PostDeeBalancedWrap(child: Text(
             uploaderText(context, 'ความยาวคลิปที่แต่ละช่องทางรับได้',
                 'Video length by channel'),
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   color: AppTheme.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
-          ),
+          )),
           const SizedBox(height: AppTheme.spaceXs),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             measured
                 ? uploaderText(
                     context,
@@ -410,7 +417,7 @@ class VideoDurationGuide extends StatelessWidget {
                 .textTheme
                 .bodySmall
                 ?.copyWith(color: AppTheme.textSecondary),
-          ),
+          )),
           const SizedBox(height: AppTheme.spaceXs),
           for (var index = 0; index < listed.length; index++) ...[
             if (index > 0) Divider(height: 1, color: AppTheme.borderSoft),

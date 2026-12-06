@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'auth_controller.dart';
 import 'auth_message_localization.dart';
@@ -120,14 +121,14 @@ class _EmailSignInDialogState extends State<EmailSignInDialog> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
-      title: Text(
+      title: PostDeeBalancedWrap(child: Text(
         title,
         style: TextStyle(
           fontSize: AppTheme.fontHeading,
           fontWeight: FontWeight.w700,
           color: AppTheme.textPrimary,
         ),
-      ),
+      )),
       // As wide as the website's sign-in form; the dialog's own limits
       // shrink it on a phone.
       content: SizedBox(
@@ -182,37 +183,37 @@ class _EmailSignInDialogState extends State<EmailSignInDialog> {
             ),
             if (_validationMessage != null) ...[
               const SizedBox(height: 12),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 localizeAuthMessage(context, _validationMessage!),
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.error,
                   fontSize: AppTheme.fontLabel,
                 ),
-              ),
+              )),
             ],
             if (_recoveryMessage != null) ...[
               const SizedBox(height: 12),
-              Text(localizeAuthMessage(context, _recoveryMessage!),
-                  style: const TextStyle(fontSize: AppTheme.fontLabel)),
+              PostDeeBalancedWrap(child: Text(localizeAuthMessage(context, _recoveryMessage!),
+                  style: const TextStyle(fontSize: AppTheme.fontLabel))),
             ],
             if (!_createAccount && widget.controller.supportsEmailRecovery)
               TextButton(
                 key: const ValueKey('email-forgot-password'),
                 onPressed: _isSubmitting ? null : _resetPassword,
-                child: Text(text('ลืมรหัสผ่าน?', 'Forgot password?')),
+                child: PostDeeBalancedWrap(child: Text(text('ลืมรหัสผ่าน?', 'Forgot password?'))),
               ),
             const SizedBox(height: 10),
             TextButton(
               onPressed: _isSubmitting
                   ? null
                   : () => setState(() => _createAccount = !_createAccount),
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                 _createAccount
                     ? text('มีบัญชีอยู่แล้ว? เข้าสู่ระบบ',
                         'Already have an account? Sign in')
                     : text('ยังไม่มีบัญชี? สร้างบัญชีใหม่',
                         'New to PostDee? Create an account'),
-              ),
+              )),
             ),
           ],
         ),
@@ -220,13 +221,13 @@ class _EmailSignInDialogState extends State<EmailSignInDialog> {
       actions: [
         TextButton(
           onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-          child: Text(text('ยกเลิก', 'Cancel')),
+          child: PostDeeBalancedWrap(child: Text(text('ยกเลิก', 'Cancel'))),
         ),
         PostDeePressFeedback(child: FilledButton(
           onPressed: _isSubmitting ? null : _submit,
-          child: Text(_isSubmitting
+          child: PostDeeBalancedWrap(child: Text(_isSubmitting
               ? text('กำลังดำเนินการ...', 'Please wait...')
-              : submitLabel),
+              : submitLabel)),
         )),
       ],
     );

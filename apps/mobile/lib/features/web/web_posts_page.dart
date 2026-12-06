@@ -139,7 +139,7 @@ class _WebPostsPageState extends State<WebPostsPage> {
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, PostDeeWebMetrics.headerActionSize),
               ),
-              child: Text(postDeeText(context, 'สร้างโพสต์', 'Create post')),
+              child: PostDeeBalancedWrap(child: Text(postDeeText(context, 'สร้างโพสต์', 'Create post'))),
             )),
           ],
         ),
@@ -527,12 +527,12 @@ class _Toolbar extends StatelessWidget {
           const SizedBox(width: AppTheme.spaceMd),
           Semantics(
             liveRegion: true,
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               count,
               key: const ValueKey('web-posts-count'),
               style: AppTheme.uiFont(
                   fontSize: AppTheme.fontLabel, color: AppTheme.textSecondary),
-            ),
+            )),
           ),
         ],
       ],
@@ -582,14 +582,14 @@ class _FilterMenu extends StatelessWidget {
               color: chosen ? AppTheme.selectedOutline : AppTheme.border),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(
+          PostDeeBalancedWrap(child: Text(
             '$label: ${options[value] ?? value}',
             style: AppTheme.uiFont(
               fontSize: AppTheme.fontButton,
               fontWeight: FontWeight.w600,
               color: AppTheme.textPrimary,
             ),
-          ),
+          )),
           const SizedBox(width: AppTheme.spaceXs),
           Icon(Icons.expand_more_rounded,
               size: 18, color: AppTheme.textSecondary),
@@ -632,8 +632,8 @@ class _LoadMore extends StatelessWidget {
               child: CircularProgressIndicator(
                   strokeWidth: 2, color: AppTheme.accent)),
           const SizedBox(width: AppTheme.spaceSm),
-          Text(text('กำลังโหลดโพสต์เก่าเพิ่มเติม', 'Loading older posts'),
-              style: AppTheme.captionText),
+          PostDeeBalancedWrap(child: Text(text('กำลังโหลดโพสต์เก่าเพิ่มเติม', 'Loading older posts'),
+              style: AppTheme.captionText)),
         ]),
       );
     }
@@ -644,7 +644,7 @@ class _LoadMore extends StatelessWidget {
         onPressed: () => unawaited(view.loadMore()),
         style: OutlinedButton.styleFrom(
             minimumSize: const Size(0, PostDeeWebMetrics.headerActionSize)),
-        child: Text(text('โหลดโพสต์เก่าเพิ่มเติม', 'Load older posts')),
+        child: PostDeeBalancedWrap(child: Text(text('โหลดโพสต์เก่าเพิ่มเติม', 'Load older posts'))),
       )),
     );
   }

@@ -278,7 +278,7 @@ extension _UploaderTrimFlow on _UploaderScreenState {
                   ),
                   const SizedBox(width: AppTheme.spaceXs),
                   Expanded(
-                    child: Text(
+                    child: PostDeeBalancedWrap(child: Text(
                       keepWordsTogether(_channelTrimSendLabel(context, range)),
                       key: ValueKey('publish-review-trim-${platform.apiValue}'),
                       style: TextStyle(
@@ -287,13 +287,13 @@ extension _UploaderTrimFlow on _UploaderScreenState {
                         fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimary,
                       ),
-                    ),
+                    )),
                   ),
                 ],
               ),
               if (trimmedCoverFrameTime(coverMs, range).wasOutside) ...[
                 const SizedBox(height: 3),
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   keepWordsTogether(trimText(
                       context,
                       'หน้าปกอยู่นอกช่วงที่ตัด จะใช้เฟรมที่ใกล้ที่สุดในช่วงแทน',
@@ -305,7 +305,7 @@ extension _UploaderTrimFlow on _UploaderScreenState {
                     height: 1.4,
                     color: AppTheme.textMuted,
                   ),
-                ),
+                )),
               ],
             ],
           ),

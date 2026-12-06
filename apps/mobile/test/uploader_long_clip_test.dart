@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_screen.dart';
 import 'package:postdee_mobile/features/uploader/long_clip_guide_store.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
@@ -20,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
+import 'onboarding_english_test.dart' show loadOnboardingEnglishFonts;
 import 'post_video_preview_english_test.dart' show PreviewEnglishPlatform;
 import 'support/line_break_expectations.dart';
 import 'support/test_publish_draft_store.dart';
@@ -90,6 +93,9 @@ class _Harness {
   double duration = 252;
   String locale = 'th';
 
+  /// The app's own theme, for tests that measure text as it is drawn.
+  ThemeData? theme;
+
   /// Connected channels, as API values.
   List<String> connected = const ['TIKTOK', 'FACEBOOK_REELS'];
   LongClipGuideStore? guideStore;
@@ -151,6 +157,7 @@ class _Harness {
       );
 
   Widget app() => MaterialApp(
+        theme: theme,
         locale: Locale(locale),
         supportedLocales: PostDeeLocalizations.supportedLocales,
         localizationsDelegates: const [
@@ -490,6 +497,38 @@ void main() {
       expect(guides.marks, [_owner]);
       expect(_box, findsOneWidget);
     });
+
+    // 2026-12-06: "ตัดเหลือช่วงเดียวที่ยาวพอดีกับ / ช่องทาง" left one word
+    // alone on a phone 360 dp wide. No line of the guide may do that, in any
+    // interface language.
+    for (final locale in const ['th', 'en', 'vi', 'tl', 'ja', 'es', 'pt']) {
+      for (final width in const [360.0, 393.0]) {
+        testWidgets('$locale guide leaves no word alone at $width dp',
+            (tester) async {
+          await tester.runAsync(loadOnboardingEnglishFonts);
+          final harness = await guided(tester)
+            ..locale = locale
+            ..theme = AppTheme.light;
+          await tester.binding.setSurfaceSize(Size(width, 1000));
+          await harness.seed();
+          await openOnClipStep(tester, harness);
+          expect(_guide, findsOneWidget);
+          final texts = find.descendant(
+              of: _key('long-clip-guide-bubble'),
+              matching: find.byType(PostDeeBalancedWrap));
+          expect(texts, findsAtLeastNWidgets(3));
+          for (final wrap in texts.evaluate().toList()) {
+            final finder = find.byWidget(wrap.widget);
+            expectNoShortLastLine(tester, finder,
+                width: tester
+                    .renderObject<RenderBox>(finder)
+                    .constraints
+                    .maxWidth);
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
 
     testWidgets('trim in the copy closes it and opens the trim sheet',
         (tester) async {

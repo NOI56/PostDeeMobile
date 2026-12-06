@@ -299,14 +299,14 @@ class _CaptionSettingsGuideLayerState extends State<CaptionSettingsGuideLayer>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(keepWordsTogether(widget.title),
+                    PostDeeBalancedWrap(child: Text(keepWordsTogether(widget.title),
                         key: const ValueKey('caption-settings-guide-title'),
-                        style: AppTheme.bodyStrong),
+                        style: AppTheme.bodyStrong)),
                     const SizedBox(height: AppTheme.spaceXs),
-                    Text(keepWordsTogether(widget.message),
+                    PostDeeBalancedWrap(child: Text(keepWordsTogether(widget.message),
                         key: const ValueKey('caption-settings-guide-message'),
                         style: AppTheme.bodyText
-                            .copyWith(color: AppTheme.textSecondary)),
+                            .copyWith(color: AppTheme.textSecondary))),
                   ],
                 ),
               ),

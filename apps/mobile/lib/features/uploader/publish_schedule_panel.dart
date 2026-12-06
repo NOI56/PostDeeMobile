@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_spring_motion.dart' show postDeeMotionAllowed;
@@ -243,14 +244,14 @@ class PublishSchedulePanel extends StatelessWidget {
         ],
         if (scheduleAvailable == false) ...[
           const SizedBox(height: AppTheme.spaceSm),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             reviewText(
                 context,
                 'ตั้งเวลาได้ในแพ็กเกจ Starter ขึ้นไป เก็บร่างไว้ก่อนได้',
                 'Scheduling is on Starter and above. You can save a draft for now.'),
             key: ValueKey('$keyPrefix-schedule-access-hint'),
             style: Theme.of(context).textTheme.bodySmall,
-          ),
+          )),
         ],
         if (separateBody != null) ...[
           const SizedBox(height: AppTheme.spaceXs),
@@ -291,7 +292,7 @@ class PublishSchedulePanel extends StatelessWidget {
                       _SchedulePart.calendarHint => [
                           if (selectedDate != null) ...[
                             const SizedBox(height: 10),
-                            Text(
+                            PostDeeBalancedWrap(child: Text(
                               reviewText(
                                   context,
                                   'วันที่จากปฏิทิน: ${_formatDate(context, selectedDate!)} กดตั้งเวลาเพื่อเลือกเวลา',
@@ -303,7 +304,7 @@ class PublishSchedulePanel extends StatelessWidget {
                                   ?.copyWith(
                                     color: AppTheme.textSecondary,
                                   ),
-                            ),
+                            )),
                           ],
                         ],
                       _SchedulePart.pickers => _buildPickers(
@@ -315,7 +316,7 @@ class PublishSchedulePanel extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppTheme.spaceSm),
-        Text(
+        PostDeeBalancedWrap(child: Text(
           switch (schedulePlan) {
             'STARTER' => localizeReviewMessage(context,
                 'แพ็กเกจ Starter ตั้งเวลาล่วงหน้าได้สูงสุด 14 วัน'),
@@ -329,7 +330,7 @@ class PublishSchedulePanel extends StatelessWidget {
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: AppTheme.textSecondary,
               ),
-        ),
+        )),
       ],
     );
   }
@@ -355,7 +356,7 @@ class PublishSchedulePanel extends StatelessWidget {
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   reviewText(
                       context,
                       'ลงโพสต์ ${_formatDate(context, selectedDate!)} เวลา ${_formatTime(selectedTime!)} น.',
@@ -366,7 +367,7 @@ class PublishSchedulePanel extends StatelessWidget {
                         color: AppTheme.textPrimary,
                         fontWeight: FontWeight.w700,
                       ),
-                ),
+                )),
               ),
             ),
           const SizedBox(height: 10),

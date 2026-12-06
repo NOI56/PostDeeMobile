@@ -128,19 +128,19 @@ class SignInWebPanel extends StatelessWidget {
               ],
               Semantics(
                 header: true,
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   headline,
                   key: const ValueKey('web-sign-in-headline'),
                   style: _headlineStyle,
-                ),
+                )),
               ),
               if (fit.showParagraph) ...[
                 const SizedBox(height: AppTheme.spaceLg),
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   paragraph,
                   key: const ValueKey('web-sign-in-paragraph'),
                   style: _paragraphStyle,
-                ),
+                )),
               ],
               const SizedBox(height: AppTheme.spaceXl),
               for (final (index, benefit) in benefits.indexed)
@@ -153,7 +153,7 @@ class SignInWebPanel extends StatelessWidget {
                       Icon(Icons.check_circle_rounded,
                           size: _checkSize, color: AppTheme.accentCyanInk),
                       const SizedBox(width: AppTheme.spaceMd),
-                      Expanded(child: Text(benefit, style: AppTheme.bodyText)),
+                      Expanded(child: PostDeeBalancedWrap(child: Text(benefit, style: AppTheme.bodyText))),
                     ],
                   ),
                 ),

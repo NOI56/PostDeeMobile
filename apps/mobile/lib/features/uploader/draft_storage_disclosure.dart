@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'uploader_localizations.dart';
 
 /// The drafts sheet's storage and backup disclosure, collapsed by default.
@@ -60,11 +61,11 @@ class _DraftStorageDisclosureState extends State<DraftStorageDisclosure> {
               child: Row(
                 children: [
                   Flexible(
-                    child: Text(
+                    child: PostDeeBalancedWrap(child: Text(
                       uploaderText(context, 'ฉบับร่างเก็บอย่างไร',
                           'How drafts are stored'),
                       style: style.copyWith(fontWeight: FontWeight.w600),
-                    ),
+                    )),
                   ),
                   const SizedBox(width: AppTheme.spaceXs),
                   Icon(

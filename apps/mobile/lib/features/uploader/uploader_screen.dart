@@ -2236,13 +2236,13 @@ class _UploaderScreenState extends State<UploaderScreen>
     final metadata = _videoMetadataLabel(context);
     return metadata == null
         ? const SizedBox.shrink()
-        : Text(metadata,
+        : PostDeeBalancedWrap(child: Text(metadata,
             key: const ValueKey('uploader-video-metadata'),
             textAlign: textAlign,
             style: Theme.of(context)
                 .textTheme
                 .bodySmall
-                ?.copyWith(color: AppTheme.textSecondary));
+                ?.copyWith(color: AppTheme.textSecondary)));
   }
 
   Widget _press(Widget child, {bool enabled = true}) => PostDeePressFeedback(
@@ -2467,8 +2467,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           child: AlertDialog(
             key: const ValueKey('uploader-clip-split-progress'),
             scrollable: true,
-            title: Text(uploaderText(dialogContext, 'กำลังเตรียมชุดคลิป',
-                'Preparing clip set')),
+            title: PostDeeBalancedWrap(child: Text(uploaderText(dialogContext, 'กำลังเตรียมชุดคลิป',
+                'Preparing clip set'))),
             content: ValueListenableBuilder(
               valueListenable: notifier,
               builder: (_, value, __) => Column(
@@ -2477,7 +2477,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                 children: [
                   ClipSplitProgressStatus(state: value),
                   const SizedBox(height: AppTheme.spaceSm),
-                  Text(value.savingSource
+                  PostDeeBalancedWrap(child: Text(value.savingSource
                       ? uploaderText(
                           dialogContext,
                           'กำลังเก็บต้นฉบับเป็นฉบับร่าง · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์',
@@ -2485,7 +2485,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                       : uploaderText(
                           dialogContext,
                           'เก็บต้นฉบับเป็นฉบับร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์',
-                          'Original saved as a draft · Nothing uploaded or posted, no post credits used')),
+                          'Original saved as a draft · Nothing uploaded or posted, no post credits used'))),
                   const SizedBox(height: AppTheme.spaceMd),
                   PostDeePressFeedback(child: OutlinedButton(
                     key: const ValueKey('uploader-clip-split-cancel'),
@@ -2495,10 +2495,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                             cancelled = true;
                             notifier.value = value.withCancelled();
                           },
-                    child: Text(uploaderText(
+                    child: PostDeeBalancedWrap(child: Text(uploaderText(
                         dialogContext,
                         value.cancelled ? 'กำลังหยุด...' : 'หยุดเตรียมคลิป',
-                        value.cancelled ? 'Stopping...' : 'Stop preparation')),
+                        value.cancelled ? 'Stopping...' : 'Stop preparation'))),
                   )),
                 ],
               ),
@@ -9040,21 +9040,21 @@ class _UploaderScreenState extends State<UploaderScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(uploaderText(context, 'คลิปที่แบ่งไว้', 'Split parts'),
-              style: Theme.of(context).textTheme.titleSmall),
+          PostDeeBalancedWrap(child: Text(uploaderText(context, 'คลิปที่แบ่งไว้', 'Split parts'),
+              style: Theme.of(context).textTheme.titleSmall)),
           const SizedBox(height: AppTheme.spaceSm),
           for (final item in composer.group.items)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(clipGroupPartLabel(context, composer.group, item)),
-              subtitle: Text(captionPlatforms
+              title: PostDeeBalancedWrap(child: Text(clipGroupPartLabel(context, composer.group, item))),
+              subtitle: PostDeeBalancedWrap(child: Text(captionPlatforms
                   .where((platform) => item.platformApiValues.contains(platform.apiValue))
-                  .map((platform) => platform.label).join(' · ')),
+                  .map((platform) => platform.label).join(' · '))),
             ),
-          Text(uploaderText(context,
+          PostDeeBalancedWrap(child: Text(uploaderText(context,
               'ชุดคลิปนี้แบ่งคลิปไว้แล้ว หากต้องการเปลี่ยนต้นฉบับ ให้สร้างโพสต์ใหม่',
               'This set is already split into parts. To use a different original video, create a new post.'),
-              style: Theme.of(context).textTheme.bodySmall),
+              style: Theme.of(context).textTheme.bodySmall)),
         ],
       ),
     );
@@ -9314,8 +9314,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           children: [
             const LinearProgressIndicator(),
             const SizedBox(height: AppTheme.spaceSm),
-            Text(uploaderText(context, 'กำลังเปิดคลิปต้นฉบับ...',
-                'Opening the original video...')),
+            PostDeeBalancedWrap(child: Text(uploaderText(context, 'กำลังเปิดคลิปต้นฉบับ...',
+                'Opening the original video...'))),
           ]);
     }
     if (!_clipGroupCaptionSourceReady) {
@@ -9362,8 +9362,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                       labelText: MediaQuery.textScalerOf(context).scale(14) > 21
                           ? null : localizeCaptionMessage(context, 'แคปชั่นหลัก'),
                       label: MediaQuery.textScalerOf(context).scale(14) > 21
-                          ? Text(localizeCaptionMessage(context, 'แคปชั่นหลัก'),
-                              softWrap: true, maxLines: 2) : null,
+                          ? PostDeeBalancedWrap(child: Text(localizeCaptionMessage(context, 'แคปชั่นหลัก'),
+                              softWrap: true, maxLines: 2)) : null,
                       floatingLabelBehavior: _aiCaptionWaitArtStage == null
                           ? null : FloatingLabelBehavior.always,
                       hintText: _aiCaptionWaitArtStage != null ? null
@@ -9428,7 +9428,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                   alignment: Alignment.centerLeft,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(_aiCaptionSeoKeywords.join(', ')),
+                    child: PostDeeBalancedWrap(child: Text(_aiCaptionSeoKeywords.join(', '))),
                   ),
                 ),
               ],
@@ -9682,7 +9682,8 @@ class _UploadStepHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(title, style: AppTheme.sectionTitle);
+    return PostDeeBalancedWrap(
+        child: Text(title, style: AppTheme.sectionTitle));
   }
 }
 
@@ -9818,14 +9819,14 @@ class _VideoPreviewCard extends StatelessWidget {
                         ),
                         if (percent != null)
                           ExcludeSemantics(
-                            child: Text(
+                            child: PostDeeBalancedWrap(child: Text(
                               '$percent%',
                               style: const TextStyle(
                                 fontSize: AppTheme.fontMicro,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
                               ),
-                            ),
+                            )),
                           ),
                       ],
                     ),
@@ -10616,16 +10617,16 @@ class _PlatformRow extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            PostDeeBalancedWrap(child: Text(
                               publishReviewPlatformLabel(platform),
                               style: TextStyle(
                                 fontSize: AppTheme.fontLabel,
                                 fontWeight: FontWeight.w600,
                                 color: AppTheme.textPrimary,
                               ),
-                            ),
+                            )),
                             const SizedBox(height: 1),
-                            Text(
+                            PostDeeBalancedWrap(child: Text(
                               identity == null || identity.isEmpty
                                   ? localizeChannelMessage(context, 'ยังอ่านชื่อบัญชีไม่ได้')
                                   : identity,
@@ -10637,7 +10638,7 @@ class _PlatformRow extends StatelessWidget {
                                     ? Theme.of(context).colorScheme.error
                                     : AppTheme.textSecondary,
                               ),
-                            ),
+                            )),
                             const SizedBox(height: 3),
                             ChannelText(
                                 blockedReason == null || trimmable
@@ -10648,13 +10649,13 @@ class _PlatformRow extends StatelessWidget {
                                     color: AppTheme.textSecondary)),
                             if (trimLabel case final label?) ...[
                               const SizedBox(height: 3),
-                              Text(label,
+                              PostDeeBalancedWrap(child: Text(label,
                                   key: ValueKey(
                                       'uploader-platform-trim-${platform.apiValue}'),
                                   style: TextStyle(
                                       fontSize: AppTheme.fontCaption,
                                       fontWeight: FontWeight.w600,
-                                      color: AppTheme.accentCyanInk)),
+                                      color: AppTheme.accentCyanInk))),
                             ],
                             if (readinessLabel != null) ...[
                               const SizedBox(height: 3),
@@ -10687,13 +10688,13 @@ class _PlatformRow extends StatelessWidget {
                             ],
                             if (trimHint != null) ...[
                               const SizedBox(height: 3),
-                              Text(trimHint,
+                              PostDeeBalancedWrap(child: Text(trimHint,
                                   key: ValueKey(
                                       'uploader-platform-trim-hint-${platform.apiValue}'),
                                   style: TextStyle(
                                       fontSize: AppTheme.fontCaption,
                                       fontWeight: FontWeight.w600,
-                                      color: AppTheme.accentCyanInk)),
+                                      color: AppTheme.accentCyanInk))),
                             ],
                           ],
                         ),
@@ -10899,14 +10900,14 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                     children: [
                       const ChannelText('ชื่อที่จะปรากฏบน YouTube Shorts'),
                       const SizedBox(height: 6),
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         youtubeTitle.isEmpty
                             ? localizeChannelMessage(
                                 context, 'เพิ่มแคปชั่นหรือชื่อคลิป YouTube')
                             : youtubeTitle,
                         key: const ValueKey('uploader-youtube-title-preview'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                      )),
                       if (showsAiTitle) ...[
                         const SizedBox(height: 2),
                         ChannelText('AI ตั้งชื่อนี้จากคลิป',
@@ -11002,7 +11003,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                         },
                       ),
                       const SizedBox(height: AppTheme.spaceSm),
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         channelText(context,
                             switch (current.youtubeVisibility) {
                               YouTubeVisibility.private =>
@@ -11022,7 +11023,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                             }),
                         key: const ValueKey('uploader-youtube-visibility-help'),
                         style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      )),
                       if (current.youtubeVisibility !=
                           YouTubeVisibility.private) ...[
                         const SizedBox(height: 8),
@@ -11233,12 +11234,12 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
               const SizedBox(width: 12),
               Expanded(
                   child: cover.sourceKind == CoverSourceKind.videoFrame
-                      ? Text(channelText(
+                      ? PostDeeBalancedWrap(child: Text(channelText(
                           context,
                           'ใช้หน้าปกที่เลือกจากวิดีโอ '
                           'วินาทีที่ ${(cover.coverFrameTimeMs / 1000).toStringAsFixed(1)}',
                           'Using the selected video frame at '
-                          '${(cover.coverFrameTimeMs / 1000).toStringAsFixed(1)} seconds'))
+                          '${(cover.coverFrameTimeMs / 1000).toStringAsFixed(1)} seconds')))
                       : const ChannelText('ใช้หน้าปกที่เลือกไว้')),
             ]),
     );
@@ -11643,13 +11644,13 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                             AppTheme.spaceMd, 0, AppTheme.spaceMd),
                         // The seller's own words: never run through
                         // the app-copy translators.
-                        child: Text(
+                        child: PostDeeBalancedWrap(child: Text(
                           examples[index],
                           key: ValueKey('uploader-ai-style-example-$index'),
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: textTheme.bodyMedium,
-                        ),
+                        )),
                       ),
                     ),
                     IconButton(
@@ -11749,7 +11750,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
           color: AppTheme.glassDeep,
           borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         ),
-        child: Text.rich(
+        child: PostDeeBalancedWrap(child: Text.rich(
           TextSpan(children: [
             TextSpan(
                 text: '${localizeCaptionMessage(context, 'แบบนี้:')} ',
@@ -11759,7 +11760,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                     localizeCaptionMessage(context, tone.example))),
           ]),
           style: AppTheme.labelText.copyWith(color: AppTheme.textPrimary),
-        ),
+        )),
       );
 
   @override
@@ -11829,7 +11830,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                 title: const CaptionText('จำสไตล์จากข้อความที่ฉันแก้'),
                 // Examples leave the device with every AI request, so the
                 // switch says so next to "saved on this device".
-                subtitle: Text(keepWordsTogether(localizeCaptionMessage(
+                subtitle: PostDeeBalancedWrap(child: Text(keepWordsTogether(localizeCaptionMessage(
                     context,
                     _profile.storedOnAccount
                         ? 'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป '
@@ -11837,7 +11838,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                             'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น'
                         : 'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป '
                             'เก็บในเครื่องนี้เฉพาะบัญชีของคุณ '
-                            'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น'))),
+                            'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น')))),
                 value: _profile.rememberEdits,
                 onChanged: _saving
                     ? null

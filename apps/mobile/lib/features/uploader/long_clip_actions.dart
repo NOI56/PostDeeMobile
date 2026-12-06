@@ -79,18 +79,18 @@ class LongClipActions extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          PostDeeBalancedWrap(child: Text(
             keepWordsTogether(_heading(context)),
             key: _key('uploader-long-clip-heading', 'long-clip-guide-heading'),
             style: AppTheme.bodyStrong.copyWith(color: AppTheme.danger),
-          ),
+          )),
           if (tiles.isNotEmpty) ...[
             const SizedBox(height: AppTheme.spaceSm),
             _tileLayout(context, tiles),
           ],
           if (showSplit && splitNeedsSubmissionRecovery) ...[
             const SizedBox(height: AppTheme.spaceSm),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               keepWordsTogether(uploaderText(
                   context,
                   'เคยเริ่มส่งคลิปนี้แล้ว ดูรายการโพสต์ก่อนแบ่ง จะได้ไม่โพสต์ซ้ำ',
@@ -98,7 +98,7 @@ class LongClipActions extends StatelessWidget {
               key: _key('uploader-long-clip-split-recovery',
                   'long-clip-guide-split-recovery'),
               style: AppTheme.labelText,
-            ),
+            )),
           ],
         ],
       ),
@@ -233,8 +233,8 @@ class _LongClipActionTile extends StatelessWidget {
                         child: Text(title, style: titleStyle),
                       ),
                       const SizedBox(height: 2),
-                      Text(keepWordsTogether(detail),
-                          style: AppTheme.labelText),
+                      PostDeeBalancedWrap(child: Text(keepWordsTogether(detail),
+                          style: AppTheme.labelText)),
                     ],
                   ),
                 ),

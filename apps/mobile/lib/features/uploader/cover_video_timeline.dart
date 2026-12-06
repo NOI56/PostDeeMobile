@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 
 String formatReviewVideoClock(Duration duration) {
   final totalSeconds = duration.inSeconds < 0 ? 0 : duration.inSeconds;
@@ -143,7 +144,7 @@ class ReviewVideoTimeline extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   '$elapsedLabel / $durationLabel',
                   key: const ValueKey('ai-review-time-elapsed-total'),
                   style: TextStyle(
@@ -151,10 +152,10 @@ class ReviewVideoTimeline extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textSecondary,
                   ),
-                ),
+                )),
               ),
               const SizedBox(width: 12),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 remainingLabelFormatter?.call(remainingSeconds) ??
                     'เหลือ $remainingSeconds วิ',
                 key: const ValueKey('ai-review-time-remaining'),
@@ -163,7 +164,7 @@ class ReviewVideoTimeline extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: AppTheme.accentCyanInk,
                 ),
-              ),
+              )),
             ],
           ),
         ),

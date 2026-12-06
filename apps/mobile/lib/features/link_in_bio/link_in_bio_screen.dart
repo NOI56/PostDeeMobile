@@ -12,6 +12,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../billing/paywall_screen.dart';
 import '../shared/postdee_copy_feedback.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_screen_header.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_success_mark.dart';
@@ -1295,9 +1296,9 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       _markEdited();
     });
     final toast = ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
-      Builder(builder: (context) => Text(linkInBioText(context,
+      Builder(builder: (context) => PostDeeBalancedWrap(child: Text(linkInBioText(context,
           'ลบ “${link.title}” จากฉบับร่างแล้ว',
-          'Removed “${link.title}” from the draft.'))),
+          'Removed “${link.title}” from the draft.')))),
       tone: PostDeeToastTone.success,
       duration: const Duration(milliseconds: 4500),
       actionLabel: localizeLinkInBioMessage(context, 'เลิกทำ'), onAction: () {
@@ -1442,13 +1443,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(
+          PostDeeBalancedWrap(child: Text(
               _storeNameController.text.trim().isEmpty
                   ? linkInBioText(context, 'ร้านของคุณ', 'Your store')
                   : _storeNameController.text.trim(),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: AppTheme.sectionTitle),
+              style: AppTheme.sectionTitle)),
           const SizedBox(height: 4),
           // The scheme adds length without meaning; Copy still copies the
           // full address.
@@ -1458,13 +1459,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                 key: const ValueKey('link-in-bio-public-url'),
                 style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))
           else
-            Text(
+            PostDeeBalancedWrap(child: Text(
                 _slugController.text.trim().isEmpty
                     ? localizeLinkInBioMessage(context, 'ตั้งชื่อและ URL ในข้อมูลร้าน')
                     : _slugController.text.trim(),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.textSecondary)),
+                style: TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.textSecondary))),
         ])),
       ]),
       if (confirmedUrl != null) ...[
@@ -1514,12 +1515,12 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                     fontSize: AppTheme.fontHeading,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary))),
-        Text(_subscription == null
+        PostDeeBalancedWrap(child: Text(_subscription == null
                 ? linkInBioText(context, '${_customLinks.length} ลิงก์',
                     _customLinks.length == 1 ? '1 link' : '${_customLinks.length} links')
                 : '${_customLinks.length}/${_subscription!.maxProfileLinks}',
             key: const ValueKey('link-in-bio-link-count'),
-            style: TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.textSecondary)),
+            style: TextStyle(fontSize: AppTheme.fontLabel, color: AppTheme.textSecondary))),
       ]),
       if (_subscriptionLoading)
         const Padding(padding: EdgeInsets.only(top: 8),
@@ -1534,13 +1535,13 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
               child: const LinkInBioText('ตรวจอีกครั้ง'))),
       ] else if (_subscription != null) ...[
         const SizedBox(height: 8),
-        Text(linkInBioText(context,
+        PostDeeBalancedWrap(child: Text(linkInBioText(context,
             'แสดงอยู่ ${_activeLinks.length}/${_subscription!.maxProfileLinks} ลิงก์\nลิงก์ที่ซ่อนไว้ก็นับรวมในจำนวนที่เพิ่มได้',
-            "${_activeLinks.length}/${_subscription!.maxProfileLinks} links shown. Hidden links also count toward your plan's limit.")),
+            "${_activeLinks.length}/${_subscription!.maxProfileLinks} links shown. Hidden links also count toward your plan's limit."))),
         if (_customLinks.length > _subscription!.maxProfileLinks)
-          Text(linkInBioText(context,
+          PostDeeBalancedWrap(child: Text(linkInBioText(context,
               'ลิงก์ทั้งหมดยังอยู่ แพ็กเกจนี้แสดงได้สูงสุด ${_subscription!.maxProfileLinks} ลิงก์ กรุณาซ่อนลิงก์ที่เกินก่อนเผยแพร่อีกครั้ง หน้าเว็บที่เผยแพร่ไว้ยังเหมือนเดิม',
-              'All your links are kept. Your plan shows up to ${_subscription!.maxProfileLinks} links: hide the extra ones before you publish again. Your live website stays as it is.')),
+              'All your links are kept. Your plan shows up to ${_subscription!.maxProfileLinks} links: hide the extra ones before you publish again. Your live website stays as it is.'))),
       ],
       const SizedBox(height: 12),
       if (_customLinks.isEmpty)
@@ -1604,8 +1605,8 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
           maintainSize: true,
           maintainAnimation: true,
           maintainState: true,
-          child: Text('$length/$limit',
-              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)));
+          child: PostDeeBalancedWrap(child: Text('$length/$limit',
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))));
 
   Widget _infoDraftStatus() {
     final saved = _pendingDraftSaves == 0 && !_draftSaveFailed &&
@@ -1762,10 +1763,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                     key: const ValueKey('link-in-bio-url-settings'),
                     style: TextStyle(fontSize: AppTheme.fontBody, fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimary)),
-                subtitle: Text(_slugController.text.trim().isEmpty
+                subtitle: PostDeeBalancedWrap(child: Text(_slugController.text.trim().isEmpty
                         ? localizeLinkInBioMessage(context, 'ตั้งชื่อ URL ร้าน') : _slugController.text.trim(),
                     maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
+                    style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))),
                 children: [
                   TextField(
                       key: const ValueKey('link-in-bio-slug'),
@@ -2137,10 +2138,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                         fontSize: AppTheme.fontLabel,
                         color: AppTheme.textSecondary)),
                 if (_step != 0) ...[
-                  Text('·',
+                  PostDeeBalancedWrap(child: Text('·',
                       style: TextStyle(
                           fontSize: AppTheme.fontLabel,
-                          color: AppTheme.textMuted)),
+                          color: AppTheme.textMuted))),
                   LinkInBioText(_draftStatusText,
                       key: const ValueKey('link-in-bio-draft-status'),
                       textAlign: TextAlign.center,
@@ -2362,26 +2363,26 @@ class _BioLinkTile extends StatelessWidget {
                                         icon,
                                         const SizedBox(width: 8),
                                         Expanded(
-                                            child: Text(title,
+                                            child: PostDeeBalancedWrap(child: Text(title,
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
                                                     fontSize: AppTheme.fontBody,
                                                     fontWeight: FontWeight.w600,
                                                     color:
-                                                        AppTheme.textPrimary))),
+                                                        AppTheme.textPrimary)))),
                                         if (featured)
                                           Icon(Icons.star,
                                               size: 16,
                                               color: AppTheme.accentCyanInk),
                                       ]),
                                       const SizedBox(height: 4),
-                                      Text(subtitle,
+                                      PostDeeBalancedWrap(child: Text(subtitle,
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                               fontSize: AppTheme.fontCaption,
-                                              color: AppTheme.textSecondary)),
+                                              color: AppTheme.textSecondary))),
                                     ]))))),
                 Semantics(
                     label: linkInBioText(context, 'แสดงลิงก์ $title', 'Show link $title'),
@@ -2696,9 +2697,9 @@ class _AddLinkSheetState extends State<_AddLinkSheet> {
                                                             .textSecondary),
                                                     const SizedBox(width: 10),
                                                     Expanded(
-                                                        child: Text(
+                                                        child: PostDeeBalancedWrap(child: Text(
                                                             bioPlatformLabel(
-                                                                _icon, context: context))),
+                                                                _icon, context: context)))),
                                                   ]))),
                                           const SizedBox(height: 16),
                                           const LinkInBioText(

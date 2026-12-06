@@ -5,6 +5,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 
 bool reviewUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -292,10 +293,10 @@ class ReviewText extends StatelessWidget {
   final bool? softWrap;
   @override
   Widget build(BuildContext context) =>
-      Text(localizeReviewMessage(context, message),
+      PostDeeBalancedWrap(child: Text(localizeReviewMessage(context, message),
           style: style,
           textAlign: textAlign,
           maxLines: maxLines,
           overflow: overflow,
-          softWrap: softWrap);
+          softWrap: softWrap));
 }

@@ -604,19 +604,19 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 'Some parts of this saved set have different captions. They are kept. Check them before using one caption for the whole set.')),
         ExpansionTile(
           key: const ValueKey('clip-group-legacy-captions'),
-          title: Text(
-              uploaderText(context, 'ดูข้อความเดิม', 'View original captions')),
+          title: PostDeeBalancedWrap(child: Text(
+              uploaderText(context, 'ดูข้อความเดิม', 'View original captions'))),
           children: [
             for (final item in c.group.items)
               ListTile(
-                  title: Text(clipGroupPartLabel(context, c.group, item)),
-                  subtitle: Text([
+                  title: PostDeeBalancedWrap(child: Text(clipGroupPartLabel(context, c.group, item))),
+                  subtitle: PostDeeBalancedWrap(child: Text([
                     c.drafts[item.draftId]?.caption ?? '',
                     for (final entry
                         in c.settings[item.draftId]?.platformCaptions.entries ??
                             <MapEntry<SocialPlatform, String>>[])
                       '${entry.key.label}: ${entry.value}',
-                  ].join('\n'))),
+                  ].join('\n')))),
           ],
         ),
         PostDeePressFeedback(child: OutlinedButton(
@@ -631,8 +631,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                     _successMessage = null;
                   });
                 },
-          child: Text(uploaderText(context, 'ใช้แคปชั่นหน้านี้กับทุกตอน',
-              'Use the captions on this page for every part')),
+          child: PostDeeBalancedWrap(child: Text(uploaderText(context, 'ใช้แคปชั่นหน้านี้กับทุกตอน',
+              'Use the captions on this page for every part'))),
         )),
         const SizedBox(height: AppTheme.spaceMd),
       ],
@@ -729,8 +729,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       const SizedBox(height: AppTheme.spaceMd),
       for (final item in members) ...[
         if (members.length > 1) ...[
-          Text(clipGroupPartLabel(context, c.group, item),
-              style: Theme.of(context).textTheme.titleSmall),
+          PostDeeBalancedWrap(child: Text(clipGroupPartLabel(context, c.group, item),
+              style: Theme.of(context).textTheme.titleSmall)),
           const SizedBox(height: AppTheme.spaceSm),
         ],
         PlatformCaptionFields(
@@ -777,8 +777,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                   onPressed: busy
                       ? null
                       : () => _resetComposerPlatformCaption(c, item, platform),
-                  child: Text(uploaderText(
-                      context, 'ใช้แคปชั่นร่วม', 'Use shared caption')))),
+                  child: PostDeeBalancedWrap(child: Text(uploaderText(
+                      context, 'ใช้แคปชั่นร่วม', 'Use shared caption'))))),
       ],
     ]);
   }

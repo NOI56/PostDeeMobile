@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
+import '../shared/postdee_line_breaks.dart';
 
 bool onboardingUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -60,12 +61,12 @@ class OnboardingText extends StatelessWidget {
   final bool? softWrap;
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => PostDeeBalancedWrap(child: Text(
         localizeOnboardingMessage(context, message),
         style: style,
         textAlign: textAlign,
         maxLines: maxLines,
         overflow: overflow,
         softWrap: softWrap,
-      );
+      ));
 }

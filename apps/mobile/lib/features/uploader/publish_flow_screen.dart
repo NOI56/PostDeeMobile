@@ -684,11 +684,11 @@ class _PublishingViewState extends State<_PublishingView>
                               SocialPlatformLogo(platform: platform, size: 16)),
                       const SizedBox(width: 6),
                       Flexible(
-                        child: Text(platform.label,
+                        child: PostDeeBalancedWrap(child: Text(platform.label,
                             style: TextStyle(
                                 fontSize: AppTheme.fontMicro,
                                 color: AppTheme.textPrimary,
-                                fontWeight: FontWeight.w500)),
+                                fontWeight: FontWeight.w500))),
                       ),
                     ],
                   ),
@@ -853,7 +853,7 @@ class _PublishingViewState extends State<_PublishingView>
             ),
             if (widget.progress.partLabel case final part?) ...[
               const SizedBox(height: 6),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 part,
                 key: const ValueKey('publish-flow-part'),
                 textAlign: TextAlign.center,
@@ -862,11 +862,11 @@ class _PublishingViewState extends State<_PublishingView>
                   fontWeight: FontWeight.w600,
                   color: AppTheme.accentCyanInk,
                 ),
-              ),
+              )),
             ],
             if (widget.progress.detail case final detail?) ...[
               const SizedBox(height: 6),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 localizePublishSubmissionMessage(context, detail),
                 key: const ValueKey('publish-flow-stage-detail'),
                 textAlign: TextAlign.center,
@@ -875,7 +875,7 @@ class _PublishingViewState extends State<_PublishingView>
                   fontWeight: FontWeight.w600,
                   color: AppTheme.textSecondary,
                 ),
-              ),
+              )),
             ],
             const SizedBox(height: 6),
             PublishFlowText(
@@ -1232,14 +1232,14 @@ class _PublishDoneView extends StatelessWidget {
             const SizedBox(height: 16),
             if (setResult case final set?) ...[
               // A set's texts arrive in the interface language already.
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(set.title),
                 key: const ValueKey('publish-flow-set-title'),
                 textAlign: TextAlign.center,
                 style: _titleStyle,
-              ),
+              )),
               const SizedBox(height: 8),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(set.body),
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -1247,7 +1247,7 @@ class _PublishDoneView extends StatelessWidget {
                   height: 1.5,
                   color: AppTheme.textMuted,
                 ),
-              ),
+              )),
             ] else ...[
               PublishFlowText(
                 _title,
@@ -1460,13 +1460,13 @@ class _SeparateDoneRows extends StatelessWidget {
                       color: AppTheme.textPrimary,
                     ),
                   ),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     outcome == null ? time : '$time · $outcome',
                     key: ValueKey(
                         'publish-flow-separate-row-${platform.apiValue}-time'),
                     style: AppTheme.captionText
                         .copyWith(color: AppTheme.textSecondary),
-                  ),
+                  )),
                 ],
               ),
             ),

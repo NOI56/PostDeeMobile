@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_toast.dart';
 import 'profile_draft_store.dart';
@@ -94,7 +95,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               widget.emailVerified
                   ? _text('ยืนยันแล้ว', 'Verified')
                   : _text('อีเมลยังไม่ยืนยัน', 'Email not verified'),
@@ -105,7 +106,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ? AppTheme.accentCyanInk
                     : AppTheme.textMuted,
               ),
-            ),
+            )),
           ),
         ],
       ),
@@ -142,14 +143,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           shape: BoxShape.circle,
                         ),
                         child: Center(
-                          child: Text(
+                          child: PostDeeBalancedWrap(child: Text(
                             initial,
                             style: TextStyle(
                               fontSize: 38,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.accentCyanInk,
                             ),
-                          ),
+                          )),
                         ),
                       ),
                       Positioned(
@@ -196,8 +197,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    child: Text(
-                        _text('เปลี่ยนรูปโปรไฟล์', 'Change profile photo')),
+                    child: PostDeeBalancedWrap(child: Text(
+                        _text('เปลี่ยนรูปโปรไฟล์', 'Change profile photo'))),
                   ),
                 ],
               ),
@@ -249,13 +250,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
+                                PostDeeBalancedWrap(child: Text(
                                   emailLabel,
                                   style: TextStyle(
                                     fontSize: AppTheme.fontBody,
                                     color: AppTheme.textSecondary,
                                   ),
-                                ),
+                                )),
                                 if (stackEmailStatus) ...[
                                   const SizedBox(height: 6),
                                   emailStatus,
@@ -272,14 +273,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                     if (_isDisplayNameMissing) ...[
                       const SizedBox(height: 10),
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         _text('กรอกชื่อที่ต้องการให้แสดง',
                             'Enter a display name'),
                         style: TextStyle(
                           fontSize: AppTheme.fontCaption,
                           color: Theme.of(context).colorScheme.error,
                         ),
-                      ),
+                      )),
                     ],
                   ],
                 ),
@@ -290,7 +291,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       _text('บันทึกเฉพาะในอุปกรณ์นี้',
                           'Saved on this device only'),
                       style: TextStyle(
@@ -298,9 +299,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         fontWeight: FontWeight.w700,
                         color: AppTheme.textSecondary,
                       ),
-                    ),
+                    )),
                     const SizedBox(height: 3),
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       _text(
                           'เครื่องอื่นจะยังเห็นชื่อเดิม',
                           'Other devices still show the old name.'),
@@ -309,7 +310,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         height: 1.5,
                         color: AppTheme.textMuted,
                       ),
-                    ),
+                    )),
                   ],
                 ),
               ),
@@ -342,7 +343,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: Text(_text('บันทึก', 'Save')),
+                child: PostDeeBalancedWrap(child: Text(_text('บันทึก', 'Save'))),
               )),
             ),
           ),
@@ -359,14 +360,14 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
+    return PostDeeBalancedWrap(child: Text(
       label,
       style: TextStyle(
         fontSize: AppTheme.fontCaption,
         fontWeight: FontWeight.w600,
         color: AppTheme.textSecondary,
       ),
-    );
+    ));
   }
 }
 

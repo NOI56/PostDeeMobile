@@ -11,6 +11,7 @@ import '../platforms/social_platform_logo.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/postdee_notice.dart';
@@ -642,12 +643,12 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                 runAlignment: WrapAlignment.center,
                 spacing: AppTheme.spaceSm,
                 children: [
-                  Text(label, style: AppTheme.captionText),
+                  PostDeeBalancedWrap(child: Text(label, style: AppTheme.captionText)),
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(
-                      child: Text(options[value] ?? value,
+                      child: PostDeeBalancedWrap(child: Text(options[value] ?? value,
                           style: AppTheme.bodyStrong
-                              .copyWith(fontSize: AppTheme.fontLabel)),
+                              .copyWith(fontSize: AppTheme.fontLabel))),
                     ),
                     Icon(Icons.expand_more_rounded,
                         size: 18, color: AppTheme.textSecondary),
@@ -709,8 +710,8 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                         else if (!_ownerInvalidated &&
                             !(visible.isEmpty && searchingOlder))
                           // "+" while older pages are not read yet.
-                          Text(_countLabel(count, more: more),
-                              style: AppTheme.captionText),
+                          PostDeeBalancedWrap(child: Text(_countLabel(count, more: more),
+                              style: AppTheme.captionText)),
                         const SizedBox(height: AppTheme.spaceSm),
                       ]),
                 ),
@@ -785,10 +786,10 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
                                           color: AppTheme.accent)),
                                   const SizedBox(width: AppTheme.spaceSm),
                                   Flexible(
-                                    child: Text(
+                                    child: PostDeeBalancedWrap(child: Text(
                                         _text('กำลังโหลดโพสต์เก่าเพิ่มเติม',
                                             'Loading older posts'),
-                                        style: AppTheme.captionText),
+                                        style: AppTheme.captionText)),
                                   ),
                                 ]),
                           ),
@@ -940,7 +941,7 @@ class _AllPostRow extends StatelessWidget {
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               // Line breaks in a caption would leave an empty title line.
-              Text(
+              PostDeeBalancedWrap(child: Text(
                   post.caption.trim().isEmpty
                       ? fallbackTitle
                       : post.caption
@@ -948,10 +949,10 @@ class _AllPostRow extends StatelessWidget {
                           .replaceAll(RegExp(r'\s*\n\s*'), ' '),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.bodyStrong),
+                  style: AppTheme.bodyStrong)),
               const SizedBox(height: AppTheme.spaceXs),
-              Text(_postDateLabel(post.createdAt, languageCode: languageCode),
-                  style: AppTheme.captionText),
+              PostDeeBalancedWrap(child: Text(_postDateLabel(post.createdAt, languageCode: languageCode),
+                  style: AppTheme.captionText)),
               const SizedBox(height: AppTheme.spaceXs),
               Row(children: [
                 for (final entry in platforms.take(5))
@@ -960,7 +961,7 @@ class _AllPostRow extends StatelessWidget {
                     const SizedBox(width: AppTheme.spaceXs),
                   ],
                 Expanded(
-                  child: Text(platformText, style: AppTheme.captionText),
+                  child: PostDeeBalancedWrap(child: Text(platformText, style: AppTheme.captionText)),
                 ),
               ]),
               if (stackStatus) ...[
@@ -1139,7 +1140,7 @@ class _PostDetailLoaderScreenState extends State<PostDetailLoaderScreen> {
                       if (largeText && retry != null)
                         TextButton(
                             onPressed: retry,
-                            child: Text(_text('ลองใหม่', 'Try again'))),
+                            child: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Try again')))),
                     ]))));
   }
 }

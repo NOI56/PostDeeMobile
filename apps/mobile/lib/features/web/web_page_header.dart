@@ -74,7 +74,7 @@ class PostDeeWebPageHeader extends StatelessWidget {
                 children: [
                   for (final crumb in crumbs) ...[
                     _Breadcrumb(crumb: crumb, style: crumbStyle),
-                    ExcludeSemantics(child: Text(' / ', style: crumbStyle)),
+                    ExcludeSemantics(child: PostDeeBalancedWrap(child: Text(' / ', style: crumbStyle))),
                   ],
                   Expanded(
                     child: Semantics(
@@ -113,7 +113,7 @@ class _Breadcrumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final onPressed = crumb.onPressed;
     if (onPressed == null) {
-      return Text(crumb.label, key: crumb.key, style: style);
+      return PostDeeBalancedWrap(child: Text(crumb.label, key: crumb.key, style: style));
     }
     // A borderless button sinks through the theme, so it needs no wrapper.
     return TextButton(
@@ -128,7 +128,7 @@ class _Breadcrumb extends StatelessWidget {
           fontWeight: FontWeight.w400,
         ),
       ),
-      child: Text(crumb.label),
+      child: PostDeeBalancedWrap(child: Text(crumb.label)),
     );
   }
 }
@@ -208,7 +208,7 @@ class _WebPageTab extends StatelessWidget {
                     ),
                   ),
                 ),
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   label,
                   style: AppTheme.uiFont(
                     fontSize: AppTheme.fontButton,
@@ -217,7 +217,7 @@ class _WebPageTab extends StatelessWidget {
                         ? AppTheme.textPrimary
                         : AppTheme.textSecondary,
                   ),
-                ),
+                )),
               ),
             ),
           ),

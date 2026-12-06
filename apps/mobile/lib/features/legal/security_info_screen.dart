@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'support_page_parts.dart';
 
 class SecurityPoint {
@@ -53,10 +54,10 @@ class SecurityInfoScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(
               left: 2, top: AppTheme.spaceSm, bottom: AppTheme.spaceLg),
-          child: Text(
+          child: PostDeeBalancedWrap(child: Text(
             SecurityContent.lead.of(context),
             style: AppTheme.bodyText,
-          ),
+          )),
         ),
         // Rows of plain sentences in one card; the dividers separate them
         // (no decorative icons, owner decision 2026-12-01).
@@ -66,10 +67,10 @@ class SecurityInfoScreen extends StatelessWidget {
               Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   point.text.of(context),
                   style: AppTheme.bodyText,
-                ),
+                )),
               ),
           ],
         ),

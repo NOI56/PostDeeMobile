@@ -4,6 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'clip_group_draft.dart';
 import 'clip_group_localizations.dart';
 
@@ -51,8 +52,8 @@ class ClipGroupCaptionHeader extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: AppTheme.spaceMd),
-                child: Text(clipGroupText(context, 'สร้างโพสต์', 'Create post'),
-                    style: AppTheme.sectionTitle),
+                child: PostDeeBalancedWrap(child: Text(clipGroupText(context, 'สร้างโพสต์', 'Create post'),
+                    style: AppTheme.sectionTitle)),
               ),
             ),
             const SizedBox(width: AppTheme.spaceXs),
@@ -65,9 +66,9 @@ class ClipGroupCaptionHeader extends StatelessWidget {
                 child: TextButton(
                   key: const ValueKey('clip-group-header-save'),
                   onPressed: onSave,
-                  child: Text(
+                  child: PostDeeBalancedWrap(child: Text(
                       clipGroupText(context, 'บันทึกร่าง', 'Save draft'),
-                      textAlign: TextAlign.center),
+                      textAlign: TextAlign.center)),
                 ),
               ),
             ),
@@ -132,7 +133,7 @@ class ClipGroupCaptionHeader extends StatelessWidget {
                         child: index < current
                             ? Icon(Icons.check_rounded,
                                 size: 17, color: AppTheme.accentCyanInk)
-                            : Text('${index + 1}',
+                            : PostDeeBalancedWrap(child: Text('${index + 1}',
                                 textScaler: TextScaler.noScaling,
                                 style: TextStyle(
                                   fontSize: AppTheme.fontCaption,
@@ -140,10 +141,10 @@ class ClipGroupCaptionHeader extends StatelessWidget {
                                   color: index == current
                                       ? Colors.white
                                       : AppTheme.textMuted,
-                                )),
+                                ))),
                       ),
                       const SizedBox(height: AppTheme.spaceXs),
-                      Text(labels[index],
+                      PostDeeBalancedWrap(child: Text(labels[index],
                           textAlign: TextAlign.center,
                           style:
                               Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -153,7 +154,7 @@ class ClipGroupCaptionHeader extends StatelessWidget {
                                     fontWeight: index == current
                                         ? FontWeight.w700
                                         : FontWeight.w400,
-                                  )),
+                                  ))),
                     ]),
                   ),
                 ),
@@ -194,18 +195,18 @@ class ClipGroupSplitSummary extends StatelessWidget {
                 color: AppTheme.accentCyanInk, size: 20),
             const SizedBox(width: AppTheme.spaceSm),
             Expanded(
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                 clipGroupText(context, 'เตรียมคลิปแล้ว $count คลิป',
                     'Prepared $count ${count == 1 ? 'clip' : 'clips'}'),
                 style: Theme.of(context).textTheme.titleSmall,
-              ),
+              )),
             ),
           ]),
           const SizedBox(height: AppTheme.spaceSm),
-          Text(group.title,
+          PostDeeBalancedWrap(child: Text(group.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall),
+              style: Theme.of(context).textTheme.bodySmall)),
           const SizedBox(height: AppTheme.spaceSm),
           Wrap(
             spacing: AppTheme.spaceMd,
@@ -217,11 +218,11 @@ class ClipGroupSplitSummary extends StatelessWidget {
                       child: SocialPlatformLogo(platform: platform, size: 20)),
                   const SizedBox(width: AppTheme.spaceXs),
                   Flexible(
-                      child: Text(platform.label,
+                      child: PostDeeBalancedWrap(child: Text(platform.label,
                           style: Theme.of(context)
                               .textTheme
                               .bodySmall
-                              ?.copyWith(color: AppTheme.textSecondary))),
+                              ?.copyWith(color: AppTheme.textSecondary)))),
                 ]),
             ],
           ),
@@ -231,8 +232,8 @@ class ClipGroupSplitSummary extends StatelessWidget {
             child: TextButton(
               key: const ValueKey('clip-group-show-parts'),
               onPressed: onShowParts,
-              child: Text(
-                  clipGroupText(context, 'ดูตอนที่แบ่ง', 'View split parts')),
+              child: PostDeeBalancedWrap(child: Text(
+                  clipGroupText(context, 'ดูตอนที่แบ่ง', 'View split parts'))),
             ),
           ),
         ],

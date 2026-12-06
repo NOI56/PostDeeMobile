@@ -63,11 +63,11 @@ extension _UploaderActionBar on _UploaderScreenState {
                 minimumSize: Size.fromHeight(
                     lerpDouble(52, AppTheme.buttonMinHeight, collapse)!)),
             child: reviewController != null
-                ? Text(reviewController.isComplete
+                ? PostDeeBalancedWrap(child: Text(reviewController.isComplete
                     ? uploaderText(context, 'เสร็จแล้ว', 'Done')
                     : reviewController.confirmLabel ??
                         uploaderText(context, 'ยืนยันส่งโพสต์', 'Confirm and send'),
-                    textAlign: TextAlign.center)
+                    textAlign: TextAlign.center))
                 : UploaderText(
               _formBusy
                   ? 'กำลังดำเนินการ...'

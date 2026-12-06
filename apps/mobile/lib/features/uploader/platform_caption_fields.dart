@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import 'caption_localizations.dart';
@@ -89,11 +90,11 @@ class PlatformCaptionAiTargets extends StatelessWidget {
                   style: DefaultTextStyle.of(context).style,
                   softWrap: true,
                   overflow: TextOverflow.visible,
-                  child: Text(
+                  child: PostDeeBalancedWrap(child: Text(
                     platform.label,
                     softWrap: true,
                     overflow: TextOverflow.visible,
-                  ),
+                  )),
                 );
               }),
             ),
@@ -224,17 +225,17 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
                 : 'แคปชั่น ${platform.shortLabel}');
     return InputDecoration(
       labelText: largeText ? null : label,
-      label: largeText ? Text(label, softWrap: true) : null,
+      label: largeText ? PostDeeBalancedWrap(child: Text(label, softWrap: true)) : null,
       hintText:
           localizeCaptionMessage(context, 'เขียนแคปชั่นสำหรับช่องทางนี้...'),
       errorText: wrapError ? null : error,
       error: wrapError && error != null
-          ? Text(error,
+          ? PostDeeBalancedWrap(child: Text(error,
               softWrap: true,
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
-                  ?.copyWith(color: Theme.of(context).colorScheme.error))
+                  ?.copyWith(color: Theme.of(context).colorScheme.error)))
           : null,
     );
   }
@@ -256,10 +257,10 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
                       SocialPlatformLogo(platform: platform, size: 26),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
+                        child: PostDeeBalancedWrap(child: Text(
                           platform.label,
                           style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
+                        )),
                       ),
                     ]),
                     const SizedBox(height: 12),
@@ -359,8 +360,8 @@ class _CaptionOptionsPreviewSheetState
                   if (widget.creditsUsed case final credits?)
                     Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(_generatedCaptionCredits(context, credits),
-                            style: TextStyle(color: AppTheme.textSecondary))),
+                        child: PostDeeBalancedWrap(child: Text(_generatedCaptionCredits(context, credits),
+                            style: TextStyle(color: AppTheme.textSecondary)))),
                   PostDeeCard(
                     padding: EdgeInsets.zero,
                     child: Column(children: [
@@ -392,16 +393,16 @@ class _CaptionOptionsPreviewSheetState
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                          Text(
+                                          PostDeeBalancedWrap(child: Text(
                                               captionText(
                                                   context,
                                                   'แบบที่ ${index + 1}',
                                                   'Option ${index + 1}'),
                                               style: Theme.of(context)
                                                   .textTheme
-                                                  .labelLarge),
+                                                  .labelLarge)),
                                           const SizedBox(height: 8),
-                                          Text(widget.captions[index]),
+                                          PostDeeBalancedWrap(child: Text(widget.captions[index])),
                                         ])),
                                   ]),
                             ),
@@ -483,9 +484,9 @@ class PlatformCaptionPreviewSheet extends StatelessWidget {
                     if (creditsUsed case final credits?)
                       Padding(
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                          child: Text(
+                          child: PostDeeBalancedWrap(child: Text(
                               _generatedCaptionCredits(context, credits),
-                              style: TextStyle(color: AppTheme.textSecondary))),
+                              style: TextStyle(color: AppTheme.textSecondary)))),
                     for (final platform in platforms)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -498,11 +499,11 @@ class PlatformCaptionPreviewSheet extends StatelessWidget {
                                     platform: platform, size: 24),
                                 const SizedBox(width: 8),
                                 Expanded(
-                                  child: Text(platform.label),
+                                  child: PostDeeBalancedWrap(child: Text(platform.label)),
                                 ),
                               ]),
                               const SizedBox(height: 10),
-                              Text(captions[platform]!),
+                              PostDeeBalancedWrap(child: Text(captions[platform]!)),
                             ],
                           ),
                         ),

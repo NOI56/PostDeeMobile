@@ -47,7 +47,7 @@ extension _ConnectionsYouTubeChannelHint on _ConnectedPlatformsCardState {
               key: const ValueKey('connections-youtube-create-channel'),
               onPressed: _openYouTubeChannelCreation,
               icon: const Icon(Icons.open_in_new, size: 18),
-              label: Text(_text('สร้างช่อง YouTube', 'Create a YouTube channel')),
+              label: PostDeeBalancedWrap(child: Text(_text('สร้างช่อง YouTube', 'Create a YouTube channel'))),
             ),
           ),
         ],

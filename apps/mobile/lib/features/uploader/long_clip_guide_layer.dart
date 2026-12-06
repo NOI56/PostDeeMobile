@@ -247,7 +247,7 @@ class _LongClipGuideLayerState extends State<LongClipGuideLayer>
   }
 
   Widget _option(BuildContext context, String name, String explanation) =>
-      Text.rich(
+      PostDeeBalancedWrap(child: Text.rich(
         TextSpan(children: [
           TextSpan(
             text: keepWordsTogether(name),
@@ -258,7 +258,7 @@ class _LongClipGuideLayerState extends State<LongClipGuideLayer>
           TextSpan(text: keepWordsTogether(explanation)),
         ]),
         style: AppTheme.bodyText.copyWith(color: AppTheme.textSecondary),
-      );
+      ));
 
   Widget _bubble(BuildContext context) => Semantics(
         key: const ValueKey('long-clip-guide-bubble'),
@@ -281,14 +281,14 @@ class _LongClipGuideLayerState extends State<LongClipGuideLayer>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       keepWordsTogether(trimText(
                           context,
                           'คลิปยาวเกิน มี 2 ทางให้เลือก',
                           'Video too long? You have two options')),
                       key: const ValueKey('long-clip-guide-title'),
                       style: AppTheme.bodyStrong,
-                    ),
+                    )),
                     const SizedBox(height: AppTheme.spaceSm),
                     _option(
                       context,
@@ -309,22 +309,22 @@ class _LongClipGuideLayerState extends State<LongClipGuideLayer>
                           'Cuts the video into parts and sets up a post for every part in one go.'),
                     ),
                     const SizedBox(height: AppTheme.spaceSm),
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       keepWordsTogether(trimText(
                           context,
                           'ต้นฉบับยังอยู่เหมือนเดิม',
                           'Your original video stays as it is.')),
                       style: AppTheme.bodyText
                           .copyWith(color: AppTheme.textSecondary),
-                    ),
+                    )),
                     const SizedBox(height: AppTheme.spaceXs),
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: TextButton(
                         key: const ValueKey('long-clip-guide-dismiss'),
                         onPressed: widget.onDismiss,
-                        child: Text(
-                            uploaderText(context, 'เข้าใจแล้ว', 'Got it')),
+                        child: PostDeeBalancedWrap(child: Text(
+                            uploaderText(context, 'เข้าใจแล้ว', 'Got it'))),
                       ),
                     ),
                   ],

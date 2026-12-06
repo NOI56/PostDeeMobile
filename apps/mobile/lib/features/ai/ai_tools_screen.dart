@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_line_breaks.dart';
 
 class AiToolsScreen extends StatelessWidget {
   const AiToolsScreen({super.key});
@@ -25,12 +26,12 @@ class AiToolsScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
+                    child: PostDeeBalancedWrap(child: Text(
                       'AI แคปชั่นจากคลิปจริง',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
-                    ),
+                    )),
                   ),
                   PostDeeSoftPill(
                     label: 'หน้าอัปโหลด',
@@ -40,13 +41,13 @@ class AiToolsScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 'ฟีเจอร์ AI ตอนนี้ย้ายไปอยู่ในหน้าอัปโหลดแล้ว เลือกคลิปก่อน จากนั้น AI จะฟังเสียงคลิปจริงเพื่อช่วยทำ Hook, SEO และแฮชแท็ก',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: AppTheme.textSecondary,
                       height: 1.35,
                     ),
-              ),
+              )),
               const SizedBox(height: AppTheme.spaceMd),
               const _AiToolsFeatureRow(
                 icon: Icons.graphic_eq,
@@ -89,18 +90,18 @@ class _AiToolsFeatureRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 label,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
-              ),
-              Text(
+              )),
+              PostDeeBalancedWrap(child: Text(
                 value,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: AppTheme.textSecondary,
                     ),
-              ),
+              )),
             ],
           ),
         ),

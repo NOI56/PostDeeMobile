@@ -4,6 +4,8 @@ import 'package:postdee_mobile/features/captions/ai_caption_consent.dart';
 import 'package:postdee_mobile/features/captions/caption_settings_guide_store.dart';
 import 'package:postdee_mobile/features/uploader/long_clip_guide_store.dart';
 
+import 'support/short_line_audit.dart';
+
 /// Runs before every test file in this folder.
 ///
 /// Most tests exercise AI captions after the seller has already agreed to the
@@ -17,10 +19,14 @@ import 'package:postdee_mobile/features/uploader/long_clip_guide_store.dart';
 /// The clip step's first-time guide to the long-clip actions is also seen,
 /// so it does not cover a too-long clip. `uploader_long_clip_test.dart`
 /// passes its own store to test the guide.
+///
+/// `support/short_line_audit.dart` adds an opt-in check for text that ends on
+/// a lone short line; it does nothing unless the run asks for it.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   debugAiCaptionConsentStoreOverride = const _AlreadyAgreedConsentStore();
   debugCaptionSettingsGuideStoreOverride = const _AlreadySeenGuideStore();
   debugLongClipGuideStoreOverride = const _AlreadySeenLongClipGuideStore();
+  installShortLineAudit();
   await testMain();
 }
 

@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
+import 'clip_edit_seek.dart';
 import 'cover_editor_localizations.dart';
 import 'cover_image_processor.dart';
 import 'cover_video_timeline.dart';
@@ -61,9 +62,20 @@ class CoverEditorScreen extends StatefulWidget {
 /// styling: most destinations cannot take a custom cover image (owner
 /// decision 2026-11-14).
 class _CoverEditorScreenState extends State<CoverEditorScreen> {
+  static const _videoSourceId = 'cover-video';
+
   VideoPlayerController? _videoController;
-  Timer? _seekTimer;
-  Duration? _pendingSeek;
+  // One seek at a time, newest frame wins, so the picture follows the finger
+  // on Android instead of waiting until it stops (owner, POCO, 2026-12-06).
+  late final _seeks = ClipEditSeekQueue(
+    playerFor: (_) {
+      final controller = _videoController;
+      return controller != null && controller.value.isInitialized
+          ? controller
+          : null;
+    },
+    isActive: () => mounted,
+  );
   int _durationMs = 0;
   bool _videoReady = false;
   // The motion preview could not open; the preview offers a retry.
@@ -88,7 +100,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
 
   @override
   void dispose() {
-    _seekTimer?.cancel();
+    _seeks.dispose();
     _videoController?.dispose();
     super.dispose();
   }
@@ -170,20 +182,8 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
     setState(() {
       _design = _design.copyWith(coverFrameTimeMs: milliseconds);
     });
-    _pendingSeek = Duration(milliseconds: milliseconds);
-    _seekTimer ??= Timer(const Duration(milliseconds: 100), _runPendingSeek);
-  }
-
-  void _runPendingSeek() {
-    _seekTimer = null;
-    final controller = _videoController;
-    final target = _pendingSeek;
-    _pendingSeek = null;
-    if (controller != null &&
-        controller.value.isInitialized &&
-        target != null) {
-      unawaited(controller.seekTo(target));
-    }
+    _seeks.want(_videoSourceId, Duration(milliseconds: milliseconds));
+    unawaited(_seeks.drain());
   }
 
   Future<void> _save() async {
@@ -277,10 +277,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                   _selectFrame(position);
                 },
                 onSeekChanged: _selectFrame,
-                onSeekEnd: (position) {
-                  _selectFrame(position);
-                  _runPendingSeek();
-                },
+                onSeekEnd: _selectFrame,
               ),
               const SizedBox(height: 16),
               CoverPlatformCapabilityNotice(platforms: widget.platforms),

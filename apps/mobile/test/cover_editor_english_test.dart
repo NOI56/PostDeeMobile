@@ -320,7 +320,7 @@ void main() {
     await revealCoverEnglish(tester, frame);
     tester.widget<Slider>(frame).onChanged!(14500);
     tester.widget<Slider>(frame).onChangeEnd!(14500);
-    // Let the editor's 100 ms seek timer fire.
+    // Let the seek queue finish its short wait for the picture.
     await tester.pump(const Duration(milliseconds: 150));
     fixture.language.value = const Locale('th');
     await tester.pump();
@@ -467,7 +467,7 @@ void main() {
     await revealCoverEnglish(tester, frame);
     tester.widget<Slider>(frame).onChanged!(5000);
     tester.widget<Slider>(frame).onChangeEnd!(5000);
-    // Let the editor's 100 ms seek timer fire.
+    // Let the seek queue finish its short wait for the picture.
     await tester.pump(const Duration(milliseconds: 150));
     fixture.language.value = const Locale('th');
     await tester.pump();

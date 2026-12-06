@@ -2515,19 +2515,21 @@ class _UploaderScreenState extends State<UploaderScreen>
 
       // Keep the entire current form, cover and original media in its existing
       // draft before opening any newly generated part. This never submits it.
-      final original = await _persistCurrentDraft(showSavedMessage: false);
-      if (original == null ||
-          !mounted ||
-          !session.isCurrent ||
-          generation != _clipSplitGeneration) {
+      // Stop may end this copy and hash at once (a long clip took a minute).
+      final original = await _persistCurrentDraft(
+          showSavedMessage: false, isCancelled: () => cancelled);
+      if (!mounted || !session.isCurrent || generation != _clipSplitGeneration) {
         return;
       }
-      sourcePath = original.videoPath;
-      if (isCancelled()) {
-        // Stopped while the original was kept: nothing was cut.
+      if (original != null) sourcePath = original.videoPath;
+      if (original == null || isCancelled()) {
+        // Stopped while the original was kept: nothing was cut. A stopped
+        // save may have kept nothing, so that notice names the post instead.
         if (cancelled) {
           setState(() {
-            _errorMessage = 'หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง';
+            _errorMessage = original == null
+                ? 'หยุดเตรียมคลิปแล้ว คลิปยังอยู่ในโพสต์นี้'
+                : 'หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง';
             _successMessage = null;
           });
           _revealFormError();
@@ -5924,8 +5926,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     });
   }
 
+  /// [isCancelled]: the clip split's Stop, which may end the save at once; a
+  /// stopped save returns null without an error and keeps nothing new.
   Future<PublishDraft?> _persistCurrentDraft({
     required bool showSavedMessage,
+    bool Function()? isCancelled,
   }) async {
     if (_clipCaptionComposer != null &&
         !_clipCaptionComposer!.submittingReview) {
@@ -5953,8 +5958,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
     try {
       return await _persistCurrentDraftWhileLocked(
-        showSavedMessage: showSavedMessage,
-      );
+          showSavedMessage: showSavedMessage, isCancelled: isCancelled);
+    } on PublishDraftSaveCancelledException {
+      return null;
     } on FileSystemException {
       if (!mounted) return null;
       setState(() {
@@ -5983,6 +5989,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   Future<PublishDraft?> _persistCurrentDraftWhileLocked({
     required bool showSavedMessage,
     bool uploadReceiptOnly = false,
+    bool Function()? isCancelled,
   }) async {
     if (_isClipGroupSharedCaption) return null;
     final preserveTikTokConsent =
@@ -6097,6 +6104,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           clipGroupId: _activeClipGroupId,
           isClipGroupSource: _activeIsClipGroupSource,
           accountSet: _accountSetForDraft,
+          isCancelled: isCancelled,
         ),
       );
       if (!_draftOperationStillOwned(

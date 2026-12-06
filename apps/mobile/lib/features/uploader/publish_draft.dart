@@ -18,6 +18,16 @@ class PublishDraftValidationException implements Exception {
   String toString() => 'PublishDraftValidationException: $message';
 }
 
+/// A store abandoned a save because its request's
+/// [PublishDraftSaveRequest.isCancelled] answered true. Nothing new is kept
+/// and a draft saved earlier under the same ID is unchanged.
+class PublishDraftSaveCancelledException implements Exception {
+  const PublishDraftSaveCancelledException();
+
+  @override
+  String toString() => 'PublishDraftSaveCancelledException';
+}
+
 class PublishDraftCover {
   const PublishDraftCover({
     required this.imagePath,
@@ -285,12 +295,20 @@ class PublishDraftSaveRequest {
     this.platformSchedulePlan,
     this.channelTrimPlan,
     this.accountSet,
+    this.isCancelled,
   });
 
   final String id;
   final DateTime createdAt;
   final DateTime updatedAt;
   final File videoFile;
+
+  /// Lets the caller stop a save that copies or hashes a large clip, such as
+  /// the clip split's Stop. When it answers true a store may abandon the
+  /// save: it leaves the stored draft as it was, keeps nothing new and
+  /// throws [PublishDraftSaveCancelledException]. Null for a save that
+  /// always runs to the end; stores that copy nothing may ignore it.
+  final bool Function()? isCancelled;
 
   /// Lets a file store take [videoFile] by renaming it into the draft instead
   /// of copying it. Only for disposable files the caller owns, such as freshly

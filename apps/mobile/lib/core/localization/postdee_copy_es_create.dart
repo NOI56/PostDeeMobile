@@ -1792,6 +1792,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'La preparación falló. Tu original está a salvo. Revisa el espacio libre en tu celular e intenta de nuevo.',
   'Preparation stopped. Your original is still in Drafts.':
       'La preparación se detuvo. Tu original sigue en Borradores.',
+  'Preparation stopped. Your clip is still in this post.':
+      'La preparación se detuvo. Tu clip sigue en esta publicación.',
   'Could not split the video. Check available storage and retry. Your original is still in Drafts.':
       'No se pudo dividir el video. Revisa el almacenamiento disponible y reintenta. Tu original sigue en Borradores.',
   'Could not split the video. Your original is safe. Please try again.':
@@ -2244,8 +2246,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Conserva el inicio. Lo que sobra al final se recorta al publicar.',
   'Choose the section yourself':
       'Elige tú el fragmento',
-  'Split into parts instead':
-      'Mejor dividir en partes',
   'Your original stays. Only the copy sent to these channels is trimmed.':
       'Tu original no cambia. Solo se recorta la copia que se envía a estos canales.',
   'Trim video to fit':

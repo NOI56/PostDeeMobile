@@ -468,7 +468,9 @@ void main() {
           findsOneWidget);
       expect(_key('video-trim-choice-automatic'), findsOneWidget);
       expect(_key('video-trim-choice-choose'), findsOneWidget);
-      expect(_key('video-trim-choice-split'), findsOneWidget);
+      // Splitting is the box's own tile, not a link in the sheet (owner
+      // decision 2026-12-07).
+      expect(_key('video-trim-choice-split'), findsNothing);
       expect(_key('video-trim-choice-later'), findsNothing);
       expect(_onStep(0), isTrue);
       expect(tester.takeException(), isNull);
@@ -599,14 +601,24 @@ void main() {
       expect(_key('video-duration-part-FACEBOOK_REELS'), findsNothing);
     });
 
-    testWidgets('split opens the split plan and stays on the clip step',
+    testWidgets(
+        'the sheet has no split link; the box beside it still opens the plan',
         (tester) async {
       final harness = await _harness(tester);
       await harness.seed();
       await _openClipStep(tester, harness);
       await tester.tap(await _reveal(tester, 'video-duration-trim-to-fit'));
       await tester.pumpAndSettle();
-      await _tapIn(tester, 'video-trim-choice-split');
+      expect(_key('video-trim-choice-split'), findsNothing);
+      await _tapIn(tester, 'video-trim-choice-close');
+      final split = await _reveal(tester, 'uploader-clip-split-open');
+      expect(
+          find.ancestor(
+              of: split,
+              matching: find.byKey(const ValueKey('uploader-long-clip-actions'))),
+          findsOneWidget);
+      await tester.tap(split);
+      await tester.pumpAndSettle();
 
       expect(find.byType(ClipSplitScreen), findsOneWidget);
       await tester.binding.handlePopRoute();

@@ -50,9 +50,14 @@ class LongClipGuideLayer extends StatefulWidget {
   State<LongClipGuideLayer> createState() => _LongClipGuideLayerState();
 }
 
+/// Kept between a revealed box and the bottom edge of the list, so the box
+/// does not touch the Back/Next bar: the same gap as above the length card.
+const _revealGap = AppTheme.spaceMd;
+
 /// Where the list holding [target] must scroll so all of it is inside the
-/// list's viewport (if it is taller, its top wins); null when it already is
-/// or cannot be measured.
+/// list's viewport with [_revealGap] below it (if it is taller, its top
+/// wins; at the end of the list the gap can be smaller); null when it
+/// already is or cannot be measured.
 double? longClipRevealOffset(BuildContext target) {
   final box = target.findRenderObject();
   final scrollable = Scrollable.maybeOf(target);
@@ -65,7 +70,8 @@ double? longClipRevealOffset(BuildContext target) {
     return null;
   }
   final topAtTop = viewport.getOffsetToReveal(box, 0).offset;
-  final bottomAtBottom = viewport.getOffsetToReveal(box, 1).offset;
+  final bottomAtBottom =
+      viewport.getOffsetToReveal(box, 1).offset + _revealGap;
   final pixels = position.pixels;
   final wanted = bottomAtBottom <= topAtTop
       ? pixels.clamp(bottomAtBottom, topAtTop)

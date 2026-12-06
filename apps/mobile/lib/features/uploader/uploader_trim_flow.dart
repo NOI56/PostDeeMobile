@@ -59,7 +59,6 @@ extension _UploaderTrimFlow on _UploaderScreenState {
         sourceDurationSeconds: source,
         overLength: rules,
         fitting: fitting,
-        showSplitOption: _clipSplitOfferable,
       );
       if (!isCurrent()) return;
       switch (choice) {
@@ -73,10 +72,6 @@ extension _UploaderTrimFlow on _UploaderScreenState {
           final ranges = await _openChannelTrimmer(rules);
           if (ranges == null || !isCurrent()) return;
           _setChannelTrimRanges(ranges);
-        case VideoTrimChoice.split:
-          // The split plan handles its own result and stays on this step.
-          _channelTrimFlowOpen = false;
-          await _openClipSplitPlan();
         case null:
           return;
       }
@@ -85,9 +80,8 @@ extension _UploaderTrimFlow on _UploaderScreenState {
     }
   }
 
-  /// The split plan can be offered beside trimming: the same conditions as
-  /// the long-clip box's split tile being enabled, so the trim sheet's
-  /// "Split into parts instead" agrees with the box.
+  /// The long-clip box's split tile is enabled: a listed channel is too long
+  /// and nothing else holds the form.
   bool get _clipSplitOfferable =>
       _clipCaptionComposer == null &&
       _clipSplitExceededPlatforms.any(_lengthGuidePlatforms.contains) &&

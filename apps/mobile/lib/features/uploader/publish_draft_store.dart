@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -146,6 +147,7 @@ class FilePublishDraftStore
 
             final hadTarget = await target.exists();
             await _deleteDirectoryIfExists(next);
+            _throwIfSaveCancelled(request);
             await next.create(recursive: true);
 
             try {
@@ -161,7 +163,10 @@ class FilePublishDraftStore
                 );
               }
 
+              _throwIfSaveCancelled(request);
               await _beforePromotion?.call();
+              // The last stop: once promotion starts the save completes.
+              _throwIfSaveCancelled(request);
               var rotatedTarget = false;
               try {
                 if (hadTarget) {
@@ -184,11 +189,81 @@ class FilePublishDraftStore
                 rethrow;
               }
               return (await _readDraft(target, request.id))!;
+            } on PublishDraftSaveCancelledException {
+              await _abandonCancelledSave(request, next);
+              rethrow;
             } catch (_) {
               if (hadTarget) await _deleteDirectoryIfExists(next);
               rethrow;
             }
           }));
+
+  /// Throws [PublishDraftSaveCancelledException] once [request]'s caller has
+  /// stopped the save; never for a request without a cancel check. A check
+  /// that throws counts as a stop, as in the clip split service.
+  static void _throwIfSaveCancelled(PublishDraftSaveRequest request) {
+    final isCancelled = request.isCancelled;
+    if (isCancelled == null) return;
+    bool stop;
+    try {
+      stop = isCancelled();
+    } catch (_) {
+      stop = true;
+    }
+    if (stop) throw const PublishDraftSaveCancelledException();
+  }
+
+  /// A stopped save keeps nothing new, unlike a failed first save whose
+  /// `.next` is left for recovery: a moved video goes back to the caller and
+  /// the folder, which may hold a copy of a whole clip, is deleted. The
+  /// draft folder itself was never touched.
+  Future<void> _abandonCancelledSave(
+      PublishDraftSaveRequest request, Directory next) async {
+    final moved = File(_resolveRelative(next, _videoRelativePath(request)).path);
+    try {
+      if (request.moveVideoFile &&
+          !await request.videoFile.exists() &&
+          await moved.exists()) {
+        await moved.rename(request.videoFile.path);
+      }
+    } catch (_) {
+      // The caller's disposable part is lost with the folder below.
+    }
+    try {
+      await _deleteDirectoryIfExists(next);
+    } catch (_) {
+      // The next save of this ID clears it first; the stop still stands.
+    }
+  }
+
+  /// The plain `File.copy` unless [request] can be stopped; then a copy in
+  /// chunks that asks between them, with both files closed on any exit.
+  Future<void> _copyFile(
+      PublishDraftSaveRequest request, File source, File target) async {
+    if (request.isCancelled == null) {
+      await source.copy(target.path);
+      return;
+    }
+    final input = await source.open();
+    try {
+      final output = await target.open(mode: FileMode.writeOnly);
+      try {
+        final buffer = Uint8List(_cancellableCopyChunkBytes);
+        while (true) {
+          _throwIfSaveCancelled(request);
+          final read = await input.readInto(buffer);
+          if (read <= 0) break;
+          await output.writeFrom(buffer, 0, read);
+        }
+      } finally {
+        await output.close();
+      }
+    } finally {
+      await input.close();
+    }
+  }
+
+  static const _cancellableCopyChunkBytes = 4 * 1024 * 1024;
 
   @override
   Future<PublishDraft?> loadDraft(String draftId) =>
@@ -518,15 +593,16 @@ class FilePublishDraftStore
         // Same-volume rename: no second write of a large rendered part.
         await request.videoFile.rename(videoTarget.path);
       } on FileSystemException {
-        await request.videoFile.copy(videoTarget.path);
+        await _copyFile(request, request.videoFile, videoTarget);
       }
     } else {
-      await request.videoFile.copy(videoTarget.path);
+      await _copyFile(request, request.videoFile, videoTarget);
     }
     final videoSizeBytes = await videoTarget.length();
 
     Map<String, Object?>? cover;
     if (request.coverImageFile != null) {
+      _throwIfSaveCancelled(request);
       final coverTarget =
           File(_resolveRelative(next, _coverRelativePath(request)).path);
       await request.coverImageFile!.copy(coverTarget.path);
@@ -546,6 +622,7 @@ class FilePublishDraftStore
       );
     }
 
+    _throwIfSaveCancelled(request);
     final usesCover = _fingerprintUsesCover(request);
     final mediaContentFingerprint = await publishMediaContentFingerprint(
       videoFile: videoTarget,
@@ -553,7 +630,9 @@ class FilePublishDraftStore
       coverImageFile: usesCover && cover != null
           ? _resolveRelative(next, cover['imageRelativePath']! as String)
           : null,
+      isCancelled: request.isCancelled,
     );
+    _throwIfSaveCancelled(request);
     // Lets this draft's upload receipt be written in place later without
     // hashing these files again (see updateUploadReceipt).
     _hashedFingerprints[request.id] = (

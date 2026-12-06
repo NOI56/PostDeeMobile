@@ -24,10 +24,6 @@ const trimUiTranslations = <String, (String, String)>{
     'Pinapanatili ang simula. Puputulin ang sobra sa dulo kapag nag-post ka.'
   ),
   'Choose the section yourself': ('Tự chọn đoạn', 'Ikaw ang pumili ng range'),
-  'Split into parts instead': (
-    'Chia thành nhiều phần thay vì cắt',
-    'Hatiin na lang sa mga bahagi'
-  ),
   'Not now': ('Để sau', 'Hindi ngayon'),
   'Your original stays. Only the copy sent to these channels is trimmed.': (
     'Video gốc vẫn được giữ. Chỉ bản gửi đến các kênh này bị cắt.',

@@ -2932,6 +2932,8 @@ const japaneseUiTranslations = <String, String>{
       '準備が完了しませんでした。一部の下書きが残っています。もう一度試す前に下書きを確認してください。',
   'Preparation stopped. Your original is still in Drafts.':
       '準備を停止しました。元の動画は下書きに残っています。',
+  'Preparation stopped. Your clip is still in this post.':
+      '準備を停止しました。クリップはこの投稿に残っています。',
   'Could not split the video. Check available storage and retry. Your original is still in Drafts.':
       '動画を分割できませんでした。空き容量を確認して、もう一度お試しください。元の動画は下書きに残っています。',
   'Could not split the video. Your original is safe. Please try again.':
@@ -3374,8 +3376,6 @@ const japaneseUiTranslations = <String, String>{
       '冒頭を残します。末尾の超過分は投稿するときにカットされます。',
   'Choose the section yourself':
       '自分で範囲を選ぶ',
-  'Split into parts instead':
-      '代わりにパートに分割',
   'Your original stays. Only the copy sent to these channels is trimmed.':
       '元の動画はそのまま残ります。これらのチャンネルに送るコピーだけがトリミングされます。',
   'Trim video to fit':

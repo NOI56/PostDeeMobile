@@ -28,9 +28,11 @@ The owner found the warning on Next confusing and asked for it to go. Now:
   (option A) from three rendered options.
 - The sheet (`showVideoTrimChoiceSheet`) is titled **ตัดคลิปให้พอดี**: the
   over-length channels with "รับได้ไม่เกิน m:ss นาที", then two choice tiles,
-  **ตัดอัตโนมัติ** and **เลือกช่วงเอง**, a quiet "แบ่งเป็นหลายตอนแทน" link
-  when the split plan applies, the channels that keep the whole clip and the
-  note that the original stays. "ยังไม่ตัด" is gone; closing the sheet changes
+  **ตัดอัตโนมัติ** and **เลือกช่วงเอง**, the channels that keep the whole
+  clip and the note that the original stays. Its quiet "แบ่งเป็นหลายตอนแทน"
+  link was removed on 2026-12-07 (owner decision): the clip step's long-clip
+  box already has its own **แบ่งเป็นหลายตอน** tile right beside the trim
+  tile. "ยังไม่ตัด" is gone; closing the sheet changes
   nothing. Both choices stay on the clip step.
 - Each trimmed row on the card shows "ส่งช่วง {start}–{end}" and **แก้ช่วง**,
   which opens the trimmer for that channel.

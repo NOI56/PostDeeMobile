@@ -14,6 +14,8 @@ import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/platforms/social_platform_logo.dart';
 import 'package:postdee_mobile/features/shared/postdee_clip_art.dart'
     show PostDeeArtClip;
+import 'package:postdee_mobile/features/shared/postdee_line_breaks.dart'
+    show PostDeeBalancedWrap;
 import 'package:postdee_mobile/features/shared/postdee_motion.dart'
     show PostDeeFade;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -247,6 +249,14 @@ Map<String, Object?> _pictureLooks(WidgetTester tester, Finder frame,
 typedef _Box = (double, double, double, double);
 
 Rect _rect(_Box box) => Rect.fromLTRB(box.$1, box.$2, box.$3, box.$4);
+
+/// The space [text] takes in the layout. A PostDeeBalancedWrap keeps that
+/// space and only draws the lines a little narrower inside it, so measure
+/// the wrap when the text has one.
+Rect _textSlot(WidgetTester tester, Finder text) {
+  final wrap = find.ancestor(of: text, matching: find.byType(PostDeeBalancedWrap));
+  return tester.getRect(wrap.evaluate().isEmpty ? text : wrap.first);
+}
 
 const _mainLayouts = [
   (
@@ -1127,10 +1137,10 @@ void main() {
           final label = '${layout.size} ${layout.language} '
               '${layout.scale}x step ${step + 1}';
           final expected = layout.steps[step];
-          expect(tester.getRect(find.text(titles[step])),
+          expect(_textSlot(tester, find.text(titles[step])),
               _sameRect(_rect(expected.title), .01),
               reason: '$label title');
-          expect(tester.getRect(find.text(descriptions[step])),
+          expect(_textSlot(tester, find.text(descriptions[step])),
               _sameRect(_rect(expected.description), .01),
               reason: '$label description');
           final art = layout.art;

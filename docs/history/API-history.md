@@ -15,6 +15,29 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Failed platforms of free-plan posts get their post credit back (2026-12-06, local candidate)
+
+Owner report 2026-12-06: a free (`BASIC`) post to TikTok and YouTube Shorts
+published on TikTok and failed on YouTube (the provider's shared YouTube quota),
+yet both post units stayed spent. Free posts go through the in-process
+publisher (PostPeer, `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`), which never
+returned a unit; only PostProxy posts did. Owner rule: a post credit is spent
+only on a post that went out.
+
+- The in-process scheduler and the BullMQ worker now return the unit of every
+  platform that failed for sure, using the PostProxy refund step
+  (`refundProviderPlatform`, `Post.refundedPlatforms`): a provider or local
+  failure, a provider refusal that ended the post, a scheduled post failed with
+  `PAID_PLAN_REQUIRED` (before: "not refunded"), and a post that ends before any
+  provider call. An unknown outcome and a failure after a provider call keep
+  their units, since the post may be live.
+- The platform result shows `refunded: true`, so the app already says the
+  credit was returned; the monthly count, `usedPostsThisMonth`, the daily
+  per-platform limit and the admin console's `refundedPostUnits` follow.
+- No schema, route or app change. Posts that failed before this change are not
+  corrected.
+- The reference text is in `API.md`, "Post units of failed platforms".
+
 ## AI caption on-screen language: English as the default, not as the rule (2026-12-04, local candidate)
 
 The change below was measured on Staging too (4 runs). English text on

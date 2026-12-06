@@ -460,8 +460,9 @@ export type PostStore = {
   // final status once every platform has its result. False when the post is
   // missing, not a PostProxy post, or already final (another result won).
   finalizeProviderPublish?: (input: FinalizeInterruptedPublishInput) => Promise<boolean>;
-  // PostProxy publishing: returns the post unit one platform used because the
-  // post never reached that platform. At most once per platform (it joins
+  // PostProxy publishing, and the in-process publisher (unsentPostUnits.ts):
+  // returns the post unit one platform used because the post never reached
+  // that platform. At most once per platform (it joins
   // refundedPlatforms in the same step); an add-on unit is returned first,
   // like a platform removal. Under the owner lock, like post creation. True
   // only for the call that returned it; false when the post is missing, the

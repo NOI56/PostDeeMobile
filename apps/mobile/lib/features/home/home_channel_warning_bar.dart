@@ -100,18 +100,18 @@ class HomeChannelWarningBar extends StatelessWidget {
         ? TextButton(
             key: const ValueKey('home-channel-warning-retry'),
             onPressed: retry,
-            child: Text(text('ลองใหม่', 'Retry')))
+            child: PostDeeBalancedWrap(child: Text(text('ลองใหม่', 'Retry'))))
         : TextButton(
             key: const ValueKey('home-channel-warning-open'),
             onPressed: onOpenConnections,
-            child: Text(switch (warning!.kind) {
+            child: PostDeeBalancedWrap(child: Text(switch (warning!.kind) {
               HomeChannelWarningKind.reconnect =>
                 text('เชื่อมต่อใหม่', 'Reconnect'),
               HomeChannelWarningKind.cleanup => text('จัดการ', 'Manage'),
               // "เชื่อมต่อ" overflows a narrow row with large text.
               HomeChannelWarningKind.nothingConnected =>
                 text('เชื่อม', 'Connect'),
-            }));
+            })));
     return Container(
       key: ValueKey(retry != null
           ? 'home-channel-warning-error'

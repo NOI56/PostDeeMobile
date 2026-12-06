@@ -90,8 +90,8 @@ class SignInWebBar extends StatelessWidget {
               padding:
                   const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
             ),
-            child: Text(SignInWebFrontPage.label(context),
-                textAlign: TextAlign.center),
+            child: PostDeeBalancedWrap(child: Text(SignInWebFrontPage.label(context),
+                textAlign: TextAlign.center)),
           ),
           if (onLocaleChanged != null) _languageMenu(context),
         ],

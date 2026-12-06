@@ -113,13 +113,13 @@ class AuthStatusBar extends StatelessWidget {
                       ),
                       minimumSize: const Size(0, 36),
                     ),
-                    child: Text(
+                    child: PostDeeBalancedWrap(child: Text(
                       session.isSignedIn
                           ? 'ออก'
                           : controller.isSigningIn
                               ? '...'
                               : 'Google',
-                    ),
+                    )),
                   )),
                 ],
               ),
@@ -173,18 +173,18 @@ class AuthStatusBar extends StatelessWidget {
                     if (session.isSignedIn)
                       PostDeePressFeedback(child: OutlinedButton(
                         onPressed: controller.signOut,
-                        child: const Text('ออกจากระบบ'),
+                        child: const PostDeeBalancedWrap(child: Text('ออกจากระบบ')),
                       ))
                     else
                       PostDeePressFeedback(child: ElevatedButton(
                         onPressed: controller.isSigningIn
                             ? null
                             : controller.signInWithGoogle,
-                        child: Text(
+                        child: PostDeeBalancedWrap(child: Text(
                           controller.isSigningIn
                               ? 'กำลังเข้าสู่ระบบ...'
                               : 'เข้าสู่ระบบ Google',
-                        ),
+                        )),
                       )),
                   ],
                 ),

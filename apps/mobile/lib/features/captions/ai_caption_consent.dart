@@ -157,7 +157,7 @@ class AiCaptionConsentDialog extends StatelessWidget {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const LegalDocumentScreen(
                     document: PostDeeLegalDocuments.privacyPolicy))),
-            child: Text(text('นโยบายความเป็นส่วนตัว', 'Privacy policy')),
+            child: PostDeeBalancedWrap(child: Text(text('นโยบายความเป็นส่วนตัว', 'Privacy policy'))),
           ),
         ],
       ),
@@ -165,15 +165,15 @@ class AiCaptionConsentDialog extends StatelessWidget {
         TextButton(
           key: const ValueKey('ai-caption-consent-decline'),
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(text('ไม่ใช่ตอนนี้', 'Not now')),
+          child: PostDeeBalancedWrap(child: Text(text('ไม่ใช่ตอนนี้', 'Not now'))),
         ),
         PostDeePressFeedback(
           child: FilledButton(
             key: const ValueKey('ai-caption-consent-agree'),
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(fromSettings
+            child: PostDeeBalancedWrap(child: Text(fromSettings
                 ? text('ยอมรับ', 'Agree')
-                : text('ยอมรับและเขียนแคปชั่น', 'Agree and write caption')),
+                : text('ยอมรับและเขียนแคปชั่น', 'Agree and write caption'))),
           ),
         ),
       ],
@@ -212,13 +212,13 @@ class AiCaptionConsentWithdrawDialog extends StatelessWidget {
         TextButton(
           key: const ValueKey('ai-caption-consent-withdraw-cancel'),
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(text('ยกเลิก', 'Cancel')),
+          child: PostDeeBalancedWrap(child: Text(text('ยกเลิก', 'Cancel'))),
         ),
         PostDeePressFeedback(
           child: FilledButton(
             key: const ValueKey('ai-caption-consent-withdraw-confirm'),
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(text('ถอนความยินยอม', 'Withdraw')),
+            child: PostDeeBalancedWrap(child: Text(text('ถอนความยินยอม', 'Withdraw'))),
           ),
         ),
       ],

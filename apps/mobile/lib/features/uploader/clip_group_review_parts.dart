@@ -333,7 +333,7 @@ class _PartCaption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trimmed = caption.trim();
-    return Text(
+    return PostDeeBalancedWrap(child: Text(
       trimmed.isEmpty
           ? localizeReviewMessage(context, '(ไม่มีแคปชั่น)')
           : trimmed,
@@ -344,7 +344,7 @@ class _PartCaption extends StatelessWidget {
         height: 1.5,
         color: trimmed.isEmpty ? AppTheme.textMuted : AppTheme.textPrimary,
       ),
-    );
+    ));
   }
 }
 
@@ -688,13 +688,13 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
     _quickTime(picked);
   }
 
-  Widget _heading(String text) => Text(
+  Widget _heading(String text) => PostDeeBalancedWrap(child: Text(
         text,
         style: AppTheme.labelText.copyWith(
           fontWeight: FontWeight.w600,
           color: AppTheme.textPrimary,
         ),
-      );
+      ));
 
   @override
   Widget build(BuildContext context) {
@@ -840,11 +840,11 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
                       onPressed: error != null
                           ? null
                           : () => Navigator.of(context).pop(times),
-                      child: Text(
+                      child: PostDeeBalancedWrap(child: Text(
                         postDeeText(context, 'ใช้กับ $count ตอน',
                             'Apply to $count parts'),
                         textAlign: TextAlign.center,
-                      ),
+                      )),
                     ),
                   ),
                 ],

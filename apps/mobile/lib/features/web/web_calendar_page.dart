@@ -203,7 +203,7 @@ class _PeriodControls extends StatelessWidget {
               minimumSize: const Size(0, PostDeeWebMetrics.headerActionSize),
               padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceMd),
             ),
-            child: Text(postDeeText(context, 'วันนี้', 'Today')),
+            child: PostDeeBalancedWrap(child: Text(postDeeText(context, 'วันนี้', 'Today'))),
           ),
         ),
       ],
@@ -340,7 +340,7 @@ class _CreateButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
         ),
         icon: const Icon(Icons.add_rounded, size: 20),
-        label: Text(postDeeText(context, 'สร้างโพสต์', 'Create post')),
+        label: PostDeeBalancedWrap(child: Text(postDeeText(context, 'สร้างโพสต์', 'Create post'))),
       ),
     );
   }
@@ -1219,8 +1219,8 @@ class _DayPanel extends StatelessWidget {
                           horizontal: AppTheme.spaceSm),
                     ),
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: Text(postDeeText(context, 'สร้างโพสต์ในวันที่เลือก',
-                        'Create post for this day')),
+                    label: PostDeeBalancedWrap(child: Text(postDeeText(context, 'สร้างโพสต์ในวันที่เลือก',
+                        'Create post for this day'))),
                   ),
               ],
             ),
@@ -1327,7 +1327,7 @@ class _EmptyDay extends StatelessWidget {
               onPressed: view.showToday,
               style: linkStyle,
               child:
-                  Text(postDeeText(context, 'กลับไปวันนี้', 'Back to today')),
+                  PostDeeBalancedWrap(child: Text(postDeeText(context, 'กลับไปวันนี้', 'Back to today'))),
             ),
           if (next != null)
             TextButton.icon(
@@ -1336,10 +1336,10 @@ class _EmptyDay extends StatelessWidget {
               style: linkStyle,
               iconAlignment: IconAlignment.end,
               icon: const Icon(Icons.chevron_right_rounded, size: 20),
-              label: Text(postDeeText(
+              label: PostDeeBalancedWrap(child: Text(postDeeText(
                   context,
                   'โพสต์ถัดไป · ${postDeeDate(next, languageCode: language)}',
-                  'Next post · ${postDeeDate(next, languageCode: language)}')),
+                  'Next post · ${postDeeDate(next, languageCode: language)}'))),
             ),
         ],
       ),

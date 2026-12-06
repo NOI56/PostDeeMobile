@@ -212,7 +212,7 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                 child: FilledButton(
                   key: const ValueKey('connect-guide-continue'),
                   onPressed: () => Navigator.of(context).pop(true),
-                  child: Text(_text(context, 'ไปต่อ', 'Continue')),
+                  child: PostDeeBalancedWrap(child: Text(_text(context, 'ไปต่อ', 'Continue'))),
                 ),
               ),
             ),
@@ -294,7 +294,7 @@ class ConnectWebOpenSheet extends StatelessWidget {
                     Navigator.of(context).pop(true);
                   },
                   icon: const Icon(Icons.open_in_new),
-                  label: Text(text('เปิดหน้าเชื่อมต่อ', 'Open the connection page')),
+                  label: PostDeeBalancedWrap(child: Text(text('เปิดหน้าเชื่อมต่อ', 'Open the connection page'))),
                 ),
               ),
             ),

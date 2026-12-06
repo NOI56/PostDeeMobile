@@ -199,7 +199,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         textStyle: AppTheme.uiFont(
             fontSize: AppTheme.fontLabel, fontWeight: FontWeight.w600),
       ),
-      child: Text(_text('อ่านทั้งหมด', 'Mark all as read')),
+      child: PostDeeBalancedWrap(child: Text(_text('อ่านทั้งหมด', 'Mark all as read'))),
     );
 
     return Scaffold(
@@ -244,7 +244,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     TextButton(
                       key: const ValueKey('notifications-open-posts'),
                       onPressed: _openAllPosts,
-                      child: Text(_text('ดูโพสต์ทั้งหมด', 'View all posts')),
+                      child: PostDeeBalancedWrap(child: Text(_text('ดูโพสต์ทั้งหมด', 'View all posts'))),
                     ),
                   ],
                 ),

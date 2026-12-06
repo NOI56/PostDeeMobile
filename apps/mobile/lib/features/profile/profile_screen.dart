@@ -338,15 +338,15 @@ class _ProfileScreenState extends State<ProfileScreen>
               key: const ValueKey('sign-out-cancel'),
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(_profileText(dialogContext, 'ยกเลิก', 'Cancel'))),
+              child: PostDeeBalancedWrap(child: Text(_profileText(dialogContext, 'ยกเลิก', 'Cancel')))),
           PostDeePressFeedback(
               child: FilledButton(
                   key: const ValueKey('sign-out-confirm'),
                   style:
                       FilledButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: () => Navigator.of(dialogContext).pop(true),
-                  child: Text(_profileText(
-                      dialogContext, 'ออกจากระบบ', 'Sign out')))),
+                  child: PostDeeBalancedWrap(child: Text(_profileText(
+                      dialogContext, 'ออกจากระบบ', 'Sign out'))))),
         ],
       ),
     );
@@ -447,10 +447,10 @@ class _ProfileScreenState extends State<ProfileScreen>
             AccountUiPress(child: ListTile(
               key: ValueKey('manage-subscription-${choice.id}'),
               contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              title: Text(choice.name),
+              title: PostDeeBalancedWrap(child: Text(choice.name)),
               subtitle: choice.current
-                  ? Text(_profileText(sheetContext, 'ร้านค้าแอปบนเครื่องนี้',
-                      'App store on this device'))
+                  ? PostDeeBalancedWrap(child: Text(_profileText(sheetContext, 'ร้านค้าแอปบนเครื่องนี้',
+                      'App store on this device')))
                   : null,
               trailing: const Icon(Icons.open_in_new),
               onTap: () => Navigator.of(sheetContext).pop(choice.id),
@@ -819,8 +819,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                             onPressed: _isEmailActionBusy
                                 ? null
                                 : () => _emailAction(refresh: false),
-                            child: Text(_text(
-                                'ส่งอีเมลยืนยัน', 'Send verification email')),
+                            child: PostDeeBalancedWrap(child: Text(_text(
+                                'ส่งอีเมลยืนยัน', 'Send verification email'))),
                           ),
                         ),
                         AccountUiPress(
@@ -831,8 +831,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                             onPressed: _isEmailActionBusy
                                 ? null
                                 : () => _emailAction(refresh: true),
-                            child: Text(_text(
-                                'ฉันเปิดลิงก์แล้ว', "I've opened the link")),
+                            child: PostDeeBalancedWrap(child: Text(_text(
+                                'ฉันเปิดลิงก์แล้ว', "I've opened the link"))),
                           ),
                         ),
                       ],
@@ -852,11 +852,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                               )
                             : _subscriptionLoadError != null &&
                                     _subscription == null
-                                ? Text(
+                                ? PostDeeBalancedWrap(child: Text(
                                     _text('โหลดไม่สำเร็จ', 'Could not load'),
                                     style: TextStyle(
                                         color: AppTheme.textSecondary),
-                                  )
+                                  ))
                                 : _subscription == null
                                     ? null
                                     : _StatusPill(
@@ -1224,7 +1224,7 @@ class _ProfileDataStatusCard extends StatelessWidget {
               child: TextButton(
                 key: retryKey,
                 onPressed: onRetry,
-                child: Text(_profileText(context, 'ลองใหม่', 'Try again')),
+                child: PostDeeBalancedWrap(child: Text(_profileText(context, 'ลองใหม่', 'Try again'))),
               ),
             ),
           ],
@@ -2057,8 +2057,8 @@ class _DeleteAccountButton extends StatelessWidget {
                           await onManageSubscription();
                         },
                         icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                        label: Text(_profileText(sheetContext, 'จัดการแพ็กเกจที่สมัคร',
-                            'Manage subscription')),
+                        label: PostDeeBalancedWrap(child: Text(_profileText(sheetContext, 'จัดการแพ็กเกจที่สมัคร',
+                            'Manage subscription'))),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppTheme.accentCyanInk,
                           side: BorderSide(color: AppTheme.border),
@@ -2087,8 +2087,8 @@ class _DeleteAccountButton extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                                 ),
                               ),
-                              child: Text(_profileText(
-                                  sheetContext, 'ยกเลิก', 'Cancel')),
+                              child: PostDeeBalancedWrap(child: Text(_profileText(
+                                  sheetContext, 'ยกเลิก', 'Cancel'))),
                             ),
                           ),
                         ),
@@ -2117,10 +2117,10 @@ class _DeleteAccountButton extends StatelessWidget {
                                       child: CircularProgressIndicator(
                                           strokeWidth: 2),
                                     )
-                                  : Text(_profileText(
+                                  : PostDeeBalancedWrap(child: Text(_profileText(
                                       sheetContext,
                                       'ลบบัญชีถาวร',
-                                      'Delete account permanently')),
+                                      'Delete account permanently'))),
                             ),
                           ),
                         ),
@@ -2158,7 +2158,7 @@ class _DeleteAccountButton extends StatelessWidget {
                   dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(_profileText(context, 'ลบบัญชี', 'Delete account')),
+              : PostDeeBalancedWrap(child: Text(_profileText(context, 'ลบบัญชี', 'Delete account'))),
         ),
       );
     }
@@ -2171,14 +2171,14 @@ class _DeleteAccountButton extends StatelessWidget {
         child: OutlinedButton.icon(
           onPressed: isDeleting ? null : () => _confirm(context),
           icon: Icon(Icons.delete_outline, color: errorColor, size: 19),
-          label: Text(
+          label: PostDeeBalancedWrap(child: Text(
             _profileText(context, 'ลบบัญชี', 'Delete account'),
             style: TextStyle(
               color: errorColor,
               fontSize: AppTheme.fontLabel,
               fontWeight: FontWeight.w600,
             ),
-          ),
+          )),
           style: OutlinedButton.styleFrom(
             side: BorderSide.none,
             minimumSize: const Size.fromHeight(AppTheme.buttonMinHeight),
@@ -2228,7 +2228,7 @@ Future<T?> _showSettingChoices<T>(
                         ),
                         selected: choice.value == current,
                         selectedColor: AppTheme.accentCyanInk,
-                        title: Text(choice.label),
+                        title: PostDeeBalancedWrap(child: Text(choice.label)),
                         trailing: choice.value == current
                             ? Icon(Icons.check, color: AppTheme.accentCyanInk)
                             : null,

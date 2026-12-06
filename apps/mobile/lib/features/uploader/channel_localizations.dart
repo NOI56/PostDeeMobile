@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
+import '../shared/postdee_line_breaks.dart';
 
 bool channelUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -420,10 +421,10 @@ class ChannelText extends StatelessWidget {
   final bool? softWrap;
   @override
   Widget build(BuildContext context) =>
-      Text(localizeChannelMessage(context, message),
+      PostDeeBalancedWrap(child: Text(localizeChannelMessage(context, message),
           style: style,
           textAlign: textAlign,
           maxLines: maxLines,
           overflow: overflow,
-          softWrap: softWrap);
+          softWrap: softWrap));
 }

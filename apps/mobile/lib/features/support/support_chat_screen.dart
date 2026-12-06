@@ -645,7 +645,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
               child: PostDeePressFeedback(child: OutlinedButton(
                 key: const ValueKey('support-chat-handoff'),
                 onPressed: _handingOff ? null : _handOff,
-                child: Text(_text('ขอคุยกับทีมงาน', 'Talk to the team')),
+                child: PostDeeBalancedWrap(child: Text(_text('ขอคุยกับทีมงาน', 'Talk to the team'))),
               )),
             ),
           ),
@@ -811,14 +811,14 @@ class _SupportBubble extends StatelessWidget {
                 ),
               )),
             content ??
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   body,
                   style: TextStyle(
                     fontSize: AppTheme.fontBody,
                     height: 1.4,
                     color: AppTheme.textPrimary,
                   ),
-                ),
+                )),
             const SizedBox(height: 4),
             PostDeeBalancedWrap(child: Text(
               meta,

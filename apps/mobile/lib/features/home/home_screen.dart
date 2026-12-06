@@ -595,14 +595,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           PostDeePressFeedback(
                               child: TextButton(
                             onPressed: _openAllPosts,
-                            child: Text(
+                            child: PostDeeBalancedWrap(child: Text(
                               isThai ? 'ดูทั้งหมด' : l10n.homeViewAll,
                               style: TextStyle(
                                 fontSize: AppTheme.fontCaption,
                                 fontWeight: FontWeight.w600,
                                 color: AppTheme.accentCyanInk,
                               ),
-                            ),
+                            )),
                           )),
                       ],
                     ),
@@ -1532,7 +1532,7 @@ class _LatestPostsErrorState extends StatelessWidget {
                 child: TextButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: Text(localizeText('ลองใหม่', 'Try again')),
+              label: PostDeeBalancedWrap(child: Text(localizeText('ลองใหม่', 'Try again'))),
               style: TextButton.styleFrom(
                 foregroundColor: colors.onErrorContainer,
                 minimumSize: const Size(48, 48),
@@ -1593,8 +1593,8 @@ class _LatestPostsEmptyState extends StatelessWidget {
                   child: TextButton(
                     key: const ValueKey('home-empty-create-post'),
                     onPressed: onCreatePost,
-                    child: Text(
-                        postDeeText(context, 'สร้างโพสต์', 'Create post')),
+                    child: PostDeeBalancedWrap(child: Text(
+                        postDeeText(context, 'สร้างโพสต์', 'Create post'))),
                   )),
             ],
           ),

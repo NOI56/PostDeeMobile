@@ -2637,10 +2637,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                             cancelled = true;
                             notifier.value = value.withCancelled();
                           },
-                    child: Text(uploaderText(
+                    child: PostDeeBalancedWrap(child: Text(uploaderText(
                         dialogContext,
                         value.cancelled ? 'กำลังหยุด...' : 'หยุดเตรียมคลิป',
-                        value.cancelled ? 'Stopping...' : 'Stop preparation')),
+                        value.cancelled ? 'Stopping...' : 'Stop preparation'))),
                   )),
                 ],
               ),
@@ -9202,7 +9202,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           for (final item in composer.group.items)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(clipGroupPartLabel(context, composer.group, item)),
+              title: PostDeeBalancedWrap(child: Text(clipGroupPartLabel(context, composer.group, item))),
               subtitle: PostDeeBalancedWrap(child: Text(captionPlatforms
                   .where((platform) => item.platformApiValues.contains(platform.apiValue))
                   .map((platform) => platform.label).join(' · '))),
@@ -9422,7 +9422,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   size: lerpDouble(17, 14, collapse),
                                   color: AppTheme.accentCyanInk),
                             )
-                          : Text('${index + 1}',
+                          : PostDeeBalancedWrap(child: Text('${index + 1}',
                               textScaler: TextScaler.noScaling,
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
@@ -9430,7 +9430,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 color: isCurrent
                                     ? Colors.white
                                     : AppTheme.textMuted,
-                              )),
+                              ))),
                     ),
                   ),
                 ),
@@ -9515,8 +9515,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                       labelText: MediaQuery.textScalerOf(context).scale(14) > 21
                           ? null : localizeCaptionMessage(context, 'แคปชั่นหลัก'),
                       label: MediaQuery.textScalerOf(context).scale(14) > 21
-                          ? Text(localizeCaptionMessage(context, 'แคปชั่นหลัก'),
-                              softWrap: true, maxLines: 2) : null,
+                          ? PostDeeBalancedWrap(child: Text(localizeCaptionMessage(context, 'แคปชั่นหลัก'),
+                              softWrap: true, maxLines: 2)) : null,
                       floatingLabelBehavior: _aiCaptionWaitArtStage == null
                           ? null : FloatingLabelBehavior.always,
                       hintText: _aiCaptionWaitArtStage != null ? null

@@ -293,7 +293,7 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
           key: const ValueKey('profile-edit-button'),
           onPressed: s._openEditProfile,
           style: _webButtonStyle,
-          child: Text(_text('แก้ไขโปรไฟล์', 'Edit profile')),
+          child: PostDeeBalancedWrap(child: Text(_text('แก้ไขโปรไฟล์', 'Edit profile'))),
         ),
       ),
       rows: [
@@ -359,16 +359,16 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
                       onPressed: s._isEmailActionBusy
                           ? null
                           : () => s._emailAction(refresh: false),
-                      child: Text(
-                          _text('ส่งอีเมลยืนยัน', 'Send verification email')),
+                      child: PostDeeBalancedWrap(child: Text(
+                          _text('ส่งอีเมลยืนยัน', 'Send verification email'))),
                     ),
                     TextButton(
                       key: const ValueKey('profile-refresh-email-verification'),
                       onPressed: s._isEmailActionBusy
                           ? null
                           : () => s._emailAction(refresh: true),
-                      child: Text(
-                          _text('ฉันเปิดลิงก์แล้ว', "I've opened the link")),
+                      child: PostDeeBalancedWrap(child: Text(
+                          _text('ฉันเปิดลิงก์แล้ว', "I've opened the link"))),
                     ),
                   ],
                 )
@@ -379,12 +379,12 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
           value: phoneValue,
           // The website has no SMS step; the phone app verifies.
           action: subscription != null && !phoneVerified
-              ? Text(
+              ? PostDeeBalancedWrap(child: Text(
                   keepWordsTogether(_text('ยืนยันเบอร์โทรได้ในแอปมือถือ',
                       'Verify your phone number in the mobile app')),
                   key: const ValueKey('web-account-phone-in-app'),
                   style: AppTheme.labelText,
-                )
+                ))
               : null,
         ),
       ],
@@ -433,7 +433,7 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
             TextButton(
               key: const ValueKey('profile-retry-subscription'),
               onPressed: s._loadSubscription,
-              child: Text(_text('ลองใหม่', 'Try again')),
+              child: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Try again'))),
             ),
           ],
         ),
@@ -460,7 +460,7 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
           key: const ValueKey('profile-view-plans'),
           onPressed: s._openPaywall,
           style: _webButtonStyle,
-          child: Text(_text('ดูแพ็กเกจทั้งหมด', 'View all plans')),
+          child: PostDeeBalancedWrap(child: Text(_text('ดูแพ็กเกจทั้งหมด', 'View all plans'))),
         ),
       ),
       body: body,
@@ -665,7 +665,7 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
               key: const ValueKey('web-account-sign-out'),
               onPressed: s._confirmSignOut,
               style: _webButtonStyle,
-              child: Text(_text('ออกจากระบบ', 'Sign out')),
+              child: PostDeeBalancedWrap(child: Text(_text('ออกจากระบบ', 'Sign out'))),
             ),
           );
     final delete = _DeleteAccountButton(
@@ -1143,8 +1143,8 @@ class _WebPlanColumns extends StatelessWidget {
     );
   }
 
-  Widget _label(String text) => Text(keepWordsTogether(text),
-      style: AppTheme.labelText.copyWith(color: AppTheme.textSecondary));
+  Widget _label(String text) => PostDeeBalancedWrap(child: Text(keepWordsTogether(text),
+      style: AppTheme.labelText.copyWith(color: AppTheme.textSecondary)));
 
   TextStyle get _headlineStyle => AppTheme.uiFont(
         fontSize: AppTheme.fontHeading,
@@ -1322,13 +1322,13 @@ class _WebPlanColumns extends StatelessWidget {
       const SizedBox(height: AppTheme.spaceXs),
     ];
     if (!subscription.canUseAiCaptions) {
-      children.add(Text(
+      children.add(PostDeeBalancedWrap(child: Text(
         keepWordsTogether(_profileText(context,
             'AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป',
             'AI captions are available on Starter and above')),
         key: const ValueKey('web-account-ai-unavailable'),
         style: AppTheme.labelText,
-      ));
+      )));
     } else if (quota != null) {
       final limit = quota.quota.limit;
       final remaining = quota.quota.remainingThisMonth;
@@ -1366,7 +1366,7 @@ class _WebPlanColumns extends StatelessWidget {
         TextButton(
           key: const ValueKey('web-account-ai-retry'),
           onPressed: onRetryAiQuota,
-          child: Text(_profileText(context, 'ลองใหม่', 'Try again')),
+          child: PostDeeBalancedWrap(child: Text(_profileText(context, 'ลองใหม่', 'Try again'))),
         ),
       ]);
     } else {

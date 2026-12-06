@@ -129,10 +129,10 @@ class _BioColorPickerState extends State<_BioColorPicker> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: Text(linkInBioText(context, 'ยกเลิก', 'Cancel'))),
+                child: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ยกเลิก', 'Cancel')))),
             PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('link-in-bio-color-confirm'),
                 onPressed: () => Navigator.pop(context, _value.toColor()),
-                child: Text(linkInBioText(context, 'ใช้สีนี้', 'Use this color'))))
+                child: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ใช้สีนี้', 'Use this color')))))
           ]);
 }

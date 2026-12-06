@@ -124,7 +124,7 @@ class SignInWebGetTheApp extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                 ),
               ),
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                 postDeeText(context, 'ดาวน์โหลดแอปจาก Google Play',
                     'Get the app on Google Play'),
                 textAlign: TextAlign.center,
@@ -132,7 +132,7 @@ class SignInWebGetTheApp extends StatelessWidget {
                   fontSize: AppTheme.fontBody,
                   fontWeight: FontWeight.w700,
                 ),
-              ),
+              )),
             ),
           ),
         ),

@@ -56,8 +56,8 @@ extension _ConnectionsPlanLock on _ConnectedPlatformsCardState {
         key: ValueKey('profile-platform-plan-locked-action-${platform.apiValue}'),
         onPressed: _busyPlatform != null ? null : () => unawaited(_openPlans()),
         style: style ?? _actionStyle,
-        child: Text(label,
-            semanticsLabel: '$label ${platform.label} $_planLockedNote'),
+        child: PostDeeBalancedWrap(child: Text(label,
+            semanticsLabel: '$label ${platform.label} $_planLockedNote')),
       ),
     );
   }

@@ -87,7 +87,7 @@ class PostDeeNotice extends StatelessWidget {
               TextButton(
                 onPressed: onAction,
                 style: TextButton.styleFrom(foregroundColor: tone),
-                child: Text(actionLabel!),
+                child: PostDeeBalancedWrap(child: Text(actionLabel!)),
               ),
             ],
           ],

@@ -210,14 +210,14 @@ extension _LinkInBioWebLayout on _LinkInBioScreenState {
                                 ? _publish
                                 : null,
                             style: actionStyle,
-                            child: Text(_isBusy
+                            child: PostDeeBalancedWrap(child: Text(_isBusy
                                 ? localizeLinkInBioMessage(
                                     context, 'กำลังดำเนินการ...')
                                 : published
                                     ? linkInBioText(context, 'เผยแพร่การแก้ไข',
                                         'Publish changes')
                                     : localizeLinkInBioMessage(
-                                        context, 'เผยแพร่')))),
+                                        context, 'เผยแพร่'))))),
                   ]);
                 }))));
   }

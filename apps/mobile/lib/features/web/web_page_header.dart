@@ -113,7 +113,7 @@ class _Breadcrumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final onPressed = crumb.onPressed;
     if (onPressed == null) {
-      return Text(crumb.label, key: crumb.key, style: style);
+      return PostDeeBalancedWrap(child: Text(crumb.label, key: crumb.key, style: style));
     }
     // A borderless button sinks through the theme, so it needs no wrapper.
     return TextButton(
@@ -128,7 +128,7 @@ class _Breadcrumb extends StatelessWidget {
           fontWeight: FontWeight.w400,
         ),
       ),
-      child: Text(crumb.label),
+      child: PostDeeBalancedWrap(child: Text(crumb.label)),
     );
   }
 }

@@ -66,9 +66,9 @@ class ClipGroupCaptionHeader extends StatelessWidget {
                 child: TextButton(
                   key: const ValueKey('clip-group-header-save'),
                   onPressed: onSave,
-                  child: Text(
+                  child: PostDeeBalancedWrap(child: Text(
                       clipGroupText(context, 'บันทึกร่าง', 'Save draft'),
-                      textAlign: TextAlign.center),
+                      textAlign: TextAlign.center)),
                 ),
               ),
             ),
@@ -133,7 +133,7 @@ class ClipGroupCaptionHeader extends StatelessWidget {
                         child: index < current
                             ? Icon(Icons.check_rounded,
                                 size: 17, color: AppTheme.accentCyanInk)
-                            : Text('${index + 1}',
+                            : PostDeeBalancedWrap(child: Text('${index + 1}',
                                 textScaler: TextScaler.noScaling,
                                 style: TextStyle(
                                   fontSize: AppTheme.fontCaption,
@@ -141,7 +141,7 @@ class ClipGroupCaptionHeader extends StatelessWidget {
                                   color: index == current
                                       ? Colors.white
                                       : AppTheme.textMuted,
-                                )),
+                                ))),
                       ),
                       const SizedBox(height: AppTheme.spaceXs),
                       PostDeeBalancedWrap(child: Text(labels[index],
@@ -232,8 +232,8 @@ class ClipGroupSplitSummary extends StatelessWidget {
             child: TextButton(
               key: const ValueKey('clip-group-show-parts'),
               onPressed: onShowParts,
-              child: Text(
-                  clipGroupText(context, 'ดูตอนที่แบ่ง', 'View split parts')),
+              child: PostDeeBalancedWrap(child: Text(
+                  clipGroupText(context, 'ดูตอนที่แบ่ง', 'View split parts'))),
             ),
           ),
         ],

@@ -1549,11 +1549,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           secondary: logo,
           title: title,
           subtitle: problem != null
-              ? Text(keepWordsTogether(_durationProblemText(platform, problem)),
+              ? PostDeeBalancedWrap(child: Text(keepWordsTogether(_durationProblemText(platform, problem)),
                   key: ValueKey(
                       'web-composer-channel-reason-${platform.apiValue}'),
-                  style: AppTheme.captionText.copyWith(color: AppTheme.warning))
-              : Text(account, style: AppTheme.captionText),
+                  style: AppTheme.captionText.copyWith(color: AppTheme.warning)))
+              : PostDeeBalancedWrap(child: Text(account, style: AppTheme.captionText)),
           value: selected && problem == null,
           onChanged: problem != null || _busy
               ? null
@@ -1601,7 +1601,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     final button = TextButton(
       key: ValueKey('web-composer-settings-${platform.apiValue}'),
       onPressed: _busy ? null : () => unawaited(_openSettings(platform)),
-      child: Text(ready ? _t('แก้ไข', 'Edit') : _t('ตั้งค่า', 'Set up')),
+      child: PostDeeBalancedWrap(child: Text(ready ? _t('แก้ไข', 'Edit') : _t('ตั้งค่า', 'Set up'))),
     );
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.4;
     return Padding(
@@ -1674,7 +1674,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                               height: 16,
                               child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(Icons.edit_note_rounded, size: 20),
-                      label: Text(_t('ให้ AI ช่วยเขียน', 'Let AI write it')),
+                      label: PostDeeBalancedWrap(child: Text(_t('ให้ AI ช่วยเขียน', 'Let AI write it'))),
                     ),
                   ),
                 ),
@@ -1813,9 +1813,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           child: FilledButton(
             key: const ValueKey('web-composer-submit'),
             onPressed: canPost ? () => unawaited(_submit()) : null,
-            child: Text(_scheduled
+            child: PostDeeBalancedWrap(child: Text(_scheduled
                 ? _t('ตั้งเวลาโพสต์', 'Schedule post')
-                : _t('โพสต์', 'Post')),
+                : _t('โพสต์', 'Post'))),
           ),
         ),
         if (_submitError case final error?) ...[
@@ -1874,7 +1874,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
               TextButton(
                 key: const ValueKey('web-composer-cancel-upload'),
                 onPressed: _cancelRequested ? null : _cancelUpload,
-                child: Text(_t('ยกเลิก', 'Cancel')),
+                child: PostDeeBalancedWrap(child: Text(_t('ยกเลิก', 'Cancel'))),
               ),
           ]),
           const SizedBox(height: AppTheme.spaceXs),
@@ -1937,7 +1937,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                 child: FilledButton(
                   key: const ValueKey('web-composer-open-calendar'),
                   onPressed: _openCalendar,
-                  child: Text(_t('ดูในปฏิทิน', 'View in Calendar')),
+                  child: PostDeeBalancedWrap(child: Text(_t('ดูในปฏิทิน', 'View in Calendar'))),
                 ),
               ),
               const SizedBox(height: AppTheme.spaceSm),
@@ -1945,7 +1945,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                 child: OutlinedButton(
                   key: const ValueKey('web-composer-new-post'),
                   onPressed: _startNewPost,
-                  child: Text(_t('สร้างโพสต์ใหม่', 'Create another post')),
+                  child: PostDeeBalancedWrap(child: Text(_t('สร้างโพสต์ใหม่', 'Create another post'))),
                 ),
               ),
             ],

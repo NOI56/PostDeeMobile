@@ -119,9 +119,9 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
                 key: const ValueKey('tiktok-draft-copy-caption'),
                 onPressed: () => _copyCaption(caption),
                 icon: const Icon(Icons.copy_rounded, size: 18),
-                label: Text(_captionCopied
+                label: PostDeeBalancedWrap(child: Text(_captionCopied
                     ? _text('คัดลอกแคปชั่นแล้ว', 'Caption copied')
-                    : _text('คัดลอกแคปชั่น', 'Copy caption')),
+                    : _text('คัดลอกแคปชั่น', 'Copy caption'))),
                 style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(48)),
               )),
@@ -146,9 +146,9 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
               key: const ValueKey('tiktok-draft-open'),
               onPressed: _opening ? null : _openTikTok,
               icon: const Icon(Icons.open_in_new, size: 18),
-              label: Text(_opening
+              label: PostDeeBalancedWrap(child: Text(_opening
                   ? _text('กำลังเปิด TikTok...', 'Opening TikTok...')
-                  : _text('เปิด TikTok', 'Open TikTok')),
+                  : _text('เปิด TikTok', 'Open TikTok'))),
               style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(48)),
             )),

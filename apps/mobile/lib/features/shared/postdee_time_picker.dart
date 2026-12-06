@@ -276,8 +276,8 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 12)),
-                  child: Text(_text('ยกเลิก', 'Cancel'),
-                      textAlign: TextAlign.center),
+                  child: PostDeeBalancedWrap(child: Text(_text('ยกเลิก', 'Cancel'),
+                      textAlign: TextAlign.center)),
                 ));
                 final confirm = PostDeePressFeedback(child: FilledButton(
                   key: const ValueKey('postdee-time-confirm'),
@@ -286,9 +286,9 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 12)),
-                  child: Text(
+                  child: PostDeeBalancedWrap(child: Text(
                       _text('ตั้งเป็น $_formattedTime', 'Use $_formattedTime'),
-                      textAlign: TextAlign.center),
+                      textAlign: TextAlign.center)),
                 ));
                 final stack = constraints.maxWidth < 300 &&
                     MediaQuery.textScalerOf(context).scale(14) > 18;

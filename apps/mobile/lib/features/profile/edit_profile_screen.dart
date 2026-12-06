@@ -197,8 +197,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    child: Text(
-                        _text('เปลี่ยนรูปโปรไฟล์', 'Change profile photo')),
+                    child: PostDeeBalancedWrap(child: Text(
+                        _text('เปลี่ยนรูปโปรไฟล์', 'Change profile photo'))),
                   ),
                 ],
               ),
@@ -343,7 +343,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: Text(_text('บันทึก', 'Save')),
+                child: PostDeeBalancedWrap(child: Text(_text('บันทึก', 'Save'))),
               )),
             ),
           ),
@@ -360,14 +360,14 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
+    return PostDeeBalancedWrap(child: Text(
       label,
       style: TextStyle(
         fontSize: AppTheme.fontCaption,
         fontWeight: FontWeight.w600,
         color: AppTheme.textSecondary,
       ),
-    );
+    ));
   }
 }
 

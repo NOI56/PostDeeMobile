@@ -169,11 +169,11 @@ class _BioThemePickerState extends State<BioThemePicker> {
                                     if (context.mounted) update(() {});
                                   }
                                 },
-                                child: Text(linkInBioText(context, 'ตรวจแพ็กเกจอีกครั้ง', 'Check my plan again'))),
+                                child: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ตรวจแพ็กเกจอีกครั้ง', 'Check my plan again')))),
                           if (widget.onMembershipRequested != null)
                             TextButton(key: const ValueKey('link-in-bio-template-membership-plans'),
                                 onPressed: _applying ? null : widget.onMembershipRequested,
-                                child: Text(linkInBioText(context, 'ดูแพ็กเกจ', 'View plans'))),
+                                child: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ดูแพ็กเกจ', 'View plans')))),
                         ])),
                             widget.imageRevision == null
                                 ? _page(candidate)
@@ -204,10 +204,10 @@ class _BioThemePickerState extends State<BioThemePicker> {
                                             if (context.mounted) update(() {});
                                           }
                                         },
-                                        child: Text(linkInBioText(
+                                        child: PostDeeBalancedWrap(child: Text(linkInBioText(
                                             context,
                                             'ใช้กับฉบับร่าง',
-                                            'Apply to draft'))))))),
+                                            'Apply to draft')))))))),
                   ])));
           }));
         });

@@ -156,8 +156,8 @@ class SupportContactTeamButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return PostDeePressFeedback(child: FilledButton(
       onPressed: onPressed,
-      child: Text(
-          supportPageText(context, 'แชทกับทีมงาน', 'Chat with the team')),
+      child: PostDeeBalancedWrap(child: Text(
+          supportPageText(context, 'แชทกับทีมงาน', 'Chat with the team'))),
     ));
   }
 }

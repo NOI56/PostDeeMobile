@@ -182,7 +182,7 @@ class ChannelPresetBar extends StatelessWidget {
           key: const ValueKey('uploader-channel-presets-retry'),
           onPressed: onRetry,
           style: compact,
-          child: Text(_t(context, 'โหลดใหม่', 'Reload')),
+          child: PostDeeBalancedWrap(child: Text(_t(context, 'โหลดใหม่', 'Reload'))),
         ),
       ]);
     } else {
@@ -227,7 +227,7 @@ class ChannelPresetBar extends StatelessWidget {
               key: const ValueKey('uploader-channel-presets-manage'),
               onPressed: enabled ? onManage : null,
               style: compact,
-              child: Text(_t(context, 'จัดการ', 'Manage')),
+              child: PostDeeBalancedWrap(child: Text(_t(context, 'จัดการ', 'Manage'))),
             ),
         ]),
         const SizedBox(height: 6),
@@ -340,12 +340,12 @@ class _ChannelPresetNameDialogState extends State<_ChannelPresetNameDialog> {
           TextButton(
             key: const ValueKey('channel-preset-name-cancel'),
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(_t(context, 'ยกเลิก', 'Cancel')),
+            child: PostDeeBalancedWrap(child: Text(_t(context, 'ยกเลิก', 'Cancel'))),
           ),
           TextButton(
             key: const ValueKey('channel-preset-name-save'),
             onPressed: _submit,
-            child: Text(_t(context, 'บันทึก', 'Save')),
+            child: PostDeeBalancedWrap(child: Text(_t(context, 'บันทึก', 'Save'))),
           ),
         ],
       );

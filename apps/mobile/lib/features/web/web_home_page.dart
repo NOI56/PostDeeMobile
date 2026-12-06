@@ -658,7 +658,7 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
             onPressed: () => unawaited(scope.openComposer()),
             style: FilledButton.styleFrom(
                 minimumSize: const Size(0, _buttonHeight)),
-            child: Text(_text('สร้างโพสต์', 'Create post')),
+            child: PostDeeBalancedWrap(child: Text(_text('สร้างโพสต์', 'Create post'))),
           )),
         ]),
       );
@@ -715,8 +715,8 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
     final Widget body;
     if (window == null) {
       body = _windowFailed
-          ? Text(_text('โหลดสรุปโพสต์ไม่สำเร็จ', 'Could not load your post summary'),
-              style: AppTheme.labelText)
+          ? PostDeeBalancedWrap(child: Text(_text('โหลดสรุปโพสต์ไม่สำเร็จ', 'Could not load your post summary'),
+              style: AppTheme.labelText))
           : Column(children: [
               for (var index = 0; index < 2; index++) ...[
                 if (index > 0) const SizedBox(height: AppTheme.spaceMd),
@@ -806,7 +806,7 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
         TextButton(
           key: const ValueKey('web-home-link-retry'),
           onPressed: () => unawaited(_loadProfile()),
-          child: Text(_text('ลองใหม่', 'Try again')),
+          child: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Try again'))),
         ),
       ]);
     } else if (published) {
@@ -969,7 +969,7 @@ class _CardLink extends StatelessWidget {
         textStyle: AppTheme.uiFont(
             fontSize: AppTheme.fontButton, fontWeight: FontWeight.w600),
       ),
-      child: Text(label),
+      child: PostDeeBalancedWrap(child: Text(label)),
     );
   }
 }

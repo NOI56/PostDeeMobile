@@ -252,8 +252,8 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
                       overlay ? Colors.white24 : colors.surfaceContainerHighest,
                   child: channel.displayName.trim().isEmpty
                       ? Icon(Icons.person_outline, color: ink, size: 18)
-                      : Text(channel.displayName.trim().characters.first,
-                          style: TextStyle(color: ink, fontSize: 14)),
+                      : PostDeeBalancedWrap(child: Text(channel.displayName.trim().characters.first,
+                          style: TextStyle(color: ink, fontSize: 14))),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -374,9 +374,9 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
               child: channel == null || channel.displayName.trim().isEmpty
                   ? const Icon(Icons.person_outline,
                       color: Colors.white, size: 28)
-                  : Text(channel.displayName.trim().characters.first,
+                  : PostDeeBalancedWrap(child: Text(channel.displayName.trim().characters.first,
                       style:
-                          const TextStyle(color: Colors.white, fontSize: 20)),
+                          const TextStyle(color: Colors.white, fontSize: 20))),
             ),
             const SizedBox(height: 24),
             const Icon(Icons.favorite, color: Colors.white, size: 34),

@@ -337,13 +337,13 @@ class _SplashScreenState extends State<PostDeeSplashScreen>
                               foregroundColor: _splashActionColor,
                               minimumSize: const Size(48, 48),
                             ),
-                            child: Text(
+                            child: PostDeeBalancedWrap(child: Text(
                               actionLabel,
                               style: const TextStyle(
                                 fontSize: AppTheme.fontBody,
                                 fontWeight: FontWeight.w600,
                               ),
-                            ),
+                            )),
                           ),
                         ),
                     ],

@@ -859,12 +859,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
   void _showBillingError(String message) {
     if (!_canUpdateScreen) return;
     ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
-      Builder(builder: (context) => Text(ensureNoticeLanguage(
+      Builder(builder: (context) => PostDeeBalancedWrap(child: Text(ensureNoticeLanguage(
         _paywallMessage(context, message),
         postDeeLanguageCode(context),
         'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
         'Could not complete the purchase. Please try again later.',
-      ))),
+      )))),
       tone: PostDeeToastTone.error,
     ));
   }
@@ -2309,12 +2309,12 @@ class _PaywallText extends StatelessWidget {
   final int? maxLines;
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => PostDeeBalancedWrap(child: Text(
         _paywallMessage(context, message),
         style: style,
         textAlign: textAlign,
         maxLines: maxLines,
-      );
+      ));
 }
 
 String _paywallText(BuildContext context, String thai, String english) =>
@@ -2349,7 +2349,7 @@ class _PaywallLegalLink extends StatelessWidget {
             textStyle: AppTheme.uiFont(
                 fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600),
           ),
-          child: Text(label),
+          child: PostDeeBalancedWrap(child: Text(label)),
         ),
       );
 }

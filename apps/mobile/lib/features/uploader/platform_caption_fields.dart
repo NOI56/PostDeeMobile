@@ -225,17 +225,17 @@ class _PlatformCaptionFieldsState extends State<PlatformCaptionFields> {
                 : 'แคปชั่น ${platform.shortLabel}');
     return InputDecoration(
       labelText: largeText ? null : label,
-      label: largeText ? Text(label, softWrap: true) : null,
+      label: largeText ? PostDeeBalancedWrap(child: Text(label, softWrap: true)) : null,
       hintText:
           localizeCaptionMessage(context, 'เขียนแคปชั่นสำหรับช่องทางนี้...'),
       errorText: wrapError ? null : error,
       error: wrapError && error != null
-          ? Text(error,
+          ? PostDeeBalancedWrap(child: Text(error,
               softWrap: true,
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
-                  ?.copyWith(color: Theme.of(context).colorScheme.error))
+                  ?.copyWith(color: Theme.of(context).colorScheme.error)))
           : null,
     );
   }

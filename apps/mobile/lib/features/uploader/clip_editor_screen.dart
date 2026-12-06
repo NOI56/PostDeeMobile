@@ -1032,12 +1032,12 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
             TextButton(
               key: const ValueKey('clip-editor-keep-editing'),
               onPressed: () => Navigator.of(context).pop(false),
-              child: Text(clipEditText(context, 'ตัดต่อต่อ', 'Keep editing')),
+              child: PostDeeBalancedWrap(child: Text(clipEditText(context, 'ตัดต่อต่อ', 'Keep editing'))),
             ),
             TextButton(
               key: const ValueKey('clip-editor-discard'),
               onPressed: () => Navigator.of(context).pop(true),
-              child: Text(clipEditText(context, 'ทิ้ง', 'Discard')),
+              child: PostDeeBalancedWrap(child: Text(clipEditText(context, 'ทิ้ง', 'Discard'))),
             ),
           ],
         ),
@@ -1192,13 +1192,13 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
           TextButton(
             key: const ValueKey('clip-editor-every-channel-cancel'),
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(clipEditText(context, 'ตัดต่อต่อ', 'Keep editing')),
+            child: PostDeeBalancedWrap(child: Text(clipEditText(context, 'ตัดต่อต่อ', 'Keep editing'))),
           ),
           TextButton(
             key: const ValueKey('clip-editor-every-channel-confirm'),
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(clipEditText(
-                context, 'ใช้กับทุกช่องทาง', 'Use on every channel')),
+            child: PostDeeBalancedWrap(child: Text(clipEditText(
+                context, 'ใช้กับทุกช่องทาง', 'Use on every channel'))),
           ),
         ],
       ),
@@ -2164,7 +2164,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                         TextButton(
                           key: const ValueKey('clip-editor-export-close'),
                           onPressed: _cancelExport,
-                          child: Text(clipEditText(context, 'ปิด', 'Close')),
+                          child: PostDeeBalancedWrap(child: Text(clipEditText(context, 'ปิด', 'Close'))),
                         ),
                         const SizedBox(width: AppTheme.spaceSm),
                         TextButton(
@@ -2173,8 +2173,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                             setState(() => _exporting = false);
                             unawaited(_done());
                           },
-                          child: Text(
-                              clipEditText(context, 'ลองใหม่', 'Try again')),
+                          child: PostDeeBalancedWrap(child: Text(
+                              clipEditText(context, 'ลองใหม่', 'Try again'))),
                         ),
                       ],
                     ),
@@ -2207,7 +2207,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                     TextButton(
                       key: const ValueKey('clip-editor-export-cancel'),
                       onPressed: _cancelExport,
-                      child: Text(clipEditText(context, 'ยกเลิก', 'Cancel')),
+                      child: PostDeeBalancedWrap(child: Text(clipEditText(context, 'ยกเลิก', 'Cancel'))),
                     ),
                   ],
                 ],

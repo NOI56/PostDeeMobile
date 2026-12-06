@@ -96,7 +96,10 @@ void _check(RenderParagraph paragraph, Expando<String> checked,
       paragraph.textAlign == TextAlign.justify) {
     return;
   }
-  final maxWidth = paragraph.constraints.maxWidth;
+  // Text inside PostDeeBalancedWrap was laid out narrower on purpose: judge
+  // it, and its translations, at the width the wrap was given.
+  final wrapWidth = postDeeBalancedWrapWidth(paragraph);
+  final maxWidth = wrapWidth ?? paragraph.constraints.maxWidth;
   if (!maxWidth.isFinite || maxWidth <= 0) return;
   final span = paragraph.text;
   final plain = span.toPlainText(includePlaceholders: false);
@@ -127,6 +130,10 @@ void _check(RenderParagraph paragraph, Expando<String> checked,
       final lines = painter.computeLineMetrics();
       final minimum = maxWidth * postDeeShortLastLineShare;
       if (!postDeeEndsWithShortLine(lines, minimum)) return;
+      final fixable =
+          postDeeWidthWithoutShortLastLine(painter, maxWidth) != null;
+      // The wrap already fixes it on screen.
+      if (wrapWidth != null && fixable) return;
       final shown = text.toPlainText(includePlaceholders: false);
       final id = '$language|$shown|${maxWidth.round()}|$scale';
       findings[id] = {
@@ -140,7 +147,8 @@ void _check(RenderParagraph paragraph, Expando<String> checked,
         'font': span.style?.fontFamily,
         'scale': scale,
         'lines': lines.length,
-        'fixable': postDeeWidthWithoutShortLastLine(painter, maxWidth) != null,
+        'wrapped': wrapWidth != null,
+        'fixable': fixable,
       };
     } finally {
       painter.dispose();

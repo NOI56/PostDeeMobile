@@ -556,7 +556,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         TextButton(
             key: ValueKey(key),
             onPressed: onRetry,
-            child: Text(_text('ลองใหม่', 'Retry'))),
+            child: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Retry')))),
       ]);
 
   Widget _buildHero() {
@@ -660,7 +660,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         key: const ValueKey('home-create-post'),
         onPressed: _openingComposer ? null : () => unawaited(_openComposer()),
         style: _primaryButtonStyle,
-        child: Text(label ?? _text('สร้างโพสต์ใหม่', 'Create a new post')),
+        child: PostDeeBalancedWrap(child: Text(label ?? _text('สร้างโพสต์ใหม่', 'Create a new post'))),
       ));
 
   Widget _savedDraftBody(PublishDraft draft) => Column(
@@ -731,9 +731,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                     ? null
                     : () => unawaited(_openComposer(draft: draft)),
                 style: _primaryButtonStyle,
-                child: Text(draft.clipGroupId != null
+                child: PostDeeBalancedWrap(child: Text(draft.clipGroupId != null
                     ? _text('ตรวจทั้งชุด', 'Review group')
-                    : _text('ทำต่อ', 'Continue')),
+                    : _text('ทำต่อ', 'Continue'))),
               ),
             );
             final newButton = PostDeePressFeedback(
@@ -746,8 +746,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                   minimumSize: const Size(0, AppTheme.buttonMinHeight),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
-                child: Text(_text('สร้างโพสต์ใหม่', 'Create a new post'),
-                    textAlign: TextAlign.center),
+                child: PostDeeBalancedWrap(child: Text(_text('สร้างโพสต์ใหม่', 'Create a new post'),
+                    textAlign: TextAlign.center)),
               ),
             );
             if (stack) {
@@ -827,10 +827,10 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             child: TextButton(
                 key: const ValueKey('home-manage-connections'),
                 onPressed: widget.onOpenConnections,
-                child: Text(_connectedPlatforms.isEmpty && !_connectionsError
+                child: PostDeeBalancedWrap(child: Text(_connectedPlatforms.isEmpty && !_connectionsError
                     // "เชื่อมต่อ" overflows this row at 320 dp, 2x text.
                     ? _text('เชื่อม', 'Connect')
-                    : _text('จัดการ', 'Manage')))),
+                    : _text('จัดการ', 'Manage'))))),
       ])
     ]));
   }
@@ -935,7 +935,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             child: TextButton(
                 key: const ValueKey('home-open-calendar'),
                 onPressed: widget.onOpenCalendar,
-                child: Text(_text('ดูปฏิทิน', 'Calendar')))),
+                child: PostDeeBalancedWrap(child: Text(_text('ดูปฏิทิน', 'Calendar'))))),
       ]),
       PostDeeBalancedWrap(child: Text(_scheduleLabel(post.scheduledAt!),
           style: TextStyle(

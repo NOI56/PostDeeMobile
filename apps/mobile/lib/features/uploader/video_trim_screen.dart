@@ -824,11 +824,11 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
         contentPadding: EdgeInsets.zero,
         value: _samePart,
         onChanged: _editable && (_canShare || _samePart) ? _setSamePart : null,
-        title: Text(
+        title: PostDeeBalancedWrap(child: Text(
           keepWordsTogether(trimText(context, 'ใช้ช่วงเดียวกันทุกช่องทาง',
               'Use the same section for every channel')),
           style: AppTheme.bodyText,
-        ),
+        )),
         subtitle: _canShare
             ? null
             : Text(

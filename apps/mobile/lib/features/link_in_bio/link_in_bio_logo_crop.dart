@@ -215,7 +215,7 @@ class _LinkInBioLogoCropDialogState extends State<LinkInBioLogoCropDialog> {
                           : () =>
                               _updateCrop(1, _imageSize.center(Offset.zero)),
                       icon: const Icon(Icons.center_focus_strong),
-                      label: Text(linkInBioText(context, 'รีเซ็ต', 'Reset'))),
+                      label: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'รีเซ็ต', 'Reset')))),
                 ],
                 if (_error != null)
                   PostDeeBalancedWrap(child: Text(localizeLinkInBioMessage(context, _error!),
@@ -226,13 +226,13 @@ class _LinkInBioLogoCropDialogState extends State<LinkInBioLogoCropDialog> {
             TextButton(
                 key: const ValueKey('link-in-bio-logo-crop-cancel'),
                 onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                child: Text(linkInBioText(context, 'ยกเลิก', 'Cancel'))),
+                child: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ยกเลิก', 'Cancel')))),
             PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('link-in-bio-logo-crop-confirm'),
                 onPressed: _image == null || _saving ? null : _confirm,
-                child: Text(_saving
+                child: PostDeeBalancedWrap(child: Text(_saving
                     ? linkInBioText(context, 'กำลังบันทึก…', 'Saving…')
-                    : linkInBioText(context, 'ใช้โลโก้นี้', 'Use this logo')))),
+                    : linkInBioText(context, 'ใช้โลโก้นี้', 'Use this logo'))))),
           ]);
 }
 

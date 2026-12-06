@@ -531,8 +531,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
             PostDeePressFeedback(child: FilledButton(
               key: const ValueKey('post-detail-post-again'),
               onPressed: _openingPostAgain || _isWorking ? null : _postAgain,
-              child: Text(_text('ส่งใหม่เฉพาะช่องทางที่ไม่สำเร็จ',
-                  'Post again to failed channels')),
+              child: PostDeeBalancedWrap(child: Text(_text('ส่งใหม่เฉพาะช่องทางที่ไม่สำเร็จ',
+                  'Post again to failed channels'))),
             )),
             const SizedBox(height: AppTheme.spaceXs),
             // No credit cost here: Business has no monthly post limit, and
@@ -777,8 +777,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
             onPressed: () => _openPostLink(link),
-            child: Text(
-                _text('เปิดใน ${platform.label}', 'Open in ${platform.label}')),
+            child: PostDeeBalancedWrap(child: Text(
+                _text('เปิดใน ${platform.label}', 'Open in ${platform.label}'))),
           ),
         ),
         IconButton(
@@ -905,8 +905,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                   TextButton(
                     key: ValueKey('post-detail-reconnect-${platform.apiValue}'),
                     onPressed: _openConnections,
-                    child: Text(
-                        _text('เชื่อมต่อบัญชีใหม่', 'Reconnect account')),
+                    child: PostDeeBalancedWrap(child: Text(
+                        _text('เชื่อมต่อบัญชีใหม่', 'Reconnect account'))),
                   )
                 else if (!paidPlanEnded &&
                     (result?.status.toUpperCase() == 'FAILED' ||
@@ -916,7 +916,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     key: ValueKey('post-detail-review-${platform.apiValue}'),
                     onPressed: () => _reviewFailedChannel(platform),
                     child:
-                        Text(_text('วิธีตรวจช่องทางนี้', 'How to check this channel')),
+                        PostDeeBalancedWrap(child: Text(_text('วิธีตรวจช่องทางนี้', 'How to check this channel'))),
                   ),
                 if (result?.stats case final stats?)
                   PostPlatformStatsRow(
@@ -1149,8 +1149,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(_postDetailText(
-                  dialogContext, dismissLabel, englishDismissLabel)),
+              child: PostDeeBalancedWrap(child: Text(_postDetailText(
+                  dialogContext, dismissLabel, englishDismissLabel))),
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -1160,8 +1160,8 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                           Theme.of(dialogContext).colorScheme.error,
                     )
                   : null,
-              child: Text(_postDetailText(
-                  dialogContext, confirmLabel, englishConfirmLabel)),
+              child: PostDeeBalancedWrap(child: Text(_postDetailText(
+                  dialogContext, confirmLabel, englishConfirmLabel))),
             ),
           ],
         ),
@@ -1180,7 +1180,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
               title: PostDeeBalancedWrap(child: Text(_postDetailText(context,
                   'ตรวจ ${platform.label} ก่อนส่งใหม่', 'Check ${platform.label} before posting again'))),
               content: SingleChildScrollView(
-                  child: Text(_postDetailText(
+                  child: PostDeeBalancedWrap(child: Text(_postDetailText(
                 context,
                 'ตรวจช่องทางนี้ก่อนส่งใหม่\n\n'
                     '1. เปิดแอปของช่องทางนี้ ดูว่าคลิปขึ้นแล้วหรือยัง\n'
@@ -1192,15 +1192,15 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     '2. Check that the account is still connected. If there is a warning about the video, save it again from your editing app.\n'
                     '3. If you post again, choose only the channels that failed.\n\n'
                     'Nothing is sent from this screen. Choosing a channel that already succeeded creates a duplicate.',
-              ))),
+              )))),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.of(context).pop(false),
-                    child: Text(_postDetailText(context, 'รับทราบ', 'Got it'))),
+                    child: PostDeeBalancedWrap(child: Text(_postDetailText(context, 'รับทราบ', 'Got it')))),
                 TextButton(
                     onPressed: () => Navigator.of(context).pop(true),
-                    child: Text(_postDetailText(
-                        context, 'ตรวจการเชื่อมต่อ', 'Check connections'))),
+                    child: PostDeeBalancedWrap(child: Text(_postDetailText(
+                        context, 'ตรวจการเชื่อมต่อ', 'Check connections')))),
               ],
             ));
     if (!mounted || !_ownerStillCurrent) return;
@@ -1476,7 +1476,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         if (largeText)
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton(onPressed: onAction, child: Text(actionLabel)),
+            child: TextButton(onPressed: onAction, child: PostDeeBalancedWrap(child: Text(actionLabel))),
           ),
       ],
     );
@@ -1786,9 +1786,9 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     backgroundColor: AppTheme.actionBackground,
                     foregroundColor: Colors.white,
                   ),
-                  child: Text(_isWorking
+                  child: PostDeeBalancedWrap(child: Text(_isWorking
                       ? _text('กำลังส่ง...', 'Sending...')
-                      : _text('โพสต์เลย', 'Post now')),
+                      : _text('โพสต์เลย', 'Post now'))),
                 )),
                 if (_canEditCaption)
                   PostDeePressFeedback(
@@ -1796,7 +1796,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                     key: const ValueKey('post-detail-edit-caption'),
                     onPressed: _isWorking ? null : _editCaption,
                     style: OutlinedButton.styleFrom(minimumSize: buttonSize),
-                    child: Text(postCaptionText(context, 'แก้ไขแคปชั่น')),
+                    child: PostDeeBalancedWrap(child: Text(postCaptionText(context, 'แก้ไขแคปชั่น'))),
                   )),
                 if (_canCancel)
                   PostDeePressFeedback(
@@ -1809,7 +1809,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                       side: BorderSide(
                           color: AppTheme.danger.withValues(alpha: 0.35)),
                     ),
-                    child: Text(_text('ยกเลิกโพสต์', 'Cancel post')),
+                    child: PostDeeBalancedWrap(child: Text(_text('ยกเลิกโพสต์', 'Cancel post'))),
                   )),
               ],
             ),
@@ -1825,12 +1825,12 @@ class _PostDetailScreenState extends State<PostDetailScreen>
         ? postCaptionText(context, 'ใกล้เวลาโพสต์แล้ว แก้แคปชั่นไม่ได้')
         : _text(postChangeWindowClosedThai, postChangeWindowClosedEnglish);
     // Text only, no clock icon (owner decision 2026-12-01).
-    return Text(
+    return PostDeeBalancedWrap(child: Text(
       message,
       key: const ValueKey('post-detail-change-window-closed'),
       style:
           TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted),
-    );
+    ));
   }
 
   Widget? _buildActionBar(BuildContext context) {
@@ -1856,7 +1856,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
                 PostDeePressFeedback(child: OutlinedButton(
                     key: const ValueKey('post-detail-edit-caption'),
                     onPressed: _isWorking ? null : _editCaption,
-                    child: Text(postCaptionText(context, 'แก้ไขแคปชั่น')))),
+                    child: PostDeeBalancedWrap(child: Text(postCaptionText(context, 'แก้ไขแคปชั่น'))))),
                 const SizedBox(height: AppTheme.spaceSm),
               ] else if (_post.changeRules != null) ...[
                 // Older servers send no rules; that screen had no note.
@@ -1940,7 +1940,7 @@ class _PrimaryActionButton extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        child: Text(label),
+        child: PostDeeBalancedWrap(child: Text(label)),
       )),
     );
   }

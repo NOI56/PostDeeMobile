@@ -81,7 +81,7 @@ class _BioColorFieldState extends State<BioColorField> {
           labelText: MediaQuery.textScalerOf(context).scale(14) > 18
               ? null : localizeLinkInBioMessage(context, widget.label),
           label: MediaQuery.textScalerOf(context).scale(14) > 18
-              ? Text(localizeLinkInBioMessage(context, widget.label), softWrap: true) : null,
+              ? PostDeeBalancedWrap(child: Text(localizeLinkInBioMessage(context, widget.label), softWrap: true)) : null,
           hintText: '#123456',
           counterText: '',
           suffixIcon: BioUiPress(
@@ -140,7 +140,7 @@ class BioFontField extends StatelessWidget {
           labelText: MediaQuery.textScalerOf(context).scale(14) > 18
               ? null : localizeLinkInBioMessage(context, label),
           label: MediaQuery.textScalerOf(context).scale(14) > 18
-              ? Text(localizeLinkInBioMessage(context, label), softWrap: true) : null),
+              ? PostDeeBalancedWrap(child: Text(localizeLinkInBioMessage(context, label), softWrap: true)) : null),
       items: [
         if (allowDefault)
           DropdownMenuItem(value: '', child: Text(linkInBioText(context,
@@ -281,10 +281,10 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
           childrenPadding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
           shape: const Border(),
           collapsedShape: const Border(),
-          title: Text(title,
+          title: PostDeeBalancedWrap(child: Text(title,
               key: ValueKey('link-in-bio-decoration-$id'),
               style:
-                  const TextStyle(fontSize: AppTheme.fontBody, fontWeight: FontWeight.w600)),
+                  const TextStyle(fontSize: AppTheme.fontBody, fontWeight: FontWeight.w600))),
           children: [
             IgnorePointer(
               ignoring: _styleLocked && const {'effects', 'buttons'}.contains(id),
@@ -304,15 +304,15 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                     key: ValueKey('link-in-bio-image-$slot'),
                     onPressed: _uploading ? null : () => _upload(slot),
                     child:
-                        Text(linkInBioText(context,
+                        PostDeeBalancedWrap(child: Text(linkInBioText(context,
                             key == null ? 'เพิ่ม$label' : 'เปลี่ยน$label',
-                            '${key == null ? 'Add' : 'Change'} $englishLabel')))),
+                            '${key == null ? 'Add' : 'Change'} $englishLabel'))))),
             if (key != null)
               BioUiPress(
                   enabled: !_uploading,
                   child: TextButton(
                       onPressed: _uploading ? null : remove,
-                      child: Text(linkInBioText(context, 'ลบ$label', 'Remove $englishLabel'))))
+                      child: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ลบ$label', 'Remove $englishLabel')))))
           ]));
   }
 
@@ -323,21 +323,21 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
         SwitchListTile.adaptive(
             key: const ValueKey('link-in-bio-effect-background'),
             contentPadding: EdgeInsets.zero,
-            title: Text(linkInBioText(context, 'พื้นหลังเคลื่อนไหว', 'Animated background')),
+            title: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'พื้นหลังเคลื่อนไหว', 'Animated background'))),
             value: _value.effects.background,
             onChanged: (value) => _change(_value.copyWith(
                 effects: _value.effects.copyWith(background: value)))),
         SwitchListTile.adaptive(
             key: const ValueKey('link-in-bio-effect-entrance'),
             contentPadding: EdgeInsets.zero,
-            title: Text(linkInBioText(context, 'ลิงก์ค่อย ๆ ปรากฏ', 'Fade in links')),
+            title: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ลิงก์ค่อย ๆ ปรากฏ', 'Fade in links'))),
             value: _value.effects.entrance,
             onChanged: (value) => _change(_value.copyWith(
                 effects: _value.effects.copyWith(entrance: value)))),
         SwitchListTile.adaptive(
             key: const ValueKey('link-in-bio-effect-featured'),
             contentPadding: EdgeInsets.zero,
-            title: Text(linkInBioText(context, 'ปุ่มโปรโมชันเด่นขยับเบา ๆ', 'Gently animate the featured promotion')),
+            title: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ปุ่มโปรโมชันเด่นขยับเบา ๆ', 'Gently animate the featured promotion'))),
             value: _value.effects.featured,
             onChanged: (value) => _change(_value.copyWith(
                 effects: _value.effects.copyWith(featured: value)))),
@@ -473,7 +473,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                           labelText: MediaQuery.textScalerOf(context).scale(14) > 18
                               ? null : linkInBioText(context, 'หัวข้อโปรโมชันเด่น', 'Featured promotion heading'),
                           label: MediaQuery.textScalerOf(context).scale(14) > 18
-                              ? Text(linkInBioText(context, 'หัวข้อโปรโมชันเด่น', 'Featured promotion heading'), softWrap: true) : null),
+                              ? PostDeeBalancedWrap(child: Text(linkInBioText(context, 'หัวข้อโปรโมชันเด่น', 'Featured promotion heading'), softWrap: true)) : null),
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   validator: (value) => (value ?? '').length > 40
                       ? linkInBioText(context, 'หัวข้อโปรโมชันยาวเกิน 40 ตัวอักษร', 'Promotion heading: 40 characters max.')
@@ -622,6 +622,6 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                                         'link-in-bio-decoration-done'),
                                     onPressed: _uploading || _applying ? null : _apply,
                                     child:
-                                        Text(linkInBioText(context, 'ใช้กับฉบับร่าง', 'Apply to draft')))))),
+                                        PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ใช้กับฉบับร่าง', 'Apply to draft'))))))),
                   ])))));
 }

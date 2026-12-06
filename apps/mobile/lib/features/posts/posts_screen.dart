@@ -1140,7 +1140,7 @@ class _PostDetailLoaderScreenState extends State<PostDetailLoaderScreen> {
                       if (largeText && retry != null)
                         TextButton(
                             onPressed: retry,
-                            child: Text(_text('ลองใหม่', 'Try again'))),
+                            child: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Try again')))),
                     ]))));
   }
 }

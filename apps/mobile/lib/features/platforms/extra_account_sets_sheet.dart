@@ -692,7 +692,7 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
           child: OutlinedButton(
             key: const ValueKey('extra-account-sets-check-again'),
             onPressed: _busy ? null : _checkAgain,
-            child: Text(_text('ตรวจสอบอีกครั้ง', 'Check again')),
+            child: PostDeeBalancedWrap(child: Text(_text('ตรวจสอบอีกครั้ง', 'Check again'))),
           ),
         ),
         const SizedBox(height: AppTheme.spaceMd),
@@ -808,8 +808,8 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
         child: TextButton(
           key: const ValueKey('extra-account-sets-manage'),
           onPressed: _manage,
-          child: Text(_text(
-              'จัดการในร้านค้าแอป', 'Manage in the app store')),
+          child: PostDeeBalancedWrap(child: Text(_text(
+              'จัดการในร้านค้าแอป', 'Manage in the app store'))),
         ),
       ),
     ];

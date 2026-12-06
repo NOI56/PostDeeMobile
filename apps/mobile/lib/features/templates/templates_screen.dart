@@ -118,17 +118,17 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(_text('แก้ต่อ', 'Keep editing')),
+            child: PostDeeBalancedWrap(child: Text(_text('แก้ต่อ', 'Keep editing'))),
           ),
           TextButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_TemplateExitAction.discard),
-            child: Text(_text('ออกโดยไม่บันทึก', 'Leave without saving')),
+            child: PostDeeBalancedWrap(child: Text(_text('ออกโดยไม่บันทึก', 'Leave without saving'))),
           ),
           PostDeePressFeedback(child: FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_TemplateExitAction.save),
-            child: Text(_text('บันทึกและออก', 'Save and leave')),
+            child: PostDeeBalancedWrap(child: Text(_text('บันทึกและออก', 'Save and leave'))),
           )),
         ],
       ),
@@ -303,14 +303,14 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(_text('ยกเลิก', 'Cancel')),
+            child: PostDeeBalancedWrap(child: Text(_text('ยกเลิก', 'Cancel'))),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(dialogContext).colorScheme.error,
             ),
-            child: Text(_text('ลบ', 'Delete')),
+            child: PostDeeBalancedWrap(child: Text(_text('ลบ', 'Delete'))),
           ),
         ],
       ),
@@ -430,9 +430,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                             ? null
                             : _saveTemplate,
                         icon: const Icon(Icons.save_outlined, size: 19),
-                        label: Text(_isSaving
+                        label: PostDeeBalancedWrap(child: Text(_isSaving
                             ? _text('กำลังบันทึก...', 'Saving...')
-                            : _text('บันทึกเทมเพลต', 'Save template')),
+                            : _text('บันทึกเทมเพลต', 'Save template'))),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppTheme.actionBackground,
                           foregroundColor: Colors.white,
@@ -459,9 +459,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                           ? null
                           : _loadTemplates,
                       icon: const Icon(Icons.sync, size: 18),
-                      label: Text(_isLoading
+                      label: PostDeeBalancedWrap(child: Text(_isLoading
                           ? _text('กำลังโหลดเทมเพลต...', 'Loading templates...')
-                          : _text('รีเฟรชเทมเพลต', 'Refresh')),
+                          : _text('รีเฟรชเทมเพลต', 'Refresh'))),
                     )),
                   ),
                 ],

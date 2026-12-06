@@ -1002,8 +1002,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
               onPressed: _formBusy || _isGeneratingCaption
                   ? null
                   : _saveClipGroupMemberAndClose,
-              child: Text(uploaderText(
-                  context, 'บันทึกกลับเข้าชุด', 'Save and return to set')),
+              child: PostDeeBalancedWrap(child: Text(uploaderText(
+                  context, 'บันทึกกลับเข้าชุด', 'Save and return to set'))),
             )),
             const SizedBox(height: AppTheme.spaceSm),
             PostDeeBalancedWrap(child: Text(uploaderText(context, 'บันทึกการแก้ไข ยังไม่ส่งโพสต์',

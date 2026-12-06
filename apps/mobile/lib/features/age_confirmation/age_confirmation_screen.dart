@@ -117,7 +117,7 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
             fontWeight: FontWeight.w600,
           ),
         ),
-        child: Text(label, textAlign: TextAlign.center),
+        child: PostDeeBalancedWrap(child: Text(label, textAlign: TextAlign.center)),
       );
 
   @override
@@ -183,15 +183,15 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
                 PostDeePressFeedback(child: FilledButton(
                   key: const ValueKey('age-confirmation-confirm'),
                   onPressed: _busy ? null : _confirm,
-                  child: Text(AgeConfirmationCopy.confirm(context),
-                      textAlign: TextAlign.center),
+                  child: PostDeeBalancedWrap(child: Text(AgeConfirmationCopy.confirm(context),
+                      textAlign: TextAlign.center)),
                 )),
                 const SizedBox(height: AppTheme.spaceMd),
                 PostDeePressFeedback(child: OutlinedButton(
                   key: const ValueKey('age-confirmation-under-age'),
                   onPressed: _busy ? null : _declineAge,
-                  child: Text(AgeConfirmationCopy.underAge(context),
-                      textAlign: TextAlign.center),
+                  child: PostDeeBalancedWrap(child: Text(AgeConfirmationCopy.underAge(context),
+                      textAlign: TextAlign.center)),
                 )),
               ],
             ),

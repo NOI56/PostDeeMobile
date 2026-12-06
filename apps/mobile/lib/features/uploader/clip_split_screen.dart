@@ -741,9 +741,9 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
             Icon(Icons.chevron_right_rounded, color: AppTheme.accentCyanInk),
           ])
         : channel != null
-            ? Text(clipSplitText(context, 'คลิปเต็ม', 'Full video'),
+            ? PostDeeBalancedWrap(child: Text(clipSplitText(context, 'คลิปเต็ม', 'Full video'),
                 style:
-                    AppTheme.labelText.copyWith(color: AppTheme.textSecondary))
+                    AppTheme.labelText.copyWith(color: AppTheme.textSecondary)))
             : null;
     final content = Padding(
       padding: const EdgeInsets.symmetric(
@@ -849,11 +849,11 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
         contentPadding: EdgeInsets.zero,
         value: same,
         onChanged: _locked || (shared == null && !same) ? null : _setSameParts,
-        title: Text(
+        title: PostDeeBalancedWrap(child: Text(
           keepWordsTogether(clipSplitText(context, 'ใช้ตอนเดียวกันทุกช่องทาง',
               'Use the same parts everywhere')),
           style: AppTheme.bodyStrong,
-        ),
+        )),
         subtitle: PostDeeBalancedWrap(child: Text(
           keepWordsTogether(subtitle),
           style: AppTheme.captionText.copyWith(color: AppTheme.textSecondary),
@@ -1046,10 +1046,10 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                         key: const ValueKey('clip-split-reset-ranges'),
                         onPressed:
                             _locked ? null : () => _resetRanges(platform),
-                        child: Text(clipSplitText(
+                        child: PostDeeBalancedWrap(child: Text(clipSplitText(
                             context,
                             'คืนทุกตอนเป็นอัตโนมัติ',
-                            'Reset all parts to automatic')),
+                            'Reset all parts to automatic'))),
                       ),
                     ),
                   ],
@@ -1101,7 +1101,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                 : () {
                     if (current) _editRange(channel, index);
                   },
-            child: Text(clipSplitText(context, 'ปรับ', 'Adjust')),
+            child: PostDeeBalancedWrap(child: Text(clipSplitText(context, 'ปรับ', 'Adjust'))),
           ),
           if (removable)
             IconButton(
@@ -1181,7 +1181,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
             TextButton(
               key: const ValueKey('clip-split-undo-remove'),
               onPressed: _locked ? null : _undoRemove,
-              child: Text(clipSplitText(context, 'เลิกทำ', 'Undo')),
+              child: PostDeeBalancedWrap(child: Text(clipSplitText(context, 'เลิกทำ', 'Undo'))),
             ),
           ]),
         ),

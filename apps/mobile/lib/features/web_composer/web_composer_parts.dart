@@ -90,8 +90,8 @@ class WebVideoPickArea extends StatelessWidget {
                   key: const ValueKey('web-composer-pick-video'),
                   onPressed: onPick,
                   icon: const Icon(Icons.folder_open_rounded, size: 18),
-                  label: Text(
-                      webComposerText(context, 'เลือกวิดีโอ', 'Choose video')),
+                  label: PostDeeBalancedWrap(child: Text(
+                      webComposerText(context, 'เลือกวิดีโอ', 'Choose video'))),
                 ),
               ),
             ],

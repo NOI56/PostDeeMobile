@@ -566,11 +566,11 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 TextButton(
                     key: const ValueKey('clip-group-inherit-cancel'),
                     onPressed: () => Navigator.pop(context, false),
-                    child: Text(_text('ยกเลิก', 'Cancel'))),
+                    child: PostDeeBalancedWrap(child: Text(_text('ยกเลิก', 'Cancel')))),
                 PostDeePressFeedback(child: FilledButton(
                     key: const ValueKey('clip-group-inherit-confirm'),
                     onPressed: () => Navigator.pop(context, true),
-                    child: Text(_text('ใช้แคปชั่นหลัก', 'Use shared caption')))),
+                    child: PostDeeBalancedWrap(child: Text(_text('ใช้แคปชั่นหลัก', 'Use shared caption'))))),
               ],
             ));
     if (confirmed != true || !mounted || !_editable(item)) return;
@@ -1149,11 +1149,11 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                         key: const ValueKey(
                                             'clip-group-manage-parts'),
                                         controller: _partsExpansion,
-                                        title: Text(_text('จัดการแต่ละคลิป',
-                                            'Manage individual clips')),
-                                        subtitle: Text(_text(
+                                        title: PostDeeBalancedWrap(child: Text(_text('จัดการแต่ละคลิป',
+                                            'Manage individual clips'))),
+                                        subtitle: PostDeeBalancedWrap(child: Text(_text(
                                             'แก้แคปชั่น หน้าปก และตั้งค่าช่องทาง',
-                                            'Edit captions, covers and channel settings')),
+                                            'Edit captions, covers and channel settings'))),
                                         children: [_clipsCard()],
                                       ),
                                     ] else if (_stage == 1) ...[
@@ -1287,8 +1287,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                       onPressed: _actionBusy || _navigating
                           ? null
                           : () => Navigator.pop(sheetContext, true),
-                      child: Text(
-                          _text('จัดการแต่ละคลิป', 'Manage individual clips')),
+                      child: PostDeeBalancedWrap(child: Text(
+                          _text('จัดการแต่ละคลิป', 'Manage individual clips'))),
                     )),
                   ],
                 ],
@@ -1418,17 +1418,17 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             onPressed: draft != null && _owned && !_actionBusy
                 ? () => _preview(item)
                 : null,
-            child: Text(_text('ดูคลิป', 'Preview'))),
+            child: PostDeeBalancedWrap(child: Text(_text('ดูคลิป', 'Preview')))),
         TextButton(
             key: ValueKey('clip-group-caption-${item.draftId}'),
             onPressed: editable ? () => _editCaption(item) : null,
-            child: Text(_text('แก้ข้อความ', 'Edit text'))),
+            child: PostDeeBalancedWrap(child: Text(_text('แก้ข้อความ', 'Edit text')))),
         TextButton(
             key: ValueKey('clip-group-ai-${item.draftId}'),
             onPressed: editable
                 ? () => _edit(item, ClipGroupEditSection.caption)
                 : null,
-            child: Text(_text('แคปชั่น / AI', 'Caption / AI'))),
+            child: PostDeeBalancedWrap(child: Text(_text('แคปชั่น / AI', 'Caption / AI')))),
         if (!item.usesSharedCaption &&
             !item.isAccepted &&
             !_hasReceipt(item) &&
@@ -1436,7 +1436,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           TextButton(
               key: ValueKey('clip-group-inherit-${item.draftId}'),
               onPressed: editable ? () => _useSharedCaption(item) : null,
-              child: Text(_text('กลับไปใช้แคปชั่นหลัก', 'Use shared caption'))),
+              child: PostDeeBalancedWrap(child: Text(_text('กลับไปใช้แคปชั่นหลัก', 'Use shared caption')))),
       ]),
     ]);
   }
@@ -1483,7 +1483,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 TextButton(
                     onPressed: _actionBusy ? null : _loadQuota,
                     child:
-                        Text(_text('ตรวจอีกครั้ง', 'Check again'))),
+                        PostDeeBalancedWrap(child: Text(_text('ตรวจอีกครั้ง', 'Check again')))),
             ],
           ]);
 
@@ -1745,9 +1745,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, AppTheme.spaceMd),
                 child: _owned
                     ? _partDetails(item, sheetContext)
-                    : Text(_text(
+                    : PostDeeBalancedWrap(child: Text(_text(
                         'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
-                        'You switched PostDee accounts. Please reopen this set.')),
+                        'You switched PostDee accounts. Please reopen this set.'))),
               ),
             ),
             Padding(
@@ -1780,8 +1780,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     child: FilledButton(
                       key: const ValueKey('clip-group-part-sheet-done'),
                       onPressed: () => Navigator.pop(sheetContext),
-                      child: Text(_text('เสร็จ', 'Done'),
-                          textAlign: TextAlign.center),
+                      child: PostDeeBalancedWrap(child: Text(_text('เสร็จ', 'Done'),
+                          textAlign: TextAlign.center)),
                     ),
                   ),
                 ],
@@ -1876,7 +1876,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     onPressed: _editable(item)
                         ? () => _edit(item, ClipGroupEditSection.cover)
                         : null,
-                    child: Text(_text('หน้าปก', 'Cover')))),
+                    child: PostDeeBalancedWrap(child: Text(_text('หน้าปก', 'Cover'))))),
             if (item.isAccepted)
               PostDeeBalancedWrap(child: Text(_text('PostDee รับแล้ว · ไม่ต้องส่งอีก',
                   'Received by PostDee · No need to send again'))),
@@ -1972,13 +1972,13 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             key: const ValueKey('clip-group-mode-scheduled'),
             enabled: !_hasUnresolved && _owned && !_actionBusy,
             value: ClipGroupDeliveryMode.scheduled,
-            title: Text(
-                _text('ตั้งเวลาแยกแต่ละคลิป', 'Schedule each clip separately'))),
+            title: PostDeeBalancedWrap(child: Text(
+                _text('ตั้งเวลาแยกแต่ละคลิป', 'Schedule each clip separately')))),
         RadioListTile<ClipGroupDeliveryMode>(
             key: const ValueKey('clip-group-mode-immediate'),
             enabled: !_hasUnresolved && _owned && !_actionBusy,
             value: ClipGroupDeliveryMode.immediate,
-            title: Text(_text('โพสต์ทั้งหมดเลย', 'Post all now'))),
+            title: PostDeeBalancedWrap(child: Text(_text('โพสต์ทั้งหมดเลย', 'Post all now')))),
       ])));
   Widget _scheduleCard(ClipGroupItem item) {
     final date = _dates[item.draftId];
@@ -2001,9 +2001,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     _group.deliveryMode == ClipGroupDeliveryMode.scheduled
                 ? () => _pickDate(item)
                 : null,
-            child: Text(date == null
+            child: PostDeeBalancedWrap(child: Text(date == null
                 ? _text('เลือกวันส่ง', 'Choose date')
-                : clipGroupDate(context, date)))),
+                : clipGroupDate(context, date))))),
         PostDeePressFeedback(child: OutlinedButton(
             key: ValueKey('clip-group-time-${item.draftId}'),
             onPressed: _editable(item) &&
@@ -2011,9 +2011,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     _group.deliveryMode == ClipGroupDeliveryMode.scheduled
                 ? () => _pickTime(item)
                 : null,
-            child: Text(time == null
+            child: PostDeeBalancedWrap(child: Text(time == null
                 ? _text('เลือกเวลาส่ง', 'Choose time')
-                : '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}'))),
+                : '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}')))),
       ]),
     ]));
   }
@@ -2037,13 +2037,13 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
               onPressed: draft != null && _owned && !_actionBusy
                   ? () => _preview(item)
                   : null,
-              child: Text(_text('ดูคลิป', 'Preview'))),
+              child: PostDeeBalancedWrap(child: Text(_text('ดูคลิป', 'Preview')))),
           TextButton(
               key: ValueKey('clip-group-cover-${item.draftId}'),
               onPressed: _editable(item)
                   ? () => _edit(item, ClipGroupEditSection.cover)
                   : null,
-              child: Text(_text('หน้าปก', 'Cover'))),
+              child: PostDeeBalancedWrap(child: Text(_text('หน้าปก', 'Cover')))),
         ]),
       ],
       PostDeeBalancedWrap(child: Text(item.isAccepted
@@ -2106,8 +2106,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                   : Icon(item.isAccepted
                       ? Icons.check_circle_outline
                       : Icons.pending_outlined),
-              title: Text(
-                  '${_label(item)} · ${_platforms(item).map((p) => p.label).join(' · ')}'),
+              title: PostDeeBalancedWrap(child: Text(
+                  '${_label(item)} · ${_platforms(item).map((p) => p.label).join(' · ')}')),
               subtitle: item.isAccepted
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2127,12 +2127,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                             onPressed: !_owned || _actionBusy
                                 ? null
                                 : () => _openAcceptedPost(item),
-                            child: Text(_text('ดูสถานะและขั้นตอนต่อไป',
-                                'View status and next steps')),
+                            child: PostDeeBalancedWrap(child: Text(_text('ดูสถานะและขั้นตอนต่อไป',
+                                'View status and next steps'))),
                           ),
                         ])
-                  : Text(_text('PostDee ยังไม่ได้รับ · ดูรายการโพสต์ก่อนลองใหม่',
-                      'Not received by PostDee yet · Check your post list before trying again'))),
+                  : PostDeeBalancedWrap(child: Text(_text('PostDee ยังไม่ได้รับ · ดูรายการโพสต์ก่อนลองใหม่',
+                      'Not received by PostDee yet · Check your post list before trying again')))),
         ],
       ];
 
@@ -2248,8 +2248,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     else if (_quotaFailed && _pending.isNotEmpty)
                       TextButton(
                           onPressed: _actionBusy ? null : _loadQuota,
-                          child: Text(
-                              _text('ตรวจอีกครั้ง', 'Check again'))),
+                          child: PostDeeBalancedWrap(child: Text(
+                              _text('ตรวจอีกครั้ง', 'Check again')))),
                     const SizedBox(height: AppTheme.spaceSm),
                     if (_result)
                       PostDeePressFeedback(child: FilledButton(
@@ -2261,11 +2261,11 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                   : () {
                                       setState(() => _result = false);
                                     },
-                          child: Text(_pending.isEmpty
+                          child: PostDeeBalancedWrap(child: Text(_pending.isEmpty
                               ? _text(
                                   'กลับไปเลือกคลิป', 'Back to video selection')
                               : _text('ตรวจคลิปที่เหลือ',
-                                  'Review the remaining clips'))))
+                                  'Review the remaining clips')))))
                     else if (_stage < 2)
                       PostDeePressFeedback(child: FilledButton(
                           key: const ValueKey('clip-group-next'),
@@ -2303,13 +2303,13 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                           onPressed: _actionBusy || _navigating || !_owned
                               ? null
                               : () => _save(feedback: true),
-                          child: Text(
+                          child: PostDeeBalancedWrap(child: Text(
                               _text('เก็บร่างทั้งชุด',
                                   'Save the set as a draft'),
-                              textAlign: TextAlign.center)),
+                              textAlign: TextAlign.center))),
                   ]))));
-  Widget _notice(String message) => Text(message,
-      style: TextStyle(color: Theme.of(context).colorScheme.error));
+  Widget _notice(String message) => PostDeeBalancedWrap(child: Text(message,
+      style: TextStyle(color: Theme.of(context).colorScheme.error)));
 }
 
 /// Height of the set's progress bar slot (Material's default bar height).
@@ -2391,21 +2391,21 @@ class _ClipGroupCaptionDialogState extends State<_ClipGroupCaptionDialog> {
                   maxLines: 8,
                   decoration: InputDecoration(
                       labelText: clipGroupText(context, 'แคปชั่น', 'Caption')))
-              : Text(clipGroupText(
+              : PostDeeBalancedWrap(child: Text(clipGroupText(
                   context,
                   'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
-                  'You switched PostDee accounts. Please reopen this set.')),
+                  'You switched PostDee accounts. Please reopen this set.'))),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: Text(clipGroupText(context, 'ยกเลิก', 'Cancel'))),
+                child: PostDeeBalancedWrap(child: Text(clipGroupText(context, 'ยกเลิก', 'Cancel')))),
             PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('clip-group-caption-apply'),
                 onPressed: widget.ownerSession.isCurrent
                     ? () => Navigator.pop(context, _controller.text)
                     : null,
-                child: Text(clipGroupText(
-                    context, 'ใช้แคปชั่นนี้', 'Use this caption'))))
+                child: PostDeeBalancedWrap(child: Text(clipGroupText(
+                    context, 'ใช้แคปชั่นนี้', 'Use this caption')))))
           ],
         ),
       );

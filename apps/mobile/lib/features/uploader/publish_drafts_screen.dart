@@ -266,7 +266,7 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
             key: const ValueKey('publish-drafts-delete-cancel'),
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(uploaderText(dialogContext, 'ยกเลิก', 'Cancel')),
+            child: PostDeeBalancedWrap(child: Text(uploaderText(dialogContext, 'ยกเลิก', 'Cancel'))),
           ),
           PostDeePressFeedback(
             child: FilledButton(
@@ -277,7 +277,7 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
                 foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(uploaderText(dialogContext, 'ลบ', 'Delete')),
+              child: PostDeeBalancedWrap(child: Text(uploaderText(dialogContext, 'ลบ', 'Delete'))),
             ),
           ),
         ],
@@ -512,8 +512,8 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.delete_outline),
-                      label: Text(uploaderText(context,
-                          'ลบ (${_selected.length})', 'Delete (${_selected.length})')),
+                      label: PostDeeBalancedWrap(child: Text(uploaderText(context,
+                          'ลบ (${_selected.length})', 'Delete (${_selected.length})'))),
                     ),
                   ),
                 ),

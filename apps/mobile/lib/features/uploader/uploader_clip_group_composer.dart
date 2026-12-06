@@ -587,12 +587,12 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                 'Some parts of this saved set have different captions. They are kept. Check them before using one caption for the whole set.')),
         ExpansionTile(
           key: const ValueKey('clip-group-legacy-captions'),
-          title: Text(
-              uploaderText(context, 'ดูข้อความเดิม', 'View original captions')),
+          title: PostDeeBalancedWrap(child: Text(
+              uploaderText(context, 'ดูข้อความเดิม', 'View original captions'))),
           children: [
             for (final item in c.group.items)
               ListTile(
-                  title: Text(clipGroupPartLabel(context, c.group, item)),
+                  title: PostDeeBalancedWrap(child: Text(clipGroupPartLabel(context, c.group, item))),
                   subtitle: PostDeeBalancedWrap(child: Text([
                     c.drafts[item.draftId]?.caption ?? '',
                     for (final entry
@@ -614,8 +614,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                     _successMessage = null;
                   });
                 },
-          child: Text(uploaderText(context, 'ใช้แคปชั่นหน้านี้กับทุกตอน',
-              'Use the captions on this page for every part')),
+          child: PostDeeBalancedWrap(child: Text(uploaderText(context, 'ใช้แคปชั่นหน้านี้กับทุกตอน',
+              'Use the captions on this page for every part'))),
         )),
         const SizedBox(height: AppTheme.spaceMd),
       ],
@@ -760,8 +760,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
                   onPressed: busy
                       ? null
                       : () => _resetComposerPlatformCaption(c, item, platform),
-                  child: Text(uploaderText(
-                      context, 'ใช้แคปชั่นร่วม', 'Use shared caption')))),
+                  child: PostDeeBalancedWrap(child: Text(uploaderText(
+                      context, 'ใช้แคปชั่นร่วม', 'Use shared caption'))))),
       ],
     ]);
   }

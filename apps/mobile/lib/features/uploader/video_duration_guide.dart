@@ -327,7 +327,7 @@ class VideoDurationGuide extends StatelessWidget {
                           onPressed:
                               isLoadingTikTokLimit ? null : onRetryTikTokLimit,
                           child:
-                              Text(uploaderText(context, 'ลองใหม่', 'Retry')),
+                              PostDeeBalancedWrap(child: Text(uploaderText(context, 'ลองใหม่', 'Retry'))),
                         )),
                   ],
                 ],

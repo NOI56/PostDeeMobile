@@ -139,7 +139,7 @@ class _WebPostsPageState extends State<WebPostsPage> {
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, PostDeeWebMetrics.headerActionSize),
               ),
-              child: Text(postDeeText(context, 'สร้างโพสต์', 'Create post')),
+              child: PostDeeBalancedWrap(child: Text(postDeeText(context, 'สร้างโพสต์', 'Create post'))),
             )),
           ],
         ),
@@ -644,7 +644,7 @@ class _LoadMore extends StatelessWidget {
         onPressed: () => unawaited(view.loadMore()),
         style: OutlinedButton.styleFrom(
             minimumSize: const Size(0, PostDeeWebMetrics.headerActionSize)),
-        child: Text(text('โหลดโพสต์เก่าเพิ่มเติม', 'Load older posts')),
+        child: PostDeeBalancedWrap(child: Text(text('โหลดโพสต์เก่าเพิ่มเติม', 'Load older posts'))),
       )),
     );
   }

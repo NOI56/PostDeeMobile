@@ -189,9 +189,9 @@ class PublishReviewScreen extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   isScheduled ? 'ยืนยันตั้งเวลาโพสต์' : 'ยืนยันโพสต์เลย',
-                ),
+                )),
               )),
             ),
           ),

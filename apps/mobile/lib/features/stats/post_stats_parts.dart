@@ -219,14 +219,14 @@ class PostStatsSourceNote extends StatelessWidget {
   const PostStatsSourceNote({super.key});
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => PostDeeBalancedWrap(child: Text(
         keepWordsTogether(postDeeText(
             context,
             'นับเฉพาะโพสต์ที่ส่งผ่าน PostDee ยอดอาจช้ากว่าในแอปเล็กน้อย',
             'Counts posts sent through PostDee only. Numbers may be a little '
                 'behind each app.')),
         style: AppTheme.captionText,
-      );
+      ));
 }
 
 /// Under [PostStatsSourceNote] in the 90-day view (2026-12-02): each post is
@@ -236,11 +236,11 @@ class PostStatsFirstMonthNote extends StatelessWidget {
   const PostStatsFirstMonthNote({super.key});
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => PostDeeBalancedWrap(child: Text(
         keepWordsTogether(postDeeText(
             context,
             'ยอดของแต่ละโพสต์นับถึง 30 วันหลังโพสต์',
             "Each post's numbers are counted up to 30 days after posting.")),
         style: AppTheme.captionText,
-      );
+      ));
 }

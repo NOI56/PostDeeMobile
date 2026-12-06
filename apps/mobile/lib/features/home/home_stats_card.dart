@@ -157,7 +157,7 @@ class HomeStatsCardState extends State<HomeStatsCard> {
           child: TextButton(
             key: const ValueKey('home-stats-view-all'),
             onPressed: _openStats,
-            child: Text(_text('ดูทั้งหมด', 'View all')),
+            child: PostDeeBalancedWrap(child: Text(_text('ดูทั้งหมด', 'View all'))),
           ),
         );
         // Large text or a narrow phone: the link moves under the label.
@@ -215,7 +215,7 @@ class HomeStatsCardState extends State<HomeStatsCard> {
         TextButton(
           key: const ValueKey('home-stats-retry'),
           onPressed: () => unawaited(refresh()),
-          child: Text(_text('ลองใหม่', 'Retry')),
+          child: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Retry'))),
         ),
       ]);
 
@@ -374,7 +374,7 @@ class HomeStatsTeaser extends StatelessWidget {
           child: FilledButton(
             key: const ValueKey('home-stats-teaser-plans'),
             onPressed: onOpenPaywall,
-            child: Text(text('ดูแพ็กเกจ', 'See plans')),
+            child: PostDeeBalancedWrap(child: Text(text('ดูแพ็กเกจ', 'See plans'))),
           ),
         ),
       ]),

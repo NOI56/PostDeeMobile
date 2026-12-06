@@ -159,6 +159,20 @@ class PostDeeBalancedWrap extends SingleChildRenderObjectWidget {
       _RenderBalancedWrap();
 }
 
+/// The width a [PostDeeBalancedWrap] around [paragraph] was given, or null
+/// when the paragraph has none. For the short-line audit in tests.
+@visibleForTesting
+double? postDeeBalancedWrapWidth(RenderObject paragraph) {
+  var node = paragraph.parent;
+  while (node is RenderObjectWithChildMixin<RenderBox>) {
+    if (node is _RenderBalancedWrap) {
+      return node.hasSize ? node.constraints.maxWidth : null;
+    }
+    node = node.parent;
+  }
+  return null;
+}
+
 class _RenderBalancedWrap extends RenderShiftedBox {
   _RenderBalancedWrap() : super(null);
 

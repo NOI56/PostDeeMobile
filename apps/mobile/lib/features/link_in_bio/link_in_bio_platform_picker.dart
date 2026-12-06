@@ -104,7 +104,7 @@ class _BioPlatformPickerState extends State<BioPlatformPicker> {
           key: ValueKey('bio-platform-option-$id'),
           leading: BioPlatformLogo(
               icon: id, fallbackColor: Theme.of(context).hintColor),
-          title: Text(name),
+          title: PostDeeBalancedWrap(child: Text(name)),
           subtitle: subtitle == null ? null : Text(subtitle),
           trailing: widget.selected == id
               ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
@@ -130,7 +130,7 @@ class _BioPlatformPickerState extends State<BioPlatformPicker> {
               hintText: MediaQuery.textScalerOf(context).scale(14) > 18
                   ? null : linkInBioText(context, 'ค้นหาชื่อแอปหรือประเทศ', 'Search app or country'),
               hint: MediaQuery.textScalerOf(context).scale(14) > 18
-                  ? Text(linkInBioText(context, 'ค้นหาชื่อแอปหรือประเทศ', 'Search app or country'), softWrap: true) : null,
+                  ? PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ค้นหาชื่อแอปหรือประเทศ', 'Search app or country'), softWrap: true)) : null,
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _search.text.isEmpty
                   ? null

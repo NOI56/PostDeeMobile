@@ -799,7 +799,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         key: ValueKey('profile-platform-unavailable-${platform.apiValue}'),
         onPressed: null,
         style: _actionStyle,
-        child: Text(_unavailableLabel),
+        child: PostDeeBalancedWrap(child: Text(_unavailableLabel)),
       ));
 
   /// The short button label of a channel this server does not offer.
@@ -900,7 +900,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           TextButton(
             key: const ValueKey('profile-extra-sets-success-ok'),
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(_connectionsText(dialogContext, 'ตกลง', 'OK')),
+            child: PostDeeBalancedWrap(child: Text(_connectionsText(dialogContext, 'ตกลง', 'OK'))),
           ),
         ],
       ),
@@ -1561,13 +1561,13 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                 key: const ValueKey('transfer-cancel'),
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(_connectionsText(dialogContext, 'ยกเลิก', 'Cancel'))),
+                child: PostDeeBalancedWrap(child: Text(_connectionsText(dialogContext, 'ยกเลิก', 'Cancel')))),
             PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('transfer-confirm'),
                 style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(_connectionsText(
-                    dialogContext, 'ย้ายมาที่นี่', 'Move here')))),
+                child: PostDeeBalancedWrap(child: Text(_connectionsText(
+                    dialogContext, 'ย้ายมาที่นี่', 'Move here'))))),
           ],
         ),
       );
@@ -1652,13 +1652,13 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                 key: const ValueKey('disconnect-cancel'),
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(_connectionsText(dialogContext, 'กลับไป', 'Back'))),
+                child: PostDeeBalancedWrap(child: Text(_connectionsText(dialogContext, 'กลับไป', 'Back')))),
             PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('disconnect-confirm'),
                 style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(_connectionsText(
-                    dialogContext, 'ตัดการเชื่อมต่อ', 'Disconnect')))),
+                child: PostDeeBalancedWrap(child: Text(_connectionsText(
+                    dialogContext, 'ตัดการเชื่อมต่อ', 'Disconnect'))))),
           ],
         ),
       );
@@ -1823,7 +1823,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         key: ValueKey('profile-platform-soon-${platform.apiValue}'),
         onPressed: null,
         style: _actionStyle,
-        child: Text(_text('เร็วๆ นี้', 'Coming soon')),
+        child: PostDeeBalancedWrap(child: Text(_text('เร็วๆ นี้', 'Coming soon'))),
       ));
     }
     if (_platformUnavailable(platform)) return _unavailableAction(platform);
@@ -1855,9 +1855,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         style: _actionStyle,
         // Still loading: say the app is checking. After a failed check the
         // status stays unknown until the member refreshes.
-        child: Text(_loading
+        child: PostDeeBalancedWrap(child: Text(_loading
             ? _text('กำลังตรวจ...', 'Checking...')
-            : _text('รอสถานะ', 'Awaiting status')),
+            : _text('รอสถานะ', 'Awaiting status'))),
       ));
     }
 
@@ -1870,9 +1870,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         key: ValueKey('profile-platform-disconnect-${platform.apiValue}'),
         onPressed: _actionsLocked ? null : () => _disconnect(platform),
         style: _actionStyle,
-        child: Text(_text('ตัดการเชื่อมต่อ', 'Disconnect'),
+        child: PostDeeBalancedWrap(child: Text(_text('ตัดการเชื่อมต่อ', 'Disconnect'),
             semanticsLabel:
-                '${_text('ตัดการเชื่อมต่อ', 'Disconnect')} ${platform.label}${_statusFor(platform)?.displayName == null ? '' : ' ${_statusFor(platform)!.displayName}'}'),
+                '${_text('ตัดการเชื่อมต่อ', 'Disconnect')} ${platform.label}${_statusFor(platform)?.displayName == null ? '' : ' ${_statusFor(platform)!.displayName}'}')),
       ));
     }
 
@@ -2246,12 +2246,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   Widget _buildSetUsage(SocialConnectionList sets) {
     final used = sets.activeSets.where((set) => set.hasAccounts).length;
     final limit = sets.accountSetLimit;
-    return Text(
+    return PostDeeBalancedWrap(child: Text(
       keepWordsTogether(_text(
           'ใช้อยู่ $used จาก $limit บัญชี', 'Using $used of $limit accounts')),
       key: const ValueKey('profile-account-set-usage'),
       style: AppTheme.captionText,
-    );
+    ));
   }
 
   /// The notice for a selected set beyond the plan. A set holding channels
@@ -2324,8 +2324,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                     child: OutlinedButton(
                       key: const ValueKey('profile-account-set-use'),
                       onPressed: _actionsLocked ? null : () => _useSet(set),
-                      child: Text(_text(
-                          'ใช้บัญชีนี้แทน', 'Use this account instead')),
+                      child: PostDeeBalancedWrap(child: Text(_text(
+                          'ใช้บัญชีนี้แทน', 'Use this account instead'))),
                     ),
                   ),
                 if (canAdd && hasAccounts)
@@ -2500,14 +2500,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                   child: FilledButton(
                     key: const ValueKey('connections-web-done'),
                     onPressed: checking ? null : _webConnectDone,
-                    child: Text(
-                        _text('เชื่อมต่อเสร็จแล้ว', 'Done connecting')),
+                    child: PostDeeBalancedWrap(child: Text(
+                        _text('เชื่อมต่อเสร็จแล้ว', 'Done connecting'))),
                   ),
                 ),
                 TextButton(
                   key: const ValueKey('connections-web-cancel'),
                   onPressed: _loading ? null : _cancelWebConnect,
-                  child: Text(_text('ยกเลิก', 'Cancel')),
+                  child: PostDeeBalancedWrap(child: Text(_text('ยกเลิก', 'Cancel'))),
                 ),
               ],
             ),
@@ -2635,7 +2635,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
               key: const ValueKey('profile-platforms-retry'),
               onPressed: _loadConnections,
               icon: const Icon(Icons.refresh),
-              label: Text(_text('ลองใหม่', 'Try again')),
+              label: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Try again'))),
             ),
           ),
         ],
@@ -2840,7 +2840,7 @@ class _AccountSetRenameSheetState extends State<_AccountSetRenameSheet> {
                     child: FilledButton(
                       key: const ValueKey('account-set-rename-save'),
                       onPressed: _save,
-                      child: Text(text('บันทึก', 'Save')),
+                      child: PostDeeBalancedWrap(child: Text(text('บันทึก', 'Save'))),
                     ),
                   ),
                   if (widget.initialName != null) ...[
@@ -2849,7 +2849,7 @@ class _AccountSetRenameSheetState extends State<_AccountSetRenameSheet> {
                       key: const ValueKey('account-set-rename-reset'),
                       onPressed: () =>
                           Navigator.of(context).pop(const _SetNameChoice(null)),
-                      child: Text(text('ใช้ชื่อเริ่มต้น', 'Use the default name')),
+                      child: PostDeeBalancedWrap(child: Text(text('ใช้ชื่อเริ่มต้น', 'Use the default name'))),
                     ),
                   ],
                 ],

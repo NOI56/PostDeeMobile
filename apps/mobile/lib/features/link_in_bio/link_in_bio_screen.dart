@@ -1296,9 +1296,9 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
       _markEdited();
     });
     final toast = ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
-      Builder(builder: (context) => Text(linkInBioText(context,
+      Builder(builder: (context) => PostDeeBalancedWrap(child: Text(linkInBioText(context,
           'ลบ “${link.title}” จากฉบับร่างแล้ว',
-          'Removed “${link.title}” from the draft.'))),
+          'Removed “${link.title}” from the draft.')))),
       tone: PostDeeToastTone.success,
       duration: const Duration(milliseconds: 4500),
       actionLabel: localizeLinkInBioMessage(context, 'เลิกทำ'), onAction: () {
@@ -1763,10 +1763,10 @@ class _LinkInBioScreenState extends State<LinkInBioScreen>
                     key: const ValueKey('link-in-bio-url-settings'),
                     style: TextStyle(fontSize: AppTheme.fontBody, fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimary)),
-                subtitle: Text(_slugController.text.trim().isEmpty
+                subtitle: PostDeeBalancedWrap(child: Text(_slugController.text.trim().isEmpty
                         ? localizeLinkInBioMessage(context, 'ตั้งชื่อ URL ร้าน') : _slugController.text.trim(),
                     maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
+                    style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))),
                 children: [
                   TextField(
                       key: const ValueKey('link-in-bio-slug'),

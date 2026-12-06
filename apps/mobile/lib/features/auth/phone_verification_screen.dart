@@ -826,13 +826,13 @@ class _PhoneVerificationText extends StatelessWidget {
   final bool? softWrap;
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => PostDeeBalancedWrap(child: Text(
         _phoneVerificationMessage(context, message),
         style: style,
         textAlign: textAlign,
         maxLines: maxLines,
         softWrap: softWrap,
-      );
+      ));
 }
 
 bool _phoneVerificationUsesThai(BuildContext context) =>

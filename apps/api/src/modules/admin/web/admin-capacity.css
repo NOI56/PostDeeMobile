@@ -11,6 +11,9 @@
 .rp-capacity .cap-bar-fill.cap-bar-problem{background:var(--error)}
 .rp-capacity .cap-bar-mark{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#7b8a8c}
 .rp-capacity .cap-bar-mark-problem{background:var(--ink)}
+.rp-capacity .cap-push{display:flex;flex-wrap:wrap;gap:4px 26px;border:0;padding:0;margin:0;min-width:0}
+.rp-capacity .cap-push-choice{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px}
+.rp-capacity .cap-push-choice input{accent-color:var(--green);width:21px;height:21px;margin:0}
 .cap-editor{max-width:1040px}
 .cap-editor>h2:first-child{margin-top:8px}
 .cap-editor fieldset{border:1px solid var(--line);border-radius:12px;padding:14px 18px 18px;margin:20px 0 0;min-width:0}

@@ -119,6 +119,49 @@ void main() {
     expect(center.isUnread(notice), isFalse);
   });
 
+  testWidgets('a capacity alert opens the admin console', (tester) async {
+    final alert = PostDeeNotification(
+        title: 'Starter sales near the limit',
+        body: '45 of 50 sold',
+        receivedAt: DateTime.now(),
+        type: teamCapacityAlertPushType);
+    final center = PostDeeNotificationCenter()..add(alert);
+    var adminOpens = 0;
+    var connectionOpens = 0;
+    var chatOpens = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: NotificationsScreen(
+      center: center,
+      onOpenPost: (_) {},
+      onOpenSupportChat: () => chatOpens += 1,
+      onOpenConnectChannels: () => connectionOpens += 1,
+      onOpenAdminConsole: () => adminOpens += 1,
+    )));
+
+    await tester.tap(find.text('Starter sales near the limit'));
+    await tester.pump();
+    expect(adminOpens, 1);
+    expect(connectionOpens, 0);
+    expect(chatOpens, 0);
+    expect(center.isUnread(alert), isFalse);
+  });
+
+  testWidgets('a capacity alert is not tappable without an admin console to open',
+      (tester) async {
+    final center = PostDeeNotificationCenter()
+      ..add(PostDeeNotification(
+          title: 'Starter sales near the limit',
+          body: '45 of 50 sold',
+          receivedAt: DateTime.now(),
+          type: teamCapacityAlertPushType));
+    await tester.pumpWidget(MaterialApp(
+        home: NotificationsScreen(center: center, onOpenPost: (_) {})));
+    final tile = find.ancestor(
+        of: find.text('Starter sales near the limit'),
+        matching: find.byType(InkWell));
+    expect(tester.widget<InkWell>(tile.first).onTap, isNull);
+  });
+
   testWidgets('a team reply is not tappable without a chat to open',
       (tester) async {
     final center = PostDeeNotificationCenter()

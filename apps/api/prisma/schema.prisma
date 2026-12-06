@@ -301,8 +301,13 @@ model AdminCostSetting {
 }
 
 // Sales switches and capacity alert levels an owner saved on the admin
-// "capacity and sales" page. One row, id "global"; no row means the defaults
-// (every plan open). Holds no member data. version rises by one on every save.
+// "capacity and sales" page: the row with id "global"; no row means the
+// defaults (every plan open). A second row, id "alertPush" (2026-12-07),
+// holds which capacity alerts are pushed to the team's phones
+// ({ mode: ALL | PROBLEM_ONLY | OFF }; no row means ALL). It is a row of its
+// own because older API code validates the "global" row strictly. A CHECK
+// allows only these two ids. Holds no member data. version rises by one on
+// every save of a row.
 model AdminCapacitySetting {
   id        String   @id
   settings  Json

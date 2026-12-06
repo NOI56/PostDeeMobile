@@ -51,9 +51,12 @@
     for (const [key, value] of Object.entries(filters)) if (!known.has(key) && str(value)) parts.push(`${key} ${value}`);
     return parts.length ? `ตัวกรอง: ${parts.join(' · ')}` : 'ไม่มีตัวกรอง';
   }
-  // A capacity save in plain words: each plan or extra-set sales change, then how many alert levels changed.
+  // A capacity save in plain words: each plan or extra-set sales change, then how many alert levels changed,
+  // then the team phone push choice (saved on its own, logged without a version).
   const SALES_PRODUCTS = { STARTER: 'Starter', PRO: 'Pro', BUSINESS: 'Business', EXTRA_ACCOUNT_SETS: 'ชุดบัญชีเสริม' };
   const SALES_MODES = { OPEN: 'เปิดขาย', CLOSED: 'ปิดการขาย', CAPPED: 'จำกัดจำนวน' };
+  const PUSH_MODES = { ALL: 'แจ้งทุกระดับ', PROBLEM_ONLY: 'แจ้งเฉพาะระดับ มีปัญหา', OFF: 'ไม่แจ้งเข้ามือถือ' };
+  const pushMode = value => PUSH_MODES[value] ?? (str(value) || '—');
   function capacityChanges(detail) {
     const changes = cleanRows(detail.changes).filter(change => str(change.field));
     const parts = [];
@@ -65,6 +68,8 @@
     }
     const alerts = changes.filter(change => change.field.startsWith('alerts.')).length;
     if (alerts) parts.push(`เปลี่ยนระดับแจ้งเตือน ${count(alerts)} ค่า`);
+    const push = changes.find(change => change.field === 'alertPush.mode');
+    if (push) parts.push(`การแจ้งเตือนเข้ามือถือ: ${pushMode(push.from)} → ${pushMode(push.to)}`);
     if (detail.changesOmitted === true) parts.push('เปลี่ยนหลายค่า');
     else if (Array.isArray(detail.changes) && !changes.length) parts.push('ไม่มีค่าที่เปลี่ยน');
     return parts;

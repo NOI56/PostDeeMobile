@@ -38,6 +38,7 @@ The default `npm.cmd run test` skips real-PostgreSQL tests (`describe.skipIf`). 
 | `POSTDEE_TEST_DATABASE_URL` | `127.0.0.1:55441/postdee_addon_test` | monthly add-on, store-link slug reservation and theme membership, post claim |
 | `POSTDEE_SOCIAL_LINKING_TEST_DATABASE_URL` | `127.0.0.1:55482/postdee_batch2_test` | social connection linking |
 | `POSTDEE_POSTPROXY_DB_TEST_URL` | `127.0.0.1:55483/postdee_postproxy_test` | PostProxy publishing (post creation with outbox rows, outbox and reconciler reads, compare-and-set row transitions, post finalization, removal, webhook delivery records, account cascade) and group cleanup (cleanup listing, state updates, warning compare-and-set, live connect attempts, set removal, stored cursor and admin records, paid access end). Run the two files with `--no-file-parallelism`: in parallel on the small fixture, owner-lock serialization conflicts exhaust the retries. |
+| `POSTDEE_CAPACITY_TEST_DATABASE_URL` | `127.0.0.1:55491/postdee_capacity_test` | plan sales settings and counts, the capacity alert push row, capacity alert numbers (`capacity.database.test.ts`, `capacityAlertSource.database.test.ts`) |
 | `POSTDEE_ADDON_DB_TEST_URL` | no guard; use a disposable database | non-expiring add-on quota concurrency |
 | `POSTDEE_CAPTION_BATCH_DB_TEST_URL` | no guard; use a disposable database | caption credit batches |
 | `POSTDEE_CAPTION_STYLE_DB_TEST_URL` | any `127.0.0.1` or `localhost` database with every migration applied | caption style memory (concurrent slot writes, one-time import, User cascade) |

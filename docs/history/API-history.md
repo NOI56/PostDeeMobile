@@ -15,6 +15,42 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Capacity alert push mode, and a stand-in body for stickers and pictures (2026-12-07, local candidate)
+
+Two side effects of the 2026-12-05 Production deploy of `e725e2ea`, fixed
+after the owner's "เริ่มไล่แก้ไขเลย":
+
+- **Capacity alert pushes could not be turned down.** New owner-only
+  `POST /admin/api/capacity/alert-push` with exactly `{ mode }` (`ALL`,
+  `PROBLEM_ONLY` or `OFF`), and `alertPush: { mode, updatedAt }` in
+  `POST /admin/api/capacity/report`. The alert monitor reads the mode once per
+  run: `OFF` sends nothing, `PROBLEM_ONLY` skips WATCH checks before they are
+  recorded as pushed, and a run whose mode cannot be read sends nothing. Only
+  the phone push changes; the capacity and health pages show every level. A
+  change is logged with the existing `CAPACITY_SETTINGS_SAVE` kind (id
+  `capacity-alert-push:v<n>`, one change `alertPush.mode`, no `version`).
+- **Storage and migration.** The mode is a second `AdminCapacitySetting` row
+  (id `alertPush`), not a key of the `global` row, because code from before
+  this change checks the `global` row strictly and would read the starting
+  values (every plan on sale) after a rollback. Migration
+  `20261207100000_admin_capacity_alert_push_row` widens the table's id check
+  to `global` and `alertPush`; it changes no data. Deploy order: the
+  migration runs before the API starts, as usual; older API code keeps working
+  with it. The opt-in suite `capacity.database.test.ts` failed on the new row
+  before the migration and passes after it (fixture on port 55491).
+- **Stickers and pictures showed as an empty bubble in app builds from before
+  PR #470** (Play builds up to 2014), when the same member had sent them from a
+  newer app or the website. Only members send stickers and pictures; the admin
+  console sends text only. The member view (`GET /support/chat` and the two
+  send routes) now carries a short emoji stand-in as `body` for `STICKER` and
+  `IMAGE` messages. Apps that read `kind` ignore it, so no app change and no
+  client header is needed, and Play build 2015 is unaffected. The stored body
+  stays empty; the admin view, thread previews and the retry check are
+  unchanged.
+- **App (next store build after 2015).** A tap on a `team_capacity_alert` push,
+  from the system tray or the in-app list, opens `<API base URL>/admin` in the
+  phone's browser. No new text.
+
 ## Social connection trace keeps what PostProxy said (2026-12-06, local candidate)
 
 Owner report: connecting YouTube Shorts with a Google account that has no

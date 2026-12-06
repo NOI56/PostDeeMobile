@@ -95,6 +95,7 @@ class FirebasePushMessagingGateway
     void Function(String postId)? onOpenPost,
     void Function()? onOpenSupportChat,
     void Function()? onOpenConnectChannels,
+    void Function()? onOpenAdminConsole,
     void Function(PushNotificationMessage message)? onForegroundPostResult,
     void Function()? playSuccessSound,
     void Function()? playFailureSound,
@@ -115,6 +116,7 @@ class FirebasePushMessagingGateway
         _onOpenPost = onOpenPost,
         _onOpenSupportChat = onOpenSupportChat,
         _onOpenConnectChannels = onOpenConnectChannels,
+        _onOpenAdminConsole = onOpenAdminConsole,
         _onForegroundPostResult = onForegroundPostResult,
         _playSuccessSound = playSuccessSound ?? PostDeeSounds.success,
         _playFailureSound = playFailureSound ?? PostDeeSounds.failure,
@@ -138,6 +140,7 @@ class FirebasePushMessagingGateway
   final void Function(String postId)? _onOpenPost;
   final void Function()? _onOpenSupportChat;
   final void Function()? _onOpenConnectChannels;
+  final void Function()? _onOpenAdminConsole;
 
   /// A post result received while the app is open: the shell drops down a
   /// banner at the top, because Android shows nothing for it then.
@@ -459,6 +462,8 @@ class FirebasePushMessagingGateway
       _onOpenSupportChat?.call();
     } else if (notification.opensConnectChannels) {
       _onOpenConnectChannels?.call();
+    } else if (notification.opensAdminConsole) {
+      _onOpenAdminConsole?.call();
     }
   }
 
@@ -551,6 +556,7 @@ PushMessagingGateway createPushMessagingGatewayFromConfig({
   void Function(String postId)? onOpenPost,
   void Function()? onOpenSupportChat,
   void Function()? onOpenConnectChannels,
+  void Function()? onOpenAdminConsole,
   void Function(PushNotificationMessage message)? onForegroundPostResult,
   PostDeeAuthSessionStore? sessionStore,
 }) {
@@ -576,6 +582,7 @@ PushMessagingGateway createPushMessagingGatewayFromConfig({
     onOpenPost: onOpenPost,
     onOpenSupportChat: onOpenSupportChat,
     onOpenConnectChannels: onOpenConnectChannels,
+    onOpenAdminConsole: onOpenAdminConsole,
     onForegroundPostResult: onForegroundPostResult,
   );
 }

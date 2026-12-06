@@ -531,9 +531,11 @@ void main() {
     addTearDown(fixture.dispose);
     await fixture.seed(platforms: {'TIKTOK'});
     await fixture.mount(tester);
+    // The message names the long-clip box's tiles below it.
     expect(
-        find.text(
-            'TikTok requires a video no longer than 10 minutes. Deselect this channel or choose another video.'),
+        find.textContaining(RegExp(
+            r'^TikTok requires a video no longer than 10 minutes\. Choose “.+” '
+            r'below, or choose another video\.$')),
         findsOneWidget);
     // The channel stays chosen, and its row still names the limit.
     await tapVideoEnglishControl(tester, 'uploader-progress-2');

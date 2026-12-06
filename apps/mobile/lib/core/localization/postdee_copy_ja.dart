@@ -4726,6 +4726,12 @@ const japaneseUiTranslations = <String, String>{
       '。この動画はこのチャンネルに投稿できません。',
   '. Deselect this channel or choose another video.':
       '。このチャンネルの選択を外すか、別の動画を選んでください。',
+  '. Choose “Trim video to fit” or “Split into parts” below, or choose another video.':
+      '。下の「動画を長さに合わせてトリミング」か「パートに分割」を選ぶか、別の動画を選んでください。',
+  '. Choose “Trim video to fit” below, or choose another video.':
+      '。下の「動画を長さに合わせてトリミング」を選ぶか、別の動画を選んでください。',
+  '. Choose “Split into parts” below, or choose another video.':
+      '。下の「パートに分割」を選ぶか、別の動画を選んでください。',
   '. Check the original submission before starting a new post request.':
       '。新しい投稿リクエストを始める前に、最初の送信内容を確認してください。',
   '. Check the earlier post before sending again.':

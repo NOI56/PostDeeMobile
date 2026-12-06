@@ -270,17 +270,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Review opens TikTok's settings in place without the old consent; the
+  /// sheet is left open.
   Future<void> expectFreshConsentRequired(WidgetTester tester) async {
     await requestReview(tester);
-    expect(find.byKey(const ValueKey('uploader-platform-validation-TIKTOK')),
-        findsOneWidget);
     expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
-    final settings =
-        find.byKey(const ValueKey('uploader-platform-settings-TIKTOK'));
-    await tester.ensureVisible(settings);
-    await tester.pumpAndSettle();
-    await tester.tap(settings);
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+        findsOneWidget);
     expect(settingChecked(tester, 'music-consent'), isFalse);
     expect(
         tester

@@ -474,6 +474,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('uploader-progress-3')));
     await tester.pumpAndSettle();
+    // Review asks for TikTok's consent again in place; closed unsaved, the
+    // TikTok row shows it is missing.
+    expect(
+        tester
+            .widget<CheckboxListTile>(
+                find.byKey(const ValueKey('uploader-tiktok-music-consent')))
+            .value,
+        isFalse,
+        reason: 'Changing TikTok text requires fresh TikTok consent');
+    await tester
+        .tap(find.byKey(const ValueKey('uploader-platform-settings-cancel')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-platform-validation-TIKTOK')),
         findsOneWidget,
         reason: 'Changing TikTok text requires fresh TikTok consent');

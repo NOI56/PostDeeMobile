@@ -38,7 +38,9 @@ extension _UploaderActionBar on _UploaderScreenState {
     }
     // Null on the first step, which has no Back button.
     final previousStep = _previousWizardStep;
-    final nextStep = UploaderStepOrder.next(_currentStep);
+    final nextStep = _returnsToReview
+        ? UploaderStep.review
+        : UploaderStepOrder.next(_currentStep);
     final backAction = _press(
         PostDeePressFeedback(child: OutlinedButton(
           key: const ValueKey('uploader-wizard-back'),

@@ -576,6 +576,12 @@ const portugueseUiTranslations = <String, String>{
       '. Este vídeo não pode ser postado neste canal.',
   '. Deselect this channel or choose another video.':
       '. Desmarque este canal ou escolha outro vídeo.',
+  '. Choose “Trim video to fit” or “Split into parts” below, or choose another video.':
+      '. Escolha “Cortar o vídeo no tamanho certo” ou “Dividir em partes” abaixo, ou escolha outro vídeo.',
+  '. Choose “Trim video to fit” below, or choose another video.':
+      '. Escolha “Cortar o vídeo no tamanho certo” abaixo, ou escolha outro vídeo.',
+  '. Choose “Split into parts” below, or choose another video.':
+      '. Escolha “Dividir em partes” abaixo, ou escolha outro vídeo.',
   '. Check the original submission before starting a new post request.':
       '. Confira o envio original antes de iniciar uma nova solicitação de post.',
   '. Check the earlier post before sending again.':

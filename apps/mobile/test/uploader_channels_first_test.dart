@@ -7,9 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/shared/postdee_notice.dart';
 import 'package:postdee_mobile/features/uploader/clip_group_draft.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_defaults_store.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
@@ -54,6 +57,11 @@ class _Wizard {
   String locale = 'th';
   var apiWrites = 0;
 
+  /// TikTok can Direct Post and its accounts carry ids, so this device's
+  /// remembered channel settings apply; see [_signedInWizard].
+  bool tikTokDirect = false;
+  final defaults = _DefaultsStore();
+
   Future<PublishMediaMetadata> _probe(File file) async => PublishMediaMetadata(
         durationSeconds: duration,
         width: 1080,
@@ -86,11 +94,16 @@ class _Wizard {
             probePublishMedia: _probe,
             readVideoMetadata: (path) async => VideoDimensions(
                 width: 1080, height: 1920, durationSeconds: duration),
+            platformPublishDefaultsStore: defaults,
+            loadSubscription: tikTokDirect ? () async => _pro : null,
             loadSocialConnections: () async => [
               for (final platform in connected)
                 SocialConnectionResult(
                     platform: platform,
                     connected: true,
+                    directPostEnabled: tikTokDirect,
+                    connectionId: tikTokDirect ? 'local-$platform' : null,
+                    connectionRevision: tikTokDirect ? _revision : null,
                     displayName: identities ? 'Shop $platform' : null,
                     externalAccountId:
                         identities ? 'account-$platform' : null),
@@ -99,8 +112,24 @@ class _Wizard {
               for (final platform in connected)
                 SocialPublishingConnectionReadiness(
                     platform: platform,
-                    state: SocialPublishingState.connected),
+                    state: SocialPublishingState.connected,
+                    connectionId: tikTokDirect ? 'local-$platform' : null,
+                    connectionRevision: tikTokDirect ? _revision : null),
             ],
+            loadTikTokPublishingOptions: tikTokDirect
+                ? () async => const TikTokPublishingOptionsResult(
+                    connectionId: 'local-TIKTOK',
+                    creatorInfoRevision: _revision,
+                    creatorInfo: TikTokCreatorInfo(
+                        creatorAvatarUrl: '',
+                        creatorUsername: 'seller',
+                        creatorNickname: 'Shop TIKTOK',
+                        privacyLevelOptions: [TikTokPrivacyLevel.selfOnly],
+                        commentDisabled: false,
+                        duetDisabled: false,
+                        stitchDisabled: false,
+                        maxVideoPostDurationSec: 600))
+                : null,
             loadTikTokDurationOptions: () async =>
                 throw const ApiException('unavailable'),
             pickVideo: () async => PickedVideoFile(
@@ -130,6 +159,57 @@ class _Wizard {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
   }
+}
+
+const _revision =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const _pro = SubscriptionStatusResult(
+  userId: 'test-user',
+  plan: 'PRO',
+  status: 'ACTIVE',
+  phoneVerified: true,
+  requiresPhoneVerification: false,
+  canSchedule: true,
+  canUseAiCaptions: true,
+  canUseAnalytics: true,
+);
+
+/// This device's remembered channel settings.
+class _DefaultsStore implements PlatformPublishDefaultsStore {
+  PlatformPublishDefaults? value;
+  Object? loadError;
+  var loads = 0;
+
+  @override
+  Future<PlatformPublishDefaults?> load(
+      PlatformPublishDefaultsScope scope) async {
+    loads++;
+    if (loadError case final error?) throw error;
+    return value?.platform.apiValue == scope.platform.apiValue ? value : null;
+  }
+
+  @override
+  Future<void> save(PlatformPublishDefaultsScope scope,
+      PlatformPublishDefaults defaults,
+      {bool Function()? isCurrent}) async {}
+
+  @override
+  Future<void> clearForDeletedAccount(String ownerUserId) async {}
+}
+
+/// A signed-in seller whose TikTok can Direct Post and whose device
+/// remembers TikTok's Direct Post mode.
+Future<_Wizard> _signedInWizard(WidgetTester tester) async {
+  final previous = PostDeeAuthSessionStore.instance.session;
+  PostDeeAuthSessionStore.instance.signIn(AuthSession.authenticated(
+      userId: 'test-user', idToken: 'channels-first-token'));
+  addTearDown(() => PostDeeAuthSessionStore.instance.signIn(previous));
+  return (await _wizard(tester))
+    ..tikTokDirect = true
+    ..defaults.value = PlatformPublishDefaults.fromSettings(
+        SocialPlatform.tiktok,
+        const PlatformPublishSettings(
+            tiktokPublishMode: TikTokPublishMode.directPost));
 }
 
 Future<_Wizard> _wizard(WidgetTester tester) async {
@@ -204,6 +284,22 @@ Future<void> _next(WidgetTester tester) async {
 Future<void> _back(WidgetTester tester) async {
   await tester.tap(_key('uploader-wizard-back'));
   await tester.pumpAndSettle();
+}
+
+Future<void> _tapKey(WidgetTester tester, String key) async {
+  final finder = _key(key);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+final _settingsSheet = _key('uploader-platform-settings-sheet');
+
+Future<void> _completeFacebook(WidgetTester tester) async {
+  await _tapKey(tester, 'uploader-facebook-ai-no');
+  await _tapKey(tester, 'uploader-facebook-publish');
+  await _tapKey(tester, 'uploader-platform-settings-save');
 }
 
 /// Taps a step in the header without asserting where the seller lands.
@@ -297,6 +393,22 @@ void main() {
       await goToUploaderStep(tester, _channels);
       _expectCompleted({});
       expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets(
+        'channels stay complete while the clip is too long or a setting is '
+        'missing', (tester) async {
+      final wizard = await _wizard(tester)
+        ..connected = const ['FACEBOOK_REELS']
+        ..duration = 252;
+      await wizard.mount(tester);
+      await _select(tester, 'FACEBOOK_REELS');
+      await _next(tester);
+      await _pick(tester);
+      _expectOnStep(_clip);
+      // The clip is too long for Facebook, which has no Page choice yet:
+      // neither is the channels step's own check.
+      _expectCompleted({_channels});
     });
 
     for (final (locale, label, next) in const [
@@ -399,6 +511,50 @@ void main() {
       expect(find.text('เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน'), findsOneWidget);
     });
 
+    testWidgets('channels: ticking a channel clears that message',
+        (tester) async {
+      final wizard = await _wizard(tester);
+      await wizard.mount(tester);
+      await _next(tester);
+      expect(find.text('เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน'), findsOneWidget);
+      await _select(tester, 'TIKTOK');
+      _expectOnStep(_channels);
+      expect(find.text('เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน'), findsNothing);
+      await _next(tester);
+      _expectOnStep(_clip);
+    });
+
+    testWidgets('channels: the remembered TikTok mode applies on the way out',
+        (tester) async {
+      final wizard = await _signedInWizard(tester);
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      await _next(tester);
+      _expectOnStep(_clip);
+      expect(wizard.defaults.loads, 1);
+      // The channel row now shows the remembered Direct Post, not a draft.
+      await _back(tester);
+      expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
+      expect(find.text('ร่างใน TikTok'), findsNothing);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets('channels: a failed read of remembered settings stays there',
+        (tester) async {
+      const failed =
+          'โหลดค่าที่จำไว้ไม่สำเร็จ กรุณาเปิดตั้งค่าช่องทางเพื่อตรวจสอบก่อน';
+      final wizard = await _signedInWizard(tester);
+      wizard.defaults.loadError = StateError('storage');
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      await _next(tester);
+      _expectOnStep(_channels);
+      expect(find.text(failed), findsOneWidget);
+      // Not a problem with the channel choice, so changing it keeps it.
+      await _select(tester, 'TIKTOK');
+      expect(find.text(failed), findsOneWidget);
+    });
+
     testWidgets('channels: a channel needs a known account', (tester) async {
       final wizard = await _wizard(tester)..identities = false;
       await wizard.mount(tester);
@@ -446,10 +602,16 @@ void main() {
       await _pick(tester);
       await _next(tester);
       _expectOnStep(_clip);
-      expect(find.textContaining('กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่'),
-          findsOneWidget);
-      // The long-clip box on this step is the way out.
+      // The long-clip box on this step is the way out, and the message
+      // names its tiles.
       expect(_key('uploader-long-clip-actions'), findsOneWidget);
+      expect(_key('video-duration-trim-to-fit'), findsOneWidget);
+      expect(_key('uploader-clip-split-prompt'), findsOneWidget);
+      expect(
+          find.textContaining('ถึง 1 นาที 30 วินาที เลือก “ตัดคลิปให้พอดี” '
+              'หรือ “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่'),
+          findsOneWidget);
+      expect(find.textContaining('กรุณายกเลิกช่องทางนี้'), findsNothing);
       expect(wizard.apiWrites, 0);
     });
 
@@ -503,6 +665,50 @@ void main() {
       _expectOnStep(_clip);
       expect(find.text('เลือกวิดีโอจากเครื่องก่อน'), findsOneWidget);
       _expectCompleted({_channels});
+      // The clip comes after the channels the seller was on: Next goes on
+      // as usual.
+      _expectNextLabel('ถัดไป: เขียนแคปชั่น');
+    });
+
+    testWidgets('sent back to the clip, Next returns to the review check',
+        (tester) async {
+      final wizard = await _wizard(tester);
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      await goToUploaderStep(tester, _caption);
+      await _write(tester, 'แคปชั่นก่อนคลิป');
+      await _next(tester);
+      _expectOnStep(_clip);
+      expect(find.text('เลือกวิดีโอจากเครื่องก่อน'), findsOneWidget);
+      _expectNextLabel('ถัดไป: ตรวจทาน');
+      // The clip's own check still comes first.
+      await _next(tester);
+      _expectOnStep(_clip);
+      _expectNextLabel('ถัดไป: ตรวจทาน');
+      await _pick(tester);
+      await _next(tester);
+      _expectOnStep(_review);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets('leaving that step forgets the way back to review',
+        (tester) async {
+      final wizard = await _wizard(tester);
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      await goToUploaderStep(tester, _caption);
+      await _write(tester, 'แคปชั่นก่อนคลิป');
+      await _next(tester);
+      _expectOnStep(_clip);
+      _expectNextLabel('ถัดไป: ตรวจทาน');
+      await _back(tester);
+      _expectOnStep(_channels);
+      await _next(tester);
+      _expectOnStep(_clip);
+      _expectNextLabel('ถัดไป: เขียนแคปชั่น');
+      await _pick(tester);
+      await _next(tester);
+      _expectOnStep(_caption);
     });
 
     testWidgets('no caption: tapping review lands on the caption',
@@ -532,12 +738,46 @@ void main() {
       await _write(tester, 'คลิปยาว');
       await _next(tester);
       _expectOnStep(_clip);
-      expect(find.textContaining('กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่'),
-          findsOneWidget);
+      // The message points at the long-clip box on this step.
+      expect(_key('uploader-long-clip-actions'), findsOneWidget);
+      expect(find.textContaining('ด้านล่าง หรือเลือกคลิปใหม่'), findsOneWidget);
+      expect(find.textContaining('กรุณายกเลิกช่องทางนี้'), findsNothing);
+      _expectNextLabel('ถัดไป: ตรวจทาน');
     });
 
-    testWidgets('a channel setting still missing goes back to that channel',
-        (tester) async {
+    testWidgets(
+        'a channel setting still missing opens its settings, and saving goes '
+        'on to review', (tester) async {
+      final wizard = await _wizard(tester)
+        ..connected = const ['FACEBOOK_REELS', 'YOUTUBE_SHORTS'];
+      await wizard.mount(tester);
+      await _select(tester, 'FACEBOOK_REELS');
+      await _select(tester, 'YOUTUBE_SHORTS');
+      await _next(tester);
+      await _pick(tester);
+      await _next(tester);
+      await _write(tester, 'ตั้งค่ายังไม่ครบ');
+      await _next(tester);
+      // Facebook's settings open over the caption the seller is on.
+      expect(_settingsSheet, findsOneWidget);
+      expect(_key('uploader-facebook-publish'), findsOneWidget);
+      _expectOnStep(_caption);
+      await _completeFacebook(tester);
+      // Then the next channel still missing an answer, the same way.
+      expect(_settingsSheet, findsOneWidget);
+      expect(_key('uploader-youtube-made-for-kids-no'), findsOneWidget);
+      _expectOnStep(_caption);
+      await _tapKey(tester, 'uploader-youtube-made-for-kids-no');
+      await _tapKey(tester, 'uploader-youtube-synthetic-no');
+      await _tapKey(tester, 'uploader-platform-settings-save');
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_review);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets(
+        'closing those settings unsaved goes back to that channel, and Next '
+        'there returns to the review check', (tester) async {
       final wizard = await _wizard(tester)..connected = const ['FACEBOOK_REELS'];
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
@@ -546,10 +786,48 @@ void main() {
       await _next(tester);
       await _write(tester, 'ตั้งค่า Facebook ยังไม่ครบ');
       await _next(tester);
+      expect(_settingsSheet, findsOneWidget);
+      await _tapKey(tester, 'uploader-platform-settings-cancel');
+      expect(_settingsSheet, findsNothing);
       _expectOnStep(_channels);
       expect(_key('uploader-platform-validation-FACEBOOK_REELS'),
           findsOneWidget);
       expect(_key('publish-review-confirm'), findsNothing);
+      _expectNextLabel('ถัดไป: ตรวจทาน');
+
+      await _tapKey(tester, 'uploader-platform-settings-FACEBOOK_REELS');
+      await _completeFacebook(tester);
+      await _next(tester);
+      _expectOnStep(_review);
+      expect(wizard.apiWrites, 0);
+    });
+
+    testWidgets(
+        'TikTok Direct Post: no detour, its settings open at review and '
+        'saving goes on', (tester) async {
+      final wizard = await _signedInWizard(tester);
+      await wizard.mount(tester);
+      await _select(tester, 'TIKTOK');
+      await _next(tester);
+      await _pick(tester);
+      await _next(tester);
+      await _write(tester, 'โพสต์ตรงลง TikTok');
+      _expectNextLabel('ถัดไป: ตรวจทาน');
+      await _next(tester);
+      expect(_settingsSheet, findsOneWidget);
+      _expectOnStep(_caption);
+      expect(
+          tester
+              .widget<ChoiceChip>(_key('uploader-tiktok-mode-direct'))
+              .selected,
+          isTrue);
+      await _tapKey(tester, 'uploader-tiktok-privacy');
+      await tester.tap(find.text('เฉพาะฉัน').last);
+      await tester.pumpAndSettle();
+      await _tapKey(tester, 'uploader-tiktok-music-consent');
+      await _tapKey(tester, 'uploader-platform-settings-save');
+      expect(_settingsSheet, findsNothing);
+      _expectOnStep(_review);
       expect(wizard.apiWrites, 0);
     });
 

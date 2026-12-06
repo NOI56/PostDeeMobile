@@ -214,6 +214,13 @@ const _durationSuffixes = <String, String>{
   ' จึงโพสต์ช่องทางนี้ไม่ได้': '. This video cannot be posted to this channel.',
   ' กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่':
       '. Deselect this channel or choose another video.',
+  // The clip step names the long-clip box's tiles below the message.
+  ' เลือก “ตัดคลิปให้พอดี” หรือ “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่':
+      '. Choose “Trim video to fit” or “Split into parts” below, or choose another video.',
+  ' เลือก “ตัดคลิปให้พอดี” ด้านล่าง หรือเลือกคลิปใหม่':
+      '. Choose “Trim video to fit” below, or choose another video.',
+  ' เลือก “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่':
+      '. Choose “Split into parts” below, or choose another video.',
   ' กรุณาตรวจรายการเดิมก่อนเริ่มรายการโพสต์ใหม่':
       '. Check the original submission before starting a new post request.',
   ' กรุณาตรวจโพสต์เดิมก่อนส่งอีกครั้ง':

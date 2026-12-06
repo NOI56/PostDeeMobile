@@ -1365,6 +1365,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   String? _submissionInlineError;
   // A step identity (UploaderStep); a new post starts on the first in order.
   int _currentStep = UploaderStepOrder.first;
+  // The step the review gate sent the seller back to ([_returnsToReview]).
+  int? _reviewReturnStep;
   bool _allowExit = false;
   bool _isAskingToExit = false;
   String _savedFormSnapshot = '';
@@ -1783,7 +1785,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       0 => _localFilePathController.text.trim().isNotEmpty,
       1 => _clipCaptionComposer == null ? _hasAnyCaption : _composerHasCaption,
       2 => _clipCaptionComposer == null
-          ? _destinationsReady : _composerDestinationsReady,
+          ? _channelsRefusal() == null : _composerDestinationsReady,
       _ => false,
     };
   }
@@ -3543,6 +3545,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _facebookPageDraftSwitched = false;
       _captionEditingPlatform = SocialPlatform.tiktok;
       _platformValidationTarget = null;
+      _reviewReturnStep = null;
       _recoveredPost = null;
       _platformSettingsFromRestoredDraft = false;
       _postAgainNeedsFirstVideo = false;
@@ -6285,6 +6288,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _facebookPageDraftSwitched = false;
     _captionEditingPlatform = SocialPlatform.tiktok;
     _platformValidationTarget = null;
+    _reviewReturnStep = null;
     _recoveredPost = null;
     _platformSettingsFromRestoredDraft = false;
     _postAgainNeedsFirstVideo = false;
@@ -6335,6 +6339,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _activeClipGroupId = draft.clipGroupId;
       _activeIsClipGroupSource = draft.isClipGroupSource;
       _platformValidationTarget = null;
+      _reviewReturnStep = null;
       _recoveredPost = null;
       _platformSettingsFromRestoredDraft = true;
       _captionEditingPlatform = SocialPlatform.tiktok;
@@ -8182,7 +8187,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   void _setPlatformSelected(SocialPlatform platform, bool isSelected) {
     if (widget.clipGroupEditor) return;
     if (isSelected && _durationProblem(platform) != null) return;
-    setState(() {
+    _changeChannelChoice(() {
       _clearTikTokFreshness();
       if (isSelected && _connectedPlatforms.contains(platform)) {
         _selectedPlatforms.add(platform);
@@ -8472,7 +8477,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     final compatible = _connectedPlatforms
         .where((platform) => _durationProblem(platform) == null)
         .toList();
-    setState(() {
+    _changeChannelChoice(() {
       _clearTikTokFreshness();
       _selectedPlatforms.addAll(compatible);
     });
@@ -8480,7 +8485,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   void _clearSelectedPlatforms() {
     if (widget.clipGroupEditor) return;
-    setState(() {
+    _changeChannelChoice(() {
       _clearTikTokFreshness();
       _selectedPlatforms.clear();
       _draftUnavailablePlatforms.clear();

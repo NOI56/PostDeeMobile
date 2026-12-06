@@ -896,6 +896,18 @@ const commonUiTranslations = <String, (String, String)>{
     '. Bỏ chọn kênh này hoặc chọn video khác.',
     '. Alisin sa pagpili ang channel na ito o pumili ng ibang video.'
   ),
+  '. Choose “Trim video to fit” or “Split into parts” below, or choose another video.': (
+    '. Chọn “Cắt video cho vừa” hoặc “Chia thành nhiều phần” bên dưới, hoặc chọn video khác.',
+    '. Piliin ang “I-trim ang video para magkasya” o “Hatiin sa mga bahagi” sa ibaba, o pumili ng ibang video.'
+  ),
+  '. Choose “Trim video to fit” below, or choose another video.': (
+    '. Chọn “Cắt video cho vừa” bên dưới, hoặc chọn video khác.',
+    '. Piliin ang “I-trim ang video para magkasya” sa ibaba, o pumili ng ibang video.'
+  ),
+  '. Choose “Split into parts” below, or choose another video.': (
+    '. Chọn “Chia thành nhiều phần” bên dưới, hoặc chọn video khác.',
+    '. Piliin ang “Hatiin sa mga bahagi” sa ibaba, o pumili ng ibang video.'
+  ),
   '. Check the original submission before starting a new post request.': (
     '. Kiểm tra lần gửi ban đầu trước khi tạo yêu cầu đăng mới.',
     '. Tingnan ang orihinal na pagpapadala bago gumawa ng bagong post request.'

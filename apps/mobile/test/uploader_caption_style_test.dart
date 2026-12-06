@@ -1183,8 +1183,13 @@ void main() {
     await _showAiPanel(tester, fixture, select: 'FACEBOOK_REELS');
     await _generate(tester);
     await _editAndNext(tester, 'ข้อความที่ฉันแก้ให้เป็นตัวเอง');
-    // Facebook's settings are not chosen yet, so review sends the seller to
-    // the channels step and nothing is remembered.
+    // Facebook's settings are not chosen yet, so review opens them; closed
+    // unsaved, the seller is sent to the channels step and nothing is
+    // remembered.
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+        findsOneWidget);
+    expect(fixture.store.saves, isEmpty);
+    await _tap(tester, 'uploader-platform-settings-cancel');
     expect(
         find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
     expect(

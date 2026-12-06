@@ -451,16 +451,16 @@ void main() {
     expect(_key('uploader-step-body-1'), findsNothing);
     expect(_key('uploader-step-body-3'), findsNothing);
     expect(find.textContaining('1 นาที 30 วินาที'), findsWidgets);
-    expect(find.textContaining('กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่'),
-        findsOneWidget);
+    // The clip step names its long-clip box as the way out.
+    expect(find.textContaining('ด้านล่าง หรือเลือกคลิปใหม่'), findsOneWidget);
     // Review from the channels step stops on the clip step, which owns it.
     await goToUploaderStep(tester, 2);
     await _tap(tester, 'uploader-progress-3');
     expect(_key('uploader-step-body-0'), findsOneWidget);
     expect(_key('uploader-step-body-3'), findsNothing);
     expect(find.textContaining('1 นาที 30 วินาที'), findsWidgets);
-    expect(find.textContaining('กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่'),
-        findsOneWidget);
+    // The clip step names its long-clip box as the way out.
+    expect(find.textContaining('ด้านล่าง หรือเลือกคลิปใหม่'), findsOneWidget);
     expect(_key('publish-review-confirm'), findsNothing);
     fixture.expectNoRemoteEffects();
   });

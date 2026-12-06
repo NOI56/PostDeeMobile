@@ -150,6 +150,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
                   : null) !=
           null,
     );
+    final channelsError = _channelsRefusal()?.message;
     // The set first, so each channel's binding below is that set's account.
     final setNumber = plan.setNumber;
     if (setNumber != null && setNumber != _accountSetForRequest) {
@@ -184,6 +185,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
         _platformValidationTarget = null;
         _errorMessage = null;
       }
+      _clearFixedChannelsError(channelsError);
       _channelPresetApplied = (
         id: preset.id,
         name: preset.name,

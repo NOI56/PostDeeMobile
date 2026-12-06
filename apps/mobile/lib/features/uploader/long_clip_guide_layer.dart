@@ -295,7 +295,7 @@ class _LongClipGuideLayerState extends State<LongClipGuideLayer>
                       trimText(context, 'ตัดคลิปให้พอดี', 'Trim video to fit'),
                       trimText(
                           context,
-                          'ตัดเหลือช่วงเดียวที่ยาวพอดีกับช่องทางนั้น',
+                          'ตัดเหลือช่วงเดียวที่ยาวพอดีกับช่องทาง',
                           'Keeps one section that fits the channel.'),
                     ),
                     const SizedBox(height: AppTheme.spaceSm),

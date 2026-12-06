@@ -473,6 +473,42 @@ void main() {
           findsOneWidget);
     });
 
+    // The owner, 2026-12-06: a Direct Post goes live on TikTok by itself, so
+    // telling the seller to finish a draft in the TikTok app is wrong there.
+    for (final english in [false, true]) {
+      testWidgets(
+          '${english ? 'English' : 'Thai'} TikTok note shows only for a draft',
+          (tester) async {
+        final draftNote = english
+            ? 'Finish TikTok drafts in the TikTok app.'
+            : 'ร่างใน TikTok ต้องไปโพสต์ต่อในแอป TikTok';
+        await tester.pumpWidget(guide(duration: 200, english: english));
+        await tester.pumpAndSettle();
+        expect(tikTokNote, findsOneWidget);
+        expect(find.text(draftNote), findsOneWidget);
+
+        await tester.pumpWidget(
+            guide(duration: 200, english: english, direct: true));
+        await tester.pumpAndSettle();
+        expect(tikTokNote, findsNothing);
+        expect(find.text(draftNote), findsNothing);
+        // The Shorts note does not depend on the TikTok send mode.
+        expect(shortsNote, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('Direct Post with TikTok alone leaves no footnote divider',
+        (tester) async {
+      await tester.pumpWidget(guide(
+          duration: 200, direct: true, visible: const [SocialPlatform.tiktok]));
+      await tester.pumpAndSettle();
+      expect(tikTokNote, findsNothing);
+      expect(shortsNote, findsNothing);
+      expect(find.byType(Divider), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('without TikTok or Shorts there is no divider or footnote',
         (tester) async {
       await tester.pumpWidget(guide(duration: 200, visible: const [

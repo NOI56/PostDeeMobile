@@ -863,8 +863,8 @@ const commonUiTranslations = <String, (String, String)>{
     'Tapusin ang mga TikTok draft sa TikTok app.'
   ),
   'Landscape clips get black bars to post as Shorts.': (
-    'Video ngang được thêm viền đen để đăng thành Shorts.',
-    'Nilalagyan ng itim na bar ang landscape na video para maging Shorts.'
+    'Video ngang được thêm viền đen thành Shorts.',
+    'May itim na bar ang landscape na video sa Shorts.'
   ),
   'TikTok requires a video no longer than {limit}': (
     'TikTok yêu cầu video không dài quá {limit}',

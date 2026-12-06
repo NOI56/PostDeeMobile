@@ -551,7 +551,7 @@ const spanishUiTranslations = <String, String>{
   'Finish TikTok drafts in the TikTok app.':
       'Termina tus borradores en la app de TikTok.',
   'Landscape clips get black bars to post as Shorts.':
-      'Los clips horizontales llevan barras negras para publicarse como Shorts.',
+      'Clips horizontales con barras negras en Shorts.',
   'TikTok requires a video no longer than {limit}':
       'TikTok requiere un video de {limit} como máximo',
   '{count} minute':

@@ -452,11 +452,11 @@ void main() {
       ),
       'vi': (
         'Hoàn tất bản nháp TikTok trong ứng dụng TikTok.',
-        'Video ngang được thêm viền đen để đăng thành Shorts.'
+        'Video ngang được thêm viền đen thành Shorts.'
       ),
       'tl': (
         'Tapusin ang mga TikTok draft sa TikTok app.',
-        'Nilalagyan ng itim na bar ang landscape na video para maging Shorts.'
+        'May itim na bar ang landscape na video sa Shorts.'
       ),
       'ja': (
         'TikTokの下書きはTikTokアプリで仕上げてください。',
@@ -464,11 +464,11 @@ void main() {
       ),
       'es': (
         'Termina tus borradores en la app de TikTok.',
-        'Los clips horizontales llevan barras negras para publicarse como Shorts.'
+        'Clips horizontales con barras negras en Shorts.'
       ),
       'pt': (
         'Finalize seus rascunhos no app do TikTok.',
-        'Clipes na horizontal ganham barras pretas para virar Shorts.'
+        'Clipes horizontais têm barras pretas no Shorts.'
       ),
     };
     for (final MapEntry(key: code, value: (tikTok, shorts)) in notes.entries) {

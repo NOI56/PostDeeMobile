@@ -365,10 +365,11 @@ class VideoDurationGuide extends StatelessWidget {
         );
     // Each note belongs to one channel's row and shows only with it.
     final notes = [
-      if (listed.contains(SocialPlatform.tiktok))
-        // One short sentence per line (owner, 2026-12-06): the TikTok row
-        // already shows the account's limit, so the note no longer repeats
-        // that the length depends on the account.
+      // One short sentence per line (owner, 2026-12-06): the TikTok row
+      // already shows the account's limit, so the note no longer repeats
+      // that the length depends on the account. Only a draft needs finishing
+      // in the TikTok app; a Direct Post goes live by itself.
+      if (listed.contains(SocialPlatform.tiktok) && !_isTikTokDirect)
         PostDeeBalancedWrap(
           key: const ValueKey('video-duration-note-tiktok'),
           child: Text(

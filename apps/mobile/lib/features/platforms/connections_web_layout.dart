@@ -251,8 +251,8 @@ class _ConnectionsWebLayout extends StatelessWidget {
             size: 18, color: AppTheme.textSecondary),
         const SizedBox(width: AppTheme.spaceSm),
         Expanded(
-          child: Text(keepWordsTogether('$sentence $newTab'),
-              style: AppTheme.labelText),
+          child: PostDeeBalancedWrap(child: Text(keepWordsTogether('$sentence $newTab'),
+              style: AppTheme.labelText)),
         ),
       ],
     );
@@ -375,14 +375,14 @@ class _ChannelCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       platform.label,
                       style: AppTheme.uiFont(
                         fontSize: AppTheme.fontHeading,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimary,
                       ),
-                    ),
+                    )),
                     if (displayName != null && displayName.isNotEmpty)
                       Text(
                         displayName,
@@ -403,26 +403,26 @@ class _ChannelCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppTheme.spaceLg),
-          Text(keepWordsTogether(detail),
+          PostDeeBalancedWrap(child: Text(keepWordsTogether(detail),
               key: ValueKey('web-channel-detail-${platform.apiValue}'),
-              style: AppTheme.labelText),
+              style: AppTheme.labelText)),
           if (note != null) ...[
             const SizedBox(height: AppTheme.spaceXs),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               keepWordsTogether(note),
               key: ValueKey(planLocked
                   ? 'profile-platform-plan-locked-note-${platform.apiValue}'
                   : 'profile-platform-reconnect-note-${platform.apiValue}'),
               style: s._channelNoteStyle(status),
-            ),
+            )),
           ],
           if (movedAwayAt != null) ...[
             const SizedBox(height: AppTheme.spaceXs),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               s._movedAwayText(context, movedAwayAt),
               key: ValueKey('profile-platform-moved-${platform.apiValue}'),
               style: AppTheme.captionText,
-            ),
+            )),
           ],
           const SizedBox(height: AppTheme.spaceLg),
           if (waiting) _waitSection(context) else _actions(context),
@@ -637,14 +637,14 @@ class _ChannelCard extends StatelessWidget {
       children: [
         Divider(height: 1, thickness: 1, color: AppTheme.borderSoft),
         const SizedBox(height: AppTheme.spaceLg),
-        Text(
+        PostDeeBalancedWrap(child: Text(
           keepWordsTogether(_text(context, 'รอเชื่อมต่อ ${platform.label}',
               'Waiting for ${platform.label} to connect')),
           style: AppTheme.bodyStrong,
-        ),
+        )),
         const SizedBox(height: AppTheme.spaceXs),
-        Text(keepWordsTogether(connectWebReturnHint(context)),
-            style: AppTheme.labelText),
+        PostDeeBalancedWrap(child: Text(keepWordsTogether(connectWebReturnHint(context)),
+            style: AppTheme.labelText)),
         const SizedBox(height: AppTheme.spaceMd),
         Wrap(
           spacing: AppTheme.spaceSm,

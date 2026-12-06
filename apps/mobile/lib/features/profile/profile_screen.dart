@@ -322,9 +322,9 @@ class _ProfileScreenState extends State<ProfileScreen>
       builder: (dialogContext) => AlertDialog(
         key: const ValueKey('sign-out-confirm-dialog'),
         scrollable: true,
-        title: Text(_profileText(dialogContext, 'ออกจากระบบไหม?', 'Sign out?')),
+        title: PostDeeBalancedWrap(child: Text(_profileText(dialogContext, 'ออกจากระบบไหม?', 'Sign out?'))),
         // A website sign-out ends the session in this browser, not on a phone.
-        content: Text(PostDeeLayout.isWeb
+        content: PostDeeBalancedWrap(child: Text(PostDeeLayout.isWeb
             ? _profileText(
                 dialogContext,
                 'ต้องเข้าสู่ระบบอีกครั้งเพื่อใช้งาน PostDee ในเบราว์เซอร์นี้',
@@ -332,7 +332,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             : _profileText(
                 dialogContext,
                 'ต้องเข้าสู่ระบบอีกครั้งเพื่อใช้งาน PostDee บนเครื่องนี้',
-                "You'll need to sign in again to use PostDee on this phone.")),
+                "You'll need to sign in again to use PostDee on this phone."))),
         actions: [
           TextButton(
               key: const ValueKey('sign-out-cancel'),
@@ -425,12 +425,12 @@ class _ProfileScreenState extends State<ProfileScreen>
                   'Choose your app store')),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
                 _profileText(
                     sheetContext,
                     'เลือกร้านค้าแอปที่คุณเคยจ่ายเงิน แม้ตอนนี้จะใช้เครื่องอีกระบบ',
                     'Choose where you paid, even if you now use a different kind of phone.'),
-                style: AppTheme.bodyText.copyWith(color: AppTheme.textSecondary)),
+                style: AppTheme.bodyText.copyWith(color: AppTheme.textSecondary))),
           ),
           for (final choice in [
             (
@@ -1149,14 +1149,14 @@ class _ProfileSection extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 2, bottom: 10),
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               title,
               style: TextStyle(
                 fontSize: AppTheme.fontCaption,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.textSecondary,
               ),
-            ),
+            )),
           ),
           ...children,
         ],
@@ -1206,7 +1206,7 @@ class _ProfileDataStatusCard extends StatelessWidget {
                 ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   message,
                   style: TextStyle(
                     fontSize: AppTheme.fontCaption,
@@ -1214,7 +1214,7 @@ class _ProfileDataStatusCard extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                     color: AppTheme.textSecondary,
                   ),
-                ),
+                )),
               ),
             ],
           ),
@@ -1280,38 +1280,38 @@ class _ProfileHeaderCard extends StatelessWidget {
                       color: AppTheme.mint,
                       shape: BoxShape.circle,
                     ),
-                    child: Text(
+                    child: PostDeeBalancedWrap(child: Text(
                       initial,
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.accentCyanInk,
                       ),
-                    ),
+                    )),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        PostDeeBalancedWrap(child: Text(
                           name,
                           style: TextStyle(
                             fontSize: AppTheme.fontHeading,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.textPrimary,
                           ),
-                        ),
+                        )),
                         const SizedBox(height: 3),
-                        Text(
+                        PostDeeBalancedWrap(child: Text(
                           email,
                           style: TextStyle(
                             fontSize: AppTheme.fontCaption,
                             color: AppTheme.textSecondary,
                           ),
-                        ),
+                        )),
                         const SizedBox(height: 3),
-                        Text(
+                        PostDeeBalancedWrap(child: Text(
                           emailVerified
                               ? _profileText(
                                   context, 'ยืนยันอีเมลแล้ว', 'Email verified')
@@ -1324,16 +1324,16 @@ class _ProfileHeaderCard extends StatelessWidget {
                             fontSize: AppTheme.fontMicro,
                             color: AppTheme.textSecondary,
                           ),
-                        ),
+                        )),
                         const SizedBox(height: 8),
-                        Text(
+                        PostDeeBalancedWrap(child: Text(
                           _profileText(context, 'แก้ไขโปรไฟล์', 'Edit profile'),
                           style: TextStyle(
                             fontSize: AppTheme.fontCaption,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.accentCyanInk,
                           ),
-                        ),
+                        )),
                       ],
                     ),
                   ),
@@ -1382,14 +1382,14 @@ class _StatusPill extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
-                    child: Text(
+                    child: PostDeeBalancedWrap(child: Text(
                       label,
                       style: TextStyle(
                         fontSize: AppTheme.fontMicro,
                         fontWeight: FontWeight.w600,
                         color: foreground,
                       ),
-                    ),
+                    )),
                   ),
                 ],
               ),
@@ -1479,23 +1479,23 @@ class _ProfileMenuRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         label,
                         style: TextStyle(
                           fontSize: AppTheme.fontBody,
                           fontWeight: FontWeight.w500,
                           color: AppTheme.textPrimary,
                         ),
-                      ),
+                      )),
                       if (detail != null) ...[
                         const SizedBox(height: 3),
-                        Text(
+                        PostDeeBalancedWrap(child: Text(
                           detail!,
                           style: TextStyle(
                             fontSize: AppTheme.fontCaption,
                             color: AppTheme.textSecondary,
                           ),
-                        ),
+                        )),
                       ],
                       if (stackValue && value != null) ...[
                         const SizedBox(height: 6),
@@ -1605,31 +1605,31 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
 
     final details = <Widget>[
       if (monthlyKnown)
-        Text(
+        PostDeeBalancedWrap(child: Text(
           _profileText(context, '1 เครดิตโพสต์ = โพสต์ 1 ช่องทาง',
               '1 post credit = 1 post to 1 channel'),
           key: const ValueKey('profile-plan-unit-hint'),
           style: detailStyle,
-        ),
+        )),
       // Two plain lines instead of one "·"-joined line (owner decision
       // 2026-12-01).
       if (hasAddon && isPaid) ...[
-        Text(
+        PostDeeBalancedWrap(child: Text(
             _profileText(context, 'เครดิตซื้อเพิ่มไม่หมดอายุ',
                 'Purchased credits do not expire'),
-            style: detailStyle),
-        Text(
+            style: detailStyle)),
+        PostDeeBalancedWrap(child: Text(
             _profileText(context, 'ใช้เครดิตรายเดือนก่อน',
                 'Monthly credits are used first'),
-            style: detailStyle),
+            style: detailStyle)),
       ],
       if (reset != null)
-        Text(
+        PostDeeBalancedWrap(child: Text(
             _profileText(
                 context,
                 'เครดิตรายเดือนเริ่มรอบใหม่ ${postDeeDateTime(reset, languageCode: 'th')}',
                 'Monthly credits reset on ${postDeeDateTime(reset, languageCode: postDeeLanguageCode(context))}'),
-            style: detailStyle),
+            style: detailStyle)),
     ];
     final detailsLabel =
         _profileText(context, 'รายละเอียดเครดิต', 'Credit details');
@@ -1663,10 +1663,10 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   _profileText(context, 'แพ็กเกจปัจจุบัน', 'Current plan'),
                   style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary),
-                ),
+                )),
                 const SizedBox(height: 4),
                 // The status pill wraps under the plan name when the row is
                 // too narrow (small phones, large text) instead of overflowing.
@@ -1675,14 +1675,14 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                   runSpacing: AppTheme.spaceXs,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       name,
                       style: TextStyle(
                         fontSize: AppTheme.fontHeading,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.textPrimary,
                       ),
-                    ),
+                    )),
                     if (isPaid || isBasic)
                       PostDeeSoftPill(
                         key: const ValueKey('profile-plan-status'),
@@ -1697,7 +1697,7 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                 ),
                 if (phoneGate) ...[
                   const SizedBox(height: 8),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     // "0 / 3 left" before verification read as a used-up
                     // quota, so the phone gate explains the allowance.
                     _profileText(
@@ -1706,10 +1706,10 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                         'Verify your phone to get $limit free post credits per month'),
                     key: const ValueKey('profile-plan-credits-headline'),
                     style: secondaryStyle,
-                  ),
+                  )),
                 ] else if (unlimitedPosts) ...[
                   const SizedBox(height: 8),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     _profileText(context, 'โพสต์ไม่จำกัด', 'Unlimited posts'),
                     key: const ValueKey('profile-plan-credits-headline'),
                     style: TextStyle(
@@ -1717,7 +1717,7 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                       fontWeight: FontWeight.w700,
                       color: AppTheme.textPrimary,
                     ),
-                  ),
+                  )),
                 ] else if (headlineUnits != null) ...[
                   const SizedBox(height: 8),
                   PostDeeRollingCount(
@@ -1756,44 +1756,44 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     _profileText(context, 'รายเดือน เหลือ $remaining จาก $limit',
                         'Monthly: $remaining of $limit left'),
                     key: const ValueKey('profile-plan-monthly-line'),
                     style: secondaryStyle,
-                  ),
+                  )),
                   // The reset date on its own line, not glued on with "·"
                   // (owner decision 2026-12-01).
                   if (reset != null)
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       _profileText(
                           context,
                           'เริ่มรอบใหม่ ${postDeeDate(reset, languageCode: 'th', withYear: false)}',
                           'Resets ${postDeeDate(reset, languageCode: postDeeLanguageCode(context), withYear: false)}'),
                       key: const ValueKey('profile-plan-monthly-reset'),
                       style: secondaryStyle,
-                    ),
+                    )),
                 ],
                 if (hasAddon) ...[
                   const SizedBox(height: 2),
                   // Purchased balances always stay on screen, even when a
                   // free plan cannot spend them yet.
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     _profileText(
                         context,
                         'ซื้อเพิ่ม: โพสต์ ${subscription.addonPostUnits}, AI ${subscription.addonAiCaptions}',
                         'Purchased: ${subscription.addonPostUnits} post, ${subscription.addonAiCaptions} AI'),
                     key: const ValueKey('profile-plan-addon-balance'),
                     style: secondaryStyle,
-                  ),
+                  )),
                   if (!isPaid) ...[
                     const SizedBox(height: 2),
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                         _profileText(
                             context,
                             'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro',
                             'Your credits are kept. You can use them with Starter or Pro.'),
-                        style: detailStyle),
+                        style: detailStyle)),
                   ],
                 ],
                 if (details.isNotEmpty) ...[
@@ -1814,14 +1814,14 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Flexible(
-                              child: Text(
+                              child: PostDeeBalancedWrap(child: Text(
                                 detailsLabel,
                                 style: TextStyle(
                                   fontSize: AppTheme.fontCaption,
                                   fontWeight: FontWeight.w600,
                                   color: AppTheme.accentCyanInk,
                                 ),
-                              ),
+                              )),
                             ),
                             const SizedBox(width: 2),
                             AnimatedRotation(
@@ -1945,7 +1945,7 @@ class _DeleteAccountButton extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     _profileText(sheetContext, 'ก่อนลบบัญชี',
                         'Before deleting your account'),
                     style: TextStyle(
@@ -1953,9 +1953,9 @@ class _DeleteAccountButton extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       color: AppTheme.textPrimary,
                     ),
-                  ),
+                  )),
                   const SizedBox(height: 8),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     _profileText(
                         sheetContext,
                         'ลบแล้วกู้คืนไม่ได้ ข้อมูลบัญชี PostDee จะถูกลบถาวร '
@@ -1968,9 +1968,9 @@ class _DeleteAccountButton extends StatelessWidget {
                       height: 1.55,
                       color: AppTheme.textSecondary,
                     ),
-                  ),
+                  )),
                   const SizedBox(height: 14),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     subscription != null &&
                             (subscription!.addonPostUnits > 0 ||
                                 subscription!.addonAiCaptions > 0)
@@ -1986,7 +1986,7 @@ class _DeleteAccountButton extends StatelessWidget {
                             'Any purchased credits remaining cannot be used after account deletion. Check your balance before confirming.'),
                     style: TextStyle(
                         fontSize: AppTheme.fontLabel, height: 1.5, color: AppTheme.textPrimary),
-                  ),
+                  )),
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.all(14),
@@ -2006,7 +2006,7 @@ class _DeleteAccountButton extends StatelessWidget {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(
+                          child: PostDeeBalancedWrap(child: Text(
                             Theme.of(sheetContext).platform ==
                                     TargetPlatform.iOS
                                 ? (subscription?.isBusiness == true
@@ -2040,7 +2040,7 @@ class _DeleteAccountButton extends StatelessWidget {
                               height: 1.45,
                               color: AppTheme.textPrimary,
                             ),
-                          ),
+                          )),
                         ),
                       ],
                     ),

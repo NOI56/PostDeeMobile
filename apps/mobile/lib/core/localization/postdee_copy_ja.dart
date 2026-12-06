@@ -4680,8 +4680,10 @@ const japaneseUiTranslations = <String, String>{
       'このクリップ：{seconds}秒',
   'Limits when sending through PostDee':
       'PostDee経由で送信する場合の制限',
-  'Finish TikTok drafts in the TikTok app. Length limits depend on your account. Landscape clips get black bars automatically so they post as Shorts.':
-      'TikTokの下書きはTikTokアプリで仕上げてください。長さの上限はアカウントによって異なります。横向きのクリップには自動で黒帯が付き、Shortsとして投稿されます。',
+  'Finish TikTok drafts in the TikTok app.':
+      'TikTokの下書きはTikTokアプリで仕上げてください。',
+  'Landscape clips get black bars to post as Shorts.':
+      '横向きのクリップには黒帯が付き、Shortsとして投稿されます。',
   'TikTok requires a video no longer than {limit}':
       'TikTokでは{limit}以内の動画が必要です',
   '{count} minute':

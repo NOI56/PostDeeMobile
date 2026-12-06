@@ -644,13 +644,13 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
         padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg, AppTheme.spaceSm,
             AppTheme.spaceLg, AppTheme.spaceXl),
         child: Column(children: [
-          Text(_text('ยังไม่มีโพสต์', 'No posts yet'),
-              textAlign: TextAlign.center, style: AppTheme.bodyStrong),
+          PostDeeBalancedWrap(child: Text(_text('ยังไม่มีโพสต์', 'No posts yet'),
+              textAlign: TextAlign.center, style: AppTheme.bodyStrong)),
           const SizedBox(height: AppTheme.spaceXs),
-          Text(
+          PostDeeBalancedWrap(child: Text(
               _text('โพสต์ที่สร้างจะแสดงที่นี่', 'Your posts will appear here'),
               textAlign: TextAlign.center,
-              style: AppTheme.labelText),
+              style: AppTheme.labelText)),
           const SizedBox(height: AppTheme.spaceMd),
           PostDeePressFeedback(
               child: FilledButton(
@@ -799,9 +799,9 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
     } else if (_profileFailed && profile == null) {
       body = Row(children: [
         Expanded(
-          child: Text(
+          child: PostDeeBalancedWrap(child: Text(
               _text('ตรวจสอบลิงก์ร้านไม่ได้', 'Could not check store link'),
-              style: AppTheme.labelText),
+              style: AppTheme.labelText)),
         ),
         TextButton(
           key: const ValueKey('web-home-link-retry'),
@@ -916,14 +916,14 @@ class _Card extends StatelessWidget {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text(
+                    child: PostDeeBalancedWrap(child: Text(
                       title,
                       style: AppTheme.uiFont(
                         fontSize: AppTheme.fontBody,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimary,
                       ),
-                    ),
+                    )),
                   ),
                 ),
                 if (action != null) action,
@@ -997,14 +997,14 @@ class _StatusBadge extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         LinkInBioPublicationDot(published: published),
         const SizedBox(width: AppTheme.spaceXs + 2),
-        Text(
+        PostDeeBalancedWrap(child: Text(
           label,
           style: AppTheme.uiFont(
             fontSize: AppTheme.fontCaption,
             fontWeight: FontWeight.w600,
             color: done ? AppTheme.statusDoneInk : AppTheme.statusNeutralInk,
           ),
-        ),
+        )),
       ]),
     );
   }
@@ -1067,31 +1067,31 @@ class _StatTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     label,
                     style: AppTheme.uiFont(
                       fontSize: AppTheme.fontLabel,
                       color:
                           problem ? AppTheme.danger : AppTheme.textSecondary,
                     ),
-                  ),
+                  )),
                   const SizedBox(height: AppTheme.spaceXs),
                   if (value == null && loading)
                     PostDeeSkeleton(width: 56, height: 28, animate: loading)
                   else
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       value ?? '–',
                       style: AppTheme.uiFont(
                         fontSize: AppTheme.fontTitle,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.textPrimary,
                       ),
-                    ),
+                    )),
                   const SizedBox(height: AppTheme.spaceXs),
                   if (detail == null && loading)
                     PostDeeSkeleton(width: 96, height: 11, animate: loading)
                   else if (detail != null)
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       detail,
                       style: AppTheme.uiFont(
                         fontSize: AppTheme.fontCaption,
@@ -1101,7 +1101,7 @@ class _StatTile extends StatelessWidget {
                             ? AppTheme.accentCyanInk
                             : AppTheme.textSecondary,
                       ),
-                    ),
+                    )),
                 ],
               ),
             ),
@@ -1163,11 +1163,11 @@ class _UpNextRow extends StatelessWidget {
                       style: AppTheme.uiFont(
                           fontSize: AppTheme.fontMicro,
                           color: AppTheme.textSecondary)),
-                  Text('${at.day}',
+                  PostDeeBalancedWrap(child: Text('${at.day}',
                       style: AppTheme.uiFont(
                           fontSize: AppTheme.fontHeading,
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.textPrimary)),
+                          color: AppTheme.textPrimary))),
                 ]),
               ),
               const SizedBox(width: AppTheme.spaceMd),

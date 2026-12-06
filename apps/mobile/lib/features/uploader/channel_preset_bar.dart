@@ -4,6 +4,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
@@ -171,11 +172,11 @@ class ChannelPresetBar extends StatelessWidget {
     } else if (failed && presets.isEmpty) {
       body = Row(children: [
         Expanded(
-          child: Text(
+          child: PostDeeBalancedWrap(child: Text(
             _t(context, 'โหลดชุดช่องทางที่บันทึกไว้ไม่สำเร็จ',
                 "Couldn't load saved channel sets."),
             style: AppTheme.captionText,
-          ),
+          )),
         ),
         TextButton(
           key: const ValueKey('uploader-channel-presets-retry'),
@@ -215,11 +216,11 @@ class ChannelPresetBar extends StatelessWidget {
       children: [
         Row(children: [
           Expanded(
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               _t(context, 'ชุดช่องทางที่บันทึกไว้', 'Saved channel sets'),
               style: AppTheme.labelText
                   .copyWith(fontWeight: FontWeight.w700),
-            ),
+            )),
           ),
           if (presets.isNotEmpty)
             TextButton(
@@ -233,24 +234,24 @@ class ChannelPresetBar extends StatelessWidget {
         body,
         if (!loading && !failed && presets.isEmpty) ...[
           const SizedBox(height: 6),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             _t(
                 context,
                 'บันทึกช่องทาง บัญชี และการตั้งค่าที่ใช้บ่อยไว้ แล้วกดเลือกครั้งเดียวในโพสต์ถัดไป',
                 'Save the channels, accounts and settings you use often, then choose them in one tap next time.'),
             style: AppTheme.captionText,
-          ),
+          )),
         ],
         if (full) ...[
           const SizedBox(height: 6),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             _filled(
                 context,
                 'บันทึกได้สูงสุด {limit} ชุด ลบหรือบันทึกทับชุดเดิมได้ในจัดการ',
                 'You can keep up to {limit} sets. Delete one or replace one in Manage.',
                 {'limit': '$limit'}),
             style: AppTheme.captionText,
-          ),
+          )),
         ],
         if (notice case final message?) ...[
           const SizedBox(height: 8),
@@ -316,7 +317,7 @@ class _ChannelPresetNameDialogState extends State<_ChannelPresetNameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.title),
+        title: PostDeeBalancedWrap(child: Text(widget.title)),
         content: TextField(
           key: const ValueKey('channel-preset-name-field'),
           controller: _controller,
@@ -438,9 +439,9 @@ class _ChannelPresetRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(preset.name, style: AppTheme.bodyStrong),
+              PostDeeBalancedWrap(child: Text(preset.name, style: AppTheme.bodyStrong)),
               if (platforms.isNotEmpty)
-                Text(_platformList(platforms), style: AppTheme.captionText),
+                PostDeeBalancedWrap(child: Text(_platformList(platforms), style: AppTheme.captionText)),
             ],
           ),
         ),

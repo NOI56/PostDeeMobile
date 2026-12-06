@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_rolling_count.dart';
 import 'uploader_localizations.dart';
 
@@ -28,13 +29,13 @@ class PostQuotaStrip extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          child: Text(
+          child: PostDeeBalancedWrap(child: Text(
             _planLabel,
             style: secondaryStyle?.copyWith(
               color: AppTheme.accentCyanInk,
               fontWeight: FontWeight.w500,
             ),
-          ),
+          )),
         ),
       );
 
@@ -63,7 +64,7 @@ class PostQuotaStrip extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               uploaderText(context, 'โพสต์ไม่จำกัด', 'Unlimited posts'),
               key: const ValueKey('uploader-post-quota-total'),
               style: secondaryStyle?.copyWith(
@@ -71,7 +72,7 @@ class PostQuotaStrip extends StatelessWidget {
                 fontSize: AppTheme.fontLabel,
                 fontWeight: FontWeight.w600,
               ),
-            ),
+            )),
           ),
           const SizedBox(width: AppTheme.spaceSm),
           _planBadge(secondaryStyle),

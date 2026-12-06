@@ -8,6 +8,7 @@ import '../../core/localization/postdee_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_system_bars.dart';
 import 'onboarding_localizations.dart';
@@ -405,9 +406,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.language, size: 20, color: AppTheme.textMuted),
             const SizedBox(width: AppTheme.spaceSm),
-            Flexible(child: Text(
+            Flexible(child: PostDeeBalancedWrap(child: Text(
                 postDeeLanguageName(Locale(postDeeLanguageCode(context))),
-                style: labelStyle)),
+                style: labelStyle))),
             const SizedBox(width: AppTheme.spaceXs),
             Icon(Icons.expand_more, size: 18, color: AppTheme.textMuted),
           ]),

@@ -286,13 +286,13 @@ class _NotificationSessionNotice extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Flexible(
-          child: Text(
+          child: PostDeeBalancedWrap(child: Text(
             keepWordsTogether(_notificationsText(
                 context,
                 'แสดงแจ้งเตือนที่เครื่องนี้ได้รับในช่วง 30 วันล่าสุด',
                 'Notifications this phone received in the last 30 days')),
             style: AppTheme.captionText,
-          ),
+          )),
         ),
       ],
     );
@@ -407,7 +407,7 @@ class _NotificationTileState extends State<_NotificationTile>
             Expanded(
               // Two lines: the time beside it leaves a longer title in
               // English, Vietnamese or Filipino too little room for one.
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                 item.title,
                 maxLines: largeText ? null : 2,
                 overflow: largeText ? null : TextOverflow.ellipsis,
@@ -417,7 +417,7 @@ class _NotificationTileState extends State<_NotificationTile>
                   color: Color.lerp(
                       AppTheme.textSecondary, AppTheme.textPrimary, shown),
                 ),
-              ),
+              )),
             ),
           ],
         );
@@ -466,14 +466,14 @@ class _NotificationTileState extends State<_NotificationTile>
                       time,
                     ]),
                   const SizedBox(height: 4),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     item.body,
                     style: TextStyle(
                       fontSize: AppTheme.fontCaption,
                       height: 1.45,
                       color: AppTheme.textSecondary,
                     ),
-                  ),
+                  )),
                 ],
               ),
             ),
@@ -496,7 +496,7 @@ class _NotificationsEmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           // Owner decision 2026-12-01: text only, no decorative icon chip.
           children: [
-            Text(
+            PostDeeBalancedWrap(child: Text(
               _notificationsText(
                   context, 'ไม่มีการแจ้งเตือน', 'No notifications'),
               style: TextStyle(
@@ -504,9 +504,9 @@ class _NotificationsEmptyState extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 color: AppTheme.textPrimary,
               ),
-            ),
+            )),
             const SizedBox(height: 6),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               _notificationsText(
                   context,
                   'ผลการส่งโพสต์ที่เครื่องนี้ได้รับจะแสดงที่นี่',
@@ -517,7 +517,7 @@ class _NotificationsEmptyState extends StatelessWidget {
                 height: 1.5,
                 color: AppTheme.textMuted,
               ),
-            ),
+            )),
           ],
         ),
       ),

@@ -287,21 +287,21 @@ class _ClipSplitPartScreenState extends State<ClipSplitPartScreen> {
                 _still(context),
                 const SizedBox(height: AppTheme.spaceLg),
               ],
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(trimText(context, 'เริ่ม $start · จบ $end',
                     'Start $start · End $end')),
                 key: const ValueKey('clip-split-range-label'),
                 style: AppTheme.bodyStrong,
-              ),
+              )),
               const SizedBox(height: AppTheme.spaceXs),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(trimText(
                     context,
                     'ใช้ ${_time(_end - _start)} จากสูงสุด ${_time(_maximum)}',
                     'Using ${_time(_end - _start)} of ${_time(_maximum)} max')),
                 style: AppTheme.captionText
                     .copyWith(color: AppTheme.textSecondary),
-              ),
+              )),
               const SizedBox(height: AppTheme.spaceMd),
               ValueListenableBuilder<List<Uint8List?>>(
                 valueListenable: widget.frames,
@@ -348,7 +348,7 @@ class _ClipSplitPartScreenState extends State<ClipSplitPartScreen> {
                 ),
               ),
               const SizedBox(height: AppTheme.spaceSm),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(clipSplitText(
                     context,
                     'เลื่อนได้ในช่วง ${_time(_lower)}–${_time(_upper)} ไม่ทับตอนอื่น',
@@ -356,7 +356,7 @@ class _ClipSplitPartScreenState extends State<ClipSplitPartScreen> {
                 key: const ValueKey('clip-split-range-available'),
                 style: AppTheme.captionText
                     .copyWith(color: AppTheme.textSecondary),
-              ),
+              )),
               const SizedBox(height: AppTheme.spaceLg),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

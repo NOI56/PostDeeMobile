@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'clip_split_localizations.dart';
 import 'clip_split_plan.dart';
 
@@ -73,16 +74,16 @@ class ClipSplitTimeline extends StatelessWidget {
                 spacing: AppTheme.spaceSm,
                 runSpacing: AppTheme.spaceXs,
                 children: [
-                  Text(formatClipSplitTime(0),
+                  PostDeeBalancedWrap(child: Text(formatClipSplitTime(0),
                       style: Theme.of(context)
                           .textTheme
                           .labelSmall
-                          ?.copyWith(color: AppTheme.textSecondary)),
-                  Text(formatClipSplitTime(sourceDurationSeconds),
+                          ?.copyWith(color: AppTheme.textSecondary))),
+                  PostDeeBalancedWrap(child: Text(formatClipSplitTime(sourceDurationSeconds),
                       style: Theme.of(context)
                           .textTheme
                           .labelSmall
-                          ?.copyWith(color: AppTheme.textSecondary)),
+                          ?.copyWith(color: AppTheme.textSecondary))),
                 ])),
       ]),
     );

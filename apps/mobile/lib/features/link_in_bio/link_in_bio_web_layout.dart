@@ -355,12 +355,12 @@ extension _LinkInBioWebLayout on _LinkInBioScreenState {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                       linkInBioText(
                           context,
                           'ลากเพื่อเรียงลำดับ ลิงก์ที่ปิดจะไม่แสดงหน้าร้าน',
                           "Drag to reorder. Links that are off don't show on your store page."),
-                      style: AppTheme.labelText),
+                      style: AppTheme.labelText)),
                   if (_subscriptionLoading)
                     const LinkInBioText('กำลังตรวจจำนวนลิงก์ที่เพิ่มได้...',
                         style: TextStyle(fontSize: AppTheme.fontCaption))
@@ -378,21 +378,21 @@ extension _LinkInBioWebLayout on _LinkInBioScreenState {
                           icon: const Icon(Icons.refresh),
                           label: const LinkInBioText('ตรวจอีกครั้ง')),
                   ] else if (subscription != null) ...[
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                         linkInBioText(
                             context,
                             'แสดงอยู่ ${_activeLinks.length}/${subscription.maxProfileLinks} ลิงก์ • ลิงก์ที่ซ่อนไว้ก็นับรวมในจำนวนที่เพิ่มได้',
                             "${_activeLinks.length}/${subscription.maxProfileLinks} links shown • Hidden links also count toward your plan's limit."),
                         key: const ValueKey('link-in-bio-link-count'),
-                        style: AppTheme.captionText),
+                        style: AppTheme.captionText)),
                     if (_customLinks.length > subscription.maxProfileLinks)
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                           linkInBioText(
                               context,
                               'ลิงก์ทั้งหมดยังอยู่ แพ็กเกจนี้แสดงได้สูงสุด ${subscription.maxProfileLinks} ลิงก์ กรุณาซ่อนลิงก์ที่เกินก่อนเผยแพร่อีกครั้ง หน้าเว็บที่เผยแพร่ไว้ยังเหมือนเดิม',
                               'All your links are kept. Your plan shows up to ${subscription.maxProfileLinks} links: hide the extra ones before you publish again. Your live website stays as it is.'),
                           style: AppTheme.labelText
-                              .copyWith(color: AppTheme.warning)),
+                              .copyWith(color: AppTheme.warning))),
                   ],
                 ])),
             const SizedBox(width: AppTheme.spaceMd),
@@ -504,7 +504,7 @@ extension _LinkInBioWebLayout on _LinkInBioScreenState {
         final pane = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ExcludeSemantics(child: Text(label, style: AppTheme.labelText)),
+              ExcludeSemantics(child: PostDeeBalancedWrap(child: Text(label, style: AppTheme.labelText))),
               const SizedBox(height: AppTheme.spaceSm + 2),
               Center(
                   child: ValueListenableBuilder<bool>(

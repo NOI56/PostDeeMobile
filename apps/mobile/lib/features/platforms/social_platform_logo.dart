@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../shared/postdee_line_breaks.dart';
 import 'social_platform.dart';
 
 class SocialPlatformLogo extends StatelessWidget {
@@ -79,14 +80,14 @@ class _LogoFallback extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(color: platform.color),
         child: Center(
-          child: Text(
+          child: PostDeeBalancedWrap(child: Text(
             platform.label.substring(0, 1),
             style: TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w700,
               fontSize: size * 0.5,
             ),
-          ),
+          )),
         ),
       ),
     );

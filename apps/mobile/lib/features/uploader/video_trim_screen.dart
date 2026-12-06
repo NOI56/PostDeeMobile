@@ -602,14 +602,14 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
               ],
               const SizedBox(height: AppTheme.spaceMd),
             ],
-            Text(
+            PostDeeBalancedWrap(child: Text(
               keepWordsTogether(trimText(context, 'เริ่ม $start · จบ $end',
                   'Start $start · End $end')),
               key: const ValueKey('video-trim-range-label'),
               style: AppTheme.bodyStrong,
-            ),
+            )),
             const SizedBox(height: AppTheme.spaceXs),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               keepWordsTogether(trimText(
                   context,
                   'ใช้ $length จากสูงสุด $limit',
@@ -617,7 +617,7 @@ class _VideoTrimScreenState extends State<VideoTrimScreen>
               key: const ValueKey('video-trim-length-label'),
               style:
                   AppTheme.captionText.copyWith(color: AppTheme.textSecondary),
-            ),
+            )),
             const SizedBox(height: AppTheme.spaceMd),
             VideoTrimStrip(
               sourceDurationSeconds: widget.sourceDurationSeconds,

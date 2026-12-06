@@ -136,14 +136,14 @@ class HomeStatsCardState extends State<HomeStatsCard> {
     if (summary.isEmpty) {
       return _card(key: 'home-stats-empty', children: [
         if (_failed) ...[_retryRow(), const SizedBox(height: AppTheme.spaceSm)],
-        Text(label, style: AppTheme.labelText),
+        PostDeeBalancedWrap(child: Text(label, style: AppTheme.labelText)),
         const SizedBox(height: AppTheme.spaceSm),
         // Owner decision 2026-12-01: text only, no decorative chart icon.
-        Text(
+        PostDeeBalancedWrap(child: Text(
             keepWordsTogether(_text(
                 'โพสต์แรกผ่าน PostDee แล้วตัวเลขจะขึ้นที่นี่',
                 'Post through PostDee and your numbers will show up here')),
-            style: AppTheme.labelText.copyWith(color: AppTheme.textPrimary)),
+            style: AppTheme.labelText.copyWith(color: AppTheme.textPrimary))),
       ]);
     }
     final code = postDeeLanguageCode(context);
@@ -177,9 +177,9 @@ class HomeStatsCardState extends State<HomeStatsCard> {
           Semantics(
             label: '$label $views',
             child: ExcludeSemantics(
-              child: Text(views,
+              child: PostDeeBalancedWrap(child: Text(views,
                   key: const ValueKey('home-stats-views'),
-                  style: AppTheme.screenTitle),
+                  style: AppTheme.screenTitle)),
             ),
           ),
           PostStatsChangeBadge(change: summary.change[PostStatsMetric.views]),
@@ -207,9 +207,9 @@ class HomeStatsCardState extends State<HomeStatsCard> {
 
   Widget _retryRow() => Row(children: [
         Expanded(
-          child: Text(
+          child: PostDeeBalancedWrap(child: Text(
               _text('โหลดสถิติโพสต์ไม่สำเร็จ', 'Could not load post stats'),
-              style: TextStyle(color: AppTheme.textSecondary)),
+              style: TextStyle(color: AppTheme.textSecondary))),
         ),
         const SizedBox(width: AppTheme.spaceSm),
         TextButton(
@@ -354,14 +354,14 @@ class HomeStatsTeaser extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // Owner decision 2026-12-01: no decorative chart chip beside the
         // title and no lock icon on the button.
-        Text(text('ดูว่าโพสต์ไหนปัง', 'See which posts take off'),
-            style: AppTheme.bodyStrong),
+        PostDeeBalancedWrap(child: Text(text('ดูว่าโพสต์ไหนปัง', 'See which posts take off'),
+            style: AppTheme.bodyStrong)),
         const SizedBox(height: 2),
-        Text(
+        PostDeeBalancedWrap(child: Text(
             keepWordsTogether(text(
                 'ยอดวิว ไลก์ คอมเมนต์ และแชร์ของทุกโพสต์ ในที่เดียว',
                 'Views, likes, comments and shares of every post in one place')),
-            style: AppTheme.labelText),
+            style: AppTheme.labelText)),
         const SizedBox(height: AppTheme.spaceMd),
         Row(children: [
           Expanded(child: _MaskedTile(metric: PostStatsMetric.views)),
@@ -415,9 +415,9 @@ class _MaskedTile extends StatelessWidget {
                       style: AppTheme.captionText)),
             ]),
             const SizedBox(height: AppTheme.spaceXs),
-            Text('• • •',
+            PostDeeBalancedWrap(child: Text('• • •',
                 style: AppTheme.sectionTitle
-                    .copyWith(color: AppTheme.textMuted)),
+                    .copyWith(color: AppTheme.textMuted))),
           ]),
         ),
       ),

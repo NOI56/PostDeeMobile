@@ -74,7 +74,7 @@ class PostDeeWebPageHeader extends StatelessWidget {
                 children: [
                   for (final crumb in crumbs) ...[
                     _Breadcrumb(crumb: crumb, style: crumbStyle),
-                    ExcludeSemantics(child: Text(' / ', style: crumbStyle)),
+                    ExcludeSemantics(child: PostDeeBalancedWrap(child: Text(' / ', style: crumbStyle))),
                   ],
                   Expanded(
                     child: Semantics(
@@ -208,7 +208,7 @@ class _WebPageTab extends StatelessWidget {
                     ),
                   ),
                 ),
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   label,
                   style: AppTheme.uiFont(
                     fontSize: AppTheme.fontButton,
@@ -217,7 +217,7 @@ class _WebPageTab extends StatelessWidget {
                         ? AppTheme.textPrimary
                         : AppTheme.textSecondary,
                   ),
-                ),
+                )),
               ),
             ),
           ),

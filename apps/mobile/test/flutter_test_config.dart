@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:postdee_mobile/features/captions/ai_caption_consent.dart';
 import 'package:postdee_mobile/features/captions/caption_settings_guide_store.dart';
 
+import 'support/short_line_audit.dart';
+
 /// Runs before every test file in this folder.
 ///
 /// Most tests exercise AI captions after the seller has already agreed to the
@@ -12,9 +14,13 @@ import 'package:postdee_mobile/features/captions/caption_settings_guide_store.da
 /// Likewise most tests use the caption step after the first-visit guide to
 /// the AI caption settings has been seen, so it does not cover the step.
 /// `caption_settings_guide_test.dart` passes its own store to test the guide.
+///
+/// `support/short_line_audit.dart` adds an opt-in check for text that ends on
+/// a lone short line; it does nothing unless the run asks for it.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   debugAiCaptionConsentStoreOverride = const _AlreadyAgreedConsentStore();
   debugCaptionSettingsGuideStoreOverride = const _AlreadySeenGuideStore();
+  installShortLineAudit();
   await testMain();
 }
 

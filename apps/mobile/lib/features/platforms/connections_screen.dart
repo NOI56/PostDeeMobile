@@ -892,10 +892,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         key: const ValueKey('profile-extra-sets-success-dialog'),
         icon: const PostDeeSuccessMark(
             key: ValueKey('profile-extra-sets-success-mark'), size: 64),
-        content: Text(
+        content: PostDeeBalancedWrap(child: Text(
             _connectionsText(dialogContext, 'ตอนนี้มี $accounts บัญชีแล้ว',
                 'You now have $accounts accounts.'),
-            textAlign: TextAlign.center),
+            textAlign: TextAlign.center)),
         actions: [
           TextButton(
             key: const ValueKey('profile-extra-sets-success-ok'),
@@ -1544,18 +1544,18 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         context: context,
         builder: (dialogContext) => AlertDialog(
           scrollable: true,
-          title: Text(_connectionsText(
+          title: PostDeeBalancedWrap(child: Text(_connectionsText(
               dialogContext,
               'ย้าย ${platform.label} มาที่บัญชี PostDee นี้?',
-              'Move ${platform.label} to this PostDee account?')),
-          content: Text(_connectionsText(
+              'Move ${platform.label} to this PostDee account?'))),
+          content: PostDeeBalancedWrap(child: Text(_connectionsText(
               dialogContext,
               'บัญชี ${platform.label} นี้เชื่อมกับบัญชี PostDee อื่นอยู่ '
                   'ถ้าย้ายมาที่นี่ บัญชีเดิมจะโพสต์ลงช่องทางนี้ไม่ได้ '
                   'และโพสต์ ${platform.label} ที่ตั้งเวลาไว้ในบัญชีเดิมจะถูกยกเลิก',
               'This ${platform.label} account is connected to another PostDee account. '
                   'If you move it here, that account can no longer post to it, '
-                  'and its scheduled ${platform.label} posts will be canceled.')),
+                  'and its scheduled ${platform.label} posts will be canceled.'))),
           actions: [
             TextButton(
                 key: const ValueKey('transfer-cancel'),
@@ -1637,16 +1637,16 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         context: context,
         builder: (dialogContext) => AlertDialog(
           scrollable: true,
-          title: Text(_connectionsText(
+          title: PostDeeBalancedWrap(child: Text(_connectionsText(
               dialogContext,
               'ตัดการเชื่อมต่อ ${platform.label}?',
-              'Disconnect ${platform.label}?')),
-          content: Text(
+              'Disconnect ${platform.label}?'))),
+          content: PostDeeBalancedWrap(child: Text(
             '${name == null || name.isEmpty ? platform.label : name}\n\n'
             '${_connectionsText(dialogContext, 'PostDee จะส่งโพสต์ใหม่ไปช่องทางนี้ไม่ได้จนกว่าจะเชื่อมต่ออีกครั้ง '
                 'โพสต์ที่ตั้งเวลาไว้อาจส่งไม่สำเร็จ กรุณาตรวจและยกเลิกรายการที่ไม่ต้องการในปฏิทิน '
                 'การตัดการเชื่อมต่อไม่ได้ยกเลิกงานที่ส่งเข้าระบบแล้ว', 'PostDee cannot send new posts to this channel until you reconnect. Scheduled posts may fail. Review the calendar and cancel any posts you no longer need. Disconnecting does not cancel jobs already submitted.')}',
-          ),
+          )),
           actions: [
             TextButton(
                 key: const ValueKey('disconnect-cancel'),
@@ -2022,11 +2022,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         children: [
           Row(children: [
             Flexible(
-                child: Text(platform.label,
+                child: PostDeeBalancedWrap(child: Text(platform.label,
                     style: TextStyle(
                         fontSize: AppTheme.fontLabel,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.textPrimary))),
+                        color: AppTheme.textPrimary)))),
             if (planLocked) ...[
               const SizedBox(width: 6),
               _planLockIcon(platform),
@@ -2050,22 +2050,22 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
             ],
           ]),
           if (displayName != null && displayName.isNotEmpty)
-            Text(displayName,
+            PostDeeBalancedWrap(child: Text(displayName,
                 style:
-                    TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
+                    TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))),
           if (note != null)
-            Text(
+            PostDeeBalancedWrap(child: Text(
                 key: ValueKey(planLocked
                     ? 'profile-platform-plan-locked-note-${platform.apiValue}'
                     : 'profile-platform-reconnect-note-${platform.apiValue}'),
                 keepWordsTogether(note),
-                style: _channelNoteStyle(status)),
+                style: _channelNoteStyle(status))),
           if (movedAwayAt != null)
-            Text(
+            PostDeeBalancedWrap(child: Text(
                 key: ValueKey('profile-platform-moved-${platform.apiValue}'),
                 _movedAwayText(context, movedAwayAt),
                 style: TextStyle(
-                    fontSize: AppTheme.fontCaption, color: AppTheme.textMuted)),
+                    fontSize: AppTheme.fontCaption, color: AppTheme.textMuted))),
         ],
       )),
     ]);
@@ -2309,11 +2309,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                   size: 20, color: AppTheme.textSecondary),
               const SizedBox(width: AppTheme.spaceSm),
               Expanded(
-                  child: Text(keepWordsTogether(title),
-                      style: AppTheme.bodyStrong)),
+                  child: PostDeeBalancedWrap(child: Text(keepWordsTogether(title),
+                      style: AppTheme.bodyStrong))),
             ]),
             const SizedBox(height: AppTheme.spaceXs),
-            Text(keepWordsTogether(body), style: AppTheme.captionText),
+            PostDeeBalancedWrap(child: Text(keepWordsTogether(body), style: AppTheme.captionText)),
             const SizedBox(height: AppTheme.spaceMd),
             Wrap(
               spacing: AppTheme.spaceSm,
@@ -2482,14 +2482,14 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
+            PostDeeBalancedWrap(child: Text(
               keepWordsTogether(_text('รอเชื่อมต่อ ${platform.label}',
                   'Waiting for ${platform.label} to connect')),
               style: AppTheme.bodyStrong,
-            ),
+            )),
             const SizedBox(height: AppTheme.spaceXs),
-            Text(keepWordsTogether(connectWebReturnHint(context)),
-                style: AppTheme.labelText),
+            PostDeeBalancedWrap(child: Text(keepWordsTogether(connectWebReturnHint(context)),
+                style: AppTheme.labelText)),
             const SizedBox(height: AppTheme.spaceMd),
             Wrap(
               spacing: AppTheme.spaceSm,
@@ -2575,7 +2575,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         keepWordsTogether(_finishingConnection
                             ? _finishingConnectionTitle
                             : _loading
@@ -2588,15 +2588,15 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
                                     'เชื่อมต่อแล้ว $_connectedCount/$_listedPlatformCount ช่องทาง',
                                     'Connected $_connectedCount/$_listedPlatformCount channels')),
                         style: AppTheme.bodyStrong,
-                      ),
+                      )),
                       if (_statusError != null) ...[
                         const SizedBox(height: 2),
-                        Text(_statusError!, style: AppTheme.labelText),
+                        PostDeeBalancedWrap(child: Text(_statusError!, style: AppTheme.labelText)),
                       ] else if (_attemptNotice != null && !_loading) ...[
                         const SizedBox(height: 2),
-                        Text(_attemptNotice!,
+                        PostDeeBalancedWrap(child: Text(_attemptNotice!,
                             key: const ValueKey('profile-platforms-attempt-notice'),
-                            style: AppTheme.labelText),
+                            style: AppTheme.labelText)),
                       ],
                     ],
                   ),
@@ -2651,10 +2651,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           const SizedBox(height: AppTheme.spaceXl),
           Padding(
             padding: const EdgeInsetsDirectional.only(start: AppTheme.spaceXs),
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               _text('ช่องทางโซเชียล', 'Social channels'),
               style: AppTheme.labelText.copyWith(fontWeight: FontWeight.w600),
-            ),
+            )),
           ),
           const SizedBox(height: AppTheme.spaceSm),
           // All channels in one grouped list with dividers.
@@ -2687,12 +2687,12 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         Padding(
           key: const ValueKey('profile-social-oauth-security-note'),
           padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceXs),
-          child: Text(
+          child: PostDeeBalancedWrap(child: Text(
             _text(
                 'คุณเข้าสู่ระบบในหน้าของแพลตฟอร์มเอง PostDee ไม่เห็นรหัสผ่านของคุณ',
                 'You sign in on the platform\'s own page. PostDee never sees your password.'),
             style: AppTheme.captionText,
-          ),
+          )),
         ),
       ],
     );

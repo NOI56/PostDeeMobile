@@ -495,14 +495,14 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
         ),
         ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 48),
-          child: Text(
+          child: PostDeeBalancedWrap(child: Text(
             '${shown.boughtSets}',
             key: const ValueKey('extra-account-sets-quantity'),
             textAlign: TextAlign.center,
             style: AppTheme.sectionTitle,
             semanticsLabel: _text('ซื้อเพิ่ม ${shown.boughtSets} บัญชี',
                 '${shown.boughtSets} extra accounts'),
-          ),
+          )),
         ),
         PostDeePressFeedback(
           child: IconButton.outlined(
@@ -518,22 +518,22 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
     );
     final notes = <Widget>[
       if (shown.current)
-        Text(_text('ใช้อยู่', 'Current'),
+        PostDeeBalancedWrap(child: Text(_text('ใช้อยู่', 'Current'),
             key: const ValueKey('extra-account-sets-current'),
             style: AppTheme.captionText.copyWith(
-                color: AppTheme.accentCyanInk, fontWeight: FontWeight.w600)),
+                color: AppTheme.accentCyanInk, fontWeight: FontWeight.w600))),
       if (current != null && shown.boughtSets < current.boughtSets)
-        Text(_text('เริ่มในรอบบิลถัดไป', 'Starts at your next renewal'),
+        PostDeeBalancedWrap(child: Text(_text('เริ่มในรอบบิลถัดไป', 'Starts at your next renewal'),
             key: const ValueKey('extra-account-sets-next-renewal'),
             style:
-                AppTheme.captionText.copyWith(color: AppTheme.textSecondary)),
+                AppTheme.captionText.copyWith(color: AppTheme.textSecondary))),
       if (index == products.length - 1 && shown.totalSets >= status.maxSets)
-        Text(
+        PostDeeBalancedWrap(child: Text(
             keepWordsTogether(_text('ครบสูงสุด ${status.maxSets} บัญชีแล้ว',
                 'You have the maximum: ${status.maxSets} accounts.')),
             key: const ValueKey('extra-account-sets-at-max'),
             style:
-                AppTheme.captionText.copyWith(color: AppTheme.textSecondary)),
+                AppTheme.captionText.copyWith(color: AppTheme.textSecondary))),
     ];
     return Padding(
       key: const ValueKey('extra-account-sets-stepper'),
@@ -698,12 +698,12 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
         const SizedBox(height: AppTheme.spaceMd),
       ],
       if (status.boughtSets > 0 || status.paidSets > 0) ...[
-        Text(
+        PostDeeBalancedWrap(child: Text(
           keepWordsTogether(extraAccountSetsSummaryText(context,
               status.accountSetLimit, status.includedSets, status.boughtSets)),
           key: const ValueKey('extra-account-sets-summary'),
           style: AppTheme.labelText,
-        ),
+        )),
         const SizedBox(height: AppTheme.spaceMd),
       ],
       if (status.ineligibleReason ==
@@ -796,13 +796,13 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
         ],
       ],
       const SizedBox(height: AppTheme.spaceMd),
-      Text(
+      PostDeeBalancedWrap(child: Text(
         keepWordsTogether(_text(
             'ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิก ยกเลิกได้ทุกเมื่อในร้านค้าแอป เพิ่มจำนวนมีผลทันทีและร้านค้าแอปคิดเฉพาะส่วนต่าง ลดจำนวนจะเริ่มในรอบบิลถัดไป',
             'Renews automatically every month until you cancel. Cancel any time in the app store. More accounts start now and the app store charges only the difference; fewer accounts start at your next renewal.')),
         key: const ValueKey('extra-account-sets-terms'),
         style: AppTheme.captionText,
-      ),
+      )),
       Align(
         alignment: AlignmentDirectional.centerStart,
         child: TextButton(
@@ -844,11 +844,11 @@ class _ExtraAccountSetsSheetState extends State<ExtraAccountSetsSheet> {
         children: [
           for (final (index, line) in lines.indexed) ...[
             if (index > 0) const SizedBox(height: AppTheme.spaceXs),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               keepWordsTogether(line),
               textAlign: TextAlign.center,
               style: AppTheme.captionText,
-            ),
+            )),
           ],
         ],
       ),
@@ -921,17 +921,17 @@ class _BreakdownRow extends StatelessWidget {
       children: [
         Expanded(
           flex: 3,
-          child: Text(keepWordsTogether(label), style: style),
+          child: PostDeeBalancedWrap(child: Text(keepWordsTogether(label), style: style)),
         ),
         if (value != null) ...[
           const SizedBox(width: AppTheme.spaceSm),
           Flexible(
             flex: 2,
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               keepWordsTogether(value),
               textAlign: TextAlign.end,
               style: style.copyWith(color: muted ? AppTheme.textMuted : null),
-            ),
+            )),
           ),
         ],
       ],

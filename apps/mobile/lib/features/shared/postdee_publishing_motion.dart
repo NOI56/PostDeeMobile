@@ -5,6 +5,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import 'post_delivery_outcome.dart';
+import 'postdee_line_breaks.dart';
 import 'postdee_motion.dart';
 import 'postdee_spring_motion.dart';
 
@@ -197,13 +198,13 @@ class PostDeePublishingBadge extends StatelessWidget {
           const SizedBox(width: 5),
         ],
         Flexible(
-          child: Text(label,
+          child: PostDeeBalancedWrap(child: Text(label,
               maxLines: wrapLabel ? null : 1,
               overflow: wrapLabel ? null : TextOverflow.ellipsis,
               style: TextStyle(
                   fontSize: fontSize,
                   fontWeight: FontWeight.w700,
-                  color: foreground)),
+                  color: foreground))),
         ),
       ],
     );
@@ -391,8 +392,8 @@ class PostDeePlatformDeliveryRow extends StatelessWidget {
               icon: icon, sending: sending, color: color, size: 12),
           const SizedBox(width: 4),
           Flexible(
-            child: Text(text,
-                style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+            child: PostDeeBalancedWrap(child: Text(text,
+                style: TextStyle(fontSize: 11, color: AppTheme.textSecondary))),
           ),
         ],
       ),

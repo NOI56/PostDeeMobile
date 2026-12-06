@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_system_bars.dart';
 
 /// Wraps the app so a branded splash shows briefly at cold start, then fades to
@@ -317,7 +318,7 @@ class _SplashScreenState extends State<PostDeeSplashScreen>
                     key: const ValueKey('postdee-splash-status'),
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         message,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
@@ -325,7 +326,7 @@ class _SplashScreenState extends State<PostDeeSplashScreen>
                           fontSize: AppTheme.fontLabel,
                           height: 1.45,
                         ),
-                      ),
+                      )),
                       if (actionLabel != null && onAction != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 12),

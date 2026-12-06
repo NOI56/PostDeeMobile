@@ -1024,10 +1024,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
       final discard = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(clipEditText(
-              context, 'ทิ้งการตัดต่อนี้ไหม', 'Discard these edits?')),
-          content: Text(clipEditText(
-              context, 'คลิปจะกลับเป็นแบบเดิม', 'The clip stays as it was.')),
+          title: PostDeeBalancedWrap(child: Text(clipEditText(
+              context, 'ทิ้งการตัดต่อนี้ไหม', 'Discard these edits?'))),
+          content: PostDeeBalancedWrap(child: Text(clipEditText(
+              context, 'คลิปจะกลับเป็นแบบเดิม', 'The clip stays as it was.'))),
           actions: [
             TextButton(
               key: const ValueKey('clip-editor-keep-editing'),
@@ -1182,12 +1182,12 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
     final agreed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(clipEditText(context, 'ใช้คลิปนี้กับทุกช่องทางไหม',
-            'Use this clip on every channel?')),
-        content: Text(keepWordsTogether(clipEditText(
+        title: PostDeeBalancedWrap(child: Text(clipEditText(context, 'ใช้คลิปนี้กับทุกช่องทางไหม',
+            'Use this clip on every channel?'))),
+        content: PostDeeBalancedWrap(child: Text(keepWordsTogether(clipEditText(
             context,
             'การแยก ลบ ครอบตัด หรือเพิ่มคลิปจะได้คลิปใหม่ ซึ่งจะแทนคลิปเดิมในทุกช่องทางของโพสต์นี้ ไม่ใช่เฉพาะ $channels',
-            'Splitting, deleting, cropping or adding clips makes a new clip. It replaces the original on every channel in this post, not only $channels.'))),
+            'Splitting, deleting, cropping or adding clips makes a new clip. It replaces the original on every channel in this post, not only $channels.')))),
         actions: [
           TextButton(
             key: const ValueKey('clip-editor-every-channel-cancel'),
@@ -1302,13 +1302,13 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.all(AppTheme.spaceXl),
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   text,
                   key: const ValueKey('clip-editor-load-error'),
                   textAlign: TextAlign.center,
                   style: AppTheme.bodyText
                       .copyWith(color: ClipEditStyle.textSecondary),
-                ),
+                )),
               ),
             ),
           ),
@@ -1352,22 +1352,22 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
             children: [
               // Text only: an icon beside the line was decoration the
               // owner removed (2026-12-01); the amber text marks a problem.
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(problem ?? _sectionFits(context)),
                 key: const ValueKey('clip-editor-section-status'),
                 textAlign: TextAlign.center,
                 style: statusStyle,
-              ),
+              )),
               if (note != null) ...[
                 const SizedBox(height: _statusNoteGap),
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   note,
                   key: ValueKey(part != null
                       ? 'clip-editor-part-every-channel'
                       : 'clip-editor-section-every-channel'),
                   textAlign: TextAlign.center,
                   style: noteStyle,
-                ),
+                )),
               ],
             ],
           ),
@@ -1525,10 +1525,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                         : ClipEditStyle.toastIcon),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(text,
+                  child: PostDeeBalancedWrap(child: Text(text,
                       style: AppTheme.labelText.copyWith(
                           color: ClipEditStyle.text,
-                          fontWeight: FontWeight.w600)),
+                          fontWeight: FontWeight.w600))),
                 ),
               ],
             ),
@@ -1627,13 +1627,13 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: AppTheme.spaceSm),
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   '${formatTrimClock(_time)} / ${formatTrimClock(project.durationSeconds)}',
                   key: const ValueKey('clip-editor-time'),
                   style: AppTheme.sectionTitle.copyWith(
                       color: ClipEditStyle.text,
                       fontFeatures: const [FontFeature.tabularFigures()]),
-                ),
+                )),
               ),
             ),
           ),
@@ -2051,10 +2051,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
               key: const ValueKey('clip-editor-hint'),
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(first, textAlign: TextAlign.center, style: firstStyle),
+                PostDeeBalancedWrap(child: Text(first, textAlign: TextAlign.center, style: firstStyle)),
                 if (second != null) ...[
                   const SizedBox(height: _hintLineGap),
-                  Text(second, textAlign: TextAlign.center, style: secondStyle),
+                  PostDeeBalancedWrap(child: Text(second, textAlign: TextAlign.center, style: secondStyle)),
                 ],
               ],
             ),
@@ -2149,14 +2149,14 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (_exportFailed) ...[
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       clipEditText(context, 'เตรียมคลิปไม่สำเร็จ กรุณาลองใหม่',
                           'Could not prepare the clip. Please try again.'),
                       key: const ValueKey('clip-editor-export-failed'),
                       textAlign: TextAlign.center,
                       style: AppTheme.bodyStrong
                           .copyWith(color: ClipEditStyle.text),
-                    ),
+                    )),
                     const SizedBox(height: AppTheme.spaceMd),
                     Row(
                       mainAxisSize: MainAxisSize.min,
@@ -2179,13 +2179,13 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                       ],
                     ),
                   ] else ...[
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       clipEditText(context, 'กำลังเตรียมคลิป $percent%',
                           'Preparing your clip $percent%'),
                       key: const ValueKey('clip-editor-export-progress'),
                       style: AppTheme.bodyStrong
                           .copyWith(color: ClipEditStyle.text),
-                    ),
+                    )),
                     const SizedBox(height: AppTheme.spaceSm),
                     SizedBox(
                       width: 220,
@@ -2197,12 +2197,12 @@ class _ClipEditorScreenState extends State<ClipEditorScreen>
                       ),
                     ),
                     const SizedBox(height: AppTheme.spaceSm),
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       clipEditText(context, 'เปิดแอปไว้ระหว่างนี้',
                           'Keep the app open meanwhile'),
                       style: AppTheme.captionText
                           .copyWith(color: ClipEditStyle.textSecondary),
-                    ),
+                    )),
                     const SizedBox(height: AppTheme.spaceXs),
                     TextButton(
                       key: const ValueKey('clip-editor-export-cancel'),

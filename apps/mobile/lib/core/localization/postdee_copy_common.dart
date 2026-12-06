@@ -858,9 +858,13 @@ const commonUiTranslations = <String, (String, String)>{
     'Giới hạn khi gửi qua PostDee',
     'Mga limitasyon kapag nagpapadala gamit ang PostDee'
   ),
-  'Finish TikTok drafts in the TikTok app. Length limits depend on your account. Landscape clips get black bars automatically so they post as Shorts.': (
-    'Hoàn tất bản nháp TikTok trong ứng dụng TikTok. Giới hạn độ dài tùy vào tài khoản của bạn. Video ngang được tự động thêm viền đen để đăng thành Shorts.',
-    'Tapusin ang mga TikTok draft sa TikTok app. Nakadepende sa account mo ang limitasyon sa haba. Awtomatikong nilalagyan ng itim na bar ang landscape na video para mai-post bilang Shorts.'
+  'Finish TikTok drafts in the TikTok app.': (
+    'Hoàn tất bản nháp TikTok trong ứng dụng TikTok.',
+    'Tapusin ang mga TikTok draft sa TikTok app.'
+  ),
+  'Landscape clips get black bars to post as Shorts.': (
+    'Video ngang được thêm viền đen để đăng thành Shorts.',
+    'Nilalagyan ng itim na bar ang landscape na video para maging Shorts.'
   ),
   'TikTok requires a video no longer than {limit}': (
     'TikTok yêu cầu video không dài quá {limit}',

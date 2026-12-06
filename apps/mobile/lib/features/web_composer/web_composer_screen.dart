@@ -1319,8 +1319,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(_t('สร้างโพสต์', 'Create post'),
-                  style: AppTheme.sectionTitle),
+              child: PostDeeBalancedWrap(child: Text(_t('สร้างโพสต์', 'Create post'),
+                  style: AppTheme.sectionTitle)),
             ),
           ),
         ]),
@@ -1496,10 +1496,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
             const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
         leading: Opacity(opacity: 0.55, child: logo),
         title: title,
-        subtitle: Text(
+        subtitle: PostDeeBalancedWrap(child: Text(
             _t('ใช้ได้เมื่อสมัครแพ็กเกจ', 'Available with a paid plan'),
             key: ValueKey('web-composer-plan-locked-${platform.apiValue}'),
-            style: AppTheme.captionText),
+            style: AppTheme.captionText)),
         trailing: PostDeePressFeedback(
           child: OutlinedButton.icon(
             key: ValueKey('web-composer-plans-${platform.apiValue}'),
@@ -1518,12 +1518,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
             const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
         leading: logo,
         title: title,
-        subtitle: Text(
+        subtitle: PostDeeBalancedWrap(child: Text(
             reconnect
                 ? _t('ต้องเชื่อมบัญชีใหม่ก่อนโพสต์',
                     'Reconnect this account before posting.')
                 : _t('ยังไม่ได้เชื่อมต่อ', 'Not connected'),
-            style: AppTheme.captionText),
+            style: AppTheme.captionText)),
         trailing: PostDeePressFeedback(
           child: OutlinedButton(
             key: ValueKey('web-composer-connect-${platform.apiValue}'),
@@ -1591,11 +1591,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     // needs setup.
     final statusLine = Row(children: [
       Expanded(
-        child: Text(status,
+        child: PostDeeBalancedWrap(child: Text(status,
             key: ValueKey('web-composer-settings-status-${platform.apiValue}'),
             style: ready
                 ? AppTheme.captionText
-                : AppTheme.captionText.copyWith(color: AppTheme.warning)),
+                : AppTheme.captionText.copyWith(color: AppTheme.warning))),
       ),
     ]);
     final button = TextButton(
@@ -1841,10 +1841,10 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
           ),
         ] else if (problem != null && _phase == _SubmitPhase.idle) ...[
           const SizedBox(height: AppTheme.spaceSm),
-          Text(keepWordsTogether(problem),
+          PostDeeBalancedWrap(child: Text(keepWordsTogether(problem),
               key: const ValueKey('web-composer-next-step'),
               textAlign: TextAlign.center,
-              style: AppTheme.captionText),
+              style: AppTheme.captionText)),
         ],
       ],
     );
@@ -1866,9 +1866,9 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
         children: [
           Row(children: [
             Expanded(
-              child: Text(label,
+              child: PostDeeBalancedWrap(child: Text(label,
                   key: const ValueKey('web-composer-progress-label'),
-                  style: AppTheme.labelText),
+                  style: AppTheme.labelText)),
             ),
             if (uploading)
               TextButton(
@@ -1913,16 +1913,16 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
               const SizedBox(height: AppTheme.spaceLg),
               Semantics(
                 liveRegion: true,
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                     at == null
                         ? _t('ส่งโพสต์แล้ว', 'Post sent')
                         : _t('ตั้งเวลาโพสต์แล้ว', 'Post scheduled'),
                     key: const ValueKey('web-composer-success-title'),
                     textAlign: TextAlign.center,
-                    style: AppTheme.sectionTitle),
+                    style: AppTheme.sectionTitle)),
               ),
               const SizedBox(height: AppTheme.spaceSm),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                   keepWordsTogether(when == null
                       ? _t('กำลังส่งไป $channels ดูผลได้ในปฏิทิน',
                           'Sending to $channels. See how it goes in Calendar.')
@@ -1931,7 +1931,7 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
                   key: const ValueKey('web-composer-success-body'),
                   textAlign: TextAlign.center,
                   style: AppTheme.bodyText
-                      .copyWith(color: AppTheme.textSecondary)),
+                      .copyWith(color: AppTheme.textSecondary))),
               const SizedBox(height: AppTheme.spaceXl),
               PostDeePressFeedback(
                 child: FilledButton(

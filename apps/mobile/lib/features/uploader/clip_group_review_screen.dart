@@ -12,6 +12,7 @@ import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
@@ -556,11 +557,11 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-              title: Text(
-                  _text('กลับไปใช้แคปชั่นหลัก?', 'Use the shared caption?')),
-              content: Text(_text(
+              title: PostDeeBalancedWrap(child: Text(
+                  _text('กลับไปใช้แคปชั่นหลัก?', 'Use the shared caption?'))),
+              content: PostDeeBalancedWrap(child: Text(_text(
                   'แคปชั่นเฉพาะคลิปนี้จะถูกแทนที่ด้วยแคปชั่นหลัก',
-                  'This clip’s custom caption will be replaced by the shared caption.')),
+                  'This clip’s custom caption will be replaced by the shared caption.'))),
               actions: [
                 TextButton(
                     key: const ValueKey('clip-group-inherit-cancel'),
@@ -1091,21 +1092,21 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                       )
                                     else ...[
                                       if (!_result)
-                                        Text(titles[_stage],
+                                        PostDeeBalancedWrap(child: Text(titles[_stage],
                                             style: Theme.of(context)
                                                 .textTheme
-                                                .titleLarge),
-                                      Text(_group.title,
+                                                .titleLarge)),
+                                      PostDeeBalancedWrap(child: Text(_group.title,
                                           style: Theme.of(context)
                                               .textTheme
-                                              .titleMedium),
+                                              .titleMedium)),
                                       const SizedBox(height: AppTheme.spaceXs),
-                                      Text(
+                                      PostDeeBalancedWrap(child: Text(
                                           _text(
                                               '${_group.items.length} คลิปอยู่ในชุดเดียว',
                                               '${_group.items.length} clips in one set'),
                                           style: TextStyle(
-                                              color: AppTheme.textSecondary)),
+                                              color: AppTheme.textSecondary))),
                                       const SizedBox(height: AppTheme.spaceLg),
                                     ],
                                     if (!_owned)
@@ -1156,12 +1157,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                         children: [_clipsCard()],
                                       ),
                                     ] else if (_stage == 1) ...[
-                                      Text(
+                                      PostDeeBalancedWrap(child: Text(
                                           _text('ตรวจแต่ละคลิป',
                                               'Review each clip'),
                                           style: Theme.of(context)
                                               .textTheme
-                                              .titleMedium),
+                                              .titleMedium)),
                                       const SizedBox(height: AppTheme.spaceMd),
                                       _clipsCard(),
                                       const SizedBox(height: AppTheme.spaceLg),
@@ -1171,20 +1172,20 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                         _scheduleCard(item),
                                         const SizedBox(height: AppTheme.spaceMd)
                                       ],
-                                      Text(
+                                      PostDeeBalancedWrap(child: Text(
                                           _text(
                                               'เวลาตามนาฬิกาของเครื่องนี้',
                                               'Times follow this phone’s clock'),
                                           style: TextStyle(
-                                              color: AppTheme.textSecondary)),
+                                              color: AppTheme.textSecondary))),
                                     ] else ...[
                                       for (final item in _group.items) ...[
                                         _confirmCard(item),
                                         const SizedBox(height: AppTheme.spaceMd)
                                       ],
-                                      Text(_text(
+                                      PostDeeBalancedWrap(child: Text(_text(
                                           'ยืนยันแคปชั่นของทุกคลิปที่แสดง ก่อนส่งแต่ละคลิป PostDee จะตรวจบัญชีและสิทธิ์ของช่องทางอีกครั้ง',
-                                          'This confirms the captions shown for every clip. Before each clip is sent, PostDee checks the channel account and its permissions again.')),
+                                          'This confirms the captions shown for every clip. Before each clip is sent, PostDee checks the channel account and its permissions again.'))),
                                       if (confirmation != null) ...[
                                         const SizedBox(
                                             height: AppTheme.spaceMd),
@@ -1197,9 +1198,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                                     ],
                                     if (_message != null) ...[
                                       const SizedBox(height: AppTheme.spaceMd),
-                                      Text(_message!,
+                                      PostDeeBalancedWrap(child: Text(_message!,
                                           style: TextStyle(
-                                              color: AppTheme.successInk))
+                                              color: AppTheme.successInk)))
                                     ],
                                   ])),
                         ],
@@ -1243,9 +1244,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                   if (!_owned)
                     Expanded(
                         child: Center(
-                            child: Text(_text(
+                            child: PostDeeBalancedWrap(child: Text(_text(
                                 'บัญชี PostDee ที่ใช้งานเปลี่ยนแล้ว กรุณาเปิดชุดคลิปอีกครั้ง',
-                                'You switched PostDee accounts. Please reopen this set.'))))
+                                'You switched PostDee accounts. Please reopen this set.')))))
                   else ...[
                     Expanded(
                         child: ListView.separated(
@@ -1261,22 +1262,22 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Text(_label(item),
+                                PostDeeBalancedWrap(child: Text(_label(item),
                                     style:
-                                        Theme.of(context).textTheme.titleSmall),
-                                Text(
-                                    '${formatClipSplitTime(item.sourceStartSeconds)}–${formatClipSplitTime(item.sourceEndSeconds)}'),
-                                Text(_platforms(item)
+                                        Theme.of(context).textTheme.titleSmall)),
+                                PostDeeBalancedWrap(child: Text(
+                                    '${formatClipSplitTime(item.sourceStartSeconds)}–${formatClipSplitTime(item.sourceEndSeconds)}')),
+                                PostDeeBalancedWrap(child: Text(_platforms(item)
                                     .map((platform) => platform.label)
-                                    .join(' · ')),
-                                Text(
+                                    .join(' · '))),
+                                PostDeeBalancedWrap(child: Text(
                                     item.usesSharedCaption
                                         ? _text('ใช้แคปชั่นหลัก',
                                             'Uses the shared caption')
                                         : _text('แคปชั่นเฉพาะคลิป',
                                             'Custom caption'),
                                     style: TextStyle(
-                                        color: AppTheme.textSecondary)),
+                                        color: AppTheme.textSecondary))),
                               ]),
                         );
                       },
@@ -1318,13 +1319,13 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
 
   Widget _sharedEditor() =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(_text('เขียนแคปชั่น', 'Write a caption'),
-            style: Theme.of(context).textTheme.titleLarge),
+        PostDeeBalancedWrap(child: Text(_text('เขียนแคปชั่น', 'Write a caption'),
+            style: Theme.of(context).textTheme.titleLarge)),
         const SizedBox(height: AppTheme.spaceSm),
-        Text(
+        PostDeeBalancedWrap(child: Text(
             _text('ใช้กับคลิปที่ไม่มีแคปชั่นเฉพาะคลิป',
                 'Applies to clips without a custom caption.'),
-            style: TextStyle(color: AppTheme.textSecondary)),
+            style: TextStyle(color: AppTheme.textSecondary))),
         const SizedBox(height: AppTheme.spaceMd),
         if (widget.sharedCaptionEditorBuilder != null)
           widget.sharedCaptionEditorBuilder!(
@@ -1344,9 +1345,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                   labelText: _text('แคปชั่นหลัก', 'Shared caption'))),
         if (_hasUnresolved) ...[
           const SizedBox(height: AppTheme.spaceSm),
-          Text(_text(
+          PostDeeBalancedWrap(child: Text(_text(
               'มีคลิปที่เคยเริ่มส่งแล้ว ดูผลในรายการโพสต์ก่อนเปลี่ยนแคปชั่นหลัก',
-              'Some clips were already being sent. Check your post list before changing the shared caption.')),
+              'Some clips were already being sent. Check your post list before changing the shared caption.'))),
         ],
       ]);
 
@@ -1361,11 +1362,11 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             !item.isAccepted &&
             _drafts[item.draftId]?.captionNeedsReview == true)) ...[
           const SizedBox(height: AppTheme.spaceSm),
-          Text(
+          PostDeeBalancedWrap(child: Text(
               _text(
                   'ตรวจแคปชั่นหลักและแคปชั่นเฉพาะคลิปก่อนยืนยันทั้งชุด',
                   'Review the shared and custom captions before confirming the set.'),
-              style: TextStyle(color: AppTheme.textSecondary)),
+              style: TextStyle(color: AppTheme.textSecondary))),
         ],
       ]));
 
@@ -1377,9 +1378,9 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Expanded(
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
                 '${_label(item)} · ${_platforms(item).map((p) => p.label).join(' · ')}',
-                style: Theme.of(context).textTheme.titleSmall)),
+                style: Theme.of(context).textTheme.titleSmall))),
         PopupMenuButton<ClipGroupEditSection>(
             key: ValueKey('clip-group-edit-${item.draftId}'),
             enabled: editable,
@@ -1393,25 +1394,25 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                       child: Text(_text('ตั้งค่าช่องทาง', 'Channel settings'))),
                 ])
       ]),
-      Text(
+      PostDeeBalancedWrap(child: Text(
           '${formatClipSplitTime(item.sourceStartSeconds)}–${formatClipSplitTime(item.sourceEndSeconds)}',
-          style: TextStyle(color: AppTheme.textSecondary)),
+          style: TextStyle(color: AppTheme.textSecondary))),
       const SizedBox(height: AppTheme.spaceSm),
       if (item.isAccepted)
-        Text(clipGroupReceiptStatusText(context, item))
+        PostDeeBalancedWrap(child: Text(clipGroupReceiptStatusText(context, item)))
       else if (draft == null)
         _notice(_text('ไม่พบคลิปในเครื่อง', 'Local clip unavailable'))
       else if (_hasReceipt(item))
         _notice(_text('เคยเริ่มส่งแล้ว · จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
             'Sending started before · We check first so it is not sent twice'))
       else
-        Text(
+        PostDeeBalancedWrap(child: Text(
             item.usesSharedCaption
                 ? _text('ใช้แคปชั่นหลัก', 'Uses the shared caption')
                 : _text('แคปชั่นเฉพาะคลิป · ${_caption(item)}',
                     'Custom caption · ${_caption(item)}'),
             maxLines: 2,
-            overflow: TextOverflow.ellipsis),
+            overflow: TextOverflow.ellipsis)),
       Wrap(spacing: AppTheme.spaceSm, children: [
         TextButton(
             onPressed: draft != null && _owned && !_actionBusy
@@ -1477,7 +1478,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
               if (_confirmationError() case final message?)
                 PostDeeNotice(message: message),
               if (_checking)
-                Text(_text('กำลังตรวจเครดิตโพสต์...', 'Checking post credits...')),
+                PostDeeBalancedWrap(child: Text(_text('กำลังตรวจเครดิตโพสต์...', 'Checking post credits...'))),
               if (_quotaFailed)
                 TextButton(
                     onPressed: _actionBusy ? null : _loadQuota,
@@ -1764,12 +1765,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                         Icon(Icons.error_outline, size: 18, color: error),
                         const SizedBox(width: AppTheme.spaceSm),
                         Expanded(
-                          child: Text(
+                          child: PostDeeBalancedWrap(child: Text(
                             message,
                             key: const ValueKey('clip-group-part-sheet-error'),
                             style: AppTheme.labelText.copyWith(
                                 color: error, fontWeight: FontWeight.w600),
-                          ),
+                          )),
                         ),
                       ],
                     ),
@@ -1877,11 +1878,11 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                         : null,
                     child: Text(_text('หน้าปก', 'Cover')))),
             if (item.isAccepted)
-              Text(_text('PostDee รับแล้ว · ไม่ต้องส่งอีก',
-                  'Received by PostDee · No need to send again')),
+              PostDeeBalancedWrap(child: Text(_text('PostDee รับแล้ว · ไม่ต้องส่งอีก',
+                  'Received by PostDee · No need to send again'))),
             if (_hasReceipt(item))
-              Text(_text('จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
-                  'We check first so it is not sent twice.')),
+              PostDeeBalancedWrap(child: Text(_text('จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
+                  'We check first so it is not sent twice.'))),
           ] else
             _confirmCard(item),
         ]);
@@ -1985,14 +1986,14 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     return PostDeeCard(
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(
+      PostDeeBalancedWrap(child: Text(
           '${_label(item)} · ${_platforms(item).map((p) => p.label).join(' · ')}',
-          style: Theme.of(context).textTheme.titleSmall),
+          style: Theme.of(context).textTheme.titleSmall)),
       const SizedBox(height: AppTheme.spaceSm),
       if (item.isAccepted)
-        Text(_acceptedTime(item))
+        PostDeeBalancedWrap(child: Text(_acceptedTime(item)))
       else if (_group.deliveryMode == ClipGroupDeliveryMode.immediate)
-        Text(_text('ส่งทันทีหลังยืนยัน', 'Sends as soon as you confirm')),
+        PostDeeBalancedWrap(child: Text(_text('ส่งทันทีหลังยืนยัน', 'Sends as soon as you confirm'))),
       Wrap(spacing: AppTheme.spaceSm, runSpacing: AppTheme.spaceSm, children: [
         PostDeePressFeedback(child: OutlinedButton(
             key: ValueKey('clip-group-date-${item.draftId}'),
@@ -2028,7 +2029,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     return PostDeeCard(
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(_label(item), style: Theme.of(context).textTheme.titleSmall),
+      PostDeeBalancedWrap(child: Text(_label(item), style: Theme.of(context).textTheme.titleSmall)),
       if (widget.embeddedInWizard) ...[
         Wrap(spacing: AppTheme.spaceSm, children: [
           TextButton(
@@ -2045,56 +2046,56 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
               child: Text(_text('หน้าปก', 'Cover'))),
         ]),
       ],
-      Text(item.isAccepted
+      PostDeeBalancedWrap(child: Text(item.isAccepted
           ? _acceptedTime(item)
           : at == null
               ? _text('โพสต์เลย', 'Post now')
-              : clipGroupDateTime(context, at)),
+              : clipGroupDateTime(context, at))),
       const SizedBox(height: AppTheme.spaceSm),
       for (final platform in _platforms(item)) ...[
-        Text(platform.label, style: Theme.of(context).textTheme.titleSmall),
-        Text(
+        PostDeeBalancedWrap(child: Text(platform.label, style: Theme.of(context).textTheme.titleSmall)),
+        PostDeeBalancedWrap(child: Text(
             widget.connectionDisplayNames[platform]?.trim().isNotEmpty == true
                 ? widget.connectionDisplayNames[platform]!
                 : _text('ยังอ่านชื่อบัญชีไม่ได้',
                     "Couldn't read the account name yet"),
-            style: TextStyle(color: AppTheme.textSecondary)),
+            style: TextStyle(color: AppTheme.textSecondary))),
         if (draft != null) ...[
-          Text(draft.platformSettings
-              .effectiveCaption(platform, _caption(item))),
-          Text(localizeReviewMessage(
+          PostDeeBalancedWrap(child: Text(draft.platformSettings
+              .effectiveCaption(platform, _caption(item)))),
+          PostDeeBalancedWrap(child: Text(localizeReviewMessage(
               context,
               publishReviewOutcomeFor(platform,
                       settings: draft.platformSettings
                           .resolvedForCaption(_caption(item)),
                       scheduledAt: at) ??
-                  '')),
+                  ''))),
         ],
         const SizedBox(height: AppTheme.spaceSm),
       ],
       if (item.isAccepted)
-        Text(_text(
-            'PostDee รับแล้ว · ไม่ต้องส่งอีก', 'Received by PostDee · No need to send again')),
+        PostDeeBalancedWrap(child: Text(_text(
+            'PostDee รับแล้ว · ไม่ต้องส่งอีก', 'Received by PostDee · No need to send again'))),
       if (_hasReceipt(item))
-        Text(_text('จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
-            'We check first so it is not sent twice.')),
+        PostDeeBalancedWrap(child: Text(_text('จะเช็กก่อนว่าส่งไปหรือยัง เพื่อไม่ส่งซ้ำ',
+            'We check first so it is not sent twice.'))),
     ]));
   }
 
   List<Widget> _resultWidgets() => [
-        Text(
+        PostDeeBalancedWrap(child: Text(
             _group.isComplete
                 ? _text('PostDee รับครบทั้งชุดแล้ว',
                     'PostDee has the whole set')
                 : _text('ผลของแต่ละตอน', 'Results for each part'),
             key: const ValueKey('clip-group-result'),
-            style: Theme.of(context).textTheme.titleMedium),
+            style: Theme.of(context).textTheme.titleMedium)),
         const SizedBox(height: AppTheme.spaceMd),
-        Text(
+        PostDeeBalancedWrap(child: Text(
             _text(
                 'PostDee รับคลิปเหล่านี้แล้ว แต่ยังไม่ได้ยืนยันว่าขึ้นครบทุกช่องทาง ดูสถานะล่าสุดในรายละเอียดโพสต์',
                 'PostDee has these clips. That does not mean they are live on every channel yet. Open post details for the latest status.'),
-            style: TextStyle(color: AppTheme.textSecondary)),
+            style: TextStyle(color: AppTheme.textSecondary))),
         const SizedBox(height: AppTheme.spaceMd),
         for (final item in _group.activeItems) ...[
           ListTile(
@@ -2111,15 +2112,15 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                          Text(clipGroupReceiptStatusText(context, item)),
+                          PostDeeBalancedWrap(child: Text(clipGroupReceiptStatusText(context, item))),
                           if (item.acceptedScheduledAt != null)
-                            Text(_acceptedTime(item)),
+                            PostDeeBalancedWrap(child: Text(_acceptedTime(item))),
                           if (_group
                               .effectivePlatformApiValues(item)
                               .contains('TIKTOK'))
-                            Text(_text(
+                            PostDeeBalancedWrap(child: Text(_text(
                                 'หากส่งเป็นร่างใน TikTok ให้ดูวิธีเผยแพร่ต่อในรายละเอียดโพสต์',
-                                'If sent as a TikTok draft, open post details to continue publishing.')),
+                                'If sent as a TikTok draft, open post details to continue publishing.'))),
                           TextButton(
                             key: ValueKey(
                                 'clip-group-view-post-${item.draftId}'),
@@ -2178,8 +2179,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
       Semantics(
         container: true,
         value: value == null ? null : '${(value * 100).round()}%',
-        child: Text(item == null ? activity : '$activity · ${_label(item)}',
-            key: const ValueKey('clip-group-progress-label')),
+        child: PostDeeBalancedWrap(child: Text(item == null ? activity : '$activity · ${_label(item)}',
+            key: const ValueKey('clip-group-progress-label'))),
       ),
       const SizedBox(height: AppTheme.spaceXs),
       // The bar keeps its slot either way so the footer never changes height.
@@ -2192,12 +2193,12 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
             : null,
       ),
       const SizedBox(height: AppTheme.spaceXs),
-      Text(_text('PostDee รับแล้ว ${progress.completed}/${progress.total}',
-          'Received by PostDee: ${progress.completed}/${progress.total}')),
-      Text(
+      PostDeeBalancedWrap(child: Text(_text('PostDee รับแล้ว ${progress.completed}/${progress.total}',
+          'Received by PostDee: ${progress.completed}/${progress.total}'))),
+      PostDeeBalancedWrap(child: Text(
           _text('เปิดหน้านี้ไว้ระหว่างเตรียมและส่งข้อมูล',
               'Keep this screen open while clips are prepared and submitted.'),
-          style: TextStyle(color: AppTheme.textSecondary)),
+          style: TextStyle(color: AppTheme.textSecondary))),
       const SizedBox(height: AppTheme.spaceSm),
     ]);
   }
@@ -2219,31 +2220,31 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                         widget.showsSendProgress)
                       _submissionProgress(_progress!),
                     if (_stage == 0 && !_result)
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                           _text(
                               'เขียนแคปชั่นแล้ว $_captionCount / ${_group.items.length} คลิป',
                               '$_captionCount / ${_group.items.length} clips have captions'),
-                          style: TextStyle(color: AppTheme.textSecondary)),
+                          style: TextStyle(color: AppTheme.textSecondary))),
                     if (_pending.isNotEmpty && _quota?.unlimitedPosts != true)
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                           _text('ครั้งนี้ใช้ $_freshUnits เครดิตโพสต์',
                               'This send uses $_freshUnits post credits'),
-                          style: Theme.of(context).textTheme.titleMedium),
+                          style: Theme.of(context).textTheme.titleMedium)),
                     if (_hasUnresolved && _quota?.unlimitedPosts != true)
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                           _text(
                               'คลิปที่ PostDee รับแล้วไม่ใช้เครดิตโพสต์ซ้ำ คลิปที่ยังไม่ได้รับอาจใช้เครดิตโพสต์เมื่อส่งอีกครั้ง',
                               'Clips PostDee already has use no more post credits. Clips it has not received may use post credits when you send again.'),
-                          style: TextStyle(color: AppTheme.textSecondary)),
+                          style: TextStyle(color: AppTheme.textSecondary))),
                     if (_checking && _pending.isNotEmpty)
-                      Text(_text('กำลังตรวจเครดิตโพสต์...', 'Checking post credits...'))
+                      PostDeeBalancedWrap(child: Text(_text('กำลังตรวจเครดิตโพสต์...', 'Checking post credits...')))
                     else if (_quota != null && _pending.isNotEmpty)
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                           _quota!.unlimitedPosts
                               ? _text('โพสต์ไม่จำกัด', 'Unlimited posts')
                               : _text('คงเหลือ ${_available(_quota!)} เครดิตโพสต์',
                                   '${_available(_quota!)} post credits left'),
-                          style: TextStyle(color: AppTheme.textSecondary))
+                          style: TextStyle(color: AppTheme.textSecondary)))
                     else if (_quotaFailed && _pending.isNotEmpty)
                       TextButton(
                           onPressed: _actionBusy ? null : _loadQuota,
@@ -2274,13 +2275,13 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                           child: Padding(
                               padding: const EdgeInsets.symmetric(
                                   vertical: AppTheme.spaceSm),
-                              child: Text(
+                              child: PostDeeBalancedWrap(child: Text(
                                   _stage == 0
                                       ? _text('ถัดไป: เลือกเวลาส่ง',
                                           'Next: Choose posting times')
                                       : _text('ถัดไป: ตรวจและยืนยัน',
                                           'Next: Review and confirm'),
-                                  textAlign: TextAlign.center))))
+                                  textAlign: TextAlign.center)))))
                     else
                       PostDeePressFeedback(child: FilledButton(
                           key: const ValueKey('clip-group-confirm'),
@@ -2294,8 +2295,8 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                           child: Padding(
                               padding: const EdgeInsets.symmetric(
                                   vertical: AppTheme.spaceSm),
-                              child: Text(_confirmLabel,
-                                  textAlign: TextAlign.center)))),
+                              child: PostDeeBalancedWrap(child: Text(_confirmLabel,
+                                  textAlign: TextAlign.center))))),
                     if (!_result)
                       TextButton(
                           key: const ValueKey('clip-group-save'),
@@ -2380,8 +2381,8 @@ class _ClipGroupCaptionDialogState extends State<_ClipGroupCaptionDialog> {
         listenable: PostDeeAuthSessionStore.instance,
         builder: (context, _) => AlertDialog(
           scrollable: true,
-          title: Text(clipGroupText(
-              context, 'แคปชั่นเฉพาะคลิปนี้', 'Caption for this clip')),
+          title: PostDeeBalancedWrap(child: Text(clipGroupText(
+              context, 'แคปชั่นเฉพาะคลิปนี้', 'Caption for this clip'))),
           content: widget.ownerSession.isCurrent
               ? TextField(
                   key: const ValueKey('clip-group-caption-input'),

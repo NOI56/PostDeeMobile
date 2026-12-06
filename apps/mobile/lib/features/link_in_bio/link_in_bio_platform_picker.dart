@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/profile_platform_catalog.generated.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import 'link_in_bio_platform_logo.dart';
@@ -143,8 +144,8 @@ class _BioPlatformPickerState extends State<BioPlatformPicker> {
         ),
         Expanded(
           child: generic.isEmpty && brands.isEmpty
-              ? Center(child: Text(linkInBioText(context,
-                  'ไม่พบโลโก้ที่ตรงกับคำค้น', 'No matching logos')))
+              ? Center(child: PostDeeBalancedWrap(child: Text(linkInBioText(context,
+                  'ไม่พบโลโก้ที่ตรงกับคำค้น', 'No matching logos'))))
               : ListView.builder(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,

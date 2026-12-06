@@ -593,13 +593,13 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
             for (final item in c.group.items)
               ListTile(
                   title: Text(clipGroupPartLabel(context, c.group, item)),
-                  subtitle: Text([
+                  subtitle: PostDeeBalancedWrap(child: Text([
                     c.drafts[item.draftId]?.caption ?? '',
                     for (final entry
                         in c.settings[item.draftId]?.platformCaptions.entries ??
                             <MapEntry<SocialPlatform, String>>[])
                       '${entry.key.label}: ${entry.value}',
-                  ].join('\n'))),
+                  ].join('\n')))),
           ],
         ),
         PostDeePressFeedback(child: OutlinedButton(
@@ -712,8 +712,8 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
       const SizedBox(height: AppTheme.spaceMd),
       for (final item in members) ...[
         if (members.length > 1) ...[
-          Text(clipGroupPartLabel(context, c.group, item),
-              style: Theme.of(context).textTheme.titleSmall),
+          PostDeeBalancedWrap(child: Text(clipGroupPartLabel(context, c.group, item),
+              style: Theme.of(context).textTheme.titleSmall)),
           const SizedBox(height: AppTheme.spaceSm),
         ],
         PlatformCaptionFields(

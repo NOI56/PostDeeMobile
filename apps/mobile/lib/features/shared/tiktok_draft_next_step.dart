@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import 'postdee_card.dart';
+import 'postdee_line_breaks.dart';
 import 'postdee_press_feedback.dart';
 
 typedef TikTokDraftUrlLauncher = Future<bool> Function(Uri uri);
@@ -97,11 +98,11 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(_text('เผยแพร่ต่อใน TikTok', 'Finish posting in TikTok'),
+            PostDeeBalancedWrap(child: Text(_text('เผยแพร่ต่อใน TikTok', 'Finish posting in TikTok'),
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                    fontWeight: FontWeight.w700, color: AppTheme.textPrimary))),
             const SizedBox(height: 8),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               _text(
                   'คลิปอยู่ใน TikTok เป็นร่างแล้ว แต่ยังไม่มีใครเห็น '
                       'เปิดแอป TikTok ด้วยบัญชีที่เชื่อมต่อ ไปที่ Inbox แล้วแตะการแจ้งเตือน '
@@ -111,7 +112,7 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
                       'and tap the notification to review, edit and post it yourself.'),
               style: TextStyle(
                   fontSize: AppTheme.fontLabel, height: 1.5, color: AppTheme.textSecondary),
-            ),
+            )),
             const SizedBox(height: 10),
             if (caption.isNotEmpty) ...[
               PostDeePressFeedback(child: OutlinedButton.icon(
@@ -125,7 +126,7 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
                     minimumSize: const Size.fromHeight(48)),
               )),
               const SizedBox(height: 6),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 _copyFailed
                     ? _text('คัดลอกไม่สำเร็จ กดค้างที่แคปชั่นในหน้าโพสต์เพื่อคัดลอกเอง',
                         'Could not copy. Press and hold the caption on the post page to copy it yourself.')
@@ -138,7 +139,7 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
                     color: _copyFailed
                         ? Theme.of(context).colorScheme.error
                         : AppTheme.textMuted),
-              ),
+              )),
               const SizedBox(height: 10),
             ],
             PostDeePressFeedback(child: OutlinedButton.icon(
@@ -152,7 +153,7 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
                   minimumSize: const Size.fromHeight(48)),
             )),
             const SizedBox(height: 6),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               _text(
                   'ถ้าปุ่มนี้เปิดเป็นเว็บไซต์ ให้เปิดแอป TikTok เอง · '
                       'ปุ่มนี้ไม่ส่งคลิปซ้ำ',
@@ -160,10 +161,10 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
                       'It does not send your video again.'),
               style: TextStyle(
                   fontSize: AppTheme.fontCaption, height: 1.4, color: AppTheme.textMuted),
-            ),
+            )),
             if (_openFailed) ...[
               const SizedBox(height: 8),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 _text(
                     'เปิด TikTok ไม่สำเร็จ กรุณาเปิดแอป TikTok ด้วยตนเอง แล้วตรวจ Inbox',
                     'Could not open TikTok. Open the TikTok app yourself '
@@ -171,7 +172,7 @@ class _TikTokDraftNextStepCardState extends State<TikTokDraftNextStepCard> {
                 key: const ValueKey('tiktok-draft-open-error'),
                 style: TextStyle(
                     color: Theme.of(context).colorScheme.error, height: 1.4),
-              ),
+              )),
             ],
           ],
         ),

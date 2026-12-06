@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'postdee_line_breaks.dart';
 
 /// What a bottom toast tells the member. Each tone has its own tint and icon
 /// so a failure, a confirmation and a plain hint look different at a glance.
@@ -105,7 +106,8 @@ SnackBar postDeeToast(
         Expanded(
           child: DefaultTextStyle.merge(
             style: AppTheme.toastText(AppTheme.textPrimary),
-            child: content,
+            // A plain Text message keeps a word or two off a lone last line.
+            child: PostDeeBalancedWrap(child: content),
           ),
         ),
       ],

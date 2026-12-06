@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/models/link_in_bio_appearance.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'link_in_bio_draft_store.dart';
 import 'link_in_bio_color_picker.dart';
 import 'link_in_bio_localizations.dart';
@@ -356,9 +357,9 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
             onChanged: (value) => _change(_value.copyWith(
                 effects: _value.effects.copyWith(stickers: value!)))),
         const SizedBox(height: 12),
-        Text(linkInBioText(context, 'ดูผลได้ในตัวอย่างด้านบน',
+        PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ดูผลได้ในตัวอย่างด้านบน',
             'See each effect in the preview above.'),
-            style: const TextStyle(fontSize: AppTheme.fontCaption)),
+            style: const TextStyle(fontSize: AppTheme.fontCaption))),
       ]);
 
   List<Widget> _advancedGroups() => [
@@ -413,9 +414,9 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
               if (_value.background.mode == 'image') ...[
                 const SizedBox(height: 10),
                 if (_value.background.imageKey == null)
-                  Text(linkInBioText(context, 'เพิ่มภาพพื้นหลังก่อนเผยแพร่', 'Add a background image before publishing')),
-                Text(linkInBioText(context, 'ความมืดของพื้นหลัง ${_value.background.overlay}%',
-                    'Background dimming ${_value.background.overlay}%')),
+                  PostDeeBalancedWrap(child: Text(linkInBioText(context, 'เพิ่มภาพพื้นหลังก่อนเผยแพร่', 'Add a background image before publishing'))),
+                PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ความมืดของพื้นหลัง ${_value.background.overlay}%',
+                    'Background dimming ${_value.background.overlay}%'))),
                 Slider(
                     min: 0,
                     max: 80,
@@ -482,7 +483,7 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                       _change(_value.copyWith(featuredLabel: value));
                     }
                   }),
-              Text(linkInBioText(context, 'ตั้งโปรโมชันเด่นได้จากเมนูของแต่ละลิงก์', "Set the featured promotion from a link's menu")),
+              PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ตั้งโปรโมชันเด่นได้จากเมนูของแต่ละลิงก์', "Set the featured promotion from a link's menu"))),
             ]),
       ];
 
@@ -536,11 +537,11 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                         padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
                         child: Row(children: [
                           Expanded(
-                              child: Text(
+                              child: PostDeeBalancedWrap(child: Text(
                                   widget.showThemePicker
                                       ? linkInBioText(context, 'ตกแต่งหน้าเว็บ', 'Customize website')
                                       : linkInBioText(context, 'ตกแต่งเพิ่มเติม', 'More customization'),
-                                  style: AppTheme.sectionTitle)),
+                                  style: AppTheme.sectionTitle))),
                           BioUiPress(
                               enabled: !_uploading,
                               child: IconButton(
@@ -564,15 +565,15 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                                     children: [
                                       _preview(),
                                       if (_styleLocked)
-                                        Text(linkInBioText(context,
+                                        PostDeeBalancedWrap(child: Text(linkInBioText(context,
                                             'ธีมเดิมยังเก็บไว้ให้ สมัครแพ็กเกจเพื่อกลับมาใช้ ตอนนี้ยังแก้ข้อความและรูปได้',
                                             'Your theme is kept. Subscribe to a paid plan to use it again. You can still edit text and images.'),
-                                            key: const ValueKey('link-in-bio-premium-style-locked')),
+                                            key: const ValueKey('link-in-bio-premium-style-locked'))),
                                       const SizedBox(height: 16),
                                       if (widget.showThemePicker) ...[
-                                        Text(linkInBioText(context, 'เลือกธีม', 'Choose a theme'),
+                                        PostDeeBalancedWrap(child: Text(linkInBioText(context, 'เลือกธีม', 'Choose a theme'),
                                             style: const TextStyle(
-                                                fontWeight: FontWeight.w700)),
+                                                fontWeight: FontWeight.w700))),
                                         const SizedBox(height: 10),
                                         BioThemePicker(
                                             hasPremiumThemeAccess: _hasAccess,
@@ -587,10 +588,10 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                                             enabled: !_uploading,
                                             onChanged: _change),
                                         const SizedBox(height: 8),
-                                        Text(linkInBioText(context,
+                                        PostDeeBalancedWrap(child: Text(linkInBioText(context,
                                             'เปลี่ยนธีมจะตั้งสีและฟอนต์ใหม่ ข้อความ รูป และลิงก์เดิมยังอยู่',
                                             'Changing the theme resets colors and fonts. Your text, images and links are kept.'),
-                                            style: const TextStyle(fontSize: AppTheme.fontCaption)),
+                                            style: const TextStyle(fontSize: AppTheme.fontCaption))),
                                         const SizedBox(height: 8),
                                         _effects(),
                                         _section('advanced', linkInBioText(context, 'ตกแต่งเพิ่มเติม', 'More customization'),
@@ -607,9 +608,9 @@ class _LinkInBioAppearanceEditorState extends State<LinkInBioAppearanceEditor> {
                     if (_error != null)
                       Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Text(localizeLinkInBioMessage(context, _error!),
+                          child: PostDeeBalancedWrap(child: Text(localizeLinkInBioMessage(context, _error!),
                               style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error))),
+                                  color: Theme.of(context).colorScheme.error)))),
                     Padding(
                         padding: const EdgeInsets.all(16),
                         child: SizedBox(

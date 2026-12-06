@@ -84,10 +84,10 @@ class _FacebookPageRow extends StatelessWidget {
                   _FacebookPageAvatar(page: page),
                   const SizedBox(width: AppTheme.spaceMd),
                   Expanded(
-                    child: Text(page.name,
+                    child: PostDeeBalancedWrap(child: Text(page.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTheme.bodyStrong),
+                        style: AppTheme.bodyStrong)),
                   ),
                   const SizedBox(width: AppTheme.spaceSm),
                   Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),

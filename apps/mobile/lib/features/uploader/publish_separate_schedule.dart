@@ -7,6 +7,7 @@ import '../platforms/social_platform_logo.dart';
 import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
@@ -193,7 +194,7 @@ class _SeparateScheduleRow extends StatelessWidget {
                         const SizedBox(width: AppTheme.spaceXs),
                       ],
                       Flexible(
-                        child: Text(
+                        child: PostDeeBalancedWrap(child: Text(
                           value,
                           key: ValueKey(
                               'uploader-separate-schedule-row-${platform.apiValue}-value'),
@@ -203,7 +204,7 @@ class _SeparateScheduleRow extends StatelessWidget {
                                 ? FontWeight.w600
                                 : FontWeight.w400,
                           ),
-                        ),
+                        )),
                       ),
                     ],
                   ),
@@ -463,14 +464,14 @@ class _PlatformScheduleSheetState extends State<_PlatformScheduleSheet> {
                             color: Theme.of(context).colorScheme.error),
                         const SizedBox(width: AppTheme.spaceSm),
                         Expanded(
-                          child: Text(
+                          child: PostDeeBalancedWrap(child: Text(
                             error,
                             key: const ValueKey('$_keyPrefix-error'),
                             style: AppTheme.labelText.copyWith(
                               color: Theme.of(context).colorScheme.error,
                               fontWeight: FontWeight.w600,
                             ),
-                          ),
+                          )),
                         ),
                       ],
                     ),

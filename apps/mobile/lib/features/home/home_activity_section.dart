@@ -13,6 +13,7 @@ import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_clip_art.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
 import '../shared/postdee_toast.dart';
@@ -534,8 +535,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         label: label,
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(label,
-              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
+          PostDeeBalancedWrap(child: Text(label,
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))),
           const SizedBox(height: 10),
           PostDeeSkeleton(height: 14, animate: widget.isActive),
           const SizedBox(height: 7),
@@ -550,7 +551,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       Row(children: [
         Expanded(
             child:
-                Text(message, style: TextStyle(color: AppTheme.textSecondary))),
+                PostDeeBalancedWrap(child: Text(message, style: TextStyle(color: AppTheme.textSecondary)))),
         const SizedBox(width: 8),
         TextButton(
             key: ValueKey(key),
@@ -605,9 +606,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
               _firstPostArt(),
               const SizedBox(height: 16),
             ],
-            Text(title,
+            PostDeeBalancedWrap(child: Text(title,
                 textAlign: draft == null ? TextAlign.center : TextAlign.start,
-                style: AppTheme.sectionTitle),
+                style: AppTheme.sectionTitle)),
             const SizedBox(height: AppTheme.spaceMd),
             if (draft != null)
               _savedDraftBody(draft)
@@ -690,14 +691,14 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       _draftCardTitle(draft),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.bodyStrong,
-                    ),
+                    )),
                     const SizedBox(height: AppTheme.spaceXs),
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                         draft.clipGroupId != null
                             ? _text('ชุดคลิปที่บันทึกไว้', 'Saved clip group')
                             : _text('ร่างที่บันทึกในเครื่องนี้',
@@ -705,14 +706,14 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                         key: draft.clipGroupId != null
                             ? const ValueKey('home-saved-clip-group')
                             : null,
-                        style: AppTheme.labelText),
+                        style: AppTheme.labelText)),
                     const SizedBox(height: AppTheme.spaceSm),
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                         _text('ถัดไป: ${_nextDraftStep(draft)}',
                             'Next: ${_nextDraftStep(draft)}'),
                         style: AppTheme.labelText.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: AppTheme.accentCyanInk)),
+                            color: AppTheme.accentCyanInk))),
                   ],
                 ),
               ),
@@ -807,14 +808,14 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(
+          PostDeeBalancedWrap(child: Text(
               _text(
                   'เชื่อมต่อแล้ว ${_connectedPlatforms.length}/$_channelTotal ช่องทาง',
                   'Connected ${_connectedPlatforms.length}/$_channelTotal channels'),
               style: TextStyle(
                   fontSize: AppTheme.fontLabel,
                   fontWeight: FontWeight.w700,
-                  color: AppTheme.textPrimary)),
+                  color: AppTheme.textPrimary))),
           if (_connectedPlatforms.isNotEmpty) ...[
             const SizedBox(height: 6),
             _ConnectedLogoRow(platforms: _connectedPlatforms),
@@ -924,11 +925,11 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             color: AppTheme.accentCyanInk, size: 21),
         const SizedBox(width: 9),
         Expanded(
-            child: Text(_text('โพสต์ที่จะส่งถัดไป', 'Next scheduled post'),
+            child: PostDeeBalancedWrap(child: Text(_text('โพสต์ที่จะส่งถัดไป', 'Next scheduled post'),
                 style: TextStyle(
                     fontSize: AppTheme.fontBody,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary))),
+                    color: AppTheme.textPrimary)))),
         PostDeePressFeedback(
             enabled: widget.onOpenCalendar != null,
             child: TextButton(
@@ -936,13 +937,13 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                 onPressed: widget.onOpenCalendar,
                 child: Text(_text('ดูปฏิทิน', 'Calendar')))),
       ]),
-      Text(_scheduleLabel(post.scheduledAt!),
+      PostDeeBalancedWrap(child: Text(_scheduleLabel(post.scheduledAt!),
           style: TextStyle(
               fontSize: AppTheme.fontLabel,
               fontWeight: FontWeight.w700,
-              color: AppTheme.accentCyanInk)),
+              color: AppTheme.accentCyanInk))),
       const SizedBox(height: 6),
-      Text(
+      PostDeeBalancedWrap(child: Text(
           post.caption.trim().isEmpty
               ? _text('โพสต์ของคุณ', 'Your post')
               : post.caption.trim(),
@@ -951,9 +952,9 @@ class HomeActivitySectionState extends State<HomeActivitySection>
           style: TextStyle(
               fontSize: AppTheme.fontBody,
               fontWeight: FontWeight.w600,
-              color: AppTheme.textPrimary)),
+              color: AppTheme.textPrimary))),
       const SizedBox(height: 5),
-      Text(
+      PostDeeBalancedWrap(child: Text(
           post.platforms
               .map((value) =>
                   SocialPlatform.values
@@ -962,7 +963,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
                       ?.label ??
                   value)
               .join(' · '),
-          style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)),
+          style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary))),
     ]));
   }
 

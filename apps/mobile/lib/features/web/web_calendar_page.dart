@@ -975,10 +975,10 @@ class _PostChip extends StatelessWidget {
               children: [
                 Text(time, maxLines: 1, style: timeStyle),
                 if (caption.isNotEmpty)
-                  Text(caption,
+                  PostDeeBalancedWrap(child: Text(caption,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: captionStyle),
+                      style: captionStyle)),
               ],
             ),
           )
@@ -1312,14 +1312,14 @@ class _EmptyDay extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          PostDeeBalancedWrap(child: Text(
             keepWordsTogether(view.platformFilter == 'all'
                 ? postDeeText(
                     context, 'วันที่เลือกยังไม่มีโพสต์', 'No posts on this day')
                 : postDeeText(context, 'ไม่มีโพสต์สำหรับช่องทางนี้',
                     'No posts for this channel')),
             style: AppTheme.labelText,
-          ),
+          )),
           const SizedBox(height: AppTheme.spaceXs),
           if (view.selectedDayIsPast)
             TextButton(
@@ -1401,7 +1401,7 @@ class _DayPostRow extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          PostDeeBalancedWrap(child: Text(
                             shownCaption,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -1409,14 +1409,14 @@ class _DayPostRow extends StatelessWidget {
                                 color: caption.isEmpty
                                     ? AppTheme.textMuted
                                     : AppTheme.textPrimary),
-                          ),
+                          )),
                           const SizedBox(height: AppTheme.spaceXs),
                           Wrap(
                             spacing: AppTheme.spaceXs,
                             runSpacing: AppTheme.spaceXs,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text('$time ·', style: AppTheme.labelText),
+                              PostDeeBalancedWrap(child: Text('$time ·', style: AppTheme.labelText)),
                               for (final platform in platforms)
                                 SocialPlatformLogo(
                                   key: ValueKey(

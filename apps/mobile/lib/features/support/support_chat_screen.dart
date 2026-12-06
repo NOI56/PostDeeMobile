@@ -11,6 +11,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../home/home_service_status_banner.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
@@ -546,7 +547,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
           now: widget.now,
         ),
         const SizedBox(height: 14),
-        Text(
+        PostDeeBalancedWrap(child: Text(
           key: const ValueKey('support-chat-intro'),
           _botActive
               ? _text('ผู้ช่วย AI ตอบทันที (AI อาจตอบผิดได้) · '
@@ -562,17 +563,17 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             height: 1.45,
             color: AppTheme.textMuted,
           ),
-        ),
+        )),
         const SizedBox(height: 12),
         if (_messages.isEmpty && _outgoing.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               _text('มีปัญหาหรือคำถาม พิมพ์ถามได้เลย', 'Have a problem or question? Ask here.'),
               key: const ValueKey('support-chat-empty'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: AppTheme.fontBody, color: AppTheme.textSecondary),
-            ),
+            )),
           ),
         for (final message in _messages)
           SupportMessageEntrance(
@@ -630,12 +631,12 @@ class _SupportChatScreenState extends State<SupportChatScreen>
         if (_teamRequested && _botActive)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               _text('แจ้งทีมงานแล้ว ทีมงานจะตอบในแชทนี้ ระหว่างนี้ถามผู้ช่วย AI ต่อได้', 'The team has been told and will reply here. Meanwhile you can keep asking the AI helper.'),
               key: const ValueKey('support-chat-handed-off'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.accentCyanInk),
-            ),
+            )),
           )
         else if (_botActive && _messages.any((message) => message.isFromBot))
           Padding(
@@ -681,14 +682,14 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             if (_sendError != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6, left: 4),
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   translatePostDeeEnglish(postDeeLanguageCode(context), _sendError!.message(isThai)),
                   key: const ValueKey('support-chat-send-error'),
                   style: TextStyle(
                     fontSize: AppTheme.fontCaption,
                     color: Theme.of(context).colorScheme.error,
                   ),
-                ),
+                )),
               ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -801,14 +802,14 @@ class _SupportBubble extends StatelessWidget {
               fromTeam ? CrossAxisAlignment.start : CrossAxisAlignment.end,
           children: [
             if (fromTeam)
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 teamLabel,
                 style: TextStyle(
                   fontSize: AppTheme.fontCaption,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.accentCyanInk,
                 ),
-              ),
+              )),
             content ??
                 Text(
                   body,
@@ -819,13 +820,13 @@ class _SupportBubble extends StatelessWidget {
                   ),
                 ),
             const SizedBox(height: 4),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               meta,
               style: TextStyle(
                 fontSize: AppTheme.fontMicro,
                 color: failed ? error : AppTheme.textMuted,
               ),
-            ),
+            )),
           ],
         ),
       ),

@@ -973,15 +973,15 @@ extension _UploaderClipGroups on _UploaderScreenState {
               child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(uploaderText(context, 'แก้คลิปในชุด', 'Edit clip in set'),
-                  style: Theme.of(context).textTheme.titleLarge),
+              PostDeeBalancedWrap(child: Text(uploaderText(context, 'แก้คลิปในชุด', 'Edit clip in set'),
+                  style: Theme.of(context).textTheme.titleLarge)),
               if (_selectedVideoName != null)
                 Text(_selectedVideoName!,
                     maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                   uploaderText(context, 'ช่องทางตามที่เลือกตอนแบ่งคลิป',
                       'Channels were set when splitting'),
-                  style: Theme.of(context).textTheme.bodySmall),
+                  style: Theme.of(context).textTheme.bodySmall)),
             ],
           )),
           IconButton(
@@ -1006,8 +1006,8 @@ extension _UploaderClipGroups on _UploaderScreenState {
                   context, 'บันทึกกลับเข้าชุด', 'Save and return to set')),
             )),
             const SizedBox(height: AppTheme.spaceSm),
-            Text(uploaderText(context, 'บันทึกการแก้ไข ยังไม่ส่งโพสต์',
-                'Save changes without submitting')),
+            PostDeeBalancedWrap(child: Text(uploaderText(context, 'บันทึกการแก้ไข ยังไม่ส่งโพสต์',
+                'Save changes without submitting'))),
           ]),
         ),
       );

@@ -7,6 +7,7 @@ import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/localization/postdee_ui_languages.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 
 /// The website's front page (`/`), which the sign-in page links back to.
@@ -120,7 +121,7 @@ class SignInWebBar extends StatelessWidget {
             Icon(Icons.language, size: 20, color: AppTheme.textMuted),
             const SizedBox(width: AppTheme.spaceSm),
             Flexible(
-                child: Text(postDeeLanguageName(current), style: _labelStyle)),
+                child: PostDeeBalancedWrap(child: Text(postDeeLanguageName(current), style: _labelStyle))),
             const SizedBox(width: AppTheme.spaceXs),
             Icon(Icons.expand_more, size: 18, color: AppTheme.textMuted),
           ]),

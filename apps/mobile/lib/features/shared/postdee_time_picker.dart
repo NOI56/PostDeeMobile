@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import 'postdee_date_format.dart';
+import 'postdee_line_breaks.dart';
 import 'postdee_press_feedback.dart';
 import 'postdee_sheet.dart';
 
@@ -121,7 +122,7 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
                         controller.jumpToItem(currentIndex + delta);
                       }
                     : null,
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   _two(number),
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: selected == number
@@ -133,7 +134,7 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
                             ? FontWeight.w600
                             : FontWeight.w400,
                       ),
-                ),
+                )),
               ),
             ),
         ],
@@ -168,7 +169,7 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 widget.date == null
                     ? _text('รูปแบบ 24 ชั่วโมง · เวลาตามเครื่อง',
                         '24-hour format · Local device time')
@@ -178,12 +179,12 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
                     .textTheme
                     .bodySmall
                     ?.copyWith(color: colors.onSurfaceVariant),
-              ),
+              )),
               const SizedBox(height: 20),
               Row(children: [
-                Expanded(child: Center(child: Text(_text('ชั่วโมง', 'Hours')))),
+                Expanded(child: Center(child: PostDeeBalancedWrap(child: Text(_text('ชั่วโมง', 'Hours'))))),
                 const SizedBox(width: 18),
-                Expanded(child: Center(child: Text(_text('นาที', 'Minutes')))),
+                Expanded(child: Center(child: PostDeeBalancedWrap(child: Text(_text('นาที', 'Minutes'))))),
               ]),
               const SizedBox(height: 8),
               SizedBox(
@@ -215,12 +216,12 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
                       SizedBox(
                         width: 18,
                         child: ExcludeSemantics(
-                          child: Text(':',
+                          child: PostDeeBalancedWrap(child: Text(':',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                   fontSize: 28,
                                   color: colors.primary,
-                                  fontWeight: FontWeight.w600)),
+                                  fontWeight: FontWeight.w600))),
                         ),
                       ),
                       Expanded(
@@ -253,13 +254,13 @@ class _PostDeeTimePickerState extends State<PostDeeTimePicker> {
                     spacing: 12,
                     runSpacing: 4,
                     children: [
-                      Text(_text('เวลาที่เลือก', 'Selected time'),
-                          style: TextStyle(color: colors.onSurfaceVariant)),
-                      Text(_text('$_formattedTime น.', _formattedTime),
+                      PostDeeBalancedWrap(child: Text(_text('เวลาที่เลือก', 'Selected time'),
+                          style: TextStyle(color: colors.onSurfaceVariant))),
+                      PostDeeBalancedWrap(child: Text(_text('$_formattedTime น.', _formattedTime),
                           style: Theme.of(context)
                               .textTheme
                               .titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w600)),
+                              ?.copyWith(fontWeight: FontWeight.w600))),
                     ],
                   ),
                 ),

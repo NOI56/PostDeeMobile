@@ -84,20 +84,20 @@ extension _ConnectionsPlanLock on _ConnectedPlatformsCardState {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            PostDeeBalancedWrap(child: Text(
               keepWordsTogether(_text(
                   'เชื่อมช่องทางอีกครั้ง', 'Connect your channels again')),
               key: const ValueKey('connections-plan-change-intro-title'),
               style: AppTheme.bodyStrong,
-            ),
+            )),
             const SizedBox(height: AppTheme.spaceXs),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               keepWordsTogether(_text(
                   'แพ็กเกจใหม่ใช้ระบบส่งโพสต์ที่รองรับทุกช่องทาง เชื่อมช่องทางของคุณอีกครั้ง ใช้เวลาไม่กี่วินาที',
                   'Your new plan posts through a service that supports every channel. Connect your channels again. It only takes a few seconds.')),
               key: const ValueKey('connections-plan-change-intro-body'),
               style: AppTheme.labelText,
-            ),
+            )),
           ],
         ),
       );

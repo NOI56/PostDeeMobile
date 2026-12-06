@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'auth_controller.dart';
 import 'auth_message_localization.dart';
@@ -120,14 +121,14 @@ class _EmailSignInDialogState extends State<EmailSignInDialog> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
-      title: Text(
+      title: PostDeeBalancedWrap(child: Text(
         title,
         style: TextStyle(
           fontSize: AppTheme.fontHeading,
           fontWeight: FontWeight.w700,
           color: AppTheme.textPrimary,
         ),
-      ),
+      )),
       // As wide as the website's sign-in form; the dialog's own limits
       // shrink it on a phone.
       content: SizedBox(
@@ -182,18 +183,18 @@ class _EmailSignInDialogState extends State<EmailSignInDialog> {
             ),
             if (_validationMessage != null) ...[
               const SizedBox(height: 12),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 localizeAuthMessage(context, _validationMessage!),
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.error,
                   fontSize: AppTheme.fontLabel,
                 ),
-              ),
+              )),
             ],
             if (_recoveryMessage != null) ...[
               const SizedBox(height: 12),
-              Text(localizeAuthMessage(context, _recoveryMessage!),
-                  style: const TextStyle(fontSize: AppTheme.fontLabel)),
+              PostDeeBalancedWrap(child: Text(localizeAuthMessage(context, _recoveryMessage!),
+                  style: const TextStyle(fontSize: AppTheme.fontLabel))),
             ],
             if (!_createAccount && widget.controller.supportsEmailRecovery)
               TextButton(

@@ -4,6 +4,7 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 
 /// The support address shown on Help and Security.
@@ -75,14 +76,14 @@ class SupportSectionLabel extends StatelessWidget {
           left: 2, top: AppTheme.spaceXl, bottom: 10),
       child: Semantics(
         header: true,
-        child: Text(
+        child: PostDeeBalancedWrap(child: Text(
           title,
           style: TextStyle(
             fontSize: AppTheme.fontCaption,
             fontWeight: FontWeight.w600,
             color: AppTheme.textSecondary,
           ),
-        ),
+        )),
       ),
     );
   }

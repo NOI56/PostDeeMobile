@@ -277,10 +277,10 @@ class ConnectWebOpenSheet extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(
                   AppTheme.spaceLg, 0, AppTheme.spaceLg, AppTheme.spaceMd),
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(connectWebReturnHint(context)),
                 style: AppTheme.bodyText,
-              ),
+              )),
             ),
             Padding(
               padding:
@@ -350,11 +350,11 @@ class _GuideStep extends StatelessWidget {
                         color: Color.lerp(
                             AppTheme.mint, AppTheme.actionBackground, light),
                         shape: BoxShape.circle),
-                    child: Text('$number',
+                    child: PostDeeBalancedWrap(child: Text('$number',
                         style: AppTheme.labelText.copyWith(
                             color: Color.lerp(AppTheme.accentCyanInk,
                                 AppTheme.onDarkPrimary, light),
-                            fontWeight: FontWeight.w600)),
+                            fontWeight: FontWeight.w600))),
                   );
                 },
               ),
@@ -363,11 +363,11 @@ class _GuideStep extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   keepWordsTogether(text),
                   semanticsLabel: '$number. $text',
                   style: AppTheme.bodyText,
-                ),
+                )),
               ),
             ),
           ],

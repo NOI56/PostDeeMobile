@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'auth_controller.dart';
 
@@ -69,7 +70,7 @@ class AuthStatusBar extends StatelessWidget {
                                   size: 15,
                                 ),
                                 const SizedBox(width: 5),
-                                Text(
+                                PostDeeBalancedWrap(child: Text(
                                   session.isSignedIn
                                       ? session.displayLabel
                                       : 'บัญชีทดลอง',
@@ -78,7 +79,7 @@ class AuthStatusBar extends StatelessWidget {
                                     color: AppTheme.textPrimary,
                                     fontWeight: FontWeight.w700,
                                   ),
-                                ),
+                                )),
                               ],
                             ),
                           ),
@@ -86,13 +87,13 @@ class AuthStatusBar extends StatelessWidget {
                         if (controller.errorMessage != null) ...[
                           const SizedBox(width: AppTheme.spaceSm),
                           Expanded(
-                            child: Text(
+                            child: PostDeeBalancedWrap(child: Text(
                               controller.errorMessage!,
                               overflow: TextOverflow.ellipsis,
                               style: textTheme.labelSmall?.copyWith(
                                 color: colorScheme.error,
                               ),
-                            ),
+                            )),
                           ),
                         ],
                       ],
@@ -148,23 +149,23 @@ class AuthStatusBar extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          PostDeeBalancedWrap(child: Text(
                             session.isSignedIn
                                 ? session.displayLabel
                                 : 'บัญชีทดลอง',
                             style: textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
-                          ),
+                          )),
                           const SizedBox(height: 2),
-                          Text(
+                          PostDeeBalancedWrap(child: Text(
                             session.isSignedIn
                                 ? session.email ?? 'Firebase session active'
                                 : signedOutMessage,
                             style: textTheme.bodySmall?.copyWith(
                               color: AppTheme.textSecondary,
                             ),
-                          ),
+                          )),
                         ],
                       ),
                     ),
@@ -189,10 +190,10 @@ class AuthStatusBar extends StatelessWidget {
                 ),
                 if (controller.errorMessage != null) ...[
                   const SizedBox(height: AppTheme.spaceSm),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     controller.errorMessage!,
                     style: TextStyle(color: colorScheme.error),
-                  ),
+                  )),
                 ],
               ],
             ),

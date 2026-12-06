@@ -133,13 +133,13 @@ class PostStatsChangeBadge extends StatelessWidget {
             color: background,
             borderRadius: BorderRadius.circular(AppTheme.pillRadius),
           ),
-          child: Text(
+          child: PostDeeBalancedWrap(child: Text(
             '${up ? '▲ ' : down ? '▼ ' : ''}$percent',
             style: AppTheme.uiFont(
                 fontSize: AppTheme.fontCaption,
                 fontWeight: FontWeight.w600,
                 color: ink),
-          ),
+          )),
         ),
       ),
     );
@@ -174,9 +174,9 @@ class PostStatsMetricItem extends StatelessWidget {
           Icon(postStatsMetricIcon(metric),
               size: 16, color: AppTheme.textSecondary),
           const SizedBox(width: AppTheme.spaceXs),
-          Text(text,
+          PostDeeBalancedWrap(child: Text(text,
               style: AppTheme.labelText.copyWith(
-                  fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                  fontWeight: FontWeight.w600, color: AppTheme.textPrimary))),
         ]),
       ),
     );

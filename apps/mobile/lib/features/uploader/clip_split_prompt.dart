@@ -62,14 +62,14 @@ class ClipSplitPrompt extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         keepWordsTogether(uploaderText(
                             context, 'แบ่งเป็นหลายตอน', 'Split into parts')),
                         style: AppTheme.bodyStrong,
-                      ),
+                      )),
                       const SizedBox(height: 2),
-                      Text(keepWordsTogether(detail),
-                          style: AppTheme.labelText),
+                      PostDeeBalancedWrap(child: Text(keepWordsTogether(detail),
+                          style: AppTheme.labelText)),
                     ],
                   ),
                 ),

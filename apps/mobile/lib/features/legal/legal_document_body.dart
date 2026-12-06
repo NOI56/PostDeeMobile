@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/layout/postdee_layout.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 
 /// The leading marker of a bullet line in a legal document body.
 const legalBulletMarker = '- ';
@@ -95,7 +96,7 @@ class LegalDocumentBody extends StatelessWidget {
           if (block.heading != null) ...[
             Semantics(
               header: true,
-              child: Text(block.heading!, style: headingStyle),
+              child: PostDeeBalancedWrap(child: Text(block.heading!, style: headingStyle)),
             ),
             const SizedBox(height: AppTheme.spaceSm),
           ],
@@ -107,13 +108,13 @@ class LegalDocumentBody extends StatelessWidget {
                 children: [
                   SizedBox(
                     width: AppTheme.spaceLg,
-                    child: ExcludeSemantics(child: Text('•', style: textStyle)),
+                    child: ExcludeSemantics(child: PostDeeBalancedWrap(child: Text('•', style: textStyle))),
                   ),
-                  Expanded(child: Text(line.text, style: textStyle)),
+                  Expanded(child: PostDeeBalancedWrap(child: Text(line.text, style: textStyle))),
                 ],
               )
             else
-              Text(line.text, style: textStyle),
+              PostDeeBalancedWrap(child: Text(line.text, style: textStyle)),
           ],
         ],
       ],

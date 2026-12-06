@@ -99,14 +99,14 @@ class SignInWebGetTheApp extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
+        PostDeeBalancedWrap(child: Text(
           keepWordsTogether(postDeeText(
               context,
               'ตัดคลิปและสมัครแพ็กเกจทำได้ในแอปมือถือ',
               'Trimming clips and buying plans happen in the mobile app.')),
           textAlign: TextAlign.center,
           style: _noteStyle(),
-        ),
+        )),
         const SizedBox(height: AppTheme.spaceMd),
         ConstrainedBox(
           constraints:

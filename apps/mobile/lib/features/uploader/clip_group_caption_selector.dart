@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'clip_group_draft.dart';
 import 'publish_draft.dart';
@@ -230,11 +231,11 @@ class ClipGroupCaptionSelector extends StatelessWidget {
           ),
         if (selected.platforms.isNotEmpty) ...[
           const SizedBox(height: AppTheme.spaceXs),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             selected.platforms.map((platform) => platform.label).join(' · '),
             key: const ValueKey('clip-group-caption-scope-platforms'),
             style: Theme.of(context).textTheme.bodySmall,
-          ),
+          )),
         ],
       ],
     );

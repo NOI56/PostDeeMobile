@@ -131,9 +131,9 @@ class HomeChannelWarningBar extends StatelessWidget {
           Icon(icon, size: 20, color: ink),
           const SizedBox(width: AppTheme.spaceSm),
           Expanded(
-            child: Text(keepWordsTogether(message),
+            child: PostDeeBalancedWrap(child: Text(keepWordsTogether(message),
                 style: AppTheme.labelText.copyWith(
-                    fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                    fontWeight: FontWeight.w600, color: AppTheme.textPrimary))),
           ),
         ]);
         // Large text or a narrow phone: the button moves under the message

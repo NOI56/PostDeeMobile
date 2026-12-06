@@ -9,6 +9,7 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_success_mark.dart';
@@ -494,7 +495,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(country.dialCodeText),
+                        PostDeeBalancedWrap(child: Text(country.dialCodeText)),
                         const Icon(Icons.expand_more, size: 20),
                       ],
                     ),
@@ -548,7 +549,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
             ),
           ),
           const SizedBox(height: 7),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             _phoneVerificationText(
                 context,
                 'ส่งรหัส 6 หลักไปที่ ${_phoneController.text.trim()}',
@@ -558,7 +559,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
               height: 1.5,
               color: AppTheme.textSecondary,
             ),
-          ),
+          )),
           if (showsDemoHint) ...[
             const SizedBox(height: 13),
             DecoratedBox(
@@ -575,7 +576,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                         size: 18, color: AppTheme.accentCyanInk),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text.rich(
+                      child: PostDeeBalancedWrap(child: Text.rich(
                         TextSpan(
                           children: [
                             TextSpan(
@@ -596,7 +597,7 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
                           fontSize: AppTheme.fontCaption,
                           color: AppTheme.textSecondary,
                         ),
-                      ),
+                      )),
                     ),
                   ],
                 ),
@@ -782,18 +783,18 @@ class _PhoneCountrySheet extends StatelessWidget {
                           child: Row(
                             children: [
                               Expanded(
-                                child: Text(
+                                child: PostDeeBalancedWrap(child: Text(
                                   country.nameFor(languageCode),
                                   style: textTheme.bodyLarge
                                       ?.copyWith(fontWeight: FontWeight.w600),
-                                ),
+                                )),
                               ),
                               const SizedBox(width: AppTheme.spaceMd),
-                              Text(
+                              PostDeeBalancedWrap(child: Text(
                                 country.dialCodeText,
                                 style: textTheme.bodyMedium
                                     ?.copyWith(color: AppTheme.textSecondary),
-                              ),
+                              )),
                               const SizedBox(width: AppTheme.spaceMd),
                               country == selected
                                   ? Icon(Icons.check_circle,

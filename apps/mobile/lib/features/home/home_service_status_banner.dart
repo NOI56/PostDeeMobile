@@ -8,6 +8,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 
 typedef HomeServiceStatusLoader = Future<List<ServiceIncidentResult>>
     Function();
@@ -168,16 +169,16 @@ class _ServiceIncidentCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       stage,
                       style: TextStyle(
                         fontSize: AppTheme.fontCaption,
                         fontWeight: FontWeight.w700,
                         color: toneInk,
                       ),
-                    ),
+                    )),
                     const SizedBox(height: 2),
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       incident.title,
                       style: TextStyle(
                         fontSize: AppTheme.fontBody,
@@ -185,26 +186,26 @@ class _ServiceIncidentCard extends StatelessWidget {
                         color: AppTheme.textPrimary,
                         height: 1.3,
                       ),
-                    ),
+                    )),
                     if (incident.message.isNotEmpty) ...[
                       const SizedBox(height: 4),
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         incident.message,
                         style: TextStyle(
                           fontSize: AppTheme.fontLabel,
                           color: AppTheme.textSecondary,
                           height: 1.35,
                         ),
-                      ),
+                      )),
                     ],
                     const SizedBox(height: 6),
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       meta,
                       style: TextStyle(
                         fontSize: AppTheme.fontCaption,
                         color: AppTheme.textMuted,
                       ),
-                    ),
+                    )),
                   ],
                 ),
               ),

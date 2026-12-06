@@ -8,6 +8,9 @@ import 'package:postdee_mobile/features/uploader/channel_trim.dart';
 import 'package:postdee_mobile/features/uploader/video_duration_guide.dart';
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 
+import 'onboarding_english_test.dart' show loadOnboardingEnglishFonts;
+import 'support/line_break_expectations.dart';
+
 Widget guide(
     {double? duration,
     int? tikTokMax,
@@ -325,7 +328,7 @@ void main() {
       expect(
           tester.getBottomLeft(trimToFit).dy,
           lessThan(tester
-              .getTopLeft(find.textContaining('ร่างใน TikTok ต้องโพสต์ต่อในแอป TikTok'))
+              .getTopLeft(find.textContaining('ร่างใน TikTok ต้องไปโพสต์ต่อในแอป TikTok'))
               .dy));
       // It is not the step's filled call to action.
       expect(tester.widget(trimToFit), isA<OutlinedButton>());
@@ -430,6 +433,70 @@ void main() {
           expect(trimToFit, findsOneWidget);
           expect(tester.takeException(), isNull);
         });
+      }
+    }
+  });
+
+  // The owner, 2026-12-06: the footnote ended "...ความยาวขึ้นกับ / บัญชี" with
+  // one word alone. It is now one short sentence per line, and no line may
+  // leave a word alone at phone widths in any interface language.
+  group('footnote', () {
+    const notes = {
+      'th': (
+        'ร่างใน TikTok ต้องไปโพสต์ต่อในแอป TikTok',
+        'คลิปแนวนอนจะเติมแถบดำให้เป็น Shorts อัตโนมัติ'
+      ),
+      'en': (
+        'Finish TikTok drafts in the TikTok app.',
+        'Landscape clips get black bars to post as Shorts.'
+      ),
+      'vi': (
+        'Hoàn tất bản nháp TikTok trong ứng dụng TikTok.',
+        'Video ngang được thêm viền đen để đăng thành Shorts.'
+      ),
+      'tl': (
+        'Tapusin ang mga TikTok draft sa TikTok app.',
+        'Nilalagyan ng itim na bar ang landscape na video para maging Shorts.'
+      ),
+      'ja': (
+        'TikTokの下書きはTikTokアプリで仕上げてください。',
+        '横向きのクリップには黒帯が付き、Shortsとして投稿されます。'
+      ),
+      'es': (
+        'Termina tus borradores en la app de TikTok.',
+        'Los clips horizontales llevan barras negras para publicarse como Shorts.'
+      ),
+      'pt': (
+        'Finalize seus rascunhos no app do TikTok.',
+        'Clipes na horizontal ganham barras pretas para virar Shorts.'
+      ),
+    };
+    for (final MapEntry(key: code, value: (tikTok, shorts)) in notes.entries) {
+      for (final width in [360.0, 393.0]) {
+        for (final scale in [1.0, 1.3]) {
+          testWidgets('$code keeps no word alone at $width dp, ${scale}x text',
+              (tester) async {
+            await tester.runAsync(loadOnboardingEnglishFonts);
+            tester.view.physicalSize = Size(width, 2400);
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.reset);
+            await tester.pumpWidget(guide(
+                duration: 240, languageCode: code, textScale: scale));
+            await tester.pumpAndSettle();
+            final column = tester
+                .getSize(find.byKey(const ValueKey('video-duration-guide')))
+                .width;
+            for (final note in [tikTok, shorts]) {
+              final text = findDisplayText(note);
+              expect(text, findsOneWidget, reason: note);
+              expectNoShortLastLine(tester, text,
+                  // The card's own padding is inside its width.
+                  width: column - 2 * AppTheme.spaceLg);
+            }
+            expect(find.textContaining('ความยาวขึ้นกับบัญชี'), findsNothing);
+            expect(tester.takeException(), isNull);
+          });
+        }
       }
     }
   });

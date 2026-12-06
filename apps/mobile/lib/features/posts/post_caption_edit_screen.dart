@@ -7,6 +7,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
@@ -269,8 +270,8 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
       return await showDialog<bool>(
               context: context,
               builder: (context) => AlertDialog(
-                    title: Text(_text('ทิ้งการแก้ไข?')),
-                    content: Text(_text('แคปชั่นที่แก้ไขยังไม่ได้บันทึก')),
+                    title: PostDeeBalancedWrap(child: Text(_text('ทิ้งการแก้ไข?'))),
+                    content: PostDeeBalancedWrap(child: Text(_text('แคปชั่นที่แก้ไขยังไม่ได้บันทึก'))),
                     actions: [
                       TextButton(
                           onPressed: () => Navigator.pop(context, false),
@@ -351,8 +352,8 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                       action: _text('ลองใหม่'),
                       onAction: () => unawaited(_load()))
                 else ...[
-                  Text(postCaptionEditorIntroText(context, _post.changeRules),
-                      style: Theme.of(context).textTheme.bodyMedium),
+                  PostDeeBalancedWrap(child: Text(postCaptionEditorIntroText(context, _post.changeRules),
+                      style: Theme.of(context).textTheme.bodyMedium)),
                   const SizedBox(height: AppTheme.spaceLg),
                   if (blocked != null && _error == null) ...[
                     _notice(postCaptionErrorText(
@@ -426,10 +427,10 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                                             context, _titleError!))
                                         : null))
                           else ...[
-                            Text(_text('ชื่อจากแคปชั่น'),
-                                style: Theme.of(context).textTheme.labelLarge),
+                            PostDeeBalancedWrap(child: Text(_text('ชื่อจากแคปชั่น'),
+                                style: Theme.of(context).textTheme.labelLarge)),
                             const SizedBox(height: AppTheme.spaceSm),
-                            Text(_youtubeTitle),
+                            PostDeeBalancedWrap(child: Text(_youtubeTitle)),
                           ],
                           Align(
                               alignment: AlignmentDirectional.centerStart,

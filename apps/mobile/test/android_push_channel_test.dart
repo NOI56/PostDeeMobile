@@ -36,13 +36,32 @@ void main() {
     final channel =
         File('$_kotlinDir/PushNotificationChannel.kt').readAsStringSync();
     expect(channel, contains('const val ID = "$id"'));
-    // Same importance as Firebase's fallback channel: sound, no pop-up.
-    expect(channel, contains('NotificationManager.IMPORTANCE_DEFAULT'));
     expect(channel, contains('R.string.push_channel_name'));
     expect(channel, contains('R.string.push_channel_description'));
 
     final activity = File('$_kotlinDir/MainActivity.kt').readAsStringSync();
     expect(activity, contains('PushNotificationChannel.ensure(this)'));
+  });
+
+  // Owner 2026-12-06: a post result must pop up at the top of the screen,
+  // not only sit in the status bar. Android shows that pop-up only for a
+  // high-importance channel, and an app can never raise the importance of a
+  // channel it already made, so the pop-up needs a new channel id.
+  test('pushes pop up at the top through a new high-importance channel', () {
+    final channel =
+        File('$_kotlinDir/PushNotificationChannel.kt').readAsStringSync();
+    const legacyId = 'postdee_updates';
+    expect(_manifestChannelId(), isNot(legacyId),
+        reason: 'the default-importance channel of 2026-12-03 cannot be '
+            'raised; the manifest must name the new one');
+    expect(channel, contains('NotificationManager.IMPORTANCE_HIGH'));
+    // The old channel goes away once the new one exists, so the phone's
+    // settings list PostDee's notifications once.
+    expect(channel, contains('const val LEGACY_ID = "$legacyId"'));
+    expect(channel, contains('deleteNotificationChannel(LEGACY_ID)'));
+    // A member who silenced or blocked the old channel keeps that choice.
+    expect(channel,
+        contains('legacyImportance < NotificationManager.IMPORTANCE_DEFAULT'));
   });
 
   test('the push channel is named in every interface language', () {

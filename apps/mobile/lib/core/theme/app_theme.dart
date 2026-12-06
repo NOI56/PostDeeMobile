@@ -362,6 +362,12 @@ class AppTheme {
       _lerp(const Color(0xFF3A2526), const Color(0xFFFDECEC));
   static Color get toastErrorBorder =>
       _lerp(const Color(0xFF5C3537), const Color(0xFFF4C7C7));
+  // Amber, for a post that reached only some channels (the top banner in
+  // features/notifications/post_result_banner.dart), with [warning] ink.
+  static Color get toastWarningBackground =>
+      _lerp(const Color(0xFF362E1E), const Color(0xFFFCF1DC));
+  static Color get toastWarningBorder =>
+      _lerp(const Color(0xFF5B4A28), const Color(0xFFF0D7A4));
 
   /// Space between a bottom toast and the screen edges (or the tab bar).
   static const toastMargin = EdgeInsets.fromLTRB(spaceLg, 0, spaceLg, spaceMd);

@@ -17,6 +17,7 @@ import {
   createMockVideoStorageCleaner,
   processPublishJobForPost
 } from './publishWorker.js';
+import { returnUnsentPostUnits } from './unsentPostUnits.js';
 
 // After the provider refuses a post without creating it, the scheduler stops
 // starting publishes for a while; refused posts stay QUEUED and are tried
@@ -263,15 +264,23 @@ export const createPublishScheduler = ({
         if (lastAttempt) {
           reportMonitoringError(error, { operation: 'scheduler.process' });
         }
+        // No provider call was made, so a post that ends here gets every unit back.
+        const returnUnits = () => returnUnsentPostUnits({
+          postStore, postId: post.id, userId: post.userId, platforms: post.platforms
+        });
         try {
           await postStore.updateStatus({ postId: post.id, status: lastAttempt ? 'FAILED' : 'QUEUED' });
         } catch (statusError) {
           // A FAILED status the worker stored stays and nothing tries the
           // post again: the member hears it once.
-          if (failedStatusStored) await notifyFailed();
+          if (failedStatusStored) {
+            await returnUnits();
+            await notifyFailed();
+          }
           throw statusError;
         }
         if (lastAttempt) {
+          await returnUnits();
           await reportSettled(post.id);
           await notifyFailed();
           return;

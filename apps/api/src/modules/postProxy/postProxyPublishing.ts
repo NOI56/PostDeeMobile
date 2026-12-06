@@ -1013,10 +1013,10 @@ export const createPostProxyPublishing = ({
   };
 
   // A final PostProxy platform status becomes the row's result. False when
-  // PostProxy is still working on it. A platform-side failure is not
-  // refunded: PostProxy reports it after the post was handed to the
-  // platform, and its data cannot always tell a real attempt apart. The one
-  // exception is a YouTube upload limit, which says nothing was posted.
+  // PostProxy is still working on it. A `failed` platform returns its unit
+  // (owner rule 2026-12-06: a credit is spent only on a post that went out);
+  // `deleted` and `pending_deletion` keep it, since the post may have been
+  // live before it was removed.
   const applyPlatformResult = async (
     row: ProviderPublishRow,
     post: QueuedPost,
@@ -1033,7 +1033,7 @@ export const createPostProxyPublishing = ({
       const detail = describePlatformError({ error: entry.error, errorDetails: entry.errorDetails }) ?? status;
       await failRow(row, readPlatformFailureMessage(row.platform, detail), {
         expectedProviderPostId: row.providerPostId!, lastError: detail,
-        ...(status === 'failed' && isYouTubeUploadLimit(row.platform, detail) ? { refundable: true } : {})
+        ...(status === 'failed' ? { refundable: true } : {})
       });
       return true;
     }
@@ -1231,8 +1231,8 @@ export const createPostProxyPublishing = ({
         }), { expectedProviderPostId: providerPostId });
       });
     },
-    // The platform refused the post after PostProxy handed it over: not
-    // refunded, except a YouTube upload limit (nothing was posted).
+    // The platform refused the post after PostProxy handed it over: nothing
+    // was posted, so its unit goes back (owner rule 2026-12-06).
     'platform_post.failed': async (event) => {
       const found = await findEventRow(event);
       if (!found) return;
@@ -1240,8 +1240,7 @@ export const createPostProxyPublishing = ({
       const detail = describePlatformError({ error: object.error, errorDetails: object.error_details });
       await applyForOwner(row, async () => {
         await failRow(row, readPlatformFailureMessage(row.platform, detail), {
-          expectedProviderPostId: providerPostId, ...(detail ? { lastError: detail } : {}),
-          ...(isYouTubeUploadLimit(row.platform, detail) ? { refundable: true } : {})
+          expectedProviderPostId: providerPostId, ...(detail ? { lastError: detail } : {}), refundable: true
         });
       });
     },

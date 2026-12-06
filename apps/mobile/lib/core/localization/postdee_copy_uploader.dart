@@ -2795,11 +2795,6 @@ const _clipCopy = <String, (String, String)>{
     'Di chuyển trong {start}–{end}, không chồng lên phần khác',
     'Gumagalaw sa loob ng {start}–{end} nang hindi nagsasapaw sa ibang bahagi'
   ),
-  'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.':
-      (
-    'Chia video dài thành nhiều phần rồi thiết lập đăng lên mọi kênh trong một lần, đặt chú thích và thời gian như bình thường.',
-    'Hatiin ang mahabang video sa mga bahagi at i-set up para sa lahat ng channel nang isang beses lang, may caption at oras gaya ng dati.'
-  ),
   '{count} ranges were reset to automatic because the split mode or limits changed. Review them again.':
       (
     'Đã đặt lại {count} khoảng về tự động vì chế độ hoặc giới hạn thay đổi. Xem lại.',

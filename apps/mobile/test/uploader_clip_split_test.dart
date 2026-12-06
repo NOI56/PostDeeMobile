@@ -26,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/caption_test_navigation.dart';
 import 'support/drafts_grid_test_actions.dart';
+import 'support/line_break_expectations.dart';
 import 'support/publish_preflight_fixtures.dart';
 import 'uploader_video_english_test.dart';
 
@@ -224,18 +225,24 @@ Future<void> _tap(WidgetTester tester, String key) async {
 }
 
 void main() {
-  testWidgets('a quiet split row under the length card explains splitting',
+  testWidgets('the split tile in the long-clip box above the length card',
       (tester) async {
     final fixture = _Fixture(locale: const Locale('en'));
     addTearDown(fixture.dispose);
     fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
     await fixture.mount(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-prompt'));
-    // Under the length card, as a row rather than a filled button.
+    // In the box above the length card, as a tile rather than a filled
+    // button.
     final guide = find.byKey(const ValueKey('video-duration-guide'));
+    expect(
+        find.ancestor(
+            of: _key('uploader-clip-split-prompt'),
+            matching: _key('uploader-long-clip-actions')),
+        findsOneWidget);
     if (guide.evaluate().isNotEmpty) {
-      expect(tester.getTopLeft(_key('uploader-clip-split-prompt')).dy,
-          greaterThan(tester.getBottomLeft(guide).dy));
+      expect(tester.getBottomLeft(_key('uploader-long-clip-actions')).dy,
+          lessThan(tester.getTopLeft(guide).dy));
     }
     expect(
         find.descendant(
@@ -244,8 +251,9 @@ void main() {
         findsNothing);
     expect(find.text('Split into parts'), findsOneWidget);
     expect(
-        find.text(
-            'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.'),
+        find.descendant(
+            of: _key('uploader-clip-split-prompt'),
+            matching: findDisplayText('Post the whole video')),
         findsOneWidget);
     expect(fixture.segmentCalls, 0);
     expect(fixture.store.savedRequests, isEmpty);

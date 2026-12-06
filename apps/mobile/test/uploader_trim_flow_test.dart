@@ -421,12 +421,18 @@ void main() {
       expect(harness.segments, isEmpty);
     });
 
-    testWidgets('the button asks about every over-length channel on the card',
+    testWidgets('the box asks about every over-length channel on the card',
         (tester) async {
       final harness = await _harness(tester);
       await harness.seed();
       await _openClipStep(tester, harness);
       final button = await _reveal(tester, 'video-duration-trim-to-fit');
+      // The long-clip box above the card holds it now.
+      expect(
+          find.ancestor(
+              of: button,
+              matching: find.byKey(const ValueKey('uploader-long-clip-actions'))),
+          findsOneWidget);
       expect(find.descendant(of: button, matching: find.text('ตัดคลิปให้พอดี')),
           findsOneWidget);
       await tester.tap(button);
@@ -437,9 +443,9 @@ void main() {
       expect(_key('video-trim-choice-row-YOUTUBE_SHORTS'), findsOneWidget);
       expect(_key('video-trim-choice-row-TIKTOK'), findsNothing);
       expect(_key('video-trim-choice-row-INSTAGRAM_REELS'), findsNothing);
-      // TikTok, Instagram and Threads keep the whole clip.
-      expect(
-          findDisplayText('TikTok · Instagram Reels · Threads ใช้คลิปเต็มได้'),
+      // TikTok and Instagram keep the whole clip. Threads is not connected,
+      // so the card does not list it and the sheet does not name it.
+      expect(findDisplayText('TikTok · Instagram Reels ใช้คลิปเต็มได้'),
           findsOneWidget);
       expect(_key('video-trim-choice-automatic'), findsOneWidget);
       expect(_key('video-trim-choice-choose'), findsOneWidget);
@@ -1142,12 +1148,13 @@ void main() {
       await goToUploaderStep(tester, step);
       expect(tester.takeException(), isNull);
       final keys = switch (step) {
+        // In screen order: the long-clip box sits above the length card.
         0 => [
             'uploader-duration-trimmed-FACEBOOK_REELS',
+            'video-duration-trim-to-fit',
             'video-duration-FACEBOOK_REELS',
             'video-duration-YOUTUBE_SHORTS',
             'video-duration-edit-trim-FACEBOOK_REELS',
-            'video-duration-trim-to-fit',
           ],
         2 => [
             'uploader-platform-trim-FACEBOOK_REELS',
@@ -1161,9 +1168,11 @@ void main() {
         expect(tester.takeException(), isNull, reason: key);
       }
       if (step == 0) {
-        // The trim sheet at the same size.
-        await tester.tap(_key('video-duration-trim-to-fit'));
-        await tester.pumpAndSettle();
+        // The trim sheet at the same size. The box is above the rows just
+        // revealed, so scroll back up to it.
+        await tester.scrollUntilVisible(_key('video-duration-trim-to-fit'), -150,
+            scrollable: uploaderMainScroll);
+        await _tapIn(tester, 'video-duration-trim-to-fit');
         expect(_key('video-trim-choice-sheet'), findsOneWidget,
             reason: _texts(tester));
         expect(tester.takeException(), isNull);

@@ -63,6 +63,7 @@ import '../uploader/uploader_screen.dart';
 import '../uploader/clip_group_draft.dart';
 import '../uploader/clip_group_draft_list.dart';
 import '../uploader/clip_group_draft_store.dart';
+import '../uploader/long_clip_guide_store.dart';
 import '../uploader/platform_publish_defaults_store.dart';
 import '../uploader/platform_publish_settings.dart';
 import '../uploader/publish_draft.dart';
@@ -1302,6 +1303,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
         }
         try {
           await const SharedPreferencesCaptionSettingsGuideStore()
+              .clearForDeletedAccount(capturedOwnerUserId);
+        } catch (_) {
+          // Only a "guide seen" mark; nothing for the seller to remove.
+        }
+        try {
+          await const SharedPreferencesLongClipGuideStore()
               .clearForDeletedAccount(capturedOwnerUserId);
         } catch (_) {
           // Only a "guide seen" mark; nothing for the seller to remove.

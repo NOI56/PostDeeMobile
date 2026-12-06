@@ -548,8 +548,10 @@ const spanishUiTranslations = <String, String>{
       'Este clip: {seconds} segundos',
   'Limits when sending through PostDee':
       'Límites al enviar con PostDee',
-  'Finish TikTok drafts in the TikTok app. Length limits depend on your account. Landscape clips get black bars automatically so they post as Shorts.':
-      'Termina tus borradores en TikTok desde la app de TikTok. Los límites de duración dependen de tu cuenta. Los clips horizontales reciben barras negras automáticamente para publicarse como Shorts.',
+  'Finish TikTok drafts in the TikTok app. Length limits depend on your account.':
+      'Termina tus borradores en TikTok desde la app de TikTok. Los límites de duración dependen de tu cuenta.',
+  'Landscape clips get black bars automatically so they post as Shorts.':
+      'Los clips horizontales reciben barras negras automáticamente para publicarse como Shorts.',
   'TikTok requires a video no longer than {limit}':
       'TikTok requiere un video de {limit} como máximo',
   '{count} minute':

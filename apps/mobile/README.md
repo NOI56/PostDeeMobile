@@ -1,5 +1,55 @@
 # PostDee Mobile
 
+## Clip step: one box for a clip that is too long, connected channels only, first-time guide (2026-12-06)
+
+Branch `claude/long-clip-guide`. Owner request 2026-12-06: on the clip step
+the two ways out of a clip that is too long were easy to miss ("ตัดคลิปให้พอดี"
+sat under the length card's rows and "แบ่งเป็นหลายตอน" under the card), the
+card listed channels the member had never connected, and a first-time member
+got no explanation of either action.
+
+- **Length card lists connected channels only.** "ความยาวคลิปที่แต่ละช่องทางรับได้"
+  (`VideoDurationGuide`, new `visiblePlatforms`) shows a row for each connected
+  channel, in the card's own order. While nothing is connected, the list is
+  still loading or the load failed, it shows all five as before. Its two notes
+  are separate now: the TikTok draft note shows only with the TikTok row and
+  the black-bars note only with the YouTube Shorts row.
+- **One box above the card** (`LongClipActions`, `long_clip_actions.dart`): a
+  red heading "คลิปนี้ยาวเกิน N ช่องทาง", then a mint tile each for
+  "ตัดคลิปให้พอดี" ("โพสต์ช่วงเดียว") and "แบ่งเป็นหลายตอน" ("โพสต์ครบทั้งคลิป").
+  The tiles sit side by side when both titles fit at the phone's text size and
+  stack otherwise. It replaces the button under the card's rows and the split
+  row under the card; `clip_split_prompt.dart` is deleted. The box shows only
+  while a listed channel is too long and has no part yet.
+- **Trim and split follow the listed channels.** "ตัดคลิปให้พอดี" trims only the
+  listed channels that are too long, its sheet names only listed channels as
+  fitting, and splitting is offered (in the box and in the trim sheet) when a
+  listed channel is too long. A channel the member has not connected is no
+  longer trimmed or counted.
+- **First-time guide** (`LongClipGuideLayer`, `long_clip_guide_layer.dart`),
+  in the style of the caption step's guide but dismissible: the screen dims,
+  the box is redrawn over the real one and a bubble explains both actions and
+  says the original clip is kept. "เข้าใจแล้ว" closes it; a tap on either tile
+  closes it and runs that action. It shows once per account on the device
+  (`LongClipGuideStore`, key `postdee.long_clip_guide.v1.<account>`, removed
+  with the account's other local data on account deletion), only when both
+  tiles can be used and a connected channel is too long, never in a clip set's
+  editor and never while the step is busy. No rings, no loop.
+- Ten new messages have Thai, English, Vietnamese, Filipino, Japanese, Spanish
+  and Portuguese text; the old combined note and the old split sentence are
+  removed from every catalog.
+- The wiring lives in `uploader_long_clip.dart` (a part file);
+  `uploader_screen.dart` is three lines shorter. The step order is unchanged
+  (clip, caption, channels, review).
+- Tests: `test/long_clip_actions_test.dart`, `test/long_clip_guide_layer_test.dart`,
+  `test/long_clip_guide_store_test.dart` and `test/uploader_long_clip_test.dart`
+  are new; `test/video_duration_guide_test.dart`, `test/uploader_trim_flow_test.dart`,
+  `test/uploader_clip_split_test.dart`, `test/clip_split_visual_test.dart` and
+  `test/uploader_runtime_copy_gaps_test.dart` follow the move.
+  `test/flutter_test_config.dart` marks the guide as seen for every other test.
+- Checked with `flutter analyze` and the full `flutter test`; not yet on a
+  device.
+
 ## AI captions on long clips and split sets (2026-12-04)
 
 - Owner report 2026-12-04 from the Production app (2013): after a clip split,

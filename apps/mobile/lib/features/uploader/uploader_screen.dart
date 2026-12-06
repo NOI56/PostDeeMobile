@@ -68,12 +68,14 @@ import 'clip_split_draft_service.dart';
 import 'fast_clip_segmenter.dart';
 import 'clip_split_plan.dart';
 import 'clip_split_progress.dart';
-import 'clip_split_prompt.dart';
 import 'clip_split_screen.dart';
 import 'caption_quota_strip.dart';
 import 'caption_settings_guide_layer.dart';
 import 'caption_localizations.dart';
 import 'instagram_hashtag_limit.dart';
+import 'long_clip_actions.dart';
+import 'long_clip_guide_layer.dart';
+import 'long_clip_guide_store.dart';
 import 'caption_language_picker.dart';
 import 'channel_localizations.dart';
 import 'channel_trim.dart';
@@ -131,6 +133,7 @@ part 'uploader_channel_trim.dart';
 part 'uploader_trim_send.dart';
 part 'uploader_plan_lock.dart';
 part 'uploader_trim_flow.dart';
+part 'uploader_long_clip.dart';
 part 'uploader_publish_files.dart';
 part 'uploader_publish_refusals.dart';
 part 'uploader_clip_prefetch.dart';
@@ -646,6 +649,7 @@ class UploaderScreen extends StatefulWidget {
     this.captionTierStore = const SharedPreferencesCaptionTierStore(),
     this.aiCaptionConsentStore,
     this.captionSettingsGuideStore,
+    this.longClipGuideStore,
     this.platformPublishDefaultsStore =
         const SharedPreferencesPlatformPublishDefaultsStore(),
     this.channelPresetApi,
@@ -732,6 +736,10 @@ class UploaderScreen extends StatefulWidget {
   /// Remembers that the account opened the AI caption settings from the
   /// caption step's first-visit guide. Null uses the device preferences.
   final CaptionSettingsGuideStore? captionSettingsGuideStore;
+
+  /// Remembers that the account saw the clip step's long-clip guide. Null
+  /// uses the device preferences.
+  final LongClipGuideStore? longClipGuideStore;
   final PlatformPublishDefaultsStore platformPublishDefaultsStore;
 
   /// The account's saved channel presets. Null uses the API client.
@@ -891,6 +899,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   final _captionGuideTargetKey = GlobalKey();
   String? _captionGuideOwner;
   bool? _captionGuideSeen;
+  final _longClipGuide = _LongClipGuideState(); // uploader_long_clip.dart
   final _captionSettingsChanges = ValueNotifier<int>(0);
   bool _captionPreparationRequested = false;
   final _platformValidationAnchors = {
@@ -2908,6 +2917,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         .addListener(_handleCaptionStyleOwnerChanged);
     _captionStyleLoadFuture = _loadCaptionWritingStyle();
     unawaited(_loadCaptionSettingsGuide());
+    unawaited(_loadLongClipGuide());
     _aiGuidanceController.addListener(_queueClipGroupCaptionNotifications);
     unawaited(_loadConnections());
     if (!widget.clipGroupEditor) {
@@ -8910,8 +8920,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 _buildPreparedClips(context),
                               ],
                               if (_clipCaptionComposer == null) ...[
+                              ..._buildLongClipActions(),
                               const SizedBox(height: AppTheme.spaceMd),
                               VideoDurationGuide(
+                                visiblePlatforms: _lengthGuidePlatforms,
                                 durationSeconds: _videoDurationSeconds,
                                 tikTokMaxDurationSeconds: _tikTokGuideMaximum,
                                 tikTokPublishMode: _platformSettings.tiktokPublishMode,
@@ -8922,27 +8934,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 tikTokDirectPostAvailable:
                                     !_tikTokDirectPostKnownClosed,
                                 trimmedRanges: _effectiveChannelTrimPlan.ranges,
-                                onTrimToFit: _channelTrimEditable &&
-                                        _guideTrimRules.isNotEmpty
-                                    ? _offerChannelTrimFromGuide
-                                    : null,
                                 onEditTrim: _channelTrimEditable
                                     ? _editChannelTrimRange
                                     : null,
                               ),
-                              // Splitting into parts, the other way to post
-                              // a long clip, as one quiet row under the card.
-                              if (_clipSplitExceededPlatforms.isNotEmpty) ...[
-                                const SizedBox(height: AppTheme.spaceMd),
-                                ClipSplitPrompt(
-                                  needsSubmissionRecovery:
-                                      _activeDraftUploadedMedia != null ||
-                                          _requiresNewSubmissionAttempt,
-                                  onOpen: _clipSplitOfferable
-                                      ? _openClipSplitPlan
-                                      : null,
-                                ),
-                              ],
                               ],
                               const SizedBox(height: 16),
                             ],
@@ -9170,6 +9165,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       Positioned.fill(child: body),
       if (_showsCaptionSettingsGuide)
         Positioned.fill(child: _buildCaptionSettingsGuide(context)),
+      if (_showsLongClipGuide)
+        Positioned.fill(child: _buildLongClipGuide(context)),
     ]);
     final motionBody = TickerMode(enabled: _appIsResumed, child: guidedBody);
     if (!widget.fullScreen) return motionBody;

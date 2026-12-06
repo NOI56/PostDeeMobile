@@ -1386,8 +1386,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Editar parte {number} · {channel}',
   'Moves within {start}–{end} without overlapping other parts':
       'Move-se dentro de {start}–{end} sem sobrepor outras partes',
-  'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.':
-      'Divida um vídeo longo em partes e prepare tudo para todos os canais de uma vez, com legendas e horários como de costume.',
   '{count} ranges were reset to automatic because the split mode or limits changed. Review them again.':
       '{count} trechos voltaram para o automático porque o modo de divisão ou os limites mudaram. Revise de novo.',
   'Could not open the video preview. Try again.':
@@ -2258,6 +2256,22 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Como cortar',
   'Slide to pick the section you want to post.':
       'Deslize para escolher o trecho que você quer postar.',
+  'This video is too long for 1 channel':
+      'Este vídeo é longo demais para 1 canal',
+  'This video is too long for {count} channels':
+      'Este vídeo é longo demais para {count} canais',
+  'Post one section':
+      'Postar um trecho',
+  'Post the whole video':
+      'Postar o vídeo inteiro',
+  'Video too long? You have two options':
+      'Vídeo longo demais? Você tem duas opções',
+  'Keeps one section that fits the channel.':
+      'Mantém um trecho que cabe no canal.',
+  'Cuts the video into parts and sets up a post for every part in one go.':
+      'Divide o vídeo em partes e prepara um post para cada parte de uma vez só.',
+  'Your original video stays as it is.':
+      'Seu vídeo original continua igual.',
   'Choose video section':
       'Escolher trecho do vídeo',
   'You switched PostDee accounts. Please reopen the video.':

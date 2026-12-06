@@ -1301,8 +1301,10 @@ checkpoints, a `trimSplit` plan marker, on every plan); one channel alone stays
 a combined post with its own file. A trimmed post sends a fingerprint derived
 from the source fingerprint and its part, and its cover frame time shifted into
 the part. The server contract and stores are unchanged. Clip sets never use a
-trim plan. The seller starts a trim from the clip step's length card or a
-too-long channel row; Next does not prompt (2026-11-23). See
+trim plan. The seller starts a trim from the clip step's long-clip box, which
+sits above the length card beside "split into parts" (2026-12-06; the card
+lists only connected channels and the trim covers those), or from a too-long
+channel row; Next does not prompt (2026-11-23). See
 `docs/superpowers/plans/2026-11-22-trim-to-fit.md`.
 
 Clip editor (2026-11-29, Mobile only). On phones the full-screen editor
@@ -1310,7 +1312,7 @@ Clip editor (2026-11-29, Mobile only). On phones the full-screen editor
 fit (owner decision 2026-11-30): "Choose" in the trim sheet, a channel row's
 trim and "Edit part" open it with a `ClipEditorSection` (the channels, their
 strictest minimum and maximum, and the part to start from), and picking a
-clip no longer opens it. Opened from the length card for several channels it
+clip no longer opens it. Opened from the clip step's box for several channels it
 chooses one part for all of them under the strictest limit; each channel's
 "Edit part" can still give it its own part. The editor shows whether the
 edit fits and refuses Next while it does not. One uncropped piece of the

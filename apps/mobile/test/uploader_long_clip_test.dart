@@ -1,0 +1,527 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/core/auth/auth_session.dart';
+import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/uploader/clip_split_screen.dart';
+import 'package:postdee_mobile/features/uploader/long_clip_guide_store.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart';
+import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
+import 'package:postdee_mobile/features/uploader/publish_draft.dart';
+import 'package:postdee_mobile/features/uploader/tiktok_video_preparer.dart';
+import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
+import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+// Reuses video_player's existing platform fake; no native player is started.
+// ignore: depend_on_referenced_packages
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+import 'post_video_preview_english_test.dart' show PreviewEnglishPlatform;
+import 'support/line_break_expectations.dart';
+import 'support/test_publish_draft_store.dart';
+import 'support/test_publish_media_identity.dart';
+import 'support/uploader_wizard_test_navigation.dart';
+import 'video_trim_screen_test.dart' show videoTrimTestPng;
+
+const _owner = 'long-clip-seller';
+const _draftId = 'long-clip-draft';
+const _settings = PlatformPublishSettings(
+  facebookPublishMode: FacebookPublishMode.pageDraft,
+  youtubeTitle: 'คลิปยาว',
+  youtubeMadeForKids: false,
+  youtubeContainsSyntheticMedia: false,
+);
+const _allRows = [
+  'TIKTOK',
+  'FACEBOOK_REELS',
+  'INSTAGRAM_REELS',
+  'YOUTUBE_SHORTS',
+  'THREADS',
+];
+
+final _now = DateTime(2026, 12, 6, 10);
+
+SubscriptionStatusResult _subscription() => const SubscriptionStatusResult(
+      userId: _owner,
+      plan: 'PRO',
+      status: 'ACTIVE',
+      monthlyPostLimit: 250,
+      usedPostsThisMonth: 0,
+      remainingPostsThisMonth: 250,
+      availablePostUnits: 250,
+      canSchedule: true,
+      canUseAiCaptions: false,
+      canUseAnalytics: false,
+      phoneVerified: true,
+      requiresPhoneVerification: false,
+    );
+
+class _MemoryGuideStore implements LongClipGuideStore {
+  final seen = <String>{};
+  final marks = <String>[];
+
+  /// Holds the answer back until completed.
+  Completer<void>? gate;
+
+  @override
+  Future<bool> hasSeen(String ownerUserId) async {
+    await gate?.future;
+    return seen.contains(ownerUserId);
+  }
+
+  @override
+  Future<void> markSeen(String ownerUserId) async {
+    marks.add(ownerUserId);
+    seen.add(ownerUserId);
+  }
+}
+
+class _Harness {
+  _Harness(this.root);
+
+  final Directory root;
+  final store = TestPublishDraftStore(ownerUserId: _owner);
+  late final File video = File('${root.path}/long-clip.mp4')
+    ..writeAsBytesSync(List<int>.filled(512, 3));
+  double duration = 252;
+  String locale = 'th';
+
+  /// Connected channels, as API values.
+  List<String> connected = const ['TIKTOK', 'FACEBOOK_REELS'];
+  LongClipGuideStore? guideStore;
+  final player = PreviewEnglishPlatform()
+    ..duration = const Duration(seconds: 252);
+
+  PublishDraftSaveRequest _request(Set<String> platforms,
+          {PublishDraftUploadedMedia? uploadedMedia}) =>
+      PublishDraftSaveRequest(
+        id: _draftId,
+        createdAt: _now.toUtc(),
+        updatedAt: _now.toUtc(),
+        videoFile: video,
+        videoName: 'long-clip.mp4',
+        videoSizeBytes: 512,
+        videoWidth: 1080,
+        videoHeight: 1920,
+        caption: 'คลิปยาว',
+        aiGuidance: '',
+        watermarkEnabled: false,
+        platformApiValues: platforms,
+        platformSettings: _settings,
+        uploadedMedia: uploadedMedia,
+      );
+
+  Future<void> seed({
+    Set<String> platforms = const {'TIKTOK', 'FACEBOOK_REELS'},
+    bool uploaded = false,
+  }) async {
+    var request = _request(platforms);
+    if (uploaded) {
+      request = _request(platforms,
+          uploadedMedia: PublishDraftUploadedMedia.fromVideos(
+              mediaContentFingerprint: testPublishMediaFingerprint(request),
+              videos: [
+                PublishDraftUploadedVideo(
+                    videoS3Key: 'uploads/earlier-whole.mp4',
+                    videoPreparationPolicy: tikTokVideoPreparationPolicy,
+                    videoDurationSeconds: duration),
+              ]));
+    }
+    await store.saveDraft(request);
+    store.savedRequests.clear();
+  }
+
+  Future<PublishMediaMetadata> _probe(File file) async => PublishMediaMetadata(
+        durationSeconds: duration,
+        width: 1080,
+        height: 1920,
+        sizeBytes: file.lengthSync(),
+        hasVideo: true,
+        hasAudio: true,
+        videoCodec: 'h264',
+        audioCodec: 'aac',
+        fps: 30,
+        sampleRate: 48000,
+        channels: 2,
+        container: 'mov,mp4,m4a,3gp,3g2,mj2',
+      );
+
+  Widget app() => MaterialApp(
+        locale: Locale(locale),
+        supportedLocales: PostDeeLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          PostDeeLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: Scaffold(
+          body: UploaderScreen(
+            draftStore: store,
+            initialDraftId: _draftId,
+            enableRevenueCatBilling: false,
+            longClipGuideStore: guideStore,
+            now: () => _now,
+            probePublishMedia: _probe,
+            trimFrameSource: (file, timeMs) async => videoTrimTestPng,
+            prepareTikTokVideo: (request) async => TikTokPreparedVideoResult(
+              file: request.inputFile,
+              fileName: request.fileName,
+              sizeBytes: request.inputFile.lengthSync(),
+              width: 1080,
+              height: 1920,
+              durationSeconds: duration,
+              cleanup: () async {},
+            ),
+            readVideoMetadata: (path) async => VideoDimensions(
+                width: 1080, height: 1920, durationSeconds: duration),
+            loadSubscription: () async => _subscription(),
+            loadPostQuota: () async => _subscription(),
+            loadSocialConnections: () async => [
+              for (final platform in connected)
+                SocialConnectionResult(
+                    platform: platform,
+                    connected: true,
+                    displayName: 'Shop $platform',
+                    externalAccountId: 'account-$platform'),
+            ],
+            loadSocialPublishingReadiness: () async => [
+              for (final platform in connected)
+                SocialPublishingConnectionReadiness(
+                    platform: platform,
+                    state: SocialPublishingState.connected),
+            ],
+            loadTikTokDurationOptions: () async =>
+                throw const ApiException('unavailable'),
+            checkPublishingReadiness: () async {},
+            createUpload: (request) async =>
+                throw StateError('The clip step must not upload'),
+            uploadVideoFile: (upload, file) async {},
+            createPost: (request) async =>
+                throw StateError('The clip step must not post'),
+            recoverPostSubmission: (request) async => null,
+          ),
+        ),
+      );
+
+  Future<void> mount(WidgetTester tester) async {
+    final previous = VideoPlayerPlatform.instance;
+    VideoPlayerPlatform.instance = player;
+    addTearDown(() => VideoPlayerPlatform.instance = previous);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+  }
+
+  /// Mounts the draft and moves to the clip step.
+  Future<void> openClipStep(WidgetTester tester) async {
+    await mount(tester);
+    await goToUploaderStep(tester, 0);
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<_Harness> _harness(WidgetTester tester) async {
+  final root = Directory.systemTemp.createTempSync('long-clip-');
+  addTearDown(() {
+    if (root.existsSync()) root.deleteSync(recursive: true);
+  });
+  await tester.binding.setSurfaceSize(const Size(430, 1000));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  return _Harness(root);
+}
+
+Finder _key(String key) => find.byKey(ValueKey(key));
+
+Finder get _box => _key('uploader-long-clip-actions');
+Finder get _card => _key('video-duration-guide');
+Finder get _guide => _key('long-clip-guide');
+
+Future<Finder> _reveal(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(finder, 150, scrollable: uploaderMainScroll);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  return finder;
+}
+
+List<String> _listedRows() => [
+      for (final platform in _allRows)
+        if (_key('video-duration-$platform').evaluate().isNotEmpty) platform,
+    ];
+
+Finder _tooLong(String platform) => find.descendant(
+    of: _key('video-duration-$platform'),
+    matching: find.textContaining(RegExp('ยาวเกินไป|too long')));
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    final sessions = PostDeeAuthSessionStore.instance;
+    final previous = sessions.session;
+    sessions.signIn(
+        AuthSession.authenticated(userId: _owner, idToken: 'long-clip-token'));
+    addTearDown(() =>
+        previous.isSignedIn ? sessions.signIn(previous) : sessions.clear());
+  });
+
+  group('the length card lists the connected channels', () {
+    testWidgets('only the connected rows and their own notes', (tester) async {
+      final harness = await _harness(tester)
+        ..connected = const ['TIKTOK', 'FACEBOOK_REELS'];
+      await harness.seed();
+      await harness.openClipStep(tester);
+      await _reveal(tester, _card);
+      expect(_listedRows(), ['TIKTOK', 'FACEBOOK_REELS']);
+      expect(_key('video-duration-note-tiktok'), findsOneWidget);
+      expect(_key('video-duration-note-shorts'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('all five rows while nothing is connected', (tester) async {
+      final harness = await _harness(tester)..connected = const [];
+      await harness.seed(platforms: const {});
+      await harness.openClipStep(tester);
+      await _reveal(tester, _card);
+      expect(_listedRows(), _allRows);
+      expect(_key('video-duration-note-tiktok'), findsOneWidget);
+      expect(_key('video-duration-note-shorts'), findsOneWidget);
+    });
+  });
+
+  group('the long-clip box', () {
+    for (final (locale, heading) in const [
+      ('th', 'คลิปนี้ยาวเกิน 1 ช่องทาง'),
+      ('en', 'This video is too long for 1 channel'),
+    ]) {
+      testWidgets('$locale: above the card, counting the connected channel',
+          (tester) async {
+        final harness = await _harness(tester)..locale = locale;
+        await harness.seed();
+        await harness.openClipStep(tester);
+        await _reveal(tester, _box);
+        expect(
+            tester.getBottomLeft(_box).dy, lessThan(tester.getTopLeft(_card).dy));
+        expect(
+            find.descendant(
+                of: _key('uploader-long-clip-heading'),
+                matching: findDisplayText(heading),
+                matchRoot: true),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: _box, matching: _key('video-duration-trim-to-fit')),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: _box, matching: _key('uploader-clip-split-open')),
+            findsOneWidget);
+        // The card's red rows match the count: Facebook only.
+        expect(_tooLong('FACEBOOK_REELS'), findsOneWidget);
+        expect(_tooLong('TIKTOK'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('trim covers only the connected over-length channels',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed();
+      await harness.openClipStep(tester);
+      await tester.tap(await _reveal(tester, _key('video-duration-trim-to-fit')));
+      await tester.pumpAndSettle();
+
+      expect(_key('video-trim-choice-sheet'), findsOneWidget);
+      expect(_key('video-trim-choice-row-FACEBOOK_REELS'), findsOneWidget);
+      // Shorts is too long too, but not connected, so not listed.
+      expect(_key('video-trim-choice-row-YOUTUBE_SHORTS'), findsNothing);
+      expect(_key('video-trim-choice-row-TIKTOK'), findsNothing);
+      expect(findDisplayText('TikTok ใช้คลิปเต็มได้'), findsOneWidget);
+
+      final automatic = _key('video-trim-choice-automatic');
+      await tester.ensureVisible(automatic);
+      await tester.pumpAndSettle();
+      await tester.tap(automatic);
+      await tester.pumpAndSettle();
+
+      await _reveal(tester, _key('video-duration-FACEBOOK_REELS'));
+      expect(
+          find.descendant(
+              of: _key('video-duration-FACEBOOK_REELS'),
+              matching: find.text('ตัดเหลือ 1:29.5')),
+          findsOneWidget);
+      // Nothing listed is too long now, so the box is gone.
+      expect(_key('video-duration-trim-to-fit'), findsNothing);
+      expect(_box, findsNothing);
+      expect(_tooLong('FACEBOOK_REELS'), findsNothing);
+    });
+
+    testWidgets('no box when only an unconnected channel is too long',
+        (tester) async {
+      final harness = await _harness(tester)
+        ..connected = const ['TIKTOK', 'INSTAGRAM_REELS'];
+      await harness.seed(platforms: const {'TIKTOK'});
+      await harness.openClipStep(tester);
+      await _reveal(tester, _card);
+      expect(_box, findsNothing);
+      expect(_key('video-duration-trim-to-fit'), findsNothing);
+      expect(_key('uploader-clip-split-open'), findsNothing);
+      for (final platform in _allRows) {
+        expect(_tooLong(platform), findsNothing, reason: platform);
+      }
+    });
+
+    testWidgets('the split tile opens the split screen', (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed();
+      await harness.openClipStep(tester);
+      await tester.tap(await _reveal(tester, _key('uploader-clip-split-open')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ClipSplitScreen), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(ClipSplitScreen), findsNothing);
+      expect(_box, findsOneWidget);
+    });
+
+    testWidgets('split is drawn disabled with a note after a send began',
+        (tester) async {
+      final harness = await _harness(tester);
+      await harness.seed(uploaded: true);
+      await harness.openClipStep(tester);
+      await _reveal(tester, _box);
+      // Trimming is locked once a file may have been uploaded.
+      expect(_key('video-duration-trim-to-fit'), findsNothing);
+      expect(
+          tester.widget<InkWell>(_key('uploader-clip-split-open')).onTap, isNull);
+      expect(_key('uploader-long-clip-split-recovery'), findsOneWidget);
+      await tester.tap(_key('uploader-clip-split-open'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(ClipSplitScreen), findsNothing);
+    });
+  });
+
+  group('the first-time guide', () {
+    late _MemoryGuideStore guides;
+
+    setUp(() => guides = _MemoryGuideStore());
+
+    Future<_Harness> guided(WidgetTester tester) async =>
+        (await _harness(tester))..guideStore = guides;
+
+    // A restored draft opens on the clip step; the guide's barrier would
+    // swallow a tap on the progress control, so do not navigate there.
+    Future<void> openOnClipStep(WidgetTester tester, _Harness harness) async {
+      await harness.mount(tester);
+      expect(_key('uploader-step-video'), findsOneWidget);
+    }
+
+    testWidgets('appears for a long clip and Got it closes it for good',
+        (tester) async {
+      final harness = await guided(tester);
+      await harness.seed();
+      await openOnClipStep(tester, harness);
+
+      expect(_guide, findsOneWidget);
+      expect(_key('long-clip-guide-bubble'), findsOneWidget);
+      expect(_key('long-clip-guide-actions'), findsOneWidget);
+      // The copy sits exactly over the real box.
+      expect(tester.getRect(_key('long-clip-guide-actions')),
+          rectMoreOrLessEquals(tester.getRect(_box), epsilon: 0.5));
+      expect(guides.marks, isEmpty);
+
+      await tester.tap(_key('long-clip-guide-dismiss'));
+      await tester.pumpAndSettle();
+      expect(_guide, findsNothing);
+      expect(guides.marks, [_owner]);
+      expect(_key('video-trim-choice-sheet'), findsNothing);
+
+      // A rebuild does not bring it back.
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+      expect(_guide, findsNothing);
+      expect(guides.marks, [_owner]);
+      expect(_box, findsOneWidget);
+    });
+
+    testWidgets('trim in the copy closes it and opens the trim sheet',
+        (tester) async {
+      final harness = await guided(tester);
+      await harness.seed();
+      await openOnClipStep(tester, harness);
+      expect(_guide, findsOneWidget);
+      await tester.tap(_key('long-clip-guide-trim'));
+      await tester.pumpAndSettle();
+      expect(_guide, findsNothing);
+      expect(guides.marks, [_owner]);
+      expect(_key('video-trim-choice-sheet'), findsOneWidget);
+      expect(_key('video-trim-choice-row-FACEBOOK_REELS'), findsOneWidget);
+    });
+
+    testWidgets('split in the copy closes it and opens the split screen',
+        (tester) async {
+      final harness = await guided(tester);
+      await harness.seed();
+      await openOnClipStep(tester, harness);
+      expect(_guide, findsOneWidget);
+      await tester.tap(_key('long-clip-guide-split'));
+      await tester.pumpAndSettle();
+      expect(_guide, findsNothing);
+      expect(guides.marks, [_owner]);
+      expect(find.byType(ClipSplitScreen), findsOneWidget);
+    });
+
+    testWidgets('not shown once seen', (tester) async {
+      guides.seen.add(_owner);
+      final harness = await guided(tester);
+      await harness.seed();
+      await openOnClipStep(tester, harness);
+      expect(_box, findsOneWidget);
+      expect(_guide, findsNothing);
+    });
+
+    testWidgets('not shown while no channel is connected', (tester) async {
+      final harness = await guided(tester)..connected = const [];
+      await harness.seed(platforms: const {});
+      await openOnClipStep(tester, harness);
+      await _reveal(tester, _box);
+      expect(_guide, findsNothing);
+      expect(guides.marks, isEmpty);
+    });
+
+    testWidgets('not shown when the clip fits every connected channel',
+        (tester) async {
+      final harness = await guided(tester)
+        ..connected = const ['TIKTOK', 'INSTAGRAM_REELS'];
+      await harness.seed(platforms: const {'TIKTOK'});
+      await openOnClipStep(tester, harness);
+      expect(_box, findsNothing);
+      expect(_guide, findsNothing);
+    });
+
+    testWidgets('not shown on the other steps, only back on the clip step',
+        (tester) async {
+      guides.gate = Completer<void>();
+      final harness = await guided(tester);
+      await harness.seed();
+      await harness.mount(tester);
+      // The answer is still loading: nothing covers the clip step yet.
+      expect(_guide, findsNothing);
+      await goToUploaderStep(tester, 1);
+      guides.gate!.complete();
+      await tester.pumpAndSettle();
+      for (final step in [1, 2]) {
+        await goToUploaderStep(tester, step);
+        await tester.pumpAndSettle();
+        expect(_guide, findsNothing, reason: 'step $step');
+      }
+      await goToUploaderStep(tester, 0);
+      await tester.pumpAndSettle();
+      expect(_guide, findsOneWidget);
+      expect(guides.marks, isEmpty);
+    });
+  });
+}

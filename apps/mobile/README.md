@@ -41,6 +41,47 @@
 - Not checked on a device or with a real Google account without a channel;
   customers get it with the next store build and website upload.
 
+## Post results pop up at the top (2026-12-06)
+
+- Owner request 2026-12-06, from a Production post that reached TikTok but
+  not YouTube: the result only showed as a quiet status on the post page, so
+  a member who sends a post and leaves the app to check their channels does
+  not know it failed. The server already sent a push for every result
+  (`publishNotifier.ts`: sent, sent to some channels, failed), but two things
+  kept it quiet, and both are fixed in the app (the server is unchanged):
+  1. **Closed or in another app: the push now pops up at the top.** The
+     channel made on 2026-12-03 (`postdee_updates`) has default importance,
+     which on Android means a sound and a status-bar icon, no pop-up.
+     Android never lets an app raise a channel it already made, so
+     `PushNotificationChannel.kt` now makes `postdee_alerts` at high
+     importance, the manifest names it as Firebase Messaging's default, and
+     the old channel is deleted once the new one exists (its pushes still in
+     the notification shade go with it; the bell list keeps them). A member
+     who had silenced or blocked the old channel gets the new one the same
+     way. Same name and description in every language.
+  2. **App open: a banner drops down from the top.** Android shows nothing
+     for a push while the app is open; until now the app only played the
+     result sound and added the bell entry. `FirebasePushMessagingGateway`
+     now also hands a `publish_result` push received in the foreground to
+     `onForegroundPostResult`, and the shell shows it with
+     `PostResultBannerPresenter` (`features/notifications/post_result_banner.dart`)
+     on the root overlay, so it stays above any page. It is the bottom
+     toasts' tinted card (green sent, new amber `toastWarningBackground` for
+     some channels, red failed) with the push's own title and text, which
+     the server already writes in the member's language. A tap opens the
+     post detail as the phone's notification does; a swipe up or 6 seconds
+     puts it away; a newer result replaces it; signing out removes it. It
+     is read out to screen readers, and with animations off it appears
+     without sliding. No new app text.
+- Nothing changes on iOS, which already shows a push at the top while the
+  app is closed.
+- Staging sends no real pushes (`PUSH_SENDER=mock` in `render.staging.yaml`),
+  so neither part can be seen in the Staging app until that is switched on.
+
+Tests: `post_result_banner_test.dart` (new), `push_messaging_test.dart`
+(in-app post result banner group), `android_push_channel_test.dart`. Not
+checked on a phone yet.
+
 ## AI captions on long clips and split sets (2026-12-04)
 
 - Owner report 2026-12-04 from the Production app (2013): after a clip split,

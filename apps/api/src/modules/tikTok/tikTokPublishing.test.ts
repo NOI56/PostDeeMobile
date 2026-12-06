@@ -350,7 +350,7 @@ describe('direct TikTok publishing', () => {
     expect(await post(created.id)).toMatchObject({ status: 'FAILED', refundedPlatforms: ['TIKTOK'] });
   });
 
-  it('polls the status on its schedule; FAILED is not refunded and a stale upload is sent again', async () => {
+  it('polls the status on its schedule; FAILED returns the unit and a stale upload is sent again', async () => {
     const { publishing, tiktok, createPost, row, record, post, advance, sends } = await createHarness({ videoBytes: 2 * mb });
     const failed = await createPost();
     await publishing.runOnce();
@@ -366,7 +366,8 @@ describe('direct TikTok publishing', () => {
     tiktok.setPublishStatus(sent.providerPostId!, { status: 'FAILED', failReason: 'video_pull_failed' });
     await publishing.runOnce();
     expect(await record(failed.id)).toMatchObject({ status: 'FAILED', errorMessage: postProxyPlatformRejectedMessages.TIKTOK });
-    expect((await post(failed.id))?.refundedPlatforms ?? []).toEqual([]);
+    // Owner rule 2026-12-06: TikTok said it failed, so nothing was posted.
+    expect((await post(failed.id))?.refundedPlatforms).toEqual(['TIKTOK']);
 
     const stale = await createPost();
     await publishing.runOnce();

@@ -3226,8 +3226,9 @@ default `postproxy` nothing below exists and every answer is unchanged.
   public post id when it gives one; `deliveryOutcome` `PRIVATE` for
   `SELF_ONLY`, else `LIVE`); `SEND_TO_USER_INBOX` -> `PUBLISHED` with
   `deliveryOutcome` `DRAFT`; `FAILED` -> `FAILED` with `TikTok did not accept
-  this post. Check the TikTok account and the video before trying again.` (no
-  refund; TikTok's `fail_reason` stays internal). A row still
+  this post. Check the TikTok account and the video before trying again.` (its
+  unit is returned since 2026-12-06, owner rule: nothing was posted; TikTok's
+  `fail_reason` stays internal). A row still
   `PROCESSING_UPLOAD` 2 hours after TikTok accepted it is sent again. No final
   status 72 hours after acceptance, or a token that can no longer read it,
   fails with `Publishing result could not be confirmed. Check the platform
@@ -3408,20 +3409,25 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   paid plan ended), the 24-hour give-up, `media.failed`, a post PostProxy
   lost or kept without the platform, the schedule guard (`PAID_PLAN_REQUIRED`,
   `SOCIAL_ACCOUNT_LOCKED`, TikTok Direct Post switched off), a disconnect or a different account saved into
-  the slot, and a legacy post failed as above. Not returned: a failure the
-  platform reported after PostProxy handed the post over
-  (`platform_post.failed`, or `failed`/`deleted`/`pending_deletion` read by the
-  reconciler; PostProxy's data cannot always tell a real attempt apart, so
-  these are kept) and a result that could not be confirmed in 72 hours (it
-  may have been published). One exception (owner decision 2026-11-28): a
-  YouTube Shorts `platform_post.failed`, or a reconciler `failed` result,
-  whose error, `platform_error_code`, `platform_error_message` or
-  `postproxy_note` names an upload limit (`quotaExceeded`,
-  `dailyLimitExceeded`, `rateLimitExceeded`, `userRateLimitExceeded`,
-  `uploadLimitExceeded`, the word "quota", "upload limit", or YouTube's
-  "exceeded the number of videos") is returned, because nothing was posted
-  and PostProxy does not retry it; other platforms and other YouTube
-  refusals stay as above. An add-on unit is returned first, as with a
+  the slot, and a legacy post failed as above. Since 2026-12-06 (owner rule: a
+  credit is spent only on a post that went out) a failure the platform
+  reported after PostProxy handed the post over is returned too:
+  `platform_post.failed`, and a `failed` result read by the reconciler, on
+  every platform. Before, only a YouTube upload limit (owner decision
+  2026-11-28) was returned; that case keeps its own message (below). Not
+  returned: a `deleted` or `pending_deletion` result read by the reconciler
+  (the post may have been live before it was removed) and a result that could
+  not be confirmed in 72 hours (it may have been published). A failed
+  platform whose unit was returned no longer makes its post a delivery
+  record, so the post (or that platform) can still be cancelled while other
+  platforms wait. A YouTube Shorts failure whose error,
+  `platform_error_code`, `platform_error_message` or `postproxy_note` names
+  an upload limit (`quotaExceeded`, `dailyLimitExceeded`, `rateLimitExceeded`,
+  `userRateLimitExceeded`, `uploadLimitExceeded`, the word "quota", "upload
+  limit", or YouTube's "exceeded the number of videos") shows
+  `The YouTube upload limit was reached, so this video was not posted. This
+  is not a problem with your video. Try again later.` instead of the generic
+  YouTube text. An add-on unit is returned first, as with a
   platform removal; the monthly count and `GET /billing/subscription`
   `usedPostsThisMonth` drop with it. The return is recorded on the post, so a
   later cancel, platform removal or transfer never returns the same unit

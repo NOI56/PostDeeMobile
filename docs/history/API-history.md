@@ -15,6 +15,28 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Paid posts: a platform that reports a failure gets its post credit back (2026-12-06, local candidate)
+
+The owner asked whether paid plans also return the credit of a failed post,
+heard the answer (only failures before the platform got the post, plus a
+YouTube upload limit), and approved ("แก้เลย") returning it when the
+platform itself reports the failure.
+
+- PostProxy `platform_post.failed`, and a `failed` result read back by the
+  reconciler, now mark the row `refundable` on every platform, so the settler
+  returns the unit once (before: only a YouTube upload limit, decision
+  2026-11-28). The YouTube upload-limit message is unchanged.
+- TikTok direct (`TIKTOK_PUBLISHER=direct`, not switched on anywhere): a
+  `FAILED` publish status from TikTok returns the unit too.
+- Still kept: `deleted` and `pending_deletion` read back by the reconciler
+  (the post may have been live) and any result unconfirmed after 72 hours.
+- Side effect, by design: such a failed platform no longer makes its post a
+  delivery record, so a post whose other platforms still wait can be
+  cancelled whole, and the failed platform can be removed.
+- No schema, route, env or app change. Posts that failed earlier are not
+  corrected. The reference is in `API.md`, "Post units for platforms that were
+  never sent".
+
 ## Failed platforms of free-plan posts get their post credit back (2026-12-06, local candidate)
 
 Owner report 2026-12-06: a free (`BASIC`) post to TikTok and YouTube Shorts

@@ -357,12 +357,15 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     }
   }
 
+  /// From the caption step the next step is review, whose checks
+  /// [_composerGoToStep] runs (the caption, then the set's channels).
   Future<void> _composerNext() async {
-    if (_currentStep >= 3) {
+    final next = UploaderStepOrder.next(_currentStep);
+    if (next == null) {
       await _clipCaptionComposer?.reviewController.submit();
       return;
     }
-    await _composerGoToStep(_currentStep + 1);
+    await _composerGoToStep(next);
   }
 
   bool get _composerReviewBusy =>
@@ -434,7 +437,9 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
     final c = _clipCaptionComposer;
     if (c == null || _formBusy || _isGeneratingCaption) return;
     step = step.clamp(0, 3);
-    if (step > 1 &&
+    // Only a step after the caption needs a caption; earlier ones stay free.
+    final pastCaption = UploaderStepOrder.isAfter(step, UploaderStep.caption);
+    if (pastCaption &&
         c.legacyCaptions &&
         !c.sharedLocked &&
         !_platformSettings.usePlatformCaptions) {
@@ -444,7 +449,7 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           'Review the original captions and choose to use one caption for every part before continuing.'));
       return;
     }
-    if (step > 1 && !c.sharedLocked && !_composerHasCaption) {
+    if (pastCaption && !c.sharedLocked && !_composerHasCaption) {
       _updateClipGroupState(() => _errorMessage = 'เพิ่มแคปชั่นก่อนโพสต์');
       return;
     }
@@ -456,48 +461,60 @@ extension _UploaderClipCaptionComposer on _UploaderScreenState {
           _selectedPlatformWithoutIdentity != null ||
           _selectedReadinessIssue != null) {
         // The composer keeps unconnected channels in _selectedPlatforms, so
-        // name them before their readiness issue would. On the channels
-        // step their own notice turns into that error instead of the top box.
+        // name them before their readiness issue would. The channels own
+        // these problems: the seller is taken there, where the unconnected
+        // channels' own notice turns into the error and the rest use the
+        // top box.
         final draftUnavailable = unavailable.isNotEmpty &&
             !_isLoadingConnections &&
             _connectionsErrorMessage == null;
-        final onChannels = draftUnavailable && _currentStep == 2;
+        final message = draftUnavailable
+            ? null
+            : _selectedReadinessIssue ?? 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
+        if (_currentStep != UploaderStep.channels &&
+            !await _composerMoveTo(c, UploaderStep.channels)) {
+          return;
+        }
         _updateClipGroupState(() {
-          _errorMessage = onChannels
-              ? null
-              : draftUnavailable
-                  ? draftUnavailableChannelsMessage(
-                      unavailable.map((platform) => platform.label))
-                  : _selectedReadinessIssue ??
-                      'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
-          _draftUnavailableBlockedPlatforms = onChannels ? unavailable : null;
+          _errorMessage = message;
+          _draftUnavailableBlockedPlatforms =
+              draftUnavailable ? unavailable : null;
         });
-        if (onChannels) _revealDraftUnavailableNotice();
+        if (draftUnavailable) _revealDraftUnavailableNotice();
         return;
       }
       final textIssue = _platformSettings.usePlatformCaptions
           ? _composerPlatformTextError(c)
           : _postTextValidationError();
       if (textIssue != null) {
+        // Next runs from the caption step, where the seller may be scrolled
+        // down to a part's fields; bring the top error box into view.
         _updateClipGroupState(() => _errorMessage = textIssue);
+        _revealFormError();
         return;
       }
     }
+    await _composerMoveTo(c, step);
+  }
+
+  /// Saves the set and shows [step]; false when the save failed or the set
+  /// was replaced meanwhile, and the seller stays where they are.
+  Future<bool> _composerMoveTo(_ClipCaptionComposer c, int step) async {
     if (await _persistCaptionComposer(showSavedMessage: false) == null ||
         !mounted ||
         !c.owned ||
         !identical(c, _clipCaptionComposer)) {
-      return;
+      return false;
     }
-    final fromStep = _currentStep;
     _updateClipGroupState(() {
       _currentStep = step;
       _errorMessage = null;
       _draftUnavailableBlockedPlatforms = null;
     });
     FocusManager.instance.primaryFocus?.unfocus();
-    _rememberCaptionOnLeave(fromStep, step);
+    _rememberCaptionOnReview(step);
     if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
+    return true;
   }
 
   PlatformPublishSettings _composerInitialSettings(_ClipCaptionComposer c) {

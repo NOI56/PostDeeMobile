@@ -20,8 +20,8 @@ Widget guide(
     bool dark = false,
     bool directPostAvailable = true,
     Map<SocialPlatform, ChannelTrimRange> trimmed = const {},
-    VoidCallback? onTrimToFit,
     ValueChanged<SocialPlatform>? onEditTrim,
+    List<SocialPlatform>? visible,
     double textScale = 1}) {
   AppTheme.applyThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
   return MaterialApp(
@@ -50,8 +50,8 @@ Widget guide(
               : TikTokPublishMode.inboxDraft,
           tikTokDirectPostAvailable: directPostAvailable,
           trimmedRanges: trimmed,
-          onTrimToFit: onTrimToFit,
-          onEditTrim: onEditTrim),
+          onEditTrim: onEditTrim,
+          visiblePlatforms: visible),
     ))),
   );
 }
@@ -308,39 +308,15 @@ void main() {
 
   group('trim to fit', () {
     final trimToFit = find.byKey(const ValueKey('video-duration-trim-to-fit'));
+    final editTrim =
+        find.byKey(const ValueKey('video-duration-edit-trim-FACEBOOK_REELS'));
 
-    testWidgets('the button sits under the channel rows and calls back',
-        (tester) async {
-      var taps = 0;
-      await tester.pumpWidget(guide(duration: 252, onTrimToFit: () => taps++));
+    // "Trim video to fit" moved to the long-clip box above the card
+    // (long_clip_actions.dart, owner decision 2026-12-06).
+    testWidgets('the card itself never offers trim to fit', (tester) async {
+      await tester.pumpWidget(guide(duration: 252, onEditTrim: (_) {}));
       await tester.pumpAndSettle();
-      expect(trimToFit, findsOneWidget);
-      expect(
-          find.descendant(of: trimToFit, matching: find.text('ตัดคลิปให้พอดี')),
-          findsOneWidget);
-      // Under the last channel, above the footnote.
-      expect(
-          tester.getTopLeft(trimToFit).dy,
-          greaterThan(tester
-              .getBottomLeft(
-                  find.byKey(const ValueKey('video-duration-YOUTUBE_SHORTS')))
-              .dy));
-      expect(
-          tester.getBottomLeft(trimToFit).dy,
-          lessThan(tester
-              .getTopLeft(find.textContaining('ร่างใน TikTok ต้องไปโพสต์ต่อในแอป TikTok'))
-              .dy));
-      // It is not the step's filled call to action.
-      expect(tester.widget(trimToFit), isA<OutlinedButton>());
-      await tester.tap(trimToFit);
-      await tester.pumpAndSettle();
-      expect(taps, 1);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('no button without a callback', (tester) async {
-      await tester.pumpWidget(guide(duration: 252));
-      await tester.pumpAndSettle();
+      expect(statusOf('FACEBOOK_REELS', 'ยาวเกินไป 162 วินาที'), findsOneWidget);
       expect(trimToFit, findsNothing);
       expect(find.text('ตัดคลิปให้พอดี'), findsNothing);
     });
@@ -390,25 +366,18 @@ void main() {
           findsNothing);
     });
 
-    for (final (code, button, part, edit) in const [
-      ('en', 'Trim video to fit', 'Sends 0:00.0–1:29.5', 'Edit trim'),
-      ('vi', 'Cắt video cho vừa', 'Gửi đoạn 0:00.0–1:29.5', 'Sửa đoạn cắt'),
-      (
-        'tl',
-        'I-trim ang video para magkasya',
-        'Ipapadala ang 0:00.0–1:29.5',
-        'I-edit ang trim'
-      ),
+    for (final (code, part, edit) in const [
+      ('en', 'Sends 0:00.0–1:29.5', 'Edit trim'),
+      ('vi', 'Gửi đoạn 0:00.0–1:29.5', 'Sửa đoạn cắt'),
+      ('tl', 'Ipapadala ang 0:00.0–1:29.5', 'I-edit ang trim'),
     ]) {
       testWidgets('$code trim actions are localized', (tester) async {
         await tester.pumpWidget(guide(
             duration: 252,
             trimmed: trimmed,
             languageCode: code,
-            onTrimToFit: () {},
             onEditTrim: (_) {}));
         await tester.pumpAndSettle();
-        expect(find.text(button), findsOneWidget);
         expect(find.text(part), findsOneWidget);
         expect(find.text(edit), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -427,10 +396,132 @@ void main() {
               dark: dark,
               textScale: scale,
               trimmed: trimmed,
-              onTrimToFit: () {},
               onEditTrim: (_) {}));
           await tester.pumpAndSettle();
-          expect(trimToFit, findsOneWidget);
+          expect(editTrim, findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  });
+
+  group('connected channels only', () {
+    Finder row(SocialPlatform platform) =>
+        find.byKey(ValueKey('video-duration-${platform.apiValue}'));
+    final tikTokNote = find.byKey(const ValueKey('video-duration-note-tiktok'));
+    final shortsNote = find.byKey(const ValueKey('video-duration-note-shorts'));
+
+    List<SocialPlatform> listedRows(WidgetTester tester) {
+      final rows = [
+        for (final platform in VideoDurationGuide.platforms)
+          if (row(platform).evaluate().isNotEmpty) platform,
+      ]..sort((a, b) =>
+          tester.getTopLeft(row(a)).dy.compareTo(tester.getTopLeft(row(b)).dy));
+      return rows;
+    }
+
+    testWidgets('rows keep the card order, not the order given',
+        (tester) async {
+      await tester.pumpWidget(guide(duration: 200, visible: const [
+        SocialPlatform.youtubeShorts,
+        SocialPlatform.threads,
+        SocialPlatform.tiktok,
+      ]));
+      await tester.pumpAndSettle();
+      expect(listedRows(tester), [
+        SocialPlatform.tiktok,
+        SocialPlatform.youtubeShorts,
+        SocialPlatform.threads,
+      ]);
+      expect(find.text('Facebook Reels'), findsNothing);
+      expect(find.text('Instagram Reels'), findsNothing);
+      // Dividers only between the listed rows, plus the one over the notes.
+      expect(find.byType(Divider), findsNWidgets(3));
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (label, visible) in const [
+      ('null', null),
+      ('empty', <SocialPlatform>[]),
+      ('no listed channel', [SocialPlatform.shopeeVideo]),
+    ]) {
+      testWidgets('$label lists all five channels', (tester) async {
+        await tester.pumpWidget(guide(duration: 200, visible: visible));
+        await tester.pumpAndSettle();
+        expect(listedRows(tester), VideoDurationGuide.platforms);
+        expect(tikTokNote, findsOneWidget);
+        expect(shortsNote, findsOneWidget);
+      });
+    }
+
+    testWidgets('each note shows only with its own channel', (tester) async {
+      await tester.pumpWidget(
+          guide(duration: 200, visible: const [SocialPlatform.tiktok]));
+      await tester.pumpAndSettle();
+      expect(tikTokNote, findsOneWidget);
+      expect(shortsNote, findsNothing);
+      expect(
+          find.text('ร่างใน TikTok ต้องไปโพสต์ต่อในแอป TikTok'),
+          findsOneWidget);
+
+      await tester.pumpWidget(
+          guide(duration: 200, visible: const [SocialPlatform.youtubeShorts]));
+      await tester.pumpAndSettle();
+      expect(tikTokNote, findsNothing);
+      expect(shortsNote, findsOneWidget);
+      expect(find.text('คลิปแนวนอนจะเติมแถบดำให้เป็น Shorts อัตโนมัติ'),
+          findsOneWidget);
+    });
+
+    testWidgets('without TikTok or Shorts there is no divider or footnote',
+        (tester) async {
+      await tester.pumpWidget(guide(duration: 200, visible: const [
+        SocialPlatform.facebookReels,
+        SocialPlatform.instagramReels,
+      ]));
+      await tester.pumpAndSettle();
+      expect(tikTokNote, findsNothing);
+      expect(shortsNote, findsNothing);
+      // The one divider sits between the two rows.
+      expect(find.byType(Divider), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('both notes are separate lines, TikTok first', (tester) async {
+      await tester.pumpWidget(guide(duration: 200, english: true));
+      await tester.pumpAndSettle();
+      expect(
+          find.text('Finish TikTok drafts in the TikTok app.'),
+          findsOneWidget);
+      expect(
+          find.text('Landscape clips get black bars to post as Shorts.'),
+          findsOneWidget);
+      expect(tester.getTopLeft(shortsNote).dy,
+          greaterThan(tester.getBottomLeft(tikTokNote).dy));
+      // The notes come after the last row.
+      expect(
+          tester.getTopLeft(tikTokNote).dy,
+          greaterThan(
+              tester.getBottomLeft(row(SocialPlatform.threads)).dy));
+    });
+
+    for (final english in [false, true]) {
+      for (final scale in [1.3, 2.0]) {
+        testWidgets(
+            '${english ? 'English' : 'Thai'} filtered card fits 360 dp at '
+            '${scale}x text', (tester) async {
+          tester.view.physicalSize = const Size(360, 2400);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(guide(
+              duration: 252,
+              english: english,
+              textScale: scale,
+              visible: const [
+                SocialPlatform.tiktok,
+                SocialPlatform.youtubeShorts
+              ]));
+          await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         });
       }

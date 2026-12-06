@@ -1386,8 +1386,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Editar parte {number} · {channel}',
   'Moves within {start}–{end} without overlapping other parts':
       'Se mueve dentro de {start}–{end} sin superponerse con otras partes',
-  'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.':
-      'Divide un video largo en partes y prepáralas para todos los canales de una sola vez, con descripciones y horarios como siempre.',
   '{count} ranges were reset to automatic because the split mode or limits changed. Review them again.':
       '{count} rangos volvieron a automático porque cambió el modo de división o los límites. Revísalos de nuevo.',
   'Could not open the video preview. Try again.':
@@ -1674,6 +1672,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Edita la descripción antes de enviar',
   'Check destinations before sending':
       'Revisa los destinos antes de enviar',
+  'Next: Video':
+      'Siguiente: Video',
   'Next: Caption':
       'Siguiente: Descripción',
   'Next: Channels':
@@ -2258,6 +2258,22 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Cómo recortar',
   'Slide to pick the section you want to post.':
       'Desliza para elegir el fragmento que quieres publicar.',
+  'This video is too long for 1 channel':
+      'Este video es demasiado largo para 1 canal',
+  'This video is too long for {count} channels':
+      'Este video es demasiado largo para {count} canales',
+  'Post one section':
+      'Publicar un fragmento',
+  'Post the whole video':
+      'Publicar el video completo',
+  'Video too long? You have two options':
+      '¿Video demasiado largo? Tienes dos opciones',
+  'Keeps one section that fits the channel.':
+      'Conserva un fragmento que cabe en el canal.',
+  'Cuts the video into parts and sets up a post for every part in one go.':
+      'Divide el video en partes y prepara una publicación para cada parte de una sola vez.',
+  'Your original video stays as it is.':
+      'Tu video original no cambia.',
   'Choose video section':
       'Elegir fragmento del video',
   'You switched PostDee accounts. Please reopen the video.':

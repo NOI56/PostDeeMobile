@@ -45,13 +45,17 @@ void main() {
   testWidgets('strict wizard chrome keeps indexes and recognizes completion',
       (tester) async {
     final context = await _context(tester, 'en');
-    expect(localizeUploaderMessage(context, 'ขั้นตอนที่ 1 จาก 4 · เลือกคลิป'),
-        'Step 1 of 4 · Choose video');
+    // The number is the step's place: channels come first, the clip second.
+    expect(localizeUploaderMessage(context, 'ขั้นตอนที่ 1 จาก 4 · เลือกช่องทาง'),
+        'Step 1 of 4 · Choose channels');
+    expect(localizeUploaderMessage(context, 'ขั้นตอนที่ 2 จาก 4 · เลือกคลิป'),
+        'Step 2 of 4 · Choose video');
     expect(
         localizeUploaderMessage(
             context, 'ขั้นตอนที่ 4 จาก 4 · ตรวจทาน เสร็จแล้ว'),
         'Step 4 of 4 · Review · Completed');
     expect(localizeUploaderMessage(context, 'ฉบับร่าง (23)'), 'Drafts (23)');
+    expect(localizeUploaderMessage(context, 'ถัดไป: เลือกคลิป'), 'Next: Video');
     expect(localizeUploaderMessage(context, 'ถัดไป: เขียนแคปชั่น'),
         'Next: Caption');
   });
@@ -149,11 +153,12 @@ void main() {
       'all four wizard labels retain their exact index and completion state',
       (tester) async {
     final context = await _context(tester, 'en');
-    const titles = ['เลือกคลิป', 'เขียนแคปชั่น', 'เลือกช่องทาง', 'ตรวจทาน'];
+    // In the order the seller walks the steps.
+    const titles = ['เลือกช่องทาง', 'เลือกคลิป', 'เขียนแคปชั่น', 'ตรวจทาน'];
     const english = [
+      'Choose channels',
       'Choose video',
       'Write caption',
-      'Choose channels',
       'Review'
     ];
     for (var index = 0; index < titles.length; index++) {
@@ -263,7 +268,8 @@ void main() {
       '1 ช่องทาง · เก็บในเครื่อง extra',
       'เลือกเฟรมที่ 60:99',
       'เลือกเฟรมที่ 00:03.mp4',
-      'ขั้นตอนที่ 2 จาก 4 · เลือกคลิป',
+      // The clip is the second step, so this label can never appear.
+      'ขั้นตอนที่ 1 จาก 4 · เลือกคลิป',
       'TikTok ต้องใช้คลิปยาวไม่เกิน 10 นาที extra',
       'unknown duration จึงโพสต์ช่องทางนี้ไม่ได้',
       'ตรวจทาน กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่',

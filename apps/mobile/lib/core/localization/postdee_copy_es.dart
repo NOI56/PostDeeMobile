@@ -9,11 +9,13 @@
 import 'postdee_copy_es_account.dart';
 import 'postdee_copy_es_create.dart';
 import 'postdee_copy_plan_sales.dart';
+import 'postdee_copy_youtube_channel.dart';
 
 const spanishUiTranslations = <String, String>{
   ...spanishCreatePostUiTranslations,
   ...spanishAccountUiTranslations,
   ...planSalesSpanishUiTranslations,
+  ...youTubeChannelSpanishUiTranslations,
   'Privacy Policy':
       'Política de privacidad',
   'Terms of Service':

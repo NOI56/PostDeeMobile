@@ -30,7 +30,7 @@ import {
   type SocialConnectionStore,
   type UpsertSocialConnectionInput
 } from './socialConnectionStore.js';
-import type { SocialConnectionTraceFields } from './socialConnectionTrace.js';
+import { traceProviderCode, type SocialConnectionTraceFields } from './socialConnectionTrace.js';
 
 /**
  * Social account connections through PostProxy (SOCIAL_PUBLISHER=postproxy).
@@ -112,11 +112,14 @@ const readReturnValue = (value: string | null): string | undefined => {
  * `?attempt=<token>&id=<profileId>&platform_id=<id>` after a connect, or
  * `?attempt=<token>&failure=true&error_code=<code>`. If PostProxy appends its
  * own `?id=...` to our URL (which already has a query), the second `?` is
- * read as `&`. Values are untrusted.
+ * read as `&`. Values are untrusted. `unknownErrorCode` is the raw
+ * error_code when it is not one PostDee knows; it is only ever logged
+ * through traceProviderCode and never stored.
  */
 export const readPostProxyReturnQuery = (originalUrl: string): {
   token?: string;
   result?: SocialConnectProviderResult;
+  unknownErrorCode?: string;
 } => {
   const queryStart = originalUrl.indexOf('?');
   if (queryStart < 0) return {};
@@ -128,7 +131,12 @@ export const readPostProxyReturnQuery = (originalUrl: string): {
   if (params.get('failure') === 'true' || failureCode !== null) {
     const errorCode = postProxyConnectErrorCodes.has(failureCode as PostProxyConnectErrorCode)
       ? failureCode as PostProxyConnectErrorCode : 'unknown';
-    return { ...(token ? { token } : {}), result: { status: 'failed', errorCode, ...(platformId ? { platformId } : {}) } };
+    const unknownErrorCode = errorCode === 'unknown' && failureCode?.trim() ? failureCode.trim() : undefined;
+    return {
+      ...(token ? { token } : {}),
+      result: { status: 'failed', errorCode, ...(platformId ? { platformId } : {}) },
+      ...(unknownErrorCode ? { unknownErrorCode } : {})
+    };
   }
   const profileId = readReturnValue(params.get('id'));
   if (profileId || platformId) {
@@ -523,6 +531,13 @@ export const createPostProxyConnectionFlow = ({
   const attemptProfile = (attempt: SocialConnectAttempt, profiles: PostProxyProfile[]) =>
     profiles.find((profile) => profile.platform === postProxyPlatformBySocialPlatform[attempt.platform]);
 
+  // What PostProxy says about the attempt's profile, for the trace only.
+  const profileTrace = (profile: PostProxyProfile | undefined): SocialConnectionTraceFields => ({
+    providerProfileStatus: profile?.status ?? 'missing',
+    ...(profile?.inactiveReason?.trim()
+      ? { providerInactiveReason: traceProviderCode(profile.inactiveReason.trim()) } : {})
+  });
+
   // Notes on the attempt which Facebook Page a transfer was offered for, so
   // the transfer moves that Page and no other. Kept in the attempt's
   // provider result (no new column). The public return route only ever
@@ -669,8 +684,8 @@ export const createPostProxyConnectionFlow = ({
     if (result?.status === 'connected') {
       // An inactive profile with a reason (for example an Instagram account
       // its group cannot take) will not become usable by waiting.
-      if (profile && profile.status === 'inactive' && profile.inactiveReason) return connectionFailed({});
-      return connectionPending({});
+      if (profile && profile.status === 'inactive' && profile.inactiveReason) return connectionFailed(profileTrace(profile));
+      return connectionPending(profileTrace(profile));
     }
     return 'continue';
   };
@@ -744,8 +759,14 @@ export const createPostProxyConnectionFlow = ({
     let consumed = false;
     let trace: SocialConnectionTraceFields = { outcome: attempt ? 'no_new_integration' : 'reconciled' };
     if (attempt && nonceHash) {
-      const decision = await decideAttempt(attempt, nonceHash, profilesByGroup.get(attempt.profileId) ?? [], connections);
-      if (decision !== 'continue') {
+      const attemptProfiles = profilesByGroup.get(attempt.profileId) ?? [];
+      const decision = await decideAttempt(attempt, nonceHash, attemptProfiles, connections);
+      if (decision === 'continue') {
+        // Nothing usable yet: say what PostProxy holds for the platform, if
+        // anything (for example a profile that is not active).
+        const profile = attemptProfile(attempt, attemptProfiles);
+        if (profile) trace = { ...trace, ...profileTrace(profile) };
+      } else {
         if (decision.kind !== 'ok') return decision;
         consumed = decision.connectAttemptConsumed === true;
         trace = decision.trace;

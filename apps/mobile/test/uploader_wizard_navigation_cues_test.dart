@@ -11,6 +11,7 @@ import 'support/publish_preflight_fixtures.dart';
 import 'support/test_publish_draft_store.dart';
 import 'support/uploader_wizard_test_navigation.dart';
 
+// Indexed by step identity: 0 clip, 1 caption, 2 channels, 3 review.
 const _stepNames = ['เลือกคลิป', 'เขียนแคปชั่น', 'เลือกช่องทาง', 'ตรวจทาน'];
 const _stepKeys = [
   'uploader-step-video',
@@ -18,14 +19,16 @@ const _stepKeys = [
   'uploader-step-platforms',
   'uploader-step-review',
 ];
-const _nextLabels = [
-  'ถัดไป: เขียนแคปชั่น',
-  'ถัดไป: เลือกช่องทาง',
-  'ถัดไป: ตรวจทาน',
-];
+// The seller walks channels, clip, caption, review.
+const _order = [2, 0, 1, 3];
+const _nextLabels = {
+  2: 'ถัดไป: เลือกคลิป',
+  0: 'ถัดไป: เขียนแคปชั่น',
+  1: 'ถัดไป: ตรวจทาน',
+};
 
 String _stepLabel(int index) =>
-    'ขั้นตอนที่ ${index + 1} จาก 4 · ${_stepNames[index]}';
+    'ขั้นตอนที่ ${_order.indexOf(index) + 1} จาก 4 · ${_stepNames[index]}';
 
 class _SubmissionCalls {
   var readiness = 0;
@@ -168,8 +171,9 @@ double _fillFactor(WidgetTester tester, int index) =>
     tester.widget<FractionallySizedBox>(_connectorFill(index)).widthFactor!;
 
 /// A finished step's line is green from edge to edge; any other line is empty.
+/// A line carries the identity of the step it leaves, so review has none.
 void _expectConnectorFill(WidgetTester tester, Set<int> completed) {
-  for (var index = 0; index < 3; index += 1) {
+  for (final index in _order.take(3)) {
     final line = tester
         .getRect(find.byKey(ValueKey('uploader-progress-connector-$index')));
     if (completed.contains(index)) {
@@ -236,7 +240,7 @@ void main() {
       try {
         final calls =
             await _openWizard(tester, textScale: configuration.textScale);
-        for (var step = 0; step < 4; step += 1) {
+        for (final step in _order) {
           if (step == 3) await _prepareReview(tester);
           await goToUploaderStep(tester, step);
           final circles = [
@@ -244,15 +248,18 @@ void main() {
               tester.getRect(
                   find.byKey(ValueKey('uploader-progress-circle-$index'))),
           ];
-          for (var index = 0; index < 3; index += 1) {
+          for (var place = 0; place < 3; place += 1) {
+            // The line leaving the step at [place] reaches the next one.
+            final from = _order[place];
+            final to = _order[place + 1];
             final connector =
-                find.byKey(ValueKey('uploader-progress-connector-$index'));
+                find.byKey(ValueKey('uploader-progress-connector-$from'));
             expect(connector, findsOneWidget);
             final line = tester.getRect(connector);
-            expect(line.left, closeTo(circles[index].right, 0.5));
-            expect(line.right, closeTo(circles[index + 1].left, 0.5));
-            expect(line.center.dy, closeTo(circles[index].center.dy, 0.5));
-            expect(line.center.dy, closeTo(circles[index + 1].center.dy, 0.5));
+            expect(line.left, closeTo(circles[from].right, 0.5));
+            expect(line.right, closeTo(circles[to].left, 0.5));
+            expect(line.center.dy, closeTo(circles[from].center.dy, 0.5));
+            expect(line.center.dy, closeTo(circles[to].center.dy, 0.5));
             expect(line.width, greaterThan(0));
             expect(line.height, inInclusiveRange(1, 2));
             expect(
@@ -286,27 +293,28 @@ void main() {
     await tester.pumpAndSettle();
     _expectConnectorFill(tester, {0, 1, 2});
 
-    // Going back to the clip step empties the lines on a spring, not a cut.
-    await tester.tap(find.byKey(const ValueKey('uploader-progress-0')));
+    // Going back to the first step (channels) empties the lines on a
+    // spring, not a cut.
+    await tester.tap(find.byKey(const ValueKey('uploader-progress-2')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(_fillFactor(tester, 0), allOf(greaterThan(0), lessThan(1)));
+    expect(_fillFactor(tester, 2), allOf(greaterThan(0), lessThan(1)));
     await tester.pumpAndSettle();
     _expectConnectorFill(tester, {});
     _expectCompleted({});
 
-    // Moving on fills the first line and pops the clip step's check in.
+    // Moving on fills the first line and pops the channels step's check in.
     await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 30));
-    expect(_fillFactor(tester, 0), allOf(greaterThan(0), lessThan(1)));
-    final check = find.byKey(const ValueKey('uploader-progress-complete-0'));
+    expect(_fillFactor(tester, 2), allOf(greaterThan(0), lessThan(1)));
+    final check = find.byKey(const ValueKey('uploader-progress-complete-2'));
     expect(check, findsOneWidget);
     final pop = find.ancestor(of: check, matching: find.byType(Transform));
     expect(tester.widget<Transform>(pop.first).transform.storage[0],
         lessThan(1));
     await tester.pumpAndSettle();
-    expect(_fillFactor(tester, 0), 1);
+    expect(_fillFactor(tester, 2), 1);
     expect(tester.widget<Transform>(pop.first).transform.storage[0], 1);
     expect(tester.takeException(), isNull);
     calls.expectNoSubmission();
@@ -318,8 +326,10 @@ void main() {
     await _prepareReview(tester);
     await goToUploaderStep(tester, 3);
     _expectConnectorFill(tester, {0, 1, 2});
-    await tester.tap(find.byKey(const ValueKey('uploader-progress-0')));
+    // Back to the first step (channels): every line empties at once.
+    await tester.tap(find.byKey(const ValueKey('uploader-progress-2')));
     await tester.pump();
+    expect(_fillFactor(tester, 2), 0);
     expect(_fillFactor(tester, 0), 0);
     expect(_fillFactor(tester, 1), 0);
     await tester.pumpAndSettle();
@@ -330,7 +340,7 @@ void main() {
   testWidgets('names the current stage and the next destination in every stage',
       (tester) async {
     final calls = await _openWizard(tester);
-    for (var index = 0; index < 4; index += 1) {
+    for (final index in _order) {
       if (index == 3) await _prepareReview(tester);
       await goToUploaderStep(tester, index);
       expect(
@@ -338,11 +348,11 @@ void main() {
               of: find.byKey(ValueKey(_stepKeys[index])),
               matching: find.text(_stepNames[index])),
           findsOneWidget);
-      if (index < 3) {
+      if (index != 3) {
         expect(
           find.descendant(
             of: find.byKey(const ValueKey('uploader-wizard-next')),
-            matching: find.text(_nextLabels[index]),
+            matching: find.text(_nextLabels[index]!),
           ),
           findsOneWidget,
         );
@@ -364,13 +374,23 @@ void main() {
     final semantics = tester.ensureSemantics();
     try {
       final calls = await _openWizard(tester);
+      // Channels come first: with none chosen review stops there.
+      await _requestReview(tester);
+      expect(
+          find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
+      expect(find.text('เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน'), findsOneWidget);
+      _expectCompleted({});
+      _expectProgressSemantics(tester, currentStep: 2, completed: {});
+
+      await _selectTikTok(tester);
       await _requestReview(tester);
       expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);
       expect(
           find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
       expect(find.text('เลือกวิดีโอจากเครื่องก่อน'), findsOneWidget);
-      _expectCompleted({});
-      _expectProgressSemantics(tester, currentStep: 0, completed: {});
+      // Only the channels before the clip are done.
+      _expectCompleted({2});
+      _expectProgressSemantics(tester, currentStep: 0, completed: {2});
       calls.expectNoSubmission();
     } finally {
       semantics.dispose();
@@ -383,37 +403,37 @@ void main() {
     final semantics = tester.ensureSemantics();
     try {
       final calls = await _openWizard(tester);
+      await _selectTikTok(tester);
+      await _next(tester);
+      _expectCompleted({2});
       await _pickVideo(tester);
       await _next(tester);
-      _expectCompleted({0});
+      _expectCompleted({2, 0});
       await tester.enterText(
         find.byKey(const ValueKey('uploader-caption-field')),
         'แคปชั่นที่เก็บไว้',
       );
-      await _next(tester);
-      _expectCompleted({0, 1});
-      await _selectTikTok(tester);
       await _next(tester);
       _expectCompleted({0, 1, 2});
       _expectProgressSemantics(tester, currentStep: 3, completed: {0, 1, 2});
 
       await tester.tap(find.byKey(const ValueKey('uploader-wizard-back')));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('uploader-platform-settings-TIKTOK')),
-        findsOneWidget,
-      );
-      _expectCompleted({0, 1});
-      await tester.tap(find.byKey(const ValueKey('uploader-wizard-back')));
-      await tester.pumpAndSettle();
       final caption = tester.widget<TextField>(
         find.byKey(const ValueKey('uploader-caption-field')),
       );
       expect(caption.controller!.text, 'แคปชั่นที่เก็บไว้');
-      _expectCompleted({0});
+      _expectCompleted({2, 0});
       await tester.tap(find.byKey(const ValueKey('uploader-wizard-back')));
       await tester.pumpAndSettle();
       expect(find.text('seller.mp4'), findsOneWidget);
+      _expectCompleted({2});
+      await tester.tap(find.byKey(const ValueKey('uploader-wizard-back')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('uploader-platform-settings-TIKTOK')),
+        findsOneWidget,
+      );
       _expectCompleted({});
       calls.expectNoSubmission();
     } finally {
@@ -425,6 +445,7 @@ void main() {
       'clearing a previous caption removes its check without clearing other work',
       (tester) async {
     final calls = await _openWizard(tester);
+    await goToUploaderStep(tester, 0);
     await _pickVideo(tester);
     await goToUploaderStep(tester, 1);
     await tester.enterText(
@@ -459,7 +480,8 @@ void main() {
     expect(find.byKey(const ValueKey('uploader-caption-required-notice')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
-    _expectCompleted({0});
+    // The channels and the clip before the caption stay done.
+    _expectCompleted({2, 0});
     await goToUploaderStep(tester, 2);
     expect(
         find.descendant(
@@ -473,6 +495,7 @@ void main() {
       'a selected destination without account identity stays incomplete',
       (tester) async {
     final calls = await _openWizard(tester, hasAccountIdentity: false);
+    await goToUploaderStep(tester, 0);
     await _pickVideo(tester);
     await goToUploaderStep(tester, 1);
     await tester.enterText(
@@ -482,12 +505,16 @@ void main() {
     await goToUploaderStep(tester, 2);
     await _selectTikTok(tester);
     await _requestReview(tester);
-    _expectCompleted({0, 1});
+    // Channels are first, so nothing before them can be done.
+    _expectCompleted({});
     expect(
         find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
     expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
     expect(find.textContaining('ยังตรวจไม่ได้ว่าจะโพสต์ลงบัญชีหรือเพจไหน'),
         findsOneWidget);
+    // From the caption step the clip is done but the channels are not.
+    await goToUploaderStep(tester, 1);
+    _expectCompleted({0});
     calls.expectNoSubmission();
   });
 
@@ -499,7 +526,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final calls = await _openWizard(tester, textScale: 2);
-    for (var index = 0; index < 4; index += 1) {
+    for (final index in _order) {
       if (index == 3) await _prepareReview(tester);
       await goToUploaderStep(tester, index);
       expect(tester.takeException(), isNull);
@@ -513,15 +540,15 @@ void main() {
       expect(headerRect.left, greaterThanOrEqualTo(0));
       expect(headerRect.right, lessThanOrEqualTo(320));
       final action = find.byKey(ValueKey(
-        index < 3 ? 'uploader-wizard-next' : 'publish-review-confirm',
+        index != 3 ? 'uploader-wizard-next' : 'publish-review-confirm',
       ));
       final actionRect = tester.getRect(action);
       expect(actionRect.left, greaterThanOrEqualTo(0));
       expect(actionRect.right, lessThanOrEqualTo(320));
       expect(actionRect.bottom, lessThanOrEqualTo(900));
-      if (index < 3) {
+      if (index != 3) {
         expect(
-          find.descendant(of: action, matching: find.text(_nextLabels[index])),
+          find.descendant(of: action, matching: find.text(_nextLabels[index]!)),
           findsOneWidget,
         );
       }

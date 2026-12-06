@@ -63,8 +63,14 @@ final _redLengthBoxes = find.byWidgetPredicate((widget) =>
         .value
         .startsWith('uploader-duration-warning-'));
 
-Future<void> _showGuideRow(WidgetTester tester, String platform) =>
-    _show(tester, _key('video-duration-$platform'));
+/// The length card is on the clip step; a new post or a resumed draft opens
+/// on the channels step, so go to the clip step first.
+Future<void> _showGuideRow(WidgetTester tester, String platform) async {
+  if (_key('uploader-step-video').evaluate().isEmpty) {
+    await goToUploaderStep(tester, 0);
+  }
+  await _show(tester, _key('video-duration-$platform'));
+}
 
 class _Fixture {
   _Fixture({this.sourceDuration = 200, double? finalDuration})
@@ -436,14 +442,25 @@ void main() {
     await goToUploaderStep(tester, 2);
     await _show(tester, _key('uploader-platform-FACEBOOK_REELS'));
     expect(_selected('FACEBOOK_REELS'), isTrue);
+    // The channels decide nothing about the clip's length: their Next goes
+    // on to the clip step, whose own Next refuses the too-long channel.
     await _tap(tester, 'uploader-wizard-next');
-    expect(_key('uploader-step-body-2'), findsOneWidget);
+    expect(_key('uploader-step-body-0'), findsOneWidget);
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-body-0'), findsOneWidget);
+    expect(_key('uploader-step-body-1'), findsNothing);
     expect(_key('uploader-step-body-3'), findsNothing);
     expect(find.textContaining('1 นาที 30 วินาที'), findsWidgets);
+    expect(find.textContaining('กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่'),
+        findsOneWidget);
+    // Review from the channels step stops on the clip step, which owns it.
+    await goToUploaderStep(tester, 2);
     await _tap(tester, 'uploader-progress-3');
-    expect(_key('uploader-step-body-2'), findsOneWidget);
+    expect(_key('uploader-step-body-0'), findsOneWidget);
     expect(_key('uploader-step-body-3'), findsNothing);
     expect(find.textContaining('1 นาที 30 วินาที'), findsWidgets);
+    expect(find.textContaining('กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่'),
+        findsOneWidget);
     expect(_key('publish-review-confirm'), findsNothing);
     fixture.expectNoRemoteEffects();
   });

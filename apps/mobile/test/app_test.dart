@@ -309,6 +309,8 @@ void main() {
     await _tapReferenceNavButton(tester, 'สร้างโพสต์');
 
     expect(_referenceNav(), findsNothing);
+    // A new post opens on the channels step; the clip is picked on the next.
+    await goToUploaderStep(tester, 0);
     final picker = find.byKey(const ValueKey('uploader-video-preview-picker'));
     await tester.scrollUntilVisible(picker, 180,
         scrollable: uploaderMainScroll);
@@ -402,6 +404,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await _tapReferenceNavButton(tester, 'สร้างโพสต์');
+    // The clip step follows the channels step the post opens on.
+    await goToUploaderStep(tester, 0);
 
     final videoPreview = find.byKey(
       const ValueKey('uploader-video-preview-picker'),
@@ -790,7 +794,9 @@ void main() {
     await _tapReferenceNavButton(tester, 'สร้างโพสต์');
 
     expect(find.text('สร้างโพสต์ใหม่'), findsOneWidget);
-    expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);
+    // A new post opens on its first step, the channels.
+    expect(
+        find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
     expect(
         find.byKey(const ValueKey('uploader-step-progress')), findsOneWidget);
     expect(_referenceNav(), findsNothing);

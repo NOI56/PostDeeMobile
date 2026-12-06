@@ -3,24 +3,38 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/localization/postdee_text.dart';
-import 'package:postdee_mobile/features/uploader/clip_split_prompt.dart';
+import 'package:postdee_mobile/features/uploader/long_clip_actions.dart';
 import 'package:postdee_mobile/features/uploader/uploader_localizations.dart';
+
+import 'support/line_break_expectations.dart';
 
 // These are complete app-owned phrases from the split/group flow. Without an
 // explicit entry, generic templates such as "Review {platform}" can accept the
 // whole English tail as data and silently produce mixed-language copy.
 const _phrases = <(String, String, String, String)>[
   (
-    'แบ่งคลิปยาวเป็นหลายตอน แล้วตั้งโพสต์ทุกช่องทางได้ในรอบเดียว ตั้งแคปชั่นและเวลาได้เหมือนเดิม',
-    'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.',
-    'Chia video dài thành nhiều phần rồi thiết lập đăng lên mọi kênh trong một lần, đặt chú thích và thời gian như bình thường.',
-    'Hatiin ang mahabang video sa mga bahagi at i-set up para sa lahat ng channel nang isang beses lang, may caption at oras gaya ng dati.'
-  ),
-  (
     'แบ่งเป็นหลายตอน',
     'Split into parts',
     'Chia thành nhiều phần',
     'Hatiin sa mga bahagi'
+  ),
+  (
+    'โพสต์ครบทั้งคลิป',
+    'Post the whole video',
+    'Đăng toàn bộ video',
+    'I-post ang buong video'
+  ),
+  (
+    'ตัดคลิปให้พอดี',
+    'Trim video to fit',
+    'Cắt video cho vừa',
+    'I-trim ang video para magkasya'
+  ),
+  (
+    'โพสต์ช่วงเดียว',
+    'Post one section',
+    'Đăng một đoạn',
+    'I-post ang isang range'
   ),
   (
     'ตรวจข้อความเดิมและเลือกใช้แคปชั่นเดียวกันทุกตอนก่อนไปต่อ',
@@ -76,15 +90,20 @@ void main() {
       });
     }
 
-    testWidgets('$code split prompt renders complete guidance and action',
+    testWidgets('$code long-clip box renders both actions and their details',
         (tester) async {
       await tester.pumpWidget(_localized(
           code,
           SingleChildScrollView(
-            child: ClipSplitPrompt(onOpen: () {}),
+            child: LongClipActions(
+                overLengthCount: 1,
+                onTrimToFit: () {},
+                showSplit: true,
+                onSplit: () {}),
           )));
-      for (final phrase in _phrases.take(2)) {
-        expect(find.text(code == 'vi' ? phrase.$3 : phrase.$4), findsOneWidget);
+      for (final phrase in _phrases.take(4)) {
+        expect(findDisplayText(code == 'vi' ? phrase.$3 : phrase.$4),
+            findsOneWidget);
       }
       expect(tester.takeException(), isNull);
     });

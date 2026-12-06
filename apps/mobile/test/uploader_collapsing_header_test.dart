@@ -58,6 +58,11 @@ void main() {
               throw StateError('Scrolling must not publish'),
         ))));
     await tester.pumpAndSettle();
+    // A new post opens on the channels step; these tests scroll the clip
+    // step, which is tall enough to scroll before a clip is chosen.
+    await tester.tap(find.byKey(const ValueKey('uploader-progress-0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);
   }
 
   Finder key(String value) => find.byKey(ValueKey(value));

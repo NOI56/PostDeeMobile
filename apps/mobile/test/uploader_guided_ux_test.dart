@@ -480,6 +480,10 @@ void main() {
       await tester.pumpWidget(fixture.app(
           reducedMotion: mode == 'reduced', tickerEnabled: mode != 'ticker'));
       await tester.pumpAndSettle();
+      // A new post opens on channels; start from the clip step so the tap
+      // below is a real step change into channels.
+      await goToUploaderStep(tester, 0);
+      await tester.pumpAndSettle();
       if (mode == 'background') {
         await tester.tap(_key('uploader-progress-2'));
         await tester.pump();
@@ -529,6 +533,9 @@ void main() {
     for (final mode in ['reduced', 'ticker']) {
       final fixture = _Fixture();
       await tester.pumpWidget(fixture.app());
+      await tester.pumpAndSettle();
+      // Leave the first step (channels) so returning to it animates.
+      await goToUploaderStep(tester, 0);
       await tester.pumpAndSettle();
       await tester.tap(_key('uploader-progress-2'));
       await tester.pump();
@@ -600,6 +607,8 @@ void main() {
     final fixture = _Fixture();
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
+    // The clip's details are on the clip step, after channels.
+    await goToUploaderStep(tester, 0);
     final metadata = _key('uploader-video-metadata');
     await _show(tester, metadata);
     expect(metadata, findsOneWidget);
@@ -611,6 +620,7 @@ void main() {
     final unknown = _Fixture()..dimensionsKnown = false;
     await tester.pumpWidget(unknown.app());
     await tester.pumpAndSettle();
+    await goToUploaderStep(tester, 0);
     await _show(tester, metadata);
     expect(find.textContaining('1080'), findsNothing);
     expect(find.textContaining('1920'), findsNothing);

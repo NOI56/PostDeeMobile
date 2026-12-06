@@ -187,9 +187,16 @@ Current mobile pieces:
   post, recent posts and store-link publication state. Monthly views/likes
   cards remain removed; package/Basic Phone OTP gates stay in their existing
   billing/profile flows.
-- Full-screen four-step uploader (clip, caption, destinations, review/send)
-  with local poster/full-screen playback, manual AI caption requests,
-  explicit draft saving and changed-form exit choices. The final step embeds
+- Full-screen four-step uploader, walked as destinations, clip, caption,
+  review/send since 2026-12-06 (owner decision; before that the clip came
+  first). A step keeps its identity number (0 clip, 1 caption, 2 channels,
+  3 review) in keys, drafts and tests; only the order moved, and it lives in
+  `UploaderStepOrder` (`uploader_step_order.dart`). Each Next checks what its
+  own step decides, and entering review runs every check in step order and
+  stops on the step that owns the first problem
+  (`uploader_step_navigation.dart`). The flow has local poster/full-screen
+  playback, manual AI caption requests, explicit draft saving and
+  changed-form exit choices. The final step embeds
   `PublishReviewSummary` beside scheduling, with one confirm action and edit
   callbacks returning to the original form steps. Controllers/form state remain
   owned by one uploader instance. It checks each destination against the file
@@ -1308,8 +1315,13 @@ checkpoints, a `trimSplit` plan marker, on every plan); one channel alone stays
 a combined post with its own file. A trimmed post sends a fingerprint derived
 from the source fingerprint and its part, and its cover frame time shifted into
 the part. The server contract and stores are unchanged. Clip sets never use a
-trim plan. The seller starts a trim from the clip step's length card or a
-too-long channel row; Next does not prompt (2026-11-23). See
+trim plan. The seller starts a trim from the clip step's long-clip box, which
+sits above the length card beside "split into parts" (2026-12-06; the card
+lists the channels chosen on the channels step before it, or the connected
+ones while none is chosen, and the trim covers those), or from a too-long
+channel row. Next does not prompt (2026-11-23); since the channels come first
+(2026-12-06) the clip step's Next stays on the step, with the channel's
+message, while a chosen channel is too long and has no part. See
 `docs/superpowers/plans/2026-11-22-trim-to-fit.md`.
 
 Clip editor (2026-11-29, Mobile only). On phones the full-screen editor
@@ -1317,7 +1329,7 @@ Clip editor (2026-11-29, Mobile only). On phones the full-screen editor
 fit (owner decision 2026-11-30): "Choose" in the trim sheet, a channel row's
 trim and "Edit part" open it with a `ClipEditorSection` (the channels, their
 strictest minimum and maximum, and the part to start from), and picking a
-clip no longer opens it. Opened from the length card for several channels it
+clip no longer opens it. Opened from the clip step's box for several channels it
 chooses one part for all of them under the strictest limit; each channel's
 "Edit part" can still give it its own part. The editor shows whether the
 edit fits and refuses Next while it does not. One uncropped piece of the

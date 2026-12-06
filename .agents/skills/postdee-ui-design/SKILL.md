@@ -51,7 +51,7 @@ description: Change or add PostDee Flutter screens, layout, copy, or translation
 - An error names the cause the seller can see and offers the way out. The channels step names the draft's unconnected channels and offers "เอาออกจากโพสต์นี้"; "เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน" is only for an empty selection.
 - Avoid competing green create buttons: Calendar's own "create for this day" header action is outlined because the green center nav button is already the create action.
 - A small UI request is not a redesign. Do not touch billing, publishing, or account behavior while restyling.
-- Decisions the owner made for one screen (the plans screen, Home's plan line, the create-post credit card, Account's plan card, Home's continue card and the drafts grid, draft names, the forced caption-settings guide, bottom-tab icons) are in [screen decisions](references/screen-decisions.md). Read it before changing any of those screens.
+- Decisions the owner made for one screen (the plans screen, Home's plan line, the create-post credit card, Account's plan card, Home's continue card and the drafts grid, draft names, the forced caption-settings guide, the create-post step order, the clip step's long-clip box and its guide, bottom-tab icons) are in [screen decisions](references/screen-decisions.md). Read it before changing any of those screens.
 
 ## Copy and translations
 

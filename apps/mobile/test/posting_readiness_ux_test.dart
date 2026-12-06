@@ -7,6 +7,7 @@ import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
+import 'package:postdee_mobile/features/platforms/connections_screen.dart';
 import 'package:postdee_mobile/features/shared/postdee_notice.dart';
 import 'package:postdee_mobile/features/uploader/uploader_screen.dart';
 import 'package:postdee_mobile/features/uploader/video_picker_service.dart';
@@ -171,6 +172,7 @@ void main() {
     testWidgets('a landscape clip gets a quiet note, not a posting block',
         (tester) async {
       await pump(tester, picked: clip(width: 1920, height: 1080));
+      await goToUploaderStep(tester, 0);
       final picker = find.byKey(const ValueKey('uploader-video-preview-picker'));
       await show(tester, picker);
       await tester.tap(picker);
@@ -197,6 +199,7 @@ void main() {
     testWidgets('the clip card hides a picker id name and shows a real one',
         (tester) async {
       await pump(tester, initialClip: clip(name: '1000001709.mp4'));
+      await goToUploaderStep(tester, 0);
       expect(find.byKey(const ValueKey('uploader-video-ratio-ok')),
           findsOneWidget);
       expect(find.byKey(const ValueKey('uploader-video-preview-name')),
@@ -218,6 +221,7 @@ void main() {
     testWidgets('a real clip name stays on the card with a shadow',
         (tester) async {
       await pump(tester, initialClip: clip(name: 'โปรเสื้อยืด.mp4'));
+      await goToUploaderStep(tester, 0);
       final name = find.byKey(const ValueKey('uploader-video-preview-name'));
       expect(name, findsOneWidget);
       expect(tester.widget<Text>(name).data, 'โปรเสื้อยืด.mp4');
@@ -226,6 +230,7 @@ void main() {
 
     testWidgets('a vertical 9:16 clip shows no ratio note', (tester) async {
       await pump(tester, initialClip: clip());
+      await goToUploaderStep(tester, 0);
       expect(find.byKey(const ValueKey('uploader-aspect-notice')),
           findsNothing);
       expect(find.byKey(const ValueKey('uploader-video-ratio-ok')),
@@ -235,6 +240,7 @@ void main() {
     testWidgets('a square clip names only the Facebook padding',
         (tester) async {
       await pump(tester, initialClip: clip(width: 1080, height: 1080));
+      await goToUploaderStep(tester, 0);
       final notice = find.byKey(const ValueKey('uploader-aspect-notice'));
       await show(tester, notice);
       expect(
@@ -265,6 +271,7 @@ void main() {
       testWidgets('the ratio note is translated to $code', (tester) async {
         await pump(tester,
             initialClip: clip(width: 1280, height: 720), locale: Locale(code));
+        await goToUploaderStep(tester, 0);
         final notice = find.byKey(const ValueKey('uploader-aspect-notice'));
         await show(tester, notice);
         expect(find.descendant(of: notice, matching: find.text(landscape)),
@@ -273,6 +280,7 @@ void main() {
       testWidgets('the not-9:16 note is translated to $code', (tester) async {
         await pump(tester,
             initialClip: clip(width: 1080, height: 1350), locale: Locale(code));
+        await goToUploaderStep(tester, 0);
         final notice = find.byKey(const ValueKey('uploader-aspect-notice'));
         await show(tester, notice);
         expect(find.descendant(of: notice, matching: find.text(other)),
@@ -320,39 +328,50 @@ void main() {
   });
 
   group('posting checklist', () {
+    final checklist = find.byKey(const ValueKey('uploader-posting-checklist'));
+    final notConnected = find.text('ยังไม่ได้เชื่อมต่อช่องทาง');
+
     testWidgets(
-        'a new owner sees the blockers before the clip picker, without scrolling',
-        (tester) async {
+        'with nothing connected the channels status card says so once and '
+        'opens the connect page', (tester) async {
       // No clip yet and nothing connected: the first-run state.
       await pump(tester, loadConnections: () async => const []);
-      final checklist =
-          find.byKey(const ValueKey('uploader-posting-checklist'));
-      final picker =
-          find.byKey(const ValueKey('uploader-video-preview-picker'));
-      expect(checklist.hitTestable(), findsOneWidget);
-      expect(tester.getBottomLeft(checklist).dy,
-          lessThanOrEqualTo(tester.getTopLeft(picker).dy));
-      expect(
-          find
-              .byKey(const ValueKey('uploader-checklist-connect-button'))
-              .hitTestable(),
+      expect(find.byKey(const ValueKey('uploader-step-platforms')),
           findsOneWidget);
-      expect(tester.takeException(), isNull);
+      expect(notConnected.hitTestable(), findsOneWidget);
+      // The checklist no longer repeats it, and with the phone verified it
+      // has nothing to show.
+      expect(checklist, findsNothing);
+      expect(find.byKey(const ValueKey('uploader-checklist-connect')),
+          findsNothing);
+      expect(find.byKey(const ValueKey('uploader-checklist-connect-button')),
+          findsNothing);
+
+      await tester.tap(notConnected);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(ConnectionsScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('lists phone and channel blockers with direct actions',
-        (tester) async {
+    testWidgets(
+        'the first step lists phone verification above the channels, with '
+        'its action', (tester) async {
       final counts = await pump(tester,
           initialClip: clip(),
           plan: _plan(plan: 'BASIC', phoneGate: true),
           loadConnections: () async => const []);
-      final checklist =
-          find.byKey(const ValueKey('uploader-posting-checklist'));
-      await show(tester, checklist);
+      expect(find.byKey(const ValueKey('uploader-step-platforms')),
+          findsOneWidget);
+      expect(checklist.hitTestable(), findsOneWidget);
       expect(find.byKey(const ValueKey('uploader-checklist-verify-phone')),
           findsOneWidget);
       expect(find.byKey(const ValueKey('uploader-checklist-connect')),
-          findsOneWidget);
+          findsNothing);
+      // Named once: the status card says nothing is connected.
+      expect(notConnected, findsOneWidget);
+      expect(tester.getBottomLeft(checklist).dy,
+          lessThanOrEqualTo(tester.getTopLeft(notConnected).dy));
       expect(counts.quotaReads, 1);
 
       final verify =
@@ -363,10 +382,11 @@ void main() {
       expect(counts.phoneVerifications, 1);
       // The quota is read again, so a verified phone unlocks it at once.
       expect(counts.quotaReads, 2);
-      expect(
-          find.byKey(const ValueKey('uploader-checklist-connect-button')),
-          findsOneWidget);
       expect(counts.uploads, 0);
+
+      // The clip step no longer carries it.
+      await goToUploaderStep(tester, 0);
+      expect(checklist, findsNothing);
     });
 
     testWidgets('fits a narrow screen with large text', (tester) async {
@@ -376,18 +396,19 @@ void main() {
           loadConnections: () async => const [],
           width: 320,
           textScale: 2);
-      final connect =
-          find.byKey(const ValueKey('uploader-checklist-connect-button'));
-      await show(tester, connect);
-      expect(connect, findsOneWidget);
+      final verify =
+          find.byKey(const ValueKey('uploader-checklist-verify-phone-button'));
+      await show(tester, verify);
+      expect(verify.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('stays hidden when the account can already post',
         (tester) async {
       await pump(tester, initialClip: clip());
-      expect(find.byKey(const ValueKey('uploader-posting-checklist')),
-          findsNothing);
+      expect(checklist, findsNothing);
+      await goToUploaderStep(tester, 0);
+      expect(checklist, findsNothing);
     });
 
     testWidgets('a failed channel lookup is not reported as not connected',
@@ -395,8 +416,8 @@ void main() {
       await pump(tester,
           initialClip: clip(),
           loadConnections: () async => throw StateError('offline'));
-      expect(find.byKey(const ValueKey('uploader-checklist-connect')),
-          findsNothing);
+      expect(checklist, findsNothing);
+      expect(notConnected, findsNothing);
     });
 
     testWidgets('without a phone flow the row points to the Account tab',
@@ -420,12 +441,11 @@ void main() {
           plan: _plan(plan: 'BASIC', phoneGate: true),
           loadConnections: () async => const [],
           locale: const Locale('en'));
-      final checklist =
-          find.byKey(const ValueKey('uploader-posting-checklist'));
       await show(tester, checklist);
       expect(find.text('Before you can post'), findsOneWidget);
       expect(find.text('Verify your phone number'), findsOneWidget);
-      expect(find.text('Connect at least 1 social account'), findsOneWidget);
+      expect(find.text('Connect at least 1 social account'), findsNothing);
+      expect(find.text('No channels connected'), findsOneWidget);
     });
 
     for (final locale in const [Locale('th'), Locale('en')]) {

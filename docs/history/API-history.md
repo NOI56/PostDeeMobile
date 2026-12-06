@@ -15,6 +15,28 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Social connection trace keeps what PostProxy said (2026-12-06, local candidate)
+
+Owner report: connecting YouTube Shorts with a Google account that has no
+YouTube channel ends with nothing saved, and neither connection provider
+documents an answer for it (the app now tells the seller to create a
+channel, PR #513). To learn which answer PostProxy gives:
+
+- The `return` trace line adds `providerErrorCode`, the return URL's
+  `error_code` when it is not one PostDee knows (`providerError` is then
+  `unknown`); before, only `unknown` was logged.
+- A `refresh` line that ends `pending`, `provider_failed` on an inactive
+  profile with a reason, or `no_new_integration` while the group holds a
+  profile for the platform adds `providerProfileStatus` and
+  `providerInactiveReason`.
+- Both codes are logged only when they look like a code (at most 64
+  letters, digits, `_`, `.` or `-`), otherwise as `unreadable`; the return
+  route is public. Nothing is stored and no response changes.
+- Files: `socialConnectionTrace.ts` (`traceProviderCode`),
+  `postProxyConnectionFlow.ts`, `socialConnectionRoutes.ts`, the fake
+  PostProxy client's `inactiveReason`, and four tests in
+  `postProxyConnections.test.ts`.
+
 ## Post-result pushes name the failed channels (2026-12-06, local candidate)
 
 The owner's case: a free-plan post where TikTok went out and YouTube Shorts

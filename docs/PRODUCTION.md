@@ -4,6 +4,21 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดต Production API เป็น main `fff7b78a` (คืนเครดิตโพสต์ของช่องทางที่โพสต์ไม่สำเร็จ ในแพ็กเกจฟรี) — 6 ธันวาคม 2026
+
+- **ที่มา:** เจ้าของแจ้งว่าแพ็กเกจฟรีโดนหักเครดิตทั้งที่โพสต์ไม่สำเร็จ (โพสต์ "test" เมื่อ 5 ธ.ค.: TikTok ขึ้น YouTube ไม่ผ่าน ถูกหัก 2 เครดิต) แก้ใน PR #512 และขึ้น Staging แล้ว (`docs/STAGING.md`, 6 ธ.ค.) จากนั้นเจ้าของตอบคำถาม "ให้ขึ้น Production เลยไหมครับ?" ว่า "ขึ้นเลย"
+- **Production API:**
+  - จุดย้อนกลับ: `dep-dc9f9j61egvs738todk0` (`e725e2ea`)
+  - deploy [`dep-dcael4uk1f9s739ojd50`](https://dashboard.render.com/web/srv-d8uf2sbtqb8s73b6ptmg/deploys/dep-dcael4uk1f9s739ojd50) จาก main `fff7b78aff0892d49063dc7dfc336a911e8391ad` (Merge PR #512) ด้วย `trigger_deploy` หลังยืนยันด้วย `git ls-remote origin refs/heads/main` ว่าปลาย `main` คือ commit นี้ Live 6 ธ.ค. 11:56:32 น. (04:56:32 UTC) commit ที่ Live ตรงกับที่อนุมัติ
+  - โค้ด API ที่ต่างจาก `e725e2ea` มีเฉพาะ PR #512 (`apps/api/src/workers/` สามไฟล์ `postStore.ts`, `platformDailyPostLimits.ts` แก้แค่คอมเมนต์ และ `sentryMonitoring.ts` เพิ่มชื่อ `publishing.refund`) ส่วน PR #508–#510 ที่อยู่ระหว่างทางเป็นเอกสารและเทสต์ของแอป
+  - migration: ไม่มีใหม่ ("No pending migrations to apply.", 60 migrations) จึงไม่ได้ export ฐานข้อมูล
+  - environment: `apps/api/src/config/env.ts`, `render.yaml` และ `docs/RENDER_ENVIRONMENT_KEYS.md` ไม่ต่างจาก `e725e2ea` ไม่มี environment variable ใหม่ และไม่ได้แก้ environment
+  - CI: GitHub Actions ยังเริ่มไม่ได้ (run [47608952860](https://github.com/NOI56/PostDeeMobile/actions/runs/47608952860) `startup_failure` ไม่มี job) หลักฐานคือ 15 ขั้นของ Backend API ในเครื่องบน head `45e08d0d` ของ PR #512 (มี main `107ee4db`) ผ่านครบ เทสต์ 6,445 ข้อ audit ผ่าน; PR แก้เฉพาะ `apps/api/` และเอกสาร งาน Flutter Mobile จึงไม่รันตามที่ออกแบบไว้ merge เป็น `fff7b78a` ด้วย `--match-head-commit` และไม่มีไฟล์ต่างจาก head ที่ตรวจ
+  - Staging รัน commit เดียวกันก่อน: `dep-dcaeeq8u01pc73crto5g` Live 11:42:46 น. (04:42:46 UTC) ตรวจผ่านครบ
+- **ผลตรวจหลัง deploy:** log "No pending migrations to apply.", `Social publishing startup: mode=enabled; publisher=postproxy; emptyBacklogGuard=not-enforced`, `Social group cleanup startup: mode=off`, `Free plan publisher: postpeer`, `PostDee API listening on port 10000`, `In-process publish scheduler started (PUBLISH_QUEUE=memory)` และ `Proxy chain shape` `resolved` 2 ตรงกับ `cf-connecting-ip` 2; `/health` 200 และ `/ready` 200 (`database: ok`, `queue: ok`, `Cache-Control: no-store`); `/posts` และ `/publishing/readiness` ไม่ล็อกอินได้ 401; `/ai-edits/prepare` 410; `/privacy`, `/terms`, `/account-deletion` และ `/admin` 200 HTML; ไม่มี log ระดับ error หรือ warn ถึง 04:57:38 UTC; ระหว่างสลับรุ่น `/health` ที่เรียกทุกราว 6 วินาทีตอบ 200 ตลอด
+- **ผลที่ลูกค้าเห็น:** โพสต์แพ็กเกจฟรีที่ช่องทางใดล้มเหลวแน่นอนจะได้เครดิตของช่องทางนั้นคืน และหน้าโพสต์ขึ้น "คืนเครดิตโพสต์ของช่องทางนี้แล้ว" (แอปรุ่นที่ติดตั้งอยู่มีข้อความนี้แล้ว) กรณีไม่รู้ผล เช่นหมดเวลารอ ยังไม่คืน โพสต์ที่ล้มเหลวก่อนการอัปเดตนี้ไม่ได้คืนย้อนหลัง
+- **ไม่ได้ทำ / ยังไม่พิสูจน์:** ยังไม่ได้ลองโพสต์ที่ล้มเหลวจริงแล้วดูเครดิตกลับ (มีแต่เทสต์อัตโนมัติ 12 กรณี) ไม่ได้ build แอป ไม่ได้แตะ Google Play, Firebase, environment, ฐานข้อมูล หรือเว็บไซต์ แพ็กเกจเสียเงิน (PostProxy) ยังใช้กฎเดิม: ความล้มเหลวที่แพลตฟอร์มแจ้งหลังรับโพสต์ไปแล้วไม่คืนเครดิต ยกเว้นโควตา YouTube
+
 ## แอปรุ่น 2015 (สติกเกอร์และรูปในแชททีมงาน แคปชั่น AI ชุดคลิป ตัวตัดต่อ) ส่งให้ Google ตรวจบนแทร็ก Alpha — 5 ธันวาคม 2026
 
 - **ที่มา:** หลัง Production API ขึ้น `e725e2ea` เจ้าของสั่ง "ถ้างั้นก็สร้างตัว2015เลย" จากนั้นลากไฟล์เข้า Play Console เองและตอบ "โอเค ตอนนี้อัปโหลดเสร็จแล้ว" แล้วตอบคำถาม "ให้ผมส่งรุ่น 2015 ให้ Google ตรวจเลยไหมครับ" ว่า "ส่งเลย"

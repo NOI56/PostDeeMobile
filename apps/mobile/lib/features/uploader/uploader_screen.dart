@@ -1782,7 +1782,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   bool _isStepComplete(int step) {
     if (!UploaderStepOrder.isBefore(step, _currentStep)) return false;
     return switch (step) {
-      0 => _localFilePathController.text.trim().isNotEmpty,
+      0 => _localFilePathController.text.trim().isNotEmpty &&
+          (_clipCaptionComposer != null || _selectedDurationProblem == null),
       1 => _clipCaptionComposer == null ? _hasAnyCaption : _composerHasCaption,
       2 => _clipCaptionComposer == null
           ? _channelsRefusal() == null : _composerDestinationsReady,

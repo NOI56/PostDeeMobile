@@ -1,5 +1,33 @@
 # PostDee Mobile
 
+## Create post: clip step's check mark and the long-clip box's gap (2026-12-07)
+
+Branch `claude/long-clip-step-polish`. The Pixel_8 re-check of APK 12317
+(main 4fe84a8a) showed two small things, and the owner approved fixing them
+("ต่อเลย").
+
+- **No check mark on a clip that is too long.** After ticking TikTok and
+  picking an 11-minute clip, tapping the caption step in the header showed
+  the clip step with a check mark, although the clip step's own Next would
+  still refuse. In the single-post wizard `_isStepComplete` now marks the
+  clip step complete only when a clip is chosen and no chosen channel finds
+  it too long (the same check as the clip step's Next). A channel with a
+  chosen part is checked against that part, so the mark returns after trim
+  to fit or a split. A split set keeps its earlier rule. The header line and
+  the "done" label follow the same check.
+- **A gap between the long-clip box and the Back/Next bar.** Revealing the
+  box put its bottom edge exactly on the bar. `longClipRevealOffset` now
+  leaves 12 dp (`AppTheme.spaceMd`, the gap above the length card) below
+  the box, both for the reveal after a pick and for the first-time guide.
+  A box taller than the list still shows its top.
+
+Tests: `uploader_channels_first_test.dart` (no check mark while a chosen
+channel finds the clip too long; it returns once that channel is
+unticked), `long_clip_guide_layer_test.dart` (the gap, no scroll with more
+room than the gap, a tall box keeps its top) and `uploader_long_clip_test.dart`
+(the reveal and the guide keep the gap). Not checked on a device when
+written.
+
 ## Create post: channel settings asked at review, and five smaller fixes from the device check (2026-12-06)
 
 Branch `claude/channels-first-followups`. The combined Pixel_8 check of the

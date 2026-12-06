@@ -1460,8 +1460,9 @@ and the last rejected outputs.
 
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.
-Previous-step check marks depend on current input readiness, including the
-existing account/settings readiness gate for destinations. These cues keep the
+An earlier step's check mark follows that step's own Next check: channels pass
+`_channelsRefusal`, a clip is chosen and no chosen channel finds it too long
+(a channel's chosen part counts instead), and a caption exists. These cues keep the
 existing validation and publishing behavior.
 
 Local Save draft is explicit. The full-screen close action offers continue,

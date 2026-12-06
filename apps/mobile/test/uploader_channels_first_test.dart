@@ -411,6 +411,36 @@ void main() {
       _expectCompleted({_channels});
     });
 
+    testWidgets(
+        'the clip step has no check mark while a chosen channel finds the '
+        'clip too long', (tester) async {
+      final wizard = await _wizard(tester)
+        ..connected = const ['TIKTOK', 'FACEBOOK_REELS']
+        ..duration = 252;
+      await wizard.mount(tester);
+      await _select(tester, 'FACEBOOK_REELS');
+      await _next(tester);
+      await _pick(tester);
+      // The header moves freely; only the clip step's own Next refuses.
+      await _tapProgress(tester, _caption);
+      _expectOnStep(_caption);
+      _expectCompleted({_channels});
+      expect(
+          tester
+              .widget<FractionallySizedBox>(
+                  _key('uploader-progress-connector-fill-$_clip'))
+              .widthFactor,
+          0);
+
+      // Without the channel that finds it too long, the clip is ready.
+      await goToUploaderStep(tester, _channels);
+      await _select(tester, 'FACEBOOK_REELS');
+      await _select(tester, 'TIKTOK');
+      await _tapProgress(tester, _caption);
+      _expectOnStep(_caption);
+      _expectCompleted({_channels, _clip});
+    });
+
     for (final (locale, label, next) in const [
       ('en', 'Step 1 of 4 · Choose channels', 'Next: Video'),
       ('ja', null, '次へ：動画'),

@@ -287,6 +287,15 @@ void _expectFullyInList(WidgetTester tester, Finder finder, String reason) {
       reason: '$reason: ${tester.getRect(finder)} in ${_listRect(tester)}');
 }
 
+/// A revealed box keeps the same gap above the Back/Next bar as below it,
+/// when the list has content under it (the length card).
+void _expectRevealed(WidgetTester tester, Finder finder, String reason) {
+  _expectFullyInList(tester, finder, reason);
+  expect(tester.getRect(finder).bottom,
+      lessThanOrEqualTo(_listRect(tester).bottom - AppTheme.spaceMd + 0.5),
+      reason: '$reason: ${tester.getRect(finder)} in ${_listRect(tester)}');
+}
+
 double _listOffset(WidgetTester tester) =>
     tester.state<ScrollableState>(uploaderMainScroll).position.pixels;
 
@@ -512,7 +521,7 @@ void main() {
         await pickClip(tester);
         await tester.pumpAndSettle();
         expect(find.text('picked-long.mp4'), findsWidgets);
-        _expectFullyInList(tester, _builtBox, 'after the pick');
+        _expectRevealed(tester, _builtBox, 'after the pick');
 
         // The seller scrolls back up; later rebuilds and coming back to
         // the clip step leave the list where they put it.
@@ -542,7 +551,7 @@ void main() {
         harness.quotaGate!.complete();
         await tester.pumpAndSettle();
         expect(_key('uploader-post-quota-loading'), findsNothing);
-        _expectFullyInList(tester, _builtBox, 'after the credits arrived');
+        _expectRevealed(tester, _builtBox, 'after the credits arrived');
       });
 
       testWidgets('never pulls the list once the seller scrolled',
@@ -674,20 +683,20 @@ void main() {
       await openOnClipStep(tester, harness);
       expect(_guide, findsOneWidget);
       expect(_key('uploader-post-quota-loading'), findsOneWidget);
-      _expectFullyInList(tester, _builtBox, 'while the credits load');
+      _expectRevealed(tester, _builtBox, 'while the credits load');
 
       harness.quotaGate!.complete();
       await tester.pumpAndSettle();
       expect(_key('uploader-post-quota-loading'), findsNothing);
       expect(_guide, findsOneWidget);
-      _expectFullyInList(tester, _builtBox, 'after the credits arrived');
+      _expectRevealed(tester, _builtBox, 'after the credits arrived');
       expect(tester.getRect(_key('long-clip-guide-actions')),
           rectMoreOrLessEquals(tester.getRect(_box), epsilon: 0.5));
 
       await tester.tap(_key('long-clip-guide-dismiss'));
       await tester.pumpAndSettle();
       expect(_guide, findsNothing);
-      _expectFullyInList(tester, _builtBox, 'after Got it');
+      _expectRevealed(tester, _builtBox, 'after Got it');
     });
 
     // 2026-12-06: "ตัดเหลือช่วงเดียวที่ยาวพอดีกับ / ช่องทาง" left one word

@@ -272,6 +272,10 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Đã dừng chuẩn bị. Bản gốc vẫn còn trong Bản nháp.',
     'Itinigil ang paghahanda. Nasa Mga draft pa rin ang orihinal.'
   ),
+  'Preparation stopped. Your clip is still in this post.': (
+    'Đã dừng chuẩn bị. Clip vẫn còn trong bài đăng này.',
+    'Itinigil ang paghahanda. Nasa post na ito pa rin ang clip mo.'
+  ),
   'Could not split the video. Check available storage and retry. Your original is still in Drafts.':
       (
     'Không chia được video. Kiểm tra dung lượng trống rồi thử lại. Bản gốc vẫn còn trong Bản nháp.',

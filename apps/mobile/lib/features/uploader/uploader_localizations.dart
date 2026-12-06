@@ -263,6 +263,8 @@ const _englishMessages = <String, String>{
       'Preparation failed. Your original is safe. Check free space on your phone and try again.',
   'หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง':
       'Preparation stopped. Your original is still in Drafts.',
+  'หยุดเตรียมคลิปแล้ว คลิปยังอยู่ในโพสต์นี้':
+      'Preparation stopped. Your clip is still in this post.',
   'แบ่งคลิปไม่สำเร็จ ตรวจสอบพื้นที่ว่างแล้วลองใหม่ ต้นฉบับยังอยู่ในฉบับร่าง':
       'Could not split the video. Check available storage and retry. Your original is still in Drafts.',
   'แบ่งคลิปไม่สำเร็จ ต้นฉบับยังอยู่ กรุณาลองอีกครั้ง':

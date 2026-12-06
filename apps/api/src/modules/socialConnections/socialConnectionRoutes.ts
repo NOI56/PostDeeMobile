@@ -61,7 +61,7 @@ import {
   planPlatformNotIncludedResponse,
   type MemberPostingReader
 } from './memberPostingProvider.js';
-import { socialConnectionErrorTrace, startSocialConnectionTrace } from './socialConnectionTrace.js';
+import { socialConnectionErrorTrace, startSocialConnectionTrace, traceProviderCode } from './socialConnectionTrace.js';
 import { listSocialConnectionPlatforms, readClientListsThreads } from './socialPlatformListing.js';
 import { platformNotAvailableResponse } from '../posts/threadsPlatform.js';
 import { socialAccountSetMaxWithoutExtras, type SocialAccountSetAllowance } from '../subscriptions/socialAccountSetLimit.js';
@@ -626,7 +626,7 @@ export const registerSocialConnectionRoutes = (
     router.get(postProxyReturnPath, ...(postProxy?.returnRateLimit ? [postProxy.returnRateLimit] : []),
       async (request, response) => {
         const trace = startSocialConnectionTrace(response, 'return');
-        const { token, result } = readPostProxyReturnQuery(request.originalUrl);
+        const { token, result, unknownErrorCode } = readPostProxyReturnQuery(request.originalUrl);
         let attempt: SocialConnectAttempt | undefined;
         try {
           attempt = await postProxyFlow.recordReturn({ ...(token ? { token } : {}), ...(result ? { result } : {}) });
@@ -637,7 +637,8 @@ export const registerSocialConnectionRoutes = (
           attempt: token !== undefined,
           outcome: attempt ? 'return_recorded' : 'return_unknown',
           ...(attempt ? { platform: attempt.platform } : {}),
-          ...(result?.status === 'failed' ? { providerError: result.errorCode } : {})
+          ...(result?.status === 'failed' ? { providerError: result.errorCode } : {}),
+          ...(unknownErrorCode ? { providerErrorCode: traceProviderCode(unknownErrorCode) } : {})
         });
         response.set('Cache-Control', 'no-store');
         response.set('Referrer-Policy', 'no-referrer');

@@ -2607,7 +2607,20 @@ owner as device-token selection. `outcome` (since 2026-11-28) is the finished
 post's result as a string: `PUBLISHED`, `PARTIAL_PUBLISHED` or `FAILED`. A
 client may use it to react without fetching the post, for example to play a
 success or needs-attention sound while the app is open; a client must treat a
-missing or unknown value as "no outcome" because older servers do not send it. Mobile clears its in-app list
+missing or unknown value as "no outcome" because older servers do not send it.
+The notification text of a `PARTIAL_PUBLISHED` or `FAILED` push names the
+destinations that failed (since 2026-12-06) when there are one to three of
+them, for example Thai "YouTube Shorts ส่งไม่สำเร็จ แตะเพื่อดูรายละเอียด"
+or English "Your video could not be sent to TikTok and YouTube Shorts. Tap
+for details.", in a fixed order (TikTok, YouTube Shorts, Instagram Reels,
+Facebook Reels, Threads) and in every push language; the title is the
+outcome's usual title. Four or more failed destinations, a failure of the
+whole post (a scheduled post whose paid plan ended, or an error thrown while
+publishing) and any result the server cannot attribute keep the generic
+"some channels" or "the selected channels" text. Only social platform names
+appear, never a publishing provider. `data` is unchanged, so a client must
+not parse the text; the app's notification list translates only the generic
+texts after a language change and shows a named text as it was received. Mobile clears its in-app list
 on session transitions and accepts only exact matching recipient UIDs. Old
 recipientless messages are ignored. Existing token rotation, authenticated
 `DELETE /devices` unregistration and cold-start tap handling are retained.
@@ -3226,8 +3239,9 @@ default `postproxy` nothing below exists and every answer is unchanged.
   public post id when it gives one; `deliveryOutcome` `PRIVATE` for
   `SELF_ONLY`, else `LIVE`); `SEND_TO_USER_INBOX` -> `PUBLISHED` with
   `deliveryOutcome` `DRAFT`; `FAILED` -> `FAILED` with `TikTok did not accept
-  this post. Check the TikTok account and the video before trying again.` (no
-  refund; TikTok's `fail_reason` stays internal). A row still
+  this post. Check the TikTok account and the video before trying again.` (its
+  unit is returned since 2026-12-06, owner rule: nothing was posted; TikTok's
+  `fail_reason` stays internal). A row still
   `PROCESSING_UPLOAD` 2 hours after TikTok accepted it is sent again. No final
   status 72 hours after acceptance, or a token that can no longer read it,
   fails with `Publishing result could not be confirmed. Check the platform
@@ -3408,20 +3422,25 @@ run in this mode). Request shapes are unchanged; responses gain the additive
   paid plan ended), the 24-hour give-up, `media.failed`, a post PostProxy
   lost or kept without the platform, the schedule guard (`PAID_PLAN_REQUIRED`,
   `SOCIAL_ACCOUNT_LOCKED`, TikTok Direct Post switched off), a disconnect or a different account saved into
-  the slot, and a legacy post failed as above. Not returned: a failure the
-  platform reported after PostProxy handed the post over
-  (`platform_post.failed`, or `failed`/`deleted`/`pending_deletion` read by the
-  reconciler; PostProxy's data cannot always tell a real attempt apart, so
-  these are kept) and a result that could not be confirmed in 72 hours (it
-  may have been published). One exception (owner decision 2026-11-28): a
-  YouTube Shorts `platform_post.failed`, or a reconciler `failed` result,
-  whose error, `platform_error_code`, `platform_error_message` or
-  `postproxy_note` names an upload limit (`quotaExceeded`,
-  `dailyLimitExceeded`, `rateLimitExceeded`, `userRateLimitExceeded`,
-  `uploadLimitExceeded`, the word "quota", "upload limit", or YouTube's
-  "exceeded the number of videos") is returned, because nothing was posted
-  and PostProxy does not retry it; other platforms and other YouTube
-  refusals stay as above. An add-on unit is returned first, as with a
+  the slot, and a legacy post failed as above. Since 2026-12-06 (owner rule: a
+  credit is spent only on a post that went out) a failure the platform
+  reported after PostProxy handed the post over is returned too:
+  `platform_post.failed`, and a `failed` result read by the reconciler, on
+  every platform. Before, only a YouTube upload limit (owner decision
+  2026-11-28) was returned; that case keeps its own message (below). Not
+  returned: a `deleted` or `pending_deletion` result read by the reconciler
+  (the post may have been live before it was removed) and a result that could
+  not be confirmed in 72 hours (it may have been published). A failed
+  platform whose unit was returned no longer makes its post a delivery
+  record, so the post (or that platform) can still be cancelled while other
+  platforms wait. A YouTube Shorts failure whose error,
+  `platform_error_code`, `platform_error_message` or `postproxy_note` names
+  an upload limit (`quotaExceeded`, `dailyLimitExceeded`, `rateLimitExceeded`,
+  `userRateLimitExceeded`, `uploadLimitExceeded`, the word "quota", "upload
+  limit", or YouTube's "exceeded the number of videos") shows
+  `The YouTube upload limit was reached, so this video was not posted. This
+  is not a problem with your video. Try again later.` instead of the generic
+  YouTube text. An add-on unit is returned first, as with a
   platform removal; the monthly count and `GET /billing/subscription`
   `usedPostsThisMonth` drop with it. The return is recorded on the post, so a
   later cancel, platform removal or transfer never returns the same unit
@@ -4130,6 +4149,25 @@ Social connection trace {"action":"connect","platform":"TIKTOK","returnTarget":"
   temporarily unavailable" and `SOCIAL_CONNECTION_FAILED` as the failed
   action (for example "Could not connect your account"), not as PostDee
   being down.
+- **What PostProxy said about an attempt (2026-12-06):** PostProxy documents
+  no answer for a Google account without a YouTube channel, so these show
+  which answer it gives. The `return` line (`action` `return`, from
+  `GET /social-connections/postproxy/return`) has `providerError` (the
+  return URL's `error_code`: `user_abandoned`,
+  `account_is_already_connected`, `update_failed` or `unknown`) and, when it
+  is `unknown`, `providerErrorCode` with the code PostProxy actually sent. A
+  `refresh` line that ends `pending`, `provider_failed` because the reported
+  profile is inactive with a reason, or `no_new_integration` while the
+  group holds a profile for the platform adds `providerProfileStatus`
+  (`active`, `expired`, `inactive`, or `missing` when a reported profile is
+  not listed yet) and `providerInactiveReason` (PostProxy's
+  `inactive_reason`, such as `network_taken`). `providerErrorCode` and
+  `providerInactiveReason` are logged only when they look like a code
+  (letters, digits, `_`, `.` or `-`, at most 64 characters) and as
+  `unreadable` otherwise, because the return route is public. Example:
+  `{"action":"return","attempt":true,"platform":"YOUTUBE_SHORTS","providerError":"unknown","providerErrorCode":"some_new_code","returnTarget":"android","status":302,"outcome":"return_recorded"}`.
+  No response changes. The free plan's provider sends the browser straight
+  back to the app, so its attempts have no `return` line.
 - **`platform`** is logged only after it is validated, or from the stored
   attempt; `returnTarget` only when it is `android`, `android-staging`, `ios`
   or `ios-staging`.

@@ -57,6 +57,7 @@ class _ConnectionsWebLayout extends StatelessWidget {
           message: keepWordsTogether(attemptNotice),
           color: AppTheme.warning,
         ),
+      if (s._youTubeChannelHint && !s._loading) s._buildYouTubeChannelHint(),
       // Normally the wait sits in the card being connected; an account with
       // no channel cards still shows it.
       if (waitingPlatform != null && !showsChannels)

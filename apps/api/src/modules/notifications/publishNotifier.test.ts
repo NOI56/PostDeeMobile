@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createInMemoryDeviceTokenStore } from '../devices/deviceTokenStore.js';
-import { createPublishNotifier } from './publishNotifier.js';
+import type { Platform } from '../posts/postStore.js';
+import { createPublishNotifier, maxNamedFailedPlatforms } from './publishNotifier.js';
 
 describe('publish notifier', () => {
   it('labels the exact recipient and sends only that owner device tokens', async () => {
@@ -72,6 +73,53 @@ describe('publish notifier', () => {
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'ส่งคลิปสำเร็จบางช่องทาง' })
     );
+  });
+
+  it('names the failed channel of a partial post without changing the title or data', async () => {
+    const deviceTokenStore = createInMemoryDeviceTokenStore();
+    await deviceTokenStore.register({ userId: 'u1', token: 't1' });
+    const send = vi.fn(async () => undefined);
+    await createPublishNotifier({ deviceTokenStore, pushSender: { send } }).notifyPublishResult({
+      userId: 'u1', postId: 'p1', outcome: 'PARTIAL_PUBLISHED', failedPlatforms: ['YOUTUBE_SHORTS']
+    });
+    expect(send).toHaveBeenCalledWith({
+      tokens: ['t1'],
+      title: 'ส่งคลิปสำเร็จบางช่องทาง',
+      body: 'YouTube Shorts ส่งไม่สำเร็จ แตะเพื่อดูรายละเอียด',
+      data: { postId: 'p1', userId: 'u1', type: 'publish_result', outcome: 'PARTIAL_PUBLISHED' }
+    });
+  });
+
+  it.each([
+    [['YOUTUBE_SHORTS', 'TIKTOK'], 'TikTok และ YouTube Shorts ส่งไม่สำเร็จ แตะเพื่อดูรายละเอียด'],
+    [['THREADS', 'FACEBOOK_REELS', 'INSTAGRAM_REELS', 'THREADS'],
+      'Instagram Reels, Facebook Reels และ Threads ส่งไม่สำเร็จ แตะเพื่อดูรายละเอียด']
+  ] as const)('names up to three failed channels of a failed post in app order: %j', async (failedPlatforms, body) => {
+    expect(maxNamedFailedPlatforms).toBe(3);
+    const deviceTokenStore = createInMemoryDeviceTokenStore();
+    await deviceTokenStore.register({ userId: 'u1', token: 't1' });
+    const send = vi.fn(async () => undefined);
+    await createPublishNotifier({ deviceTokenStore, pushSender: { send } })
+      .notifyPublishResult({ userId: 'u1', postId: 'p1', outcome: 'FAILED', failedPlatforms });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ title: 'ส่งคลิปไม่สำเร็จ', body }));
+  });
+
+  it.each([
+    ['PARTIAL_PUBLISHED', [], 'บางช่องทางส่งคลิปไม่สำเร็จ แตะเพื่อดูรายละเอียด'],
+    ['PARTIAL_PUBLISHED', ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'],
+      'บางช่องทางส่งคลิปไม่สำเร็จ แตะเพื่อดูรายละเอียด'],
+    ['PARTIAL_PUBLISHED', ['TIKTOK', 'SHOPEE_VIDEO'], 'บางช่องทางส่งคลิปไม่สำเร็จ แตะเพื่อดูรายละเอียด'],
+    ['FAILED', ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS', 'THREADS'],
+      'ส่งคลิปไปยังช่องทางที่เลือกไม่สำเร็จ แตะเพื่อดูรายละเอียด'],
+    ['PUBLISHED', ['TIKTOK'], 'ระบบส่งคลิปไปยังช่องทางที่เลือกเรียบร้อยแล้ว แตะเพื่อดูผลลัพธ์']
+  ] as const)('keeps the generic %s text for the failed list %j', async (outcome, failedPlatforms, body) => {
+    const deviceTokenStore = createInMemoryDeviceTokenStore();
+    await deviceTokenStore.register({ userId: 'u1', token: 't1' });
+    const send = vi.fn(async () => undefined);
+    await createPublishNotifier({ deviceTokenStore, pushSender: { send } }).notifyPublishResult({
+      userId: 'u1', postId: 'p1', outcome, failedPlatforms: failedPlatforms as unknown as Platform[]
+    });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ body }));
   });
 
   it('does not send when the user has no registered devices', async () => {

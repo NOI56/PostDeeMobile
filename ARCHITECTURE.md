@@ -299,7 +299,14 @@ Current mobile pieces:
   the list (start-up, sign-in, or coming back to the foreground through an
   `AppLifecycleListener`) moves those copies in, and the push service's
   `messageId` keeps one entry when the same push is also tapped. Not on the
-  website, and off in widget tests.
+  website, and off in widget tests. Android pushes go to the high-importance
+  channel `postdee_alerts` (`PushNotificationChannel.kt`), which pops them up
+  at the top of the screen; it replaced the default-importance
+  `postdee_updates` channel, which is deleted on the first launch, and a
+  member who had silenced or blocked that channel keeps the choice. A
+  `publish_result` push received while the app is open (Android shows nothing
+  then) reaches the shell through `onForegroundPostResult`, which drops down
+  `PostResultBannerPresenter` (`post_result_banner.dart`) on the root overlay.
 - Social post analytics is retired; no dashboard or post-result statistics action.
 - Firebase/Google auth gateway with an isolated Android Debug Staging config;
   Google login/token/Staging API smoke passes on Emulator. Firebase Phone Auth,

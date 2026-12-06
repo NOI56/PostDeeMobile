@@ -1196,7 +1196,11 @@ Current mobile pieces:
   days, times stored in UTC so a change of time zone does not shift them). A
   push that arrives while the app is in the background or closed is kept by
   the background handler and joins the list when the app opens or comes back,
-  once even if it is also tapped. Bottom toasts with a button leave by
+  once even if it is also tapped. On Android pushes use the high-importance
+  channel `postdee_alerts`, so they pop up at the top of the screen; a post
+  result that arrives while the app is open drops down as a banner at the top
+  instead (green sent, amber some channels, red failed; a tap opens the post,
+  a swipe up or 6 seconds puts it away). Bottom toasts with a button leave by
   themselves after 10 seconds (plain toasts after 4; a toast given its own
   time, such as an undo toast, keeps it).
 - Mobile API client and Upload UI call `POST /captions/generate-from-clip` for

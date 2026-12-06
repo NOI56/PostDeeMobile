@@ -15,6 +15,67 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Social connection trace keeps what PostProxy said (2026-12-06, local candidate)
+
+Owner report: connecting YouTube Shorts with a Google account that has no
+YouTube channel ends with nothing saved, and neither connection provider
+documents an answer for it (the app now tells the seller to create a
+channel, PR #513). To learn which answer PostProxy gives:
+
+- The `return` trace line adds `providerErrorCode`, the return URL's
+  `error_code` when it is not one PostDee knows (`providerError` is then
+  `unknown`); before, only `unknown` was logged.
+- A `refresh` line that ends `pending`, `provider_failed` on an inactive
+  profile with a reason, or `no_new_integration` while the group holds a
+  profile for the platform adds `providerProfileStatus` and
+  `providerInactiveReason`.
+- Both codes are logged only when they look like a code (at most 64
+  letters, digits, `_`, `.` or `-`), otherwise as `unreadable`; the return
+  route is public. Nothing is stored and no response changes.
+- Files: `socialConnectionTrace.ts` (`traceProviderCode`),
+  `postProxyConnectionFlow.ts`, `socialConnectionRoutes.ts`, the fake
+  PostProxy client's `inactiveReason`, and four tests in
+  `postProxyConnections.test.ts`.
+
+## Post-result pushes name the failed channels (2026-12-06, local candidate)
+
+The owner's case: a free-plan post where TikTok went out and YouTube Shorts
+failed got a push that said only "some channels".
+
+- A `PARTIAL_PUBLISHED` or `FAILED` publish-result push now names one to
+  three failed destinations in its text, in all seven push languages, for
+  example "YouTube Shorts ส่งไม่สำเร็จ แตะเพื่อดูรายละเอียด"; titles are
+  unchanged.
+- The in-process and BullMQ worker passes the platforms whose result is
+  `FAILED`; the PostProxy settler passes its `FAILED` rows, except when every
+  failure is `PAID_PLAN_REQUIRED`. A scheduled post whose plan ended, a thrown
+  publish error and four or more failed destinations keep the generic text.
+- `data` (`type`, `outcome`, `postId`, `userId`) is unchanged. No route,
+  schema, env or app change. The reference is in `API.md`, under the
+  publish-result push paragraph.
+
+## Paid posts: a platform that reports a failure gets its post credit back (2026-12-06, local candidate)
+
+The owner asked whether paid plans also return the credit of a failed post,
+heard the answer (only failures before the platform got the post, plus a
+YouTube upload limit), and approved ("แก้เลย") returning it when the
+platform itself reports the failure.
+
+- PostProxy `platform_post.failed`, and a `failed` result read back by the
+  reconciler, now mark the row `refundable` on every platform, so the settler
+  returns the unit once (before: only a YouTube upload limit, decision
+  2026-11-28). The YouTube upload-limit message is unchanged.
+- TikTok direct (`TIKTOK_PUBLISHER=direct`, not switched on anywhere): a
+  `FAILED` publish status from TikTok returns the unit too.
+- Still kept: `deleted` and `pending_deletion` read back by the reconciler
+  (the post may have been live) and any result unconfirmed after 72 hours.
+- Side effect, by design: such a failed platform no longer makes its post a
+  delivery record, so a post whose other platforms still wait can be
+  cancelled whole, and the failed platform can be removed.
+- No schema, route, env or app change. Posts that failed earlier are not
+  corrected. The reference is in `API.md`, "Post units for platforms that were
+  never sent".
+
 ## Failed platforms of free-plan posts get their post credit back (2026-12-06, local candidate)
 
 Owner report 2026-12-06: a free (`BASIC`) post to TikTok and YouTube Shorts

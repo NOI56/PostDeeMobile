@@ -88,6 +88,88 @@ first-time member got no explanation of either action.
 - Checked with `flutter analyze` and the full `flutter test`; not yet on a
   device.
 
+## YouTube without a channel (2026-12-06)
+
+- Owner report 2026-12-06 from the Production app: connecting YouTube Shorts
+  with a Google account that has no YouTube channel yet does nothing, and
+  Connect channels said nothing about why. The Production trace of the
+  owner's test (2026-12-05 04:33-04:35 UTC, free plan) shows three YouTube
+  attempts ending `no_new_integration` before a fourth one connected.
+  Neither connection service reports a missing channel: the free plan's
+  service simply creates no account, and the paid plan's service has no
+  documented error code for it (only `user_abandoned`,
+  `account_is_already_connected` and `update_failed`).
+- The connect guide for YouTube now says a channel is needed before the
+  seller continues (a quiet amber line under the three steps,
+  `connect_guide_sheet.dart`).
+- When a YouTube attempt comes back without an account that can post,
+  Connect channels shows a notice under the summary card: YouTube is not
+  connected yet; if the chosen Google account has no channel, create one and
+  connect again. Its "สร้างช่อง YouTube" button opens
+  `https://www.youtube.com/create_channel` in an in-app browser view (a new
+  tab on the website); a signed-out visitor goes through Google's sign-in
+  and comes back to it. The screen cannot tell a missing channel from a page
+  the seller closed, so the wording is conditional. Other platforms keep the
+  quiet return.
+- A YouTube attempt answered with `SOCIAL_CONNECTION_FAILED` (502) now shows
+  the same notice and keeps the channels on screen and the attempt, so a
+  later refresh can still finish it. Before, it hid every channel behind
+  "ตรวจสอบช่องทางไม่ได้"; other platforms keep that answer.
+- On the website a check made only because the seller looked back at the tab
+  does not show the notice (they may not be finished); "เชื่อมต่อเสร็จแล้ว"
+  does, and a later look back keeps it while YouTube still has no account.
+- The next connect, or a refresh that connects YouTube, clears it.
+- Code: `connections_youtube_channel_hint.dart` (part of
+  `connections_screen.dart`), `youtube_channel_help.dart`, copy in
+  `lib/core/localization/postdee_copy_youtube_channel.dart` (Thai inline,
+  English, Vietnamese, Filipino, Japanese, Spanish, Portuguese).
+- Tests: `test/connections_youtube_channel_hint_test.dart` (guide note, the
+  notice and its button, the failed link, other platforms unchanged,
+  English, the website's two checks and Channels page).
+- Not checked on a device or with a real Google account without a channel;
+  customers get it with the next store build and website upload.
+
+## Post results pop up at the top (2026-12-06)
+
+- Owner request 2026-12-06, from a Production post that reached TikTok but
+  not YouTube: the result only showed as a quiet status on the post page, so
+  a member who sends a post and leaves the app to check their channels does
+  not know it failed. The server already sent a push for every result
+  (`publishNotifier.ts`: sent, sent to some channels, failed), but two things
+  kept it quiet, and both are fixed in the app (the server is unchanged):
+  1. **Closed or in another app: the push now pops up at the top.** The
+     channel made on 2026-12-03 (`postdee_updates`) has default importance,
+     which on Android means a sound and a status-bar icon, no pop-up.
+     Android never lets an app raise a channel it already made, so
+     `PushNotificationChannel.kt` now makes `postdee_alerts` at high
+     importance, the manifest names it as Firebase Messaging's default, and
+     the old channel is deleted once the new one exists (its pushes still in
+     the notification shade go with it; the bell list keeps them). A member
+     who had silenced or blocked the old channel gets the new one the same
+     way. Same name and description in every language.
+  2. **App open: a banner drops down from the top.** Android shows nothing
+     for a push while the app is open; until now the app only played the
+     result sound and added the bell entry. `FirebasePushMessagingGateway`
+     now also hands a `publish_result` push received in the foreground to
+     `onForegroundPostResult`, and the shell shows it with
+     `PostResultBannerPresenter` (`features/notifications/post_result_banner.dart`)
+     on the root overlay, so it stays above any page. It is the bottom
+     toasts' tinted card (green sent, new amber `toastWarningBackground` for
+     some channels, red failed) with the push's own title and text, which
+     the server already writes in the member's language. A tap opens the
+     post detail as the phone's notification does; a swipe up or 6 seconds
+     puts it away; a newer result replaces it; signing out removes it. It
+     is read out to screen readers, and with animations off it appears
+     without sliding. No new app text.
+- Nothing changes on iOS, which already shows a push at the top while the
+  app is closed.
+- Staging sends no real pushes (`PUSH_SENDER=mock` in `render.staging.yaml`),
+  so neither part can be seen in the Staging app until that is switched on.
+
+Tests: `post_result_banner_test.dart` (new), `push_messaging_test.dart`
+(in-app post result banner group), `android_push_channel_test.dart`. Not
+checked on a phone yet.
+
 ## AI captions on long clips and split sets (2026-12-04)
 
 - Owner report 2026-12-04 from the Production app (2013): after a clip split,

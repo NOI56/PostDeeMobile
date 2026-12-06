@@ -62,6 +62,24 @@ describe('Japanese pushes', () => {
     }
   });
 
+  it('names the failed channels in Japanese and keeps the catalog title', async () => {
+    const catalog = await readAppJapaneseCatalog();
+    const store = createInMemoryDeviceTokenStore();
+    await store.register({ userId: 'owner', token: 'ja-device', language: 'ja' });
+    const partial = await sendTo(send => createPublishNotifier({ deviceTokenStore: store, pushSender: { send } })
+      .notifyPublishResult({ userId: 'owner', postId: 'post', outcome: 'PARTIAL_PUBLISHED', failedPlatforms: ['YOUTUBE_SHORTS'] }));
+    expect(partial[0]?.[0]).toMatchObject({
+      title: catalog.get('Video partially delivered'),
+      body: 'YouTube Shortsに動画を送信できませんでした。タップして詳細を確認してください。'
+    });
+    const failed = await sendTo(send => createPublishNotifier({ deviceTokenStore: store, pushSender: { send } })
+      .notifyPublishResult({ userId: 'owner', postId: 'post', outcome: 'FAILED', failedPlatforms: ['THREADS', 'TIKTOK'] }));
+    expect(failed[0]?.[0]).toMatchObject({
+      title: catalog.get('Video delivery failed'),
+      body: 'TikTok、Threadsに動画を送信できませんでした。タップして詳細を確認してください。'
+    });
+  });
+
   it('words the publishing-paused team alert in Japanese', async () => {
     const store = createInMemoryDeviceTokenStore();
     await store.register({ userId: 'owner', token: 'ja-device', language: 'ja' });

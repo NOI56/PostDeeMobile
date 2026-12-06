@@ -159,7 +159,7 @@ describe('PostProxy 403 to a create', () => {
     expect(await harness.resultOf(refusedPost)).toMatchObject({ status: 'FAILED', errorMessage: reconnectRequired });
     expect(await harness.storedOf(refusedPost)).toMatchObject({ status: 'FAILED', refundedPlatforms: ['TIKTOK'] });
     expect(harness.notifier.notifyPublishResult).toHaveBeenCalledExactlyOnceWith({
-      userId: 'refused', postId: refusedPost.id, outcome: 'FAILED'
+      userId: 'refused', postId: refusedPost.id, outcome: 'FAILED', failedPlatforms: ['TIKTOK']
     });
     // The group is never read to decide.
     expect(harness.getProfileGroup).not.toHaveBeenCalled();

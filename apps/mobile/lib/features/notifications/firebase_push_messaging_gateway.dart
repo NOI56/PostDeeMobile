@@ -95,6 +95,7 @@ class FirebasePushMessagingGateway
     void Function(String postId)? onOpenPost,
     void Function()? onOpenSupportChat,
     void Function()? onOpenConnectChannels,
+    void Function(PushNotificationMessage message)? onForegroundPostResult,
     void Function()? playSuccessSound,
     void Function()? playFailureSound,
     Duration operationTimeout = const Duration(seconds: 5),
@@ -114,6 +115,7 @@ class FirebasePushMessagingGateway
         _onOpenPost = onOpenPost,
         _onOpenSupportChat = onOpenSupportChat,
         _onOpenConnectChannels = onOpenConnectChannels,
+        _onForegroundPostResult = onForegroundPostResult,
         _playSuccessSound = playSuccessSound ?? PostDeeSounds.success,
         _playFailureSound = playFailureSound ?? PostDeeSounds.failure,
         _operationTimeout = operationTimeout,
@@ -136,6 +138,10 @@ class FirebasePushMessagingGateway
   final void Function(String postId)? _onOpenPost;
   final void Function()? _onOpenSupportChat;
   final void Function()? _onOpenConnectChannels;
+
+  /// A post result received while the app is open: the shell drops down a
+  /// banner at the top, because Android shows nothing for it then.
+  final void Function(PushNotificationMessage message)? _onForegroundPostResult;
   final void Function() _playSuccessSound;
   final void Function() _playFailureSound;
   final Duration _operationTimeout;
@@ -433,6 +439,17 @@ class FirebasePushMessagingGateway
     _center.add(notification);
     if (!opened) {
       _playResultSound(message);
+      if (message.type == _publishResultPushType) {
+        _onForegroundPostResult?.call(PushNotificationMessage(
+          title: title,
+          body: body,
+          postId: message.postId,
+          userId: recipient,
+          type: message.type,
+          outcome: message.outcome,
+          messageId: message.messageId,
+        ));
+      }
       return;
     }
     final postId = message.postId?.trim();
@@ -534,6 +551,7 @@ PushMessagingGateway createPushMessagingGatewayFromConfig({
   void Function(String postId)? onOpenPost,
   void Function()? onOpenSupportChat,
   void Function()? onOpenConnectChannels,
+  void Function(PushNotificationMessage message)? onForegroundPostResult,
   PostDeeAuthSessionStore? sessionStore,
 }) {
   if (!enableFirebaseAuth) {
@@ -558,5 +576,6 @@ PushMessagingGateway createPushMessagingGatewayFromConfig({
     onOpenPost: onOpenPost,
     onOpenSupportChat: onOpenSupportChat,
     onOpenConnectChannels: onOpenConnectChannels,
+    onForegroundPostResult: onForegroundPostResult,
   );
 }

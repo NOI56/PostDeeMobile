@@ -33,11 +33,13 @@ import 'social_connect_auth_session.dart';
 import 'social_platform.dart';
 import 'social_platform_logo.dart';
 import 'threads_availability.dart';
+import 'youtube_channel_help.dart';
 
 export 'threads_availability.dart' show threadsListedOut;
 
 part 'connections_plan_lock.dart';
 part 'connections_web_layout.dart';
+part 'connections_youtube_channel_hint.dart';
 
 /// The API's social-connect return target for this build, or null when the
 /// platform does not opt in. On Android it must match the scheme the package
@@ -454,6 +456,11 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
   // left unchanged stay on screen below it; the next connect or refresh
   // clears it.
   String? _attemptNotice;
+  // The seller's last YouTube attempt ended without an account; see
+  // [_ConnectionsYouTubeChannelHint]. Cleared with [_attemptNotice].
+  bool _youTubeChannelHint = false;
+  // The website's "Done connecting" asked for the next check.
+  bool _webDoneCheck = false;
   String? _busyPlatform;
   bool _isDisconnectConfirmationOpen = false;
   bool _isTransferConfirmationOpen = false;
@@ -605,6 +612,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _loading = false;
       _statusFailure = _ConnectionStatusFailure.ownerChanged;
       _attemptNotice = null;
+      _youTubeChannelHint = false;
     });
     if (owner != null) unawaited(_loadConnections());
   }
@@ -959,6 +967,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     _waitingForOAuthReturn = false;
     _leftAppForOAuth = false;
     _pendingOAuthRefresh = true;
+    _webDoneCheck = true;
     _drainOAuthRefresh();
   }
 
@@ -1080,6 +1089,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     setState(() {
       _busyPlatform = platform.apiValue;
       _attemptNotice = null;
+      _youTubeChannelHint = false;
     });
     try {
       final (:link, returnTarget: acceptedReturnTarget) =
@@ -1253,6 +1263,9 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
     // A failed attempt changes no channel, so the channels on screen now can
     // stay on screen after it.
     final hadStatuses = _statusKnown;
+    final explicitCheck = !PostDeeLayout.isWeb || _webDoneCheck;
+    final youTubeHintWasShown = _youTubeChannelHint;
+    _webDoneCheck = false;
     String? sentNonce;
     _justConnected = null;
     _pendingRetryTimer?.cancel();
@@ -1262,6 +1275,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       _loading = true;
       _statusFailure = null;
       _attemptNotice = null;
+      _youTubeChannelHint = false;
       // An automatic check keeps saying the connection is being finished.
       _finishingConnection = automatic;
     });
@@ -1276,6 +1290,7 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
       final nonce = _pendingConnectNonce;
       sentNonce = nonce;
       final List<SocialConnectionResult> results;
+      var consumed = false;
       if (nonce == null) {
         results = await _apiClient.refreshSocialConnections();
       } else {
@@ -1283,7 +1298,8 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
           nonce: nonce,
         );
         if (!_loadIsCurrent(generation, owner)) return;
-        if (refresh.connectAttemptConsumed) _clearConnectAttempt();
+        consumed = refresh.connectAttemptConsumed;
+        if (consumed) _clearConnectAttempt();
         results = refresh.connections;
       }
       if (!_loadIsCurrent(generation, owner)) return;
@@ -1296,6 +1312,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         if (nonce != null && attemptPlatform != null) {
           justConnected =
               _markIfJustConnected(attemptPlatform, attemptWasConnected);
+          _youTubeChannelHint = _youTubeChannelHintAfterCheck(attemptPlatform,
+              consumed: consumed,
+              explicitCheck: explicitCheck,
+              wasShown: youTubeHintWasShown);
         }
       });
       if (justConnected) _showConnectedMessage(attemptPlatform!);
@@ -1313,6 +1333,19 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
         // the nonce and the current statuses, and ask before moving it here.
         setState(() => _loading = false);
         unawaited(_offerTransfer(transferPlatform));
+        return;
+      }
+      if (error.code == 'SOCIAL_CONNECTION_FAILED' &&
+          sentNonce != null &&
+          hadStatuses &&
+          attemptPlatform == SocialPlatform.youtubeShorts) {
+        // Linking the YouTube account failed, which a Google account with
+        // no channel can cause. The channels on screen are unchanged, and
+        // the attempt stays so a later refresh can still finish it.
+        setState(() {
+          _loading = false;
+          _youTubeChannelHint = true;
+        });
         return;
       }
       final attemptMessage = _connectAttemptErrorMessage(error);
@@ -2638,6 +2671,10 @@ class _ConnectedPlatformsCardState extends State<ConnectedPlatformsCard>
               label: Text(_text('ลองใหม่', 'Try again')),
             ),
           ),
+        ],
+        if (_youTubeChannelHint && !_loading) ...[
+          const SizedBox(height: AppTheme.spaceMd),
+          _buildYouTubeChannelHint(),
         ],
         if (_webAwaitingReturn && _pendingConnectPlatform != null) ...[
           const SizedBox(height: AppTheme.spaceMd),

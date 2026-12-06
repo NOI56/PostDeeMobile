@@ -86,10 +86,30 @@ export type SocialConnectionTraceFields = {
   // code the return URL reported, and how many Facebook Pages were offered.
   refreshConnection?: boolean;
   providerError?: PostProxyConnectErrorCode;
+  // PostProxy (2026-12-06): what PostProxy itself said when PostDee could
+  // not use the attempt, through traceProviderCode. `providerErrorCode` is
+  // the return URL's error_code when it is not one PostDee knows (then
+  // `providerError` is `unknown`); `providerProfileStatus` is the status of
+  // the attempt's profile (`missing` when a reported one is not listed yet)
+  // and `providerInactiveReason` its inactive reason.
+  providerErrorCode?: string;
+  providerProfileStatus?: 'active' | 'expired' | 'inactive' | 'missing';
+  providerInactiveReason?: string;
   pages?: number;
   // SOCIAL_FREE_PLAN_PUBLISHER=postpeer: the provider the member's plan uses.
   postingProvider?: 'POSTPEER' | 'POSTPROXY';
 };
+
+const traceCodePattern = /^[A-Za-z0-9_.-]{1,64}$/;
+
+/**
+ * A code a provider sent (an error code or an inactive reason) as the trace
+ * may log it: unchanged when it looks like a code, otherwise `unreadable`,
+ * so provider text, names and anything a visitor typed into a public return
+ * URL never reach the log.
+ */
+export const traceProviderCode = (value: string): string =>
+  traceCodePattern.test(value) ? value : 'unreadable';
 
 /** Maps the provider and store errors the routes answer to a trace outcome. */
 export const socialConnectionErrorTrace = (error: unknown): SocialConnectionTraceFields | undefined => {

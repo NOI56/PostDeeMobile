@@ -26,6 +26,7 @@ export type FakePostProxyClient = PostProxyClient & {
     platformId?: string;
     name?: string;
     status?: PostProxyProfileStatus;
+    inactiveReason?: string | null;
     // Facebook defaults to 'synced'; other platforms to null.
     placementsSyncStatus?: string | null;
   }) => PostProxyProfile;
@@ -152,7 +153,7 @@ export const createFakePostProxyClient = ({
       const input = postInputs.get(postId);
       return input ? clone(input) : undefined;
     },
-    simulateConnection: ({ groupId, platform, platformId, name, status = 'active', placementsSyncStatus }) => {
+    simulateConnection: ({ groupId, platform, platformId, name, status = 'active', inactiveReason, placementsSyncStatus }) => {
       if (!groups.has(groupId)) throw notFound('simulateConnection');
       const existing = [...profiles.values()].find(
         (profile) => profile.profileGroupId === groupId && profile.platform === platform
@@ -164,6 +165,7 @@ export const createFakePostProxyClient = ({
       const profile: PostProxyProfile = existing
         ? {
             ...existing, status, ...(name ? { name } : {}),
+            ...(inactiveReason !== undefined ? { inactiveReason } : {}),
             ...(placementsSyncStatus !== undefined ? { placementsSyncStatus } : {})
           }
         : {
@@ -172,7 +174,7 @@ export const createFakePostProxyClient = ({
             username: null,
             platformId: nextPlatformId,
             status,
-            inactiveReason: null,
+            inactiveReason: inactiveReason ?? null,
             platform,
             profileGroupId: groupId,
             expiresAt: null,

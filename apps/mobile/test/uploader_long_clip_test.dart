@@ -260,6 +260,9 @@ Finder get _box => _key('uploader-long-clip-actions');
 Finder get _builtBox =>
     find.byKey(const ValueKey('uploader-long-clip-actions'), skipOffstage: false);
 Finder get _card => _key('video-duration-guide');
+
+/// The clip step's "too long" notice at the top, which names the box.
+Finder get _notice => find.textContaining('ด้านล่าง หรือเลือกคลิปใหม่');
 Finder get _guide => _key('long-clip-guide');
 
 Future<Finder> _reveal(WidgetTester tester, Finder finder) async {
@@ -557,6 +560,43 @@ void main() {
         expect(_listOffset(tester), offset);
         expect(_fullyInList(tester, _builtBox), isFalse);
       });
+
+      // The notice names the box below it; the box's reveal would pull the
+      // notice the seller was just shown out of view.
+      testWidgets('leaves a notice at the top in view when Next is refused',
+          (tester) async {
+        final harness = await atTopWithPick(tester);
+        harness.quotaGate = Completer<void>();
+        await pickClip(tester);
+        expect(_key('uploader-post-quota-loading'), findsOneWidget);
+        await tester.tap(_key('uploader-wizard-next'));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(_notice, findsOneWidget);
+
+        harness.quotaGate!.complete();
+        await tester.pumpAndSettle();
+        expect(_listOffset(tester), 0);
+        expect(_notice, findsOneWidget);
+      });
+    });
+
+    testWidgets(
+        'sent to the clip step by the review check, the notice at the top '
+        'stays in view', (tester) async {
+      final harness = await _harness(tester);
+      await tester.binding.setSurfaceSize(_shortPhone);
+      await harness.seed();
+      // The draft opens on the channels step, so the clip step has not shown
+      // this clip's box yet when review sends the seller there.
+      await harness.mount(tester);
+      expect(_key('uploader-step-platforms'), findsOneWidget);
+      await tester.tap(_key('uploader-progress-3'));
+      await tester.pumpAndSettle();
+      expect(_key('uploader-step-video'), findsOneWidget);
+      expect(_notice, findsOneWidget);
+      expect(_listOffset(tester), 0);
+      expect(_fullyInList(tester, _builtBox), isFalse,
+          reason: 'the box stays where the notice points: below');
     });
 
     testWidgets('split is drawn disabled with a note after a send began',

@@ -50,11 +50,17 @@ the owner approved fixing them ("แก้เลย").
   fully into view once per clip, after the credits have loaded, with the
   step's motion rule (`_queueLongClipReveal` in `uploader_long_clip.dart`).
   It never pulls the list back once the seller has scrolled, and coming back
-  to the clip step with the same clip does not scroll again.
+  to the clip step with the same clip does not scroll again. A notice the
+  app reveals at the top of the clip step wins over that scroll
+  (`_yieldLongClipRevealToNotice`, called from `_revealFormError`): when the
+  review check sends the seller to the clip step, or Next is refused while
+  the credits load, the "too long" notice stays in view and names the box
+  below it. The full local test run caught the scroll hiding that notice.
 - The sixth finding, the TikTok draft note showing in Direct Post mode, was
   fixed separately in PR #526.
 - The step logic lives in `uploader_step_navigation.dart`; `uploader_screen.dart`
-  grew by five lines (one field and its resets) and stays under its ceiling.
+  grew by six lines (one field, its resets and one call) and stays under its
+  ceiling.
 - Tests: `test/uploader_channels_first_test.dart` (nine new cases, among them
   "TikTok Direct Post: no detour, its settings open at review and saving goes
   on"), `test/uploader_localizations_test.dart` (the new suffixes quote the
@@ -65,9 +71,9 @@ the owner approved fixing them ("แก้เลย").
   `uploader_platform_caption_submission_test`,
   `uploader_platform_preflight_test`, `uploader_tiktok_direct_post_test`,
   `uploader_trim_flow_test`). For the box: `test/long_clip_guide_layer_test.dart`
-  ("the box stays in view when the layout above it grows") and four cases in
+  ("the box stays in view when the layout above it grows") and six cases in
   `test/uploader_long_clip_test.dart` on a short phone, with the credits
-  answer held back.
+  answer held back, two of them for the notice at the top.
 - Not checked on a device when written.
 
 ## Create post: channels first; clip step: one box for a clip that is too long, first-time guide (2026-12-06)

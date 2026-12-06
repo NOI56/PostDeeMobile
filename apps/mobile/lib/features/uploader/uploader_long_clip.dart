@@ -167,6 +167,17 @@ extension _UploaderLongClip on _UploaderScreenState {
     }
   }
 
+  /// A notice the app reveals at the top of the clip step wins over the
+  /// box's reveal for this clip: the notice names the box below it, and the
+  /// reveal would pull it out of view (the review check sending the seller
+  /// here, or Next refused while the post credits load).
+  void _yieldLongClipRevealToNotice() {
+    if (_currentStep != 0) return;
+    _longClipGuide
+      ..revealPending = null
+      ..revealDone = _localFilePathController.text;
+  }
+
   /// The guide shows once per account, the first time both actions are
   /// offered for a clip too long for a listed connected channel, and waits
   /// while anything else is happening on the step.

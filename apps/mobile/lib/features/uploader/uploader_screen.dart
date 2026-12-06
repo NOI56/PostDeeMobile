@@ -2296,6 +2296,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   void _revealFormError() {
+    _yieldLongClipRevealToNotice();
     void reveal() {
       if (mounted && _formScrollController.hasClients) {
         _formScrollController.jumpTo(0);

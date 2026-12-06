@@ -599,12 +599,15 @@ export const processPublishJobForPost = async ({
     }
 
     // Best-effort push: never let a notification failure affect publishing.
-    const notify = async (outcome: PostStatus) => {
+    // `failedPlatforms` lets the push name them; a whole-post failure (plan
+    // ended, thrown error) keeps the generic text.
+    const notify = async (outcome: PostStatus, failedPlatforms: Platform[] = []) => {
       try {
         await notifier.notifyPublishResult({
           userId: jobData.userId,
           postId: jobData.postId,
-          outcome: outcome as 'PUBLISHED' | 'PARTIAL_PUBLISHED' | 'FAILED'
+          outcome: outcome as 'PUBLISHED' | 'PARTIAL_PUBLISHED' | 'FAILED',
+          ...(failedPlatforms.length > 0 ? { failedPlatforms } : {})
         });
       } catch {
         // Swallow: the post status is already persisted; push is non-critical.
@@ -704,7 +707,9 @@ export const processPublishJobForPost = async ({
         postStore, postId: jobData.postId, userId: jobData.userId, platforms: result.unsentPlatforms
       });
 
-      await notify(postStatus);
+      await notify(postStatus, result.platformResults
+        .filter((platformResult) => platformResult.status === 'FAILED')
+        .map((platformResult) => platformResult.platform));
 
       return result;
     } catch (error) {

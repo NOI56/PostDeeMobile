@@ -1,4 +1,5 @@
 import type { DeviceTokenStore } from '../devices/deviceTokenStore.js';
+import type { Platform } from '../posts/postStore.js';
 import type { AppLanguage } from '../shared/appLanguage.js';
 import { sendLocalizedPush } from './localizedPush.js';
 import { type PushSender, createMockPushSender } from './pushSender.js';
@@ -10,12 +11,72 @@ export type PublishNotifier = {
     userId?: string;
     postId: string;
     outcome: PublishOutcome;
+    // Destinations that did not publish. A partial or failed push names them
+    // when there are few; omitted, empty or unknown keeps the generic text.
+    failedPlatforms?: readonly Platform[];
   }) => Promise<void>;
 };
 
 export const createNoopPublishNotifier = (): PublishNotifier => ({
   notifyPublishResult: async () => undefined
 });
+
+// Social platform names only; never the publishing provider behind them.
+const platformDisplayNames: Record<Platform, string> = {
+  TIKTOK: 'TikTok',
+  YOUTUBE_SHORTS: 'YouTube Shorts',
+  INSTAGRAM_REELS: 'Instagram Reels',
+  FACEBOOK_REELS: 'Facebook Reels',
+  THREADS: 'Threads'
+};
+const platformOrder = Object.keys(platformDisplayNames) as Platform[];
+
+// Installed apps show the push in a top banner (title 2 lines, body 3), so
+// only a short list is named; more keeps the generic "some channels" text.
+export const maxNamedFailedPlatforms = 3;
+
+// Display names in a stable order, or undefined for the generic text.
+const readFailedPlatformNames = (failedPlatforms: readonly string[] | undefined) => {
+  const unique = new Set(failedPlatforms ?? []);
+  if (unique.size === 0 || unique.size > maxNamedFailedPlatforms ||
+      [...unique].some((platform) => !platformOrder.includes(platform as Platform))) {
+    return undefined;
+  }
+  return platformOrder.filter((platform) => unique.has(platform)).map((platform) => platformDisplayNames[platform]);
+};
+
+const joinNames = (names: readonly string[], separator: string, lastSeparator: string) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(separator)}${lastSeparator}${names.at(-1)}`;
+
+// One body for partial and failed posts; the title says which it was.
+const namedFailureBodies: Record<AppLanguage, (names: readonly string[]) => string> = {
+  th: (names) => `${joinNames(names, ', ', ' และ ')} ส่งไม่สำเร็จ แตะเพื่อดูรายละเอียด`,
+  en: (names) => `Your video could not be sent to ${joinNames(names, ', ', ' and ')}. Tap for details.`,
+  vi: (names) => `Không thể gửi video đến ${joinNames(names, ', ', ' và ')}. Nhấn để xem chi tiết.`,
+  tl: (names) => `Hindi naipadala ang video mo sa ${joinNames(names, ', ', ' at ')}. I-tap para sa detalye.`,
+  ja: (names) => `${joinNames(names, '、', '、')}に動画を送信できませんでした。タップして詳細を確認してください。`,
+  // Spanish "y" becomes "e" before an "i" sound ("TikTok e Instagram Reels").
+  es: (names) => `Tu video no se pudo enviar a ${
+    joinNames(names, ', ', names.at(-1)?.startsWith('I') ? ' e ' : ' y ')}. Toca para ver los detalles.`,
+  pt: (names) => `Não foi possível enviar seu vídeo para ${joinNames(names, ', ', ' e ')}. Toque para ver os detalhes.`
+};
+
+/**
+ * The push text for a finished post. A partial or failed post names up to
+ * `maxNamedFailedPlatforms` failed destinations in the body and keeps the
+ * outcome's title; anything else gets the generic text. The app's notification
+ * list re-words only the generic text after a language change; a named body
+ * stays in the language it was sent in.
+ */
+export const publishResultMessage = (
+  outcome: PublishOutcome,
+  language: AppLanguage,
+  failedPlatforms?: readonly string[]
+): { title: string; body: string } => {
+  const message = messageForOutcome(outcome, language);
+  const names = outcome === 'PUBLISHED' ? undefined : readFailedPlatformNames(failedPlatforms);
+  return names ? { title: message.title, body: namedFailureBodies[language](names) } : message;
+};
 
 const messageForOutcome = (
   outcome: PublishOutcome,
@@ -151,7 +212,7 @@ export const createPublishNotifier = ({
   deviceTokenStore: DeviceTokenStore;
   pushSender?: PushSender;
 }): PublishNotifier => ({
-  notifyPublishResult: async ({ userId, postId, outcome }) => {
+  notifyPublishResult: async ({ userId, postId, outcome, failedPlatforms }) => {
     if (!userId) {
       return;
     }
@@ -160,7 +221,7 @@ export const createPublishNotifier = ({
       userId,
       deviceTokenStore,
       pushSender,
-      messageForLanguage: language => messageForOutcome(outcome, language),
+      messageForLanguage: language => publishResultMessage(outcome, language, failedPlatforms),
       // `outcome` lets an open app pick its result sound; older builds ignore it.
       data: { postId, userId, type: 'publish_result', outcome }
     });

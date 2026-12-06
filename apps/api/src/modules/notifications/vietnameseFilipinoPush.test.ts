@@ -25,6 +25,20 @@ describe('Vietnamese and Filipino push delivery', () => {
   });
 
   it.each([
+    ['vi', 'Đã gửi video đến một số kênh', 'Không thể gửi video đến TikTok và YouTube Shorts. Nhấn để xem chi tiết.'],
+    ['fil', 'Naipadala ang video sa ilang channel', 'Hindi naipadala ang video mo sa TikTok at YouTube Shorts. I-tap para sa detalye.']
+  ])('names the failed channels of a partial post in %s', async (code, title, body) => {
+    const store = createInMemoryDeviceTokenStore();
+    await store.register({ userId: 'owner', token: 'device', language: normalizeAppLanguage(code) });
+    const send = vi.fn(async () => undefined);
+    await createPublishNotifier({ deviceTokenStore: store, pushSender: { send } }).notifyPublishResult({
+      userId: 'owner', postId: 'post', outcome: 'PARTIAL_PUBLISHED', failedPlatforms: ['YOUTUBE_SHORTS', 'TIKTOK']
+    });
+    expect(send).toHaveBeenCalledWith({ tokens: ['device'], title, body,
+      data: { userId: 'owner', postId: 'post', type: 'publish_result', outcome: 'PARTIAL_PUBLISHED' } });
+  });
+
+  it.each([
     ['vi', 'Đội ngũ PostDee đã trả lời', 'Nhấn để đọc câu trả lời trong cuộc trò chuyện hỗ trợ.'],
     ['tl', 'Sumagot ang PostDee team', 'I-tap para basahin ang sagot sa support chat mo.']
   ])('keeps the support-reply lock screen private in %s', async (code, title, body) => {

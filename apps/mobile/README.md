@@ -18,6 +18,7 @@ Branch `claude/alert-switch-sticker-fallback`. Administrators get a
   in the pull request). Not checked on a device: the push itself needs an
   administrator account and a real capacity alert.
 - Ships in the next store build after 2015.
+
 ## Clip split: Stop leaves at once, and the trim sheet loses its split link (2026-12-07)
 
 Branch `claude/long-clip-step-polish`.

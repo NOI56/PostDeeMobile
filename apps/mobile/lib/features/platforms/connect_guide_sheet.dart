@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
@@ -203,6 +204,22 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                 number: index + 1,
                 text: steps[index],
                 beat: _beat,
+              ),
+            // Google lets an account without a YouTube channel approve, but
+            // no account comes back to PostDee (owner report 2026-12-06).
+            if (platform == SocialPlatform.youtubeShorts)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg,
+                    AppTheme.spaceXs, AppTheme.spaceLg, 0),
+                child: PostDeeNotice(
+                  key: const ValueKey('connect-guide-youtube-channel-note'),
+                  message: keepWordsTogether(_text(
+                      context,
+                      'ต้องมีช่อง YouTube ก่อน ถ้าบัญชี Google ยังไม่มีช่อง ให้สร้างช่องใน YouTube ก่อนกดไปต่อ',
+                      'You need a YouTube channel. If your Google account has no channel yet, create one on YouTube before you continue.')),
+                  color: AppTheme.warning,
+                  subtle: true,
+                ),
               ),
             const SizedBox(height: AppTheme.spaceMd),
             Padding(

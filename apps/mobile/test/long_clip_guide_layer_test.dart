@@ -377,4 +377,29 @@ void main() {
     expect(box.bottom, lessThanOrEqualTo(640));
     expect(tester.getRect(_copy), box);
   });
+
+  // 2026-12-06: content above the box grew after the guide had brought it
+  // into view (the post credits arriving), and the box slid under the
+  // Back/Next bar while the barrier kept the seller from scrolling.
+  testWidgets('the box stays in view when the layout above it grows',
+      (tester) async {
+    _setSize(tester, const Size(360, 640));
+    final taps = _Taps();
+    await tester.pumpWidget(
+        _Harness(taps: taps, spaceAbove: 1200, spaceBelow: 1200));
+    await _pumpUntilReady(tester);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_real).bottom, lessThanOrEqualTo(640));
+
+    await tester.pumpWidget(
+        _Harness(taps: taps, spaceAbove: 1240, spaceBelow: 1200));
+    await tester.pumpAndSettle();
+    final box = tester.getRect(_real);
+    expect(box.top, greaterThanOrEqualTo(0));
+    expect(box.bottom, lessThanOrEqualTo(640));
+    expect(tester.getRect(_copy), box);
+    // Settled: nothing keeps scrolling or checking.
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -192,9 +192,15 @@ Current mobile pieces:
   first). A step keeps its identity number (0 clip, 1 caption, 2 channels,
   3 review) in keys, drafts and tests; only the order moved, and it lives in
   `UploaderStepOrder` (`uploader_step_order.dart`). Each Next checks what its
-  own step decides, and entering review runs every check in step order and
-  stops on the step that owns the first problem
-  (`uploader_step_navigation.dart`). The flow has local poster/full-screen
+  own step decides (leaving the channels step also applies the device's
+  remembered channel settings), and entering review runs every check in step
+  order and stops on the step that owns the first problem. A channel whose
+  settings still need an answer (TikTok Direct Post's per-post choices, a
+  first YouTube or Facebook answer) gets its settings sheet over the step the
+  seller is on; saving runs the check again, closing it unsaved goes to the
+  channels step, and Next on a step the check sent the seller back to returns
+  straight to the review check (`uploader_step_navigation.dart`). The flow
+  has local poster/full-screen
   playback, manual AI caption requests, explicit draft saving and
   changed-form exit choices. The final step embeds
   `PublishReviewSummary` beside scheduling, with one confirm action and edit

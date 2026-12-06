@@ -88,6 +88,11 @@ walks channels, clip, caption, review. For trim to fit this means:
   appeared.
 - Entering review checks the clip again, so a channel added later that the
   clip is too long for takes the seller back to the clip step.
+- Since the device check of 2026-12-06 that message names the box's tiles
+  ("เลือก “ตัดคลิปให้พอดี” หรือ “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่",
+  or the one tile offered) instead of telling the seller to deselect the
+  channel, and Next on the clip step returns straight to the review check
+  when that check is what sent the seller back.
 
 The numbered flow below is the 2026-11-22 design; item 1 is replaced by the
 2026-11-23 update, and the button and split-row positions and the step order

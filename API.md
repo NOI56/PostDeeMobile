@@ -2607,7 +2607,20 @@ owner as device-token selection. `outcome` (since 2026-11-28) is the finished
 post's result as a string: `PUBLISHED`, `PARTIAL_PUBLISHED` or `FAILED`. A
 client may use it to react without fetching the post, for example to play a
 success or needs-attention sound while the app is open; a client must treat a
-missing or unknown value as "no outcome" because older servers do not send it. Mobile clears its in-app list
+missing or unknown value as "no outcome" because older servers do not send it.
+The notification text of a `PARTIAL_PUBLISHED` or `FAILED` push names the
+destinations that failed (since 2026-12-06) when there are one to three of
+them, for example Thai "YouTube Shorts ส่งไม่สำเร็จ แตะเพื่อดูรายละเอียด"
+or English "Your video could not be sent to TikTok and YouTube Shorts. Tap
+for details.", in a fixed order (TikTok, YouTube Shorts, Instagram Reels,
+Facebook Reels, Threads) and in every push language; the title is the
+outcome's usual title. Four or more failed destinations, a failure of the
+whole post (a scheduled post whose paid plan ended, or an error thrown while
+publishing) and any result the server cannot attribute keep the generic
+"some channels" or "the selected channels" text. Only social platform names
+appear, never a publishing provider. `data` is unchanged, so a client must
+not parse the text; the app's notification list translates only the generic
+texts after a language change and shows a named text as it was received. Mobile clears its in-app list
 on session transitions and accepts only exact matching recipient UIDs. Old
 recipientless messages are ignored. Existing token rotation, authenticated
 `DELETE /devices` unregistration and cold-start tap handling are retained.

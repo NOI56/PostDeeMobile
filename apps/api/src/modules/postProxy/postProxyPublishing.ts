@@ -353,9 +353,17 @@ export const createPostProxyPostSettler = ({
         results.some((record) => !record || (record.status !== 'PUBLISHED' && record.status !== 'FAILED'))) {
       return;
     }
-    const { status, publishedAt } = aggregateFinalPlatformResults(results as NonNullable<typeof results[number]>[]);
+    const finalResults = results as NonNullable<typeof results[number]>[];
+    const { status, publishedAt } = aggregateFinalPlatformResults(finalResults);
     if (!await finalizeProviderPublish({ postId, status, ...(publishedAt ? { publishedAt } : {}) })) return;
-    await bestEffort(() => notifier.notifyPublishResult({ userId, postId, outcome: status }));
+    // The push names the failed destinations, except when an ended plan
+    // failed them all: nothing there is the channel's to fix.
+    const failed = finalResults.filter((record) => record.status === 'FAILED');
+    const failedPlatforms = failed.every((record) => record.errorMessage === paidPlanRequiredPublishError)
+      ? [] : failed.map((record) => record.platform);
+    await bestEffort(() => notifier.notifyPublishResult({
+      userId, postId, outcome: status, ...(failedPlatforms.length > 0 ? { failedPlatforms } : {})
+    }));
     await bestEffort(async () => { await onPostSettled?.(postId); });
   };
 };

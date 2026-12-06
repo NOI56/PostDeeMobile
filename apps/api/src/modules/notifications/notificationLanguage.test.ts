@@ -105,3 +105,22 @@ describe('English publish templates', () => {
       data: { userId: 'member', postId: 'post', type: 'publish_result', outcome } });
   });
 });
+
+describe('English named-channel publish text', () => {
+  it.each([
+    ['PARTIAL_PUBLISHED', ['YOUTUBE_SHORTS'], 'Video partially delivered',
+      'Your video could not be sent to YouTube Shorts. Tap for details.'],
+    ['FAILED', ['FACEBOOK_REELS', 'TIKTOK', 'THREADS'], 'Video delivery failed',
+      'Your video could not be sent to TikTok, Facebook Reels and Threads. Tap for details.'],
+    ['FAILED', ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS', 'FACEBOOK_REELS'], 'Video delivery failed',
+      'Your video could not be sent to the selected channels. Tap for details.']
+  ] as const)('words %s for %j', async (outcome, failedPlatforms, title, body) => {
+    const store = createInMemoryDeviceTokenStore();
+    await store.register({ userId: 'member', token: 'english', language: 'en' });
+    const send = vi.fn(async () => undefined);
+    await createPublishNotifier({ deviceTokenStore: store, pushSender: { send } })
+      .notifyPublishResult({ userId: 'member', postId: 'post', outcome, failedPlatforms });
+    expect(send).toHaveBeenCalledWith({ tokens: ['english'], title, body,
+      data: { userId: 'member', postId: 'post', type: 'publish_result', outcome } });
+  });
+});

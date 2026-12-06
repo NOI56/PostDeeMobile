@@ -522,6 +522,48 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Stop while the original is still being saved leaves at once',
+      (tester) async {
+    // A friend's phone kept "กำลังหยุด..." for close to a minute while an
+    // 11-15 minute original was copied and hashed (2026-12-07).
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    fixture.store.gateHonoursCancel = true;
+    final awake = <bool>[];
+    final previousAwake = PostDeeScreenAwake.setter;
+    PostDeeScreenAwake.setter = (keepOn) async => awake.add(keepOn);
+    addTearDown(() => PostDeeScreenAwake.setter = previousAwake);
+    await openPreparationWhileSaving(tester, fixture);
+    await tester.tap(_key('uploader-clip-split-cancel'));
+    // The save stays held: only Stop may end it.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(_key('uploader-clip-split-progress'), findsNothing);
+    expect(find.text('หยุดเตรียมคลิปแล้ว คลิปยังอยู่ในโพสต์นี้'),
+        findsOneWidget);
+    expect(find.text('หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง'),
+        findsNothing);
+    expect(fixture.store.savedRequests, isEmpty);
+    expect(fixture.segmentCalls, 0);
+    expect(awake, [true, false]);
+    // The clip is still the post's clip, and the form can move on.
+    expect(_key('uploader-step-video'), findsOneWidget);
+    expect(_key('uploader-clip-split-open'), findsOneWidget);
+    expect(File(fixture.initialVideo!.path).existsSync(), isTrue);
+    expect(
+        tester
+            .widget<OutlinedButton>(_key('uploader-wizard-back'))
+            .onPressed,
+        isNotNull);
+    expect(
+        tester.widget<FilledButton>(_key('uploader-wizard-next')).onPressed,
+        isNotNull);
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('preparation counts cut parts and shows each part percent',
       (tester) async {
     final fixture = _Fixture();

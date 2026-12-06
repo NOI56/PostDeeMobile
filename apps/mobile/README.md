@@ -18,6 +18,75 @@ Branch `claude/alert-switch-sticker-fallback`. Administrators get a
   in the pull request). Not checked on a device: the push itself needs an
   administrator account and a real capacity alert.
 - Ships in the next store build after 2015.
+## Clip split: Stop leaves at once, and the trim sheet loses its split link (2026-12-07)
+
+Branch `claude/long-clip-step-polish`.
+
+- **Stop while preparing a split.** On a friend's phone, splitting an 11 to
+  15 minute clip showed "กำลังเตรียมชุดคลิป" with "กำลังเก็บต้นฉบับเป็นฉบับร่าง".
+  "หยุดเตรียมคลิป" turned into "กำลังหยุด..." and the dialog stayed for close
+  to a minute, so they force-closed the app. Cause: before cutting, the
+  original is saved as a draft, and that save copied the whole clip
+  (`File.copy`) and hashed it (the platform SHA-256); neither could be
+  interrupted, so Stop waited for both. Each part's save also hashed its
+  file, with checks only between parts.
+- **What changed.** `PublishDraftSaveRequest.isCancelled` lets a caller stop
+  a save. The file draft store (`publish_draft_store.dart`) then copies in
+  4 MB chunks and asks between them, checks around the covers and the
+  fingerprint and right before promotion, stops waiting for the platform
+  digest (polled every 100 ms) or stops Dart's digest between chunks
+  (`publish_media_identity.dart`), deletes the `.next` folder, puts a moved
+  part back and throws `PublishDraftSaveCancelledException`. The stored draft
+  is unchanged and nothing new is kept. Saves without the check behave as
+  before. The split's Stop passes it for the original
+  (`_openClipSplitPlan`) and for every part (`ClipSplitDraftService`). A
+  stopped save of the original shows "หยุดเตรียมคลิปแล้ว คลิปยังอยู่ในโพสต์นี้"
+  (seven languages), since the original may not be in Drafts; a Stop noticed
+  after it was saved keeps "หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง".
+- **No split link in "ตัดคลิปให้พอดี".** Owner request: the sheet's
+  "แบ่งเป็นหลายตอนแทน" link is gone (`VideoTrimChoice.split`,
+  `showSplitOption` and its strings removed), because the long-clip box has
+  its own "แบ่งเป็นหลายตอน" tile right beside the trim tile. The sheet opens
+  from that box and from a too-long channel row on the channels step, which
+  never showed the link.
+
+Tests: `publish_draft_save_cancel_test.dart` (Stop during the copy, during a
+hung platform digest and with a moved part; nothing left behind; an earlier
+draft unchanged; a stoppable save that is not stopped matches a plain one),
+`publish_media_identity_test.dart`, `clip_split_draft_service_test.dart`
+(Stop during a part's save leaves no part drafts),
+`uploader_clip_split_test.dart` (Stop while the original is saved closes the
+dialog at once and keeps the clip), `video_trim_choice_sheet_test.dart` and
+`uploader_trim_flow_test.dart` (no split link; the box's split tile still
+opens the plan). Not checked on a device when written.
+
+## Create post: clip step's check mark and the long-clip box's gap (2026-12-07)
+
+Branch `claude/long-clip-step-polish`. The Pixel_8 re-check of APK 12317
+(main 4fe84a8a) showed two small things, and the owner approved fixing them
+("ต่อเลย").
+
+- **No check mark on a clip that is too long.** After ticking TikTok and
+  picking an 11-minute clip, tapping the caption step in the header showed
+  the clip step with a check mark, although the clip step's own Next would
+  still refuse. In the single-post wizard `_isStepComplete` now marks the
+  clip step complete only when a clip is chosen and no chosen channel finds
+  it too long (the same check as the clip step's Next). A channel with a
+  chosen part is checked against that part, so the mark returns after trim
+  to fit or a split. A split set keeps its earlier rule. The header line and
+  the "done" label follow the same check.
+- **A gap between the long-clip box and the Back/Next bar.** Revealing the
+  box put its bottom edge exactly on the bar. `longClipRevealOffset` now
+  leaves 12 dp (`AppTheme.spaceMd`, the gap above the length card) below
+  the box, both for the reveal after a pick and for the first-time guide.
+  A box taller than the list still shows its top.
+
+Tests: `uploader_channels_first_test.dart` (no check mark while a chosen
+channel finds the clip too long; it returns once that channel is
+unticked), `long_clip_guide_layer_test.dart` (the gap, no scroll with more
+room than the gap, a tall box keeps its top) and `uploader_long_clip_test.dart`
+(the reveal and the guide keep the gap). Not checked on a device when
+written.
 
 ## Create post: channel settings asked at review, and five smaller fixes from the device check (2026-12-06)
 

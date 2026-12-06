@@ -32,6 +32,10 @@ class VideoEnglishDrafts extends TestPublishDraftStore {
   Object? loadError;
   Object? deleteError;
   Completer<void>? saveGate;
+
+  /// While [saveGate] holds a save that can be stopped, end it the way the
+  /// file store's stopped save ends once the request's check answers true.
+  bool gateHonoursCancel = false;
   Future<PublishDraft?>? loadGate;
 
   @override
@@ -58,6 +62,14 @@ class VideoEnglishDrafts extends TestPublishDraftStore {
   @override
   Future<PublishDraft> saveDraft(PublishDraftSaveRequest request) async {
     saveAttempts++;
+    final stop = gateHonoursCancel ? request.isCancelled : null;
+    while (stop != null && saveGate != null && !saveGate!.isCompleted) {
+      if (stop()) throw const PublishDraftSaveCancelledException();
+      await Future.any([
+        saveGate!.future,
+        Future<void>.delayed(const Duration(milliseconds: 20)),
+      ]);
+    }
     if (saveGate != null) await saveGate!.future;
     if (saveError != null) throw saveError!;
     return super.saveDraft(request);

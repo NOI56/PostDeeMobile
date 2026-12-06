@@ -360,16 +360,31 @@ void main() {
     await answerYouTube(tester);
     await tapKey(tester, _saveKey);
     await tapKey(tester, const ValueKey('uploader-platform-INSTAGRAM_REELS'));
+    // The channels decide nothing about the text: their Next goes on.
     await tapKey(tester, const ValueKey('uploader-wizard-next'));
-    expect(find.byKey(const ValueKey('uploader-step-body-2')), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('เพิ่มแคปชั่นก่อนโพสต์'), -300,
-        scrollable: uploaderMainScroll);
-    expect(find.text('เพิ่มแคปชั่นก่อนโพสต์'), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-step-body-0')), findsOneWidget);
+    expect(find.text('เพิ่มแคปชั่นก่อนโพสต์'), findsNothing);
+    // Entering review checks the whole post's text and stops on the caption.
     await tapKey(tester, const ValueKey('uploader-progress-3'));
-    expect(find.byKey(const ValueKey('uploader-step-body-2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-step-body-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-step-review')), findsNothing);
     expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
-    expect(find.text('เพิ่มแคปชั่นก่อนโพสต์'), findsOneWidget);
+    // The caption step names a missing caption on its field, not again in
+    // the top box.
+    await tester.scrollUntilVisible(find.text('เพิ่มแคปชั่นก่อนไปต่อ'), -300,
+        scrollable: uploaderMainScroll);
+    expect(find.text('เพิ่มแคปชั่นก่อนไปต่อ'), findsOneWidget);
+    expect(find.text('เพิ่มแคปชั่นก่อนโพสต์', skipOffstage: false), findsNothing);
+    // So does the caption step's own Next, which leads to review.
+    await tapKey(tester, const ValueKey('uploader-wizard-next'));
+    expect(find.byKey(const ValueKey('uploader-step-body-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-step-review')), findsNothing);
+    // The caption step names a missing caption on its field, not again in
+    // the top box.
+    await tester.scrollUntilVisible(find.text('เพิ่มแคปชั่นก่อนไปต่อ'), -300,
+        scrollable: uploaderMainScroll);
+    expect(find.text('เพิ่มแคปชั่นก่อนไปต่อ'), findsOneWidget);
+    expect(find.text('เพิ่มแคปชั่นก่อนโพสต์', skipOffstage: false), findsNothing);
     expect(requests, isEmpty);
   });
 

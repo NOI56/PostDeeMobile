@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'support/publish_preflight_fixtures.dart';
+import 'support/uploader_wizard_test_navigation.dart';
 
 // Choosing a channel's part in the editor is covered by
 // uploader_trim_flow_test.dart ("the clip editor chooses the part on
@@ -129,6 +130,8 @@ Future<void> _pumpComposer(
     ),
   ));
   await tester.pumpAndSettle();
+  // A new post opens on the channels step; the picker is on the clip step.
+  await goToUploaderStep(tester, 0);
   final picker = _key('uploader-video-preview-picker');
   await tester.ensureVisible(picker);
   await tester.tap(picker);
@@ -251,6 +254,7 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
+      await goToUploaderStep(tester, 0);
 
       final picker = _key('uploader-video-preview-picker');
       await tester.ensureVisible(picker);

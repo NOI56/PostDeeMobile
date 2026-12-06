@@ -69,6 +69,7 @@ void main() {
   Future<void> pump(WidgetTester tester,
       {required UploaderSubscriptionLoader load,
       bool initialClip = true,
+      bool clipStep = true,
       UploaderVideoPicker? pick}) async {
     await tester.binding.setSurfaceSize(const Size(430, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -100,6 +101,9 @@ void main() {
       },
     ))));
     await tester.pumpAndSettle();
+    // The post-credit strip sits on the clip step; a new post opens on the
+    // channels step, which comes first.
+    if (clipStep) await goToUploaderStep(tester, 0);
   }
 
   Future<void> show(WidgetTester tester, Finder finder,
@@ -114,10 +118,13 @@ void main() {
       'loads real monthly post units immediately before picking any clip',
       (tester) async {
     var reads = 0;
-    await pump(tester, initialClip: false, load: () async {
+    await pump(tester, initialClip: false, clipStep: false, load: () async {
       reads++;
       return quota();
     });
+    // Read on opening, while the seller is still choosing channels.
+    expect(reads, 1);
+    await goToUploaderStep(tester, 0);
     expect(reads, 1);
     await show(tester, find.byType(PostQuotaStrip));
     expect(find.text('เหลือ 108 เครดิตโพสต์'), findsOneWidget);
@@ -137,7 +144,11 @@ void main() {
 
   testWidgets('initial clip loads quota but the strip stays on the clip step',
       (tester) async {
-    await pump(tester, load: () async => quota());
+    await pump(tester, clipStep: false, load: () async => quota());
+    expect(find.byKey(const ValueKey('uploader-step-platforms')),
+        findsOneWidget);
+    expect(find.byType(PostQuotaStrip), findsNothing);
+    await goToUploaderStep(tester, 0);
     await show(tester, find.byType(PostQuotaStrip));
     await goToUploaderStep(tester, 1);
     expect(find.byType(PostQuotaStrip), findsNothing);

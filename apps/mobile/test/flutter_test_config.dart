@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:postdee_mobile/features/captions/ai_caption_consent.dart';
 import 'package:postdee_mobile/features/captions/caption_settings_guide_store.dart';
+import 'package:postdee_mobile/features/uploader/long_clip_guide_store.dart';
 
 /// Runs before every test file in this folder.
 ///
@@ -12,9 +13,14 @@ import 'package:postdee_mobile/features/captions/caption_settings_guide_store.da
 /// Likewise most tests use the caption step after the first-visit guide to
 /// the AI caption settings has been seen, so it does not cover the step.
 /// `caption_settings_guide_test.dart` passes its own store to test the guide.
+///
+/// The clip step's first-time guide to the long-clip actions is also seen,
+/// so it does not cover a too-long clip. `uploader_long_clip_test.dart`
+/// passes its own store to test the guide.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   debugAiCaptionConsentStoreOverride = const _AlreadyAgreedConsentStore();
   debugCaptionSettingsGuideStoreOverride = const _AlreadySeenGuideStore();
+  debugLongClipGuideStoreOverride = const _AlreadySeenLongClipGuideStore();
   await testMain();
 }
 
@@ -33,6 +39,16 @@ class _AlreadyAgreedConsentStore implements AiCaptionConsentStore {
 
 class _AlreadySeenGuideStore implements CaptionSettingsGuideStore {
   const _AlreadySeenGuideStore();
+
+  @override
+  Future<bool> hasSeen(String ownerUserId) async => true;
+
+  @override
+  Future<void> markSeen(String ownerUserId) async {}
+}
+
+class _AlreadySeenLongClipGuideStore implements LongClipGuideStore {
+  const _AlreadySeenLongClipGuideStore();
 
   @override
   Future<bool> hasSeen(String ownerUserId) async => true;

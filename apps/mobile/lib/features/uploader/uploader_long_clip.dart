@@ -1,0 +1,164 @@
+part of 'uploader_screen.dart';
+
+/// The clip step's first-time guide to the long-clip box. [seen] is null
+/// while the account's answer is loading; a failed read counts as seen.
+class _LongClipGuideState {
+  final link = LayerLink();
+  final targetKey = GlobalKey();
+  String? owner;
+  bool? seen;
+}
+
+/// The clip step's answer to a clip that is too long (owner decision
+/// 2026-12-06): the length card lists the channels chosen on the channels
+/// step before it, one box above it offers "trim to fit" and "split into
+/// parts", and the first time an account meets that box a dismissible guide
+/// explains it.
+extension _UploaderLongClip on _UploaderScreenState {
+  /// The channels the length card lists, in the card's order: the selected
+  /// ones; with none selected the connected ones; with none connected
+  /// (nothing connected, still loading, or the load failed) all of them.
+  List<SocialPlatform> get _lengthGuidePlatforms {
+    final selected = [
+      for (final platform in VideoDurationGuide.platforms)
+        if (_selectedPlatforms.contains(platform)) platform,
+    ];
+    if (selected.isNotEmpty) return selected;
+    final connected = [
+      for (final platform in VideoDurationGuide.platforms)
+        if (_connectedPlatforms.contains(platform)) platform,
+    ];
+    return connected.isEmpty ? VideoDurationGuide.platforms : connected;
+  }
+
+  /// Listed channels the clip is too long for that have no part yet: the
+  /// card's "too long" rows. 0 while the clip length is unknown.
+  int get _longClipOverLengthCount {
+    final duration = _videoDurationSeconds;
+    if (duration == null || !duration.isFinite || duration <= 0) return 0;
+    return _lengthGuidePlatforms
+        .where((platform) =>
+            channelNeedsTrim(
+                sourceDurationSeconds: duration,
+                rule: _channelTrimRule(platform)) &&
+            _channelTrimRangeFor(platform) == null)
+        .length;
+  }
+
+  /// The box's trim tile: only while a listed channel can still be trimmed.
+  VoidCallback? get _longClipTrimAction =>
+      _channelTrimEditable && _guideTrimRules.isNotEmpty
+          ? _offerChannelTrimFromGuide
+          : null;
+
+  /// The box's split tile shows while a listed channel is too long for the
+  /// post; it is drawn disabled while splitting cannot start.
+  bool get _longClipShowsSplit =>
+      _clipSplitExceededPlatforms.any(_lengthGuidePlatforms.contains);
+
+  LongClipActions _longClipActions(
+          {bool guideCopy = false,
+          VoidCallback? onTrimToFit,
+          VoidCallback? onSplit}) =>
+      LongClipActions(
+        overLengthCount: _longClipOverLengthCount,
+        onTrimToFit: onTrimToFit,
+        showSplit: _longClipShowsSplit,
+        onSplit: onSplit,
+        splitNeedsSubmissionRecovery:
+            _activeDraftUploadedMedia != null || _requiresNewSubmissionAttempt,
+        guideCopy: guideCopy,
+      );
+
+  /// The box above the length card, with the gap above it; nothing while
+  /// neither tile would show.
+  List<Widget> _buildLongClipActions() {
+    final trim = _longClipTrimAction;
+    if ((trim == null && !_longClipShowsSplit) ||
+        _longClipOverLengthCount < 1) {
+      return const [];
+    }
+    return [
+      const SizedBox(height: AppTheme.spaceMd),
+      CompositedTransformTarget(
+        key: _longClipGuide.targetKey,
+        link: _longClipGuide.link,
+        child: _longClipActions(
+          onTrimToFit: trim,
+          onSplit: _clipSplitOfferable ? _openClipSplitPlan : null,
+        ),
+      ),
+    ];
+  }
+
+  /// The guide shows once per account, the first time both actions are
+  /// offered for a clip too long for a listed connected channel, and waits
+  /// while anything else is happening on the step.
+  bool get _showsLongClipGuide =>
+      _currentStep == 0 &&
+      _longClipGuide.seen == false &&
+      _longClipGuide.owner != null &&
+      _longClipGuide.owner ==
+          PostDeeAuthSessionStore.instance.session.stableUserId &&
+      _clipCaptionComposer == null &&
+      !widget.clipGroupEditor &&
+      _lengthGuidePlatforms.any(_connectedPlatforms.contains) &&
+      _longClipTrimAction != null &&
+      _longClipShowsSplit &&
+      _clipSplitOfferable &&
+      _longClipOverLengthCount > 0 &&
+      !_formBusy &&
+      !_isGeneratingCaption &&
+      !_channelTrimFlowOpen &&
+      !_isPlanningClipSplit &&
+      _preparingClip == null;
+
+  Future<void> _loadLongClipGuide() async {
+    final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
+    if (owner == null || widget.clipGroupEditor) return;
+    _longClipGuide.owner = owner;
+    var seen = true;
+    try {
+      seen = await resolveLongClipGuideStore(widget.longClipGuideStore)
+          .hasSeen(owner);
+    } catch (_) {
+      // A broken preference never covers the clip step.
+    }
+    if (!mounted || _longClipGuide.owner != owner) return;
+    _updateChannelTrimState(() => _longClipGuide.seen = seen);
+  }
+
+  /// Closes the guide for good on this device: "Got it", or either action
+  /// in its copy of the box.
+  void _dismissLongClipGuide() {
+    final owner = _longClipGuide.owner;
+    if (owner == null || _longClipGuide.seen != false) return;
+    _updateChannelTrimState(() => _longClipGuide.seen = true);
+    unawaited(() async {
+      try {
+        await resolveLongClipGuideStore(widget.longClipGuideStore)
+            .markSeen(owner);
+      } catch (_) {
+        // The guide is closed for this visit; it may return next time.
+      }
+    }());
+  }
+
+  Widget _buildLongClipGuide(BuildContext context) => LongClipGuideLayer(
+        key: const ValueKey('long-clip-guide'),
+        link: _longClipGuide.link,
+        targetKey: _longClipGuide.targetKey,
+        actions: _longClipActions(
+          guideCopy: true,
+          onTrimToFit: () {
+            _dismissLongClipGuide();
+            unawaited(_offerChannelTrimFromGuide());
+          },
+          onSplit: () {
+            _dismissLongClipGuide();
+            unawaited(_openClipSplitPlan());
+          },
+        ),
+        onDismiss: _dismissLongClipGuide,
+      );
+}

@@ -86,6 +86,7 @@ void main() {
     fixture.picked = fixture.makeVideo('บันทึกร่าง.mp4');
     addTearDown(fixture.dispose);
     await _mountVideoFlow(tester, fixture);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     await tapVideoEnglishControl(tester, 'uploader-save-draft-button');
 
@@ -99,8 +100,8 @@ void main() {
     expect(find.byKey(const ValueKey('uploader-draft-saved-indicator')),
         findsOneWidget);
     expect(find.text('บันทึกร่าง.mp4'), findsOneWidget);
-    // With nothing connected the checklist leads the step and the clip card
-    // sits lower, so reveal the success notice at the top before reading it.
+    // The success notice sits at the top of the step, above the clip card,
+    // so scroll back up before reading it.
     // (The Save button's own check already confirmed the save in place.)
     tester.state<ScrollableState>(videoEnglishMainScroll).position.jumpTo(0);
     await tester.pumpAndSettle();
@@ -140,6 +141,7 @@ void main() {
     fixture.picked = fixture.makeVideo('คลิปก่อนออก.mp4');
     addTearDown(fixture.dispose);
     await _mountVideoFlow(tester, fixture);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     await tapVideoEnglishControl(tester, 'uploader-close');
     expect(find.text('Keep this post?'), findsOneWidget);
@@ -160,6 +162,7 @@ void main() {
     fixture.picked = fixture.makeVideo('คลิปที่ต้องเก็บ.mp4');
     addTearDown(fixture.dispose);
     await _mountVideoFlow(tester, fixture);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     await tapVideoEnglishControl(tester, 'uploader-close');
     fixture.language.value = const Locale('th');
@@ -193,6 +196,7 @@ void main() {
     fixture.picked = fixture.makeVideo('คลิปใหม่ที่ยังไม่บันทึก.mp4');
     addTearDown(fixture.dispose);
     await _mountVideoFlow(tester, fixture);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     await tapVideoEnglishControl(tester, 'uploader-close');
     await _dialogAction(tester, 'Leave without saving');
@@ -234,6 +238,7 @@ void main() {
     fixture.store.saveError = const FileSystemException('fake disk full');
     addTearDown(fixture.dispose);
     await _mountVideoFlow(tester, fixture);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     await tapVideoEnglishControl(tester, 'uploader-close');
     await _dialogAction(tester, 'Save and exit');
@@ -273,6 +278,7 @@ void main() {
       if (!save.isCompleted) save.complete();
     });
     await _mountVideoFlow(tester, fixture);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     await tapVideoEnglishControl(tester, 'uploader-save-draft-button');
     expect(find.text('Saving...'), findsOneWidget);
@@ -311,6 +317,7 @@ void main() {
       if (!save.isCompleted) save.complete();
     });
     await _mountVideoFlow(tester, fixture);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     await tapVideoEnglishControl(tester, 'uploader-save-draft-button');
     PostDeeAuthSessionStore.instance.signIn(
@@ -422,7 +429,11 @@ void main() {
     expect(find.byKey(draftsGridDeleteSelectedKey), findsNothing,
         reason: 'Selection ends after a full delete');
     await closeDraftsGrid(tester);
-    // The open draft was deleted, so the composer is back to an empty form.
+    // The open draft was deleted, so the composer is back to an empty form,
+    // which starts on the first step (channels) with no clip chosen.
+    expect(
+        find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
+    await openVideoEnglishClipStep(tester);
     expect(find.byKey(const ValueKey('uploader-video-preview-picker')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-video-preview-open')),
@@ -498,10 +509,14 @@ void main() {
     File(video.path).deleteSync();
     addTearDown(fixture.dispose);
     await _mountVideoFlow(tester, fixture);
+    // A resumed draft whose video is missing opens on the clip step, with
+    // the error above the empty picker.
+    expect(find.byKey(const ValueKey('uploader-step-body-0')), findsOneWidget);
     expect(find.text("This draft's video could not be found on this device."),
         findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-video-preview-open')),
         findsNothing);
+    expect(find.text('วิดีโอที่หายไป.mp4'), findsNothing);
     expect(find.text('Choose a video first'), findsOneWidget);
     expect(fixture.store.drafts[saved.id], same(saved));
     expect(fixture.store.savedRequests, isEmpty);
@@ -528,10 +543,13 @@ void main() {
     expect(find.text('Opening draft...'), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-video-preview-open')),
         findsNothing);
+    expect(find.text('เลือกคลิป'), findsNothing);
     load.complete(saved);
     await tester.pumpAndSettle();
 
+    // A resumed draft opens on the channels step; its clip is on the next.
     expect(find.text('Draft opened'), findsOneWidget);
+    await openVideoEnglishClipStep(tester);
     expect(find.text('เลือกคลิป'), findsOneWidget);
     expect(fixture.store.loads, 1);
     expect(fixture.store.drafts[saved.id], same(saved));

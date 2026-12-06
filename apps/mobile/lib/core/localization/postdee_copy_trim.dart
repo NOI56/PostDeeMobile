@@ -122,6 +122,34 @@ const trimUiTranslations = <String, (String, String)>{
     'Nasa labas ng range na ito ang frame ng cover; gagamitin ang pinakamalapit na frame sa range.'
   ),
 
+  // Clip step: long-clip actions box and its first-time guide.
+  'This video is too long for 1 channel': (
+    'Video này quá dài với 1 kênh',
+    'Masyadong mahaba ang video na ito para sa 1 channel'
+  ),
+  'This video is too long for {count} channels': (
+    'Video này quá dài với {count} kênh',
+    'Masyadong mahaba ang video na ito para sa {count} channel'
+  ),
+  'Post one section': ('Đăng một đoạn', 'I-post ang isang range'),
+  'Post the whole video': ('Đăng toàn bộ video', 'I-post ang buong video'),
+  'Video too long? You have two options': (
+    'Video quá dài? Bạn có hai cách',
+    'Masyadong mahaba ang video? May dalawang pagpipilian ka'
+  ),
+  'Keeps one section that fits the channel.': (
+    'Giữ lại một đoạn vừa với kênh đó.',
+    'Nagtitira ng isang range na kasya sa channel.'
+  ),
+  'Cuts the video into parts and sets up a post for every part in one go.': (
+    'Chia video thành nhiều phần và tạo bài đăng cho tất cả các phần cùng lúc.',
+    'Hinahati ang video sa mga bahagi at inihahanda ang post ng bawat bahagi nang sabay-sabay.'
+  ),
+  'Your original video stays as it is.': (
+    'Video gốc vẫn giữ nguyên.',
+    'Mananatili ang orihinal mong video gaya ng dati.'
+  ),
+
   // Sending a trimmed part.
   'Could not trim the video. Nothing was uploaded. Try again.': (
     'Không cắt được video. Chưa có gì được tải lên. Hãy thử lại.',

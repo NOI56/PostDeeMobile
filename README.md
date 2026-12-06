@@ -1057,8 +1057,10 @@ Current mobile pieces:
   failures stay distinct from empty states; the monthly views/likes cards remain
   removed. Local revision verification is tracked in
   `docs/superpowers/plans/2026-10-11-home-ux.md`.
-- Full-screen create-post flow with four steps: choose clip, write caption,
-  choose connected destinations, then review/send now or schedule. Step headers
+- Full-screen create-post flow with four steps: choose connected
+  destinations, choose clip, write caption, then review/send now or schedule
+  (destinations first since 2026-12-06, so the clip step speaks about exactly
+  the channels chosen). Step headers
   show the current step out of four, and the primary Next action names its
   destination. Previous steps show a check only when their input is ready;
   progress buttons remain optional shortcuts. It uses a

@@ -68,12 +68,14 @@ import 'clip_split_draft_service.dart';
 import 'fast_clip_segmenter.dart';
 import 'clip_split_plan.dart';
 import 'clip_split_progress.dart';
-import 'clip_split_prompt.dart';
 import 'clip_split_screen.dart';
 import 'caption_quota_strip.dart';
 import 'caption_settings_guide_layer.dart';
 import 'caption_localizations.dart';
 import 'instagram_hashtag_limit.dart';
+import 'long_clip_actions.dart';
+import 'long_clip_guide_layer.dart';
+import 'long_clip_guide_store.dart';
 import 'caption_language_picker.dart';
 import 'channel_localizations.dart';
 import 'channel_trim.dart';
@@ -110,6 +112,7 @@ import 'tiktok_video_preparer.dart';
 import 'tiktok_publishing_settings_sheet.dart';
 import 'uploader_localizations.dart';
 import 'uploader_plan_locked_channels.dart';
+import 'uploader_step_order.dart';
 import 'android_clip_picker.dart';
 import 'video_picker_service.dart';
 import 'threads_settings_panel.dart';
@@ -131,10 +134,12 @@ part 'uploader_channel_trim.dart';
 part 'uploader_trim_send.dart';
 part 'uploader_plan_lock.dart';
 part 'uploader_trim_flow.dart';
+part 'uploader_long_clip.dart';
 part 'uploader_publish_files.dart';
 part 'uploader_publish_refusals.dart';
 part 'uploader_clip_prefetch.dart';
 part 'uploader_action_bar.dart';
+part 'uploader_step_navigation.dart';
 part 'uploader_clip_editor.dart';
 part 'uploader_video_preview.dart';
 part 'uploader_platform_settings.dart';
@@ -646,6 +651,7 @@ class UploaderScreen extends StatefulWidget {
     this.captionTierStore = const SharedPreferencesCaptionTierStore(),
     this.aiCaptionConsentStore,
     this.captionSettingsGuideStore,
+    this.longClipGuideStore,
     this.platformPublishDefaultsStore =
         const SharedPreferencesPlatformPublishDefaultsStore(),
     this.channelPresetApi,
@@ -732,6 +738,10 @@ class UploaderScreen extends StatefulWidget {
   /// Remembers that the account opened the AI caption settings from the
   /// caption step's first-visit guide. Null uses the device preferences.
   final CaptionSettingsGuideStore? captionSettingsGuideStore;
+
+  /// Remembers that the account saw the clip step's long-clip guide. Null
+  /// uses the device preferences.
+  final LongClipGuideStore? longClipGuideStore;
   final PlatformPublishDefaultsStore platformPublishDefaultsStore;
 
   /// The account's saved channel presets. Null uses the API client.
@@ -891,6 +901,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   final _captionGuideTargetKey = GlobalKey();
   String? _captionGuideOwner;
   bool? _captionGuideSeen;
+  final _longClipGuide = _LongClipGuideState(); // uploader_long_clip.dart
   final _captionSettingsChanges = ValueNotifier<int>(0);
   bool _captionPreparationRequested = false;
   final _platformValidationAnchors = {
@@ -1352,7 +1363,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   ({String videoPath, String imagePath})? _pickedThumbnail;
   String? _pendingInlineError;
   String? _submissionInlineError;
-  int _currentStep = 0;
+  // A step identity (UploaderStep); a new post starts on the first in order.
+  int _currentStep = UploaderStepOrder.first;
   bool _allowExit = false;
   bool _isAskingToExit = false;
   String _savedFormSnapshot = '';
@@ -1402,6 +1414,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   SubscriptionStatusResult? _scheduleSubscription;
   bool _isLoadingScheduleSubscription = false;
 
+  // Indexed by step identity, not by place in the order.
   static const _wizardStepTitles = [
     'เลือกคลิป',
     'เขียนแคปชั่น',
@@ -1410,7 +1423,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   ];
 
   String _wizardStepLabel(int step) =>
-      'ขั้นตอนที่ ${step + 1} จาก 4 · ${_wizardStepTitles[step]}';
+      'ขั้นตอนที่ ${UploaderStepOrder.position(step) + 1} จาก 4 · '
+      '${_wizardStepTitles[step]}';
 
   PlatformPublishSettings get _resolvedPlatformSettings =>
       _platformSettings.resolvedForCaption(_captionController.text);
@@ -1764,7 +1778,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   bool _isStepComplete(int step) {
-    if (step >= _currentStep) return false;
+    if (!UploaderStepOrder.isBefore(step, _currentStep)) return false;
     return switch (step) {
       0 => _localFilePathController.text.trim().isNotEmpty,
       1 => _clipCaptionComposer == null ? _hasAnyCaption : _composerHasCaption,
@@ -2236,165 +2250,9 @@ class _UploaderScreenState extends State<UploaderScreen>
         child: child,
       );
 
-  Future<void> _goToStep(int step, {bool validateReview = true}) async {
-    if (_clipCaptionComposer != null) {
-      await _composerGoToStep(step);
-      return;
-    }
-    if (widget.clipGroupEditor && step == 0) step = 1;
-    if (_formBusy) return;
-    // Earlier sections remain freely editable. Review uses the same checks as
-    // Next and takes the seller directly to the first missing prerequisite.
-    if (step == 3 && validateReview && _currentStep != 3) {
-      final needsCaption = (!_hasAnyCaption &&
-              !_connectedPlatforms.contains(SocialPlatform.youtubeShorts)) ||
-          _captionLimitError != null;
-      final requiredStep = _localFilePathController.text.trim().isEmpty
-          ? 0
-          : needsCaption ? 1 : 2;
-      await _goToStep(requiredStep, validateReview: false);
-      if (mounted) await _nextStep();
-      return;
-    }
-    if (step == 3 && !await _ensurePlatformDefaultsForReview()) {
-      _revealFormError();
-      return;
-    }
-    if (!mounted) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    final fromStep = _currentStep;
-    setState(() {
-      _currentStep = step;
-      _clearCaptionValidation();
-      _errorMessage = null;
-      _successMessage = null;
-      _draftUnavailableBlockedPlatforms = null;
-      _connectionsErrorBlocked = false;
-    });
-    if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
-    _rememberCaptionOnLeave(fromStep, step);
-    if (step == 1) _requestCaptionPreparation();
-  }
-
-  Future<void> _nextStep() async {
-    if (_clipCaptionComposer != null) { await _composerNext(); return; }
-    if (_formBusy) return;
-    if (_currentStep == 2 && !await _ensurePlatformDefaultsForReview()) {
-      _revealFormError();
-      return;
-    }
-    if (!mounted) return;
-    String? error;
-    SocialPlatform? invalidSettings;
-    var draftUnavailable = false;
-    var connectionsFailed = false;
-    if (_currentStep == 0 && _preparingClip != null) {
-      // The caption can be written while the clip copies.
-    } else if (_currentStep == 0 &&
-        _localFilePathController.text.trim().isEmpty) {
-      error = 'เลือกวิดีโอจากเครื่องก่อน';
-    } else if (_currentStep >= 1 && _preparingClip != null) {
-      error = 'รอเตรียมคลิปให้เสร็จก่อน แล้วกดถัดไปอีกครั้ง';
-    } else if (_currentStep == 1 &&
-        !_hasAnyCaption &&
-        !_connectedPlatforms.contains(SocialPlatform.youtubeShorts)) {
-      error = 'เพิ่มแคปชั่นก่อนโพสต์';
-    } else if (_currentStep == 1 && _captionLimitError != null) {
-      error = _captionLimitError;
-    } else if (_currentStep == 2) {
-      if (_isLoadingConnections) {
-        error = _waitingForConnectionsMessage;
-      } else if (_connectionsErrorMessage != null) {
-        error = _connectionsErrorMessage;
-        connectionsFailed = true;
-      } else if (_selectedReadinessIssue != null) {
-        error = _selectedReadinessIssue;
-      } else if (_draftUnavailablePlatforms.isNotEmpty) {
-        error = _draftUnavailablePlatformsError;
-        draftUnavailable = true;
-      } else if (_selectedPlatforms.isEmpty) {
-        error = 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
-      } else if (_selectedPlatformWithoutIdentity != null) {
-        error =
-            'ยังตรวจไม่ได้ว่าจะโพสต์ลงบัญชีหรือเพจไหน กด “ตรวจอีกครั้ง” หรือเชื่อมต่ออีกครั้ง';
-      } else if (_selectedDurationProblem case final problem?) {
-        error = '${problem.message} กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่';
-      } else if (_postTextValidationError() case final message?) {
-        error = message;
-      } else {
-        final invalid = _selectedPlatforms
-            .where((p) => !_resolvedPlatformSettings.canSubmit(p))
-            .firstOrNull;
-        if (invalid != null) {
-          invalidSettings = invalid;
-          error = _platformSettingsError(invalid);
-        }
-      }
-    }
-    if (error != null) {
-      final categoryError = _platformSettings.usePlatformCaptions &&
-          (_currentStep == 1 ||
-              (_currentStep == 2 && error == _postTextValidationError()));
-      final invalidCategory = categoryError
-          ? _invalidCaptionCategory(requireCaption: _currentStep == 2)
-          : null;
-      if (_currentStep == 2 && categoryError && invalidCategory != null) {
-        final session = PostDeeAuthSessionStore.instance.captureSession();
-        final source = _localFilePathController.text;
-        await _goToStep(1);
-        if (!mounted || !session.isCurrent ||
-            source != _localFilePathController.text) {
-          return;
-        }
-        setState(() {
-          _captionEditingPlatform = invalidCategory;
-          _captionRequired = _effectiveCaption(invalidCategory).isEmpty;
-          _errorMessage = error;
-        });
-        _revealCaptionCategory();
-        return;
-      }
-      if (_currentStep == 2 && error == _captionLimitError) {
-        await _goToStep(1);
-        if (mounted) _captionFocusNode.requestFocus();
-        return;
-      }
-      final captionMissing =
-          _currentStep == 1 && !_hasAnyCaption;
-      setState(() {
-        if (invalidCategory != null) _captionEditingPlatform = invalidCategory;
-        // Unconnected draft channels and a failed channel check are named by
-        // their own notice on the channels step, which turns into this
-        // error, not by the top box.
-        _errorMessage = draftUnavailable ||
-                connectionsFailed ||
-                (!categoryError &&
-                    (invalidSettings != null || error == _captionLimitError))
-            ? null : error;
-        _draftUnavailableBlockedPlatforms =
-            draftUnavailable ? {..._draftUnavailablePlatforms} : null;
-        _connectionsErrorBlocked = connectionsFailed;
-        _captionRequired = captionMissing;
-        _platformValidationTarget = invalidSettings;
-      });
-      if (categoryError) {
-        _revealCaptionCategory();
-      } else if (captionMissing) {
-        _focusRequiredCaption();
-      }
-      if (invalidSettings != null) {
-        _revealPlatformValidation(invalidSettings);
-      } else if (draftUnavailable) {
-        _revealDraftUnavailableNotice();
-      } else {
-        _revealFormError();
-      }
-      return;
-    }
-    // A clip longer than some channels allow is trimmed from the clip
-    // step's length card when the seller wants; Next goes straight on.
-    // Leaving the caption step remembers an edited AI caption in _goToStep.
-    await _goToStep((_currentStep + 1).clamp(0, 3), validateReview: false);
+  // Step changes and their checks: uploader_step_navigation.dart.
+  void _updateStepState(VoidCallback update) {
+    if (mounted) setState(update);
   }
 
   void _revealPlatformValidation(SocialPlatform platform) {
@@ -2908,6 +2766,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         .addListener(_handleCaptionStyleOwnerChanged);
     _captionStyleLoadFuture = _loadCaptionWritingStyle();
     unawaited(_loadCaptionSettingsGuide());
+    unawaited(_loadLongClipGuide());
     _aiGuidanceController.addListener(_queueClipGroupCaptionNotifications);
     unawaited(_loadConnections());
     if (!widget.clipGroupEditor) {
@@ -3161,7 +3020,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (_clipCaptionComposer != null && !_clipCaptionComposer!.owned) {
       final cover=_clearActiveDraftFormState();
       if(cover != null) unawaited(cover.cleanupTemporaryFiles());
-      if(mounted) setState(() {_currentStep=0;});
+      if(mounted) setState(() {_currentStep=UploaderStepOrder.first;});
     }
     final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
     if (owner == _captionStyleOwner) return;
@@ -3412,10 +3271,12 @@ class _UploaderScreenState extends State<UploaderScreen>
     return isMeaningfulCaptionStyleEdit(ai, edited) ? edited : null;
   }
 
-  /// Leaving the caption step forward, by Next or the progress bar,
-  /// confirms the caption, so an edited AI caption is remembered then.
-  void _rememberCaptionOnLeave(int fromStep, int toStep) {
-    if (fromStep != 1 || toStep <= 1) return;
+  /// Arriving at review, from whichever step, confirms the caption, so an
+  /// edited AI caption is remembered then. A review check that sends the
+  /// seller back to an earlier step remembers nothing yet. Remembering the
+  /// same clip again replaces its own example.
+  void _rememberCaptionOnReview(int toStep) {
+    if (toStep != UploaderStep.review) return;
     unawaited(_rememberCaptionEdit(_captionLearningSnapshot(),
         _localFilePathController.text, _captionGeneration));
   }
@@ -3609,7 +3470,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (_clipCaptionComposer != null && !_clipCaptionComposer!.owned) {
       final cover=_clearActiveDraftFormState();
       if(cover != null) unawaited(cover.cleanupTemporaryFiles());
-      if(mounted) setState(() {_currentStep=0;});
+      if(mounted) setState(() {_currentStep=UploaderStepOrder.first;});
     }
     final nextOwnerUserId =
         PostDeeAuthSessionStore.instance.session.stableUserId;
@@ -3689,7 +3550,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _platformDefaultsLoadGeneration++;
       _isLoadingPlatformDefaults = false;
       _blockedSubmissionDraftIds.clear();
-      _currentStep = 0;
+      _currentStep = UploaderStepOrder.first;
       _savedFormSnapshot = _formSnapshot;
     });
     if (previousCover != null) {
@@ -3758,8 +3619,11 @@ class _UploaderScreenState extends State<UploaderScreen>
           } else {
             await _restoreDraft(draft);
             if (widget.clipGroupEditor) {
-              setState(() =>
-                  _currentStep = widget.clipGroupEditorStep.clamp(1, 2));
+              // The editor has only the caption and channels steps.
+              setState(() => _currentStep =
+                  widget.clipGroupEditorStep == UploaderStep.channels
+                      ? UploaderStep.channels
+                      : UploaderStep.caption);
               if (_currentStep == 1) _requestCaptionPreparation();
             } else if (_groupIdForDraft(draft) case final groupId?) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -4011,14 +3875,13 @@ class _UploaderScreenState extends State<UploaderScreen>
     );
   }
 
-  // Shows what blocks the first post before the seller writes a caption,
-  // instead of surfacing it on the channels step or at submit.
+  // Names phone verification, which blocks every Basic post, on the first
+  // step before the seller prepares anything. A missing connection is named
+  // once, by the channels step's own status card.
   Widget _buildPostingChecklist() {
-    final needsPhone = _postQuota?.requiresPhoneVerification == true;
-    final needsConnection = !_isLoadingConnections &&
-        _connectionsErrorMessage == null &&
-        _connectedPlatforms.isEmpty;
-    if (!needsPhone && !needsConnection) return const SizedBox.shrink();
+    if (_postQuota?.requiresPhoneVerification != true) {
+      return const SizedBox.shrink();
+    }
     final textTheme = Theme.of(context).textTheme;
     Widget row({
       required Key key,
@@ -4082,31 +3945,18 @@ class _UploaderScreenState extends State<UploaderScreen>
           UploaderText('ก่อนเริ่มโพสต์',
               style: textTheme.titleSmall
                   ?.copyWith(fontWeight: FontWeight.w700)),
-          if (needsPhone)
-            row(
-              key: const ValueKey('uploader-checklist-verify-phone'),
-              title: 'ยืนยันเบอร์โทร',
-              subtitle: widget.verifyPhone == null
-                  ? 'แพ็กเกจ Basic ต้องยืนยันก่อน ยืนยันได้ที่หน้าบัญชี'
-                  : 'แพ็กเกจ Basic ต้องยืนยันก่อนโพสต์',
-              actionKey:
-                  const ValueKey('uploader-checklist-verify-phone-button'),
-              actionLabel: 'ยืนยัน',
-              onAction: widget.verifyPhone == null
-                  ? null
-                  : () => unawaited(_verifyPhoneFromChecklist()),
-            ),
-          if (needsPhone && needsConnection)
-            Divider(height: 1, color: AppTheme.border),
-          if (needsConnection)
-            row(
-              key: const ValueKey('uploader-checklist-connect'),
-              title: 'เชื่อมโซเชียลอย่างน้อย 1 ช่องทาง',
-              subtitle: 'TikTok, YouTube Shorts, Instagram หรือ Facebook',
-              actionKey: const ValueKey('uploader-checklist-connect-button'),
-              actionLabel: 'เชื่อมต่อ',
-              onAction: () => unawaited(_openConnections()),
-            ),
+          row(
+            key: const ValueKey('uploader-checklist-verify-phone'),
+            title: 'ยืนยันเบอร์โทร',
+            subtitle: widget.verifyPhone == null
+                ? 'แพ็กเกจ Basic ต้องยืนยันก่อน ยืนยันได้ที่หน้าบัญชี'
+                : 'แพ็กเกจ Basic ต้องยืนยันก่อนโพสต์',
+            actionKey: const ValueKey('uploader-checklist-verify-phone-button'),
+            actionLabel: 'ยืนยัน',
+            onAction: widget.verifyPhone == null
+                ? null
+                : () => unawaited(_verifyPhoneFromChecklist()),
+          ),
         ],
       ),
     );
@@ -6460,6 +6310,11 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() {
         _errorMessage = 'ไม่พบวิดีโอของฉบับร่างนี้ในเครื่อง';
         _successMessage = null;
+        // A single post's missing clip is the clip step's problem, as when a
+        // picked clip fails to load. The saved-set editor has no clip step.
+        if (!widget.clipGroupEditor && draft.clipGroupId == null) {
+          _currentStep = UploaderStep.clip;
+        }
       });
       return;
     }
@@ -8837,9 +8692,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                             ),
                             SizedBox(height: _currentStep == 0 ? 12 : 16),
                             if (_currentStep == 0) ...[
-                              // First on the step so an owner with nothing
-                              // connected finds out before preparing a post.
-                              _buildPostingChecklist(),
                               _press(
                                   _VideoPreviewCard(
                                     videoName: _selectedVideoName,
@@ -8910,8 +8762,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 _buildPreparedClips(context),
                               ],
                               if (_clipCaptionComposer == null) ...[
+                              ..._buildLongClipActions(),
                               const SizedBox(height: AppTheme.spaceMd),
                               VideoDurationGuide(
+                                visiblePlatforms: _lengthGuidePlatforms,
                                 durationSeconds: _videoDurationSeconds,
                                 tikTokMaxDurationSeconds: _tikTokGuideMaximum,
                                 tikTokPublishMode: _platformSettings.tiktokPublishMode,
@@ -8922,27 +8776,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 tikTokDirectPostAvailable:
                                     !_tikTokDirectPostKnownClosed,
                                 trimmedRanges: _effectiveChannelTrimPlan.ranges,
-                                onTrimToFit: _channelTrimEditable &&
-                                        _guideTrimRules.isNotEmpty
-                                    ? _offerChannelTrimFromGuide
-                                    : null,
                                 onEditTrim: _channelTrimEditable
                                     ? _editChannelTrimRange
                                     : null,
                               ),
-                              // Splitting into parts, the other way to post
-                              // a long clip, as one quiet row under the card.
-                              if (_clipSplitExceededPlatforms.isNotEmpty) ...[
-                                const SizedBox(height: AppTheme.spaceMd),
-                                ClipSplitPrompt(
-                                  needsSubmissionRecovery:
-                                      _activeDraftUploadedMedia != null ||
-                                          _requiresNewSubmissionAttempt,
-                                  onOpen: _clipSplitOfferable
-                                      ? _openClipSplitPlan
-                                      : null,
-                                ),
-                              ],
                               ],
                               const SizedBox(height: 16),
                             ],
@@ -8952,6 +8789,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                               _buildCaptionCard(context),
                               _buildDurationNotes(),
                             ],
+                            // First on the first step, single post or set, so
+                            // a Basic owner finds out before preparing a post.
+                            // The saved-set editor never showed it.
+                            if (_currentStep == UploaderStepOrder.first &&
+                                !widget.clipGroupEditor)
+                              _buildPostingChecklist(),
                             if (_currentStep == 2 && _clipCaptionComposer != null)
                               _buildComposerChannels(context),
                             if (_currentStep == 2 && _clipCaptionComposer == null)
@@ -9170,6 +9013,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       Positioned.fill(child: body),
       if (_showsCaptionSettingsGuide)
         Positioned.fill(child: _buildCaptionSettingsGuide(context)),
+      if (_showsLongClipGuide)
+        Positioned.fill(child: _buildLongClipGuide(context)),
     ]);
     final motionBody = TickerMode(enabled: _appIsResumed, child: guidedBody);
     if (!widget.fullScreen) return motionBody;
@@ -9177,10 +9022,9 @@ class _UploaderScreenState extends State<UploaderScreen>
       canPop: _allowExit,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop || _formBusy) return;
-        if (widget.clipGroupEditor && _currentStep <= 1) {
-          unawaited(_requestExit());
-        } else if (_currentStep > 0) {
-          _goToStep(_currentStep - 1);
+        final previous = _previousWizardStep;
+        if (previous != null) {
+          _goToStep(previous);
         } else {
           unawaited(_requestExit());
         }
@@ -9325,8 +9169,10 @@ class _UploaderScreenState extends State<UploaderScreen>
         padding: EdgeInsets.fromLTRB(12, lerpDouble(8, 2, collapse)!, 12, 0),
         child: LayoutBuilder(builder: (context, constraints) {
           final stepWidth = constraints.maxWidth / 4;
+          // [index] is a place in the order. A line belongs to the step it
+          // leaves and carries that step's identity in its keys.
           return Stack(children: [
-            for (var index = 0; index < 3; index++)
+            for (final (index, step) in UploaderStepOrder.order.take(3).indexed)
               Positioned(
                 left: stepWidth * (index + 0.5) + circle / 2,
                 top: buttonPadding + circle / 2 - 1,
@@ -9336,20 +9182,20 @@ class _UploaderScreenState extends State<UploaderScreen>
                   child: ExcludeSemantics(
                     child: Stack(fit: StackFit.expand, children: [
                       ColoredBox(
-                        key: ValueKey('uploader-progress-connector-$index'),
+                        key: ValueKey('uploader-progress-connector-$step'),
                         color: AppTheme.border,
                       ),
                       // A finished step's line fills toward the next step
                       // on a spring, as in the step-progress reference.
                       PostDeeSpringValue(
-                        target: _isStepComplete(index) ? 1 : 0,
+                        target: _isStepComplete(step) ? 1 : 0,
                         spring: PostDeeSprings.soft,
                         animate: _appIsResumed,
                         builder: (context, filled, child) => Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: FractionallySizedBox(
                             key: ValueKey(
-                                'uploader-progress-connector-fill-$index'),
+                                'uploader-progress-connector-fill-$step'),
                             widthFactor: filled.clamp(0.0, 1.0),
                             heightFactor: 1,
                             child: child,
@@ -9362,9 +9208,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                 ),
               ),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var index = 0; index < 4; index++)
+              for (final step in UploaderStepOrder.order)
                 Expanded(
-                    child: _buildProgressStep(index,
+                    child: _buildProgressStep(step,
                         circle: circle, buttonPadding: buttonPadding,
                         collapse: collapse)),
             ]),
@@ -9373,6 +9219,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       );
   }
 
+  /// [index] is the step's identity; its circle shows its place in the order.
   Widget _buildProgressStep(int index,
       {double circle = 26, double buttonPadding = 8, double collapse = 0}) {
     final isCurrent = index == _currentStep;
@@ -9422,7 +9269,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   size: lerpDouble(17, 14, collapse),
                                   color: AppTheme.accentCyanInk),
                             )
-                          : Text('${index + 1}',
+                          : Text('${UploaderStepOrder.position(index) + 1}',
                               textScaler: TextScaler.noScaling,
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,

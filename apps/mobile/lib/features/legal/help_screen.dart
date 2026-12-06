@@ -17,11 +17,12 @@ class HelpContent {
   static const title = SupportText('ช่วยเหลือ', 'Help');
 
   static const gettingStarted = SupportText('เริ่มต้นใช้งาน', 'Getting started');
+  // Numbered on screen, so it follows the order Create post asks for them.
   static const steps = [
     SupportText(
-        'เลือกคลิปที่ต้องการโพสต์', 'Choose the video you want to post.'),
-    SupportText(
         'เลือกช่องทางที่จะโพสต์', 'Select the channels you want to post to.'),
+    SupportText(
+        'เลือกคลิปที่ต้องการโพสต์', 'Choose the video you want to post.'),
     SupportText('โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน',
         'Post now or schedule your post in the calendar.'),
   ];

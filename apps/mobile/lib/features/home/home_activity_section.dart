@@ -770,11 +770,12 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   String _nextDraftStep(PublishDraft draft) {
     if (draft.clipGroupId != null) return _text('ตรวจทั้งชุด', 'Review group');
     // Drafts persist fields, not a UI-step index. This is the next required
-    // action inferred from those saved fields, not where the user last stopped.
+    // action inferred from those saved fields, not where the user last stopped,
+    // in the order Create post asks for them: channels, then the caption.
+    if (draft.platformApiValues.isEmpty) return _text('ช่องทาง', 'Channels');
     if (draft.caption.trim().isEmpty || draft.captionNeedsReview) {
       return _text('แคปชั่น', 'Caption');
     }
-    if (draft.platformApiValues.isEmpty) return _text('ช่องทาง', 'Channels');
     return _text('ตรวจทาน', 'Review');
   }
 

@@ -382,7 +382,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
         final cover = _clearActiveDraftFormState();
         if (cover != null) await cover.cleanupTemporaryFiles();
         _updateClipGroupState(() {
-          _currentStep = 0;
+          _currentStep = UploaderStepOrder.first;
           _successMessage = working!.isComplete
               ? uploaderText(
                   context,
@@ -397,7 +397,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted &&
               session.isCurrent &&
-              _currentStep == 0 &&
+              _currentStep == UploaderStepOrder.first &&
               _activeDraftId == null &&
               _localFilePathController.text.isEmpty &&
               _formScrollController.hasClients) {

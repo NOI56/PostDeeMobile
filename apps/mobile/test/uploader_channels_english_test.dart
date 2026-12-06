@@ -144,7 +144,9 @@ class ChannelsEnglishFixture extends VideoEnglishFixture {
     tester.testTextInput.hide();
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+    // Channels come before the caption, so the seller goes back to them from
+    // the header; the caption's Next would run the review checks instead.
+    await tapVideoEnglishControl(tester, 'uploader-progress-2');
     expect(
         find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
   }
@@ -771,7 +773,14 @@ void main() {
       }
       expect(channelEnglishIsSelected(tester, 'YOUTUBE_SHORTS'), isTrue);
       expect(channelEnglishIsSelected(tester, 'FACEBOOK_REELS'), isTrue);
+      // Channels' own Next leaves settings to review; review's check brings
+      // the seller back here with the missing YouTube answer revealed.
       await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+      expect(find.byKey(const ValueKey('uploader-step-body-0')),
+          findsOneWidget);
+      await tapVideoEnglishControl(tester, 'uploader-progress-3');
+      expect(find.byKey(const ValueKey('uploader-step-body-2')),
+          findsOneWidget);
       final validation = find
           .byKey(const ValueKey('uploader-platform-validation-YOUTUBE_SHORTS'));
       expect(

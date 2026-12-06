@@ -661,7 +661,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);
+    // A new post opens on the channels step.
+    expect(
+        find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
     await goToUploaderStep(tester, 2);
 
     final selectAll =
@@ -1111,6 +1113,10 @@ void main() {
     expect(find.text('สร้างโพสต์ใหม่'), findsOneWidget);
     expect(find.text('บันทึกร่าง'), findsOneWidget);
     expect(find.byKey(const ValueKey('uploader-open-drafts')), findsOneWidget);
+    // A new post opens on the channels step; the clip step comes second.
+    expect(
+        find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
+    await goToUploaderStep(tester, 0);
     expect(find.text('เลือกวิดีโอ'), findsOneWidget);
     expect(find.textContaining('9:16'), findsNothing);
     expect(find.text('สถานะแพ็กเกจ'), findsNothing);
@@ -1160,13 +1166,15 @@ void main() {
     );
 
     // Review requires a real selected clip, caption and channel choices;
-    // an empty composer must not jump directly to the confirmation.
+    // an empty composer must not jump directly to the confirmation. The
+    // channels come first, so that is where it stops.
     final review = find.byKey(const ValueKey('uploader-progress-3'));
     await tester.ensureVisible(review);
     await tester.pumpAndSettle();
     await tester.tap(review);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
     expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
 
     final video = _createPickedVideoFixture('workflow-sections.mp4');
@@ -1418,6 +1426,8 @@ void main() {
       ),
     );
 
+    // A new post opens on the channels step; the picker is on the clip step.
+    await goToUploaderStep(tester, 0);
     final pickVideoButton =
         find.byKey(const ValueKey('uploader-video-preview-picker'));
 
@@ -1487,6 +1497,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await goToUploaderStep(tester, 0);
 
     await tester.tap(
       find.byKey(const ValueKey('uploader-video-preview-picker')),
@@ -1524,6 +1535,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await goToUploaderStep(tester, 0);
 
     await tester.tap(
       find.byKey(const ValueKey('uploader-video-preview-picker')),
@@ -1591,6 +1603,7 @@ void main() {
       ),
     );
 
+    await goToUploaderStep(tester, 0);
     await tester
         .tap(find.byKey(const ValueKey('uploader-video-preview-picker')));
     await tester.pumpAndSettle();
@@ -1686,6 +1699,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
       ),
     );
 
+    await goToUploaderStep(tester, 0);
     await tester
         .tap(find.byKey(const ValueKey('uploader-video-preview-picker')));
     await tester.pumpAndSettle();
@@ -1754,6 +1768,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
       ),
     );
 
+    await goToUploaderStep(tester, 0);
     await tester
         .tap(find.byKey(const ValueKey('uploader-video-preview-picker')));
     await tester.pumpAndSettle();
@@ -1910,6 +1925,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
       ),
     );
 
+    await goToUploaderStep(tester, 0);
     await tester
         .tap(find.byKey(const ValueKey('uploader-video-preview-picker')));
     await tester.pumpAndSettle();
@@ -3008,6 +3024,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
       ),
     );
 
+    await goToUploaderStep(tester, 0);
     final pickVideoButton =
         find.byKey(const ValueKey('uploader-video-preview-picker'));
 
@@ -3087,6 +3104,8 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
     await tester.pumpAndSettle();
 
     // The handed-over clip is already loaded — no gallery re-pick needed.
+    // The post opens on the channels step; the clip step shows the clip.
+    await goToUploaderStep(tester, 0);
     expect(find.text('edited.mp4'), findsWidgets);
 
     await _enterUploadCaption(tester, caption: 'แคปชั่นคลิปที่ตัดแล้ว');

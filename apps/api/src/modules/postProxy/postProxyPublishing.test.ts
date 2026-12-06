@@ -658,7 +658,7 @@ describe('PostProxy result webhooks', () => {
     expect(harness.notifier.notifyPublishResult).toHaveBeenCalledOnce();
   });
 
-  it('keeps other YouTube refusals, and limits on other platforms, as before: generic text and no refund', async () => {
+  it('keeps the generic text for other YouTube refusals and other platforms\' limits, and returns their units', async () => {
     const { harness, post } = await acceptedPost(['YOUTUBE_SHORTS', 'TIKTOK']);
     const youtubeId = (await harness.providerPostIdOf(post.id, 'YOUTUBE_SHORTS'))!;
     const tiktokId = (await harness.providerPostIdOf(post.id, 'TIKTOK'))!;
@@ -678,7 +678,8 @@ describe('PostProxy result webhooks', () => {
       .toBe(postProxyPlatformRejectedMessages.YOUTUBE_SHORTS);
     expect(results.find((result) => result.platform === 'TIKTOK')?.errorMessage)
       .toBe(postProxyPlatformRejectedMessages.TIKTOK);
-    await expect(harness.refundedOf(post)).resolves.toEqual([]);
+    // Owner rule 2026-12-06: the platform said it failed, so nothing was posted.
+    await expect(harness.refundedOf(post)).resolves.toEqual(['YOUTUBE_SHORTS', 'TIKTOK']);
   });
 });
 
@@ -865,24 +866,49 @@ describe('PostProxy due times', () => {
 });
 
 describe('PostProxy post unit refunds', () => {
-  it('returns the unit of a platform PostProxy refused, once, and keeps the unit of a platform-side failure', async () => {
+  it('returns the unit of a platform PostProxy refused and of a platform-side failure, once each', async () => {
     const harness = await createHarness({ platforms: ['TIKTOK', 'YOUTUBE_SHORTS'] });
     const post = await harness.createPostProxyPost();
     await expect(harness.unitsUsed()).resolves.toBe(2);
     harness.fake.failNext(new PostProxyApiError({ operation: 'createPost', status: 422, kind: 'validation' }));
     await harness.publishing.sendOutboxOnce();
     const youtubeId = (await harness.providerPostIdOf(post.id, 'YOUTUBE_SHORTS'))!;
-    // YouTube was handed to the platform and failed there.
+    // YouTube was handed to the platform and failed there (owner rule
+    // 2026-12-06: a platform that says it failed gets its unit back).
     await harness.publishing.webhookHandlers['platform_post.failed']!(event('platform_post.failed', {
       post_id: youtubeId, platform: 'youtube', error: 'Upload rejected'
     }));
 
     await expect(harness.statusOf(post)).resolves.toBe('FAILED');
-    await expect(harness.refundedOf(post)).resolves.toEqual(['TIKTOK']);
-    await expect(harness.unitsUsed()).resolves.toBe(1);
+    await expect(harness.refundedOf(post)).resolves.toEqual(['TIKTOK', 'YOUTUBE_SHORTS']);
+    await expect(harness.unitsUsed()).resolves.toBe(0);
     // Settling again returns nothing more.
     await harness.publishing.settlePost(post.id, seller);
-    await expect(harness.unitsUsed()).resolves.toBe(1);
+    await expect(harness.unitsUsed()).resolves.toBe(0);
+  });
+
+  it('returns the unit of a failure the reconciler reads back, but keeps a deleted post and a published one', async () => {
+    const harness = await createHarness({ platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'] });
+    const post = await harness.createPostProxyPost();
+    await harness.publishing.sendOutboxOnce();
+    const [tiktokId, youtubeId, instagramId] = await Promise.all((['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'] as const)
+      .map(async (platform) => (await harness.providerPostIdOf(post.id, platform))!));
+    harness.fake.setPlatformResult(tiktokId, { platform: 'tiktok', status: 'failed', error: 'video_rejected' });
+    // Deleted after it went out: it may have been live, so its unit stays.
+    harness.fake.setPlatformResult(youtubeId, { platform: 'youtube', status: 'deleted' });
+    harness.fake.setPlatformResult(instagramId, { platform: 'instagram', status: 'published', permalink: 'https://instagram.com/reel/y' });
+
+    harness.advance(15 * 60_000);
+    await harness.publishing.reconcileOnce();
+
+    const results = await harness.resultsOf(post.id);
+    expect(results.find((result) => result.platform === 'TIKTOK')).toMatchObject({
+      status: 'FAILED', errorMessage: postProxyPlatformRejectedMessages.TIKTOK
+    });
+    expect(results.find((result) => result.platform === 'YOUTUBE_SHORTS')?.status).toBe('FAILED');
+    await expect(harness.refundedOf(post)).resolves.toEqual(['TIKTOK']);
+    await expect(harness.unitsUsed()).resolves.toBe(2);
+    await expect(harness.statusOf(post)).resolves.toBe('PARTIAL_PUBLISHED');
   });
 
   it('returns the units of platforms that failed before reaching the platform: preparation and a confirmed missing profile', async () => {

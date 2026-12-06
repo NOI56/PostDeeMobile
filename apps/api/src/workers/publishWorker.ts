@@ -30,6 +30,7 @@ import { readRequestedDeliveryOutcome } from './platformDeliveryOutcome.js';
 import { PlatformCaptionValidationError } from '../modules/posts/platformCaptionValidation.js';
 import { reportMonitoringError } from '../monitoring/sentryMonitoring.js';
 import { paidPlanRequiredPublishError, type ReadOwnerPlan } from './scheduledPublishPlan.js';
+import { returnUnsentPostUnits } from './unsentPostUnits.js';
 
 // Stored as a platform result's errorMessage when the post's account ranks
 // beyond the owner's current plan limit (multi-account). Nothing was sent.
@@ -169,6 +170,9 @@ export type PublishWorkerResult = {
   // Set when the provider refused at least one platform without creating it;
   // the scheduler pauses publishing for a while.
   providerRefusal?: ProviderRefusal;
+  // FAILED platforms that cannot have been published (every failure but an
+  // unknown outcome); processPublishJobForPost returns their post units.
+  unsentPlatforms?: Platform[];
   cleanup: {
     status: 'DELETED' | 'SKIPPED' | 'FAILED';
     videoS3Key?: string;
@@ -347,6 +351,7 @@ export const processPublishJob = async ({
   const uniquePlatforms = [...new Set(jobData.platforms)];
   let requiresReconciliation = false;
   const refusals: ProviderRefusal[] = [];
+  const unsentPlatforms = new Set<Platform>();
   const platformResults = await Promise.all(
     uniquePlatforms.map(async (platform): Promise<PlatformPublishResult> => {
       for (let attempt = 1; attempt <= attemptLimit; attempt += 1) {
@@ -384,6 +389,8 @@ export const processPublishJob = async ({
 
           if (error instanceof PublishOutcomeUnknownError) {
             requiresReconciliation = true;
+          } else {
+            unsentPlatforms.add(platform);
           }
           if (refused) {
             refusals.push({
@@ -435,6 +442,7 @@ export const processPublishJob = async ({
     )
   )];
   const cleanupMedia = readCleanupMedia(jobData);
+  const unsent = unsentPlatforms.size > 0 ? { unsentPlatforms: [...unsentPlatforms] } : {};
 
   if (status === 'PUBLISHED' && cleanupKeys.length > 0 && deleteVideoAfterPublish) {
     const cleanupResults = await Promise.all(
@@ -474,6 +482,7 @@ export const processPublishJob = async ({
     platformResults,
     ...(requiresReconciliation ? { requiresReconciliation: true as const } : {}),
     ...(providerRefusal ? { providerRefusal } : {}),
+    ...unsent,
     cleanup: {
       status: 'SKIPPED',
       ...cleanupMedia
@@ -601,6 +610,15 @@ export const processPublishJobForPost = async ({
         // Swallow: the post status is already persisted; push is non-critical.
       }
     };
+    // A thrown failure returns the post's units only when no provider call
+    // was made (nothing can have gone out).
+    let providerCalled = false;
+    const trackedPublisher: PlatformPublisher = {
+      publish: async (input) => {
+        providerCalled = true;
+        return publisher.publish(input);
+      }
+    };
 
     try {
       if (assertOwnerActive && jobData.userId) {
@@ -608,7 +626,7 @@ export const processPublishJobForPost = async ({
       }
 
       if (claimedAsScheduled) {
-        // Never contact a provider. Units used at creation are not refunded.
+        // Never contact a provider. Nothing went out, so every unit goes back.
         const platformResults: PlatformPublishResult[] = jobData.platforms.map((platform) => ({
           platform,
           status: 'FAILED',
@@ -616,6 +634,9 @@ export const processPublishJobForPost = async ({
         }));
         await platformPublishStore.recordResults({ postId: jobData.postId, results: platformResults });
         await postStore.updateStatus({ postId: jobData.postId, status: 'FAILED' });
+        await returnUnsentPostUnits({
+          postStore, postId: jobData.postId, userId: jobData.userId, platforms: jobData.platforms
+        });
         await notify('FAILED');
         return { ...createSkippedPublishResult(jobData), status: 'FAILED', platformResults };
       }
@@ -653,7 +674,7 @@ export const processPublishJobForPost = async ({
       };
       const result = await processPublishJob({
         jobData: currentJobData,
-        publisher,
+        publisher: trackedPublisher,
         storage,
         platformPublishStore,
         deleteVideoAfterPublish,
@@ -678,13 +699,23 @@ export const processPublishJobForPost = async ({
         // Only stamp a publish time when something actually went live.
         publishedAt: postStatus === 'FAILED' ? undefined : now()
       });
+      // Before the push, so the app the member opens shows the unit back.
+      await returnUnsentPostUnits({
+        postStore, postId: jobData.postId, userId: jobData.userId, platforms: result.unsentPlatforms
+      });
 
       await notify(postStatus);
 
       return result;
     } catch (error) {
       await postStore.updateStatus({ postId: jobData.postId, status: 'FAILED' });
+      // No answers this while it may still retry the post itself.
       if (sendThrownFailurePush()) {
+        if (!providerCalled) {
+          await returnUnsentPostUnits({
+            postStore, postId: jobData.postId, userId: jobData.userId, platforms: jobData.platforms
+          });
+        }
         await notify('FAILED');
       }
       throw error;

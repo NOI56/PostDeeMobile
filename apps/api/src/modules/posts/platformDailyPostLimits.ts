@@ -59,7 +59,7 @@ export const isTikTokInboxDraft = (platformSettings: PlatformSettings | undefine
   platform === 'TIKTOK' && platformSettings?.TIKTOK?.publishMode === 'INBOX_DRAFT';
 
 // A platform of a stored post counts unless it never reached the platform:
-// its post unit was returned (PostProxy publishing), or the whole post failed
+// its post unit was returned (refundedPlatforms), or the whole post failed
 // with the in-process (PostPeer) publisher, which records no per-platform
 // proof. Cancelled and deleted posts are gone from the store.
 export const countsTowardPlatformDailyLimit = (post: PlatformDailyLimitPost, platform: Platform) =>

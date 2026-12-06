@@ -256,8 +256,9 @@ describe('PostProxy outbox', () => {
     expect(result).toMatchObject({ status: 'FAILED', errorMessage: postProxyPostRejectedMessage });
     expect(JSON.stringify(result)).not.toContain('too long');
     await expect(harness.statusOf(post)).resolves.toBe('FAILED');
+    // The push names the channel that failed.
     expect(harness.notifier.notifyPublishResult).toHaveBeenCalledExactlyOnceWith({
-      userId: seller, postId: post.id, outcome: 'FAILED'
+      userId: seller, postId: post.id, outcome: 'FAILED', failedPlatforms: ['YOUTUBE_SHORTS']
     });
     expect(harness.onPostSettled).toHaveBeenCalledWith(post.id);
   });
@@ -558,8 +559,9 @@ describe('PostProxy result webhooks', () => {
     expect(JSON.stringify(results)).not.toContain('Unsupported format');
     const stored = await harness.postStore.findOwned({ postId: post.id, userId: seller });
     expect(stored).toMatchObject({ status: 'PARTIAL_PUBLISHED', publishedAt: startedAt });
+    // Only the failed channel is named; the published one is not.
     expect(harness.notifier.notifyPublishResult).toHaveBeenCalledExactlyOnceWith({
-      userId: seller, postId: post.id, outcome: 'PARTIAL_PUBLISHED'
+      userId: seller, postId: post.id, outcome: 'PARTIAL_PUBLISHED', failedPlatforms: ['INSTAGRAM_REELS']
     });
 
     // Late duplicates after the post is final do nothing either.
@@ -761,7 +763,7 @@ describe('PostProxy legacy posts and housekeeping', () => {
     });
     await expect(harness.statusOf(legacy)).resolves.toBe('FAILED');
     expect(harness.notifier.notifyPublishResult).toHaveBeenCalledExactlyOnceWith({
-      userId: seller, postId: legacy.id, outcome: 'FAILED'
+      userId: seller, postId: legacy.id, outcome: 'FAILED', failedPlatforms: ['TIKTOK']
     });
     expect(harness.createPost).not.toHaveBeenCalled();
     // Never sent: its unit goes back, once.

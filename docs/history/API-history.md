@@ -15,6 +15,23 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Post-result pushes name the failed channels (2026-12-06, local candidate)
+
+The owner's case: a free-plan post where TikTok went out and YouTube Shorts
+failed got a push that said only "some channels".
+
+- A `PARTIAL_PUBLISHED` or `FAILED` publish-result push now names one to
+  three failed destinations in its text, in all seven push languages, for
+  example "YouTube Shorts ส่งไม่สำเร็จ แตะเพื่อดูรายละเอียด"; titles are
+  unchanged.
+- The in-process and BullMQ worker passes the platforms whose result is
+  `FAILED`; the PostProxy settler passes its `FAILED` rows, except when every
+  failure is `PAID_PLAN_REQUIRED`. A scheduled post whose plan ended, a thrown
+  publish error and four or more failed destinations keep the generic text.
+- `data` (`type`, `outcome`, `postId`, `userId`) is unchanged. No route,
+  schema, env or app change. The reference is in `API.md`, under the
+  publish-result push paragraph.
+
 ## Paid posts: a platform that reports a failure gets its post credit back (2026-12-06, local candidate)
 
 The owner asked whether paid plans also return the credit of a failed post,

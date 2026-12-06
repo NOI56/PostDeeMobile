@@ -85,7 +85,9 @@ describe('post units of platforms that failed on the in-process publisher', () =
     expect(post.status).toBe('FAILED');
     expect(post.refundedPlatforms).toEqual(['TIKTOK', 'YOUTUBE_SHORTS']);
     expect(await readUnits(postStore, 'free-all-failed')).toBe(0);
-    expect(notifyPublishResult.mock.calls).toEqual([[{ userId: 'free-all-failed', postId: post.id, outcome: 'FAILED' }]]);
+    expect(notifyPublishResult.mock.calls).toEqual([[{
+      userId: 'free-all-failed', postId: post.id, outcome: 'FAILED', failedPlatforms: ['TIKTOK', 'YOUTUBE_SHORTS']
+    }]]);
   });
 
   it('returns the unit of a platform the provider refused without creating anything', async () => {
@@ -175,7 +177,9 @@ describe('post units of platforms that failed on the in-process publisher', () =
 
     expect(result.status).toBe('FAILED');
     expect(post.status).toBe('FAILED');
-    expect(notifyPublishResult.mock.calls).toEqual([[{ userId: 'free-refund-down', postId: post.id, outcome: 'FAILED' }]]);
+    expect(notifyPublishResult.mock.calls).toEqual([[{
+      userId: 'free-refund-down', postId: post.id, outcome: 'FAILED', failedPlatforms: ['YOUTUBE_SHORTS']
+    }]]);
   });
 
   it('returns every unit when a queue job fails for good before any provider call', async () => {

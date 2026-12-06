@@ -296,10 +296,10 @@ class AccountSetSelectorTile extends StatelessWidget {
         children: [
           Row(children: [
             Flexible(
-              child: Text(name,
+              child: PostDeeBalancedWrap(child: Text(name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.bodyStrong),
+                  style: AppTheme.bodyStrong)),
             ),
             if (set.locked) ...[
               const SizedBox(width: AppTheme.spaceXs),
@@ -314,7 +314,7 @@ class AccountSetSelectorTile extends StatelessWidget {
             const SizedBox(height: 2),
             AccountSetChannelIcons(set: set, keyPrefix: channelKeyPrefix),
           ] else
-            Text(connected, style: AppTheme.captionText),
+            PostDeeBalancedWrap(child: Text(connected, style: AppTheme.captionText)),
         ],
       ),
     );
@@ -499,10 +499,10 @@ class _AccountSheetRow extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(name,
+                          PostDeeBalancedWrap(child: Text(name,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTheme.bodyStrong),
+                              style: AppTheme.bodyStrong)),
                           const SizedBox(height: 2),
                           details,
                         ],
@@ -560,8 +560,8 @@ class _AccountSetSheetFooterRow extends StatelessWidget {
                     horizontal: AppTheme.spaceMd, vertical: AppTheme.spaceSm),
                 child: Row(children: [
                   Expanded(
-                    child: Text(keepWordsTogether(footer.label),
-                        style: AppTheme.bodyStrong.copyWith(color: ink)),
+                    child: PostDeeBalancedWrap(child: Text(keepWordsTogether(footer.label),
+                        style: AppTheme.bodyStrong.copyWith(color: ink))),
                   ),
                 ]),
               ),

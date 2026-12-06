@@ -8,8 +8,10 @@ import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_post_stats.dart';
 import 'postdee_copy_support_media.dart';
 import 'postdee_copy_threads.dart';
+import 'postdee_copy_youtube_channel.dart';
 
 const japaneseUiTranslations = <String, String>{
+  ...youTubeChannelJapaneseUiTranslations,
   ...postStatsJapaneseTranslations,
   ...draftAccountSetJapaneseTranslations,
   ...threadsJapaneseUiTranslations,
@@ -2804,6 +2806,8 @@ const japaneseUiTranslations = <String, String>{
       '送信前にキャプションを編集してください',
   'Check destinations before sending':
       '送信前に投稿先を確認してください',
+  'Next: Video':
+      '次へ：動画',
   'Next: Caption':
       '次へ：キャプション',
   'Next: Channels':
@@ -3384,6 +3388,22 @@ const japaneseUiTranslations = <String, String>{
       'トリミング方法',
   'Slide to pick the section you want to post.':
       'スライドして投稿したい範囲を選んでください。',
+  'This video is too long for 1 channel':
+      'この動画は1チャンネルで長すぎます',
+  'This video is too long for {count} channels':
+      'この動画は{count}チャンネルで長すぎます',
+  'Post one section':
+      '1つの範囲を投稿',
+  'Post the whole video':
+      '動画全体を投稿',
+  'Video too long? You have two options':
+      '動画が長すぎるときは2つの方法があります',
+  'Keeps one section that fits the channel.':
+      'チャンネルに合う長さの範囲を1つ残します。',
+  'Cuts the video into parts and sets up a post for every part in one go.':
+      '動画を複数のパートに分け、すべてのパートの投稿を一度に設定します。',
+  'Your original video stays as it is.':
+      '元の動画はそのまま残ります。',
   'Choose video section':
       '動画の範囲を選択',
   'Start {start} · End {end}':
@@ -4680,8 +4700,10 @@ const japaneseUiTranslations = <String, String>{
       'このクリップ：{seconds}秒',
   'Limits when sending through PostDee':
       'PostDee経由で送信する場合の制限',
-  'Finish TikTok drafts in the TikTok app. Length limits depend on your account. Landscape clips get black bars automatically so they post as Shorts.':
-      'TikTokの下書きはTikTokアプリで仕上げてください。長さの上限はアカウントによって異なります。横向きのクリップには自動で黒帯が付き、Shortsとして投稿されます。',
+  'Finish TikTok drafts in the TikTok app.':
+      'TikTokの下書きはTikTokアプリで仕上げてください。',
+  'Landscape clips get black bars to post as Shorts.':
+      '横向きのクリップには黒帯が付き、Shortsとして投稿されます。',
   'TikTok requires a video no longer than {limit}':
       'TikTokでは{limit}以内の動画が必要です',
   '{count} minute':
@@ -4972,8 +4994,6 @@ const japaneseUiTranslations = <String, String>{
       '投稿クレジットがまだ足りません。下書きの準備と保存は無料でできます。',
   'You switched PostDee accounts. Please reopen this set.':
       'PostDeeアカウントが切り替わりました。このセットを開き直してください。',
-  'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.':
-      '長い動画をパートに分割し、キャプションと時間をいつも通り設定して、すべてのチャンネル向けに一度に準備できます。',
   'Fills {count} parts. You can change any part later.':
       '{count}パートに入力します。各パートはあとから変更できます。',
   'This video file can\'t be used. Choose another video.':

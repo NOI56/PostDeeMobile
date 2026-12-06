@@ -14,6 +14,7 @@ import '../platforms/connections_screen.dart' show connectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../posts/post_change_window.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_screen_header.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/post_delivery_outcome.dart';
@@ -854,7 +855,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                   color: canReschedule
                       ? AppTheme.accentCyanInk
                       : AppTheme.textMuted),
-              title: Text(_calendarText(context, 'เลื่อนเวลา', 'Reschedule')),
+              title: PostDeeBalancedWrap(child: Text(_calendarText(context, 'เลื่อนเวลา', 'Reschedule'))),
               // Why the action is off: the server refuses it this close.
               subtitle: canReschedule
                   ? null
@@ -873,8 +874,8 @@ class _CalendarScreenState extends State<CalendarScreen>
               enabled: canCancel,
               leading: Icon(Icons.delete_outline,
                   color: canCancel ? AppTheme.danger : AppTheme.textMuted),
-              title: Text(_calendarText(context, 'ยกเลิกโพสต์', 'Cancel post'),
-                  style: canCancel ? TextStyle(color: AppTheme.danger) : null),
+              title: PostDeeBalancedWrap(child: Text(_calendarText(context, 'ยกเลิกโพสต์', 'Cancel post'),
+                  style: canCancel ? TextStyle(color: AppTheme.danger) : null)),
               subtitle: canCancel
                   ? null
                   : Text(_calendarText(context, postCancelWindowClosedThai,
@@ -1138,21 +1139,21 @@ class _CalendarScreenState extends State<CalendarScreen>
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.charcoal,
-        title: Text(
-            _calendarText(context, 'ยกเลิกโพสต์นี้?', 'Cancel this post?')),
-        content: Text(_calendarText(
+        title: PostDeeBalancedWrap(child: Text(
+            _calendarText(context, 'ยกเลิกโพสต์นี้?', 'Cancel this post?'))),
+        content: PostDeeBalancedWrap(child: Text(_calendarText(
             context,
             'โพสต์นี้จะไม่ถูกส่ง และจะหายจากปฏิทิน',
-            'This post will not be sent and will leave your calendar.')),
+            'This post will not be sent and will leave your calendar.'))),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(_calendarText(context, 'ไม่ยกเลิก', 'Keep post')),
+            child: PostDeeBalancedWrap(child: Text(_calendarText(context, 'ไม่ยกเลิก', 'Keep post'))),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(_calendarText(context, 'ยกเลิกโพสต์', 'Cancel post'),
-                style: TextStyle(color: AppTheme.danger)),
+            child: PostDeeBalancedWrap(child: Text(_calendarText(context, 'ยกเลิกโพสต์', 'Cancel post'),
+                style: TextStyle(color: AppTheme.danger))),
           ),
         ],
       ),
@@ -1344,7 +1345,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                     style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
                         foregroundColor: AppTheme.accentCyanInk),
-                    child: Text(_text('วันนี้', 'Today')),
+                    child: PostDeeBalancedWrap(child: Text(_text('วันนี้', 'Today'))),
                   ),
                 ),
               ])),
@@ -1408,10 +1409,10 @@ class _CalendarScreenState extends State<CalendarScreen>
                 ),
                 const SizedBox(width: AppTheme.spaceSm),
                 Expanded(
-                  child: Text(label,
+                  child: PostDeeBalancedWrap(child: Text(label,
                       style: TextStyle(
                           fontSize: AppTheme.fontCaption,
-                          color: AppTheme.textSecondary)),
+                          color: AppTheme.textSecondary))),
                 ),
               ]),
               const SizedBox(height: 10),
@@ -1549,8 +1550,8 @@ class _CalendarScreenState extends State<CalendarScreen>
           onPressed: _isPastDay ? null : _addPostForDay,
           style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 14)),
-          child: Text(_text('สร้างโพสต์', 'Create post'),
-              overflow: TextOverflow.ellipsis),
+          child: PostDeeBalancedWrap(child: Text(_text('สร้างโพสต์', 'Create post'),
+              overflow: TextOverflow.ellipsis)),
         )),
       ),
     );
@@ -1586,20 +1587,20 @@ class _CalendarScreenState extends State<CalendarScreen>
                 onTap: () => _changePeriod(-1)),
             Expanded(
                 child: Column(children: [
-              Text(
+              PostDeeBalancedWrap(child: Text(
                   postDeeMonthYear(
                       _activeDay.month, _activeDay.year, _languageCode),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       fontSize: AppTheme.fontBody,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.textPrimary)),
+                      color: AppTheme.textPrimary))),
               if (_isWeekView)
-                Text(
+                PostDeeBalancedWrap(child: Text(
                     '${postDeeDayMonth(start.day, start.month, _languageCode)} – '
                     '${postDeeDayMonth(end.day, end.month, _languageCode)}',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)),
+                    style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted))),
             ])),
             _MonthNavButton(
                 key: const ValueKey('calendar-next-period'),
@@ -1615,9 +1616,9 @@ class _CalendarScreenState extends State<CalendarScreen>
         Row(children: [
           for (final label in _weekdayLabels)
             Expanded(
-                child: Text(label,
+                child: PostDeeBalancedWrap(child: Text(label,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted))),
+                    style: TextStyle(fontSize: AppTheme.fontMicro, color: AppTheme.textMuted)))),
         ]),
         const SizedBox(height: 5),
         _CalendarPeriodSize(
@@ -1781,9 +1782,9 @@ class _CalendarScreenState extends State<CalendarScreen>
   Widget _buildPeriodSummary() {
     final summary = _periodSummaryText;
     if (summary == null) return const SizedBox.shrink();
-    return Text(summary,
+    return PostDeeBalancedWrap(child: Text(summary,
         key: const ValueKey('calendar-period-summary'),
-        style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary));
+        style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textSecondary)));
   }
 
   /// "เดือนนี้ 3 โพสต์, รอส่ง 1", or null while the period is not covered.
@@ -1912,13 +1913,13 @@ class _CalendarScreenState extends State<CalendarScreen>
       if (_hasLoaded) ...[
         Row(children: [
           Expanded(
-              child: Text(_formatDate(_activeDay),
+              child: PostDeeBalancedWrap(child: Text(_formatDate(_activeDay),
                   style: TextStyle(
                       fontSize: AppTheme.fontBody,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.textPrimary))),
-          Text(_postCount(dayPosts.length),
-              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted)),
+                      color: AppTheme.textPrimary)))),
+          PostDeeBalancedWrap(child: Text(_postCount(dayPosts.length),
+              style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted))),
         ]),
         const SizedBox(height: 10),
         if (dayPosts.isEmpty)
@@ -2245,7 +2246,7 @@ class _FilterChip extends StatelessWidget {
                           : AppTheme.border),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     label,
                     style: TextStyle(
                       fontSize: AppTheme.fontLabel,
@@ -2254,7 +2255,7 @@ class _FilterChip extends StatelessWidget {
                           ? AppTheme.accentCyanInk
                           : AppTheme.textSecondary,
                     ),
-                  ),
+                  )),
                 ]),
               ),
             ))));
@@ -2469,17 +2470,17 @@ class _DayPostRow extends StatelessWidget {
                                       platform: platform, size: 15),
                                   const SizedBox(width: 4),
                                   Flexible(
-                                      child: Text(platform.shortLabel,
+                                      child: PostDeeBalancedWrap(child: Text(platform.shortLabel,
                                           style: TextStyle(
                                               fontSize: AppTheme.fontMicro,
-                                              color: AppTheme.textMuted))),
+                                              color: AppTheme.textMuted)))),
                                 ]),
                               for (final value in post.platforms.toSet().where(
                                   (value) => _platformFor(value) == null))
-                                Text(value,
+                                PostDeeBalancedWrap(child: Text(value,
                                     style: TextStyle(
                                         fontSize: AppTheme.fontMicro,
-                                        color: AppTheme.textMuted)),
+                                        color: AppTheme.textMuted))),
                             ]),
                       ],
                     ])),
@@ -2596,12 +2597,12 @@ class _EmptyDayCard extends StatelessWidget {
         decoration: BoxDecoration(
             color: AppTheme.glass, borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
         child: Column(children: [
-          Text(title,
+          PostDeeBalancedWrap(child: Text(title,
               textAlign: TextAlign.center,
               style: TextStyle(
                   fontSize: AppTheme.fontLabel,
                   fontWeight: FontWeight.w600,
-                  color: AppTheme.textSecondary)),
+                  color: AppTheme.textSecondary))),
           if (onTap != null) ...[
             const SizedBox(height: 4),
             PostDeePressFeedback(
@@ -2611,7 +2612,7 @@ class _EmptyDayCard extends StatelessWidget {
                   style: TextButton.styleFrom(
                       minimumSize: const Size(48, 48),
                       foregroundColor: AppTheme.accentCyanInk),
-                  child: Text(actionLabel)),
+                  child: PostDeeBalancedWrap(child: Text(actionLabel))),
             ),
           ],
           if (nextPostLabel != null && onNextPost != null)
@@ -2623,7 +2624,7 @@ class _EmptyDayCard extends StatelessWidget {
                   style: TextButton.styleFrom(
                       minimumSize: const Size(48, 48),
                       foregroundColor: AppTheme.textSecondary),
-                  child: Text(nextPostLabel!, textAlign: TextAlign.center)),
+                  child: PostDeeBalancedWrap(child: Text(nextPostLabel!, textAlign: TextAlign.center))),
             ),
         ]),
       ),

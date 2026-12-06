@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../calendar/calendar_legacy_cover_frame.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_system_bars.dart';
 import 'clip_edit_project.dart';
@@ -459,14 +460,14 @@ class _ClipCropScreenState extends State<ClipCropScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(
                         horizontal: AppTheme.spaceLg),
-                    child: Text(
+                    child: PostDeeBalancedWrap(child: Text(
                       clipEditText(context, 'ลากกรอบเพื่อเลือกส่วนที่จะเก็บ',
                           'Drag the frame to choose what to keep'),
                       key: const ValueKey('clip-crop-caption'),
                       textAlign: TextAlign.center,
                       style: AppTheme.labelText
                           .copyWith(color: ClipEditStyle.textSecondary),
-                    ),
+                    )),
                   ),
                   const SizedBox(height: AppTheme.spaceLg),
                   Padding(

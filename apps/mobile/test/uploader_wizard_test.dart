@@ -104,9 +104,23 @@ void main() {
   testWidgets('only one stage is visible and next requires a local clip',
       (tester) async {
     await open(tester);
-    expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);
+    // Channels come first.
+    expect(
+        find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-step-video')), findsNothing);
     expect(find.byKey(const ValueKey('uploader-caption-field')), findsNothing);
     expect(find.byKey(const ValueKey('uploader-schedule-panel')), findsNothing);
+    final channel = find.byKey(const ValueKey('uploader-platform-TIKTOK'));
+    await tester.scrollUntilVisible(channel, 180,
+        scrollable: uploaderMainScroll);
+    await tester.ensureVisible(channel);
+    await tester.pumpAndSettle();
+    await tester.tap(channel);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-caption-field')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);

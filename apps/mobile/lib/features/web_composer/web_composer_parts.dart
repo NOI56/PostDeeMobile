@@ -73,25 +73,25 @@ class WebVideoPickArea extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppTheme.spaceMd),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                   webComposerText(context, 'เลือกไฟล์วิดีโอจากคอม',
                       'Choose a video file from your computer'),
                   textAlign: TextAlign.center,
-                  style: AppTheme.bodyStrong),
+                  style: AppTheme.bodyStrong)),
               const SizedBox(height: AppTheme.spaceXs),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                   webComposerText(context, 'MP4 หรือ MOV ไม่เกิน 500 MB',
                       'MP4 or MOV, up to 500 MB'),
                   textAlign: TextAlign.center,
-                  style: AppTheme.captionText),
+                  style: AppTheme.captionText)),
               const SizedBox(height: AppTheme.spaceLg),
               PostDeePressFeedback(
                 child: OutlinedButton.icon(
                   key: const ValueKey('web-composer-pick-video'),
                   onPressed: onPick,
                   icon: const Icon(Icons.folder_open_rounded, size: 18),
-                  label: Text(
-                      webComposerText(context, 'เลือกวิดีโอ', 'Choose video')),
+                  label: PostDeeBalancedWrap(child: Text(
+                      webComposerText(context, 'เลือกวิดีโอ', 'Choose video'))),
                 ),
               ),
             ],
@@ -140,11 +140,11 @@ class WebPickedVideoCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // The seller's own file name, shown as it is.
-                  Text(name,
+                  PostDeeBalancedWrap(child: Text(name,
                       key: const ValueKey('web-composer-video-name'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTheme.bodyStrong),
+                      style: AppTheme.bodyStrong)),
                   const SizedBox(height: 2),
                   Row(children: [
                     if (reading) ...[
@@ -155,9 +155,9 @@ class WebPickedVideoCard extends StatelessWidget {
                       const SizedBox(width: AppTheme.spaceSm),
                     ],
                     Flexible(
-                      child: Text(details,
+                      child: PostDeeBalancedWrap(child: Text(details,
                           key: const ValueKey('web-composer-video-details'),
-                          style: AppTheme.captionText),
+                          style: AppTheme.captionText)),
                     ),
                   ]),
                 ],
@@ -233,7 +233,7 @@ class WebComposerPreview extends StatelessWidget {
                 // Large text in a small box shortens the hint instead of
                 // spilling out of the 9:16 frame.
                 Flexible(
-                  child: Text(
+                  child: PostDeeBalancedWrap(child: Text(
                       keepWordsTogether(hasVideo
                           ? webComposerText(
                               context,
@@ -246,7 +246,7 @@ class WebComposerPreview extends StatelessWidget {
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
                       maxLines: 8,
-                      style: AppTheme.captionText),
+                      style: AppTheme.captionText)),
                 ),
               ],
             ),
@@ -315,13 +315,13 @@ class WebComposerSummaryRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                  child: Text(label,
+                  child: PostDeeBalancedWrap(child: Text(label,
                       style: AppTheme.labelText
-                          .copyWith(color: AppTheme.textSecondary))),
+                          .copyWith(color: AppTheme.textSecondary)))),
               const SizedBox(width: AppTheme.spaceMd),
               Flexible(
-                child: Text(value,
-                    textAlign: TextAlign.end, style: AppTheme.bodyStrong),
+                child: PostDeeBalancedWrap(child: Text(value,
+                    textAlign: TextAlign.end, style: AppTheme.bodyStrong)),
               ),
             ],
           ),

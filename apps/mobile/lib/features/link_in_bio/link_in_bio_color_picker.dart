@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'link_in_bio_localizations.dart';
 
@@ -39,7 +40,7 @@ class _BioColorPickerState extends State<_BioColorPicker> {
   Widget _slider(String key, String label, double value, double maximum,
           ValueChanged<double> onChanged) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label),
+        PostDeeBalancedWrap(child: Text(label)),
         Slider(
             key: ValueKey(key),
             min: 0,
@@ -50,7 +51,7 @@ class _BioColorPickerState extends State<_BioColorPicker> {
       ]);
   @override
   Widget build(BuildContext context) => AlertDialog(
-          title: Text(linkInBioText(context, 'เลือกสี', 'Choose a color')),
+          title: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'เลือกสี', 'Choose a color'))),
           content: SizedBox(
               width: 320,
               child: SingleChildScrollView(
@@ -66,7 +67,7 @@ class _BioColorPickerState extends State<_BioColorPicker> {
                             border: Border.all(color: Colors.grey),
                             borderRadius: BorderRadius.circular(AppTheme.radiusSm))),
                     const SizedBox(height: 8),
-                    Text(bioColorHex(_value.toColor())),
+                    PostDeeBalancedWrap(child: Text(bioColorHex(_value.toColor()))),
                     const SizedBox(height: 12),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       for (final hex in const [
@@ -128,10 +129,10 @@ class _BioColorPickerState extends State<_BioColorPicker> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: Text(linkInBioText(context, 'ยกเลิก', 'Cancel'))),
+                child: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ยกเลิก', 'Cancel')))),
             PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('link-in-bio-color-confirm'),
                 onPressed: () => Navigator.pop(context, _value.toColor()),
-                child: Text(linkInBioText(context, 'ใช้สีนี้', 'Use this color'))))
+                child: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ใช้สีนี้', 'Use this color')))))
           ]);
 }

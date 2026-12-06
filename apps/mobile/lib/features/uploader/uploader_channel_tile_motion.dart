@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_spring_motion.dart';
 
@@ -149,7 +150,7 @@ class _UploaderChannelTileMarkState extends State<UploaderChannelTileMark>
 
   // The leaving mark is painted as a glyph, not an [Icon], so it never
   // counts as the tile's current mark while it fades.
-  Widget _glyph(IconData icon, Color color) => Text.rich(
+  Widget _glyph(IconData icon, Color color) => PostDeeBalancedWrap(child: Text.rich(
         TextSpan(
           text: String.fromCharCode(icon.codePoint),
           style: TextStyle(
@@ -163,7 +164,7 @@ class _UploaderChannelTileMarkState extends State<UploaderChannelTileMark>
           ),
         ),
         textDirection: TextDirection.ltr,
-      );
+      ));
 
   @override
   Widget build(BuildContext context) {

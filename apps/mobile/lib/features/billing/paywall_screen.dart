@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../legal/japan_seller_notice.dart';
 import '../legal/legal_document_screen.dart';
 import '../platforms/social_platform.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart' show PostDeeFade, PostDeeMotion;
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_spring_motion.dart' show postDeeMotionAllowed;
@@ -260,10 +261,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
             key: ValueKey('paywall-topup-success-mark'),
             size: _successMarkSize),
         title: const _PaywallText('เติมเครดิตสำเร็จ'),
-        content: Text(_paywallText(context,
+        content: PostDeeBalancedWrap(child: Text(_paywallText(context,
           'เพิ่มเครดิตโพสต์ ${result.postUnits} เครดิต และเครดิต AI ${result.aiCaptions} เครดิตแล้ว เครดิตซื้อเพิ่มไม่หมดอายุ และจะใช้เครดิตรายเดือนก่อน',
           'Added ${result.postUnits} post credits and ${result.aiCaptions} AI credits. Purchased credits do not expire. Your monthly credits are used first.'),
-          textAlign: TextAlign.center),
+          textAlign: TextAlign.center)),
         actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const _PaywallText('ตกลง'))],
       ));
       unawaited(_loadAddon());
@@ -858,12 +859,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
   void _showBillingError(String message) {
     if (!_canUpdateScreen) return;
     ScaffoldMessenger.of(context).showSnackBar(postDeeToast(
-      Builder(builder: (context) => Text(ensureNoticeLanguage(
+      Builder(builder: (context) => PostDeeBalancedWrap(child: Text(ensureNoticeLanguage(
         _paywallMessage(context, message),
         postDeeLanguageCode(context),
         'ดำเนินการซื้อไม่สำเร็จ กรุณาลองใหม่ภายหลัง',
         'Could not complete the purchase. Please try again later.',
-      ))),
+      )))),
       tone: PostDeeToastTone.error,
     ));
   }
@@ -1163,7 +1164,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
         icon: const PostDeeSuccessMark(
             key: ValueKey('paywall-subscribe-success-mark'),
             size: _successMarkSize),
-        title: Text(_paywallText(context, 'สมัคร ${plan.name} สำเร็จ', 'Subscribed to ${plan.name}')),
+        title: PostDeeBalancedWrap(child: Text(_paywallText(context, 'สมัคร ${plan.name} สำเร็จ', 'Subscribed to ${plan.name}'))),
         content: const _PaywallText('ปลดล็อกฟีเจอร์ของแพ็กเกจเรียบร้อยแล้ว',
             textAlign: TextAlign.center),
         actions: [
@@ -1203,9 +1204,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
             key: ValueKey('paywall-restore-success-mark'),
             size: _successMarkSize),
         title: _PaywallText(title),
-        content: Text(
+        content: PostDeeBalancedWrap(child: Text(
             _paywallText(context, 'คืนสิทธิ์แพ็กเกจ ${plan.toUpperCase()} เรียบร้อยแล้ว', '${plan.toUpperCase()} plan access has been restored.'),
-            textAlign: TextAlign.center),
+            textAlign: TextAlign.center)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -1339,12 +1340,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     ],
                     if (_leftoverCreditsLine() case final line?) ...[
                       const SizedBox(height: AppTheme.spaceSm),
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         line,
                         key: const ValueKey('paywall-addon-balance'),
                         textAlign: TextAlign.center,
                         style: footerNoteStyle,
-                      ),
+                      )),
                     ],
                     const SizedBox(height: 16),
                     if (_priceLoadFailed && PostDeeLayout.canBuyPlans)
@@ -1606,12 +1607,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
           ],
           if (_leftoverCreditsLine() case final line?) ...[
             const SizedBox(height: AppTheme.spaceSm),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               line,
               key: const ValueKey('paywall-addon-balance'),
               textAlign: TextAlign.center,
               style: footerNoteStyle,
-            ),
+            )),
           ],
           const SizedBox(height: AppTheme.spaceSm),
           _PaywallText(
@@ -1944,14 +1945,14 @@ class _PlanCard extends StatelessWidget {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 plan.name,
                 style: TextStyle(
                   fontSize: AppTheme.fontHeading,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary,
                 ),
-              ),
+              )),
               if (showRecommended)
                 const _PlanBadge(
                   label: 'แนะนำ',
@@ -1996,7 +1997,7 @@ class _PlanCard extends StatelessWidget {
           // price; this line is smaller and never bolder.
           if (plan.priceDetail case final detail?) ...[
             const SizedBox(height: 2),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               detail,
               key: ValueKey('paywall-price-detail-${plan.id}'),
               style: TextStyle(
@@ -2004,7 +2005,7 @@ class _PlanCard extends StatelessWidget {
                 height: 1.4,
                 color: AppTheme.textSecondary,
               ),
-            ),
+            )),
           ],
           ],
             ),
@@ -2308,12 +2309,12 @@ class _PaywallText extends StatelessWidget {
   final int? maxLines;
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => PostDeeBalancedWrap(child: Text(
         _paywallMessage(context, message),
         style: style,
         textAlign: textAlign,
         maxLines: maxLines,
-      );
+      ));
 }
 
 String _paywallText(BuildContext context, String thai, String english) =>
@@ -2348,7 +2349,7 @@ class _PaywallLegalLink extends StatelessWidget {
             textStyle: AppTheme.uiFont(
                 fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600),
           ),
-          child: Text(label),
+          child: PostDeeBalancedWrap(child: Text(label)),
         ),
       );
 }

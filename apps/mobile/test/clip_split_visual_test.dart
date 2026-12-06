@@ -11,8 +11,8 @@ import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/platforms/social_platform.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_localizations.dart';
-import 'package:postdee_mobile/features/uploader/clip_split_prompt.dart';
 import 'package:postdee_mobile/features/uploader/clip_split_screen.dart';
+import 'package:postdee_mobile/features/uploader/long_clip_actions.dart';
 
 import 'support/line_break_expectations.dart';
 
@@ -93,8 +93,11 @@ Widget _app(
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: AppTheme.spaceLg),
-                  ClipSplitPrompt(
-                    onOpen: () => Navigator.of(context).push<void>(
+                  LongClipActions(
+                    overLengthCount: 2,
+                    onTrimToFit: () {},
+                    showSplit: true,
+                    onSplit: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(
                         builder: (_) => const ClipSplitScreen(
                           sourceDurationSeconds: 270,

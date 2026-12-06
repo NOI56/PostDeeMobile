@@ -401,8 +401,8 @@ class UploaderAccountSetSelector extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(uploaderText(context, 'โพสต์ลงบัญชีไหน', 'Post to which account'),
-              style: AppTheme.bodyStrong),
+          PostDeeBalancedWrap(child: Text(uploaderText(context, 'โพสต์ลงบัญชีไหน', 'Post to which account'),
+              style: AppTheme.bodyStrong)),
           const SizedBox(height: AppTheme.spaceXs),
           if (unavailable != null)
             PostDeeNotice(
@@ -424,10 +424,10 @@ class UploaderAccountSetSelector extends StatelessWidget {
             ),
           if (unavailable == null) ...[
             const SizedBox(height: AppTheme.spaceXs),
-            Text(
+            PostDeeBalancedWrap(child: Text(
                 uploaderText(context, 'โพสต์หนึ่งส่งไปได้ 1 บัญชี พร้อมทุกช่องทางในบัญชีนั้น',
                     'Each post goes to one account and all the channels in it.'),
-                style: AppTheme.captionText),
+                style: AppTheme.captionText)),
           ],
         ],
       ),

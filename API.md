@@ -4149,6 +4149,25 @@ Social connection trace {"action":"connect","platform":"TIKTOK","returnTarget":"
   temporarily unavailable" and `SOCIAL_CONNECTION_FAILED` as the failed
   action (for example "Could not connect your account"), not as PostDee
   being down.
+- **What PostProxy said about an attempt (2026-12-06):** PostProxy documents
+  no answer for a Google account without a YouTube channel, so these show
+  which answer it gives. The `return` line (`action` `return`, from
+  `GET /social-connections/postproxy/return`) has `providerError` (the
+  return URL's `error_code`: `user_abandoned`,
+  `account_is_already_connected`, `update_failed` or `unknown`) and, when it
+  is `unknown`, `providerErrorCode` with the code PostProxy actually sent. A
+  `refresh` line that ends `pending`, `provider_failed` because the reported
+  profile is inactive with a reason, or `no_new_integration` while the
+  group holds a profile for the platform adds `providerProfileStatus`
+  (`active`, `expired`, `inactive`, or `missing` when a reported profile is
+  not listed yet) and `providerInactiveReason` (PostProxy's
+  `inactive_reason`, such as `network_taken`). `providerErrorCode` and
+  `providerInactiveReason` are logged only when they look like a code
+  (letters, digits, `_`, `.` or `-`, at most 64 characters) and as
+  `unreadable` otherwise, because the return route is public. Example:
+  `{"action":"return","attempt":true,"platform":"YOUTUBE_SHORTS","providerError":"unknown","providerErrorCode":"some_new_code","returnTarget":"android","status":302,"outcome":"return_recorded"}`.
+  No response changes. The free plan's provider sends the browser straight
+  back to the app, so its attempts have no `return` line.
 - **`platform`** is logged only after it is validated, or from the stored
   attempt; `returnTarget` only when it is `android`, `android-staging`, `ios`
   or `ios-staging`.

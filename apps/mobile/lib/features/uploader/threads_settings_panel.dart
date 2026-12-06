@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'channel_localizations.dart';
 import 'platform_settings_scaffold.dart';
 import 'threads_topic.dart';
@@ -80,14 +81,14 @@ class _ThreadsSettingsPanelState extends State<ThreadsSettingsPanel> {
             },
           ),
           const SizedBox(height: 6),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             _followsCaption && _topic.text.isNotEmpty
                 ? _text('ใช้แฮชแท็กแรกของแคปชั่น · $length/$threadsTopicMaxLength',
                     "From the caption's first hashtag · $length/$threadsTopicMaxLength")
                 : '$length/$threadsTopicMaxLength',
             key: ValueKey('${widget.keyPrefix}-topic-note'),
             style: quiet,
-          ),
+          )),
         ]),
       ),
       const SizedBox(height: 12),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
+import '../shared/postdee_line_breaks.dart';
 
 bool coverEditorUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -70,10 +71,10 @@ class CoverEditorText extends StatelessWidget {
   final bool? softWrap;
   @override
   Widget build(BuildContext context) =>
-      Text(localizeCoverEditorMessage(context, message),
+      PostDeeBalancedWrap(child: Text(localizeCoverEditorMessage(context, message),
           style: style,
           textAlign: textAlign,
           maxLines: maxLines,
           overflow: overflow,
-          softWrap: softWrap);
+          softWrap: softWrap));
 }

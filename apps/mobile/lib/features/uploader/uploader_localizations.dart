@@ -4,10 +4,12 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../platforms/social_platform.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'caption_localizations.dart';
 import 'channel_localizations.dart';
 import 'review_localizations.dart';
 import 'publish_submission_localizations.dart';
+import 'uploader_step_order.dart';
 
 bool uploaderUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -75,9 +77,10 @@ String _localizeUploaderMessage(BuildContext context, String message) {
           r'^ขั้นตอนที่ ([1-4]) จาก 4 · (เลือกคลิป|เขียนแคปชั่น|เลือกช่องทาง|ตรวจทาน)( เสร็จแล้ว)?$'),
       message);
   if (step != null) {
-    final index = int.parse(step[1]!) - 1;
+    final place = int.parse(step[1]!) - 1;
+    // Indexed by step identity; the number is the step's place in the order.
     const titles = ['เลือกคลิป', 'เขียนแคปชั่น', 'เลือกช่องทาง', 'ตรวจทาน'];
-    if (titles[index] == step[2]) {
+    if (titles[UploaderStepOrder.order[place]] == step[2]) {
       return 'Step ${step[1]} of 4 · ${_englishMessages[step[2]]}${step[3] == null ? '' : ' · Completed'}';
     }
   }
@@ -285,6 +288,7 @@ const _englishMessages = <String, String>{
   'ยืนยันตั้งเวลา': 'Confirm schedule',
   'แก้แคปชั่นก่อนส่ง': 'Edit the caption before sending',
   'ตรวจปลายทางก่อนส่ง': 'Check destinations before sending',
+  'ถัดไป: เลือกคลิป': 'Next: Video',
   'ถัดไป: เขียนแคปชั่น': 'Next: Caption',
   'ถัดไป: เลือกช่องทาง': 'Next: Channels',
   'ถัดไป: ตรวจทาน': 'Next: Review',
@@ -402,11 +406,11 @@ class UploaderText extends StatelessWidget {
   final TextOverflow? overflow;
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => PostDeeBalancedWrap(child: Text(
         localizeUploaderMessage(context, message),
         style: style,
         textAlign: textAlign,
         maxLines: maxLines,
         overflow: overflow,
-      );
+      ));
 }

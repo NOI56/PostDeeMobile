@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'support_page_parts.dart';
 
 class HelpQuestion {
@@ -17,11 +18,12 @@ class HelpContent {
   static const title = SupportText('ช่วยเหลือ', 'Help');
 
   static const gettingStarted = SupportText('เริ่มต้นใช้งาน', 'Getting started');
+  // Numbered on screen, so it follows the order Create post asks for them.
   static const steps = [
     SupportText(
-        'เลือกคลิปที่ต้องการโพสต์', 'Choose the video you want to post.'),
-    SupportText(
         'เลือกช่องทางที่จะโพสต์', 'Select the channels you want to post to.'),
+    SupportText(
+        'เลือกคลิปที่ต้องการโพสต์', 'Choose the video you want to post.'),
     SupportText('โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน',
         'Post now or schedule your post in the calendar.'),
   ];
@@ -138,24 +140,24 @@ class _HelpStepRow extends StatelessWidget {
               color: AppTheme.mint,
               shape: BoxShape.circle,
             ),
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               '$number',
               style: TextStyle(
                 fontSize: AppTheme.fontLabel,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.accentCyanInk,
               ),
-            ),
+            )),
           ),
           const SizedBox(width: AppTheme.spaceMd),
           Expanded(
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               text,
               style: TextStyle(
                 fontSize: AppTheme.fontBody,
                 color: AppTheme.textPrimary,
               ),
-            ),
+            )),
           ),
         ],
       ),
@@ -184,11 +186,11 @@ class _HelpFaqRowState extends State<_HelpFaqRow> {
     final answer = _expanded
         ? Padding(
             padding: const EdgeInsets.fromLTRB(15, 0, 15, 14),
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               widget.item.answer.of(context),
               key: ValueKey('help-faq-answer-${widget.index}'),
               style: AppTheme.labelText.copyWith(height: 1.6),
-            ),
+            )),
           )
         : const SizedBox(width: double.infinity);
     return Column(
@@ -209,14 +211,14 @@ class _HelpFaqRowState extends State<_HelpFaqRow> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
+                      child: PostDeeBalancedWrap(child: Text(
                         widget.item.question.of(context),
                         style: TextStyle(
                           fontSize: AppTheme.fontBody,
                           fontWeight: FontWeight.w600,
                           color: AppTheme.textPrimary,
                         ),
-                      ),
+                      )),
                     ),
                     const SizedBox(width: AppTheme.spaceSm),
                     AnimatedRotation(

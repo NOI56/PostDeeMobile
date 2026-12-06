@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'postdee_line_breaks.dart';
 import 'postdee_press_feedback.dart';
 import 'postdee_sheet.dart';
 
@@ -61,21 +62,25 @@ Future<bool?> showPostDeeStatusSheet(
               children: [
                 // Owner decision 2026-12-01: no decorative icon chip above
                 // the title. The icon fields stay in the data for callers.
-                Text(
-                  viewData.title,
-                  style: TextStyle(
-                    fontSize: AppTheme.fontHeading,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary,
+                PostDeeBalancedWrap(
+                  child: Text(
+                    viewData.title,
+                    style: TextStyle(
+                      fontSize: AppTheme.fontHeading,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  viewData.body,
-                  style: TextStyle(
-                    fontSize: AppTheme.fontLabel,
-                    height: 1.55,
-                    color: AppTheme.textSecondary,
+                PostDeeBalancedWrap(
+                  child: Text(
+                    viewData.body,
+                    style: TextStyle(
+                      fontSize: AppTheme.fontLabel,
+                      height: 1.55,
+                      color: AppTheme.textSecondary,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -99,7 +104,7 @@ Future<bool?> showPostDeeStatusSheet(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            child: Text(viewData.secondaryLabel!),
+                            child: PostDeeBalancedWrap(child: Text(viewData.secondaryLabel!)),
                           )),
                         ),
                       ),
@@ -121,7 +126,7 @@ Future<bool?> showPostDeeStatusSheet(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          child: Text(viewData.primaryLabel),
+                          child: PostDeeBalancedWrap(child: Text(viewData.primaryLabel)),
                         )),
                       ),
                     ),

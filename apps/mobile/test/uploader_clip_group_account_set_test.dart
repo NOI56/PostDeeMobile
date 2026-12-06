@@ -268,12 +268,20 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
   await _settle(tester);
 }
 
+/// A set opens on its caption step; its channels step comes first in the
+/// order and is reached from the header.
 Future<void> _toChannels(WidgetTester tester) async {
-  await _tap(tester, _key('uploader-wizard-next'));
+  await _tap(tester, _key('uploader-progress-2'));
   expect(_key('uploader-step-platforms'), findsOneWidget);
 }
 
+/// From the channels step, Next walks the prepared clips and the caption
+/// to review.
 Future<void> _toReviewAndSend(WidgetTester tester) async {
+  await _tap(tester, _key('uploader-wizard-next'));
+  expect(_key('uploader-step-video'), findsOneWidget);
+  await _tap(tester, _key('uploader-wizard-next'));
+  expect(_key('uploader-step-caption'), findsOneWidget);
   await _tap(tester, _key('uploader-wizard-next'));
   expect(_key('uploader-step-review'), findsOneWidget);
   await _tap(tester, _key('publish-review-confirm'));

@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 import '../../core/media/video_duration_probe.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'cover_editor_localizations.dart';
 import 'cover_image_processor.dart';
@@ -393,7 +394,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                           horizontal: 7,
                           vertical: 4,
                         ),
-                        child: Text(
+                        child: PostDeeBalancedWrap(child: Text(
                           formatReviewVideoClock(
                             Duration(
                               milliseconds: _design.coverFrameTimeMs,
@@ -404,7 +405,7 @@ class _CoverEditorScreenState extends State<CoverEditorScreen> {
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
-                        ),
+                        )),
                       ),
                     ),
                   ),
@@ -530,14 +531,14 @@ class CoverPlatformCapabilityNotice extends StatelessWidget {
           for (final message in messages)
             Padding(
               padding: const EdgeInsets.only(top: 3),
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                 '• ${localizeReviewMessage(context, message)}',
                 style: TextStyle(
                   color: AppTheme.textSecondary,
                   fontSize: compact ? 10.5 : 11.5,
                   height: 1.35,
                 ),
-              ),
+              )),
             ),
         ],
       ),

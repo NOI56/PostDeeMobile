@@ -203,7 +203,7 @@ class _PeriodControls extends StatelessWidget {
               minimumSize: const Size(0, PostDeeWebMetrics.headerActionSize),
               padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceMd),
             ),
-            child: Text(postDeeText(context, 'วันนี้', 'Today')),
+            child: PostDeeBalancedWrap(child: Text(postDeeText(context, 'วันนี้', 'Today'))),
           ),
         ),
       ],
@@ -340,7 +340,7 @@ class _CreateButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
         ),
         icon: const Icon(Icons.add_rounded, size: 20),
-        label: Text(postDeeText(context, 'สร้างโพสต์', 'Create post')),
+        label: PostDeeBalancedWrap(child: Text(postDeeText(context, 'สร้างโพสต์', 'Create post'))),
       ),
     );
   }
@@ -975,10 +975,10 @@ class _PostChip extends StatelessWidget {
               children: [
                 Text(time, maxLines: 1, style: timeStyle),
                 if (caption.isNotEmpty)
-                  Text(caption,
+                  PostDeeBalancedWrap(child: Text(caption,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: captionStyle),
+                      style: captionStyle)),
               ],
             ),
           )
@@ -1219,8 +1219,8 @@ class _DayPanel extends StatelessWidget {
                           horizontal: AppTheme.spaceSm),
                     ),
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: Text(postDeeText(context, 'สร้างโพสต์ในวันที่เลือก',
-                        'Create post for this day')),
+                    label: PostDeeBalancedWrap(child: Text(postDeeText(context, 'สร้างโพสต์ในวันที่เลือก',
+                        'Create post for this day'))),
                   ),
               ],
             ),
@@ -1312,14 +1312,14 @@ class _EmptyDay extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          PostDeeBalancedWrap(child: Text(
             keepWordsTogether(view.platformFilter == 'all'
                 ? postDeeText(
                     context, 'วันที่เลือกยังไม่มีโพสต์', 'No posts on this day')
                 : postDeeText(context, 'ไม่มีโพสต์สำหรับช่องทางนี้',
                     'No posts for this channel')),
             style: AppTheme.labelText,
-          ),
+          )),
           const SizedBox(height: AppTheme.spaceXs),
           if (view.selectedDayIsPast)
             TextButton(
@@ -1327,7 +1327,7 @@ class _EmptyDay extends StatelessWidget {
               onPressed: view.showToday,
               style: linkStyle,
               child:
-                  Text(postDeeText(context, 'กลับไปวันนี้', 'Back to today')),
+                  PostDeeBalancedWrap(child: Text(postDeeText(context, 'กลับไปวันนี้', 'Back to today'))),
             ),
           if (next != null)
             TextButton.icon(
@@ -1336,10 +1336,10 @@ class _EmptyDay extends StatelessWidget {
               style: linkStyle,
               iconAlignment: IconAlignment.end,
               icon: const Icon(Icons.chevron_right_rounded, size: 20),
-              label: Text(postDeeText(
+              label: PostDeeBalancedWrap(child: Text(postDeeText(
                   context,
                   'โพสต์ถัดไป · ${postDeeDate(next, languageCode: language)}',
-                  'Next post · ${postDeeDate(next, languageCode: language)}')),
+                  'Next post · ${postDeeDate(next, languageCode: language)}'))),
             ),
         ],
       ),
@@ -1401,7 +1401,7 @@ class _DayPostRow extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          PostDeeBalancedWrap(child: Text(
                             shownCaption,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -1409,14 +1409,14 @@ class _DayPostRow extends StatelessWidget {
                                 color: caption.isEmpty
                                     ? AppTheme.textMuted
                                     : AppTheme.textPrimary),
-                          ),
+                          )),
                           const SizedBox(height: AppTheme.spaceXs),
                           Wrap(
                             spacing: AppTheme.spaceXs,
                             runSpacing: AppTheme.spaceXs,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text('$time ·', style: AppTheme.labelText),
+                              PostDeeBalancedWrap(child: Text('$time ·', style: AppTheme.labelText)),
                               for (final platform in platforms)
                                 SocialPlatformLogo(
                                   key: ValueKey(

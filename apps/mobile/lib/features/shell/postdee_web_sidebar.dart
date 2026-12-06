@@ -321,14 +321,14 @@ class _WebAccountRow extends StatelessWidget {
                       child: SizedBox.square(
                         dimension: PostDeeWebMetrics.avatarSize,
                         child: Center(
-                          child: Text(
+                          child: PostDeeBalancedWrap(child: Text(
                             initial,
                             style: AppTheme.uiFont(
                               fontSize: AppTheme.fontButton,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.accentCyanInk,
                             ),
-                          ),
+                          )),
                         ),
                       ),
                     ),

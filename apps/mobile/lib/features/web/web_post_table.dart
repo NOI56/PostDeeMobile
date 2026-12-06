@@ -11,6 +11,7 @@ import '../shared/post_status_pill.dart';
 import '../shared/post_thumbnail_store.dart';
 import '../shared/post_video_thumbnail.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
 
@@ -259,14 +260,14 @@ class WebPostTableRow extends StatelessWidget {
         const SizedBox(width: _cellGap),
         SizedBox(
           width: columns.time,
-          child: Text(
+          child: PostDeeBalancedWrap(child: Text(
             time,
             maxLines: 2,
             style: AppTheme.uiFont(
               fontSize: AppTheme.fontLabel,
               color: AppTheme.textSecondary,
             ),
-          ),
+          )),
         ),
         const SizedBox(width: _cellGap),
         SizedBox(

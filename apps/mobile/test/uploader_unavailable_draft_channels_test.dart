@@ -8,7 +8,8 @@ import 'uploader_channels_english_test.dart'
         ChannelsEnglishFixture,
         channelEnglishConnections,
         channelEnglishIsSelected;
-import 'uploader_review_english_test.dart' show ReviewEnglishFixture;
+import 'uploader_review_english_test.dart'
+    show ReviewEnglishFixture, reviewEnglishNextToReview;
 import 'uploader_video_english_test.dart'
     show videoEnglishOwner, tapVideoEnglishControl, revealVideoEnglishControl;
 
@@ -22,7 +23,8 @@ const _genericEnglish = 'Connect and select at least 1 channel first.';
 const _removeKey = ValueKey('uploader-remove-unavailable-channels');
 
 /// Opens a saved draft that selected TikTok (connected) and Instagram Reels
-/// (not connected now), and stops on the channels step.
+/// (not connected now). A resumed draft opens on the channels step; the
+/// seller visits the caption and comes back to it from the header.
 Future<ReviewEnglishFixture> _openDraftOnChannels(
     WidgetTester tester, Locale locale) async {
   final fixture = ReviewEnglishFixture(locale: locale);
@@ -31,8 +33,9 @@ Future<ReviewEnglishFixture> _openDraftOnChannels(
   fixture.connections = [channelEnglishConnections.first];
   await tester.pumpWidget(fixture.app());
   await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('uploader-step-body-2')), findsOneWidget);
   await tapVideoEnglishControl(tester, 'uploader-progress-1');
-  await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+  await tapVideoEnglishControl(tester, 'uploader-progress-2');
   expect(
       find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
   expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
@@ -95,7 +98,7 @@ void main() {
         .isEmpty) {
       await tapVideoEnglishControl(tester, 'uploader-progress-2');
     }
-    await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+    await reviewEnglishNextToReview(tester);
     expect(find.byKey(const ValueKey('uploader-step-review')), findsOneWidget);
     expect(fixture.posts, isEmpty);
     expect(tester.takeException(), isNull);

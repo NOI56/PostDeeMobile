@@ -555,13 +555,13 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
               if (plan != null) ...[
                 Semantics(
                   liveRegion: true,
-                  child: Text(
+                  child: PostDeeBalancedWrap(child: Text(
                     keepWordsTogether(_costText(plan.totalPostUnits)),
                     key: const ValueKey('clip-split-total-units'),
                     textAlign: TextAlign.center,
                     style: AppTheme.labelText
                         .copyWith(color: AppTheme.textSecondary),
-                  ),
+                  )),
                 ),
                 const SizedBox(height: AppTheme.spaceMd),
               ],
@@ -611,7 +611,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 known
                     ? clipSplitText(
                         context,
@@ -621,16 +621,16 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                         context, 'ยังไม่ทราบความยาว', 'Length unavailable'),
                 key: const ValueKey('clip-split-source-length'),
                 style: AppTheme.bodyStrong,
-              ),
+              )),
               const SizedBox(height: AppTheme.spaceXs),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(clipSplitText(
                     context,
                     'ต้นฉบับยังอยู่ครบ · ยังไม่โพสต์จนกว่าคุณจะยืนยัน',
                     'Your original is kept · Nothing posts until you confirm')),
                 style: AppTheme.captionText
                     .copyWith(color: AppTheme.textSecondary),
-              ),
+              )),
             ],
           ),
         ),
@@ -688,12 +688,12 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     keepWordsTogether(clipSplitText(context,
                         'แต่ละช่องทางจะได้', 'What each channel gets')),
                     style: AppTheme.labelText
                         .copyWith(color: AppTheme.textSecondary),
-                  ),
+                  )),
                   TextButton(
                     key: const ValueKey('clip-split-edit-channels'),
                     onPressed: _locked ? null : _openChannels,
@@ -734,16 +734,16 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
     final Widget? trailing = split
         ? Row(mainAxisSize: MainAxisSize.min, children: [
             Flexible(
-              child: Text(clipSplitPartsText(context, channel.segments.length),
+              child: PostDeeBalancedWrap(child: Text(clipSplitPartsText(context, channel.segments.length),
                   style: AppTheme.bodyStrong
-                      .copyWith(color: AppTheme.accentCyanInk)),
+                      .copyWith(color: AppTheme.accentCyanInk))),
             ),
             Icon(Icons.chevron_right_rounded, color: AppTheme.accentCyanInk),
           ])
         : channel != null
-            ? Text(clipSplitText(context, 'คลิปเต็ม', 'Full video'),
+            ? PostDeeBalancedWrap(child: Text(clipSplitText(context, 'คลิปเต็ม', 'Full video'),
                 style:
-                    AppTheme.labelText.copyWith(color: AppTheme.textSecondary))
+                    AppTheme.labelText.copyWith(color: AppTheme.textSecondary)))
             : null;
     final content = Padding(
       padding: const EdgeInsets.symmetric(
@@ -774,9 +774,9 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                                   ? AppTheme.textPrimary
                                   : AppTheme.textSecondary)),
                     ),
-                    Text(keepWordsTogether(caption),
+                    PostDeeBalancedWrap(child: Text(keepWordsTogether(caption),
                         style: AppTheme.captionText
-                            .copyWith(color: AppTheme.textSecondary)),
+                            .copyWith(color: AppTheme.textSecondary))),
                   ],
                 ),
               ),
@@ -849,15 +849,15 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
         contentPadding: EdgeInsets.zero,
         value: same,
         onChanged: _locked || (shared == null && !same) ? null : _setSameParts,
-        title: Text(
+        title: PostDeeBalancedWrap(child: Text(
           keepWordsTogether(clipSplitText(context, 'ใช้ตอนเดียวกันทุกช่องทาง',
               'Use the same parts everywhere')),
           style: AppTheme.bodyStrong,
-        ),
-        subtitle: Text(
+        )),
+        subtitle: PostDeeBalancedWrap(child: Text(
           keepWordsTogether(subtitle),
           style: AppTheme.captionText.copyWith(color: AppTheme.textSecondary),
-        ),
+        )),
       ),
     );
   }
@@ -905,8 +905,8 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                             title: PostDeeOneLine(
                                 alignment: AlignmentDirectional.centerStart,
                                 child: Text(platform.label)),
-                            subtitle: Text(
-                                keepWordsTogether(_channelLimit(platform))),
+                            subtitle: PostDeeBalancedWrap(child: Text(
+                                keepWordsTogether(_channelLimit(platform)))),
                             onChanged: !_canSelect(platform) || _locked
                                 ? null
                                 : (checked) =>
@@ -1046,10 +1046,10 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                         key: const ValueKey('clip-split-reset-ranges'),
                         onPressed:
                             _locked ? null : () => _resetRanges(platform),
-                        child: Text(clipSplitText(
+                        child: PostDeeBalancedWrap(child: Text(clipSplitText(
                             context,
                             'คืนทุกตอนเป็นอัตโนมัติ',
-                            'Reset all parts to automatic')),
+                            'Reset all parts to automatic'))),
                       ),
                     ),
                   ],
@@ -1101,7 +1101,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                 : () {
                     if (current) _editRange(channel, index);
                   },
-            child: Text(clipSplitText(context, 'ปรับ', 'Adjust')),
+            child: PostDeeBalancedWrap(child: Text(clipSplitText(context, 'ปรับ', 'Adjust'))),
           ),
           if (removable)
             IconButton(
@@ -1135,16 +1135,16 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(clipSplitText(context, 'ตอน $number', 'Part $number'),
-                    style: AppTheme.bodyStrong),
-                Text(
+                PostDeeBalancedWrap(child: Text(clipSplitText(context, 'ตอน $number', 'Part $number'),
+                    style: AppTheme.bodyStrong)),
+                PostDeeBalancedWrap(child: Text(
                   keepWordsTogether(clipSplitText(
                       context,
                       '$range · ยาว $length นาที',
                       '$range · $length min long')),
                   style: AppTheme.captionText
                       .copyWith(color: AppTheme.textSecondary),
-                ),
+                )),
                 if (!beside) actions,
               ],
             ),
@@ -1166,7 +1166,7 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                 color: AppTheme.textMuted, size: 18),
             const SizedBox(width: AppTheme.spaceSm),
             Expanded(
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(removal.shared
                     ? clipSplitText(
                         context,
@@ -1175,13 +1175,13 @@ class _ClipSplitScreenState extends State<ClipSplitScreen> {
                     : clipSplitText(context, 'ลบตอน ${removal.number} แล้ว',
                         'Removed part ${removal.number}')),
                 style: AppTheme.labelText,
-              ),
+              )),
             ),
             const SizedBox(width: AppTheme.spaceSm),
             TextButton(
               key: const ValueKey('clip-split-undo-remove'),
               onPressed: _locked ? null : _undoRemove,
-              child: Text(clipSplitText(context, 'เลิกทำ', 'Undo')),
+              child: PostDeeBalancedWrap(child: Text(clipSplitText(context, 'เลิกทำ', 'Undo'))),
             ),
           ]),
         ),
@@ -1451,12 +1451,12 @@ class _ClipRangePreviewScreenState extends State<_ClipRangePreviewScreen>
                   ? Center(
                       child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Text(
+                      child: PostDeeBalancedWrap(child: Text(
                           clipSplitText(
                               context,
                               'ยังเปิดตัวอย่างคลิปไม่ได้ กรุณากลับไปลองใหม่',
                               'Could not open this preview. Go back and try again.'),
-                          textAlign: TextAlign.center),
+                          textAlign: TextAlign.center)),
                     ))
                   : ColoredBox(
                       color: Colors.black,

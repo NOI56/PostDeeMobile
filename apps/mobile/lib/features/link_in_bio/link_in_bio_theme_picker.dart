@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'link_in_bio_color_picker.dart' show BioOwnedModalScope;
 import 'link_in_bio_composition_art.dart' show BioDecorationDecodeScale;
 
@@ -123,16 +124,16 @@ class _BioThemePickerState extends State<BioThemePicker> {
                               child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                Text(
+                                PostDeeBalancedWrap(child: Text(
                                     localizeLinkInBioMessage(
                                         context, template.name),
-                                    style: AppTheme.sectionTitle),
-                                Text(
+                                    style: AppTheme.sectionTitle)),
+                                PostDeeBalancedWrap(child: Text(
                                     localizeLinkInBioMessage(
                                         context,
                                         profileTemplateCategories[
                                             template.category]!),
-                                    style: const TextStyle(fontSize: AppTheme.fontLabel)),
+                                    style: const TextStyle(fontSize: AppTheme.fontLabel))),
                               ])),
                           BioUiPress(
                               child: IconButton(
@@ -152,12 +153,12 @@ class _BioThemePickerState extends State<BioThemePicker> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Text(linkInBioText(context, 'ธีมนี้ต้องสมัครแพ็กเกจ', 'This theme needs a paid plan'),
+                          PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ธีมนี้ต้องสมัครแพ็กเกจ', 'This theme needs a paid plan'),
                               key: const ValueKey('link-in-bio-template-membership-required'),
-                              style: const TextStyle(fontWeight: FontWeight.w700)),
-                          Text(linkInBioText(context,
+                              style: const TextStyle(fontWeight: FontWeight.w700))),
+                          PostDeeBalancedWrap(child: Text(linkInBioText(context,
                               'ดูตัวอย่างได้ สมัคร Starter, Pro หรือ Business เพื่อนำไปใช้',
-                              'Preview this theme. Subscribe to Starter, Pro or Business to apply it.')),
+                              'Preview this theme. Subscribe to Starter, Pro or Business to apply it.'))),
                           if (widget.onMembershipRetry != null)
                             TextButton(key: const ValueKey('link-in-bio-template-membership-retry'),
                                 onPressed: _applying ? null : () async {
@@ -168,11 +169,11 @@ class _BioThemePickerState extends State<BioThemePicker> {
                                     if (context.mounted) update(() {});
                                   }
                                 },
-                                child: Text(linkInBioText(context, 'ตรวจแพ็กเกจอีกครั้ง', 'Check my plan again'))),
+                                child: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ตรวจแพ็กเกจอีกครั้ง', 'Check my plan again')))),
                           if (widget.onMembershipRequested != null)
                             TextButton(key: const ValueKey('link-in-bio-template-membership-plans'),
                                 onPressed: _applying ? null : widget.onMembershipRequested,
-                                child: Text(linkInBioText(context, 'ดูแพ็กเกจ', 'View plans'))),
+                                child: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ดูแพ็กเกจ', 'View plans')))),
                         ])),
                             widget.imageRevision == null
                                 ? _page(candidate)
@@ -203,10 +204,10 @@ class _BioThemePickerState extends State<BioThemePicker> {
                                             if (context.mounted) update(() {});
                                           }
                                         },
-                                        child: Text(linkInBioText(
+                                        child: PostDeeBalancedWrap(child: Text(linkInBioText(
                                             context,
                                             'ใช้กับฉบับร่าง',
-                                            'Apply to draft'))))))),
+                                            'Apply to draft')))))))),
                   ])));
           }));
         });
@@ -249,24 +250,24 @@ class _BioThemePickerState extends State<BioThemePicker> {
               onSelected: (_) => setState(() => _category = category))),
       ]),
       const SizedBox(height: 12),
-      Text(
+      PostDeeBalancedWrap(child: Text(
           linkInBioText(
               context,
               '${profileTemplateCategories[_category]} · ${templates.length} ธีม',
               '${localizeLinkInBioMessage(context, profileTemplateCategories[_category]!)} · ${templates.length} themes'),
           key: const ValueKey('link-in-bio-category-heading'),
-          style: const TextStyle(fontWeight: FontWeight.w700)),
+          style: const TextStyle(fontWeight: FontWeight.w700))),
       const SizedBox(height: 4),
-      Text(
+      PostDeeBalancedWrap(child: Text(
           linkInBioText(
               context,
               'แตะธีมเพื่อดูตัวอย่างกับร้านของคุณ',
               'Tap a theme to preview it with your store.'),
-          style: const TextStyle(fontSize: AppTheme.fontCaption)),
+          style: const TextStyle(fontSize: AppTheme.fontCaption))),
       if (current != null || widget.appearance.themeId != 'minimal')
         Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
                 savedOnly ? linkInBioText(context,
                     'ธีม ${current?.name ?? linkInBioThemeNames[widget.appearance.themeId]} ยังเก็บไว้ให้ · ตอนนี้ใช้ธีมเรียบง่ายจนกว่าจะสมัครแพ็กเกจ',
                     '${localizeLinkInBioMessage(context, current?.name ?? linkInBioThemeNames[widget.appearance.themeId] ?? '')} is kept · Using Minimal until you subscribe.') : linkInBioText(
@@ -274,7 +275,7 @@ class _BioThemePickerState extends State<BioThemePicker> {
                     'กำลังใช้ ${current?.name ?? linkInBioThemeNames[widget.appearance.themeId]}',
                     'Currently using ${localizeLinkInBioMessage(context, current?.name ?? linkInBioThemeNames[widget.appearance.themeId] ?? '')}'),
                 key: savedOnly ? const ValueKey('link-in-bio-saved-theme-membership') : null,
-                style: TextStyle(fontSize: AppTheme.fontCaption, color: colors.primary))),
+                style: TextStyle(fontSize: AppTheme.fontCaption, color: colors.primary)))),
       const SizedBox(height: 12),
       LayoutBuilder(
           builder: (_, size) => BioUiEntrance(
@@ -332,7 +333,7 @@ class _BioThemePickerState extends State<BioThemePicker> {
                                                 const SizedBox(height: 8),
                                                 Row(children: [
                                                   Expanded(
-                                                      child: Text(
+                                                      child: PostDeeBalancedWrap(child: Text(
                                                           localizeLinkInBioMessage(
                                                               context,
                                                               template.name),
@@ -356,7 +357,7 @@ class _BioThemePickerState extends State<BioThemePicker> {
                                                               ? TextOverflow
                                                                   .visible
                                                               : TextOverflow
-                                                                  .ellipsis)),
+                                                                  .ellipsis))),
                                                   if (widget.appearance
                                                           .templateId ==
                                                       template.id)

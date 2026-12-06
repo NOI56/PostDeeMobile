@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../shared/postdee_line_breaks.dart';
 import 'publish_post_preview.dart';
 
 /// The full-screen look every clip viewer shares with the review preview:
@@ -170,9 +171,9 @@ class PostVideoImmersiveFrame extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
-                      child: Text(message,
+                      child: PostDeeBalancedWrap(child: Text(message,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white)),
+                          style: const TextStyle(color: Colors.white))),
                     ),
                   ),
                 ),

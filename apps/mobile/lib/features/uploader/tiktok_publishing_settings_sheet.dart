@@ -8,6 +8,7 @@ import '../../core/auth/auth_session.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_toast.dart';
@@ -352,9 +353,9 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
               : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (widget.clipContextLabel case final label?) ...[
-          Text(label,
+          PostDeeBalancedWrap(child: Text(label,
               key: const ValueKey('tiktok-clip-context'),
-              style: Theme.of(context).textTheme.titleSmall),
+              style: Theme.of(context).textTheme.titleSmall)),
           const SizedBox(height: 12),
         ],
         // With Direct Post closed only one way to send is left, so there is
@@ -552,10 +553,10 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
                       Padding(
                           key: const ValueKey('uploader-tiktok-music-line'),
                           padding: const EdgeInsets.only(top: 8),
-                          child: Text(channelText(
+                          child: PostDeeBalancedWrap(child: Text(channelText(
                               context,
                               'เมื่อโพสต์ ถือว่าคุณยอมรับเงื่อนไขการใช้เพลงของ TikTok',
-                              'By posting, you agree to TikTok’s Music Usage Confirmation.')))
+                              'By posting, you agree to TikTok’s Music Usage Confirmation.'))))
                     else
                     CheckboxListTile(
                         key: const ValueKey('uploader-tiktok-music-consent'),
@@ -603,10 +604,10 @@ class _TikTokSettingsState extends State<TikTokPublishingSettingsSheet> {
           ChannelText(tikTokPrivacyLabel(TikTokPrivacyLevel.publicToEveryone),
               style: AppTheme.bodyStrong),
           const SizedBox(height: AppTheme.spaceXs),
-          Text(
+          PostDeeBalancedWrap(child: Text(
               channelText(context, 'โพสต์ตรงไป TikTok จะเผยแพร่ให้ทุกคนเห็นเสมอ',
                   'Direct posts to TikTok are always public.'),
-              style: AppTheme.captionText),
+              style: AppTheme.captionText)),
         ]),
       );
 

@@ -25,7 +25,8 @@ extension _UploaderActionBar on _UploaderScreenState {
           primaryCallback = () {
             final cover = _clearActiveDraftFormState();
             if (cover != null) unawaited(cover.cleanupTemporaryFiles());
-            _updateClipGroupState(() => _currentStep = 0);
+            _updateClipGroupState(
+                () => _currentStep = UploaderStepOrder.first);
           };
         } else if (reviewController.canSubmit) {
           primaryCallback = reviewController.submit;
@@ -35,10 +36,15 @@ extension _UploaderActionBar on _UploaderScreenState {
         primaryCallback = _reviewThenPost;
       }
     }
+    // Null on the first step, which has no Back button.
+    final previousStep = _previousWizardStep;
+    final nextStep = UploaderStepOrder.next(_currentStep);
     final backAction = _press(
         PostDeePressFeedback(child: OutlinedButton(
           key: const ValueKey('uploader-wizard-back'),
-          onPressed: _formBusy ? null : () => _goToStep(_currentStep - 1),
+          onPressed: _formBusy || previousStep == null
+              ? null
+              : () => _goToStep(previousStep),
           child: const PostDeeOneLine(
               child: UploaderText('ย้อนกลับ', textAlign: TextAlign.center)),
         )),
@@ -57,17 +63,17 @@ extension _UploaderActionBar on _UploaderScreenState {
                 minimumSize: Size.fromHeight(
                     lerpDouble(52, AppTheme.buttonMinHeight, collapse)!)),
             child: reviewController != null
-                ? Text(reviewController.isComplete
+                ? PostDeeBalancedWrap(child: Text(reviewController.isComplete
                     ? uploaderText(context, 'เสร็จแล้ว', 'Done')
                     : reviewController.confirmLabel ??
                         uploaderText(context, 'ยืนยันส่งโพสต์', 'Confirm and send'),
-                    textAlign: TextAlign.center)
+                    textAlign: TextAlign.center))
                 : UploaderText(
               _formBusy
                   ? 'กำลังดำเนินการ...'
-                  : _currentStep == 3
+                  : _currentStep == 3 || nextStep == null
                       ? _reviewConfirmLabel
-                      : 'ถัดไป: ${_UploaderScreenState._wizardStepTitles[_currentStep + 1]}',
+                      : 'ถัดไป: ${_UploaderScreenState._wizardStepTitles[nextStep]}',
               textAlign: TextAlign.center,
             ),
           )),
@@ -140,7 +146,7 @@ extension _UploaderActionBar on _UploaderScreenState {
                 icon: const Icon(Icons.add_circle_outline_rounded),
                 label: const UploaderText('ส่งโพสต์นี้อีกครั้ง'))),
           LayoutBuilder(builder: (context, constraints) {
-            final stackActions = _currentStep > 0 &&
+            final stackActions = previousStep != null &&
                 constraints.maxWidth < 400 &&
                 MediaQuery.textScalerOf(context).scale(14) > 20;
             if (stackActions) {
@@ -154,7 +160,7 @@ extension _UploaderActionBar on _UploaderScreenState {
               );
             }
             return Row(children: [
-              if (_currentStep > 0) ...[
+              if (previousStep != null) ...[
                 Expanded(child: backAction),
                 const SizedBox(width: 10),
               ],

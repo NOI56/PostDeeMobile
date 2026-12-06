@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/motion/postdee_motion_tokens.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'firebase_push_messaging_gateway.dart';
 
 /// How long a post-result banner stays before it slides away by itself.
@@ -228,7 +229,7 @@ class _PostResultBannerHostState extends State<_PostResultBannerHost>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (widget.title.isNotEmpty)
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         widget.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -237,16 +238,16 @@ class _PostResultBannerHostState extends State<_PostResultBannerHost>
                           fontWeight: FontWeight.w700,
                           color: AppTheme.textPrimary,
                         ).copyWith(height: 1.35),
-                      ),
+                      )),
                     if (widget.title.isNotEmpty && widget.body.isNotEmpty)
                       const SizedBox(height: 2),
                     if (widget.body.isNotEmpty)
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         widget.body,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                         style: AppTheme.toastText(AppTheme.textSecondary),
-                      ),
+                      )),
                   ],
                 ),
               ),

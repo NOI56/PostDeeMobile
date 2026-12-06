@@ -56,6 +56,7 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Kiểm tra nơi đăng trước khi gửi',
     'Suriin ang patutunguhan bago ipadala'
   ),
+  'Next: Video': ('Tiếp: Video', 'Susunod: Video'),
   'Next: Caption': ('Tiếp: Chú thích', 'Susunod: Caption'),
   'Next: Channels': ('Tiếp: Kênh', 'Susunod: Mga channel'),
   'Next: Review': ('Tiếp: Xem lại', 'Susunod: Suriin'),
@@ -2794,11 +2795,6 @@ const _clipCopy = <String, (String, String)>{
   'Moves within {start}–{end} without overlapping other parts': (
     'Di chuyển trong {start}–{end}, không chồng lên phần khác',
     'Gumagalaw sa loob ng {start}–{end} nang hindi nagsasapaw sa ibang bahagi'
-  ),
-  'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.':
-      (
-    'Chia video dài thành nhiều phần rồi thiết lập đăng lên mọi kênh trong một lần, đặt chú thích và thời gian như bình thường.',
-    'Hatiin ang mahabang video sa mga bahagi at i-set up para sa lahat ng channel nang isang beses lang, may caption at oras gaya ng dati.'
   ),
   '{count} ranges were reset to automatic because the split mode or limits changed. Review them again.':
       (

@@ -134,6 +134,8 @@ void main() {
       ),
       withClip: false,
     );
+    // Posting again opens on the channels step; the clip is chosen next.
+    await goToUploaderStep(tester, 0);
     final picker = find.byKey(const ValueKey('uploader-video-preview-picker'));
     await tester.ensureVisible(picker);
     await tester.tap(picker);

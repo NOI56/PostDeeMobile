@@ -37,9 +37,23 @@ void main() {
       loadSocialPublishingReadiness: connectedPublishingReadinessForTests,
       fullScreen: true,
       draftStore: TestPublishDraftStore(),
+      // Four connected channels make the first step (channels) long
+      // enough to scroll on this screen once the header has shrunk.
       loadSocialConnections: () async => const [
         SocialConnectionResult(
-            platform: 'TIKTOK', connected: true, externalAccountId: 'bar-tiktok')
+            platform: 'TIKTOK', connected: true, externalAccountId: 'bar-tiktok'),
+        SocialConnectionResult(
+            platform: 'YOUTUBE_SHORTS',
+            connected: true,
+            externalAccountId: 'bar-youtube'),
+        SocialConnectionResult(
+            platform: 'INSTAGRAM_REELS',
+            connected: true,
+            externalAccountId: 'bar-instagram'),
+        SocialConnectionResult(
+            platform: 'FACEBOOK_REELS',
+            connected: true,
+            externalAccountId: 'bar-facebook'),
       ],
       pickVideo: () async => PickedVideoFile(
           name: 'clip.mp4',
@@ -51,6 +65,7 @@ void main() {
       createPost: (_) async => throw StateError('Scrolling must not publish'),
     ))));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
   }
 
   Finder key(String value) => find.byKey(ValueKey(value));

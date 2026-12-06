@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import 'clip_segmenter.dart';
 import 'clip_split_localizations.dart';
 import 'clip_split_progress_art.dart';
@@ -138,7 +139,7 @@ class ClipSplitProgressStatus extends StatelessWidget {
                 ? null
                 : state.overallFraction.clamp(0.0, 1.0).toDouble()),
         const SizedBox(height: AppTheme.spaceMd),
-        Text(
+        PostDeeBalancedWrap(child: Text(
           state.savingSource
               ? clipSplitPreparingText(context)
               : saving
@@ -146,16 +147,16 @@ class ClipSplitProgressStatus extends StatelessWidget {
                   : clipSplitCuttingText(context, state.currentPart,
                       state.encodedParts, state.partPercent),
           key: const ValueKey('uploader-clip-split-progress-status'),
-        ),
+        )),
         // A part made again starts its percent over; say why it dropped.
         if (state.isRetryingPart) ...[
           const SizedBox(height: AppTheme.spaceXs),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             clipSplitRetryText(context, state),
             key: const ValueKey('uploader-clip-split-progress-retry'),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant),
-          ),
+          )),
         ],
       ],
     );

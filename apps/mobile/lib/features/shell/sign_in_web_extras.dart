@@ -99,14 +99,14 @@ class SignInWebGetTheApp extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
+        PostDeeBalancedWrap(child: Text(
           keepWordsTogether(postDeeText(
               context,
               'ตัดคลิปและสมัครแพ็กเกจทำได้ในแอปมือถือ',
               'Trimming clips and buying plans happen in the mobile app.')),
           textAlign: TextAlign.center,
           style: _noteStyle(),
-        ),
+        )),
         const SizedBox(height: AppTheme.spaceMd),
         ConstrainedBox(
           constraints:
@@ -124,7 +124,7 @@ class SignInWebGetTheApp extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                 ),
               ),
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                 postDeeText(context, 'ดาวน์โหลดแอปจาก Google Play',
                     'Get the app on Google Play'),
                 textAlign: TextAlign.center,
@@ -132,7 +132,7 @@ class SignInWebGetTheApp extends StatelessWidget {
                   fontSize: AppTheme.fontBody,
                   fontWeight: FontWeight.w700,
                 ),
-              ),
+              )),
             ),
           ),
         ),

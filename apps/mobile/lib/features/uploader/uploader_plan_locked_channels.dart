@@ -82,16 +82,16 @@ class _LockedRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(platform.label,
+                        PostDeeBalancedWrap(child: Text(platform.label,
                             style: AppTheme.bodyStrong
-                                .copyWith(color: AppTheme.textSecondary)),
+                                .copyWith(color: AppTheme.textSecondary))),
                         const SizedBox(height: 2),
-                        Text(
+                        PostDeeBalancedWrap(child: Text(
                           keepWordsTogether(note),
                           key: ValueKey(
                               'uploader-platform-locked-note-${platform.apiValue}'),
                           style: AppTheme.captionText,
-                        ),
+                        )),
                       ],
                     ),
                   ),
@@ -99,10 +99,10 @@ class _LockedRow extends StatelessWidget {
                   Icon(Icons.lock_outline_rounded,
                       size: 18, color: AppTheme.textSecondary),
                   const SizedBox(width: AppTheme.spaceXs),
-                  Text(plans,
+                  PostDeeBalancedWrap(child: Text(plans,
                       style: AppTheme.labelText.copyWith(
                           color: AppTheme.accentCyanInk,
-                          fontWeight: FontWeight.w600)),
+                          fontWeight: FontWeight.w600))),
                 ],
               ),
             ),

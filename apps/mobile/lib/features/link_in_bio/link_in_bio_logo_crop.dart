@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'link_in_bio_image_picker.dart';
 import 'link_in_bio_localizations.dart';
@@ -179,14 +180,14 @@ class _LinkInBioLogoCropDialogState extends State<LinkInBioLogoCropDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-          title: Text(linkInBioText(context, 'ปรับตำแหน่งโลโก้', 'Adjust logo')),
+          title: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ปรับตำแหน่งโลโก้', 'Adjust logo'))),
           content: SizedBox(
               width: 320,
               child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(linkInBioText(context, 'ลากรูปเพื่อจัดตำแหน่ง ใช้สองนิ้วหรือเลื่อนแถบเพื่อซูม',
+                PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ลากรูปเพื่อจัดตำแหน่ง ใช้สองนิ้วหรือเลื่อนแถบเพื่อซูม',
                     'Drag to reposition. Pinch or use the slider to zoom.'),
-                    textAlign: TextAlign.center),
+                    textAlign: TextAlign.center)),
                 const SizedBox(height: 20),
                 if (_loading) const CircularProgressIndicator(),
                 if (_image != null) ...[
@@ -195,8 +196,8 @@ class _LinkInBioLogoCropDialogState extends State<LinkInBioLogoCropDialog> {
                           child:
                               _preview(math.min(260, constraints.maxWidth)))),
                   const SizedBox(height: 16),
-                  Text(linkInBioText(context, 'ซูม ${_zoom.toStringAsFixed(1)} เท่า',
-                      'Zoom ${_zoom.toStringAsFixed(1)}×')),
+                  PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ซูม ${_zoom.toStringAsFixed(1)} เท่า',
+                      'Zoom ${_zoom.toStringAsFixed(1)}×'))),
                   Slider(
                       key: const ValueKey('link-in-bio-logo-crop-zoom'),
                       min: 1,
@@ -214,24 +215,24 @@ class _LinkInBioLogoCropDialogState extends State<LinkInBioLogoCropDialog> {
                           : () =>
                               _updateCrop(1, _imageSize.center(Offset.zero)),
                       icon: const Icon(Icons.center_focus_strong),
-                      label: Text(linkInBioText(context, 'รีเซ็ต', 'Reset'))),
+                      label: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'รีเซ็ต', 'Reset')))),
                 ],
                 if (_error != null)
-                  Text(localizeLinkInBioMessage(context, _error!),
+                  PostDeeBalancedWrap(child: Text(localizeLinkInBioMessage(context, _error!),
                       style: TextStyle(
-                          color: Theme.of(context).colorScheme.error)),
+                          color: Theme.of(context).colorScheme.error))),
               ]))),
           actions: [
             TextButton(
                 key: const ValueKey('link-in-bio-logo-crop-cancel'),
                 onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                child: Text(linkInBioText(context, 'ยกเลิก', 'Cancel'))),
+                child: PostDeeBalancedWrap(child: Text(linkInBioText(context, 'ยกเลิก', 'Cancel')))),
             PostDeePressFeedback(child: FilledButton(
                 key: const ValueKey('link-in-bio-logo-crop-confirm'),
                 onPressed: _image == null || _saving ? null : _confirm,
-                child: Text(_saving
+                child: PostDeeBalancedWrap(child: Text(_saving
                     ? linkInBioText(context, 'กำลังบันทึก…', 'Saving…')
-                    : linkInBioText(context, 'ใช้โลโก้นี้', 'Use this logo')))),
+                    : linkInBioText(context, 'ใช้โลโก้นี้', 'Use this logo'))))),
           ]);
 }
 

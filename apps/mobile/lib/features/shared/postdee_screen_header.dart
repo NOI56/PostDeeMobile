@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'postdee_line_breaks.dart';
 
 /// The one title row every bottom-tab screen uses: a large title on the
 /// leading edge and optional actions on the trailing edge. No tagline.
@@ -30,11 +31,11 @@ class PostDeeScreenHeader extends StatelessWidget {
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                 title,
                 key: titleKey,
                 style: AppTheme.screenTitle,
-              ),
+              )),
             ),
           ),
           for (var index = 0; index < actions.length; index++) ...[

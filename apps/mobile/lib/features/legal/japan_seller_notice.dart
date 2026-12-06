@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_toast.dart';
 
@@ -56,7 +57,7 @@ class JapanSellerNoticeLink extends StatelessWidget {
             textStyle: AppTheme.uiFont(
                 fontSize: AppTheme.fontCaption, fontWeight: FontWeight.w600),
           ),
-          child: Text(japanSellerNoticeLabel(context)),
+          child: PostDeeBalancedWrap(child: Text(japanSellerNoticeLabel(context))),
         ),
       );
 }

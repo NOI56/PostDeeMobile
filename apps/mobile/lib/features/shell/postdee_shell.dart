@@ -64,6 +64,7 @@ import '../uploader/uploader_screen.dart';
 import '../uploader/clip_group_draft.dart';
 import '../uploader/clip_group_draft_list.dart';
 import '../uploader/clip_group_draft_store.dart';
+import '../uploader/long_clip_guide_store.dart';
 import '../uploader/platform_publish_defaults_store.dart';
 import '../uploader/platform_publish_settings.dart';
 import '../uploader/publish_draft.dart';
@@ -1325,6 +1326,12 @@ class _PostDeeShellState extends State<PostDeeShell> {
           // Only a "guide seen" mark; nothing for the seller to remove.
         }
         try {
+          await const SharedPreferencesLongClipGuideStore()
+              .clearForDeletedAccount(capturedOwnerUserId);
+        } catch (_) {
+          // Only a "guide seen" mark; nothing for the seller to remove.
+        }
+        try {
           await const SharedPreferencesPlatformPublishDefaultsStore()
               .clearForDeletedAccount(capturedOwnerUserId);
         } catch (_) {
@@ -2416,13 +2423,13 @@ class _LoginGate extends StatelessWidget {
                   if (webSplit) ...[
                     Semantics(
                       header: true,
-                      child: Text(
+                      child: PostDeeBalancedWrap(child: Text(
                         keepWordsTogether(postDeeText(context,
                             'เข้าสู่ระบบหรือสมัครใช้ฟรี',
                             'Sign in or sign up for free')),
                         key: const ValueKey('web-sign-in-title'),
                         style: AppTheme.screenTitle,
-                      ),
+                      )),
                     ),
                     const SizedBox(height: AppTheme.spaceXl),
                   ] else ...[
@@ -2449,7 +2456,7 @@ class _LoginGate extends StatelessWidget {
                           key: ValueKey('login-brand-gap'),
                           width: 4,
                         ),
-                        Text.rich(
+                        PostDeeBalancedWrap(child: Text.rich(
                           TextSpan(
                             children: [
                               TextSpan(
@@ -2467,12 +2474,12 @@ class _LoginGate extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                             letterSpacing: -0.64,
                           ),
-                        ),
+                        )),
                       ],
                     ),
                   ),
                   const SizedBox(height: 26),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     heroTitle,
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -2481,9 +2488,9 @@ class _LoginGate extends StatelessWidget {
                       letterSpacing: -0.25,
                       color: AppTheme.textPrimary,
                     ),
-                  ),
+                  )),
                   const SizedBox(height: 9),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     heroSubtitle,
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -2491,7 +2498,7 @@ class _LoginGate extends StatelessWidget {
                       height: 1.55,
                       color: AppTheme.textSecondary,
                     ),
-                  ),
+                  )),
                   // The narrow website keeps the wide panel's channel logos.
                   if (web) ...[
                     const SizedBox(height: AppTheme.spaceLg),
@@ -2521,14 +2528,14 @@ class _LoginGate extends StatelessWidget {
                           // split's panel already says it, so it starts
                           // with the buttons.
                           if (!webSplit) ...[
-                          Text(
+                          PostDeeBalancedWrap(child: Text(
                             requirement,
                             style: TextStyle(
                               fontSize: noteSize,
                               height: 1.5,
                               color: AppTheme.textSecondary,
                             ),
-                          ),
+                          )),
                           const SizedBox(height: 18),
                           ],
                           if (showAppleSignIn) ...[
@@ -2564,14 +2571,14 @@ class _LoginGate extends StatelessWidget {
                                     const Icon(Icons.apple, size: 24),
                                     const SizedBox(width: 8),
                                     Flexible(
-                                      child: Text(
+                                      child: PostDeeBalancedWrap(child: Text(
                                         appleLabel,
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
                                           fontSize: AppTheme.fontBody,
                                           fontWeight: FontWeight.w700,
                                         ),
-                                      ),
+                                      )),
                                     ),
                                   ],
                                 ),
@@ -2624,7 +2631,7 @@ class _LoginGate extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 10),
                                   Flexible(
-                                    child: Text(
+                                    child: PostDeeBalancedWrap(child: Text(
                                       controller.isSigningIn
                                           ? l10n.signingInButton
                                           : googleLabel,
@@ -2633,7 +2640,7 @@ class _LoginGate extends StatelessWidget {
                                         fontSize: AppTheme.fontBody,
                                         fontWeight: FontWeight.w600,
                                       ),
-                                    ),
+                                    )),
                                   ),
                                 ],
                               ),
@@ -2670,21 +2677,21 @@ class _LoginGate extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 8),
                                   Flexible(
-                                    child: Text(
+                                    child: PostDeeBalancedWrap(child: Text(
                                       emailLabel,
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         fontSize: AppTheme.fontBody,
                                         fontWeight: FontWeight.w700,
                                       ),
-                                    ),
+                                    )),
                                   ),
                                 ],
                               ),
                             )),
                           ),
                           const SizedBox(height: 16),
-                          Text(
+                          PostDeeBalancedWrap(child: Text(
                             helperMessage,
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -2692,24 +2699,24 @@ class _LoginGate extends StatelessWidget {
                               height: 1.5,
                               color: noteInk,
                             ),
-                          ),
+                          )),
                           if (controller.errorMessage != null) ...[
                             const SizedBox(height: 14),
-                            Text(
+                            PostDeeBalancedWrap(child: Text(
                               localizeAuthMessage(
                                   context, controller.errorMessage!),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: Theme.of(context).colorScheme.error,
                               ),
-                            ),
+                            )),
                           ],
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 22),
-                  Text.rich(
+                  PostDeeBalancedWrap(child: Text.rich(
                     TextSpan(
                       children: [
                         TextSpan(
@@ -2739,8 +2746,8 @@ class _LoginGate extends StatelessWidget {
                                                 .termsOfService,
                                           )),
                                 ),
-                                child: Text(postDeeText(context,
-                                    'ข้อกำหนดการใช้บริการ', 'Terms of Service')),
+                                child: PostDeeBalancedWrap(child: Text(postDeeText(context,
+                                    'ข้อกำหนดการใช้บริการ', 'Terms of Service'))),
                               ),
                             ),
                           ],
@@ -2765,8 +2772,8 @@ class _LoginGate extends StatelessWidget {
                                             PostDeeLegalDocuments.privacyPolicy,
                                       )),
                             ),
-                            child: Text(postDeeText(context,
-                                'นโยบายความเป็นส่วนตัว', 'Privacy Policy')),
+                            child: PostDeeBalancedWrap(child: Text(postDeeText(context,
+                                'นโยบายความเป็นส่วนตัว', 'Privacy Policy'))),
                           ),
                         ),
                       ],
@@ -2777,7 +2784,7 @@ class _LoginGate extends StatelessWidget {
                       height: 1.6,
                       color: noteInk,
                     ),
-                  ),
+                  )),
                   const SignInWebExtras(),
                 ],
               ),
@@ -2839,16 +2846,16 @@ class _AccountDeletionProgressDialog extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   postDeeText(context, 'กำลังลบบัญชี', 'Deleting your account'),
                   style: TextStyle(
                     fontSize: AppTheme.fontBody,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary,
                   ),
-                ),
+                )),
                 const SizedBox(height: AppTheme.spaceSm),
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   postDeeText(
                       context,
                       'อาจใช้เวลาสักครู่ กรุณาเปิดแอปไว้จนกว่าจะเสร็จ',
@@ -2858,7 +2865,7 @@ class _AccountDeletionProgressDialog extends StatelessWidget {
                     height: 1.45,
                     color: AppTheme.textSecondary,
                   ),
-                ),
+                )),
               ],
             ),
           ),

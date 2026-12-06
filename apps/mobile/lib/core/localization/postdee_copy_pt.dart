@@ -9,11 +9,13 @@
 import 'postdee_copy_pt_account.dart';
 import 'postdee_copy_pt_create.dart';
 import 'postdee_copy_plan_sales.dart';
+import 'postdee_copy_youtube_channel.dart';
 
 const portugueseUiTranslations = <String, String>{
   ...portugueseCreatePostUiTranslations,
   ...portugueseAccountUiTranslations,
   ...planSalesPortugueseUiTranslations,
+  ...youTubeChannelPortugueseUiTranslations,
   'Privacy Policy':
       'Política de privacidade',
   'Terms of Service':
@@ -548,8 +550,10 @@ const portugueseUiTranslations = <String, String>{
       'Este clipe: {seconds} segundos',
   'Limits when sending through PostDee':
       'Limites ao enviar pela PostDee',
-  'Finish TikTok drafts in the TikTok app. Length limits depend on your account. Landscape clips get black bars automatically so they post as Shorts.':
-      'Finalize seus rascunhos no TikTok pelo app do TikTok. Os limites de duração dependem da sua conta. Clipes na horizontal ganham barras pretas automaticamente para serem postados como Shorts.',
+  'Finish TikTok drafts in the TikTok app.':
+      'Finalize seus rascunhos no app do TikTok.',
+  'Landscape clips get black bars to post as Shorts.':
+      'Clipes horizontais têm barras pretas no Shorts.',
   'TikTok requires a video no longer than {limit}':
       'O TikTok exige um vídeo de no máximo {limit}',
   '{count} minute':

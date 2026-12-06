@@ -3,6 +3,7 @@ import 'dart:ui' show ClipOp;
 import 'package:flutter/material.dart';
 
 import '../../core/motion/postdee_motion_tokens.dart';
+import 'postdee_line_breaks.dart';
 import 'postdee_spring_motion.dart';
 
 /// A balance sentence whose number rolls to its new value when the balance
@@ -247,14 +248,14 @@ class _PostDeeRollingCountState extends State<PostDeeRollingCount>
       child: Opacity(
         opacity: roll == null ? 1 : 0,
         alwaysIncludeSemantics: true,
-        child: Text(
+        child: PostDeeBalancedWrap(child: Text(
           sentence,
           key: widget.textKey,
           style: style,
           textAlign: widget.textAlign,
           maxLines: widget.maxLines,
           overflow: widget.overflow,
-        ),
+        )),
       ),
     );
   }

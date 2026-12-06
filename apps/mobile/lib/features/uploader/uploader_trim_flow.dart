@@ -1,10 +1,11 @@
 part of 'uploader_screen.dart';
 
 /// Where the seller meets "trim to fit" in the wizard: the clip step's
-/// length card (its "Trim video to fit" button and each trimmed channel's
-/// "Edit part"), the channel rows and the review lines. Next never stops to
-/// ask: a channel that is still too long stays marked on the clip step and
-/// the channels step. Choices only record ranges through
+/// long-clip box ("Trim video to fit", uploader_long_clip.dart), the length
+/// card's "Edit part" on each trimmed channel, the channel rows and the
+/// review lines. Next never opens a trim sheet: a channel that is still too
+/// long stays marked on the clip step and the channels step, and the clip
+/// step's Next refuses while a selected one is. Choices only record ranges through
 /// [_setChannelTrimRanges]; nothing is cut until the post is sent
 /// (uploader_trim_send.dart). On phones "Choose" opens the clip editor,
 /// where any edit beyond a plain part replaces the clip on every channel
@@ -20,14 +21,14 @@ extension _UploaderTrimFlow on _UploaderScreenState {
           if (_channelTrimRule(platform) case final rule?) platform: rule,
       };
 
-  /// The channels the length card shows as too long that have no part yet:
-  /// what its "Trim video to fit" button trims. Every channel on the card
-  /// counts, connected or not, so no red row is left after a trim.
+  /// The channels the length card lists as too long that have no part yet:
+  /// what the long-clip box's "Trim video to fit" trims. Only the listed
+  /// channels count (the selected ones, else the connected ones, else all),
+  /// so no red row is left after a trim and no hidden channel is trimmed.
   Map<SocialPlatform, PlatformVideoDurationRule> get _guideTrimRules =>
-      _channelTrimRulesFor(
-          VideoDurationGuide.platforms.where(_channelNeedsTrimRange));
+      _channelTrimRulesFor(_lengthGuidePlatforms.where(_channelNeedsTrimRange));
 
-  /// The length card's "Trim video to fit": asks how to trim, then trims
+  /// The long-clip box's "Trim video to fit": asks how to trim, then trims
   /// every over-length channel on the card automatically or opens the
   /// trimmer for them. Stays on the clip step either way.
   Future<void> _offerChannelTrimFromGuide() async {
@@ -43,7 +44,7 @@ extension _UploaderTrimFlow on _UploaderScreenState {
     }
     final isCurrent = _trimStepGuard(0);
     final fitting = {
-      for (final platform in VideoDurationGuide.platforms)
+      for (final platform in _lengthGuidePlatforms)
         if (!rules.containsKey(platform) &&
             _channelTrimRule(platform) != null &&
             _channelTrimRangeFor(platform) == null &&
@@ -84,10 +85,11 @@ extension _UploaderTrimFlow on _UploaderScreenState {
   }
 
   /// The split plan can be offered beside trimming: the same conditions as
-  /// the clip step's own split card and its button.
+  /// the long-clip box's split tile being enabled, so the trim sheet's
+  /// "Split into parts instead" agrees with the box.
   bool get _clipSplitOfferable =>
       _clipCaptionComposer == null &&
-      _clipSplitExceededPlatforms.isNotEmpty &&
+      _clipSplitExceededPlatforms.any(_lengthGuidePlatforms.contains) &&
       !_formBusy &&
       !_isGeneratingCaption &&
       _activeDraftUploadedMedia == null &&
@@ -276,7 +278,7 @@ extension _UploaderTrimFlow on _UploaderScreenState {
                   ),
                   const SizedBox(width: AppTheme.spaceXs),
                   Expanded(
-                    child: Text(
+                    child: PostDeeBalancedWrap(child: Text(
                       keepWordsTogether(_channelTrimSendLabel(context, range)),
                       key: ValueKey('publish-review-trim-${platform.apiValue}'),
                       style: TextStyle(
@@ -285,13 +287,13 @@ extension _UploaderTrimFlow on _UploaderScreenState {
                         fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimary,
                       ),
-                    ),
+                    )),
                   ),
                 ],
               ),
               if (trimmedCoverFrameTime(coverMs, range).wasOutside) ...[
                 const SizedBox(height: 3),
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   keepWordsTogether(trimText(
                       context,
                       'หน้าปกอยู่นอกช่วงที่ตัด จะใช้เฟรมที่ใกล้ที่สุดในช่วงแทน',
@@ -303,7 +305,7 @@ extension _UploaderTrimFlow on _UploaderScreenState {
                     height: 1.4,
                     color: AppTheme.textMuted,
                   ),
-                ),
+                )),
               ],
             ],
           ),

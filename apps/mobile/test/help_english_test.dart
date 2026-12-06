@@ -459,4 +459,18 @@ void main() {
       });
     }
   }
+
+  test('Getting started numbers the steps in the order Create post asks',
+      () {
+    expect(HelpContent.steps.map((step) => step.english), [
+      'Select the channels you want to post to.',
+      'Choose the video you want to post.',
+      'Post now or schedule your post in the calendar.',
+    ]);
+    expect(HelpContent.steps.map((step) => step.thai), [
+      'เลือกช่องทางที่จะโพสต์',
+      'เลือกคลิปที่ต้องการโพสต์',
+      'โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน',
+    ]);
+  });
 }

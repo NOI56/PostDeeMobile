@@ -241,6 +241,15 @@ class VideoEnglishFixture {
   }
 }
 
+/// A new post opens on the channels step. The clip step is the next one, and
+/// the header reaches it even with no channel chosen (the channels step's
+/// Next would ask for one first).
+Future<void> openVideoEnglishClipStep(WidgetTester tester) async {
+  await tapVideoEnglishControl(tester, 'uploader-progress-0');
+  expect(find.byKey(const ValueKey('uploader-step-video'), skipOffstage: false),
+      findsOneWidget);
+}
+
 /// Scrolls the composer back to the clip card at the top.
 Future<void> scrollToVideoEnglishClipCard(WidgetTester tester) async {
   await tester.fling(videoEnglishMainScroll, const Offset(0, 3000), 4000);
@@ -329,6 +338,22 @@ void main() {
     final fixture = VideoEnglishFixture();
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    // The first step is the channels step; its Next names the clip step.
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('uploader-step-platforms')),
+            matching: find.text('Choose channels')),
+        findsOneWidget);
+    for (final text in ['Create post', 'Drafts (0)', 'Save draft']) {
+      expect(find.text(text), findsOneWidget);
+    }
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('uploader-wizard-next')),
+            matching: find.text('Next: Video')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-step-video')), findsNothing);
+    await openVideoEnglishClipStep(tester);
     for (final text in [
       'Create post',
       'Choose video',
@@ -352,6 +377,7 @@ void main() {
     fixture.picked = fixture.makeVideo('เลือกคลิปขายสินค้า.mp4');
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     expect(find.text('เลือกคลิปขายสินค้า.mp4'), findsOneWidget);
     expect(find.text('Video selected'), findsOneWidget);
@@ -368,6 +394,7 @@ void main() {
     final fixture = VideoEnglishFixture(locale: const Locale('th'));
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-wizard-next');
     expect(find.text('เลือกวิดีโอจากเครื่องก่อน'), findsOneWidget);
     final quotaReads = fixture.quotaReads;
@@ -386,6 +413,7 @@ void main() {
     final fixture = VideoEnglishFixture();
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await revealVideoEnglishControl(
         tester, find.byKey(const ValueKey('uploader-post-quota-strip')));
     expect(find.text('240 post credits left'), findsOneWidget);
@@ -403,6 +431,7 @@ void main() {
     fixture.picked = fixture.makeVideo('คลิปขายสินค้า.mp4');
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     final quotaReads = fixture.quotaReads;
     final metadataReads = fixture.metadataReads.length;
@@ -429,6 +458,7 @@ void main() {
     fixture.picked = fixture.makeVideo('เลือกคลิป');
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     expect(find.text('เลือกคลิป'), findsOneWidget);
     fixture.language.value = const Locale('th');
@@ -453,6 +483,7 @@ void main() {
       fixture.picked = fixture.makeVideo('clip.mp4', sizeBytes: size.key);
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
       await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
       expect(find.text('0:10 min · 1080 × 1920 px · 9:16 · ${size.value}'),
           findsOneWidget);
@@ -467,6 +498,7 @@ void main() {
     final fixture = VideoEnglishFixture();
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     final quotaReads = fixture.quotaReads;
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     expect(find.text('Choose a video first'), findsOneWidget);
@@ -485,12 +517,13 @@ void main() {
     fixture.picked = fixture.makeVideo('คลิปเดิม.mp4');
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     fixture.picked = null;
     final quotaReads = fixture.quotaReads;
     final metadataReads = fixture.metadataReads.length;
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
-    // The posting checklist lengthens the clip step, so bring the card back.
+    // Notices above the clip card can push it down, so bring it back.
     await revealVideoEnglishControl(tester, find.text('คลิปเดิม.mp4'));
     expect(find.text('คลิปเดิม.mp4'), findsOneWidget);
     expect(find.text('Video selected'), findsOneWidget);
@@ -508,6 +541,7 @@ void main() {
       ..pickerError = failure;
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     expect(find.text('เลือกวิดีโอไม่ได้ กรุณาลองใหม่อีกครั้ง'), findsOneWidget);
     final quotaReads = fixture.quotaReads;
@@ -539,6 +573,7 @@ void main() {
           ..pickerError = failure;
         addTearDown(fixture.dispose);
         await fixture.mount(tester);
+        await openVideoEnglishClipStep(tester);
         await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
         final message = failure is VideoMetadataException
             ? (language == 'th'
@@ -570,6 +605,7 @@ void main() {
       fixture.picked = original;
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
       await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
       fixture.picked = PickedVideoFile(
           name: 'invalid.mp4',
@@ -601,6 +637,7 @@ void main() {
     final video = fixture.makeVideo('ผลเลือกคลิป.mp4');
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     fixture.language.value = const Locale('th');
     await tester.pumpAndSettle();
@@ -631,6 +668,7 @@ void main() {
     final video = fixture.makeVideo('คลิปยาว.mp4');
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
@@ -659,6 +697,7 @@ void main() {
         ..pickClip = () async => preparing.clip;
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
 
       await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
 
@@ -687,13 +726,14 @@ void main() {
     });
 
     testWidgets(
-        'the caption can be written while the clip copies, but channels wait '
+        'the caption can be written while the clip copies, but review waits '
         'for the clip', (tester) async {
       final preparing = PreparingClipFake('คลิปแคปชั่น.mp4');
       final fixture = VideoEnglishFixture(locale: const Locale('th'))
         ..pickClip = () async => preparing.clip;
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
       await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
 
       await tapVideoEnglishControl(tester, 'uploader-wizard-next');
@@ -712,9 +752,14 @@ void main() {
       preparing.ready.complete(fixture.makeVideo('คลิปแคปชั่น.mp4'));
       await tester.pumpAndSettle();
       expect(find.text('ขายของดี'), findsOneWidget);
+      // With the clip ready the caption step lets the seller on; review's
+      // first check is the channels, and none is chosen yet.
       await tapVideoEnglishControl(tester, 'uploader-wizard-next');
       expect(find.byKey(const ValueKey('uploader-step-platforms')),
           findsOneWidget);
+      expect(find.text('รอเตรียมคลิปให้เสร็จก่อน แล้วกดถัดไปอีกครั้ง'),
+          findsNothing);
+      expect(find.text('เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -727,6 +772,7 @@ void main() {
         ..pickClip = () async => answers.removeAt(0).clip;
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
 
       await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
       await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
@@ -753,6 +799,7 @@ void main() {
       fixture.pickClip = () async => PendingPickedClip.ready(kept);
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
       await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
       expect(find.text('คลิปเดิม.mp4'), findsOneWidget);
 
@@ -778,6 +825,7 @@ void main() {
         ..pickClip = () async => preparing.clip;
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
       await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
 
       await tapVideoEnglishControl(tester, 'uploader-save-draft-button');
@@ -795,6 +843,7 @@ void main() {
         ..pickClip = () async => preparing.clip;
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
       await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
 
       await tapVideoEnglishControl(tester, 'uploader-close');
@@ -815,6 +864,7 @@ void main() {
         ..pickClip = () async => preparing.clip;
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
       await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
 
       expect(find.text('Preparing clip...'), findsOneWidget);
@@ -835,6 +885,7 @@ void main() {
     final video = fixture.makeVideo('late.mp4');
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     await tapVideoEnglishControl(tester, 'uploader-close');
     expect(find.byType(UploaderScreen), findsNothing);
@@ -855,6 +906,7 @@ void main() {
     fixture.picked = fixture.makeVideo('duration.mp4', duration: null);
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     expect(find.text('Reading video duration...'), findsOneWidget);
     fixture.language.value = const Locale('th');
@@ -883,6 +935,7 @@ void main() {
     fixture.picked = fixture.makeVideo('length.mp4', duration: 59.7);
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     expect(
         find.text('0:59 min · 1080 × 1920 px · 9:16 · 2.0 KB'), findsOneWidget);
@@ -897,6 +950,7 @@ void main() {
     fixture.picked = fixture.makeVideo('unreadable.mp4', duration: null);
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
     expect(
         find.text(
@@ -919,6 +973,7 @@ void main() {
       ..quotaError = StateError('offline');
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     await revealVideoEnglishControl(
         tester, find.byKey(const ValueKey('uploader-post-quota-retry')));
     expect(find.text('โหลดเครดิตโพสต์ไม่สำเร็จ'), findsOneWidget);
@@ -944,6 +999,7 @@ void main() {
       ..quotaRespond = () => ++calls == 1 ? old.future : current.future;
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
+    await openVideoEnglishClipStep(tester);
     PostDeeAuthSessionStore.instance.signIn(
         const AuthSession(userId: 'new-video-owner', idToken: 'new-token'));
     await tester.pumpAndSettle();
@@ -992,6 +1048,7 @@ void main() {
             canUseAnalytics: paid);
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
       await revealVideoEnglishControl(
           tester, find.byKey(const ValueKey('uploader-post-quota-strip')));
       expect(find.text(paid ? 'Pro' : 'Basic'), findsOneWidget);
@@ -1022,6 +1079,14 @@ void main() {
     expect(find.text('สร้างโพสต์ใหม่'), findsOneWidget);
     expect(
         find.descendant(
+            of: find.byKey(const ValueKey('uploader-step-platforms')),
+            matching: find.text('เลือกช่องทาง')),
+        findsOneWidget);
+    expect(find.text('บันทึกร่าง'), findsOneWidget);
+    expect(find.text('ถัดไป: เลือกคลิป'), findsOneWidget);
+    await openVideoEnglishClipStep(tester);
+    expect(
+        find.descendant(
             of: find.byKey(const ValueKey('uploader-step-video')),
             matching: find.text('เลือกคลิป')),
         findsOneWidget);
@@ -1040,23 +1105,26 @@ void main() {
     final semantics = tester.ensureSemantics();
     try {
       await fixture.mount(tester);
-      final titles = [
-        'Choose video',
-        'Write caption',
-        'Choose channels',
-        'Review'
-      ];
-      for (var index = 0; index < 4; index++) {
+      // Keys keep each step's identity (0 clip, 1 caption, 2 channels,
+      // 3 review); the spoken number is its place: channels come first.
+      final labels = {
+        0: 'Step 2 of 4 · Choose video',
+        1: 'Step 3 of 4 · Write caption',
+        2: 'Step 1 of 4 · Choose channels',
+        3: 'Step 4 of 4 · Review',
+      };
+      for (final entry in labels.entries) {
         final step = tester
-            .getSemantics(find.byKey(ValueKey('uploader-progress-$index')))
+            .getSemantics(find.byKey(ValueKey('uploader-progress-${entry.key}')))
             .getSemanticsData();
-        expect(
-            step.label, contains('Step ${index + 1} of 4 · ${titles[index]}'));
-        if (index == 0) {
-          expect(step.flagsCollection.isSelected.toBoolOrNull(), isTrue);
-        }
+        expect(step.label, contains(entry.value));
+        expect(step.flagsCollection.isSelected.toBoolOrNull() ?? false,
+            entry.key == 2,
+            reason: entry.value);
       }
-      expect(find.byKey(const ValueKey('uploader-step-video')), findsOneWidget);
+      expect(find.byKey(const ValueKey('uploader-step-platforms')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('uploader-step-video')), findsNothing);
       expect(
           find.byKey(const ValueKey('uploader-caption-field')), findsNothing);
       expect(fixture.store.savedRequests, isEmpty);
@@ -1077,6 +1145,7 @@ void main() {
       final fixture = VideoEnglishFixture(dark: dark, scale: 2);
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
       expect(tester.takeException(), isNull);
       for (final text in [
         'Create post',
@@ -1160,6 +1229,7 @@ void main() {
       fixture.picked = fixture.makeVideo('ขาย.mp4');
       addTearDown(fixture.dispose);
       await fixture.mount(tester);
+      await openVideoEnglishClipStep(tester);
       await tapVideoEnglishControl(tester, 'uploader-video-preview-picker');
       expect(find.text('Video selected'), findsOneWidget);
       expect(tester.takeException(), isNull);

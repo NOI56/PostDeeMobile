@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/models/caption_language.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
@@ -105,7 +106,7 @@ class _CaptionLanguagePickerState extends State<CaptionLanguagePicker> {
           ),
           child: Row(
             children: [
-              Expanded(child: Text(label)),
+              Expanded(child: PostDeeBalancedWrap(child: Text(label))),
               const SizedBox(width: AppTheme.spaceSm),
               Icon(Icons.expand_more,
                   color: enabled ? AppTheme.textSecondary : AppTheme.textMuted),
@@ -284,18 +285,18 @@ class _CaptionLanguageSheetState extends State<_CaptionLanguageSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(nativeName,
+                    PostDeeBalancedWrap(child: Text(nativeName,
                         style: Theme.of(context)
                             .textTheme
                             .bodyLarge
-                            ?.copyWith(fontWeight: FontWeight.w600)),
+                            ?.copyWith(fontWeight: FontWeight.w600))),
                     if (description != null) ...[
                       const SizedBox(height: AppTheme.spaceXs),
-                      Text(description,
+                      PostDeeBalancedWrap(child: Text(description,
                           style: Theme.of(context)
                               .textTheme
                               .bodySmall
-                              ?.copyWith(color: AppTheme.textSecondary)),
+                              ?.copyWith(color: AppTheme.textSecondary))),
                     ],
                   ],
                 ),

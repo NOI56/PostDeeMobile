@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_rolling_count.dart';
 import '../shared/postdee_spring_motion.dart';
 import 'caption_localizations.dart';
@@ -73,13 +74,13 @@ class CaptionQuotaStrip extends StatelessWidget {
                   child: Padding(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    child: Text(
+                    child: PostDeeBalancedWrap(child: Text(
                       _planLabel,
                       style: secondaryStyle?.copyWith(
                         color: AppTheme.accentCyanInk,
                         fontWeight: FontWeight.w500,
                       ),
-                    ),
+                    )),
                   ),
                 ),
               ],
@@ -91,7 +92,7 @@ class CaptionQuotaStrip extends StatelessWidget {
               spacing: AppTheme.spaceMd,
               runSpacing: 2,
               children: [
-                Text.rich(
+                PostDeeBalancedWrap(child: Text.rich(
                   TextSpan(
                     children: [
                       TextSpan(
@@ -110,11 +111,11 @@ class CaptionQuotaStrip extends StatelessWidget {
                     ],
                   ),
                   style: secondaryStyle,
-                ),
-                Text(
+                )),
+                PostDeeBalancedWrap(child: Text(
                     captionText(context, 'ใช้ไป ${quota.usedThisMonth} เครดิต',
                         '${quota.usedThisMonth} ${quota.usedThisMonth == 1 ? 'credit' : 'credits'} used'),
-                    style: secondaryStyle),
+                    style: secondaryStyle)),
               ],
             ),
             const SizedBox(height: 6),
@@ -144,12 +145,12 @@ class CaptionQuotaStrip extends StatelessWidget {
                     plan.toUpperCase() == 'BUSINESS') &&
                 quota.addonRemaining > 0) ...[
               const SizedBox(height: 4),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                   captionText(
                       context,
                       '+ เครดิตซื้อเพิ่ม ${quota.addonRemaining}',
                       '+ ${quota.addonRemaining} purchased ${quota.addonRemaining == 1 ? 'credit' : 'credits'}'),
-                  style: secondaryStyle),
+                  style: secondaryStyle)),
             ],
             if (plan.toUpperCase() == 'BASIC') ...[
               const SizedBox(height: 4),

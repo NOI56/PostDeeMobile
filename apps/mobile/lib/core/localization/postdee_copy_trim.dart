@@ -105,10 +105,6 @@ const trimUiTranslations = <String, (String, String)>{
     'Na-trim sa {length} ({start}–{end})'
   ),
   'Edit trim': ('Sửa đoạn cắt', 'I-edit ang trim'),
-  'Tap to trim to fit': (
-    'Chạm để cắt cho vừa',
-    'I-tap para i-trim at magkasya'
-  ),
   'Sends {start}–{end}': (
     'Gửi đoạn {start}–{end}',
     'Ipapadala ang {start}–{end}'

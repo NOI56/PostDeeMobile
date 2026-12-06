@@ -418,7 +418,9 @@ Reference direction:
   none is chosen, and a first-time guide that can be closed explains both).
   Trim asks "trim automatically" (keep the start up to the limit) or a part
   picker; Next shows no prompt, and stays on the clip step while a chosen
-  channel is too long with no part; only the copy
+  channel is too long with no part (since 2026-12-07, owner decision, the
+  channels step shows no length warning and offers no trim; review's length
+  notice sends the seller to the clip step); only the copy
   sent to that channel is cut, other channels keep the whole clip, and channels
   with different files go as one post per channel at the shared time on every
   plan. Splitting into parts stays available. No API change.

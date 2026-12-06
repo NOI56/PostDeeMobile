@@ -571,7 +571,8 @@ void main() {
       final wizard = await _wizard(tester)..connected = const ['FACEBOOK_REELS'];
       await wizard.mount(tester);
       await _select(tester, 'FACEBOOK_REELS');
-      // No clip yet: no "too long" marks or trim rows.
+      // No "too long" marks or trim rows: the channels step never shows
+      // them (owner decision 2026-12-07).
       expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
       expect(_key('uploader-platform-trim-FACEBOOK_REELS'), findsNothing);
       expect(_key('uploader-platform-trim-hint-FACEBOOK_REELS'), findsNothing);

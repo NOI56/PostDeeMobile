@@ -234,22 +234,38 @@ bool _selected(String platform) => find
     .evaluate()
     .isNotEmpty;
 
-/// A too-long row without a chosen part is not selected by a tap: the tap
-/// only offers trimming, and closing that offer leaves the channel
-/// unselected.
-Future<void> _expectTrimOfferOnly(WidgetTester tester, String platform) async {
+/// A too-long row without a chosen part is a plain row (owner decision
+/// 2026-12-07): no length line or trim hint, a tap ticks it and a second
+/// tap unticks it, and no trim sheet opens. The clip step deals with the
+/// length.
+Future<void> _expectTicksBothWays(WidgetTester tester, String platform) async {
   final row = _key('uploader-platform-$platform');
   await _show(tester, row);
-  expect(_key('uploader-platform-trim-hint-$platform'), findsOneWidget);
-  await tester.tap(row);
-  await tester.pumpAndSettle();
-  expect(_key('video-trim-choice-sheet'), findsOneWidget);
-  final close = _key('video-trim-choice-close');
-  await tester.ensureVisible(close);
-  await tester.tap(close);
-  await tester.pumpAndSettle();
-  expect(_key('video-trim-choice-sheet'), findsNothing);
   expect(_selected(platform), isFalse);
+  for (var tap = 0; tap < 2; tap++) {
+    expect(_key('uploader-platform-duration-$platform'), findsNothing);
+    expect(_key('uploader-platform-trim-hint-$platform'), findsNothing);
+    expect(
+        find.descendant(of: row, matching: find.byIcon(Icons.content_cut_rounded)),
+        findsNothing);
+    expect(find.descendant(of: row, matching: find.byIcon(Icons.block_rounded)),
+        findsNothing);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(_key('video-trim-choice-sheet'), findsNothing);
+    expect(_selected(platform), tap == 0);
+  }
+}
+
+/// From the channels step: Next lands on the clip step, whose Next stays
+/// there naming the long-clip box below.
+Future<void> _expectClipStepHolds(WidgetTester tester) async {
+  await _tap(tester, 'uploader-wizard-next');
+  expect(_key('uploader-step-body-0'), findsOneWidget);
+  await _tap(tester, 'uploader-wizard-next');
+  expect(_key('uploader-step-body-0'), findsOneWidget);
+  expect(_key('uploader-step-body-1'), findsNothing);
+  expect(find.textContaining('ด้านล่าง หรือเลือกคลิปใหม่'), findsOneWidget);
 }
 
 Future<void> _submit(WidgetTester tester) async {
@@ -303,33 +319,42 @@ void main() {
     expect(_guideTooLong('TIKTOK'), findsOneWidget);
     expect(_redLengthBoxes, findsNothing);
     await goToUploaderStep(tester, 2);
-    await _expectTrimOfferOnly(tester, 'TIKTOK');
+    await _expectTicksBothWays(tester, 'TIKTOK');
+    await _tap(tester, 'uploader-platform-TIKTOK');
+    await _expectClipStepHolds(tester);
+    expect(find.textContaining('TikTok ต้องใช้คลิปยาวไม่เกิน 10 นาที'),
+        findsOneWidget);
     fixture.expectNoRemoteEffects();
   });
 
-  testWidgets('duration-blocked destinations cannot be selected',
-      (tester) async {
+  testWidgets('too-long destinations tick like any other and the clip step '
+      'holds them', (tester) async {
     final fixture = _Fixture();
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await goToUploaderStep(tester, 2);
 
     for (final platform in ['YOUTUBE_SHORTS', 'FACEBOOK_REELS']) {
-      await _show(tester, _key('uploader-platform-$platform'));
-      expect(_key('uploader-platform-duration-$platform'), findsOneWidget);
-      await _expectTrimOfferOnly(tester, platform);
+      await _expectTicksBothWays(tester, platform);
     }
     await _tap(tester, 'uploader-platform-INSTAGRAM_REELS');
     expect(_selected('INSTAGRAM_REELS'), isTrue);
+    await _tap(tester, 'uploader-platform-FACEBOOK_REELS');
+    expect(_selected('FACEBOOK_REELS'), isTrue);
+    await _expectClipStepHolds(tester);
+    expect(find.textContaining('Facebook Reels ต้องใช้คลิปยาว'), findsOneWidget);
     fixture.expectNoRemoteEffects();
   });
 
-  testWidgets('select all adds only destinations compatible with the clip',
-      (tester) async {
+  testWidgets('select all adds every connected destination', (tester) async {
     final fixture = _Fixture();
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     await goToUploaderStep(tester, 2);
+    final selectAll = _key('uploader-select-all-platforms');
+    await _show(tester, selectAll);
+    expect(find.descendant(of: selectAll, matching: find.text('เลือกทั้งหมด')),
+        findsOneWidget);
     await _tap(tester, 'uploader-select-all-platforms');
 
     for (final platform in [
@@ -339,9 +364,10 @@ void main() {
       'FACEBOOK_REELS',
     ]) {
       await _show(tester, _key('uploader-platform-$platform'));
-      expect(_selected(platform),
-          platform == 'TIKTOK' || platform == 'INSTAGRAM_REELS');
+      expect(_selected(platform), isTrue, reason: platform);
     }
+    // Shorts and Facebook are too long: the clip step keeps the seller.
+    await _expectClipStepHolds(tester);
     fixture.expectNoRemoteEffects();
   });
 
@@ -363,11 +389,22 @@ void main() {
     await _show(tester, facebook);
     expect(_selected('FACEBOOK_REELS'), isTrue);
     expect(tester.widget<InkWell>(facebook).onTap, isNotNull);
-    expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsOneWidget);
+    expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
+    // The clip step, not the row, says the new clip is too long: its message
+    // names the first chosen channel it does not fit (Shorts), and its card
+    // marks Facebook.
+    await _expectClipStepHolds(tester);
+    expect(find.textContaining('YouTube Shorts ต้องใช้คลิปยาวไม่เกิน 3 นาที'),
+        findsOneWidget);
+    await _showGuideRow(tester, 'FACEBOOK_REELS');
+    expect(_guideTooLong('FACEBOOK_REELS'), findsOneWidget);
+    await goToUploaderStep(tester, 2);
+    await _show(tester, facebook);
+    expect(_selected('FACEBOOK_REELS'), isTrue);
     await tester.tap(facebook);
     await tester.pumpAndSettle();
     expect(_selected('FACEBOOK_REELS'), isFalse);
-    await _expectTrimOfferOnly(tester, 'FACEBOOK_REELS');
+    await _expectTicksBothWays(tester, 'FACEBOOK_REELS');
     fixture.expectNoRemoteEffects();
   });
 
@@ -498,6 +535,10 @@ void main() {
       durationSeconds: 200,
     ));
     await tester.pumpAndSettle();
+    // The newer 60 s clip stays the one measured: it fits Facebook.
+    await _showGuideRow(tester, 'FACEBOOK_REELS');
+    expect(_guideFits('FACEBOOK_REELS'), findsOneWidget);
+    expect(_guideTooLong('FACEBOOK_REELS'), findsNothing);
     await goToUploaderStep(tester, 2);
     final facebook = _key('uploader-platform-FACEBOOK_REELS');
     await _show(tester, facebook);

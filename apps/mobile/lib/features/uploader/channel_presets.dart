@@ -197,9 +197,6 @@ enum ChannelPresetSkipReason {
   /// out.
   accountUnavailable,
 
-  /// The chosen video is too long for the channel.
-  videoTooLong,
-
   /// The member's plan does not include the channel (`planLocked`, sent
   /// only while the free plan posts through its own service).
   planLocked,
@@ -267,7 +264,9 @@ class ChannelPresetPlan {
 /// it is empty while account sets are off. The post goes to the active set
 /// holding the first saved account (in the preset's channel order) that is
 /// found in one, else it stays in [current]. A channel is chosen when it
-/// saved no account, or saved exactly the account that set has for it.
+/// saved no account, or saved exactly the account that set has for it. The
+/// clip's length leaves no channel out: the clip step deals with it (owner
+/// decision 2026-12-07).
 ChannelPresetPlan planChannelPreset(
   ChannelPresetResult preset, {
   required ChannelPresetAccountSet current,
@@ -275,11 +274,6 @@ ChannelPresetPlan planChannelPreset(
   // Channels the member's plan does not include; empty unless the server
   // marks them `planLocked`.
   Set<SocialPlatform> planLocked = const {},
-  // Receives the preset's own values: the TikTok length limit depends on the
-  // send mode the preset chooses, not the one the post has now.
-  required bool Function(
-          SocialPlatform platform, PlatformPublishDefaults? values)
-      videoTooLong,
 }) {
   final byPlatform = <SocialPlatform, ChannelPresetChannel>{};
   for (final channel in preset.channels) {
@@ -318,17 +312,12 @@ ChannelPresetPlan planChannelPreset(
       skipped[platform] = ChannelPresetSkipReason.accountUnavailable;
       continue;
     }
-    final stored = PlatformPublishDefaults.fromJson({
+    platforms.add(platform);
+    values[platform] = PlatformPublishDefaults.fromJson({
       'version': 1,
       'platform': platform.apiValue,
       'values': channel.settings,
     });
-    if (videoTooLong(platform, stored)) {
-      skipped[platform] = ChannelPresetSkipReason.videoTooLong;
-      continue;
-    }
-    platforms.add(platform);
-    values[platform] = stored;
   }
   return ChannelPresetPlan(
     setNumber: target.setNumber,

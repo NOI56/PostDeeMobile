@@ -23,7 +23,6 @@ void main() {
     Size size = const Size(390, 844),
     Map<SocialPlatform, PlatformVideoDurationRule>? overLength,
     Set<SocialPlatform> fitting = const {SocialPlatform.instagramReels},
-    bool showSplitOption = false,
   }) async {
     final results = <VideoTrimChoice?>[];
     tester.view.physicalSize = size;
@@ -60,7 +59,6 @@ void main() {
                             _rule(SocialPlatform.youtubeShorts),
                       },
                   fitting: fitting,
-                  showSplitOption: showSplitOption,
                 ));
               },
               child: const Text('open'),
@@ -144,10 +142,9 @@ void main() {
   for (final (key, choice) in [
     ('video-trim-choice-automatic', VideoTrimChoice.automatic),
     ('video-trim-choice-choose', VideoTrimChoice.choose),
-    ('video-trim-choice-split', VideoTrimChoice.split),
   ]) {
     testWidgets('$key returns $choice', (tester) async {
-      final results = await open(tester, showSplitOption: true);
+      final results = await open(tester);
       await tapKey(tester, key);
       expect(results, [choice]);
       expect(
@@ -168,24 +165,27 @@ void main() {
     expect(results, [null]);
   });
 
-  testWidgets('splitting is offered only when asked for', (tester) async {
-    await open(tester, showSplitOption: true);
-    expect(findDisplayText('แบ่งเป็นหลายตอนแทน'), findsOneWidget);
-    // It sits under the two ways to trim, as a quiet text action.
-    expect(
-        tester.widget(find.byKey(const ValueKey('video-trim-choice-split'))),
-        isA<TextButton>());
-    expect(
-        tester
-            .getTopLeft(find.byKey(const ValueKey('video-trim-choice-split')))
-            .dy,
-        greaterThan(tester
-            .getTopLeft(find.byKey(const ValueKey('video-trim-choice-choose')))
-            .dy));
+  testWidgets('the sheet has no split link', (tester) async {
+    // The clip step's long-clip box has its own split tile right beside
+    // "Trim video to fit", so the sheet offers only trimming (owner decision
+    // 2026-12-07).
+    for (final locale in ['th', 'en']) {
+      await open(tester, locale: locale);
+      expect(find.byKey(const ValueKey('video-trim-choice-split')),
+          findsNothing);
+      expect(findDisplayText('แบ่งเป็นหลายตอนแทน'), findsNothing);
+      expect(findDisplayText('Split into parts instead'), findsNothing);
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('video-trim-choice-sheet')),
+              matching: find.byType(TextButton)),
+          findsNothing);
+      await tapKey(tester, 'video-trim-choice-close');
+    }
   });
 
   testWidgets('English copy', (tester) async {
-    await open(tester, locale: 'en', showSplitOption: true);
+    await open(tester, locale: 'en');
     expect(findDisplayText('Trim video to fit'), findsOneWidget);
     expect(findDisplayText('This video is 4:12 min long'), findsOneWidget);
     expect(findDisplayText('Up to 1:30 min'), findsOneWidget);
@@ -202,7 +202,6 @@ void main() {
     expect(findDisplayText('Choose the section yourself'), findsOneWidget);
     expect(findDisplayText('Slide to pick the section you want to post.'),
         findsOneWidget);
-    expect(findDisplayText('Split into parts instead'), findsOneWidget);
   });
 
   testWidgets('Vietnamese and Filipino say the cut happens when posting',
@@ -227,7 +226,6 @@ void main() {
             dark: dark,
             scale: scale,
             size: const Size(360, 720),
-            showSplitOption: true,
             overLength: {
               for (final platform in [
                 SocialPlatform.tiktok,

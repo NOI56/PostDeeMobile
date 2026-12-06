@@ -11,6 +11,9 @@ import 'support/line_break_expectations.dart';
 
 const _scrim = Color(0x800A120E);
 
+/// Kept between a revealed box and the bottom edge of the list.
+const _revealGap = AppTheme.spaceMd;
+
 Finder _key(String key) => find.byKey(ValueKey<String>(key));
 Finder get _barrier => _key('long-clip-guide-barrier');
 Finder get _bubble => _key('long-clip-guide-bubble');
@@ -374,8 +377,51 @@ void main() {
     await tester.pumpAndSettle();
     final box = tester.getRect(_real);
     expect(box.top, greaterThanOrEqualTo(0));
-    expect(box.bottom, lessThanOrEqualTo(640));
+    expect(box.bottom, lessThanOrEqualTo(640 - _revealGap + .5));
     expect(tester.getRect(_copy), box);
+  });
+
+  group('longClipRevealOffset', () {
+    ScrollPosition position(WidgetTester tester) =>
+        Scrollable.of(tester.element(_real)).position;
+
+    Future<void> reveal(WidgetTester tester) async {
+      final offset = longClipRevealOffset(tester.element(_real));
+      expect(offset, isNotNull);
+      position(tester).jumpTo(offset!);
+      await tester.pump();
+    }
+
+    testWidgets('leaves the gap between the box and the bottom edge',
+        (tester) async {
+      _setSize(tester, const Size(360, 640));
+      await tester.pumpWidget(_Harness(
+          taps: _Taps(), showGuide: false, spaceAbove: 1200, spaceBelow: 1200));
+      await reveal(tester);
+      expect(tester.getRect(_real).bottom, closeTo(640 - _revealGap, .5));
+      expect(longClipRevealOffset(tester.element(_real)), isNull);
+
+      // More room than the gap needs no scroll; less brings it back.
+      final settled = position(tester).pixels;
+      position(tester).jumpTo(settled + 6);
+      await tester.pump();
+      expect(longClipRevealOffset(tester.element(_real)), isNull);
+      position(tester).jumpTo(settled - 6);
+      await tester.pump();
+      expect(longClipRevealOffset(tester.element(_real)),
+          closeTo(settled, .5));
+    });
+
+    testWidgets('a box taller than the list keeps its top in view',
+        (tester) async {
+      _setSize(tester, const Size(360, 120));
+      await tester.pumpWidget(_Harness(
+          taps: _Taps(), showGuide: false, spaceAbove: 600, spaceBelow: 600));
+      expect(tester.getRect(_real).height, greaterThan(120));
+      await reveal(tester);
+      expect(tester.getRect(_real).top, closeTo(0, .5));
+      expect(longClipRevealOffset(tester.element(_real)), isNull);
+    });
   });
 
   // 2026-12-06: content above the box grew after the guide had brought it
@@ -389,14 +435,15 @@ void main() {
         _Harness(taps: taps, spaceAbove: 1200, spaceBelow: 1200));
     await _pumpUntilReady(tester);
     await tester.pumpAndSettle();
-    expect(tester.getRect(_real).bottom, lessThanOrEqualTo(640));
+    expect(tester.getRect(_real).bottom,
+        lessThanOrEqualTo(640 - _revealGap + .5));
 
     await tester.pumpWidget(
         _Harness(taps: taps, spaceAbove: 1240, spaceBelow: 1200));
     await tester.pumpAndSettle();
     final box = tester.getRect(_real);
     expect(box.top, greaterThanOrEqualTo(0));
-    expect(box.bottom, lessThanOrEqualTo(640));
+    expect(box.bottom, lessThanOrEqualTo(640 - _revealGap + .5));
     expect(tester.getRect(_copy), box);
     // Settled: nothing keeps scrolling or checking.
     expect(tester.binding.hasScheduledFrame, isFalse);

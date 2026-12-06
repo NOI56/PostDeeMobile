@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_media_identity.dart';
 
 void main() {
@@ -81,6 +83,52 @@ void main() {
         publishFileSha256Reader = reader;
         expect(await publishFileSha256(video), dart);
       }
+    });
+
+    test('a cancellable digest that is never stopped gives the same value',
+        () async {
+      publishFileSha256Reader = null;
+      final large = File('${directory.path}/large.mp4')
+        ..writeAsBytesSync(List.generate(3 * 1024 * 1024 + 7, (i) => i % 253));
+      expect(await publishFileSha256(large, isCancelled: () => false),
+          await publishFileSha256(large));
+      expect(
+          await publishMediaContentFingerprint(
+              videoFile: large,
+              watermarkEnabled: false,
+              isCancelled: () => false),
+          await publishMediaContentFingerprint(
+              videoFile: large, watermarkEnabled: false));
+    });
+
+    test('a stopped Dart digest stops reading and lets go of the file',
+        () async {
+      publishFileSha256Reader = null;
+      final large = File('${directory.path}/large.mp4')
+        ..writeAsBytesSync(List.filled(3 * 1024 * 1024, 9));
+      var checks = 0;
+      await expectLater(
+          publishFileSha256(large, isCancelled: () => ++checks > 1),
+          throwsA(isA<PublishDraftSaveCancelledException>()));
+      // Windows cannot delete a file that is still open.
+      large.deleteSync();
+      expect(large.existsSync(), isFalse);
+    });
+
+    test('a stopped digest does not wait for a platform digest that hangs',
+        () async {
+      final started = Completer<void>();
+      publishFileSha256Reader = (_) {
+        started.complete();
+        return Completer<String?>().future;
+      };
+      var stop = false;
+      final digest = publishFileSha256(video, isCancelled: () => stop);
+      await started.future;
+      stop = true;
+      await expectLater(
+          digest.timeout(const Duration(seconds: 2)),
+          throwsA(isA<PublishDraftSaveCancelledException>()));
     });
   });
 

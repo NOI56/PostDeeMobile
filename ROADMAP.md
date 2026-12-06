@@ -406,7 +406,11 @@ Reference direction:
   Since 2026-12-06 (owner decision) the steps are walked channels, clip,
   caption, review, so the clip step speaks about exactly the channels chosen;
   each Next checks its own step and entering review checks everything, taking
-  the seller to the step that owns the first problem.
+  the seller to the step that owns the first problem. A channel whose
+  settings still need an answer (TikTok Direct Post, a first YouTube or
+  Facebook answer) is asked right there, in its own settings sheet, and
+  saving goes on to review; after being sent back a step, Next returns
+  straight to the review check.
   Trim to fit (owner request 2026-11-22, simplified 2026-11-23): when the clip
   is longer than a chosen channel allows, a box above the clip step's
   length card offers "trim video to fit" beside "split into parts"

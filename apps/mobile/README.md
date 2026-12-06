@@ -1,5 +1,81 @@
 # PostDee Mobile
 
+## Create post: channel settings asked at review, and five smaller fixes from the device check (2026-12-06)
+
+Branch `claude/channels-first-followups`. The combined Pixel_8 check of the
+channels-first wizard (APK 12316, main 6876d140) passed, with six findings;
+the owner approved fixing them ("แก้เลย").
+
+- **No detour for a channel that still needs an answer.** TikTok Direct
+  Post's choices are confirmed for the exact post (they are cleared whenever
+  the clip, the caption, the schedule or the channel choice changes) and
+  YouTube's title comes from the caption, so neither can be complete while
+  the seller is on the channels step. Before, the review check sent the
+  seller from the caption back to channels, and after saving the settings
+  they pressed Next three times. Now:
+  - Leaving the channels step by Next applies this device's remembered
+    channel settings (`_ensurePlatformDefaultsForReview`), so the clip
+    step's length card and checks use TikTok's remembered mode. A failed
+    read stays on channels with its message.
+  - The review check opens the incomplete channel's own settings sheet over
+    the step the seller is on. Saving runs the whole check again and goes on
+    to review; another incomplete channel gets its sheet the same way, each
+    at most once per attempt. Closing a sheet without saving goes to the
+    channels step with that channel's line, as before. The saved-set editor
+    keeps the old behaviour.
+  - When the review check sends the seller back to an earlier step, Next on
+    that step reads "ถัดไป: ตรวจทาน" and, after the step's own check, returns
+    straight to the review check. Leaving the step any other way forgets it.
+- **Header check mark of "ช่องทาง"** follows the channels step's own check
+  (`_channelsRefusal() == null`), so it no longer disappears while the clip
+  is too long or a per-post setting is still open. The send button still
+  uses `_destinationsReady`.
+- **A channels message clears when it is fixed.** The top box showing the
+  channels step's refusal (for example "เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน")
+  goes as soon as a change to the channel choice (a tick, "all", "none", a
+  saved set) removes that problem. An error from anywhere else stays.
+- **The clip step's "too long" message names the box.** It ends with
+  "เลือก “ตัดคลิปให้พอดี” หรือ “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่" (or
+  the one tile that is offered); the old "กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่"
+  stays where no box shows and on the review page. Three new suffixes have
+  Thai, English, Vietnamese, Filipino, Japanese, Spanish and Portuguese text,
+  each quoting that language's own tile titles.
+- **The long-clip box is no longer cut off by the Back/Next bar.** Cause:
+  picking a clip reloads the post credits, and their strip is taller than
+  the one-line "กำลังโหลดเครดิตโพสต์..." it replaces, so the box slid under the
+  bar after the first-time guide had made its single scroll; later picks had
+  no scroll at all. The guide now keeps the box fully inside the list on
+  every check while it shows (`longClipRevealOffset`, in
+  `long_clip_guide_layer.dart`), and without the guide the box is brought
+  fully into view once per clip, after the credits have loaded, with the
+  step's motion rule (`_queueLongClipReveal` in `uploader_long_clip.dart`).
+  It never pulls the list back once the seller has scrolled, and coming back
+  to the clip step with the same clip does not scroll again. A notice the
+  app reveals at the top of the clip step wins over that scroll
+  (`_yieldLongClipRevealToNotice`, called from `_revealFormError`): when the
+  review check sends the seller to the clip step, or Next is refused while
+  the credits load, the "too long" notice stays in view and names the box
+  below it. The full local test run caught the scroll hiding that notice.
+- The sixth finding, the TikTok draft note showing in Direct Post mode, was
+  fixed separately in PR #526.
+- The step logic lives in `uploader_step_navigation.dart`; `uploader_screen.dart`
+  grew by six lines (one field, its resets and one call) and stays under its
+  ceiling.
+- Tests: `test/uploader_channels_first_test.dart` (nine new cases, among them
+  "TikTok Direct Post: no detour, its settings open at review and saving goes
+  on"), `test/uploader_localizations_test.dart` (the new suffixes quote the
+  real tile titles in all seven languages); tests that expected the old
+  bounce now open the sheet, close it and expect the bounce
+  (`publish_draft_flow_test`, `remembered_platform_settings_test`,
+  `uploader_caption_style_test`, `uploader_channels_english_test`,
+  `uploader_platform_caption_submission_test`,
+  `uploader_platform_preflight_test`, `uploader_tiktok_direct_post_test`,
+  `uploader_trim_flow_test`). For the box: `test/long_clip_guide_layer_test.dart`
+  ("the box stays in view when the layout above it grows") and six cases in
+  `test/uploader_long_clip_test.dart` on a short phone, with the credits
+  answer held back, two of them for the notice at the top.
+- Not checked on a device when written.
+
 ## Cover picker picture follows the finger while sliding (2026-12-06)
 
 Branch `claude/cover-picker-live-scrub`. On the POCO the owner saw that on

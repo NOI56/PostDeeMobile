@@ -99,6 +99,12 @@ class _Harness {
   /// Connected channels, as API values.
   List<String> connected = const ['TIKTOK', 'FACEBOOK_REELS'];
   LongClipGuideStore? guideStore;
+
+  /// Holds every post credits answer back until completed.
+  Completer<void>? quotaGate;
+
+  /// Clips "เปลี่ยนคลิป" hands back, in order.
+  final picks = <PickedVideoFile>[];
   final player = PreviewEnglishPlatform()
     ..duration = const Duration(seconds: 252);
 
@@ -186,8 +192,12 @@ class _Harness {
             ),
             readVideoMetadata: (path) async => VideoDimensions(
                 width: 1080, height: 1920, durationSeconds: duration),
+            pickVideo: () async => picks.isEmpty ? null : picks.removeAt(0),
             loadSubscription: () async => _subscription(),
-            loadPostQuota: () async => _subscription(),
+            loadPostQuota: () async {
+              await quotaGate?.future;
+              return _subscription();
+            },
             loadSocialConnections: () async => [
               for (final platform in connected)
                 SocialConnectionResult(
@@ -245,7 +255,14 @@ Future<_Harness> _harness(WidgetTester tester) async {
 Finder _key(String key) => find.byKey(ValueKey(key));
 
 Finder get _box => _key('uploader-long-clip-actions');
+
+/// The real box also while the list keeps it built below the fold.
+Finder get _builtBox =>
+    find.byKey(const ValueKey('uploader-long-clip-actions'), skipOffstage: false);
 Finder get _card => _key('video-duration-guide');
+
+/// The clip step's "too long" notice at the top, which names the box.
+Finder get _notice => find.textContaining('ด้านล่าง หรือเลือกคลิปใหม่');
 Finder get _guide => _key('long-clip-guide');
 
 Future<Finder> _reveal(WidgetTester tester, Finder finder) async {
@@ -253,6 +270,39 @@ Future<Finder> _reveal(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   return finder;
+}
+
+/// The list's viewport ends where the Back/Next bar begins.
+Rect _listRect(WidgetTester tester) => tester.getRect(_key('uploader-scroll'));
+
+bool _fullyInList(WidgetTester tester, Finder finder) {
+  final list = _listRect(tester);
+  final rect = tester.getRect(finder);
+  return rect.top >= list.top - 0.5 && rect.bottom <= list.bottom + 0.5;
+}
+
+void _expectFullyInList(WidgetTester tester, Finder finder, String reason) {
+  expect(finder, findsOneWidget, reason: reason);
+  expect(_fullyInList(tester, finder), isTrue,
+      reason: '$reason: ${tester.getRect(finder)} in ${_listRect(tester)}');
+}
+
+double _listOffset(WidgetTester tester) =>
+    tester.state<ScrollableState>(uploaderMainScroll).position.pixels;
+
+/// A phone short enough that the box starts below the fold.
+const _shortPhone = Size(430, 760);
+
+PickedVideoFile _longPick(Directory root, String name) {
+  final file = File('${root.path}/$name')
+    ..writeAsBytesSync(List<int>.filled(512, 5));
+  return PickedVideoFile(
+      name: name,
+      path: file.path,
+      sizeBytes: 512,
+      width: 1080,
+      height: 1920,
+      durationSeconds: 252);
 }
 
 List<String> _listedRows() => [
@@ -434,6 +484,121 @@ void main() {
       expect(_box, findsOneWidget);
     });
 
+    group('a newly picked long clip', () {
+      // Opens the clip step and scrolls back to its top, where the box is
+      // below the fold of the short phone, with one long clip to pick.
+      Future<_Harness> atTopWithPick(WidgetTester tester) async {
+        final harness = await _harness(tester);
+        await tester.binding.setSurfaceSize(_shortPhone);
+        await harness.seed();
+        harness.picks.add(_longPick(harness.root, 'picked-long.mp4'));
+        await harness.openClipStep(tester);
+        await tester.drag(uploaderMainScroll, const Offset(0, 1200));
+        await tester.pumpAndSettle();
+        expect(_listOffset(tester), 0);
+        expect(_fullyInList(tester, _builtBox), isFalse,
+            reason: 'the box starts below the fold');
+        return harness;
+      }
+
+      Future<void> pickClip(WidgetTester tester) async {
+        await tester.tap(_key('uploader-video-preview-picker'));
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('brings the box fully into view once', (tester) async {
+        await atTopWithPick(tester);
+        await pickClip(tester);
+        await tester.pumpAndSettle();
+        expect(find.text('picked-long.mp4'), findsWidgets);
+        _expectFullyInList(tester, _builtBox, 'after the pick');
+
+        // The seller scrolls back up; later rebuilds and coming back to
+        // the clip step leave the list where they put it.
+        await tester.drag(uploaderMainScroll, const Offset(0, 1200));
+        await tester.pumpAndSettle();
+        expect(_listOffset(tester), 0);
+        await goToUploaderStep(tester, 1);
+        await tester.pumpAndSettle();
+        await goToUploaderStep(tester, 0);
+        await tester.pumpAndSettle();
+        expect(_listOffset(tester), 0);
+        expect(_fullyInList(tester, _builtBox), isFalse);
+      });
+
+      // The cause of the short reveal (2026-12-06): a new clip reloads the
+      // post credits, and their line above the box grows from one line of
+      // "loading" text to the credits strip after the box appeared.
+      testWidgets('waits for the post credits above it, then reveals it',
+          (tester) async {
+        final harness = await atTopWithPick(tester);
+        harness.quotaGate = Completer<void>();
+        await pickClip(tester);
+        expect(_key('uploader-post-quota-loading'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(_listOffset(tester), 0);
+
+        harness.quotaGate!.complete();
+        await tester.pumpAndSettle();
+        expect(_key('uploader-post-quota-loading'), findsNothing);
+        _expectFullyInList(tester, _builtBox, 'after the credits arrived');
+      });
+
+      testWidgets('never pulls the list once the seller scrolled',
+          (tester) async {
+        final harness = await atTopWithPick(tester);
+        harness.quotaGate = Completer<void>();
+        await pickClip(tester);
+        expect(_key('uploader-post-quota-loading'), findsOneWidget);
+        await tester.drag(uploaderMainScroll, const Offset(0, -24));
+        await tester.pump(const Duration(milliseconds: 500));
+        final offset = _listOffset(tester);
+
+        harness.quotaGate!.complete();
+        await tester.pumpAndSettle();
+        expect(_listOffset(tester), offset);
+        expect(_fullyInList(tester, _builtBox), isFalse);
+      });
+
+      // The notice names the box below it; the box's reveal would pull the
+      // notice the seller was just shown out of view.
+      testWidgets('leaves a notice at the top in view when Next is refused',
+          (tester) async {
+        final harness = await atTopWithPick(tester);
+        harness.quotaGate = Completer<void>();
+        await pickClip(tester);
+        expect(_key('uploader-post-quota-loading'), findsOneWidget);
+        await tester.tap(_key('uploader-wizard-next'));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(_notice, findsOneWidget);
+
+        harness.quotaGate!.complete();
+        await tester.pumpAndSettle();
+        expect(_listOffset(tester), 0);
+        expect(_notice, findsOneWidget);
+      });
+    });
+
+    testWidgets(
+        'sent to the clip step by the review check, the notice at the top '
+        'stays in view', (tester) async {
+      final harness = await _harness(tester);
+      await tester.binding.setSurfaceSize(_shortPhone);
+      await harness.seed();
+      // The draft opens on the channels step, so the clip step has not shown
+      // this clip's box yet when review sends the seller there.
+      await harness.mount(tester);
+      expect(_key('uploader-step-platforms'), findsOneWidget);
+      await tester.tap(_key('uploader-progress-3'));
+      await tester.pumpAndSettle();
+      expect(_key('uploader-step-video'), findsOneWidget);
+      expect(_notice, findsOneWidget);
+      expect(_listOffset(tester), 0);
+      expect(_fullyInList(tester, _builtBox), isFalse,
+          reason: 'the box stays where the notice points: below');
+    });
+
     testWidgets('split is drawn disabled with a note after a send began',
         (tester) async {
       final harness = await _harness(tester);
@@ -496,6 +661,33 @@ void main() {
       expect(_guide, findsNothing);
       expect(guides.marks, [_owner]);
       expect(_box, findsOneWidget);
+    });
+
+    // 2026-12-06 on a Pixel 8: the guide brought the box into view once,
+    // then the post credits arrived and their strip, taller than the
+    // "loading" line it replaced, pushed the box under the Back/Next bar.
+    testWidgets('keeps the box fully in the list as the layout above grows',
+        (tester) async {
+      final harness = await guided(tester)..quotaGate = Completer<void>();
+      await tester.binding.setSurfaceSize(_shortPhone);
+      await harness.seed();
+      await openOnClipStep(tester, harness);
+      expect(_guide, findsOneWidget);
+      expect(_key('uploader-post-quota-loading'), findsOneWidget);
+      _expectFullyInList(tester, _builtBox, 'while the credits load');
+
+      harness.quotaGate!.complete();
+      await tester.pumpAndSettle();
+      expect(_key('uploader-post-quota-loading'), findsNothing);
+      expect(_guide, findsOneWidget);
+      _expectFullyInList(tester, _builtBox, 'after the credits arrived');
+      expect(tester.getRect(_key('long-clip-guide-actions')),
+          rectMoreOrLessEquals(tester.getRect(_box), epsilon: 0.5));
+
+      await tester.tap(_key('long-clip-guide-dismiss'));
+      await tester.pumpAndSettle();
+      expect(_guide, findsNothing);
+      _expectFullyInList(tester, _builtBox, 'after Got it');
     });
 
     // 2026-12-06: "ตัดเหลือช่วงเดียวที่ยาวพอดีกับ / ช่องทาง" left one word

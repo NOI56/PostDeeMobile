@@ -576,6 +576,12 @@ const spanishUiTranslations = <String, String>{
       '. Este video no se puede publicar en este canal.',
   '. Deselect this channel or choose another video.':
       '. Quita este canal o elige otro video.',
+  '. Choose “Trim video to fit” or “Split into parts” below, or choose another video.':
+      '. Elige “Recortar el video a la medida” o “Dividir en partes” abajo, o elige otro video.',
+  '. Choose “Trim video to fit” below, or choose another video.':
+      '. Elige “Recortar el video a la medida” abajo, o elige otro video.',
+  '. Choose “Split into parts” below, or choose another video.':
+      '. Elige “Dividir en partes” abajo, o elige otro video.',
   '. Check the original submission before starting a new post request.':
       '. Revisa el envío original antes de iniciar una nueva solicitud de publicación.',
   '. Check the earlier post before sending again.':

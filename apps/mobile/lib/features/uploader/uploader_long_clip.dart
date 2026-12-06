@@ -7,6 +7,14 @@ class _LongClipGuideState {
   final targetKey = GlobalKey();
   String? owner;
   bool? seen;
+
+  /// The box's one reveal per clip (its path): the clip waiting for it, the
+  /// last clip that had it (or lost it to the seller's own scrolling), and
+  /// whether a check is already queued for the next frame.
+  String? revealPending;
+  String? revealDone;
+  bool revealQueued = false;
+  bool watchingSellerScroll = false;
 }
 
 /// The clip step's answer to a clip that is too long (owner decision
@@ -78,6 +86,7 @@ extension _UploaderLongClip on _UploaderScreenState {
         _longClipOverLengthCount < 1) {
       return const [];
     }
+    _queueLongClipReveal();
     return [
       const SizedBox(height: AppTheme.spaceMd),
       CompositedTransformTarget(
@@ -89,6 +98,84 @@ extension _UploaderLongClip on _UploaderScreenState {
         ),
       ),
     ];
+  }
+
+  /// The box can start under the Back/Next bar, so it is brought fully into
+  /// view once per clip, the first time it shows on the clip step. Called
+  /// while building the box; the check runs after that frame.
+  void _queueLongClipReveal() {
+    final guide = _longClipGuide;
+    final clip = _localFilePathController.text;
+    if (guide.revealDone == clip ||
+        _currentStep != 0 ||
+        widget.clipGroupEditor ||
+        _clipCaptionComposer != null) {
+      return;
+    }
+    guide.revealPending = clip;
+    if (!guide.watchingSellerScroll) {
+      guide.watchingSellerScroll = true;
+      // The seller's own drag or fling (never a scroll the app makes) takes
+      // over: the box waiting for its reveal no longer gets one.
+      _formScrollController.addListener(() {
+        final positions = _formScrollController.positions;
+        if (guide.revealPending != null &&
+            positions.length == 1 &&
+            longClipSellerScrolling(positions.single)) {
+          guide.revealDone = guide.revealPending;
+          guide.revealPending = null;
+        }
+      });
+    }
+    if (guide.revealQueued) return;
+    guide.revealQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      guide.revealQueued = false;
+      if (mounted) _revealLongClipBox();
+    });
+  }
+
+  void _revealLongClipBox() {
+    final guide = _longClipGuide;
+    final clip = guide.revealPending;
+    final box = guide.targetKey.currentContext;
+    if (clip == null ||
+        clip != _localFilePathController.text ||
+        box == null ||
+        _currentStep != 0 ||
+        !_formScrollController.hasClients) {
+      return;
+    }
+    // The post credits above the box reload for a new clip and their strip
+    // is taller than the "loading" line, so the box would slide back under
+    // the bar (2026-12-06); a guide still loading may show and reveal it
+    // itself. Their answer rebuilds the step and queues this check again.
+    if (_isLoadingPostQuota || (guide.seen == null && guide.owner != null)) {
+      return;
+    }
+    guide.revealPending = null;
+    guide.revealDone = clip;
+    // The first-time guide keeps the box in view itself.
+    if (_showsLongClipGuide) return;
+    final offset = longClipRevealOffset(box);
+    if (offset == null) return;
+    if (_uploaderMotionAllowed(context, _appIsResumed)) {
+      unawaited(_formScrollController.animateTo(offset,
+          duration: const Duration(milliseconds: 220), curve: Curves.ease));
+    } else {
+      _formScrollController.jumpTo(offset);
+    }
+  }
+
+  /// A notice the app reveals at the top of the clip step wins over the
+  /// box's reveal for this clip: the notice names the box below it, and the
+  /// reveal would pull it out of view (the review check sending the seller
+  /// here, or Next refused while the post credits load).
+  void _yieldLongClipRevealToNotice() {
+    if (_currentStep != 0) return;
+    _longClipGuide
+      ..revealPending = null
+      ..revealDone = _localFilePathController.text;
   }
 
   /// The guide shows once per account, the first time both actions are

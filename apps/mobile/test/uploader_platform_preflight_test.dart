@@ -270,13 +270,18 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('uploader-platform-settings-cancel')));
     await tester.pumpAndSettle();
     // Channel settings are checked on the way into review, here from the
-    // caption step's Next at the bottom of the step; the seller is taken
-    // back to the channels step with the setting in view.
+    // caption step's Next at the bottom of the step: the settings open in
+    // place, and closed unsaved, the seller is taken back to the channels
+    // step with the setting in view.
     await goToUploaderStep(tester, 1);
     final scroll = tester.state<ScrollableState>(uploaderMainScroll);
     scroll.position.jumpTo(scroll.position.maxScrollExtent);
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+        findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('uploader-platform-settings-cancel')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-step-body-2')), findsOneWidget);
     final validation = find.byKey(
@@ -497,8 +502,12 @@ void main() {
     await tester.tap(find.byKey(
         const ValueKey('uploader-platform-settings-cancel')));
     await tester.pumpAndSettle();
-    // Entering review checks the channel settings and stays on channels.
+    // Entering review checks the channel settings and opens them in place;
+    // closed unsaved, the seller stays on channels.
     await attemptReview(tester);
+    await tester.tap(find.byKey(
+        const ValueKey('uploader-platform-settings-cancel')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('uploader-step-body-2')), findsOneWidget);
     expect(find.byKey(const ValueKey(
         'uploader-platform-validation-YOUTUBE_SHORTS')), findsOneWidget);

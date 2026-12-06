@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/features/uploader/uploader_localizations.dart';
+import 'package:postdee_mobile/features/uploader/video_trim_localizations.dart';
 
 Future<BuildContext> _context(WidgetTester tester, String language) async {
   late BuildContext result;
@@ -215,6 +216,12 @@ void main() {
           '. This video cannot be posted to this channel.',
       ' กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่':
           '. Deselect this channel or choose another video.',
+      ' เลือก “ตัดคลิปให้พอดี” หรือ “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่':
+          '. Choose “Trim video to fit” or “Split into parts” below, or choose another video.',
+      ' เลือก “ตัดคลิปให้พอดี” ด้านล่าง หรือเลือกคลิปใหม่':
+          '. Choose “Trim video to fit” below, or choose another video.',
+      ' เลือก “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่':
+          '. Choose “Split into parts” below, or choose another video.',
       ' กรุณาตรวจรายการเดิมก่อนเริ่มรายการโพสต์ใหม่':
           '. Check the original submission before starting a new post request.',
     };
@@ -223,6 +230,33 @@ void main() {
         expect(localizeUploaderMessage(context, '${base.key}${suffix.key}'),
             '${base.value}${suffix.value}');
       }
+    }
+  });
+
+  testWidgets(
+      'the clip step names the long-clip tiles by their titles in every '
+      'language', (tester) async {
+    const base = 'Threads ต้องใช้คลิปยาวไม่เกิน 5 นาที';
+    for (final language in ['th', 'en', 'vi', 'tl', 'ja', 'es', 'pt']) {
+      final context = await _context(tester, language);
+      final trim = trimText(context, 'ตัดคลิปให้พอดี', 'Trim video to fit');
+      final split =
+          uploaderText(context, 'แบ่งเป็นหลายตอน', 'Split into parts');
+      final both = localizeUploaderMessage(context,
+          '$base เลือก “ตัดคลิปให้พอดี” หรือ “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่');
+      final trimOnly = localizeUploaderMessage(
+          context, '$base เลือก “ตัดคลิปให้พอดี” ด้านล่าง หรือเลือกคลิปใหม่');
+      final splitOnly = localizeUploaderMessage(
+          context, '$base เลือก “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่');
+      for (final message in [both, trimOnly, splitOnly]) {
+        expect(message.contains('ด้านล่าง'), language == 'th',
+            reason: '$language: $message');
+      }
+      expect(both, allOf(contains(trim), contains(split)), reason: language);
+      expect(trimOnly, allOf(contains(trim), isNot(contains(split))),
+          reason: language);
+      expect(splitOnly, allOf(contains(split), isNot(contains(trim))),
+          reason: language);
     }
   });
 

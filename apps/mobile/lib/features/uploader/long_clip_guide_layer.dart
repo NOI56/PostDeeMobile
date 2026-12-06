@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -49,6 +50,36 @@ class LongClipGuideLayer extends StatefulWidget {
   State<LongClipGuideLayer> createState() => _LongClipGuideLayerState();
 }
 
+/// Where the list holding [target] must scroll so all of it is inside the
+/// list's viewport (if it is taller, its top wins); null when it already is
+/// or cannot be measured.
+double? longClipRevealOffset(BuildContext target) {
+  final box = target.findRenderObject();
+  final scrollable = Scrollable.maybeOf(target);
+  if (box == null || !box.attached || scrollable == null) return null;
+  final viewport = RenderAbstractViewport.maybeOf(box);
+  final position = scrollable.position;
+  if (viewport == null ||
+      !position.hasPixels ||
+      !position.hasContentDimensions) {
+    return null;
+  }
+  final topAtTop = viewport.getOffsetToReveal(box, 0).offset;
+  final bottomAtBottom = viewport.getOffsetToReveal(box, 1).offset;
+  final pixels = position.pixels;
+  final wanted = bottomAtBottom <= topAtTop
+      ? pixels.clamp(bottomAtBottom, topAtTop)
+      : topAtTop;
+  final offset =
+      wanted.clamp(position.minScrollExtent, position.maxScrollExtent);
+  return (offset - pixels).abs() < 0.5 ? null : offset;
+}
+
+/// Whether [position] is moving under the seller's own drag or fling, not
+/// a scroll the app makes (those leave the direction idle).
+bool longClipSellerScrolling(ScrollPosition position) =>
+    position.userScrollDirection != ScrollDirection.idle;
+
 /// The scrim of the app's floating confirmation sheets and the caption guide.
 const _scrim = Color(0x800A120E);
 const _gap = AppTheme.spaceSm;
@@ -66,7 +97,6 @@ class _LongClipGuideLayerState extends State<LongClipGuideLayer>
       CurvedAnimation(parent: _entrance, curve: PostDeeMotion.enter);
   bool _entered = false;
   bool _ready = false;
-  bool _revealed = false;
   bool _bubbleAbove = false;
   double? _targetWidth;
   double _bubbleMaxHeight = double.infinity;
@@ -141,14 +171,11 @@ class _LongClipGuideLayerState extends State<LongClipGuideLayer>
       _scheduleCheck();
       return;
     }
-    if (!_revealed) {
-      // The barrier stops scrolling, so bring the box fully into view first
-      // and measure again once the list has moved.
-      _revealed = true;
-      Scrollable.ensureVisible(target,
-          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
-      Scrollable.ensureVisible(target,
-          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+    // The barrier stops scrolling, so keep the box fully in view, also when
+    // the step above it grows after the guide appeared (the post credits
+    // arriving, 2026-12-06), and measure again once the list has moved.
+    if (longClipRevealOffset(target) case final offset?) {
+      Scrollable.of(target).position.jumpTo(offset);
       _scheduleCheck();
       return;
     }

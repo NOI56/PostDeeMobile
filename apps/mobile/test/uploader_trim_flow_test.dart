@@ -361,16 +361,14 @@ String _plain(WidgetTester tester, String key) => tester
 
 /// A newly picked clip starts with fresh channel settings: fill in the
 /// required Facebook and YouTube answers on the channels step.
-Future<void> _setUpFacebookAndShorts(WidgetTester tester) async {
-  await tester
-      .tap(await _reveal(tester, 'uploader-platform-settings-FACEBOOK_REELS'));
-  await tester.pumpAndSettle();
+/// Facebook's settings sheet, open: keep it a Page draft.
+Future<void> _answerFacebookSheet(WidgetTester tester) async {
   await _tapIn(tester, 'uploader-facebook-page-draft');
   await _tapIn(tester, 'uploader-platform-settings-save');
+}
 
-  await tester
-      .tap(await _reveal(tester, 'uploader-platform-settings-YOUTUBE_SHORTS'));
-  await tester.pumpAndSettle();
+/// YouTube's settings sheet, open: a title and the content answers.
+Future<void> _answerShortsSheet(WidgetTester tester) async {
   final editTitle = _key('uploader-youtube-title-edit');
   if (editTitle.evaluate().isNotEmpty) {
     await _tapIn(tester, 'uploader-youtube-title-edit');
@@ -416,8 +414,9 @@ void main() {
       // Facebook and Shorts were chosen on the channels step before this
       // one, so the clip step keeps the seller until they fit.
       expect(_onStep(0), isTrue, reason: _texts(tester));
-      expect(find.textContaining('กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่'),
-          findsOneWidget);
+      // The message names the long-clip box's tiles as the way out.
+      expect(find.textContaining('เลือก “ตัดคลิปให้พอดี”'), findsOneWidget);
+      expect(find.textContaining('ด้านล่าง หรือเลือกคลิปใหม่'), findsOneWidget);
       // The channels stay too long and are marked on the channels step.
       await goToUploaderStep(tester, 2);
       await _reveal(tester, 'uploader-platform-duration-FACEBOOK_REELS');
@@ -1220,12 +1219,16 @@ void main() {
     expect(_onStep(0), isTrue, reason: _texts(tester));
     await _next(tester);
     expect(_onStep(1), isTrue, reason: _texts(tester));
-    // The new clip started fresh channel settings, so entering review takes
-    // the seller back to the channels to answer them.
+    // The new clip started fresh channel settings, so entering review asks
+    // for them where the seller is, one channel after the other, then goes
+    // on to review.
     await _next(tester);
-    expect(_onStep(2), isTrue, reason: _texts(tester));
-    await _setUpFacebookAndShorts(tester);
-    await goToUploaderStep(tester, 3);
+    expect(_onStep(1), isTrue, reason: _texts(tester));
+    expect(_key('uploader-facebook-page-draft'), findsOneWidget);
+    await _answerFacebookSheet(tester);
+    expect(_onStep(1), isTrue, reason: _texts(tester));
+    expect(_key('uploader-youtube-made-for-kids-no'), findsOneWidget);
+    await _answerShortsSheet(tester);
     expect(_onStep(3), isTrue, reason: _texts(tester));
     expect(_plain(tester, 'publish-review-trim-FACEBOOK_REELS'),
         'ส่งช่วง 0:00.0–1:29.5 (1:29.5)');

@@ -1,6 +1,6 @@
 import express from 'express';
 import request from 'supertest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   createSentryMonitoring,
@@ -162,32 +162,38 @@ describe('Sentry error monitoring', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('scrubs a real SDK error envelope without contacting Sentry', async () => {
-    const sdk = await import('@sentry/node');
-    const outbound: unknown[] = [];
-    try {
-      const reporter = await createSentryMonitoring(config, { initialize: async (options) => {
-        sdk.init({ ...options, integrations: [], transport: () => createErrorOnlySentryTransport({
-          send: async (envelope) => { outbound.push(envelope); return { statusCode: 200 }; },
-          flush: async () => true
-        }) });
-        return { captureException: sdk.captureException, flush: sdk.flush };
-      } });
-      sdk.setUser({ id: 'private-owner', email: 'private@example.com' });
-      sdk.setContext('private', { token: 'secret' });
-      sdk.addBreadcrumb({ message: 'private-signed-url' });
-      const error = new Error('private-provider-message');
-      error.stack = 'Error: private-provider-message\n    at privateCaption (/app/src/server.ts:12:3)';
-      await reporter.capture(error, { operation: 'worker.failure' });
-      await reporter.flush();
-      expect(outbound).toHaveLength(1);
-      expect(JSON.stringify(outbound)).not.toMatch(/private|secret|signed|example\.com/);
-      expect(JSON.stringify(outbound)).toContain('src/server.ts');
-    } finally {
-      sdk.setUser(null);
-      sdk.setContext('private', null);
-      await sdk.close(100);
-    }
+  describe('with the real SDK', () => {
+    // Loading the SDK and its tracing modules takes seconds on a busy machine;
+    // only the reporting below is held to the normal test timeout.
+    let sdk: typeof import('@sentry/node');
+    beforeAll(async () => { sdk = await import('@sentry/node'); }, 60_000);
+
+    it('scrubs a real SDK error envelope without contacting Sentry', async () => {
+      const outbound: unknown[] = [];
+      try {
+        const reporter = await createSentryMonitoring(config, { initialize: async (options) => {
+          sdk.init({ ...options, integrations: [], transport: () => createErrorOnlySentryTransport({
+            send: async (envelope) => { outbound.push(envelope); return { statusCode: 200 }; },
+            flush: async () => true
+          }) });
+          return { captureException: sdk.captureException, flush: sdk.flush };
+        } });
+        sdk.setUser({ id: 'private-owner', email: 'private@example.com' });
+        sdk.setContext('private', { token: 'secret' });
+        sdk.addBreadcrumb({ message: 'private-signed-url' });
+        const error = new Error('private-provider-message');
+        error.stack = 'Error: private-provider-message\n    at privateCaption (/app/src/server.ts:12:3)';
+        await reporter.capture(error, { operation: 'worker.failure' });
+        await reporter.flush();
+        expect(outbound).toHaveLength(1);
+        expect(JSON.stringify(outbound)).not.toMatch(/private|secret|signed|example\.com/);
+        expect(JSON.stringify(outbound)).toContain('src/server.ts');
+      } finally {
+        sdk.setUser(null);
+        sdk.setContext('private', null);
+        await sdk.close(100);
+      }
+    });
   });
 
   it('does not throw or delay callers when initialization or exporting fails', async () => {

@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
@@ -88,30 +90,39 @@ describe('worldwide profile platform catalog', () => {
     }
   });
 
+  // 100 HTTP round trips and file reads take about a second alone, but far
+  // longer while other test runs and builds share the machine. One listening
+  // server answers them all (supertest would otherwise start and stop a server
+  // per request), and the test gets its own limit instead of the 15 s one.
   it('serves all 100 original images with matching source hashes, dimensions and mobile bytes', async () => {
     const manifest = JSON.parse(await readFile(new URL('../../../../../shared/profile-platforms.json', import.meta.url), 'utf8'));
-    const app = createApp();
-    for (const platform of manifest.platforms) {
-      const response = await request(app).get(`/profile-platforms/${platform.asset.file}`).expect(200).expect('Content-Type', /image\/png/);
-      expect(response.headers['cache-control'], platform.id).toBe('public, max-age=86400');
-      expect(response.headers['x-content-type-options'], platform.id).toBe('nosniff');
-      expect(response.body.subarray(0, 8), platform.id).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-      expect(response.body.readUInt32BE(16), platform.id).toBe(platform.asset.sourceWidth);
-      expect(response.body.readUInt32BE(20), platform.id).toBe(platform.asset.sourceHeight);
-      expect(createHash('sha256').update(response.body).digest('hex'), platform.id).toBe(platform.asset.sha256);
-      const mobile = await readFile(new URL(`../../../../mobile/assets/images/platforms/${platform.asset.file}`, import.meta.url));
-      expect(response.body, platform.id).toEqual(mobile);
-      expect(linkInBioPlatformLogoMetrics[platform.id as keyof typeof linkInBioPlatformLogoMetrics], platform.id).toEqual({
-        sourceWidth: platform.asset.sourceWidth, sourceHeight: platform.asset.sourceHeight,
-        left: platform.asset.left, top: platform.asset.top, width: platform.asset.width, height: platform.asset.height
-      });
-      const geometry = getLinkInBioPlatformLogoGeometry(platform.id as keyof typeof linkInBioPlatformLogoFiles);
-      const scale = geometry.width / platform.asset.sourceWidth;
-      expect(Math.max(platform.asset.width * scale, platform.asset.height * scale), platform.id).toBeCloseTo(40, 5);
-      expect(geometry.left + (platform.asset.left + platform.asset.width / 2) * scale, platform.id).toBeCloseTo(20, 5);
-      expect(geometry.top + (platform.asset.top + platform.asset.height / 2) * scale, platform.id).toBeCloseTo(20, 5);
+    const server = createServer(createApp()).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      for (const platform of manifest.platforms) {
+        const response = await request(server).get(`/profile-platforms/${platform.asset.file}`).expect(200).expect('Content-Type', /image\/png/);
+        expect(response.headers['cache-control'], platform.id).toBe('public, max-age=86400');
+        expect(response.headers['x-content-type-options'], platform.id).toBe('nosniff');
+        expect(response.body.subarray(0, 8), platform.id).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+        expect(response.body.readUInt32BE(16), platform.id).toBe(platform.asset.sourceWidth);
+        expect(response.body.readUInt32BE(20), platform.id).toBe(platform.asset.sourceHeight);
+        expect(createHash('sha256').update(response.body).digest('hex'), platform.id).toBe(platform.asset.sha256);
+        const mobile = await readFile(new URL(`../../../../mobile/assets/images/platforms/${platform.asset.file}`, import.meta.url));
+        expect(response.body, platform.id).toEqual(mobile);
+        expect(linkInBioPlatformLogoMetrics[platform.id as keyof typeof linkInBioPlatformLogoMetrics], platform.id).toEqual({
+          sourceWidth: platform.asset.sourceWidth, sourceHeight: platform.asset.sourceHeight,
+          left: platform.asset.left, top: platform.asset.top, width: platform.asset.width, height: platform.asset.height
+        });
+        const geometry = getLinkInBioPlatformLogoGeometry(platform.id as keyof typeof linkInBioPlatformLogoFiles);
+        const scale = geometry.width / platform.asset.sourceWidth;
+        expect(Math.max(platform.asset.width * scale, platform.asset.height * scale), platform.id).toBeCloseTo(40, 5);
+        expect(geometry.left + (platform.asset.left + platform.asset.width / 2) * scale, platform.id).toBeCloseTo(20, 5);
+        expect(geometry.top + (platform.asset.top + platform.asset.height / 2) * scale, platform.id).toBeCloseTo(20, 5);
+      }
+    } finally {
+      await new Promise<void>((resolve) => { server.close(() => resolve()); });
     }
-  }, 15_000);
+  }, 60_000);
 
   it('allows each brand in publication without changing the owner scope or the Pro 20-link entitlement', async () => {
     const { profilePlatformCatalog } = await import('./profilePlatformCatalog.generated.js');

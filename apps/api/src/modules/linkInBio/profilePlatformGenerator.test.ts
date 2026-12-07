@@ -47,13 +47,16 @@ describe('profile platform generator audits', () => {
     expect(generator.isCurrentProfilePlatformCatalog(undefined, generated)).toBe(false);
   });
 
+  // The check decodes all 100 PNG logos in a new Node process: under a second
+  // alone, but several times the default 5 s while other test runs and builds
+  // share the CPU. The child gets its own bound so a hang still fails here.
   it('checks generated API and Dart catalogs against the source manifest during the API test suite', async () => {
     const script = fileURLToPath(new URL('../../../../../scripts/generate-profile-platforms.mjs', import.meta.url));
-    const result = await execFileAsync(process.execPath, [script, '--check']);
+    const result = await execFileAsync(process.execPath, [script, '--check'], { timeout: 50_000 });
     expect(result.stdout).toContain('Validated 100 brand logos');
     expect(result.stdout).toContain('checked both catalogs');
     expect(result.stderr).toBe('');
-  });
+  }, 60_000);
 
   it.each(Object.entries(originalArtwork))('preserves %s baseline bytes and measures the original PNG artwork independently', async (id, audited) => {
     const image = await readFile(new URL(`../../../assets/profile-platforms/${id}.png`, import.meta.url));

@@ -14,6 +14,7 @@ import '../billing/free_welcome_copy.dart';
 import '../billing/paywall_screen.dart';
 import '../link_in_bio/link_in_bio_publication_status.dart';
 import '../link_in_bio/link_in_bio_screen.dart';
+import '../notifications/post_result_signal.dart';
 import '../notifications/push_notification.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
@@ -22,6 +23,7 @@ import '../posts/posts_screen.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
 import '../shared/post_status_pill.dart';
+import '../shared/post_status_recheck.dart';
 import '../shared/post_thumbnail_store.dart';
 import '../shared/post_video_thumbnail.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -74,6 +76,7 @@ class HomeScreen extends StatefulWidget {
     this.userName,
     this.loadPostStatsSummary,
     this.loadPostStatsPosts,
+    this.postResultSignal,
   });
 
   /// Whether the home tab is currently visible in the app shell.
@@ -110,6 +113,9 @@ class HomeScreen extends StatefulWidget {
   final PostStatsSummaryLoader? loadPostStatsSummary;
   final PostStatsPostsLoader? loadPostStatsPosts;
 
+  /// Post results that reached the app; null uses the app's shared signal.
+  final PostResultSignal? postResultSignal;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -135,8 +141,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? _ownerUserId;
   var _ownerGeneration = 0;
   bool _openingComposer = false;
+  // The one timer that reads the latest posts again on its own: every 30 s
+  // while one is sending, and shortly after a listed scheduled post's time.
   Timer? _sendingRefreshTimer;
   bool _appIsResumed = true;
+  StreamSubscription<PostResultEvent>? _postResultSubscription;
+  // A post result arrived (or a timer came due) while Home could not read:
+  // read the latest posts once Home is on screen again.
+  bool _refreshPostsWhenVisible = false;
+
+  DateTime _now() => (widget.now ?? DateTime.now)();
 
   @override
   void initState() {
@@ -146,6 +160,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _ownerUserId = PostDeeAuthSessionStore.instance.session.stableUserId;
     PostDeeAuthSessionStore.instance.addListener(_handleOwnerChanged);
     WidgetsBinding.instance.addObserver(this);
+    _postResultSubscription =
+        (widget.postResultSignal ?? PostResultSignal.instance)
+            .events
+            .listen(_handlePostResult);
     _loadSubscription();
     if (widget.isActive) {
       _loadRecentPosts();
@@ -157,9 +175,48 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     _sendingRefreshTimer?.cancel();
+    unawaited(_postResultSubscription?.cancel());
     PostDeeAuthSessionStore.instance.removeListener(_handleOwnerChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Also subscribes to the route's "on top" state, so Home hears when a
+    // page that covered it closes.
+    final onTop = ModalRoute.isCurrentOf(context) ?? true;
+    if (onTop && _refreshPostsWhenVisible) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _runPendingPostsRefresh());
+    }
+  }
+
+  /// A post result reached the app. Read the latest posts quietly now, or
+  /// once Home is on screen again.
+  void _handlePostResult(PostResultEvent event) {
+    final owner = _ownerUserId;
+    if (!mounted ||
+        owner == null ||
+        (event.ownerUserId != null && event.ownerUserId != owner)) {
+      return;
+    }
+    _refreshPostsWhenVisible = true;
+    _runPendingPostsRefresh();
+  }
+
+  void _runPendingPostsRefresh() {
+    if (!_refreshPostsWhenVisible ||
+        !mounted ||
+        !widget.isActive ||
+        !_appIsResumed ||
+        _ownerUserId == null ||
+        _postsLoadFuture != null ||
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return;
+    }
+    unawaited(_loadRecentPosts(preserveContent: true));
   }
 
   void _handleOwnerChanged() {
@@ -167,6 +224,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!mounted || owner == _ownerUserId) return;
     _ownerUserId = owner;
     _ownerGeneration++;
+    _refreshPostsWhenVisible = false;
     _sendingRefreshTimer?.cancel();
     _sendingRefreshTimer = null;
     _subscriptionLoadGeneration++;
@@ -196,8 +254,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         widget.isActive &&
         (ModalRoute.of(context)?.isCurrent ?? true)) {
       _loadSubscription();
-      if (_recentPosts
-          .any((post) => post.status.toUpperCase() == 'PUBLISHING')) {
+      // A sending post, a scheduled post whose time passed while the app was
+      // away, or a result that arrived meanwhile: read the posts again now.
+      if (_refreshPostsWhenVisible ||
+          postStatusMayHaveChanged(_recentPosts, now: _now())) {
         _loadRecentPosts(preserveContent: true);
       }
     }
@@ -223,28 +283,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (identical(_postsLoadFuture, operation)) {
         _postsLoadFuture = null;
         _syncSendingRefresh();
+        // A result that arrived during this read may not be in its answer.
+        _runPendingPostsRefresh();
       }
     }));
     return operation;
   }
 
+  /// One timer at a time, only while Home is shown and the app is in front:
+  /// every 30 s while a post is sending, and shortly after a listed scheduled
+  /// post's time, so its result shows even when no push arrives.
   void _syncSendingRefresh() {
     _sendingRefreshTimer?.cancel();
     _sendingRefreshTimer = null;
     if (!mounted ||
         !widget.isActive ||
         !_appIsResumed ||
-        _ownerUserId == null ||
-        !_recentPosts
-            .any((post) => post.status.toUpperCase() == 'PUBLISHING')) {
+        _ownerUserId == null) {
       return;
     }
-    _sendingRefreshTimer = Timer(const Duration(seconds: 30), () {
+    final wait = postStatusRecheckDelay(_recentPosts, now: _now());
+    if (wait == null) return;
+    _sendingRefreshTimer = Timer(wait, () {
       _sendingRefreshTimer = null;
       if (!mounted || !widget.isActive || !_appIsResumed) return;
       if (ModalRoute.of(context)?.isCurrent ?? true) {
         unawaited(_loadRecentPosts(preserveContent: true));
       } else {
+        _refreshPostsWhenVisible = true;
         _syncSendingRefresh();
       }
     });
@@ -252,6 +318,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<bool> _performRecentPostsLoad({required bool preserveContent}) async {
     final ownerGeneration = _ownerGeneration;
+    // This read covers any result that arrived before it started.
+    _refreshPostsWhenVisible = false;
     setState(() {
       _isLoadingPosts =
           !_hasLoadedPosts && (!preserveContent || _recentPosts.isEmpty);

@@ -13,6 +13,7 @@ import '../../core/localization/postdee_ui_languages.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_controller.dart';
+import '../auth/account_deletion_reauthenticator.dart';
 import '../auth/phone_verification_screen.dart';
 import '../auth/phone_verification_service.dart' show BoundPhoneAuthOperation;
 import '../billing/free_welcome_copy.dart';
@@ -37,6 +38,7 @@ import '../shared/postdee_toast.dart';
 import '../shared/postdee_undo_toast.dart';
 import '../support/support_chat_screen.dart';
 import '../web/web_page_header.dart';
+import 'account_deletion_identity_check.dart';
 import 'edit_profile_screen.dart';
 import 'postdee_store_listing.dart';
 import 'profile_draft_store.dart';
@@ -77,6 +79,7 @@ class ProfileScreen extends StatefulWidget {
     this.aiCaptionConsentStore,
     this.webLayout = false,
     this.loadAiCaptionQuota,
+    this.accountDeletionReauthenticator,
     super.key,
   });
 
@@ -118,6 +121,11 @@ class ProfileScreen extends StatefulWidget {
   /// reads it.
   final Future<CaptionQuotaResult> Function()? loadAiCaptionQuota;
 
+  /// Signs the member in again before an account deletion; defaults to the
+  /// app's sign-in setup (nothing to ask with mock sign-in). Tests pass a
+  /// fake.
+  final AccountDeletionReauthenticator? accountDeletionReauthenticator;
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -157,8 +165,32 @@ class _ProfileScreenState extends State<ProfileScreen>
   /// server for channels and the plan, instead of competing with Home.
   var _hasBeenActive = false;
 
+  late final AccountDeletionReauthenticator _deletionReauthenticator =
+      widget.accountDeletionReauthenticator ??
+          createAccountDeletionReauthenticatorFromConfig();
+
+  /// The member is confirming who they are before the deletion starts.
+  var _isConfirmingDeletionIdentity = false;
+
   String _text(String thai, String english) =>
       _profileText(context, thai, english);
+
+  /// After "ลบบัญชีถาวร": sign in again where the server needs a recent
+  /// sign-in, then hand over to the shell's deletion.
+  Future<void> _deleteAccountAfterIdentityCheck() async {
+    if (_isConfirmingDeletionIdentity) return;
+    final binding = PostDeeAuthSessionStore.instance.captureSession();
+    setState(() => _isConfirmingDeletionIdentity = true);
+    try {
+      final confirmed = await confirmIdentityBeforeAccountDeletion(
+          context, _deletionReauthenticator);
+      if (confirmed && mounted && binding.isCurrent) {
+        widget.onDeleteAccount();
+      }
+    } finally {
+      if (mounted) setState(() => _isConfirmingDeletionIdentity = false);
+    }
+  }
 
   /// Saves the "In-app sounds" choice; turning it on plays one preview.
   void _setResultSounds(bool value) {
@@ -1082,10 +1114,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                 const SizedBox(height: 12),
               ],
               _DeleteAccountButton(
-                onDeleteAccount: widget.onDeleteAccount,
+                onDeleteAccount: _deleteAccountAfterIdentityCheck,
                 onManageSubscription:
                     widget.onManageSubscription ?? _openSubscriptionManagement,
-                isDeleting: widget.isDeletingAccount,
+                isDeleting: widget.isDeletingAccount ||
+                    _isConfirmingDeletionIdentity,
                 subscription:
                     _subscriptionLoadError == null && !_isSubscriptionLoading
                         ? _subscription

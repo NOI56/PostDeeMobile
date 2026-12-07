@@ -669,10 +669,11 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
             ),
           );
     final delete = _DeleteAccountButton(
-      onDeleteAccount: s.widget.onDeleteAccount,
+      onDeleteAccount: s._deleteAccountAfterIdentityCheck,
       onManageSubscription:
           s.widget.onManageSubscription ?? s._openSubscriptionManagement,
-      isDeleting: s.widget.isDeletingAccount,
+      isDeleting:
+          s.widget.isDeletingAccount || s._isConfirmingDeletionIdentity,
       subscription:
           s._subscriptionLoadError == null && !s._isSubscriptionLoading
               ? s._subscription

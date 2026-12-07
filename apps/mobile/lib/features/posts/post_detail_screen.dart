@@ -10,6 +10,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../notifications/post_result_signal.dart';
 import '../platforms/connections_screen.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
@@ -57,7 +58,8 @@ class PostDetailScreen extends StatefulWidget {
       this.embedded = false,
       this.onClose,
       this.onChanged,
-      this.now});
+      this.now,
+      this.postResultSignal});
 
   final PostSummaryResult post;
   final PostDeeApiClient? apiClient;
@@ -88,6 +90,9 @@ class PostDetailScreen extends StatefulWidget {
 
   /// The clock for the edit and cancel windows; tests pin it.
   final DateTime Function()? now;
+
+  /// Post results that reached the app; null uses the app's shared signal.
+  final PostResultSignal? postResultSignal;
 
   @override
   State<PostDetailScreen> createState() => _PostDetailScreenState();
@@ -128,6 +133,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
   DateTime? _lastChecked;
   String? _copiedLinkPlatform;
   Timer? _linkCopiedTimer;
+  StreamSubscription<PostResultEvent>? _postResults;
 
   String get _languageCode => _postDetailLanguageCode(context);
 
@@ -173,8 +179,25 @@ class _PostDetailScreenState extends State<PostDetailScreen>
     WidgetsBinding.instance.addObserver(this);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    _postResults = (widget.postResultSignal ?? PostResultSignal.instance)
+        .events
+        .listen(_onPostResult);
     if (widget.refreshOnOpen) unawaited(_refresh(includeMedia: true));
     _syncWindowTimer();
+  }
+
+  /// This post's result reached the app: read it now while the page is on
+  /// top. A covered page or a background app reads it on return, as always.
+  void _onPostResult(PostResultEvent event) {
+    if (event.postId != _post.id ||
+        !_ownerStillCurrent ||
+        (event.ownerUserId != null && event.ownerUserId != _ownerUserId) ||
+        _postUnavailable ||
+        _confirming ||
+        _isWorking) {
+      return;
+    }
+    if (_canReadVisible) unawaited(_refresh());
   }
 
   /// Rebuilds when the post's caption or cancel window closes, so the actions
@@ -306,6 +329,7 @@ class _PostDetailScreenState extends State<PostDetailScreen>
 
   @override
   void dispose() {
+    unawaited(_postResults?.cancel());
     _sessions.removeListener(_onSessionChanged);
     WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();

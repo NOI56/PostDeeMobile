@@ -367,9 +367,9 @@ void main() {
         tester.widget<FilledButton>(find.widgetWithText(FilledButton,
             language == 'th' ? 'ลบบัญชีถาวร' : 'Delete account permanently')).onPressed!();
         await tester.pumpAndSettle();
-        final snack = find.descendant(of: find.byType(SnackBar), matching: find.byType(Text));
-        expect(snack, findsOneWidget);
-        final message = tester.widget<Text>(snack).data!;
+        // The failure stays on screen in a card until the member closes it.
+        expect(find.byType(SnackBar), findsNothing);
+        final message = _deletionProblemCardText(tester);
         expect(RegExp(r'[\u0E00-\u0E7F]').hasMatch(message), language == 'th');
         expect(message, isNot(contains('private')));
         expect(PostDeeAuthSessionStore.instance.session.isSignedIn, isTrue);
@@ -3830,7 +3830,7 @@ void main() {
 
     expect(
       find.text(
-        'For your safety, sign in again before deleting: sign out, sign in, then tap Delete account within 5 minutes.',
+        'For your safety, confirm your identity again. Tap Delete account again and follow the steps.',
       ),
       findsOneWidget,
     );
@@ -4066,10 +4066,10 @@ void main() {
     await _confirmEnglishAccountDeletion(tester);
     expect(deletes, 0);
     expect(find.textContaining('may still be being deleted'), findsNothing);
-    final snack = find.descendant(
-        of: find.byType(SnackBar), matching: find.byType(Text));
-    expect(snack, findsOneWidget);
-    expect(tester.widget<Text>(snack).data, isNot(contains('private')));
+    expect(find.byType(SnackBar), findsNothing);
+    final message = _deletionProblemCardText(tester);
+    expect(message, contains('Please try again.'));
+    expect(message, isNot(contains('private')));
     expect(PostDeeAuthSessionStore.instance.session.isSignedIn, isTrue);
     expect(tester.takeException(), isNull);
   });
@@ -4824,4 +4824,14 @@ class _FakePushMessagingGateway implements PushMessagingGateway {
 
   @override
   Future<void> dispose() async {}
+}
+
+/// The text of the account deletion problem card (title and message).
+String _deletionProblemCardText(WidgetTester tester) {
+  final card = find.byKey(const ValueKey('postdee-system-status-sheet'));
+  expect(card, findsOneWidget);
+  return tester
+      .widgetList<Text>(find.descendant(of: card, matching: find.byType(Text)))
+      .map((text) => text.data ?? text.textSpan?.toPlainText() ?? '')
+      .join(' ');
 }

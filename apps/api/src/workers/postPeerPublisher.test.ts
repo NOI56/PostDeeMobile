@@ -1002,23 +1002,41 @@ describe('createPostPeerPublisher', () => {
     ).rejects.toThrow(/PostPeer publish to TIKTOK failed: Publishing is unavailable/);
   });
 
-  it('throws when PostPeer responds with an error', async () => {
+  // 502 and 504 were sure failures until 2026-12-08; a gateway error does not
+  // prove PostPeer created nothing (see the unknown-outcome test below).
+  it.each([500, 400])('throws when PostPeer responds with an error (%i)', async (status) => {
     const publisher = createPostPeerPublisher({
       apiKey: 'pp-key',
       baseUrl: 'https://api.postpeer.test',
       accountIds: {
         YOUTUBE_SHORTS: 'postpeer-youtube'
       },
-      fetchImpl: async () => ({ ok: false, status: 502, json: async () => ({}) })
+      fetchImpl: async () => ({ ok: false, status, json: async () => ({}) })
     });
 
-    await expect(
-      publisher.publish({
-        userId: 'seller-1',
-        postId: 'post-1',
-        platform: 'YOUTUBE_SHORTS'
-      })
-    ).rejects.toThrow(/PostPeer publish to YOUTUBE_SHORTS failed with status 502/);
+    const error = await publisher.publish({
+      userId: 'seller-1',
+      postId: 'post-1',
+      platform: 'YOUTUBE_SHORTS'
+    }).catch((caught: unknown) => caught);
+
+    expect((error as Error).message).toMatch(new RegExp(`PostPeer publish to YOUTUBE_SHORTS failed with status ${status}`));
+    expect(error).not.toBeInstanceOf(PublishOutcomeUnknownError);
+  });
+
+  it.each([502, 504])('treats a %i gateway answer to the create request as an unknown outcome', async (status) => {
+    const publisher = createPostPeerPublisher({
+      apiKey: 'pp-key',
+      baseUrl: 'https://api.postpeer.test',
+      accountIds: { YOUTUBE_SHORTS: 'postpeer-youtube' },
+      fetchImpl: async () => ({ ok: false, status, json: async () => ({}) })
+    });
+
+    const error = await publisher.publish({ userId: 'seller-1', postId: 'post-1', platform: 'YOUTUBE_SHORTS' })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(PostPeerPublishOutcomeUnknownError);
+    expect(error).not.toBeInstanceOf(ProviderRefusedPublishError);
   });
 
   it.each([

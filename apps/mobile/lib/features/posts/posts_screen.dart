@@ -6,10 +6,12 @@ import '../../core/auth/auth_session.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../notifications/post_result_signal.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
+import '../shared/post_status_recheck.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
@@ -128,7 +130,8 @@ class PostsScreen extends StatefulWidget {
       this.apiClient,
       this.onPostAgain,
       this.wideLayoutBuilder,
-      this.now});
+      this.now,
+      this.postResultSignal});
 
   /// A complete-history loader. When set, it is used instead of pages.
   final PostsLoader? loadPosts;
@@ -142,6 +145,9 @@ class PostsScreen extends StatefulWidget {
   /// Replaces the phone layout (null keeps it). The list state, reads and
   /// rules stay the same.
   final PostsWideLayoutBuilder? wideLayoutBuilder;
+
+  /// Post results that reached the app; null uses the app's shared signal.
+  final PostResultSignal? postResultSignal;
 
   @override
   State<PostsScreen> createState() => _PostsScreenState();
@@ -170,6 +176,16 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
   String _status = 'ALL';
   String _platform = 'ALL';
   String _dateRange = 'ALL';
+  bool _appIsResumed = true;
+  StreamSubscription<PostResultEvent>? _postResults;
+  // The one timer that reads the list again on its own: shortly after a
+  // listed scheduled post's time, and every 30 s while one is sending.
+  Timer? _statusRecheckTimer;
+  // A post result arrived (or the timer came due) while the list could not
+  // read: read it quietly once it can.
+  bool _refreshWhenVisible = false;
+  // A full read of the list is running (quiet or not).
+  bool _reading = false;
 
   String get _languageCode => postDeeLanguageCode(context);
 
@@ -192,17 +208,96 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
     _owner = _sessions.session.stableUserId;
     _sessions.addListener(_ownerChanged);
     WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _appIsResumed = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    _postResults = (widget.postResultSignal ?? PostResultSignal.instance)
+        .events
+        .listen(_onPostResult);
     _load();
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Also subscribes to the route's "on top" state, so the list hears when a
+    // page that covered it closes.
+    final onTop = ModalRoute.isCurrentOf(context) ?? true;
+    if (onTop && _refreshWhenVisible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _runPendingRefresh());
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        (ModalRoute.of(context)?.isCurrent ?? true) &&
+    _appIsResumed = state == AppLifecycleState.resumed;
+    if (!_appIsResumed) {
+      _statusRecheckTimer?.cancel();
+      _statusRecheckTimer = null;
+      return;
+    }
+    if ((ModalRoute.of(context)?.isCurrent ?? true) &&
         // A stuck first read (nothing loaded yet) is read again too.
         _listIsStale) {
       unawaited(_load());
+      return;
     }
+    // A scheduled post whose time passed while the app was away.
+    if (postStatusMayHaveChanged(_posts,
+        now: _now(), limitSendingAge: true)) {
+      _refreshWhenVisible = true;
+    }
+    _runPendingRefresh();
+    _syncStatusRecheck();
+  }
+
+  /// A post result reached the app: read the list quietly now, or once it is
+  /// on screen again.
+  void _onPostResult(PostResultEvent event) {
+    final owner = _sessions.session.stableUserId;
+    if (!mounted ||
+        _ownerInvalidated ||
+        owner == null ||
+        owner != _owner ||
+        (event.ownerUserId != null && event.ownerUserId != owner)) {
+      return;
+    }
+    _refreshWhenVisible = true;
+    _runPendingRefresh();
+  }
+
+  /// Runs a waiting quiet read when the list is on top, the app is in front
+  /// and no other read of the list is running (that one ends by calling this
+  /// again).
+  void _runPendingRefresh() {
+    if (!_refreshWhenVisible ||
+        !mounted ||
+        _ownerInvalidated ||
+        !_appIsResumed ||
+        _reading ||
+        _loadingMore ||
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return;
+    }
+    unawaited(_load(quiet: true));
+  }
+
+  /// One timer at a time, only while the app is in front: shortly after a
+  /// listed scheduled post's time, then every 30 s while it still waits or
+  /// sends (see [postStatusRecheckDelay]), so its result shows even when no
+  /// push arrives.
+  void _syncStatusRecheck() {
+    _statusRecheckTimer?.cancel();
+    _statusRecheckTimer = null;
+    if (!mounted || !_appIsResumed || _ownerInvalidated) return;
+    final wait =
+        postStatusRecheckDelay(_posts, now: _now(), limitSendingAge: true);
+    if (wait == null) return;
+    _statusRecheckTimer = Timer(wait, () {
+      _statusRecheckTimer = null;
+      if (!mounted || !_appIsResumed || _ownerInvalidated) return;
+      _refreshWhenVisible = true;
+      _runPendingRefresh();
+    });
   }
 
   DateTime _now() => widget.now?.call() ?? DateTime.now();
@@ -228,6 +323,9 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
     _owner = _sessions.session.stableUserId;
     _generation++;
     _ownerInvalidated = true;
+    _refreshWhenVisible = false;
+    _statusRecheckTimer?.cancel();
+    _statusRecheckTimer = null;
     _search.clear();
     setState(() {
       _posts = const [];
@@ -243,6 +341,8 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _statusRecheckTimer?.cancel();
+    unawaited(_postResults?.cancel());
     _sessions.removeListener(_ownerChanged);
     WidgetsBinding.instance.removeObserver(this);
     _search.dispose();
@@ -251,19 +351,30 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
 
   /// Reads the list again. The rows already on screen stay there until the
   /// new answer arrives; with pages, only the pages already shown are read.
-  Future<void> _load() async {
+  /// A [quiet] read (a post result, the status timer) also keeps the
+  /// failure notice and the older-page retry as they are, and a failed quiet
+  /// read shows nothing; the timer tries again.
+  Future<void> _load({bool quiet = false}) async {
     if (_ownerInvalidated || !mounted) return;
+    // This read covers any result that arrived before it started.
+    _refreshWhenVisible = false;
+    _statusRecheckTimer?.cancel();
+    _statusRecheckTimer = null;
     final generation = ++_generation;
     final owner = _sessions.session.stableUserId;
     bool stillCurrent() =>
         mounted &&
         generation == _generation &&
         owner == _sessions.session.stableUserId;
+    _reading = true;
     setState(() {
-      _loading = true;
+      // An empty list stays as it is during a quiet read: no loading rows.
+      if (!quiet || _posts.isNotEmpty) _loading = true;
       _loadingMore = false;
-      _loadMoreFailed = false;
-      _error = null;
+      if (!quiet) {
+        _loadMoreFailed = false;
+        _error = null;
+      }
     });
     var loaded = false;
     try {
@@ -275,6 +386,7 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
           _nextCursor = null;
           _loadedPages = 0;
           _lastLoadedAt = _now();
+          _error = null;
         });
       } else {
         final pages = _loadedPages < 1 ? 1 : _loadedPages;
@@ -296,19 +408,29 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
           _nextCursor = cursor;
           _loadedPages = read;
           _lastLoadedAt = _now();
+          _error = null;
         });
       }
       loaded = true;
     } catch (_) {
-      if (mounted && !_ownerInvalidated && generation == _generation) {
+      if (!quiet &&
+          mounted &&
+          !_ownerInvalidated &&
+          generation == _generation) {
         setState(() => _error = _PostsLoadError.loadFailed);
       }
     } finally {
       if (mounted && generation == _generation) {
+        _reading = false;
         setState(() => _loading = false);
       }
     }
     if (loaded && stillCurrent()) _loadOlderForFilters();
+    if (mounted && generation == _generation) {
+      // A result that arrived during this read may not be in its answer.
+      _runPendingRefresh();
+      _syncStatusRecheck();
+    }
   }
 
   /// Appends the next older page, for scrolling near the end or a search.
@@ -352,6 +474,12 @@ class _PostsScreenState extends State<PostsScreen> with WidgetsBindingObserver {
       }
     }
     if (loaded && stillCurrent()) _loadOlderForFilters();
+    if (mounted && generation == _generation && !_loadingMore) {
+      // A result that waited for this page; an older page may also hold a
+      // post that is still sending (a running timer keeps its time).
+      _runPendingRefresh();
+      if (_statusRecheckTimer == null) _syncStatusRecheck();
+    }
   }
 
   DateTime? get _dateRangeStart {

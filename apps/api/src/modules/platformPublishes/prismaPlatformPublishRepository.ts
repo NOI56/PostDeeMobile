@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 import {
   sanitizeProviderLastError,
   type ExpectedProviderPostId,
+  type InProcessPendingRow,
+  type InProcessPublishStore,
   type ProviderPublishRow,
   type ProviderPublishStore,
   type ReadablePlatformPublishStore,
@@ -135,6 +137,58 @@ type ProviderPlatformPublishDelegate = {
     };
   }) => Promise<{ count: number }>;
   deleteMany: (args: { where: ProviderRowWhere }) => Promise<{ count: number }>;
+};
+
+// In-process waiting rows (InProcessPublishStore). Only the shapes used below.
+type InProcessRowWhere = {
+  postId?: string;
+  platform?: RecordedPlatformPublish['platform'];
+  status: 'PUBLISHING';
+  providerPostId?: string | null | { not: null };
+  providerNextAttemptAt?: { lte: Date };
+  deliveryProvider?: null;
+  post?: { status: 'PUBLISHING'; publishProvider: null };
+};
+
+type InProcessPlatformPublishDelegate = {
+  createMany: (args: {
+    data: Array<{
+      postId: string; platform: RecordedPlatformPublish['platform'];
+      status: 'PUBLISHING' | 'FAILED';
+      providerPostId?: string; providerAcceptedAt?: Date; providerNextAttemptAt?: Date;
+      errorMessage?: string; providerLastError?: string;
+    }>;
+    skipDuplicates: true;
+  }) => Promise<{ count: number }>;
+  findMany: (args: {
+    where: InProcessRowWhere;
+    orderBy: { providerNextAttemptAt: 'asc' };
+    take: number;
+    select: {
+      postId: true; platform: true; providerPostId: true; providerAttempts: true;
+      providerAcceptedAt: true; providerNextAttemptAt: true; post: { select: { userId: true } };
+    };
+  }) => Promise<Array<{
+    postId: string; platform: RecordedPlatformPublish['platform']; providerPostId: string | null;
+    providerAttempts: number; providerAcceptedAt: Date | null; providerNextAttemptAt: Date | null;
+    post: { userId: string };
+  }>>;
+  updateMany: (args: {
+    where: InProcessRowWhere;
+    data: {
+      status?: 'PUBLISHED' | 'FAILED';
+      externalPostId?: string | null;
+      providerPostId?: string;
+      deliveryOutcome?: RecordedPlatformPublish['deliveryOutcome'] | null;
+      errorMessage?: string | null;
+      publishedAt?: Date | null;
+      providerAttempts?: number;
+      providerAcceptedAt?: Date;
+      providerNextAttemptAt?: Date | null;
+      providerLastError?: string;
+      providerRefundable?: true;
+    };
+  }) => Promise<{ count: number }>;
 };
 
 export type PrismaPlatformPublishClient = {
@@ -361,6 +415,104 @@ const createPrismaProviderPublishStore = (
   };
 };
 
+// Rows of posts sent by the in-process publisher (no publishProvider) only;
+// PostProxy rows are PENDING rows of POSTPROXY posts and never match.
+const createPrismaInProcessPublishStore = (prisma: PrismaPlatformPublishClient): InProcessPublishStore => {
+  const delegate = (): InProcessPlatformPublishDelegate => {
+    const { createMany, findMany, updateMany } = prisma.platformPublish as unknown as Partial<InProcessPlatformPublishDelegate>;
+    if (!createMany || !findMany || !updateMany) {
+      throw new Error('In-process result checks require the full platform publish delegate');
+    }
+    return { createMany, findMany, updateMany };
+  };
+  const updated = async (args: Parameters<InProcessPlatformPublishDelegate['updateMany']>[0]) =>
+    (await delegate().updateMany(args)).count === 1;
+  // A row only this store writes: PUBLISHING, never PostProxy's PENDING.
+  const waiting = (postId: string, platform: RecordedPlatformPublish['platform'], providerPostId: string | null) =>
+    ({ postId, platform, status: 'PUBLISHING' as const, providerPostId, deliveryProvider: null });
+  return {
+    markAccepted: async ({ postId, platform, providerPostId, acceptedAt, nextCheckAt }) => {
+      const created = await delegate().createMany({
+        data: [{
+          postId, platform, status: 'PUBLISHING', providerPostId,
+          providerAcceptedAt: new Date(acceptedAt), providerNextAttemptAt: new Date(nextCheckAt)
+        }],
+        skipDuplicates: true
+      });
+      if (created.count === 1) return true;
+      return updated({
+        where: waiting(postId, platform, null),
+        data: {
+          providerPostId, providerAcceptedAt: new Date(acceptedAt),
+          providerNextAttemptAt: new Date(nextCheckAt), providerAttempts: 0
+        }
+      });
+    },
+    // A range of the (status, providerNextAttemptAt) index.
+    listDueChecks: async ({ now, limit }) =>
+      (await delegate().findMany({
+        where: {
+          status: 'PUBLISHING', providerPostId: { not: null }, providerNextAttemptAt: { lte: new Date(now) },
+          deliveryProvider: null, post: { status: 'PUBLISHING', publishProvider: null }
+        },
+        orderBy: { providerNextAttemptAt: 'asc' },
+        take: limit,
+        select: {
+          postId: true, platform: true, providerPostId: true, providerAttempts: true,
+          providerAcceptedAt: true, providerNextAttemptAt: true, post: { select: { userId: true } }
+        }
+      })).flatMap((row): InProcessPendingRow[] => row.providerPostId
+        ? [{
+            postId: row.postId, userId: row.post.userId, platform: row.platform,
+            providerPostId: row.providerPostId, providerAttempts: row.providerAttempts,
+            ...(row.providerAcceptedAt ? { providerAcceptedAt: row.providerAcceptedAt.toISOString() } : {}),
+            ...(row.providerNextAttemptAt ? { providerNextAttemptAt: row.providerNextAttemptAt.toISOString() } : {})
+          }]
+        : []),
+    scheduleCheck: ({ postId, platform, providerPostId, attempts, nextCheckAt, lastError }) => {
+      const error = sanitizeProviderLastError(lastError);
+      return updated({
+        where: waiting(postId, platform, providerPostId),
+        data: {
+          providerAttempts: attempts, providerNextAttemptAt: new Date(nextCheckAt),
+          ...(error ? { providerLastError: error } : {})
+        }
+      });
+    },
+    complete: ({ postId, platform, providerPostId, outcome, lastError, refundable }) => {
+      const error = sanitizeProviderLastError(lastError);
+      return updated({
+        where: waiting(postId, platform, providerPostId),
+        data: {
+          status: outcome.status,
+          ...(outcome.status === 'PUBLISHED'
+            ? {
+                externalPostId: outcome.externalPostId ?? null,
+                deliveryOutcome: outcome.deliveryOutcome,
+                publishedAt: new Date(outcome.publishedAt),
+                errorMessage: null
+              }
+            : { errorMessage: outcome.errorMessage, ...(refundable ? { providerRefundable: true as const } : {}) }),
+          providerNextAttemptAt: null,
+          ...(error ? { providerLastError: error } : {})
+        }
+      });
+    },
+    failUnconfirmed: async ({ postId, platform, errorMessage, lastError }) => {
+      const error = sanitizeProviderLastError(lastError);
+      const created = await delegate().createMany({
+        data: [{ postId, platform, status: 'FAILED', errorMessage, ...(error ? { providerLastError: error } : {}) }],
+        skipDuplicates: true
+      });
+      if (created.count === 1) return true;
+      return updated({
+        where: waiting(postId, platform, null),
+        data: { status: 'FAILED', errorMessage, providerNextAttemptAt: null, ...(error ? { providerLastError: error } : {}) }
+      });
+    }
+  };
+};
+
 const toRecordedResult = (
   input: RecordPlatformPublishResultsInput
 ): RecordedPlatformPublish[] =>
@@ -447,6 +599,7 @@ export const createPrismaPlatformPublishRepository = ({
   prisma: PrismaPlatformPublishClient;
 }): ReadablePlatformPublishStore => ({
   provider: createPrismaProviderPublishStore(prisma),
+  inProcess: createPrismaInProcessPublishStore(prisma),
   recordResults: async (input) => {
     const records = toRecordedResult(input);
 

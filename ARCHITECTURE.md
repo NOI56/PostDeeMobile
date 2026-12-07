@@ -1186,6 +1186,11 @@ On iOS/macOS, the mobile app first checks `GET /account/deletion-readiness`, the
 reauthenticates and revokes Apple access before calling the delete endpoint.
 Apple Sign-In must not be exposed on Android/web until server-side Apple token
 revocation is implemented for those platforms.
+On every platform, a Google or email/password member whose sign-in is more than
+3 minutes old signs in again before the delete request
+(`features/auth/account_deletion_reauthenticator.dart`,
+`features/profile/account_deletion_identity_check.dart`), so the request meets
+the server's 5-minute `auth_time` rule.
 
 ## Upload And Scheduling Flow
 
@@ -1816,6 +1821,19 @@ Rules:
   status wording.
 - Provider retries are explicit-safe-only. Unknown network/polling outcomes are
   terminal and tell the user to inspect the destination before trying again.
+- In-process result checks (2026-12-08, `workers/inProcessPublishResults.ts`):
+  with `PUBLISH_QUEUE=memory`, a platform PostPeer accepted is saved as a
+  `PUBLISHING` `PlatformPublish` row with its PostPeer id before the two-minute
+  poll (`PlatformPublishStore.inProcess`, compare-and-set writes). A poll that
+  runs out leaves the row and the post `PUBLISHING`; a scheduler lane of its
+  own (single flight, every 30 s, 50 rows, 4 owners at a time, inside
+  `runWithActiveOwner`) reads PostPeer with `GET` only until a final result or
+  24 hours, then settles the post once (one push, `onPostSettled`). The same
+  pass, and startup recovery, finish free posts left `PUBLISHING` more than 15
+  minutes after their claim (`PostStore.listInterruptedPublishes`), so a
+  restart no longer leaves them sending forever. These rows are `PUBLISHING`
+  on posts without `publishProvider` and never match PostProxy's `PENDING`
+  rows; the BullMQ worker does not opt in. No schema change.
   Failures before any provider call are retried by the in-process scheduler up
   to 3 times; the `FAILED` push waits for the final attempt
   (`processPublishJobForPost`'s `sendThrownFailurePush`, 2026-12-03).

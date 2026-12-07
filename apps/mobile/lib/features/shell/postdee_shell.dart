@@ -41,6 +41,7 @@ import '../notifications/firebase_push_messaging_gateway.dart';
 import '../notifications/notification_history_store.dart';
 import '../notifications/notifications_screen.dart';
 import '../notifications/post_result_banner.dart';
+import '../notifications/post_result_signal.dart';
 import '../notifications/push_messaging_gateway.dart';
 import '../notifications/push_notification.dart';
 import '../onboarding/onboarding_flow.dart';
@@ -284,6 +285,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
             final owner = _authController.session.stableUserId;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted && binding.isCurrent && owner == _authController.session.stableUserId) {
+                // Home, All posts and Calendar read the post's status again.
+                PostResultSignal.instance.notify(postId, ownerUserId: owner);
                 unawaited(_openNotificationPost(postId));
               }
             });
@@ -539,6 +542,13 @@ class _PostDeeShellState extends State<PostDeeShell> {
   // screen at once; the gateway has already checked the push's account.
   void _showPostResultBanner(PushNotificationMessage message) {
     if (!mounted || !_authController.session.isSignedIn) return;
+    // The screens that show the post's status read it again quietly, so
+    // they agree with the banner without a pull to refresh.
+    final postId = message.postId;
+    if (postId != null) {
+      PostResultSignal.instance.notify(postId,
+          ownerUserId: _authController.session.stableUserId);
+    }
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
     _postResultBanner.showMessage(overlay, message,
@@ -1239,10 +1249,27 @@ class _PostDeeShellState extends State<PostDeeShell> {
           'Could not delete your account. Please try again.');
     }
 
+    // A failed deletion stays on screen until the member closes it: the
+    // message tells them what to do next, so it must not fade away.
+    void showDeletionProblem(String message) {
+      unawaited(showPostDeeStatusSheet(
+        context,
+        data: PostDeeStatusSheetData(
+          icon: Icons.error_outline_rounded,
+          iconColor: AppTheme.danger,
+          iconTint: AppTheme.statusProblemBackground,
+          title: deletionText(
+              'ลบบัญชียังไม่เสร็จ', 'Account deletion is not finished'),
+          body: message,
+          primaryLabel: deletionText('ตกลง', 'OK'),
+          secondaryLabel: null,
+        ),
+      ));
+    }
+
     setState(() => _isDeletingAccount = true);
     // Permanently deletes the account via DELETE /account, then signs out so the
     // user lands back on the login gate. Only sign out after the delete succeeds.
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final deletionSession = PostDeeAuthSessionStore.instance.captureSession();
     final addonPendingStore = SharedPreferencesAddonPendingStore();
@@ -1416,8 +1443,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
           ),
         _ => deletionError(error),
       };
-      messenger.showSnackBar(
-          postDeeToast(Text(message), tone: PostDeeToastTone.error));
+      showDeletionProblem(message);
     } on ApiException catch (error) {
       _closeAccountDeletionProgress(progress);
       if (!deletionSession.isCurrent || !mounted) return;
@@ -1452,20 +1478,20 @@ class _PostDeeShellState extends State<PostDeeShell> {
             'ลบข้อมูลแล้ว แต่ยังลบการเข้าสู่ระบบไม่สำเร็จ กรุณากดลบบัญชีอีกครั้ง',
             'Your data was deleted, but your sign-in could not be removed. Please tap Delete account again.',
           ),
+        // The app confirms the sign-in before the request
+        // (account_deletion_identity_check.dart), so this is rare: tapping
+        // Delete account again runs that confirmation.
         'ACCOUNT_REAUTHENTICATION_REQUIRED' => deletionText(
-            'เพื่อความปลอดภัย ต้องเข้าสู่ระบบใหม่ก่อนลบบัญชี: ออกจากระบบ เข้าใหม่ แล้วกดลบบัญชีภายใน 5 นาที',
-            'For your safety, sign in again before deleting: sign out, sign in, then tap Delete account within 5 minutes.',
+            'เพื่อความปลอดภัย ต้องยืนยันตัวตนอีกครั้ง กดลบบัญชีอีกครั้งแล้วทำตามขั้นตอน',
+            'For your safety, confirm your identity again. Tap Delete account again and follow the steps.',
           ),
         _ => deletionError(error),
       };
-      messenger.showSnackBar(
-          postDeeToast(Text(message), tone: PostDeeToastTone.error));
+      showDeletionProblem(message);
     } catch (error) {
       _closeAccountDeletionProgress(progress);
       if (!deletionSession.isCurrent || !mounted) return;
-      messenger.showSnackBar(postDeeToast(
-          Text(deletionTimeoutMessage(error) ?? deletionError(error)),
-          tone: PostDeeToastTone.error));
+      showDeletionProblem(deletionTimeoutMessage(error) ?? deletionError(error));
     } finally {
       _closeAccountDeletionProgress(progress);
       screenAwake.release();

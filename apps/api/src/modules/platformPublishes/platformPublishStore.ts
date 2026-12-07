@@ -30,6 +30,60 @@ export type PlatformPublishStore = {
   // PostProxy outbox state (SOCIAL_PUBLISHER=postproxy). Optional so older
   // test doubles still fit; PostProxy publishing requires it.
   provider?: ProviderPublishStore;
+  // Platforms the in-process publisher (PostPeer, the free plan) handed over
+  // while the provider was still working on them. Optional: without it the
+  // in-process scheduler fails an unfinished result as unknown, as before.
+  inProcess?: InProcessPublishStore;
+};
+
+/**
+ * One platform of a post sent by the in-process publisher that the provider
+ * accepted but had not finished: the row is PUBLISHING with the provider's
+ * post id, and the background result check (workers/inProcessPublishResults.ts)
+ * reads it until it is final. It reuses the PostProxy outbox columns
+ * (`providerAttempts` = result checks made, `providerNextAttemptAt` = next
+ * check, `providerAcceptedAt`), but never their status: PostProxy's outbox,
+ * result checks, webhooks, schedule guard and settle sweep read only PENDING
+ * rows of POSTPROXY posts, and these are PUBLISHING rows of posts without a
+ * publishProvider.
+ */
+export type InProcessPendingRow = {
+  postId: string;
+  userId: string;
+  platform: Platform;
+  providerPostId: string;
+  providerAttempts: number;
+  providerAcceptedAt?: string;
+  providerNextAttemptAt?: string;
+};
+
+export type InProcessPublishStore = {
+  // Saves one platform as waiting (PUBLISHING with the provider's post id).
+  // Adds the row, or takes over a row that is PUBLISHING without a provider
+  // id. False when the platform already has another row (a final result).
+  markAccepted: (input: {
+    postId: string; userId: string; platform: Platform; providerPostId: string;
+    acceptedAt: string; nextCheckAt: string;
+  }) => Promise<boolean>;
+  // Waiting rows whose next check is at or before `now`, earliest first. The
+  // Prisma store also requires the post to be PUBLISHING without a
+  // publishProvider; the memory store does not know posts.
+  listDueChecks: (input: { now: string; limit: number }) => Promise<InProcessPendingRow[]>;
+  // Still waiting with this provider id: count the check and wait.
+  scheduleCheck: (input: ProviderRowKey & {
+    providerPostId: string; attempts: number; nextCheckAt: string; lastError?: string;
+  }) => Promise<boolean>;
+  // Still waiting with this provider id: the final result. Compare-and-set,
+  // so only one caller finishes a row. `refundable` (FAILED only): the post
+  // never reached the platform and its unit is returned.
+  complete: (input: ProviderRowKey & {
+    providerPostId: string; outcome: ProviderPublishOutcome; lastError?: string; refundable?: boolean;
+  }) => Promise<boolean>;
+  // A platform with no provider id and no final result (the publish was
+  // interrupted): FAILED with `errorMessage`. Adds the row when there is
+  // none, or finishes one that is PUBLISHING without a provider id. False
+  // when the platform has a final result or a provider id.
+  failUnconfirmed: (input: ProviderRowKey & { errorMessage: string; lastError?: string }) => Promise<boolean>;
 };
 
 export type ReadablePlatformPublishStore = PlatformPublishStore & {
@@ -225,12 +279,25 @@ type MemoryProviderState = {
   deliveryProvider?: ProviderDeliveryProvider;
 };
 
+type MemoryInProcessState = {
+  userId: string;
+  providerAttempts: number;
+  providerAcceptedAt: string;
+  providerNextAttemptAt?: string;
+  providerLastError?: string;
+  refundable?: true;
+};
+
 export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishStore & {
   provider: ProviderPublishStore;
+  inProcess: InProcessPublishStore;
 } => {
   const records = new Map<string, RecordedPlatformPublish>();
   // Kept apart from the records, which listForPostIds returns as they are.
   const providerStates = new Map<string, MemoryProviderState>();
+  // In-process waiting rows; never in providerStates, so PostProxy's reads
+  // and writes cannot see them.
+  const inProcessStates = new Map<string, MemoryInProcessState>();
   const keyOf = ({ postId, platform }: ProviderRowKey) => `${postId}:${platform}`;
 
   const readRow = (key: string): ProviderPublishRow | undefined => {
@@ -395,8 +462,98 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
     listSettleablePosts: async () => []
   };
 
+  // A waiting in-process row with this provider id.
+  const waitingEntry = (input: ProviderRowKey & { providerPostId: string }) => {
+    const key = keyOf(input);
+    const record = records.get(key);
+    const state = inProcessStates.get(key);
+    if (!record || !state || record.status !== 'PUBLISHING' || record.providerPostId !== input.providerPostId ||
+        providerStates.has(key)) {
+      return undefined;
+    }
+    return { key, record, state };
+  };
+
+  const inProcess: InProcessPublishStore = {
+    markAccepted: async ({ postId, userId, platform, providerPostId, acceptedAt, nextCheckAt }) => {
+      const key = keyOf({ postId, platform });
+      const existing = records.get(key);
+      if (providerStates.has(key) ||
+          (existing && (existing.status !== 'PUBLISHING' || existing.providerPostId))) {
+        return false;
+      }
+      records.set(key, { postId, platform, status: 'PUBLISHING', providerPostId, views: 0, likes: 0 });
+      inProcessStates.set(key, {
+        userId, providerAttempts: 0, providerAcceptedAt: acceptedAt, providerNextAttemptAt: nextCheckAt
+      });
+      return true;
+    },
+    listDueChecks: async ({ now, limit }) => [...inProcessStates.entries()]
+      .flatMap(([key, state]) => {
+        const record = records.get(key);
+        if (!record || record.status !== 'PUBLISHING' || !record.providerPostId || !state.providerNextAttemptAt ||
+            Date.parse(state.providerNextAttemptAt) > Date.parse(now)) {
+          return [];
+        }
+        return [{
+          postId: record.postId, userId: state.userId, platform: record.platform,
+          providerPostId: record.providerPostId, providerAttempts: state.providerAttempts,
+          providerAcceptedAt: state.providerAcceptedAt, providerNextAttemptAt: state.providerNextAttemptAt
+        }];
+      })
+      .sort((left, right) => Date.parse(left.providerNextAttemptAt) - Date.parse(right.providerNextAttemptAt))
+      .slice(0, limit),
+    scheduleCheck: async ({ attempts, nextCheckAt, lastError, ...input }) => {
+      const entry = waitingEntry(input);
+      if (!entry) return false;
+      inProcessStates.set(entry.key, {
+        ...entry.state, providerAttempts: attempts, providerNextAttemptAt: nextCheckAt,
+        providerLastError: sanitizeProviderLastError(lastError) ?? entry.state.providerLastError
+      });
+      return true;
+    },
+    complete: async ({ outcome, lastError, refundable, ...input }) => {
+      const entry = waitingEntry(input);
+      if (!entry) return false;
+      const { record } = entry;
+      records.set(entry.key, outcome.status === 'PUBLISHED'
+        ? {
+            postId: record.postId, platform: record.platform, status: 'PUBLISHED',
+            ...(outcome.externalPostId ? { externalPostId: outcome.externalPostId } : {}),
+            providerPostId: input.providerPostId,
+            deliveryOutcome: outcome.deliveryOutcome, publishedAt: outcome.publishedAt, views: 0, likes: 0
+          }
+        : {
+            postId: record.postId, platform: record.platform, status: 'FAILED',
+            providerPostId: input.providerPostId, errorMessage: outcome.errorMessage, views: 0, likes: 0
+          });
+      inProcessStates.set(entry.key, {
+        ...entry.state, providerNextAttemptAt: undefined,
+        providerLastError: sanitizeProviderLastError(lastError) ?? entry.state.providerLastError,
+        ...(outcome.status === 'FAILED' && refundable ? { refundable: true as const } : {})
+      });
+      return true;
+    },
+    failUnconfirmed: async ({ postId, platform, errorMessage, lastError }) => {
+      const key = keyOf({ postId, platform });
+      const existing = records.get(key);
+      if (providerStates.has(key) ||
+          (existing && (existing.status !== 'PUBLISHING' || existing.providerPostId))) {
+        return false;
+      }
+      records.set(key, { postId, platform, status: 'FAILED', errorMessage, views: 0, likes: 0 });
+      const state = inProcessStates.get(key);
+      const error = sanitizeProviderLastError(lastError);
+      if (state) {
+        inProcessStates.set(key, { ...state, providerNextAttemptAt: undefined, providerLastError: error ?? state.providerLastError });
+      }
+      return true;
+    }
+  };
+
   return {
     provider,
+    inProcess,
     recordResults: async ({ postId, results }) => {
       const recordedResults = results.map((result) => mapResult(postId, result));
 
@@ -421,6 +578,7 @@ export const createInMemoryPlatformPublishStore = (): ReadablePlatformPublishSto
         if (ownedPostIds.has(record.postId)) {
           records.delete(key);
           providerStates.delete(key);
+          inProcessStates.delete(key);
         }
       }
     }

@@ -600,6 +600,27 @@ export const createPrismaPostRepository = ({
     });
     return posts.map((post) => ({ id: post.id, platforms: [...post.selectedPlatforms] }));
   },
+  // updatedAt is the claim time: claimForPublish moves it, and nothing else
+  // writes a PUBLISHING post's row until its final status (refunds use raw SQL
+  // that leaves it). Read through the (status, scheduledAt, id) index prefix;
+  // few posts are PUBLISHING at a time.
+  listInterruptedPublishes: async ({ claimedBefore, limit, after }) => {
+    if (!prisma.$queryRaw) throw new Error('Interrupted publish recovery requires raw queries');
+    const afterCursor = after
+      ? Prisma.sql`AND (p."updatedAt", p."id") > (timezone('UTC', ${after.claimedAt}::timestamptz), ${after.id})`
+      : Prisma.empty;
+    const rows = await prisma.$queryRaw<Array<{ id: string; userId: string; platforms: Platform[]; claimedAt: Date }>>(Prisma.sql`
+      SELECT p."id", p."userId", p."selectedPlatforms"::text[] AS "platforms", p."updatedAt" AS "claimedAt"
+      FROM "Post" p
+      WHERE p."status" = 'PUBLISHING' AND p."publishProvider" IS NULL
+        AND p."updatedAt" < timezone('UTC', ${claimedBefore}::timestamptz)
+        ${afterCursor}
+      ORDER BY p."updatedAt", p."id"
+      LIMIT ${limit}`);
+    return rows.map((row) => ({
+      id: row.id, userId: row.userId, platforms: [...row.platforms], claimedAt: row.claimedAt.toISOString()
+    }));
+  },
   finalizeInterruptedPublish: async ({ postId, status, publishedAt }) => {
     const result = await prisma.post.updateMany({
       where: { id: postId, status: 'PUBLISHING' },

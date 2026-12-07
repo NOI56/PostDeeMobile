@@ -7,7 +7,9 @@
 //   scheduler's own 24-hour wait counts); PostProxy posts wait as PENDING
 //   PlatformPublish rows until the outbox hands them over (providerPostId set),
 //   due at providerDueAt.
-// - publishing: PlatformPublish never stores PUBLISHING. A post is stuck while
+// - publishing: only the in-process result checks store a PUBLISHING
+//   PlatformPublish row, and its post stays PUBLISHING meanwhile, so the post
+//   query covers it. A post is stuck while
 //   Post.status is PUBLISHING (the in-process worker's claim; updatedAt is the
 //   claim time), or while an accepted provider row has no result yet
 //   (providerDueAt is the provider's publish time; updatedAt moves with every

@@ -1317,7 +1317,9 @@ checks the in-process scheduler. A healthy response is `200`:
 An unavailable dependency or shutdown returns `503`, `status: "unavailable"`
 and `"unavailable"` for affected checks. Internal errors/connection details are
 not returned. Uncertain interrupted publishes also keep the memory scheduler
-unavailable until reconciliation and restart. The existing global request
+unavailable until reconciliation and restart; since 2026-12-08 a free post the
+background result check can finish (see "Restarts mid-publish") no longer
+counts as one. The existing global request
 limit still applies. This route does not check PostPeer, Gemini, storage,
 connected accounts or a separate worker's heartbeat. `/health` remains the
 unchanged process-liveness endpoint and `/publishing/readiness` remains the
@@ -2263,6 +2265,34 @@ Worker behavior:
   It never fabricates an external id. Each PostPeer request times out after 60
   seconds (2026-10-27): a timed-out create is an unknown outcome (never
   resubmitted), and a timed-out status check counts as one unanswered poll.
+- **Results that take longer (in-process scheduler, 2026-12-08):** when PostPeer
+  accepts a platform, the scheduler saves it first as a `PUBLISHING` platform
+  result with PostPeer's post id, then polls as above (the two minutes are also
+  capped by the clock). A platform still processing after that stays
+  `PUBLISHING`, and so does the post: no `FAILED` result, no push, and its
+  post unit stays spent. A background check (at most every 30 s, 50 rows a
+  pass) then reads PostPeer's status with `GET` only, never posting again: 1
+  minute after the wait, then every minute for 15 minutes, every 5 minutes
+  until 2 hours and every 10 minutes after that. Published records the usual
+  receipt; a sure failure records the usual `FAILED` message and returns the
+  unit; no final status 24 hours after PostPeer accepted it ends the platform
+  with `Publishing result could not be confirmed. Check the platform before
+  trying again.` and keeps the unit. When every platform has a final result,
+  the post gets its final status and exactly one result push. So `GET /posts`
+  and `GET /posts/:id` may show a free (PostPeer) post as `PUBLISHING`, with
+  `platformResults[].status` `PUBLISHING` for a platform still processing, for
+  up to 24 hours. If the PostPeer id could not be saved, the wait ends in the
+  earlier unknown outcome. PostProxy posts (`PENDING` rows) and the BullMQ
+  worker are unchanged.
+- **Restarts mid-publish (in-process scheduler, 2026-12-08):** at startup and
+  on the same background pass, a free post still `PUBLISHING` more than 15
+  minutes after it was claimed (no in-call publish runs that long) is finished:
+  a platform without a saved PostPeer id or final result ends as "could not be
+  confirmed" (unit kept), a platform with a saved id is left to the background
+  check, and the post then gets its final status and one push. A post claimed
+  24 hours or more before it is finished this way gets no push. Any other
+  state is never guessed and still needs an operator
+  (`PUBLISH_RECONCILIATION_REQUIRED`).
 - The in-process scheduler publishes up to `PUBLISH_MAX_CONCURRENT` (default 4,
   configurable since 2026-11-17) posts of a due batch at once, so one slow
   provider publish does not hold back the rest. Polls still never
@@ -2281,7 +2311,10 @@ Worker behavior:
 - **Provider refusals (2026-11-18):** PostPeer answers that create nothing are
   `402` (PostDee's PostPeer credits used up), `429` (too many requests) and
   `503` (publishing unavailable; for TikTok Direct Post every `5xx` stays an
-  unknown outcome). `429` and `503` are retried in place up to 3 attempts,
+  unknown outcome). A `502` or `504` from the create call is a gateway answer
+  that does not prove PostPeer created nothing, so since 2026-12-08 it is an
+  unknown outcome for every platform ("could not be confirmed", unit kept, never
+  sent again) instead of a sure failure. `429` and `503` are retried in place up to 3 attempts,
   waiting the `Retry-After` seconds when given (at most 15 s); `402` is not.
   When every platform of a post is still refused, the in-process scheduler puts
   the post back to `QUEUED` with its schedule unchanged: no platform result, no
@@ -2304,8 +2337,9 @@ Worker behavior:
   `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`, and every post sent outside
   PostProxy) return the unit of a platform, once, when it failed for sure:
   any `FAILED` result except an unknown outcome (a network timeout, an
-  unreadable answer, or a post still processing after the status checks,
-  which may have been published), a scheduled post failed with
+  unreadable answer, a `502` or `504` from the create call, or a post with no
+  final status 24 hours after PostPeer accepted it, which may have been
+  published), a scheduled post failed with
   `PAID_PLAN_REQUIRED`, and a post that ends before any provider call (the
   scheduler's last attempt, or a BullMQ job that fails for good). A failure
   after a provider call started keeps the units. The step and its effects are
@@ -2641,8 +2675,16 @@ Facebook Reels, Threads) and in every push language; the title is the
 outcome's usual title. Four or more failed destinations, a failure of the
 whole post (a scheduled post whose paid plan ended, or an error thrown while
 publishing) and any result the server cannot attribute keep the generic
-"some channels" or "the selected channels" text. Only social platform names
-appear, never a publishing provider. `data` is unchanged, so a client must
+"some channels" or "the selected channels" text. When at least one
+failed destination of a post sent outside PostProxy (the free plan's PostPeer
+posts) is only "could not be confirmed" (2026-12-08), a `FAILED` push is titled "Post not confirmed" (Thai
+"ยังยืนยันผลโพสต์ไม่ได้") and its text asks the member to check those
+destinations before posting again, without saying the post failed, for
+example "We could not confirm whether the post reached TikTok. Check TikTok
+before posting again." (it names only the unconfirmed destinations, one to three, otherwise "some
+channels"); a `PARTIAL_PUBLISHED` push keeps its title and uses the same
+text. PostProxy pushes are unchanged. Only social
+platform names appear, never a publishing provider. `data` is unchanged, so a client must
 not parse the text; the app's notification list translates only the generic
 texts after a language change and shows a named text as it was received. Mobile clears its in-app list
 on session transitions and accepts only exact matching recipient UIDs. Old
@@ -4362,6 +4404,13 @@ Behavior:
   Apple-linked users, and calls Firebase `revokeTokenWithAuthorizationCode`
   before deletion. Apple Sign-In must remain unavailable on Android/web until a
   server-side Apple token revocation flow is implemented there.
+- Before deleting, the mobile app and the website ask a Google or
+  email/password member whose sign-in is more than 3 minutes old to confirm
+  their identity: choose the same Google account again (a different account is
+  refused) or type the password again. The fresh ID token then carries a new
+  `auth_time`, so the delete request passes the 5-minute rule above instead of
+  ending in `403 ACCOUNT_REAUTHENTICATION_REQUIRED`. Closing the prompt deletes
+  nothing. Server behavior is unchanged (2026-12-08, launch audit B5).
 - Late active RevenueCat webhooks and late `EXPIRATION` webhooks are
   acknowledged and ignored (`202 REVENUECAT_USER_NOT_FOUND`) when the PostDee
   user row no longer exists, so a renewal cannot recreate a deleted account and

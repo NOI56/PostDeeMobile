@@ -28,7 +28,10 @@ import {
   PlatformPublishRejectionError,
   ProviderRefusedPublishError,
   PublishOutcomeUnknownError,
+  PublishResultPendingError,
   type PlatformPublisher,
+  type PlatformPublishResultCheck,
+  type PlatformPublishSuccess,
   type ProviderRefusalReason
 } from './publishWorker.js';
 
@@ -45,6 +48,11 @@ type FetchResponse = {
 // "too many requests" refusal.
 const readPostPeerRefusal = (status: number | undefined): ProviderRefusalReason | undefined =>
   status === 402 ? 'NO_CREDITS' : status === 429 ? 'RATE_LIMITED' : status === 503 ? 'UNAVAILABLE' : undefined;
+
+// Gateway answers to the create call (bad gateway, gateway timeout): the
+// gateway could not reach PostPeer or gave up waiting, which does not prove
+// that PostPeer created nothing. 503 stays PostPeer's documented refusal.
+const isAmbiguousCreateStatus = (status: number | undefined) => status === 502 || status === 504;
 
 // Retry-After in whole seconds only (an HTTP date is ignored), capped at an hour.
 const readRetryAfterMs = (response: FetchResponse) => {
@@ -112,6 +120,13 @@ const tikTokVideoIdPattern = /^[0-9]{10,30}$/;
 const defaultMaxPollAttempts = 60;
 const defaultPollIntervalMs = 2_000;
 const defaultRequestTimeoutMs = 60_000;
+// Once the platform is saved as waiting (onProviderAccepted), the wait in
+// the publish call is also capped by the clock, so a slow status read can
+// never hold it longer, and the background result check starts a minute
+// after it ends (it never reads the row while this call may still finish
+// it).
+const defaultMaxPollDurationMs = defaultMaxPollAttempts * defaultPollIntervalMs;
+export const postPeerFirstBackgroundCheckDelayMs = 60_000;
 const youtubeTitleMaxLength = 100;
 
 const sleepWithTimer: Sleep = (milliseconds) =>
@@ -463,6 +478,40 @@ const evaluatePostPeerPayload = (
   };
 };
 
+const toPublishSuccess = (
+  platform: PostPeerPlatform,
+  evaluation: Extract<PostPeerPublishEvaluation, { outcome: 'published' }>,
+  deliveryOutcome: ReturnType<typeof readRequestedDeliveryOutcome>,
+  publishedAt: string
+): PlatformPublishSuccess => ({
+  platform,
+  status: 'PUBLISHED',
+  ...(evaluation.externalPostId ? { externalPostId: evaluation.externalPostId } : {}),
+  ...(evaluation.providerPostId ? { providerPostId: evaluation.providerPostId } : {}),
+  deliveryOutcome,
+  publishedAt
+});
+
+// One read-only GET /v1/posts/:id. Undefined for a non-OK answer.
+const readPostPeerStatus = async (
+  { fetchImpl, baseUrl, apiKey }: { fetchImpl: FetchImpl; baseUrl: string; apiKey: string },
+  providerPostId: string,
+  timeoutMs: number
+) => {
+  const statusResponse = await fetchImpl(
+    `${baseUrl}/v1/posts/${encodeURIComponent(providerPostId)}`,
+    {
+      method: 'GET',
+      headers: {
+        'x-access-key': apiKey
+      },
+      signal: AbortSignal.timeout(timeoutMs)
+    }
+  );
+  if (!statusResponse.ok) return undefined;
+  return (await statusResponse.json()) as PostPeerPublishResponse;
+};
+
 export const deriveYoutubeTitle = (caption?: string) => {
   const normalized = caption?.replace(/\s+/g, ' ').trim() || 'PostDee video';
   return [...normalized].slice(0, youtubeTitleMaxLength).join('').trim() || 'PostDee video';
@@ -591,6 +640,7 @@ export const createPostPeerPublisher = ({
   now = () => new Date().toISOString(),
   maxPollAttempts = defaultMaxPollAttempts,
   pollIntervalMs = defaultPollIntervalMs,
+  maxPollDurationMs = defaultMaxPollDurationMs,
   requestTimeoutMs = defaultRequestTimeoutMs,
   sleep = sleepWithTimer,
   fetchImpl = fetch as unknown as FetchImpl
@@ -608,11 +658,36 @@ export const createPostPeerPublisher = ({
   now?: () => string;
   maxPollAttempts?: number;
   pollIntervalMs?: number;
+  // Clock cap on the wait once the platform is saved as waiting (measured
+  // with `now`).
+  maxPollDurationMs?: number;
   // A stalled connection would otherwise hold the scheduler forever.
   requestTimeoutMs?: number;
   sleep?: Sleep;
   fetchImpl?: FetchImpl;
 }): PlatformPublisher => ({
+  // The background result check (inProcessPublishResults.ts) for a platform
+  // saved as waiting: the same reading of PostPeer's status as the wait in
+  // `publish`. A failed or unreadable read throws ("try again later").
+  checkResult: async ({ platform, providerPostId, platformSettings }): Promise<PlatformPublishResultCheck> => {
+    if (platform === 'THREADS') throw new PlatformNotAvailableError(platform);
+    const normalizedPlatformSettings = readPlatformSettingsForPublish({ platform, platformSettings });
+    const requestedDeliveryOutcome = readRequestedDeliveryOutcome({ platform, platformSettings });
+    const requireTikTokDirectProof = platform === 'TIKTOK' &&
+      isExplicitTikTokDirectSettings(normalizedPlatformSettings.TIKTOK);
+    const statusPayload = await readPostPeerStatus({ fetchImpl, baseUrl, apiKey }, providerPostId, requestTimeoutMs);
+    if (!statusPayload) throw new Error(`PostPeer status for ${platform} could not be read`);
+    const evaluation = evaluatePostPeerPayload(
+      statusPayload, platform, requestedDeliveryOutcome, providerPostId, requireTikTokDirectProof
+    );
+    if (evaluation.outcome === 'failed') {
+      return { status: 'FAILED', error: createPostPeerFailure(platform, evaluation.message) };
+    }
+    if (evaluation.outcome === 'published') {
+      return toPublishSuccess(platform, evaluation, requestedDeliveryOutcome, now());
+    }
+    return { status: 'PUBLISHING' };
+  },
   publish: async ({
     userId,
     caption,
@@ -621,7 +696,8 @@ export const createPostPeerPublisher = ({
     coverFrameTimeMs,
     platform,
     platformSettings,
-    platformTargets
+    platformTargets,
+    onProviderAccepted
   }) => {
     if (platform === 'THREADS') throw new PlatformNotAvailableError(platform);
     const normalizedPlatformSettings = readPlatformSettingsForPublish({
@@ -761,6 +837,11 @@ export const createPostPeerPublisher = ({
           'PostPeer TikTok Direct Post outcome is unknown after a create response server error'
         );
       }
+      if (isAmbiguousCreateStatus(response.status)) {
+        throw new PostPeerPublishOutcomeUnknownError(
+          `PostPeer publish to ${platform} outcome is unknown after a create response gateway error ${response.status}`
+        );
+      }
       throw new Error(
         `PostPeer publish to ${platform} failed with status ${response.status ?? 'unknown'}`
       );
@@ -793,18 +874,7 @@ export const createPostPeerPublisher = ({
     }
 
     if (evaluation.outcome === 'published') {
-      return {
-        platform,
-        status: 'PUBLISHED',
-        ...(evaluation.externalPostId
-          ? { externalPostId: evaluation.externalPostId }
-          : {}),
-        ...(evaluation.providerPostId
-          ? { providerPostId: evaluation.providerPostId }
-          : {}),
-        deliveryOutcome: requestedDeliveryOutcome,
-        publishedAt: now()
-      };
+      return toPublishSuccess(platform, evaluation, requestedDeliveryOutcome, now());
     }
 
     const providerPostId = evaluation.postId;
@@ -817,29 +887,39 @@ export const createPostPeerPublisher = ({
 
     const boundedMaxPollAttempts = Math.max(1, Math.floor(maxPollAttempts));
     const boundedPollIntervalMs = Math.max(0, pollIntervalMs);
+    const clockMs = () => {
+      const nowMs = Date.parse(now());
+      return Number.isFinite(nowMs) ? nowMs : Date.now();
+    };
+    // Save the platform as waiting BEFORE waiting, so a restart during the
+    // wait never loses PostPeer's post id; the background check resumes it.
+    const waitUntilMs = clockMs() + Math.max(0, maxPollDurationMs);
+    const savedAsWaiting = onProviderAccepted
+      ? await onProviderAccepted({
+          providerPostId,
+          nextCheckAt: new Date(waitUntilMs + postPeerFirstBackgroundCheckDelayMs).toISOString()
+        }).catch(() => false)
+      : false;
+    const remainingWaitMs = () => waitUntilMs - clockMs();
 
     for (let attempt = 0; attempt < boundedMaxPollAttempts; attempt += 1) {
+      if (savedAsWaiting && remainingWaitMs() <= 0) break;
       if (attempt > 0 && boundedPollIntervalMs > 0) {
         await sleep(boundedPollIntervalMs);
+        if (savedAsWaiting && remainingWaitMs() <= 0) break;
       }
 
       try {
-        const statusResponse = await fetchImpl(
-          `${baseUrl}/v1/posts/${encodeURIComponent(providerPostId)}`,
-          {
-            method: 'GET',
-            headers: {
-              'x-access-key': apiKey
-            },
-            signal: AbortSignal.timeout(requestTimeoutMs)
-          }
+        const statusPayload = await readPostPeerStatus(
+          { fetchImpl, baseUrl, apiKey },
+          providerPostId,
+          savedAsWaiting ? Math.max(1, Math.min(requestTimeoutMs, remainingWaitMs())) : requestTimeoutMs
         );
 
-        if (!statusResponse.ok) {
+        if (!statusPayload) {
           continue;
         }
 
-        const statusPayload = (await statusResponse.json()) as PostPeerPublishResponse;
         evaluation = evaluatePostPeerPayload(
           statusPayload,
           platform,
@@ -857,19 +937,17 @@ export const createPostPeerPublisher = ({
       }
 
       if (evaluation.outcome === 'published') {
-        return {
-          platform,
-          status: 'PUBLISHED',
-          ...(evaluation.externalPostId
-            ? { externalPostId: evaluation.externalPostId }
-            : {}),
-          ...(evaluation.providerPostId
-            ? { providerPostId: evaluation.providerPostId }
-            : {}),
-          deliveryOutcome: requestedDeliveryOutcome,
-          publishedAt: now()
-        };
+        return toPublishSuccess(platform, evaluation, requestedDeliveryOutcome, now());
       }
+    }
+
+    if (savedAsWaiting) {
+      // Not a failure: PostPeer may still publish it. The background result
+      // check reads it from the saved id and finishes the platform.
+      throw new PublishResultPendingError(
+        providerPostId,
+        `PostPeer publish to ${platform} is still processing; its result is checked in the background`
+      );
     }
 
     throw new PostPeerPublishOutcomeUnknownError(

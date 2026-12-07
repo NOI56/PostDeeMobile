@@ -56,9 +56,11 @@ const seedHistory = async () => {
   // Within the two-minute clock tolerance: still listed.
   await createScheduled(store, 'just-due', at(-1));
   await createScheduled(store, 'past-queued', at(-10));
-  for (const [id, status] of [['published', 'PUBLISHED'], ['failed', 'FAILED'],
-    ['partial', 'PARTIAL_PUBLISHED'], ['publishing', 'PUBLISHING']] as const) {
-    const post = await createScheduled(store, id, at(30));
+  // One minute apart: with one shared time their order would follow creation
+  // times, which differ only when a busy machine crosses a millisecond.
+  for (const [minute, [id, status]] of ([['published', 'PUBLISHED'], ['failed', 'FAILED'],
+    ['partial', 'PARTIAL_PUBLISHED'], ['publishing', 'PUBLISHING']] as const).entries()) {
+    const post = await createScheduled(store, id, at(30 + minute));
     await store.updateStatus({ postId: post.id, status });
   }
   const cancelled = await createScheduled(store, 'cancelled', at(45));

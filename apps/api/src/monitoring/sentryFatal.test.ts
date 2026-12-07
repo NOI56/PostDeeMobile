@@ -6,12 +6,14 @@ const apiDirectory = fileURLToPath(new URL('../../', import.meta.url));
 const monitoringModule = new URL('./sentryMonitoring.ts', import.meta.url).href;
 
 // The child prints this line just before its rejection. Starting it (tsx
-// compiling the module, loading the Sentry SDK) takes seconds on a busy
-// machine and says nothing about hanging, so the hang clock starts here.
+// compiling the module, loading and initializing the Sentry SDK) takes about
+// 2 s alone and was measured at up to 29 s at the busiest start of a loaded
+// suite run; it says nothing about hanging, so the hang clock starts here.
 const rejectingMarker = 'fatal-regression: rejecting now';
 // Generous: only a child that never gets as far as rejecting hits it.
-const startLimitMs = 45_000;
-// The SDK waits at most its 1 s shutdownTimeout before exiting; a hang never ends.
+const startLimitMs = 90_000;
+// The SDK waits at most its 1 s shutdownTimeout before exiting (measured
+// 50 ms, or about 1 s when the endpoint never answers); a hang never ends.
 const exitLimitMs = 10_000;
 const testTimeoutMs = startLimitMs + exitLimitMs + 5_000;
 

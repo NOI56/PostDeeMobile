@@ -90,10 +90,10 @@ describe('worldwide profile platform catalog', () => {
     }
   });
 
-  // 100 HTTP round trips and file reads take about a second alone, but far
-  // longer while other test runs and builds share the machine. One listening
-  // server answers them all (supertest would otherwise start and stop a server
-  // per request), and the test gets its own limit instead of the 15 s one.
+  // Busy machines made this test slow: comparing 2.5 MB of logo bytes with
+  // toEqual walks them one element at a time (about 8 s of CPU under load),
+  // so the bytes are compared with Buffer.equals instead. One listening server
+  // answers all 100 requests instead of supertest starting one per request.
   it('serves all 100 original images with matching source hashes, dimensions and mobile bytes', async () => {
     const manifest = JSON.parse(await readFile(new URL('../../../../../shared/profile-platforms.json', import.meta.url), 'utf8'));
     const server = createServer(createApp()).listen(0, '127.0.0.1');
@@ -108,7 +108,7 @@ describe('worldwide profile platform catalog', () => {
         expect(response.body.readUInt32BE(20), platform.id).toBe(platform.asset.sourceHeight);
         expect(createHash('sha256').update(response.body).digest('hex'), platform.id).toBe(platform.asset.sha256);
         const mobile = await readFile(new URL(`../../../../mobile/assets/images/platforms/${platform.asset.file}`, import.meta.url));
-        expect(response.body, platform.id).toEqual(mobile);
+        expect(response.body.equals(mobile), `${platform.id}: served bytes differ from the mobile copy`).toBe(true);
         expect(linkInBioPlatformLogoMetrics[platform.id as keyof typeof linkInBioPlatformLogoMetrics], platform.id).toEqual({
           sourceWidth: platform.asset.sourceWidth, sourceHeight: platform.asset.sourceHeight,
           left: platform.asset.left, top: platform.asset.top, width: platform.asset.width, height: platform.asset.height
@@ -122,7 +122,7 @@ describe('worldwide profile platform catalog', () => {
     } finally {
       await new Promise<void>((resolve) => { server.close(() => resolve()); });
     }
-  }, 60_000);
+  }, 30_000);
 
   it('allows each brand in publication without changing the owner scope or the Pro 20-link entitlement', async () => {
     const { profilePlatformCatalog } = await import('./profilePlatformCatalog.generated.js');

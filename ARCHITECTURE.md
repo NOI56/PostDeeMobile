@@ -692,7 +692,8 @@ New admin console features plug in without growing `adminRoutes.ts` or
 - Capacity and sales (added 2026-12-04), owners and viewers, saving owners
   only. It follows the same split:
   - `adminCapacity.ts`: plan rows, changed-field paths and Thai check names.
-  - `adminCapacityRoutes.ts`: `/admin/api/capacity/report` and `/settings`.
+  - `adminCapacityRoutes.ts`: `/admin/api/capacity/report`, `/settings` and
+    `/alert-push`.
   - `web/admin-capacity.js`.
 
   It reads the settings store and plan-sales service from
@@ -700,6 +701,9 @@ New admin console features plug in without growing `adminRoutes.ts` or
   `app.ts` and shared with the member billing routes):
   - `capacitySettings.ts`: types, defaults with every plan open, validation.
   - `capacitySettingsStore.ts`: `AdminCapacitySetting`, optimistic version.
+  - `capacityAlertPush.ts`: the team push mode (`ALL`, `PROBLEM_ONLY`, `OFF`)
+    in its own `AdminCapacitySetting` row (id `alertPush`), so the strict
+    `global` row keeps its keys.
   - `planSales.ts`: sales rules per member, paying and trial counts, a
     30 s / 60 s cache cleared on save, and the fail-open helper for
     member routes.
@@ -714,8 +718,10 @@ New admin console features plug in without growing `adminRoutes.ts` or
   `app.locals.capacityAlertMonitor` only while the admin console is
   configured, and is started and stopped by `server.ts`. Every 15 minutes it
   claims a push in `AdminCapacityAlert` before sending `team_capacity_alert`
-  to owners and viewers, so two instances during a deploy push once. The
-  health page adds every capacity check at WATCH or PROBLEM as a row.
+  to owners and viewers, so two instances during a deploy push once. It reads
+  the push mode once per run and skips a level the mode does not allow before
+  the claim (a run whose mode cannot be read sends nothing). The health page
+  adds every capacity check at WATCH or PROBLEM as a row, whatever the mode.
 
 ## Data Model
 

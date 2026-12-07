@@ -140,6 +140,11 @@ import {
   createPrismaCapacityAlertStore
 } from './modules/capacity/capacityAlertSource.js';
 import { createCapacityAlertMonitor } from './modules/capacity/capacityAlertMonitor.js';
+import {
+  createMemoryCapacityAlertPushStore,
+  createPrismaCapacityAlertPushStore,
+  type CapacityAlertPushStore
+} from './modules/capacity/capacityAlertPush.js';
 import { createCapacityReportReader } from './modules/capacity/capacityReportReader.js';
 import type {
   AppleSignedNotificationDecoder
@@ -397,6 +402,8 @@ type AppOptions = {
   // (tests inject memory ones; defaults follow the database).
   capacitySettingsStore?: CapacitySettingsStore;
   salesCountsReader?: SalesCountsReader;
+  // Which capacity alert levels are pushed to the team (tests inject memory).
+  capacityAlertPushStore?: CapacityAlertPushStore;
   revenueCatAddonPurchaseClient?: RevenueCatAddonPurchaseClient;
   appleSignedNotificationDecoder?: AppleSignedNotificationDecoder;
   socialConnectionStore?: SocialConnectionStore;
@@ -1844,6 +1851,11 @@ export const createApp = (options: AppOptions = {}) => {
     source: prismaClient ? createPrismaCapacityAlertSource(prismaClient as unknown as PrismaClient) : createMemoryCapacityAlertSource(),
     alertStore: capacityAlertStore
   });
+  // The owner's push mode (ALL, PROBLEM_ONLY or OFF): one store for the
+  // capacity page that saves it and the monitor below that follows it.
+  const capacityAlertPushStore = options.capacityAlertPushStore ?? (prismaClient
+    ? createPrismaCapacityAlertPushStore(prismaClient as unknown as PrismaClient, options.now)
+    : createMemoryCapacityAlertPushStore({ now: options.now }));
   if (config.adminConsole) {
     const adminVerifier = options.adminFirebaseVerifier ??
       (firebaseAdminAuth ? createFirebaseAdminTokenVerifier(firebaseAdminAuth) : undefined);
@@ -1865,7 +1877,7 @@ export const createApp = (options: AppOptions = {}) => {
       extensions: createAdminExtensions({ prisma: prismaClient ? prismaClient as unknown as PrismaClient : undefined, now: options.now,
         actionLog: adminActionLog,
         // The same store and service the member routes read, so an owner's save can clear their cache.
-        capacity: { settings: capacitySettingsStore, planSales, readReport: readCapacityReport } }),
+        capacity: { settings: capacitySettingsStore, planSales, readReport: readCapacityReport, alertPush: capacityAlertPushStore } }),
       testOnly: config.nodeEnv === 'test', testPreviewToken: options.adminTestPreviewToken
     });
   }
@@ -1942,12 +1954,13 @@ export const createApp = (options: AppOptions = {}) => {
   }
 
   // Pushes owners and viewers when a capacity check reaches WATCH or PROBLEM
-  // (admin console only: they are its allowlisted UIDs). Created but NOT
-  // started here; server.ts starts it.
+  // and the owner's push mode allows that level (admin console only: they are
+  // its allowlisted UIDs). Created but NOT started here; server.ts starts it.
   if (config.adminConsole) {
     app.locals.capacityAlertMonitor = createCapacityAlertMonitor({
       readReport: readCapacityReport,
       alertStore: capacityAlertStore,
+      readPushMode: async () => (await capacityAlertPushStore.read()).mode,
       notify: createCapacityTeamNotifier({
         deviceTokenStore,
         pushSender: { send: (message) => (teamAlertPushSender ??= createPushSenderFromConfig({ config })).send(message) },

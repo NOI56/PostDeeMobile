@@ -1,4 +1,5 @@
 import { AdminError } from '../admin/trialAccess.js';
+import { isSupportStickerId, type SupportStickerId } from './supportStickers.generated.js';
 
 // One continuous support conversation per member, like a shop chat. A member
 // message reopens a closed thread; replies come from the PostDee team or from
@@ -152,9 +153,24 @@ export const nextSupportMessageTime = (time: Date, lastMessageAt?: Date | string
   const floor = lastMessageAt === undefined ? undefined : new Date(lastMessageAt).getTime() + 1;
   return floor !== undefined && time.getTime() < floor ? new Date(floor) : time;
 };
-// Text messages keep the shape installed apps read; `kind` is new.
+// Stand-in text members receive as `body` for a sticker or a picture, whose
+// stored body is empty. App builds from before stickers and pictures draw only
+// `body` and would show an empty bubble; apps that read `kind` ignore it for
+// these kinds. Emoji, because the request does not say the member's language.
+export const supportStickerStandIns: Record<SupportStickerId, string> = {
+  hello: '👋', thanks: '🙏', ok: '👌', waiting: '⏳', problem: '😥', question: '❓', please: '🥺', yay: '🎉'
+};
+export const supportStickerStandInFallback = '💬';
+export const supportImageStandIn = '📷';
+export const supportStickerStandIn = (stickerId: string | null) =>
+  stickerId && isSupportStickerId(stickerId) ? supportStickerStandIns[stickerId] : supportStickerStandInFallback;
+const memberBody = (message: SupportMessage) =>
+  message.kind === 'STICKER' ? supportStickerStandIn(message.stickerId)
+    : message.kind === 'IMAGE' ? supportImageStandIn : message.body;
+// Text messages keep the shape installed apps read; `kind` is new. Only the
+// member's view gets the stand-in; stores, replays and the admin console keep the empty body.
 export const memberMessageView = (message: SupportMessage) =>
-  ({ id: message.id, sender: message.sender, body: message.body, kind: message.kind,
+  ({ id: message.id, sender: message.sender, body: memberBody(message), kind: message.kind,
     ...(message.kind === 'STICKER' && message.stickerId ? { sticker: message.stickerId } : {}),
     ...(message.kind === 'IMAGE' && message.image ? { image: { id: message.image.id, width: message.image.width,
       height: message.image.height, expired: message.image.expired } } : {}),

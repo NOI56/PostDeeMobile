@@ -592,16 +592,43 @@ its level rises. The last push per check is kept in the database, so a deploy
 does not repeat a push. Normal checks are never pushed. The same checks appear
 on **ตรวจสุขภาพระบบ** (see "System health page").
 
+**Which pushes reach the phones.** The section **แจ้งเตือนเข้ามือถือทีมงาน**
+under the checks has three choices: **แจ้งทุกระดับ (ควรดู และ มีปัญหา)** (the
+default, as before), **แจ้งเฉพาะระดับ มีปัญหา** and **ไม่แจ้งเข้ามือถือ**. Only
+owners change it; it saves on its own as soon as a choice is picked
+(`POST /admin/api/capacity/alert-push`), not through the settings form, and
+the page says when it is saved or puts the stored choice back when the save
+fails. Viewers see the current choice and that only owners can change it. It
+affects only the phone pushes to owners and viewers: this page and
+**ตรวจสุขภาพระบบ** keep showing every level, and the change applies from the
+next check (within 15 minutes). A **ควรดู** check skipped under
+**แจ้งเฉพาะระดับ มีปัญหา** is not recorded as pushed, so it is pushed on the
+next check after switching back to every level, and a rise to **มีปัญหา** is
+still pushed at once. If the choice cannot be read, that check sends nothing.
+
 **Records.** Each save writes the admin action log as `CAPACITY_SETTINGS_SAVE`
 (id `capacity-settings:v<version>`) with the fields that changed, before and
-after; **ประวัติรวม** shows it under settings in a plain Thai sentence.
+after; **ประวัติรวม** shows it under settings in a plain Thai sentence. A change
+of the push choice is logged with the same kind (id
+`capacity-alert-push:v<n>`, one change `alertPush.mode`, no `version`) and
+reads, for example, "การแจ้งเตือนเข้ามือถือ: แจ้งทุกระดับ → แจ้งเฉพาะระดับ
+มีปัญหา"; picking the choice already saved writes nothing.
 
 **Storage and deploy.** The settings are one database row
 (`AdminCapacitySetting`, migration `20261204100000_admin_capacity_settings`) and
 the last pushes another table (`AdminCapacityAlert`, migration
 `20261204110000_admin_capacity_alerts`); both migrations run before the API
 starts in the normal Render deploy. No environment variable is needed, and
-nothing changes for members until an owner saves.
+nothing changes for members until an owner saves. The push choice is a second
+row of `AdminCapacitySetting` (id `alertPush`, `{ "mode": "ALL" | "PROBLEM_ONLY" | "OFF" }`),
+not a key of the `global` row: the `global` row is checked strictly, so if the
+API were rolled back to code without this choice, an extra key would make the
+sales switches read as the starting values (every plan on sale). Older code
+never reads the `alertPush` row. No row, or a row that does not validate, means
+every level is pushed. The table's check on the row id accepts this second row
+from migration `20261207110000_admin_capacity_alert_push_row`, which changes no
+data and runs before the API starts like the two above; until it has run, the
+choice cannot be saved and every level is pushed.
 
 ## Advanced member search page (ค้นหาสมาชิกขั้นสูง, added 2026-12-03)
 

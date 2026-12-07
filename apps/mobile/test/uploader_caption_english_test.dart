@@ -476,8 +476,13 @@ void main() {
     await revealCaptionEnglishControl(
         tester, find.byKey(const ValueKey('uploader-ai-generate-button')));
     expect(find.text('Generate captions · 1 credit'), findsOneWidget);
-    expect(find.text('Not enough credits. Add credits to let AI write.'),
+    // Credit packs are no longer sold: the way on is a bigger plan or next
+    // month's credits, and the line offers the plans screen.
+    expect(
+        find.text(
+            "This month's AI credits are used up. Upgrade your plan or wait for the next monthly reset."),
         findsOneWidget);
+    expect(find.textContaining('Add credits'), findsNothing);
     expect(
         tester
             .widget<PostDeeGradientButton>(
@@ -488,6 +493,20 @@ void main() {
     await revealCaptionEnglishControl(tester, field);
     await tester.enterText(field, 'ข้อความที่เขียนเอง');
     expect(tester.widget<TextField>(field).readOnly, isFalse);
+    final plans =
+        find.byKey(const ValueKey('uploader-ai-insufficient-credits-plans'));
+    expect(find.descendant(of: plans, matching: find.text('See plans')),
+        findsOneWidget);
+    tester.testTextInput.hide();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settleCaptionUi(tester);
+    await revealCaptionEnglishControl(tester, plans);
+    await Scrollable.ensureVisible(tester.element(plans), alignment: 0.5);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextButton>(plans).onPressed, isNotNull);
+    await tester.tap(plans);
+    await tester.pumpAndSettle();
+    expect(fixture.paywallOpens, 1);
     expect(fixture.requests, isEmpty);
     expect(fixture.uploadRequests, isEmpty);
     expect(tester.takeException(), isNull);

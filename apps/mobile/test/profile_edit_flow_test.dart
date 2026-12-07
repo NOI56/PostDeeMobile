@@ -224,15 +224,14 @@ void main() {
       find.byKey(const ValueKey('edit-profile-display-name')),
       'มีนา',
     );
-    await tester.enterText(
-      find.byKey(const ValueKey('edit-profile-store-name')),
-      'ร้านมีนาขายดี',
-    );
+    // Only the website shows the store name, so the phone editor has no
+    // field for it.
+    expect(find.byKey(const ValueKey('edit-profile-store-name')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('edit-profile-save')));
     await tester.pumpAndSettle();
 
     expect(find.text('มีนา'), findsOneWidget);
-    expect(draftStore.saved?.storeName, 'ร้านมีนาขายดี');
+    expect(draftStore.saved?.storeName, '');
     expect(draftStore.saved?.accountEmail, 'seller@example.com');
     expect(find.byKey(const ValueKey('postdee-undo-toast')), findsOneWidget);
 

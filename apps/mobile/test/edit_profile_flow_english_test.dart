@@ -151,12 +151,14 @@ void main() {
     expect(fixture.drafts.writes, isEmpty);
     await tester.enterText(
         _key('edit-profile-display-name'), '  Edited Seller  ');
-    await tester.enterText(_key('edit-profile-store-name'), '  Edited Shop  ');
+    // The phone editor has no store name field (only the website shows the
+    // store name), and saving keeps the stored one.
+    expect(_key('edit-profile-store-name'), findsNothing);
     await _save(tester);
     expect(find.byType(EditProfileScreen), findsNothing);
     final saved = fixture.drafts.writes.single;
     expect(saved.displayName, 'Edited Seller');
-    expect(saved.storeName, 'Edited Shop');
+    expect(saved.storeName, 'Saved Shop');
     expect(saved.accountEmail, 'seller@example.com');
     expect(saved.accountUserId, 'editor-owner-a');
     expect(
@@ -251,7 +253,6 @@ void main() {
     await _open(tester, fixture);
     final beforeName = PostDeeAuthSessionStore.instance.session.displayName;
     await tester.enterText(_key('edit-profile-display-name'), 'Not saved');
-    await tester.enterText(_key('edit-profile-store-name'), 'Not saved shop');
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(EditProfileScreen), findsNothing);

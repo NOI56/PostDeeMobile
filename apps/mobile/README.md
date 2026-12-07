@@ -1,5 +1,38 @@
 # PostDee Mobile
 
+## Launch audit fixes, group A (2026-12-08)
+
+Branch `claude/launch-audit-group-a`. The owner asked for a detailed
+pre-launch check (report: `output/launch-audit-2026-12-08/README.md`, not in
+git) and then "เริ่มแก้เลย" for group A items 1–7.
+
+- Website front page (`web/site/copy.js`, `web/index.html`, 7 languages): the
+  Basic card and FAQ now describe the one-time welcome credits (5 posts + 5 AI
+  captions for 30 days after phone verification, once per number) and say the
+  free plan posts only to TikTok and YouTube Shorts; Starter's line adds
+  Instagram Reels, Facebook Reels and Threads. Guarded by
+  `test/web_front_page_test.dart`.
+- Legal summaries (`features/legal/`, 7 languages) follow the Privacy Policy
+  and Terms 1.1 (effective 8 December 2026): account deletion is available in
+  the Account tab and at `https://postdee.link/account-deletion`, Business is
+  on sale, Threads is listed, plain wording instead of technical terms.
+- AI captions: a credit shortage no longer says "เติมเครดิต" (packs are not
+  sold). Smart mode with enough credits for Standard says to use Standard or
+  upgrade; a paid plan says to upgrade or wait for next month; Basic says to
+  subscribe. The notice offers "ดูแพ็กเกจ"
+  (`features/uploader/caption_credit_shortage.dart`).
+- About 30 app-owned English strings that had no catalog entry now read in
+  Vietnamese, Filipino, Japanese, Spanish and Portuguese
+  (`core/localization/postdee_copy_catalog_gaps.dart`), and English plurals
+  ("1 seconds", "1 post credits") are fixed. New guard
+  `test/ui_copy_catalog_coverage_test.dart` scans `lib/` and fails when English
+  copy at a call site has no catalog entry.
+- Edit profile: the photo badge and "เปลี่ยนรูปโปรไฟล์" button, which only
+  said photos were not available, are gone; the store-name field shows only on
+  the website editor (the saved value is kept).
+- `pubspec.yaml` version name 1.0.0 (Play builds 2007–2016 were 0.1.0).
+- Not checked on a device; no APK.
+
 ## A capacity alert opens the admin console (2026-12-07)
 
 Branch `claude/alert-switch-sticker-fallback`. Administrators get a

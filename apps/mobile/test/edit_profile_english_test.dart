@@ -22,6 +22,7 @@ class _Fixture {
     this.verified = true,
     this.dark = false,
     this.scale = 1,
+    this.showStoreName = true,
   }) : locale = ValueNotifier(initialLocale);
 
   final ValueNotifier<Locale> locale;
@@ -30,6 +31,9 @@ class _Fixture {
   final bool verified;
   final bool dark;
   final double scale;
+
+  /// The website's editor (true) has the store name; the phone's does not.
+  final bool showStoreName;
   final results = <ProfileDraft?>[];
 
   Widget app() => ValueListenableBuilder<Locale>(
@@ -67,6 +71,7 @@ class _Fixture {
                           initialDraft: draft,
                           email: email,
                           emailVerified: verified,
+                          showStoreName: showStoreName,
                         ),
                       )));
                     },
@@ -142,7 +147,6 @@ void main() {
     await _open(tester, fixture);
 
     expect(find.text('Edit profile'), findsOneWidget);
-    expect(find.text('Change profile photo'), findsOneWidget);
     expect(find.text('Display name'), findsOneWidget);
     expect(find.text('Store name'), findsOneWidget);
     expect(find.text('Email'), findsOneWidget);
@@ -372,46 +376,36 @@ void main() {
     });
   }
 
-  for (final camera in [true, false]) {
-    testWidgets(
-        'photo ${camera ? 'camera' : 'text'} entry explains unavailable upload',
-        (tester) async {
-      final fixture = _Fixture();
-      addTearDown(fixture.locale.dispose);
-      await _open(tester, fixture);
-      await tester.enterText(
-          _field('edit-profile-display-name'), 'Unsaved Mina');
-      final state = tester.state(find.byType(EditProfileScreen));
-      await tester.tap(camera
-          ? _key('edit-profile-avatar')
-          : find.widgetWithText(TextButton, 'Change profile photo'));
-      await tester.pumpAndSettle();
-      expect(find.text('Profile photo uploads are not available yet.'),
-          findsOneWidget);
-      expect(find.byType(SnackBar), findsOneWidget);
-      expect(tester.state(find.byType(EditProfileScreen)), same(state));
-      expect(find.text('Unsaved Mina'), findsOneWidget);
-      expect(fixture.results, isEmpty);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  testWidgets('photo camera has an English accessible action name',
+  testWidgets('the avatar offers no photo change that does nothing',
       (tester) async {
+    // A profile photo cannot be uploaded, so neither the camera badge nor
+    // the "Change profile photo" button is shown (pre-launch audit).
     final fixture = _Fixture();
     addTearDown(fixture.locale.dispose);
-    final semantics = tester.ensureSemantics();
-    try {
-      await _open(tester, fixture);
-      final data =
-          tester.getSemantics(_key('edit-profile-avatar')).getSemanticsData();
-      expect(data.label, contains('Change profile photo'));
-      expect(data.label, isNot(contains('เปลี่ยนรูปโปรไฟล์')));
-      expect(data.flagsCollection.isButton, isTrue);
-      expect(tester.takeException(), isNull);
-    } finally {
-      semantics.dispose();
-    }
+    await _open(tester, fixture);
+    expect(_key('edit-profile-avatar-initial'), findsOneWidget);
+    expect(_key('edit-profile-avatar'), findsNothing);
+    expect(find.text('Change profile photo'), findsNothing);
+    expect(find.byIcon(Icons.photo_camera_rounded), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the phone editor hides the store name and keeps its value',
+      (tester) async {
+    // Only the website's Account page shows the store name.
+    final fixture = _Fixture(showStoreName: false);
+    addTearDown(fixture.locale.dispose);
+    await _open(tester, fixture);
+    expect(find.text('Store name'), findsNothing);
+    expect(_key('edit-profile-store-name'), findsNothing);
+    await _reveal(tester, find.text('Saved on this device only'));
+    expect(find.text('Saved on this device only'), findsOneWidget);
+    await tester.enterText(_field('edit-profile-display-name'), 'Mina 2');
+    await tester.tap(_key('edit-profile-save'));
+    await tester.pumpAndSettle();
+    expect(fixture.results.single?.displayName, 'Mina 2');
+    expect(fixture.results.single?.storeName, 'Mina Shop');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('plain MaterialApp retains the existing Thai editor copy',
@@ -423,6 +417,7 @@ void main() {
         initialDraft: ProfileDraft(displayName: '', storeName: ''),
         email: 'owner@example.com',
         emailVerified: false,
+        showStoreName: true,
       ),
     ));
     await tester.pumpAndSettle();
@@ -453,7 +448,6 @@ void main() {
         expect(find.byType(BackButton), findsOneWidget);
         _readable(tester, find.text('Edit profile'));
         _readable(tester, find.text('Save'));
-        _readable(tester, find.text('Change profile photo'));
         for (final label in ['Display name', 'Store name', 'Email']) {
           await _reveal(tester, find.text(label));
           _readable(tester, find.text(label));

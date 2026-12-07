@@ -2068,10 +2068,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Não foi possível carregar os créditos de IA.',
   'Reload AI credits':
       'Atualizar créditos de IA',
-  'Not enough credits. Choose fewer channels or add credits.':
-      'Créditos insuficientes. Escolha menos canais ou adicione créditos.',
-  'Not enough credits. Add credits to let AI write.':
-      'Créditos insuficientes. Adicione créditos para a IA escrever.',
   'Preparing captions...':
       'Preparando legendas...',
   'Choose channels for AI':
@@ -2202,12 +2198,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Gerar legendas · {count} crédito',
   'Generate captions · {count} credits':
       'Gerar legendas · {count} créditos',
-  'Not enough credits. {count} credit required. Add credits and try again.':
-      'Créditos insuficientes. É necessário {count} crédito. Adicione créditos e tente de novo.',
-  'Not enough credits. {count} credits required. Add credits and try again.':
-      'Créditos insuficientes. São necessários {count} créditos. Adicione créditos e tente de novo.',
-  'Not enough credits. {count} credits required. Try Standard mode or add credits.':
-      'Créditos insuficientes. São necessários {count} créditos. Experimente o modo Standard ou adicione créditos.',
   'Use all 4 captions':
       'Usar as 4 legendas',
   'Use {count} caption':

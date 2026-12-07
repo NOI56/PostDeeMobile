@@ -171,7 +171,7 @@ class VideoDurationGuide extends StatelessWidget {
       final excess = (duration - maximum).ceil();
       return (
         uploaderText(
-            context, 'ยาวเกินไป $excess วินาที', '$excess seconds too long'),
+            context, 'ยาวเกินไป $excess วินาที', '$excess ${excess == 1 ? 'second' : 'seconds'} too long'),
         Theme.of(context).colorScheme.error,
       );
     }

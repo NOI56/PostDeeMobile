@@ -35,6 +35,12 @@ export type ApplyRevenueCatEventInput = RevenueCatEventCursorInput & ({
   plan: PaidSubscriptionPlan;
   status: 'ACTIVE';
   currentPeriodEnd?: string | null;
+  // Store grace period (RevenueCat BILLING_ISSUE): only move the period end of
+  // the stored row out to `currentPeriodEnd`. Applied only when the row is
+  // ACTIVE on this plan and billing subscription with a known, earlier period
+  // end; otherwise nothing changes, not even the event order, so it never
+  // creates, upgrades, relabels or revives a plan, or shortens access.
+  onlyExtendStoredPeriod?: boolean;
 } | {
   plan?: PaidSubscriptionPlan;
   status: Exclude<SubscriptionStatus, 'ACTIVE'>;
@@ -89,6 +95,27 @@ export const isSubscriptionExpired = (
   }
 
   return end <= now;
+};
+
+/**
+ * Whether a grace-period extension (`onlyExtendStoredPeriod`) may change the
+ * stored row: the row is ACTIVE on the same plan and billing subscription and
+ * has a known period end earlier than the grace end.
+ */
+export const canExtendStoredPeriod = (
+  stored: { plan: SubscriptionPlan; status: SubscriptionStatus; billingSubscriptionId?: string | null;
+    currentPeriodEnd?: string | null } | null | undefined,
+  input: { plan: PaidSubscriptionPlan; billingSubscriptionId: string; currentPeriodEnd?: string | null }
+): boolean => {
+  if (!stored || stored.status !== 'ACTIVE' || stored.plan !== input.plan ||
+      stored.billingSubscriptionId !== input.billingSubscriptionId ||
+      !stored.currentPeriodEnd || !input.currentPeriodEnd) {
+    return false;
+  }
+
+  const storedEnd = Date.parse(stored.currentPeriodEnd);
+  const graceEnd = Date.parse(input.currentPeriodEnd);
+  return Number.isFinite(storedEnd) && Number.isFinite(graceEnd) && storedEnd < graceEnd;
 };
 
 export const createSubscriptionStore = ({
@@ -189,6 +216,14 @@ export const createSubscriptionStore = ({
         (input.eventId === lastEvent.id ||
           input.eventTimestampMs <= lastEvent.timestampMs)
       ) {
+        return {
+          applied: false,
+          subscription: null
+        };
+      }
+
+      if (input.status === 'ACTIVE' && input.onlyExtendStoredPeriod &&
+          !canExtendStoredPeriod(subscriptions.get(input.authUser.id), input)) {
         return {
           applied: false,
           subscription: null

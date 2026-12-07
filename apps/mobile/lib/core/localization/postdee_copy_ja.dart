@@ -2,6 +2,7 @@
 // `postDeeUiTranslations` in postdee_text.dart for the master list).
 // First translated 2026-11-29; edit entries in place. Keep every
 // {placeholder} exactly as in the English key.
+import 'postdee_copy_catalog_gaps.dart';
 import 'postdee_copy_draft_account_set.dart';
 import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_japan_seller.dart';
@@ -12,6 +13,7 @@ import 'postdee_copy_threads.dart';
 import 'postdee_copy_youtube_channel.dart';
 
 const japaneseUiTranslations = <String, String>{
+  ...catalogGapJapaneseTranslations,
   ...youTubeChannelJapaneseUiTranslations,
   ...postStatsJapaneseTranslations,
   ...draftAccountSetJapaneseTranslations,
@@ -3206,10 +3208,6 @@ const japaneseUiTranslations = <String, String>{
       'AIクレジットを読み込めませんでした。',
   'Reload AI credits':
       'AIクレジットを再読み込み',
-  'Not enough credits. Choose fewer channels or add credits.':
-      'クレジットが足りません。チャンネルを減らすか、クレジットを追加してください。',
-  'Not enough credits. Add credits to let AI write.':
-      'クレジットが足りません。AIに書いてもらうにはクレジットを追加してください。',
   'Preparing captions...':
       'キャプションを準備中...',
   'Choose channels for AI':
@@ -3326,12 +3324,6 @@ const japaneseUiTranslations = <String, String>{
       'キャプションを生成 · {count}クレジット',
   'Generate captions · {count} credits':
       'キャプションを生成 · {count}クレジット',
-  'Not enough credits. {count} credit required. Add credits and try again.':
-      'クレジットが足りません。{count}クレジットが必要です。クレジットを追加してもう一度お試しください。',
-  'Not enough credits. {count} credits required. Add credits and try again.':
-      'クレジットが足りません。{count}クレジットが必要です。クレジットを追加してもう一度お試しください。',
-  'Not enough credits. {count} credits required. Try Standard mode or add credits.':
-      'クレジットが足りません。{count}クレジットが必要です。スタンダードモードを試すか、クレジットを追加してください。',
   'Use all 4 captions':
       '4つのキャプションをすべて使う',
   'Use {count} caption':

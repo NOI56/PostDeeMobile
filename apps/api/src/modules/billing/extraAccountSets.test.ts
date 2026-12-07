@@ -89,6 +89,29 @@ describe('paid extra account sets: webhook', () => {
     expect(renewal.body).toMatchObject({ ignored: false, subscription: { plan: 'PRO' } });
   });
 
+  it('settles an extra-sets billing issue from the read, without touching the plan', async () => {
+    const fixture = createFixture();
+    await fixture.signIn('seller');
+    await fixture.buyPro('seller');
+    await fixture.buyExtraSets('seller', 2).expect(200);
+    const graceEndMs = fixture.observedAtMs + 7 * day;
+    fixture.subscriptions.set('seller', [extraSets(2, { billingIssue: true, expiresAt: iso(graceEndMs) })]);
+    fixture.advance(1_000);
+
+    const response = await fixture.webhook({ type: 'BILLING_ISSUE', app_user_id: 'seller',
+      entitlement_ids: ['extra_account_sets'], product_id: 'postdee_extra_sets_2_monthly',
+      grace_period_expiration_at_ms: graceEndMs }).expect(200);
+
+    expect(response.body).toMatchObject({ status: 'ok', eventType: 'BILLING_ISSUE',
+      extraAccountSets: { boughtSets: 2, paidSets: 2, status: 'BILLING_ISSUE' } });
+    expect(response.body.subscription).toBeUndefined();
+    // The plan's event marker did not move: an older plan event still applies.
+    const renewal = await fixture.webhook({ id: 'plan-renewal-after-extra-sets-billing-issue', type: 'RENEWAL',
+      app_user_id: 'seller', entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly', event_timestamp_ms: t0 + 1_500,
+      expiration_at_ms: t0 + 60 * day }).expect(200);
+    expect(renewal.body).toMatchObject({ ignored: false, subscription: { plan: 'PRO' } });
+  });
+
   it('follows a quantity change named by new_product_id and an expiry', async () => {
     const fixture = createFixture();
     await fixture.signIn('seller');

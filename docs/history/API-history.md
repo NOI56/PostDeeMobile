@@ -15,6 +15,49 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Paid plan kept through the store grace period after a failed renewal (2026-12-08, local candidate)
+
+Pre-launch audit fix on branch `claude/launch-audit-group-a`. When a paid
+member's Google Play renewal payment failed, Google kept the subscription
+active for the base plan's 7-day grace period, but `POST
+/billing/revenuecat/webhooks` answered RevenueCat's `BILLING_ISSUE` with
+`202 REVENUECAT_EVENT_NOT_ACTIONABLE`. Once the stored `currentPeriodEnd`
+passed, the member read as Basic, and the PostProxy schedule guard cancelled
+their scheduled posts (`PAID_PLAN_REQUIRED`) although Google still gave
+access; a later `RENEWAL` brought the plan back but not the cancelled posts.
+
+- **New behaviour.** The handler reads `grace_period_expiration_at_ms`. A
+  main-plan `BILLING_ISSUE` whose grace end is still in the future is
+  actionable (event `id`, `event_timestamp_ms`, environment, store, owner lock
+  and member checks as for other actionable events). With a subscriber lookup
+  configured it reconciles from a fresh snapshot (its access end includes the
+  grace period); without one (`REVENUECAT_REST_API_V1_KEY` unset) the event
+  only moves the period end of the plan the member already holds from
+  `revenuecat:<uid>` out to the grace end. The fallback is a new
+  `onlyExtendStoredPeriod` option of `SubscriptionStore.applyRevenueCatEvent`
+  (memory store and Prisma repository): it checks, in the same transaction as
+  the per-user RevenueCat event order, that the row is `ACTIVE`, on the same
+  plan and billing id, with a known earlier period end; otherwise it writes
+  nothing and does not move the event order. So a billing issue never gives,
+  upgrades or revives a plan, never shortens access, and a late one cannot undo
+  a newer `EXPIRATION`, refund or cancellation result. Business follows the
+  same path (the snapshot with a lookup, the guarded fallback without one), so
+  a lower-plan billing issue for a Business member changes nothing and is not
+  answered `502`.
+- **Unchanged.** A `BILLING_ISSUE` without a grace end, with `null`, or with a
+  past one is still `202 REVENUECAT_EVENT_NOT_ACTIONABLE`. `EXPIRATION` at the
+  grace end still ends the plan, and `RENEWAL` restores it as before. Extra
+  account set `BILLING_ISSUE` events still go to their own handler before the
+  plan branch and never touch the plan's event order. Response shapes are
+  unchanged.
+- **Not changed (left for a decision).** No tolerance after the stored period
+  end was added: `getPlan` still drops an `ACTIVE` row to Basic at exactly its
+  `currentPeriodEnd`, which `businessEntitlements.test.ts` pins, so a
+  `RENEWAL` or `BILLING_ISSUE` webhook that lands minutes after the period end
+  still leaves a short window as Basic.
+- **Compatibility and deploy.** No migration and no new environment variable.
+  No Mobile change; installed builds keep reading `GET /billing/subscription`.
+
 ## Capacity alert push mode, and a stand-in body for stickers and pictures (2026-12-07, local candidate)
 
 Two side effects of the 2026-12-05 Production deploy of `e725e2ea`, fixed

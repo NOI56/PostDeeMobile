@@ -18,7 +18,7 @@
 | ประเภท | App | เสนอ |
 | หมวดหมู่ | Business | TODO: เจ้าของผลิตภัณฑ์ยืนยันใน Play Console |
 | ภาษาหลัก | ไทย (`th-TH`) | พร้อมเป็นภาษาหลัก |
-| เวอร์ชันใน release manifest ล่าสุด | `0.1.0` (`versionCode` 1) | TODO: ตัดสินใจเลขเวอร์ชันจริงก่อนอัปโหลด AAB |
+| ชื่อเวอร์ชัน (versionName) | `1.0.0` ตั้งแต่ 8 ธ.ค. 2026 (`apps/mobile/pubspec.yaml`); รุ่น 2007–2016 ที่ส่งเข้า Play ก่อนหน้าเป็น `0.1.0` | `versionCode` มาจาก `--build-number` ของแต่ละ AAB |
 | Android ขั้นต่ำ | API 24 | ยืนยันจาก release manifest ล่าสุด |
 | Target SDK | API 36 | ยืนยันจาก release manifest ล่าสุด |
 | มีโฆษณา | ไม่พบ Ad SDK หรือพื้นที่โฆษณาในแอป | เสนอให้ตอบ “No”; ต้องตรวจ final AAB อีกครั้ง |

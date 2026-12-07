@@ -1,6 +1,10 @@
 part of 'uploader_screen.dart';
 
 extension _UploaderCaptionControls on _UploaderScreenState {
+  /// Credits ran short: the plans screen is the way on (packs are retired).
+  bool get _aiCaptionErrorOffersPlans =>
+      isCaptionCreditShortageMessage(_aiCaptionErrorMessage);
+
   bool get _captionControlsBusy =>
       _formBusy ||
       _clipCaptionComposer?.sharedLocked == true ||
@@ -681,10 +685,16 @@ extension _UploaderCaptionControls on _UploaderScreenState {
               'AI could not write a caption. Please try again.'),
           actionLabel: _smartPreviewFailed
               ? localizeCaptionMessage(context, 'ใช้โหมดมาตรฐานแทน')
-              : null,
-          onAction: _smartPreviewFailed && !_captionControlsBusy
-              ? () => _setCaptionTier(captionTierStandard)
-              : null,
+              : _aiCaptionErrorOffersPlans
+                  ? localizeCaptionMessage(context, 'ดูแพ็กเกจ')
+                  : null,
+          onAction: _captionControlsBusy
+              ? null
+              : _smartPreviewFailed
+                  ? () => _setCaptionTier(captionTierStandard)
+                  : _aiCaptionErrorOffersPlans
+                      ? _openPaywallForAiCaptions
+                      : null,
         ),
       ],
       if (_reusableCaptionResult != null)
@@ -729,8 +739,20 @@ extension _UploaderCaptionControls on _UploaderScreenState {
           !(quota.usesFreeWelcome && quota.availableCount == 0) &&
           quota.availableCount <
               captionCreditsPerGeneration(_effectiveCaptionTier))
-        const CaptionText('เครดิตไม่พอ เติมเครดิตเพื่อให้ AI ช่วยเขียน',
-            key: ValueKey('uploader-ai-insufficient-credits')),
+        Row(children: [
+          Expanded(
+              child: CaptionText(
+                  captionCreditShortageMessage(
+                      tier: _effectiveCaptionTier,
+                      availableCredits: quota.availableCount,
+                      freeWelcome: quota.usesFreeWelcome),
+                  key: const ValueKey('uploader-ai-insufficient-credits'))),
+          TextButton(
+            key: const ValueKey('uploader-ai-insufficient-credits-plans'),
+            onPressed: _captionControlsBusy ? null : _openPaywallForAiCaptions,
+            child: const CaptionText('ดูแพ็กเกจ'),
+          ),
+        ]),
       const SizedBox(height: AppTheme.spaceSm),
     ]);
   }

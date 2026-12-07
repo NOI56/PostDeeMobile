@@ -69,6 +69,7 @@ import 'fast_clip_segmenter.dart';
 import 'clip_split_plan.dart';
 import 'clip_split_progress.dart';
 import 'clip_split_screen.dart';
+import 'caption_credit_shortage.dart';
 import 'caption_quota_strip.dart';
 import 'caption_settings_guide_layer.dart';
 import 'caption_localizations.dart';
@@ -5072,7 +5073,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (_captionQuota?.canUseCaptions == true &&
         _captionQuota!.availableCount < requiredCredits) {
       setState(() => _aiCaptionErrorMessage =
-          _insufficientCaptionCreditsMessage(requiredCredits, tier));
+          _insufficientCaptionCreditsMessage(tier));
       return;
     }
     // App Store guideline 5.1.2(i): ask before clip audio, frames and guidance
@@ -5453,9 +5454,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                 'AI แคปชั่นใช้ได้ตั้งแต่แพ็กเกจ Starter ขึ้นไป',
           'AI_CAPTION_QUOTA_REACHED' =>
             requiredCredits > 1
-                ? _insufficientCaptionCreditsMessage(requiredCredits, tier)
+                ? _insufficientCaptionCreditsMessage(tier)
                 : _captionQuota?.usesFreeWelcome == true ? freeWelcomeUsedUpMessage
-                : 'เครดิต AI เดือนนี้หมดแล้ว อัปเกรดแพ็กเกจ หรือรอรอบเดือนถัดไป',
+                : captionMonthlyCreditsUsedUpMessage,
           'AI_CAPTION_COST_CONFIRMATION_REQUIRED' =>
             'กรุณาอัปเดตแอปหรือตรวจสอบช่องทางที่เลือก แล้วลองสร้างแคปชั่นใหม่',
           // The server refunds a timed-out request and a client that left.
@@ -5584,10 +5585,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     });
   }
 
-  String _insufficientCaptionCreditsMessage(int requiredCredits, String tier) =>
-      tier == captionTierSmart
-          ? 'เครดิตไม่พอ ต้องใช้ $requiredCredits เครดิต ลองโหมดมาตรฐาน หรือเติมเครดิต'
-          : 'เครดิตไม่พอ ต้องใช้ $requiredCredits เครดิต เติมเครดิตแล้วลองใหม่';
+  String _insufficientCaptionCreditsMessage(String tier) =>
+      captionCreditShortageMessage(
+          tier: tier,
+          availableCredits: _captionQuota?.availableCount ?? 0,
+          freeWelcome: _captionQuota?.usesFreeWelcome == true);
 
   String _platformSettingsError(SocialPlatform platform) {
     switch (platform) {

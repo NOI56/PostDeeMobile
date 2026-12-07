@@ -3,6 +3,7 @@ import { runActiveOwnerTransaction, type PrismaOwnerLifecycleTransaction } from 
 import {
   type ApplyRevenueCatEventInput,
   type ApplyRevenueCatEventResult,
+  canExtendStoredPeriod,
   isSubscriptionExpired,
   type PaidSubscriptionPlan,
   type SubscriptionPlan,
@@ -48,6 +49,7 @@ type SubscriptionDelegate = {
       plan: true;
       status: true;
       currentPeriodEnd: true;
+      billingSubscriptionId?: true;
     };
   }) => Promise<PrismaSubscription | null>;
   upsert: (args: {
@@ -199,6 +201,25 @@ export const createPrismaSubscriptionRepository = ({
           applied: false,
           subscription: null
         };
+      }
+
+      if (input.status === 'ACTIVE' && input.onlyExtendStoredPeriod) {
+        const stored = await transaction.subscription.findUnique({
+          where: { userId: input.authUser.id },
+          select: { plan: true, status: true, currentPeriodEnd: true, billingSubscriptionId: true }
+        });
+
+        if (!canExtendStoredPeriod(stored && {
+          plan: stored.plan,
+          status: stored.status,
+          billingSubscriptionId: stored.billingSubscriptionId ?? null,
+          currentPeriodEnd: stored.currentPeriodEnd?.toISOString() ?? null
+        }, input)) {
+          return {
+            applied: false,
+            subscription: null
+          };
+        }
       }
 
       await transaction.user.update({

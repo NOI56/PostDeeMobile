@@ -2068,10 +2068,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'No se pudieron cargar los créditos de IA.',
   'Reload AI credits':
       'Actualizar créditos de IA',
-  'Not enough credits. Choose fewer channels or add credits.':
-      'No tienes suficientes créditos. Elige menos canales o agrega créditos.',
-  'Not enough credits. Add credits to let AI write.':
-      'No tienes suficientes créditos. Agrega créditos para que la IA escriba.',
   'Preparing captions...':
       'Preparando descripciones...',
   'Choose channels for AI':
@@ -2202,12 +2198,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Generar descripciones · {count} crédito',
   'Generate captions · {count} credits':
       'Generar descripciones · {count} créditos',
-  'Not enough credits. {count} credit required. Add credits and try again.':
-      'No tienes suficientes créditos. Se necesita {count} crédito. Agrega créditos e intenta de nuevo.',
-  'Not enough credits. {count} credits required. Add credits and try again.':
-      'No tienes suficientes créditos. Se necesitan {count} créditos. Agrega créditos e intenta de nuevo.',
-  'Not enough credits. {count} credits required. Try Standard mode or add credits.':
-      'No tienes suficientes créditos. Se necesitan {count} créditos. Prueba el modo Standard o agrega créditos.',
   'Use all 4 captions':
       'Usar las 4 descripciones',
   'Use {count} caption':

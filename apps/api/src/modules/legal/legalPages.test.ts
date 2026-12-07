@@ -49,19 +49,31 @@ describe('public legal pages', () => {
   it('publishes the final header: effective date, version, provider address and link targets', async () => {
     const app = createApp();
     const thai = await request(app).get('/privacy').expect(200);
-    expect(thai.text).toContain('วันที่มีผล: <strong>24 พฤศจิกายน 2026</strong>');
-    expect(thai.text).toContain('เวอร์ชัน: <strong>1.0</strong>');
+    expect(thai.text).toContain('วันที่มีผล: <strong>8 ธันวาคม 2026</strong>');
+    expect(thai.text).toContain('เวอร์ชัน: <strong>1.1</strong>');
     expect(thai.text).toContain('เขตคันนายาว กรุงเทพมหานคร 10230');
     expect(thai.text).not.toContain('ร่าง 0.');
     expect(thai.text).toContain('<a href="/terms">ข้อกำหนดการใช้บริการ</a>');
     expect(thai.text).toContain('<a href="/privacy/en">Privacy Policy</a>');
 
     const english = await request(app).get('/terms/en').expect(200);
-    expect(english.text).toContain('Effective date: <strong>24 November 2026</strong>');
-    expect(english.text).toContain('Version: <strong>1.0</strong>');
+    expect(english.text).toContain('Effective date: <strong>8 December 2026</strong>');
+    expect(english.text).toContain('Version: <strong>1.1</strong>');
     expect(english.text).toContain('Khan Na Yao, Bangkok 10230, Thailand');
     expect(english.text).not.toMatch(/Draft 0\./);
     expect(english.text).toContain('<a href="/privacy/en">Privacy Policy</a>');
+  });
+
+  it('version 1.1: one contact address, deletion on, public deletion page link', async () => {
+    // Every document uses the Khan Na Yao address that Google Play shows, says
+    // deletion is available, and links the deletion page on postdee.link.
+    for (const page of legalDocumentPages) {
+      expect(page.html, page.path).not.toMatch(/บางเขน|Bang Khen|10220/);
+      expect(page.html, page.path).not.toContain('onrender.com');
+      expect(page.html, page.path).not.toMatch(/ชั่วคราวจนกว่า|temporarily turned off/);
+      expect(page.html, page.path).toContain('https://postdee.link/account-deletion');
+      expect(page.html.match(/10230/g)?.length ?? 0, page.path).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it('names provider categories, not the outside providers PostDee runs on', async () => {

@@ -59,6 +59,8 @@ void main() {
                 displayName: 'Save draft', storeName: 'ร้านของฉัน Việt'),
             email: 'seller@example.com',
             emailVerified: true,
+            // The website's editor, which has the store name field.
+            showStoreName: true,
           ),
         ),
       ));

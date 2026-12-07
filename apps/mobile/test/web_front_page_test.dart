@@ -163,6 +163,44 @@ void main() {
     }
   });
 
+  test('the Basic plan offers the one-time welcome credits (2026-12-08)', () {
+    // The free plan has no monthly posts: phone verification gives 5 posts
+    // and 5 AI captions once, for 30 days, on TikTok and YouTube Shorts.
+    final copy = readCopy();
+    final loneThree = RegExp(r'(?<![0-9])3(?![0-9])');
+    const basicKeys = [
+      'plan.basic.1',
+      'plan.basic.2',
+      'plan.basic.3',
+      'plan.basic.4',
+      'faq.a4',
+    ];
+    for (final lang in copy.keys) {
+      final table = copy[lang]!;
+      for (final key in basicKeys) {
+        expect(loneThree.hasMatch(table[key]!), isFalse,
+            reason: '$lang $key still promises 3 free posts');
+      }
+      for (final name in ['Instagram', 'Facebook']) {
+        expect(table['plan.basic.2']!.contains(name), isFalse,
+            reason: '$lang plan.basic.2 lists $name');
+      }
+      expect(table['plan.basic.2'], contains('TikTok'), reason: lang);
+      expect(table['plan.basic.2'], contains('YouTube Shorts'), reason: lang);
+    }
+    final thai = copy['th']!;
+    expect(thai['plan.basic.1'], contains('5 โพสต์'));
+    expect(thai['plan.basic.1'], contains('5 แคปชั่น AI'));
+    expect(thai['plan.basic.1'], contains('30 วัน'));
+    expect(thai['plan.basic.4']!.contains('แคปชั่น AI'), isFalse);
+    final english = copy['en']!;
+    expect(english['plan.basic.1'], contains('5 posts'));
+    expect(english['plan.basic.1'], contains('5 AI captions'));
+    expect(english['plan.basic.1'], contains('30 days'));
+    expect(english['plan.basic.1']!.contains('a month'), isFalse);
+    expect(english['plan.basic.4']!.contains('AI'), isFalse);
+  });
+
   test('the app still starts at /app/ and the page is a Flutter template', () {
     expect(indexHtml, contains(r'<base href="$FLUTTER_BASE_HREF">'));
     expect(indexHtml, contains("load('flutter_bootstrap.js')"));

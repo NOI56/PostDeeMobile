@@ -305,4 +305,67 @@ describe('createPrismaSubscriptionRepository', () => {
     expect(transaction.subscription.update).not.toHaveBeenCalled();
   });
 
+  describe('grace period extension', () => {
+    const userId = 'seller-revenuecat-grace';
+    const storedRow = {
+      userId, plan: 'PRO' as const, status: 'ACTIVE' as const, billingSubscriptionId: `revenuecat:${userId}`,
+      currentPeriodEnd: new Date('2026-07-09T00:00:00.000Z'), updatedAt: new Date('2026-06-09T00:00:00.000Z')
+    };
+    const createFixture = (row: typeof storedRow | null) => {
+      const transaction = {
+        user: {
+          findUnique: vi.fn().mockResolvedValue({
+            lastRevenueCatEventTimestampMs: 1_784_044_799_000n, lastRevenueCatEventId: 'event-revenuecat-older'
+          }),
+          update: vi.fn().mockResolvedValue({ id: userId })
+        },
+        subscription: {
+          findUnique: vi.fn().mockResolvedValue(row),
+          upsert: vi.fn().mockResolvedValue({ ...storedRow, currentPeriodEnd: new Date('2026-07-16T00:00:00.000Z') }),
+          update: vi.fn()
+        }
+      };
+      const prisma = { ...transaction, $transaction: vi.fn(async (callback) => callback(transaction)) };
+      return { transaction, repository: createPrismaSubscriptionRepository({ prisma: withSubscriptionRepositoryFixture(prisma) }) };
+    };
+    const extend = (repository: ReturnType<typeof createFixture>['repository'], plan: 'PRO' | 'STARTER' = 'PRO') =>
+      repository.applyRevenueCatEvent({
+        authUser: { id: userId, provider: 'firebase' }, billingSubscriptionId: `revenuecat:${userId}`, plan,
+        status: 'ACTIVE', eventId: 'event-revenuecat-grace', eventTimestampMs: 1_784_044_800_000,
+        currentPeriodEnd: '2026-07-16T00:00:00.000Z', onlyExtendStoredPeriod: true
+      });
+
+    it('moves the period end of the stored row in the same transaction as the event order', async () => {
+      const { transaction, repository } = createFixture(storedRow);
+
+      await expect(extend(repository)).resolves.toMatchObject({
+        applied: true, subscription: { plan: 'PRO', status: 'ACTIVE', currentPeriodEnd: '2026-07-16T00:00:00.000Z' }
+      });
+      expect(transaction.subscription.findUnique).toHaveBeenCalledWith({
+        where: { userId },
+        select: { plan: true, status: true, currentPeriodEnd: true, billingSubscriptionId: true }
+      });
+      expect(transaction.user.update).toHaveBeenCalledOnce();
+      expect(transaction.subscription.upsert).toHaveBeenCalledWith(expect.objectContaining({
+        where: { userId },
+        update: { plan: 'PRO', status: 'ACTIVE', billingSubscriptionId: `revenuecat:${userId}`,
+          currentPeriodEnd: new Date('2026-07-16T00:00:00.000Z') }
+      }));
+    });
+
+    it.each([
+      ['no stored row', null, 'PRO'],
+      ['another plan', storedRow, 'STARTER'],
+      ['a canceled row', { ...storedRow, status: 'CANCELED' }, 'PRO'],
+      ['another billing subscription', { ...storedRow, billingSubscriptionId: 'store:other' }, 'PRO'],
+      ['no known period end', { ...storedRow, currentPeriodEnd: null }, 'PRO'],
+      ['a later period end', { ...storedRow, currentPeriodEnd: new Date('2026-08-01T00:00:00.000Z') }, 'PRO']
+    ] as const)('writes nothing for %s', async (_label, row, plan) => {
+      const { transaction, repository } = createFixture(row as unknown as typeof storedRow | null);
+
+      await expect(extend(repository, plan)).resolves.toEqual({ applied: false, subscription: null });
+      expect(transaction.user.update).not.toHaveBeenCalled();
+      expect(transaction.subscription.upsert).not.toHaveBeenCalled();
+    });
+  });
 });

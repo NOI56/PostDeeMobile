@@ -637,6 +637,8 @@ class _ProfileScreenState extends State<ProfileScreen>
               ? _text('ยังไม่ได้เชื่อมอีเมล', 'Email not connected')
               : email,
           emailVerified: session.emailVerified,
+          // Only the website's Account page shows the store name.
+          showStoreName: widget.webLayout,
         ),
       ),
     );

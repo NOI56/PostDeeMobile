@@ -4,7 +4,6 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
-import '../shared/postdee_toast.dart';
 import 'profile_draft_store.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -13,11 +12,16 @@ class EditProfileScreen extends StatefulWidget {
     required this.initialDraft,
     required this.email,
     required this.emailVerified,
+    this.showStoreName = false,
   });
 
   final ProfileDraft initialDraft;
   final String email;
   final bool emailVerified;
+
+  /// The store name is shown only by the website's Account page, so only
+  /// the website edits it. Phones keep the saved value without a field.
+  final bool showStoreName;
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -55,17 +59,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         storeName: storeName,
         accountEmail: widget.initialDraft.accountEmail,
         accountUserId: widget.initialDraft.accountUserId,
-      ),
-    );
-  }
-
-  void _showAvatarNotice() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      postDeeToast(
-        Text(_text(
-            'ยังเปลี่ยนรูปโปรไฟล์ไม่ได้',
-            'Profile photo uploads are not available yet.')),
-        tone: PostDeeToastTone.info,
       ),
     );
   }
@@ -128,81 +121,30 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
             children: [
-              Column(
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      // Same flat mint circle as the Account screen avatar.
-                      Container(
-                        key: const ValueKey('edit-profile-avatar-initial'),
-                        width: 88,
-                        height: 88,
-                        decoration: BoxDecoration(
-                          color: AppTheme.mint,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: PostDeeBalancedWrap(child: Text(
-                            initial,
-                            style: TextStyle(
-                              fontSize: 38,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.accentCyanInk,
-                            ),
-                          )),
-                        ),
-                      ),
-                      Positioned(
-                        right: -4,
-                        bottom: -4,
-                        child: PostDeePressFeedback(child: Material(
-                          color: AppTheme.actionBackground,
-                          shape: CircleBorder(
-                            side: BorderSide(
-                              color: AppTheme.pitchBlack,
-                              width: 3,
-                            ),
-                          ),
-                          child: Semantics(
-                            button: true,
-                            label: _text(
-                                'เปลี่ยนรูปโปรไฟล์', 'Change profile photo'),
-                            child: InkWell(
-                              key: const ValueKey('edit-profile-avatar'),
-                              customBorder: const CircleBorder(),
-                              onTap: _showAvatarNotice,
-                              child: const SizedBox(
-                                width: 32,
-                                height: 32,
-                                child: Icon(
-                                  Icons.photo_camera_rounded,
-                                  size: 17,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        )),
-                      ),
-                    ],
+              // Same flat mint circle as the Account screen avatar. A profile
+              // photo cannot be uploaded, so the avatar offers no action.
+              Center(
+                child: Container(
+                  key: const ValueKey('edit-profile-avatar-initial'),
+                  width: 88,
+                  height: 88,
+                  decoration: BoxDecoration(
+                    color: AppTheme.mint,
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(height: 11),
-                  TextButton(
-                    onPressed: _showAvatarNotice,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.accentCyanInk,
-                      textStyle: AppTheme.uiFont(
-                        fontSize: AppTheme.fontLabel,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                  child: Center(
                     child: PostDeeBalancedWrap(child: Text(
-                        _text('เปลี่ยนรูปโปรไฟล์', 'Change profile photo'))),
+                      initial,
+                      style: TextStyle(
+                        fontSize: 38,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.accentCyanInk,
+                      ),
+                    )),
                   ),
-                ],
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
@@ -222,14 +164,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       onChanged: (_) =>
                           setState(() => _isDisplayNameMissing = false),
                     ),
-                    const SizedBox(height: 14),
-                    _FieldLabel(_text('ชื่อร้าน', 'Store name')),
-                    const SizedBox(height: 6),
-                    _ProfileTextField(
-                      key: const ValueKey('edit-profile-store-name'),
-                      controller: _storeNameController,
-                      hintText: _text('เช่น ร้านมีนาขายดี', 'e.g. Mina Shop'),
-                    ),
+                    if (widget.showStoreName) ...[
+                      const SizedBox(height: 14),
+                      _FieldLabel(_text('ชื่อร้าน', 'Store name')),
+                      const SizedBox(height: 6),
+                      _ProfileTextField(
+                        key: const ValueKey('edit-profile-store-name'),
+                        controller: _storeNameController,
+                        hintText:
+                            _text('เช่น ร้านมีนาขายดี', 'e.g. Mina Shop'),
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     _FieldLabel(_text('อีเมล', 'Email')),
                     const SizedBox(height: 6),

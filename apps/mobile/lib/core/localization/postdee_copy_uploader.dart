@@ -733,14 +733,6 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Tải lại lượt AI',
     'I-load muli ang AI credit'
   ),
-  'Not enough credits. Choose fewer channels or add credits.': (
-    'Không đủ lượt AI. Chọn ít kênh hơn hoặc mua thêm lượt.',
-    'Kulang ang credit. Bawasan ang channel o magdagdag ng credit.'
-  ),
-  'Not enough credits. Add credits to let AI write.': (
-    'Không đủ lượt AI. Mua thêm lượt để AI viết.',
-    'Kulang ang credit. Magdagdag para makapagsulat ang AI.'
-  ),
   'Preparing captions...': (
     'Đang chuẩn bị chú thích...',
     'Inihahanda ang mga caption...'
@@ -988,18 +980,6 @@ const uploaderUiTranslations = <String, (String, String)>{
   'Generate captions · {count} credits': (
     'Tạo chú thích · {count} lượt AI',
     'Gumawa ng caption · {count} credit'
-  ),
-  'Not enough credits. {count} credit required. Add credits and try again.': (
-    'Không đủ lượt AI. Cần {count} lượt. Mua thêm lượt rồi thử lại.',
-    'Kulang ang credit. Kailangan ng {count} credit. Magdagdag at subukan muli.'
-  ),
-  'Not enough credits. {count} credits required. Add credits and try again.': (
-    'Không đủ lượt AI. Cần {count} lượt. Mua thêm lượt rồi thử lại.',
-    'Kulang ang credit. Kailangan ng {count} credit. Magdagdag at subukan muli.'
-  ),
-  'Not enough credits. {count} credits required. Try Standard mode or add credits.': (
-    'Không đủ lượt AI. Cần {count} lượt. Thử Tiêu chuẩn hoặc mua thêm lượt.',
-    'Kulang ang credit. Kailangan ng {count} credit. Subukan ang Standard o magdagdag ng credit.'
   ),
   'Use all 4 captions': (
     'Dùng cả 4 chú thích',

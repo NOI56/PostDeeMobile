@@ -209,6 +209,19 @@ extension _UploaderStepNavigation on _UploaderScreenState {
     };
   }
 
+  /// "Edit clip" on review's notice for a chosen channel the clip no longer
+  /// fits: the clip step, with its message in the top box exactly as the
+  /// review check would show it, and its Next returns to that check.
+  Future<void> _editClipFromReview() async {
+    if (_formBusy) return;
+    if (_clipRefusal(forReview: true) case final refusal?) {
+      await _refuseOnTheWayToReview(refusal, UploaderStep.review);
+      return;
+    }
+    await _goToStep(UploaderStep.clip, validateReview: false);
+    _rememberReviewReturn(UploaderStep.clip, UploaderStep.review);
+  }
+
   _StepRefusal? _captionRefusal() {
     if (_preparingClip != null) {
       return const _StepRefusal(UploaderStep.caption,

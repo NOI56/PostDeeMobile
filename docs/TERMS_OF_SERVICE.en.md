@@ -95,6 +95,7 @@ Connecting and actually posting through the social connection provider requires 
 - PostDee has the Basic, Starter and Pro plans. The actual benefits, quota and prices are shown in the app or on the store page at the time of purchase.
 - The Business plan may not be on sale yet. It is shown for purchase in the app only once it is on sale, and it uses the same purchase, renewal and cancellation rules as the other plans in this section.
 - Basic is free. Paid plans are billed monthly. There is no yearly billing at the moment.
+- A Basic member who verifies a phone number receives one set of free welcome credits (post credits and AI caption credits), once, usable for 30 days from the day they are received. Credits left over expire after 30 days and are not renewed every month. Each phone number and each account can receive them only once, even if the account is deleted and a new one is made with the same number. The number of credits is shown in the app. When the free credits are used up or expire, you need a paid plan to keep posting or using AI captions.
 - Purchases on mobile use the Apple App Store or Google Play, and benefits may be synced through the membership and purchase provider. PostDee does not receive payment card details directly in the current flow.
 - A subscription renews automatically according to the store's terms at the end of each monthly billing period, at the price the store shows, until you cancel. You must cancel or manage your subscription through your App Store or Google Play account. Cancelling stops the next renewal, and your plan stays active until the end of the period you have already paid for.
 - Moving to a higher plan takes effect immediately, and the store works out any difference or unused balance from your current period under its own rules. Moving to a lower plan takes effect when the period you have already paid for ends, and you keep your current plan until then. This works the same way on the App Store and Google Play.
@@ -110,7 +111,7 @@ The plan names, prices, currency, taxes, billing period and renewal terms that a
 
 Each plan may limit post credits, the number of AI captions you can create, scheduling, the number of links on the Store link page, or other features. The system may refuse a request when you are not entitled to it, have not completed phone verification, or have used up your quota.
 
-The quota included in each plan is a monthly quota. It starts again at the beginning of every calendar month, counted in Coordinated Universal Time (UTC). Quota you do not use in a month does not carry over to the next month.
+The quota included in each paid plan is a monthly quota. It starts again at the beginning of every calendar month, counted in Coordinated Universal Time (UTC). Quota you do not use in a month does not carry over to the next month. Basic's free welcome credits are not a monthly quota and follow section 8.
 
 Saving a local draft does not use post credits. The system checks and counts credits by the number of platforms when you confirm creating a real post.
 

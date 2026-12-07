@@ -36,6 +36,7 @@ import '../captions/caption_tier_store.dart';
 import '../home/home_screen.dart';
 import '../link_in_bio/link_in_bio_draft_store.dart';
 import '../link_in_bio/link_in_bio_screen.dart';
+import '../notifications/admin_console_link.dart';
 import '../notifications/firebase_push_messaging_gateway.dart';
 import '../notifications/notification_history_store.dart';
 import '../notifications/notifications_screen.dart';
@@ -313,6 +314,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
               }
             });
           },
+          onOpenAdminConsole: () => unawaited(openAdminConsole()),
           onForegroundPostResult: _showPostResultBanner,
         );
     _notificationOwnerUserId = _authController.session.stableUserId;
@@ -486,6 +488,7 @@ class _PostDeeShellState extends State<PostDeeShell> {
         onOpenPost: (postId) => unawaited(_openNotificationPost(postId)),
         onOpenSupportChat: () => unawaited(_openSupportChat()),
         onOpenConnectChannels: () => unawaited(_openHomeConnections()),
+        onOpenAdminConsole: () => unawaited(openAdminConsole()),
         onPostAgain: _postAgain,
       ),
     );
@@ -905,6 +908,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
           onVerified: (verified) {
             if (sameAccount(verified)) sessions.updateCredentials(verified);
           },
+          loadSubscription: widget.loadSubscription ??
+              PostDeeApiClient().loadCurrentSubscription,
         ),
       ),
     );

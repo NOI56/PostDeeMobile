@@ -418,7 +418,9 @@ Reference direction:
   none is chosen, and a first-time guide that can be closed explains both).
   Trim asks "trim automatically" (keep the start up to the limit) or a part
   picker; Next shows no prompt, and stays on the clip step while a chosen
-  channel is too long with no part; only the copy
+  channel is too long with no part (since 2026-12-07, owner decision, the
+  channels step shows no length warning and offers no trim; review's length
+  notice sends the seller to the clip step); only the copy
   sent to that channel is cut, other channels keep the whole clip, and channels
   with different files go as one post per channel at the shared time on every
   plan. Splitting into parts stays available. No API change.
@@ -717,7 +719,7 @@ drafts within those. API details: "Package rules (2026-11-24)" in `API.md`.
 
 | Tier | Monthly | Yearly (built 2026-11-14; not on sale at launch, see below) | Main Value | Intended Limits |
 | --- | ---: | ---: | --- | --- |
-| Basic | Free | — | Try posting and publish a profile page | Phone verification required for 3 real-time test posts per month; one profile page with up to 2 links |
+| Basic | Free | — | Try posting and AI captions, and publish a profile page | Phone verification unlocks one free welcome grant: 5 real-time post units and 5 AI caption credits, usable for 30 days, once per phone number, never refilled (since 2026-12-07; it was 3 posts every month); one profile page with up to 2 links |
 | Starter | 199 THB/month | 1,990 THB/year | Practical daily posting plus AI caption from the real clip audio and still frames | 120 post units/month, scheduling up to 14 days ahead, calendar, EP clip splitting UI, one profile page with up to 7 links, and 50 real-clip AI caption credits/month |
 | Pro | 299 THB/month | 2,990 THB/year | More posting, longer scheduling, and AI captions from audio plus still frames; growth and team tools are planned | 250 post units/month, scheduling up to 30 days ahead, calendar, EP clip splitting, one profile page with up to 20 links, and 120 real-clip AI caption credits/month. Planned, not built: hashtag radar, AI comment center, viral alert, Team & Editor Access |
 | Business | 399 THB/month reference | 3,990 THB/year reference | Unlimited posting and higher caption capacity | Unlimited post units (since 2026-11-24; 400/month before), scheduling up to 30 days ahead, audio plus selected-frame AI captions (220 credits/month), and one profile page with up to 50 links; real-store sales require their separate release gate |
@@ -760,7 +762,16 @@ Package rules:
   and grouped review have emulator evidence; publishing the resulting parts
   still needs the relevant real-account release checks. EP link comments,
   hashtag radar, viral alerts, and team/editor access remain planned.
-- Basic must verify a phone number before using the 3-post free test quota.
+- Basic must verify a phone number before using the free welcome credits (owner
+  decision 2026-12-07): 5 post units and 5 AI caption credits once, valid 30 days
+  from the first time the server sees the verified Basic member, one grant per
+  phone number and per account (a keyed one-way code of the number is kept after
+  account deletion), no monthly refill. Afterwards a Basic member cannot post or
+  use AI captions until they buy a plan. Existing free members get the grant the
+  first time the server sees them after the deploy. Welcome AI captions work
+  like paid ones (Standard 1 credit, Smart 2). The Terms (sections 8 and 9), the
+  Privacy Policy (sections 2, 4, 5 and 8) and the in-app summaries say the same;
+  legal questions E7 and H13 are open.
 - Post units count by platform: posting one video to four platforms uses four
   units.
 - Daily posting limit (owner decision 2026-11-24, every plan including

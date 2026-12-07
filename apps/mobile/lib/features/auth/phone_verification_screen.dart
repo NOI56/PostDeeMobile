@@ -7,7 +7,10 @@ import '../../core/auth/auth_session.dart';
 import '../../core/config/app_config.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/api_error_message.dart';
+import '../../core/network/postdee_api_client.dart'
+    show FreeWelcome, FreeWelcomeStatus, SubscriptionStatusResult;
 import '../../core/theme/app_theme.dart';
+import '../billing/free_welcome_copy.dart';
 import '../shared/postdee_card.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -69,6 +72,7 @@ class PhoneVerificationScreen extends StatefulWidget {
     this.sessionStore,
     this.runNativeAuthOperation,
     this.onVerified,
+    this.loadSubscription,
   });
 
   final PhoneVerificationCodeSender? sendCode;
@@ -79,6 +83,12 @@ class PhoneVerificationScreen extends StatefulWidget {
   final PostDeeAuthSessionStore? sessionStore;
   final BoundPhoneAuthOperation? runNativeAuthOperation;
   final ValueChanged<AuthSession>? onVerified;
+
+  /// Reads the plan once the number is verified. That read starts the free
+  /// plan's welcome credits on the server, and the done step then says
+  /// until when they last, or why there are none. Without it the done step
+  /// only confirms the number.
+  final Future<SubscriptionStatusResult> Function()? loadSubscription;
 
   @override
   State<PhoneVerificationScreen> createState() =>
@@ -101,6 +111,10 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   int _codeRefusals = 0;
   FirebasePhoneVerificationGateway? _firebasePhoneVerificationGateway;
   AuthSession? _verifiedSession;
+
+  /// The welcome credits read after verifying; null until then, on a
+  /// failed read, for paid plans and from older servers.
+  FreeWelcome? _welcome;
   late final PostDeeAuthSessionStore _sessionStore;
   late final AuthSessionBinding _screenSession;
   var _operationGeneration = 0;
@@ -402,7 +416,36 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
         _step = _PhoneStep.done;
       });
       widget.onVerified?.call(session);
+      unawaited(_loadWelcome());
     }
+  }
+
+  Future<void> _loadWelcome() async {
+    final load = widget.loadSubscription;
+    if (load == null) return;
+    try {
+      final subscription = await load();
+      if (!mounted || !_screenSession.isCurrent) return;
+      setState(() => _welcome = subscription.basicFreeWelcome);
+    } catch (_) {
+      // The number is verified either way; Home and Account show the
+      // credits once they load the plan.
+    }
+  }
+
+  /// The done step's second line: until when the welcome credits last, or
+  /// why this number gets none. Null while unknown.
+  String? _welcomeResultText(BuildContext context) {
+    final welcome = _welcome;
+    if (welcome == null) return null;
+    final languageCode = postDeeLanguageCode(context);
+    final expiresAt = welcome.expiresAt;
+    if (welcome.status == FreeWelcomeStatus.active && expiresAt != null) {
+      return freeWelcomeClaimedText(languageCode, expiresAt);
+    }
+    return freeWelcomeIsBlocked(welcome)
+        ? freeWelcomeSummaryText(languageCode, welcome)
+        : null;
   }
 
   void _showError(String message) {
@@ -451,14 +494,15 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
         // Owner decision 2026-12-01: no decorative icon chip above the
         // heading.
         children: [
-          _PhoneVerificationText(
-            'ยืนยันเบอร์เพื่อรับโพสต์ฟรี 3 เครดิต/เดือน',
+          PostDeeBalancedWrap(child: Text(
+            freeWelcomeOfferText(postDeeLanguageCode(context), null),
+            key: const ValueKey('phone-verification-offer'),
             style: TextStyle(
               fontSize: AppTheme.fontHeading,
               fontWeight: FontWeight.w700,
               color: AppTheme.textPrimary,
             ),
-          ),
+          )),
           const SizedBox(height: AppTheme.spaceLg),
           TextField(
             key: const ValueKey('phone-verification-phone-field'),
@@ -680,16 +724,19 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
               color: AppTheme.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
-          _PhoneVerificationText(
-            'ตอนนี้คุณใช้สิทธิ์โพสต์ฟรีของแพ็กเกจ Basic ได้แล้ว',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: AppTheme.fontLabel,
-              height: 1.5,
-              color: AppTheme.textSecondary,
-            ),
-          ),
+          if (_welcomeResultText(context) case final welcomeText?) ...[
+            const SizedBox(height: 8),
+            PostDeeBalancedWrap(child: Text(
+              welcomeText,
+              key: const ValueKey('phone-verification-welcome-result'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: AppTheme.fontLabel,
+                height: 1.5,
+                color: AppTheme.textSecondary,
+              ),
+            )),
+          ],
           const SizedBox(height: 22),
           _GreenActionButton(
             label: 'เสร็จสิ้น',
@@ -861,8 +908,6 @@ const _englishPhoneVerificationMessages = <String, String>{
   'ยืนยันเบอร์โทร': 'Verify phone number',
   'เบอร์โทร': 'Phone number',
   'รหัส OTP': 'OTP code',
-  'ยืนยันเบอร์เพื่อรับโพสต์ฟรี 3 เครดิต/เดือน':
-      'Verify your phone to get 3 free post credits a month',
   'กำลังส่งรหัส...': 'Sending code...',
   'ส่งรหัส OTP': 'Send OTP',
   'กรอกรหัส OTP': 'Enter OTP',
@@ -871,8 +916,6 @@ const _englishPhoneVerificationMessages = <String, String>{
   'ส่งรหัสอีกครั้ง': 'Resend code',
   'เปลี่ยนเบอร์': 'Change number',
   'ยืนยันเบอร์เรียบร้อย': 'Phone number verified',
-  'ตอนนี้คุณใช้สิทธิ์โพสต์ฟรีของแพ็กเกจ Basic ได้แล้ว':
-      "You can now use your Basic plan's free posting allowance.",
   'เสร็จสิ้น': 'Done',
   phoneVerificationNumberMessage:
       'Check the mobile number and the selected country, then try again.',

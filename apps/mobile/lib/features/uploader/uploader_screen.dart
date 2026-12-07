@@ -1529,22 +1529,16 @@ class _UploaderScreenState extends State<UploaderScreen>
       _selectedDurationProblem == null &&
       _draftUnavailablePlatforms.isEmpty;
 
-  /// [tikTokMode] checks TikTok as if it used that send mode (a preset about
-  /// to be applied); null uses the post's current mode.
-  PublishPreflightProblem? _durationProblem(SocialPlatform platform,
-          {TikTokPublishMode? tikTokMode}) =>
+  PublishPreflightProblem? _durationProblem(SocialPlatform platform) =>
       validatePlatformVideoDuration(
         platform: platform,
         // A channel with a chosen part is sent only that part.
-        durationSeconds:
-            _channelTrimRangeFor(platform, tikTokMode: tikTokMode)
-                    ?.durationSeconds ??
-                _videoDurationSeconds,
-        tikTokMaxDurationSeconds:
-            (tikTokMode ?? _platformSettings.tiktokPublishMode) ==
-                    TikTokPublishMode.directPost
-                ? _tikTokGuideMaximum
-                : null,
+        durationSeconds: _channelTrimRangeFor(platform)?.durationSeconds ??
+            _videoDurationSeconds,
+        tikTokMaxDurationSeconds: _platformSettings.tiktokPublishMode ==
+                TikTokPublishMode.directPost
+            ? _tikTokGuideMaximum
+            : null,
       );
 
   PublishPreflightProblem? get _selectedDurationProblem {
@@ -1556,6 +1550,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     return null;
   }
 
+  /// Why the saved-set editor cannot send a connected channel this clip. The
+  /// single post's channels step shows no length state; the clip step owns
+  /// it (owner decision 2026-12-07).
   Map<SocialPlatform, String> get _durationWarnings => {
         for (final platform
             in SocialPlatform.values.where(_connectedPlatforms.contains))
@@ -4563,7 +4560,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       mounted &&
       _captionPreparationRequested &&
       !_isGeneratingCaption &&
-      _captionQuota?.isPaid == true &&
+      _captionQuota?.canUseCaptions == true &&
       _localFilePathController.text.trim().isNotEmpty;
 
   // The caption step holds the AI button, so opening it starts the local
@@ -5072,7 +5069,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           'ยังโหลดข้อมูลเครดิต AI ไม่ครบ กรุณาโหลดอีกครั้งแล้วลองใหม่');
       return;
     }
-    if (_captionQuota?.isPaid == true &&
+    if (_captionQuota?.canUseCaptions == true &&
         _captionQuota!.availableCount < requiredCredits) {
       setState(() => _aiCaptionErrorMessage =
           _insufficientCaptionCreditsMessage(requiredCredits, tier));
@@ -5451,12 +5448,13 @@ class _UploaderScreenState extends State<UploaderScreen>
           error.code == apiRequestTimeoutCode || error.code == _aiMediaBusyCode;
       setState(() {
         _aiCaptionErrorMessage = switch (error.code) {
-          'PAID_PLAN_REQUIRED' ||
-          'PRO_REQUIRED' =>
-            'AI แคปชั่นใช้ได้ตั้งแต่แพ็กเกจ Starter ขึ้นไป',
+          'PAID_PLAN_REQUIRED' || 'PRO_REQUIRED' =>
+            freeWelcomeBlockedMessage(error.freeWelcomeStatus) ??
+                'AI แคปชั่นใช้ได้ตั้งแต่แพ็กเกจ Starter ขึ้นไป',
           'AI_CAPTION_QUOTA_REACHED' =>
             requiredCredits > 1
                 ? _insufficientCaptionCreditsMessage(requiredCredits, tier)
+                : _captionQuota?.usesFreeWelcome == true ? freeWelcomeUsedUpMessage
                 : 'เครดิต AI เดือนนี้หมดแล้ว อัปเกรดแพ็กเกจ หรือรอรอบเดือนถัดไป',
           'AI_CAPTION_COST_CONFIRMATION_REQUIRED' =>
             'กรุณาอัปเดตแอปหรือตรวจสอบช่องทางที่เลือก แล้วลองสร้างแคปชั่นใหม่',
@@ -6658,10 +6656,12 @@ class _UploaderScreenState extends State<UploaderScreen>
       return;
     }
 
+    // A clip a chosen channel cannot take is fixed on the clip step.
     if (_selectedDurationProblem case final problem?) {
       setState(() {
-        _currentStep = 2;
+        _currentStep = UploaderStep.clip;
         _errorMessage = '${problem.message} กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่';
+        _successMessage = null;
       });
       return;
     }
@@ -7244,7 +7244,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
 
         setState(() {
-          _errorMessage = 'ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้';
+          _errorMessage = freeWelcomePhoneRequiredMessage;
         });
         return null;
       }
@@ -7264,7 +7264,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                     (subscription.isPaid ? subscription.addonPostUnits : 0));
         if (available != null && available < submittedPlatforms.length) {
           if (!mounted) return null;
-          setState(() => _errorMessage = postCreditShortageMessage);
+          setState(() => _errorMessage = freeWelcomePostBlockedMessage(subscription) ?? postCreditShortageMessage);
           return null;
         }
       }
@@ -7960,8 +7960,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         // Page-draft switch and moves Facebook to publishing on the Page.
         _setUploadStatus(facebookPageDraftRefusedMessage);
         unawaited(_loadConnections());
-      } else if (isPlanPlatformNotIncluded(error)) {
-        _setPlanPlatformRefusedStatus();
+      } else if (isPlanPlatformNotIncluded(error) || isFreeWelcomeRefusal(error)) {
+        _setPlanPlatformRefusedStatus(error);
       } else if (_isDraftRefusal(error)) {
         await _handleDraftRefusal(error,
             draftId: submittedDraftId, stillOwned: submissionStillOwned);
@@ -8196,7 +8196,6 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   void _setPlatformSelected(SocialPlatform platform, bool isSelected) {
     if (widget.clipGroupEditor) return;
-    if (isSelected && _durationProblem(platform) != null) return;
     _changeChannelChoice(() {
       _clearTikTokFreshness();
       if (isSelected && _connectedPlatforms.contains(platform)) {
@@ -8484,12 +8483,9 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   void _selectAllConnectedPlatforms() {
     if (widget.clipGroupEditor) return;
-    final compatible = _connectedPlatforms
-        .where((platform) => _durationProblem(platform) == null)
-        .toList();
     _changeChannelChoice(() {
       _clearTikTokFreshness();
-      _selectedPlatforms.addAll(compatible);
+      _selectedPlatforms.addAll(_connectedPlatforms);
     });
   }
 
@@ -8848,17 +8844,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 animate: _uploaderMotionAllowed(
                                     context, _appIsResumed),
                                 platformSettings: _resolvedPlatformSettings,
-                                durationWarnings: _durationWarnings,
-                                trimLabels: _channelTrimRowLabels(context),
-                                trimmablePlatforms: {
-                                  for (final platform in _connectedPlatforms)
-                                    if (_channelNeedsTrimRange(platform))
-                                      platform
-                                },
-                                onTrimPlatform: _channelTrimEditable
-                                    ? _offerChannelTrim : null,
-                                onEditTrim: _channelTrimEditable
-                                    ? _editChannelTrimRange : null,
+                                // The clip's length is the clip step's; only
+                                // the saved-set editor, which has no clip
+                                // step, names it on its locked rows.
+                                blockedReasons: widget.clipGroupEditor
+                                    ? _durationWarnings : const {},
                                 notes: _tikTokDirectPostNotes,
                                 validationPlatform: _platformValidationTarget,
                                 validationMessage: _platformValidationTarget == null
@@ -8920,8 +8910,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   key: const ValueKey('uploader-selected-duration-error'),
                                   message: localizeUploaderMessage(context,
                                       '${problem.message} กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่'),
-                                  actionLabel: localizeReviewMessage(context, 'แก้ช่องทาง'),
-                                  onAction: () => _goToStep(2),
+                                  // The saved-set editor has no clip step.
+                                  actionLabel: widget.clipGroupEditor ? null
+                                      : postDeeText(context, 'แก้คลิป', 'Edit clip'),
+                                  onAction: widget.clipGroupEditor ? null
+                                      : _editClipFromReview,
                                 ),
                               if (_connectionsErrorMessage != null)
                                 PostDeeNotice(
@@ -10088,11 +10081,7 @@ class _PlatformSelectorSection extends StatelessWidget {
     this.unavailableNoticeAnchor,
     this.connectionDisplayNames = const {},
     this.readinessLabels = const {},
-    this.durationWarnings = const {},
-    this.trimLabels = const {},
-    this.trimmablePlatforms = const {},
-    this.onTrimPlatform,
-    this.onEditTrim,
+    this.blockedReasons = const {},
     this.notes = const {},
     this.validationPlatform,
     this.validationMessage,
@@ -10139,20 +10128,12 @@ class _PlatformSelectorSection extends StatelessWidget {
   final PlatformPublishSettings platformSettings;
   final Map<SocialPlatform, String> connectionDisplayNames;
   final Map<SocialPlatform, String> readinessLabels;
-  final Map<SocialPlatform, String> durationWarnings;
 
-  /// Localized "trimmed to" line of each channel sent a chosen part.
-  final Map<SocialPlatform, String> trimLabels;
-
-  /// Too-long channels without a part, which a tap offers to trim.
-  final Set<SocialPlatform> trimmablePlatforms;
-
-  /// Offers trimming for a channel in [trimmablePlatforms]. Null keeps those
-  /// rows untappable (trimming unavailable or locked).
-  final ValueChanged<SocialPlatform>? onTrimPlatform;
-
-  /// Opens the trimmer for a channel in [trimLabels]. Null hides the action.
-  final ValueChanged<SocialPlatform>? onEditTrim;
+  /// Why a connected channel cannot be chosen here (a split set's channel
+  /// with no prepared clip, a length the saved-set editor cannot send),
+  /// drawn in red on a row that only a tap to unselect reaches, and making
+  /// "select all" skip it. Empty on the single post's channels step.
+  final Map<SocialPlatform, String> blockedReasons;
 
   /// Quiet per-channel information shown on its row (app-owned Thai copy).
   final Map<SocialPlatform, String> notes;
@@ -10389,14 +10370,14 @@ class _PlatformSelectorSection extends StatelessWidget {
                 key: const ValueKey('uploader-select-all-platforms'),
                 onPressed: !visiblePlatforms.any((platform) =>
                         !selectedPlatforms.contains(platform) &&
-                        !durationWarnings.containsKey(platform))
+                        !blockedReasons.containsKey(platform))
                     ? null
                     : onSelectAll,
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 9),
                 ),
-                child: ChannelText(durationWarnings.isEmpty
+                child: ChannelText(blockedReasons.isEmpty
                     ? 'เลือกทั้งหมด'
                     : 'เลือกทั้งหมดที่รับคลิปนี้ได้'),
               ),
@@ -10433,13 +10414,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                     connectionDisplayName:
                         connectionDisplayNames[visiblePlatforms[index]],
                     readinessLabel: readinessLabels[visiblePlatforms[index]],
-                    blockedReason: durationWarnings[visiblePlatforms[index]],
-                    trimLabel: trimLabels[visiblePlatforms[index]],
-                    onTrim: _trimAction(visiblePlatforms[index]),
-                    onEditTrim: onEditTrim == null ||
-                            !trimLabels.containsKey(visiblePlatforms[index])
-                        ? null
-                        : () => onEditTrim!(visiblePlatforms[index]),
+                    blockedReason: blockedReasons[visiblePlatforms[index]],
                     note: notes[visiblePlatforms[index]],
                     animate: animate,
                     isSelected: selectedPlatforms.contains(
@@ -10486,18 +10461,6 @@ class _PlatformSelectorSection extends StatelessWidget {
         ],
       ],
     );
-  }
-
-  /// Only a too-long channel without a part is offered trimming; a channel
-  /// blocked for another reason (too short) stays untappable.
-  VoidCallback? _trimAction(SocialPlatform platform) {
-    final trim = onTrimPlatform;
-    if (trim == null ||
-        !trimmablePlatforms.contains(platform) ||
-        !durationWarnings.containsKey(platform)) {
-      return null;
-    }
-    return () => trim(platform);
   }
 
   String _settingsSummary(
@@ -10547,9 +10510,6 @@ class _PlatformRow extends StatelessWidget {
     this.connectionDisplayName,
     this.readinessLabel,
     this.blockedReason,
-    this.trimLabel,
-    this.onTrim,
-    this.onEditTrim,
     this.note,
     this.validationMessage,
     this.validationAnchor,
@@ -10564,17 +10524,10 @@ class _PlatformRow extends StatelessWidget {
   final VoidCallback onOpenSettings;
   final String? connectionDisplayName;
   final String? readinessLabel;
+
+  /// Why the channel cannot be chosen here; the row can then only be
+  /// unselected.
   final String? blockedReason;
-
-  /// Localized "trimmed to" line when the channel is sent a chosen part.
-  final String? trimLabel;
-
-  /// Offers trimming while the channel is too long ([blockedReason]); null
-  /// keeps the blocked row untappable.
-  final VoidCallback? onTrim;
-
-  /// Opens the trimmer for the channel's part; null hides the action.
-  final VoidCallback? onEditTrim;
   final String? note;
 
   /// Why Next stopped at this channel's settings. It is drawn as the settings
@@ -10589,20 +10542,12 @@ class _PlatformRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final identity = connectionDisplayName?.trim();
-    final trimmable = blockedReason != null && !isSelected && onTrim != null;
-    final trimHint = trimmable
-        ? keepWordsTogether(
-            trimText(context, 'แตะเพื่อตัดให้พอดี', 'Tap to trim to fit'))
-        : null;
     final validation = isSelected ? validationMessage : null;
     return Semantics(
       label: publishReviewPlatformLabel(platform),
-      hint: [
-        localizeUploaderMessage(context, blockedReason ?? subLabel),
-        if (trimHint != null) trimHint,
-      ].join(' · '),
+      hint: localizeUploaderMessage(context, blockedReason ?? subLabel),
       button: true,
-      enabled: blockedReason == null || isSelected || trimmable,
+      enabled: blockedReason == null || isSelected,
       selected: isSelected,
       child: _UploaderDecorationTransition(
         animate: animate,
@@ -10619,7 +10564,7 @@ class _PlatformRow extends StatelessWidget {
               child: InkWell(
                 key: ValueKey('uploader-platform-${platform.apiValue}'),
                 onTap: blockedReason != null && !isSelected
-                    ? onTrim
+                    ? null
                     : () => onChanged(!isSelected),
                 child: UploaderChannelTapArea(child: Padding(
                   padding:
@@ -10656,22 +10601,12 @@ class _PlatformRow extends StatelessWidget {
                             )),
                             const SizedBox(height: 3),
                             ChannelText(
-                                blockedReason == null || trimmable
+                                blockedReason == null
                                     ? settingsSummary
                                     : 'โพสต์ช่องทางนี้ไม่ได้',
                                 style: TextStyle(
                                     fontSize: AppTheme.fontMicro,
                                     color: AppTheme.textSecondary)),
-                            if (trimLabel case final label?) ...[
-                              const SizedBox(height: 3),
-                              PostDeeBalancedWrap(child: Text(label,
-                                  key: ValueKey(
-                                      'uploader-platform-trim-${platform.apiValue}'),
-                                  style: TextStyle(
-                                      fontSize: AppTheme.fontCaption,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppTheme.accentCyanInk))),
-                            ],
                             if (readinessLabel != null) ...[
                               const SizedBox(height: 3),
                               UploaderText(readinessLabel!,
@@ -10701,16 +10636,6 @@ class _PlatformRow extends StatelessWidget {
                                         color: Theme.of(context).colorScheme.error)),
                               ),
                             ],
-                            if (trimHint != null) ...[
-                              const SizedBox(height: 3),
-                              PostDeeBalancedWrap(child: Text(trimHint,
-                                  key: ValueKey(
-                                      'uploader-platform-trim-hint-${platform.apiValue}'),
-                                  style: TextStyle(
-                                      fontSize: AppTheme.fontCaption,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppTheme.accentCyanInk))),
-                            ],
                           ],
                         ),
                       ),
@@ -10721,11 +10646,9 @@ class _PlatformRow extends StatelessWidget {
                             animate: animate,
                             icon: isSelected
                                 ? Icons.check_circle_rounded
-                                : trimmable
-                                    ? Icons.content_cut_rounded
-                                    : blockedReason != null
-                                        ? Icons.block_rounded
-                                        : Icons.radio_button_unchecked_rounded,
+                                : blockedReason != null
+                                    ? Icons.block_rounded
+                                    : Icons.radio_button_unchecked_rounded,
                             color: isSelected
                                 ? AppTheme.accentCyanInk
                                 : AppTheme.textMuted,
@@ -10736,20 +10659,6 @@ class _PlatformRow extends StatelessWidget {
                 )),
               ),
             ),
-            if (trimLabel != null && onEditTrim != null)
-              Padding(
-                padding: EdgeInsets.fromLTRB(54, 0, 12, isSelected ? 0 : 6),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    key: ValueKey(
-                        'uploader-platform-trim-edit-${platform.apiValue}'),
-                    onPressed: onEditTrim,
-                    child: PostDeeOneLine(
-                        child: Text(trimText(context, 'แก้ช่วง', 'Edit trim'))),
-                  ),
-                ),
-              ),
             if (isSelected)
               Padding(
                 padding: const EdgeInsets.fromLTRB(62, 0, 12, 10),

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -7,19 +7,24 @@ import { monitoringOperations, sanitizeSentryEvent } from './sentryMonitoring.js
 
 const sourceRoot = fileURLToPath(new URL('..', import.meta.url));
 
-const sourceFiles = (directory: string): string[] => readdirSync(directory).flatMap((name) => {
-  const path = join(directory, name);
-  if (statSync(path).isDirectory()) return sourceFiles(path);
-  return path.endsWith('.ts') && !path.endsWith('.test.ts') ? [path] : [];
-});
+const sourceFiles = async (): Promise<string[]> =>
+  (await readdir(sourceRoot, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts'))
+    .map((entry) => join(entry.parentPath, entry.name));
 
 // Audit run-4 finding ต9: operations missing from the allow-list lost their
 // tag in Sentry, which made those errors hard to sort.
 describe('Sentry operation tags', () => {
-  it('lists every dotted operation name the API reports', () => {
+  // Reading the ~300 source files takes well under a second alone, but longer
+  // than the default 5 s limit while other test runs and builds keep the disk
+  // busy; the files are read in parallel and given their own limit.
+  it('lists every dotted operation name the API reports', async () => {
     const missing: string[] = [];
-    for (const file of sourceFiles(sourceRoot)) {
-      const text = readFileSync(file, 'utf8');
+    const files = await sourceFiles();
+    expect(files.length).toBeGreaterThan(100);
+    const texts = await Promise.all(files.map((file) => readFile(file, 'utf8')));
+    for (const [index, file] of files.entries()) {
+      const text = texts[index]!;
       for (const match of text.matchAll(/operation: '([a-zA-Z]+(?:\.[a-zA-Z]+)+)'/g)) {
         if (!monitoringOperations.has(match[1]!)) missing.push(`${relative(sourceRoot, file)}: ${match[1]}`);
       }
@@ -29,7 +34,7 @@ describe('Sentry operation tags', () => {
       }
     }
     expect(missing).toEqual([]);
-  });
+  }, 30_000);
 
   it('keeps a listed operation and still drops an unknown one', () => {
     const event = (operation: string) => sanitizeSentryEvent({

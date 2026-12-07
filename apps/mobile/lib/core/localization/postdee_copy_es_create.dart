@@ -496,8 +496,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'No conectado: {platforms}',
   'Saved account no longer available: {platforms}':
       'La cuenta guardada ya no está disponible: {platforms}',
-  'Video too long: {platforms}':
-      'Video demasiado largo: {platforms}',
   'Loading saved channel sets':
       'Cargando grupos de canales guardados',
   'Name this set':
@@ -542,8 +540,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Revisa los detalles y elige cuándo publicar.',
   'Keep this screen open while your post is being prepared and sent. You cannot cancel until this step finishes.':
       'Mantén esta pantalla abierta mientras se prepara y envía tu publicación. No puedes cancelar hasta que termine este paso.',
-  'Edit channels':
-      'Editar canales',
   'No video selected':
       'No hay video seleccionado',
   'Your video':
@@ -554,8 +550,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'La hora programada no es válida. Elige otra hora.',
   'The previous time has passed. Choose a new time or Post now.':
       'La hora anterior ya pasó. Elige una nueva hora o Publicar ahora.',
-  'Verify your phone number to use your 3 free post credits each month.':
-      'Verifica tu número de teléfono para usar tus 3 créditos de publicación gratis cada mes.',
   'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
       'Starter permite programar hasta con 14 días de anticipación y Pro hasta con 30 días. Elige otra hora.',
   'No channels selected':
@@ -2318,8 +2312,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Recortado a {length} ({start}–{end})',
   'Edit trim':
       'Editar recorte',
-  'Tap to trim to fit':
-      'Toca para recortar a la medida',
   'Sends {start}–{end}':
       'Envía {start}–{end}',
   'Sends {start}–{end} ({length})':

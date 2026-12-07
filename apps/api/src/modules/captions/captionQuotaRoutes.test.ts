@@ -60,11 +60,9 @@ describe('caption quota read route', () => {
   });
 
   it.each([
-    { plan: 'BASIC' as const, limit: 0, used: 0, remaining: 0 },
     { plan: 'STARTER' as const, limit: 50, used: 12, remaining: 38 },
     { plan: 'PRO' as const, limit: 120, used: 37, remaining: 83 },
     { plan: 'BUSINESS' as const, limit: 220, used: 219, remaining: 1 },
-    { plan: 'BASIC' as const, limit: 0, used: 12, remaining: 0 },
     { plan: 'STARTER' as const, limit: 50, used: 80, remaining: 0 }
   ])('returns $plan quota without discarding $used recorded monthly uses', async ({ plan, limit, used, remaining }) => {
     const { app, usageStore } = fixture(plan);
@@ -77,6 +75,22 @@ describe('caption quota read route', () => {
       { id: 'standard', creditsPerChannel: 1, creditsPerGeneration: 1, enabled: true },
       { id: 'smart', creditsPerChannel: 2, creditsPerGeneration: 2, enabled: false }
     ] });
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
+  // Basic has no monthly credits (2026-12-07): without a verified phone it
+  // has no welcome grant, so nothing is usable and the offer is reported.
+  it('returns BASIC quota from the welcome grant, never monthly or add-on credits', async () => {
+    const { app, usageStore } = fixture('BASIC');
+    vi.spyOn(usageStore, 'countForMonth').mockResolvedValue(12);
+    const response = await request(app).get('/captions/quota').expect(200);
+    expect(response.body).toEqual({ status: 'ok', plan: 'BASIC', quota: {
+      limit: 0, usedThisMonth: 0, remainingThisMonth: 0, addonRemaining: 0, availableGenerations: 0
+    }, captionPricingModel: 'per_generation', captionTiers: [
+      { id: 'standard', creditsPerChannel: 1, creditsPerGeneration: 1, enabled: true },
+      { id: 'smart', creditsPerChannel: 2, creditsPerGeneration: 2, enabled: false }
+    ], freeWelcome: { postUnits: 5, aiCaptions: 5, days: 30, status: 'PHONE_REQUIRED', startedAt: null,
+      expiresAt: null, remainingPostUnits: 0, remainingAiCaptions: 0 } });
     expect(response.headers['cache-control']).toBe('no-store');
   });
 
@@ -128,10 +142,12 @@ describe('caption quota read route', () => {
     const nextMonth = await request(app).get('/captions/quota').expect(200);
     expect(nextMonth.body.quota).toEqual({ limit: 50, usedThisMonth: 0,
       remainingThisMonth: 50, addonRemaining: 5, availableGenerations: 55 });
+    // Basic never spends add-on credits; since 2026-12-07 it reports none.
     setPlan('BASIC');
     const expired = await request(app).get('/captions/quota').expect(200);
     expect(expired.body.quota).toEqual({ limit: 0, usedThisMonth: 0,
-      remainingThisMonth: 0, addonRemaining: 5, availableGenerations: 0 });
+      remainingThisMonth: 0, addonRemaining: 0, availableGenerations: 0 });
+    expect(await usageStore.countAddonUsages({ userId })).toBe(45);
   });
 
   it('includes keyword and clip generations in the same monthly ledger', async () => {

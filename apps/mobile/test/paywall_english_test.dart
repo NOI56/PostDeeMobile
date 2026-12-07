@@ -246,9 +246,9 @@ void _readable(WidgetTester tester, Finder text) {
 
 const _features = {
   'Basic': [
-    '3 free post credits/month after phone verification',
+    'Free: 5 posts + 5 AI captions for 30 days after phone verification',
     'Store link page: up to 2 links',
-    'No AI captions or scheduling',
+    'No scheduling',
   ],
   'Starter': [
     '120 post credits/month',
@@ -394,7 +394,7 @@ void main() {
     await tester.pumpWidget(fixture.app());
     await tester.pumpAndSettle();
     for (final label in [
-      'No AI captions or scheduling',
+      'No scheduling',
     ]) {
       final row =
           find.ancestor(of: find.text(label), matching: find.byType(Row)).first;

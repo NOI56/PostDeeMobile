@@ -1,7 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { createMemorySupportChatStore, maxMemberMessagesPerDay, readSupportMessageBody, readSupportMessageId } from './supportChat.js';
+import {
+  createMemorySupportChatStore, maxMemberMessagesPerDay, memberMessageView, readSupportMessageBody, readSupportMessageId,
+  supportImageStandIn, supportStickerStandIn, supportStickerStandIns, type SupportMessage
+} from './supportChat.js';
+import { supportStickerIds } from './supportStickers.generated.js';
 
 const id = (n: number) => `7d1f9c3a-2b4e-4c8a-9f10-${String(n).padStart(12, '0')}`;
+
+describe('member message stand-in text', () => {
+  const message = (overrides: Partial<SupportMessage>): SupportMessage => ({ id: id(1), userId: 'member', sender: 'MEMBER',
+    authorId: null, body: '', createdAt: '2026-12-07T03:00:00.000Z', kind: 'TEXT', stickerId: null, image: null, ...overrides });
+
+  it('gives every generated sticker its own emoji, each different', () => {
+    for (const stickerId of supportStickerIds) expect(supportStickerStandIns[stickerId], stickerId).toBeTruthy();
+    expect(Object.keys(supportStickerStandIns).sort()).toEqual([...supportStickerIds].sort());
+    const emoji = supportStickerIds.map(supportStickerStandIn);
+    expect(new Set(emoji).size).toBe(emoji.length);
+    expect(emoji).not.toContain(supportImageStandIn);
+  });
+
+  it('falls back to a default emoji for a sticker id without an entry', () => {
+    expect(supportStickerStandIn('retired-sticker')).toBe('💬');
+    expect(supportStickerStandIn(null)).toBe('💬');
+  });
+
+  it('sends the stand-in only to members, only for stickers and pictures, without changing the message', () => {
+    const sticker = message({ kind: 'STICKER', stickerId: 'hello' });
+    expect(memberMessageView(sticker)).toMatchObject({ body: '👋', kind: 'STICKER', sticker: 'hello' });
+    expect(sticker.body).toBe('');
+    const picture = message({ kind: 'IMAGE', image: { id: id(2), contentType: 'image/jpeg', width: 10, height: 10, sizeBytes: 1,
+      sha256: 'a'.repeat(64), expired: true } });
+    expect(memberMessageView(picture)).toMatchObject({ body: '📷', kind: 'IMAGE', image: { expired: true } });
+    expect(picture.body).toBe('');
+    expect(memberMessageView(message({ body: 'Hello' })).body).toBe('Hello');
+  });
+});
 
 describe('support message input', () => {
   it('normalizes newlines and trims, rejecting empty, long, or control text', () => {

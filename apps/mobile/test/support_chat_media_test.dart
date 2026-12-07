@@ -190,6 +190,29 @@ void main() {
     expect(find.byType(SupportPictureViewer), findsOneWidget);
   });
 
+  testWidgets('draws stickers and pictures, not the stand-in text the server sends older apps', (tester) async {
+    // The server fills `body` with an emoji for app builds that draw only text.
+    final chat = _MediaChat();
+    for (final json in [
+      {'id': 's', 'sender': 'MEMBER', 'body': '👋', 'kind': 'STICKER', 'sticker': 'hello',
+          'createdAt': '2026-12-03T02:00:00.000Z'},
+      {'id': 'i', 'sender': 'MEMBER', 'body': '📷', 'kind': 'IMAGE',
+          'image': {'id': 'p1', 'width': 10, 'height': 10, 'expired': false},
+          'createdAt': '2026-12-03T02:01:00.000Z'},
+    ]) {
+      chat.add(SupportMessageResult.tryParse(json)!);
+    }
+    expect(chat.messages.map((message) => message.kind), ['STICKER', 'IMAGE']);
+    await tester.pumpWidget(_app(chat));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.byType(SupportStickerImage), findsOneWidget);
+    expect(find.byKey(const ValueKey('support-picture')), findsOneWidget);
+    expect(find.text('👋'), findsNothing);
+    expect(find.text('📷'), findsNothing);
+  });
+
   testWidgets('shows the team typing while the chat says so', (tester) async {
     final chat = _MediaChat()..teamTyping = true;
     await tester.pumpWidget(_app(chat));

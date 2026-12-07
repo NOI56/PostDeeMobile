@@ -109,6 +109,7 @@ model User {
   adminTrialAudits   AdminTrialAudit[]
   monthlyAddonPurchases MonthlyAddonPurchase[]
   extraAccountSetSubscription ExtraAccountSetSubscription?
+  freeWelcomeGrant   FreeWelcomeGrant?
   supportThread      SupportThread?
   adminMemberNotes   AdminMemberNote[]
   adminActionLogs    AdminActionLog[]
@@ -151,6 +152,24 @@ model MonthlyAddonPurchase {
 
   @@unique([store, environment, transactionId])
   @@index([userId, revoked, purchasedAt])
+}
+
+// One free-plan welcome grant per phone number and per account (owner
+// decision 2026-12-07): post units and AI caption credits for 30 days from
+// the first time the server sees the member on Basic with a verified phone.
+// Kept after account deletion (userId set null) so the same number never
+// claims again; phoneHash is a keyed one-way code (HMAC), never the number.
+// The granted amounts are a snapshot, so a later change of the offer never
+// changes a grant already given.
+model FreeWelcomeGrant {
+  phoneHash         String   @id
+  userId            String?  @unique
+  startedAt         DateTime
+  expiresAt         DateTime
+  postUnitsGranted  Int
+  aiCaptionsGranted Int
+  createdAt         DateTime @default(now())
+  user              User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 }
 
 // Paid extra account sets (monthly add-on, extraAccountSetCatalog.ts): one
@@ -301,8 +320,13 @@ model AdminCostSetting {
 }
 
 // Sales switches and capacity alert levels an owner saved on the admin
-// "capacity and sales" page. One row, id "global"; no row means the defaults
-// (every plan open). Holds no member data. version rises by one on every save.
+// "capacity and sales" page: the row with id "global"; no row means the
+// defaults (every plan open). A second row, id "alertPush" (2026-12-07),
+// holds which capacity alerts are pushed to the team's phones
+// ({ mode: ALL | PROBLEM_ONLY | OFF }; no row means ALL). It is a row of its
+// own because older API code validates the "global" row strictly. A CHECK
+// allows only these two ids. Holds no member data. version rises by one on
+// every save of a row.
 model AdminCapacitySetting {
   id        String   @id
   settings  Json

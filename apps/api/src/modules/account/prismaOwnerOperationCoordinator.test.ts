@@ -29,7 +29,10 @@ const createFixture = () => {
     }
   };
   const prisma: PrismaOwnerOperationClient = { ...transaction, $transaction: vi.fn(async (action) => action(transaction)) };
-  const coordinator = () => createPrismaOwnerOperationCoordinator({ prisma, maxWaitMs: 30, pollIntervalMs: 1 });
+  // A deletion claim that a test releases later must outlast the test's own
+  // short sleeps, which a busy machine can stretch past 30 ms. Tests that
+  // expect the claim to be refused pass a short deadline.
+  const coordinator = (maxWaitMs = 4_000) => createPrismaOwnerOperationCoordinator({ prisma, maxWaitMs, pollIntervalMs: 1 });
   return { prisma, owners, operations, deletions, coordinator };
 };
 
@@ -237,7 +240,7 @@ describe('durable owner operation lifetime', () => {
     await expect(fixture.coordinator().runWithActiveOwner('owner-a', async () => { throw original; })).rejects.toBe(original);
     fixture.owners.set('owner-a', { status: 'DELETING' });
     for (const row of fixture.operations.values()) row.startedAt = new Date('2000-01-01');
-    await expect(fixture.coordinator().acquireOwnerDeletion('owner-a')).rejects.toMatchObject({ code: 'ACCOUNT_WRITE_DRAIN_FAILED' });
+    await expect(fixture.coordinator(30).acquireOwnerDeletion('owner-a')).rejects.toMatchObject({ code: 'ACCOUNT_WRITE_DRAIN_FAILED' });
     expect(fixture.operations.size).toBe(1); expect(fixture.deletions.size).toBe(0);
     await expect(fixture.coordinator().runWithActiveOwner('owner-b', async () => 'isolated')).resolves.toBe('isolated');
   });
@@ -271,7 +274,7 @@ describe('durable owner operation lifetime', () => {
   it('keeps crash claims and releases only its own exact deletion token', async () => {
     const fixture = createFixture(); fixture.owners.set('owner-a', { status: 'DELETING' });
     const unlock = await fixture.coordinator().acquireOwnerDeletion('owner-a');
-    await expect(fixture.coordinator().acquireOwnerDeletion('owner-a')).rejects.toMatchObject({ code: 'ACCOUNT_WRITE_DRAIN_FAILED' });
+    await expect(fixture.coordinator(30).acquireOwnerDeletion('owner-a')).rejects.toMatchObject({ code: 'ACCOUNT_WRITE_DRAIN_FAILED' });
     fixture.deletions.get('owner-a')!.runId = 'replacement-claim';
     await unlock(); expect(fixture.deletions.size).toBe(1);
   });

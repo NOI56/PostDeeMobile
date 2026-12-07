@@ -3,6 +3,7 @@
 // First translated 2026-11-29; edit entries in place. Keep every
 // {placeholder} exactly as in the English key.
 import 'postdee_copy_draft_account_set.dart';
+import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_japan_seller.dart';
 import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_post_stats.dart';
@@ -18,6 +19,7 @@ const japaneseUiTranslations = <String, String>{
   ...supportMediaJapaneseUiTranslations,
   ...japanSellerJapaneseTranslations,
   ...planSalesJapaneseUiTranslations,
+  ...freeWelcomeJapaneseUiTranslations,
   'Sign out?':
       'ログアウトしますか？',
   'You\'ll need to sign in again to use PostDee on this phone.':
@@ -34,10 +36,6 @@ const japaneseUiTranslations = <String, String>{
       '今すぐ投稿するか、カレンダーで予約します。',
   'Frequently asked questions':
       'よくある質問',
-  'How do free post credits work?':
-      '無料の投稿クレジットのしくみは？',
-  'The Basic plan includes 3 post credits per month after you verify your phone number. Each channel uses 1 credit. Example: one video sent to 3 channels uses 3 credits.':
-      'Basicプランでは、電話番号認証を済ませると毎月3投稿クレジットが付与されます。1チャンネルにつき1クレジットを使います。例：1本の動画を3つのチャンネルに送ると3クレジットを使います。',
   'Can I schedule posts?':
       '投稿を予約できますか？',
   'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.':
@@ -1044,8 +1042,6 @@ const japaneseUiTranslations = <String, String>{
       'クレジットパックの購入をもう一度確認',
   'Purchase canceled':
       '購入をキャンセルしました',
-  'No AI captions or scheduling':
-      'AIキャプション・予約投稿なし',
   'Includes Starter features':
       'Starterの機能を含む',
   'Includes Pro features':
@@ -1058,8 +1054,6 @@ const japaneseUiTranslations = <String, String>{
       'AIキャプション：毎月{count}クレジット',
   'Schedule up to {days} days ahead':
       '最大{days}日先まで予約投稿',
-  '3 free post credits/month after phone verification':
-      '電話番号認証後、毎月3投稿クレジット無料',
   '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.':
       '1投稿クレジット = 1チャンネルへの1投稿。1本の動画を3チャンネルに投稿すると3クレジットを使います。',
   'Choose account':
@@ -1640,8 +1634,6 @@ const japaneseUiTranslations = <String, String>{
       '未連携：{platforms}',
   'Saved account no longer available: {platforms}':
       '保存したアカウントが利用できなくなりました：{platforms}',
-  'Video too long: {platforms}':
-      '動画が長すぎます：{platforms}',
   'Loading saved channel sets':
       '保存したチャンネルセットを読み込み中',
   'Name this set':
@@ -1688,8 +1680,6 @@ const japaneseUiTranslations = <String, String>{
       '投稿の準備と送信が終わるまで、この画面を開いたままにしてください。この手順が終わるまでキャンセルできません。',
   'Edit caption':
       'キャプションを編集',
-  'Edit channels':
-      'チャンネルを編集',
   'No video selected':
       '動画が選択されていません',
   'Your video':
@@ -1700,8 +1690,6 @@ const japaneseUiTranslations = <String, String>{
       '予約時間が無効です。別の時間を選んでください。',
   'The previous time has passed. Choose a new time or Post now.':
       '前に選んだ時間が過ぎました。新しい時間を選ぶか、「今すぐ投稿」を選んでください。',
-  'Verify your phone number to use your 3 free post credits each month.':
-      '毎月3回分の無料投稿クレジットを使うには、電話番号を認証してください。',
   'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
       'Starterは14日先まで、Proは30日先まで予約できます。別の時間を選んでください。',
   'No channels selected':
@@ -3444,8 +3432,6 @@ const japaneseUiTranslations = <String, String>{
       '{length}にトリミング済み',
   'Trimmed to {length} ({start}–{end})':
       '{length}にトリミング済み（{start}–{end}）',
-  'Tap to trim to fit':
-      'タップして長さに合わせてトリミング',
   'Sends {start}–{end}':
       '{start}–{end}を送信',
   'Sends {start}–{end} ({length})':
@@ -4426,8 +4412,6 @@ const japaneseUiTranslations = <String, String>{
       '電話番号',
   'OTP code':
       'OTPコード',
-  'Verify your phone to get 3 free post credits a month':
-      '電話番号を認証すると、毎月3回分の無料投稿クレジットがもらえます',
   'Sending code...':
       'コードを送信中...',
   'Send OTP':
@@ -4442,8 +4426,6 @@ const japaneseUiTranslations = <String, String>{
       '番号を変更',
   'Phone number verified':
       '電話番号を認証しました',
-  'You can now use your Basic plan\'s free posting allowance.':
-      'Basicプランの無料投稿枠を使えるようになりました。',
   'Check the mobile number and the selected country, then try again.':
       '携帯電話番号と選択した国を確認して、もう一度お試しください。',
   'Numbers from this country are not supported yet. Choose a country from the list.':

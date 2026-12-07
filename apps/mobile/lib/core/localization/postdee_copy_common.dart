@@ -290,10 +290,6 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Phone number': ('Số điện thoại', 'Phone number'),
   'OTP code': ('Mã OTP', 'OTP code'),
-  'Verify your phone to get 3 free post credits a month': (
-    'Xác minh số điện thoại để nhận 3 lượt đăng miễn phí mỗi tháng',
-    'I-verify ang phone number para makakuha ng 3 libreng post credit bawat buwan'
-  ),
   'Sending code...': ('Đang gửi mã...', 'Ipinapadala ang code...'),
   'Send OTP': ('Gửi mã OTP', 'Ipadala ang OTP'),
   'Enter OTP': ('Nhập mã OTP', 'Ilagay ang OTP'),
@@ -304,10 +300,6 @@ const commonUiTranslations = <String, (String, String)>{
   'Phone number verified': (
     'Đã xác minh số điện thoại',
     'Na-verify na ang phone number'
-  ),
-  "You can now use your Basic plan's free posting allowance.": (
-    'Bây giờ bạn có thể dùng lượt đăng miễn phí của gói Basic.',
-    'Maaari mo nang gamitin ang libreng pag-post sa Basic plan.'
   ),
   'Check the mobile number and the selected country, then try again.': (
     'Kiểm tra số di động và quốc gia đã chọn rồi thử lại.',

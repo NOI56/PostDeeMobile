@@ -103,14 +103,8 @@ void main() {
 
     ChannelPresetPlan plan({
       Map<SocialPlatform, String?> accounts = allAccounts,
-      bool Function(SocialPlatform, Object?)? tooLong,
     }) =>
-        planChannelPreset(
-          preset,
-          current: _set(accounts),
-          videoTooLong: (platform, values) =>
-              tooLong?.call(platform, values) ?? false,
-        );
+        planChannelPreset(preset, current: _set(accounts));
 
     test('chooses each usable channel with its values', () {
       final result = plan();
@@ -131,34 +125,37 @@ void main() {
           {SocialPlatform.facebookReels: ChannelPresetSkipReason.accountUnavailable});
     });
 
-    test('names unconnected and too-long channels', () {
+    test('names unconnected channels; the clip length leaves none out', () {
+      // A clip too long for a channel is the clip step's business (owner
+      // decision 2026-12-07), so only the connection decides here.
       final result = plan(
         accounts: {
           SocialPlatform.youtubeShorts: 'yt1',
           SocialPlatform.instagramReels: 'ig2',
         },
-        tooLong: (platform, _) => platform == SocialPlatform.youtubeShorts,
       );
-      expect(result.platforms, [SocialPlatform.instagramReels]);
+      expect(result.platforms,
+          [SocialPlatform.youtubeShorts, SocialPlatform.instagramReels]);
       expect(result.skipped, {
         SocialPlatform.tiktok: ChannelPresetSkipReason.notConnected,
-        SocialPlatform.youtubeShorts: ChannelPresetSkipReason.videoTooLong,
         SocialPlatform.facebookReels: ChannelPresetSkipReason.notConnected,
       });
+      expect(ChannelPresetSkipReason.values.map((reason) => reason.name),
+          isNot(contains('videoTooLong')));
     });
 
-    test('checks TikTok length with the mode the preset chooses', () {
+    test('a TikTok Direct Post preset keeps its mode', () {
       final direct = ChannelPresetResult(id: 'p2', name: 'Direct', channels: [
         _channel('TIKTOK', {'mode': 'directPost'}),
       ]);
-      Object? seen;
-      planChannelPreset(direct,
-          current: _set({SocialPlatform.tiktok: 'tt1'}),
-          videoTooLong: (platform, values) {
-            seen = values?.applyTo(const PlatformPublishSettings()).tiktokPublishMode;
-            return false;
-          });
-      expect(seen, TikTokPublishMode.directPost);
+      final result = planChannelPreset(direct,
+          current: _set({SocialPlatform.tiktok: 'tt1'}));
+      expect(result.platforms, [SocialPlatform.tiktok]);
+      expect(
+          result.values[SocialPlatform.tiktok]!
+              .applyTo(const PlatformPublishSettings())
+              .tiktokPublishMode,
+          TikTokPublishMode.directPost);
     });
 
     test('a saved account the API does not name is not usable', () {
@@ -170,8 +167,7 @@ void main() {
           current: _set({
             SocialPlatform.instagramReels: null,
             SocialPlatform.youtubeShorts: null,
-          }),
-          videoTooLong: (_, __) => false);
+          }));
       expect(result.platforms, [SocialPlatform.youtubeShorts]);
       expect(result.skipped,
           {SocialPlatform.instagramReels: ChannelPresetSkipReason.accountUnavailable});
@@ -182,8 +178,7 @@ void main() {
         _channel('INSTAGRAM_REELS', {'shareToFeed': 'yes', 'extra': 1}),
       ]);
       final result = planChannelPreset(odd,
-          current: _set({SocialPlatform.instagramReels: 'ig1'}),
-          videoTooLong: (_, __) => false);
+          current: _set({SocialPlatform.instagramReels: 'ig1'}));
       expect(result.platforms, [SocialPlatform.instagramReels]);
       expect(result.values[SocialPlatform.instagramReels], isNull);
       expect(result.setNumber, isNull);
@@ -207,8 +202,7 @@ void main() {
         planChannelPreset(
           ChannelPresetResult(id: 'p', name: 'Set', channels: channels),
           current: current ?? set1,
-          activeSets: active ?? [set1, set2],
-          videoTooLong: (_, __) => false,
+          activeSets: active ?? [set1, set2]
         );
 
     test('a preset saved on another set moves the post to that set', () {
@@ -309,7 +303,7 @@ void main() {
     PlatformPublishSettings applied(
         ChannelPresetResult preset, PlatformPublishSettings current) {
       final plan = planChannelPreset(preset,
-          current: _set(youtubeAccounts), videoTooLong: (_, __) => false);
+          current: _set(youtubeAccounts));
       expect(plan.platforms, [SocialPlatform.youtubeShorts]);
       return plan.values[SocialPlatform.youtubeShorts]!.applyTo(current);
     }
@@ -383,7 +377,7 @@ void main() {
     PlatformPublishSettings applied(
         ChannelPresetResult preset, PlatformPublishSettings current) {
       final plan = planChannelPreset(preset,
-          current: _set(accounts), videoTooLong: (_, __) => false);
+          current: _set(accounts));
       expect(plan.platforms,
           [SocialPlatform.instagramReels, SocialPlatform.facebookReels]);
       return plan.values.values
@@ -491,8 +485,7 @@ void main() {
                 _channel('TIKTOK', {'mode': mode}),
                 _channel('INSTAGRAM_REELS', {'shareToFeed': true}),
               ]),
-              current: _set(accounts),
-              videoTooLong: (_, __) => false);
+              current: _set(accounts));
       const both = {
         SocialPlatform.tiktok: 'tt1',
         SocialPlatform.instagramReels: 'ig1',

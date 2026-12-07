@@ -181,8 +181,7 @@ void main() {
     test('skips a locked channel with its own reason', () {
       final plan = planChannelPreset(preset,
           current: current,
-          planLocked: const {SocialPlatform.instagramReels},
-          videoTooLong: (_, __) => false);
+          planLocked: const {SocialPlatform.instagramReels});
       expect(plan.platforms, [SocialPlatform.tiktok]);
       expect(plan.skipped,
           {SocialPlatform.instagramReels: ChannelPresetSkipReason.planLocked});
@@ -190,7 +189,7 @@ void main() {
 
     test('nothing is skipped while no channel is locked', () {
       final plan = planChannelPreset(preset,
-          current: current, videoTooLong: (_, __) => false);
+          current: current);
       expect(plan.platforms,
           [SocialPlatform.tiktok, SocialPlatform.instagramReels]);
       expect(plan.skipped, isEmpty);

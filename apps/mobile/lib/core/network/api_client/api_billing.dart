@@ -41,6 +41,7 @@ class SubscriptionStatusResult {
     this.platformDailyDraftLimits,
     this.postStats = PostStatsAccess.off,
     this.freePlanPlatforms,
+    this.freeWelcome,
   })  : _maxProfileLinks = maxProfileLinks,
         businessPlanOffered = businessPlanOffered ?? businessPlanAvailable;
 
@@ -131,6 +132,19 @@ class SubscriptionStatusResult {
   /// then every plan reaches every platform, as before.
   final List<String>? freePlanPlatforms;
 
+  /// The free plan's one-time welcome credits (`freeWelcome`, 2026-12-07+).
+  /// Null from older servers, which keep the monthly free allowance.
+  final FreeWelcome? freeWelcome;
+
+  /// [freeWelcome] while it describes this Basic member (not a paid plan):
+  /// the screens then show the welcome credits instead of a monthly
+  /// allowance, and never the monthly reset date. Null otherwise.
+  FreeWelcome? get basicFreeWelcome {
+    final welcome = freeWelcome;
+    if (isPaid || welcome == null) return null;
+    return welcome.status == FreeWelcomeStatus.notApplicable ? null : welcome;
+  }
+
   bool get isStarter => plan == 'STARTER';
   bool get isPro => plan == 'PRO';
   bool get isBusiness => plan == 'BUSINESS';
@@ -206,6 +220,7 @@ class SubscriptionStatusResult {
             _readPlatformDailyLimits(json['platformDailyDraftLimits']),
         postStats: PostStatsAccess.read(json['postStats']),
         freePlanPlatforms: _readFreePlanPlatforms(json['freePlanPlatforms']),
+        freeWelcome: FreeWelcome.read(json['freeWelcome']),
       );
 
   /// The known platform codes in [value], in their order, without repeats.

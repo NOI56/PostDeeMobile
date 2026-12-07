@@ -10,6 +10,7 @@ import { cloneCapacitySettings, defaultCapacitySettings, type CapacitySettings }
 import { createMemoryCapacitySettingsStore, type CapacitySettingsStore } from '../capacity/capacitySettingsStore.js';
 import { createMemorySalesCountsReader, createPlanSalesService, type PlanSalesService, type SalesCounts } from '../capacity/planSales.js';
 import type { CapacityReport, CapacityReportReader } from '../capacity/capacityReport.js';
+import { createMemoryCapacityAlertPushStore, type CapacityAlertPushStore } from '../capacity/capacityAlertPush.js';
 
 const config: AdminConsoleConfig = { origin: 'http://localhost:4174', environment: 'LOCAL', ownerUids: ['owner'], viewerUids: ['viewer'],
   firebaseWeb: { apiKey: 'fixture', authDomain: 'fixture.firebaseapp.com', projectId: 'fixture', appId: 'fixture' } };
@@ -25,20 +26,21 @@ const capped = (): CapacitySettings => {
 };
 
 const setup = ({ settings = createMemoryCapacitySettingsStore({ now }), readCounts = createMemorySalesCountsReader(counts),
-  readReport, recordAction }: { settings?: CapacitySettingsStore; readCounts?: (at: Date) => Promise<SalesCounts>;
-  readReport?: CapacityReportReader; recordAction?: (entry: AdminActionEntry) => Promise<void> } = {}) => {
+  readReport, recordAction, alertPush = createMemoryCapacityAlertPushStore({ now }) }: { settings?: CapacitySettingsStore;
+  readCounts?: (at: Date) => Promise<SalesCounts>; readReport?: CapacityReportReader; recordAction?: (entry: AdminActionEntry) => Promise<void>;
+  alertPush?: CapacityAlertPushStore } = {}) => {
   const planSales: PlanSalesService = createPlanSalesService({ settings, readCounts, now });
   const invalidate = vi.spyOn(planSales, 'invalidate');
   const readCountsSpy = vi.spyOn(planSales, 'readCounts');
   const app = express(); app.use(express.json());
   registerAdminConsole(app, { config, trials: createMemoryTrialAccessStore({ now }), now,
     data: { member: async () => null, view: async () => ({ rows: [] }) },
-    extensions: [createAdminCapacityExtension({ settings, planSales, readReport, recordAction })],
+    extensions: [createAdminCapacityExtension({ settings, planSales, readReport, recordAction, alertPush })],
     authenticate: (req, res, next) => { const id = req.get('authorization')?.replace('Bearer ', '');
       if (!id) { res.sendStatus(401); return; }
       res.locals.authUser = { id, provider: 'firebase', authenticatedAtSeconds: now().getTime() / 1000 };
       next(); } });
-  return { app, settings, planSales, invalidate, readCounts: readCountsSpy };
+  return { app, settings, planSales, invalidate, readCounts: readCountsSpy, alertPush };
 };
 const post = (app: express.Express, role: string, path: string, body?: unknown) => {
   const r = request(app).post(`/admin/api/capacity/${path}`).set('Authorization', `Bearer ${role}`).set('Origin', config.origin)
@@ -56,13 +58,13 @@ describe('admin capacity and sales report', () => {
       expect(r.status, role).toBe(200);
       expect(r.headers['cache-control']).toContain('no-store');
       expect(Object.keys(r.body)).toEqual(['checkedAt', 'settings', 'settingsSaved', 'settingsVersion', 'settingsUpdatedAt',
-        'plans', 'extraAccountSets', 'report']);
+        'plans', 'extraAccountSets', 'alertPush', 'report']);
       expect(r.body).toEqual({ checkedAt: now().toISOString(), settings: defaultCapacitySettings, settingsSaved: false, settingsVersion: 0,
         settingsUpdatedAt: null,
         plans: [{ plan: 'STARTER', mode: 'OPEN', cap: null, paying: 4, trials: 0, overshoot: 0 },
           { plan: 'PRO', mode: 'OPEN', cap: null, paying: 12, trials: 2, overshoot: 0 },
           { plan: 'BUSINESS', mode: 'OPEN', cap: null, paying: 1, trials: 1, overshoot: 0 }],
-        extraAccountSets: { mode: 'OPEN' }, report: sampleReport(now()) });
+        extraAccountSets: { mode: 'OPEN' }, alertPush: { mode: 'ALL', updatedAt: null }, report: sampleReport(now()) });
     }
     expect(readCounts).toHaveBeenCalledWith({ fresh: true });
     expect(readReport).toHaveBeenCalledWith(now());
@@ -226,5 +228,89 @@ describe('admin capacity and sales settings', () => {
     const { app } = setup({ settings });
     expect((await post(app, 'owner', 'report', {})).body).toMatchObject({ settingsSaved: false, settingsVersion: 3, settings: defaultCapacitySettings });
     expect((await post(app, 'owner', 'settings', { expectedVersion: 3, settings: capped() })).body).toMatchObject({ settingsVersion: 4 });
+  });
+});
+
+describe('admin capacity alert push mode', () => {
+  it('shows owners and viewers the saved mode in the report', async () => {
+    const alertPush = createMemoryCapacityAlertPushStore({ now });
+    await alertPush.save({ mode: 'PROBLEM_ONLY', actorId: 'owner' });
+    const { app } = setup({ alertPush });
+    for (const role of ['owner', 'viewer']) {
+      expect((await post(app, role, 'report', {})).body.alertPush, role).toEqual({ mode: 'PROBLEM_ONLY', updatedAt: now().toISOString() });
+    }
+  });
+
+  it('reads a stored mode that does not validate as ALL', async () => {
+    const alertPush = createMemoryCapacityAlertPushStore({ now, initial: { settings: { mode: 'LOUD' }, version: 2, updatedBy: 'owner',
+      updatedAt: new Date('2026-12-01T00:00:00.000Z') } });
+    const { app } = setup({ alertPush });
+    expect((await post(app, 'owner', 'report', {})).body.alertPush).toEqual({ mode: 'ALL', updatedAt: null });
+  });
+
+  it('lets an owner change the mode, logs it with the existing kind and leaves the sales settings alone', async () => {
+    const actionLog = createMemoryAdminActionLog({ now });
+    const { app, settings, alertPush, invalidate } = setup({ recordAction: entry => actionLog.record(entry) });
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const r = await post(app, 'owner', 'alert-push', { mode: 'PROBLEM_ONLY' });
+    expect(r.status).toBe(200);
+    expect(r.headers['cache-control']).toContain('no-store');
+    expect(r.body).toEqual({ status: 'ok', alertPush: { mode: 'PROBLEM_ONLY', updatedAt: now().toISOString() } });
+    expect(await alertPush.read()).toMatchObject({ mode: 'PROBLEM_ONLY', saved: true, version: 1 });
+    await post(app, 'owner', 'alert-push', { mode: 'OFF' }).expect(200);
+    expect(actionLog.rows().map(row => [row.id, row.kind, row.actorId, row.targetUserId, row.detail])).toEqual([
+      ['capacity-alert-push:v1', 'CAPACITY_SETTINGS_SAVE', 'owner', null, { changes: [{ field: 'alertPush.mode', from: 'ALL', to: 'PROBLEM_ONLY' }] }],
+      ['capacity-alert-push:v2', 'CAPACITY_SETTINGS_SAVE', 'owner', null, { changes: [{ field: 'alertPush.mode', from: 'PROBLEM_ONLY', to: 'OFF' }] }]]);
+    expect(info).toHaveBeenCalledWith('Admin capacity alert push saved', JSON.stringify({ actorId: 'owner', mode: 'OFF', version: 2 }));
+    // The global row (sales switches and alert levels) is not written and the sales cache is not cleared.
+    expect(await settings.read()).toMatchObject({ saved: false, version: 0, settings: defaultCapacitySettings });
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('answers ok without writing or logging when the mode is unchanged', async () => {
+    const actionLog = createMemoryAdminActionLog({ now });
+    const { app, alertPush } = setup({ recordAction: entry => actionLog.record(entry) });
+    const save = vi.spyOn(alertPush, 'save');
+    expect((await post(app, 'owner', 'alert-push', { mode: 'ALL' })).body).toEqual({ status: 'ok', alertPush: { mode: 'ALL', updatedAt: null } });
+    expect(save).not.toHaveBeenCalled(); expect(actionLog.rows()).toEqual([]);
+  });
+
+  it('refuses a viewer with ADMIN_OWNER_REQUIRED and writes nothing', async () => {
+    const actionLog = createMemoryAdminActionLog({ now });
+    const { app, alertPush } = setup({ recordAction: entry => actionLog.record(entry) });
+    const r = await post(app, 'viewer', 'alert-push', { mode: 'OFF' });
+    expect(r.status).toBe(403); expect(r.body).toEqual({ code: 'ADMIN_OWNER_REQUIRED' });
+    expect((await alertPush.read()).saved).toBe(false); expect(actionLog.rows()).toEqual([]);
+    expect((await post(app, 'customer', 'alert-push', { mode: 'OFF' })).body).toEqual({ code: 'ADMIN_ACCESS_DENIED' });
+    const foreign = await request(app).post('/admin/api/capacity/alert-push').set('Authorization', 'Bearer owner').set('Origin', 'https://other.example')
+      .set('X-PostDee-Admin', '1').send({ mode: 'OFF' });
+    expect(foreign.status).toBe(403); expect(foreign.body).toEqual({ code: 'ADMIN_ORIGIN_REQUIRED' });
+    expect((await alertPush.read()).saved).toBe(false);
+  });
+
+  it('takes exactly { mode } with a known mode', async () => {
+    const { app, alertPush } = setup();
+    for (const body of [[], {}, { mode: 'all' }, { mode: 'WATCH_ONLY' }, { mode: null }, { mode: 2 }, { mode: 'OFF', expectedVersion: 0 }, { modes: 'OFF' }]) {
+      const r = await post(app, 'owner', 'alert-push', body);
+      expect(r.status, JSON.stringify(body)).toBe(400); expect(r.body).toEqual({ code: 'ADMIN_CAPACITY_INVALID' });
+    }
+    expect((await post(app, 'owner', 'alert-push')).body).toEqual({ code: 'ADMIN_CAPACITY_INVALID' });
+    expect((await alertPush.read()).saved).toBe(false);
+  });
+
+  it('answers ADMIN_CAPACITY_UNAVAILABLE without details when the store fails, and keeps a save when the log fails', async () => {
+    const failing: CapacityAlertPushStore = { read: async () => { throw new Error('db password=secret'); },
+      save: async () => { throw new Error('db password=secret'); } };
+    const broken = setup({ alertPush: failing });
+    for (const [path, body] of [['alert-push', { mode: 'OFF' }], ['report', {}]] as const) {
+      const r = await post(broken.app, 'owner', path, body);
+      expect(r.status, path).toBe(503); expect(r.body).toEqual({ code: 'ADMIN_CAPACITY_UNAVAILABLE' }); expect(r.text).not.toContain('secret');
+    }
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logless = setup({ recordAction: async () => { throw new Error('log down'); } });
+    expect((await post(logless.app, 'owner', 'alert-push', { mode: 'OFF' })).body).toMatchObject({ status: 'ok', alertPush: { mode: 'OFF' } });
+    expect((await logless.alertPush.read()).mode).toBe('OFF');
+    expect(error).toHaveBeenCalledWith('Admin action log write failed', expect.stringContaining('CAPACITY_SETTINGS_SAVE'));
   });
 });

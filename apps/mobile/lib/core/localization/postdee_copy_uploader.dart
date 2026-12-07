@@ -1081,10 +1081,6 @@ const _channelPresetCopy = <String, (String, String)>{
     'Tài khoản đã lưu không còn dùng được: {platforms}',
     'Hindi na magagamit ang naka-save na account: {platforms}'
   ),
-  'Video too long: {platforms}': (
-    'Video quá dài: {platforms}',
-    'Masyadong mahaba ang video: {platforms}'
-  ),
   'Loading saved channel sets': (
     'Đang tải các bộ kênh đã lưu',
     'Nilo-load ang mga naka-save na set ng channel'
@@ -3208,7 +3204,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Panatilihing bukas ang screen habang inihahanda at ipinapadala ang post. Hindi pa maaaring kanselahin hanggang matapos ang hakbang.'
   ),
   'Edit caption': ('Sửa chú thích', 'I-edit ang caption'),
-  'Edit channels': ('Sửa kênh', 'I-edit ang mga channel'),
   'No video selected': ('Chưa chọn video', 'Walang napiling video'),
   'Your video': ('Video của bạn', 'Video mo'),
   'There is no time left to schedule a post today. Choose Post now or another day.': (
@@ -3226,10 +3221,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
   'The previous time has passed. Choose a new time or Post now.': (
     'Thời gian cũ đã qua. Chọn giờ mới hoặc Đăng ngay.',
     'Lumipas na ang dating oras. Pumili ng bagong oras o I-post ngayon.'
-  ),
-  'Verify your phone number to use your 3 free post credits each month.': (
-    'Xác minh số điện thoại để dùng 3 lượt đăng miễn phí mỗi tháng.',
-    'I-verify ang numero mo para magamit ang 3 libreng post credit bawat buwan.'
   ),
   'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
       (

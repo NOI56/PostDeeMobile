@@ -505,13 +505,11 @@ void main() {
         requiresPhoneVerification: true);
     await tapVideoEnglishControl(tester, 'publish-review-confirm');
     expect(find.byType(PublishFlowScreen), findsNothing);
-    expect(find.text('ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้'),
-        findsOneWidget);
+    expect(find.text('ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตฟรีได้'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(
-        find.text(
-            'Verify your phone number to use your 3 free post credits each month.'),
+        find.text('Verify your phone number to use your free credits.'),
         findsOneWidget);
     expect(fixture.subscriptionReads, 1);
     expect(fixture.availabilityChecks, 1);
@@ -537,14 +535,22 @@ void main() {
             r'^TikTok requires a video no longer than 10 minutes\. Choose “.+” '
             r'below, or choose another video\.$')),
         findsOneWidget);
-    // The channel stays chosen, and its row still names the limit.
-    await tapVideoEnglishControl(tester, 'uploader-progress-2');
+    // The clip step's length card names the limit in English.
     await revealVideoEnglishControl(
-        tester, find.byKey(const ValueKey('uploader-platform-duration-TIKTOK')));
+        tester, find.byKey(const ValueKey('video-duration-TIKTOK')));
     expect(
-        find.text('TikTok requires a video no longer than 10 minutes. '
-            'This video cannot be posted to this channel.'),
+        find.descendant(
+            of: find.byKey(const ValueKey('video-duration-TIKTOK')),
+            matching: find.text('100 seconds too long')),
         findsOneWidget);
+    // The channel stays chosen; its row says nothing about length (owner
+    // decision 2026-12-07).
+    await tapVideoEnglishControl(tester, 'uploader-progress-2');
+    await revealVideoEnglishControl(tester, channelEnglishRow('TIKTOK'));
+    expect(find.byKey(const ValueKey('uploader-platform-duration-TIKTOK')),
+        findsNothing);
+    expect(find.textContaining('This video cannot be posted to this channel'),
+        findsNothing);
     expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
     expect(find.byType(PublishReviewSummary), findsNothing);
     expect(fixture.store.savedRequests, isEmpty);

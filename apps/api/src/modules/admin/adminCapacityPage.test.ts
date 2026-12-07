@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flush, openAdminBrowser, reply, type AdminBrowser, type AdminReply, type AdminRequest, type TestElement } from './adminBrowserHarness.mjs';
+import { deferred, flush, openAdminBrowser, reply, type AdminBrowser, type AdminReply, type AdminRequest, type TestElement } from './adminBrowserHarness.mjs';
 
 // The "ความจุและการขาย" page (web/admin-capacity.js) run against fixture responses in the
 // shape of POST /admin/api/capacity/report and capacity/settings.
@@ -28,17 +28,27 @@ const report = (extra: Record<string, unknown> = {}) => ({
 });
 const bangkok = (iso: string) => new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' }).format(new Date(iso));
 
-type Fixture = { ui: AdminBrowser; reports(): AdminRequest[]; saves(): AdminRequest[];
-  setReport(next: Record<string, unknown>): void; setSave(next: (request: AdminRequest) => AdminReply): void };
+type Fixture = { ui: AdminBrowser; reports(): AdminRequest[]; saves(): AdminRequest[]; pushSaves(): AdminRequest[];
+  setReport(next: Record<string, unknown>): void; setSave(next: (request: AdminRequest) => AdminReply): void;
+  setPushSave(next: (request: AdminRequest) => AdminReply | Promise<AdminReply>): void };
 const openCapacity = async (options: { role?: 'OWNER' | 'VIEWER'; navigate?: boolean; first?: Record<string, unknown> } = {}): Promise<Fixture> => {
   let current = options.first ?? report();
   let saveReply = (request: AdminRequest) => reply({ status: 'ok', settings: request.body.settings, settingsVersion: 4, settingsUpdatedAt: '2026-12-04T08:00:01.000Z' });
+  let pushReply = (request: AdminRequest): AdminReply | Promise<AdminReply> =>
+    reply({ status: 'ok', alertPush: { mode: request.body.mode, updatedAt: '2026-12-04T08:00:02.000Z' } });
   const ui = await openAdminBrowser({ pageFiles: ['admin-health.js', 'admin-growth.js', 'admin-capacity.js'], role: options.role,
-    routes: { 'capacity/report': () => reply(structuredClone(current)), 'capacity/settings': request => saveReply(request) } });
+    routes: { 'capacity/report': () => reply(structuredClone(current)), 'capacity/settings': request => saveReply(request),
+      'capacity/alert-push': request => pushReply(request) } });
   if (options.navigate ?? true) await ui.clickNav('ความจุและการขาย');
   return { ui, reports: () => ui.requestsTo('capacity/report'), saves: () => ui.requestsTo('capacity/settings'),
-    setReport: next => { current = next; }, setSave: next => { saveReply = next; } };
+    pushSaves: () => ui.requestsTo('capacity/alert-push'),
+    setReport: next => { current = next; }, setSave: next => { saveReply = next; }, setPushSave: next => { pushReply = next; } };
 };
+const PUSH_SECTION = 'แจ้งเตือนเข้ามือถือทีมงาน';
+const PUSH_HELP = 'มีผลกับการแจ้งเตือนที่ส่งเข้ามือถือของเจ้าของระบบและผู้ดูแลเท่านั้น ตัวเลขในหน้านี้และหน้าสุขภาพระบบยังแสดงตามปกติ มีผลตั้งแต่รอบตรวจถัดไป (ไม่เกิน 15 นาที)';
+const pushChoices = (ui: AdminBrowser) => section(ui, PUSH_SECTION).querySelectorAll('input')
+  .map(input => [input.getAttribute('value'), input.checked, input.disabled]);
+const pickPush = async (ui: AdminBrowser, mode: string) => { await field(ui, `push-${mode}`).emit('change'); await flush(); };
 const section = (ui: AdminBrowser, heading: string) => ui.queryAll('section').find(item => item.querySelector('h2')?.textContent === heading)!;
 const bodyRows = (table: TestElement) => table.querySelector('tbody')!.querySelectorAll('tr').map(row => row.querySelectorAll('td').map(td => td.textContent));
 const field = (ui: AdminBrowser, key: string) => { const found = ui.query(`[data-focus=capacity-${key}]`); if (!found) throw new Error(`Missing field ${key}`); return found; };
@@ -219,6 +229,73 @@ describe('administrator capacity and sales page', () => {
     await ui.button('ตรวจสอบก่อนบันทึก').click(); await ui.button('ยืนยันและบันทึก').click(); await flush();
     expect(ui.query('.cap-editor')).not.toBeNull();
     expect(ui.text()).toContain('ตัวเลขไม่ถูกต้อง ตรวจช่องที่กรอกแล้วลองอีกครั้ง');
+  });
+
+  it('shows an owner the three push choices with the help line, and ALL when the answer has no alertPush', async () => {
+    const { ui } = await openCapacity();
+    const push = section(ui, PUSH_SECTION);
+    expect(push.querySelector('fieldset')!.querySelector('legend')!.textContent).toBe(PUSH_SECTION);
+    expect(push.querySelectorAll('label').map(label => label.textContent)).toEqual([
+      'แจ้งทุกระดับ (ควรดู และ มีปัญหา)', 'แจ้งเฉพาะระดับ มีปัญหา', 'ไม่แจ้งเข้ามือถือ']);
+    expect(pushChoices(ui)).toEqual([['ALL', true, false], ['PROBLEM_ONLY', false, false], ['OFF', false, false]]);
+    expect(push.querySelectorAll('input').every(input => input.getAttribute('type') === 'radio' && input.getAttribute('name') === 'capacity-alert-push')).toBe(true);
+    const help = push.querySelector('#capacity-push-help')!;
+    expect(help.textContent).toBe(PUSH_HELP);
+    expect(push.querySelector('fieldset')!.getAttribute('aria-describedby')).toBe('capacity-push-help');
+    expect(push.querySelectorAll('svg')).toEqual([]);
+    noBrokenText(ui);
+  });
+
+  it('saves a new push choice on its own route and keeps it after the reload', async () => {
+    const { ui, pushSaves, saves, reports, setReport } = await openCapacity({ first: report({ alertPush: { mode: 'ALL', updatedAt: null } }) });
+    await pickPush(ui, 'PROBLEM_ONLY');
+    expect(pushSaves()).toHaveLength(1); expect(pushSaves()[0].body).toEqual({ mode: 'PROBLEM_ONLY' });
+    expect(saves()).toHaveLength(0);
+    expect(ui.state().success).toBe('บันทึกการแจ้งเตือนเข้ามือถือแล้ว');
+    expect(pushChoices(ui).map(([mode, checked]) => [mode, checked])).toEqual([['ALL', false], ['PROBLEM_ONLY', true], ['OFF', false]]);
+    expect(ui.document.activeElement?.getAttribute('data-focus')).toBe('capacity-push-PROBLEM_ONLY');
+    // Choosing the current choice again sends nothing.
+    await pickPush(ui, 'PROBLEM_ONLY');
+    expect(pushSaves()).toHaveLength(1);
+    setReport(report({ alertPush: { mode: 'OFF', updatedAt: '2026-12-04T08:05:00.000Z' } }));
+    await ui.button('รีเฟรชข้อมูล').click(); await flush();
+    expect(reports()).toHaveLength(2);
+    expect(pushChoices(ui).map(([mode, checked]) => [mode, checked])).toEqual([['ALL', false], ['PROBLEM_ONLY', false], ['OFF', true]]);
+  });
+
+  it('disables the choices while saving and puts the stored choice back when the save fails', async () => {
+    const { ui, setPushSave } = await openCapacity({ first: report({ alertPush: { mode: 'PROBLEM_ONLY', updatedAt: SENT } }) });
+    const pending = deferred<AdminReply>();
+    setPushSave(() => pending.promise);
+    await pickPush(ui, 'OFF');
+    expect(pushChoices(ui)).toEqual([['ALL', false, true], ['PROBLEM_ONLY', false, true], ['OFF', true, true]]);
+    expect(section(ui, PUSH_SECTION).textContent).toContain('กำลังบันทึก…');
+    pending.resolve(reply({ code: 'ADMIN_CAPACITY_UNAVAILABLE' }, 503)); await flush();
+    expect(pushChoices(ui)).toEqual([['ALL', false, false], ['PROBLEM_ONLY', true, false], ['OFF', false, false]]);
+    const alert = section(ui, PUSH_SECTION).querySelector('.error')!;
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.textContent).toBe('ยังโหลดหรือบันทึกข้อมูลความจุและการขายไม่ได้ กรุณาลองใหม่');
+    expect(ui.state().success).toBe('');
+    expect(ui.document.activeElement?.getAttribute('data-focus')).toBe('capacity-push-PROBLEM_ONLY');
+    // A later success clears the message.
+    setPushSave(request => reply({ status: 'ok', alertPush: { mode: request.body.mode, updatedAt: null } }));
+    await pickPush(ui, 'ALL');
+    expect(section(ui, PUSH_SECTION).querySelector('.error')).toBeNull();
+    expect(pushChoices(ui).map(([mode, checked]) => [mode, checked])).toEqual([['ALL', true], ['PROBLEM_ONLY', false], ['OFF', false]]);
+  });
+
+  it('shows a viewer the current push choice read-only', async () => {
+    const { ui, pushSaves } = await openCapacity({ role: 'VIEWER', first: report({ alertPush: { mode: 'OFF', updatedAt: SENT } }) });
+    const push = section(ui, PUSH_SECTION);
+    expect(push.querySelectorAll('input')).toEqual([]);
+    expect(push.textContent).toContain('ตอนนี้: ไม่แจ้งเข้ามือถือ');
+    expect(push.textContent).toContain('เฉพาะเจ้าของระบบเปลี่ยนได้');
+    expect(push.textContent).toContain(PUSH_HELP);
+    expect(pushSaves()).toHaveLength(0);
+    // An unknown mode reads as every level.
+    const odd = await openCapacity({ role: 'VIEWER', first: report({ alertPush: { mode: 'LOUD' } }) });
+    expect(section(odd.ui, PUSH_SECTION).textContent).toContain('ตอนนี้: แจ้งทุกระดับ (ควรดู และ มีปัญหา)');
+    noBrokenText(odd.ui);
   });
 
   it('shows its own message when the report cannot be loaded', async () => {

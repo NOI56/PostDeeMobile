@@ -2479,7 +2479,7 @@ final aiPanel = find.byKey(const ValueKey('uploader-ai-settings-sheet'));
 
     expect(subscriptionChecks, 1);
     expect(
-      find.text('ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้'),
+      find.text('ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตฟรีได้'),
       findsOneWidget,
     );
     expect(find.text('กำลังโพสต์...'), findsNothing);

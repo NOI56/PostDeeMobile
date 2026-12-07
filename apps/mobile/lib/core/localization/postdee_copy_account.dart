@@ -29,15 +29,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Mag-post ngayon o mag-iskedyul ng post sa kalendaryo.'
   ),
   'Frequently asked questions': ('Câu hỏi thường gặp', 'Mga madalas itanong'),
-  'How do free post credits work?': (
-    'Lượt đăng miễn phí được tính thế nào?',
-    'Paano gumagana ang libreng post credit?'
-  ),
-  'The Basic plan includes 3 post credits per month after you verify your phone number. Each channel uses 1 credit. Example: one video sent to 3 channels uses 3 credits.':
-      (
-    'Gói Basic gồm 3 lượt đăng mỗi tháng sau khi xác minh số điện thoại. Mỗi kênh dùng 1 lượt. Ví dụ: một video gửi đến 3 kênh dùng 3 lượt.',
-    'May 3 post credit bawat buwan ang Basic plan pagkatapos i-verify ang phone number. Bawat channel ay gumagamit ng 1 credit. Halimbawa: ang isang video sa 3 channel ay gumagamit ng 3 credit.'
-  ),
   'Can I schedule posts?': (
     'Tôi có thể lên lịch bài đăng không?',
     'Maaari ba akong mag-iskedyul ng post?'
@@ -1439,10 +1430,6 @@ const accountUiTranslations = <String, (String, String)>{
     'Suriin muli ang pagbili ng credit pack'
   ),
   'Purchase canceled': ('Đã hủy giao dịch mua', 'Nakansela ang pagbili'),
-  'No AI captions or scheduling': (
-    'Không gồm chú thích AI hoặc lên lịch',
-    'Walang AI caption o pag-iskedyul'
-  ),
   'Includes Starter features': (
     'Bao gồm tính năng của Starter',
     'Kasama ang mga feature ng Starter'
@@ -1483,10 +1470,6 @@ const accountUiTranslations = <String, (String, String)>{
   'Store link themes: 3D, Cartoon and Premium': (
     'Giao diện Link cửa hàng: 3D, Hoạt hình và Cao cấp',
     'Mga tema ng Store link: 3D, Cartoon at Premium'
-  ),
-  '3 free post credits/month after phone verification': (
-    '3 lượt đăng miễn phí/tháng sau khi xác minh số điện thoại',
-    '3 libreng post credit/buwan pagkatapos ma-verify ang phone number'
   ),
   '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.':
       (

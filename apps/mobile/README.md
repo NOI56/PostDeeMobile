@@ -1,5 +1,115 @@
 # PostDee Mobile
 
+## A capacity alert opens the admin console (2026-12-07)
+
+Branch `claude/alert-switch-sticker-fallback`. Administrators get a
+`team_capacity_alert` push when a capacity number reaches its "watch" or
+"problem" level; tapping it did nothing useful.
+
+- A tap on that push, from the system tray or the in-app notifications list,
+  opens the admin console (`<API base URL>/admin`) in the phone's browser
+  (`features/notifications/admin_console_link.dart`). The address is built
+  from the configured API base URL. If the browser cannot open, nothing is
+  shown. Ordinary members never receive this push. No new text.
+- Support chat: the server now sends an emoji as the text of a sticker or
+  picture message for older builds. This build draws the sticker or picture
+  and never shows that text (`test/support_chat_media_test.dart`).
+- Checks: `flutter analyze` clean and the full `flutter test` suite (results
+  in the pull request). Not checked on a device: the push itself needs an
+  administrator account and a real capacity alert.
+- Ships in the next store build after 2015.
+
+## Create post: the channels step no longer warns about clip length or offers trimming (2026-12-07)
+
+Branch `claude/channels-step-no-trim-41947f`. Looking at the channels step,
+where the TikTok row showed the red line "TikTok ต้องใช้คลิปยาวไม่เกิน 10 นาที
+จึงโพสต์ช่องทางนี้ไม่ได้", the link "แตะเพื่อตัดให้พอดี" and scissors in place of
+the tick circle, the owner decided: "ถ้าลูกค้าอยากตัดอัตโนมัติหรือเลือกช่วงเอง
+เดี๋ยวเขาไปเลือกตรงช่องคลิป ไม่ต้องมาเลือกตรงช่องทาง". The length line and the
+tap-to-trim go from every app's row (TikTok, YouTube Shorts, Instagram Reels,
+Facebook Page Reels, Threads). The channels step is now only about choosing
+channels and their settings; trimming and splitting live on the clip step
+(the long-clip box and the length card).
+
+- **Rows.** A channel the clip is too long or too short for looks like any
+  other connected channel: no red length line, no "แตะเพื่อตัดให้พอดี", no
+  scissors or block icon, and no "โพสต์ช่องทางนี้ไม่ได้" in place of its settings
+  summary. A tap never opens the trim sheet.
+- **Ticking.** Its tick circle works both ways (`_setPlatformSelected` no
+  longer refuses a channel with a length problem).
+- **"เลือกทั้งหมด"** selects every connected channel
+  (`_selectAllConnectedPlatforms`).
+- **Saved channel sets** no longer leave out a channel the clip is too long
+  for; the "คลิปยาวเกิน: {platforms}" part of the applied message is gone.
+- **A trimmed channel** no longer shows "ตัดเหลือ {length} ({start}–{end})" or
+  "แก้ช่วง" on its row. Its part shows on the clip step's length card
+  ("ส่งช่วง …" with "แก้ช่วง") and on review ("ส่งช่วง {start}–{end}
+  ({length})"); it is kept when the channel is unticked and ticked again, and
+  it is still what is sent.
+- **Review's length notice** (`uploader-selected-duration-error`) keeps its
+  message but its action is now "แก้คลิป", which opens the clip step with the
+  clip step's own message naming the box's tiles; Next there returns to the
+  review check. It used to be "แก้ช่องทาง" to the channels step. The
+  unreachable guard in `_reviewThenPostWhileLocked` also points at the clip
+  step now.
+- **Strings removed** from all seven languages: 'Tap to trim to fit',
+  'Video too long: {platforms}' and 'Edit channels'.
+- **Code removed:** `_offerChannelTrim`, `_channelTrimRowLabels`, the row's
+  trim label, trim hint and scissors branch, and
+  `ChannelPresetSkipReason.videoTooLong`. `_PlatformSelectorSection.durationWarnings`
+  is renamed `blockedReasons`, since what it carries is any reason a channel
+  cannot be chosen there.
+
+What did not change, and why:
+
+- The clip set composer's row reason "ช่องทางนี้ยังไม่มีคลิปที่เตรียมไว้…" for a
+  connected channel with no prepared clip (red, untappable, and the
+  "เลือกทั้งหมดที่รับคลิปนี้ได้" label): it is not a length warning.
+- The saved clip set editor's rows keep their length reasons: that editor has
+  no clip step, its channels are locked and it never offered trimming.
+- The website composer, a separate one-page screen with no clip step.
+- What is checked before sending: the clip step's Next stays on the step
+  while a chosen channel does not fit and has no part, the review check sends
+  the seller to the clip step, and the send-time check of the final file is
+  unchanged. No path reaches review or send with such a channel.
+
+Tests: the new `test/uploader_channels_no_length_test.dart` covers ticking,
+"เลือกทั้งหมด", a saved set and the review dot for an over-length channel on
+TikTok (inbox draft and Direct Post with a shorter account limit), YouTube
+Shorts, Instagram Reels (too long and too short), Facebook Reels and Threads,
+and that nothing is uploaded or posted. The existing trim-flow,
+duration-alert, channels-English, review-English, trim-send and
+channel-preset tests were rewritten to the new rule.
+
+Verification: every step of `ci.yml` was run locally on the head commit
+(GitHub Actions could not start runs while the account's billing was
+blocked); the commands and results are in the pull request's evidence
+comment.
+
+Device check (2026-12-07, after the merge): passed on the Pixel_8 emulator
+with the Staging profile APK 12319 (`--build-number=8319`, SHA-256
+`37a9deeec23769883d045788720555ce297c582daeb021fd4c30ef70c5451d7c`, built
+from `main` b8e107e5 and installed over 12318 with the guarded updater; UID
+10197 unchanged, the 19 drafts kept, and the installed file still had that
+hash after the round). The account there has TikTok and Instagram Reels
+connected.
+
+- With an 11:00 clip chosen and only Instagram Reels ticked, the TikTok row
+  (10-minute limit) was a plain row with an empty tick circle: no red line,
+  no "แตะเพื่อตัดให้พอดี", no scissors. One tap ticked it and no sheet opened
+  ("เลือกแล้ว 2 ช่องทาง"); one more tap unticked it.
+- Next led to the clip step, whose box read "คลิปนี้ยาวเกิน 1 ช่องทาง" with
+  "ตัดคลิปให้พอดี" and "แบ่งเป็นหลายตอน". The clip step's Next stayed on the
+  step with the message naming those tiles.
+- After "ตัดคลิปให้พอดี" and "ตัดอัตโนมัติ" the clip step showed "TikTok ·
+  ตัดเหลือ 9:59.5 (0:00.0–9:59.5)". Back on the channels step the TikTok row
+  showed no "ตัดเหลือ …" line and no "แก้ช่วง".
+
+Nothing was sent, and the test post was left without saving. Not seen on the
+device: the rows of YouTube Shorts, Facebook Page Reels and Threads (not
+connected there), "เลือกทั้งหมด" and a saved set with an over-length channel
+(the tests cover them), the review notice's "แก้คลิป", and a real phone.
+
 ## Clip split: Stop leaves at once, and the trim sheet loses its split link (2026-12-07)
 
 Branch `claude/long-clip-step-polish`.

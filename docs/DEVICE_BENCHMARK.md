@@ -92,6 +92,27 @@ and moves to the Developer Device Platform on Google Cloud; the test itself
 
 Newest first. Times are seconds.
 
+### 2026-12-07: the B-frame exact-cut fix on real phones
+
+Branch `claude/exact-cut-bframes` (PR #511) merged with main 97950f75,
+debug build, Test Lab run `postdee-bench-20261207-211056`. All 9 steps
+passed on the four phones of the first run. Step 07 now makes its three
+parts on the video hardware on every phone (`transcodeParts 3`,
+`ffmpegParts 0`, `fallback none`). The TECNO POP 7 was inconclusive again
+("Infrastructure failure" from Test Lab before the test ran).
+
+| Step (seconds) | Galaxy A06 | Galaxy A15 | Galaxy A23 5G | realme C53 |
+| --- | ---: | ---: | ---: | ---: |
+| 07 split, exact cuts, before the fix (FFmpeg fallback) | 53.2 | 53.2 | 59.4 | 57.5 |
+| 07 split, exact cuts, after the fix (video hardware) | 36.8 | 47.2 | 46.2 | 60.0 |
+| 06 split, automatic, same run (for comparison) | 33.1 | 43.2 | 43.4 | 57.1 |
+| 08 clip editor export, same run | 22.0 | 28.5 | 28.8 | 37.3 |
+
+The exact-cut split saves 6-16 s on the Samsung phones and now takes about
+as long as the automatic split. The realme C53's Unisoc hardware encoder is
+about as slow as FFmpeg on that phone, so it gains nothing there (60.0 s
+against 57.5 s, within the 2-3 s these runs vary by).
+
 ### 2026-12-06: the B-frame exact-cut fix on the virtual phone
 
 Branch `claude/exact-cut-bframes` (PR #511, main 107ee4db plus the fix),
@@ -102,7 +123,7 @@ Test Lab run `postdee-bench-20261206-014335` on `MediumPhone.arm:34`. All
 its cut and cut back". The same virtual phone fell back to FFmpeg
 (`ffmpegParts 3`, `check_failed`) on both runs before the fix. A virtual
 phone encodes in software, so its times are not compared. The real phones
-still have to be run again (the day's free quota was used up).
+ran on 2026-12-07 (above).
 
 ### 2026-12-06: first run on four low and mid-range phones
 

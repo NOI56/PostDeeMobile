@@ -475,8 +475,16 @@ checked on a phone yet.
   20.300 and 19.300 s, each "made 0.500 s past its cut and cut back"), with
   no FFmpeg fallback. Before the fix the same phone fell back on both runs.
   Its times mean nothing (software encoder).
-- Not yet verified: real Test Lab phones (the free daily quota was used up)
-  and the POCO M6 Pro.
+- Real Test Lab phones (run `postdee-bench-20261207-211056`, branch merged
+  with main 97950f75): Galaxy A06, A15, A23 5G and realme C53 passed all 9
+  steps, and every exact-cut split made its three parts on the video
+  hardware with no FFmpeg fallback. Exact-cut split, before and after:
+  A06 53.2 to 36.8 s, A15 53.2 to 47.2 s, A23 5G 59.4 to 46.2 s, realme C53
+  57.5 to 60.0 s. The Unisoc C53's hardware encoder is about as slow as
+  FFmpeg there (its automatic split also takes 54-57 s), so it gains
+  nothing. A TECNO POP 7 was again inconclusive (Test Lab infrastructure
+  failure).
+- Not verified: the POCO M6 Pro (the owner chose to merge without it).
 
 ## AI captions on long clips and split sets (2026-12-04)
 

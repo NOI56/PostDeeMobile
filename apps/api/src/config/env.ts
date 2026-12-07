@@ -3,6 +3,7 @@ import { readSentryConfig, type SentryMonitoringConfig } from '../monitoring/sen
 import { readSentrySignalsConfig, type SentrySignalsConfig } from '../monitoring/sentrySignals.js';
 import { addonTierProducts, legacyAddonProductId } from '../modules/billing/addonProductCatalog.js';
 import { readSubscriptionProductBaseId } from '../modules/billing/subscriptionProductCatalog.js';
+import { captionSlotsMax } from '../modules/captions/captionCapacity.js';
 import {
   defaultExtraAccountSetEntitlementId,
   extraAccountSetProductIds
@@ -173,10 +174,11 @@ export type ServerConfig = {
   publishMaxConcurrent: number;
   /**
    * AI caption requests that may hold clip media at once on one instance
-   * (AI_CAPTION_MAX_CONCURRENT, 1-16). Unset (the default since 2026-11-28),
-   * the app sizes it from the instance's memory limit: about 80 MB per
-   * request, so 3 on a 512 MB instance and 16 on a 2 GB one; 3 when the
-   * limit cannot be read (captionCapacity.ts). Setting it overrides that.
+   * (AI_CAPTION_MAX_CONCURRENT, 1-64 since 2026-12-07, was 1-16). Unset (the
+   * default since 2026-11-28), the app sizes it from the instance's memory
+   * limit: about 80 MB per request, so 3 on a 512 MB instance, 22 on 2 GB and
+   * 48 on 4 GB; 3 when the limit cannot be read (captionCapacity.ts).
+   * Setting it overrides that.
    */
   aiCaptionMaxConcurrent?: number;
   /**
@@ -1111,7 +1113,7 @@ export const readServerConfig = (env: EnvSource = process.env): ServerConfig => 
     publishMaxConcurrent: readBoundedPositiveInteger(env, 'PUBLISH_MAX_CONCURRENT', 4, 32),
     // Unset: the app sizes it from the instance memory (captionCapacity.ts).
     aiCaptionMaxConcurrent: readOptional(env, 'AI_CAPTION_MAX_CONCURRENT') === undefined
-      ? undefined : readBoundedPositiveInteger(env, 'AI_CAPTION_MAX_CONCURRENT', 3, 16),
+      ? undefined : readBoundedPositiveInteger(env, 'AI_CAPTION_MAX_CONCURRENT', 3, captionSlotsMax),
     aiCaptionMediaInput: readAiCaptionMediaInput(env),
     aiCaptionSmartEnabled: readBoolean(env, 'AI_CAPTION_SMART_ENABLED', false),
     tikTokDirectPostEnabled: readBoolean(env, 'TIKTOK_DIRECT_POST_ENABLED', false),

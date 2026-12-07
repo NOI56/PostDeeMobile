@@ -15,8 +15,14 @@ export const captionRequestMemoryBytes = 80 * 1024 * 1024;
 export const captionReservedMemoryBytes = 250 * 1024 * 1024;
 // The former fixed default, kept when the memory limit cannot be read.
 export const captionSlotsFallback = 3;
-// The most AI_CAPTION_MAX_CONCURRENT accepts.
-export const captionSlotsMax = 16;
+// The most slots one instance takes, sized or set (AI_CAPTION_MAX_CONCURRENT).
+// Raised from 16 on 2026-12-07 (owner) so a bigger instance gets what its
+// memory allows (2 GB 22, 4 GB 48) with no code change. 64 stays inside the
+// Gemini Tier 1 quota of the Production project (4,000 requests and 4 M
+// input tokens per minute per model; peak about 5,000-8,500 tokens per
+// request): even if every caption were a 10 s Standard one, 64 slots send
+// about 64 x 6 = 384 requests a minute, about 80% of what 4 M tokens carry.
+export const captionSlotsMax = 64;
 
 export type CaptionCapacity =
   | { slots: number; source: 'setting' }

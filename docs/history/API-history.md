@@ -15,6 +15,25 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## AI caption ceiling raised to 64 (2026-12-07, local candidate)
+
+Owner request: upgrading the Render API instance should raise how many AI
+captions run at once with no code change. The memory-based sizing from
+2026-11-28 stopped at 16, so the 2 GB and 4 GB instances both got 16.
+
+- `captionSlotsMax` is now 64: unset `AI_CAPTION_MAX_CONCURRENT` gives
+  3 on 512 MB (unchanged, what Production and Staging run today), 22 on 2 GB,
+  48 on 4 GB and 64 from about 5.4 GB. The setting itself accepts 1–64.
+- Why 64: Google AI Studio (read 2026-12-07) shows the Production Gemini
+  project on Tier 1 with 4,000 requests and 4 M input tokens per minute for
+  each caption model (Standard, Smart and the backup model have separate
+  quotas). The 28-day peak was 5–9 requests and 34K–42K tokens per minute,
+  about 5,000–8,500 tokens per request. If every caption were a 10 s
+  Standard one, 64 slots would send about 384 requests a minute, about 80% of
+  what 4 M tokens carry at the high end.
+- No route, field or error code changed. Instances keep 3 slots until their
+  memory grows.
+
 ## Social connection trace keeps what PostProxy said (2026-12-06, local candidate)
 
 Owner report: connecting YouTube Shorts with a Google account that has no

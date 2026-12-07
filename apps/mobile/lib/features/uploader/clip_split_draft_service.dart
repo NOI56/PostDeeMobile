@@ -267,6 +267,9 @@ class ClipSplitDraftService {
           // Rendered parts are disposable temporary files, so the store may
           // move them in. A full-length draft must copy the retained source.
           moveVideoFile: !part.isOriginal,
+          // Stop ends a part's copy and hash too; the rollback below then
+          // finds nothing of the stopped part.
+          isCancelled: () => _isCancelled(request),
           // Each new media intent starts without another clip's consent,
           // upload receipt, cover frame or scheduled time.
         ));

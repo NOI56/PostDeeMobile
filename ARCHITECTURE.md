@@ -1441,7 +1441,16 @@ split, but a folder made in the current run never is, because Create post may
 still hold one of its parts as its clip. Media fingerprints hash
 video files with the platform's SHA-256 (Android `FileDigest.kt`; iOS
 `FileDigest` in `AppDelegate.swift`, CryptoKit; `file_digest` channel) and
-fall back to Dart's identical digest. A `clip_split_engine` analytics
+fall back to Dart's identical digest. The split's Stop can end a draft save
+at once (2026-12-07): the save of the original and of each part carries
+`PublishDraftSaveRequest.isCancelled`, and the file draft store then copies
+the clip in 4 MB chunks, stops waiting for the platform digest (polled every
+100 ms, its answer ignored) or stops Dart's digest between chunks, deletes
+its `.next` folder, puts a moved part back and throws
+`PublishDraftSaveCancelledException`. A stopped save keeps nothing new and
+leaves the stored draft unchanged; once promotion starts the save completes.
+Every other save has no check and behaves as before. A `clip_split_engine`
+analytics
 event records the engines, skip/fallback codes and time buckets; test builds
 also keep `clip-split-debug.log` in the app support folder. See
 `docs/superpowers/plans/2026-11-04-clip-splitting.md`.
@@ -1469,8 +1478,9 @@ and the last rejected outputs.
 
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.
-Previous-step check marks depend on current input readiness, including the
-existing account/settings readiness gate for destinations. These cues keep the
+An earlier step's check mark follows that step's own Next check: channels pass
+`_channelsRefusal`, a clip is chosen and no chosen channel finds it too long
+(a channel's chosen part counts instead), and a caption exists. These cues keep the
 existing validation and publishing behavior.
 
 Local Save draft is explicit. The full-screen close action offers continue,

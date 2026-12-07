@@ -4393,21 +4393,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(_referenceNavButton('Create post'));
     await tester.pumpAndSettle();
-    final pickVideoButton =
-        find.byKey(const ValueKey('uploader-video-preview-picker'));
-    await tester.ensureVisible(pickVideoButton);
-    await tester.pumpAndSettle();
-    await tester.tap(pickVideoButton);
-    await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
-    await tester.pumpAndSettle();
-    final captionField = find.byKey(const ValueKey('uploader-caption-field'));
-    await tester.enterText(captionField, 'Scheduled shell clip');
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
-    await tester.pumpAndSettle();
-
+    // The wizard walks channels, clip, caption, then review.
     final selectAll =
         find.byKey(const ValueKey('uploader-select-all-platforms'));
     await tester.scrollUntilVisible(
@@ -4417,6 +4404,21 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(selectAll);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
+    await tester.pumpAndSettle();
+
+    final pickVideoButton =
+        find.byKey(const ValueKey('uploader-video-preview-picker'));
+    await tester.ensureVisible(pickVideoButton);
+    await tester.pumpAndSettle();
+    await tester.tap(pickVideoButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
+    await tester.pumpAndSettle();
+
+    final captionField = find.byKey(const ValueKey('uploader-caption-field'));
+    await tester.enterText(captionField, 'Scheduled shell clip');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('uploader-wizard-next')));
     await tester.pumpAndSettle();

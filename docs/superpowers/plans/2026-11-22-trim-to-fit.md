@@ -28,9 +28,11 @@ The owner found the warning on Next confusing and asked for it to go. Now:
   (option A) from three rendered options.
 - The sheet (`showVideoTrimChoiceSheet`) is titled **ตัดคลิปให้พอดี**: the
   over-length channels with "รับได้ไม่เกิน m:ss นาที", then two choice tiles,
-  **ตัดอัตโนมัติ** and **เลือกช่วงเอง**, a quiet "แบ่งเป็นหลายตอนแทน" link
-  when the split plan applies, the channels that keep the whole clip and the
-  note that the original stays. "ยังไม่ตัด" is gone; closing the sheet changes
+  **ตัดอัตโนมัติ** and **เลือกช่วงเอง**, the channels that keep the whole
+  clip and the note that the original stays. Its quiet "แบ่งเป็นหลายตอนแทน"
+  link was removed on 2026-12-07 (owner decision): the clip step's long-clip
+  box already has its own **แบ่งเป็นหลายตอน** tile right beside the trim
+  tile. "ยังไม่ตัด" is gone; closing the sheet changes
   nothing. Both choices stay on the clip step.
 - Each trimmed row on the card shows "ส่งช่วง {start}–{end}" and **แก้ช่วง**,
   which opens the trimmer for that channel.
@@ -43,8 +45,85 @@ The owner found the warning on Next confusing and asked for it to go. Now:
   disabled). Keys `uploader-clip-split-prompt` / `uploader-clip-split-open`
   are unchanged.
 
+## Update 2026-12-06: one box above the length card, connected channels only
+
+The owner found both ways out hard to see (the trim button sat under five
+channel rows and the split row under the card) and asked for them at the top,
+with the card limited to the member's own channels and a first-time
+explanation. This replaces the two positions chosen on 2026-11-23:
+
+- The length card lists only the connected channels, in its own order; with
+  none connected (or while the list is unknown) it lists all five. Its two
+  notes follow their rows: the TikTok draft note shows with the TikTok row and
+  the Shorts black-bar note with the YouTube Shorts row.
+- **ตัดคลิปให้พอดี** and **แบ่งเป็นหลายตอน** sit side by side in one box
+  directly above the card (`LongClipActions`, `long_clip_actions.dart`), under
+  the heading "คลิปนี้ยาวเกิน N ช่องทาง". Each tile keeps one line that says
+  what it does ("โพสต์ช่วงเดียว" / "โพสต์ครบทั้งคลิป"). The box shows only
+  while a listed channel is too long and has no part; the tiles stack when
+  they do not fit side by side. The card no longer has a button and
+  `clip_split_prompt.dart` is gone. Keys `video-duration-trim-to-fit`,
+  `uploader-clip-split-prompt` and `uploader-clip-split-open` moved to the
+  tiles.
+- "Trim video to fit" now trims the listed (connected) channels only, and the
+  split tile shows only when a listed channel is too long.
+- The first time an account has a clip that is too long for a connected
+  channel, with both tiles usable, a guide dims the screen, redraws the box
+  over the real one and explains both actions (`LongClipGuideLayer`). Unlike
+  the caption step's guide it can be closed: "เข้าใจแล้ว" closes it, and a tap
+  on either tile closes it and runs that action. It is remembered per account
+  on the device (`long_clip_guide_store.dart`) and cleared with the account.
+
+## Update 2026-12-06: channels come before the clip
+
+In the same change the owner moved the channels step to the front: the seller
+walks channels, clip, caption, review. For trim to fit this means:
+
+- The length card, the box, its count, "trim video to fit", the "fits" line in
+  the trim sheet, the split offer and the first-time guide follow the
+  **chosen** channels. With none chosen they follow the connected ones, and
+  with none connected all five (`_lengthGuidePlatforms`).
+- Next on the clip step still shows no prompt. While a chosen channel is too
+  long and has no part, Next stays on the clip step and shows that channel's
+  message; the box on the same step is the way out. Before this change the
+  channels step, which came after the caption, was where that message
+  appeared.
+- Entering review checks the clip again, so a channel added later that the
+  clip is too long for takes the seller back to the clip step.
+- Since the device check of 2026-12-06 that message names the box's tiles
+  ("เลือก “ตัดคลิปให้พอดี” หรือ “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่",
+  or the one tile offered) instead of telling the seller to deselect the
+  channel, and Next on the clip step returns straight to the review check
+  when that check is what sent the seller back.
+
+## Update 2026-12-07: no length warning or trim on the channels step
+
+The owner decided that the channels step is only about choosing channels and
+their settings; trimming and splitting are chosen on the clip step. This
+replaces the channel-row behaviour of the 2026-11-22 design (item 4 below)
+and the "duration line on the channels step, where a tap still offers
+trimming" of the 2026-11-23 update:
+
+- A channel row shows no red length line, no "แตะเพื่อตัดให้พอดี", no
+  scissors or block icon, for a clip that is too long or too short. It ticks
+  and unticks like any other connected channel, and a tap never opens the
+  trim sheet.
+- A trimmed channel's row no longer shows "ตัดเหลือ …" or **แก้ช่วง**. The
+  part shows on the clip step's length card ("ส่งช่วง …" with **แก้ช่วง**)
+  and on review, is kept when the channel is unticked and ticked again, and
+  is still what is sent.
+- "เลือกทั้งหมด" and saved channel sets choose every connected channel,
+  including those the clip is too long for.
+- The clip step's Next and the review check still stop a chosen channel that
+  is too long (or too short) and has no part. Review's length notice now
+  offers "แก้คลิป", which goes to the clip step, instead of "แก้ช่องทาง".
+- Unchanged: the clip set composer's row for a channel with no prepared clip,
+  the saved clip set editor's locked rows (it has no clip step), and the
+  website composer.
+
 The numbered flow below is the 2026-11-22 design; item 1 is replaced by the
-update above.
+2026-11-23 update, the button and split-row positions and the step order
+by the 2026-12-06 updates, and item 4 by the 2026-12-07 update.
 
 ## What the seller sees
 
@@ -65,7 +144,8 @@ update above.
    than the channel minimum (or 1 s), and never outside the clip.
 3. **Clip step status.** The duration guide and warnings show a trimmed channel
    as fitting ("ตัดเหลือ {length}").
-4. **Channels step.** A trimmed channel is selectable and shows
+4. **Channels step** (replaced 2026-12-07: the row shows no length state or
+   trim; see the update above). A trimmed channel is selectable and shows
    "ตัดเหลือ {length} ({start}–{end})" with **แก้ช่วง**. An over-length channel
    without a part keeps its duration line, adds "แตะเพื่อตัดให้พอดี", and a tap
    offers trimming for that channel (then selects it); "not now" leaves it
@@ -129,7 +209,9 @@ update above.
 - Changed expectations: four existing tests asserted that an over-length row has
   no tap action. They now tap it, dismiss the trim offer with "not now", and
   check the channel stays unselected (`uploader_duration_alerts_test` ×3,
-  `uploader_channels_english_test` ×1).
+  `uploader_channels_english_test` ×1). Since 2026-12-07 these tests expect
+  the row to tick and the clip step to stop the channel instead, and
+  `uploader_channels_no_length_test` covers the rule per platform.
 - Offline renders of the sheet, trimmer (light, dark, 360 dp at 2.0x), channel
   rows and review were checked by eye.
 - Not yet checked: a real phone (FFmpeg cut of a watermarked or sideways clip,

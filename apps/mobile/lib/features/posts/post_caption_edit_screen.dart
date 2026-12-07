@@ -7,6 +7,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_skeleton.dart';
@@ -269,15 +270,15 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
       return await showDialog<bool>(
               context: context,
               builder: (context) => AlertDialog(
-                    title: Text(_text('ทิ้งการแก้ไข?')),
-                    content: Text(_text('แคปชั่นที่แก้ไขยังไม่ได้บันทึก')),
+                    title: PostDeeBalancedWrap(child: Text(_text('ทิ้งการแก้ไข?'))),
+                    content: PostDeeBalancedWrap(child: Text(_text('แคปชั่นที่แก้ไขยังไม่ได้บันทึก'))),
                     actions: [
                       TextButton(
                           onPressed: () => Navigator.pop(context, false),
-                          child: Text(_text('แก้ไขต่อ'))),
+                          child: PostDeeBalancedWrap(child: Text(_text('แก้ไขต่อ')))),
                       TextButton(
                           onPressed: () => Navigator.pop(context, true),
-                          child: Text(_text('ทิ้งการแก้ไข')))
+                          child: PostDeeBalancedWrap(child: Text(_text('ทิ้งการแก้ไข'))))
                     ],
                   )) ??
           false;
@@ -315,7 +316,7 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
         if (action != null)
           Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: TextButton(onPressed: onAction, child: Text(action))),
+              child: TextButton(onPressed: onAction, child: PostDeeBalancedWrap(child: Text(action)))),
       ]);
 
   @override
@@ -351,8 +352,8 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                       action: _text('ลองใหม่'),
                       onAction: () => unawaited(_load()))
                 else ...[
-                  Text(postCaptionEditorIntroText(context, _post.changeRules),
-                      style: Theme.of(context).textTheme.bodyMedium),
+                  PostDeeBalancedWrap(child: Text(postCaptionEditorIntroText(context, _post.changeRules),
+                      style: Theme.of(context).textTheme.bodyMedium)),
                   const SizedBox(height: AppTheme.spaceLg),
                   if (blocked != null && _error == null) ...[
                     _notice(postCaptionErrorText(
@@ -395,8 +396,8 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                             decoration: InputDecoration(
                                 labelText: _text('แคปชั่น'),
                                 error: _validated && _validationError != null
-                                    ? Text(postCaptionValidationText(
-                                        context, _validationError!))
+                                    ? PostDeeBalancedWrap(child: Text(postCaptionValidationText(
+                                        context, _validationError!)))
                                     : null))),
                   if (!_separate &&
                       _platforms.contains(SocialPlatform.instagramReels))
@@ -422,14 +423,14 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                                 decoration: InputDecoration(
                                     labelText: _text('ชื่อคลิป YouTube'),
                                     error: _validated && _titleError != null
-                                        ? Text(postCaptionValidationText(
-                                            context, _titleError!))
+                                        ? PostDeeBalancedWrap(child: Text(postCaptionValidationText(
+                                            context, _titleError!)))
                                         : null))
                           else ...[
-                            Text(_text('ชื่อจากแคปชั่น'),
-                                style: Theme.of(context).textTheme.labelLarge),
+                            PostDeeBalancedWrap(child: Text(_text('ชื่อจากแคปชั่น'),
+                                style: Theme.of(context).textTheme.labelLarge)),
                             const SizedBox(height: AppTheme.spaceSm),
-                            Text(_youtubeTitle),
+                            PostDeeBalancedWrap(child: Text(_youtubeTitle)),
                           ],
                           Align(
                               alignment: AlignmentDirectional.centerStart,
@@ -442,9 +443,9 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                                             }
                                             _customTitle = !_customTitle;
                                           }),
-                                  child: Text(_text(_customTitle
+                                  child: PostDeeBalancedWrap(child: Text(_text(_customTitle
                                       ? 'ใช้ชื่อจากแคปชั่น'
-                                      : 'ปรับชื่อเฉพาะ YouTube')))),
+                                      : 'ปรับชื่อเฉพาะ YouTube'))))),
                         ])),
                   ],
                 ],
@@ -467,8 +468,8 @@ class _PostCaptionEditScreenState extends State<PostCaptionEditScreen> {
                                   child:
                                       CircularProgressIndicator(strokeWidth: 2))
                               : const Icon(Icons.check),
-                          label: Text(_text(
-                              _saving ? 'กำลังบันทึก...' : 'บันทึกแคปชั่น')))))),
+                          label: PostDeeBalancedWrap(child: Text(_text(
+                              _saving ? 'กำลังบันทึก...' : 'บันทึกแคปชั่น'))))))),
         ));
   }
 }

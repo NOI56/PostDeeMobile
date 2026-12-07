@@ -2,7 +2,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { RunWithActiveOwner } from '../account/ownerOperationQueue.js';
 import type { MonthlyAddonStore } from '../billing/monthlyAddonStore.js';
 
-import { countCurrentMonthPostUnits } from './postUsage.js';
+import {
+  countAllowancePostUnits,
+  readWindowedPostUnitLimit,
+  type PostQuotaWindow
+} from './postUsage.js';
 import type { PlatformDailyLimitPost } from './platformDailyPostLimits.js';
 import type { PostPageCursor } from './postPageCursor.js';
 import {
@@ -214,6 +218,9 @@ export type CreatePostWithinMonthlyLimitInput = CreatePostInput & {
   // an add-on unit.
   monthlyPostUnitLimit: number | null;
   includeMonthlyAddons?: boolean;
+  // Basic's welcome grant: the limit counts only posts created inside this
+  // window (not the calendar month), and is 0 once `now` is outside it.
+  quotaWindow?: PostQuotaWindow;
   now: string;
 };
 
@@ -372,7 +379,9 @@ export type PostStore = {
   // Global aggregate only: used by the opt-in real-publisher activation guard.
   // It deliberately returns no post, owner, caption, or media details.
   countPublishBacklog: () => Promise<number>;
-  countMonthlyPostUnits: (input: { userId: string; now: string }) => Promise<number>;
+  // Allowance units used in the current UTC month, or inside `quotaWindow`
+  // when given (Basic's welcome grant).
+  countMonthlyPostUnits: (input: { userId: string; now: string; quotaWindow?: PostQuotaWindow }) => Promise<number>;
   countAddonPostUnits: (input: { userId: string }) => Promise<number>;
   create: (input: CreatePostInput) => Promise<QueuedPost>;
   findIdempotent: (input: FindIdempotentPostInput) => Promise<QueuedPost | undefined>;
@@ -460,8 +469,9 @@ export type PostStore = {
   // final status once every platform has its result. False when the post is
   // missing, not a PostProxy post, or already final (another result won).
   finalizeProviderPublish?: (input: FinalizeInterruptedPublishInput) => Promise<boolean>;
-  // PostProxy publishing: returns the post unit one platform used because the
-  // post never reached that platform. At most once per platform (it joins
+  // PostProxy publishing, and the in-process publisher (unsentPostUnits.ts):
+  // returns the post unit one platform used because the post never reached
+  // that platform. At most once per platform (it joins
   // refundedPlatforms in the same step); an add-on unit is returned first,
   // like a platform removal. Under the owner lock, like post creation. True
   // only for the call that returned it; false when the post is missing, the
@@ -644,10 +654,11 @@ export const createPostStore = ({
       posts.filter(
         (post) => (post.status === 'QUEUED' || post.status === 'PUBLISHING') && post.publishProvider === undefined
       ).length,
-    countMonthlyPostUnits: async ({ userId, now }) =>
-      countCurrentMonthPostUnits(
+    countMonthlyPostUnits: async ({ userId, now, quotaWindow }) =>
+      countAllowancePostUnits(
         posts.filter((post) => post.userId === userId),
-        new Date(now)
+        new Date(now),
+        quotaWindow
       ),
     countAddonPostUnits: async ({ userId }) => posts.filter(post => post.userId === userId)
       .reduce((total, post) => total + (post.addonPostUnits ?? 0), 0),
@@ -668,15 +679,17 @@ export const createPostStore = ({
       }
       // There is no await between counting and inserting: concurrent memory
       // reservations share the same combined allowance without overspending it.
-      const usedPostUnits = countCurrentMonthPostUnits(
+      const usedPostUnits = countAllowancePostUnits(
         posts.filter((post) => post.userId === input.userId),
-        new Date(input.now)
+        new Date(input.now),
+        input.quotaWindow
       );
+      const unitLimit = readWindowedPostUnitLimit(input.monthlyPostUnitLimit, input.now, input.quotaWindow);
 
       const addonUsed = posts.filter(post => post.userId === input.userId)
         .reduce((total, post) => total + (post.addonPostUnits ?? 0), 0);
-      const neededAddonUnits = input.monthlyPostUnitLimit === null ? 0
-        : Math.max(0, input.platforms.length - Math.max(0, input.monthlyPostUnitLimit - usedPostUnits));
+      const neededAddonUnits = unitLimit === null ? 0
+        : Math.max(0, input.platforms.length - Math.max(0, unitLimit - usedPostUnits));
       if (neededAddonUnits > Math.max(0, addonPostUnits - addonUsed)) {
         return { ok: false };
       }

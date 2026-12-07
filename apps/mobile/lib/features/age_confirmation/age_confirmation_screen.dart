@@ -97,7 +97,7 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
             Icon(Icons.language, size: 20, color: AppTheme.textMuted),
             const SizedBox(width: AppTheme.spaceSm),
             Flexible(
-                child: Text(postDeeLanguageName(current), style: labelStyle)),
+                child: PostDeeBalancedWrap(child: Text(postDeeLanguageName(current), style: labelStyle))),
             const SizedBox(width: AppTheme.spaceXs),
             Icon(Icons.expand_more, size: 18, color: AppTheme.textMuted),
           ]),
@@ -117,7 +117,7 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
             fontWeight: FontWeight.w600,
           ),
         ),
-        child: Text(label, textAlign: TextAlign.center),
+        child: PostDeeBalancedWrap(child: Text(label, textAlign: TextAlign.center)),
       );
 
   @override
@@ -148,15 +148,15 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
                 const SizedBox(height: AppTheme.spaceXl),
                 Semantics(
                   header: true,
-                  child: Text(
+                  child: PostDeeBalancedWrap(child: Text(
                       keepWordsTogether(AgeConfirmationCopy.title(context)),
-                      style: AppTheme.screenTitle),
+                      style: AppTheme.screenTitle)),
                 ),
                 const SizedBox(height: AppTheme.spaceMd),
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   keepWordsTogether(AgeConfirmationCopy.body(context)),
                   style: AppTheme.bodyText.copyWith(height: 1.55),
-                ),
+                )),
                 const SizedBox(height: AppTheme.spaceMd),
                 PostDeeNotice(
                   subtle: true,
@@ -183,15 +183,15 @@ class _AgeConfirmationScreenState extends State<AgeConfirmationScreen> {
                 PostDeePressFeedback(child: FilledButton(
                   key: const ValueKey('age-confirmation-confirm'),
                   onPressed: _busy ? null : _confirm,
-                  child: Text(AgeConfirmationCopy.confirm(context),
-                      textAlign: TextAlign.center),
+                  child: PostDeeBalancedWrap(child: Text(AgeConfirmationCopy.confirm(context),
+                      textAlign: TextAlign.center)),
                 )),
                 const SizedBox(height: AppTheme.spaceMd),
                 PostDeePressFeedback(child: OutlinedButton(
                   key: const ValueKey('age-confirmation-under-age'),
                   onPressed: _busy ? null : _declineAge,
-                  child: Text(AgeConfirmationCopy.underAge(context),
-                      textAlign: TextAlign.center),
+                  child: PostDeeBalancedWrap(child: Text(AgeConfirmationCopy.underAge(context),
+                      textAlign: TextAlign.center)),
                 )),
               ],
             ),

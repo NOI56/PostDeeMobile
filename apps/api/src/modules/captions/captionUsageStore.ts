@@ -32,6 +32,9 @@ export type RealClipCaptionUsageStore = {
     limit: number;
     units?: number;
     includeMonthlyAddons?: boolean;
+    // Without add-ons (Basic's welcome pool): still refuse an owner whose
+    // account is being deleted. Add-on reservations always do.
+    lockActiveOwner?: boolean;
     now?: string;
   }) => Promise<RealClipCaptionUsageReservation>;
   // Removes only this reservation, never another concurrent request's usage.

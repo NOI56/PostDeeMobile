@@ -323,19 +323,19 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(main).decoration!.error, isNotNull);
-    await goToUploaderStep(tester, 2);
+    // The caption's Next runs the review check; a caption over its limit
+    // keeps the seller on the caption step.
     await _tap(tester, 'uploader-wizard-next');
     expect(_key('uploader-step-body-3'), findsNothing);
     expect(_key('clip-group-embedded-review'), findsNothing);
+    expect(_key('uploader-step-caption'), findsOneWidget);
     expect(find.textContaining('2,200'), findsWidgets);
-    await goToUploaderStep(tester, 1);
     await revealVideoEnglishControl(tester, main);
     expect(tester.widget<TextField>(main).controller!.text, 'x' * 2201);
     expect(_key('uploader-caption-limits'), findsNothing);
     await tester.enterText(main, 'A corrected shared caption');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await goToUploaderStep(tester, 2);
     await _tap(tester, 'uploader-wizard-next');
     expect(_key('clip-group-embedded-review'), findsOneWidget);
     expect(fixture.apiWrites, 0);
@@ -540,9 +540,11 @@ void main() {
           customFull);
       expect(tester.state(find.byType(UploaderScreen)), same(state));
       expect(fixture.store.savedRequests, hasLength(writes));
-      await _tap(tester, 'uploader-wizard-next');
-      expect(_key('uploader-step-platforms'), findsOneWidget);
+      // The set's channels step comes first in the order; the header
+      // reaches it, and the caption's Next then enters review.
+      await goToUploaderStep(tester, 2);
       await _capture(tester, '${mode.name}-channels');
+      await goToUploaderStep(tester, 1);
       await _tap(tester, 'uploader-wizard-next');
       expect(_key('clip-group-embedded-review'), findsOneWidget);
       expect(find.byType(Scaffold), findsOneWidget);

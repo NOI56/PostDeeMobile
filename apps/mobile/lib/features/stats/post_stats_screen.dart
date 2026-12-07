@@ -196,8 +196,8 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
         key: const ValueKey('post-stats-account-sets'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(_text('ดูยอดของบัญชี', 'Show stats for'),
-              style: AppTheme.labelText),
+          PostDeeBalancedWrap(child: Text(_text('ดูยอดของบัญชี', 'Show stats for'),
+              style: AppTheme.labelText)),
           const SizedBox(height: AppTheme.spaceXs),
           SingleChildScrollView(
             key: const ValueKey('post-stats-account-set-scroll'),
@@ -366,7 +366,7 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
       ],
       if (summary.platforms.isNotEmpty) ...[
         const SizedBox(height: AppTheme.spaceXl),
-        Text(_text('แยกตามแอป', 'By app'), style: AppTheme.sectionTitle),
+        PostDeeBalancedWrap(child: Text(_text('แยกตามแอป', 'By app'), style: AppTheme.sectionTitle)),
         const SizedBox(height: AppTheme.spaceSm),
         _card(
           key: const ValueKey('post-stats-platforms'),
@@ -384,15 +384,15 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
             'Each app counts views in its own way'),
       ),
       const SizedBox(height: AppTheme.spaceXl),
-      Text(_text('โพสต์ยอดวิวสูงสุด', 'Top posts by views'),
-          style: AppTheme.sectionTitle),
+      PostDeeBalancedWrap(child: Text(_text('โพสต์ยอดวิวสูงสุด', 'Top posts by views'),
+          style: AppTheme.sectionTitle)),
       const SizedBox(height: AppTheme.spaceSm),
       if (posts.posts.isEmpty)
-        Text(
+        PostDeeBalancedWrap(child: Text(
             keepWordsTogether(_text('ยังไม่มีโพสต์ที่มีสถิติในช่วงนี้',
                 'No posts with stats in this period yet')),
             key: const ValueKey('post-stats-posts-empty'),
-            style: AppTheme.labelText)
+            style: AppTheme.labelText))
       else
         _card(
           key: const ValueKey('post-stats-posts'),
@@ -454,7 +454,7 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
     final views = formatPostStatsCount(summary.totals.views, code);
     return _card(key: const ValueKey('post-stats-totals'), children: [
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: AppTheme.labelText),
+        PostDeeBalancedWrap(child: Text(label, style: AppTheme.labelText)),
         const SizedBox(height: AppTheme.spaceXs),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -464,9 +464,9 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
             Semantics(
               label: '$label $views',
               child: ExcludeSemantics(
-                child: Text(views,
+                child: PostDeeBalancedWrap(child: Text(views,
                     key: const ValueKey('post-stats-total-views'),
-                    style: AppTheme.screenTitle),
+                    style: AppTheme.screenTitle)),
               ),
             ),
             PostStatsChangeBadge(
@@ -501,8 +501,8 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
             const SizedBox(width: AppTheme.spaceSm),
           ],
           Expanded(
-            child: Text(platform?.label ?? totals.platform,
-                style: AppTheme.bodyStrong),
+            child: PostDeeBalancedWrap(child: Text(platform?.label ?? totals.platform,
+                style: AppTheme.bodyStrong)),
           ),
         ]),
         const SizedBox(height: AppTheme.spaceSm),
@@ -541,9 +541,9 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
               children: [
                 SizedBox(
                   width: 24,
-                  child: Text('$rank',
+                  child: PostDeeBalancedWrap(child: Text('$rank',
                       style: AppTheme.bodyStrong
-                          .copyWith(color: AppTheme.textMuted)),
+                          .copyWith(color: AppTheme.textMuted))),
                 ),
                 const SizedBox(width: AppTheme.spaceSm),
                 // The numbers sit under the still and the caption, so all
@@ -563,13 +563,13 @@ class _PostStatsScreenState extends State<PostStatsScreen> {
                                 children: [
                                   // The caption is the member's own text:
                                   // never translated.
-                                  Text(
+                                  PostDeeBalancedWrap(child: Text(
                                       caption.isEmpty
                                           ? _text('โพสต์ของคุณ', 'Your post')
                                           : caption,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: AppTheme.bodyStrong),
+                                      style: AppTheme.bodyStrong)),
                                   if (accountName != null)
                                     Text(accountName,
                                         key: ValueKey(

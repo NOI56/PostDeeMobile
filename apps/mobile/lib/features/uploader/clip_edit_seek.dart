@@ -11,6 +11,7 @@ import 'package:video_player/video_player.dart';
 /// (owner, POCO M6 Pro, 2026-12-04). Here each seek waits until the player has
 /// drawn its picture (its buffering ends) before the newest wanted time is
 /// sent, so pictures keep coming during the drag and the last one is exact.
+/// The cover picker's frame slider uses it the same way (owner, 2026-12-06).
 class ClipEditSeekQueue {
   ClipEditSeekQueue({
     required this.playerFor,

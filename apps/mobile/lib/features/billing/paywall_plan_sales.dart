@@ -82,12 +82,12 @@ class PlanSalesClosedLabel extends StatelessWidget {
         ),
         if (note != null) ...[
           const SizedBox(height: AppTheme.spaceXs),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             keepWordsTogether(note),
             key: noteKey,
             textAlign: TextAlign.center,
             style: AppTheme.captionText.copyWith(color: AppTheme.textSecondary),
-          ),
+          )),
         ],
       ],
     );

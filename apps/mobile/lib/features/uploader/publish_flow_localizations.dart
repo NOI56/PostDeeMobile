@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
+import '../shared/postdee_line_breaks.dart';
 
 bool publishFlowUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -278,10 +279,10 @@ class PublishFlowText extends StatelessWidget {
   final bool? softWrap;
   @override
   Widget build(BuildContext context) =>
-      Text(localizePublishFlowMessage(context, message),
+      PostDeeBalancedWrap(child: Text(localizePublishFlowMessage(context, message),
           style: style,
           textAlign: textAlign,
           maxLines: maxLines,
           overflow: overflow,
-          softWrap: softWrap);
+          softWrap: softWrap));
 }

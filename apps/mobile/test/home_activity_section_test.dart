@@ -1311,6 +1311,18 @@ void main() {
       draft: _draft('channels', platforms: {}),
       step: 'ช่องทาง'
     ),
+    // Create post asks for the channels first, so they come before the
+    // caption.
+    (
+      name: 'no channels and a blank caption',
+      draft: _draft('channels-blank', caption: '', platforms: {}),
+      step: 'ช่องทาง'
+    ),
+    (
+      name: 'no channels and a caption to review',
+      draft: _draft('channels-review', needsReview: true, platforms: {}),
+      step: 'ช่องทาง'
+    ),
     (name: 'ready for review', draft: _draft('review-ready'), step: 'ตรวจทาน'),
   ]) {
     testWidgets('next action is derived from ${entry.name}', (tester) async {

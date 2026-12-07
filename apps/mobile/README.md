@@ -1,5 +1,446 @@
 # PostDee Mobile
 
+## A capacity alert opens the admin console (2026-12-07)
+
+Branch `claude/alert-switch-sticker-fallback`. Administrators get a
+`team_capacity_alert` push when a capacity number reaches its "watch" or
+"problem" level; tapping it did nothing useful.
+
+- A tap on that push, from the system tray or the in-app notifications list,
+  opens the admin console (`<API base URL>/admin`) in the phone's browser
+  (`features/notifications/admin_console_link.dart`). The address is built
+  from the configured API base URL. If the browser cannot open, nothing is
+  shown. Ordinary members never receive this push. No new text.
+- Support chat: the server now sends an emoji as the text of a sticker or
+  picture message for older builds. This build draws the sticker or picture
+  and never shows that text (`test/support_chat_media_test.dart`).
+- Checks: `flutter analyze` clean and the full `flutter test` suite (results
+  in the pull request). Not checked on a device: the push itself needs an
+  administrator account and a real capacity alert.
+- Ships in the next store build after 2015.
+
+## Create post: the channels step no longer warns about clip length or offers trimming (2026-12-07)
+
+Branch `claude/channels-step-no-trim-41947f`. Looking at the channels step,
+where the TikTok row showed the red line "TikTok ต้องใช้คลิปยาวไม่เกิน 10 นาที
+จึงโพสต์ช่องทางนี้ไม่ได้", the link "แตะเพื่อตัดให้พอดี" and scissors in place of
+the tick circle, the owner decided: "ถ้าลูกค้าอยากตัดอัตโนมัติหรือเลือกช่วงเอง
+เดี๋ยวเขาไปเลือกตรงช่องคลิป ไม่ต้องมาเลือกตรงช่องทาง". The length line and the
+tap-to-trim go from every app's row (TikTok, YouTube Shorts, Instagram Reels,
+Facebook Page Reels, Threads). The channels step is now only about choosing
+channels and their settings; trimming and splitting live on the clip step
+(the long-clip box and the length card).
+
+- **Rows.** A channel the clip is too long or too short for looks like any
+  other connected channel: no red length line, no "แตะเพื่อตัดให้พอดี", no
+  scissors or block icon, and no "โพสต์ช่องทางนี้ไม่ได้" in place of its settings
+  summary. A tap never opens the trim sheet.
+- **Ticking.** Its tick circle works both ways (`_setPlatformSelected` no
+  longer refuses a channel with a length problem).
+- **"เลือกทั้งหมด"** selects every connected channel
+  (`_selectAllConnectedPlatforms`).
+- **Saved channel sets** no longer leave out a channel the clip is too long
+  for; the "คลิปยาวเกิน: {platforms}" part of the applied message is gone.
+- **A trimmed channel** no longer shows "ตัดเหลือ {length} ({start}–{end})" or
+  "แก้ช่วง" on its row. Its part shows on the clip step's length card
+  ("ส่งช่วง …" with "แก้ช่วง") and on review ("ส่งช่วง {start}–{end}
+  ({length})"); it is kept when the channel is unticked and ticked again, and
+  it is still what is sent.
+- **Review's length notice** (`uploader-selected-duration-error`) keeps its
+  message but its action is now "แก้คลิป", which opens the clip step with the
+  clip step's own message naming the box's tiles; Next there returns to the
+  review check. It used to be "แก้ช่องทาง" to the channels step. The
+  unreachable guard in `_reviewThenPostWhileLocked` also points at the clip
+  step now.
+- **Strings removed** from all seven languages: 'Tap to trim to fit',
+  'Video too long: {platforms}' and 'Edit channels'.
+- **Code removed:** `_offerChannelTrim`, `_channelTrimRowLabels`, the row's
+  trim label, trim hint and scissors branch, and
+  `ChannelPresetSkipReason.videoTooLong`. `_PlatformSelectorSection.durationWarnings`
+  is renamed `blockedReasons`, since what it carries is any reason a channel
+  cannot be chosen there.
+
+What did not change, and why:
+
+- The clip set composer's row reason "ช่องทางนี้ยังไม่มีคลิปที่เตรียมไว้…" for a
+  connected channel with no prepared clip (red, untappable, and the
+  "เลือกทั้งหมดที่รับคลิปนี้ได้" label): it is not a length warning.
+- The saved clip set editor's rows keep their length reasons: that editor has
+  no clip step, its channels are locked and it never offered trimming.
+- The website composer, a separate one-page screen with no clip step.
+- What is checked before sending: the clip step's Next stays on the step
+  while a chosen channel does not fit and has no part, the review check sends
+  the seller to the clip step, and the send-time check of the final file is
+  unchanged. No path reaches review or send with such a channel.
+
+Tests: the new `test/uploader_channels_no_length_test.dart` covers ticking,
+"เลือกทั้งหมด", a saved set and the review dot for an over-length channel on
+TikTok (inbox draft and Direct Post with a shorter account limit), YouTube
+Shorts, Instagram Reels (too long and too short), Facebook Reels and Threads,
+and that nothing is uploaded or posted. The existing trim-flow,
+duration-alert, channels-English, review-English, trim-send and
+channel-preset tests were rewritten to the new rule.
+
+Verification: every step of `ci.yml` was run locally on the head commit
+(GitHub Actions could not start runs while the account's billing was
+blocked); the commands and results are in the pull request's evidence
+comment.
+
+Device check (2026-12-07, after the merge): passed on the Pixel_8 emulator
+with the Staging profile APK 12319 (`--build-number=8319`, SHA-256
+`37a9deeec23769883d045788720555ce297c582daeb021fd4c30ef70c5451d7c`, built
+from `main` b8e107e5 and installed over 12318 with the guarded updater; UID
+10197 unchanged, the 19 drafts kept, and the installed file still had that
+hash after the round). The account there has TikTok and Instagram Reels
+connected.
+
+- With an 11:00 clip chosen and only Instagram Reels ticked, the TikTok row
+  (10-minute limit) was a plain row with an empty tick circle: no red line,
+  no "แตะเพื่อตัดให้พอดี", no scissors. One tap ticked it and no sheet opened
+  ("เลือกแล้ว 2 ช่องทาง"); one more tap unticked it.
+- Next led to the clip step, whose box read "คลิปนี้ยาวเกิน 1 ช่องทาง" with
+  "ตัดคลิปให้พอดี" and "แบ่งเป็นหลายตอน". The clip step's Next stayed on the
+  step with the message naming those tiles.
+- After "ตัดคลิปให้พอดี" and "ตัดอัตโนมัติ" the clip step showed "TikTok ·
+  ตัดเหลือ 9:59.5 (0:00.0–9:59.5)". Back on the channels step the TikTok row
+  showed no "ตัดเหลือ …" line and no "แก้ช่วง".
+
+Nothing was sent, and the test post was left without saving. Not seen on the
+device: the rows of YouTube Shorts, Facebook Page Reels and Threads (not
+connected there), "เลือกทั้งหมด" and a saved set with an over-length channel
+(the tests cover them), the review notice's "แก้คลิป", and a real phone.
+
+## Clip split: Stop leaves at once, and the trim sheet loses its split link (2026-12-07)
+
+Branch `claude/long-clip-step-polish`.
+
+- **Stop while preparing a split.** On a friend's phone, splitting an 11 to
+  15 minute clip showed "กำลังเตรียมชุดคลิป" with "กำลังเก็บต้นฉบับเป็นฉบับร่าง".
+  "หยุดเตรียมคลิป" turned into "กำลังหยุด..." and the dialog stayed for close
+  to a minute, so they force-closed the app. Cause: before cutting, the
+  original is saved as a draft, and that save copied the whole clip
+  (`File.copy`) and hashed it (the platform SHA-256); neither could be
+  interrupted, so Stop waited for both. Each part's save also hashed its
+  file, with checks only between parts.
+- **What changed.** `PublishDraftSaveRequest.isCancelled` lets a caller stop
+  a save. The file draft store (`publish_draft_store.dart`) then copies in
+  4 MB chunks and asks between them, checks around the covers and the
+  fingerprint and right before promotion, stops waiting for the platform
+  digest (polled every 100 ms) or stops Dart's digest between chunks
+  (`publish_media_identity.dart`), deletes the `.next` folder, puts a moved
+  part back and throws `PublishDraftSaveCancelledException`. The stored draft
+  is unchanged and nothing new is kept. Saves without the check behave as
+  before. The split's Stop passes it for the original
+  (`_openClipSplitPlan`) and for every part (`ClipSplitDraftService`). A
+  stopped save of the original shows "หยุดเตรียมคลิปแล้ว คลิปยังอยู่ในโพสต์นี้"
+  (seven languages), since the original may not be in Drafts; a Stop noticed
+  after it was saved keeps "หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง".
+- **No split link in "ตัดคลิปให้พอดี".** Owner request: the sheet's
+  "แบ่งเป็นหลายตอนแทน" link is gone (`VideoTrimChoice.split`,
+  `showSplitOption` and its strings removed), because the long-clip box has
+  its own "แบ่งเป็นหลายตอน" tile right beside the trim tile. The sheet opens
+  from that box and from a too-long channel row on the channels step, which
+  never showed the link.
+
+Tests: `publish_draft_save_cancel_test.dart` (Stop during the copy, during a
+hung platform digest and with a moved part; nothing left behind; an earlier
+draft unchanged; a stoppable save that is not stopped matches a plain one),
+`publish_media_identity_test.dart`, `clip_split_draft_service_test.dart`
+(Stop during a part's save leaves no part drafts),
+`uploader_clip_split_test.dart` (Stop while the original is saved closes the
+dialog at once and keeps the clip), `video_trim_choice_sheet_test.dart` and
+`uploader_trim_flow_test.dart` (no split link; the box's split tile still
+opens the plan). Not checked on a device when written.
+
+## Create post: clip step's check mark and the long-clip box's gap (2026-12-07)
+
+Branch `claude/long-clip-step-polish`. The Pixel_8 re-check of APK 12317
+(main 4fe84a8a) showed two small things, and the owner approved fixing them
+("ต่อเลย").
+
+- **No check mark on a clip that is too long.** After ticking TikTok and
+  picking an 11-minute clip, tapping the caption step in the header showed
+  the clip step with a check mark, although the clip step's own Next would
+  still refuse. In the single-post wizard `_isStepComplete` now marks the
+  clip step complete only when a clip is chosen and no chosen channel finds
+  it too long (the same check as the clip step's Next). A channel with a
+  chosen part is checked against that part, so the mark returns after trim
+  to fit or a split. A split set keeps its earlier rule. The header line and
+  the "done" label follow the same check.
+- **A gap between the long-clip box and the Back/Next bar.** Revealing the
+  box put its bottom edge exactly on the bar. `longClipRevealOffset` now
+  leaves 12 dp (`AppTheme.spaceMd`, the gap above the length card) below
+  the box, both for the reveal after a pick and for the first-time guide.
+  A box taller than the list still shows its top.
+
+Tests: `uploader_channels_first_test.dart` (no check mark while a chosen
+channel finds the clip too long; it returns once that channel is
+unticked), `long_clip_guide_layer_test.dart` (the gap, no scroll with more
+room than the gap, a tall box keeps its top) and `uploader_long_clip_test.dart`
+(the reveal and the guide keep the gap). Not checked on a device when
+written.
+
+## Create post: channel settings asked at review, and five smaller fixes from the device check (2026-12-06)
+
+Branch `claude/channels-first-followups`. The combined Pixel_8 check of the
+channels-first wizard (APK 12316, main 6876d140) passed, with six findings;
+the owner approved fixing them ("แก้เลย").
+
+- **No detour for a channel that still needs an answer.** TikTok Direct
+  Post's choices are confirmed for the exact post (they are cleared whenever
+  the clip, the caption, the schedule or the channel choice changes) and
+  YouTube's title comes from the caption, so neither can be complete while
+  the seller is on the channels step. Before, the review check sent the
+  seller from the caption back to channels, and after saving the settings
+  they pressed Next three times. Now:
+  - Leaving the channels step by Next applies this device's remembered
+    channel settings (`_ensurePlatformDefaultsForReview`), so the clip
+    step's length card and checks use TikTok's remembered mode. A failed
+    read stays on channels with its message.
+  - The review check opens the incomplete channel's own settings sheet over
+    the step the seller is on. Saving runs the whole check again and goes on
+    to review; another incomplete channel gets its sheet the same way, each
+    at most once per attempt. Closing a sheet without saving goes to the
+    channels step with that channel's line, as before. The saved-set editor
+    keeps the old behaviour.
+  - When the review check sends the seller back to an earlier step, Next on
+    that step reads "ถัดไป: ตรวจทาน" and, after the step's own check, returns
+    straight to the review check. Leaving the step any other way forgets it.
+- **Header check mark of "ช่องทาง"** follows the channels step's own check
+  (`_channelsRefusal() == null`), so it no longer disappears while the clip
+  is too long or a per-post setting is still open. The send button still
+  uses `_destinationsReady`.
+- **A channels message clears when it is fixed.** The top box showing the
+  channels step's refusal (for example "เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน")
+  goes as soon as a change to the channel choice (a tick, "all", "none", a
+  saved set) removes that problem. An error from anywhere else stays.
+- **The clip step's "too long" message names the box.** It ends with
+  "เลือก “ตัดคลิปให้พอดี” หรือ “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่" (or
+  the one tile that is offered); the old "กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่"
+  stays where no box shows and on the review page. Three new suffixes have
+  Thai, English, Vietnamese, Filipino, Japanese, Spanish and Portuguese text,
+  each quoting that language's own tile titles.
+- **The long-clip box is no longer cut off by the Back/Next bar.** Cause:
+  picking a clip reloads the post credits, and their strip is taller than
+  the one-line "กำลังโหลดเครดิตโพสต์..." it replaces, so the box slid under the
+  bar after the first-time guide had made its single scroll; later picks had
+  no scroll at all. The guide now keeps the box fully inside the list on
+  every check while it shows (`longClipRevealOffset`, in
+  `long_clip_guide_layer.dart`), and without the guide the box is brought
+  fully into view once per clip, after the credits have loaded, with the
+  step's motion rule (`_queueLongClipReveal` in `uploader_long_clip.dart`).
+  It never pulls the list back once the seller has scrolled, and coming back
+  to the clip step with the same clip does not scroll again. A notice the
+  app reveals at the top of the clip step wins over that scroll
+  (`_yieldLongClipRevealToNotice`, called from `_revealFormError`): when the
+  review check sends the seller to the clip step, or Next is refused while
+  the credits load, the "too long" notice stays in view and names the box
+  below it. The full local test run caught the scroll hiding that notice.
+- The sixth finding, the TikTok draft note showing in Direct Post mode, was
+  fixed separately in PR #526.
+- The step logic lives in `uploader_step_navigation.dart`; `uploader_screen.dart`
+  grew by six lines (one field, its resets and one call) and stays under its
+  ceiling.
+- Tests: `test/uploader_channels_first_test.dart` (nine new cases, among them
+  "TikTok Direct Post: no detour, its settings open at review and saving goes
+  on"), `test/uploader_localizations_test.dart` (the new suffixes quote the
+  real tile titles in all seven languages); tests that expected the old
+  bounce now open the sheet, close it and expect the bounce
+  (`publish_draft_flow_test`, `remembered_platform_settings_test`,
+  `uploader_caption_style_test`, `uploader_channels_english_test`,
+  `uploader_platform_caption_submission_test`,
+  `uploader_platform_preflight_test`, `uploader_tiktok_direct_post_test`,
+  `uploader_trim_flow_test`). For the box: `test/long_clip_guide_layer_test.dart`
+  ("the box stays in view when the layout above it grows") and six cases in
+  `test/uploader_long_clip_test.dart` on a short phone, with the credits
+  answer held back, two of them for the notice at the top.
+- Not checked on a device when written.
+
+## Cover picker picture follows the finger while sliding (2026-12-06)
+
+Branch `claude/cover-picker-live-scrub`. On the POCO the owner saw that on
+"เลือกหน้าปก" the picture changes only once the finger stops on the slider.
+The screen sent a new seek every 100 ms while the slider moved, and Android's
+player starts a seek over whenever the next one arrives, so a picture that
+took longer than 100 ms to fetch was never drawn. The cover picker now uses
+the clip editor's `ClipEditSeekQueue` (`clip_edit_seek.dart`, 2026-12-04): one
+seek at a time, the newest frame next once the player has drawn the last one,
+and the frame under the lifted finger is exact. The saved cover frame and the
+cover file are unchanged. `test/cover_editor_live_scrub_test.dart` covers it.
+As in the clip editor, a clip with key frames far apart (such as a synthetic
+test clip) updates more slowly than a phone recording. Not checked on a
+device yet.
+
+## Create post: channels first; clip step: one box for a clip that is too long, first-time guide (2026-12-06)
+
+Branch `claude/long-clip-guide`. Owner request 2026-12-06: move the channels
+to the front of Create post ("ช่องทางมาอันที่ 1 คลิปอันที่ 2 แคปชั่นอันที่ 3"),
+so the clip step can speak about the channels the seller chose; and on the
+clip step the two ways out of a clip that is too long were easy to miss
+("ตัดคลิปให้พอดี" sat under the length card's rows and "แบ่งเป็นหลายตอน" under
+the card), the card listed channels the member had never connected, and a
+first-time member got no explanation of either action.
+
+- **Channels first.** The wizard walks channels, clip, caption, review. A
+  step keeps its identity number in keys and code (0 clip, 1 caption,
+  2 channels, 3 review); the order lives in `UploaderStepOrder`
+  (`uploader_step_order.dart`) and the header numbers, Next labels, Back and
+  the system back button follow it. A new post, and "start over" after a send
+  or a cleared form, open on channels; a clip that failed to load still lands
+  on the clip step. `uploader_step_navigation.dart` (a part file) holds the
+  step changes; `uploader_screen.dart` is 150 lines shorter and its ceiling
+  in `test/file_size_budget_test.dart` is lowered to 12,200.
+- **Each Next checks its own step.** Channels: the channel list is loaded,
+  a channel is chosen, ready and has a known account, and no draft channel
+  has lost its connection. Clip: a clip is chosen (one still copying passes),
+  and no chosen channel is too long without a part; the message is the one
+  the channels step used to show, and the box above the length card is the
+  way out. Caption: the caption checks, then the review check.
+- **Entering review checks everything**, from the caption step's Next or a
+  tap on review in the header: channels, remembered channel settings, clip,
+  caption, whole-post text, each chosen channel's settings. The first problem
+  takes the seller to the step that owns it, shown the way that step shows
+  it. A clip set does the same: a channel problem takes the seller to the
+  set's channels step, and a caption or post-text problem stays on the
+  caption step with the page moved up to the message.
+- **Small moves that follow from the order.** The "ก่อนเริ่มโพสต์" box
+  (phone verification) sits on the first step; its "connect a channel" row is
+  gone because the channels step's status card already says nothing is
+  connected. An edited AI caption is remembered when the seller reaches
+  review. Home's draft card says "ถัดไป: ช่องทาง" before "แคปชั่น". Help's
+  "Getting started" lists channels before the clip. The saved-set editor's
+  system back always asks to leave. A resumed draft opens on channels, except
+  one whose video is no longer on the phone, which opens on the clip step
+  with that message. One new label, "ถัดไป: เลือกคลิป", has all seven
+  languages.
+
+- **Length card lists the chosen channels.** "ความยาวคลิปที่แต่ละช่องทางรับได้"
+  (`VideoDurationGuide`, new `visiblePlatforms`) shows a row for each channel
+  chosen on the channels step, in the card's own order; with none chosen, the
+  connected ones. While nothing is connected, the list is still loading or
+  the load failed, it shows all five as before. Its two notes
+  are separate now: the TikTok draft note shows only with the TikTok row and
+  the black-bars note only with the YouTube Shorts row.
+- **One box above the card** (`LongClipActions`, `long_clip_actions.dart`): a
+  red heading "คลิปนี้ยาวเกิน N ช่องทาง", then a mint tile each for
+  "ตัดคลิปให้พอดี" ("โพสต์ช่วงเดียว") and "แบ่งเป็นหลายตอน" ("โพสต์ครบทั้งคลิป").
+  The tiles sit side by side when both titles fit at the phone's text size and
+  stack otherwise. It replaces the button under the card's rows and the split
+  row under the card; `clip_split_prompt.dart` is deleted. The box shows only
+  while a listed channel is too long and has no part yet.
+- **Trim and split follow the listed channels.** "ตัดคลิปให้พอดี" trims only the
+  listed channels that are too long, its sheet names only listed channels as
+  fitting, and splitting is offered (in the box and in the trim sheet) when a
+  listed channel is too long. A channel the member has not chosen is no
+  longer trimmed or counted.
+- **First-time guide** (`LongClipGuideLayer`, `long_clip_guide_layer.dart`),
+  in the style of the caption step's guide but dismissible: the screen dims,
+  the box is redrawn over the real one and a bubble explains both actions and
+  says the original clip is kept. "เข้าใจแล้ว" closes it; a tap on either tile
+  closes it and runs that action. It shows once per account on the device
+  (`LongClipGuideStore`, key `postdee.long_clip_guide.v1.<account>`, removed
+  with the account's other local data on account deletion), only when both
+  tiles can be used and a listed channel is too long, never in a clip set's
+  editor and never while the step is busy. No rings, no loop.
+- Ten new messages have Thai, English, Vietnamese, Filipino, Japanese, Spanish
+  and Portuguese text; the old combined note and the old split sentence are
+  removed from every catalog.
+- The long-clip wiring lives in `uploader_long_clip.dart` (a part file).
+- Tests: `test/long_clip_actions_test.dart`, `test/long_clip_guide_layer_test.dart`,
+  `test/long_clip_guide_store_test.dart` and `test/uploader_long_clip_test.dart`
+  are new; `test/video_duration_guide_test.dart`, `test/uploader_trim_flow_test.dart`,
+  `test/uploader_clip_split_test.dart`, `test/clip_split_visual_test.dart` and
+  `test/uploader_runtime_copy_gaps_test.dart` follow the move.
+  `test/flutter_test_config.dart` marks the guide as seen for every other test.
+  For the order: `test/uploader_step_order_test.dart` and
+  `test/uploader_channels_first_test.dart` are new, and the composer tests
+  that walked the old order (about 300 cases in 41 files) now walk the new
+  one; none was removed.
+- Checked with `flutter analyze` and the full `flutter test`; not yet on a
+  device.
+
+## YouTube without a channel (2026-12-06)
+
+- Owner report 2026-12-06 from the Production app: connecting YouTube Shorts
+  with a Google account that has no YouTube channel yet does nothing, and
+  Connect channels said nothing about why. The Production trace of the
+  owner's test (2026-12-05 04:33-04:35 UTC, free plan) shows three YouTube
+  attempts ending `no_new_integration` before a fourth one connected.
+  Neither connection service reports a missing channel: the free plan's
+  service simply creates no account, and the paid plan's service has no
+  documented error code for it (only `user_abandoned`,
+  `account_is_already_connected` and `update_failed`).
+- The connect guide for YouTube now says a channel is needed before the
+  seller continues (a quiet amber line under the three steps,
+  `connect_guide_sheet.dart`).
+- When a YouTube attempt comes back without an account that can post,
+  Connect channels shows a notice under the summary card: YouTube is not
+  connected yet; if the chosen Google account has no channel, create one and
+  connect again. Its "สร้างช่อง YouTube" button opens
+  `https://www.youtube.com/create_channel` in an in-app browser view (a new
+  tab on the website); a signed-out visitor goes through Google's sign-in
+  and comes back to it. The screen cannot tell a missing channel from a page
+  the seller closed, so the wording is conditional. Other platforms keep the
+  quiet return.
+- A YouTube attempt answered with `SOCIAL_CONNECTION_FAILED` (502) now shows
+  the same notice and keeps the channels on screen and the attempt, so a
+  later refresh can still finish it. Before, it hid every channel behind
+  "ตรวจสอบช่องทางไม่ได้"; other platforms keep that answer.
+- On the website a check made only because the seller looked back at the tab
+  does not show the notice (they may not be finished); "เชื่อมต่อเสร็จแล้ว"
+  does, and a later look back keeps it while YouTube still has no account.
+- The next connect, or a refresh that connects YouTube, clears it.
+- Code: `connections_youtube_channel_hint.dart` (part of
+  `connections_screen.dart`), `youtube_channel_help.dart`, copy in
+  `lib/core/localization/postdee_copy_youtube_channel.dart` (Thai inline,
+  English, Vietnamese, Filipino, Japanese, Spanish, Portuguese).
+- Tests: `test/connections_youtube_channel_hint_test.dart` (guide note, the
+  notice and its button, the failed link, other platforms unchanged,
+  English, the website's two checks and Channels page).
+- Not checked on a device or with a real Google account without a channel;
+  customers get it with the next store build and website upload.
+
+## Post results pop up at the top (2026-12-06)
+
+- Owner request 2026-12-06, from a Production post that reached TikTok but
+  not YouTube: the result only showed as a quiet status on the post page, so
+  a member who sends a post and leaves the app to check their channels does
+  not know it failed. The server already sent a push for every result
+  (`publishNotifier.ts`: sent, sent to some channels, failed), but two things
+  kept it quiet, and both are fixed in the app (the server is unchanged):
+  1. **Closed or in another app: the push now pops up at the top.** The
+     channel made on 2026-12-03 (`postdee_updates`) has default importance,
+     which on Android means a sound and a status-bar icon, no pop-up.
+     Android never lets an app raise a channel it already made, so
+     `PushNotificationChannel.kt` now makes `postdee_alerts` at high
+     importance, the manifest names it as Firebase Messaging's default, and
+     the old channel is deleted once the new one exists (its pushes still in
+     the notification shade go with it; the bell list keeps them). A member
+     who had silenced or blocked the old channel gets the new one the same
+     way. Same name and description in every language.
+  2. **App open: a banner drops down from the top.** Android shows nothing
+     for a push while the app is open; until now the app only played the
+     result sound and added the bell entry. `FirebasePushMessagingGateway`
+     now also hands a `publish_result` push received in the foreground to
+     `onForegroundPostResult`, and the shell shows it with
+     `PostResultBannerPresenter` (`features/notifications/post_result_banner.dart`)
+     on the root overlay, so it stays above any page. It is the bottom
+     toasts' tinted card (green sent, new amber `toastWarningBackground` for
+     some channels, red failed) with the push's own title and text, which
+     the server already writes in the member's language. A tap opens the
+     post detail as the phone's notification does; a swipe up or 6 seconds
+     puts it away; a newer result replaces it; signing out removes it. It
+     is read out to screen readers, and with animations off it appears
+     without sliding. No new app text.
+- Nothing changes on iOS, which already shows a push at the top while the
+  app is closed.
+- Staging sends no real pushes (`PUSH_SENDER=mock` in `render.staging.yaml`),
+  so neither part can be seen in the Staging app until that is switched on.
+
+Tests: `post_result_banner_test.dart` (new), `push_messaging_test.dart`
+(in-app post result banner group), `android_push_channel_test.dart`. Not
+checked on a phone yet.
+
 ## Exact cuts of B-frame clips stay on the video hardware (2026-12-06)
 
 - Found by the device benchmark (`docs/DEVICE_BENCHMARK.md`, PR #510): a
@@ -163,7 +604,6 @@ tests and offline renders, not yet on a device.
   network library and needs a newer Kotlin than this project uses.
 - Not checked on a device yet. Play prices for the seven countries and Laos
   are a separate console step.
-
 
 ## Sign-in page: help line, Threads, tab title and loading line (2026-12-04)
 
@@ -511,7 +951,6 @@ summary (Thai and English) states the 8-day rule. Tests:
 `publish_draft_flow_test.dart` (a deleted upload drops the saved receipt and
 the next send uploads again), `api_error_message_test.dart` and
 `privacy_english_test.dart`.
-
 
 ## Audit run-4 leftovers: the deleted-clip message in every language (2026-12-03)
 
@@ -1453,7 +1892,6 @@ all of its UI is private.
   selectable language must have complete copy, dates, legal summaries and
   country names.
 
-
 ## UAE, Qatar, Kuwait and Sri Lanka join the launch countries (2026-11-29)
 
 - Owner decision 2026-11-29, after a second country check. In all four:
@@ -1477,7 +1915,6 @@ all of its UI is private.
   - the three monthly Play subscriptions are offered in the four countries;
   - the Firebase Production SMS policy allows them;
   - the Production track country list waits for production access.
-
 
 ## Monthly billing only at launch (2026-11-29)
 
@@ -1737,7 +2174,6 @@ API or data change.
   when sets are on). On the AI settings sheet the summary line and the
   "สไตล์การเขียน" button are one row: title, "น้ำเสียง: … · …", chevron.
 - New copy has English, Vietnamese and Filipino. Mobile only; no deploy.
-
 
 ## Caption writing style: Emoji choice removed (2026-11-27)
 
@@ -2103,7 +2539,6 @@ product may move. The rule and the three places are in the
   stays when a cover is chosen.
 - Mobile only; no API, data or draft change.
 
-
 ## Phone verification: launch-country picker (2026-11-15)
 
 - Owner request: phone verification should match the countries PostDee opens
@@ -2127,7 +2562,6 @@ product may move. The rule and the three places are in the
   same 11 countries (`FIREBASE_SETUP.md`), and phone verification has not been
   tested end to end on a device. No API change.
 
-
 ## AI captions default to no emoji (2026-11-15)
 
 - Owner decision: most sellers post without emoji, so the caption writing
@@ -2142,7 +2576,6 @@ product may move. The rule and the three places are in the
   "อีโมจิอัตโนมัติ" (new copy in Thai, English, Vietnamese and Filipino) or
   "อีโมจิเล็กน้อย".
 - Mobile only; no API change or deploy needed.
-
 
 ## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15)
 

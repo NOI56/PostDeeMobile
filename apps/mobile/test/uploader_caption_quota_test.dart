@@ -70,8 +70,13 @@ const _platforms = [
   'FACEBOOK_REELS',
 ];
 
+/// The caption quota lives on the caption step; the wizard opens on
+/// channels, so go there first.
 Future<void> _show(WidgetTester tester, Finder target) async {
-  if (find.byKey(const ValueKey('uploader-step-video')).evaluate().isNotEmpty) {
+  if (find
+      .byKey(const ValueKey('uploader-step-caption'), skipOffstage: false)
+      .evaluate()
+      .isEmpty) {
     await goToUploaderStep(tester, 1);
   }
   await revealCaptionControl(tester, target);
@@ -516,6 +521,120 @@ void main() {
     await generateCaption(tester);
     await tester.pumpAndSettle();
     expect(uploads, 0);
+    expect(generations, 0);
+    expect(paywallOpens, 1);
+  });
+
+  // The free plan's welcome credits (2026-12-07): while they run, Basic
+  // uses the normal AI caption flow; once they end it stays paid-only.
+  CaptionQuotaResult welcomeQuota(FreeWelcomeStatus status, int left) =>
+      CaptionQuotaResult(
+          plan: 'BASIC',
+          freeWelcome: FreeWelcome(
+              status: status,
+              expiresAt: DateTime.utc(2027, 1, 6, 5),
+              remainingPostUnits: status == FreeWelcomeStatus.active ? 5 : 0,
+              remainingAiCaptions: left),
+          quota: RealClipCaptionQuota(
+            limit: status == FreeWelcomeStatus.active ? 5 : 0,
+            usedThisMonth: status == FreeWelcomeStatus.active ? 5 - left : 0,
+            remainingThisMonth: left,
+            availableGenerations: left,
+            expiresAt: status == FreeWelcomeStatus.active
+                ? DateTime.utc(2027, 1, 6, 5)
+                : null,
+          ));
+  SubscriptionStatusResult welcomeSubscription(bool active) =>
+      SubscriptionStatusResult(
+          userId: 'owner-a',
+          plan: 'BASIC',
+          status: 'INACTIVE',
+          canUseAiCaptions: active,
+          canSchedule: false,
+          canUseAnalytics: false,
+          freeWelcome: FreeWelcome(
+              status: active
+                  ? FreeWelcomeStatus.active
+                  : FreeWelcomeStatus.expired,
+              expiresAt: DateTime.utc(2027, 1, 6, 5),
+              remainingPostUnits: active ? 5 : 0,
+              remainingAiCaptions: active ? 4 : 0));
+
+  testWidgets('Basic with active welcome credits writes captions',
+      (tester) async {
+    var generations = 0;
+    var paywallOpens = 0;
+    await pumpUploader(tester,
+        openPaywall: (_) async => paywallOpens++,
+        loadQuota: () async => welcomeQuota(FreeWelcomeStatus.active, 4),
+        loadSubscription: () async => welcomeSubscription(true),
+        generate: (_) async {
+          generations++;
+          return _generated(used: 2, limit: 5);
+        });
+    await _show(tester, find.byKey(_action));
+    expect(find.text('เหลือ 4 เครดิต AI'), findsOneWidget);
+    expect(find.text('เครดิตแคปชั่นฟรี ใช้ได้ถึง 6 ม.ค. 2027'), findsOneWidget);
+    expect(find.text('AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป'), findsNothing);
+    expect(find.textContaining('รายเดือน'), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byKey(_action),
+            matching: find.text('สร้างแคปชั่น · 1 เครดิต')),
+        findsOneWidget);
+    await tester.tap(find.byKey(_action));
+    await tester.pumpAndSettle();
+    expect(generations, 1);
+    expect(paywallOpens, 0);
+  });
+
+  testWidgets('Basic with used-up welcome caption credits opens the plans',
+      (tester) async {
+    var generations = 0;
+    var paywallOpens = 0;
+    await pumpUploader(tester,
+        openPaywall: (_) async => paywallOpens++,
+        loadQuota: () async => welcomeQuota(FreeWelcomeStatus.active, 0),
+        loadSubscription: () async => welcomeSubscription(true),
+        generate: (_) async {
+          generations++;
+          return _generated();
+        });
+    await _show(tester, find.byKey(_action));
+    expect(
+        find.descendant(
+            of: find.byKey(_action),
+            matching: find.text('ดูแพ็กเกจเพื่อใช้ AI')),
+        findsOneWidget);
+    expect(find.textContaining('เครดิตไม่พอ'), findsNothing);
+    await tester.tap(find.byKey(_action));
+    await tester.pumpAndSettle();
+    expect(generations, 0);
+    expect(paywallOpens, 1);
+  });
+
+  testWidgets('Basic with expired welcome credits stays paid-only',
+      (tester) async {
+    var generations = 0;
+    var paywallOpens = 0;
+    await pumpUploader(tester,
+        openPaywall: (_) async => paywallOpens++,
+        loadQuota: () async => welcomeQuota(FreeWelcomeStatus.expired, 0),
+        loadSubscription: () async => welcomeSubscription(false),
+        generate: (_) async {
+          generations++;
+          return _generated();
+        });
+    await _show(tester, find.byKey(_action));
+    expect(find.text('เครดิตฟรีหมดอายุแล้ว สมัครแพ็กเกจเพื่อโพสต์ต่อ'),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(_action),
+            matching: find.text('ดูแพ็กเกจเพื่อใช้ AI')),
+        findsOneWidget);
+    await tester.tap(find.byKey(_action));
+    await tester.pumpAndSettle();
     expect(generations, 0);
     expect(paywallOpens, 1);
   });

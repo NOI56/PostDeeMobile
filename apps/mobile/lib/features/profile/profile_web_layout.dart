@@ -293,7 +293,7 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
           key: const ValueKey('profile-edit-button'),
           onPressed: s._openEditProfile,
           style: _webButtonStyle,
-          child: Text(_text('แก้ไขโปรไฟล์', 'Edit profile')),
+          child: PostDeeBalancedWrap(child: Text(_text('แก้ไขโปรไฟล์', 'Edit profile'))),
         ),
       ),
       rows: [
@@ -307,20 +307,20 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
                 alignment: Alignment.center,
                 decoration:
                     BoxDecoration(color: AppTheme.mint, shape: BoxShape.circle),
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   initial,
                   style: AppTheme.uiFont(
                     fontSize: AppTheme.fontBody,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.accentCyanInk,
                   ),
-                ),
+                )),
               ),
               const SizedBox(width: AppTheme.spaceMd),
               Flexible(
-                child: Text(accountName,
+                child: PostDeeBalancedWrap(child: Text(accountName,
                     key: const ValueKey('web-account-name'),
-                    style: AppTheme.bodyText),
+                    style: AppTheme.bodyText)),
               ),
             ],
           ),
@@ -337,9 +337,9 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
             runSpacing: AppTheme.spaceXs,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(hasEmail ? email : _text('ไม่มีอีเมล', 'No email'),
+              PostDeeBalancedWrap(child: Text(hasEmail ? email : _text('ไม่มีอีเมล', 'No email'),
                   key: const ValueKey('web-account-email'),
-                  style: AppTheme.bodyText),
+                  style: AppTheme.bodyText)),
               if (hasEmail)
                 _WebAccountPill(
                   key: const ValueKey('web-account-email-status'),
@@ -359,16 +359,16 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
                       onPressed: s._isEmailActionBusy
                           ? null
                           : () => s._emailAction(refresh: false),
-                      child: Text(
-                          _text('ส่งอีเมลยืนยัน', 'Send verification email')),
+                      child: PostDeeBalancedWrap(child: Text(
+                          _text('ส่งอีเมลยืนยัน', 'Send verification email'))),
                     ),
                     TextButton(
                       key: const ValueKey('profile-refresh-email-verification'),
                       onPressed: s._isEmailActionBusy
                           ? null
                           : () => s._emailAction(refresh: true),
-                      child: Text(
-                          _text('ฉันเปิดลิงก์แล้ว', "I've opened the link")),
+                      child: PostDeeBalancedWrap(child: Text(
+                          _text('ฉันเปิดลิงก์แล้ว', "I've opened the link"))),
                     ),
                   ],
                 )
@@ -379,12 +379,12 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
           value: phoneValue,
           // The website has no SMS step; the phone app verifies.
           action: subscription != null && !phoneVerified
-              ? Text(
+              ? PostDeeBalancedWrap(child: Text(
                   keepWordsTogether(_text('ยืนยันเบอร์โทรได้ในแอปมือถือ',
                       'Verify your phone number in the mobile app')),
                   key: const ValueKey('web-account-phone-in-app'),
                   style: AppTheme.labelText,
-                )
+                ))
               : null,
         ),
       ],
@@ -409,9 +409,9 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
             ),
             const SizedBox(width: AppTheme.spaceMd),
             Expanded(
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                   _text('กำลังโหลดข้อมูลแพ็กเกจ...', 'Loading plan...'),
-                  style: AppTheme.labelText),
+                  style: AppTheme.labelText)),
             ),
           ],
         ),
@@ -426,14 +426,14 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
                 size: 20, color: AppTheme.textSecondary),
             const SizedBox(width: AppTheme.spaceMd),
             Expanded(
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                   _text('โหลดข้อมูลแพ็กเกจไม่สำเร็จ', 'Could not load plan'),
-                  style: AppTheme.labelText),
+                  style: AppTheme.labelText)),
             ),
             TextButton(
               key: const ValueKey('profile-retry-subscription'),
               onPressed: s._loadSubscription,
-              child: Text(_text('ลองใหม่', 'Try again')),
+              child: PostDeeBalancedWrap(child: Text(_text('ลองใหม่', 'Try again'))),
             ),
           ],
         ),
@@ -460,7 +460,7 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
           key: const ValueKey('profile-view-plans'),
           onPressed: s._openPaywall,
           style: _webButtonStyle,
-          child: Text(_text('ดูแพ็กเกจทั้งหมด', 'View all plans')),
+          child: PostDeeBalancedWrap(child: Text(_text('ดูแพ็กเกจทั้งหมด', 'View all plans'))),
         ),
       ),
       body: body,
@@ -533,12 +533,12 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Flexible(
-                            child: Text(
+                            child: PostDeeBalancedWrap(child: Text(
                               postDeeLanguageName(selected ?? current),
                               key: const ValueKey(
                                   'web-account-language-current'),
                               style: AppTheme.bodyText,
-                            ),
+                            )),
                           ),
                           const SizedBox(width: AppTheme.spaceSm),
                           Icon(Icons.expand_more_rounded,
@@ -665,7 +665,7 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
               key: const ValueKey('web-account-sign-out'),
               onPressed: s._confirmSignOut,
               style: _webButtonStyle,
-              child: Text(_text('ออกจากระบบ', 'Sign out')),
+              child: PostDeeBalancedWrap(child: Text(_text('ออกจากระบบ', 'Sign out'))),
             ),
           );
     final delete = _DeleteAccountButton(
@@ -682,18 +682,18 @@ class _ProfileWebLayoutState extends State<_ProfileWebLayout> {
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        PostDeeBalancedWrap(child: Text(
           keepWordsTogether(_text(
               'ออกจากระบบหรือลบบัญชี', 'Sign out or delete account')),
           style: AppTheme.bodyStrong,
-        ),
+        )),
         const SizedBox(height: 2),
-        Text(
+        PostDeeBalancedWrap(child: Text(
           keepWordsTogether(_text(
               'ลบบัญชีแล้วกู้คืนไม่ได้ ข้อมูลบัญชี PostDee จะถูกลบถาวร',
               'Deleting your account cannot be undone. Your PostDee account data is permanently deleted.')),
           style: AppTheme.labelText,
-        ),
+        )),
       ],
     );
     final buttons = Wrap(
@@ -787,14 +787,14 @@ class _WebAccountCard extends StatelessWidget {
                       Expanded(
                         child: Semantics(
                           header: true,
-                          child: Text(
+                          child: PostDeeBalancedWrap(child: Text(
                             keepWordsTogether(title),
                             style: AppTheme.uiFont(
                               fontSize: AppTheme.fontHeading,
                               fontWeight: FontWeight.w600,
                               color: AppTheme.textPrimary,
                             ),
-                          ),
+                          )),
                         ),
                       ),
                       if (action != null) ...[
@@ -908,12 +908,12 @@ class _WebAccountLinkRow extends StatelessWidget {
                     Icon(icon, size: 20, color: AppTheme.textSecondary),
                     const SizedBox(width: AppTheme.spaceMd),
                     Expanded(
-                      child: Text(keepWordsTogether(label),
-                          style: AppTheme.bodyText),
+                      child: PostDeeBalancedWrap(child: Text(keepWordsTogether(label),
+                          style: AppTheme.bodyText)),
                     ),
                     if (trailing != null) ...[
                       const SizedBox(width: AppTheme.spaceSm),
-                      Text(trailing, style: AppTheme.labelText),
+                      PostDeeBalancedWrap(child: Text(trailing, style: AppTheme.labelText)),
                     ],
                     const SizedBox(width: AppTheme.spaceXs),
                     Icon(Icons.chevron_right,
@@ -1016,7 +1016,7 @@ class _WebAccountPill extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(
             horizontal: AppTheme.spaceMd, vertical: 2),
-        child: Text(
+        child: PostDeeBalancedWrap(child: Text(
           label,
           style: AppTheme.uiFont(
             fontSize: AppTheme.fontCaption,
@@ -1024,7 +1024,7 @@ class _WebAccountPill extends StatelessWidget {
             color:
                 verified ? AppTheme.accentCyanInk : AppTheme.statusNeutralInk,
           ),
-        ),
+        )),
       ),
     );
   }
@@ -1067,7 +1067,7 @@ class _WebAccountChoice extends StatelessWidget {
               padding:
                   const EdgeInsets.symmetric(horizontal: AppTheme.spaceLg),
               alignment: Alignment.center,
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                 label,
                 style: AppTheme.uiFont(
                   fontSize: AppTheme.fontLabel,
@@ -1076,7 +1076,7 @@ class _WebAccountChoice extends StatelessWidget {
                       ? AppTheme.accentCyanInk
                       : AppTheme.textSecondary,
                 ),
-              ),
+              )),
             ),
           ),
         ),
@@ -1143,8 +1143,8 @@ class _WebPlanColumns extends StatelessWidget {
     );
   }
 
-  Widget _label(String text) => Text(keepWordsTogether(text),
-      style: AppTheme.labelText.copyWith(color: AppTheme.textSecondary));
+  Widget _label(String text) => PostDeeBalancedWrap(child: Text(keepWordsTogether(text),
+      style: AppTheme.labelText.copyWith(color: AppTheme.textSecondary)));
 
   TextStyle get _headlineStyle => AppTheme.uiFont(
         fontSize: AppTheme.fontHeading,
@@ -1167,9 +1167,9 @@ class _WebPlanColumns extends StatelessWidget {
           runSpacing: AppTheme.spaceXs,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(_profilePlanName(context, subscription),
+            PostDeeBalancedWrap(child: Text(_profilePlanName(context, subscription),
                 key: const ValueKey('web-account-plan-name'),
-                style: _headlineStyle),
+                style: _headlineStyle)),
             if (isPaid || isBasic)
               PostDeeSoftPill(
                 key: const ValueKey('profile-plan-status'),
@@ -1183,11 +1183,11 @@ class _WebPlanColumns extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppTheme.spaceXs),
-        Text(
+        PostDeeBalancedWrap(child: Text(
           keepWordsTogether(_profileText(context, 'จัดการแพ็กเกจในแอปมือถือ',
               'Manage your plan in the mobile app')),
           style: AppTheme.labelText,
-        ),
+        )),
       ],
     );
   }
@@ -1220,15 +1220,24 @@ class _WebPlanColumns extends StatelessWidget {
   /// a thin monthly bar, the monthly line with the short reset date, and
   /// the purchased balance, which always stays on screen.
   Widget _postColumn(BuildContext context) {
-    final remaining = subscription.remainingPostsThisMonth;
-    final limit = subscription.monthlyPostLimit;
+    final welcome = subscription.basicFreeWelcome;
+    final welcomeBalance = _profileWelcomeBalance(welcome);
+    final remaining = welcome == null
+        ? subscription.remainingPostsThisMonth
+        : welcomeBalance?.remaining;
+    final limit =
+        welcome == null ? subscription.monthlyPostLimit : welcomeBalance?.total;
     final monthlyKnown = remaining != null && limit != null;
-    final phoneGate = monthlyKnown && subscription.requiresPhoneVerification;
+    final phoneGate = welcome == null &&
+        monthlyKnown &&
+        subscription.requiresPhoneVerification;
+    final welcomeNotice = _profileWelcomeNotice(context, welcome);
     final unlimitedPosts = subscription.unlimitedPosts;
     final isPaid = subscription.isPaid;
     final hasAddon = !unlimitedPosts &&
         (subscription.addonPostUnits > 0 || subscription.addonAiCaptions > 0);
-    final reset = subscription.monthlyQuotaResetsAt;
+    // Basic's welcome credits never reset monthly, so no reset date.
+    final reset = welcome == null ? subscription.monthlyQuotaResetsAt : null;
     // Only a paid plan can spend purchased credits, so only it adds them in.
     final headlineUnits = isPaid && subscription.availablePostUnits != null
         ? subscription.availablePostUnits
@@ -1242,7 +1251,7 @@ class _WebPlanColumns extends StatelessWidget {
         _label(_profileText(context, 'เครดิตโพสต์', 'Post credits')),
         const SizedBox(height: AppTheme.spaceXs),
         if (phoneGate)
-          Text(
+          PostDeeBalancedWrap(child: Text(
             // "0 / 3 left" before verification read as a used-up quota, so
             // the phone gate explains the allowance.
             keepWordsTogether(_profileText(
@@ -1251,13 +1260,19 @@ class _WebPlanColumns extends StatelessWidget {
                 'Verify your phone to get $limit free post credits per month')),
             key: const ValueKey('profile-plan-credits-headline'),
             style: AppTheme.labelText,
-          )
+          ))
+        else if (welcomeNotice != null)
+          PostDeeBalancedWrap(child: Text(
+            keepWordsTogether(welcomeNotice),
+            key: const ValueKey('profile-plan-credits-headline'),
+            style: AppTheme.labelText,
+          ))
         else if (unlimitedPosts)
-          Text(
+          PostDeeBalancedWrap(child: Text(
             _profileText(context, 'โพสต์ไม่จำกัด', 'Unlimited posts'),
             key: const ValueKey('profile-plan-credits-headline'),
             style: _headlineStyle,
-          )
+          ))
         else if (headlineUnits != null)
           PostDeeRollingCount(
             value: headlineUnits,
@@ -1271,14 +1286,18 @@ class _WebPlanColumns extends StatelessWidget {
           _bar(
             key: const ValueKey('profile-plan-monthly-progress'),
             share: monthlyShare,
-            semanticsLabel: _profileText(
-                context,
-                'เครดิตโพสต์รายเดือนเหลือ $remaining จาก $limit เครดิต',
-                'Monthly post credits left: $remaining of $limit'),
+            semanticsLabel: welcome != null
+                ? _profileWelcomeLine(context, welcome, remaining)
+                : _profileText(
+                    context,
+                    'เครดิตโพสต์รายเดือนเหลือ $remaining จาก $limit เครดิต',
+                    'Monthly post credits left: $remaining of $limit'),
           ),
           const SizedBox(height: AppTheme.spaceSm),
-          Text(
-            keepWordsTogether(reset == null
+          PostDeeBalancedWrap(child: Text(
+            keepWordsTogether(welcome != null
+                ? _profileWelcomeLine(context, welcome, remaining)
+                : reset == null
                 ? _profileText(context, 'รายเดือน เหลือ $remaining จาก $limit',
                     'Monthly: $remaining of $limit left')
                 : _profileText(
@@ -1287,26 +1306,26 @@ class _WebPlanColumns extends StatelessWidget {
                     'Monthly: $remaining of $limit left · resets ${postDeeDate(reset, languageCode: postDeeLanguageCode(context), withYear: false)}')),
             key: const ValueKey('profile-plan-monthly-line'),
             style: AppTheme.labelText,
-          ),
+          )),
         ],
         if (hasAddon) ...[
           const SizedBox(height: 2),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             _profileText(
                 context,
                 'ซื้อเพิ่ม: โพสต์ ${subscription.addonPostUnits} · AI ${subscription.addonAiCaptions}',
                 'Purchased: ${subscription.addonPostUnits} post · ${subscription.addonAiCaptions} AI'),
             key: const ValueKey('profile-plan-addon-balance'),
             style: AppTheme.labelText,
-          ),
+          )),
           if (!isPaid) ...[
             const SizedBox(height: 2),
-            Text(
+            PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(_profileText(
                     context,
                     'เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter หรือ Pro',
                     'Your credits are kept. You can use them with Starter or Pro.')),
-                style: AppTheme.captionText),
+                style: AppTheme.captionText)),
           ],
         ],
       ],
@@ -1321,18 +1340,30 @@ class _WebPlanColumns extends StatelessWidget {
       _label(_profileText(context, 'เครดิต AI', 'AI credits')),
       const SizedBox(height: AppTheme.spaceXs),
     ];
+    final welcome = subscription.basicFreeWelcome;
     if (!subscription.canUseAiCaptions) {
-      children.add(Text(
-        keepWordsTogether(_profileText(context,
-            'AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป',
-            'AI captions are available on Starter and above')),
+      children.add(PostDeeBalancedWrap(child: Text(
+        keepWordsTogether(welcome != null
+            ? freeWelcomeSummaryText(postDeeLanguageCode(context), welcome)
+            : _profileText(context,
+                'AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป',
+                'AI captions are available on Starter and above')),
         key: const ValueKey('web-account-ai-unavailable'),
         style: AppTheme.labelText,
-      ));
+      )));
     } else if (quota != null) {
       final limit = quota.quota.limit;
       final remaining = quota.quota.remainingThisMonth;
       final share = limit > 0 ? (remaining / limit).clamp(0.0, 1.0) : 0.0;
+      // Basic's welcome caption credits end on a date instead of a month.
+      final welcomeEnds = quota.usesFreeWelcome
+          ? quota.quota.expiresAt ?? welcome?.expiresAt
+          : null;
+      final monthlyLine = welcomeEnds != null
+          ? freeWelcomeCaptionsUntilText(
+              postDeeLanguageCode(context), welcomeEnds)
+          : _profileText(context, 'รายเดือน เหลือ $remaining จาก $limit',
+              'Monthly: $remaining of $limit left');
       children.addAll([
         PostDeeRollingCount(
           value: quota.availableCount,
@@ -1345,28 +1376,24 @@ class _WebPlanColumns extends StatelessWidget {
         _bar(
           key: const ValueKey('web-account-ai-progress'),
           share: share,
-          semanticsLabel: _profileText(
-              context,
-              'รายเดือน เหลือ $remaining จาก $limit',
-              'Monthly: $remaining of $limit left'),
+          semanticsLabel: monthlyLine,
         ),
         const SizedBox(height: AppTheme.spaceSm),
-        Text(
-          _profileText(context, 'รายเดือน เหลือ $remaining จาก $limit',
-              'Monthly: $remaining of $limit left'),
+        PostDeeBalancedWrap(child: Text(
+          monthlyLine,
           key: const ValueKey('web-account-ai-monthly-line'),
           style: AppTheme.labelText,
-        ),
+        )),
       ]);
     } else if (aiQuotaFailed && !aiQuotaLoading) {
       children.addAll([
-        Text(_profileText(context, 'โหลดไม่สำเร็จ', 'Could not load'),
+        PostDeeBalancedWrap(child: Text(_profileText(context, 'โหลดไม่สำเร็จ', 'Could not load'),
             key: const ValueKey('web-account-ai-error'),
-            style: AppTheme.labelText),
+            style: AppTheme.labelText)),
         TextButton(
           key: const ValueKey('web-account-ai-retry'),
           onPressed: onRetryAiQuota,
-          child: Text(_profileText(context, 'ลองใหม่', 'Try again')),
+          child: PostDeeBalancedWrap(child: Text(_profileText(context, 'ลองใหม่', 'Try again'))),
         ),
       ]);
     } else {

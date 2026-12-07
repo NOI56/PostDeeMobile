@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import 'review_localizations.dart';
 
@@ -238,10 +239,10 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
             if (watchStyle)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(channel.displayName,
+                child: PostDeeBalancedWrap(child: Text(channel.displayName,
                     key: const ValueKey('preview-identity'),
                     style: style.copyWith(
-                        fontSize: 15, fontWeight: FontWeight.w700)),
+                        fontSize: 15, fontWeight: FontWeight.w700))),
               )
             else
               Row(children: [
@@ -251,28 +252,28 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
                       overlay ? Colors.white24 : colors.surfaceContainerHighest,
                   child: channel.displayName.trim().isEmpty
                       ? Icon(Icons.person_outline, color: ink, size: 18)
-                      : Text(channel.displayName.trim().characters.first,
-                          style: TextStyle(color: ink, fontSize: 14)),
+                      : PostDeeBalancedWrap(child: Text(channel.displayName.trim().characters.first,
+                          style: TextStyle(color: ink, fontSize: 14))),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                    child: Text(channel.displayName,
+                    child: PostDeeBalancedWrap(child: Text(channel.displayName,
                         key: const ValueKey('preview-identity'),
-                        style: style.copyWith(fontWeight: FontWeight.w600))),
+                        style: style.copyWith(fontWeight: FontWeight.w600)))),
               ]),
             if (!compact && !watchStyle)
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 8),
-                child: Text(_label(channel.platform),
-                    style: style.copyWith(color: secondary, fontSize: 11)),
+                child: PostDeeBalancedWrap(child: Text(_label(channel.platform),
+                    style: style.copyWith(color: secondary, fontSize: 11))),
               ),
             if (channel.platform == SocialPlatform.youtubeShorts &&
                 (channel.title?.isNotEmpty ?? false))
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text(channel.title!,
+                child: PostDeeBalancedWrap(child: Text(channel.title!,
                     key: const ValueKey('preview-title'),
-                    style: style.copyWith(fontWeight: FontWeight.w700)),
+                    style: style.copyWith(fontWeight: FontWeight.w700))),
               ),
           ],
           LayoutBuilder(builder: (context, constraints) {
@@ -287,14 +288,14 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
             return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(caption,
+                  PostDeeBalancedWrap(child: Text(caption,
                       key: const ValueKey('preview-caption'),
                       style: style,
                       maxLines: _expanded ? null : 3,
                       softWrap: true,
                       overflow: _expanded
                           ? TextOverflow.visible
-                          : TextOverflow.ellipsis),
+                          : TextOverflow.ellipsis)),
                   if (canExpand)
                     Align(
                         alignment: Alignment.centerLeft,
@@ -373,9 +374,9 @@ class _PublishPostPreviewPaneState extends State<PublishPostPreviewPane> {
               child: channel == null || channel.displayName.trim().isEmpty
                   ? const Icon(Icons.person_outline,
                       color: Colors.white, size: 28)
-                  : Text(channel.displayName.trim().characters.first,
+                  : PostDeeBalancedWrap(child: Text(channel.displayName.trim().characters.first,
                       style:
-                          const TextStyle(color: Colors.white, fontSize: 20)),
+                          const TextStyle(color: Colors.white, fontSize: 20))),
             ),
             const SizedBox(height: 24),
             const Icon(Icons.favorite, color: Colors.white, size: 34),

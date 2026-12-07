@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'postdee_line_breaks.dart';
 import 'postdee_motion.dart';
 import 'postdee_spring_motion.dart';
 
@@ -226,7 +227,7 @@ class _PostDeeGradientButtonState extends State<PostDeeGradientButton>
                               ),
                     label: Opacity(
                       opacity: arrive,
-                      child: Text(
+                      child: PostDeeBalancedWrap(child: Text(
                         look.label,
                         maxLines: widget.labelMaxLines,
                         overflow: widget.labelMaxLines == null
@@ -234,7 +235,7 @@ class _PostDeeGradientButtonState extends State<PostDeeGradientButton>
                             : TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: _labelStyle(look),
-                      ),
+                      )),
                     ),
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -346,11 +347,13 @@ class PostDeeSectionHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+          child: PostDeeBalancedWrap(
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
           ),
         ),
         if (trailing != null) trailing!,

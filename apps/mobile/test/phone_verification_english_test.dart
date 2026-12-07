@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/auth/auth_session.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
+import 'package:postdee_mobile/core/network/postdee_api_client.dart';
 import 'package:postdee_mobile/core/theme/app_theme.dart';
 import 'package:postdee_mobile/features/auth/phone_verification_screen.dart';
 import 'package:postdee_mobile/features/auth/phone_verification_service.dart';
@@ -31,6 +32,25 @@ class _Fixture {
   final confirmed = <({String id, String code})>[];
   final verified = <AuthSession>[];
   final results = <AuthSession?>[];
+
+  /// The plan read after verifying: Basic with the welcome credits running
+  /// until 6 Jan 2027.
+  Future<SubscriptionStatusResult> loadSubscription() async =>
+      SubscriptionStatusResult(
+        userId: _owner,
+        plan: 'BASIC',
+        status: 'ACTIVE',
+        canSchedule: false,
+        canUseAiCaptions: true,
+        canUseAnalytics: false,
+        freeWelcome: FreeWelcome(
+          status: FreeWelcomeStatus.active,
+          startedAt: DateTime.utc(2026, 12, 7, 5),
+          expiresAt: DateTime.utc(2027, 1, 6, 5),
+          remainingPostUnits: 5,
+          remainingAiCaptions: 5,
+        ),
+      );
 
   Future<PhoneVerificationStartResult> send(String phone) async {
     sentTo.add(phone);
@@ -84,6 +104,7 @@ class _Fixture {
                                       sendCode: send,
                                       confirmCode: confirm,
                                       onVerified: verified.add,
+                                      loadSubscription: loadSubscription,
                                     )),
                           ));
                         },
@@ -261,7 +282,9 @@ void main() {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
     await _open(tester, fixture);
-    expect(find.text('Verify your phone to get 3 free post credits a month'),
+    expect(
+        find.text('Verify your phone to get 5 free post credits and 5 free '
+            'AI caption credits for 30 days'),
         findsOneWidget);
     final phone =
         tester.widget<TextField>(_key('phone-verification-phone-field'));
@@ -419,8 +442,7 @@ void main() {
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(find.text('Phone number verified'), findsOneWidget);
-    expect(
-        find.text('You can now use your Basic plan\'s free posting allowance.'),
+    expect(find.text('Free credits received. Use them by 6 Jan 2027.'),
         findsOneWidget);
     expect(fixture.results, isEmpty);
     expect(fixture.verified, [_verifiedSession]);
@@ -515,7 +537,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('ยืนยันเบอร์โทร'), findsOneWidget);
-    expect(find.text('ยืนยันเบอร์เพื่อรับโพสต์ฟรี 3 เครดิต/เดือน'), findsOneWidget);
+    expect(
+        find.text('ยืนยันเบอร์โทรเพื่อรับ 5 เครดิตโพสต์และ 5 เครดิตแคปชั่น AI '
+            'ฟรี ใช้ได้ 30 วัน'),
+        findsOneWidget);
     expect(find.text('ส่งรหัส OTP'), findsOneWidget);
     await _request(tester, '081234');
     expect(find.text(phoneVerificationNumberMessage), findsOneWidget);
@@ -564,7 +589,7 @@ void main() {
       expect(find.byType(BackButton), findsOneWidget);
       _readable(tester, find.text('Verify phone number'));
       for (final label in [
-        'Verify your phone to get 3 free post credits a month',
+        'Verify your phone to get 5 free post credits and 5 free AI caption credits for 30 days',
         'Phone number',
         'Send OTP',
         _phoneHelper,
@@ -595,7 +620,7 @@ void main() {
       await _tap(tester, _key('phone-verification-confirm-code'));
       for (final label in [
         'Phone number verified',
-        'You can now use your Basic plan\'s free posting allowance.',
+        'Free credits received. Use them by 6 Jan 2027.',
         'Done',
       ]) {
         await _reveal(tester, find.text(label));

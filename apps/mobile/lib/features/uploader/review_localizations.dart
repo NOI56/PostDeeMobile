@@ -5,6 +5,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 
 bool reviewUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -165,7 +166,6 @@ const _messages = <String, String>{
   'เปิดหน้านี้ไว้ระหว่างเตรียมและส่ง ยกเลิกได้จนกว่าจะเริ่มสร้างโพสต์':
       'Keep this screen open while your post is prepared and sent. You can cancel until PostDee starts creating the post.',
   'แก้แคปชั่น': 'Edit caption',
-  'แก้ช่องทาง': 'Edit channels',
   'ยังไม่ได้เลือกคลิป': 'No video selected',
   'คลิปของคุณ': 'Your video',
   'วันนี้ไม่มีเวลาเหลือสำหรับตั้งโพสต์ เลือกโพสต์เลยหรือวันใหม่':
@@ -177,8 +177,6 @@ const _messages = <String, String>{
       'The previous time has passed. Choose a new time or Post now before confirming.',
   'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย':
       'The previous time has passed. Choose a new time or Post now.',
-  'ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้':
-      'Verify your phone number to use your 3 free post credits each month.',
   'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน และ Pro 30 วัน กรุณาเลือกเวลาใหม่':
       'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.',
   'ตรวจสอบช่องทางไม่ได้': 'Could not check channels',
@@ -292,10 +290,10 @@ class ReviewText extends StatelessWidget {
   final bool? softWrap;
   @override
   Widget build(BuildContext context) =>
-      Text(localizeReviewMessage(context, message),
+      PostDeeBalancedWrap(child: Text(localizeReviewMessage(context, message),
           style: style,
           textAlign: textAlign,
           maxLines: maxLines,
           overflow: overflow,
-          softWrap: softWrap);
+          softWrap: softWrap));
 }

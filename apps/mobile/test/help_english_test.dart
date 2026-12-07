@@ -24,7 +24,7 @@ const _englishVisible = [
   'Select the channels you want to post to.',
   'Post now or schedule your post in the calendar.',
   'Frequently asked questions',
-  'How do free post credits work?',
+  'How do the free credits work?',
   'Can I schedule posts?',
   "Why can't I watch an older post's video in the app?",
   'Contact the team',
@@ -33,9 +33,11 @@ const _englishVisible = [
 ];
 
 const _englishAnswers = [
-  ('The Basic plan includes 3 post credits per month after you verify your '
-      'phone number. Each channel uses 1 credit. Example: one video sent to 3 '
-      'channels uses 3 credits.'),
+  ('Verify your phone number to get 5 post credits and 5 AI caption credits, '
+      'once. They last 30 days from the day you get them. Whatever is left '
+      'then expires, and nothing refills each month. Each phone number gets '
+      'them only once. To keep posting, subscribe to a plan. Each channel uses '
+      '1 post credit.'),
   'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.',
   ("PostDee deletes its copy of a post's video and cover about 7 days "
       'after the post finished. The video on the channels you posted '
@@ -48,7 +50,7 @@ const _thaiVisible = [
   'เลือกช่องทางที่จะโพสต์',
   'โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน',
   'คำถามที่พบบ่อย',
-  'เครดิตโพสต์ฟรีคิดอย่างไร?',
+  'เครดิตฟรีคิดอย่างไร?',
   'ตั้งเวลาโพสต์ได้ไหม?',
   'ทำไมดูคลิปของโพสต์เก่าในแอปไม่ได้?',
   'ติดต่อทีมงาน',
@@ -57,8 +59,10 @@ const _thaiVisible = [
 ];
 
 const _thaiAnswers = [
-  ('แพ็กเกจ Basic ได้ 3 เครดิตโพสต์ต่อเดือน (หลังยืนยันเบอร์โทร) · '
-      'ส่ง 1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต'),
+  ('ยืนยันเบอร์โทรแล้วรับ 5 เครดิตโพสต์และ 5 เครดิตแคปชั่น AI ครั้งเดียว '
+      'ใช้ได้ 30 วันนับจากวันที่รับ ที่เหลือจะหมดอายุและไม่เติมใหม่ทุกเดือน '
+      'หนึ่งเบอร์รับได้ครั้งเดียว อยากโพสต์ต่อให้สมัครแพ็กเกจ '
+      'ส่ง 1 ช่องทางใช้ 1 เครดิตโพสต์'),
   'ได้ เมื่อใช้แพ็กเกจแบบชำระเงิน: Starter ตั้งล่วงหน้าได้ 14 วัน · Pro และ Business 30 วัน (Basic ตั้งเวลาไม่ได้)',
   ('PostDee ลบสำเนาคลิปและหน้าปกของโพสต์ประมาณ 7 วันหลังโพสต์เสร็จ '
       'คลิปบนช่องทางที่โพสต์แล้วยังอยู่ตามเดิม '
@@ -396,7 +400,7 @@ void main() {
       expect(
           tester.getSemantics(find.byKey(const ValueKey('help-faq-0'))),
           isSemantics(
-              label: 'How do free post credits work?',
+              label: 'How do the free credits work?',
               isButton: true,
               hasExpandedState: true,
               isExpanded: false));
@@ -459,4 +463,18 @@ void main() {
       });
     }
   }
+
+  test('Getting started numbers the steps in the order Create post asks',
+      () {
+    expect(HelpContent.steps.map((step) => step.english), [
+      'Select the channels you want to post to.',
+      'Choose the video you want to post.',
+      'Post now or schedule your post in the calendar.',
+    ]);
+    expect(HelpContent.steps.map((step) => step.thai), [
+      'เลือกช่องทางที่จะโพสต์',
+      'เลือกคลิปที่ต้องการโพสต์',
+      'โพสต์ทันที หรือ ตั้งเวลาไว้ในปฏิทิน',
+    ]);
+  });
 }

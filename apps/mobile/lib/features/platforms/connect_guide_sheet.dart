@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
+import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_spring_motion.dart';
@@ -204,6 +205,22 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                 text: steps[index],
                 beat: _beat,
               ),
+            // Google lets an account without a YouTube channel approve, but
+            // no account comes back to PostDee (owner report 2026-12-06).
+            if (platform == SocialPlatform.youtubeShorts)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppTheme.spaceLg,
+                    AppTheme.spaceXs, AppTheme.spaceLg, 0),
+                child: PostDeeNotice(
+                  key: const ValueKey('connect-guide-youtube-channel-note'),
+                  message: keepWordsTogether(_text(
+                      context,
+                      'ต้องมีช่อง YouTube ก่อน ถ้าบัญชี Google ยังไม่มีช่อง ให้สร้างช่องใน YouTube ก่อนกดไปต่อ',
+                      'You need a YouTube channel. If your Google account has no channel yet, create one on YouTube before you continue.')),
+                  color: AppTheme.warning,
+                  subtle: true,
+                ),
+              ),
             const SizedBox(height: AppTheme.spaceMd),
             Padding(
               padding:
@@ -212,7 +229,7 @@ class _ConnectGuideSheetState extends State<ConnectGuideSheet>
                 child: FilledButton(
                   key: const ValueKey('connect-guide-continue'),
                   onPressed: () => Navigator.of(context).pop(true),
-                  child: Text(_text(context, 'ไปต่อ', 'Continue')),
+                  child: PostDeeBalancedWrap(child: Text(_text(context, 'ไปต่อ', 'Continue'))),
                 ),
               ),
             ),
@@ -277,10 +294,10 @@ class ConnectWebOpenSheet extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(
                   AppTheme.spaceLg, 0, AppTheme.spaceLg, AppTheme.spaceMd),
-              child: Text(
+              child: PostDeeBalancedWrap(child: Text(
                 keepWordsTogether(connectWebReturnHint(context)),
                 style: AppTheme.bodyText,
-              ),
+              )),
             ),
             Padding(
               padding:
@@ -294,7 +311,7 @@ class ConnectWebOpenSheet extends StatelessWidget {
                     Navigator.of(context).pop(true);
                   },
                   icon: const Icon(Icons.open_in_new),
-                  label: Text(text('เปิดหน้าเชื่อมต่อ', 'Open the connection page')),
+                  label: PostDeeBalancedWrap(child: Text(text('เปิดหน้าเชื่อมต่อ', 'Open the connection page'))),
                 ),
               ),
             ),
@@ -350,11 +367,11 @@ class _GuideStep extends StatelessWidget {
                         color: Color.lerp(
                             AppTheme.mint, AppTheme.actionBackground, light),
                         shape: BoxShape.circle),
-                    child: Text('$number',
+                    child: PostDeeBalancedWrap(child: Text('$number',
                         style: AppTheme.labelText.copyWith(
                             color: Color.lerp(AppTheme.accentCyanInk,
                                 AppTheme.onDarkPrimary, light),
-                            fontWeight: FontWeight.w600)),
+                            fontWeight: FontWeight.w600))),
                   );
                 },
               ),
@@ -363,11 +380,11 @@ class _GuideStep extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   keepWordsTogether(text),
                   semanticsLabel: '$number. $text',
                   style: AppTheme.bodyText,
-                ),
+                )),
               ),
             ),
           ],

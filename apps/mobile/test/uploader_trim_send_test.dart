@@ -1059,27 +1059,21 @@ void main() {
         width: 1080,
         height: 1920,
         durationSeconds: 252));
+    // A resumed draft opens on the channels step.
     await harness.mount(tester);
-    expect(
-        find.descendant(
-            of: await _reveal(tester, 'video-duration-FACEBOOK_REELS'),
-            matching: find.textContaining('ยาวเกินไป')),
-        findsNothing);
-    expect(
-        find.descendant(
-            of: await _reveal(tester, 'video-duration-YOUTUBE_SHORTS'),
-            matching: find.textContaining('ยาวเกินไป')),
-        findsOneWidget);
-    await goToUploaderStep(tester, 2);
+    expect(_key('uploader-step-platforms'), findsOneWidget);
 
-    // Without a part a tap only offers trimming; closing it keeps it out.
+    // Without a part a channel still ticks and unticks like any other, with
+    // no trim offer on its row (owner decision 2026-12-07).
     final shorts = await _reveal(tester, 'uploader-platform-YOUTUBE_SHORTS');
+    expect(_key('uploader-platform-duration-YOUTUBE_SHORTS'), findsNothing);
     await tester.tap(shorts);
     await tester.pumpAndSettle();
-    expect(_key('video-trim-choice-sheet'), findsOneWidget);
-    await tester.ensureVisible(_key('video-trim-choice-close'));
-    await tester.tap(_key('video-trim-choice-close'));
+    expect(_key('video-trim-choice-sheet'), findsNothing);
+    expect(_selected('YOUTUBE_SHORTS'), isTrue);
+    await tester.tap(shorts);
     await tester.pumpAndSettle();
+    expect(_key('video-trim-choice-sheet'), findsNothing);
     expect(_selected('YOUTUBE_SHORTS'), isFalse);
     final facebook = await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
     expect(tester.widget<InkWell>(facebook).onTap, isNotNull);
@@ -1087,8 +1081,23 @@ void main() {
     await tester.tap(facebook);
     await tester.pumpAndSettle();
     expect(_selected('FACEBOOK_REELS'), isTrue);
+    // The clip step's length card lists the selected channels: Facebook's
+    // part fits, and Shorts, left out, is not listed.
     await tester.tap(await _reveal(tester, 'uploader-wizard-next'));
     await tester.pumpAndSettle();
+    expect(_key('uploader-step-body-0'), findsOneWidget,
+        reason: _texts(tester));
+    expect(
+        find.descendant(
+            of: await _reveal(tester, 'video-duration-FACEBOOK_REELS'),
+            matching: find.textContaining('ยาวเกินไป')),
+        findsNothing);
+    expect(_key('video-duration-YOUTUBE_SHORTS'), findsNothing);
+    // Clip, then caption, then review.
+    for (var step = 0; step < 2; step++) {
+      await tester.tap(await _reveal(tester, 'uploader-wizard-next'));
+      await tester.pumpAndSettle();
+    }
     expect(_key('uploader-step-body-3'), findsOneWidget,
         reason: _texts(tester));
     expect(_confirmButton(tester).onPressed, isNotNull);
@@ -1099,9 +1108,21 @@ void main() {
     await tester.pumpAndSettle();
     await goToUploaderStep(tester, 2);
     await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
-    expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsOneWidget);
+    expect(_selected('FACEBOOK_REELS'), isTrue);
+    expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
+    // The channels' Next leaves the clip's length to the clip step, whose
+    // Next stays put while Facebook is too long.
     await tester.tap(await _reveal(tester, 'uploader-wizard-next'));
     await tester.pumpAndSettle();
+    expect(_key('uploader-step-body-0'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: await _reveal(tester, 'video-duration-FACEBOOK_REELS'),
+            matching: find.textContaining('ยาวเกินไป')),
+        findsOneWidget);
+    await tester.tap(await _reveal(tester, 'uploader-wizard-next'));
+    await tester.pumpAndSettle();
+    expect(_key('uploader-step-body-0'), findsOneWidget);
     expect(_key('uploader-step-body-3'), findsNothing);
     expect(harness.posts, isEmpty);
     expect(harness.uploads, isEmpty);

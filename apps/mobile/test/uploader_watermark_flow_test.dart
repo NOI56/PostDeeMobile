@@ -406,6 +406,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // A new post opens on the channels step; the picker is on the clip step.
+    await goToUploaderStep(tester, 0);
     await tester.tap(
       find.byKey(const ValueKey('uploader-video-preview-picker')),
     );

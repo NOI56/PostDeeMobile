@@ -56,6 +56,7 @@ const uploaderUiTranslations = <String, (String, String)>{
     'Kiểm tra nơi đăng trước khi gửi',
     'Suriin ang patutunguhan bago ipadala'
   ),
+  'Next: Video': ('Tiếp: Video', 'Susunod: Video'),
   'Next: Caption': ('Tiếp: Chú thích', 'Susunod: Caption'),
   'Next: Channels': ('Tiếp: Kênh', 'Susunod: Mga channel'),
   'Next: Review': ('Tiếp: Xem lại', 'Susunod: Suriin'),
@@ -270,6 +271,10 @@ const uploaderUiTranslations = <String, (String, String)>{
   'Preparation stopped. Your original is still in Drafts.': (
     'Đã dừng chuẩn bị. Bản gốc vẫn còn trong Bản nháp.',
     'Itinigil ang paghahanda. Nasa Mga draft pa rin ang orihinal.'
+  ),
+  'Preparation stopped. Your clip is still in this post.': (
+    'Đã dừng chuẩn bị. Clip vẫn còn trong bài đăng này.',
+    'Itinigil ang paghahanda. Nasa post na ito pa rin ang clip mo.'
   ),
   'Could not split the video. Check available storage and retry. Your original is still in Drafts.':
       (
@@ -1075,10 +1080,6 @@ const _channelPresetCopy = <String, (String, String)>{
   'Saved account no longer available: {platforms}': (
     'Tài khoản đã lưu không còn dùng được: {platforms}',
     'Hindi na magagamit ang naka-save na account: {platforms}'
-  ),
-  'Video too long: {platforms}': (
-    'Video quá dài: {platforms}',
-    'Masyadong mahaba ang video: {platforms}'
   ),
   'Loading saved channel sets': (
     'Đang tải các bộ kênh đã lưu',
@@ -2795,11 +2796,6 @@ const _clipCopy = <String, (String, String)>{
     'Di chuyển trong {start}–{end}, không chồng lên phần khác',
     'Gumagalaw sa loob ng {start}–{end} nang hindi nagsasapaw sa ibang bahagi'
   ),
-  'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.':
-      (
-    'Chia video dài thành nhiều phần rồi thiết lập đăng lên mọi kênh trong một lần, đặt chú thích và thời gian như bình thường.',
-    'Hatiin ang mahabang video sa mga bahagi at i-set up para sa lahat ng channel nang isang beses lang, may caption at oras gaya ng dati.'
-  ),
   '{count} ranges were reset to automatic because the split mode or limits changed. Review them again.':
       (
     'Đã đặt lại {count} khoảng về tự động vì chế độ hoặc giới hạn thay đổi. Xem lại.',
@@ -3208,7 +3204,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Panatilihing bukas ang screen habang inihahanda at ipinapadala ang post. Hindi pa maaaring kanselahin hanggang matapos ang hakbang.'
   ),
   'Edit caption': ('Sửa chú thích', 'I-edit ang caption'),
-  'Edit channels': ('Sửa kênh', 'I-edit ang mga channel'),
   'No video selected': ('Chưa chọn video', 'Walang napiling video'),
   'Your video': ('Video của bạn', 'Video mo'),
   'There is no time left to schedule a post today. Choose Post now or another day.': (
@@ -3226,10 +3221,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
   'The previous time has passed. Choose a new time or Post now.': (
     'Thời gian cũ đã qua. Chọn giờ mới hoặc Đăng ngay.',
     'Lumipas na ang dating oras. Pumili ng bagong oras o I-post ngayon.'
-  ),
-  'Verify your phone number to use your 3 free post credits each month.': (
-    'Xác minh số điện thoại để dùng 3 lượt đăng miễn phí mỗi tháng.',
-    'I-verify ang numero mo para magamit ang 3 libreng post credit bawat buwan.'
   ),
   'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
       (

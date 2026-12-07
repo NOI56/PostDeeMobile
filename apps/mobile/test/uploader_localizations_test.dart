@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/features/uploader/uploader_localizations.dart';
+import 'package:postdee_mobile/features/uploader/video_trim_localizations.dart';
 
 Future<BuildContext> _context(WidgetTester tester, String language) async {
   late BuildContext result;
@@ -45,13 +46,17 @@ void main() {
   testWidgets('strict wizard chrome keeps indexes and recognizes completion',
       (tester) async {
     final context = await _context(tester, 'en');
-    expect(localizeUploaderMessage(context, 'ขั้นตอนที่ 1 จาก 4 · เลือกคลิป'),
-        'Step 1 of 4 · Choose video');
+    // The number is the step's place: channels come first, the clip second.
+    expect(localizeUploaderMessage(context, 'ขั้นตอนที่ 1 จาก 4 · เลือกช่องทาง'),
+        'Step 1 of 4 · Choose channels');
+    expect(localizeUploaderMessage(context, 'ขั้นตอนที่ 2 จาก 4 · เลือกคลิป'),
+        'Step 2 of 4 · Choose video');
     expect(
         localizeUploaderMessage(
             context, 'ขั้นตอนที่ 4 จาก 4 · ตรวจทาน เสร็จแล้ว'),
         'Step 4 of 4 · Review · Completed');
     expect(localizeUploaderMessage(context, 'ฉบับร่าง (23)'), 'Drafts (23)');
+    expect(localizeUploaderMessage(context, 'ถัดไป: เลือกคลิป'), 'Next: Video');
     expect(localizeUploaderMessage(context, 'ถัดไป: เขียนแคปชั่น'),
         'Next: Caption');
   });
@@ -149,11 +154,12 @@ void main() {
       'all four wizard labels retain their exact index and completion state',
       (tester) async {
     final context = await _context(tester, 'en');
-    const titles = ['เลือกคลิป', 'เขียนแคปชั่น', 'เลือกช่องทาง', 'ตรวจทาน'];
+    // In the order the seller walks the steps.
+    const titles = ['เลือกช่องทาง', 'เลือกคลิป', 'เขียนแคปชั่น', 'ตรวจทาน'];
     const english = [
+      'Choose channels',
       'Choose video',
       'Write caption',
-      'Choose channels',
       'Review'
     ];
     for (var index = 0; index < titles.length; index++) {
@@ -210,6 +216,12 @@ void main() {
           '. This video cannot be posted to this channel.',
       ' กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่':
           '. Deselect this channel or choose another video.',
+      ' เลือก “ตัดคลิปให้พอดี” หรือ “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่':
+          '. Choose “Trim video to fit” or “Split into parts” below, or choose another video.',
+      ' เลือก “ตัดคลิปให้พอดี” ด้านล่าง หรือเลือกคลิปใหม่':
+          '. Choose “Trim video to fit” below, or choose another video.',
+      ' เลือก “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่':
+          '. Choose “Split into parts” below, or choose another video.',
       ' กรุณาตรวจรายการเดิมก่อนเริ่มรายการโพสต์ใหม่':
           '. Check the original submission before starting a new post request.',
     };
@@ -218,6 +230,33 @@ void main() {
         expect(localizeUploaderMessage(context, '${base.key}${suffix.key}'),
             '${base.value}${suffix.value}');
       }
+    }
+  });
+
+  testWidgets(
+      'the clip step names the long-clip tiles by their titles in every '
+      'language', (tester) async {
+    const base = 'Threads ต้องใช้คลิปยาวไม่เกิน 5 นาที';
+    for (final language in ['th', 'en', 'vi', 'tl', 'ja', 'es', 'pt']) {
+      final context = await _context(tester, language);
+      final trim = trimText(context, 'ตัดคลิปให้พอดี', 'Trim video to fit');
+      final split =
+          uploaderText(context, 'แบ่งเป็นหลายตอน', 'Split into parts');
+      final both = localizeUploaderMessage(context,
+          '$base เลือก “ตัดคลิปให้พอดี” หรือ “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่');
+      final trimOnly = localizeUploaderMessage(
+          context, '$base เลือก “ตัดคลิปให้พอดี” ด้านล่าง หรือเลือกคลิปใหม่');
+      final splitOnly = localizeUploaderMessage(
+          context, '$base เลือก “แบ่งเป็นหลายตอน” ด้านล่าง หรือเลือกคลิปใหม่');
+      for (final message in [both, trimOnly, splitOnly]) {
+        expect(message.contains('ด้านล่าง'), language == 'th',
+            reason: '$language: $message');
+      }
+      expect(both, allOf(contains(trim), contains(split)), reason: language);
+      expect(trimOnly, allOf(contains(trim), isNot(contains(split))),
+          reason: language);
+      expect(splitOnly, allOf(contains(split), isNot(contains(trim))),
+          reason: language);
     }
   });
 
@@ -263,7 +302,8 @@ void main() {
       '1 ช่องทาง · เก็บในเครื่อง extra',
       'เลือกเฟรมที่ 60:99',
       'เลือกเฟรมที่ 00:03.mp4',
-      'ขั้นตอนที่ 2 จาก 4 · เลือกคลิป',
+      // The clip is the second step, so this label can never appear.
+      'ขั้นตอนที่ 1 จาก 4 · เลือกคลิป',
       'TikTok ต้องใช้คลิปยาวไม่เกิน 10 นาที extra',
       'unknown duration จึงโพสต์ช่องทางนี้ไม่ได้',
       'ตรวจทาน กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่',

@@ -83,6 +83,7 @@ export const createPrismaRealClipCaptionUsageRepository = ({
       limit,
       units = 1,
       includeMonthlyAddons,
+      lockActiveOwner: lockOwner,
       now
     }: {
       userId: string;
@@ -90,10 +91,15 @@ export const createPrismaRealClipCaptionUsageRepository = ({
       limit: number;
       units?: number;
       includeMonthlyAddons?: boolean;
+      lockActiveOwner?: boolean;
       now?: string;
     }
   ): Promise<RealClipCaptionUsageReservation> => {
     let addonAiCaptions = 0;
+    if (lockOwner && !includeMonthlyAddons) {
+      if (!client.managedUploadOwner) throw new Error('Caption owner transaction delegate is required');
+      await lockActiveOwner({ managedUploadOwner: client.managedUploadOwner }, userId);
+    }
     if (includeMonthlyAddons) {
       if (!client.monthlyAddonPurchase) throw new Error('Monthly addon transaction delegate is required');
       if (!client.managedUploadOwner) throw new Error('Caption addon owner transaction delegate is required');
@@ -217,7 +223,7 @@ export const createPrismaRealClipCaptionUsageRepository = ({
         throw new Error('Caption quota transaction retry exhausted');
       }
 
-      if (input.includeMonthlyAddons) throw new Error('Monthly addons require transaction support');
+      if (input.includeMonthlyAddons || input.lockActiveOwner) throw new Error('Monthly addons and owner locks require transaction support');
       return reserveWithClient(prisma, input);
     }
   };

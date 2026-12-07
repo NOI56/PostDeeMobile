@@ -7,7 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'uploader_channels_english_test.dart'
     show channelEnglishConnections, channelEnglishIsSelected;
-import 'uploader_review_english_test.dart' show ReviewEnglishFixture;
+import 'uploader_review_english_test.dart'
+    show ReviewEnglishFixture, reviewEnglishNextToReview;
 import 'uploader_video_english_test.dart'
     show
         videoEnglishOwner,
@@ -43,7 +44,7 @@ PostDeeNotice _notice(WidgetTester tester, Key key) =>
     tester.widget<PostDeeNotice>(find.byKey(key));
 
 /// Seeds a draft that selected TikTok (connected) and Instagram Reels (not
-/// connected now) and opens it; the form stops on the video step.
+/// connected now) and opens it; a resumed draft opens on the channels step.
 Future<ReviewEnglishFixture> _openDraft(WidgetTester tester, Locale locale,
     {double scale = 1, bool expired = false}) async {
   final fixture = ReviewEnglishFixture(locale: locale, scale: scale);
@@ -56,17 +57,22 @@ Future<ReviewEnglishFixture> _openDraft(WidgetTester tester, Locale locale,
   fixture.connections = [channelEnglishConnections.first];
   await tester.pumpWidget(fixture.app());
   await tester.pumpAndSettle();
-  // At large text the step title can sit below the quiet lines.
-  expect(find.byKey(const ValueKey('uploader-step-video'), skipOffstage: false),
-      findsOneWidget);
+  expect(find.byKey(const ValueKey('uploader-step-body-2')), findsOneWidget);
   return fixture;
 }
 
+/// Visits the caption and returns to the channels step from the header.
 Future<void> _toChannels(WidgetTester tester) async {
   await tapVideoEnglishControl(tester, 'uploader-progress-1');
-  await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+  await tapVideoEnglishControl(tester, 'uploader-progress-2');
   expect(
       find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
+}
+
+/// The quiet hint is the clip step's line about the draft's channels.
+Future<void> _toClip(WidgetTester tester) async {
+  await tapVideoEnglishControl(tester, 'uploader-progress-0');
+  expect(find.byKey(const ValueKey('uploader-step-body-0')), findsOneWidget);
 }
 
 void _expectWarning(WidgetTester tester, String message) {
@@ -156,7 +162,7 @@ void main() {
     expect(find.byKey(_noticeKey), findsNothing);
     expect(_errorBoxes, findsNothing);
     expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
-    await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+    await reviewEnglishNextToReview(tester);
     expect(find.byKey(const ValueKey('uploader-step-review')), findsOneWidget);
     expect(fixture.posts, isEmpty);
     expect(tester.takeException(), isNull);
@@ -172,7 +178,8 @@ void main() {
     await tapVideoEnglishControl(tester, 'uploader-progress-1');
     expect(find.byKey(const ValueKey('uploader-step-caption')), findsOneWidget);
     expect(_errorBoxes, findsNothing);
-    await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+    // Channels come before the caption; the header brings the seller back.
+    await tapVideoEnglishControl(tester, 'uploader-progress-2');
     expect(
         find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
     _expectWarning(tester, _thaiHint);
@@ -193,16 +200,22 @@ void main() {
       expect(_errorBoxes, findsNothing);
       expect(find.textContaining('บางช่องทางในร่าง'), findsNothing);
       expect(find.textContaining('Some channels in this draft'), findsNothing);
+      // The draft opens on the channels step, whose own notice names the
+      // channel as a warning; the opened line is quiet.
+      _expectWarning(tester, hint);
+      final success = tester.widget<PostDeeNotice>(find.ancestor(
+          of: find.text(opened), matching: find.byType(PostDeeNotice)));
+      expect(success.subtle, isTrue);
+      expect(success.icon, Icons.check_circle_outline);
+      // On the clip step the same channel is a quiet line, not an error.
+      await _toClip(tester);
+      expect(_errorBoxes, findsNothing);
       expect(_instagramNotices, findsOneWidget);
       final notice = _notice(tester, _hintKey);
       expect(notice.message, hint);
       expect(notice.subtle, isTrue);
       expect(notice.icon, Icons.link_off_rounded);
       expect(notice.color, _warningColor);
-      final success = tester.widget<PostDeeNotice>(find.ancestor(
-          of: find.text(opened), matching: find.byType(PostDeeNotice)));
-      expect(success.subtle, isTrue);
-      expect(success.icon, Icons.check_circle_outline);
       expect(fixture.store.savedRequests, isEmpty);
       expect(tester.takeException(), isNull);
     });
@@ -216,8 +229,10 @@ void main() {
     expect(error.subtle, isFalse);
     expect(error.icon, Icons.error_outline);
     expect(_errorBoxes, findsOneWidget);
-    // The unconnected channel is still only a quiet hint.
-    expect(_notice(tester, _hintKey).subtle, isTrue);
+    // The unconnected channel is still only a warning, not a second error.
+    final channel = _notice(tester, _noticeKey);
+    expect(channel.icon, Icons.link_off_rounded);
+    expect(channel.color, _warningColor);
     expect(tester.takeException(), isNull);
   });
 
@@ -233,6 +248,7 @@ void main() {
       await _openDraft(tester, Locale(language), scale: 2);
       await revealVideoEnglishControl(tester,
           find.text(language == 'th' ? 'เปิดฉบับร่างแล้ว' : 'Draft opened'));
+      await _toClip(tester);
       await revealVideoEnglishControl(tester, find.byKey(_hintKey));
       expect(_notice(tester, _hintKey).message,
           language == 'th' ? _thaiHint : _englishHint);

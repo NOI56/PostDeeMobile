@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:postdee_mobile/features/uploader/platform_publish_preflight.dart
 import 'package:postdee_mobile/features/uploader/platform_publish_settings.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft.dart';
 import 'package:postdee_mobile/features/uploader/publish_draft_store.dart';
+import 'package:postdee_mobile/features/uploader/publish_media_identity.dart';
 
 const _owner = 'split-owner';
 final _now = DateTime.utc(2026, 11, 4, 15);
@@ -589,6 +591,36 @@ void main() {
     expect((await f.store.listDrafts()).map((d) => d.id), ['old']);
     expect(f.cleanupCalls, 1);
     expect(await f.source.exists(), isTrue);
+  });
+
+  test("a stop during a part's save ends it and leaves no part drafts",
+      () async {
+    // The second part's digest hangs until Stop, as a long copy or hash did
+    // on a friend's phone (2026-12-07).
+    var digests = 0;
+    publishFileSha256Reader = (_) {
+      if (++digests < 2) return Future<String?>.value();
+      f.cancelled = true;
+      return Completer<String?>().future;
+    };
+    addTearDown(() => publishFileSha256Reader = null);
+    await expectLater(
+        f.service().call(f.request()).timeout(const Duration(seconds: 5)),
+        throwsA(isA<ClipSplitDraftException>()
+            .having((e) => e.isCancelled, 'cancelled', true)
+            .having((e) => e.residualDraftIds, 'residual drafts', isEmpty)
+            .having((e) => e.message, 'message',
+                'หยุดแบ่งคลิปแล้ว ต้นฉบับยังอยู่')));
+    expect(f.store.saves, hasLength(2));
+    expect(f.store.saves.every((save) => save.isCancelled != null), isTrue);
+    expect(await f.store.listDrafts(), isEmpty);
+    expect(f.cleanupCalls, 1);
+    expect(
+        Directory('${f.root.path}/owners/owner')
+            .listSync()
+            .map((entity) => entity.path)
+            .where((path) => path.endsWith('.next') || path.endsWith('.backup')),
+        isEmpty);
   });
 
   test('a save failure after promotion rolls back the failing id as well',

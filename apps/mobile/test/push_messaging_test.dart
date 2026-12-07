@@ -753,6 +753,69 @@ void main() {
     await gateway.dispose();
   });
 
+  test('tapping a capacity alert push opens the admin console for its owner',
+      () async {
+    final store = PostDeeAuthSessionStore(initialSession: owner);
+    final center = PostDeeNotificationCenter();
+    final client = FakeFirebaseMessagingClient();
+    final openedPosts = <String>[];
+    var chatOpens = 0;
+    var connectionOpens = 0;
+    var adminOpens = 0;
+    final gateway = FirebasePushMessagingGateway(
+      client: client,
+      center: center,
+      sessionStore: store,
+      onOpenPost: openedPosts.add,
+      onOpenSupportChat: () => chatOpens += 1,
+      onOpenConnectChannels: () => connectionOpens += 1,
+      onOpenAdminConsole: () => adminOpens += 1,
+    );
+    await gateway.start();
+    const alert = PushNotificationMessage(
+        title: 'Starter sales near the limit',
+        body: '45 of 50 sold',
+        userId: 'owner',
+        type: teamCapacityAlertPushType);
+
+    client.opened.add(alert);
+    await Future<void>.delayed(Duration.zero);
+    expect(adminOpens, 1);
+    expect(connectionOpens, 0);
+    expect(chatOpens, 0);
+    expect(openedPosts, isEmpty);
+    expect(center.items.single.opensAdminConsole, isTrue);
+    expect(center.items.single.opensConnectChannels, isFalse);
+    expect(center.items.single.opensSupportChat, isFalse);
+
+    // An alert that arrives while the app is open is listed, not opened.
+    client.foreground.add(alert);
+    await Future<void>.delayed(Duration.zero);
+    expect(adminOpens, 1);
+    expect(center.items, hasLength(2));
+
+    // Another account's alert never opens anything on this phone.
+    client.opened.add(const PushNotificationMessage(
+        title: 'Starter sales near the limit',
+        body: '45 of 50 sold',
+        userId: 'someone-else',
+        type: teamCapacityAlertPushType));
+    await Future<void>.delayed(Duration.zero);
+    expect(adminOpens, 1);
+    expect(center.items, hasLength(2));
+    await gateway.dispose();
+  });
+
+  test('only a capacity alert opens the admin console', () {
+    PostDeeNotification notice(String? type) => PostDeeNotification(
+        title: 't', body: 'b', receivedAt: DateTime(2026, 12, 7), type: type);
+    expect(teamCapacityAlertPushType, 'team_capacity_alert');
+    expect(notice(teamCapacityAlertPushType).opensAdminConsole, isTrue);
+    for (final type in [null, 'publish_result', supportReplyPushType, socialAccountSetCleanupPushType]) {
+      expect(notice(type).opensAdminConsole, isFalse, reason: '$type');
+    }
+  });
+
   test('cold-start team reply tap opens the chat once the owner signs in',
       () async {
     final store = PostDeeAuthSessionStore();
@@ -1077,6 +1140,83 @@ void main() {
                   const RemoteMessage(data: {'type': 'publish_result'}))
               .outcome,
           isNull);
+    });
+  });
+
+  // A result that arrives while the app is open also drops down a banner at
+  // the top (post_result_banner.dart), since Android shows nothing itself.
+  group('in-app post result banner', () {
+    const signedIn = AuthSession(userId: 'owner', idToken: 'owner-token');
+
+    Future<({FakeFirebaseMessagingClient client,
+            List<PushNotificationMessage> banners})>
+        start({bool permissionGranted = true}) async {
+      final client =
+          FakeFirebaseMessagingClient(permissionGranted: permissionGranted);
+      final banners = <PushNotificationMessage>[];
+      final gateway = FirebasePushMessagingGateway(
+        client: client,
+        center: PostDeeNotificationCenter(),
+        sessionStore: PostDeeAuthSessionStore(initialSession: signedIn),
+        playSuccessSound: () {},
+        playFailureSound: () {},
+        onForegroundPostResult: banners.add,
+      );
+      addTearDown(gateway.dispose);
+      await gateway.start();
+      return (client: client, banners: banners);
+    }
+
+    PushNotificationMessage result(String? outcome,
+            {String userId = 'owner', String? type = 'publish_result'}) =>
+        PushNotificationMessage(
+            title: '  ส่งคลิปไม่สำเร็จ ',
+            body: ' แตะเพื่อดูรายละเอียด ',
+            postId: 'post-1',
+            userId: userId,
+            type: type,
+            outcome: outcome);
+
+    for (final outcome in ['PUBLISHED', 'PARTIAL_PUBLISHED', 'FAILED', null]) {
+      test('a $outcome result received while open shows a banner', () async {
+        final s = await start();
+        s.client.foreground.add(result(outcome));
+        await Future<void>.delayed(Duration.zero);
+        expect(s.banners, hasLength(1));
+        expect(s.banners.single.title, 'ส่งคลิปไม่สำเร็จ');
+        expect(s.banners.single.body, 'แตะเพื่อดูรายละเอียด');
+        expect(s.banners.single.postId, 'post-1');
+        expect(s.banners.single.outcome, outcome);
+      });
+    }
+
+    test('a result tapped to open the app shows no banner', () async {
+      final s = await start();
+      s.client.opened.add(result('FAILED'));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.banners, isEmpty);
+    });
+
+    test('other push types show no banner', () async {
+      final s = await start();
+      s.client.foreground.add(result('FAILED', type: supportReplyPushType));
+      s.client.foreground.add(result('FAILED', type: null));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.banners, isEmpty);
+    });
+
+    test("another account's result shows no banner", () async {
+      final s = await start();
+      s.client.foreground.add(result('FAILED', userId: 'someone-else'));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.banners, isEmpty);
+    });
+
+    test('no notification permission shows no banner', () async {
+      final s = await start(permissionGranted: false);
+      s.client.foreground.add(result('FAILED'));
+      await Future<void>.delayed(Duration.zero);
+      expect(s.banners, isEmpty);
     });
   });
 }

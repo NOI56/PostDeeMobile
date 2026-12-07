@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createInMemoryDeviceTokenStore } from '../devices/deviceTokenStore.js';
+import type { Platform } from '../posts/postStore.js';
 import type { AppLanguage } from '../shared/appLanguage.js';
 import { createPublishNotifier } from './publishNotifier.js';
 import type { PushMessage, PushSender } from './pushSender.js';
@@ -73,6 +74,32 @@ describe.each(['es', 'pt'] as const)('%s pushes', (language) => {
       expect(catalog.get(english.body)).toBe(local.body);
       expect(local.title).not.toBe(english.title);
     }
+  });
+
+  it('names the failed channels in its own language and keeps the catalog titles', async () => {
+    const catalog = await readAppCatalog(language);
+    const store = createInMemoryDeviceTokenStore();
+    await store.register({ userId: 'owner', token: 'local-device', language });
+    const named = {
+      es: {
+        partial: 'Tu video no se pudo enviar a YouTube Shorts. Toca para ver los detalles.',
+        failed: 'Tu video no se pudo enviar a TikTok, YouTube Shorts e Instagram Reels. Toca para ver los detalles.',
+        pair: 'Tu video no se pudo enviar a Instagram Reels y Facebook Reels. Toca para ver los detalles.'
+      },
+      pt: {
+        partial: 'Não foi possível enviar seu vídeo para YouTube Shorts. Toque para ver os detalhes.',
+        failed: 'Não foi possível enviar seu vídeo para TikTok, YouTube Shorts e Instagram Reels. Toque para ver os detalhes.',
+        pair: 'Não foi possível enviar seu vídeo para Instagram Reels e Facebook Reels. Toque para ver os detalhes.'
+      }
+    }[language];
+    const notify = (outcome: 'PARTIAL_PUBLISHED' | 'FAILED', failedPlatforms: Platform[]) =>
+      sendTo(send => createPublishNotifier({ deviceTokenStore: store, pushSender: { send } })
+        .notifyPublishResult({ userId: 'owner', postId: 'post', outcome, failedPlatforms }));
+    expect((await notify('PARTIAL_PUBLISHED', ['YOUTUBE_SHORTS']))[0]?.[0])
+      .toMatchObject({ title: catalog.get('Video partially delivered'), body: named.partial });
+    expect((await notify('FAILED', ['INSTAGRAM_REELS', 'YOUTUBE_SHORTS', 'TIKTOK']))[0]?.[0])
+      .toMatchObject({ title: catalog.get('Video delivery failed'), body: named.failed });
+    expect((await notify('PARTIAL_PUBLISHED', ['FACEBOOK_REELS', 'INSTAGRAM_REELS']))[0]?.[0].body).toBe(named.pair);
   });
 
   it('words the publishing-paused team alert without Thai or English', async () => {

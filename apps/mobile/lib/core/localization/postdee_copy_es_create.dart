@@ -496,8 +496,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'No conectado: {platforms}',
   'Saved account no longer available: {platforms}':
       'La cuenta guardada ya no está disponible: {platforms}',
-  'Video too long: {platforms}':
-      'Video demasiado largo: {platforms}',
   'Loading saved channel sets':
       'Cargando grupos de canales guardados',
   'Name this set':
@@ -542,8 +540,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Revisa los detalles y elige cuándo publicar.',
   'Keep this screen open while your post is being prepared and sent. You cannot cancel until this step finishes.':
       'Mantén esta pantalla abierta mientras se prepara y envía tu publicación. No puedes cancelar hasta que termine este paso.',
-  'Edit channels':
-      'Editar canales',
   'No video selected':
       'No hay video seleccionado',
   'Your video':
@@ -554,8 +550,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'La hora programada no es válida. Elige otra hora.',
   'The previous time has passed. Choose a new time or Post now.':
       'La hora anterior ya pasó. Elige una nueva hora o Publicar ahora.',
-  'Verify your phone number to use your 3 free post credits each month.':
-      'Verifica tu número de teléfono para usar tus 3 créditos de publicación gratis cada mes.',
   'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
       'Starter permite programar hasta con 14 días de anticipación y Pro hasta con 30 días. Elige otra hora.',
   'No channels selected':
@@ -1386,8 +1380,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Editar parte {number} · {channel}',
   'Moves within {start}–{end} without overlapping other parts':
       'Se mueve dentro de {start}–{end} sin superponerse con otras partes',
-  'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.':
-      'Divide un video largo en partes y prepáralas para todos los canales de una sola vez, con descripciones y horarios como siempre.',
   '{count} ranges were reset to automatic because the split mode or limits changed. Review them again.':
       '{count} rangos volvieron a automático porque cambió el modo de división o los límites. Revísalos de nuevo.',
   'Could not open the video preview. Try again.':
@@ -1674,6 +1666,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Edita la descripción antes de enviar',
   'Check destinations before sending':
       'Revisa los destinos antes de enviar',
+  'Next: Video':
+      'Siguiente: Video',
   'Next: Caption':
       'Siguiente: Descripción',
   'Next: Channels':
@@ -1796,6 +1790,8 @@ const spanishCreatePostUiTranslations = <String, String>{
       'La preparación falló. Tu original está a salvo. Revisa el espacio libre en tu celular e intenta de nuevo.',
   'Preparation stopped. Your original is still in Drafts.':
       'La preparación se detuvo. Tu original sigue en Borradores.',
+  'Preparation stopped. Your clip is still in this post.':
+      'La preparación se detuvo. Tu clip sigue en esta publicación.',
   'Could not split the video. Check available storage and retry. Your original is still in Drafts.':
       'No se pudo dividir el video. Revisa el almacenamiento disponible y reintenta. Tu original sigue en Borradores.',
   'Could not split the video. Your original is safe. Please try again.':
@@ -2248,8 +2244,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Conserva el inicio. Lo que sobra al final se recorta al publicar.',
   'Choose the section yourself':
       'Elige tú el fragmento',
-  'Split into parts instead':
-      'Mejor dividir en partes',
   'Your original stays. Only the copy sent to these channels is trimmed.':
       'Tu original no cambia. Solo se recorta la copia que se envía a estos canales.',
   'Trim video to fit':
@@ -2258,6 +2252,22 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Cómo recortar',
   'Slide to pick the section you want to post.':
       'Desliza para elegir el fragmento que quieres publicar.',
+  'This video is too long for 1 channel':
+      'Este video es demasiado largo para 1 canal',
+  'This video is too long for {count} channels':
+      'Este video es demasiado largo para {count} canales',
+  'Post one section':
+      'Publicar un fragmento',
+  'Post the whole video':
+      'Publicar el video completo',
+  'Video too long? You have two options':
+      '¿Video demasiado largo? Tienes dos opciones',
+  'Keeps one section that fits the channel.':
+      'Conserva un fragmento que cabe en el canal.',
+  'Cuts the video into parts and sets up a post for every part in one go.':
+      'Divide el video en partes y prepara una publicación para cada parte de una sola vez.',
+  'Your original video stays as it is.':
+      'Tu video original no cambia.',
   'Choose video section':
       'Elegir fragmento del video',
   'You switched PostDee accounts. Please reopen the video.':
@@ -2302,8 +2312,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'Recortado a {length} ({start}–{end})',
   'Edit trim':
       'Editar recorte',
-  'Tap to trim to fit':
-      'Toca para recortar a la medida',
   'Sends {start}–{end}':
       'Envía {start}–{end}',
   'Sends {start}–{end} ({length})':

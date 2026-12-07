@@ -1158,6 +1158,13 @@ void main() {
     await tester.ensureVisible(reviewProgress);
     await tester.tap(reviewProgress);
     await tester.pumpAndSettle();
+    // A replacement clip needs fresh content declarations: review opens
+    // YouTube's settings; closing them unsaved shows the channel's notice.
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+        findsOneWidget);
+    await tester
+        .tap(find.byKey(const ValueKey('uploader-platform-settings-cancel')));
+    await tester.pumpAndSettle();
     expect(
         find.byKey(const ValueKey(
             'uploader-platform-validation-YOUTUBE_SHORTS')),

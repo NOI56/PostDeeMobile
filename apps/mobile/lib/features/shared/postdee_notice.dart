@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'postdee_line_breaks.dart';
 
 /// Shared inline notice for error / empty / info states: a tinted rounded box
 /// with a leading icon, a message, and an optional trailing action. Replaces the
@@ -45,11 +46,13 @@ class PostDeeNotice extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppTheme.spaceXs),
         child: SizedBox(
           width: double.infinity,
-          child: Text(
-            message,
-            style: color == null
-                ? AppTheme.labelText
-                : AppTheme.labelText.copyWith(color: color),
+          child: PostDeeBalancedWrap(
+            child: Text(
+              message,
+              style: color == null
+                  ? AppTheme.labelText
+                  : AppTheme.labelText.copyWith(color: color),
+            ),
           ),
         ),
       );
@@ -68,13 +71,15 @@ class PostDeeNotice extends StatelessWidget {
             Icon(icon, color: tone, size: 20),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                message,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppTheme.textSecondary,
-                      fontWeight: FontWeight.w600,
-                      height: 1.25,
-                    ),
+              child: PostDeeBalancedWrap(
+                child: Text(
+                  message,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppTheme.textSecondary,
+                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                      ),
+                ),
               ),
             ),
             if (hasAction) ...[
@@ -82,7 +87,7 @@ class PostDeeNotice extends StatelessWidget {
               TextButton(
                 onPressed: onAction,
                 style: TextButton.styleFrom(foregroundColor: tone),
-                child: Text(actionLabel!),
+                child: PostDeeBalancedWrap(child: Text(actionLabel!)),
               ),
             ],
           ],

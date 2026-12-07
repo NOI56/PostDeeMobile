@@ -323,6 +323,8 @@ void main() {
       (tester) async {
     final fixture = _Fixture();
     await _mount(tester, fixture.app());
+    // Channels come first and pass; the review check then stops on the clip.
+    await _tap(tester, _key('uploader-platform-TIKTOK'));
     final review = _key('uploader-progress-3');
     await tester.ensureVisible(review);
     await tester.tap(review);
@@ -344,6 +346,7 @@ void main() {
       (tester) async {
     final fixture = _Fixture();
     await _mount(tester, fixture.app());
+    await goToUploaderStep(tester, 0);
     await _tap(tester, _key('uploader-video-preview-picker'));
     await _tap(tester, _key('uploader-video-preview-open'));
     final screen =
@@ -371,6 +374,7 @@ void main() {
       (tester) async {
     final fixture = _Fixture();
     await _mount(tester, fixture.app());
+    await goToUploaderStep(tester, 0);
     await _tap(tester, _key('uploader-video-preview-picker'));
     await goToUploaderStep(tester, 1);
     await _tap(tester, _key('uploader-caption-field'));

@@ -57,6 +57,7 @@ class _ConnectionsWebLayout extends StatelessWidget {
           message: keepWordsTogether(attemptNotice),
           color: AppTheme.warning,
         ),
+      if (s._youTubeChannelHint && !s._loading) s._buildYouTubeChannelHint(),
       // Normally the wait sits in the card being connected; an account with
       // no channel cards still shows it.
       if (waitingPlatform != null && !showsChannels)
@@ -214,7 +215,7 @@ class _ConnectionsWebLayout extends StatelessWidget {
                       minimumSize:
                           const Size(0, PostDeeWebMetrics.tabHeight),
                     ),
-                    child: Text(footer.footer.label),
+                    child: PostDeeBalancedWrap(child: Text(footer.footer.label)),
                   ),
                 ],
               ],
@@ -251,8 +252,8 @@ class _ConnectionsWebLayout extends StatelessWidget {
             size: 18, color: AppTheme.textSecondary),
         const SizedBox(width: AppTheme.spaceSm),
         Expanded(
-          child: Text(keepWordsTogether('$sentence $newTab'),
-              style: AppTheme.labelText),
+          child: PostDeeBalancedWrap(child: Text(keepWordsTogether('$sentence $newTab'),
+              style: AppTheme.labelText)),
         ),
       ],
     );
@@ -375,14 +376,14 @@ class _ChannelCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       platform.label,
                       style: AppTheme.uiFont(
                         fontSize: AppTheme.fontHeading,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimary,
                       ),
-                    ),
+                    )),
                     if (displayName != null && displayName.isNotEmpty)
                       Text(
                         displayName,
@@ -403,26 +404,26 @@ class _ChannelCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppTheme.spaceLg),
-          Text(keepWordsTogether(detail),
+          PostDeeBalancedWrap(child: Text(keepWordsTogether(detail),
               key: ValueKey('web-channel-detail-${platform.apiValue}'),
-              style: AppTheme.labelText),
+              style: AppTheme.labelText)),
           if (note != null) ...[
             const SizedBox(height: AppTheme.spaceXs),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               keepWordsTogether(note),
               key: ValueKey(planLocked
                   ? 'profile-platform-plan-locked-note-${platform.apiValue}'
                   : 'profile-platform-reconnect-note-${platform.apiValue}'),
               style: s._channelNoteStyle(status),
-            ),
+            )),
           ],
           if (movedAwayAt != null) ...[
             const SizedBox(height: AppTheme.spaceXs),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               s._movedAwayText(context, movedAwayAt),
               key: ValueKey('profile-platform-moved-${platform.apiValue}'),
               style: AppTheme.captionText,
-            ),
+            )),
           ],
           const SizedBox(height: AppTheme.spaceLg),
           if (waiting) _waitSection(context) else _actions(context),
@@ -522,7 +523,7 @@ class _ChannelCard extends StatelessWidget {
           key: ValueKey('profile-platform-status-unknown-${platform.apiValue}'),
           onPressed: null,
           style: _buttonSize,
-          child: Text(_text(context, 'รอสถานะ', 'Awaiting status')),
+          child: PostDeeBalancedWrap(child: Text(_text(context, 'รอสถานะ', 'Awaiting status'))),
         ),
       );
     }
@@ -532,7 +533,7 @@ class _ChannelCard extends StatelessWidget {
           key: ValueKey('profile-platform-unavailable-${platform.apiValue}'),
           onPressed: null,
           style: _buttonSize,
-          child: Text(s._unavailableLabel),
+          child: PostDeeBalancedWrap(child: Text(s._unavailableLabel)),
         ),
       );
     }
@@ -576,9 +577,9 @@ class _ChannelCard extends StatelessWidget {
               foregroundColor: AppTheme.danger,
               side: BorderSide(color: AppTheme.danger.withValues(alpha: 0.35)),
             )),
-            child: Text(label,
+            child: PostDeeBalancedWrap(child: Text(label,
                 semanticsLabel:
-                    '$label ${platform.label}${name == null ? '' : ' $name'}'),
+                    '$label ${platform.label}${name == null ? '' : ' $name'}')),
           ),
         ),
       );
@@ -613,12 +614,12 @@ class _ChannelCard extends StatelessWidget {
                       strokeWidth: 2, color: Colors.white),
                 )
               : const Icon(Icons.link_rounded, size: 18),
-          label: Text(
+          label: PostDeeBalancedWrap(child: Text(
             label,
             semanticsLabel: busy
                 ? '${_text(context, 'กำลังเชื่อมต่อ', 'Connecting')} ${platform.label}'
                 : '$label${reconnect ? ' ${platform.label}' : ''}${account == null || account.isEmpty ? '' : ' $account'}',
-          ),
+          )),
         ),
       ),
     );
@@ -637,14 +638,14 @@ class _ChannelCard extends StatelessWidget {
       children: [
         Divider(height: 1, thickness: 1, color: AppTheme.borderSoft),
         const SizedBox(height: AppTheme.spaceLg),
-        Text(
+        PostDeeBalancedWrap(child: Text(
           keepWordsTogether(_text(context, 'รอเชื่อมต่อ ${platform.label}',
               'Waiting for ${platform.label} to connect')),
           style: AppTheme.bodyStrong,
-        ),
+        )),
         const SizedBox(height: AppTheme.spaceXs),
-        Text(keepWordsTogether(connectWebReturnHint(context)),
-            style: AppTheme.labelText),
+        PostDeeBalancedWrap(child: Text(keepWordsTogether(connectWebReturnHint(context)),
+            style: AppTheme.labelText)),
         const SizedBox(height: AppTheme.spaceMd),
         Wrap(
           spacing: AppTheme.spaceSm,
@@ -656,7 +657,7 @@ class _ChannelCard extends StatelessWidget {
                 key: const ValueKey('connections-web-done'),
                 onPressed: checking ? null : s._webConnectDone,
                 style: _buttonSize,
-                child: Text(_text(context, 'เชื่อมต่อเสร็จแล้ว', 'Done connecting')),
+                child: PostDeeBalancedWrap(child: Text(_text(context, 'เชื่อมต่อเสร็จแล้ว', 'Done connecting'))),
               ),
             ),
             TextButton(
@@ -664,7 +665,7 @@ class _ChannelCard extends StatelessWidget {
               onPressed: s._loading ? null : s._cancelWebConnect,
               style: TextButton.styleFrom(
                   minimumSize: const Size(0, PostDeeWebMetrics.headerActionSize)),
-              child: Text(_text(context, 'ยกเลิก', 'Cancel')),
+              child: PostDeeBalancedWrap(child: Text(_text(context, 'ยกเลิก', 'Cancel'))),
             ),
           ],
         ),

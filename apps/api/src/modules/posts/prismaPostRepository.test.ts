@@ -145,6 +145,58 @@ describe('createPrismaPostRepository', () => {
     });
   });
 
+  // Basic's welcome grant (2026-12-07): units count inside the grant's window,
+  // across a month boundary, not in the calendar month.
+  it('counts units inside a welcome-grant window when one is given', async () => {
+    const findMany = vi.fn().mockResolvedValue([
+      { createdAt: new Date('2026-12-25T10:00:00.000Z'), selectedPlatforms: ['TIKTOK', 'YOUTUBE_SHORTS'] },
+      { createdAt: new Date('2027-01-03T10:00:00.000Z'), selectedPlatforms: ['TIKTOK', 'INSTAGRAM_REELS'],
+        refundedPlatforms: ['INSTAGRAM_REELS'] }
+    ]);
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture({ post: { findMany } }) });
+    const quotaWindow = { start: '2026-12-20T00:00:00.000Z', end: '2027-01-19T00:00:00.000Z' };
+
+    await expect(repository.countMonthlyPostUnits({ userId: 'seller-window', now: '2027-01-05T00:00:00.000Z', quotaWindow }))
+      .resolves.toBe(3);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { userId: 'seller-window', createdAt: { gte: new Date(quotaWindow.start), lt: new Date(quotaWindow.end) } },
+      select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
+    });
+  });
+
+  it('creates within a welcome-grant window and refuses once the window has ended', async () => {
+    const transactionPost = {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([
+        { createdAt: new Date('2026-12-21T00:00:00.000Z'), selectedPlatforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'] }
+      ]),
+      create: vi.fn().mockResolvedValue({ id: 'post-window', userId: 'seller-window', caption: 'Window',
+        videoS3Key: 'uploads/seller-window/window.mp4', selectedPlatforms: ['TIKTOK', 'YOUTUBE_SHORTS'],
+        scheduledAt: null, status: 'QUEUED' as const, publishedAt: null, createdAt: new Date('2027-01-05T00:00:00.000Z') })
+    };
+    const prisma = {
+      post: transactionPost,
+      $transaction: vi.fn(async (operation: (client: unknown) => Promise<unknown>) => operation({ post: transactionPost }))
+    };
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture(prisma) });
+    const quotaWindow = { start: '2026-12-20T00:00:00.000Z', end: '2027-01-19T00:00:00.000Z' };
+    const input = { userId: 'seller-window', caption: 'Window', videoS3Key: 'uploads/seller-window/window.mp4',
+      monthlyPostUnitLimit: 5, quotaWindow };
+
+    await expect(repository.createWithinMonthlyLimit({ ...input, platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'FACEBOOK_REELS'],
+      now: '2027-01-05T00:00:00.000Z' })).resolves.toEqual({ ok: false });
+    await expect(repository.createWithinMonthlyLimit({ ...input, platforms: ['TIKTOK', 'YOUTUBE_SHORTS'],
+      now: '2027-01-05T00:00:00.000Z' })).resolves.toMatchObject({ ok: true, created: true });
+    expect(transactionPost.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId: 'seller-window', createdAt: { gte: new Date(quotaWindow.start), lt: new Date(quotaWindow.end) } }
+    }));
+    // At or after the window's end nothing is left, whatever was used.
+    transactionPost.findMany.mockResolvedValue([]);
+    await expect(repository.createWithinMonthlyLimit({ ...input, platforms: ['TIKTOK'],
+      now: quotaWindow.end })).resolves.toEqual({ ok: false });
+    expect(transactionPost.create).toHaveBeenCalledTimes(1);
+  });
+
   it('counts the global queued and publishing backlog in one atomic aggregate statement', async () => {
     const count = vi.fn().mockResolvedValue(5);
     const repository = createPrismaPostRepository({

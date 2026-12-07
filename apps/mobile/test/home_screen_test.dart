@@ -328,6 +328,71 @@ void main() {
     });
   }
 
+  // The free plan's one-time welcome credits (2026-12-07) replace the
+  // monthly allowance on the plan line; the upgrade link stays.
+  for (final (label, welcome, text) in [
+    (
+      'phone required',
+      const FreeWelcome(status: FreeWelcomeStatus.phoneRequired),
+      'ยืนยันเบอร์โทรเพื่อรับ 5 เครดิตโพสต์และ 5 เครดิตแคปชั่น AI ฟรี ใช้ได้ 30 วัน'
+    ),
+    (
+      'active',
+      FreeWelcome(
+          status: FreeWelcomeStatus.active,
+          expiresAt: DateTime.utc(2027, 1, 6, 5),
+          remainingPostUnits: 3,
+          remainingAiCaptions: 5),
+      'เครดิตฟรีเหลือ 3 โพสต์ ใช้ได้ถึง 6 ม.ค. 2027'
+    ),
+    (
+      'used up',
+      FreeWelcome(
+          status: FreeWelcomeStatus.active,
+          expiresAt: DateTime.utc(2027, 1, 6, 5)),
+      'ใช้เครดิตฟรีครบแล้ว สมัครแพ็กเกจเพื่อโพสต์ต่อ'
+    ),
+    (
+      'expired',
+      FreeWelcome(
+          status: FreeWelcomeStatus.expired,
+          expiresAt: DateTime.utc(2027, 1, 6, 5)),
+      'เครดิตฟรีหมดอายุแล้ว สมัครแพ็กเกจเพื่อโพสต์ต่อ'
+    ),
+    (
+      'phone already used',
+      const FreeWelcome(status: FreeWelcomeStatus.phoneAlreadyUsed),
+      'เบอร์นี้เคยรับเครดิตฟรีไปแล้ว สมัครแพ็กเกจเพื่อโพสต์ต่อ'
+    ),
+  ]) {
+    testWidgets('Basic plan line shows the welcome credits ($label)',
+        (tester) async {
+      await tester.pumpWidget(_homeTestApp(HomeScreen(
+        loadSubscription: () async => SubscriptionStatusResult(
+          userId: 'seller-basic',
+          plan: 'BASIC',
+          status: 'INACTIVE',
+          monthlyPostLimit: welcome.isActive ? 5 : 0,
+          remainingPostsThisMonth: welcome.remainingPostUnits,
+          availablePostUnits: welcome.remainingPostUnits,
+          monthlyQuotaResetsAt: DateTime.utc(2027, 1, 1),
+          requiresPhoneVerification:
+              welcome.status == FreeWelcomeStatus.phoneRequired,
+          canSchedule: false,
+          canUseAiCaptions: welcome.isActive,
+          canUseAnalytics: false,
+          freeWelcome: welcome,
+        ),
+        loadRecentPosts: () async => const [],
+      )));
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsOneWidget);
+      expect(find.textContaining('เดือน'), findsNothing);
+      expect(find.text('อัปเกรด'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('refreshes a paid plan when returning to the app',
       (tester) async {
     var loads = 0;

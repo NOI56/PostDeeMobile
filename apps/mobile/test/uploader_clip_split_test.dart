@@ -26,7 +26,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/caption_test_navigation.dart';
 import 'support/drafts_grid_test_actions.dart';
+import 'support/line_break_expectations.dart';
 import 'support/publish_preflight_fixtures.dart';
+import 'support/uploader_wizard_test_navigation.dart';
 import 'uploader_video_english_test.dart';
 
 class _MemoryStyleStore implements CaptionWritingStyleStore {
@@ -77,6 +79,13 @@ class _Fixture extends VideoEnglishFixture {
     await tester.binding.setSurfaceSize(const Size(430, 1100));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await super.mount(tester, settle: settle);
+  }
+
+  /// A new post opens on the channels step; the split offer is on the clip
+  /// step, reached from the header as the seller would.
+  Future<void> mountOnClip(WidgetTester tester) async {
+    await mount(tester);
+    await goToUploaderStep(tester, 0);
   }
 
   @override
@@ -224,18 +233,24 @@ Future<void> _tap(WidgetTester tester, String key) async {
 }
 
 void main() {
-  testWidgets('a quiet split row under the length card explains splitting',
+  testWidgets('the split tile in the long-clip box above the length card',
       (tester) async {
     final fixture = _Fixture(locale: const Locale('en'));
     addTearDown(fixture.dispose);
     fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
-    await fixture.mount(tester);
+    await fixture.mountOnClip(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-prompt'));
-    // Under the length card, as a row rather than a filled button.
+    // In the box above the length card, as a tile rather than a filled
+    // button.
     final guide = find.byKey(const ValueKey('video-duration-guide'));
+    expect(
+        find.ancestor(
+            of: _key('uploader-clip-split-prompt'),
+            matching: _key('uploader-long-clip-actions')),
+        findsOneWidget);
     if (guide.evaluate().isNotEmpty) {
-      expect(tester.getTopLeft(_key('uploader-clip-split-prompt')).dy,
-          greaterThan(tester.getBottomLeft(guide).dy));
+      expect(tester.getBottomLeft(_key('uploader-long-clip-actions')).dy,
+          lessThan(tester.getTopLeft(guide).dy));
     }
     expect(
         find.descendant(
@@ -244,8 +259,9 @@ void main() {
         findsNothing);
     expect(find.text('Split into parts'), findsOneWidget);
     expect(
-        find.text(
-            'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.'),
+        find.descendant(
+            of: _key('uploader-clip-split-prompt'),
+            matching: findDisplayText('Post the whole video')),
         findsOneWidget);
     expect(fixture.segmentCalls, 0);
     expect(fixture.store.savedRequests, isEmpty);
@@ -267,7 +283,7 @@ void main() {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
     fixture.initialVideo = fixture.makeVideo('short.mp4', duration: 30);
-    await fixture.mount(tester);
+    await fixture.mountOnClip(tester);
     expect(_key('uploader-clip-split-open'), findsNothing);
     expect(fixture.segmentCalls, 0);
     expect(fixture.store.savedRequests, isEmpty);
@@ -278,7 +294,7 @@ void main() {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
     fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
-    await fixture.mount(tester);
+    await fixture.mountOnClip(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
     expect(find.byType(ClipSplitScreen), findsOneWidget);
@@ -298,7 +314,7 @@ void main() {
     addTearDown(fixture.dispose);
     fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
     final source = File(fixture.initialVideo!.path).readAsBytesSync();
-    await fixture.mount(tester);
+    await fixture.mountOnClip(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
     await _tap(tester, 'clip-split-confirm');
@@ -337,7 +353,7 @@ void main() {
       final fixture = _Fixture()..cutsSkipToneMap = skipped;
       addTearDown(fixture.dispose);
       fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
-      await fixture.mount(tester);
+      await fixture.mountOnClip(tester);
       await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
       await _tap(tester, 'uploader-clip-split-open');
       await _tap(tester, 'clip-split-confirm');
@@ -361,7 +377,7 @@ void main() {
     addTearDown(fixture.dispose);
     fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
     fixture.segmentGate = Completer<ClipSegmentBatchResult>();
-    await fixture.mount(tester);
+    await fixture.mountOnClip(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
     await tester.ensureVisible(_key('clip-split-confirm'));
@@ -397,7 +413,7 @@ void main() {
       WidgetTester tester, _Fixture fixture) async {
     fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
     fixture.segmentGate = Completer<ClipSegmentBatchResult>();
-    await fixture.mount(tester);
+    await fixture.mountOnClip(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
     // Saving the original copies the whole clip; on a phone that takes
@@ -506,13 +522,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Stop while the original is still being saved leaves at once',
+      (tester) async {
+    // A friend's phone kept "กำลังหยุด..." for close to a minute while an
+    // 11-15 minute original was copied and hashed (2026-12-07).
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    fixture.store.gateHonoursCancel = true;
+    final awake = <bool>[];
+    final previousAwake = PostDeeScreenAwake.setter;
+    PostDeeScreenAwake.setter = (keepOn) async => awake.add(keepOn);
+    addTearDown(() => PostDeeScreenAwake.setter = previousAwake);
+    await openPreparationWhileSaving(tester, fixture);
+    await tester.tap(_key('uploader-clip-split-cancel'));
+    // The save stays held: only Stop may end it.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(_key('uploader-clip-split-progress'), findsNothing);
+    expect(find.text('หยุดเตรียมคลิปแล้ว คลิปยังอยู่ในโพสต์นี้'),
+        findsOneWidget);
+    expect(find.text('หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง'),
+        findsNothing);
+    expect(fixture.store.savedRequests, isEmpty);
+    expect(fixture.segmentCalls, 0);
+    expect(awake, [true, false]);
+    // The clip is still the post's clip, and the form can move on.
+    expect(_key('uploader-step-video'), findsOneWidget);
+    expect(_key('uploader-clip-split-open'), findsOneWidget);
+    expect(File(fixture.initialVideo!.path).existsSync(), isTrue);
+    expect(
+        tester
+            .widget<OutlinedButton>(_key('uploader-wizard-back'))
+            .onPressed,
+        isNotNull);
+    expect(
+        tester.widget<FilledButton>(_key('uploader-wizard-next')).onPressed,
+        isNotNull);
+    expect(fixture.apiWrites, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('preparation counts cut parts and shows each part percent',
       (tester) async {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
     fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
     fixture.segmentGate = Completer<ClipSegmentBatchResult>();
-    await fixture.mount(tester);
+    await fixture.mountOnClip(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
     await tester.ensureVisible(_key('clip-split-confirm'));
@@ -559,7 +617,7 @@ void main() {
       addTearDown(() => PostDeeScreenAwake.setter = previousAwake);
       fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
       fixture.segmentGate = Completer<ClipSegmentBatchResult>();
-      await fixture.mount(tester);
+      await fixture.mountOnClip(tester);
       await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
       await _tap(tester, 'uploader-clip-split-open');
       await tester.ensureVisible(_key('clip-split-confirm'));
@@ -615,7 +673,7 @@ void main() {
       {bool all = true}) async {
     fixture.initialVideo =
         fixture.makeVideo('unified-split.mp4', duration: 180);
-    await fixture.mount(tester);
+    await fixture.mountOnClip(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
     if (all) await _tap(tester, 'clip-split-same-parts');
@@ -625,7 +683,10 @@ void main() {
   testWidgets('an edited AI caption for a clip set is remembered',
       (tester) async {
     final styles = _MemoryStyleStore();
+    // Connected channels, so the caption's Next reaches review, where an
+    // edited AI caption is remembered.
     final fixture = _Fixture()
+      ..connected = true
       ..styleStore = styles
       ..generateCaption = (_) async => const RealClipCaptionResult(
             caption: 'ข้อความจาก AI สำหรับทุกตอน',
@@ -654,7 +715,7 @@ void main() {
     await tester.enterText(
         _key('uploader-caption-field'), 'ทุกตอนใช้ข้อความที่ฉันแก้เองค่ะ');
     await _tap(tester, 'uploader-wizard-next');
-    expect(_key('uploader-step-platforms'), findsOneWidget);
+    expect(_key('uploader-step-review'), findsOneWidget);
     expect(styles.profile.style.examples, ['ทุกตอนใช้ข้อความที่ฉันแก้เองค่ะ']);
     expect(fixture.apiWrites, 0);
   });
@@ -1087,7 +1148,9 @@ void main() {
     await prepare(tester, fixture, all: false);
     await tester.enterText(
         _key('uploader-caption-field'), 'Caption for all channels');
-    await _tap(tester, 'uploader-wizard-next');
+    // The set's channels step comes first in the order; the header reaches
+    // it from the caption.
+    await progress(tester, 2);
     expect(_key('uploader-step-platforms'), findsOneWidget);
     expect(_key('uploader-select-all-platforms'), findsOneWidget);
     await revealVideoEnglishControl(
@@ -1101,6 +1164,12 @@ void main() {
     expect(saved.items, hasLength(3));
     expect(saved.activeItems, hasLength(1));
     expect(fixture.store.drafts, hasLength(4));
+    // Next walks the set in order: channels, the prepared clips, the
+    // caption, then review.
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-video'), findsOneWidget);
+    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-caption'), findsOneWidget);
     await _tap(tester, 'uploader-wizard-next');
     expect(_key('uploader-step-review'), findsOneWidget);
     expect(_key('clip-group-embedded-review'), findsOneWidget);
@@ -1112,6 +1181,12 @@ void main() {
             of: _key('publish-review-confirm'),
             matching: find.textContaining('1 ตอน')),
         findsOneWidget);
+    // Back from review is the caption; the channels step is two Backs
+    // further, before the prepared clips.
+    await _tap(tester, 'uploader-wizard-back');
+    expect(_key('uploader-step-caption'), findsOneWidget);
+    await _tap(tester, 'uploader-wizard-back');
+    expect(_key('uploader-step-video'), findsOneWidget);
     await _tap(tester, 'uploader-wizard-back');
     expect(_key('uploader-step-platforms'), findsOneWidget);
     await _tap(tester, 'uploader-select-all-platforms');
@@ -1131,8 +1206,9 @@ void main() {
     await prepare(tester, fixture, all: false);
     await tester.enterText(
         _key('uploader-caption-field'), 'Shared cover caption');
+    // The caption is the last step before review.
     await _tap(tester, 'uploader-wizard-next');
-    await _tap(tester, 'uploader-wizard-next');
+    expect(_key('uploader-step-review'), findsOneWidget);
     final group = (await fixture.store.listClipGroups()).single;
     final source = fixture.store.drafts[group.sourceDraftId];
     final member = group.items.first;
@@ -1165,7 +1241,7 @@ void main() {
     expect(_key('clip-group-embedded-review'), findsOneWidget);
     await _tap(tester, 'clip-group-part-sheet-done');
     await _tap(tester, 'uploader-wizard-back');
-    await _tap(tester, 'uploader-wizard-back');
+    expect(_key('uploader-step-caption'), findsOneWidget);
     expect(
         tester
             .widget<TextField>(_key('uploader-caption-field'))
@@ -1183,7 +1259,7 @@ void main() {
     addTearDown(fixture.dispose);
     fixture.initialVideo =
         fixture.makeVideo('missing-backup.mp4', duration: 180);
-    await fixture.mount(tester);
+    await fixture.mountOnClip(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
     // Keep only Facebook so the backup is the only draft referencing this
@@ -1218,6 +1294,8 @@ void main() {
     expect(_key('clip-group-caption-scopes'), findsNothing);
     expect(_key('uploader-step-caption'), findsNothing);
     expect(_key('uploader-ai-generate-button'), findsNothing);
+    // The current post stays as it was; its clip is shown on the clip step.
+    await goToUploaderStep(tester, 0);
     expect(find.text('unrelated.mp4'), findsWidgets);
     expect(fixture.store.savedRequests, hasLength(writesBefore));
     expect(
@@ -1477,13 +1555,15 @@ void main() {
                   : '${platform.label} caption ${part + 1}');
         }
       }
-      await _tap(tester, 'uploader-wizard-next');
-      expect(_key('uploader-step-platforms'), findsOneWidget);
+      // The caption's Next enters review; a caption problem keeps the
+      // seller on the caption step.
       await _tap(tester, 'uploader-wizard-next');
       expect(_key('clip-group-embedded-review'),
           leavePartEmpty ? findsNothing : findsOneWidget);
       if (leavePartEmpty) {
-        expect(_key('uploader-step-platforms'), findsOneWidget);
+        // The step's title may sit above the scrolled list; its body is
+        // the caption step's.
+        expect(_key('uploader-step-body-1'), findsOneWidget);
         expect(find.text('Add a Facebook Reels caption before posting'),
             findsOneWidget);
       }
@@ -1496,7 +1576,7 @@ void main() {
     final fixture = _Fixture(locale: const Locale('en'));
     addTearDown(fixture.dispose);
     fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
-    await fixture.mount(tester);
+    await fixture.mountOnClip(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     expect(find.text('Split into parts'), findsOneWidget);
     expect(find.text('แบ่งเป็นหลายตอน'), findsNothing);
@@ -1507,7 +1587,7 @@ void main() {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
     fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
-    await fixture.mount(tester);
+    await fixture.mountOnClip(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
     await _tap(tester, 'clip-split-confirm');
@@ -1584,7 +1664,7 @@ void main() {
       fixture.store.drafts[draft.id] = draft;
     }
     fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
-    await fixture.mount(tester);
+    await fixture.mountOnClip(tester);
     await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
     await _tap(tester, 'uploader-clip-split-open');
     await _tap(tester, 'clip-split-confirm');
@@ -1631,7 +1711,7 @@ void main() {
       addTearDown(fixture.dispose);
       fixture.initialVideo = fixture.makeVideo('long.mp4', duration: 270);
       fixture.segmentGate = Completer<ClipSegmentBatchResult>();
-      await fixture.mount(tester);
+      await fixture.mountOnClip(tester);
       await revealVideoEnglishControl(tester, _key('uploader-clip-split-open'));
       await _tap(tester, 'uploader-clip-split-open');
       await tester.ensureVisible(_key('clip-split-confirm'));

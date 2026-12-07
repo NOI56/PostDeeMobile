@@ -14,6 +14,11 @@ const supportReplyPushType = 'support_reply';
 /// longer used (see `postProxyGroupCleanupNotifier.ts`).
 const socialAccountSetCleanupPushType = 'social_account_set_cleanup';
 
+/// The `type` the API puts in a push's data when a capacity check reaches its
+/// watch or problem level. Sent to administrators only (see
+/// `supportTeamNotifier.ts`).
+const teamCapacityAlertPushType = 'team_capacity_alert';
+
 /// A push notification the app has received (from FCM) and now shows in the
 /// in-app notifications list.
 @immutable
@@ -45,6 +50,9 @@ class PostDeeNotification {
 
   /// A tap on this notification opens the Connect channels screen.
   bool get opensConnectChannels => type == socialAccountSetCleanupPushType;
+
+  /// A tap on this notification opens the admin console in the browser.
+  bool get opensAdminConsole => type == teamCapacityAlertPushType;
 
   @override
   bool operator ==(Object other) =>

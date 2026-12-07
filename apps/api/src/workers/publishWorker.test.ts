@@ -1022,6 +1022,8 @@ describe('processPublishJob', () => {
           errorMessage: 'Publishing to this platform failed. Please try again later.'
         }
       ],
+      // A known failure: its post unit goes back (publishWorkerRefund.test.ts).
+      unsentPlatforms: ['YOUTUBE_SHORTS'],
       cleanup: {
         status: 'SKIPPED',
         videoS3Key: 'uploads/video.mp4'

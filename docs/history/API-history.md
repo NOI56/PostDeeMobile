@@ -15,6 +15,195 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Capacity alert push mode, and a stand-in body for stickers and pictures (2026-12-07, local candidate)
+
+Two side effects of the 2026-12-05 Production deploy of `e725e2ea`, fixed
+after the owner's "เริ่มไล่แก้ไขเลย":
+
+- **Capacity alert pushes could not be turned down.** New owner-only
+  `POST /admin/api/capacity/alert-push` with exactly `{ mode }` (`ALL`,
+  `PROBLEM_ONLY` or `OFF`), and `alertPush: { mode, updatedAt }` in
+  `POST /admin/api/capacity/report`. The alert monitor reads the mode once per
+  run: `OFF` sends nothing, `PROBLEM_ONLY` skips WATCH checks before they are
+  recorded as pushed, and a run whose mode cannot be read sends nothing. Only
+  the phone push changes; the capacity and health pages show every level. A
+  change is logged with the existing `CAPACITY_SETTINGS_SAVE` kind (id
+  `capacity-alert-push:v<n>`, one change `alertPush.mode`, no `version`).
+- **Storage and migration.** The mode is a second `AdminCapacitySetting` row
+  (id `alertPush`), not a key of the `global` row, because code from before
+  this change checks the `global` row strictly and would read the starting
+  values (every plan on sale) after a rollback. Migration
+  `20261207110000_admin_capacity_alert_push_row` widens the table's id check
+  to `global` and `alertPush`; it changes no data. Deploy order: the
+  migration runs before the API starts, as usual; older API code keeps working
+  with it. The opt-in suite `capacity.database.test.ts` failed on the new row
+  before the migration and passes after it (fixture on port 55491).
+- **Stickers and pictures showed as an empty bubble in app builds from before
+  PR #470** (Play builds up to 2014), when the same member had sent them from a
+  newer app or the website. Only members send stickers and pictures; the admin
+  console sends text only. The member view (`GET /support/chat` and the two
+  send routes) now carries a short emoji stand-in as `body` for `STICKER` and
+  `IMAGE` messages. Apps that read `kind` ignore it, so no app change and no
+  client header is needed, and Play build 2015 is unaffected. The stored body
+  stays empty; the admin view, thread previews and the retry check are
+  unchanged.
+- **App (next store build after 2015).** A tap on a `team_capacity_alert` push,
+  from the system tray or the in-app list, opens `<API base URL>/admin` in the
+  phone's browser. No new text.
+
+## Free plan welcome credits replace Basic's monthly posts (2026-12-07, local candidate)
+
+Owner decision 2026-12-07: Basic (the free plan) no longer gets 3 post units
+every UTC month. After phone verification a Basic member gets, once, 5 post
+units and 5 AI caption credits for 30 days; one grant per phone number (also
+after account deletion) and one per account. The contract is in `API.md`,
+"Free plan welcome credits (2026-12-07)".
+
+- **Billing.** `GET /billing/subscription` adds `subscription.freeWelcome` for
+  every plan (`postUnits`, `aiCaptions`, `days`, `status`
+  `NOT_APPLICABLE | PHONE_REQUIRED | ACTIVE | EXPIRED | PHONE_ALREADY_USED`,
+  `startedAt`, `expiresAt`, `remainingPostUnits`, `remainingAiCaptions`). For
+  Basic, `monthlyPostLimit`, `baseMonthlyPostLimit`, `monthlyAiCaptionLimit`,
+  `remainingPostsThisMonth`, `availablePostUnits`, `canUseFreePostQuota` and
+  `canUseAiCaptions` follow the grant (5 or the remainder while `ACTIVE`, else
+  0); `usedPostsThisMonth` counts the grant's window. Paid plans are unchanged.
+  A grant read failure is reported and answered as `NOT_APPLICABLE` with
+  nothing usable; the route never fails on it.
+- **Posts.** Basic's `POST /posts` allowance is the grant, counted over posts
+  created inside `[startedAt, expiresAt)` (a new `quotaWindow` on the post
+  store's count and create, both stores, same atomic check); `402
+  POST_LIMIT_REACHED` adds `freeWelcomeStatus` and no longer says "per month".
+  New `503 FREE_WELCOME_UNAVAILABLE` when the grant cannot be read.
+- **Captions.** `POST /captions/generate-from-clip` and the cancel-before-sending
+  charge accept Basic with an `ACTIVE` grant (`AUDIO_WITH_FRAMES`, Standard 1 /
+  Smart 2, `monthKey` `"free-welcome"`, never add-on credits; the welcome
+  reservation also takes the active-owner lock). Other Basic members get the
+  existing `402 PAID_PLAN_REQUIRED` plus `freeWelcomeStatus`. `GET
+  /captions/quota` reports the welcome pool for Basic (`addonRemaining: 0`,
+  `quota.expiresAt` while active) and adds `freeWelcome`. `POST
+  /captions/generate` stays paid-only.
+- **Admin and Dot.** The admin member detail counts AI caption usage by time in
+  the UTC month instead of `monthKey`, so welcome credits show. Dot's product
+  facts describe the welcome grant instead of Basic's monthly numbers.
+- **Data.** Migration `20261207100000_free_welcome_grant` adds the
+  `FreeWelcomeGrant` table (`phoneHash` primary key, `userId` unique and
+  nullable with `onDelete: SetNull`, `startedAt`, `expiresAt`,
+  `postUnitsGranted`, `aiCaptionsGranted`, `createdAt`). Additive; existing
+  members have no row and claim on first sight. The phone code is an HMAC
+  keyed by an HKDF subkey of `REVENUECAT_WEBHOOK_AUTH_TOKEN`; no new
+  environment variable. The memory store keeps the row and drops its owner on
+  account deletion.
+- **Compatibility and deploy order.** API first (the migration runs before the
+  new code), then Mobile. Installed builds read the legacy fields and see 5
+  free units (then the remainder) instead of 3 a month, and 0 once the grant
+  ends; they already handle `POST_LIMIT_REACHED` and `PAID_PLAN_REQUIRED`.
+  Existing Basic tests that asserted 3 a month now assert the welcome grant.
+- **Not verified.** No PostgreSQL run of the new repository (unit tests use a
+  fake delegate); no real Firebase phone token; no device check.
+
+## AI caption ceiling raised to 64 (2026-12-07, local candidate)
+
+Owner request: upgrading the Render API instance should raise how many AI
+captions run at once with no code change. The memory-based sizing from
+2026-11-28 stopped at 16, so the 2 GB and 4 GB instances both got 16.
+
+- `captionSlotsMax` is now 64: unset `AI_CAPTION_MAX_CONCURRENT` gives
+  3 on 512 MB (unchanged, what Production and Staging run today), 22 on 2 GB,
+  48 on 4 GB and 64 from about 5.4 GB. The setting itself accepts 1–64.
+- Why 64: Google AI Studio (read 2026-12-07) shows the Production Gemini
+  project on Tier 1 with 4,000 requests and 4 M input tokens per minute for
+  each caption model (Standard, Smart and the backup model have separate
+  quotas). The 28-day peak was 5–9 requests and 34K–42K tokens per minute,
+  about 5,000–8,500 tokens per request. If every caption were a 10 s
+  Standard one, 64 slots would send about 384 requests a minute, about 80% of
+  what 4 M tokens carry at the high end.
+- No route, field or error code changed. Instances keep 3 slots until their
+  memory grows.
+
+## Social connection trace keeps what PostProxy said (2026-12-06, local candidate)
+
+Owner report: connecting YouTube Shorts with a Google account that has no
+YouTube channel ends with nothing saved, and neither connection provider
+documents an answer for it (the app now tells the seller to create a
+channel, PR #513). To learn which answer PostProxy gives:
+
+- The `return` trace line adds `providerErrorCode`, the return URL's
+  `error_code` when it is not one PostDee knows (`providerError` is then
+  `unknown`); before, only `unknown` was logged.
+- A `refresh` line that ends `pending`, `provider_failed` on an inactive
+  profile with a reason, or `no_new_integration` while the group holds a
+  profile for the platform adds `providerProfileStatus` and
+  `providerInactiveReason`.
+- Both codes are logged only when they look like a code (at most 64
+  letters, digits, `_`, `.` or `-`), otherwise as `unreadable`; the return
+  route is public. Nothing is stored and no response changes.
+- Files: `socialConnectionTrace.ts` (`traceProviderCode`),
+  `postProxyConnectionFlow.ts`, `socialConnectionRoutes.ts`, the fake
+  PostProxy client's `inactiveReason`, and four tests in
+  `postProxyConnections.test.ts`.
+
+## Post-result pushes name the failed channels (2026-12-06, local candidate)
+
+The owner's case: a free-plan post where TikTok went out and YouTube Shorts
+failed got a push that said only "some channels".
+
+- A `PARTIAL_PUBLISHED` or `FAILED` publish-result push now names one to
+  three failed destinations in its text, in all seven push languages, for
+  example "YouTube Shorts ส่งไม่สำเร็จ แตะเพื่อดูรายละเอียด"; titles are
+  unchanged.
+- The in-process and BullMQ worker passes the platforms whose result is
+  `FAILED`; the PostProxy settler passes its `FAILED` rows, except when every
+  failure is `PAID_PLAN_REQUIRED`. A scheduled post whose plan ended, a thrown
+  publish error and four or more failed destinations keep the generic text.
+- `data` (`type`, `outcome`, `postId`, `userId`) is unchanged. No route,
+  schema, env or app change. The reference is in `API.md`, under the
+  publish-result push paragraph.
+
+## Paid posts: a platform that reports a failure gets its post credit back (2026-12-06, local candidate)
+
+The owner asked whether paid plans also return the credit of a failed post,
+heard the answer (only failures before the platform got the post, plus a
+YouTube upload limit), and approved ("แก้เลย") returning it when the
+platform itself reports the failure.
+
+- PostProxy `platform_post.failed`, and a `failed` result read back by the
+  reconciler, now mark the row `refundable` on every platform, so the settler
+  returns the unit once (before: only a YouTube upload limit, decision
+  2026-11-28). The YouTube upload-limit message is unchanged.
+- TikTok direct (`TIKTOK_PUBLISHER=direct`, not switched on anywhere): a
+  `FAILED` publish status from TikTok returns the unit too.
+- Still kept: `deleted` and `pending_deletion` read back by the reconciler
+  (the post may have been live) and any result unconfirmed after 72 hours.
+- Side effect, by design: such a failed platform no longer makes its post a
+  delivery record, so a post whose other platforms still wait can be
+  cancelled whole, and the failed platform can be removed.
+- No schema, route, env or app change. Posts that failed earlier are not
+  corrected. The reference is in `API.md`, "Post units for platforms that were
+  never sent".
+
+## Failed platforms of free-plan posts get their post credit back (2026-12-06, local candidate)
+
+Owner report 2026-12-06: a free (`BASIC`) post to TikTok and YouTube Shorts
+published on TikTok and failed on YouTube (the provider's shared YouTube quota),
+yet both post units stayed spent. Free posts go through the in-process
+publisher (PostPeer, `SOCIAL_FREE_PLAN_PUBLISHER=postpeer`), which never
+returned a unit; only PostProxy posts did. Owner rule: a post credit is spent
+only on a post that went out.
+
+- The in-process scheduler and the BullMQ worker now return the unit of every
+  platform that failed for sure, using the PostProxy refund step
+  (`refundProviderPlatform`, `Post.refundedPlatforms`): a provider or local
+  failure, a provider refusal that ended the post, a scheduled post failed with
+  `PAID_PLAN_REQUIRED` (before: "not refunded"), and a post that ends before any
+  provider call. An unknown outcome and a failure after a provider call keep
+  their units, since the post may be live.
+- The platform result shows `refunded: true`, so the app already says the
+  credit was returned; the monthly count, `usedPostsThisMonth`, the daily
+  per-platform limit and the admin console's `refundedPostUnits` follow.
+- No schema, route or app change. Posts that failed before this change are not
+  corrected.
+- The reference text is in `API.md`, "Post units of failed platforms".
+
 ## AI caption on-screen language: English as the default, not as the rule (2026-12-04, local candidate)
 
 The change below was measured on Staging too (4 runs). English text on

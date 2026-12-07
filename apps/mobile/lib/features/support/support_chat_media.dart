@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import 'support_stickers.generated.dart';
@@ -86,8 +87,8 @@ class SupportStickerImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = supportStickerLabel(context, id);
     if (!supportStickerIds.contains(id)) {
-      return Text('[$label]',
-          style: TextStyle(fontSize: AppTheme.fontBody, color: AppTheme.textSecondary));
+      return PostDeeBalancedWrap(child: Text('[$label]',
+          style: TextStyle(fontSize: AppTheme.fontBody, color: AppTheme.textSecondary)));
     }
     return Image.asset(
       supportStickerAsset(id),
@@ -230,11 +231,11 @@ class SupportPictureNote extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => PostDeeBalancedWrap(child: Text(
         message,
         key: const ValueKey('support-picture-note'),
         style: TextStyle(fontSize: AppTheme.fontCaption, color: AppTheme.textMuted, fontStyle: FontStyle.italic),
-      );
+      ));
 }
 
 /// A picture full screen, with pinch to zoom.

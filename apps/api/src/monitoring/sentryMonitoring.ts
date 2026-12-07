@@ -7,15 +7,16 @@ import type { SentryMonitoringConfig } from './sentryConfig.js';
 // error is still sent). Every dotted `operation: '...'` literal reported from
 // `src/` must be listed here; sentryMonitoring.test.ts scans the source for it.
 export const monitoringOperations: ReadonlySet<string> = new Set([
-  'http.unhandled', 'http.response', 'publishing.platform', 'publishing.cleanup',
+  'http.unhandled', 'http.response', 'publishing.platform', 'publishing.cleanup', 'publishing.refund',
   'scheduler.poll', 'scheduler.process', 'scheduler.uploadSweep', 'scheduler.providerRefusal',
   'scheduler.sideWork',
   'worker.failure', 'worker.connection',
   'server.shutdown', 'server.startup', 'captions.provider', 'ai.transcription', 'ai.planning',
   'notifications.delivery', 'appcheck.unavailable',
   'account.deletionReview', 'users.activity',
-  'admin.capacity.report', 'admin.health.capacity', 'capacityAlerts.read', 'capacityAlerts.push',
+  'admin.capacity.report', 'admin.health.capacity', 'capacityAlerts.read', 'capacityAlerts.push', 'capacityAlerts.pushMode',
   'billing.planSales.subscription', 'billing.planSales.readiness', 'billing.planSales.extraSets',
+  'billing.freeWelcome', 'posts.freeWelcome', 'captions.freeWelcome',
   'tiktok.client', 'tiktok.sync.lateSend',
   'postStats.postDetail', 'postStats.sync', 'postStats.sync.getPostStats', 'postStats.sync.plan',
   'postStats.sync.record',

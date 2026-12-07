@@ -34,6 +34,8 @@ PickedVideoFile _pickedVideo({int width = 1080, int height = 1920}) {
 }
 
 Future<void> _pickVideo(WidgetTester tester) async {
+  // A new post opens on the channels step; the picker is on the clip step.
+  await goToUploaderStep(tester, 0);
   final picker = find.byKey(const ValueKey('uploader-video-preview-picker'));
   await tester.ensureVisible(picker);
   await tester.tap(picker);

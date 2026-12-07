@@ -3,19 +3,23 @@
 // First translated 2026-11-29; edit entries in place. Keep every
 // {placeholder} exactly as in the English key.
 import 'postdee_copy_draft_account_set.dart';
+import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_japan_seller.dart';
 import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_post_stats.dart';
 import 'postdee_copy_support_media.dart';
 import 'postdee_copy_threads.dart';
+import 'postdee_copy_youtube_channel.dart';
 
 const japaneseUiTranslations = <String, String>{
+  ...youTubeChannelJapaneseUiTranslations,
   ...postStatsJapaneseTranslations,
   ...draftAccountSetJapaneseTranslations,
   ...threadsJapaneseUiTranslations,
   ...supportMediaJapaneseUiTranslations,
   ...japanSellerJapaneseTranslations,
   ...planSalesJapaneseUiTranslations,
+  ...freeWelcomeJapaneseUiTranslations,
   'Sign out?':
       'ログアウトしますか？',
   'You\'ll need to sign in again to use PostDee on this phone.':
@@ -32,10 +36,6 @@ const japaneseUiTranslations = <String, String>{
       '今すぐ投稿するか、カレンダーで予約します。',
   'Frequently asked questions':
       'よくある質問',
-  'How do free post credits work?':
-      '無料の投稿クレジットのしくみは？',
-  'The Basic plan includes 3 post credits per month after you verify your phone number. Each channel uses 1 credit. Example: one video sent to 3 channels uses 3 credits.':
-      'Basicプランでは、電話番号認証を済ませると毎月3投稿クレジットが付与されます。1チャンネルにつき1クレジットを使います。例：1本の動画を3つのチャンネルに送ると3クレジットを使います。',
   'Can I schedule posts?':
       '投稿を予約できますか？',
   'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.':
@@ -1042,8 +1042,6 @@ const japaneseUiTranslations = <String, String>{
       'クレジットパックの購入をもう一度確認',
   'Purchase canceled':
       '購入をキャンセルしました',
-  'No AI captions or scheduling':
-      'AIキャプション・予約投稿なし',
   'Includes Starter features':
       'Starterの機能を含む',
   'Includes Pro features':
@@ -1056,8 +1054,6 @@ const japaneseUiTranslations = <String, String>{
       'AIキャプション：毎月{count}クレジット',
   'Schedule up to {days} days ahead':
       '最大{days}日先まで予約投稿',
-  '3 free post credits/month after phone verification':
-      '電話番号認証後、毎月3投稿クレジット無料',
   '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.':
       '1投稿クレジット = 1チャンネルへの1投稿。1本の動画を3チャンネルに投稿すると3クレジットを使います。',
   'Choose account':
@@ -1638,8 +1634,6 @@ const japaneseUiTranslations = <String, String>{
       '未連携：{platforms}',
   'Saved account no longer available: {platforms}':
       '保存したアカウントが利用できなくなりました：{platforms}',
-  'Video too long: {platforms}':
-      '動画が長すぎます：{platforms}',
   'Loading saved channel sets':
       '保存したチャンネルセットを読み込み中',
   'Name this set':
@@ -1686,8 +1680,6 @@ const japaneseUiTranslations = <String, String>{
       '投稿の準備と送信が終わるまで、この画面を開いたままにしてください。この手順が終わるまでキャンセルできません。',
   'Edit caption':
       'キャプションを編集',
-  'Edit channels':
-      'チャンネルを編集',
   'No video selected':
       '動画が選択されていません',
   'Your video':
@@ -1698,8 +1690,6 @@ const japaneseUiTranslations = <String, String>{
       '予約時間が無効です。別の時間を選んでください。',
   'The previous time has passed. Choose a new time or Post now.':
       '前に選んだ時間が過ぎました。新しい時間を選ぶか、「今すぐ投稿」を選んでください。',
-  'Verify your phone number to use your 3 free post credits each month.':
-      '毎月3回分の無料投稿クレジットを使うには、電話番号を認証してください。',
   'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
       'Starterは14日先まで、Proは30日先まで予約できます。別の時間を選んでください。',
   'No channels selected':
@@ -2804,6 +2794,8 @@ const japaneseUiTranslations = <String, String>{
       '送信前にキャプションを編集してください',
   'Check destinations before sending':
       '送信前に投稿先を確認してください',
+  'Next: Video':
+      '次へ：動画',
   'Next: Caption':
       '次へ：キャプション',
   'Next: Channels':
@@ -2932,6 +2924,8 @@ const japaneseUiTranslations = <String, String>{
       '準備が完了しませんでした。一部の下書きが残っています。もう一度試す前に下書きを確認してください。',
   'Preparation stopped. Your original is still in Drafts.':
       '準備を停止しました。元の動画は下書きに残っています。',
+  'Preparation stopped. Your clip is still in this post.':
+      '準備を停止しました。クリップはこの投稿に残っています。',
   'Could not split the video. Check available storage and retry. Your original is still in Drafts.':
       '動画を分割できませんでした。空き容量を確認して、もう一度お試しください。元の動画は下書きに残っています。',
   'Could not split the video. Your original is safe. Please try again.':
@@ -3374,8 +3368,6 @@ const japaneseUiTranslations = <String, String>{
       '冒頭を残します。末尾の超過分は投稿するときにカットされます。',
   'Choose the section yourself':
       '自分で範囲を選ぶ',
-  'Split into parts instead':
-      '代わりにパートに分割',
   'Your original stays. Only the copy sent to these channels is trimmed.':
       '元の動画はそのまま残ります。これらのチャンネルに送るコピーだけがトリミングされます。',
   'Trim video to fit':
@@ -3384,6 +3376,22 @@ const japaneseUiTranslations = <String, String>{
       'トリミング方法',
   'Slide to pick the section you want to post.':
       'スライドして投稿したい範囲を選んでください。',
+  'This video is too long for 1 channel':
+      'この動画は1チャンネルで長すぎます',
+  'This video is too long for {count} channels':
+      'この動画は{count}チャンネルで長すぎます',
+  'Post one section':
+      '1つの範囲を投稿',
+  'Post the whole video':
+      '動画全体を投稿',
+  'Video too long? You have two options':
+      '動画が長すぎるときは2つの方法があります',
+  'Keeps one section that fits the channel.':
+      'チャンネルに合う長さの範囲を1つ残します。',
+  'Cuts the video into parts and sets up a post for every part in one go.':
+      '動画を複数のパートに分け、すべてのパートの投稿を一度に設定します。',
+  'Your original video stays as it is.':
+      '元の動画はそのまま残ります。',
   'Choose video section':
       '動画の範囲を選択',
   'Start {start} · End {end}':
@@ -3424,8 +3432,6 @@ const japaneseUiTranslations = <String, String>{
       '{length}にトリミング済み',
   'Trimmed to {length} ({start}–{end})':
       '{length}にトリミング済み（{start}–{end}）',
-  'Tap to trim to fit':
-      'タップして長さに合わせてトリミング',
   'Sends {start}–{end}':
       '{start}–{end}を送信',
   'Sends {start}–{end} ({length})':
@@ -4406,8 +4412,6 @@ const japaneseUiTranslations = <String, String>{
       '電話番号',
   'OTP code':
       'OTPコード',
-  'Verify your phone to get 3 free post credits a month':
-      '電話番号を認証すると、毎月3回分の無料投稿クレジットがもらえます',
   'Sending code...':
       'コードを送信中...',
   'Send OTP':
@@ -4422,8 +4426,6 @@ const japaneseUiTranslations = <String, String>{
       '番号を変更',
   'Phone number verified':
       '電話番号を認証しました',
-  'You can now use your Basic plan\'s free posting allowance.':
-      'Basicプランの無料投稿枠を使えるようになりました。',
   'Check the mobile number and the selected country, then try again.':
       '携帯電話番号と選択した国を確認して、もう一度お試しください。',
   'Numbers from this country are not supported yet. Choose a country from the list.':
@@ -4680,8 +4682,10 @@ const japaneseUiTranslations = <String, String>{
       'このクリップ：{seconds}秒',
   'Limits when sending through PostDee':
       'PostDee経由で送信する場合の制限',
-  'Finish TikTok drafts in the TikTok app. Length limits depend on your account. Landscape clips get black bars automatically so they post as Shorts.':
-      'TikTokの下書きはTikTokアプリで仕上げてください。長さの上限はアカウントによって異なります。横向きのクリップには自動で黒帯が付き、Shortsとして投稿されます。',
+  'Finish TikTok drafts in the TikTok app.':
+      'TikTokの下書きはTikTokアプリで仕上げてください。',
+  'Landscape clips get black bars to post as Shorts.':
+      '横向きのクリップには黒帯が付き、Shortsとして投稿されます。',
   'TikTok requires a video no longer than {limit}':
       'TikTokでは{limit}以内の動画が必要です',
   '{count} minute':
@@ -4704,6 +4708,12 @@ const japaneseUiTranslations = <String, String>{
       '。この動画はこのチャンネルに投稿できません。',
   '. Deselect this channel or choose another video.':
       '。このチャンネルの選択を外すか、別の動画を選んでください。',
+  '. Choose “Trim video to fit” or “Split into parts” below, or choose another video.':
+      '。下の「動画を長さに合わせてトリミング」か「パートに分割」を選ぶか、別の動画を選んでください。',
+  '. Choose “Trim video to fit” below, or choose another video.':
+      '。下の「動画を長さに合わせてトリミング」を選ぶか、別の動画を選んでください。',
+  '. Choose “Split into parts” below, or choose another video.':
+      '。下の「パートに分割」を選ぶか、別の動画を選んでください。',
   '. Check the original submission before starting a new post request.':
       '。新しい投稿リクエストを始める前に、最初の送信内容を確認してください。',
   '. Check the earlier post before sending again.':
@@ -4972,8 +4982,6 @@ const japaneseUiTranslations = <String, String>{
       '投稿クレジットがまだ足りません。下書きの準備と保存は無料でできます。',
   'You switched PostDee accounts. Please reopen this set.':
       'PostDeeアカウントが切り替わりました。このセットを開き直してください。',
-  'Split a long video into parts and set them up for every channel in one go, with captions and times as usual.':
-      '長い動画をパートに分割し、キャプションと時間をいつも通り設定して、すべてのチャンネル向けに一度に準備できます。',
   'Fills {count} parts. You can change any part later.':
       '{count}パートに入力します。各パートはあとから変更できます。',
   'This video file can\'t be used. Choose another video.':

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { defaultCapacitySettings, type CapacitySettings } from './capacitySettings.js';
+import { createPrismaCapacityAlertPushStore } from './capacityAlertPush.js';
 import { createPrismaCapacitySettingsStore } from './capacitySettingsStore.js';
 import { createPrismaSalesCountsReader, type SalesCounts } from './planSales.js';
 
@@ -41,12 +42,12 @@ describe.skipIf(!databaseUrl).sequential('plan sales settings and counts on isol
   });
 
   beforeAll(async () => {
-    await prisma.adminCapacitySetting.deleteMany({ where: { id: 'global' } });
+    await prisma.adminCapacitySetting.deleteMany({ where: { id: { in: ['global', 'alertPush'] } } });
   });
   afterAll(async () => {
     try {
       if (ownedUsers.length) await prisma.user.deleteMany({ where: { id: { in: ownedUsers } } });
-      await prisma.adminCapacitySetting.deleteMany({ where: { id: 'global' } });
+      await prisma.adminCapacitySetting.deleteMany({ where: { id: { in: ['global', 'alertPush'] } } });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -109,5 +110,21 @@ describe.skipIf(!databaseUrl).sequential('plan sales settings and counts on isol
     expect(await store.save({ expectedVersion: 7, settings: defaultCapacitySettings, actorId: 'owner-a' })).toMatchObject({ saved: true, version: 8 });
     await expect(prisma.adminCapacitySetting.create({ data: { id: 'other', settings: {}, version: 1, updatedBy: 'x', updatedAt: now } })).rejects.toThrow();
     await expect(prisma.adminCapacitySetting.update({ where: { id: 'global' }, data: { version: 0 } })).rejects.toThrow();
+  });
+
+  it('stores the team push mode in its own alertPush row and leaves the global row alone', async () => {
+    const settings = createPrismaCapacitySettingsStore(prisma, () => now);
+    const push = createPrismaCapacityAlertPushStore(prisma, () => now);
+    const globalBefore = await prisma.adminCapacitySetting.findUnique({ where: { id: 'global' } });
+    expect(await push.read()).toEqual({ mode: 'ALL', saved: false, version: 0, updatedAt: null });
+    expect(await push.save({ mode: 'PROBLEM_ONLY', actorId: 'owner-a' })).toEqual({ mode: 'PROBLEM_ONLY', saved: true, version: 1, updatedAt: now.toISOString() });
+    expect(await push.save({ mode: 'OFF', actorId: 'owner-b' })).toMatchObject({ mode: 'OFF', version: 2 });
+    expect(await prisma.adminCapacitySetting.findUnique({ where: { id: 'alertPush' } }))
+      .toMatchObject({ settings: { mode: 'OFF' }, version: 2, updatedBy: 'owner-b' });
+    expect(await prisma.adminCapacitySetting.findUnique({ where: { id: 'global' } })).toEqual(globalBefore);
+    // The global row keeps exactly its own keys, so older code still reads it.
+    expect(Object.keys((await settings.read()).settings)).toEqual(['sales', 'alerts']);
+    await prisma.adminCapacitySetting.update({ where: { id: 'alertPush' }, data: { settings: { mode: 'LOUD' } } });
+    expect(await push.read()).toEqual({ mode: 'ALL', saved: false, version: 2, updatedAt: null });
   });
 });

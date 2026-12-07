@@ -15,11 +15,16 @@ describe('AI caption slots from the instance memory', () => {
   it.each([
     ['the 512 MB Starter instance', mib(512), 3],
     ['a 1 GB instance', mib(1024), 9],
-    ['the 2 GB Standard instance, held at the maximum', mib(2048), captionSlotsMax],
-    ['a 4 GB instance, held at the maximum', mib(4096), captionSlotsMax],
+    ['the 2 GB Standard instance', mib(2048), 22],
+    ['the 4 GB Pro instance', mib(4096), 48],
+    ['an 8 GB instance, held at the maximum', mib(8192), captionSlotsMax],
     ['an instance too small for even one, which still gets one', mib(256), 1]
   ])('gives %s its slots', (_label, memoryLimitBytes, slots) => {
     expect(readCaptionSlots({ memoryLimitBytes })).toEqual({ slots, source: 'memory', memoryLimitMb: memoryLimitBytes / mib(1) });
+  });
+
+  it('stops at 64, which the Gemini Tier 1 per-minute quota still carries', () => {
+    expect(captionSlotsMax).toBe(64);
   });
 
   it('keeps the former default when the memory limit is unknown', () => {
@@ -54,12 +59,13 @@ describe('AI_CAPTION_MAX_CONCURRENT', () => {
   it('is left unset unless configured, so the app sizes the slots itself', () => {
     expect(readServerConfig({}).aiCaptionMaxConcurrent).toBeUndefined();
     expect(readServerConfig({ AI_CAPTION_MAX_CONCURRENT: '6' }).aiCaptionMaxConcurrent).toBe(6);
-    expect(() => readServerConfig({ AI_CAPTION_MAX_CONCURRENT: '17' })).toThrow('AI_CAPTION_MAX_CONCURRENT must be at most 16');
+    expect(readServerConfig({ AI_CAPTION_MAX_CONCURRENT: '64' }).aiCaptionMaxConcurrent).toBe(64);
+    expect(() => readServerConfig({ AI_CAPTION_MAX_CONCURRENT: '65' })).toThrow('AI_CAPTION_MAX_CONCURRENT must be at most 64');
   });
 
   it('lets the app report the slots it chose', () => {
     const sized = createApp({ config: readServerConfig({}), readContainerMemoryLimit: () => mib(2048) });
-    expect(sized.locals.aiCaptionCapacity).toEqual({ slots: captionSlotsMax, source: 'memory', memoryLimitMb: 2048 });
+    expect(sized.locals.aiCaptionCapacity).toEqual({ slots: 22, source: 'memory', memoryLimitMb: 2048 });
     const configured = createApp({
       config: readServerConfig({ AI_CAPTION_MAX_CONCURRENT: '2' }), readContainerMemoryLimit: () => mib(2048)
     });

@@ -12,12 +12,14 @@ import 'platform_publish_preflight.dart';
 import 'video_trim_localizations.dart';
 
 /// What the seller chose when the clip is longer than some channels allow.
-enum VideoTrimChoice { automatic, choose, split }
+enum VideoTrimChoice { automatic, choose }
 
 /// Asks how to fit a clip that is too long for the channels in [overLength]:
 /// trim it automatically or choose the part. The seller opens it on purpose
 /// (the clip step's length card, a too-long channel row), so closing it is
-/// the way to leave the clip as it is.
+/// the way to leave the clip as it is. Splitting into parts is the clip
+/// step's own tile beside "Trim video to fit", not a choice here (owner
+/// decision 2026-12-07).
 ///
 /// Returns null when closed or dismissed. Nothing is cut here; the caller
 /// acts on the choice.
@@ -32,7 +34,6 @@ Future<VideoTrimChoice?> showVideoTrimChoiceSheet(
   /// Channels that can keep the full clip (for the "can use the full video"
   /// line); may be empty.
   Set<SocialPlatform> fitting = const {},
-  bool showSplitOption = false,
 }) =>
     showPostDeeSheet<VideoTrimChoice>(
       context: context,
@@ -40,7 +41,6 @@ Future<VideoTrimChoice?> showVideoTrimChoiceSheet(
         sourceDurationSeconds: sourceDurationSeconds,
         overLength: overLength,
         fitting: fitting,
-        showSplitOption: showSplitOption,
       ),
     );
 
@@ -51,13 +51,11 @@ class VideoTrimChoiceSheet extends StatelessWidget {
     required this.sourceDurationSeconds,
     required this.overLength,
     this.fitting = const {},
-    this.showSplitOption = false,
   });
 
   final double sourceDurationSeconds;
   final Map<SocialPlatform, PlatformVideoDurationRule> overLength;
   final Set<SocialPlatform> fitting;
-  final bool showSplitOption;
 
   @override
   Widget build(BuildContext context) {
@@ -110,11 +108,11 @@ class VideoTrimChoiceSheet extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: AppTheme.spaceLg),
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   trimText(context, 'เลือกวิธีตัด', 'How to trim'),
                   style: AppTheme.labelText
                       .copyWith(fontWeight: FontWeight.w600),
-                ),
+                )),
                 const SizedBox(height: AppTheme.spaceSm),
                 _TrimChoiceTile(
                   key: const ValueKey('video-trim-choice-automatic'),
@@ -139,16 +137,6 @@ class VideoTrimChoiceSheet extends StatelessWidget {
                       'Slide to pick the section you want to post.'),
                   onTap: () => choose(VideoTrimChoice.choose),
                 ),
-                if (showSplitOption) ...[
-                  const SizedBox(height: AppTheme.spaceSm),
-                  TextButton(
-                    key: const ValueKey('video-trim-choice-split'),
-                    onPressed: () => choose(VideoTrimChoice.split),
-                    child: PostDeeOneLine(
-                        child: Text(trimText(context, 'แบ่งเป็นหลายตอนแทน',
-                            'Split into parts instead'))),
-                  ),
-                ],
                 const SizedBox(height: AppTheme.spaceMd),
                 if (fittingNames.isNotEmpty) ...[
                   PostDeeNotice(
@@ -218,12 +206,12 @@ class _TrimChoiceTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(keepWordsTogether(title), style: AppTheme.bodyStrong),
+                    PostDeeBalancedWrap(child: Text(keepWordsTogether(title), style: AppTheme.bodyStrong)),
                     const SizedBox(height: 2),
-                    Text(
+                    PostDeeBalancedWrap(child: Text(
                       keepWordsTogether(detail),
                       style: AppTheme.labelText,
-                    ),
+                    )),
                   ],
                 ),
               ),
@@ -261,12 +249,12 @@ class _ChannelLimitRow extends StatelessWidget {
               spacing: AppTheme.spaceSm,
               runSpacing: 2,
               children: [
-                Text(platform.label, style: AppTheme.bodyStrong),
-                Text(
+                PostDeeBalancedWrap(child: Text(platform.label, style: AppTheme.bodyStrong)),
+                PostDeeBalancedWrap(child: Text(
                   keepWordsTogether(trimText(context,
                       'รับได้ไม่เกิน $limit นาที', 'Up to $limit min')),
                   style: AppTheme.labelText.copyWith(color: AppTheme.danger),
-                ),
+                )),
               ],
             ),
           ),

@@ -539,7 +539,11 @@ void main() {
       if (jumpToReview) {
         await goToUploaderStep(tester, 3);
       } else {
-        await tapKey(tester, const ValueKey('uploader-wizard-next'));
+        // Channels, clip and caption: the caption step's Next enters review,
+        // which applies the remembered choice first.
+        for (var step = 0; step < 3; step++) {
+          await tapKey(tester, const ValueKey('uploader-wizard-next'));
+        }
       }
       expect(
           find.byKey(const ValueKey('uploader-step-review')), findsOneWidget);
@@ -603,15 +607,10 @@ void main() {
             tiktokPublishMode: TikTokPublishMode.directPost));
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'TIKTOK');
+    // Review opens TikTok's settings in place, still in Direct Post.
     await tapKey(tester, const ValueKey('uploader-progress-3'));
-    expect(find.byKey(const ValueKey('uploader-step-body-2')), findsOneWidget);
-    expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
-    expect(find.text('ร่างใน TikTok'), findsNothing);
-    expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
-    expect(
-        find.byKey(const ValueKey('uploader-platform-validation-TIKTOK')),
+    expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
         findsOneWidget);
-    await tapKey(tester, const ValueKey('uploader-platform-settings-TIKTOK'));
     expect(
         tester
             .widget<ChoiceChip>(
@@ -638,6 +637,14 @@ void main() {
         isFalse);
     expect(tester.widget<FilledButton>(find.byKey(_saveKey)).onPressed, isNull);
     await tapKey(tester, _cancelKey);
+    // Closed unsaved: the TikTok row says what is missing.
+    expect(find.byKey(const ValueKey('uploader-step-body-2')), findsOneWidget);
+    expect(find.text('ต้องตั้งค่าโพสต์ตรง'), findsOneWidget);
+    expect(find.text('ร่างใน TikTok'), findsNothing);
+    expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
+    expect(
+        find.byKey(const ValueKey('uploader-platform-validation-TIKTOK')),
+        findsOneWidget);
     await tapKey(tester, const ValueKey('uploader-save-draft-button'));
     final settings = drafts.savedRequests.single.platformSettings;
     expect(settings.tiktokPublishMode, TikTokPublishMode.directPost);
@@ -658,6 +665,9 @@ void main() {
     // A second, ready channel must keep its normal settings button.
     await tapKey(tester, const ValueKey('uploader-platform-INSTAGRAM_REELS'));
     await tapKey(tester, const ValueKey('uploader-progress-3'));
+    // Review asks for TikTok's settings in place; closed unsaved, the row
+    // shows what is missing.
+    await tapKey(tester, _cancelKey);
 
     final row = find.byKey(const ValueKey('uploader-platform-row-TIKTOK'));
     final validation =
@@ -708,6 +718,9 @@ void main() {
     defaults.onLoad = (_) => pending.future;
     await tester.pumpWidget(uploader());
     await selectPlatform(tester, 'INSTAGRAM_REELS');
+    // Remembered settings are read on the way into review: from the caption
+    // step's Next. A read that times out stops the seller on channels.
+    await goToUploaderStep(tester, 1);
     final next = find.byKey(const ValueKey('uploader-wizard-next'));
     final scroll = tester.state<ScrollableState>(uploaderMainScroll);
     scroll.position.jumpTo(scroll.position.maxScrollExtent);

@@ -45,6 +45,42 @@ void expectSingleLine(WidgetTester tester, Finder text) {
   expect(tops.length, 1, reason: '"$plain" wraps to ${tops.length} lines');
 }
 
+/// The lines of the text found by [text] as it is drawn: its paragraph laid
+/// out again at the width it was given, with the same style and scale.
+List<LineMetrics> drawnLines(WidgetTester tester, Finder text) {
+  final paragraph = _paragraph(tester, text);
+  final painter = TextPainter(
+    text: paragraph.text,
+    textAlign: paragraph.textAlign,
+    textDirection: paragraph.textDirection,
+    textScaler: paragraph.textScaler,
+    maxLines: paragraph.maxLines,
+    locale: paragraph.locale,
+    strutStyle: paragraph.strutStyle,
+    textWidthBasis: paragraph.textWidthBasis,
+    textHeightBehavior: paragraph.textHeightBehavior,
+  )..layout(maxWidth: paragraph.constraints.maxWidth);
+  try {
+    return painter.computeLineMetrics();
+  } finally {
+    painter.dispose();
+  }
+}
+
+/// Fails when a paragraph of the text found by [text] wraps and leaves a
+/// word or two alone on a short last line ("...ขึ้นกับ / บัญชี"). [width] is
+/// the width the text may use, normally the width of its column.
+void expectNoShortLastLine(WidgetTester tester, Finder text,
+    {required double width}) {
+  final lines = drawnLines(tester, text);
+  final plain = _paragraph(tester, text).text.toPlainText();
+  expect(
+      postDeeEndsWithShortLine(lines, width * postDeeShortLastLineShare),
+      isFalse,
+      reason: '"$plain" ends on a short line at $width dp: '
+          '${lines.map((line) => line.width.round()).toList()}');
+}
+
 /// Finds a [Text] whose string equals [text] once word joiners and no-break
 /// spaces are ignored, so tests keep naming copy as it is written.
 Finder findDisplayText(String text) => find.byWidgetPredicate((widget) {

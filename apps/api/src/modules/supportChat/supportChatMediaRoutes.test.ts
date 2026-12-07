@@ -44,11 +44,14 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 
 describe('support chat stickers', () => {
   it('sends a listed sticker as a message and refuses others', async () => {
-    const { app, notifySupportTeam, onMemberMessage } = setup();
+    const { app, store, notifySupportTeam, onMemberMessage } = setup();
     const id = randomUUID();
     const sent = await request(app).post('/support/chat/messages').set('x-test-user', 'member').send({ id, sticker: 'thanks' }).expect(201);
-    expect(sent.body.message).toEqual({ id, sender: 'MEMBER', body: '', kind: 'STICKER', sticker: 'thanks', createdAt: '2026-12-03T03:00:00.000Z' });
-    await request(app).post('/support/chat/messages').set('x-test-user', 'member').send({ id, sticker: 'thanks' }).expect(201);
+    // Older app builds draw only `body`, so members get an emoji stand-in; the stored message keeps an empty body.
+    expect(sent.body.message).toEqual({ id, sender: 'MEMBER', body: '🙏', kind: 'STICKER', sticker: 'thanks', createdAt: '2026-12-03T03:00:00.000Z' });
+    const retried = await request(app).post('/support/chat/messages').set('x-test-user', 'member').send({ id, sticker: 'thanks' }).expect(201);
+    expect(retried.body.message).toEqual(sent.body.message);
+    expect((await store.findMessage(id))?.body).toBe('');
     await settle();
     expect(notifySupportTeam).toHaveBeenCalledTimes(1);
     expect(onMemberMessage).toHaveBeenCalled();
@@ -60,17 +63,20 @@ describe('support chat stickers', () => {
       .send({ id: randomUUID(), sticker: 'thanks', body: 'and text' }).expect(400);
     expect(both.body.code).toBe('SUPPORT_MESSAGE_INVALID');
     const read = await request(app).get('/support/chat').set('x-test-user', 'member').expect(200);
-    expect(read.body.messages.map((message: { kind: string }) => message.kind)).toEqual(['STICKER']);
+    expect(read.body.messages.map((message: { kind: string; body: string }) => [message.kind, message.body])).toEqual([['STICKER', '🙏']]);
   });
 });
 
 describe('support chat pictures', () => {
   it('stores a cleaned picture and serves it back only to its member', async () => {
-    const { app, files, saved } = setup();
+    const { app, store, files, saved } = setup();
     const id = randomUUID();
     const sent = await sendImage(app, 'member', id, jpegWithExif).expect(201);
-    expect(sent.body.message).toMatchObject({ id, sender: 'MEMBER', body: '', kind: 'IMAGE',
+    expect(sent.body.message).toMatchObject({ id, sender: 'MEMBER', body: '📷', kind: 'IMAGE',
       image: { width: 24, height: 16, expired: false } });
+    expect((await store.findMessage(id))?.body).toBe('');
+    const read = await request(app).get('/support/chat').set('x-test-user', 'member').expect(200);
+    expect(read.body.messages).toMatchObject([{ id, body: '📷', kind: 'IMAGE' }]);
     expect(files.save).toHaveBeenCalledTimes(1);
     const [stored] = [...saved.values()];
     expect(stored!.includes(Buffer.from('TestCam'))).toBe(false);

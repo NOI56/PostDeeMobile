@@ -111,8 +111,9 @@ void main() {
     await tester.enterText(main, 'A corrected shared caption');
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(main).decoration!.error, isNull);
+    // The caption is the last step before review, so Next now reaches it.
     await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
-    expect(_control('uploader-step-body-2'), findsOneWidget);
+    expect(_control('uploader-step-body-3'), findsOneWidget);
     expect(fixture.requests, isEmpty);
     expect(fixture.uploadRequests, isEmpty);
     expect(tester.takeException(), isNull);
@@ -145,7 +146,7 @@ void main() {
     expect(tester.widget<TextField>(main).decoration!.error, isNull,
         reason: 'A warning is not a caption error');
     await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
-    expect(_control('uploader-step-body-2'), findsOneWidget);
+    expect(_control('uploader-step-body-3'), findsOneWidget);
     // Review repeats it with a way back to the caption, since Instagram may
     // have been chosen after the caption step.
     await goToUploaderStep(tester, 3);
@@ -254,8 +255,14 @@ void main() {
       await tester.pumpAndSettle();
       await _select(tester, SocialPlatform.tiktok);
       expect(_control('uploader-caption-field'), findsNothing);
-      if (fromChannels) await goToUploaderStep(tester, 2);
-      await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
+      if (fromChannels) {
+        // Channels come before the caption and their Next checks only the
+        // channels; asking for review from there runs the caption checks.
+        await goToUploaderStep(tester, 2);
+        await tapCaptionEnglishControl(tester, 'uploader-progress-3');
+      } else {
+        await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
+      }
       expect(_control('uploader-step-body-1'), findsOneWidget);
       expect(tester.state<FormFieldState<SocialPlatform>>(_picker).value,
           SocialPlatform.instagramReels);
@@ -298,8 +305,10 @@ void main() {
       expect(_control('uploader-caption-field'),
           keepShared ? findsOneWidget : findsNothing);
 
+      // From Channels, review's check finds the empty channel caption and
+      // takes the seller to it.
       await goToUploaderStep(tester, 2);
-      await tapCaptionEnglishControl(tester, 'uploader-wizard-next');
+      await tapCaptionEnglishControl(tester, 'uploader-progress-3');
 
       expect(_control('uploader-step-body-1'), findsOneWidget);
       expect(tester.state<FormFieldState<SocialPlatform>>(_picker).value,

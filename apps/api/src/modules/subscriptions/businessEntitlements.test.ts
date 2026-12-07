@@ -16,7 +16,8 @@ import { createSubscriptionStore, type SubscriptionPlan } from './subscriptionSt
 
 describe('Business monthly entitlements', () => {
   it('keeps each existing allowance and gives Business unlimited posts', () => {
-    expect(monthlyPostUnitLimits).toEqual({ BASIC: 3, STARTER: 120, PRO: 250, BUSINESS: null });
+    // Basic has no monthly allowance since 2026-12-07 (one-time welcome grant).
+    expect(monthlyPostUnitLimits).toEqual({ BASIC: 0, STARTER: 120, PRO: 250, BUSINESS: null });
     expect((['BASIC', 'STARTER', 'PRO', 'BUSINESS'] as const).filter(hasUnlimitedPosts)).toEqual(['BUSINESS']);
     expect(monthlyAiCaptionGenerationLimits).toEqual({ BASIC: 0, STARTER: 50, PRO: 120, BUSINESS: 220 });
     expect(maxProfileLinksByPlan).toEqual({ BASIC: 2, STARTER: 7, PRO: 20, BUSINESS: 50 });
@@ -36,6 +37,12 @@ describe('Business monthly entitlements', () => {
     expect(maxScheduleAheadDaysByPlan[plan]).toBe(30);
     expect(readRealClipCaptionMode(plan)).toBe('AUDIO_WITH_FRAMES');
     expect(readPlanLabel(plan)).toBe('Business');
+  });
+
+  it('gives Basic AI captions only while its welcome grant is active', () => {
+    expect(readRealClipCaptionMode('BASIC')).toBeUndefined();
+    expect(readRealClipCaptionMode('BASIC', true)).toBe('AUDIO_WITH_FRAMES');
+    expect(readRealClipCaptionMode('STARTER', false)).toBe('AUDIO_WITH_FRAMES');
   });
 
   it('persists a Business purchase and falls back to Basic at its unchanged paid-period boundary', async () => {

@@ -246,11 +246,11 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
       builder: (dialogContext) => AlertDialog(
         key: const ValueKey('publish-drafts-delete-dialog'),
         scrollable: true,
-        title: Text(chosen.length == 1
+        title: PostDeeBalancedWrap(child: Text(chosen.length == 1
             ? uploaderText(dialogContext, 'ลบฉบับร่างนี้?', 'Delete this draft?')
             : uploaderText(dialogContext, 'ลบ ${chosen.length} ฉบับร่าง?',
-                'Delete ${chosen.length} drafts?')),
-        content: Text([
+                'Delete ${chosen.length} drafts?'))),
+        content: PostDeeBalancedWrap(child: Text([
           uploaderText(
               dialogContext,
               'ร่างที่เลือกจะถูกลบ รวมถึงสำเนาวิดีโอและหน้าปกที่ PostDee เก็บไว้ กู้คืนไม่ได้ · คลิปในแกลเลอรีของคุณยังอยู่',
@@ -260,13 +260,13 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
                 dialogContext,
                 'ชุดคลิปจะถูกลบทั้งชุด โพสต์ที่ส่งแล้วจะยังอยู่',
                 'Clip sets are deleted as a whole. Submitted posts remain.'),
-        ].join('\n\n')),
+        ].join('\n\n'))),
         actions: [
           TextButton(
             key: const ValueKey('publish-drafts-delete-cancel'),
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(uploaderText(dialogContext, 'ยกเลิก', 'Cancel')),
+            child: PostDeeBalancedWrap(child: Text(uploaderText(dialogContext, 'ยกเลิก', 'Cancel'))),
           ),
           PostDeePressFeedback(
             child: FilledButton(
@@ -277,7 +277,7 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
                 foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(uploaderText(dialogContext, 'ลบ', 'Delete')),
+              child: PostDeeBalancedWrap(child: Text(uploaderText(dialogContext, 'ลบ', 'Delete'))),
             ),
           ),
         ],
@@ -512,8 +512,8 @@ class _PublishDraftsScreenState extends State<PublishDraftsScreen>
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.delete_outline),
-                      label: Text(uploaderText(context,
-                          'ลบ (${_selected.length})', 'Delete (${_selected.length})')),
+                      label: PostDeeBalancedWrap(child: Text(uploaderText(context,
+                          'ลบ (${_selected.length})', 'Delete (${_selected.length})'))),
                     ),
                   ),
                 ),
@@ -725,7 +725,7 @@ class _DraftTile extends StatelessWidget {
                         const Icon(Icons.video_library_outlined,
                             size: 12, color: Colors.white),
                         const SizedBox(width: 3),
-                        Text('${entry.clipCount}', style: chipStyle),
+                        PostDeeBalancedWrap(child: Text('${entry.clipCount}', style: chipStyle)),
                       ]),
                     ),
                   ),

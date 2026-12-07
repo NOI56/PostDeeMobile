@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_toast.dart';
 import 'clip_display_name.dart';
@@ -188,9 +189,9 @@ class PublishReviewScreen extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   isScheduled ? 'ยืนยันตั้งเวลาโพสต์' : 'ยืนยันโพสต์เลย',
-                ),
+                )),
               )),
             ),
           ),
@@ -316,7 +317,7 @@ class PublishReviewSummary extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 5),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     platformSettings.usePlatformCaptions
                         ? localizeReviewMessage(context, 'ใช้แคปชั่นแยกตามช่องทางด้านล่าง')
                         : trimmedCaption.isEmpty
@@ -329,7 +330,7 @@ class PublishReviewSummary extends StatelessWidget {
                           ? AppTheme.textMuted
                           : AppTheme.textPrimary,
                     ),
-                  ),
+                  )),
                   // A picker media id ("1000001709.mp4") tells the seller
                   // nothing, so only a real clip name is listed.
                   if (isMeaningfulClipName(videoName)) ...[
@@ -367,14 +368,14 @@ class PublishReviewSummary extends StatelessWidget {
                     SocialPlatformLogo(platform: platform, size: 22),
                     const SizedBox(width: 8),
                     Expanded(
-                        child: Text(platform.label,
+                        child: PostDeeBalancedWrap(child: Text(platform.label,
                             style:
-                                const TextStyle(fontWeight: FontWeight.w600))),
+                                const TextStyle(fontWeight: FontWeight.w600)))),
                   ]),
                   const SizedBox(height: 8),
-                  Text(platformSettings
+                  PostDeeBalancedWrap(child: Text(platformSettings
                       .effectiveCaption(platform, caption)
-                      .trim()),
+                      .trim())),
                 ],
               ),
             ),
@@ -665,7 +666,7 @@ class PublishReviewThumbnail extends StatelessWidget {
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Text(
+                  child: PostDeeBalancedWrap(child: Text(
                     aspectLabel,
                     key: const ValueKey('publish-review-video-aspect'),
                     style: const TextStyle(
@@ -673,7 +674,7 @@ class PublishReviewThumbnail extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
-                  ),
+                  )),
                 ),
               ),
             ),
@@ -803,23 +804,23 @@ class _PlatformOutcomeRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   publishReviewPlatformLabel(platform),
                   style: TextStyle(
                     fontSize: AppTheme.fontLabel,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.textPrimary,
                   ),
-                ),
+                )),
                 if (hasConnectionIdentity) ...[
                   const SizedBox(height: 1),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     connectionDisplayName!.trim(),
                     style: TextStyle(
                       fontSize: AppTheme.fontMicro,
                       color: AppTheme.textMuted,
                     ),
-                  ),
+                  )),
                 ] else ...[
                   const SizedBox(height: 1),
                   ReviewText(
@@ -850,19 +851,19 @@ class _PlatformOutcomeRow extends StatelessWidget {
                   for (final line in lines)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
-                      child: Text(
+                      child: PostDeeBalancedWrap(child: Text(
                         line,
                         style: TextStyle(
                           fontSize: AppTheme.fontCaption,
                           height: 1.4,
                           color: AppTheme.textSecondary,
                         ),
-                      ),
+                      )),
                     ),
                 ],
                 if (tiktokDraftWithoutCaption) ...[
                   const SizedBox(height: 5),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     reviewText(
                         context,
                         'แคปชั่นจะไม่ถูกส่งไปกับร่างใน TikTok '
@@ -876,7 +877,7 @@ class _PlatformOutcomeRow extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textSecondary,
                     ),
-                  ),
+                  )),
                 ],
                 if (platform == SocialPlatform.instagramReels) ...[
                   const SizedBox(height: 5),
@@ -1014,7 +1015,7 @@ class _SummaryRow extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             flex: 3,
-            child: Text(
+            child: PostDeeBalancedWrap(child: Text(
               value,
               textAlign: TextAlign.end,
               style: TextStyle(
@@ -1022,7 +1023,7 @@ class _SummaryRow extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 color: valueColor,
               ),
-            ),
+            )),
           ),
         ],
       ),

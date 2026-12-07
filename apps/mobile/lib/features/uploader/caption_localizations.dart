@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
+import '../shared/postdee_line_breaks.dart';
 
 bool captionUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -443,10 +444,10 @@ class CaptionText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Text(localizeCaptionMessage(context, message),
+      PostDeeBalancedWrap(child: Text(localizeCaptionMessage(context, message),
           style: style,
           textAlign: textAlign,
           maxLines: maxLines,
           overflow: overflow,
-          softWrap: softWrap);
+          softWrap: softWrap));
 }

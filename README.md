@@ -698,9 +698,15 @@ on `BASIC` by then is not sent: it becomes `FAILED` with platform reason
 `PAID_PLAN_REQUIRED`, its units stay used, and the usual failure push is sent
 (see
 [`2026-10-24-scheduled-post-plan-check.md`](docs/superpowers/plans/2026-10-24-scheduled-post-plan-check.md)).
-The `BASIC` scaffold path supports
-real-time posting only after phone verification and is limited to 3 post units
-per month. Starter is limited to 120 post units per month, and Pro is limited
+The `BASIC` path supports
+real-time posting only after phone verification, and only from its one-time
+free welcome credits: 5 post units and 5 AI caption credits, usable for 30
+days from the first time the server sees the member on Basic with a verified
+phone, once per phone number and once per account, never refilled (owner
+decision 2026-12-07; it was 3 post units every month). The server keeps a keyed
+one-way code of the phone number (`FreeWelcomeGrant`), not the number, after
+account deletion so the same number cannot claim again; the contract is in
+`API.md`. Starter is limited to 120 post units per month, and Pro is limited
 to 250 post units per month. A post unit is counted per selected platform, so
 one video posted to four platforms uses four units. Repeated platform values
 are collapsed, and the quota check plus post insert is atomic. `scheduledAt`
@@ -805,7 +811,7 @@ Basic response example:
     "plan": "BASIC",
     "maxProfileLinks": 2,
     "status": "INACTIVE",
-    "monthlyPostLimit": 3,
+    "monthlyPostLimit": 0,
     "usedPostsThisMonth": 0,
     "remainingPostsThisMonth": 0,
     "phoneVerified": false,
@@ -815,12 +821,22 @@ Basic response example:
     "canUseAiCaptions": false,
     "canUseAnalytics": false,
     "canUseAiAudioReview": false,
-    "canUseAiVideoReview": false
+    "canUseAiVideoReview": false,
+    "freeWelcome": {
+      "postUnits": 5,
+      "aiCaptions": 5,
+      "days": 30,
+      "status": "PHONE_REQUIRED",
+      "startedAt": null,
+      "expiresAt": null,
+      "remainingPostUnits": 0,
+      "remainingAiCaptions": 0
+    }
   }
 }
 ```
 
-After phone verification, Basic keeps `monthlyPostLimit` at `3`, sets `remainingPostsThisMonth` from current-month usage, and sets `canUseFreePostQuota` to `true`.
+Since 2026-12-07 `freeWelcome` is present for every plan (`NOT_APPLICABLE` on a paid plan or trial). After phone verification the first request starts the one-time grant: status `ACTIVE` for 30 days, `monthlyPostLimit` and `monthlyAiCaptionLimit` `5`, `remainingPostsThisMonth` the welcome post units left, `canUseFreePostQuota` and `canUseAiCaptions` `true`. When the grant ends the status is `EXPIRED` (or `PHONE_ALREADY_USED` when the number already had a grant on another or a deleted account) and those limits are `0`. `API.md` holds the full contract.
 Starter response sets `plan` to `STARTER`, `status` to `ACTIVE`,
 `monthlyPostLimit` to `120`, `maxProfileLinks` to `7`, enables AI captions and
 scheduling.
@@ -1057,8 +1073,10 @@ Current mobile pieces:
   failures stay distinct from empty states; the monthly views/likes cards remain
   removed. Local revision verification is tracked in
   `docs/superpowers/plans/2026-10-11-home-ux.md`.
-- Full-screen create-post flow with four steps: choose clip, write caption,
-  choose connected destinations, then review/send now or schedule. Step headers
+- Full-screen create-post flow with four steps: choose connected
+  destinations, choose clip, write caption, then review/send now or schedule
+  (destinations first since 2026-12-06, so the clip step speaks about exactly
+  the channels chosen). Step headers
   show the current step out of four, and the primary Next action names its
   destination. Previous steps show a check only when their input is ready;
   progress buttons remain optional shortcuts. It uses a
@@ -1194,7 +1212,11 @@ Current mobile pieces:
   days, times stored in UTC so a change of time zone does not shift them). A
   push that arrives while the app is in the background or closed is kept by
   the background handler and joins the list when the app opens or comes back,
-  once even if it is also tapped. Bottom toasts with a button leave by
+  once even if it is also tapped. On Android pushes use the high-importance
+  channel `postdee_alerts`, so they pop up at the top of the screen; a post
+  result that arrives while the app is open drops down as a banner at the top
+  instead (green sent, amber some channels, red failed; a tap opens the post,
+  a swipe up or 6 seconds puts it away). Bottom toasts with a button leave by
   themselves after 10 seconds (plain toasts after 4; a toast given its own
   time, such as an undo toast, keeps it).
 - Mobile API client and Upload UI call `POST /captions/generate-from-clip` for
@@ -1458,9 +1480,10 @@ Queue/storage scaffold switches:
   and cover are deleted. See "Post thumbnails" in API.md.
 - `PUBLISH_MAX_CONCURRENT=4` sets how many posts the scheduler publishes at once
   (1–32) and `AI_CAPTION_MAX_CONCURRENT` how many AI caption requests may hold
-  clip media at once per instance (1–16). Unset (2026-11-28), the API sizes it
-  from the instance memory at startup (about 80 MB per request: 3 on 512 MB,
-  16 on 2 GB, 3 if the limit is unknown) and logs `AI caption slots`.
+  clip media at once per instance (1–64 since 2026-12-07, was 1–16). Unset
+  (2026-11-28), the API sizes it from the instance memory at startup (about
+  80 MB per request: 3 on 512 MB, 22 on 2 GB, 48 on 4 GB, at most 64, 3 if the
+  limit is unknown) and logs `AI caption slots`.
 - API startup reads server configuration once and passes that same object to the
   app and scheduler diagnostics. It logs only the non-secret social mode,
   publisher name, and whether the empty-backlog guard is enforced. When that

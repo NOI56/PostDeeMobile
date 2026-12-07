@@ -10,6 +10,7 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
+import '../billing/free_welcome_copy.dart';
 import '../billing/paywall_screen.dart';
 import '../link_in_bio/link_in_bio_publication_status.dart';
 import '../link_in_bio/link_in_bio_screen.dart';
@@ -23,6 +24,7 @@ import '../shared/post_status.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/post_thumbnail_store.dart';
 import '../shared/post_video_thumbnail.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_motion.dart';
 import '../shared/postdee_shared_clip.dart';
 import '../shared/postdee_skeleton.dart';
@@ -544,14 +546,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     // 2026-12-01: no "up to date" line when nothing is wrong).
                     if (_refreshSucceeded == false) ...[
                       const SizedBox(height: 8),
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         localizeText('อัปเดตข้อมูลยังไม่ครบ ลองใหม่ในส่วนที่มีปัญหา', 'Some updates failed. Retry the affected section'),
                         key: const ValueKey('home-refresh-status'),
                         style: TextStyle(
                           fontSize: AppTheme.fontMicro,
                           color: Theme.of(context).colorScheme.error,
                         ),
-                      ),
+                      )),
                     ],
                     const SizedBox(height: 14),
                     HomeActivitySection(
@@ -581,27 +583,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
+                          child: PostDeeBalancedWrap(child: Text(
                             isThai ? 'โพสต์ล่าสุด' : l10n.homeLatestPostStatus,
                             style: TextStyle(
                               fontSize: AppTheme.fontHeading,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.textPrimary,
                             ),
-                          ),
+                          )),
                         ),
                         if (_recentPosts.isNotEmpty)
                           PostDeePressFeedback(
                               child: TextButton(
                             onPressed: _openAllPosts,
-                            child: Text(
+                            child: PostDeeBalancedWrap(child: Text(
                               isThai ? 'ดูทั้งหมด' : l10n.homeViewAll,
                               style: TextStyle(
                                 fontSize: AppTheme.fontCaption,
                                 fontWeight: FontWeight.w600,
                                 color: AppTheme.accentCyanInk,
                               ),
-                            ),
+                            )),
                           )),
                       ],
                     ),
@@ -687,14 +689,14 @@ class _HomeHeader extends StatelessWidget {
                       width: 36,
                       height: 36,
                       child: Center(
-                        child: Text(
+                        child: PostDeeBalancedWrap(child: Text(
                           avatarInitial,
                           style: TextStyle(
                             fontSize: AppTheme.fontBody,
                             fontWeight: FontWeight.w700,
                             color: AppTheme.accentCyanInk,
                           ),
-                        ),
+                        )),
                       ),
                     ),
                   ),
@@ -1225,6 +1227,12 @@ class _PlanSummaryCard extends StatelessWidget {
     if (subscription?.unlimitedPosts == true) {
       return localizeText('โพสต์ไม่จำกัด', 'Unlimited posts');
     }
+    // Basic's one-time welcome credits: the offer, what is left with its
+    // end date, or why posting stopped. Never a monthly allowance.
+    final welcome = subscription?.basicFreeWelcome;
+    if (welcome != null) {
+      return freeWelcomeSummaryText(l10n.locale.languageCode, welcome);
+    }
     final remainingPosts = subscription?.remainingPostsThisMonth;
     if (remainingPosts == null) {
       return localizeText('ยังไม่ทราบเครดิตคงเหลือ', 'Post credits not known yet');
@@ -1241,6 +1249,12 @@ class _PlanSummaryCard extends StatelessWidget {
   int? _planBalance() {
     if (isLoading || errorMessage != null) return null;
     if (subscription?.unlimitedPosts == true) return null;
+    final welcome = subscription?.basicFreeWelcome;
+    if (welcome != null) {
+      return welcome.isActive && welcome.remainingPostUnits > 0
+          ? welcome.remainingPostUnits
+          : null;
+    }
     final remainingPosts = subscription?.remainingPostsThisMonth;
     if (remainingPosts == null ||
         subscription?.requiresPhoneVerification == true) {
@@ -1253,9 +1267,15 @@ class _PlanSummaryCard extends StatelessWidget {
         : remainingPosts;
   }
 
-  String _balanceText(PostDeeLocalizations l10n, int available) =>
-      postDeeTextForLocale(l10n.locale.languageCode,
-          'เหลือ $available เครดิตโพสต์', '$available post credits left');
+  String _balanceText(PostDeeLocalizations l10n, int available) {
+    final welcome = subscription?.basicFreeWelcome;
+    if (welcome != null) {
+      return freeWelcomePostsLeftText(
+          l10n.locale.languageCode, available, welcome.expiresAt);
+    }
+    return postDeeTextForLocale(l10n.locale.languageCode,
+        'เหลือ $available เครดิตโพสต์', '$available post credits left');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1295,12 +1315,12 @@ class _PlanSummaryCard extends StatelessWidget {
                   runSpacing: 3,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(title,
+                    PostDeeBalancedWrap(child: Text(title,
                         key: const ValueKey('home-plan-title'),
                         style: TextStyle(
                             fontSize: AppTheme.fontCaption,
                             fontWeight: FontWeight.w700,
-                            color: AppTheme.textSecondary)),
+                            color: AppTheme.textSecondary))),
                     if (isLoading && subscription == null && animateSkeleton)
                       PostDeeSkeleton(
                         key: const ValueKey('home-plan-skeleton'),
@@ -1319,27 +1339,27 @@ class _PlanSummaryCard extends StatelessWidget {
                               fontSize: AppTheme.fontCaption,
                               color: AppTheme.textSecondary))
                     else
-                      Text(subtitle,
+                      PostDeeBalancedWrap(child: Text(subtitle,
                           key: const ValueKey('home-plan-subtitle'),
                           style: TextStyle(
                               fontSize: AppTheme.fontCaption,
-                              color: AppTheme.textSecondary)),
+                              color: AppTheme.textSecondary))),
                     // Spendable purchased credits are already in the
                     // subtitle total; locked ones stay visible with the
                     // note below.
                     if (hasBank && !canSpendCredits)
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                           localizeText('เครดิตซื้อเพิ่มคงเหลือ: โพสต์ $bankPosts เครดิต · AI $bankCaptions เครดิต', 'Purchased credits left: $bankPosts post · $bankCaptions AI'),
                           key: const ValueKey('home-addon-balance'),
                           style: TextStyle(
                               fontSize: AppTheme.fontCaption,
-                              color: AppTheme.textSecondary)),
+                              color: AppTheme.textSecondary))),
                     if (hasBank && !canSpendCredits)
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                           localizeText('เครดิตยังอยู่ ใช้ได้เมื่อสมัคร Starter ขึ้นไป', 'Your credits are kept. Subscribe to Starter or above to use them.'),
                           style: TextStyle(
                               fontSize: AppTheme.fontMicro,
-                              color: AppTheme.textMuted)),
+                              color: AppTheme.textMuted))),
                   ],
                 ),
               ),
@@ -1352,13 +1372,13 @@ class _PlanSummaryCard extends StatelessWidget {
                       size: 20, color: AppTheme.accentCyanInk),
                 )
               else if (showUpgrade)
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   localizeText('อัปเกรด', 'Upgrade'),
                   style: TextStyle(
                       fontSize: AppTheme.fontCaption,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.accentCyanInk),
-                )
+                ))
               else
                 Icon(Icons.chevron_right_rounded,
                     color: AppTheme.textMuted, size: 18),
@@ -1518,20 +1538,20 @@ class _LatestPostsErrorState extends StatelessWidget {
               size: 28,
             ),
             const SizedBox(height: 8),
-            Text(
+            PostDeeBalancedWrap(child: Text(
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colors.onErrorContainer,
                     fontWeight: FontWeight.w700,
                   ),
-            ),
+            )),
             const SizedBox(height: 8),
             PostDeePressFeedback(
                 child: TextButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: Text(localizeText('ลองใหม่', 'Try again')),
+              label: PostDeeBalancedWrap(child: Text(localizeText('ลองใหม่', 'Try again'))),
               style: TextButton.styleFrom(
                 foregroundColor: colors.onErrorContainer,
                 minimumSize: const Size(48, 48),
@@ -1567,7 +1587,7 @@ class _LatestPostsEmptyState extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               // Owner decision 2026-12-01: no decorative icon chip.
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 postDeeText(context, 'ยังไม่มีโพสต์', 'No posts yet'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -1575,9 +1595,9 @@ class _LatestPostsEmptyState extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary,
                 ),
-              ),
+              )),
               const SizedBox(height: 6),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                 postDeeText(context, 'โพสต์ที่สร้างจะแสดงที่นี่', 'Your posts will appear here'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -1585,15 +1605,15 @@ class _LatestPostsEmptyState extends StatelessWidget {
                   height: 1.5,
                   color: AppTheme.textSecondary,
                 ),
-              ),
+              )),
               const SizedBox(height: 8),
               PostDeePressFeedback(
                   enabled: onCreatePost != null,
                   child: TextButton(
                     key: const ValueKey('home-empty-create-post'),
                     onPressed: onCreatePost,
-                    child: Text(
-                        postDeeText(context, 'สร้างโพสต์', 'Create post')),
+                    child: PostDeeBalancedWrap(child: Text(
+                        postDeeText(context, 'สร้างโพสต์', 'Create post'))),
                   )),
             ],
           ),
@@ -1825,7 +1845,7 @@ class _LatestPostRow extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
+                              PostDeeBalancedWrap(child: Text(
                                 title,
                                 maxLines: sending ? 2 : 1,
                                 overflow: TextOverflow.ellipsis,
@@ -1834,7 +1854,7 @@ class _LatestPostRow extends StatelessWidget {
                                   fontWeight: FontWeight.w600,
                                   color: AppTheme.textPrimary,
                                 ),
-                              ),
+                              )),
                               if (!sending) ...[
                                 const SizedBox(height: 5),
                                 Row(

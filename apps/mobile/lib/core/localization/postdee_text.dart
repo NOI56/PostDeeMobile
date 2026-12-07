@@ -4,6 +4,7 @@ import 'postdee_copy_clip_edit.dart';
 import 'postdee_copy_common.dart';
 import 'postdee_copy_draft_account_set.dart';
 import 'postdee_copy_es.dart';
+import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_ja.dart';
 import 'postdee_copy_japan_seller.dart';
 import 'postdee_copy_notifications.dart';
@@ -17,6 +18,7 @@ import 'postdee_copy_posts.dart';
 import 'postdee_copy_pt.dart';
 import 'postdee_copy_post_stats.dart';
 import 'postdee_copy_trim.dart';
+import 'postdee_copy_youtube_channel.dart';
 import 'postdee_localizations.dart';
 import 'postdee_ui_languages.dart';
 
@@ -81,6 +83,8 @@ final postDeeUiTranslations = Map<String, (String, String)>.unmodifiable({
   ...supportMediaUiTranslations,
   ...japanSellerUiTranslations,
   ...planSalesUiTranslations,
+  ...freeWelcomeUiTranslations,
+  ...youTubeChannelUiTranslations,
   ...commonUiTranslations,
 });
 

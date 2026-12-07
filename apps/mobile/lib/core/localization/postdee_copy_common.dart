@@ -290,10 +290,6 @@ const commonUiTranslations = <String, (String, String)>{
   ),
   'Phone number': ('Số điện thoại', 'Phone number'),
   'OTP code': ('Mã OTP', 'OTP code'),
-  'Verify your phone to get 3 free post credits a month': (
-    'Xác minh số điện thoại để nhận 3 lượt đăng miễn phí mỗi tháng',
-    'I-verify ang phone number para makakuha ng 3 libreng post credit bawat buwan'
-  ),
   'Sending code...': ('Đang gửi mã...', 'Ipinapadala ang code...'),
   'Send OTP': ('Gửi mã OTP', 'Ipadala ang OTP'),
   'Enter OTP': ('Nhập mã OTP', 'Ilagay ang OTP'),
@@ -304,10 +300,6 @@ const commonUiTranslations = <String, (String, String)>{
   'Phone number verified': (
     'Đã xác minh số điện thoại',
     'Na-verify na ang phone number'
-  ),
-  "You can now use your Basic plan's free posting allowance.": (
-    'Bây giờ bạn có thể dùng lượt đăng miễn phí của gói Basic.',
-    'Maaari mo nang gamitin ang libreng pag-post sa Basic plan.'
   ),
   'Check the mobile number and the selected country, then try again.': (
     'Kiểm tra số di động và quốc gia đã chọn rồi thử lại.',
@@ -858,9 +850,13 @@ const commonUiTranslations = <String, (String, String)>{
     'Giới hạn khi gửi qua PostDee',
     'Mga limitasyon kapag nagpapadala gamit ang PostDee'
   ),
-  'Finish TikTok drafts in the TikTok app. Length limits depend on your account. Landscape clips get black bars automatically so they post as Shorts.': (
-    'Hoàn tất bản nháp TikTok trong ứng dụng TikTok. Giới hạn độ dài tùy vào tài khoản của bạn. Video ngang được tự động thêm viền đen để đăng thành Shorts.',
-    'Tapusin ang mga TikTok draft sa TikTok app. Nakadepende sa account mo ang limitasyon sa haba. Awtomatikong nilalagyan ng itim na bar ang landscape na video para mai-post bilang Shorts.'
+  'Finish TikTok drafts in the TikTok app.': (
+    'Hoàn tất bản nháp TikTok trong ứng dụng TikTok.',
+    'Tapusin ang mga TikTok draft sa TikTok app.'
+  ),
+  'Landscape clips get black bars to post as Shorts.': (
+    'Video ngang được thêm viền đen thành Shorts.',
+    'May itim na bar ang landscape na video sa Shorts.'
   ),
   'TikTok requires a video no longer than {limit}': (
     'TikTok yêu cầu video không dài quá {limit}',
@@ -891,6 +887,18 @@ const commonUiTranslations = <String, (String, String)>{
   '. Deselect this channel or choose another video.': (
     '. Bỏ chọn kênh này hoặc chọn video khác.',
     '. Alisin sa pagpili ang channel na ito o pumili ng ibang video.'
+  ),
+  '. Choose “Trim video to fit” or “Split into parts” below, or choose another video.': (
+    '. Chọn “Cắt video cho vừa” hoặc “Chia thành nhiều phần” bên dưới, hoặc chọn video khác.',
+    '. Piliin ang “I-trim ang video para magkasya” o “Hatiin sa mga bahagi” sa ibaba, o pumili ng ibang video.'
+  ),
+  '. Choose “Trim video to fit” below, or choose another video.': (
+    '. Chọn “Cắt video cho vừa” bên dưới, hoặc chọn video khác.',
+    '. Piliin ang “I-trim ang video para magkasya” sa ibaba, o pumili ng ibang video.'
+  ),
+  '. Choose “Split into parts” below, or choose another video.': (
+    '. Chọn “Chia thành nhiều phần” bên dưới, hoặc chọn video khác.',
+    '. Piliin ang “Hatiin sa mga bahagi” sa ibaba, o pumili ng ibang video.'
   ),
   '. Check the original submission before starting a new post request.': (
     '. Kiểm tra lần gửi ban đầu trước khi tạo yêu cầu đăng mới.',

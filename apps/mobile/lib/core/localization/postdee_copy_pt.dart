@@ -8,12 +8,16 @@
 // copy lives with the other languages in postdee_copy_plan_sales.dart).
 import 'postdee_copy_pt_account.dart';
 import 'postdee_copy_pt_create.dart';
+import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_plan_sales.dart';
+import 'postdee_copy_youtube_channel.dart';
 
 const portugueseUiTranslations = <String, String>{
   ...portugueseCreatePostUiTranslations,
   ...portugueseAccountUiTranslations,
   ...planSalesPortugueseUiTranslations,
+  ...freeWelcomePortugueseUiTranslations,
+  ...youTubeChannelPortugueseUiTranslations,
   'Privacy Policy':
       'Política de privacidade',
   'Terms of Service':
@@ -244,8 +248,6 @@ const portugueseUiTranslations = <String, String>{
       'Número de celular',
   'OTP code':
       'Código OTP',
-  'Verify your phone to get 3 free post credits a month':
-      'Verifique seu celular para ganhar 3 créditos de post grátis por mês',
   'Sending code...':
       'Enviando código...',
   'Send OTP':
@@ -260,8 +262,6 @@ const portugueseUiTranslations = <String, String>{
       'Alterar número',
   'Phone number verified':
       'Número de celular verificado',
-  'You can now use your Basic plan\'s free posting allowance.':
-      'Agora você pode usar os posts grátis do seu plano Basic.',
   'Check the mobile number and the selected country, then try again.':
       'Confira o número de celular e o país selecionado e tente de novo.',
   'Numbers from this country are not supported yet. Choose a country from the list.':
@@ -548,8 +548,10 @@ const portugueseUiTranslations = <String, String>{
       'Este clipe: {seconds} segundos',
   'Limits when sending through PostDee':
       'Limites ao enviar pela PostDee',
-  'Finish TikTok drafts in the TikTok app. Length limits depend on your account. Landscape clips get black bars automatically so they post as Shorts.':
-      'Finalize seus rascunhos no TikTok pelo app do TikTok. Os limites de duração dependem da sua conta. Clipes na horizontal ganham barras pretas automaticamente para serem postados como Shorts.',
+  'Finish TikTok drafts in the TikTok app.':
+      'Finalize seus rascunhos no app do TikTok.',
+  'Landscape clips get black bars to post as Shorts.':
+      'Clipes horizontais têm barras pretas no Shorts.',
   'TikTok requires a video no longer than {limit}':
       'O TikTok exige um vídeo de no máximo {limit}',
   '{count} minute':
@@ -572,6 +574,12 @@ const portugueseUiTranslations = <String, String>{
       '. Este vídeo não pode ser postado neste canal.',
   '. Deselect this channel or choose another video.':
       '. Desmarque este canal ou escolha outro vídeo.',
+  '. Choose “Trim video to fit” or “Split into parts” below, or choose another video.':
+      '. Escolha “Cortar o vídeo no tamanho certo” ou “Dividir em partes” abaixo, ou escolha outro vídeo.',
+  '. Choose “Trim video to fit” below, or choose another video.':
+      '. Escolha “Cortar o vídeo no tamanho certo” abaixo, ou escolha outro vídeo.',
+  '. Choose “Split into parts” below, or choose another video.':
+      '. Escolha “Dividir em partes” abaixo, ou escolha outro vídeo.',
   '. Check the original submission before starting a new post request.':
       '. Confira o envio original antes de iniciar uma nova solicitação de post.',
   '. Check the earlier post before sending again.':

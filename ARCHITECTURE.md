@@ -187,9 +187,22 @@ Current mobile pieces:
   post, recent posts and store-link publication state. Monthly views/likes
   cards remain removed; package/Basic Phone OTP gates stay in their existing
   billing/profile flows.
-- Full-screen four-step uploader (clip, caption, destinations, review/send)
-  with local poster/full-screen playback, manual AI caption requests,
-  explicit draft saving and changed-form exit choices. The final step embeds
+- Full-screen four-step uploader, walked as destinations, clip, caption,
+  review/send since 2026-12-06 (owner decision; before that the clip came
+  first). A step keeps its identity number (0 clip, 1 caption, 2 channels,
+  3 review) in keys, drafts and tests; only the order moved, and it lives in
+  `UploaderStepOrder` (`uploader_step_order.dart`). Each Next checks what its
+  own step decides (leaving the channels step also applies the device's
+  remembered channel settings), and entering review runs every check in step
+  order and stops on the step that owns the first problem. A channel whose
+  settings still need an answer (TikTok Direct Post's per-post choices, a
+  first YouTube or Facebook answer) gets its settings sheet over the step the
+  seller is on; saving runs the check again, closing it unsaved goes to the
+  channels step, and Next on a step the check sent the seller back to returns
+  straight to the review check (`uploader_step_navigation.dart`). The flow
+  has local poster/full-screen
+  playback, manual AI caption requests, explicit draft saving and
+  changed-form exit choices. The final step embeds
   `PublishReviewSummary` beside scheduling, with one confirm action and edit
   callbacks returning to the original form steps. Controllers/form state remain
   owned by one uploader instance. It checks each destination against the file
@@ -227,6 +240,8 @@ Current mobile pieces:
   them as the channel's settings binding, so this device's
   remembered per-channel defaults do not override them; a channel whose saved
   account is gone or locked is left out instead of posting to another account.
+  Since 2026-12-07 (owner decision) a set no longer leaves out a channel the
+  clip is too long for; the clip step's checks handle the length.
 - Failed connection-status reads remain unknown, with connection actions
   disabled until a successful refresh; they do not fabricate zero connected
   accounts or a confirmed disconnect.
@@ -292,7 +307,14 @@ Current mobile pieces:
   the list (start-up, sign-in, or coming back to the foreground through an
   `AppLifecycleListener`) moves those copies in, and the push service's
   `messageId` keeps one entry when the same push is also tapped. Not on the
-  website, and off in widget tests.
+  website, and off in widget tests. Android pushes go to the high-importance
+  channel `postdee_alerts` (`PushNotificationChannel.kt`), which pops them up
+  at the top of the screen; it replaced the default-importance
+  `postdee_updates` channel, which is deleted on the first launch, and a
+  member who had silenced or blocked that channel keeps the choice. A
+  `publish_result` push received while the app is open (Android shows nothing
+  then) reaches the shell through `onForegroundPostResult`, which drops down
+  `PostResultBannerPresenter` (`post_result_banner.dart`) on the root overlay.
 - Social post analytics is retired; no dashboard or post-result statistics action.
 - Firebase/Google auth gateway with an isolated Android Debug Staging config;
   Google login/token/Staging API smoke passes on Emulator. Firebase Phone Auth,
@@ -670,7 +692,8 @@ New admin console features plug in without growing `adminRoutes.ts` or
 - Capacity and sales (added 2026-12-04), owners and viewers, saving owners
   only. It follows the same split:
   - `adminCapacity.ts`: plan rows, changed-field paths and Thai check names.
-  - `adminCapacityRoutes.ts`: `/admin/api/capacity/report` and `/settings`.
+  - `adminCapacityRoutes.ts`: `/admin/api/capacity/report`, `/settings` and
+    `/alert-push`.
   - `web/admin-capacity.js`.
 
   It reads the settings store and plan-sales service from
@@ -678,6 +701,9 @@ New admin console features plug in without growing `adminRoutes.ts` or
   `app.ts` and shared with the member billing routes):
   - `capacitySettings.ts`: types, defaults with every plan open, validation.
   - `capacitySettingsStore.ts`: `AdminCapacitySetting`, optimistic version.
+  - `capacityAlertPush.ts`: the team push mode (`ALL`, `PROBLEM_ONLY`, `OFF`)
+    in its own `AdminCapacitySetting` row (id `alertPush`), so the strict
+    `global` row keeps its keys.
   - `planSales.ts`: sales rules per member, paying and trial counts, a
     30 s / 60 s cache cleared on save, and the fail-open helper for
     member routes.
@@ -692,8 +718,10 @@ New admin console features plug in without growing `adminRoutes.ts` or
   `app.locals.capacityAlertMonitor` only while the admin console is
   configured, and is started and stopped by `server.ts`. Every 15 minutes it
   claims a push in `AdminCapacityAlert` before sending `team_capacity_alert`
-  to owners and viewers, so two instances during a deploy push once. The
-  health page adds every capacity check at WATCH or PROBLEM as a row.
+  to owners and viewers, so two instances during a deploy push once. It reads
+  the push mode once per run and skips a level the mode does not allow before
+  the claim (a run whose mode cannot be read sends nothing). The health page
+  adds every capacity check at WATCH or PROBLEM as a row, whatever the mode.
 
 ## Data Model
 
@@ -721,7 +749,16 @@ Important models:
   `providerPostId`.
 - `Subscription`: Basic/Starter/Pro entitlement state.
 - `RealClipCaptionUsage`: monthly usage ledger for paid AI caption generations
-  from selected clips.
+  from selected clips. Free plan welcome caption credits are recorded in the
+  same table under the fixed `monthKey` `free-welcome` (one grant per account).
+- `FreeWelcomeGrant` (2026-12-07): one free plan welcome grant per phone number
+  and per account. Keyed by `phoneHash`, an HMAC-SHA256 of the normalized E.164
+  number under an HKDF subkey of `REVENUECAT_WEBHOOK_AUTH_TOKEN` (never the
+  number itself), with `startedAt`, `expiresAt` and the post units and AI
+  caption credits granted. `userId` is unique and set to null when the account
+  is deleted, so the row outlives the account and the same number never claims
+  again; the Privacy Policy (sections 2, 4 and 8) discloses this. Rotating the
+  webhook token lets every number claim once more.
 - `AiEditUsage`: monthly minute ledger for the retired Pro AI editing feature;
   kept so account deletion can clear historical rows.
 - `DeviceToken`: per-user FCM registration token.
@@ -1301,16 +1338,27 @@ checkpoints, a `trimSplit` plan marker, on every plan); one channel alone stays
 a combined post with its own file. A trimmed post sends a fingerprint derived
 from the source fingerprint and its part, and its cover frame time shifted into
 the part. The server contract and stores are unchanged. Clip sets never use a
-trim plan. The seller starts a trim from the clip step's length card or a
-too-long channel row; Next does not prompt (2026-11-23). See
+trim plan. The seller starts a trim from the clip step's long-clip box, which
+sits above the length card beside "split into parts" (2026-12-06; the card
+lists the channels chosen on the channels step before it, or the connected
+ones while none is chosen, and the trim covers those). Since 2026-12-07
+(owner decision) the channels step shows no length warning and offers no
+trim: a channel row looks and ticks the same whatever the clip's length,
+"select all" and saved channel sets choose every channel, and a trimmed
+channel's part shows on the clip step's length card and on review only.
+Next does not prompt (2026-11-23); since the channels come first
+(2026-12-06) the clip step's Next stays on the step, with the channel's
+message, while a chosen channel is too long (or too short) and has no part,
+and the review check and review's length notice ("แก้คลิป") send the seller
+back to the clip step. See
 `docs/superpowers/plans/2026-11-22-trim-to-fit.md`.
 
 Clip editor (2026-11-29, Mobile only). On phones the full-screen editor
 (`clip_editor_screen.dart`) replaces the "เลือกช่วงคลิป" trimmer of trim to
-fit (owner decision 2026-11-30): "Choose" in the trim sheet, a channel row's
-trim and "Edit part" open it with a `ClipEditorSection` (the channels, their
+fit (owner decision 2026-11-30): "Choose" in the trim sheet and the length
+card's "Edit part" open it with a `ClipEditorSection` (the channels, their
 strictest minimum and maximum, and the part to start from), and picking a
-clip no longer opens it. Opened from the length card for several channels it
+clip no longer opens it. Opened from the clip step's box for several channels it
 chooses one part for all of them under the strictest limit; each channel's
 "Edit part" can still give it its own part. The editor shows whether the
 edit fits and refuses Next while it does not. One uncropped piece of the
@@ -1412,7 +1460,16 @@ split, but a folder made in the current run never is, because Create post may
 still hold one of its parts as its clip. Media fingerprints hash
 video files with the platform's SHA-256 (Android `FileDigest.kt`; iOS
 `FileDigest` in `AppDelegate.swift`, CryptoKit; `file_digest` channel) and
-fall back to Dart's identical digest. A `clip_split_engine` analytics
+fall back to Dart's identical digest. The split's Stop can end a draft save
+at once (2026-12-07): the save of the original and of each part carries
+`PublishDraftSaveRequest.isCancelled`, and the file draft store then copies
+the clip in 4 MB chunks, stops waiting for the platform digest (polled every
+100 ms, its answer ignored) or stops Dart's digest between chunks, deletes
+its `.next` folder, puts a moved part back and throws
+`PublishDraftSaveCancelledException`. A stopped save keeps nothing new and
+leaves the stored draft unchanged; once promotion starts the save completes.
+Every other save has no check and behaves as before. A `clip_split_engine`
+analytics
 event records the engines, skip/fallback codes and time buckets; test builds
 also keep `clip-split-debug.log` in the app support folder. See
 `docs/superpowers/plans/2026-11-04-clip-splitting.md`.
@@ -1440,8 +1497,9 @@ and the last rejected outputs.
 
 Step headers identify the current step out of four. The primary Next button
 names the destination; progress buttons remain optional navigation shortcuts.
-Previous-step check marks depend on current input readiness, including the
-existing account/settings readiness gate for destinations. These cues keep the
+An earlier step's check mark follows that step's own Next check: channels pass
+`_channelsRefusal`, a clip is chosen and no chosen channel finds it too long
+(a channel's chosen part counts instead), and a caption exists. These cues keep the
 existing validation and publishing behavior.
 
 Local Save draft is explicit. The full-screen close action offers continue,
@@ -1602,8 +1660,15 @@ Rules:
   is not deleted by the post route and must be covered by temporary-object
   cleanup.
 - Basic users can create real-time posts only.
-- Basic users must verify a phone number before using the free quota.
-- Basic users are limited to 3 post units per month after phone verification.
+- Basic users must verify a phone number before using the free welcome credits.
+- Basic users get one free welcome grant after phone verification (owner
+  decision 2026-12-07; it was 3 post units every month): 5 post units and 5 AI
+  caption credits, valid for 30 days from the first time the server sees the
+  member on Basic with a verified phone, once per phone number and once per
+  account, never refilled. Posts count only inside `[startedAt, expiresAt)`;
+  without an active grant Basic cannot post or use AI captions
+  (`402 POST_LIMIT_REACHED` or `402 PAID_PLAN_REQUIRED` with
+  `freeWelcomeStatus`). Existing free members get the grant lazily the same way.
 - Starter can schedule posts up to 14 days in advance; Pro can schedule up to
   30 days. The mobile date picker and post API enforce the current plan's limit
   for new schedules and reschedules. Previously accepted queue entries retain
@@ -1642,7 +1707,8 @@ Rules:
 - Pro is limited to 250 post units per month.
 - Business posting is unlimited since 2026-11-24 (billing status
   `unlimitedPosts: true`, monthly limit/remaining fields `null`; it never uses
-  add-on credits). AI captions stay Basic 0 / Starter 50 / Pro 120 / Business 220.
+  add-on credits). AI captions stay Starter 50 / Pro 120 / Business 220 a month;
+  Basic has only the 5 one-time welcome caption credits above.
 - Every plan is limited to 15 posts per connected account (user, account set,
   platform) per platform in any rolling 24 hours, and 5 TikTok inbox drafts
   within those, from one table in `modules/posts/platformDailyPostLimits.ts`;
@@ -2162,8 +2228,11 @@ sequenceDiagram
   else User is Pro
     A->>AI: Generate from MP4 or M4A + up to 3 selected frames
     A-->>M: caption + hashtags + SEO + hooks
-  else User is Basic
-    A-->>M: 402 PRO_REQUIRED
+  else User is Basic with active free welcome credits (since 2026-12-07)
+    A->>AI: Generate from clip audio + still frames (welcome pool)
+    A-->>M: caption + hashtags + SEO + hooks
+  else User is Basic without them
+    A-->>M: 402 PAID_PLAN_REQUIRED + freeWelcomeStatus
   end
   A->>S: Best-effort delete AI-only media when requested
 ```
@@ -2735,7 +2804,7 @@ Local development:
 - `AUTH_PROVIDER=mock`
 - User is read from development headers.
 - If no header is sent, `MOCK_USER_ID` is used.
-- Use `x-postdee-phone-verified: true` to simulate phone verification for Basic free-post testing.
+- Use `x-postdee-phone-verified: true` to simulate phone verification for Basic free welcome credit testing (without a phone number in the token, the grant is keyed to the account).
 - Request-body subscription plan overrides and mock billing activation are
   development-only shortcuts and are rejected when `NODE_ENV=production`.
 - `AUTH_PROVIDER=mock` and `BILLING_PROVIDER=mock` are rejected at startup in
@@ -2747,7 +2816,7 @@ Firebase path:
 
 - `AUTH_PROVIDER=firebase`
 - Mobile signs in with Google/Firebase.
-- Home lets Basic users send an SMS OTP and link/verify a phone number through Firebase Phone Auth before the Basic free quota is unlocked.
+- Home lets Basic users send an SMS OTP and link/verify a phone number through Firebase Phone Auth before the Basic free welcome credits are unlocked.
 - Mobile binds `Authorization: Bearer <Firebase ID token>` to the live Firebase
   UID observed in the same refresh. Upload separately checks the captured draft
   owner/session generation before and after remote boundaries; an account switch
@@ -2770,7 +2839,8 @@ Firebase path:
 - Require authentication before issuing signed upload URLs or returning template
   and queue data.
 - Verify Firebase ID tokens before trusting user identity.
-- Require phone verification before granting the Basic free post quota.
+- Require phone verification before granting the Basic free welcome credits, and
+  keep only a keyed one-way code of the phone number (`FreeWelcomeGrant`).
 - Verify RevenueCat webhook authorization before changing subscription state.
 - Verify Google Play notification bearer authorization before changing subscription state.
 - Keep legacy store receipt and notification verification enabled only for the legacy direct-store path.

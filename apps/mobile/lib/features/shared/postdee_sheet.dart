@@ -6,6 +6,7 @@ import '../../core/layout/postdee_layout.dart';
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
+import 'postdee_line_breaks.dart';
 
 /// Opens the app's standard bottom sheet: app surface, drag handle, safe area.
 ///
@@ -195,22 +196,27 @@ class PostDeeSheetHeader extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(
-                    title,
-                    maxLines: titleMaxLines,
-                    overflow:
-                        titleMaxLines == null ? null : TextOverflow.ellipsis,
-                    style: AppTheme.sectionTitle,
+                  child: PostDeeBalancedWrap(
+                    child: Text(
+                      title,
+                      maxLines: titleMaxLines,
+                      overflow:
+                          titleMaxLines == null ? null : TextOverflow.ellipsis,
+                      style: AppTheme.sectionTitle,
+                    ),
                   ),
                 ),
                 if (subtitle != null && subtitle.isNotEmpty)
-                  Text(
-                    subtitle,
-                    maxLines: subtitleMaxLines,
-                    overflow:
-                        subtitleMaxLines == null ? null : TextOverflow.ellipsis,
-                    style: AppTheme.captionText.copyWith(
-                      color: AppTheme.textSecondary,
+                  PostDeeBalancedWrap(
+                    child: Text(
+                      subtitle,
+                      maxLines: subtitleMaxLines,
+                      overflow: subtitleMaxLines == null
+                          ? null
+                          : TextOverflow.ellipsis,
+                      style: AppTheme.captionText.copyWith(
+                        color: AppTheme.textSecondary,
+                      ),
                     ),
                   ),
               ],

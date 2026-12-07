@@ -1000,3 +1000,115 @@ describe('PostProxy cleanup warnings on Connect channels', () => {
     expect(response.body).not.toHaveProperty('cleanupWarnings');
   });
 });
+// Owner report 2026-12-06: a Google account without a YouTube channel ends a
+// YouTube connect with nothing saved, and PostProxy documents no code for it.
+// The trace keeps what PostProxy actually said, so the next such attempt shows
+// which answer it is (only code-shaped values; never provider text).
+describe('PostProxy connect trace codes', () => {
+  const traceLines = (calls: unknown[][]) => calls
+    .filter(([label]) => label === 'Social connection trace')
+    .map(([, line]) => JSON.parse(String(line)) as Record<string, unknown>);
+
+  const withTrace = async (run: (lines: () => Record<string, unknown>[]) => Promise<void>) => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      await run(() => traceLines(info.mock.calls));
+    } finally {
+      info.mockRestore();
+    }
+  };
+
+  it('logs an error_code PostProxy sent that PostDee does not know', async () => {
+    await withTrace(async (lines) => {
+      const { connect, refresh, visitReturn, lastReturnToken } = createFixture();
+      const started = await connect('YOUTUBE_SHORTS');
+      await visitReturn(`attempt=${lastReturnToken()}&failure=true&error_code=no_youtube_channel`).expect(200);
+      const response = await refresh(started.body.nonce);
+      expect(response.status).toBe(502);
+      expect(response.body.code).toBe('SOCIAL_CONNECTION_FAILED');
+      await vi.waitFor(() => expect(lines().filter((line) => line.action === 'refresh')).toHaveLength(1));
+      expect(lines().find((line) => line.action === 'return')).toMatchObject({
+        platform: 'YOUTUBE_SHORTS', outcome: 'return_recorded',
+        providerError: 'unknown', providerErrorCode: 'no_youtube_channel'
+      });
+      expect(lines().find((line) => line.action === 'refresh')).toMatchObject({
+        outcome: 'provider_failed', providerError: 'unknown'
+      });
+    });
+  });
+
+  it('does not repeat a known code and never logs text that is not a code', async () => {
+    await withTrace(async (lines) => {
+      const { connect, visitReturn, lastReturnToken } = createFixture();
+      await connect('YOUTUBE_SHORTS');
+      await visitReturn(`attempt=${lastReturnToken()}&failure=true&error_code=user_abandoned`).expect(200);
+      await connect('YOUTUBE_SHORTS');
+      await visitReturn(`attempt=${lastReturnToken()}&failure=true&error_code=${encodeURIComponent('Your <b>channel</b> seller@example.com')}`)
+        .expect(200);
+      await connect('YOUTUBE_SHORTS');
+      await visitReturn(`attempt=${lastReturnToken()}&failure=true&error_code=${'x'.repeat(65)}`).expect(200);
+      await connect('YOUTUBE_SHORTS');
+      await visitReturn(`attempt=${lastReturnToken()}&failure=true`).expect(200);
+      await vi.waitFor(() => expect(lines().filter((line) => line.action === 'return')).toHaveLength(4));
+      const returns = lines().filter((line) => line.action === 'return');
+      expect(returns[0]).toMatchObject({ providerError: 'user_abandoned' });
+      expect(returns[0]).not.toHaveProperty('providerErrorCode');
+      expect(returns[1]).toMatchObject({ providerError: 'unknown', providerErrorCode: 'unreadable' });
+      expect(returns[2]).toMatchObject({ providerError: 'unknown', providerErrorCode: 'unreadable' });
+      // failure=true with no code at all: nothing to report.
+      expect(returns[3]).toMatchObject({ providerError: 'unknown' });
+      expect(returns[3]).not.toHaveProperty('providerErrorCode');
+      const all = JSON.stringify(lines());
+      expect(all).not.toContain('channel</b>');
+      expect(all).not.toContain('example.com');
+      expect(all).not.toContain('x'.repeat(65));
+    });
+  });
+
+  it('logs the profile status and inactive reason of a reported connection that cannot post', async () => {
+    await withTrace(async (lines) => {
+      const { connect, refresh, visitReturn, lastReturnToken, fake, groupOf, connectionsOf } = createFixture();
+      const started = await connect('YOUTUBE_SHORTS');
+      // Reported, but not listed yet.
+      await visitReturn(`attempt=${lastReturnToken()}&id=prof_1&platform_id=UC-1`).expect(200);
+      expect((await refresh(started.body.nonce)).body.code).toBe('SOCIAL_CONNECTION_PENDING');
+      // Listed as inactive with a reason: will not become usable by waiting.
+      fake.simulateConnection({
+        groupId: (await groupOf())!, platform: 'youtube', platformId: 'UC-1',
+        status: 'inactive', inactiveReason: 'no_channel'
+      });
+      const failed = await refresh(started.body.nonce);
+      expect(failed.status).toBe(502);
+      expect(failed.body.code).toBe('SOCIAL_CONNECTION_FAILED');
+      expect(await connectionsOf()).toEqual([]);
+      await vi.waitFor(() => expect(lines().filter((line) => line.action === 'refresh')).toHaveLength(2));
+      const refreshes = lines().filter((line) => line.action === 'refresh');
+      expect(refreshes[0]).toMatchObject({ outcome: 'pending', providerProfileStatus: 'missing' });
+      expect(refreshes[0]).not.toHaveProperty('providerInactiveReason');
+      expect(refreshes[1]).toMatchObject({
+        outcome: 'provider_failed', providerProfileStatus: 'inactive', providerInactiveReason: 'no_channel'
+      });
+      expect(JSON.stringify(refreshes)).not.toContain('UC-1');
+    });
+  });
+
+  it('logs the status of the attempt\'s profile when nothing was reported', async () => {
+    await withTrace(async (lines) => {
+      const { connect, refresh, fake, groupOf } = createFixture();
+      const started = await connect('YOUTUBE_SHORTS');
+      expect((await refresh(started.body.nonce)).body).toMatchObject({ connectAttemptConsumed: false });
+      fake.simulateConnection({
+        groupId: (await groupOf())!, platform: 'youtube', platformId: 'UC-2',
+        status: 'expired', inactiveReason: 'Some long provider sentence'
+      });
+      expect((await refresh(started.body.nonce)).body).toMatchObject({ connectAttemptConsumed: false });
+      await vi.waitFor(() => expect(lines().filter((line) => line.action === 'refresh')).toHaveLength(2));
+      const refreshes = lines().filter((line) => line.action === 'refresh');
+      expect(refreshes[0]).toMatchObject({ outcome: 'no_new_integration' });
+      expect(refreshes[0]).not.toHaveProperty('providerProfileStatus');
+      expect(refreshes[1]).toMatchObject({
+        outcome: 'no_new_integration', providerProfileStatus: 'expired', providerInactiveReason: 'unreadable'
+      });
+    });
+  });
+});

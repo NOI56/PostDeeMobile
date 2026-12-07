@@ -131,7 +131,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                               _CaptionTierPicker(
                                 key: const ValueKey('uploader-ai-caption-tier'),
                                 value: _effectiveCaptionTier,
-                                needsPlan: _captionQuota?.isPaid != true,
+                                needsPlan: _captionQuota?.canUseCaptions != true,
                                 onChanged: (value) {
                                   if (!current()) return;
                                   _setCaptionTier(value);
@@ -166,12 +166,12 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                                   children: [
                                     CaptionText('สไตล์การเขียน',
                                         style: AppTheme.bodyStrong),
-                                    Text(
+                                    PostDeeBalancedWrap(child: Text(
                                         keepWordsTogether(
                                             _captionStyleSummary()),
                                         key: const ValueKey(
                                             'uploader-ai-style-summary'),
-                                        style: AppTheme.labelText),
+                                        style: AppTheme.labelText)),
                                   ],
                                 )),
                                 const SizedBox(width: AppTheme.spaceSm),
@@ -273,6 +273,12 @@ extension _UploaderCaptionControls on _UploaderScreenState {
   Future<void> _onGenerateCaptionPressed() async {
     if (_captionControlsBusy) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    // Basic's welcome caption credits are used up: the way on is a plan.
+    if (_captionQuota?.usesFreeWelcome == true &&
+        _captionQuota!.availableCount == 0) {
+      await _openPaywallForAiCaptions();
+      return;
+    }
     final quotedTier = _effectiveCaptionTier;
     if (_platformSettings.usePlatformCaptions) {
       final session = PostDeeAuthSessionStore.instance.captureSession();
@@ -582,9 +588,14 @@ extension _UploaderCaptionControls on _UploaderScreenState {
 
   Widget _buildCaptionActions(BuildContext context) {
     final cost = captionCreditsPerGeneration(_effectiveCaptionTier);
-    final insufficient =
-        _captionQuota?.isPaid == true && _captionQuota!.availableCount < cost;
-    final locked = _captionQuota != null && !_captionQuota!.isPaid;
+    final insufficient = _captionQuota?.canUseCaptions == true &&
+        _captionQuota!.availableCount < cost;
+    // Basic's welcome credits cannot be topped up: once none are left, the
+    // button leads to the plans like a locked plan.
+    final locked = _captionQuota != null &&
+        (!_captionQuota!.canUseCaptions ||
+            (_captionQuota!.usesFreeWelcome &&
+                _captionQuota!.availableCount == 0));
     final motion = _uploaderMotionAllowed(context, _appIsResumed);
     // One moving indicator at a time: the field's wait art moves, so the
     // status line shows a still mark beside it.
@@ -603,7 +614,7 @@ extension _UploaderCaptionControls on _UploaderScreenState {
                   : locked
                       ? 'ดูแพ็กเกจเพื่อใช้ AI'
                       : 'สร้างแคปชั่น · $cost เครดิต'),
-          onPressed: _captionControlsBusy || insufficient
+          onPressed: _captionControlsBusy || (insufficient && !locked)
               ? null
               : _onGenerateCaptionPressed,
           busy: _isGeneratingCaption,
@@ -710,8 +721,12 @@ extension _UploaderCaptionControls on _UploaderScreenState {
     final quota = _captionQuota;
     if (quota == null) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      CaptionQuotaStrip(plan: quota.plan, quota: quota.quota),
-      if (quota.isPaid &&
+      CaptionQuotaStrip(
+          plan: quota.plan,
+          quota: quota.quota,
+          freeWelcome: quota.freeWelcome),
+      if (quota.canUseCaptions &&
+          !(quota.usesFreeWelcome && quota.availableCount == 0) &&
           quota.availableCount <
               captionCreditsPerGeneration(_effectiveCaptionTier))
         const CaptionText('เครดิตไม่พอ เติมเครดิตเพื่อให้ AI ช่วยเขียน',
@@ -787,13 +802,13 @@ extension _UploaderCaptionControls on _UploaderScreenState {
         padding: EdgeInsets.zero,
         child: SwitchListTile.adaptive(
           key: const ValueKey('uploader-platform-captions-toggle'),
-          title: Text(keepWordsTogether(
-              localizeCaptionMessage(context, 'ใช้แคปชั่นแยกตามช่องทาง'))),
-          subtitle: Text(keepWordsTogether(localizeCaptionMessage(
+          title: PostDeeBalancedWrap(child: Text(keepWordsTogether(
+              localizeCaptionMessage(context, 'ใช้แคปชั่นแยกตามช่องทาง')))),
+          subtitle: PostDeeBalancedWrap(child: Text(keepWordsTogether(localizeCaptionMessage(
               context,
               _platformSettings.usePlatformCaptions
                   ? 'เขียนเอง หรือเลือกช่องทางที่ต้องการให้ AI เขียน'
-                  : 'ตอนนี้ใช้แคปชั่นเดียวกันทุกช่องทาง'))),
+                  : 'ตอนนี้ใช้แคปชั่นเดียวกันทุกช่องทาง')))),
           value: _platformSettings.usePlatformCaptions,
           onChanged: _captionControlsBusy ? null : _setAdvancedCaptions,
         ),

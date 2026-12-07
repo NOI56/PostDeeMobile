@@ -54,6 +54,9 @@ class ReviewEnglishFixture extends ChannelsEnglishFixture {
   Future<void>? availabilityGate;
   bool allowFakePublish = false;
   bool reviewBlocked = false;
+
+  /// Where a blocked review takes the seller: the step owning the problem.
+  String reviewBlockedStepKey = 'uploader-step-platforms';
   bool bareMaterialApp = false;
   final uploads = <CreateUploadRequest>[];
   final uploadedPaths = <String>[];
@@ -174,8 +177,12 @@ class ReviewEnglishFixture extends ChannelsEnglishFixture {
     } else {
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
+      // A resumed draft opens on the channels step. The seller passes the
+      // caption on the way, as before.
       await tapVideoEnglishControl(tester, 'uploader-progress-1');
-      await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+      await tapVideoEnglishControl(tester, 'uploader-progress-2');
+      expect(find.byKey(const ValueKey('uploader-step-platforms')),
+          findsOneWidget);
       if (!reviewBlocked &&
           store.drafts[initialDraftId]!.platformApiValues
               .contains('YOUTUBE_SHORTS')) {
@@ -188,14 +195,15 @@ class ReviewEnglishFixture extends ChannelsEnglishFixture {
         await tapVideoEnglishControl(tester, 'uploader-platform-settings-save');
       }
     }
-    await tapVideoEnglishControl(
-        tester, reviewBlocked ? 'uploader-progress-3' : 'uploader-wizard-next');
     if (reviewBlocked) {
-      expect(find.byKey(const ValueKey('uploader-step-platforms')),
-          findsOneWidget);
+      // Review checks everything and stops on the step that owns the first
+      // problem.
+      await tapVideoEnglishControl(tester, 'uploader-progress-3');
+      expect(find.byKey(ValueKey(reviewBlockedStepKey)), findsOneWidget);
       expect(find.byKey(const ValueKey('publish-review-confirm')), findsNothing);
       return;
     }
+    await reviewEnglishNextToReview(tester);
     expect(find.byKey(const ValueKey('uploader-step-review')), findsOneWidget,
         reason: tester
             .widgetList<Text>(find.byType(Text))
@@ -209,6 +217,25 @@ class ReviewEnglishFixture extends ChannelsEnglishFixture {
             .onPressed,
         isNotNull);
   }
+}
+
+/// The body of the step with identity [step] (0 clip, 1 caption,
+/// 2 channels, 3 review). The step's title can be scrolled out of the lazy
+/// list; its body is always built while the step is shown.
+Finder reviewEnglishStepBody(int step) => find.byKey(
+    ValueKey('uploader-step-body-$step'),
+    skipOffstage: false);
+
+/// From the channels step, Next walks the clip and the caption to review.
+/// It does not check where the last Next lands: review, or the step that
+/// owns the first problem review found.
+Future<void> reviewEnglishNextToReview(WidgetTester tester) async {
+  expect(reviewEnglishStepBody(2), findsOneWidget);
+  await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+  expect(reviewEnglishStepBody(0), findsOneWidget);
+  await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+  expect(reviewEnglishStepBody(1), findsOneWidget);
+  await tapVideoEnglishControl(tester, 'uploader-wizard-next');
 }
 
 Future<void> reviewEnglishReadable(WidgetTester tester, String value) async {
@@ -315,7 +342,9 @@ void main() {
     expect(
         find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
     expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
-    await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+    // Channels come first, so Next walks the clip and caption back to review.
+    await reviewEnglishNextToReview(tester);
+    expect(find.byKey(const ValueKey('uploader-step-review')), findsOneWidget);
     await revealReviewEnglishSummary(tester);
     expect(find.text('แคปชั่นลูกค้าต้องคงเดิม #สินค้า'), findsOneWidget);
     reviewEnglishNoSend(fixture);
@@ -476,13 +505,11 @@ void main() {
         requiresPhoneVerification: true);
     await tapVideoEnglishControl(tester, 'publish-review-confirm');
     expect(find.byType(PublishFlowScreen), findsNothing);
-    expect(find.text('ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้'),
-        findsOneWidget);
+    expect(find.text('ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตฟรีได้'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(
-        find.text(
-            'Verify your phone number to use your 3 free post credits each month.'),
+        find.text('Verify your phone number to use your free credits.'),
         findsOneWidget);
     expect(fixture.subscriptionReads, 1);
     expect(fixture.availabilityChecks, 1);
@@ -493,21 +520,37 @@ void main() {
   testWidgets(
       'restored overlong selection returns to its channel with an English correction',
       (tester) async {
-    final fixture = ReviewEnglishFixture()..reviewBlocked = true;
+    // A clip too long for a chosen channel belongs to the clip step, where
+    // the long-clip box offers the way out; review takes the seller there.
+    final fixture = ReviewEnglishFixture()
+      ..reviewBlocked = true
+      ..reviewBlockedStepKey = 'uploader-step-video';
     fixture.initialVideo = fixture.makeVideo('คลิปยาวเกิน.mp4', duration: 700);
     addTearDown(fixture.dispose);
     await fixture.seed(platforms: {'TIKTOK'});
     await fixture.mount(tester);
+    // The message names the long-clip box's tiles below it.
     expect(
-        find.text(
-            'TikTok requires a video no longer than 10 minutes. Deselect this channel or choose another video.'),
+        find.textContaining(RegExp(
+            r'^TikTok requires a video no longer than 10 minutes\. Choose “.+” '
+            r'below, or choose another video\.$')),
         findsOneWidget);
+    // The clip step's length card names the limit in English.
     await revealVideoEnglishControl(
-        tester, find.byKey(const ValueKey('uploader-platform-duration-TIKTOK')));
+        tester, find.byKey(const ValueKey('video-duration-TIKTOK')));
     expect(
-        find.text('TikTok requires a video no longer than 10 minutes. '
-            'This video cannot be posted to this channel.'),
+        find.descendant(
+            of: find.byKey(const ValueKey('video-duration-TIKTOK')),
+            matching: find.text('100 seconds too long')),
         findsOneWidget);
+    // The channel stays chosen; its row says nothing about length (owner
+    // decision 2026-12-07).
+    await tapVideoEnglishControl(tester, 'uploader-progress-2');
+    await revealVideoEnglishControl(tester, channelEnglishRow('TIKTOK'));
+    expect(find.byKey(const ValueKey('uploader-platform-duration-TIKTOK')),
+        findsNothing);
+    expect(find.textContaining('This video cannot be posted to this channel'),
+        findsNothing);
     expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
     expect(find.byType(PublishReviewSummary), findsNothing);
     expect(fixture.store.savedRequests, isEmpty);
@@ -689,7 +732,7 @@ void main() {
       await tapVideoEnglishControl(tester, 'publish-review-edit-platforms');
       expect(find.byKey(const ValueKey('uploader-step-platforms')),
           findsOneWidget);
-      await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+      await reviewEnglishNextToReview(tester);
       expect(
           find.byKey(const ValueKey('uploader-step-review')), findsOneWidget);
       expect(fixture.store.savedRequests, isEmpty);

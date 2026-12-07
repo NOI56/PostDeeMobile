@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 
@@ -92,7 +93,7 @@ class _AccountSetChoiceRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                   horizontal: AppTheme.spaceLg, vertical: AppTheme.spaceMd),
               child: Row(children: [
-                Expanded(child: Text(label, style: AppTheme.bodyStrong)),
+                Expanded(child: PostDeeBalancedWrap(child: Text(label, style: AppTheme.bodyStrong))),
                 const SizedBox(width: AppTheme.spaceMd),
                 Icon(
                   selected

@@ -625,9 +625,10 @@ export const createTikTokPublishing = ({
       return;
     }
     if (status.status === 'FAILED') {
-      // TikTok processed and refused the upload: not refunded.
+      // TikTok processed and refused the upload: nothing was posted, so the
+      // unit goes back (owner rule 2026-12-06).
       await complete(row, { status: 'FAILED', errorMessage: rejectedMessage }, {
-        expectedProviderPostId: publishId, lastError: `failed: ${status.failReason ?? 'unknown'}`
+        expectedProviderPostId: publishId, lastError: `failed: ${status.failReason ?? 'unknown'}`, refundable: true
       });
       return;
     }

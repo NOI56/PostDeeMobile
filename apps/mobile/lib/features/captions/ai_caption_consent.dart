@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../legal/legal_document_screen.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 
 /// Remembers, per signed-in account on this device, that the seller agreed to
@@ -117,26 +118,26 @@ class AiCaptionConsentDialog extends StatelessWidget {
     ];
     return AlertDialog(
       key: const ValueKey('ai-caption-consent'),
-      title: Text(text('ให้ AI ช่วยเขียนแคปชั่น', 'Let AI write your caption')),
+      title: PostDeeBalancedWrap(child: Text(text('ให้ AI ช่วยเขียนแคปชั่น', 'Let AI write your caption'))),
       scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          PostDeeBalancedWrap(child: Text(
             text(
                 'เพื่อเขียนแคปชั่น แฮชแท็ก และ hook PostDee จะส่งข้อมูลจากคลิปนี้ไปยังผู้ให้บริการ AI ภายนอก ซึ่งรวมถึง Google และอาจส่งเสียงไปยังผู้ให้บริการถอดเสียงภายนอกเป็นทางสำรอง',
                 'To write captions, hashtags and hooks, PostDee sends data from this clip to an external AI provider, including Google. Audio may also go to an external transcription provider as a backup.'),
             style: bodyStyle,
-          ),
+          )),
           const SizedBox(height: AppTheme.spaceSm),
           for (final item in items)
             Padding(
               padding: const EdgeInsets.only(bottom: AppTheme.spaceXs),
-              child: Text('• $item', style: bodyStyle),
+              child: PostDeeBalancedWrap(child: Text('• $item', style: bodyStyle)),
             ),
           const SizedBox(height: AppTheme.spaceSm),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             text(
                 'ถามครั้งเดียวต่อบัญชี ถอนความยินยอมได้ที่หน้าบัญชี อ่านรายละเอียดได้ในนโยบายความเป็นส่วนตัว',
                 'We ask once per account. You can withdraw your consent in the Account tab. See the privacy policy for details.'),
@@ -144,7 +145,7 @@ class AiCaptionConsentDialog extends StatelessWidget {
               fontSize: AppTheme.fontCaption,
               color: AppTheme.textMuted,
             ),
-          ),
+          )),
           TextButton(
             key: const ValueKey('ai-caption-consent-privacy'),
             style: TextButton.styleFrom(
@@ -156,7 +157,7 @@ class AiCaptionConsentDialog extends StatelessWidget {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const LegalDocumentScreen(
                     document: PostDeeLegalDocuments.privacyPolicy))),
-            child: Text(text('นโยบายความเป็นส่วนตัว', 'Privacy policy')),
+            child: PostDeeBalancedWrap(child: Text(text('นโยบายความเป็นส่วนตัว', 'Privacy policy'))),
           ),
         ],
       ),
@@ -164,15 +165,15 @@ class AiCaptionConsentDialog extends StatelessWidget {
         TextButton(
           key: const ValueKey('ai-caption-consent-decline'),
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(text('ไม่ใช่ตอนนี้', 'Not now')),
+          child: PostDeeBalancedWrap(child: Text(text('ไม่ใช่ตอนนี้', 'Not now'))),
         ),
         PostDeePressFeedback(
           child: FilledButton(
             key: const ValueKey('ai-caption-consent-agree'),
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(fromSettings
+            child: PostDeeBalancedWrap(child: Text(fromSettings
                 ? text('ยอมรับ', 'Agree')
-                : text('ยอมรับและเขียนแคปชั่น', 'Agree and write caption')),
+                : text('ยอมรับและเขียนแคปชั่น', 'Agree and write caption'))),
           ),
         ),
       ],
@@ -197,8 +198,8 @@ class AiCaptionConsentWithdrawDialog extends StatelessWidget {
         postDeeText(context, thai, english);
     return AlertDialog(
       key: const ValueKey('ai-caption-consent-withdraw'),
-      title: Text(text('ถอนความยินยอม AI', 'Withdraw AI consent')),
-      content: Text(
+      title: PostDeeBalancedWrap(child: Text(text('ถอนความยินยอม AI', 'Withdraw AI consent'))),
+      content: PostDeeBalancedWrap(child: Text(
         text(
             'PostDee จะหยุดส่งข้อมูลคลิปให้ผู้ให้บริการ AI ภายนอก จนกว่าคุณจะยอมรับอีกครั้งตอนให้ AI เขียนแคปชั่น การโพสต์และการเขียนแคปชั่นเองยังใช้ได้ตามปกติ',
             'PostDee will stop sending clip data to external AI providers until you agree again when you ask AI to write a caption. Posting and writing captions yourself still work as usual.'),
@@ -206,18 +207,18 @@ class AiCaptionConsentWithdrawDialog extends StatelessWidget {
           color: AppTheme.textSecondary,
           height: 1.5,
         ),
-      ),
+      )),
       actions: [
         TextButton(
           key: const ValueKey('ai-caption-consent-withdraw-cancel'),
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(text('ยกเลิก', 'Cancel')),
+          child: PostDeeBalancedWrap(child: Text(text('ยกเลิก', 'Cancel'))),
         ),
         PostDeePressFeedback(
           child: FilledButton(
             key: const ValueKey('ai-caption-consent-withdraw-confirm'),
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(text('ถอนความยินยอม', 'Withdraw')),
+            child: PostDeeBalancedWrap(child: Text(text('ถอนความยินยอม', 'Withdraw'))),
           ),
         ),
       ],

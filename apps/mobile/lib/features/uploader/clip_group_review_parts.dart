@@ -9,6 +9,7 @@ import '../shared/calendar_days.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/post_thumbnail_store.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_press_feedback.dart';
 import '../shared/postdee_sheet.dart';
 import '../shared/postdee_time_picker.dart';
@@ -278,7 +279,7 @@ class _PartBlock extends StatelessWidget {
               ],
               if (row.youtubeTitle case final title?) ...[
                 const SizedBox(height: AppTheme.spaceXs),
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   title,
                   key: ValueKey('clip-group-part-youtube-title-${row.id}'),
                   maxLines: 2,
@@ -288,13 +289,13 @@ class _PartBlock extends StatelessWidget {
                     height: 1.4,
                     color: AppTheme.textSecondary,
                   ),
-                ),
+                )),
               ],
               if (row.range case final range?) ...[
                 const SizedBox(height: AppTheme.spaceSm),
-                Text(range,
+                PostDeeBalancedWrap(child: Text(range,
                     key: ValueKey('clip-group-part-range-${row.id}'),
-                    style: muted),
+                    style: muted)),
               ],
               if (row.showPlatforms && row.platforms.isNotEmpty) ...[
                 const SizedBox(height: AppTheme.spaceSm),
@@ -332,7 +333,7 @@ class _PartCaption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trimmed = caption.trim();
-    return Text(
+    return PostDeeBalancedWrap(child: Text(
       trimmed.isEmpty
           ? localizeReviewMessage(context, '(ไม่มีแคปชั่น)')
           : trimmed,
@@ -343,7 +344,7 @@ class _PartCaption extends StatelessWidget {
         height: 1.5,
         color: trimmed.isEmpty ? AppTheme.textMuted : AppTheme.textPrimary,
       ),
-    );
+    ));
   }
 }
 
@@ -374,7 +375,7 @@ class _PartHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   row.label,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -382,9 +383,9 @@ class _PartHeader extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary,
                   ),
-                ),
+                )),
                 const SizedBox(height: 2),
-                Text(
+                PostDeeBalancedWrap(child: Text(
                   row.time,
                   key: ValueKey('clip-group-part-row-${row.id}-time'),
                   style: AppTheme.captionText.copyWith(
@@ -392,19 +393,19 @@ class _PartHeader extends StatelessWidget {
                     fontWeight:
                         problem != null ? FontWeight.w600 : FontWeight.w400,
                   ),
-                ),
+                )),
                 if (problem != null) ...[
                   const SizedBox(height: 2),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     problem,
                     key: ValueKey('clip-group-part-row-${row.id}-problem'),
                     style: AppTheme.captionText
                         .copyWith(color: error, fontWeight: FontWeight.w600),
-                  ),
+                  )),
                 ],
                 if (note != null) ...[
                   const SizedBox(height: 2),
-                  Text(
+                  PostDeeBalancedWrap(child: Text(
                     note,
                     key: ValueKey('clip-group-part-row-${row.id}-note'),
                     style: AppTheme.captionText.copyWith(
@@ -413,7 +414,7 @@ class _PartHeader extends StatelessWidget {
                           ? FontWeight.w400
                           : FontWeight.w600,
                     ),
-                  ),
+                  )),
                 ],
               ],
             ),
@@ -484,21 +485,21 @@ class ClipGroupSetTimeRow extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
+                              PostDeeBalancedWrap(child: Text(
                                 postDeeText(context, 'ตั้งเวลาทั้งชุด',
                                     'Schedule the whole set'),
                                 style: AppTheme.labelText.copyWith(
                                   fontWeight: FontWeight.w600,
                                   color: AppTheme.textPrimary,
                                 ),
-                              ),
-                              Text(
+                              )),
+                              PostDeeBalancedWrap(child: Text(
                                 postDeeText(
                                     context,
                                     'เลือกเวลาเริ่มและระยะห่าง แล้วเติมให้ทุกตอนตามลำดับ',
                                     'Pick a start time and spacing to fill every part in order.'),
                                 style: AppTheme.captionText,
-                              ),
+                              )),
                             ],
                           ),
                         ),
@@ -687,13 +688,13 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
     _quickTime(picked);
   }
 
-  Widget _heading(String text) => Text(
+  Widget _heading(String text) => PostDeeBalancedWrap(child: Text(
         text,
         style: AppTheme.labelText.copyWith(
           fontWeight: FontWeight.w600,
           color: AppTheme.textPrimary,
         ),
-      );
+      ));
 
   @override
   Widget build(BuildContext context) {
@@ -777,15 +778,15 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
                         child: Row(
                           children: [
                             Expanded(
-                              child: Text(
+                              child: PostDeeBalancedWrap(child: Text(
                                 widget.partLabels[index],
                                 style: AppTheme.labelText
                                     .copyWith(color: AppTheme.textPrimary),
-                              ),
+                              )),
                             ),
                             const SizedBox(width: AppTheme.spaceSm),
                             Flexible(
-                              child: Text(
+                              child: PostDeeBalancedWrap(child: Text(
                                 postDeeDateTime(times[index],
                                     languageCode: languageCode, now: current),
                                 textAlign: TextAlign.end,
@@ -797,7 +798,7 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
                                       ? FontWeight.w400
                                       : FontWeight.w600,
                                 ),
-                              ),
+                              )),
                             ),
                           ],
                         ),
@@ -820,14 +821,14 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
                         Icon(Icons.error_outline, size: 18, color: errorColor),
                         const SizedBox(width: AppTheme.spaceSm),
                         Expanded(
-                          child: Text(
+                          child: PostDeeBalancedWrap(child: Text(
                             error,
                             key: const ValueKey('$_keyPrefix-error'),
                             style: AppTheme.labelText.copyWith(
                               color: errorColor,
                               fontWeight: FontWeight.w600,
                             ),
-                          ),
+                          )),
                         ),
                       ],
                     ),
@@ -839,11 +840,11 @@ class _ScheduleFillSheetState extends State<_ScheduleFillSheet> {
                       onPressed: error != null
                           ? null
                           : () => Navigator.of(context).pop(times),
-                      child: Text(
+                      child: PostDeeBalancedWrap(child: Text(
                         postDeeText(context, 'ใช้กับ $count ตอน',
                             'Apply to $count parts'),
                         textAlign: TextAlign.center,
-                      ),
+                      )),
                     ),
                   ),
                 ],

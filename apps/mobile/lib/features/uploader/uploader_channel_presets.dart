@@ -143,13 +143,8 @@ extension _UploaderChannelPresets on _UploaderScreenState {
         for (final set in _activeAccountSets) ChannelPresetAccountSet.of(set),
       ],
       planLocked: _planLockedPlatforms,
-      videoTooLong: (platform, values) =>
-          _durationProblem(platform,
-              tikTokMode: platform == SocialPlatform.tiktok
-                  ? values?.applyTo(_platformSettings).tiktokPublishMode
-                  : null) !=
-          null,
     );
+    final channelsError = _channelsRefusal()?.message;
     // The set first, so each channel's binding below is that set's account.
     final setNumber = plan.setNumber;
     if (setNumber != null && setNumber != _accountSetForRequest) {
@@ -184,6 +179,7 @@ extension _UploaderChannelPresets on _UploaderScreenState {
         _platformValidationTarget = null;
         _errorMessage = null;
       }
+      _clearFixedChannelsError(channelsError);
       _channelPresetApplied = (
         id: preset.id,
         name: preset.name,

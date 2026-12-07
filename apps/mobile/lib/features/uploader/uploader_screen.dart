@@ -68,12 +68,14 @@ import 'clip_split_draft_service.dart';
 import 'fast_clip_segmenter.dart';
 import 'clip_split_plan.dart';
 import 'clip_split_progress.dart';
-import 'clip_split_prompt.dart';
 import 'clip_split_screen.dart';
 import 'caption_quota_strip.dart';
 import 'caption_settings_guide_layer.dart';
 import 'caption_localizations.dart';
 import 'instagram_hashtag_limit.dart';
+import 'long_clip_actions.dart';
+import 'long_clip_guide_layer.dart';
+import 'long_clip_guide_store.dart';
 import 'caption_language_picker.dart';
 import 'channel_localizations.dart';
 import 'channel_trim.dart';
@@ -110,6 +112,7 @@ import 'tiktok_video_preparer.dart';
 import 'tiktok_publishing_settings_sheet.dart';
 import 'uploader_localizations.dart';
 import 'uploader_plan_locked_channels.dart';
+import 'uploader_step_order.dart';
 import 'android_clip_picker.dart';
 import 'video_picker_service.dart';
 import 'threads_settings_panel.dart';
@@ -131,10 +134,12 @@ part 'uploader_channel_trim.dart';
 part 'uploader_trim_send.dart';
 part 'uploader_plan_lock.dart';
 part 'uploader_trim_flow.dart';
+part 'uploader_long_clip.dart';
 part 'uploader_publish_files.dart';
 part 'uploader_publish_refusals.dart';
 part 'uploader_clip_prefetch.dart';
 part 'uploader_action_bar.dart';
+part 'uploader_step_navigation.dart';
 part 'uploader_clip_editor.dart';
 part 'uploader_video_preview.dart';
 part 'uploader_platform_settings.dart';
@@ -646,6 +651,7 @@ class UploaderScreen extends StatefulWidget {
     this.captionTierStore = const SharedPreferencesCaptionTierStore(),
     this.aiCaptionConsentStore,
     this.captionSettingsGuideStore,
+    this.longClipGuideStore,
     this.platformPublishDefaultsStore =
         const SharedPreferencesPlatformPublishDefaultsStore(),
     this.channelPresetApi,
@@ -732,6 +738,10 @@ class UploaderScreen extends StatefulWidget {
   /// Remembers that the account opened the AI caption settings from the
   /// caption step's first-visit guide. Null uses the device preferences.
   final CaptionSettingsGuideStore? captionSettingsGuideStore;
+
+  /// Remembers that the account saw the clip step's long-clip guide. Null
+  /// uses the device preferences.
+  final LongClipGuideStore? longClipGuideStore;
   final PlatformPublishDefaultsStore platformPublishDefaultsStore;
 
   /// The account's saved channel presets. Null uses the API client.
@@ -891,6 +901,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   final _captionGuideTargetKey = GlobalKey();
   String? _captionGuideOwner;
   bool? _captionGuideSeen;
+  final _longClipGuide = _LongClipGuideState(); // uploader_long_clip.dart
   final _captionSettingsChanges = ValueNotifier<int>(0);
   bool _captionPreparationRequested = false;
   final _platformValidationAnchors = {
@@ -1352,7 +1363,10 @@ class _UploaderScreenState extends State<UploaderScreen>
   ({String videoPath, String imagePath})? _pickedThumbnail;
   String? _pendingInlineError;
   String? _submissionInlineError;
-  int _currentStep = 0;
+  // A step identity (UploaderStep); a new post starts on the first in order.
+  int _currentStep = UploaderStepOrder.first;
+  // The step the review gate sent the seller back to ([_returnsToReview]).
+  int? _reviewReturnStep;
   bool _allowExit = false;
   bool _isAskingToExit = false;
   String _savedFormSnapshot = '';
@@ -1402,6 +1416,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   SubscriptionStatusResult? _scheduleSubscription;
   bool _isLoadingScheduleSubscription = false;
 
+  // Indexed by step identity, not by place in the order.
   static const _wizardStepTitles = [
     'เลือกคลิป',
     'เขียนแคปชั่น',
@@ -1410,7 +1425,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   ];
 
   String _wizardStepLabel(int step) =>
-      'ขั้นตอนที่ ${step + 1} จาก 4 · ${_wizardStepTitles[step]}';
+      'ขั้นตอนที่ ${UploaderStepOrder.position(step) + 1} จาก 4 · '
+      '${_wizardStepTitles[step]}';
 
   PlatformPublishSettings get _resolvedPlatformSettings =>
       _platformSettings.resolvedForCaption(_captionController.text);
@@ -1513,22 +1529,16 @@ class _UploaderScreenState extends State<UploaderScreen>
       _selectedDurationProblem == null &&
       _draftUnavailablePlatforms.isEmpty;
 
-  /// [tikTokMode] checks TikTok as if it used that send mode (a preset about
-  /// to be applied); null uses the post's current mode.
-  PublishPreflightProblem? _durationProblem(SocialPlatform platform,
-          {TikTokPublishMode? tikTokMode}) =>
+  PublishPreflightProblem? _durationProblem(SocialPlatform platform) =>
       validatePlatformVideoDuration(
         platform: platform,
         // A channel with a chosen part is sent only that part.
-        durationSeconds:
-            _channelTrimRangeFor(platform, tikTokMode: tikTokMode)
-                    ?.durationSeconds ??
-                _videoDurationSeconds,
-        tikTokMaxDurationSeconds:
-            (tikTokMode ?? _platformSettings.tiktokPublishMode) ==
-                    TikTokPublishMode.directPost
-                ? _tikTokGuideMaximum
-                : null,
+        durationSeconds: _channelTrimRangeFor(platform)?.durationSeconds ??
+            _videoDurationSeconds,
+        tikTokMaxDurationSeconds: _platformSettings.tiktokPublishMode ==
+                TikTokPublishMode.directPost
+            ? _tikTokGuideMaximum
+            : null,
       );
 
   PublishPreflightProblem? get _selectedDurationProblem {
@@ -1540,6 +1550,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     return null;
   }
 
+  /// Why the saved-set editor cannot send a connected channel this clip. The
+  /// single post's channels step shows no length state; the clip step owns
+  /// it (owner decision 2026-12-07).
   Map<SocialPlatform, String> get _durationWarnings => {
         for (final platform
             in SocialPlatform.values.where(_connectedPlatforms.contains))
@@ -1764,12 +1777,13 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   bool _isStepComplete(int step) {
-    if (step >= _currentStep) return false;
+    if (!UploaderStepOrder.isBefore(step, _currentStep)) return false;
     return switch (step) {
-      0 => _localFilePathController.text.trim().isNotEmpty,
+      0 => _localFilePathController.text.trim().isNotEmpty &&
+          (_clipCaptionComposer != null || _selectedDurationProblem == null),
       1 => _clipCaptionComposer == null ? _hasAnyCaption : _composerHasCaption,
       2 => _clipCaptionComposer == null
-          ? _destinationsReady : _composerDestinationsReady,
+          ? _channelsRefusal() == null : _composerDestinationsReady,
       _ => false,
     };
   }
@@ -2222,13 +2236,13 @@ class _UploaderScreenState extends State<UploaderScreen>
     final metadata = _videoMetadataLabel(context);
     return metadata == null
         ? const SizedBox.shrink()
-        : Text(metadata,
+        : PostDeeBalancedWrap(child: Text(metadata,
             key: const ValueKey('uploader-video-metadata'),
             textAlign: textAlign,
             style: Theme.of(context)
                 .textTheme
                 .bodySmall
-                ?.copyWith(color: AppTheme.textSecondary));
+                ?.copyWith(color: AppTheme.textSecondary)));
   }
 
   Widget _press(Widget child, {bool enabled = true}) => PostDeePressFeedback(
@@ -2236,165 +2250,9 @@ class _UploaderScreenState extends State<UploaderScreen>
         child: child,
       );
 
-  Future<void> _goToStep(int step, {bool validateReview = true}) async {
-    if (_clipCaptionComposer != null) {
-      await _composerGoToStep(step);
-      return;
-    }
-    if (widget.clipGroupEditor && step == 0) step = 1;
-    if (_formBusy) return;
-    // Earlier sections remain freely editable. Review uses the same checks as
-    // Next and takes the seller directly to the first missing prerequisite.
-    if (step == 3 && validateReview && _currentStep != 3) {
-      final needsCaption = (!_hasAnyCaption &&
-              !_connectedPlatforms.contains(SocialPlatform.youtubeShorts)) ||
-          _captionLimitError != null;
-      final requiredStep = _localFilePathController.text.trim().isEmpty
-          ? 0
-          : needsCaption ? 1 : 2;
-      await _goToStep(requiredStep, validateReview: false);
-      if (mounted) await _nextStep();
-      return;
-    }
-    if (step == 3 && !await _ensurePlatformDefaultsForReview()) {
-      _revealFormError();
-      return;
-    }
-    if (!mounted) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    final fromStep = _currentStep;
-    setState(() {
-      _currentStep = step;
-      _clearCaptionValidation();
-      _errorMessage = null;
-      _successMessage = null;
-      _draftUnavailableBlockedPlatforms = null;
-      _connectionsErrorBlocked = false;
-    });
-    if (_formScrollController.hasClients) _formScrollController.jumpTo(0);
-    _rememberCaptionOnLeave(fromStep, step);
-    if (step == 1) _requestCaptionPreparation();
-  }
-
-  Future<void> _nextStep() async {
-    if (_clipCaptionComposer != null) { await _composerNext(); return; }
-    if (_formBusy) return;
-    if (_currentStep == 2 && !await _ensurePlatformDefaultsForReview()) {
-      _revealFormError();
-      return;
-    }
-    if (!mounted) return;
-    String? error;
-    SocialPlatform? invalidSettings;
-    var draftUnavailable = false;
-    var connectionsFailed = false;
-    if (_currentStep == 0 && _preparingClip != null) {
-      // The caption can be written while the clip copies.
-    } else if (_currentStep == 0 &&
-        _localFilePathController.text.trim().isEmpty) {
-      error = 'เลือกวิดีโอจากเครื่องก่อน';
-    } else if (_currentStep >= 1 && _preparingClip != null) {
-      error = 'รอเตรียมคลิปให้เสร็จก่อน แล้วกดถัดไปอีกครั้ง';
-    } else if (_currentStep == 1 &&
-        !_hasAnyCaption &&
-        !_connectedPlatforms.contains(SocialPlatform.youtubeShorts)) {
-      error = 'เพิ่มแคปชั่นก่อนโพสต์';
-    } else if (_currentStep == 1 && _captionLimitError != null) {
-      error = _captionLimitError;
-    } else if (_currentStep == 2) {
-      if (_isLoadingConnections) {
-        error = _waitingForConnectionsMessage;
-      } else if (_connectionsErrorMessage != null) {
-        error = _connectionsErrorMessage;
-        connectionsFailed = true;
-      } else if (_selectedReadinessIssue != null) {
-        error = _selectedReadinessIssue;
-      } else if (_draftUnavailablePlatforms.isNotEmpty) {
-        error = _draftUnavailablePlatformsError;
-        draftUnavailable = true;
-      } else if (_selectedPlatforms.isEmpty) {
-        error = 'เชื่อมและเลือกอย่างน้อย 1 ช่องทางก่อน';
-      } else if (_selectedPlatformWithoutIdentity != null) {
-        error =
-            'ยังตรวจไม่ได้ว่าจะโพสต์ลงบัญชีหรือเพจไหน กด “ตรวจอีกครั้ง” หรือเชื่อมต่ออีกครั้ง';
-      } else if (_selectedDurationProblem case final problem?) {
-        error = '${problem.message} กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่';
-      } else if (_postTextValidationError() case final message?) {
-        error = message;
-      } else {
-        final invalid = _selectedPlatforms
-            .where((p) => !_resolvedPlatformSettings.canSubmit(p))
-            .firstOrNull;
-        if (invalid != null) {
-          invalidSettings = invalid;
-          error = _platformSettingsError(invalid);
-        }
-      }
-    }
-    if (error != null) {
-      final categoryError = _platformSettings.usePlatformCaptions &&
-          (_currentStep == 1 ||
-              (_currentStep == 2 && error == _postTextValidationError()));
-      final invalidCategory = categoryError
-          ? _invalidCaptionCategory(requireCaption: _currentStep == 2)
-          : null;
-      if (_currentStep == 2 && categoryError && invalidCategory != null) {
-        final session = PostDeeAuthSessionStore.instance.captureSession();
-        final source = _localFilePathController.text;
-        await _goToStep(1);
-        if (!mounted || !session.isCurrent ||
-            source != _localFilePathController.text) {
-          return;
-        }
-        setState(() {
-          _captionEditingPlatform = invalidCategory;
-          _captionRequired = _effectiveCaption(invalidCategory).isEmpty;
-          _errorMessage = error;
-        });
-        _revealCaptionCategory();
-        return;
-      }
-      if (_currentStep == 2 && error == _captionLimitError) {
-        await _goToStep(1);
-        if (mounted) _captionFocusNode.requestFocus();
-        return;
-      }
-      final captionMissing =
-          _currentStep == 1 && !_hasAnyCaption;
-      setState(() {
-        if (invalidCategory != null) _captionEditingPlatform = invalidCategory;
-        // Unconnected draft channels and a failed channel check are named by
-        // their own notice on the channels step, which turns into this
-        // error, not by the top box.
-        _errorMessage = draftUnavailable ||
-                connectionsFailed ||
-                (!categoryError &&
-                    (invalidSettings != null || error == _captionLimitError))
-            ? null : error;
-        _draftUnavailableBlockedPlatforms =
-            draftUnavailable ? {..._draftUnavailablePlatforms} : null;
-        _connectionsErrorBlocked = connectionsFailed;
-        _captionRequired = captionMissing;
-        _platformValidationTarget = invalidSettings;
-      });
-      if (categoryError) {
-        _revealCaptionCategory();
-      } else if (captionMissing) {
-        _focusRequiredCaption();
-      }
-      if (invalidSettings != null) {
-        _revealPlatformValidation(invalidSettings);
-      } else if (draftUnavailable) {
-        _revealDraftUnavailableNotice();
-      } else {
-        _revealFormError();
-      }
-      return;
-    }
-    // A clip longer than some channels allow is trimmed from the clip
-    // step's length card when the seller wants; Next goes straight on.
-    // Leaving the caption step remembers an edited AI caption in _goToStep.
-    await _goToStep((_currentStep + 1).clamp(0, 3), validateReview: false);
+  // Step changes and their checks: uploader_step_navigation.dart.
+  void _updateStepState(VoidCallback update) {
+    if (mounted) setState(update);
   }
 
   void _revealPlatformValidation(SocialPlatform platform) {
@@ -2436,6 +2294,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   void _revealFormError() {
+    _yieldLongClipRevealToNotice();
     void reveal() {
       if (mounted && _formScrollController.hasClients) {
         _formScrollController.jumpTo(0);
@@ -2609,8 +2468,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           child: AlertDialog(
             key: const ValueKey('uploader-clip-split-progress'),
             scrollable: true,
-            title: Text(uploaderText(dialogContext, 'กำลังเตรียมชุดคลิป',
-                'Preparing clip set')),
+            title: PostDeeBalancedWrap(child: Text(uploaderText(dialogContext, 'กำลังเตรียมชุดคลิป',
+                'Preparing clip set'))),
             content: ValueListenableBuilder(
               valueListenable: notifier,
               builder: (_, value, __) => Column(
@@ -2619,7 +2478,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                 children: [
                   ClipSplitProgressStatus(state: value),
                   const SizedBox(height: AppTheme.spaceSm),
-                  Text(value.savingSource
+                  PostDeeBalancedWrap(child: Text(value.savingSource
                       ? uploaderText(
                           dialogContext,
                           'กำลังเก็บต้นฉบับเป็นฉบับร่าง · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์',
@@ -2627,7 +2486,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                       : uploaderText(
                           dialogContext,
                           'เก็บต้นฉบับเป็นฉบับร่างแล้ว · ยังไม่อัปโหลด ไม่โพสต์ และไม่ใช้เครดิตโพสต์',
-                          'Original saved as a draft · Nothing uploaded or posted, no post credits used')),
+                          'Original saved as a draft · Nothing uploaded or posted, no post credits used'))),
                   const SizedBox(height: AppTheme.spaceMd),
                   PostDeePressFeedback(child: OutlinedButton(
                     key: const ValueKey('uploader-clip-split-cancel'),
@@ -2637,10 +2496,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                             cancelled = true;
                             notifier.value = value.withCancelled();
                           },
-                    child: Text(uploaderText(
+                    child: PostDeeBalancedWrap(child: Text(uploaderText(
                         dialogContext,
                         value.cancelled ? 'กำลังหยุด...' : 'หยุดเตรียมคลิป',
-                        value.cancelled ? 'Stopping...' : 'Stop preparation')),
+                        value.cancelled ? 'Stopping...' : 'Stop preparation'))),
                   )),
                 ],
               ),
@@ -2653,19 +2512,21 @@ class _UploaderScreenState extends State<UploaderScreen>
 
       // Keep the entire current form, cover and original media in its existing
       // draft before opening any newly generated part. This never submits it.
-      final original = await _persistCurrentDraft(showSavedMessage: false);
-      if (original == null ||
-          !mounted ||
-          !session.isCurrent ||
-          generation != _clipSplitGeneration) {
+      // Stop may end this copy and hash at once (a long clip took a minute).
+      final original = await _persistCurrentDraft(
+          showSavedMessage: false, isCancelled: () => cancelled);
+      if (!mounted || !session.isCurrent || generation != _clipSplitGeneration) {
         return;
       }
-      sourcePath = original.videoPath;
-      if (isCancelled()) {
-        // Stopped while the original was kept: nothing was cut.
+      if (original != null) sourcePath = original.videoPath;
+      if (original == null || isCancelled()) {
+        // Stopped while the original was kept: nothing was cut. A stopped
+        // save may have kept nothing, so that notice names the post instead.
         if (cancelled) {
           setState(() {
-            _errorMessage = 'หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง';
+            _errorMessage = original == null
+                ? 'หยุดเตรียมคลิปแล้ว คลิปยังอยู่ในโพสต์นี้'
+                : 'หยุดเตรียมคลิปแล้ว ต้นฉบับยังอยู่ในฉบับร่าง';
             _successMessage = null;
           });
           _revealFormError();
@@ -2908,6 +2769,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         .addListener(_handleCaptionStyleOwnerChanged);
     _captionStyleLoadFuture = _loadCaptionWritingStyle();
     unawaited(_loadCaptionSettingsGuide());
+    unawaited(_loadLongClipGuide());
     _aiGuidanceController.addListener(_queueClipGroupCaptionNotifications);
     unawaited(_loadConnections());
     if (!widget.clipGroupEditor) {
@@ -3161,7 +3023,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (_clipCaptionComposer != null && !_clipCaptionComposer!.owned) {
       final cover=_clearActiveDraftFormState();
       if(cover != null) unawaited(cover.cleanupTemporaryFiles());
-      if(mounted) setState(() {_currentStep=0;});
+      if(mounted) setState(() {_currentStep=UploaderStepOrder.first;});
     }
     final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
     if (owner == _captionStyleOwner) return;
@@ -3412,10 +3274,12 @@ class _UploaderScreenState extends State<UploaderScreen>
     return isMeaningfulCaptionStyleEdit(ai, edited) ? edited : null;
   }
 
-  /// Leaving the caption step forward, by Next or the progress bar,
-  /// confirms the caption, so an edited AI caption is remembered then.
-  void _rememberCaptionOnLeave(int fromStep, int toStep) {
-    if (fromStep != 1 || toStep <= 1) return;
+  /// Arriving at review, from whichever step, confirms the caption, so an
+  /// edited AI caption is remembered then. A review check that sends the
+  /// seller back to an earlier step remembers nothing yet. Remembering the
+  /// same clip again replaces its own example.
+  void _rememberCaptionOnReview(int toStep) {
+    if (toStep != UploaderStep.review) return;
     unawaited(_rememberCaptionEdit(_captionLearningSnapshot(),
         _localFilePathController.text, _captionGeneration));
   }
@@ -3609,7 +3473,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     if (_clipCaptionComposer != null && !_clipCaptionComposer!.owned) {
       final cover=_clearActiveDraftFormState();
       if(cover != null) unawaited(cover.cleanupTemporaryFiles());
-      if(mounted) setState(() {_currentStep=0;});
+      if(mounted) setState(() {_currentStep=UploaderStepOrder.first;});
     }
     final nextOwnerUserId =
         PostDeeAuthSessionStore.instance.session.stableUserId;
@@ -3682,6 +3546,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _facebookPageDraftSwitched = false;
       _captionEditingPlatform = SocialPlatform.tiktok;
       _platformValidationTarget = null;
+      _reviewReturnStep = null;
       _recoveredPost = null;
       _platformSettingsFromRestoredDraft = false;
       _postAgainNeedsFirstVideo = false;
@@ -3689,7 +3554,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _platformDefaultsLoadGeneration++;
       _isLoadingPlatformDefaults = false;
       _blockedSubmissionDraftIds.clear();
-      _currentStep = 0;
+      _currentStep = UploaderStepOrder.first;
       _savedFormSnapshot = _formSnapshot;
     });
     if (previousCover != null) {
@@ -3758,8 +3623,11 @@ class _UploaderScreenState extends State<UploaderScreen>
           } else {
             await _restoreDraft(draft);
             if (widget.clipGroupEditor) {
-              setState(() =>
-                  _currentStep = widget.clipGroupEditorStep.clamp(1, 2));
+              // The editor has only the caption and channels steps.
+              setState(() => _currentStep =
+                  widget.clipGroupEditorStep == UploaderStep.channels
+                      ? UploaderStep.channels
+                      : UploaderStep.caption);
               if (_currentStep == 1) _requestCaptionPreparation();
             } else if (_groupIdForDraft(draft) case final groupId?) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -4011,14 +3879,13 @@ class _UploaderScreenState extends State<UploaderScreen>
     );
   }
 
-  // Shows what blocks the first post before the seller writes a caption,
-  // instead of surfacing it on the channels step or at submit.
+  // Names phone verification, which blocks every Basic post, on the first
+  // step before the seller prepares anything. A missing connection is named
+  // once, by the channels step's own status card.
   Widget _buildPostingChecklist() {
-    final needsPhone = _postQuota?.requiresPhoneVerification == true;
-    final needsConnection = !_isLoadingConnections &&
-        _connectionsErrorMessage == null &&
-        _connectedPlatforms.isEmpty;
-    if (!needsPhone && !needsConnection) return const SizedBox.shrink();
+    if (_postQuota?.requiresPhoneVerification != true) {
+      return const SizedBox.shrink();
+    }
     final textTheme = Theme.of(context).textTheme;
     Widget row({
       required Key key,
@@ -4082,31 +3949,18 @@ class _UploaderScreenState extends State<UploaderScreen>
           UploaderText('ก่อนเริ่มโพสต์',
               style: textTheme.titleSmall
                   ?.copyWith(fontWeight: FontWeight.w700)),
-          if (needsPhone)
-            row(
-              key: const ValueKey('uploader-checklist-verify-phone'),
-              title: 'ยืนยันเบอร์โทร',
-              subtitle: widget.verifyPhone == null
-                  ? 'แพ็กเกจ Basic ต้องยืนยันก่อน ยืนยันได้ที่หน้าบัญชี'
-                  : 'แพ็กเกจ Basic ต้องยืนยันก่อนโพสต์',
-              actionKey:
-                  const ValueKey('uploader-checklist-verify-phone-button'),
-              actionLabel: 'ยืนยัน',
-              onAction: widget.verifyPhone == null
-                  ? null
-                  : () => unawaited(_verifyPhoneFromChecklist()),
-            ),
-          if (needsPhone && needsConnection)
-            Divider(height: 1, color: AppTheme.border),
-          if (needsConnection)
-            row(
-              key: const ValueKey('uploader-checklist-connect'),
-              title: 'เชื่อมโซเชียลอย่างน้อย 1 ช่องทาง',
-              subtitle: 'TikTok, YouTube Shorts, Instagram หรือ Facebook',
-              actionKey: const ValueKey('uploader-checklist-connect-button'),
-              actionLabel: 'เชื่อมต่อ',
-              onAction: () => unawaited(_openConnections()),
-            ),
+          row(
+            key: const ValueKey('uploader-checklist-verify-phone'),
+            title: 'ยืนยันเบอร์โทร',
+            subtitle: widget.verifyPhone == null
+                ? 'แพ็กเกจ Basic ต้องยืนยันก่อน ยืนยันได้ที่หน้าบัญชี'
+                : 'แพ็กเกจ Basic ต้องยืนยันก่อนโพสต์',
+            actionKey: const ValueKey('uploader-checklist-verify-phone-button'),
+            actionLabel: 'ยืนยัน',
+            onAction: widget.verifyPhone == null
+                ? null
+                : () => unawaited(_verifyPhoneFromChecklist()),
+          ),
         ],
       ),
     );
@@ -4706,7 +4560,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       mounted &&
       _captionPreparationRequested &&
       !_isGeneratingCaption &&
-      _captionQuota?.isPaid == true &&
+      _captionQuota?.canUseCaptions == true &&
       _localFilePathController.text.trim().isNotEmpty;
 
   // The caption step holds the AI button, so opening it starts the local
@@ -5215,7 +5069,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           'ยังโหลดข้อมูลเครดิต AI ไม่ครบ กรุณาโหลดอีกครั้งแล้วลองใหม่');
       return;
     }
-    if (_captionQuota?.isPaid == true &&
+    if (_captionQuota?.canUseCaptions == true &&
         _captionQuota!.availableCount < requiredCredits) {
       setState(() => _aiCaptionErrorMessage =
           _insufficientCaptionCreditsMessage(requiredCredits, tier));
@@ -5594,12 +5448,13 @@ class _UploaderScreenState extends State<UploaderScreen>
           error.code == apiRequestTimeoutCode || error.code == _aiMediaBusyCode;
       setState(() {
         _aiCaptionErrorMessage = switch (error.code) {
-          'PAID_PLAN_REQUIRED' ||
-          'PRO_REQUIRED' =>
-            'AI แคปชั่นใช้ได้ตั้งแต่แพ็กเกจ Starter ขึ้นไป',
+          'PAID_PLAN_REQUIRED' || 'PRO_REQUIRED' =>
+            freeWelcomeBlockedMessage(error.freeWelcomeStatus) ??
+                'AI แคปชั่นใช้ได้ตั้งแต่แพ็กเกจ Starter ขึ้นไป',
           'AI_CAPTION_QUOTA_REACHED' =>
             requiredCredits > 1
                 ? _insufficientCaptionCreditsMessage(requiredCredits, tier)
+                : _captionQuota?.usesFreeWelcome == true ? freeWelcomeUsedUpMessage
                 : 'เครดิต AI เดือนนี้หมดแล้ว อัปเกรดแพ็กเกจ หรือรอรอบเดือนถัดไป',
           'AI_CAPTION_COST_CONFIRMATION_REQUIRED' =>
             'กรุณาอัปเดตแอปหรือตรวจสอบช่องทางที่เลือก แล้วลองสร้างแคปชั่นใหม่',
@@ -6069,8 +5924,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     });
   }
 
+  /// [isCancelled]: the clip split's Stop, which may end the save at once; a
+  /// stopped save returns null without an error and keeps nothing new.
   Future<PublishDraft?> _persistCurrentDraft({
     required bool showSavedMessage,
+    bool Function()? isCancelled,
   }) async {
     if (_clipCaptionComposer != null &&
         !_clipCaptionComposer!.submittingReview) {
@@ -6098,8 +5956,9 @@ class _UploaderScreenState extends State<UploaderScreen>
     }
     try {
       return await _persistCurrentDraftWhileLocked(
-        showSavedMessage: showSavedMessage,
-      );
+          showSavedMessage: showSavedMessage, isCancelled: isCancelled);
+    } on PublishDraftSaveCancelledException {
+      return null;
     } on FileSystemException {
       if (!mounted) return null;
       setState(() {
@@ -6128,6 +5987,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   Future<PublishDraft?> _persistCurrentDraftWhileLocked({
     required bool showSavedMessage,
     bool uploadReceiptOnly = false,
+    bool Function()? isCancelled,
   }) async {
     if (_isClipGroupSharedCaption) return null;
     final preserveTikTokConsent =
@@ -6242,6 +6102,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           clipGroupId: _activeClipGroupId,
           isClipGroupSource: _activeIsClipGroupSource,
           accountSet: _accountSetForDraft,
+          isCancelled: isCancelled,
         ),
       );
       if (!_draftOperationStillOwned(
@@ -6435,6 +6296,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _facebookPageDraftSwitched = false;
     _captionEditingPlatform = SocialPlatform.tiktok;
     _platformValidationTarget = null;
+    _reviewReturnStep = null;
     _recoveredPost = null;
     _platformSettingsFromRestoredDraft = false;
     _postAgainNeedsFirstVideo = false;
@@ -6460,6 +6322,11 @@ class _UploaderScreenState extends State<UploaderScreen>
       setState(() {
         _errorMessage = 'ไม่พบวิดีโอของฉบับร่างนี้ในเครื่อง';
         _successMessage = null;
+        // A single post's missing clip is the clip step's problem, as when a
+        // picked clip fails to load. The saved-set editor has no clip step.
+        if (!widget.clipGroupEditor && draft.clipGroupId == null) {
+          _currentStep = UploaderStep.clip;
+        }
       });
       return;
     }
@@ -6480,6 +6347,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       _activeClipGroupId = draft.clipGroupId;
       _activeIsClipGroupSource = draft.isClipGroupSource;
       _platformValidationTarget = null;
+      _reviewReturnStep = null;
       _recoveredPost = null;
       _platformSettingsFromRestoredDraft = true;
       _captionEditingPlatform = SocialPlatform.tiktok;
@@ -6788,10 +6656,12 @@ class _UploaderScreenState extends State<UploaderScreen>
       return;
     }
 
+    // A clip a chosen channel cannot take is fixed on the clip step.
     if (_selectedDurationProblem case final problem?) {
       setState(() {
-        _currentStep = 2;
+        _currentStep = UploaderStep.clip;
         _errorMessage = '${problem.message} กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่';
+        _successMessage = null;
       });
       return;
     }
@@ -7374,7 +7244,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
 
         setState(() {
-          _errorMessage = 'ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้';
+          _errorMessage = freeWelcomePhoneRequiredMessage;
         });
         return null;
       }
@@ -7394,7 +7264,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                     (subscription.isPaid ? subscription.addonPostUnits : 0));
         if (available != null && available < submittedPlatforms.length) {
           if (!mounted) return null;
-          setState(() => _errorMessage = postCreditShortageMessage);
+          setState(() => _errorMessage = freeWelcomePostBlockedMessage(subscription) ?? postCreditShortageMessage);
           return null;
         }
       }
@@ -8090,8 +7960,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         // Page-draft switch and moves Facebook to publishing on the Page.
         _setUploadStatus(facebookPageDraftRefusedMessage);
         unawaited(_loadConnections());
-      } else if (isPlanPlatformNotIncluded(error)) {
-        _setPlanPlatformRefusedStatus();
+      } else if (isPlanPlatformNotIncluded(error) || isFreeWelcomeRefusal(error)) {
+        _setPlanPlatformRefusedStatus(error);
       } else if (_isDraftRefusal(error)) {
         await _handleDraftRefusal(error,
             draftId: submittedDraftId, stillOwned: submissionStillOwned);
@@ -8326,8 +8196,7 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   void _setPlatformSelected(SocialPlatform platform, bool isSelected) {
     if (widget.clipGroupEditor) return;
-    if (isSelected && _durationProblem(platform) != null) return;
-    setState(() {
+    _changeChannelChoice(() {
       _clearTikTokFreshness();
       if (isSelected && _connectedPlatforms.contains(platform)) {
         _selectedPlatforms.add(platform);
@@ -8614,18 +8483,15 @@ class _UploaderScreenState extends State<UploaderScreen>
 
   void _selectAllConnectedPlatforms() {
     if (widget.clipGroupEditor) return;
-    final compatible = _connectedPlatforms
-        .where((platform) => _durationProblem(platform) == null)
-        .toList();
-    setState(() {
+    _changeChannelChoice(() {
       _clearTikTokFreshness();
-      _selectedPlatforms.addAll(compatible);
+      _selectedPlatforms.addAll(_connectedPlatforms);
     });
   }
 
   void _clearSelectedPlatforms() {
     if (widget.clipGroupEditor) return;
-    setState(() {
+    _changeChannelChoice(() {
       _clearTikTokFreshness();
       _selectedPlatforms.clear();
       _draftUnavailablePlatforms.clear();
@@ -8837,9 +8703,6 @@ class _UploaderScreenState extends State<UploaderScreen>
                             ),
                             SizedBox(height: _currentStep == 0 ? 12 : 16),
                             if (_currentStep == 0) ...[
-                              // First on the step so an owner with nothing
-                              // connected finds out before preparing a post.
-                              _buildPostingChecklist(),
                               _press(
                                   _VideoPreviewCard(
                                     videoName: _selectedVideoName,
@@ -8910,8 +8773,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 _buildPreparedClips(context),
                               ],
                               if (_clipCaptionComposer == null) ...[
+                              ..._buildLongClipActions(),
                               const SizedBox(height: AppTheme.spaceMd),
                               VideoDurationGuide(
+                                visiblePlatforms: _lengthGuidePlatforms,
                                 durationSeconds: _videoDurationSeconds,
                                 tikTokMaxDurationSeconds: _tikTokGuideMaximum,
                                 tikTokPublishMode: _platformSettings.tiktokPublishMode,
@@ -8922,27 +8787,10 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 tikTokDirectPostAvailable:
                                     !_tikTokDirectPostKnownClosed,
                                 trimmedRanges: _effectiveChannelTrimPlan.ranges,
-                                onTrimToFit: _channelTrimEditable &&
-                                        _guideTrimRules.isNotEmpty
-                                    ? _offerChannelTrimFromGuide
-                                    : null,
                                 onEditTrim: _channelTrimEditable
                                     ? _editChannelTrimRange
                                     : null,
                               ),
-                              // Splitting into parts, the other way to post
-                              // a long clip, as one quiet row under the card.
-                              if (_clipSplitExceededPlatforms.isNotEmpty) ...[
-                                const SizedBox(height: AppTheme.spaceMd),
-                                ClipSplitPrompt(
-                                  needsSubmissionRecovery:
-                                      _activeDraftUploadedMedia != null ||
-                                          _requiresNewSubmissionAttempt,
-                                  onOpen: _clipSplitOfferable
-                                      ? _openClipSplitPlan
-                                      : null,
-                                ),
-                              ],
                               ],
                               const SizedBox(height: 16),
                             ],
@@ -8952,6 +8800,12 @@ class _UploaderScreenState extends State<UploaderScreen>
                               _buildCaptionCard(context),
                               _buildDurationNotes(),
                             ],
+                            // First on the first step, single post or set, so
+                            // a Basic owner finds out before preparing a post.
+                            // The saved-set editor never showed it.
+                            if (_currentStep == UploaderStepOrder.first &&
+                                !widget.clipGroupEditor)
+                              _buildPostingChecklist(),
                             if (_currentStep == 2 && _clipCaptionComposer != null)
                               _buildComposerChannels(context),
                             if (_currentStep == 2 && _clipCaptionComposer == null)
@@ -8990,17 +8844,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                                 animate: _uploaderMotionAllowed(
                                     context, _appIsResumed),
                                 platformSettings: _resolvedPlatformSettings,
-                                durationWarnings: _durationWarnings,
-                                trimLabels: _channelTrimRowLabels(context),
-                                trimmablePlatforms: {
-                                  for (final platform in _connectedPlatforms)
-                                    if (_channelNeedsTrimRange(platform))
-                                      platform
-                                },
-                                onTrimPlatform: _channelTrimEditable
-                                    ? _offerChannelTrim : null,
-                                onEditTrim: _channelTrimEditable
-                                    ? _editChannelTrimRange : null,
+                                // The clip's length is the clip step's; only
+                                // the saved-set editor, which has no clip
+                                // step, names it on its locked rows.
+                                blockedReasons: widget.clipGroupEditor
+                                    ? _durationWarnings : const {},
                                 notes: _tikTokDirectPostNotes,
                                 validationPlatform: _platformValidationTarget,
                                 validationMessage: _platformValidationTarget == null
@@ -9062,8 +8910,11 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   key: const ValueKey('uploader-selected-duration-error'),
                                   message: localizeUploaderMessage(context,
                                       '${problem.message} กรุณายกเลิกช่องทางนี้หรือเลือกคลิปใหม่'),
-                                  actionLabel: localizeReviewMessage(context, 'แก้ช่องทาง'),
-                                  onAction: () => _goToStep(2),
+                                  // The saved-set editor has no clip step.
+                                  actionLabel: widget.clipGroupEditor ? null
+                                      : postDeeText(context, 'แก้คลิป', 'Edit clip'),
+                                  onAction: widget.clipGroupEditor ? null
+                                      : _editClipFromReview,
                                 ),
                               if (_connectionsErrorMessage != null)
                                 PostDeeNotice(
@@ -9170,6 +9021,8 @@ class _UploaderScreenState extends State<UploaderScreen>
       Positioned.fill(child: body),
       if (_showsCaptionSettingsGuide)
         Positioned.fill(child: _buildCaptionSettingsGuide(context)),
+      if (_showsLongClipGuide)
+        Positioned.fill(child: _buildLongClipGuide(context)),
     ]);
     final motionBody = TickerMode(enabled: _appIsResumed, child: guidedBody);
     if (!widget.fullScreen) return motionBody;
@@ -9177,10 +9030,9 @@ class _UploaderScreenState extends State<UploaderScreen>
       canPop: _allowExit,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop || _formBusy) return;
-        if (widget.clipGroupEditor && _currentStep <= 1) {
-          unawaited(_requestExit());
-        } else if (_currentStep > 0) {
-          _goToStep(_currentStep - 1);
+        final previous = _previousWizardStep;
+        if (previous != null) {
+          _goToStep(previous);
         } else {
           unawaited(_requestExit());
         }
@@ -9196,21 +9048,21 @@ class _UploaderScreenState extends State<UploaderScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(uploaderText(context, 'คลิปที่แบ่งไว้', 'Split parts'),
-              style: Theme.of(context).textTheme.titleSmall),
+          PostDeeBalancedWrap(child: Text(uploaderText(context, 'คลิปที่แบ่งไว้', 'Split parts'),
+              style: Theme.of(context).textTheme.titleSmall)),
           const SizedBox(height: AppTheme.spaceSm),
           for (final item in composer.group.items)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(clipGroupPartLabel(context, composer.group, item)),
-              subtitle: Text(captionPlatforms
+              title: PostDeeBalancedWrap(child: Text(clipGroupPartLabel(context, composer.group, item))),
+              subtitle: PostDeeBalancedWrap(child: Text(captionPlatforms
                   .where((platform) => item.platformApiValues.contains(platform.apiValue))
-                  .map((platform) => platform.label).join(' · ')),
+                  .map((platform) => platform.label).join(' · '))),
             ),
-          Text(uploaderText(context,
+          PostDeeBalancedWrap(child: Text(uploaderText(context,
               'ชุดคลิปนี้แบ่งคลิปไว้แล้ว หากต้องการเปลี่ยนต้นฉบับ ให้สร้างโพสต์ใหม่',
               'This set is already split into parts. To use a different original video, create a new post.'),
-              style: Theme.of(context).textTheme.bodySmall),
+              style: Theme.of(context).textTheme.bodySmall)),
         ],
       ),
     );
@@ -9325,8 +9177,10 @@ class _UploaderScreenState extends State<UploaderScreen>
         padding: EdgeInsets.fromLTRB(12, lerpDouble(8, 2, collapse)!, 12, 0),
         child: LayoutBuilder(builder: (context, constraints) {
           final stepWidth = constraints.maxWidth / 4;
+          // [index] is a place in the order. A line belongs to the step it
+          // leaves and carries that step's identity in its keys.
           return Stack(children: [
-            for (var index = 0; index < 3; index++)
+            for (final (index, step) in UploaderStepOrder.order.take(3).indexed)
               Positioned(
                 left: stepWidth * (index + 0.5) + circle / 2,
                 top: buttonPadding + circle / 2 - 1,
@@ -9336,20 +9190,20 @@ class _UploaderScreenState extends State<UploaderScreen>
                   child: ExcludeSemantics(
                     child: Stack(fit: StackFit.expand, children: [
                       ColoredBox(
-                        key: ValueKey('uploader-progress-connector-$index'),
+                        key: ValueKey('uploader-progress-connector-$step'),
                         color: AppTheme.border,
                       ),
                       // A finished step's line fills toward the next step
                       // on a spring, as in the step-progress reference.
                       PostDeeSpringValue(
-                        target: _isStepComplete(index) ? 1 : 0,
+                        target: _isStepComplete(step) ? 1 : 0,
                         spring: PostDeeSprings.soft,
                         animate: _appIsResumed,
                         builder: (context, filled, child) => Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: FractionallySizedBox(
                             key: ValueKey(
-                                'uploader-progress-connector-fill-$index'),
+                                'uploader-progress-connector-fill-$step'),
                             widthFactor: filled.clamp(0.0, 1.0),
                             heightFactor: 1,
                             child: child,
@@ -9362,9 +9216,9 @@ class _UploaderScreenState extends State<UploaderScreen>
                 ),
               ),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var index = 0; index < 4; index++)
+              for (final step in UploaderStepOrder.order)
                 Expanded(
-                    child: _buildProgressStep(index,
+                    child: _buildProgressStep(step,
                         circle: circle, buttonPadding: buttonPadding,
                         collapse: collapse)),
             ]),
@@ -9373,6 +9227,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       );
   }
 
+  /// [index] is the step's identity; its circle shows its place in the order.
   Widget _buildProgressStep(int index,
       {double circle = 26, double buttonPadding = 8, double collapse = 0}) {
     final isCurrent = index == _currentStep;
@@ -9422,7 +9277,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                                   size: lerpDouble(17, 14, collapse),
                                   color: AppTheme.accentCyanInk),
                             )
-                          : Text('${index + 1}',
+                          : Text('${UploaderStepOrder.position(index) + 1}',
                               textScaler: TextScaler.noScaling,
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
@@ -9467,8 +9322,8 @@ class _UploaderScreenState extends State<UploaderScreen>
           children: [
             const LinearProgressIndicator(),
             const SizedBox(height: AppTheme.spaceSm),
-            Text(uploaderText(context, 'กำลังเปิดคลิปต้นฉบับ...',
-                'Opening the original video...')),
+            PostDeeBalancedWrap(child: Text(uploaderText(context, 'กำลังเปิดคลิปต้นฉบับ...',
+                'Opening the original video...'))),
           ]);
     }
     if (!_clipGroupCaptionSourceReady) {
@@ -9515,8 +9370,8 @@ class _UploaderScreenState extends State<UploaderScreen>
                       labelText: MediaQuery.textScalerOf(context).scale(14) > 21
                           ? null : localizeCaptionMessage(context, 'แคปชั่นหลัก'),
                       label: MediaQuery.textScalerOf(context).scale(14) > 21
-                          ? Text(localizeCaptionMessage(context, 'แคปชั่นหลัก'),
-                              softWrap: true, maxLines: 2) : null,
+                          ? PostDeeBalancedWrap(child: Text(localizeCaptionMessage(context, 'แคปชั่นหลัก'),
+                              softWrap: true, maxLines: 2)) : null,
                       floatingLabelBehavior: _aiCaptionWaitArtStage == null
                           ? null : FloatingLabelBehavior.always,
                       hintText: _aiCaptionWaitArtStage != null ? null
@@ -9581,7 +9436,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                   alignment: Alignment.centerLeft,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(_aiCaptionSeoKeywords.join(', ')),
+                    child: PostDeeBalancedWrap(child: Text(_aiCaptionSeoKeywords.join(', '))),
                   ),
                 ),
               ],
@@ -9835,7 +9690,8 @@ class _UploadStepHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(title, style: AppTheme.sectionTitle);
+    return PostDeeBalancedWrap(
+        child: Text(title, style: AppTheme.sectionTitle));
   }
 }
 
@@ -9971,14 +9827,14 @@ class _VideoPreviewCard extends StatelessWidget {
                         ),
                         if (percent != null)
                           ExcludeSemantics(
-                            child: Text(
+                            child: PostDeeBalancedWrap(child: Text(
                               '$percent%',
                               style: const TextStyle(
                                 fontSize: AppTheme.fontMicro,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
                               ),
-                            ),
+                            )),
                           ),
                       ],
                     ),
@@ -10225,11 +10081,7 @@ class _PlatformSelectorSection extends StatelessWidget {
     this.unavailableNoticeAnchor,
     this.connectionDisplayNames = const {},
     this.readinessLabels = const {},
-    this.durationWarnings = const {},
-    this.trimLabels = const {},
-    this.trimmablePlatforms = const {},
-    this.onTrimPlatform,
-    this.onEditTrim,
+    this.blockedReasons = const {},
     this.notes = const {},
     this.validationPlatform,
     this.validationMessage,
@@ -10276,20 +10128,12 @@ class _PlatformSelectorSection extends StatelessWidget {
   final PlatformPublishSettings platformSettings;
   final Map<SocialPlatform, String> connectionDisplayNames;
   final Map<SocialPlatform, String> readinessLabels;
-  final Map<SocialPlatform, String> durationWarnings;
 
-  /// Localized "trimmed to" line of each channel sent a chosen part.
-  final Map<SocialPlatform, String> trimLabels;
-
-  /// Too-long channels without a part, which a tap offers to trim.
-  final Set<SocialPlatform> trimmablePlatforms;
-
-  /// Offers trimming for a channel in [trimmablePlatforms]. Null keeps those
-  /// rows untappable (trimming unavailable or locked).
-  final ValueChanged<SocialPlatform>? onTrimPlatform;
-
-  /// Opens the trimmer for a channel in [trimLabels]. Null hides the action.
-  final ValueChanged<SocialPlatform>? onEditTrim;
+  /// Why a connected channel cannot be chosen here (a split set's channel
+  /// with no prepared clip, a length the saved-set editor cannot send),
+  /// drawn in red on a row that only a tap to unselect reaches, and making
+  /// "select all" skip it. Empty on the single post's channels step.
+  final Map<SocialPlatform, String> blockedReasons;
 
   /// Quiet per-channel information shown on its row (app-owned Thai copy).
   final Map<SocialPlatform, String> notes;
@@ -10526,14 +10370,14 @@ class _PlatformSelectorSection extends StatelessWidget {
                 key: const ValueKey('uploader-select-all-platforms'),
                 onPressed: !visiblePlatforms.any((platform) =>
                         !selectedPlatforms.contains(platform) &&
-                        !durationWarnings.containsKey(platform))
+                        !blockedReasons.containsKey(platform))
                     ? null
                     : onSelectAll,
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 9),
                 ),
-                child: ChannelText(durationWarnings.isEmpty
+                child: ChannelText(blockedReasons.isEmpty
                     ? 'เลือกทั้งหมด'
                     : 'เลือกทั้งหมดที่รับคลิปนี้ได้'),
               ),
@@ -10570,13 +10414,7 @@ class _PlatformSelectorSection extends StatelessWidget {
                     connectionDisplayName:
                         connectionDisplayNames[visiblePlatforms[index]],
                     readinessLabel: readinessLabels[visiblePlatforms[index]],
-                    blockedReason: durationWarnings[visiblePlatforms[index]],
-                    trimLabel: trimLabels[visiblePlatforms[index]],
-                    onTrim: _trimAction(visiblePlatforms[index]),
-                    onEditTrim: onEditTrim == null ||
-                            !trimLabels.containsKey(visiblePlatforms[index])
-                        ? null
-                        : () => onEditTrim!(visiblePlatforms[index]),
+                    blockedReason: blockedReasons[visiblePlatforms[index]],
                     note: notes[visiblePlatforms[index]],
                     animate: animate,
                     isSelected: selectedPlatforms.contains(
@@ -10623,18 +10461,6 @@ class _PlatformSelectorSection extends StatelessWidget {
         ],
       ],
     );
-  }
-
-  /// Only a too-long channel without a part is offered trimming; a channel
-  /// blocked for another reason (too short) stays untappable.
-  VoidCallback? _trimAction(SocialPlatform platform) {
-    final trim = onTrimPlatform;
-    if (trim == null ||
-        !trimmablePlatforms.contains(platform) ||
-        !durationWarnings.containsKey(platform)) {
-      return null;
-    }
-    return () => trim(platform);
   }
 
   String _settingsSummary(
@@ -10684,9 +10510,6 @@ class _PlatformRow extends StatelessWidget {
     this.connectionDisplayName,
     this.readinessLabel,
     this.blockedReason,
-    this.trimLabel,
-    this.onTrim,
-    this.onEditTrim,
     this.note,
     this.validationMessage,
     this.validationAnchor,
@@ -10701,17 +10524,10 @@ class _PlatformRow extends StatelessWidget {
   final VoidCallback onOpenSettings;
   final String? connectionDisplayName;
   final String? readinessLabel;
+
+  /// Why the channel cannot be chosen here; the row can then only be
+  /// unselected.
   final String? blockedReason;
-
-  /// Localized "trimmed to" line when the channel is sent a chosen part.
-  final String? trimLabel;
-
-  /// Offers trimming while the channel is too long ([blockedReason]); null
-  /// keeps the blocked row untappable.
-  final VoidCallback? onTrim;
-
-  /// Opens the trimmer for the channel's part; null hides the action.
-  final VoidCallback? onEditTrim;
   final String? note;
 
   /// Why Next stopped at this channel's settings. It is drawn as the settings
@@ -10726,20 +10542,12 @@ class _PlatformRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final identity = connectionDisplayName?.trim();
-    final trimmable = blockedReason != null && !isSelected && onTrim != null;
-    final trimHint = trimmable
-        ? keepWordsTogether(
-            trimText(context, 'แตะเพื่อตัดให้พอดี', 'Tap to trim to fit'))
-        : null;
     final validation = isSelected ? validationMessage : null;
     return Semantics(
       label: publishReviewPlatformLabel(platform),
-      hint: [
-        localizeUploaderMessage(context, blockedReason ?? subLabel),
-        if (trimHint != null) trimHint,
-      ].join(' · '),
+      hint: localizeUploaderMessage(context, blockedReason ?? subLabel),
       button: true,
-      enabled: blockedReason == null || isSelected || trimmable,
+      enabled: blockedReason == null || isSelected,
       selected: isSelected,
       child: _UploaderDecorationTransition(
         animate: animate,
@@ -10756,7 +10564,7 @@ class _PlatformRow extends StatelessWidget {
               child: InkWell(
                 key: ValueKey('uploader-platform-${platform.apiValue}'),
                 onTap: blockedReason != null && !isSelected
-                    ? onTrim
+                    ? null
                     : () => onChanged(!isSelected),
                 child: UploaderChannelTapArea(child: Padding(
                   padding:
@@ -10769,16 +10577,16 @@ class _PlatformRow extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            PostDeeBalancedWrap(child: Text(
                               publishReviewPlatformLabel(platform),
                               style: TextStyle(
                                 fontSize: AppTheme.fontLabel,
                                 fontWeight: FontWeight.w600,
                                 color: AppTheme.textPrimary,
                               ),
-                            ),
+                            )),
                             const SizedBox(height: 1),
-                            Text(
+                            PostDeeBalancedWrap(child: Text(
                               identity == null || identity.isEmpty
                                   ? localizeChannelMessage(context, 'ยังอ่านชื่อบัญชีไม่ได้')
                                   : identity,
@@ -10790,25 +10598,15 @@ class _PlatformRow extends StatelessWidget {
                                     ? Theme.of(context).colorScheme.error
                                     : AppTheme.textSecondary,
                               ),
-                            ),
+                            )),
                             const SizedBox(height: 3),
                             ChannelText(
-                                blockedReason == null || trimmable
+                                blockedReason == null
                                     ? settingsSummary
                                     : 'โพสต์ช่องทางนี้ไม่ได้',
                                 style: TextStyle(
                                     fontSize: AppTheme.fontMicro,
                                     color: AppTheme.textSecondary)),
-                            if (trimLabel case final label?) ...[
-                              const SizedBox(height: 3),
-                              Text(label,
-                                  key: ValueKey(
-                                      'uploader-platform-trim-${platform.apiValue}'),
-                                  style: TextStyle(
-                                      fontSize: AppTheme.fontCaption,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppTheme.accentCyanInk)),
-                            ],
                             if (readinessLabel != null) ...[
                               const SizedBox(height: 3),
                               UploaderText(readinessLabel!,
@@ -10838,16 +10636,6 @@ class _PlatformRow extends StatelessWidget {
                                         color: Theme.of(context).colorScheme.error)),
                               ),
                             ],
-                            if (trimHint != null) ...[
-                              const SizedBox(height: 3),
-                              Text(trimHint,
-                                  key: ValueKey(
-                                      'uploader-platform-trim-hint-${platform.apiValue}'),
-                                  style: TextStyle(
-                                      fontSize: AppTheme.fontCaption,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppTheme.accentCyanInk)),
-                            ],
                           ],
                         ),
                       ),
@@ -10858,11 +10646,9 @@ class _PlatformRow extends StatelessWidget {
                             animate: animate,
                             icon: isSelected
                                 ? Icons.check_circle_rounded
-                                : trimmable
-                                    ? Icons.content_cut_rounded
-                                    : blockedReason != null
-                                        ? Icons.block_rounded
-                                        : Icons.radio_button_unchecked_rounded,
+                                : blockedReason != null
+                                    ? Icons.block_rounded
+                                    : Icons.radio_button_unchecked_rounded,
                             color: isSelected
                                 ? AppTheme.accentCyanInk
                                 : AppTheme.textMuted,
@@ -10873,20 +10659,6 @@ class _PlatformRow extends StatelessWidget {
                 )),
               ),
             ),
-            if (trimLabel != null && onEditTrim != null)
-              Padding(
-                padding: EdgeInsets.fromLTRB(54, 0, 12, isSelected ? 0 : 6),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    key: ValueKey(
-                        'uploader-platform-trim-edit-${platform.apiValue}'),
-                    onPressed: onEditTrim,
-                    child: PostDeeOneLine(
-                        child: Text(trimText(context, 'แก้ช่วง', 'Edit trim'))),
-                  ),
-                ),
-              ),
             if (isSelected)
               Padding(
                 padding: const EdgeInsets.fromLTRB(62, 0, 12, 10),
@@ -11052,14 +10824,14 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                     children: [
                       const ChannelText('ชื่อที่จะปรากฏบน YouTube Shorts'),
                       const SizedBox(height: 6),
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         youtubeTitle.isEmpty
                             ? localizeChannelMessage(
                                 context, 'เพิ่มแคปชั่นหรือชื่อคลิป YouTube')
                             : youtubeTitle,
                         key: const ValueKey('uploader-youtube-title-preview'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                      )),
                       if (showsAiTitle) ...[
                         const SizedBox(height: 2),
                         ChannelText('AI ตั้งชื่อนี้จากคลิป',
@@ -11155,7 +10927,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                         },
                       ),
                       const SizedBox(height: AppTheme.spaceSm),
-                      Text(
+                      PostDeeBalancedWrap(child: Text(
                         channelText(context,
                             switch (current.youtubeVisibility) {
                               YouTubeVisibility.private =>
@@ -11175,7 +10947,7 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
                             }),
                         key: const ValueKey('uploader-youtube-visibility-help'),
                         style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      )),
                       if (current.youtubeVisibility !=
                           YouTubeVisibility.private) ...[
                         const SizedBox(height: 8),
@@ -11386,12 +11158,12 @@ class _PlatformSettingsSheetState extends State<_PlatformSettingsSheet> {
               const SizedBox(width: 12),
               Expanded(
                   child: cover.sourceKind == CoverSourceKind.videoFrame
-                      ? Text(channelText(
+                      ? PostDeeBalancedWrap(child: Text(channelText(
                           context,
                           'ใช้หน้าปกที่เลือกจากวิดีโอ '
                           'วินาทีที่ ${(cover.coverFrameTimeMs / 1000).toStringAsFixed(1)}',
                           'Using the selected video frame at '
-                          '${(cover.coverFrameTimeMs / 1000).toStringAsFixed(1)} seconds'))
+                          '${(cover.coverFrameTimeMs / 1000).toStringAsFixed(1)} seconds')))
                       : const ChannelText('ใช้หน้าปกที่เลือกไว้')),
             ]),
     );
@@ -11796,13 +11568,13 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                             AppTheme.spaceMd, 0, AppTheme.spaceMd),
                         // The seller's own words: never run through
                         // the app-copy translators.
-                        child: Text(
+                        child: PostDeeBalancedWrap(child: Text(
                           examples[index],
                           key: ValueKey('uploader-ai-style-example-$index'),
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: textTheme.bodyMedium,
-                        ),
+                        )),
                       ),
                     ),
                     IconButton(
@@ -11902,7 +11674,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
           color: AppTheme.glassDeep,
           borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         ),
-        child: Text.rich(
+        child: PostDeeBalancedWrap(child: Text.rich(
           TextSpan(children: [
             TextSpan(
                 text: '${localizeCaptionMessage(context, 'แบบนี้:')} ',
@@ -11912,7 +11684,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                     localizeCaptionMessage(context, tone.example))),
           ]),
           style: AppTheme.labelText.copyWith(color: AppTheme.textPrimary),
-        ),
+        )),
       );
 
   @override
@@ -11982,7 +11754,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                 title: const CaptionText('จำสไตล์จากข้อความที่ฉันแก้'),
                 // Examples leave the device with every AI request, so the
                 // switch says so next to "saved on this device".
-                subtitle: Text(keepWordsTogether(localizeCaptionMessage(
+                subtitle: PostDeeBalancedWrap(child: Text(keepWordsTogether(localizeCaptionMessage(
                     context,
                     _profile.storedOnAccount
                         ? 'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป '
@@ -11990,7 +11762,7 @@ class _CaptionWritingStyleSheetState extends State<_CaptionWritingStyleSheet> {
                             'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น'
                         : 'จำเมื่อแก้แคปชั่น AI แล้วกดถัดไป '
                             'เก็บในเครื่องนี้เฉพาะบัญชีของคุณ '
-                            'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น'))),
+                            'และส่งเป็นตัวอย่างให้ผู้ให้บริการ AI ภายนอกทุกครั้งที่สร้างแคปชั่น')))),
                 value: _profile.rememberEdits,
                 onChanged: _saving
                     ? null

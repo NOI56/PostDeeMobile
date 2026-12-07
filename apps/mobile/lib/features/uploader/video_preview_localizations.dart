@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
+import '../shared/postdee_line_breaks.dart';
 
 bool videoPreviewUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -77,10 +78,10 @@ class VideoPreviewText extends StatelessWidget {
   final bool? softWrap;
   @override
   Widget build(BuildContext context) =>
-      Text(localizeVideoPreviewMessage(context, message),
+      PostDeeBalancedWrap(child: Text(localizeVideoPreviewMessage(context, message),
           style: style,
           textAlign: textAlign,
           maxLines: maxLines,
           overflow: overflow,
-          softWrap: softWrap);
+          softWrap: softWrap));
 }

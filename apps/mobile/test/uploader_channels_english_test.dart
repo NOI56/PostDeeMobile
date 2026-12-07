@@ -144,7 +144,9 @@ class ChannelsEnglishFixture extends VideoEnglishFixture {
     tester.testTextInput.hide();
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+    // Channels come before the caption, so the seller goes back to them from
+    // the header; the caption's Next would run the review checks instead.
+    await tapVideoEnglishControl(tester, 'uploader-progress-2');
     expect(
         find.byKey(const ValueKey('uploader-step-platforms')), findsOneWidget);
   }
@@ -591,35 +593,49 @@ void main() {
   });
 
   testWidgets(
-      'duration-blocked destinations are excluded from Select all that fit this clip',
-      (tester) async {
+      'Select all chooses every channel; the clip step names the ones the '
+      'video is too long for', (tester) async {
+    // The channels step says nothing about length (owner decision
+    // 2026-12-07); the clip step does.
     final fixture = ChannelsEnglishFixture();
     fixture.initialVideo = fixture.makeVideo('คลิปยาว.mp4', duration: 200);
     addTearDown(fixture.dispose);
     await fixture.mount(tester);
-    expect(find.text('Select all that fit this clip'), findsOneWidget);
-    expect(
-        find.text(
-            'YouTube Shorts requires a video no longer than 3 minutes. This video cannot be posted to this channel.'),
-        findsWidgets);
-    expect(
-        find.byKey(const ValueKey('uploader-platform-duration-FACEBOOK_REELS')),
-        findsOneWidget);
-    // A tap on these rows only offers trimming (trim-to-fit); it does not
-    // select them.
+    expect(find.text('Select all'), findsOneWidget);
+    expect(find.text('Select all that fit this clip'), findsNothing);
+    expect(find.textContaining('This video cannot be posted to this channel'),
+        findsNothing);
     for (final platform in ['YOUTUBE_SHORTS', 'FACEBOOK_REELS']) {
-      expect(
-          tester
-              .widget<Text>(
-                  find.byKey(ValueKey('uploader-platform-trim-hint-$platform')))
-              .data,
-          'Tap to trim to fit');
+      expect(find.byKey(ValueKey('uploader-platform-duration-$platform')),
+          findsNothing);
+      expect(find.byKey(ValueKey('uploader-platform-trim-hint-$platform')),
+          findsNothing);
     }
+    expect(find.text('Tap to trim to fit'), findsNothing);
     await tapVideoEnglishControl(tester, 'uploader-select-all-platforms');
-    expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
-    expect(channelEnglishIsSelected(tester, 'INSTAGRAM_REELS'), isTrue);
-    expect(channelEnglishIsSelected(tester, 'YOUTUBE_SHORTS'), isFalse);
-    expect(channelEnglishIsSelected(tester, 'FACEBOOK_REELS'), isFalse);
+    for (final platform in [
+      'TIKTOK',
+      'YOUTUBE_SHORTS',
+      'INSTAGRAM_REELS',
+      'FACEBOOK_REELS',
+    ]) {
+      expect(channelEnglishIsSelected(tester, platform), isTrue,
+          reason: platform);
+    }
+    expect(find.byKey(const ValueKey('video-trim-choice-sheet')), findsNothing);
+    // Next goes on to the clip step, whose Next names the first channel the
+    // video is too long for and the long-clip box below.
+    await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+    expect(find.byKey(const ValueKey('uploader-step-body-0')), findsOneWidget);
+    await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+    expect(find.byKey(const ValueKey('uploader-step-body-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('uploader-step-body-1')), findsNothing);
+    expect(
+        find.textContaining(RegExp(
+            r'^YouTube Shorts requires a video no longer than 3 minutes\. '
+            r'Choose “.+” below, or choose another video\.$')),
+        findsOneWidget);
+    expect(fixture.apiWrites, 0);
     expect(tester.takeException(), isNull);
   });
 
@@ -771,7 +787,19 @@ void main() {
       }
       expect(channelEnglishIsSelected(tester, 'YOUTUBE_SHORTS'), isTrue);
       expect(channelEnglishIsSelected(tester, 'FACEBOOK_REELS'), isTrue);
+      // Channels' own Next leaves settings to review; review's check opens
+      // the missing YouTube answer, and closing it unsaved brings the
+      // seller back here with that answer revealed.
       await tapVideoEnglishControl(tester, 'uploader-wizard-next');
+      expect(find.byKey(const ValueKey('uploader-step-body-0')),
+          findsOneWidget);
+      await tapVideoEnglishControl(tester, 'uploader-progress-3');
+      expect(find.byKey(const ValueKey('uploader-platform-settings-sheet')),
+          findsOneWidget);
+      await channelEnglishTap(tester,
+          find.byKey(const ValueKey('uploader-platform-settings-cancel')));
+      expect(find.byKey(const ValueKey('uploader-step-body-2')),
+          findsOneWidget);
       final validation = find
           .byKey(const ValueKey('uploader-platform-validation-YOUTUBE_SHORTS'));
       expect(

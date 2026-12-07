@@ -382,7 +382,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
         final cover = _clearActiveDraftFormState();
         if (cover != null) await cover.cleanupTemporaryFiles();
         _updateClipGroupState(() {
-          _currentStep = 0;
+          _currentStep = UploaderStepOrder.first;
           _successMessage = working!.isComplete
               ? uploaderText(
                   context,
@@ -397,7 +397,7 @@ extension _UploaderClipGroups on _UploaderScreenState {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted &&
               session.isCurrent &&
-              _currentStep == 0 &&
+              _currentStep == UploaderStepOrder.first &&
               _activeDraftId == null &&
               _localFilePathController.text.isEmpty &&
               _formScrollController.hasClients) {
@@ -973,15 +973,15 @@ extension _UploaderClipGroups on _UploaderScreenState {
               child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(uploaderText(context, 'แก้คลิปในชุด', 'Edit clip in set'),
-                  style: Theme.of(context).textTheme.titleLarge),
+              PostDeeBalancedWrap(child: Text(uploaderText(context, 'แก้คลิปในชุด', 'Edit clip in set'),
+                  style: Theme.of(context).textTheme.titleLarge)),
               if (_selectedVideoName != null)
                 Text(_selectedVideoName!,
                     maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(
+              PostDeeBalancedWrap(child: Text(
                   uploaderText(context, 'ช่องทางตามที่เลือกตอนแบ่งคลิป',
                       'Channels were set when splitting'),
-                  style: Theme.of(context).textTheme.bodySmall),
+                  style: Theme.of(context).textTheme.bodySmall)),
             ],
           )),
           IconButton(
@@ -1002,12 +1002,12 @@ extension _UploaderClipGroups on _UploaderScreenState {
               onPressed: _formBusy || _isGeneratingCaption
                   ? null
                   : _saveClipGroupMemberAndClose,
-              child: Text(uploaderText(
-                  context, 'บันทึกกลับเข้าชุด', 'Save and return to set')),
+              child: PostDeeBalancedWrap(child: Text(uploaderText(
+                  context, 'บันทึกกลับเข้าชุด', 'Save and return to set'))),
             )),
             const SizedBox(height: AppTheme.spaceSm),
-            Text(uploaderText(context, 'บันทึกการแก้ไข ยังไม่ส่งโพสต์',
-                'Save changes without submitting')),
+            PostDeeBalancedWrap(child: Text(uploaderText(context, 'บันทึกการแก้ไข ยังไม่ส่งโพสต์',
+                'Save changes without submitting'))),
           ]),
         ),
       );

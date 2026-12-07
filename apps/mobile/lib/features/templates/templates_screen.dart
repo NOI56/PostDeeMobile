@@ -8,6 +8,7 @@ import '../../core/network/postdee_api_client.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_card.dart';
+import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
 
@@ -110,24 +111,24 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
     final route = DialogRoute<_TemplateExitAction>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_text('ยังไม่ได้บันทึกเทมเพลต', 'Template not saved')),
-        content: Text(_text('ต้องการบันทึกข้อความก่อนออกจากหน้านี้ไหม?',
-            'Save this text before you leave?')),
+        title: PostDeeBalancedWrap(child: Text(_text('ยังไม่ได้บันทึกเทมเพลต', 'Template not saved'))),
+        content: PostDeeBalancedWrap(child: Text(_text('ต้องการบันทึกข้อความก่อนออกจากหน้านี้ไหม?',
+            'Save this text before you leave?'))),
         scrollable: true,
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(_text('แก้ต่อ', 'Keep editing')),
+            child: PostDeeBalancedWrap(child: Text(_text('แก้ต่อ', 'Keep editing'))),
           ),
           TextButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_TemplateExitAction.discard),
-            child: Text(_text('ออกโดยไม่บันทึก', 'Leave without saving')),
+            child: PostDeeBalancedWrap(child: Text(_text('ออกโดยไม่บันทึก', 'Leave without saving'))),
           ),
           PostDeePressFeedback(child: FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_TemplateExitAction.save),
-            child: Text(_text('บันทึกและออก', 'Save and leave')),
+            child: PostDeeBalancedWrap(child: Text(_text('บันทึกและออก', 'Save and leave'))),
           )),
         ],
       ),
@@ -297,19 +298,19 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_text('ลบเทมเพลตนี้?', 'Delete this template?')),
-        content: Text(template.title),
+        title: PostDeeBalancedWrap(child: Text(_text('ลบเทมเพลตนี้?', 'Delete this template?'))),
+        content: PostDeeBalancedWrap(child: Text(template.title)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(_text('ยกเลิก', 'Cancel')),
+            child: PostDeeBalancedWrap(child: Text(_text('ยกเลิก', 'Cancel'))),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(dialogContext).colorScheme.error,
             ),
-            child: Text(_text('ลบ', 'Delete')),
+            child: PostDeeBalancedWrap(child: Text(_text('ลบ', 'Delete'))),
           ),
         ],
       ),
@@ -353,13 +354,13 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
       children: [
-        Text(
+        PostDeeBalancedWrap(child: Text(
           _text('เทมเพลต', 'Templates'),
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 color: AppTheme.textPrimary,
                 fontWeight: FontWeight.w700,
               ),
-        ),
+        )),
         const SizedBox(height: 14),
         PostDeeCard(
           child: Column(
@@ -382,14 +383,14 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                   ),
                   const SizedBox(width: 9),
                   Expanded(
-                    child: Text(
+                    child: PostDeeBalancedWrap(child: Text(
                       _text('สร้างเทมเพลตใหม่', 'New template'),
                       style: TextStyle(
                         fontSize: AppTheme.fontBody,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.textPrimary,
                       ),
-                    ),
+                    )),
                   ),
                 ],
               ),
@@ -429,9 +430,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                             ? null
                             : _saveTemplate,
                         icon: const Icon(Icons.save_outlined, size: 19),
-                        label: Text(_isSaving
+                        label: PostDeeBalancedWrap(child: Text(_isSaving
                             ? _text('กำลังบันทึก...', 'Saving...')
-                            : _text('บันทึกเทมเพลต', 'Save template')),
+                            : _text('บันทึกเทมเพลต', 'Save template'))),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppTheme.actionBackground,
                           foregroundColor: Colors.white,
@@ -458,9 +459,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                           ? null
                           : _loadTemplates,
                       icon: const Icon(Icons.sync, size: 18),
-                      label: Text(_isLoading
+                      label: PostDeeBalancedWrap(child: Text(_isLoading
                           ? _text('กำลังโหลดเทมเพลต...', 'Loading templates...')
-                          : _text('รีเฟรชเทมเพลต', 'Refresh')),
+                          : _text('รีเฟรชเทมเพลต', 'Refresh'))),
                     )),
                   ),
                 ],
@@ -481,13 +482,13 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
           ),
           const SizedBox(height: AppTheme.spaceMd),
         ],
-        Text(
+        PostDeeBalancedWrap(child: Text(
           _text('เทมเพลตที่บันทึกไว้', 'Saved templates'),
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: AppTheme.textPrimary,
                 fontWeight: FontWeight.w700,
               ),
-        ),
+        )),
         const SizedBox(height: AppTheme.spaceMd),
         if (_templates.isEmpty && _hasLoaded && !_isLoading)
           const _EmptyTemplateCard()
@@ -545,7 +546,7 @@ class _EmptyTemplateCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             _templateText(context, 'ยังไม่มีเทมเพลตที่บันทึกไว้',
                 'No saved templates yet'),
             style: TextStyle(
@@ -553,9 +554,9 @@ class _EmptyTemplateCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
               color: AppTheme.textPrimary,
             ),
-          ),
+          )),
           const SizedBox(height: 5),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             _templateText(
                 context,
                 'บันทึกข้อความที่ใช้บ่อยไว้ด้านบน\nแล้วหยิบมาใส่แคปชั่นตอนสร้างโพสต์',
@@ -566,7 +567,7 @@ class _EmptyTemplateCard extends StatelessWidget {
               height: 1.5,
               color: AppTheme.textMuted,
             ),
-          ),
+          )),
         ],
       ),
     );
@@ -595,14 +596,14 @@ class _SavedTemplateRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
+                child: PostDeeBalancedWrap(child: Text(
                   template.title,
                   style: TextStyle(
                     fontSize: AppTheme.fontLabel,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.textPrimary,
                   ),
-                ),
+                )),
               ),
               IconButton(
                 key: ValueKey('template-delete-${template.id}'),
@@ -618,14 +619,14 @@ class _SavedTemplateRow extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
+          PostDeeBalancedWrap(child: Text(
             template.body,
             style: TextStyle(
               fontSize: AppTheme.fontCaption,
               height: 1.5,
               color: AppTheme.textSecondary,
             ),
-          ),
+          )),
         ],
       ),
     );

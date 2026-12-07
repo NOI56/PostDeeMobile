@@ -100,6 +100,15 @@ import {
 } from './modules/postProxy/postProxyScheduleGuard.js';
 import { createInMemoryMonthlyAddonStore, type MonthlyAddonStore } from './modules/billing/monthlyAddonStore.js';
 import { createPrismaMonthlyAddonRepository, type PrismaMonthlyAddonClient } from './modules/billing/prismaMonthlyAddonRepository.js';
+import {
+  createFreeWelcomeService,
+  createInMemoryFreeWelcomeGrantStore,
+  type FreeWelcomeGrantStore
+} from './modules/freeWelcome/freeWelcomeGrant.js';
+import {
+  createPrismaFreeWelcomeGrantRepository,
+  type PrismaFreeWelcomeGrantClient
+} from './modules/freeWelcome/prismaFreeWelcomeGrantRepository.js';
 import { createRevenueCatAddonPurchaseClient, type RevenueCatAddonPurchaseClient } from './modules/billing/revenueCatAddonPurchaseClient.js';
 import { registerAddonRoutes } from './modules/billing/addonRoutes.js';
 import { createInMemoryExtraAccountSetStore, type ExtraAccountSetStore } from './modules/billing/extraAccountSetStore.js';
@@ -131,6 +140,11 @@ import {
   createPrismaCapacityAlertStore
 } from './modules/capacity/capacityAlertSource.js';
 import { createCapacityAlertMonitor } from './modules/capacity/capacityAlertMonitor.js';
+import {
+  createMemoryCapacityAlertPushStore,
+  createPrismaCapacityAlertPushStore,
+  type CapacityAlertPushStore
+} from './modules/capacity/capacityAlertPush.js';
 import { createCapacityReportReader } from './modules/capacity/capacityReportReader.js';
 import type {
   AppleSignedNotificationDecoder
@@ -379,12 +393,17 @@ type AppOptions = {
   storePurchaseVerifier?: StorePurchaseVerifier;
   revenueCatSubscriberClient?: RevenueCatSubscriberClient;
   monthlyAddonStore?: MonthlyAddonStore;
+  // Free-plan welcome grants (tests inject the memory store; the default
+  // follows the database).
+  freeWelcomeGrantStore?: FreeWelcomeGrantStore;
   // Paid extra account sets (tests inject the memory store).
   extraAccountSetStore?: ExtraAccountSetStore;
   // Plan sales limits: the owner's switches and the paying-member counts
   // (tests inject memory ones; defaults follow the database).
   capacitySettingsStore?: CapacitySettingsStore;
   salesCountsReader?: SalesCountsReader;
+  // Which capacity alert levels are pushed to the team (tests inject memory).
+  capacityAlertPushStore?: CapacityAlertPushStore;
   revenueCatAddonPurchaseClient?: RevenueCatAddonPurchaseClient;
   appleSignedNotificationDecoder?: AppleSignedNotificationDecoder;
   socialConnectionStore?: SocialConnectionStore;
@@ -930,6 +949,17 @@ export const createApp = (options: AppOptions = {}) => {
   const monthlyAddonStore = options.monthlyAddonStore ?? (prismaClient
     ? createPrismaMonthlyAddonRepository({ prisma: prismaClient as unknown as PrismaMonthlyAddonClient })
     : createInMemoryMonthlyAddonStore({ runWithActiveOwner }));
+  // Basic's one-time welcome grant, shared by billing status, posts and AI
+  // captions. Durable whenever a database is configured. The phone code is
+  // keyed by a subkey of the RevenueCat webhook secret (required in
+  // production), with a fixed development key without it.
+  const freeWelcomeGrantStore = options.freeWelcomeGrantStore ?? (prismaClient
+    ? createPrismaFreeWelcomeGrantRepository({ prisma: prismaClient as unknown as PrismaFreeWelcomeGrantClient })
+    : createInMemoryFreeWelcomeGrantStore());
+  const freeWelcome = createFreeWelcomeService({
+    store: freeWelcomeGrantStore,
+    phoneKeySecret: config.revenueCatWebhookAuthToken
+  });
   const postStore = options.postStore ?? createPostStoreFromConfig({
     config,
     prisma: prismaClient as unknown as PrismaPostClient | undefined,
@@ -1228,7 +1258,9 @@ export const createApp = (options: AppOptions = {}) => {
       smartCaptionGenerationTimeoutMs: options.smartCaptionGenerationTimeoutMs ?? config.captionSmartGenerationTimeoutMs,
       // Smart is offered only with a configured Smart model ("none" hides it).
       smartCaptionsEnabled: config.aiCaptionSmartEnabled &&
-        isSmartCaptionModelConfigured(config.geminiCaptionSmartModel)
+        isSmartCaptionModelConfigured(config.geminiCaptionSmartModel),
+      freeWelcome,
+      postStore
     }
   );
   // Account deletion still clears historical AI-edit usage rows.
@@ -1288,6 +1320,8 @@ export const createApp = (options: AppOptions = {}) => {
       },
       // Post answers and new posts name the account set (per-account calendar).
       readAccountSetNumbers: createAccountSetNumberReader(socialConnectionStore),
+      // Basic's post allowance.
+      freeWelcome,
       resolveTikTokCreatorInfo: async ({ userId, target }) => {
         // The TikTok account this post is bound to, in any account set.
         const connection = (await socialConnectionStore.listConnections({ userId, platform: 'TIKTOK' }))
@@ -1383,7 +1417,9 @@ export const createApp = (options: AppOptions = {}) => {
       ...(extraAccountSets.enabled ? { readExtraAccountSets: extraAccountSets.read } : {}),
       ...(freePlanOnPostPeer ? { freePlanPlatforms } : {}),
       // `planSales` on the subscription answer and the purchase-readiness check.
-      planSales
+      planSales,
+      // `freeWelcome` and Basic's legacy allowance fields.
+      freeWelcome
     }
   );
   const revenueCatSubscriberClient =
@@ -1763,6 +1799,7 @@ export const createApp = (options: AppOptions = {}) => {
   const accountRoutes = registerAccountRoutes(router, accountDeletionAuthMiddleware, {
     monthlyAddonStore,
     extraAccountSetStore,
+    freeWelcomeGrantStore,
     postStore,
     templateStore,
     channelPresetStore,
@@ -1814,6 +1851,11 @@ export const createApp = (options: AppOptions = {}) => {
     source: prismaClient ? createPrismaCapacityAlertSource(prismaClient as unknown as PrismaClient) : createMemoryCapacityAlertSource(),
     alertStore: capacityAlertStore
   });
+  // The owner's push mode (ALL, PROBLEM_ONLY or OFF): one store for the
+  // capacity page that saves it and the monitor below that follows it.
+  const capacityAlertPushStore = options.capacityAlertPushStore ?? (prismaClient
+    ? createPrismaCapacityAlertPushStore(prismaClient as unknown as PrismaClient, options.now)
+    : createMemoryCapacityAlertPushStore({ now: options.now }));
   if (config.adminConsole) {
     const adminVerifier = options.adminFirebaseVerifier ??
       (firebaseAdminAuth ? createFirebaseAdminTokenVerifier(firebaseAdminAuth) : undefined);
@@ -1835,7 +1877,7 @@ export const createApp = (options: AppOptions = {}) => {
       extensions: createAdminExtensions({ prisma: prismaClient ? prismaClient as unknown as PrismaClient : undefined, now: options.now,
         actionLog: adminActionLog,
         // The same store and service the member routes read, so an owner's save can clear their cache.
-        capacity: { settings: capacitySettingsStore, planSales, readReport: readCapacityReport } }),
+        capacity: { settings: capacitySettingsStore, planSales, readReport: readCapacityReport, alertPush: capacityAlertPushStore } }),
       testOnly: config.nodeEnv === 'test', testPreviewToken: options.adminTestPreviewToken
     });
   }
@@ -1912,12 +1954,13 @@ export const createApp = (options: AppOptions = {}) => {
   }
 
   // Pushes owners and viewers when a capacity check reaches WATCH or PROBLEM
-  // (admin console only: they are its allowlisted UIDs). Created but NOT
-  // started here; server.ts starts it.
+  // and the owner's push mode allows that level (admin console only: they are
+  // its allowlisted UIDs). Created but NOT started here; server.ts starts it.
   if (config.adminConsole) {
     app.locals.capacityAlertMonitor = createCapacityAlertMonitor({
       readReport: readCapacityReport,
       alertStore: capacityAlertStore,
+      readPushMode: async () => (await capacityAlertPushStore.read()).mode,
       notify: createCapacityTeamNotifier({
         deviceTokenStore,
         pushSender: { send: (message) => (teamAlertPushSender ??= createPushSenderFromConfig({ config })).send(message) },

@@ -2,10 +2,11 @@ part of 'uploader_screen.dart';
 
 /// Where the seller meets "trim to fit" in the wizard: the clip step's
 /// long-clip box ("Trim video to fit", uploader_long_clip.dart), the length
-/// card's "Edit part" on each trimmed channel, the channel rows and the
-/// review lines. Next never opens a trim sheet: a channel that is still too
-/// long stays marked on the clip step and the channels step, and the clip
-/// step's Next refuses while a selected one is. Choices only record ranges through
+/// card's "Edit part" on each trimmed channel, and the review lines. The
+/// channels step shows nothing about length (owner decision 2026-12-07).
+/// Next never opens a trim sheet: a channel that is still too long stays
+/// marked on the clip step, and the clip step's Next refuses while a
+/// selected one is. Choices only record ranges through
 /// [_setChannelTrimRanges]; nothing is cut until the post is sent
 /// (uploader_trim_send.dart). On phones "Choose" opens the clip editor,
 /// where any edit beyond a plain part replaces the clip on every channel
@@ -89,65 +90,7 @@ extension _UploaderTrimFlow on _UploaderScreenState {
       _activeDraftUploadedMedia == null &&
       !_requiresNewSubmissionAttempt;
 
-  /// A tap on a too-long channel row without a part: trim it for that
-  /// channel (automatically or with the trimmer), then select it.
-  Future<void> _offerChannelTrim(SocialPlatform platform) async {
-    final source = _videoDurationSeconds;
-    final rule = _channelTrimRule(platform);
-    if (!_channelTrimEditable ||
-        _channelTrimFlowOpen ||
-        widget.clipGroupEditor ||
-        source == null ||
-        rule == null ||
-        !_channelNeedsTrimRange(platform)) {
-      return;
-    }
-    final isCurrent = _trimStepGuard(2);
-    _channelTrimFlowOpen = true;
-    try {
-      final choice = await showVideoTrimChoiceSheet(
-        context,
-        sourceDurationSeconds: source,
-        overLength: {platform: rule},
-      );
-      if (!isCurrent()) return;
-      final Map<SocialPlatform, ChannelTrimRange>? ranges;
-      switch (choice) {
-        case VideoTrimChoice.automatic:
-          ranges = {
-            platform: automaticChannelTrimRange(
-                sourceDurationSeconds: source, rule: rule),
-          };
-        case VideoTrimChoice.choose:
-          final session = PostDeeAuthSessionStore.instance.captureSession();
-          final clip = _localFilePathController.text.trim();
-          ranges = await _openChannelTrimmer({platform: rule},
-              initialPlatform: platform);
-          if (!isCurrent()) {
-            // The editor's new clip replaced this one on every channel: send
-            // this channel the new clip when it fits.
-            if (mounted &&
-                session.isCurrent &&
-                _currentStep == 2 &&
-                _localFilePathController.text.trim() != clip &&
-                !_channelNeedsTrimRange(platform) &&
-                _durationProblem(platform) == null) {
-              _setPlatformSelected(platform, true);
-            }
-            return;
-          }
-        case null:
-          ranges = null;
-      }
-      if (ranges != null && _setChannelTrimRanges(ranges)) {
-        _setPlatformSelected(platform, true);
-      }
-    } finally {
-      _channelTrimFlowOpen = false;
-    }
-  }
-
-  /// "Edit part" on a trimmed channel's row.
+  /// "Edit part" on a trimmed channel in the clip step's length card.
   Future<void> _editChannelTrimRange(SocialPlatform platform) async {
     final rule = _channelTrimRule(platform);
     if (!_channelTrimEditable ||
@@ -218,13 +161,7 @@ extension _UploaderTrimFlow on _UploaderScreenState {
     };
   }
 
-  /// "Trimmed to 1:29.5 (0:00.0–1:29.5)" for each channel row with a part.
-  Map<SocialPlatform, String> _channelTrimRowLabels(BuildContext context) => {
-        for (final entry in _channelTrimRangesInOrder.entries)
-          entry.key:
-              keepWordsTogether(_channelTrimPartLabel(context, entry.value)),
-      };
-
+  /// "Trimmed to 1:29.5 (0:00.0–1:29.5)".
   String _channelTrimPartLabel(BuildContext context, ChannelTrimRange range) {
     final length = formatTrimTime(range.durationSeconds);
     final start = formatTrimTime(range.startSeconds);

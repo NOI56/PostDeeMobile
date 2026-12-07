@@ -535,14 +535,22 @@ void main() {
             r'^TikTok requires a video no longer than 10 minutes\. Choose “.+” '
             r'below, or choose another video\.$')),
         findsOneWidget);
-    // The channel stays chosen, and its row still names the limit.
-    await tapVideoEnglishControl(tester, 'uploader-progress-2');
+    // The clip step's length card names the limit in English.
     await revealVideoEnglishControl(
-        tester, find.byKey(const ValueKey('uploader-platform-duration-TIKTOK')));
+        tester, find.byKey(const ValueKey('video-duration-TIKTOK')));
     expect(
-        find.text('TikTok requires a video no longer than 10 minutes. '
-            'This video cannot be posted to this channel.'),
+        find.descendant(
+            of: find.byKey(const ValueKey('video-duration-TIKTOK')),
+            matching: find.text('100 seconds too long')),
         findsOneWidget);
+    // The channel stays chosen; its row says nothing about length (owner
+    // decision 2026-12-07).
+    await tapVideoEnglishControl(tester, 'uploader-progress-2');
+    await revealVideoEnglishControl(tester, channelEnglishRow('TIKTOK'));
+    expect(find.byKey(const ValueKey('uploader-platform-duration-TIKTOK')),
+        findsNothing);
+    expect(find.textContaining('This video cannot be posted to this channel'),
+        findsNothing);
     expect(channelEnglishIsSelected(tester, 'TIKTOK'), isTrue);
     expect(find.byType(PublishReviewSummary), findsNothing);
     expect(fixture.store.savedRequests, isEmpty);

@@ -71,11 +71,6 @@ String channelPresetAppliedMessage(
         'Needs a paid plan: {platforms}',
         {'platforms': _platformList(planLocked)}));
   }
-  final tooLong = left(ChannelPresetSkipReason.videoTooLong);
-  if (tooLong.isNotEmpty) {
-    parts.add(_filled(context, 'คลิปยาวเกิน: {platforms}',
-        'Video too long: {platforms}', {'platforms': _platformList(tooLong)}));
-  }
   if (tikTokChoicesPerClip) parts.add(channelPresetTikTokChoicesLine(context));
   return parts.join(' · ');
 }

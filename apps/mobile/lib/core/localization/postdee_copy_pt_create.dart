@@ -496,8 +496,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Não conectado: {platforms}',
   'Saved account no longer available: {platforms}':
       'A conta salva não está mais disponível: {platforms}',
-  'Video too long: {platforms}':
-      'Vídeo longo demais: {platforms}',
   'Loading saved channel sets':
       'Carregando grupos de canais salvos',
   'Name this set':
@@ -542,8 +540,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Revise os detalhes e escolha quando postar.',
   'Keep this screen open while your post is being prepared and sent. You cannot cancel until this step finishes.':
       'Mantenha esta tela aberta enquanto seu post é preparado e enviado. Não é possível cancelar até esta etapa terminar.',
-  'Edit channels':
-      'Editar canais',
   'No video selected':
       'Nenhum vídeo selecionado',
   'Your video':
@@ -2316,8 +2312,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'Cortado para {length} ({start}–{end})',
   'Edit trim':
       'Editar corte',
-  'Tap to trim to fit':
-      'Toque para cortar no tamanho certo',
   'Sends {start}–{end}':
       'Envia {start}–{end}',
   'Sends {start}–{end} ({length})':

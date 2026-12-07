@@ -9,6 +9,7 @@ import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
+import '../notifications/post_result_signal.dart';
 import '../platforms/account_set_picker.dart';
 import '../platforms/connections_screen.dart' show connectablePlatforms;
 import '../platforms/social_platform.dart';
@@ -85,6 +86,7 @@ class CalendarScreen extends StatefulWidget {
     this.loadSocialConnections,
     this.initialWeekView = true,
     this.layoutBuilder,
+    this.postResultSignal,
   });
 
   final int refreshToken;
@@ -131,6 +133,9 @@ class CalendarScreen extends StatefulWidget {
   /// null keeps the phone layout.
   final CalendarLayoutBuilder? layoutBuilder;
 
+  /// Post results that reached the app; null uses the app's shared signal.
+  final PostResultSignal? postResultSignal;
+
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
 }
@@ -162,6 +167,7 @@ class _CalendarScreenState extends State<CalendarScreen>
   Object? _loadError;
   List<CalendarPostResult> _posts = const [];
   Timer? _queuedRefreshTimer;
+  StreamSubscription<PostResultEvent>? _postResults;
   late DateTime _visibleMonth;
   // Start of the oldest period the user has viewed; history loads back to it.
   late DateTime _historyStart;
@@ -233,11 +239,27 @@ class _CalendarScreenState extends State<CalendarScreen>
     final now = _now();
     _visibleMonth = DateTime(now.year, now.month);
     _historyStart = _initialHistoryStart(now);
+    _postResults = (widget.postResultSignal ?? PostResultSignal.instance)
+        .events
+        .listen(_onPostResult);
     if (widget.isActive) {
       unawaited(_loadPosts());
     } else {
       _isLoading = false;
     }
+  }
+
+  /// A post result reached the app: read the posts again quietly, the same
+  /// read as the 30 s status check. A hidden tab or a background app reads
+  /// everything when it comes back, so it needs nothing here.
+  void _onPostResult(PostResultEvent event) {
+    if (!mounted ||
+        !widget.isActive ||
+        !_appIsResumed ||
+        (event.ownerUserId != null && event.ownerUserId != _ownerId)) {
+      return;
+    }
+    unawaited(_loadPosts(silent: true, readAccountSets: false));
   }
 
   @override
@@ -283,6 +305,7 @@ class _CalendarScreenState extends State<CalendarScreen>
   @override
   void dispose() {
     _ownerGeneration++;
+    unawaited(_postResults?.cancel());
     _coverPreviews.dispose();
     PostDeeAuthSessionStore.instance.removeListener(_onSessionChanged);
     WidgetsBinding.instance.removeObserver(this);

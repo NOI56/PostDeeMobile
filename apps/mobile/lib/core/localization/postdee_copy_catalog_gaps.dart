@@ -110,6 +110,57 @@ const catalogGapUiTranslations = <String, (String, String)>{
   'Add background image': ('Thêm ảnh nền', 'Magdagdag ng background image'),
   'Change background image': ('Đổi ảnh nền', 'Palitan ang background image'),
   'Remove background image': ('Xóa ảnh nền', 'Alisin ang background image'),
+  // Account deletion: confirming the member's identity first.
+  'Your account was not deleted': (
+    'Tài khoản của bạn chưa bị xóa',
+    'Hindi na-delete ang account mo'
+  ),
+  'Not confirmed yet. Your account has not been deleted.': (
+    'Chưa xác nhận. Tài khoản của bạn chưa bị xóa.',
+    'Hindi pa nakumpirma. Hindi pa na-delete ang account mo.'
+  ),
+  'That Google account does not match this account. Please choose again.': (
+    'Tài khoản Google đó không khớp với tài khoản này. Vui lòng chọn lại.',
+    'Hindi tugma ang Google account na iyon sa account na ito. Pumili ulit.'
+  ),
+  'Wrong password. Please try again.': (
+    'Sai mật khẩu. Vui lòng thử lại.',
+    'Mali ang password. Subukan muli.'
+  ),
+  'Could not confirm your identity. Your account has not been deleted. Please try again.':
+      (
+    'Không thể xác minh danh tính của bạn. Tài khoản của bạn chưa bị xóa. Vui lòng thử lại.',
+    'Hindi makumpirma ang pagkakakilanlan mo. Hindi pa na-delete ang account mo. Subukan muli.'
+  ),
+  'Enter your password first.': (
+    'Hãy nhập mật khẩu trước.',
+    'Ilagay muna ang password mo.'
+  ),
+  'Confirm your identity': (
+    'Xác minh danh tính',
+    'Kumpirmahin ang pagkakakilanlan mo'
+  ),
+  'For your safety, choose the Google account you sign in with again. Your account is deleted right after.':
+      (
+    'Để bảo mật, hãy chọn lại tài khoản Google bạn dùng để đăng nhập. Tài khoản sẽ bị xóa ngay sau đó.',
+    'Para sa seguridad mo, piliin muli ang Google account na ginagamit mo sa pag-sign in. Ide-delete agad ang account pagkatapos.'
+  ),
+  'For your safety, enter the password for this account again. Your account is deleted right after.':
+      (
+    'Để bảo mật, hãy nhập lại mật khẩu của tài khoản này. Tài khoản sẽ bị xóa ngay sau đó.',
+    'Para sa seguridad mo, ilagay muli ang password ng account na ito. Ide-delete agad ang account pagkatapos.'
+  ),
+  'Confirm with Google': ('Xác nhận với Google', 'Kumpirmahin sa Google'),
+  'Confirm and delete': ('Xác nhận và xóa', 'Kumpirmahin at i-delete'),
+  'Account deletion is not finished': (
+    'Chưa xóa xong tài khoản',
+    'Hindi pa tapos ang pag-delete ng account'
+  ),
+  'For your safety, confirm your identity again. Tap Delete account again and follow the steps.':
+      (
+    'Để bảo mật, hãy xác minh danh tính lại. Nhấn Xóa tài khoản lần nữa và làm theo các bước.',
+    'Para sa seguridad, kumpirmahin muli ang pagkakakilanlan mo. I-tap muli ang I-delete ang account at sundin ang mga hakbang.'
+  ),
 };
 
 /// Japanese for the keys of [catalogGapUiTranslations].
@@ -164,6 +215,25 @@ const catalogGapJapaneseTranslations = <String, String>{
   'Add background image': '背景画像を追加',
   'Change background image': '背景画像を変更',
   'Remove background image': '背景画像を削除',
+  'Your account was not deleted': 'アカウントは削除されていません',
+  'Not confirmed yet. Your account has not been deleted.':
+      'まだ確認されていません。アカウントは削除されていません。',
+  'That Google account does not match this account. Please choose again.':
+      '選んだGoogleアカウントはこのアカウントと一致しません。もう一度選んでください。',
+  'Wrong password. Please try again.': 'パスワードが違います。もう一度お試しください。',
+  'Could not confirm your identity. Your account has not been deleted. Please try again.':
+      '本人確認ができませんでした。アカウントは削除されていません。もう一度お試しください。',
+  'Enter your password first.': '先にパスワードを入力してください。',
+  'Confirm your identity': '本人確認',
+  'For your safety, choose the Google account you sign in with again. Your account is deleted right after.':
+      '安全のため、ログインに使っているGoogleアカウントをもう一度選んでください。選ぶとすぐにアカウントが削除されます。',
+  'For your safety, enter the password for this account again. Your account is deleted right after.':
+      '安全のため、このアカウントのパスワードをもう一度入力してください。入力するとすぐにアカウントが削除されます。',
+  'Confirm with Google': 'Googleで確認',
+  'Confirm and delete': '確認して削除',
+  'Account deletion is not finished': 'アカウントの削除が完了していません',
+  'For your safety, confirm your identity again. Tap Delete account again and follow the steps.':
+      '安全のため、もう一度本人確認が必要です。「アカウントを削除」をもう一度タップして、手順に従ってください。',
 };
 
 /// Latin-American Spanish for the keys of [catalogGapUiTranslations].
@@ -220,6 +290,26 @@ const catalogGapSpanishTranslations = <String, String>{
   'Add background image': 'Agregar imagen de fondo',
   'Change background image': 'Cambiar imagen de fondo',
   'Remove background image': 'Quitar imagen de fondo',
+  'Your account was not deleted': 'Tu cuenta no se eliminó',
+  'Not confirmed yet. Your account has not been deleted.':
+      'Aún no se confirmó. Tu cuenta no se eliminó.',
+  'That Google account does not match this account. Please choose again.':
+      'Esa cuenta de Google no coincide con esta cuenta. Elige de nuevo.',
+  'Wrong password. Please try again.':
+      'Contraseña incorrecta. Intenta de nuevo.',
+  'Could not confirm your identity. Your account has not been deleted. Please try again.':
+      'No se pudo confirmar tu identidad. Tu cuenta no se eliminó. Intenta de nuevo.',
+  'Enter your password first.': 'Primero escribe tu contraseña.',
+  'Confirm your identity': 'Confirma tu identidad',
+  'For your safety, choose the Google account you sign in with again. Your account is deleted right after.':
+      'Por tu seguridad, vuelve a elegir la cuenta de Google con la que inicias sesión. Tu cuenta se eliminará justo después.',
+  'For your safety, enter the password for this account again. Your account is deleted right after.':
+      'Por tu seguridad, vuelve a escribir la contraseña de esta cuenta. Tu cuenta se eliminará justo después.',
+  'Confirm with Google': 'Confirmar con Google',
+  'Confirm and delete': 'Confirmar y eliminar',
+  'Account deletion is not finished': 'La eliminación de la cuenta no terminó',
+  'For your safety, confirm your identity again. Tap Delete account again and follow the steps.':
+      'Por tu seguridad, confirma tu identidad de nuevo. Toca Eliminar cuenta otra vez y sigue los pasos.',
 };
 
 /// Brazilian Portuguese for the keys of [catalogGapUiTranslations].
@@ -275,4 +365,23 @@ const catalogGapPortugueseTranslations = <String, String>{
   'Add background image': 'Adicionar imagem de fundo',
   'Change background image': 'Trocar imagem de fundo',
   'Remove background image': 'Remover imagem de fundo',
+  'Your account was not deleted': 'Sua conta não foi excluída',
+  'Not confirmed yet. Your account has not been deleted.':
+      'Ainda não confirmado. Sua conta não foi excluída.',
+  'That Google account does not match this account. Please choose again.':
+      'Essa conta do Google não corresponde a esta conta. Escolha de novo.',
+  'Wrong password. Please try again.': 'Senha incorreta. Tente de novo.',
+  'Could not confirm your identity. Your account has not been deleted. Please try again.':
+      'Não foi possível confirmar sua identidade. Sua conta não foi excluída. Tente de novo.',
+  'Enter your password first.': 'Primeiro digite sua senha.',
+  'Confirm your identity': 'Confirme sua identidade',
+  'For your safety, choose the Google account you sign in with again. Your account is deleted right after.':
+      'Para sua segurança, escolha de novo a conta do Google que você usa para entrar. Sua conta será excluída logo em seguida.',
+  'For your safety, enter the password for this account again. Your account is deleted right after.':
+      'Para sua segurança, digite de novo a senha desta conta. Sua conta será excluída logo em seguida.',
+  'Confirm with Google': 'Confirmar com o Google',
+  'Confirm and delete': 'Confirmar e excluir',
+  'Account deletion is not finished': 'A exclusão da conta não terminou',
+  'For your safety, confirm your identity again. Tap Delete account again and follow the steps.':
+      'Para sua segurança, confirme sua identidade de novo. Toque em Excluir conta outra vez e siga as etapas.',
 };

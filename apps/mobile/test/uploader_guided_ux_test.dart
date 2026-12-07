@@ -168,11 +168,14 @@ class _Fixture {
         ),
       );
 
-  void expectNoSubmission({int expectedUploads = 0}) {
+  /// [expectedDraftSaves]: leaving the app quietly saves the post as a
+  /// draft (launch audit B4).
+  void expectNoSubmission(
+      {int expectedUploads = 0, int expectedDraftSaves = 0}) {
     expect(uploads, expectedUploads);
     expect(readiness, 0);
     expect(posts, 0);
-    expect(drafts.savedRequests, isEmpty);
+    expect(drafts.savedRequests, hasLength(expectedDraftSaves));
   }
 }
 
@@ -492,7 +495,7 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
         await tester.pumpAndSettle();
         expect(tester.binding.hasScheduledFrame, isFalse);
-        fixture.expectNoSubmission();
+        fixture.expectNoSubmission(expectedDraftSaves: 1);
         tester.binding
             .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
         await tester.pumpAndSettle();
@@ -521,7 +524,8 @@ void main() {
               : 1);
       await gesture.cancel();
       await tester.pumpAndSettle();
-      fixture.expectNoSubmission();
+      fixture.expectNoSubmission(
+          expectedDraftSaves: mode == 'background' ? 1 : 0);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpWidget(const SizedBox.shrink());
     }

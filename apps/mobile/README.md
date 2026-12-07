@@ -1,5 +1,46 @@
 # PostDee Mobile
 
+## Launch audit fixes, group B (2026-12-08)
+
+Branch `claude/launch-audit-group-b`. Items B1–B5 of the pre-launch check
+(report: `output/launch-audit-2026-12-08/README.md`, not in git); the owner
+asked "เริ่มแก้ B1–B5" and to ship one combined store build afterwards.
+
+- B1, results show without a pull to refresh: the post-result push now also
+  tells Home, All posts, Calendar and Post details to read their posts again
+  (`features/notifications/post_result_signal.dart`), and Home and All posts
+  read again 20 seconds after a listed scheduled post's time, every 30
+  seconds while one is sending, and every 30 seconds while a scheduled post
+  past its time still shows as waiting (for up to an hour)
+  (`features/shared/post_status_recheck.dart`). Reads run only while the
+  screen is shown and the app is in front. The website Home is unchanged.
+- B2 and B3 are server fixes (free-plan posts no longer stay "sending" after
+  a restart, and a slow PostPeer result is checked in the background instead
+  of failing); see `docs/history/API-history.md`. The app already shows a
+  platform result `PUBLISHING` as "กำลังส่ง".
+- B4, work in progress survives the app being killed: when the create-post
+  screen goes to the background with a clip picked, it saves a draft
+  (`features/uploader/uploader_autosave.dart`, a part of `uploader_screen.dart`;
+  the draft-request and caption-context helpers moved there too). "ออกโดยไม่บันทึก"
+  deletes a draft that only this background save created; a draft the seller
+  saved, or opened from the drafts list or Home, is kept (with whatever the
+  background save last wrote). A failed delete is silent.
+- B5, account deletion asks for the sign-in again first: a Google or
+  email/password member whose sign-in is more than 3 minutes old chooses the
+  same Google account again or types the password before `DELETE /account`
+  (`features/auth/account_deletion_reauthenticator.dart`,
+  `features/profile/account_deletion_identity_check.dart`), on the phone and
+  the website, so the server's 5-minute rule no longer ends in "sign out and
+  sign in again". Deletion errors show in a card that stays instead of a
+  toast, and the remaining `403 ACCOUNT_REAUTHENTICATION_REQUIRED` text says
+  to tap Delete account again and follow the steps.
+- 13 new English messages have Vietnamese, Filipino, Japanese, Spanish and
+  Portuguese text in `core/localization/postdee_copy_catalog_gaps.dart`.
+- Not checked on a device; no APK yet. Owed device checks: Google and email
+  re-sign-in before deletion (same account, another account, closing the
+  sheet, wrong then right password), the banner refreshing Home after a real
+  scheduled post, and a draft surviving a killed app.
+
 ## Launch audit fixes, group A (2026-12-08)
 
 Branch `claude/launch-audit-group-a`. The owner asked for a detailed

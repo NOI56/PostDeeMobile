@@ -51,6 +51,13 @@ export type PlatformPublishInput = {
   platform: Platform;
   platformSettings?: PlatformSettings | null;
   platformTargets?: PlatformTargets | null;
+  // In-process scheduler only (deferUnconfirmedResults): called once when the
+  // provider has accepted the post and is still working on it, before the
+  // publisher waits for the result. True when the platform is now saved as
+  // waiting with the provider's post id (`nextCheckAt`: when the background
+  // result check may first read it). Only then may the publisher end its
+  // wait with PublishResultPendingError instead of an unknown outcome.
+  onProviderAccepted?: (accepted: { providerPostId: string; nextCheckAt: string }) => Promise<boolean>;
 };
 
 export type PlatformPublishSuccess = {
@@ -70,8 +77,29 @@ export type PlatformPublishFailure = {
 
 export type PlatformPublishResult = PlatformPublishSuccess | PlatformPublishFailure;
 
+// A read of a post the provider accepted earlier: still working on it, the
+// platform's final success, or a failure it reported for sure (`error` is
+// mapped to the public message like a failure thrown by `publish`).
+export type PlatformPublishResultCheck =
+  | { status: 'PUBLISHING' }
+  | PlatformPublishSuccess
+  | { status: 'FAILED'; error: unknown };
+
+export type PlatformPublishResultCheckInput = {
+  userId: string;
+  postId: string;
+  platform: Platform;
+  providerPostId: string;
+  platformSettings?: PlatformSettings | null;
+};
+
 export type PlatformPublisher = {
   publish: (input: PlatformPublishInput) => Promise<PlatformPublishSuccess>;
+  // Read-only and safe to repeat. Publishers that can hand a post over
+  // before it is final (PostPeer) offer it; the in-process scheduler then
+  // finishes such platforms in the background (inProcessPublishResults.ts).
+  // A thrown error means "could not read now".
+  checkResult?: (input: PlatformPublishResultCheckInput) => Promise<PlatformPublishResultCheck>;
 };
 
 /**
@@ -145,6 +173,23 @@ export class PublishOutcomeUnknownError extends Error {
   }
 }
 
+/**
+ * The provider accepted the post and is still working on it, and the
+ * platform is saved as waiting with the provider's post id (see
+ * PlatformPublishInput.onProviderAccepted). Not a failure: the background
+ * result check finishes the platform, so nothing is recorded as FAILED and
+ * no push is sent now.
+ */
+export class PublishResultPendingError extends Error {
+  readonly providerPostId: string;
+
+  constructor(providerPostId: string, message = 'The provider is still processing the post') {
+    super(message);
+    this.name = 'PublishResultPendingError';
+    this.providerPostId = providerPostId;
+  }
+}
+
 /** A known terminal rejection; no provider text is carried into public output. */
 export class PlatformPublishRejectionError extends Error {
   readonly code = 'TIKTOK_FRAME_RATE_CHECK_FAILED' as const;
@@ -163,8 +208,17 @@ export type PublishWorkerResult = {
   postId: string;
   // DEFERRED: every platform was refused by the provider before anything was
   // created, and the caller allowed deferral; nothing was recorded.
-  status: 'PUBLISHED' | 'PARTIAL_FAILED' | 'FAILED' | 'SKIPPED' | 'DEFERRED';
+  // PUBLISHING (deferUnconfirmedResults only): at least one platform is
+  // still being processed by the provider and is saved as waiting
+  // (`pendingPlatforms`); the post stays PUBLISHING and the background
+  // result check finishes it, with the one push.
+  status: 'PUBLISHED' | 'PARTIAL_FAILED' | 'FAILED' | 'SKIPPED' | 'DEFERRED' | 'PUBLISHING';
+  // Final results only; a pending platform is not listed here.
   platformResults: PlatformPublishResult[];
+  pendingPlatforms?: Platform[];
+  // FAILED platforms whose outcome is unknown (they may have been
+  // published); the push says the result could not be confirmed.
+  unconfirmedPlatforms?: Platform[];
   // Internal deletion barrier evidence; public post/platform statuses stay unchanged.
   requiresReconciliation?: true;
   // Set when the provider refused at least one platform without creating it;
@@ -186,7 +240,9 @@ const publicPlatformPublishErrorMessage =
   'Publishing to this platform failed. Please try again later.';
 const publicTikTokFrameRateErrorMessage =
   'TikTok rejected this video because its frame rate validation failed. Export the video again before retrying.';
-const publicPublishOutcomeUnknownErrorMessage =
+// The app maps this exact text to its own wording ("could not be confirmed",
+// never "failed"), so it must not change.
+export const publicPublishOutcomeUnknownErrorMessage =
   'Publishing result could not be confirmed. Check the platform before trying again.';
 const publicCleanupErrorMessage = 'Video cleanup failed. Please try again later.';
 
@@ -332,7 +388,9 @@ export const processPublishJob = async ({
   maxPublishAttempts = 3,
   publishRetryBackoffMs = 1_000,
   sleep = wait,
-  deferProviderRefusals = false
+  deferProviderRefusals = false,
+  deferUnconfirmedResults = false,
+  now = () => new Date().toISOString()
 }: {
   jobData: BullMqPublishJobData;
   publisher?: PlatformPublisher;
@@ -345,6 +403,14 @@ export const processPublishJob = async ({
   // When every platform is refused by the provider before anything is
   // created, return DEFERRED (nothing recorded) instead of FAILED results.
   deferProviderRefusals?: boolean;
+  // In-process scheduler with a background result check: a platform the
+  // provider accepted but had not finished is saved as waiting (status
+  // PUBLISHING with the provider's post id) before the publisher waits, and
+  // a wait that runs out leaves it waiting instead of failing it. Final
+  // results are saved as soon as each platform has one, so a restart keeps
+  // them. Off (the BullMQ worker): exactly as before.
+  deferUnconfirmedResults?: boolean;
+  now?: () => string;
 }): Promise<PublishWorkerResult> => {
   const attemptLimit = Math.max(1, Math.floor(maxPublishAttempts));
   const retryBackoffMs = Math.max(0, publishRetryBackoffMs);
@@ -352,11 +418,41 @@ export const processPublishJob = async ({
   let requiresReconciliation = false;
   const refusals: ProviderRefusal[] = [];
   const unsentPlatforms = new Set<Platform>();
-  const platformResults = await Promise.all(
-    uniquePlatforms.map(async (platform): Promise<PlatformPublishResult> => {
+  const unconfirmedPlatforms = new Set<Platform>();
+  const pendingPlatforms = new Set<Platform>();
+  const ownerId = jobData.userId;
+  const waitingStore = deferUnconfirmedResults && ownerId ? platformPublishStore.inProcess : undefined;
+  const markWaiting = (platform: Platform) => waitingStore
+    ? async ({ providerPostId, nextCheckAt }: { providerPostId: string; nextCheckAt: string }) => {
+        try {
+          return await waitingStore.markAccepted({
+            postId: jobData.postId, userId: ownerId!, platform, providerPostId, acceptedAt: now(), nextCheckAt
+          });
+        } catch (error) {
+          // Not saved: the publisher waits as before and an unfinished
+          // result stays an unknown outcome.
+          reportMonitoringError(error, { operation: 'publishing.markAccepted', platform });
+          return false;
+        }
+      }
+    : undefined;
+  // Saves a final result at once (best effort; every result is saved again
+  // below). A refusal waits for the end, so a post whose every platform was
+  // refused can still go back to the queue with nothing recorded.
+  const recordEarly = async (result: PlatformPublishResult) => {
+    if (!waitingStore) return;
+    try {
+      await platformPublishStore.recordResults({ postId: jobData.postId, results: [result] });
+    } catch {
+      // The final write below records it again.
+    }
+  };
+  const settledResults = await Promise.all(
+    uniquePlatforms.map(async (platform): Promise<PlatformPublishResult | undefined> => {
+      const onProviderAccepted = markWaiting(platform);
       for (let attempt = 1; attempt <= attemptLimit; attempt += 1) {
         try {
-          return await publisher.publish({
+          const published = await publisher.publish({
             ...(jobData.userId ? { userId: jobData.userId } : {}),
             postId: jobData.postId,
             caption: readEffectivePlatformCaption(jobData.caption, platform, jobData.platformSettings),
@@ -373,9 +469,17 @@ export const processPublishJob = async ({
               : {}),
             ...(jobData.platformTargets
               ? { platformTargets: jobData.platformTargets }
-              : {})
+              : {}),
+            ...(onProviderAccepted ? { onProviderAccepted } : {})
           });
+          await recordEarly(published);
+          return published;
         } catch (error) {
+          if (error instanceof PublishResultPendingError && onProviderAccepted) {
+            // Saved as waiting; the background result check finishes it.
+            pendingPlatforms.add(platform);
+            return undefined;
+          }
           const refused = error instanceof ProviderRefusedPublishError ? error : undefined;
           // Used-up provider credits do not come back within seconds.
           if (error instanceof RetryablePublishError && attempt < attemptLimit &&
@@ -389,6 +493,7 @@ export const processPublishJob = async ({
 
           if (error instanceof PublishOutcomeUnknownError) {
             requiresReconciliation = true;
+            unconfirmedPlatforms.add(platform);
           } else {
             unsentPlatforms.add(platform);
           }
@@ -405,18 +510,42 @@ export const processPublishJob = async ({
             platform,
             error
           });
-          return {
+          const failure: PlatformPublishFailure = {
             platform,
             status: 'FAILED',
             errorMessage: readPublicPublishFailureMessage(error, platform)
           };
+          if (!refused) await recordEarly(failure);
+          return failure;
         }
       }
 
       throw new Error('Publish retry loop exited unexpectedly');
     })
   );
+  const platformResults = settledResults.filter(
+    (result): result is PlatformPublishResult => result !== undefined
+  );
+  const unconfirmed = unconfirmedPlatforms.size > 0 ? { unconfirmedPlatforms: [...unconfirmedPlatforms] } : {};
   const providerRefusal = summarizeProviderRefusals(refusals);
+  if (pendingPlatforms.size > 0) {
+    // The post stays PUBLISHING: final results are saved now, the waiting
+    // platforms already are, and the background check finishes the post.
+    if (platformResults.length > 0) {
+      await platformPublishStore.recordResults({ postId: jobData.postId, results: platformResults });
+    }
+    return {
+      postId: jobData.postId,
+      status: 'PUBLISHING',
+      platformResults,
+      pendingPlatforms: [...pendingPlatforms],
+      ...(requiresReconciliation ? { requiresReconciliation: true as const } : {}),
+      ...(providerRefusal ? { providerRefusal } : {}),
+      ...(unsentPlatforms.size > 0 ? { unsentPlatforms: [...unsentPlatforms] } : {}),
+      ...unconfirmed,
+      cleanup: { status: 'SKIPPED', ...readCleanupMedia(jobData) }
+    };
+  }
   if (deferProviderRefusals && providerRefusal && refusals.length === uniquePlatforms.length &&
       !requiresReconciliation) {
     // The provider created nothing for any platform: record nothing, so the
@@ -483,6 +612,7 @@ export const processPublishJob = async ({
     ...(requiresReconciliation ? { requiresReconciliation: true as const } : {}),
     ...(providerRefusal ? { providerRefusal } : {}),
     ...unsent,
+    ...unconfirmed,
     cleanup: {
       status: 'SKIPPED',
       ...cleanupMedia
@@ -502,8 +632,8 @@ export const mapWorkerStatusToPostStatus = (
     return 'PARTIAL_PUBLISHED';
   }
 
-  if (status === 'SKIPPED' || status === 'DEFERRED') {
-    throw new Error('Skipped or deferred publish jobs do not map to post status');
+  if (status === 'SKIPPED' || status === 'DEFERRED' || status === 'PUBLISHING') {
+    throw new Error('Skipped, deferred or still publishing jobs do not map to a final post status');
   }
 
   return 'FAILED';
@@ -535,6 +665,7 @@ export const processPublishJobForPost = async ({
   deleteVideoAfterPublish = false,
   now = () => new Date().toISOString(),
   deferProviderRefusals = false,
+  deferUnconfirmedResults = false,
   sendThrownFailurePush = () => true
 }: {
   jobData: BullMqPublishJobData;
@@ -555,6 +686,11 @@ export const processPublishJobForPost = async ({
   // notification) instead of failing it. Only the in-process scheduler, which
   // polls due posts again, opts in.
   deferProviderRefusals?: boolean;
+  // See processPublishJob. A platform still processed by the provider keeps
+  // the post PUBLISHING (status 'PUBLISHING', no push); the in-process
+  // scheduler's background result check finishes it. Only that scheduler,
+  // which runs the check, opts in.
+  deferUnconfirmedResults?: boolean;
   // Asked once a failure thrown after the claim has stored FAILED: whether
   // the FAILED push goes out here. Yes by default, since a BullMQ retry finds
   // the post FAILED and stops. The in-process scheduler answers no while it
@@ -601,13 +737,14 @@ export const processPublishJobForPost = async ({
     // Best-effort push: never let a notification failure affect publishing.
     // `failedPlatforms` lets the push name them; a whole-post failure (plan
     // ended, thrown error) keeps the generic text.
-    const notify = async (outcome: PostStatus, failedPlatforms: Platform[] = []) => {
+    const notify = async (outcome: PostStatus, failedPlatforms: Platform[] = [], unconfirmedPlatforms: Platform[] = []) => {
       try {
         await notifier.notifyPublishResult({
           userId: jobData.userId,
           postId: jobData.postId,
           outcome: outcome as 'PUBLISHED' | 'PARTIAL_PUBLISHED' | 'FAILED',
-          ...(failedPlatforms.length > 0 ? { failedPlatforms } : {})
+          ...(failedPlatforms.length > 0 ? { failedPlatforms } : {}),
+          ...(unconfirmedPlatforms.length > 0 ? { unconfirmedPlatforms } : {})
         });
       } catch {
         // Swallow: the post status is already persisted; push is non-critical.
@@ -681,7 +818,9 @@ export const processPublishJobForPost = async ({
         storage,
         platformPublishStore,
         deleteVideoAfterPublish,
-        deferProviderRefusals
+        deferProviderRefusals,
+        deferUnconfirmedResults,
+        now
       });
       if (result.status === 'DEFERRED') {
         // Nothing was created anywhere. The claim changed only the status, so
@@ -693,6 +832,15 @@ export const processPublishJobForPost = async ({
         // A resolved FAILED result can still represent provider-side work whose
         // outcome is unknown. Keep its durable ticket until operator reconciliation.
         retainCurrentOwnerOperation(jobData.userId);
+      }
+      if (result.status === 'PUBLISHING') {
+        // Still being processed by the provider: the post stays PUBLISHING
+        // and the background result check sets its status and sends the one
+        // push. Platforms that surely failed get their units back now.
+        await returnUnsentPostUnits({
+          postStore, postId: jobData.postId, userId: jobData.userId, platforms: result.unsentPlatforms
+        });
+        return result;
       }
       const postStatus = mapWorkerStatusToPostStatus(result.status);
 
@@ -709,7 +857,7 @@ export const processPublishJobForPost = async ({
 
       await notify(postStatus, result.platformResults
         .filter((platformResult) => platformResult.status === 'FAILED')
-        .map((platformResult) => platformResult.platform));
+        .map((platformResult) => platformResult.platform), result.unconfirmedPlatforms);
 
       return result;
     } catch (error) {

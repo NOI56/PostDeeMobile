@@ -14,6 +14,10 @@ export type PublishNotifier = {
     // Destinations that did not publish. A partial or failed push names them
     // when there are few; omitted, empty or unknown keeps the generic text.
     failedPlatforms?: readonly Platform[];
+    // Failed destinations whose result could not be confirmed (the post may
+    // be there). The push then never says "failed": it asks the member to
+    // check those apps before posting again.
+    unconfirmedPlatforms?: readonly Platform[];
   }) => Promise<void>;
 };
 
@@ -61,19 +65,86 @@ const namedFailureBodies: Record<AppLanguage, (names: readonly string[]) => stri
   pt: (names) => `Não foi possível enviar seu vídeo para ${joinNames(names, ', ', ' e ')}. Toque para ver os detalhes.`
 };
 
+// A failed post whose result could not be confirmed: never "failed".
+const unconfirmedTitles: Record<AppLanguage, string> = {
+  th: 'ยังยืนยันผลโพสต์ไม่ได้',
+  en: 'Post not confirmed',
+  vi: 'Chưa xác nhận được bài đăng',
+  tl: 'Hindi pa makumpirma ang post',
+  ja: '投稿を確認できませんでした',
+  es: 'No pudimos confirmar la publicación',
+  pt: 'Não foi possível confirmar a publicação'
+};
+
+// Names the destinations to check (same joins as the failure bodies).
+const namedUnconfirmedBodies: Record<AppLanguage, (names: readonly string[]) => string> = {
+  th: (names) => {
+    const list = joinNames(names, ', ', ' และ ');
+    return `ยังยืนยันไม่ได้ว่าโพสต์ขึ้นใน ${list} หรือไม่ กรุณาเช็กในแอป ${list} ก่อนโพสต์ใหม่`;
+  },
+  en: (names) => {
+    const list = joinNames(names, ', ', ' and ');
+    return `We could not confirm whether the post reached ${list}. Check ${list} before posting again.`;
+  },
+  vi: (names) => {
+    const list = joinNames(names, ', ', ' và ');
+    return `Chưa thể xác nhận bài đăng đã lên ${list} hay chưa. Hãy kiểm tra ${list} trước khi đăng lại.`;
+  },
+  tl: (names) => {
+    const list = joinNames(names, ', ', ' at ');
+    return `Hindi namin makumpirma kung naipost ito sa ${list}. Tingnan muna ang ${list} bago mag-post ulit.`;
+  },
+  ja: (names) => {
+    const list = joinNames(names, '、', '、');
+    return `${list}に投稿されたか確認できませんでした。もう一度投稿する前に${list}を確認してください。`;
+  },
+  es: (names) => {
+    const list = joinNames(names, ', ', names.at(-1)?.startsWith('I') ? ' e ' : ' y ');
+    return `No pudimos confirmar si la publicación llegó a ${list}. Revisa ${list} antes de publicar de nuevo.`;
+  },
+  pt: (names) => {
+    const list = joinNames(names, ', ', ' e ');
+    return `Não conseguimos confirmar se a publicação foi feita em ${list}. Confira ${list} antes de publicar de novo.`;
+  }
+};
+
+// More destinations than the push names, or one it does not know.
+const genericUnconfirmedBodies: Record<AppLanguage, string> = {
+  th: 'ยังยืนยันไม่ได้ว่าโพสต์ขึ้นในบางช่องทางหรือไม่ กรุณาเช็กในแอปของช่องทางนั้นก่อนโพสต์ใหม่',
+  en: 'We could not confirm whether the post reached some channels. Check those apps before posting again.',
+  vi: 'Chưa thể xác nhận bài đăng đã lên một số kênh hay chưa. Hãy kiểm tra các ứng dụng đó trước khi đăng lại.',
+  tl: 'Hindi namin makumpirma kung naipost ito sa ilang channel. Tingnan muna ang mga app na iyon bago mag-post ulit.',
+  ja: '一部のチャンネルに投稿されたか確認できませんでした。もう一度投稿する前に各アプリを確認してください。',
+  es: 'No pudimos confirmar si la publicación llegó a algunos canales. Revisa esas apps antes de publicar de nuevo.',
+  pt: 'Não conseguimos confirmar se a publicação foi feita em alguns canais. Confira esses apps antes de publicar de novo.'
+};
+
 /**
  * The push text for a finished post. A partial or failed post names up to
  * `maxNamedFailedPlatforms` failed destinations in the body and keeps the
  * outcome's title; anything else gets the generic text. The app's notification
  * list re-words only the generic text after a language change; a named body
  * stays in the language it was sent in.
+ *
+ * With unconfirmed destinations (the post may be there) the body asks the
+ * member to check them before posting again, and a failed post gets the
+ * "not confirmed" title instead of "failed"; a partly published post keeps
+ * its title.
  */
 export const publishResultMessage = (
   outcome: PublishOutcome,
   language: AppLanguage,
-  failedPlatforms?: readonly string[]
+  failedPlatforms?: readonly string[],
+  unconfirmedPlatforms?: readonly string[]
 ): { title: string; body: string } => {
   const message = messageForOutcome(outcome, language);
+  if (outcome !== 'PUBLISHED' && unconfirmedPlatforms && unconfirmedPlatforms.length > 0) {
+    const unconfirmedNames = readFailedPlatformNames(unconfirmedPlatforms);
+    return {
+      title: outcome === 'FAILED' ? unconfirmedTitles[language] : message.title,
+      body: unconfirmedNames ? namedUnconfirmedBodies[language](unconfirmedNames) : genericUnconfirmedBodies[language]
+    };
+  }
   const names = outcome === 'PUBLISHED' ? undefined : readFailedPlatformNames(failedPlatforms);
   return names ? { title: message.title, body: namedFailureBodies[language](names) } : message;
 };
@@ -212,7 +283,7 @@ export const createPublishNotifier = ({
   deviceTokenStore: DeviceTokenStore;
   pushSender?: PushSender;
 }): PublishNotifier => ({
-  notifyPublishResult: async ({ userId, postId, outcome, failedPlatforms }) => {
+  notifyPublishResult: async ({ userId, postId, outcome, failedPlatforms, unconfirmedPlatforms }) => {
     if (!userId) {
       return;
     }
@@ -221,7 +292,7 @@ export const createPublishNotifier = ({
       userId,
       deviceTokenStore,
       pushSender,
-      messageForLanguage: language => publishResultMessage(outcome, language, failedPlatforms),
+      messageForLanguage: language => publishResultMessage(outcome, language, failedPlatforms, unconfirmedPlatforms),
       // `outcome` lets an open app pick its result sound; older builds ignore it.
       data: { postId, userId, type: 'publish_result', outcome }
     });

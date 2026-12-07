@@ -5,6 +5,7 @@ import {
   createNoopPublishNotifier
 } from '../modules/notifications/publishNotifier.js';
 import { maxDuePostsPerPoll, type DuePostCursor, type PostStore } from '../modules/posts/postStore.js';
+import { createInProcessPublishResults } from './inProcessPublishResults.js';
 import { reconcileInterruptedPublishes } from './interruptedPublishRecovery.js';
 import type { ReadOwnerPlan } from './scheduledPublishPlan.js';
 import { reportMonitoringError } from '../monitoring/sentryMonitoring.js';
@@ -134,6 +135,7 @@ export const createPublishScheduler = ({
   let sweepTimer: ReturnType<typeof setInterval> | undefined;
   let activeRun: Promise<void> | undefined;
   let activeSideRun: Promise<void> | undefined;
+  let activeResultRun: Promise<void> | undefined;
   let activeSweep: Promise<void> | undefined;
   let dueCursor: DuePostCursor | undefined;
   let stopped = false;
@@ -147,6 +149,21 @@ export const createPublishScheduler = ({
   // While the provider refuses posts, start no publishes until this time.
   let pausedUntilMs = 0;
   const isPaused = () => Date.parse(now()) < pausedUntilMs;
+  // A publisher that can hand a post over before it is final (PostPeer):
+  // such platforms are saved as waiting and finished in the background
+  // (inProcessPublishResults.ts), as are publishes a restart interrupted.
+  // Without it (mock, disabled, a store without waiting rows) every poll
+  // is as before.
+  const inProcessResults = publisher.checkResult && platformPublishStore.inProcess &&
+      platformPublishStore.listForPostIds && postStore.listInterruptedPublishes
+    ? createInProcessPublishResults({
+        postStore, platformPublishStore, checkResult: publisher.checkResult, notifier,
+        ...(onPostSettled ? { onPostSettled } : {}),
+        ...(runWithActiveOwner ? { runWithActiveOwner } : {}),
+        ...(assertOwnerActive ? { assertOwnerActive } : {}),
+        now
+      })
+    : undefined;
 
   const pauseForProviderRefusal = (refusal: ProviderRefusal) => {
     const pauseMs = refusal.reason === 'RATE_LIMITED'
@@ -229,6 +246,7 @@ export const createPublishScheduler = ({
           // A refused post goes back to the queue until it has waited too long.
           deferProviderRefusals:
             Date.parse(post.scheduledAt ?? post.createdAt) + providerRefusalMaxWaitMs > Date.parse(now()),
+          deferUnconfirmedResults: inProcessResults !== undefined,
           // After a provider call the worker's FAILED push is final (no retry
           // below). Before one, this loop retries the post and sends the push
           // itself only when no retry follows.
@@ -242,9 +260,10 @@ export const createPublishScheduler = ({
         }
         if (result.requiresReconciliation) {
           requiresReconciliation = true;
-        } else if (result.status !== 'SKIPPED' && result.status !== 'DEFERRED') {
+        } else if (result.status !== 'SKIPPED' && result.status !== 'DEFERRED' && result.status !== 'PUBLISHING') {
           // A skipped post lost its claim (e.g. it was rescheduled) and a
-          // deferred one went back to the queue; both are still queued.
+          // deferred one went back to the queue; both are still queued. A
+          // post still publishing settles when its result check finishes it.
           await reportSettled(post.id);
         }
         return;
@@ -311,6 +330,16 @@ export const createPublishScheduler = ({
     return activeSideRun;
   };
 
+  // The in-process result checks: their own single flight (a slow status
+  // read never holds back publishing), also while publishing is paused (they
+  // only read). They throttle themselves and never throw.
+  const runResultsOnce = (): Promise<void> => {
+    if (!inProcessResults || stopped) return Promise.resolve();
+    if (activeResultRun) return activeResultRun;
+    activeResultRun = runSideWorkSafely(inProcessResults.runOnce).finally(() => { activeResultRun = undefined; });
+    return activeResultRun;
+  };
+
   const runDueOnce = (): Promise<void> => {
     // While paused after a provider refusal, due posts simply wait.
     if (stopped || isPaused()) return Promise.resolve();
@@ -372,10 +401,12 @@ export const createPublishScheduler = ({
   // have; only the due-post loop can reject.
   const runOnce = async (): Promise<void> => {
     const sideRun = runSideOnce();
+    const resultRun = runResultsOnce();
     try {
       await runDueOnce();
     } finally {
       await sideRun;
+      await resultRun;
     }
   };
 
@@ -424,7 +455,7 @@ export const createPublishScheduler = ({
       if (timer) return Promise.resolve();
       const startGeneration = generation;
       starting = (async () => {
-        if (activeRun || activeSideRun) throw new Error('Publish scheduler is still draining');
+        if (activeRun || activeSideRun || activeResultRun) throw new Error('Publish scheduler is still draining');
         if (requireEmptyBacklogOnStart) {
           let pendingPostCount: Awaited<ReturnType<PostStore['countPublishBacklog']>>;
 
@@ -443,7 +474,11 @@ export const createPublishScheduler = ({
         }
 
         try {
-          const recovery = await reconcileInterruptedPublishes({ postStore, platformPublishStore });
+          // With the result checks, a post they finish by themselves does not
+          // need an operator.
+          const recovery = await reconcileInterruptedPublishes({
+            postStore, platformPublishStore, resultsCheckedInBackground: inProcessResults !== undefined
+          });
           requiresReconciliation = recovery.requiresReconciliation > 0;
           if (recovery.recovered > 0) {
             console.log('Interrupted publishing statuses recovered', { count: recovery.recovered });
@@ -473,10 +508,11 @@ export const createPublishScheduler = ({
     drain: async () => {
       stop();
       await starting;
-      // Both rounds in flight finish. The side work never rejects; a failed
-      // due-post round still fails the drain, as before.
-      const [dueRun, sideRun] = [activeRun, activeSideRun];
+      // Every round in flight finishes. The side work and result checks
+      // never reject; a failed due-post round still fails the drain, as before.
+      const [dueRun, sideRun, resultRun] = [activeRun, activeSideRun, activeResultRun];
       await sideRun;
+      await resultRun;
       await dueRun;
       await activeSweep;
     },

@@ -11,6 +11,7 @@ import '../platforms/connections_screen.dart'
     show connectablePlatforms, listedConnectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
+import '../shared/post_status_recheck.dart';
 import '../shared/postdee_clip_art.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_line_breaks.dart';
@@ -135,6 +136,11 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   var _homeVisit = 0;
   var _heroArtPlayedVisit = -1;
 
+  // Redraws the "next scheduled post" card when that post's time comes, so it
+  // moves on to the following post without waiting for a read. No network.
+  Timer? _upcomingTimer;
+  bool _appIsResumed = true;
+
   String? get _currentOwner {
     final session = PostDeeAuthSessionStore.instance.session;
     return session.isSignedIn ? session.stableUserId : null;
@@ -144,6 +150,8 @@ class HomeActivitySectionState extends State<HomeActivitySection>
   void initState() {
     super.initState();
     _ownerUserId = _currentOwner;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _appIsResumed = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
     PostDeeAuthSessionStore.instance.addListener(_handleOwnerChanged);
     if (widget.isActive) _refresh();
@@ -151,9 +159,26 @@ class HomeActivitySectionState extends State<HomeActivitySection>
 
   @override
   void dispose() {
+    _upcomingTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     PostDeeAuthSessionStore.instance.removeListener(_handleOwnerChanged);
     super.dispose();
+  }
+
+  void _syncUpcomingTimer() {
+    _upcomingTimer?.cancel();
+    _upcomingTimer = null;
+    final at = _upcomingPost?.scheduledAt;
+    if (!mounted || !widget.isActive || !_appIsResumed || at == null) return;
+    final wait = at.difference((widget.now ?? DateTime.now)());
+    if (wait > scheduledPostRecheckLookahead) return;
+    // One second past the time, so the card's own check sees it as passed.
+    _upcomingTimer = Timer(wait + const Duration(seconds: 1), () {
+      _upcomingTimer = null;
+      if (!mounted) return;
+      setState(() {});
+      _syncUpcomingTimer();
+    });
   }
 
   @override
@@ -169,10 +194,13 @@ class HomeActivitySectionState extends State<HomeActivitySection>
             widget.loadScheduledPosts != oldWidget.loadScheduledPosts)) {
       _refresh();
     }
+    if (widget.isActive != oldWidget.isActive) _syncUpcomingTimer();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appIsResumed = state == AppLifecycleState.resumed;
+    _syncUpcomingTimer();
     if (state == AppLifecycleState.resumed &&
         widget.isActive &&
         (ModalRoute.of(context)?.isCurrent ?? true)) {
@@ -208,6 +236,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
       _hasLoadedUpcoming = false;
       _heroArtPlayedVisit = -1;
     });
+    _syncUpcomingTimer();
     if (widget.isActive) _refresh();
   }
 
@@ -460,6 +489,7 @@ class HomeActivitySectionState extends State<HomeActivitySection>
         _loadingUpcoming = false;
         _hasLoadedUpcoming = true;
       });
+      _syncUpcomingTimer();
       return true;
     } catch (_) {
       if (!_stillOwned(owner, ownerGeneration) ||

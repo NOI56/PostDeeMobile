@@ -354,9 +354,24 @@ export type ClaimPostForPublishInput = {
   expectedRunAt: string;
 };
 
+// A post the in-process publisher claimed before `claimedBefore` that is
+// still PUBLISHING, and when it was claimed (its updatedAt: nothing changes a
+// PUBLISHING post's row until its final status is written).
+export type InterruptedPublish = Pick<QueuedPost, 'id' | 'userId' | 'platforms'> & { claimedAt: string };
+
+// Resumes listInterruptedPublishes after the last post read.
+export type InterruptedPublishCursor = { claimedAt: string; id: string };
+
 export type PostStore = {
   // Internal startup recovery reads ids and platforms, never private content.
   listPublishing: () => Promise<Array<Pick<QueuedPost, 'id' | 'platforms'>>>;
+  // The in-process result recovery (workers/inProcessPublishResults.ts):
+  // PUBLISHING posts without a publishProvider claimed before
+  // `claimedBefore`, oldest claim first (id breaks ties), at most `limit`,
+  // after `after` when given. Never private content.
+  listInterruptedPublishes?: (input: {
+    claimedBefore: string; limit: number; after?: InterruptedPublishCursor;
+  }) => Promise<InterruptedPublish[]>;
   finalizeInterruptedPublish: (input: FinalizeInterruptedPublishInput) => Promise<boolean>;
   // With limit, returns at most that many of the newest posts (createdAt desc).
   list: (filter?: { userId?: string; scheduledOnly?: boolean; limit?: number }) => Promise<QueuedPost[]>;
@@ -595,6 +610,21 @@ export const createPostStore = ({
     listPublishing: async () => posts
       .filter((post) => post.status === 'PUBLISHING')
       .map((post) => ({ id: post.id, platforms: [...post.platforms] })),
+    listInterruptedPublishes: async ({ claimedBefore, limit, after }) => {
+      const before = Date.parse(claimedBefore);
+      const isAfter = (claimedAt: string, id: string) => !after ||
+        Date.parse(claimedAt) > Date.parse(after.claimedAt) ||
+        (Date.parse(claimedAt) === Date.parse(after.claimedAt) && id > after.id);
+      return posts
+        .filter((post) => post.status === 'PUBLISHING' && post.publishProvider === undefined)
+        .map((post) => ({
+          id: post.id, userId: post.userId, platforms: [...post.platforms], claimedAt: post.updatedAt ?? post.createdAt
+        }))
+        .filter((post) => Date.parse(post.claimedAt) < before && isAfter(post.claimedAt, post.id))
+        .sort((left, right) => Date.parse(left.claimedAt) - Date.parse(right.claimedAt) ||
+          (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
+        .slice(0, limit);
+    },
     finalizeInterruptedPublish: async ({ postId, status, publishedAt }) => {
       const post = posts.find((candidate) => candidate.id === postId && candidate.status === 'PUBLISHING');
       if (!post) return false;

@@ -8,6 +8,7 @@ import type { SentryMonitoringConfig } from './sentryConfig.js';
 // `src/` must be listed here; sentryMonitoring.test.ts scans the source for it.
 export const monitoringOperations: ReadonlySet<string> = new Set([
   'http.unhandled', 'http.response', 'publishing.platform', 'publishing.cleanup', 'publishing.refund',
+  'publishing.markAccepted', 'publishing.resultCheck',
   'scheduler.poll', 'scheduler.process', 'scheduler.uploadSweep', 'scheduler.providerRefusal',
   'scheduler.sideWork',
   'worker.failure', 'worker.connection',

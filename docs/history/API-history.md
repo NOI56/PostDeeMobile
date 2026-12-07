@@ -15,6 +15,36 @@ Dated change records that used to sit at the top of the root
   the existing style: `## <Change> (<YYYY-MM-DD>, <status>)`. Update the
   matching endpoint section in the root `API.md` in the same change.
 
+## Free-plan posts no longer stuck "sending" or wrongly failed (2026-12-08, local candidate)
+
+Pre-launch audit fixes B2 and B3 on branch `claude/launch-audit-group-b`.
+Free (Basic) members post through PostPeer in the in-process scheduler. A
+restart in the middle of a publish left the post `PUBLISHING` forever with no
+push (B2), and a platform PostPeer was still processing after the two-minute
+poll was failed as "could not be confirmed" even though it usually went out a
+little later (B3).
+
+- PostPeer's post id is saved (`PlatformPublish` `PUBLISHING` row with
+  `providerPostId`) before the poll. A poll that runs out leaves the platform
+  and the post `PUBLISHING`; a background check reads PostPeer's status with
+  `GET` only (1 minute after, then every minute for 15 minutes, every 5 minutes
+  until 2 hours, every 10 minutes after) and records the usual result; no
+  final status within 24 hours ends as "could not be confirmed" with the unit
+  kept. One push per post when every platform is final.
+- A free post still `PUBLISHING` more than 15 minutes after its claim is
+  finished at startup and on the same pass: platforms without a saved id end
+  as "could not be confirmed" (unit kept), the rest follow the check. A post
+  claimed 24 hours or more earlier ends without a push.
+- `502` and `504` from PostPeer's create call are unknown outcomes (unit kept,
+  never resent) instead of sure failures.
+- The result push of a post with "could not be confirmed" destinations is
+  titled "Post not confirmed" and asks the member to check those apps before
+  posting again, in all seven push languages, instead of saying the post
+  failed.
+- No migration; existing columns and indexes are reused. PostProxy and the
+  BullMQ worker are unchanged. Checked with tests and mocks only; no real
+  PostPeer account was used.
+
 ## Paid plan kept through the store grace period after a failed renewal (2026-12-08, local candidate)
 
 Pre-launch audit fix on branch `claude/launch-audit-group-a`. When a paid

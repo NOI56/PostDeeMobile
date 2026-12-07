@@ -383,7 +383,9 @@ void main() {
           expect(_caption(tester), 'ข้อความของร้านยังอยู่');
         }
         fixture.expectNoRemoteWrites();
-        expect(fixture.drafts.attempts, 0);
+        // Leaving the app quietly saves the post as a draft (launch audit
+        // B4); nothing else writes one.
+        expect(fixture.drafts.attempts, mode == 'background' ? 1 : 0);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();

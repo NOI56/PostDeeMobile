@@ -144,6 +144,7 @@ part 'uploader_step_navigation.dart';
 part 'uploader_clip_editor.dart';
 part 'uploader_video_preview.dart';
 part 'uploader_platform_settings.dart';
+part 'uploader_autosave.dart';
 
 typedef UploaderSubscriptionLoader = Future<SubscriptionStatusResult>
     Function();
@@ -1371,6 +1372,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   bool _allowExit = false;
   bool _isAskingToExit = false;
   String _savedFormSnapshot = '';
+  // The quiet draft save when the app goes to the background.
+  final _autosave = _UploaderAutosave();
   CoverEditorResult? _videoPoster;
   int _posterGeneration = 0;
   int _captionGeneration = 0;
@@ -2359,6 +2362,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                   ],
                 ));
         if (!mounted || action == null || action == 'cancel') return;
+        if (action == 'discard') _dropQuietDraftOnLeave();
         if (action == 'save') {
           final saved = await _persistCurrentDraft(showSavedMessage: true);
           if (!mounted || saved == null) return;
@@ -2835,6 +2839,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         unawaited(_loadTikTokDurationLimit());
       }
     }
+    _handleAutosaveLifecycle(state);
   }
 
   void _handlePostQuotaClipChanged() {
@@ -4050,6 +4055,7 @@ class _UploaderScreenState extends State<UploaderScreen>
     _captionStyleGeneration++;
     _captionValidationGeneration++;
     _draftSavedTimer?.cancel();
+    _autosave.dispose();
     for (final controller in [
       _captionController,
       _aiGuidanceController,
@@ -4894,30 +4900,11 @@ class _UploaderScreenState extends State<UploaderScreen>
     return parts.join('\n\n');
   }
 
-  String? _captionInputContext() {
-    try {
-      final path = _localFilePathController.text;
-      final stat = File(path).statSync();
-      if (stat.type != FileSystemEntityType.file || stat.size < 1) return null;
-      return jsonEncode([
-        _activeDraftId, _draftLoadGeneration, path, stat.size,
-        stat.modified.microsecondsSinceEpoch,
-        _aiGuidanceController.text.trim(), _captionLanguage,
-        _captionWritingProfile.forGeneration.toJson(),
-        _platformSettings.usePlatformCaptions,
-        if (_platformSettings.usePlatformCaptions)
-          for (final platform in captionPlatforms)
-            if (_platformSettings.aiCaptionPlatforms.contains(platform)) platform.apiValue,
-      ]);
-    } catch (_) {
-      return null;
-    }
-  }
-
+  // _captionInputContext and _captionContextIsCurrent: uploader_autosave.dart.
   _GeneratedCaptionResult? get _reusableCaptionResult {
     final result = _latestGeneratedCaption;
-    if (result == null || !result.session.isCurrent || result.inputContext == null ||
-        result.inputContext != _captionInputContext() ||
+    if (result == null || !result.session.isCurrent ||
+        !_captionContextIsCurrent(result.inputContext) ||
         (_isClipGroupSharedCaption &&
             (!_clipGroupCaptionOwned || _clipGroupCaptionContextInvalid))) {
       return null;
@@ -4948,8 +4935,8 @@ class _UploaderScreenState extends State<UploaderScreen>
   Future<void> _reviewCaptionResult(_GeneratedCaptionResult result,
       bool Function() stillCurrent, bool Function() textUnchanged,
       {bool forcePreview = false}) async {
-    bool sameInput() => result.session.isCurrent && result.inputContext != null &&
-        result.inputContext == _captionInputContext();
+    bool sameInput() => result.session.isCurrent &&
+        _captionContextIsCurrent(result.inputContext);
     if (!stillCurrent() || !sameInput()) return;
     final advanced = result.captions.isNotEmpty;
     String? selectedCaption;
@@ -5932,6 +5919,12 @@ class _UploaderScreenState extends State<UploaderScreen>
     required bool showSavedMessage,
     bool Function()? isCancelled,
   }) async {
+    // A quiet background save finishes first, so both write the same draft.
+    final quietSave = _autosave.inFlight;
+    if (quietSave != null) {
+      await quietSave;
+      if (!mounted) return null;
+    }
     if (_clipCaptionComposer != null &&
         !_clipCaptionComposer!.submittingReview) {
       return _persistCaptionComposer(showSavedMessage: showSavedMessage);
@@ -6055,10 +6048,6 @@ class _UploaderScreenState extends State<UploaderScreen>
           return null;
         }
       }
-      final desiredPlatforms = {
-        ..._selectedPlatforms,
-        ..._draftUnavailablePlatforms,
-      };
       // A store that declines, or cannot update in place, gets the full save.
       final receiptStore =
           uploadReceiptOnly && store is PublishDraftUploadReceiptStore
@@ -6067,46 +6056,15 @@ class _UploaderScreenState extends State<UploaderScreen>
       Future<PublishDraft> save(PublishDraftSaveRequest request) async =>
           await receiptStore?.updateUploadReceipt(request) ??
           await store.saveDraft(request);
-      final saved = await save(
-        PublishDraftSaveRequest(
-          id: draftId,
+      final saved = await save(_currentDraftSaveRequest(
+          draftId: draftId,
           createdAt: createdAt,
-          updatedAt: now.isBefore(createdAt) ? createdAt : now,
+          now: now,
           videoFile: videoFile,
-          videoName: (_selectedVideoName ?? '').trim().isNotEmpty
-              ? _selectedVideoName!.trim()
-              : _readFileNameFromPath(localPath),
-          videoSizeBytes:
-              _readPositiveInt(_sizeBytesController) ?? videoFile.lengthSync(),
-          videoWidth: _readPositiveInt(_widthController),
-          videoHeight: _readPositiveInt(_heightController),
-          caption: _captionController.text,
-          captionNeedsReview: _captionNeedsReview,
-          aiGuidance: _aiGuidanceController.text,
-          captionLanguage: _captionLanguage,
-          // The retired watermark: nothing applies it. A draft an earlier
-          // build saved with it on keeps the flag, which its upload
-          // receipt's fingerprint includes; every other draft writes false.
-          watermarkEnabled: _watermarkOnDraftIds.contains(draftId),
-          platformApiValues:
-              desiredPlatforms.map((platform) => platform.apiValue).toSet(),
-          platformSettings: _platformSettings,
+          localPath: localPath,
           scheduledAt: scheduledAt,
-          platformSchedulePlan: _schedulePlanForDraft,
-          channelTrimPlan: _channelTrimPlanForDraft,
-          coverImageFile: cover?.imageFile,
-          coverDesign: cover?.design,
-          coverDurationMs: cover?.durationMs,
-          coverSourceKind: cover?.sourceKind ?? CoverSourceKind.videoFrame,
-          coverSourceImageFile: cover?.sourceImageFile,
-          coverSourceImageName: cover?.sourceImageName,
-          uploadedMedia: _activeDraftUploadedMedia,
-          clipGroupId: _activeClipGroupId,
-          isClipGroupSource: _activeIsClipGroupSource,
-          accountSet: _accountSetForDraft,
-          isCancelled: isCancelled,
-        ),
-      );
+          cover: cover,
+          isCancelled: isCancelled));
       if (!_draftOperationStillOwned(
         ownerUserId: ownerUserIdAtStart,
         generation: draftGenerationAtStart,
@@ -6123,6 +6081,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       if (!mounted) return null;
       final persistedCover = saved.cover?.toEditorResult();
       setState(() {
+        _autosave.keptBySeller();
         _activeDraftId = saved.id;
         _activeDraftCreatedAt = saved.createdAt;
         _activeDraftUploadedMedia = saved.uploadedMedia;
@@ -6252,6 +6211,7 @@ class _UploaderScreenState extends State<UploaderScreen>
   }
 
   CoverEditorResult? _clearActiveDraftFormState() {
+    _autosave.startAnotherPost();
     // The next caption belongs to a new post, even from the same file.
     _lastLearnedCaptionEdit = null;
     _discardKeptPublishPreparation();
@@ -6343,6 +6303,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         !draft.scheduledAt!.isAfter(widget.now().toUtc());
 
     setState(() {
+      _autosave.startAnotherPost();
       _restoreDraftAccountSet(draft);
       _activeDraftId = draft.id;
       _openedSavedDraft = true;

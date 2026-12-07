@@ -277,9 +277,15 @@ class ClipSegmentProbeResult {
   const ClipSegmentProbeResult({
     required this.metadata,
     this.decodedPrefixFrameCount,
+    this.videoReorderFrames,
   });
   final PublishMediaMetadata metadata;
   final int? decodedPrefixFrameCount;
+
+  /// How many pictures the video holds back to show in a different order
+  /// than it stores them (FFprobe `has_b_frames`): above 0 when the clip
+  /// has B-frames, as exports from editing apps often do. Null when unread.
+  final int? videoReorderFrames;
 }
 
 Future<ClipSegmentTask<bool>> _nativeRender(List<String> arguments) async {
@@ -329,6 +335,7 @@ Future<ClipSegmentTask<ClipSegmentProbeResult?>> _nativeProbe(String path,
       metadata: readPublishMediaMetadata(properties,
           sizeBytes: await File(path).length()),
       decodedPrefixFrameCount: int.tryParse('${video?['nb_read_frames']}'),
+      videoReorderFrames: int.tryParse('${video?['has_b_frames']}'),
     );
   }();
   return ClipSegmentTask(result: result, cancel: () => FFmpegKit.cancel(id));

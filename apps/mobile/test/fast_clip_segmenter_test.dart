@@ -65,6 +65,22 @@ PublishMediaMetadata _meta({
       colorTransfer: colorTransfer,
     );
 
+/// [media] lasting [seconds] instead.
+PublishMediaMetadata _lasting(PublishMediaMetadata media, double seconds) =>
+    PublishMediaMetadata(
+      durationSeconds: seconds,
+      width: media.width,
+      height: media.height,
+      sizeBytes: media.sizeBytes,
+      hasAudio: media.hasAudio,
+      videoCodec: media.videoCodec,
+      audioCodec: media.audioCodec,
+      fps: media.fps,
+      realFps: media.realFps,
+      container: media.container,
+      videoBitRate: media.videoBitRate,
+    );
+
 void main() {
   late Directory fixture;
   late File input;
@@ -78,6 +94,9 @@ void main() {
   late List<ClipSplitEngineReport> reports;
   late PublishMediaMetadata source;
   late int ffmpegBatches;
+  late int? sourceReorderFrames;
+  late List<List<String>> cutBacks;
+  late bool cutBackSucceeds;
 
   setUp(() {
     fixture = Directory.systemTemp.createTempSync('postdee-fast-split-test-');
@@ -92,16 +111,21 @@ void main() {
     reports = [];
     source = _meta(duration: 220.5, sizeBytes: 3);
     ffmpegBatches = 0;
+    sourceReorderFrames = null;
+    cutBacks = [];
+    cutBackSucceeds = true;
   });
   tearDown(() {
     if (fixture.existsSync()) fixture.deleteSync(recursive: true);
   });
 
-  ClipSegmentProbeResult probed(PublishMediaMetadata media) =>
+  ClipSegmentProbeResult probed(PublishMediaMetadata media,
+          {int? reorderFrames}) =>
       ClipSegmentProbeResult(
         metadata: media,
         decodedPrefixFrameCount:
             ((media.durationSeconds!.clamp(0, 2)) * media.fps!).round(),
+        videoReorderFrames: reorderFrames,
       );
 
   void register(String path, PublishMediaMetadata media) {
@@ -166,6 +190,25 @@ void main() {
             progress: () async => null);
       };
 
+  /// A native cutter that, as Media3 does with a B-frame source, loses the
+  /// three pictures (0.1 s at 30 FPS) shown just before an end that is not
+  /// the source's end: they come after that end's reference picture in
+  /// decode order, and Media3 stops reading at the reference picture.
+  NativeClipCutter reordering() => (request) async {
+        final started = await nativeCutter()(request);
+        final made = await started.task.result;
+        if (request.endMicroseconds <
+            (source.durationSeconds! * 1000000).round()) {
+          final before = outputs[request.outputPath]!.metadata;
+          outputs[request.outputPath] =
+              probed(_lasting(before, before.durationSeconds! - .1));
+        }
+        return NativeClipCutTask(
+            task: ClipSegmentTask(
+                result: Future.value(made), cancel: () async {}),
+            progress: () async => null);
+      };
+
   /// An FFmpeg segmenter that makes every requested range in its own folder.
   UploaderClipSegmenter ffmpeg({double Function(ClipSegmentRange)? duration}) =>
       (request) async {
@@ -218,8 +261,9 @@ void main() {
         isAndroid: isAndroid,
         isIOS: isIOS,
         probe: (path) async => ClipSegmentTask(
-            result: Future.value(
-                path == input.path ? probed(source) : outputs[path]),
+            result: Future.value(path == input.path
+                ? probed(source, reorderFrames: sourceReorderFrames)
+                : outputs[path]),
             cancel: () async {}),
         run: (arguments) async {
           if (arguments.contains('+faststart') &&
@@ -231,6 +275,32 @@ void main() {
             final part = arguments[arguments.indexOf('-i') + 1];
             File(arguments.last).writeAsBytesSync([4, 3, 2, 1]);
             outputs[arguments.last] = outputs[part]!;
+            return ClipSegmentTask(
+                result: Future.value(true), cancel: () async {});
+          }
+          // Cutting a hardware part made past its cut back to its range
+          // keeps everything else, and the shorter file replaces the part.
+          final from = arguments[arguments.indexOf('-i') + 1];
+          if (arguments.contains('-t') &&
+              !arguments.contains('-ss') &&
+              outputs.containsKey(from)) {
+            cutBacks.add(arguments);
+            if (!cutBackSucceeds) {
+              return ClipSegmentTask(
+                  result: Future.value(false), cancel: () async {});
+            }
+            final before = outputs[from]!;
+            final after = ClipSegmentProbeResult(
+              metadata: _lasting(
+                  before.metadata,
+                  math.min(
+                      double.parse(arguments[arguments.indexOf('-t') + 1]),
+                      before.metadata.durationSeconds!)),
+              decodedPrefixFrameCount: before.decodedPrefixFrameCount,
+            );
+            File(arguments.last).writeAsBytesSync([4, 3, 2, 1]);
+            outputs[arguments.last] = after;
+            outputs[from] = after;
             return ClipSegmentTask(
                 result: Future.value(true), cancel: () async {});
           }
@@ -1050,6 +1120,93 @@ void main() {
       expect(ffmpegCalls, isEmpty);
       expect(batch.parts, hasLength(5));
       expect(reports.single.joinedParts, 3);
+    });
+  });
+
+  group('B-frame sources cut at chosen points', () {
+    // Three parts of a 60 s camera-rate clip at points the seller chose, as
+    // the device benchmark cuts them (docs/DEVICE_BENCHMARK.md).
+    List<ClipSegmentRange> exactThirds() => [
+          _range(0, 0, 20.4, minimum: 3, maximum: 90),
+          _range(1, 20.4, 40.7, minimum: 3, maximum: 90),
+          _range(2, 40.7, 60, minimum: 3, maximum: 90),
+        ];
+
+    setUp(() {
+      source = _meta(duration: 60, videoBitRate: 12000000, sizeBytes: 3);
+      sourceReorderFrames = 2;
+    });
+
+    test('a part is made past its cut and cut back exactly', () async {
+      // Media3 dropped the three pictures before 20.4 s, the part came out
+      // 20.300 s and every part was made again on FFmpeg (12-15 s lost on
+      // the Test Lab phones).
+      final batch =
+          await segmenter(nativeCut: reordering())(request(exactThirds()));
+
+      expect(cuts.map((cut) => cut.mode).toSet(), {NativeClipCutMode.transcode});
+      // Half a second past every cut but the source's end.
+      expect(cuts.map((cut) => cut.startMicroseconds),
+          [0, 20400000, 40700000]);
+      expect(cuts.map((cut) => cut.endMicroseconds),
+          [20900000, 41200000, 60000000]);
+      // The extra is cut off by a copy, not encoded again.
+      expect(cutBacks.map((command) => command[command.indexOf('-t') + 1]),
+          ['20.400000', '20.300000']);
+      for (final command in cutBacks) {
+        expect(command, containsAllInOrder(['-c', 'copy']));
+        expect(command, isNot(contains('libx264')));
+      }
+      // The last two seconds of every part cut back are decoded.
+      expect(checks.where((args) => args.contains('explode')), hasLength(2));
+      expect(ffmpegCalls, isEmpty);
+      expect(batch.parts.map((part) => part.metadata.durationSeconds),
+          [closeTo(20.4, 1e-6), closeTo(20.3, 1e-6), closeTo(19.3, 1e-6)]);
+      expect(reports.single.transcodeParts, 3);
+      expect(reports.single.fallbackReason, 'none');
+      expect(reports.single.diagnostics,
+          contains(contains('made 0.500 s past its cut and cut back')));
+    });
+
+    test('a part ending near the source end is made to the end', () async {
+      await segmenter(nativeCut: reordering())(
+          request([_range(0, 0, 59.8, minimum: 3, maximum: 90)]));
+      expect(cuts.single.endMicroseconds, 60000000);
+      expect(cutBacks.single[cutBacks.single.indexOf('-t') + 1], '59.800000');
+      expect(ffmpegCalls, isEmpty);
+    });
+
+    test('pieces of overlapping plans are cut back before they join',
+        () async {
+      source = _meta(duration: 220.5, videoBitRate: 12000000, sizeBytes: 3);
+      final batch = await segmenter(nativeCut: reordering())(
+          request(_facebookAndYouTube));
+      expect(cuts.map((cut) => cut.endMicroseconds),
+          [74000000, 110750000, 147500000, 220500000]);
+      expect(cutBacks, hasLength(3));
+      expect(ffmpegCalls, isEmpty);
+      expect(batch.parts, hasLength(5));
+      expect(reports.single.transcodeParts, 5);
+    });
+
+    test('a part whose cut back fails is made by FFmpeg', () async {
+      cutBackSucceeds = false;
+      final batch =
+          await segmenter(nativeCut: reordering())(request(exactThirds()));
+      expect(cutBacks, hasLength(1));
+      expect(ffmpegCalls, hasLength(1));
+      expect(batch.parts, hasLength(3));
+      expect(reports.single.fallbackReason, 'check_failed');
+      expect(reports.single.diagnostics, contains(contains('cut back')));
+    });
+
+    test('a source without B-frames keeps its exact ends', () async {
+      sourceReorderFrames = 0;
+      await segmenter(nativeCut: nativeCutter())(request(exactThirds()));
+      expect(cuts.map((cut) => cut.endMicroseconds),
+          [20400000, 40700000, 60000000]);
+      expect(cutBacks, isEmpty);
+      expect(reports.single.transcodeParts, 3);
     });
   });
 

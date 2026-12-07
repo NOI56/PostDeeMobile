@@ -204,7 +204,9 @@ Future<ClipSegmentTask<ClipSegmentProbeResult?>> _nativeOutputProbe(
         : null;
     // No count fails the start check, as an unreadable file should.
     return ClipSegmentProbeResult(
-        metadata: probed.metadata, decodedPrefixFrameCount: counted);
+        metadata: probed.metadata,
+        decodedPrefixFrameCount: counted,
+        videoReorderFrames: probed.videoReorderFrames);
   }();
   return ClipSegmentTask(
     result: result,
@@ -381,6 +383,15 @@ const _maxPartFps = 60.5;
 /// is not a held picture and fails the part's length check.
 const _maxLastPictureHoldSeconds = 1.0;
 
+/// How far past a chosen cut Media3 encodes a part of a source with
+/// B-frames, before the extra is cut off by a stream copy
+/// ([FastClipSegmenter._cutBack]). Media3 stops reading at the first frame
+/// past the end in decode order, which is the reference frame the B-frames
+/// shown just before the cut need, so those pictures were lost: a part cut
+/// at 20.4 s came out 20.300 s on every Test Lab phone, failed its length
+/// check, and the whole split was made again on FFmpeg (12-15 s lost).
+const _reorderedEndPadSeconds = .5;
+
 /// How far a source's video rate may exceed the encode rate and still be
 /// copied: a CapCut export at 8.05 Mbps against 8 Mbps took 82 s to encode
 /// on a POCO M6 Pro and about 12 s to copy.
@@ -437,10 +448,15 @@ class _NativePlan {
     required this.videoBitsPerSecond,
     required this.sourceBitsPerSecond,
     required this.frameStep,
+    required this.reordersFrames,
   });
 
   final bool copy;
   final bool transcode;
+
+  /// The source has B-frames, so an encoded part is made past a chosen cut
+  /// and cut back ([_reorderedEndPadSeconds]).
+  final bool reordersFrames;
 
   /// Why copy (or both) cannot be used, or `none`.
   final String reason;
@@ -776,7 +792,8 @@ class FastClipSegmenter {
     final nativeFailed = <int>{};
     String? optimization;
     final plan = _nativeCut != null && isAndroid
-        ? _planNative(request, source, ranges)
+        ? _planNative(request, source, ranges,
+            reordersFrames: (sourceProbe?.videoReorderFrames ?? 0) > 0)
         : null;
     final skipReason =
         plan?.reason ?? (isAndroid ? 'unavailable' : 'not_android');
@@ -1048,7 +1065,8 @@ class FastClipSegmenter {
   }
 
   _NativePlan? _planNative(ClipSegmentRequest request,
-      PublishMediaMetadata source, List<ClipSegmentRange> ranges) {
+      PublishMediaMetadata source, List<ClipSegmentRange> ranges,
+      {required bool reordersFrames}) {
     final upright = _upright(request, source);
     final size = clipSegmentOutputSize(upright.width, upright.height);
     final frameRate = clipSegmentFrameRate(source);
@@ -1111,6 +1129,7 @@ class FastClipSegmenter {
         videoBitsPerSecond: bitrate,
         sourceBitsPerSecond: sourceRate,
         frameStep: 1,
+        reordersFrames: reordersFrames,
       );
     }
     return _NativePlan(
@@ -1122,6 +1141,7 @@ class FastClipSegmenter {
       videoBitsPerSecond: bitrate,
       sourceBitsPerSecond: sourceRate,
       frameStep: step ?? 1,
+      reordersFrames: reordersFrames,
     );
   }
 
@@ -1282,12 +1302,20 @@ class FastClipSegmenter {
     final output = File('${directory.path}$separator$id.mp4');
     Future<void> discard() => _delete(output);
     final copy = mode == NativeClipCutMode.copy;
+    // A B-frame source loses the pictures just before a cut that is not its
+    // end, so the part is made past the cut and cut back afterwards.
+    final sourceEnd = source.durationSeconds ?? range.endSeconds;
+    final padEnd =
+        !copy && plan.reordersFrames && range.endSeconds < sourceEnd - .001;
+    final endSeconds = padEnd
+        ? math.min(range.endSeconds + _reorderedEndPadSeconds, sourceEnd)
+        : range.endSeconds;
     final cut = NativeClipCutRequest(
       id: id,
       inputPath: request.inputFile.path,
       outputPath: output.path,
       startMicroseconds: _ticks(range.startSeconds),
-      endMicroseconds: _ticks(range.endSeconds),
+      endMicroseconds: _ticks(endSeconds),
       mode: mode,
       videoBitsPerSecond: copy
           ? (plan.sourceBitsPerSecond ?? plan.videoBitsPerSecond)
@@ -1302,7 +1330,7 @@ class FastClipSegmenter {
     );
     final timeout = nativeTimeout ??
         publishVideoRenderTimeout(
-          durationSeconds: range.durationSeconds,
+          durationSeconds: endSeconds - range.startSeconds,
           width: plan.size.width,
           height: plan.size.height,
           frameRate: plan.frameRate,
@@ -1373,16 +1401,33 @@ class FastClipSegmenter {
           optimization: result.optimization,
           seconds: encoded);
     }
+    var cutBack = '';
+    if (padEnd) {
+      final again = await _cutBack(request, output, range.durationSeconds);
+      if (again == null) {
+        await discard();
+        return _NativeOutcome(
+            reason: 'check_failed',
+            detail: 'made in ${encoded.toStringAsFixed(1)} s, '
+                'encoder ${result.videoEncoder}, check failed: cut back',
+            optimization: result.optimization,
+            seconds: seconds());
+      }
+      cutBack = 'made '
+          '${(endSeconds - range.endSeconds).toStringAsFixed(3)} s past its '
+          'cut and cut back$again, ';
+    }
     final verified = await _verifyNative(
         request: request,
         source: source,
         plan: plan,
         range: range,
         mode: mode,
-        output: output);
+        output: output,
+        cutBack: padEnd);
     var probe = verified.probe;
     var detail = 'made in ${encoded.toStringAsFixed(1)} s, '
-        'encoder ${result.videoEncoder}, ${verified.detail}';
+        'encoder ${result.videoEncoder}, $cutBack${verified.detail}';
     if (probe != null &&
         request.indexAtFront &&
         !await _readIndexAtFront(output.path)) {
@@ -1512,8 +1557,74 @@ class FastClipSegmenter {
     }
   }
 
+  /// Cuts a Media3 part made past its cut ([_reorderedEndPadSeconds]) back
+  /// to [seconds] by a stream copy that replaces [output]: nothing is
+  /// encoded twice. Copying stops by decode order, so if the phone's encoder
+  /// wrote B-frames itself a few pictures stay past the end; then it is
+  /// copied once more, shorter by what went over, as [_streamCopyPart] does.
+  /// Null when it could not, otherwise what was done beyond one copy. A
+  /// cancel still throws.
+  Future<String?> _cutBack(
+      ClipSegmentRequest request, File output, double seconds) async {
+    final cut = File('${output.path}.cut.mp4');
+    Future<void> discard() => _delete(cut);
+    Future<bool> copy(double length) async {
+      try {
+        final succeeded = await _bounded(
+            () => _run([
+                  '-y',
+                  '-i',
+                  output.path,
+                  '-t',
+                  length.toStringAsFixed(6),
+                  '-map',
+                  '0',
+                  '-c',
+                  'copy',
+                  if (request.indexAtFront) ...['-movflags', '+faststart'],
+                  cut.path,
+                ]),
+            joinTimeout,
+            request,
+            discard);
+        return succeeded && await cut.exists() && await cut.length() > 0;
+      } on ClipSegmentException {
+        await discard();
+        rethrow;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    if (!await copy(seconds)) {
+      await discard();
+      return null;
+    }
+    var again = '';
+    final first = await _probeFile(request, cut.path);
+    final over = (first?.metadata.durationSeconds ?? seconds) - seconds;
+    if (over > _partDurationTolerance && over <= _reorderedEndPadSeconds) {
+      await discard();
+      if (!await copy(seconds - over)) {
+        await discard();
+        return null;
+      }
+      again = ', copied again ${over.toStringAsFixed(3)} s shorter';
+    }
+    try {
+      await output.delete();
+      await cut.rename(output.path);
+    } catch (_) {
+      await discard();
+      return null;
+    }
+    return again;
+  }
+
   /// The output's probe when it is a usable part, and what was checked or
-  /// which check failed (sizes, rates and codes only).
+  /// which check failed (sizes, rates and codes only). [cutBack] says the
+  /// part was cut back by a stream copy ([_cutBack]), so its end is decoded
+  /// as a copied part's is.
   Future<({ClipSegmentProbeResult? probe, String detail})> _verifyNative({
     required ClipSegmentRequest request,
     required PublishMediaMetadata source,
@@ -1522,6 +1633,7 @@ class FastClipSegmenter {
     required NativeClipCutMode mode,
     required File output,
     bool streamCopy = false,
+    bool cutBack = false,
   }) async {
     ({ClipSegmentProbeResult? probe, String detail}) fail(String why) =>
         (probe: null, detail: 'check failed: $why');
@@ -1645,14 +1757,15 @@ class FastClipSegmenter {
     }
     if (sizeBytes > publishUploadMaxBytes) return fail('file size, $summary');
     // Copied parts: the encoded head meets the copied stream at the first
-    // keyframe, and the copied tail must not miss reference frames.
+    // keyframe, and the copied tail must not miss reference frames. A part
+    // cut back by a copy must not end on pictures whose references were cut.
     if (copy && !streamCopy) {
       if (!await _decodes(request, output.path,
           start: 0, duration: math.min(duration, 4))) {
         return fail('head decode, $summary');
       }
     }
-    if (copy) {
+    if (copy || cutBack) {
       if (!await _decodes(request, output.path,
           start: math.max(0, duration - 2))) {
         return fail('tail decode, $summary');

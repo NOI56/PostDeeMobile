@@ -1,5 +1,24 @@
 # PostDee Mobile
 
+## A capacity alert opens the admin console (2026-12-07)
+
+Branch `claude/alert-switch-sticker-fallback`. Administrators get a
+`team_capacity_alert` push when a capacity number reaches its "watch" or
+"problem" level; tapping it did nothing useful.
+
+- A tap on that push, from the system tray or the in-app notifications list,
+  opens the admin console (`<API base URL>/admin`) in the phone's browser
+  (`features/notifications/admin_console_link.dart`). The address is built
+  from the configured API base URL. If the browser cannot open, nothing is
+  shown. Ordinary members never receive this push. No new text.
+- Support chat: the server now sends an emoji as the text of a sticker or
+  picture message for older builds. This build draws the sticker or picture
+  and never shows that text (`test/support_chat_media_test.dart`).
+- Checks: `flutter analyze` clean and the full `flutter test` suite (results
+  in the pull request). Not checked on a device: the push itself needs an
+  administrator account and a real capacity alert.
+- Ships in the next store build after 2015.
+
 ## Create post: the channels step no longer warns about clip length or offers trimming (2026-12-07)
 
 Branch `claude/channels-step-no-trim-41947f`. Looking at the channels step,

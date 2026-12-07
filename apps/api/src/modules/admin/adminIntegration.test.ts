@@ -1,7 +1,8 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
 import { readServerConfig } from '../../config/env.js';
+import { createMemoryCapacityAlertPushStore } from '../capacity/capacityAlertPush.js';
 import { createMemoryTrialAccessStore } from './trialAccess.js';
 import { createSubscriptionStoreFromConfig } from '../subscriptions/subscriptionStoreFactory.js';
 
@@ -35,6 +36,24 @@ describe('trial access across real application routes', () => {
     await mutate('GRANT',2,'5d5f59cd-e793-4f1f-8195-53943b46a26a');
     time=new Date(time.getTime()+8*86400000); expect((await billing()).plan).toBe('BASIC');
     expect(await trials.history()).toHaveLength(3);
+  });
+  it('gives the capacity alert monitor the push mode the capacity page saves', async () => {
+    const config=readServerConfig({NODE_ENV:'test',DATABASE_URL:'postgresql://unused@127.0.0.1:55439/postdee_admin_fixture',AUTH_PROVIDER:'firebase',FIREBASE_PROJECT_ID:'fixture',TRIAL_ACCESS_ENABLED:'true',
+      ADMIN_CONSOLE_ENABLED:'true',ADMIN_CONSOLE_ORIGIN:'http://localhost:4174',ADMIN_ENVIRONMENT:'LOCAL',ADMIN_OWNER_UIDS:'owner',
+      ADMIN_FIREBASE_WEB_CONFIG:JSON.stringify({apiKey:'fixture',authDomain:'fixture.firebaseapp.com',projectId:'fixture',appId:'fixture'})});
+    const verifier={verifyIdToken:async(id:string)=>({id,provider:'firebase' as const,email:`${id}@example.com`,authenticatedAtSeconds:Date.now()/1000})};
+    const pushStore=createMemoryCapacityAlertPushStore();const read=vi.spyOn(pushStore,'read');
+    const app=createApp({config,trialAccessStore:createMemoryTrialAccessStore(),firebaseVerifier:verifier,adminFirebaseVerifier:verifier,capacityAlertPushStore:pushStore,
+      adminDataSource:{member:async()=>null,view:async()=>({rows:[]})}});
+    vi.spyOn(console,'info').mockImplementation(()=>undefined);
+    await request(app).post('/admin/api/capacity/alert-push').set('Authorization','Bearer owner').set('Origin','http://localhost:4174').set('X-PostDee-Admin','1')
+      .send({mode:'OFF'}).expect(200);
+    expect((await pushStore.read()).mode).toBe('OFF');
+    read.mockClear();
+    // OFF: the run ends after reading the mode, before the (database) report.
+    await (app.locals.capacityAlertMonitor as { runOnce: () => Promise<void> }).runOnce();
+    expect(read).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
   });
   it('uses the same effective access factory for background workers and keeps the paid store intact', async () => {
     const trials=createMemoryTrialAccessStore();

@@ -136,6 +136,22 @@ describe('administrator unified history page', () => {
     noBrokenText(ui);
   });
 
+  it('words a capacity push mode change in Thai, with or without a version', async () => {
+    const { ui } = await openHistory({ first: () => page([
+      row('CAPACITY_SETTINGS_SAVE', { changes: [{ field: 'alertPush.mode', from: 'ALL', to: 'PROBLEM_ONLY' }] }),
+      row('CAPACITY_SETTINGS_SAVE', { changes: [{ field: 'alertPush.mode', from: 'PROBLEM_ONLY', to: 'OFF' }] }),
+      row('CAPACITY_SETTINGS_SAVE', { changes: [{ field: 'alertPush.mode', from: 'OFF', to: 'ALL' }] }),
+      row('CAPACITY_SETTINGS_SAVE', { changes: [{ field: 'alertPush.mode', from: 'ALL', to: 'SOMETHING_NEW' }] }),
+      row('CAPACITY_SETTINGS_SAVE', { version: 5, changes: [{ field: 'alertPush.mode', from: null, to: 'OFF' }, { field: 'sales.PRO.mode', from: 'OPEN', to: 'CLOSED' }] })]) });
+    expect(bodyRows(ui).map(cells => cells.slice(2))).toEqual([
+      ['บันทึกการตั้งค่าความจุและการขาย', '—', 'การแจ้งเตือนเข้ามือถือ: แจ้งทุกระดับ → แจ้งเฉพาะระดับ มีปัญหา'],
+      ['บันทึกการตั้งค่าความจุและการขาย', '—', 'การแจ้งเตือนเข้ามือถือ: แจ้งเฉพาะระดับ มีปัญหา → ไม่แจ้งเข้ามือถือ'],
+      ['บันทึกการตั้งค่าความจุและการขาย', '—', 'การแจ้งเตือนเข้ามือถือ: ไม่แจ้งเข้ามือถือ → แจ้งทุกระดับ'],
+      ['บันทึกการตั้งค่าความจุและการขาย', '—', 'การแจ้งเตือนเข้ามือถือ: แจ้งทุกระดับ → SOMETHING_NEW'],
+      ['บันทึกการตั้งค่าความจุและการขาย', '—', 'ครั้งที่ 5 · Pro: ปิดการขาย · การแจ้งเตือนเข้ามือถือ: — → ไม่แจ้งเข้ามือถือ']]);
+    noBrokenText(ui);
+  });
+
   it('never shows note text or cost amounts from a log detail', async () => {
     const { ui } = await openHistory({ first: () => page([row('MEMBER_NOTE_ADD', { noteId: 'n9', body: 'ความลับของลูกค้า' }, { member: shop }),
       row('COST_SETTINGS_SAVE', { version: 2, thbPerUsd: 34.5, planPriceThb: { PRO: 299 } })]) });

@@ -29,8 +29,14 @@
     'สิทธิ์ทดลองที่แอดมินให้ไม่นับเป็นสมาชิกที่จ่ายเงิน จำนวนสูงสุดเป็นเพดานแบบนุ่ม: ระบบตรวจก่อนเปิดหน้าชำระเงิน ถ้าหลายคนกดซื้อพร้อมกันอาจเกินได้เล็กน้อย',
     'แอปรุ่นที่ออกก่อนระบบนี้ทำตามสวิตช์ของ Business แต่สำหรับ Starter และ Pro จะหยุดขายได้เฉพาะเมื่อปิดหรือเต็มทั้งสองแพ็กเกจ ถ้าต้องหยุดขายด่วนในแอปรุ่นเก่า ให้ปิดแผนฐาน (deactivate base plan) ใน Google Play Console',
     'หลังบันทึก แอปของสมาชิกเห็นค่าใหม่ภายในประมาณ 1 นาที',
-    'เมื่อเรื่องใดถึงระดับควรดูหรือมีปัญหา ระบบตรวจทุก 15 นาทีและส่งแจ้งเตือนถึงเจ้าของระบบและผู้ดูแลทุกคน ไม่เกินหนึ่งครั้งต่อเรื่องในทุก 12 ชั่วโมง หรือทันทีเมื่อระดับสูงขึ้น เรื่องเดียวกันแสดงในหน้า "ตรวจสุขภาพระบบ" ด้วย'
+    'เมื่อเรื่องใดถึงระดับควรดูหรือมีปัญหา ระบบตรวจทุก 15 นาทีและส่งแจ้งเตือนถึงเจ้าของระบบและผู้ดูแลทุกคน ไม่เกินหนึ่งครั้งต่อเรื่องในทุก 12 ชั่วโมง หรือทันทีเมื่อระดับสูงขึ้น ตามที่เลือกไว้ในหัวข้อ "แจ้งเตือนเข้ามือถือทีมงาน" เรื่องเดียวกันแสดงในหน้า "ตรวจสุขภาพระบบ" ด้วย'
   ];
+  // Which levels the team's phones get (POST capacity/alert-push). An answer without alertPush
+  // (an older server) or with an unknown mode reads as every level, which is what the server does.
+  const PUSH_MODES = ['ALL', 'PROBLEM_ONLY', 'OFF'];
+  const PUSH_LABELS = { ALL: 'แจ้งทุกระดับ (ควรดู และ มีปัญหา)', PROBLEM_ONLY: 'แจ้งเฉพาะระดับ มีปัญหา', OFF: 'ไม่แจ้งเข้ามือถือ' };
+  const PUSH_TITLE = 'แจ้งเตือนเข้ามือถือทีมงาน';
+  const PUSH_HELP = 'มีผลกับการแจ้งเตือนที่ส่งเข้ามือถือของเจ้าของระบบและผู้ดูแลเท่านั้น ตัวเลขในหน้านี้และหน้าสุขภาพระบบยังแสดงตามปกติ มีผลตั้งแต่รอบตรวจถัดไป (ไม่เกิน 15 นาที)';
 
   const fmtCount = new Intl.NumberFormat('th-TH');
   const num = value => typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -106,6 +112,8 @@
   function create(ctx) {
     const { h, button, fieldSelect } = ctx;
     let data = null; let editor = null; let notice = '';
+    // The push choice saves on its own: pushSaving is the choice on its way, pushError the last failure.
+    let pushSaving = null; let pushError = '';
     const owner = () => ctx.role() === 'OWNER';
     const time = value => validTime(value) ? ctx.when(value) : null;
     const section = (title, ...children) => h('section', { class: 'rp-section' }, h('h2', {}, title), children);
@@ -121,7 +129,7 @@
     // ---- Editor
     const asText = value => num(value) == null ? '' : String(value);
     function openEditor() {
-      if (!data || editor || ctx.busy() || !owner()) return;
+      if (!data || editor || pushSaving || ctx.busy() || !owner()) return;
       const settings = settingsOf(); const sales = obj(settings.sales);
       const draft = { sales: {}, alerts: {} };
       for (const plan of PLANS) { const row = obj(sales[plan]); draft.sales[plan] = { mode: modeOf(row.mode) ?? 'OPEN', cap: asText(row.cap) }; }
@@ -319,13 +327,48 @@
         rows.length ? table('ตัวเลขความจุ', 'cap-checks-table', [['เรื่อง'], ['ตอนนี้'], ['ระดับแจ้งเตือน'], ['สถานะ'], ['แจ้งทีมล่าสุด']], rows)
           : empty('ยังไม่มีเรื่องที่ต้องตรวจ'));
     }
+    // ---- Team phone push (saved on its own route, not through the editor)
+    const pushModeOf = () => { const mode = obj(data?.alertPush).mode; return PUSH_MODES.includes(mode) ? mode : 'ALL'; };
+    async function savePush(mode) {
+      if (!data || pushSaving || !owner() || !PUSH_MODES.includes(mode) || mode === pushModeOf()) return;
+      pushSaving = mode; pushError = ''; ctx.rerender();
+      try {
+        const result = obj(await ctx.api('capacity/alert-push', { mode }));
+        const saved = obj(result.alertPush);
+        if (data) data = { ...data, alertPush: { mode: PUSH_MODES.includes(saved.mode) ? saved.mode : mode, updatedAt: saved.updatedAt ?? null } };
+        pushSaving = null;
+        ctx.notify('บันทึกการแจ้งเตือนเข้ามือถือแล้ว');
+      } catch (failure) {
+        // The radios are drawn from the stored choice again, so the control goes back to it.
+        pushSaving = null; pushError = pageError(failure).message; ctx.rerender();
+      }
+      focusOn(`capacity-push-${pushModeOf()}`);
+    }
+    function pushSection() {
+      const stored = pushModeOf();
+      const help = h('p', { class: 'notice', id: 'capacity-push-help' }, PUSH_HELP);
+      if (!owner()) {
+        return section(PUSH_TITLE, h('p', {}, `ตอนนี้: ${PUSH_LABELS[stored]}`), help,
+          h('p', { class: 'notice' }, 'บัญชีผู้ดูแลนี้ดูได้อย่างเดียว เฉพาะเจ้าของระบบเปลี่ยนได้'));
+      }
+      const shown = pushSaving ?? stored; const locked = !!pushSaving || ctx.busy();
+      return section(PUSH_TITLE,
+        h('fieldset', { class: 'cap-push', 'aria-describedby': 'capacity-push-help' }, h('legend', { class: 'sr-only' }, PUSH_TITLE),
+          PUSH_MODES.map(mode => h('label', { class: 'cap-push-choice' },
+            h('input', { type: 'radio', name: 'capacity-alert-push', value: mode, checked: mode === shown, disabled: locked, 'data-focus': `capacity-push-${mode}`,
+              onchange: () => { void savePush(mode); } }), PUSH_LABELS[mode]))),
+        help,
+        pushSaving ? h('p', { class: 'notice', role: 'status' }, 'กำลังบันทึก…') : null,
+        pushError ? h('p', { class: 'error', role: 'alert' }, pushError) : null);
+    }
+
     function reportView() {
       return [
         notice ? h('p', { class: 'error', role: 'alert' }, notice) : null,
         data.settingsSaved === false ? h('p', { class: 'notice rp-warning' }, 'ยังใช้ค่าเริ่มต้น: ทุกแพ็กเกจเปิดขาย และระดับแจ้งเตือนตามที่ระบบตั้งไว้') : null,
-        owner() ? h('div', { class: 'filters rp-controls' }, button('แก้ไขการขายและระดับแจ้งเตือน', openEditor, 'primary', { disabled: ctx.busy(), 'data-focus': 'capacity-edit' }))
+        owner() ? h('div', { class: 'filters rp-controls' }, button('แก้ไขการขายและระดับแจ้งเตือน', openEditor, 'primary', { disabled: ctx.busy() || !!pushSaving, 'data-focus': 'capacity-edit' }))
           : h('p', { class: 'notice' }, 'บัญชีผู้ดูแลนี้ดูได้อย่างเดียว เฉพาะเจ้าของระบบแก้ไขการขายและระดับแจ้งเตือนได้'),
-        plansSection(), checksSection(),
+        plansSection(), checksSection(), pushSection(),
         h('div', { class: 'rp-notes' }, NOTES.map(note => h('p', { class: 'notice' }, note)))
       ];
     }
@@ -343,7 +386,7 @@
           data ? reportView() : ctx.busy() ? h('div', { class: 'empty', role: 'status' }, 'กำลังโหลดข้อมูล…') : null);
       },
       asOf: () => validTime(data?.checkedAt) ? data.checkedAt : null,
-      paused: () => !!editor
+      paused: () => !!editor || !!pushSaving
     };
   }
 

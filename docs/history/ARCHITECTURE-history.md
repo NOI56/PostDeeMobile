@@ -14,6 +14,24 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Capacity alert push mode (2026-12-07, local candidate)
+
+- `apps/api/src/modules/capacity/capacityAlertPush.ts`: the owner's choice of
+  which capacity alert levels are pushed to the team's phones (`ALL`,
+  `PROBLEM_ONLY`, `OFF`), with a memory store and a Prisma store on a second
+  `AdminCapacitySetting` row (id `alertPush`; migration
+  `20261207110000_admin_capacity_alert_push_row`). It is not part of
+  `CapacitySettings`, so a rollback to older code cannot make the strict
+  `global` row read as the starting values.
+- `capacityAlertMonitor.ts` takes `readPushMode` from that store (wired in
+  `app.ts` to the same store the admin capacity routes save through) and
+  skips a level the mode does not allow before claiming it.
+- Support chat: `memberMessageView` fills `body` with an emoji stand-in for
+  sticker and picture messages so app builds from before PR #470 do not show
+  an empty bubble; nothing is stored differently.
+- App: `features/notifications/admin_console_link.dart` opens the admin
+  console from a `team_capacity_alert` push.
+
 ## Free plan welcome grant (2026-12-07, local candidate)
 
 - New table `FreeWelcomeGrant`: one row per phone number (`phoneHash`, an

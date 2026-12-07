@@ -41,6 +41,7 @@ class NotificationsScreen extends StatefulWidget {
       this.onOpenPost,
       this.onOpenSupportChat,
       this.onOpenConnectChannels,
+      this.onOpenAdminConsole,
       this.onOpenAllPosts,
       this.onPostAgain});
   final ValueChanged<String>? onOpenPost;
@@ -50,6 +51,9 @@ class NotificationsScreen extends StatefulWidget {
 
   /// Opens Connect channels from an account-set cleanup notification.
   final VoidCallback? onOpenConnectChannels;
+
+  /// Opens the admin console from a capacity alert (administrators only).
+  final VoidCallback? onOpenAdminConsole;
   final VoidCallback? onOpenAllPosts;
   final PostAgainHandler? onPostAgain;
 
@@ -128,7 +132,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   /// A post result opens its post; a team reply opens the support chat; an
-  /// account-set cleanup notice opens Connect channels.
+  /// account-set cleanup notice opens Connect channels; a capacity alert opens
+  /// the admin console.
   VoidCallback? _tapAction(NotificationItem item) {
     final postId = item.postId;
     final openPost = widget.onOpenPost;
@@ -154,6 +159,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       return () {
         _markRead(item);
         openConnections();
+      };
+    }
+    final openAdmin = widget.onOpenAdminConsole;
+    if (postId == null &&
+        openAdmin != null &&
+        (item.sourceNotification?.opensAdminConsole ?? false)) {
+      return () {
+        _markRead(item);
+        openAdmin();
       };
     }
     return null;

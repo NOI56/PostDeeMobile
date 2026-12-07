@@ -37,7 +37,7 @@ const media = (name: string, enabled: boolean, setup: () => Setup) => describe.s
       attachment: { kind: 'STICKER', stickerId: 'thanks' } });
     expect(sent.created).toBe(true);
     expect(sent.message).toMatchObject({ kind: 'STICKER', stickerId: 'thanks', body: '', image: null });
-    expect(memberMessageView(sent.message)).toEqual({ id: messageId, sender: 'MEMBER', body: '', kind: 'STICKER',
+    expect(memberMessageView(sent.message)).toEqual({ id: messageId, sender: 'MEMBER', body: '🙏', kind: 'STICKER',
       sticker: 'thanks', createdAt: start.toISOString() });
     const again = await store.postFromMemberWithReceipt({ userId, id: messageId, body: '', attachment: { kind: 'STICKER', stickerId: 'thanks' } });
     expect(again).toMatchObject({ created: false, message: { id: messageId, stickerId: 'thanks' } });
@@ -58,7 +58,7 @@ const media = (name: string, enabled: boolean, setup: () => Setup) => describe.s
     const sent = await store.postFromMemberWithReceipt({ userId, id: messageId, body: '', attachment: { kind: 'IMAGE', image } });
     expect(sent.message).toMatchObject({ kind: 'IMAGE', stickerId: null, body: '',
       image: { id: image.id, width: 1200, height: 1600, contentType: 'image/jpeg', sizeBytes: 1234, sha256: image.sha256, expired: false } });
-    expect(memberMessageView(sent.message)).toEqual({ id: messageId, sender: 'MEMBER', body: '', kind: 'IMAGE',
+    expect(memberMessageView(sent.message)).toEqual({ id: messageId, sender: 'MEMBER', body: '📷', kind: 'IMAGE',
       image: { id: image.id, width: 1200, height: 1600, expired: false }, createdAt: start.toISOString() });
     expect(await store.readImage({ userId, imageId: image.id })).toMatchObject({ storageKey: image.storageKey, messageId, purgedAt: null });
     expect(await store.readImage({ userId: other, imageId: image.id })).toBeNull();

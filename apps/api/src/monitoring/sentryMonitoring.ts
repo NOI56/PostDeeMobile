@@ -14,7 +14,7 @@ export const monitoringOperations: ReadonlySet<string> = new Set([
   'server.shutdown', 'server.startup', 'captions.provider', 'ai.transcription', 'ai.planning',
   'notifications.delivery', 'appcheck.unavailable',
   'account.deletionReview', 'users.activity',
-  'admin.capacity.report', 'admin.health.capacity', 'capacityAlerts.read', 'capacityAlerts.push',
+  'admin.capacity.report', 'admin.health.capacity', 'capacityAlerts.read', 'capacityAlerts.push', 'capacityAlerts.pushMode',
   'billing.planSales.subscription', 'billing.planSales.readiness', 'billing.planSales.extraSets',
   'billing.freeWelcome', 'posts.freeWelcome', 'captions.freeWelcome',
   'tiktok.client', 'tiktok.sync.lateSend',

@@ -1211,7 +1211,7 @@ environment change.
 | `ADMIN_MEMBER_CHANGED` | 409 | `POST /admin/api/trials` and `/account-deletions`: `expectedEmail` no longer matches the member |
 | `ADMIN_DELETION_INVALID` | 400 | `POST /admin/api/account-deletions`: malformed `requestId`, `userId` or `expectedEmail`, or an invalid `reason` |
 | `ADMIN_ACCOUNT_DELETION_UNAVAILABLE` | 503 | `POST /admin/api/account-deletions`: deletion is not wired, the audit record is missing, an unexpected error occurred, or the saga failed without a code |
-| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents`, `/support/bot-settings`, `/store-pages/unpublish`, `/costs/report`, `/costs/settings`, `/revenue/report`, `/directory/export` and `/capacity/settings` called by a viewer |
+| `ADMIN_OWNER_REQUIRED` | 403 | `POST /admin/api/trials`, `/account-deletions`, `/incidents`, `/support/bot-settings`, `/store-pages/unpublish`, `/costs/report`, `/costs/settings`, `/revenue/report`, `/directory/export`, `/capacity/settings` and `/capacity/alert-push` called by a viewer |
 | `ADMIN_REAUTH_REQUIRED` | 401 | `POST /admin/api/trials`, `/account-deletions` and `/directory/export`: the Firebase sign-in (`auth_time`) is more than 15 minutes old |
 | `ADMIN_MEMBER_NOT_FOUND` | 404 | `POST /admin/api/member`, `/trials`, the first `/account-deletions` call, `/notes/list` and `/notes/add`: no member has that `userId` |
 | `ADMIN_TRIAL_CHANGED` | 409 | `POST /admin/api/trials`: `expectedVersion` is not the stored trial version, or `EXTEND`/`REVOKE` names a plan other than the active trial's |
@@ -1240,9 +1240,9 @@ environment change.
 | `ADMIN_REVENUE_UNAVAILABLE` | 503 | `POST /admin/api/revenue/report`: the cost settings store or the revenue read failed, or another unexpected error |
 | `ADMIN_GROWTH_UNAVAILABLE` | 503 | `POST /admin/api/growth/report`: the growth read failed or answered another period, or another unexpected error |
 | `ADMIN_HEALTH_UNAVAILABLE` | 503 | `POST /admin/api/health/report`: the health read failed, or another unexpected error |
-| `ADMIN_CAPACITY_INVALID` | 400 | `POST /admin/api/capacity/settings`: the body is not exactly `{ expectedVersion, settings }`, `expectedVersion` is not an integer of at least 0, or `settings` breaks a rule (unknown or missing keys anywhere included) |
+| `ADMIN_CAPACITY_INVALID` | 400 | `POST /admin/api/capacity/settings`: the body is not exactly `{ expectedVersion, settings }`, `expectedVersion` is not an integer of at least 0, or `settings` breaks a rule (unknown or missing keys anywhere included); `POST /admin/api/capacity/alert-push`: the body is not exactly `{ mode }` with `mode` `ALL`, `PROBLEM_ONLY` or `OFF` |
 | `ADMIN_CAPACITY_CHANGED` | 409 | `POST /admin/api/capacity/settings`: `expectedVersion` is not the stored version (another save landed first); nothing is written |
-| `ADMIN_CAPACITY_UNAVAILABLE` | 503 | `POST /admin/api/capacity/report` and `/capacity/settings`: the settings store or the paying-member count failed, or another unexpected error (a failed capacity alert report does not fail the page; see "Capacity and sales") |
+| `ADMIN_CAPACITY_UNAVAILABLE` | 503 | `POST /admin/api/capacity/report`, `/capacity/settings` and `/capacity/alert-push`: the settings store, the push mode store or the paying-member count failed, or another unexpected error (a failed capacity alert report does not fail the page; see "Capacity and sales") |
 | `ADMIN_EXPORT_TOO_LARGE` | 409 | `POST /admin/api/directory/export`: more than 50,000 members match the filters; no file is made and nothing is logged |
 | `ADMIN_DIRECTORY_UNAVAILABLE` | 503 | `POST /admin/api/directory/search` and `/directory/export`: the read failed, the export could not be written to the admin action log (no file is sent), or another unexpected error |
 | `ADMIN_NOTE_INVALID` | 400 | `POST /admin/api/notes/add`: the body is not exactly `{ id, userId, body }`, `id` is not a UUID, `userId` is empty or over 128 characters, or `body` is not 1-1,000 characters after trimming or holds a control character other than a line break |
@@ -2669,7 +2669,7 @@ Not Disturb settings still decide whether it is heard. `data` always carries
 | `support_new_message` | Each configured owner and viewer administrator with a registered device; no member identity or text |
 | `social_connection_moved` | The previous holder after `POST /social-connections/transfer`; adds `platform`, never names the new owner |
 | `social_account_set_cleanup` | The member, from automatic PostProxy group cleanup (2026-11-23); adds `setNumber` (a string), `stage` (`warning` or `removed`) and `reason` (`set_locked`, `inactive` or `connections_unhealthy`) |
-| `team_capacity_alert` | Each configured owner and viewer administrator, from the capacity alert monitor (2026-12-04; see `docs/ADMIN_CONSOLE.md`, "Capacity and sales page"); adds `checkId` (for example `posts:YOUTUBE_SHORTS:PAID`, `credits:FREE`, `failures:THREADS`, `planCap:PRO`) and `level` (`WATCH` or `PROBLEM`). Names a channel or plan and a number, never a member, post or publishing service |
+| `team_capacity_alert` | Each configured owner and viewer administrator, from the capacity alert monitor (2026-12-04; see `docs/ADMIN_CONSOLE.md`, "Capacity and sales page"); adds `checkId` (for example `posts:YOUTUBE_SHORTS:PAID`, `credits:FREE`, `failures:THREADS`, `planCap:PRO`) and `level` (`WATCH` or `PROBLEM`). Follows the owner's push mode (`POST /admin/api/capacity/alert-push`): `ALL` sends both levels, `PROBLEM_ONLY` only `PROBLEM`, `OFF` none. Names a channel or plan and a number, never a member, post or publishing service |
 
 When the member taps a push, or its row in the in-app notification list,
 Mobile opens the post for a `postId`, the support chat for
@@ -4440,8 +4440,8 @@ chat is open.
   "bot": { "available": false },
   "messages": [
     { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000001", "sender": "MEMBER", "body": "...", "kind": "TEXT", "createdAt": "2026-10-28T09:12:00.000Z" },
-    { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000002", "sender": "MEMBER", "body": "", "kind": "STICKER", "sticker": "thanks", "createdAt": "2026-10-28T09:13:00.000Z" },
-    { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000003", "sender": "MEMBER", "body": "", "kind": "IMAGE",
+    { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000002", "sender": "MEMBER", "body": "🙏", "kind": "STICKER", "sticker": "thanks", "createdAt": "2026-10-28T09:13:00.000Z" },
+    { "id": "7d1f9c3a-2b4e-4c8a-9f10-000000000003", "sender": "MEMBER", "body": "📷", "kind": "IMAGE",
       "image": { "id": "4b0e7f52-6c1d-4a8e-9b3f-2d5c7e9a1b04", "width": 900, "height": 1600, "expired": false },
       "createdAt": "2026-10-28T09:14:00.000Z" }
   ],
@@ -4453,14 +4453,23 @@ chat is open.
   `WAITING_MEMBER` or `CLOSED`. `sender` is `MEMBER`, `TEAM` or `BOT`;
   team replies never identify the administrator.
 - `kind` (added 2026-12-03) is `TEXT`, `STICKER` or `IMAGE`; messages stored
-  before then are `TEXT`. A sticker or picture message has an empty `body`.
+  before then are `TEXT`. For a sticker or picture message `body` is a short
+  stand-in (since 2026-12-07; it was empty before): the emoji that matches
+  the sticker (`hello` 👋, `thanks` 🙏, `ok` 👌, `waiting` ⏳, `problem` 😥,
+  `question` ❓, `please` 🥺, `yay` 🎉, any other id 💬), or 📷 for a picture.
+  It is there for app builds from before stickers and pictures, which draw
+  only `body`; an app that reads `kind` draws the sticker or picture and
+  does not show this text. The same stand-in is in the message that
+  `POST /support/chat/messages` and `POST /support/chat/images` answer with.
+  The stored message keeps an empty body, and the admin console still
+  receives it empty.
   `sticker` names one of the app's own stickers (`hello`, `thanks`, `ok`,
   `waiting`, `problem`, `question`, `please`, `yay`; drawn from
   `shared/support-stickers/`); an app that does not know an id shows a plain
   "Sticker" label. `image` carries the picture's size in pixels and
   `expired: true` once its file was deleted after 30 days; the bytes come from
   `GET /support/chat/images/:imageId`. Older app builds ignore these fields and
-  show the empty body.
+  show the stand-in `body` as text.
 - `teamTyping` (added 2026-12-03) is true while an administrator has typed in
   the reply box within the last 8 seconds; the app shows typing dots.
 - `cursor` points after the newest returned message. When nothing is new it
@@ -7953,8 +7962,9 @@ only. "Recent sign-in" means a Firebase `auth_time` at most 15 minutes old
 | `POST /admin/api/revenue/report` | Owner (no recent sign-in needed) | Estimated monthly revenue at the moment of the request: any JSON object (no filters) → the report described under "Revenue" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_REVENUE_UNAVAILABLE` |
 | `POST /admin/api/growth/report` | Owner, viewer | Growth counts: `{}` or `{ days: 30 \| 90 }` → the report described under "Growth" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_GROWTH_UNAVAILABLE` |
 | `POST /admin/api/health/report` | Owner, viewer | System health from PostDee's own database: exactly `{}` → the report described under "System health" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_HEALTH_UNAVAILABLE` |
-| `POST /admin/api/capacity/report` | Owner, viewer | Plan sales switches, paying members per plan and the capacity alert checks: exactly `{}` → the report described under "Capacity and sales" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_CAPACITY_UNAVAILABLE` |
+| `POST /admin/api/capacity/report` | Owner, viewer | Plan sales switches, paying members per plan, the capacity alert checks and the team push mode (`alertPush`): exactly `{}` → the report described under "Capacity and sales" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_CAPACITY_UNAVAILABLE` |
 | `POST /admin/api/capacity/settings` | Owner (no recent sign-in needed) | Saves the plan sales switches and capacity alert levels: `{ expectedVersion, settings }` → `{ status: "ok", settings, settingsVersion, settingsUpdatedAt }`, logged as `CAPACITY_SETTINGS_SAVE` | `400 ADMIN_CAPACITY_INVALID`, `403 ADMIN_OWNER_REQUIRED`, `409 ADMIN_CAPACITY_CHANGED`, `503 ADMIN_CAPACITY_UNAVAILABLE` |
+| `POST /admin/api/capacity/alert-push` | Owner (no recent sign-in needed) | Which capacity alert levels are pushed to the team's phones: `{ mode: "ALL" \| "PROBLEM_ONLY" \| "OFF" }` → `{ status: "ok", alertPush: { mode, updatedAt } }`; a change is logged as `CAPACITY_SETTINGS_SAVE`, the same mode writes nothing | `400 ADMIN_CAPACITY_INVALID`, `403 ADMIN_OWNER_REQUIRED`, `503 ADMIN_CAPACITY_UNAVAILABLE` |
 | `POST /admin/api/directory/search` | Owner, viewer | Advanced member search: filters and an optional `cursor` → one page of at most 50 members, described under "Advanced member search" below. Read-only | `400 ADMIN_FILTER_INVALID`, `503 ADMIN_DIRECTORY_UNAVAILABLE` |
 | `POST /admin/api/directory/export` | Owner, recent sign-in | The whole filtered set as one CSV file (at most 50,000 members), logged as `MEMBER_EXPORT` before the file is sent | `400 ADMIN_FILTER_INVALID`, `403 ADMIN_OWNER_REQUIRED`, `401 ADMIN_REAUTH_REQUIRED`, `409 ADMIN_EXPORT_TOO_LARGE`, `503 ADMIN_DIRECTORY_UNAVAILABLE` |
 | `POST /admin/api/notes/list` | Owner, viewer | `{ userId }` → `{ notes, limit: 100, checkedAt }`: the member's internal notes, newest first. Read-only | `400 ADMIN_FILTER_INVALID`, `404 ADMIN_MEMBER_NOT_FOUND`, `503 ADMIN_NOTES_UNAVAILABLE` |
@@ -7988,7 +7998,7 @@ or exported rows. Kinds and what writes them:
 | `SUPPORT_BOT_SWITCH` | `POST /admin/api/support/bot-settings` | null | `{ enabled }` |
 | `MEMBER_NOTE_ADD` / `MEMBER_NOTE_DELETE` | `POST /admin/api/notes/add` / `/notes/delete` | The member | `{ noteId }`; a delete adds `noteAuthorId` |
 | `MEMBER_EXPORT` | `POST /admin/api/directory/export` | null | `{ rows, filters }` (the row count and the filters used, search text included) |
-| `CAPACITY_SETTINGS_SAVE` | `POST /admin/api/capacity/settings` (added 2026-12-04) | null | `{ version, changes: [{ field, from, to }] }`: every changed setting as a dotted path such as `sales.PRO.mode`, `sales.PRO.cap` or `alerts.youtubePaid.watch` (no money amounts); `{ version, changesOmitted: true }` if the list would pass the size limit |
+| `CAPACITY_SETTINGS_SAVE` | `POST /admin/api/capacity/settings` (added 2026-12-04) and `POST /admin/api/capacity/alert-push` | null | Settings save: `{ version, changes: [{ field, from, to }] }`: every changed setting as a dotted path such as `sales.PRO.mode`, `sales.PRO.cap` or `alerts.youtubePaid.watch` (no money amounts); `{ version, changesOmitted: true }` if the list would pass the size limit. Push mode change: `{ changes: [{ field: "alertPush.mode", from, to }] }` with no `version` (id `capacity-alert-push:v<n>`) |
 
 How each route writes it:
 
@@ -7997,7 +8007,7 @@ How each route writes it:
   reported in the API log (`Admin action log write failed`, kind and actor
   only) and does not undo the action or change the answer. Notice rows have
   one id per notice version and cost and capacity rows one id per settings
-  version (`cost-settings:v<n>`, `capacity-settings:v<n>`), so a replayed
+  version (`cost-settings:v<n>`, `capacity-settings:v<n>`, `capacity-alert-push:v<n>`), so a replayed
   request is logged once.
 - A note add or delete writes the note change and its log row in one database
   transaction; if either fails, neither is stored.
@@ -8372,6 +8382,7 @@ shows the 30/60-second member cache. Response:
 | `settings`, `settingsSaved`, `settingsVersion`, `settingsUpdatedAt` | The saved settings; until an owner saves, the defaults (every product open) with `settingsSaved: false`, `settingsVersion: 0` and `settingsUpdatedAt: null`. A stored row that no longer validates reads as the defaults but keeps its version |
 | `plans[]` | `STARTER`, `PRO`, `BUSINESS` in that order: `{ plan, mode, cap, paying, trials, overshoot }`. `paying` uses the revenue page's rule (active, not Basic, period not ended); `trials` are active admin trials of that plan, never counted as paying; `overshoot` is `max(0, paying - cap)` for a `CAPPED` plan, else `0` |
 | `extraAccountSets` | `{ mode }`: `OPEN` or `CLOSED` |
+| `alertPush` | `{ mode, updatedAt }`: which capacity alert levels are pushed to the team's phones (see below). `ALL` with `updatedAt: null` until an owner saves, or when the stored row does not validate. A client that does not know this field may ignore it; a client that gets no `alertPush` (an older server) should show `ALL` |
 | `report` | The capacity alert report `{ checkedAt, windowHours: 24, checks[] }` (each check `{ id, kind, platform, provider, plan, value, attempts, watchAt, problemAt, level, lastSentLevel, lastSentAt }`, see `capacityReport.ts`), or `null` when the server has no report reader |
 | `reportError` | Present (`true`) only when the report reader failed; `report` is then `null` and the rest of the answer is unchanged |
 
@@ -8387,6 +8398,27 @@ writes a `CAPACITY_SETTINGS_SAVE` action log row with the changed fields, logs
 answers `{ status: "ok", settings, settingsVersion, settingsUpdatedAt }`.
 Without a database (local preview) the routes run on memory settings, zero
 counts and no report.
+
+`POST /admin/api/capacity/alert-push` (owner only; a viewer gets
+`403 ADMIN_OWNER_REQUIRED`): exactly `{ "mode": "ALL" | "PROBLEM_ONLY" | "OFF" }`.
+Any other key, a missing or unknown `mode`, or a body that is not a JSON object
+is `400 ADMIN_CAPACITY_INVALID`. `ALL` (the default) pushes `WATCH` and
+`PROBLEM` checks, `PROBLEM_ONLY` only `PROBLEM`, `OFF` nothing; it changes only
+the `team_capacity_alert` push, never the report above or the health page.
+Last write wins (no version check). The same mode as stored answers at once
+without a write or a log row; a change is saved, logged as
+`Admin capacity alert push saved` with the actor id, mode and save count, and
+written to the action log as `CAPACITY_SETTINGS_SAVE` (id
+`capacity-alert-push:v<n>`, detail `{ changes: [{ field: "alertPush.mode", from, to }] }`).
+Both answer `{ status: "ok", alertPush: { mode, updatedAt } }`. The mode is a
+second `AdminCapacitySetting` row (id `alertPush`, `settings` `{ mode }`), never
+a key of the `global` row, whose strict check would otherwise turn every plan
+back on sale if the API were rolled back to code without this field. Migration
+`20261207110000_admin_capacity_alert_push_row` lets the table's id check accept
+that row and changes no data. The alert
+monitor reads it once per check run (every 15 minutes); a level the mode does
+not allow is skipped before it is recorded as pushed, and a run whose mode
+cannot be read sends nothing.
 
 With trial access on, an active trial raises the effective plan used by billing
 and capability checks; `GET /billing/subscription` reports the purchase

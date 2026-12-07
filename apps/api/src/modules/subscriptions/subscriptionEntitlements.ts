@@ -4,9 +4,12 @@ import type { SubscriptionPlan, SubscriptionStore } from './subscriptionStore.js
 // Post units per calendar month; null means unlimited. Business has
 // unlimited posts (owner decision, 2026-11-24; it had 400 before). Its posts
 // are still counted and still follow the daily per-platform limit
-// (platformDailyPostLimits.ts).
+// (platformDailyPostLimits.ts). Basic has no monthly allowance: its posts and
+// AI captions come only from the one-time welcome grant after phone
+// verification (owner decision 2026-12-07; it had 3 posts a month before).
+// See freeWelcome/freeWelcomeGrant.ts.
 export const monthlyPostUnitLimits: Record<SubscriptionPlan, number | null> = {
-  BASIC: 3,
+  BASIC: 0,
   STARTER: 120,
   PRO: 250,
   BUSINESS: null
@@ -14,6 +17,7 @@ export const monthlyPostUnitLimits: Record<SubscriptionPlan, number | null> = {
 
 export const hasUnlimitedPosts = (plan: SubscriptionPlan) => monthlyPostUnitLimits[plan] === null;
 
+// Basic: 0 per month; the welcome grant holds its AI caption credits.
 export const monthlyAiCaptionGenerationLimits: Record<SubscriptionPlan, number> = {
   BASIC: 0,
   STARTER: 50,
@@ -95,14 +99,17 @@ export const canSchedulePosts = (plan: SubscriptionPlan) => plan !== 'BASIC';
 export const canViewPostStats = (plan: SubscriptionPlan | undefined) =>
   plan === 'STARTER' || plan === 'PRO' || plan === 'BUSINESS';
 
-// Every paid plan sends still frames with the clip audio (owner, 2026-11-08).
+// Every paid plan sends still frames with the clip audio (owner, 2026-11-08),
+// and so does Basic while its welcome grant is active (2026-12-07).
 // AUDIO_ONLY stays a valid mode for older records and the local template.
 export const readRealClipCaptionMode = (
-  plan: SubscriptionPlan
+  plan: SubscriptionPlan,
+  freeWelcomeActive = false
 ): RealClipCaptionEntitlementMode | undefined => {
   if (plan === 'STARTER' || plan === 'PRO' || plan === 'BUSINESS') {
     return 'AUDIO_WITH_FRAMES';
   }
+  if (plan === 'BASIC' && freeWelcomeActive) return 'AUDIO_WITH_FRAMES';
 
   return undefined;
 };

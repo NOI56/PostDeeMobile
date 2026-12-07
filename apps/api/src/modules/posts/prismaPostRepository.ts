@@ -12,7 +12,12 @@ import type {
   ClaimPostForPublishInput,
   UpdatePostStatusInput
 } from './postStore.js';
-import { countCurrentMonthPostUnits, readUtcMonthBounds } from './postUsage.js';
+import {
+  countAllowancePostUnits,
+  readUtcMonthBounds,
+  readWindowedPostUnitLimit,
+  type PostQuotaWindow
+} from './postUsage.js';
 import {
   PostIdempotencyKeyReusedError,
   buildIdempotentPostId,
@@ -371,23 +376,27 @@ const isRetryableTransactionConflict = (
   (error.code === 'P2034' || isRawQuerySerializationConflict(error) ||
     (hasIdempotencyKey && error.code === 'P2002'));
 
+// The current UTC month, or the welcome grant's window when given.
 const countMonthlyUnits = async (
   postDelegate: PostDelegate,
-  { userId, now }: { userId: string; now: string }
+  { userId, now, quotaWindow }: { userId: string; now: string; quotaWindow?: PostQuotaWindow }
 ) => {
-  const { start, end } = readUtcMonthBounds(new Date(now));
+  const { start, end } = quotaWindow
+    ? { start: new Date(quotaWindow.start), end: new Date(quotaWindow.end) }
+    : readUtcMonthBounds(new Date(now));
   const posts = await postDelegate.findMany({
     where: { userId, createdAt: { gte: start, lt: end } },
     select: { createdAt: true, selectedPlatforms: true, addonPostUnits: true, refundedPlatforms: true }
   });
-  return countCurrentMonthPostUnits(
+  return countAllowancePostUnits(
     posts.map((post) => ({
       createdAt: post.createdAt.toISOString(),
       platforms: post.selectedPlatforms,
       addonPostUnits: post.addonPostUnits ?? 0,
       refundedPlatforms: post.refundedPlatforms ?? []
     })),
-    new Date(now)
+    new Date(now),
+    quotaWindow
   );
 };
 
@@ -516,7 +525,8 @@ const createWithinMonthlyLimit = async (
             )).postUnits;
           }
           // Unlimited (Business): nothing to count, and no add-on unit is taken.
-          const monthlyLimit = input.monthlyPostUnitLimit;
+          // A welcome-grant window gives nothing once `now` is outside it.
+          const monthlyLimit = readWindowedPostUnitLimit(input.monthlyPostUnitLimit, input.now, input.quotaWindow);
           const usedPostUnits = monthlyLimit === null ? 0 : await countMonthlyUnits(transaction.post, input);
           const usedAddonUnits = input.includeMonthlyAddons ? await countAddonUnits(transaction.post, input.userId) : 0;
           const neededAddonUnits = monthlyLimit === null ? 0

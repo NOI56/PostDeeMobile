@@ -80,11 +80,12 @@ void main() {
     expect(_scale(tester), 1);
     expect(_drawn(tester), 1);
     expect(tester.getRect(_mark), rect);
-    // The old static circle is gone; the step keeps its title, body and
-    // finish button.
+    // The old static circle is gone; the step keeps its title and finish
+    // button. Without a plan loader it names no welcome credits.
     expect(find.byIcon(Icons.check), findsNothing);
-    expect(find.text('ตอนนี้คุณใช้สิทธิ์โพสต์ฟรีของแพ็กเกจ Basic ได้แล้ว'),
-        findsOneWidget);
+    expect(find.text('ยืนยันเบอร์เรียบร้อย'), findsOneWidget);
+    expect(find.byKey(const ValueKey('phone-verification-welcome-result')),
+        findsNothing);
     expect(find.text('เสร็จสิ้น'), findsOneWidget);
 
     // A rebuild of the same step does not replay it.

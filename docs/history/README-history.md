@@ -14,6 +14,28 @@ so the README describes only the current state.
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Free plan welcome credits (2026-12-07, local candidate)
+
+- Owner decision 2026-12-07: the free plan (Basic) no longer gets 3 post units
+  every month. After phone verification it gets one free welcome grant of 5
+  post units and 5 AI caption credits, valid for 30 days from the first time
+  the server sees the member on Basic with a verified phone, once per phone
+  number and per account, never refilled. Existing free members get the grant
+  the first time the server sees them after the deploy.
+- The server keeps a keyed one-way code of the phone number (new table
+  `FreeWelcomeGrant`, kept after account deletion with the account link
+  removed) so the same number cannot claim again; no new environment variable
+  (the code is keyed from `REVENUECAT_WEBHOOK_AUTH_TOKEN`).
+- Legal drafts: Terms sections 8 and 9 and Privacy Policy sections 2, 4, 5 and
+  8, in Thai and English, plus the in-app summaries in every language,
+  describe the grant and the code kept after deletion. Still version 1.0 with
+  the 24 November 2026 effective date, like earlier content edits; the served
+  legal pages were regenerated and change with the next API deploy. Lawyer
+  questions E7 (cutting the monthly free allowance for existing members) and
+  H13 (keeping the code after deletion) were added.
+- `GET /billing/subscription` gains `freeWelcome`; the contract is in
+  `API.md`.
+
 ## YouTube without a channel (2026-12-06, local candidate)
 
 - Owner report: connecting YouTube Shorts with a Google account that has no

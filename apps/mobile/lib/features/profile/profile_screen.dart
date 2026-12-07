@@ -15,6 +15,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_controller.dart';
 import '../auth/phone_verification_screen.dart';
 import '../auth/phone_verification_service.dart' show BoundPhoneAuthOperation;
+import '../billing/free_welcome_copy.dart';
 import '../billing/paywall_screen.dart';
 import '../captions/ai_caption_consent.dart';
 import '../legal/help_screen.dart';
@@ -41,6 +42,7 @@ import 'postdee_store_listing.dart';
 import 'profile_draft_store.dart';
 import 'profile_ui_motion.dart';
 
+part 'profile_free_welcome.dart';
 part 'profile_web_layout.dart';
 
 /// Gap between the "Profile saved" toast and the tab bar below it.
@@ -689,6 +691,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                               .updateCredentials(verified);
                         }
                       },
+                      loadSubscription: widget.loadSubscription ??
+                          _apiClient.loadCurrentSubscription,
                     )),
           );
     if (!mounted || !binding.isCurrent || owner != _currentAccountScope) return;
@@ -1577,16 +1581,26 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
     final isBasic = plan == 'BASIC' || plan == 'FREE';
     final isActive = subscription.status.toUpperCase() == 'ACTIVE';
     final status = _profilePlanStatus(context, subscription);
-    final remaining = subscription.remainingPostsThisMonth;
-    final limit = subscription.monthlyPostLimit;
+    final welcome = subscription.basicFreeWelcome;
+    final welcomeBalance = _profileWelcomeBalance(welcome);
+    final remaining = welcome == null
+        ? subscription.remainingPostsThisMonth
+        : welcomeBalance?.remaining;
+    final limit =
+        welcome == null ? subscription.monthlyPostLimit : welcomeBalance?.total;
     final monthlyKnown = remaining != null && limit != null;
-    final phoneGate = monthlyKnown && subscription.requiresPhoneVerification;
+    final phoneGate = welcome == null &&
+        monthlyKnown &&
+        subscription.requiresPhoneVerification;
+    // Basic's welcome offer, or why its credits cannot pay any more.
+    final welcomeNotice = _profileWelcomeNotice(context, welcome);
     // Business has no monthly post limit; its posts never use purchased
     // credits, so the purchased balance is shown for the other plans only.
     final unlimitedPosts = subscription.unlimitedPosts;
     final hasAddon = !unlimitedPosts &&
         (subscription.addonPostUnits > 0 || subscription.addonAiCaptions > 0);
-    final reset = subscription.monthlyQuotaResetsAt;
+    // Basic's welcome credits never reset monthly, so no reset date.
+    final reset = welcome == null ? subscription.monthlyQuotaResetsAt : null;
     // Only a paid plan can spend purchased credits, so only it adds them in.
     final headlineUnits = isPaid && subscription.availablePostUnits != null
         ? subscription.availablePostUnits
@@ -1707,6 +1721,13 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                     key: const ValueKey('profile-plan-credits-headline'),
                     style: secondaryStyle,
                   )),
+                ] else if (welcomeNotice != null) ...[
+                  const SizedBox(height: 8),
+                  PostDeeBalancedWrap(child: Text(
+                    welcomeNotice,
+                    key: const ValueKey('profile-plan-credits-headline'),
+                    style: secondaryStyle,
+                  )),
                 ] else if (unlimitedPosts) ...[
                   const SizedBox(height: 8),
                   PostDeeBalancedWrap(child: Text(
@@ -1747,18 +1768,23 @@ class _CurrentPlanCardState extends State<_CurrentPlanCard> {
                         minHeight: 3,
                         backgroundColor: AppTheme.border,
                         color: AppTheme.accentCyanInk,
-                        semanticsLabel: _profileText(
-                            context,
-                            'เครดิตโพสต์รายเดือนเหลือ $remaining จาก $limit เครดิต',
-                            'Monthly post credits left: $remaining of $limit'),
+                        semanticsLabel: welcome != null
+                            ? _profileWelcomeLine(context, welcome, remaining)
+                            : _profileText(
+                                context,
+                                'เครดิตโพสต์รายเดือนเหลือ $remaining จาก $limit เครดิต',
+                                'Monthly post credits left: $remaining of $limit'),
                         semanticsValue: '${(monthlyShare * 100).round()}%',
                       ),
                     ),
                   ),
                   const SizedBox(height: 6),
                   PostDeeBalancedWrap(child: Text(
-                    _profileText(context, 'รายเดือน เหลือ $remaining จาก $limit',
-                        'Monthly: $remaining of $limit left'),
+                    welcome != null
+                        ? _profileWelcomeLine(context, welcome, remaining)
+                        : _profileText(context,
+                            'รายเดือน เหลือ $remaining จาก $limit',
+                            'Monthly: $remaining of $limit left'),
                     key: const ValueKey('profile-plan-monthly-line'),
                     style: secondaryStyle,
                   )),

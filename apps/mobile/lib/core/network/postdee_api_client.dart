@@ -30,6 +30,7 @@ part 'api_client/api_captions.dart';
 part 'api_client/api_store_link.dart';
 part 'api_client/api_social.dart';
 part 'api_client/api_billing.dart';
+part 'api_client/api_free_welcome.dart';
 part 'api_client/api_plan_sales.dart';
 part 'api_client/api_post_stats.dart';
 part 'api_client/api_support_chat.dart';
@@ -2323,6 +2324,7 @@ class PostDeeApiClient {
         alreadyLinkedPlace: decoded['code'] == 'SOCIAL_ACCOUNT_ALREADY_LINKED'
             ? SocialAccountLinkedPlace.fromJson(decoded)
             : null,
+        freeWelcomeStatus: FreeWelcomeStatus.read(decoded['freeWelcomeStatus']),
       );
     }
 

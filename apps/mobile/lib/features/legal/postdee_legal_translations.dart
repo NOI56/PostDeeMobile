@@ -82,7 +82,7 @@ Lưu giữ và xóa dữ liệu
 - Các tệp đã tải lên nhưng không bài đăng nào dùng (ví dụ video chưa từng được gửi thành bài đăng, hoặc tệp tải lên để viết chú thích bằng AI) được tự động xóa chậm nhất khoảng 8 ngày sau khi tải lên xong.
 - Một ảnh xem trước nhỏ của mỗi bài đăng (khoảng 288x512 điểm ảnh) được lưu tại cùng nhà cung cấp lưu trữ tệp đám mây, để bài đăng vẫn hiển thị hình trên mọi thiết bị sau khi video và ảnh bìa bị xóa. Ảnh này chỉ hiển thị trong ứng dụng, không bao giờ được gửi đến các nền tảng mạng xã hội và được lưu cho đến khi tài khoản bị xóa.
 - Chức năng xóa tài khoản phía dịch vụ tạm thời bị tắt cho đến khi vượt qua kiểm thử với các dịch vụ thực tế. Khi được bật và việc xóa thành công, bài đăng trong hàng đợi bị hủy, kết nối mạng xã hội bị gỡ, video và bản ghi cơ sở dữ liệu của bạn bị xóa, sau đó tài khoản đăng nhập được xóa cuối cùng.
-- Sau khi xóa tài khoản, mã tài khoản nội bộ và thời điểm xác nhận xóa được giữ làm hồ sơ. Nếu đội ngũ xóa tài khoản theo yêu cầu qua email, người thực hiện, lý do và kết quả cũng được lưu. Hồ sơ này không chứa địa chỉ email, tên hoặc nội dung của bạn.
+- Sau khi xóa tài khoản, mã tài khoản nội bộ và thời điểm xác nhận xóa được giữ làm hồ sơ. Nếu đội ngũ xóa tài khoản theo yêu cầu qua email, người thực hiện, lý do và kết quả cũng được lưu. Hồ sơ này không chứa địa chỉ email, tên hoặc nội dung của bạn. Khi thành viên gói miễn phí xác minh số điện thoại, hệ thống lưu một mã một chiều được tạo từ số đó (không phải chính số điện thoại) cùng với các ngày của tín dụng chào mừng miễn phí. Mã này vẫn được giữ sau khi xóa tài khoản, không còn liên kết với tài khoản đã xóa, chỉ để cùng một số không thể nhận lại tín dụng miễn phí, và được giữ chừng nào tín dụng chào mừng miễn phí còn được cung cấp.
 - Xóa tài khoản không hủy đăng ký App Store hoặc Google Play. Bạn cần quản lý đăng ký riêng trong cửa hàng.
 
 Quyền của bạn
@@ -152,7 +152,7 @@ Pag-iingat at pagbura ng data
 - Awtomatikong binubura ang mga na-upload na file na walang post na gumagamit (halimbawa, isang clip na hindi kailanman naipadala bilang post, o file na in-upload para gumawa ng AI caption) nang hindi lalampas sa mga 8 araw matapos makumpleto ang upload.
 - Iniingatan sa parehong provider ng cloud file storage ang isang maliit na preview image ng bawat post (mga 288x512 pixel), para may larawan pa rin ang post sa bawat device matapos mabura ang video at cover nito. Ipinapakita lang ito sa app, hindi kailanman ipinapadala sa mga social platform, at iniingatan hanggang mabura ang account.
 - Pansamantalang naka-off ang pagbura ng account sa panig ng serbisyo hanggang pumasa ito sa pagsusuri gamit ang mga totoong serbisyo. Kapag naka-on na at matagumpay ang pagbura, kinakansela ang mga post sa pila, inaalis ang mga social connection, binubura ang mga video at tala sa database mo, at huling binubura ang sign-in account.
-- Pagkabura ng account, iniingatan bilang tala ang internal account ID at oras ng pagkumpirma ng pagbura. Kapag team ang nagbura batay sa kahilingan sa email, iniingatan din kung sino ang gumawa, ang dahilan, at resulta. Walang email address, pangalan, o nilalaman mo ang mga talang ito.
+- Pagkabura ng account, iniingatan bilang tala ang internal account ID at oras ng pagkumpirma ng pagbura. Kapag team ang nagbura batay sa kahilingan sa email, iniingatan din kung sino ang gumawa, ang dahilan, at resulta. Walang email address, pangalan, o nilalaman mo ang mga talang ito. Kapag na-verify ng miyembro sa libreng plan ang numero ng telepono, iniingatan ng system ang isang one-way code na ginawa mula sa numerong iyon (hindi ang numero mismo) kasama ang mga petsa ng libreng welcome credit. Iniingatan pa rin ang code na ito pagkabura ng account, nang walang ugnayan sa nabura nang account, para lang hindi na muling makatanggap ng libreng credit ang parehong numero, at iniingatan ito hangga't iniaalok ang libreng welcome credit.
 - Hindi kinakansela ng pagbura ng account ang App Store o Google Play subscription mo. Pamahalaan ito nang hiwalay sa store.
 
 Mga karapatan mo
@@ -210,6 +210,7 @@ Bản nháp trong thiết bị
 
 Gói dịch vụ và thanh toán
 - PostDee cung cấp các gói Basic, Starter và Pro. Quyền lợi, hạn mức và giá áp dụng được hiển thị trong ứng dụng hoặc cửa hàng tại thời điểm mua. Business chỉ được cung cấp để mua khi bắt đầu mở bán.
+- Thành viên Basic đã xác minh số điện thoại nhận tín dụng chào mừng miễn phí (lượt đăng và tín dụng chú thích AI) một lần, dùng được trong 30 ngày và không được nạp lại hằng tháng. Mỗi số điện thoại chỉ nhận được một lần, kể cả khi xóa tài khoản rồi đăng ký lại. Số tín dụng được hiển thị trong ứng dụng.
 - Giao dịch mua được thực hiện qua Apple App Store hoặc Google Play. PostDee không trực tiếp nhận thông tin thẻ thanh toán.
 - Đăng ký có thể tự động gia hạn theo điều khoản của cửa hàng. Bạn có thể quản lý hoặc hủy đăng ký trong cài đặt tài khoản App Store hoặc Google Play.
 - Gói trả phí được thanh toán theo tháng. Hiện chưa có gói thanh toán theo năm. Chuyển lên gói cao hơn có hiệu lực ngay; chuyển xuống gói thấp hơn có hiệu lực khi kỳ đã thanh toán kết thúc.
@@ -278,6 +279,7 @@ Mga lokal na draft
 
 Mga plan at pagbabayad
 - May Basic, Starter, at Pro plan ang PostDee. Ang mga benepisyo, quota, at presyong nalalapat ay makikita sa app o store sa oras ng pagbili. Magiging available lang bilhin ang Business kapag sinimulan nang ibenta ito.
+- Ang miyembrong Basic na nag-verify ng numero ng telepono ay makakatanggap ng libreng welcome credit (post credit at AI caption credit) nang isang beses, magagamit sa loob ng 30 araw at hindi napupunan bawat buwan. Isang beses lang ito matatanggap ng bawat numero ng telepono, kahit burahin ang account at mag-sign up ulit. Makikita sa app ang dami ng credit.
 - Sa Apple App Store o Google Play ginagawa ang mga pagbili. Hindi direktang tumatanggap ang PostDee ng detalye ng payment card.
 - Maaaring awtomatikong mag-renew ang subscription ayon sa mga tuntunin ng store. Maaari mong pamahalaan o kanselahin ang subscription sa mga setting ng App Store o Google Play account mo.
 - Buwanan ang singil ng mga bayad na plan. Wala pang taunang singil sa ngayon. Agad na nagkakabisa ang paglipat sa mas mataas na plan; ang paglipat sa mas mababang plan ay nagkakabisa kapag natapos ang panahong nabayaran mo na.
@@ -358,7 +360,7 @@ AIと外部事業者
 - どの投稿にも使われていないアップロード済みファイル（投稿として送信されなかったクリップや、AIキャプション作成のためにアップロードしたファイルなど）は、アップロード完了から遅くとも約8日後に自動的に削除されます。
 - 各投稿の小さなプレビュー画像（約288x512ピクセル）は同じクラウドファイルストレージ事業者に保持されるため、動画とカバーが削除された後も、どのデバイスでも投稿に画像が表示されます。この画像はアプリ内でのみ表示され、SNSプラットフォームに送信されることはなく、アカウントが削除されるまで保持されます。
 - サービス側でのアカウント削除は、実際のサービスでのテストに合格するまで一時的にオフになっています。オンになった後に削除が成功すると、キュー内の投稿はキャンセルされ、SNSとの連携は解除され、お客様の動画とデータベースの記録は削除され、最後にログイン用のアカウントが削除されます。
-- アカウントの削除後、内部のアカウントIDと削除が確定した日時は記録として保持されます。メールでのリクエストに基づいてチームがアカウントを削除した場合は、実施者、理由、結果も保持されます。これらの記録には、お客様のメールアドレス、氏名、コンテンツは含まれません。
+- アカウントの削除後、内部のアカウントIDと削除が確定した日時は記録として保持されます。メールでのリクエストに基づいてチームがアカウントを削除した場合は、実施者、理由、結果も保持されます。これらの記録には、お客様のメールアドレス、氏名、コンテンツは含まれません。無料プランのメンバーが電話番号を認証すると、システムはその番号から作った一方向のコード（電話番号そのものではありません）と、無料ウェルカムクレジットの日付を保存します。このコードは、同じ番号が無料クレジットを再び受け取れないようにするためだけに、削除されたアカウントとの紐付けを外したうえでアカウントの削除後も保持され、無料ウェルカムクレジットを提供している間保持されます。
 - アカウントを削除しても、App StoreまたはGoogle Playのサブスクリプションは解約されません。ストアで別途管理してください。
 
 お客様の権利
@@ -416,6 +418,7 @@ AI
 
 プランと支払い
 - PostDeeはBasic、Starter、Proのプランを提供しています。適用される利用権限、利用枠、価格は、購入時にアプリまたはストアに表示されます。Businessは、販売開始後に限り購入できるようになります。
+- 電話番号を認証したBasicメンバーは、無料ウェルカムクレジット（投稿クレジットとAIキャプションクレジット）を1回だけ受け取れます。有効期間は30日間で、毎月補充されることはありません。1つの電話番号で受け取れるのは1回だけで、アカウントを削除して登録し直した場合も同じです。クレジットの数はアプリに表示されます。
 - 購入はApple App StoreまたはGoogle Playを通じて行われます。PostDeeは決済カードの情報を直接受け取りません。
 - サブスクリプションは、ストアの規約に基づいて自動的に更新される場合があります。サブスクリプションの管理や解約は、App StoreまたはGoogle Playのアカウント設定で行えます。
 - 有料プランは月単位で請求されます。現時点では年単位の請求はありません。上位のプランへの変更は直ちに適用され、下位のプランへの変更は支払い済みの期間が終了した時点で適用されます。
@@ -496,7 +499,7 @@ Conservación y eliminación de datos
 - Los archivos subidos que ninguna publicación usa (por ejemplo, un clip que nunca se envió como publicación o un archivo subido para escribir descripciones con IA) se eliminan automáticamente a más tardar unos 8 días después de que terminó la subida.
 - Una imagen de vista previa pequeña de cada publicación (de unos 288x512 píxeles) se guarda con el mismo proveedor de almacenamiento de archivos en la nube, para que la publicación siga mostrando una imagen en todos los dispositivos después de que se eliminen su video y su portada. Solo se muestra en la app, nunca se envía a las plataformas sociales y se conserva hasta que se elimina la cuenta.
 - La eliminación de cuentas del lado del servicio está desactivada temporalmente hasta que pase las pruebas con los servicios reales. Una vez que esté activada y una eliminación se complete, se cancelan las publicaciones en cola, se quitan las conexiones con redes sociales, se eliminan tus videos y registros de la base de datos, y la cuenta de inicio de sesión se elimina al final.
-- Después de eliminar una cuenta, el ID interno de la cuenta y la hora en que se confirmó la eliminación se conservan como registro. Cuando el equipo elimina una cuenta por una solicitud por correo electrónico, también se conserva quién lo hizo, el motivo y el resultado. Estos registros no contienen tu dirección de correo electrónico, tu nombre ni tu contenido.
+- Después de eliminar una cuenta, el ID interno de la cuenta y la hora en que se confirmó la eliminación se conservan como registro. Cuando el equipo elimina una cuenta por una solicitud por correo electrónico, también se conserva quién lo hizo, el motivo y el resultado. Estos registros no contienen tu dirección de correo electrónico, tu nombre ni tu contenido. Cuando un miembro del plan gratuito verifica un número de teléfono, el sistema guarda un código de un solo sentido creado a partir de ese número (no el número en sí) junto con las fechas de los créditos de bienvenida gratuitos. Este código se conserva después de eliminar la cuenta, sin vínculo con la cuenta eliminada, solo para que el mismo número no pueda recibir de nuevo los créditos gratuitos, y se conserva mientras se ofrezcan los créditos de bienvenida gratuitos.
 - Eliminar tu cuenta no cancela tu suscripción de la App Store o Google Play. Adminístrala por separado en la tienda.
 
 Tus derechos
@@ -554,6 +557,7 @@ Borradores locales
 
 Planes y pagos
 - PostDee ofrece los planes Basic, Starter y Pro. Los beneficios, las cuotas y los precios que aplican se muestran en la app o en la tienda al momento de la compra. Business solo se ofrece para comprar una vez que sale a la venta.
+- Un miembro de Basic que verifica un número de teléfono recibe créditos de bienvenida gratuitos (créditos de publicación y créditos de descripciones con IA) una sola vez, válidos por 30 días y sin renovación mensual. Cada número de teléfono puede recibirlos solo una vez, incluso si eliminas la cuenta y te registras de nuevo. La cantidad de créditos se muestra en la app.
 - Las compras se hacen a través de la Apple App Store o Google Play. PostDee no recibe directamente los datos de tu tarjeta de pago.
 - Las suscripciones pueden renovarse automáticamente según los términos de la tienda. Puedes administrar o cancelar tu suscripción en la configuración de tu cuenta de App Store o Google Play.
 - Los planes de pago se cobran mensualmente. Por ahora no hay facturación anual. Cambiar a un plan superior se aplica de inmediato; cambiar a un plan inferior se aplica cuando termina tu período pagado.
@@ -634,7 +638,7 @@ Retenção e exclusão de dados
 - Os arquivos enviados que nenhum post usa (por exemplo, um clipe que nunca foi enviado como post ou um arquivo enviado para escrever legendas com IA) são excluídos automaticamente em no máximo cerca de 8 dias depois que o envio terminou.
 - Uma pequena imagem de prévia de cada post (cerca de 288x512 pixels) fica guardada no mesmo provedor de armazenamento de arquivos na nuvem, para que o post continue mostrando uma imagem em todos os dispositivos depois que o vídeo e a capa forem excluídos. Ela só aparece no app, nunca é enviada às plataformas sociais e é mantida até a conta ser excluída.
 - A exclusão de contas do lado do serviço está temporariamente desativada até passar nos testes com os serviços reais. Depois que ela for ativada e uma exclusão for concluída, os posts na fila são cancelados, as conexões com redes sociais são removidas, seus vídeos e registros no banco de dados são excluídos e a conta de login é excluída por último.
-- Depois que uma conta é excluída, o ID interno da conta e o horário em que a exclusão foi confirmada são mantidos como registro. Quando a equipe exclui uma conta a pedido por e-mail, também ficam registrados quem fez a exclusão, o motivo e o resultado. Esses registros não contêm seu endereço de e-mail, nome nem conteúdo.
+- Depois que uma conta é excluída, o ID interno da conta e o horário em que a exclusão foi confirmada são mantidos como registro. Quando a equipe exclui uma conta a pedido por e-mail, também ficam registrados quem fez a exclusão, o motivo e o resultado. Esses registros não contêm seu endereço de e-mail, nome nem conteúdo. Quando um membro do plano gratuito verifica um número de telefone, o sistema guarda um código de mão única criado a partir desse número (não o próprio número) junto com as datas dos créditos de boas-vindas gratuitos. Esse código é mantido depois que a conta é excluída, sem vínculo com a conta excluída, apenas para que o mesmo número não possa receber os créditos gratuitos de novo, e é mantido enquanto os créditos de boas-vindas gratuitos forem oferecidos.
 - Excluir sua conta não cancela sua assinatura da App Store ou do Google Play. Gerencie a assinatura separadamente na loja.
 
 Seus direitos
@@ -692,6 +696,7 @@ Rascunhos locais
 
 Planos e pagamentos
 - A PostDee oferece os planos Basic, Starter e Pro. Os benefícios, cotas e preços que valem são mostrados no app ou na loja no momento da compra. O Business só fica disponível para compra quando começar a ser vendido.
+- Um membro do Basic que verifica um número de telefone recebe créditos de boas-vindas gratuitos (créditos de post e créditos de legendas com IA) uma única vez, válidos por 30 dias e sem renovação mensal. Cada número de telefone pode recebê-los só uma vez, mesmo se você excluir a conta e se cadastrar de novo. A quantidade de créditos aparece no app.
 - As compras são feitas pela Apple App Store ou pelo Google Play. A PostDee não recebe diretamente os dados do cartão de pagamento.
 - As assinaturas podem ser renovadas automaticamente conforme os termos da loja. Você pode gerenciar ou cancelar sua assinatura nas configurações da sua conta da App Store ou do Google Play.
 - Os planos pagos são cobrados mensalmente. No momento, não há cobrança anual. Mudar para um plano superior vale na hora; mudar para um plano inferior vale quando o período pago terminar.

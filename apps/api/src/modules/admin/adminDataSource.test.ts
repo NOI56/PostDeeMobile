@@ -98,7 +98,9 @@ describe('administrator usage snapshots', () => {
       expect.stringContaining('READ ONLY'), expect.stringContaining('statement_timeout')
     ]));
     expect(delegates.post.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'member', createdAt: { gte: new Date('2026-10-01T00:00:00Z'), lt: new Date('2026-11-01T00:00:00Z') } } }));
-    expect(delegates.realClipCaptionUsage.count).toHaveBeenCalledWith({ where: { userId: 'member', monthKey: '2026-10' } });
+    // Counted by time, so free-plan welcome credits (monthKey 'free-welcome') show too.
+    expect(delegates.realClipCaptionUsage.count).toHaveBeenCalledWith({ where: { userId: 'member',
+      createdAt: { gte: new Date('2026-10-01T00:00:00Z'), lt: new Date('2026-11-01T00:00:00Z') } } });
     expect(delegates.aiEditUsage.aggregate).toHaveBeenCalledWith({ where: { userId: 'member', monthKey: '2026-10' }, _sum: { minutes: true } });
   });
 

@@ -113,6 +113,37 @@ describe('createPostStore', () => {
     await expect(store.list({ userId: 'seller-concurrent' })).resolves.toHaveLength(1);
   });
 
+  // Basic's welcome grant (2026-12-07): a fixed window, not the calendar month.
+  it('counts and spends a welcome-grant window atomically across a month boundary', async () => {
+    const store = createPostStore();
+    const quotaWindow = { start: '2026-12-20T00:00:00.000Z', end: '2027-01-19T00:00:00.000Z' };
+    const create = (suffix: string, platforms: Array<'TIKTOK' | 'YOUTUBE_SHORTS' | 'INSTAGRAM_REELS'>, now: string,
+      window: typeof quotaWindow | null = quotaWindow) =>
+      store.createWithinMonthlyLimit({ userId: 'seller-window', caption: suffix,
+        videoS3Key: `uploads/seller-window/${suffix}.mp4`, platforms, monthlyPostUnitLimit: 5,
+        ...(window ? { quotaWindow: window } : {}), now });
+
+    // Posted before the window (on a paid plan): never counted in it.
+    expect((await create('before', ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS'], '2026-12-19T23:59:59.000Z', null)).ok)
+      .toBe(true);
+    expect((await create('december', ['TIKTOK', 'YOUTUBE_SHORTS'], '2026-12-25T00:00:00.000Z')).ok).toBe(true);
+    const concurrent = await Promise.all([
+      create('january-a', ['TIKTOK', 'YOUTUBE_SHORTS'], '2027-01-05T00:00:00.000Z'),
+      create('january-b', ['TIKTOK', 'YOUTUBE_SHORTS'], '2027-01-05T00:00:00.000Z')
+    ]);
+    expect(concurrent.filter((result) => result.ok)).toHaveLength(1);
+    await expect(store.countMonthlyPostUnits({ userId: 'seller-window', now: '2027-01-05T00:00:00.000Z', quotaWindow }))
+      .resolves.toBe(4);
+    // The calendar month count is unchanged by the window option.
+    await expect(store.countMonthlyPostUnits({ userId: 'seller-window', now: '2027-01-05T00:00:00.000Z' })).resolves.toBe(2);
+    expect((await create('last', ['TIKTOK'], '2027-01-10T00:00:00.000Z')).ok).toBe(true);
+    expect((await create('over', ['TIKTOK'], '2027-01-10T00:00:00.000Z')).ok).toBe(false);
+    // Nothing is left at or after the window's end.
+    const fresh = createPostStore();
+    expect((await fresh.createWithinMonthlyLimit({ userId: 'seller-late', caption: 'late', videoS3Key: 'uploads/seller-late/late.mp4',
+      platforms: ['TIKTOK'], monthlyPostUnitLimit: 5, quotaWindow, now: quotaWindow.end })).ok).toBe(false);
+  });
+
   it('replays the same client request inside the atomic quota operation without charging twice', async () => {
     const store = createPostStore();
     const input: CreatePostWithinMonthlyLimitInput = {

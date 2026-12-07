@@ -109,7 +109,7 @@ Render Dashboard.
 | `ADMIN_FIREBASE_WEB_CONFIG` | Admin console sign-in | Yes (console on) | JSON `apiKey`, `authDomain`, `projectId`, `appId` of the "PostDee Web" app in `postdee-3c163`; `projectId` must equal `FIREBASE_PROJECT_ID`. |
 | `FIREBASE_PROJECT_ID` | Firebase Auth token verification | Yes | Project id, not a private key. |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Firebase account deletion and the push sender | Yes (deletion is on since 2026-11-24) | Must belong to `postdee-3c163` and hold the Firebase Authentication Admin role. Push stays mocked. |
-| `REVENUECAT_WEBHOOK_AUTH_TOKEN` | RevenueCat webhook auth | Yes | Production startup fails without this when `BILLING_PROVIDER=revenuecat`. |
+| `REVENUECAT_WEBHOOK_AUTH_TOKEN` | RevenueCat webhook auth; since 2026-12-07 also the key for the one-way phone codes of free plan welcome credits (`FreeWelcomeGrant.phoneHash`, an HKDF subkey of this value; no separate variable) | Yes | Production startup fails without this when `BILLING_PROVIDER=revenuecat`. Rotating it changes every stored phone code, so each phone number that already had the free welcome credits can receive them once more. Rotate only for a real leak, on purpose. |
 | `REVENUECAT_REST_API_V1_KEY` | RevenueCat subscriber lookup: Restore, plan-change reconciliation, and ending Starter/Pro access on a refund | Before enabling Restore or selling subscriptions | Server-only secret. Never use the mobile/Test Store SDK key here and never expose it to Flutter. Without it, `POST /billing/revenuecat/resync` returns `501 REVENUECAT_RESYNC_NOT_CONFIGURED`. |
 | `GOOGLE_PLAY_NOTIFICATION_AUTH_TOKEN` | Legacy Google Play RTDN endpoint | Only if that endpoint is used | Blueprint declares it; RevenueCat is still the preferred billing path. |
 

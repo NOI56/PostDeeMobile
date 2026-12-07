@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../billing/free_welcome_copy.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_rolling_count.dart';
 import 'uploader_localizations.dart';
@@ -51,6 +53,56 @@ class PostQuotaStrip extends StatelessWidget {
         ),
       );
 
+  /// Basic's one-time welcome credits (2026-12-07): the offer before the
+  /// phone is verified, the posts left with their end date, or why posting
+  /// stopped. Never a monthly allowance.
+  Widget _welcomeCard(
+      BuildContext context, FreeWelcome welcome, TextStyle? secondaryStyle) {
+    final languageCode = postDeeLanguageCode(context);
+    final primaryStyle = secondaryStyle?.copyWith(
+      color: AppTheme.textPrimary,
+      fontSize: AppTheme.fontLabel,
+      fontWeight: FontWeight.w600,
+    );
+    final hasLeft = welcome.isActive && welcome.remainingPostUnits > 0;
+    final main = hasLeft
+        ? PostDeeRollingCount(
+            value: welcome.remainingPostUnits,
+            text: (n) =>
+                freeWelcomePostsLeftText(languageCode, n, welcome.expiresAt),
+            textKey: const ValueKey('uploader-post-quota-total'),
+            style: primaryStyle)
+        : PostDeeBalancedWrap(
+            child: Text(freeWelcomeSummaryText(languageCode, welcome),
+                key: welcome.status == FreeWelcomeStatus.phoneRequired
+                    ? const ValueKey('uploader-post-quota-phone-gate')
+                    : const ValueKey('uploader-post-quota-free-welcome-ended'),
+                style: primaryStyle));
+    return _card(Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppTheme.spaceXs,
+            runSpacing: 2,
+            children: [
+              main,
+              if (hasLeft)
+                Text(
+                    uploaderText(context, '· ช่องทางละ 1 เครดิต',
+                        '· 1 credit per channel'),
+                    key: const ValueKey('uploader-post-quota-unit-hint'),
+                    style: secondaryStyle),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppTheme.spaceSm),
+        _planBadge(secondaryStyle),
+      ],
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final secondaryStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -78,6 +130,10 @@ class PostQuotaStrip extends StatelessWidget {
           _planBadge(secondaryStyle),
         ],
       ));
+    }
+    final welcome = subscription.basicFreeWelcome;
+    if (welcome != null) {
+      return _welcomeCard(context, welcome, secondaryStyle);
     }
     final limit = subscription.monthlyPostLimit;
     final used = subscription.usedPostsThisMonth;

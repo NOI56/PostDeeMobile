@@ -4,6 +4,18 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## เปิดรายงานข้อผิดพลาดของ Production API และเรื่องที่เจ้าของตอบจากการตรวจก่อนเปิดใช้จริง — 8 ธันวาคม 2026
+
+- **ที่มา:** รายงานตรวจก่อนเปิดใช้จริง (8 ธ.ค.) ข้อ A11: Production ไม่ส่งข้อผิดพลาดเข้า Sentry เลยใน 90 วัน ทั้งที่สัญญาณสำคัญหลายอย่าง (เครดิตของระบบโพสต์ฟรีหมด คืนเครดิตไม่สำเร็จ การลบบัญชีที่ต้องตรวจ) ส่งไปที่นั่นเท่านั้น เจ้าของตอบรายการ "ส่วนที่คุณต้องทำหรือตัดสินเอง" ข้อ 1–6 ว่า "โอเคตามนั้นตกลงอนุมัติ" ซึ่งรวมข้อ 2 "ระบบเก็บ error บนเซิร์ฟเวอร์จริงยังปิดอยู่ ... การเปิดต้องเปลี่ยนค่าตั้งค่าของเซิร์ฟเวอร์จริง"
+- **environment (`postdee-api`):** เพิ่ม `SENTRY_DSN` เป็น client key `Default` ของโปรเจกต์ Sentry `postdee-api` (ตัวเดียวกับ Staging เป็นคีย์ที่ส่งข้อผิดพลาดเข้าได้อย่างเดียว ไม่ได้เขียนค่าไว้ในเอกสาร) และ `SENTRY_ENVIRONMENT=production` ด้วย Render MCP `update_environment_variables` แบบ merge และ `deploy: false` (บันทึกอย่างเดียว ไม่แตะ key อื่น); ไม่ได้ตั้ง `SENTRY_SIGNALS_TOKEN` แท็บสัญญาณ Sentry ในหน้าแอดมินของ Production จึงยังว่าง
+- **deploy:** [`dep-dcbgah3l550s73chcjcg`](https://dashboard.render.com/web/srv-d8uf2sbtqb8s73b6ptmg/deploys/dep-dcbgah3l550s73chcjcg) จาก main `dee928d68dcdebc0d679f356b6a35c84fff0b5ae` (Merge PR #545) ด้วย `trigger_deploy` หลังยืนยันด้วย `git ls-remote` ว่าเป็นปลาย `main` และต่างจาก `fdfb9b71` ที่ Live อยู่เฉพาะเอกสาร (ไม่มีไฟล์โค้ดเปลี่ยน) Live 8 ธ.ค. 02:14:51 น. (7 ธ.ค. 19:14:51 UTC); จุดย้อนกลับ `dep-dcbfq6mtlv9c73erk73g` (`fdfb9b71`); ถ้าจะปิดอีกครั้งให้ลบสองค่านี้แล้ว deploy ใหม่
+- **ตรวจหลัง deploy:** log "No pending migrations to apply.", `Social publishing startup: mode=enabled; publisher=postproxy; emptyBacklogGuard=not-enforced`, `PostDee API listening on port 10000`, `In-process publish scheduler started (PUBLISH_QUEUE=memory)`; ไม่มี log ระดับ warn หรือ error ตั้งแต่เริ่ม deploy; `/health` 200, `/ready` 200 (`database: ok`, `queue: ok`), `/posts` ไม่ล็อกอินได้ 401, `/terms` ยังเป็นฉบับ 1.1; ค่าใหม่ผ่านการตรวจตอนเริ่มระบบ (ถ้ามี `SENTRY_DSN` แต่ไม่มี `SENTRY_ENVIRONMENT` ระบบจะไม่ยอมเริ่ม); กฎแจ้งเตือนใน Sentry "PostDee API + Mobile — new and recurring errors" ไม่จำกัด environment จึงแจ้งเตือนข้อผิดพลาดของ Production ด้วย
+- **ยังไม่พิสูจน์:** ยังไม่มีข้อผิดพลาดของ Production เข้ามาให้เห็นใน Sentry (ไม่ได้สร้างข้อผิดพลาดทดสอบ); แอปมือถือยังรายงานผ่าน Crashlytics เหมือนเดิม (Sentry ในแอปยังปิด)
+- **คีย์ `REVENUECAT_REST_API_V1_KEY` (ข้อ 3 ของรายการเดียวกัน):** ไม่ได้เปิดหน้า Environment หรืออ่านค่า บันทึก "เปิด Production" วันที่ 24 พ.ย. ด้านล่างระบุว่าเจ้าของวางคีย์ลับ V1 ชื่อ "PostDee Production server" เอง ส่วนข้อความ "ไม่มี" ในรายการ environment ของหัวข้อเดียวกัน (สภาพก่อนเปิด) และบันทึกวันที่ 16 พ.ย. เก่ากว่านั้น การขาย Business บน Production ตั้งแต่ 1 ธ.ค. ต้องมีคีย์นี้ด้วย (`businessPlanOffered` ใน `billingRoutes.ts`)
+- **ที่อยู่ในเอกสารกฎหมาย (ข้อ 6):** เจ้าของยืนยันที่อยู่คันนายาวที่ข้อกำหนดและนโยบายฉบับ 1.1 ใช้อยู่แล้ว ไม่ต้องแก้เอกสาร
+- **ข้อความหน้าร้าน Google Play (ข้อ 4):** ร่างใหม่ภาษาไทย อังกฤษ และญี่ปุ่นอยู่ใน `docs/PLAY_STORE_LISTING.md` หัวข้อ 2 ยังไม่ได้ใส่ใน Play Console เพราะเบราว์เซอร์ทั้งสองยังไม่ได้ล็อกอิน Play Console
+- **รุ่น 2017 (ข้อ 1):** เจ้าของถามว่าทำไมไม่รอแก้กลุ่ม B ให้เสร็จแล้วส่ง Google Play ครั้งเดียว จึงพักรุ่น 2017 ไว้ (ไม่อัปโหลด) และจะสร้างรุ่นใหม่ที่รวมงานกลุ่ม B แล้วส่งรุ่นนั้นแทน
+
 ## สร้างแอปรุ่น 2017 จาก main `5e5bd9dc` (โค้ดแอปเท่ากับ `fdfb9b71` ที่ Production API รัน) — 8 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของตอบคำถาม "ให้ผมเตรียมแอปรุ่น 2017 ส่ง Google Play หลังรุ่น 2016 ผ่านการตรวจไหมครับ?" ว่า "เตรียมเลย" รุ่นนี้พาส่วนในแอปของ PR #542 (ตรวจก่อนเปิดใช้จริงกลุ่ม A) ไปถึงผู้ทดสอบ

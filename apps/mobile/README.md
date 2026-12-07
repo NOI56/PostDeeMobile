@@ -65,8 +65,31 @@ channel-preset tests were rewritten to the new rule.
 Verification: every step of `ci.yml` was run locally on the head commit
 (GitHub Actions could not start runs while the account's billing was
 blocked); the commands and results are in the pull request's evidence
-comment. Device check: not done. The Pixel_8 emulator was in use by another
-task, so looking at the channels step on a device is still open.
+comment.
+
+Device check (2026-12-07, after the merge): passed on the Pixel_8 emulator
+with the Staging profile APK 12319 (`--build-number=8319`, SHA-256
+`37a9deeec23769883d045788720555ce297c582daeb021fd4c30ef70c5451d7c`, built
+from `main` b8e107e5 and installed over 12318 with the guarded updater; UID
+10197 unchanged, the 19 drafts kept, and the installed file still had that
+hash after the round). The account there has TikTok and Instagram Reels
+connected.
+
+- With an 11:00 clip chosen and only Instagram Reels ticked, the TikTok row
+  (10-minute limit) was a plain row with an empty tick circle: no red line,
+  no "แตะเพื่อตัดให้พอดี", no scissors. One tap ticked it and no sheet opened
+  ("เลือกแล้ว 2 ช่องทาง"); one more tap unticked it.
+- Next led to the clip step, whose box read "คลิปนี้ยาวเกิน 1 ช่องทาง" with
+  "ตัดคลิปให้พอดี" and "แบ่งเป็นหลายตอน". The clip step's Next stayed on the
+  step with the message naming those tiles.
+- After "ตัดคลิปให้พอดี" and "ตัดอัตโนมัติ" the clip step showed "TikTok ·
+  ตัดเหลือ 9:59.5 (0:00.0–9:59.5)". Back on the channels step the TikTok row
+  showed no "ตัดเหลือ …" line and no "แก้ช่วง".
+
+Nothing was sent, and the test post was left without saving. Not seen on the
+device: the rows of YouTube Shorts, Facebook Page Reels and Threads (not
+connected there), "เลือกทั้งหมด" and a saved set with an over-length channel
+(the tests cover them), the review notice's "แก้คลิป", and a real phone.
 
 ## Clip split: Stop leaves at once, and the trim sheet loses its split link (2026-12-07)
 

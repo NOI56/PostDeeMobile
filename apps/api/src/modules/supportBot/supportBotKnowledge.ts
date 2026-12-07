@@ -2,6 +2,7 @@ import {
   maxProfileLinksByPlan, maxScheduleAheadDaysByPlan, monthlyAiCaptionGenerationLimits, monthlyPostUnitLimits
 } from '../subscriptions/subscriptionEntitlements.js';
 import { platformDailyDraftLimits, platformDailyPostLimits } from '../posts/platformDailyPostLimits.js';
+import { freeWelcomeAiCaptions, freeWelcomeDays, freeWelcomePostUnits } from '../freeWelcome/freeWelcomeGrant.js';
 import type { SupportSender } from '../supportChat/supportChat.js';
 import type { SubscriptionPlan } from '../subscriptions/subscriptionStore.js';
 
@@ -26,19 +27,22 @@ export const scrubSupportText = (text: string) => text
   .replace(/(?:\+?66[\s-]?|\b0)(?:\d[\s-]?){8,9}\b/g, '[เบอร์โทร]')
   .replace(/\b(?:\d[\s-]?){11,}\d\b/g, '[ตัวเลข]');
 
-// Null means unlimited.
-const limits = (values: Record<SubscriptionPlan, number | null>) => (['BASIC', 'STARTER', 'PRO', 'BUSINESS'] as const)
+// Null means unlimited. Paid plans only: Basic has the one-time welcome grant.
+const paidLimits = (values: Record<SubscriptionPlan, number | null>) => (['STARTER', 'PRO', 'BUSINESS'] as const)
   .map((plan) => `${plan[0]}${plan.slice(1).toLowerCase()} ${values[plan] ?? 'unlimited'}`).join(', ');
+const limits = (values: Record<SubscriptionPlan, number | null>) =>
+  `Basic ${values.BASIC ?? 'unlimited'}, ${paidLimits(values)}`;
 
 // Product facts Dot may state. Built from the entitlement constants so the
 // numbers always match what the API enforces. Prices are store-specific, so
 // Dot points to the in-app package page instead of quoting them.
 export const supportBotFaq = [
   'PostDee posts one video to TikTok, YouTube Shorts, Instagram Reels and Facebook Page Reels, now or on a schedule. Any orientation works: vertical, square or landscape. For a landscape video, Facebook and YouTube get black bars above and below automatically, and Facebook also gets them for any other video that is not 9:16; the full picture is kept, nothing is cropped.',
-  `Monthly post units: ${limits(monthlyPostUnitLimits)}. One clip sent to one channel uses one unit, so one clip to 3 channels uses 3 units. Basic units need a verified phone number.`,
+  `Free plan (Basic): after verifying a phone number the member gets ${freeWelcomePostUnits} post units and ${freeWelcomeAiCaptions} AI caption credits once, usable for ${freeWelcomeDays} days from when they are received. Whatever is left then expires; nothing refills each month. Each phone number can receive them only once, even after deleting the account and signing up again. When they are used up or expired, the member needs a paid plan to keep posting or using AI captions.`,
+  `Monthly post units on paid plans: ${paidLimits(monthlyPostUnitLimits)}. One clip sent to one channel uses one unit, so one clip to 3 channels uses 3 units.`,
   `On every plan, each connected account can receive at most ${platformDailyPostLimits.TIKTOK} posts per platform in any 24 hours (TikTok, YouTube Shorts, Instagram Reels and Facebook Reels), and TikTok accepts at most ${platformDailyDraftLimits.TIKTOK} inbox drafts per account in 24 hours. A post over the limit is refused before it is sent; choose another time.`,
   `Scheduling ahead: Basic cannot schedule; Starter up to ${maxScheduleAheadDaysByPlan.STARTER} days; Pro up to ${maxScheduleAheadDaysByPlan.PRO} days; Business up to ${maxScheduleAheadDaysByPlan.BUSINESS} days.`,
-  `AI captions per month: ${limits(monthlyAiCaptionGenerationLimits)}. One generation costs one caption credit in Standard mode or two in Smart mode, regardless of how many channels are selected. Smart mode, where the app offers it, also watches a preview of the clip. Every paid plan sends the clip audio plus still frames. If AI is busy or cannot read the clip, no credits are used. Cancelling a caption after tapping Create uses the credits of the chosen mode at any point, and the app warns before it does. Closing the create-post screen or picking another clip while the AI is still working counts as cancelling and shows the same warning.`,
+  `AI captions per month on paid plans: ${paidLimits(monthlyAiCaptionGenerationLimits)}. One generation costs one caption credit in Standard mode or two in Smart mode, regardless of how many channels are selected, and the free plan's credits work the same way. Smart mode, where the app offers it, also watches a preview of the clip. Every plan with caption credits sends the clip audio plus still frames. If AI is busy or cannot read the clip, no credits are used. Cancelling a caption after tapping Create uses the credits of the chosen mode at any point, and the app warns before it does. Closing the create-post screen or picking another clip while the AI is still working counts as cancelling and shows the same warning.`,
   `Shop link (link in bio) links: ${limits(maxProfileLinksByPlan)}.`,
   'Prices are shown on the package page in the app. Subscriptions are bought and canceled in Google Play or the App Store.',
   'Starter, Pro and Business can be paid monthly or yearly through Google Play or the App Store. The store shows the price for each country, and the yearly option costs less than twelve monthly payments. Allowances are the same either way and still reset every calendar month. Switching between monthly and yearly, or to a lower plan, starts when the current paid period ends; moving to a higher plan starts right away.',

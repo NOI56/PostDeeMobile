@@ -4560,7 +4560,7 @@ class _UploaderScreenState extends State<UploaderScreen>
       mounted &&
       _captionPreparationRequested &&
       !_isGeneratingCaption &&
-      _captionQuota?.isPaid == true &&
+      _captionQuota?.canUseCaptions == true &&
       _localFilePathController.text.trim().isNotEmpty;
 
   // The caption step holds the AI button, so opening it starts the local
@@ -5069,7 +5069,7 @@ class _UploaderScreenState extends State<UploaderScreen>
           'ยังโหลดข้อมูลเครดิต AI ไม่ครบ กรุณาโหลดอีกครั้งแล้วลองใหม่');
       return;
     }
-    if (_captionQuota?.isPaid == true &&
+    if (_captionQuota?.canUseCaptions == true &&
         _captionQuota!.availableCount < requiredCredits) {
       setState(() => _aiCaptionErrorMessage =
           _insufficientCaptionCreditsMessage(requiredCredits, tier));
@@ -5448,12 +5448,13 @@ class _UploaderScreenState extends State<UploaderScreen>
           error.code == apiRequestTimeoutCode || error.code == _aiMediaBusyCode;
       setState(() {
         _aiCaptionErrorMessage = switch (error.code) {
-          'PAID_PLAN_REQUIRED' ||
-          'PRO_REQUIRED' =>
-            'AI แคปชั่นใช้ได้ตั้งแต่แพ็กเกจ Starter ขึ้นไป',
+          'PAID_PLAN_REQUIRED' || 'PRO_REQUIRED' =>
+            freeWelcomeBlockedMessage(error.freeWelcomeStatus) ??
+                'AI แคปชั่นใช้ได้ตั้งแต่แพ็กเกจ Starter ขึ้นไป',
           'AI_CAPTION_QUOTA_REACHED' =>
             requiredCredits > 1
                 ? _insufficientCaptionCreditsMessage(requiredCredits, tier)
+                : _captionQuota?.usesFreeWelcome == true ? freeWelcomeUsedUpMessage
                 : 'เครดิต AI เดือนนี้หมดแล้ว อัปเกรดแพ็กเกจ หรือรอรอบเดือนถัดไป',
           'AI_CAPTION_COST_CONFIRMATION_REQUIRED' =>
             'กรุณาอัปเดตแอปหรือตรวจสอบช่องทางที่เลือก แล้วลองสร้างแคปชั่นใหม่',
@@ -7243,7 +7244,7 @@ class _UploaderScreenState extends State<UploaderScreen>
         }
 
         setState(() {
-          _errorMessage = 'ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้';
+          _errorMessage = freeWelcomePhoneRequiredMessage;
         });
         return null;
       }
@@ -7263,7 +7264,7 @@ class _UploaderScreenState extends State<UploaderScreen>
                     (subscription.isPaid ? subscription.addonPostUnits : 0));
         if (available != null && available < submittedPlatforms.length) {
           if (!mounted) return null;
-          setState(() => _errorMessage = postCreditShortageMessage);
+          setState(() => _errorMessage = freeWelcomePostBlockedMessage(subscription) ?? postCreditShortageMessage);
           return null;
         }
       }
@@ -7959,8 +7960,8 @@ class _UploaderScreenState extends State<UploaderScreen>
         // Page-draft switch and moves Facebook to publishing on the Page.
         _setUploadStatus(facebookPageDraftRefusedMessage);
         unawaited(_loadConnections());
-      } else if (isPlanPlatformNotIncluded(error)) {
-        _setPlanPlatformRefusedStatus();
+      } else if (isPlanPlatformNotIncluded(error) || isFreeWelcomeRefusal(error)) {
+        _setPlanPlatformRefusedStatus(error);
       } else if (_isDraftRefusal(error)) {
         await _handleDraftRefusal(error,
             draftId: submittedDraftId, stillOwned: submissionStillOwned);

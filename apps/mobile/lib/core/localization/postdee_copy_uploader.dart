@@ -3222,10 +3222,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Thời gian cũ đã qua. Chọn giờ mới hoặc Đăng ngay.',
     'Lumipas na ang dating oras. Pumili ng bagong oras o I-post ngayon.'
   ),
-  'Verify your phone number to use your 3 free post credits each month.': (
-    'Xác minh số điện thoại để dùng 3 lượt đăng miễn phí mỗi tháng.',
-    'I-verify ang numero mo para magamit ang 3 libreng post credit bawat buwan.'
-  ),
   'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
       (
     'Starter cho phép lên lịch trong vòng 14 ngày tới, còn Pro là 30 ngày tới. Hãy chọn thời gian khác.',

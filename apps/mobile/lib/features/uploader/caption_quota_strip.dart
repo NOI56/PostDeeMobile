@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/localization/postdee_text.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../billing/free_welcome_copy.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_rolling_count.dart';
 import '../shared/postdee_spring_motion.dart';
@@ -12,10 +14,16 @@ class CaptionQuotaStrip extends StatelessWidget {
     super.key = const ValueKey('uploader-ai-caption-quota-strip'),
     required this.plan,
     required this.quota,
+    this.freeWelcome,
   });
 
   final String plan;
   final RealClipCaptionQuota quota;
+
+  /// A Basic member's welcome credits (`GET /captions/quota`, 2026-12-07+).
+  /// While they run the strip shows their end date instead of a monthly
+  /// share, and no "Starter and up" hint.
+  final FreeWelcome? freeWelcome;
 
   String get _planLabel => switch (plan.toUpperCase()) {
         'STARTER' => 'Starter',
@@ -34,8 +42,16 @@ class CaptionQuotaStrip extends StatelessWidget {
     final remainingFraction = quota.limit > 0
         ? (quota.remainingThisMonth / quota.limit).clamp(0.0, 1.0)
         : 0.0;
-    final available = CaptionQuotaResult(plan: plan.toUpperCase(), quota: quota)
+    final available = CaptionQuotaResult(
+            plan: plan.toUpperCase(), quota: quota, freeWelcome: freeWelcome)
         .availableCount;
+    final isBasic = plan.toUpperCase() == 'BASIC';
+    final welcomeEnds = isBasic && freeWelcome?.isActive == true
+        ? quota.expiresAt ?? freeWelcome?.expiresAt
+        : null;
+    final welcomeLine = welcomeEnds == null
+        ? null
+        : freeWelcomeCaptionsUntilText(postDeeLanguageCode(context), welcomeEnds);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -92,6 +108,12 @@ class CaptionQuotaStrip extends StatelessWidget {
               spacing: AppTheme.spaceMd,
               runSpacing: 2,
               children: [
+                if (welcomeLine != null)
+                  PostDeeBalancedWrap(child: Text(welcomeLine,
+                      key: const ValueKey(
+                          'uploader-ai-caption-quota-free-welcome'),
+                      style: secondaryStyle))
+                else
                 PostDeeBalancedWrap(child: Text.rich(
                   TextSpan(
                     children: [
@@ -132,7 +154,9 @@ class CaptionQuotaStrip extends StatelessWidget {
                   minHeight: 3,
                   backgroundColor: AppTheme.border,
                   color: AppTheme.accentCyanInk,
-                  semanticsLabel: captionText(
+                  semanticsLabel: welcomeLine != null
+                      ? '${captionText(context, 'เหลือ $available เครดิต AI', '$available AI ${available == 1 ? 'credit' : 'credits'} left')} $welcomeLine'
+                      : captionText(
                       context,
                       'เหลือ $available เครดิต AI สำหรับแคปชั่น · รายเดือนเหลือ ${quota.remainingThisMonth} จาก ${quota.limit} เครดิต',
                       '$available AI credits left for captions · Monthly credits remaining: ${quota.remainingThisMonth} of ${quota.limit}'),
@@ -152,11 +176,22 @@ class CaptionQuotaStrip extends StatelessWidget {
                       '+ ${quota.addonRemaining} purchased ${quota.addonRemaining == 1 ? 'credit' : 'credits'}'),
                   style: secondaryStyle)),
             ],
-            if (plan.toUpperCase() == 'BASIC') ...[
+            if (isBasic && welcomeLine == null) ...[
               const SizedBox(height: 4),
-              CaptionText('AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป',
-                  key: const ValueKey('uploader-ai-caption-quota-access-hint'),
-                  style: secondaryStyle),
+              // Without running welcome credits: the offer or why they
+              // ended, else (older servers) the paid plans.
+              if (freeWelcome case final welcome?)
+                PostDeeBalancedWrap(child: Text(
+                    freeWelcomeSummaryText(
+                        postDeeLanguageCode(context), welcome),
+                    key: const ValueKey(
+                        'uploader-ai-caption-quota-access-hint'),
+                    style: secondaryStyle))
+              else
+                CaptionText('AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป',
+                    key: const ValueKey(
+                        'uploader-ai-caption-quota-access-hint'),
+                    style: secondaryStyle),
             ],
           ],
         ),

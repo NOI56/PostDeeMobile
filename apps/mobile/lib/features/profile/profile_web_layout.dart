@@ -1220,15 +1220,24 @@ class _WebPlanColumns extends StatelessWidget {
   /// a thin monthly bar, the monthly line with the short reset date, and
   /// the purchased balance, which always stays on screen.
   Widget _postColumn(BuildContext context) {
-    final remaining = subscription.remainingPostsThisMonth;
-    final limit = subscription.monthlyPostLimit;
+    final welcome = subscription.basicFreeWelcome;
+    final welcomeBalance = _profileWelcomeBalance(welcome);
+    final remaining = welcome == null
+        ? subscription.remainingPostsThisMonth
+        : welcomeBalance?.remaining;
+    final limit =
+        welcome == null ? subscription.monthlyPostLimit : welcomeBalance?.total;
     final monthlyKnown = remaining != null && limit != null;
-    final phoneGate = monthlyKnown && subscription.requiresPhoneVerification;
+    final phoneGate = welcome == null &&
+        monthlyKnown &&
+        subscription.requiresPhoneVerification;
+    final welcomeNotice = _profileWelcomeNotice(context, welcome);
     final unlimitedPosts = subscription.unlimitedPosts;
     final isPaid = subscription.isPaid;
     final hasAddon = !unlimitedPosts &&
         (subscription.addonPostUnits > 0 || subscription.addonAiCaptions > 0);
-    final reset = subscription.monthlyQuotaResetsAt;
+    // Basic's welcome credits never reset monthly, so no reset date.
+    final reset = welcome == null ? subscription.monthlyQuotaResetsAt : null;
     // Only a paid plan can spend purchased credits, so only it adds them in.
     final headlineUnits = isPaid && subscription.availablePostUnits != null
         ? subscription.availablePostUnits
@@ -1252,6 +1261,12 @@ class _WebPlanColumns extends StatelessWidget {
             key: const ValueKey('profile-plan-credits-headline'),
             style: AppTheme.labelText,
           ))
+        else if (welcomeNotice != null)
+          PostDeeBalancedWrap(child: Text(
+            keepWordsTogether(welcomeNotice),
+            key: const ValueKey('profile-plan-credits-headline'),
+            style: AppTheme.labelText,
+          ))
         else if (unlimitedPosts)
           PostDeeBalancedWrap(child: Text(
             _profileText(context, 'โพสต์ไม่จำกัด', 'Unlimited posts'),
@@ -1271,14 +1286,18 @@ class _WebPlanColumns extends StatelessWidget {
           _bar(
             key: const ValueKey('profile-plan-monthly-progress'),
             share: monthlyShare,
-            semanticsLabel: _profileText(
-                context,
-                'เครดิตโพสต์รายเดือนเหลือ $remaining จาก $limit เครดิต',
-                'Monthly post credits left: $remaining of $limit'),
+            semanticsLabel: welcome != null
+                ? _profileWelcomeLine(context, welcome, remaining)
+                : _profileText(
+                    context,
+                    'เครดิตโพสต์รายเดือนเหลือ $remaining จาก $limit เครดิต',
+                    'Monthly post credits left: $remaining of $limit'),
           ),
           const SizedBox(height: AppTheme.spaceSm),
           PostDeeBalancedWrap(child: Text(
-            keepWordsTogether(reset == null
+            keepWordsTogether(welcome != null
+                ? _profileWelcomeLine(context, welcome, remaining)
+                : reset == null
                 ? _profileText(context, 'รายเดือน เหลือ $remaining จาก $limit',
                     'Monthly: $remaining of $limit left')
                 : _profileText(
@@ -1321,11 +1340,14 @@ class _WebPlanColumns extends StatelessWidget {
       _label(_profileText(context, 'เครดิต AI', 'AI credits')),
       const SizedBox(height: AppTheme.spaceXs),
     ];
+    final welcome = subscription.basicFreeWelcome;
     if (!subscription.canUseAiCaptions) {
       children.add(PostDeeBalancedWrap(child: Text(
-        keepWordsTogether(_profileText(context,
-            'AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป',
-            'AI captions are available on Starter and above')),
+        keepWordsTogether(welcome != null
+            ? freeWelcomeSummaryText(postDeeLanguageCode(context), welcome)
+            : _profileText(context,
+                'AI แคปชั่นใช้ได้ตั้งแต่ Starter ขึ้นไป',
+                'AI captions are available on Starter and above')),
         key: const ValueKey('web-account-ai-unavailable'),
         style: AppTheme.labelText,
       )));
@@ -1333,6 +1355,15 @@ class _WebPlanColumns extends StatelessWidget {
       final limit = quota.quota.limit;
       final remaining = quota.quota.remainingThisMonth;
       final share = limit > 0 ? (remaining / limit).clamp(0.0, 1.0) : 0.0;
+      // Basic's welcome caption credits end on a date instead of a month.
+      final welcomeEnds = quota.usesFreeWelcome
+          ? quota.quota.expiresAt ?? welcome?.expiresAt
+          : null;
+      final monthlyLine = welcomeEnds != null
+          ? freeWelcomeCaptionsUntilText(
+              postDeeLanguageCode(context), welcomeEnds)
+          : _profileText(context, 'รายเดือน เหลือ $remaining จาก $limit',
+              'Monthly: $remaining of $limit left');
       children.addAll([
         PostDeeRollingCount(
           value: quota.availableCount,
@@ -1345,15 +1376,11 @@ class _WebPlanColumns extends StatelessWidget {
         _bar(
           key: const ValueKey('web-account-ai-progress'),
           share: share,
-          semanticsLabel: _profileText(
-              context,
-              'รายเดือน เหลือ $remaining จาก $limit',
-              'Monthly: $remaining of $limit left'),
+          semanticsLabel: monthlyLine,
         ),
         const SizedBox(height: AppTheme.spaceSm),
         PostDeeBalancedWrap(child: Text(
-          _profileText(context, 'รายเดือน เหลือ $remaining จาก $limit',
-              'Monthly: $remaining of $limit left'),
+          monthlyLine,
           key: const ValueKey('web-account-ai-monthly-line'),
           style: AppTheme.labelText,
         )),

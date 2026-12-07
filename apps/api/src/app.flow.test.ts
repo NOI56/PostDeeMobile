@@ -100,18 +100,21 @@ describe('PostDee mock publishing flow', () => {
       .set('x-postdee-phone-verified', 'true')
       .expect(200);
 
+    // Basic's allowance is the one-time welcome grant (2026-12-07): 5 post
+    // units and 5 AI caption credits for 30 days after phone verification.
     expect(subscriptionResponse.body.subscription).toMatchObject({
       userId: 'seller-basic-flow',
       plan: 'BASIC',
-      monthlyPostLimit: 3,
+      monthlyPostLimit: 5,
       usedPostsThisMonth: 1,
-      remainingPostsThisMonth: 2,
+      remainingPostsThisMonth: 4,
       phoneVerified: true,
       requiresPhoneVerification: false,
       canUseFreePostQuota: true,
       canSchedule: false,
-      canUseAiCaptions: false,
-      canUseAnalytics: false
+      canUseAiCaptions: true,
+      canUseAnalytics: false,
+      freeWelcome: { status: 'ACTIVE', remainingPostUnits: 4, remainingAiCaptions: 5 }
     });
   });
 

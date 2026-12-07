@@ -505,13 +505,11 @@ void main() {
         requiresPhoneVerification: true);
     await tapVideoEnglishControl(tester, 'publish-review-confirm');
     expect(find.byType(PublishFlowScreen), findsNothing);
-    expect(find.text('ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้'),
-        findsOneWidget);
+    expect(find.text('ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตฟรีได้'), findsOneWidget);
     fixture.language.value = const Locale('en');
     await tester.pumpAndSettle();
     expect(
-        find.text(
-            'Verify your phone number to use your 3 free post credits each month.'),
+        find.text('Verify your phone number to use your free credits.'),
         findsOneWidget);
     expect(fixture.subscriptionReads, 1);
     expect(fixture.availabilityChecks, 1);

@@ -1,5 +1,73 @@
 # PostDee Mobile
 
+## Create post: the channels step no longer warns about clip length or offers trimming (2026-12-07)
+
+Branch `claude/channels-step-no-trim-41947f`. Looking at the channels step,
+where the TikTok row showed the red line "TikTok ต้องใช้คลิปยาวไม่เกิน 10 นาที
+จึงโพสต์ช่องทางนี้ไม่ได้", the link "แตะเพื่อตัดให้พอดี" and scissors in place of
+the tick circle, the owner decided: "ถ้าลูกค้าอยากตัดอัตโนมัติหรือเลือกช่วงเอง
+เดี๋ยวเขาไปเลือกตรงช่องคลิป ไม่ต้องมาเลือกตรงช่องทาง". The length line and the
+tap-to-trim go from every app's row (TikTok, YouTube Shorts, Instagram Reels,
+Facebook Page Reels, Threads). The channels step is now only about choosing
+channels and their settings; trimming and splitting live on the clip step
+(the long-clip box and the length card).
+
+- **Rows.** A channel the clip is too long or too short for looks like any
+  other connected channel: no red length line, no "แตะเพื่อตัดให้พอดี", no
+  scissors or block icon, and no "โพสต์ช่องทางนี้ไม่ได้" in place of its settings
+  summary. A tap never opens the trim sheet.
+- **Ticking.** Its tick circle works both ways (`_setPlatformSelected` no
+  longer refuses a channel with a length problem).
+- **"เลือกทั้งหมด"** selects every connected channel
+  (`_selectAllConnectedPlatforms`).
+- **Saved channel sets** no longer leave out a channel the clip is too long
+  for; the "คลิปยาวเกิน: {platforms}" part of the applied message is gone.
+- **A trimmed channel** no longer shows "ตัดเหลือ {length} ({start}–{end})" or
+  "แก้ช่วง" on its row. Its part shows on the clip step's length card
+  ("ส่งช่วง …" with "แก้ช่วง") and on review ("ส่งช่วง {start}–{end}
+  ({length})"); it is kept when the channel is unticked and ticked again, and
+  it is still what is sent.
+- **Review's length notice** (`uploader-selected-duration-error`) keeps its
+  message but its action is now "แก้คลิป", which opens the clip step with the
+  clip step's own message naming the box's tiles; Next there returns to the
+  review check. It used to be "แก้ช่องทาง" to the channels step. The
+  unreachable guard in `_reviewThenPostWhileLocked` also points at the clip
+  step now.
+- **Strings removed** from all seven languages: 'Tap to trim to fit',
+  'Video too long: {platforms}' and 'Edit channels'.
+- **Code removed:** `_offerChannelTrim`, `_channelTrimRowLabels`, the row's
+  trim label, trim hint and scissors branch, and
+  `ChannelPresetSkipReason.videoTooLong`. `_PlatformSelectorSection.durationWarnings`
+  is renamed `blockedReasons`, since what it carries is any reason a channel
+  cannot be chosen there.
+
+What did not change, and why:
+
+- The clip set composer's row reason "ช่องทางนี้ยังไม่มีคลิปที่เตรียมไว้…" for a
+  connected channel with no prepared clip (red, untappable, and the
+  "เลือกทั้งหมดที่รับคลิปนี้ได้" label): it is not a length warning.
+- The saved clip set editor's rows keep their length reasons: that editor has
+  no clip step, its channels are locked and it never offered trimming.
+- The website composer, a separate one-page screen with no clip step.
+- What is checked before sending: the clip step's Next stays on the step
+  while a chosen channel does not fit and has no part, the review check sends
+  the seller to the clip step, and the send-time check of the final file is
+  unchanged. No path reaches review or send with such a channel.
+
+Tests: the new `test/uploader_channels_no_length_test.dart` covers ticking,
+"เลือกทั้งหมด", a saved set and the review dot for an over-length channel on
+TikTok (inbox draft and Direct Post with a shorter account limit), YouTube
+Shorts, Instagram Reels (too long and too short), Facebook Reels and Threads,
+and that nothing is uploaded or posted. The existing trim-flow,
+duration-alert, channels-English, review-English, trim-send and
+channel-preset tests were rewritten to the new rule.
+
+Verification: every step of `ci.yml` was run locally on the head commit
+(GitHub Actions could not start runs while the account's billing was
+blocked); the commands and results are in the pull request's evidence
+comment. Device check: not done. The Pixel_8 emulator was in use by another
+task, so looking at the channels step on a device is still open.
+
 ## Clip split: Stop leaves at once, and the trim sheet loses its split link (2026-12-07)
 
 Branch `claude/long-clip-step-polish`.

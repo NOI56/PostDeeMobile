@@ -605,6 +605,7 @@ tests and offline renders, not yet on a device.
 - Not checked on a device yet. Play prices for the seven countries and Laos
   are a separate console step.
 
+
 ## Sign-in page: help line, Threads, tab title and loading line (2026-12-04)
 
 The third group from the owner's review of `postdee.app/app/` (items
@@ -951,6 +952,7 @@ summary (Thai and English) states the 8-day rule. Tests:
 `publish_draft_flow_test.dart` (a deleted upload drops the saved receipt and
 the next send uploads again), `api_error_message_test.dart` and
 `privacy_english_test.dart`.
+
 
 ## Audit run-4 leftovers: the deleted-clip message in every language (2026-12-03)
 
@@ -1892,6 +1894,7 @@ all of its UI is private.
   selectable language must have complete copy, dates, legal summaries and
   country names.
 
+
 ## UAE, Qatar, Kuwait and Sri Lanka join the launch countries (2026-11-29)
 
 - Owner decision 2026-11-29, after a second country check. In all four:
@@ -1915,6 +1918,7 @@ all of its UI is private.
   - the three monthly Play subscriptions are offered in the four countries;
   - the Firebase Production SMS policy allows them;
   - the Production track country list waits for production access.
+
 
 ## Monthly billing only at launch (2026-11-29)
 
@@ -2174,6 +2178,7 @@ API or data change.
   when sets are on). On the AI settings sheet the summary line and the
   "สไตล์การเขียน" button are one row: title, "น้ำเสียง: … · …", chevron.
 - New copy has English, Vietnamese and Filipino. Mobile only; no deploy.
+
 
 ## Caption writing style: Emoji choice removed (2026-11-27)
 
@@ -2539,6 +2544,7 @@ product may move. The rule and the three places are in the
   stays when a cover is chosen.
 - Mobile only; no API, data or draft change.
 
+
 ## Phone verification: launch-country picker (2026-11-15)
 
 - Owner request: phone verification should match the countries PostDee opens
@@ -2562,6 +2568,7 @@ product may move. The rule and the three places are in the
   same 11 countries (`FIREBASE_SETUP.md`), and phone verification has not been
   tested end to end on a device. No API change.
 
+
 ## AI captions default to no emoji (2026-11-15)
 
 - Owner decision: most sellers post without emoji, so the caption writing
@@ -2576,6 +2583,7 @@ product may move. The rule and the three places are in the
   "อีโมจิอัตโนมัติ" (new copy in Thai, English, Vietnamese and Filipino) or
   "อีโมจิเล็กน้อย".
 - Mobile only; no API change or deploy needed.
+
 
 ## Saved channel sets: 3 per account, Meta AI labels, TikTok reminder (2026-11-15)
 

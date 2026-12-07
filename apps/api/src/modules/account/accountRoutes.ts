@@ -10,6 +10,7 @@ import type { ChannelPresetStore } from '../channelPresets/channelPresetStore.js
 import type { CaptionStyleMemoryStore } from '../captionStyles/captionStyleMemoryStore.js';
 import type { MonthlyAddonStore } from '../billing/monthlyAddonStore.js';
 import type { ExtraAccountSetStore } from '../billing/extraAccountSetStore.js';
+import type { FreeWelcomeGrantStore } from '../freeWelcome/freeWelcomeGrant.js';
 import type { DeviceTokenStore } from '../devices/deviceTokenStore.js';
 import type { SupportChatStore } from '../supportChat/supportChat.js';
 import type { LinkInBioStore } from '../linkInBio/linkInBioStore.js';
@@ -66,6 +67,10 @@ export type AccountRouteDependencies = {
   // Paid extra account sets: the memory store is cleared here; the Prisma
   // row cascades from User.
   extraAccountSetStore?: Pick<ExtraAccountSetStore, 'deleteAllForUser'>;
+  // Free-plan welcome grant: the memory store keeps the grant and drops only
+  // its owner, so the same number never claims again; the Prisma row keeps
+  // its phone code with userId set null by the User relation.
+  freeWelcomeGrantStore?: Pick<FreeWelcomeGrantStore, 'deleteAllForUser'>;
   aiEditUsageStore: AiEditUsageStore;
   deviceTokenStore: DeviceTokenStore;
   supportChatStore?: Pick<SupportChatStore, 'deleteAllForUser'>;
@@ -146,6 +151,7 @@ export const registerAccountRoutes = (
     realClipCaptionUsageStore,
     monthlyAddonStore,
     extraAccountSetStore,
+    freeWelcomeGrantStore,
     aiEditUsageStore,
     deviceTokenStore,
     supportChatStore,
@@ -684,6 +690,7 @@ export const registerAccountRoutes = (
       realClipCaptionUsageStore.deleteAllForUser,
       monthlyAddonStore?.deleteAllForUser,
       extraAccountSetStore?.deleteAllForUser,
+      freeWelcomeGrantStore?.deleteAllForUser,
       aiEditUsageStore.deleteAllForUser,
       deviceTokenStore.deleteAllForUser,
       supportChatStore?.deleteAllForUser,

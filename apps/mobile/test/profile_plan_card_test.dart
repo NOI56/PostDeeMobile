@@ -292,6 +292,63 @@ void main() {
     expect(find.text(_unitHint), findsOneWidget);
   });
 
+  testWidgets('Basic welcome credits show the end date, never a reset',
+      (tester) async {
+    await _pump(
+        tester,
+        SubscriptionStatusResult(
+            userId: _owner,
+            plan: 'BASIC',
+            status: 'INACTIVE',
+            monthlyPostLimit: 5,
+            remainingPostsThisMonth: 2,
+            availablePostUnits: 2,
+            monthlyQuotaResetsAt: DateTime.utc(2027, 1, 1),
+            canSchedule: false,
+            canUseAiCaptions: true,
+            canUseAnalytics: false,
+            freeWelcome: FreeWelcome(
+                status: FreeWelcomeStatus.active,
+                expiresAt: DateTime.utc(2027, 1, 6, 5),
+                remainingPostUnits: 2,
+                remainingAiCaptions: 5)));
+    await _reveal(tester, _key('profile-plan-monthly-line'));
+    expect(find.text('เหลือ 2 เครดิตโพสต์'), findsOneWidget);
+    expect(find.text('เครดิตฟรีเหลือ 2 โพสต์ ใช้ได้ถึง 6 ม.ค. 2027'),
+        findsOneWidget);
+    expect(_key('profile-plan-monthly-progress'), findsOneWidget);
+    expect(_key('profile-plan-monthly-reset'), findsNothing);
+    expect(find.textContaining('รายเดือน'), findsNothing);
+    expect(find.textContaining('รอบใหม่'), findsNothing);
+  });
+
+  testWidgets('an ended Basic grant says why instead of a balance',
+      (tester) async {
+    await _pump(
+        tester,
+        SubscriptionStatusResult(
+            userId: _owner,
+            plan: 'BASIC',
+            status: 'INACTIVE',
+            monthlyPostLimit: 0,
+            remainingPostsThisMonth: 0,
+            monthlyQuotaResetsAt: DateTime.utc(2027, 1, 1),
+            canSchedule: false,
+            canUseAiCaptions: false,
+            canUseAnalytics: false,
+            freeWelcome: const FreeWelcome(
+                status: FreeWelcomeStatus.phoneAlreadyUsed)),
+        locale: const Locale('en'));
+    await _reveal(tester, _key('profile-plan-credits-headline'));
+    expect(
+        find.text('This phone number already received free credits. '
+            'Subscribe to a plan to keep posting.'),
+        findsOneWidget);
+    expect(_key('profile-plan-monthly-progress'), findsNothing);
+    expect(find.textContaining('Monthly'), findsNothing);
+    expect(find.textContaining('0 post credits'), findsNothing);
+  });
+
   testWidgets('unknown monthly numbers show no bar, headline or toggle',
       (tester) async {
     await _pump(tester, _plan(remaining: null, limit: null));

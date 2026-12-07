@@ -641,9 +641,13 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       return;
     }
     if (_subscription?.canUseAiCaptions == false) {
+      final welcome = _subscription?.basicFreeWelcome;
       setState(() {
         _aiNote = null;
-        _aiError = _aiPlanText();
+        _aiError = welcome == null
+            ? _aiPlanText()
+            : _welcomeText(freeWelcomeBlockedMessage(welcome.status) ??
+                freeWelcomeUsedUpMessage);
       });
       return;
     }
@@ -738,6 +742,11 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     }
   }
 
+  /// A Thai welcome-credit message from `api_error_message.dart` in the
+  /// interface language.
+  String _welcomeText(String thai) =>
+      localizeApiErrorMessage(thai, postDeeLanguageCode(context));
+
   String _aiPlanText() => _t('แคปชั่น AI ใช้ได้ในแพ็กเกจ Starter ขึ้นไป',
       'AI captions are available on Starter and higher plans.');
 
@@ -746,8 +755,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
       switch (error.code) {
         case 'PAID_PLAN_REQUIRED':
         case 'PRO_REQUIRED':
-          return _aiPlanText();
+          final welcome = freeWelcomeBlockedMessage(error.freeWelcomeStatus);
+          return welcome == null ? _aiPlanText() : _welcomeText(welcome);
         case 'AI_CAPTION_QUOTA_REACHED':
+          if (_captionQuota?.usesFreeWelcome == true) {
+            return _welcomeText(freeWelcomeUsedUpMessage);
+          }
           return _t(
               'ใช้เครดิต AI ของเดือนนี้ครบแล้ว รอรอบเดือนถัดไป หรืออัปเกรดแพ็กเกจในแอปมือถือ',
               'You have used this month’s AI credits. Wait for next month or upgrade your plan in the mobile app.');
@@ -1013,6 +1026,8 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
     final subscription = _subscription;
     if (subscription != null) {
       if (subscription.requiresPhoneVerification) return _phoneText();
+      final welcomeStop = freeWelcomePostBlockedMessage(subscription);
+      if (welcomeStop != null) return _welcomeText(welcomeStop);
       final available = subscription.availablePostUnits;
       final count = _selected.length;
       if (!subscription.unlimitedPosts &&
@@ -1712,9 +1727,12 @@ class _WebComposerScreenState extends State<WebComposerScreen> {
               ],
             ),
           ),
-          if (quota != null && quota.isPaid) ...[
+          if (quota != null && quota.canUseCaptions) ...[
             const SizedBox(height: AppTheme.spaceSm),
-            CaptionQuotaStrip(plan: quota.plan, quota: quota.quota),
+            CaptionQuotaStrip(
+                plan: quota.plan,
+                quota: quota.quota,
+                freeWelcome: quota.freeWelcome),
           ],
         ],
       ),

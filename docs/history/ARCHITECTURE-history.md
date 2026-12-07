@@ -20,7 +20,7 @@ Dated delivery records that used to sit at the top of the root
   which capacity alert levels are pushed to the team's phones (`ALL`,
   `PROBLEM_ONLY`, `OFF`), with a memory store and a Prisma store on a second
   `AdminCapacitySetting` row (id `alertPush`; migration
-  `20261207100000_admin_capacity_alert_push_row`). It is not part of
+  `20261207110000_admin_capacity_alert_push_row`). It is not part of
   `CapacitySettings`, so a rollback to older code cannot make the strict
   `global` row read as the starting values.
 - `capacityAlertMonitor.ts` takes `readPushMode` from that store (wired in
@@ -31,6 +31,18 @@ Dated delivery records that used to sit at the top of the root
   an empty bubble; nothing is stored differently.
 - App: `features/notifications/admin_console_link.dart` opens the admin
   console from a `team_capacity_alert` push.
+
+## Free plan welcome grant (2026-12-07, local candidate)
+
+- New table `FreeWelcomeGrant`: one row per phone number (`phoneHash`, an
+  HMAC-SHA256 of the normalized E.164 number under an HKDF subkey of
+  `REVENUECAT_WEBHOOK_AUTH_TOKEN`) and per account (`userId` unique, set to null
+  on account deletion so the row outlives the account).
+- The Basic allowance is the grant window `[startedAt, expiresAt)` instead of
+  the UTC calendar month; welcome AI caption usage sits in
+  `RealClipCaptionUsage` under `monthKey` `free-welcome`.
+- The Privacy Policy discloses the code kept after deletion (sections 2, 4
+  and 8).
 
 ## Plan sales limits and capacity alerts (2026-12-04, local candidate)
 

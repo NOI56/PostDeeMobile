@@ -100,6 +100,15 @@ import {
 } from './modules/postProxy/postProxyScheduleGuard.js';
 import { createInMemoryMonthlyAddonStore, type MonthlyAddonStore } from './modules/billing/monthlyAddonStore.js';
 import { createPrismaMonthlyAddonRepository, type PrismaMonthlyAddonClient } from './modules/billing/prismaMonthlyAddonRepository.js';
+import {
+  createFreeWelcomeService,
+  createInMemoryFreeWelcomeGrantStore,
+  type FreeWelcomeGrantStore
+} from './modules/freeWelcome/freeWelcomeGrant.js';
+import {
+  createPrismaFreeWelcomeGrantRepository,
+  type PrismaFreeWelcomeGrantClient
+} from './modules/freeWelcome/prismaFreeWelcomeGrantRepository.js';
 import { createRevenueCatAddonPurchaseClient, type RevenueCatAddonPurchaseClient } from './modules/billing/revenueCatAddonPurchaseClient.js';
 import { registerAddonRoutes } from './modules/billing/addonRoutes.js';
 import { createInMemoryExtraAccountSetStore, type ExtraAccountSetStore } from './modules/billing/extraAccountSetStore.js';
@@ -384,6 +393,9 @@ type AppOptions = {
   storePurchaseVerifier?: StorePurchaseVerifier;
   revenueCatSubscriberClient?: RevenueCatSubscriberClient;
   monthlyAddonStore?: MonthlyAddonStore;
+  // Free-plan welcome grants (tests inject the memory store; the default
+  // follows the database).
+  freeWelcomeGrantStore?: FreeWelcomeGrantStore;
   // Paid extra account sets (tests inject the memory store).
   extraAccountSetStore?: ExtraAccountSetStore;
   // Plan sales limits: the owner's switches and the paying-member counts
@@ -937,6 +949,17 @@ export const createApp = (options: AppOptions = {}) => {
   const monthlyAddonStore = options.monthlyAddonStore ?? (prismaClient
     ? createPrismaMonthlyAddonRepository({ prisma: prismaClient as unknown as PrismaMonthlyAddonClient })
     : createInMemoryMonthlyAddonStore({ runWithActiveOwner }));
+  // Basic's one-time welcome grant, shared by billing status, posts and AI
+  // captions. Durable whenever a database is configured. The phone code is
+  // keyed by a subkey of the RevenueCat webhook secret (required in
+  // production), with a fixed development key without it.
+  const freeWelcomeGrantStore = options.freeWelcomeGrantStore ?? (prismaClient
+    ? createPrismaFreeWelcomeGrantRepository({ prisma: prismaClient as unknown as PrismaFreeWelcomeGrantClient })
+    : createInMemoryFreeWelcomeGrantStore());
+  const freeWelcome = createFreeWelcomeService({
+    store: freeWelcomeGrantStore,
+    phoneKeySecret: config.revenueCatWebhookAuthToken
+  });
   const postStore = options.postStore ?? createPostStoreFromConfig({
     config,
     prisma: prismaClient as unknown as PrismaPostClient | undefined,
@@ -1235,7 +1258,9 @@ export const createApp = (options: AppOptions = {}) => {
       smartCaptionGenerationTimeoutMs: options.smartCaptionGenerationTimeoutMs ?? config.captionSmartGenerationTimeoutMs,
       // Smart is offered only with a configured Smart model ("none" hides it).
       smartCaptionsEnabled: config.aiCaptionSmartEnabled &&
-        isSmartCaptionModelConfigured(config.geminiCaptionSmartModel)
+        isSmartCaptionModelConfigured(config.geminiCaptionSmartModel),
+      freeWelcome,
+      postStore
     }
   );
   // Account deletion still clears historical AI-edit usage rows.
@@ -1295,6 +1320,8 @@ export const createApp = (options: AppOptions = {}) => {
       },
       // Post answers and new posts name the account set (per-account calendar).
       readAccountSetNumbers: createAccountSetNumberReader(socialConnectionStore),
+      // Basic's post allowance.
+      freeWelcome,
       resolveTikTokCreatorInfo: async ({ userId, target }) => {
         // The TikTok account this post is bound to, in any account set.
         const connection = (await socialConnectionStore.listConnections({ userId, platform: 'TIKTOK' }))
@@ -1390,7 +1417,9 @@ export const createApp = (options: AppOptions = {}) => {
       ...(extraAccountSets.enabled ? { readExtraAccountSets: extraAccountSets.read } : {}),
       ...(freePlanOnPostPeer ? { freePlanPlatforms } : {}),
       // `planSales` on the subscription answer and the purchase-readiness check.
-      planSales
+      planSales,
+      // `freeWelcome` and Basic's legacy allowance fields.
+      freeWelcome
     }
   );
   const revenueCatSubscriberClient =
@@ -1770,6 +1799,7 @@ export const createApp = (options: AppOptions = {}) => {
   const accountRoutes = registerAccountRoutes(router, accountDeletionAuthMiddleware, {
     monthlyAddonStore,
     extraAccountSetStore,
+    freeWelcomeGrantStore,
     postStore,
     templateStore,
     channelPresetStore,

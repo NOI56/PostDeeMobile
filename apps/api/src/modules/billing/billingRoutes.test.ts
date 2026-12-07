@@ -16,8 +16,9 @@ describe('billing routes', () => {
     const app = createApp({ now: () => new Date(now) });
     const response = await request(app).get('/billing/subscription')
       .set('x-postdee-user-id', 'seller-reset').set('x-postdee-phone-verified', 'true').expect(200);
+    // Basic's allowance is the welcome grant; the calendar reset stays.
     expect(response.body.subscription).toMatchObject({
-      monthlyQuotaResetsAt: reset, monthlyPostLimit: 3, remainingPostsThisMonth: 3,
+      monthlyQuotaResetsAt: reset, monthlyPostLimit: 5, remainingPostsThisMonth: 5,
       addonExpiresAt: null, addonCreditsExpire: false
     });
   });
@@ -63,7 +64,7 @@ describe('billing routes', () => {
         plan: 'BASIC',
         status: 'INACTIVE',
         maxProfileLinks: 2,
-        monthlyPostLimit: 3,
+        monthlyPostLimit: 0,
         monthlyAiCaptionLimit: 0,
         businessPlanAvailable: false, businessPlanOffered: false, planSales: openPlanSales(),
         socialAccountSets: 1,
@@ -71,7 +72,7 @@ describe('billing routes', () => {
         platformDailyPostLimits: { TIKTOK: 15, YOUTUBE_SHORTS: 15, INSTAGRAM_REELS: 15, FACEBOOK_REELS: 15, THREADS: 15 },
         platformDailyDraftLimits: { TIKTOK: 5 },
         monthlyQuotaResetsAt: expect.any(String),
-        baseMonthlyPostLimit: 3, addonPostUnits: 0, addonAiCaptions: 0,
+        baseMonthlyPostLimit: 0, addonPostUnits: 0, addonAiCaptions: 0,
         addonExpiresAt: null, addonCreditsExpire: false, availablePostUnits: 0,
         usedPostsThisMonth: 0,
         remainingPostsThisMonth: 0,
@@ -84,7 +85,11 @@ describe('billing routes', () => {
         postStats: { enabled: false, included: false },
         canUseAnalytics: false,
         canUseAiAudioReview: false,
-        canUseAiVideoReview: false
+        canUseAiVideoReview: false,
+        freeWelcome: {
+          postUnits: 5, aiCaptions: 5, days: 30, status: 'PHONE_REQUIRED',
+          startedAt: null, expiresAt: null, remainingPostUnits: 0, remainingAiCaptions: 0
+        }
       }
     });
   });
@@ -101,12 +106,18 @@ describe('billing routes', () => {
     expect(response.body.subscription).toMatchObject({
       userId: 'seller-basic-phone',
       plan: 'BASIC',
-      monthlyPostLimit: 3,
+      monthlyPostLimit: 5,
+      baseMonthlyPostLimit: 5,
+      monthlyAiCaptionLimit: 5,
       usedPostsThisMonth: 0,
-      remainingPostsThisMonth: 3,
+      remainingPostsThisMonth: 5,
+      availablePostUnits: 5,
       phoneVerified: true,
       requiresPhoneVerification: false,
-      canUseFreePostQuota: true
+      canUseFreePostQuota: true,
+      canUseAiCaptions: true,
+      freeWelcome: { postUnits: 5, aiCaptions: 5, days: 30, status: 'ACTIVE',
+        remainingPostUnits: 5, remainingAiCaptions: 5 }
     });
   });
 
@@ -135,9 +146,11 @@ describe('billing routes', () => {
     expect(response.body.subscription).toMatchObject({
       userId: 'seller-usage',
       plan: 'BASIC',
-      monthlyPostLimit: 3,
+      monthlyPostLimit: 5,
       usedPostsThisMonth: 2,
-      remainingPostsThisMonth: 1,
+      remainingPostsThisMonth: 3,
+      availablePostUnits: 3,
+      freeWelcome: { status: 'ACTIVE', remainingPostUnits: 3, remainingAiCaptions: 5 },
       phoneVerified: true,
       requiresPhoneVerification: false,
       canUseFreePostQuota: true
@@ -186,7 +199,11 @@ describe('billing routes', () => {
         postStats: { enabled: false, included: true },
         canUseAnalytics: false,
         canUseAiAudioReview: false,
-        canUseAiVideoReview: false
+        canUseAiVideoReview: false,
+        freeWelcome: {
+          postUnits: 5, aiCaptions: 5, days: 30, status: 'NOT_APPLICABLE',
+          startedAt: null, expiresAt: null, remainingPostUnits: 0, remainingAiCaptions: 0
+        }
       }
     });
   });
@@ -254,7 +271,11 @@ describe('billing routes', () => {
         postStats: { enabled: false, included: true },
         canUseAnalytics: false,
         canUseAiAudioReview: false,
-        canUseAiVideoReview: false
+        canUseAiVideoReview: false,
+        freeWelcome: {
+          postUnits: 5, aiCaptions: 5, days: 30, status: 'NOT_APPLICABLE',
+          startedAt: null, expiresAt: null, remainingPostUnits: 0, remainingAiCaptions: 0
+        }
       }
     });
   });

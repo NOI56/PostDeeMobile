@@ -1601,7 +1601,8 @@ describe('post routes', () => {
   it('atomically enforces monthly post-unit quota for concurrent requests', async () => {
     const app = createApp();
     const userId = 'seller-concurrent-quota';
-    const createTwoUnitPost = (suffix: string) =>
+    // Basic's 5 welcome units (2026-12-07) fit one three-unit post, not two.
+    const createThreeUnitPost = (suffix: string) =>
       request(app)
         .post('/posts')
         .set('x-postdee-user-id', userId)
@@ -1609,10 +1610,10 @@ describe('post routes', () => {
         .send({
           caption: `Concurrent post ${suffix}`,
           videoS3Key: ownedUploadKey(userId, `concurrent-${suffix}.mp4`),
-          platforms: ['TIKTOK', 'YOUTUBE_SHORTS']
+          platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS']
         });
 
-    const responses = await Promise.all([createTwoUnitPost('a'), createTwoUnitPost('b')]);
+    const responses = await Promise.all([createThreeUnitPost('a'), createThreeUnitPost('b')]);
 
     expect(responses.map((response) => response.status).sort()).toEqual([201, 402]);
     const listResponse = await request(app)
@@ -2290,10 +2291,11 @@ describe('post routes', () => {
     ]);
   });
 
-  it('scopes post lists and Basic monthly limits by authenticated user', async () => {
+  it('scopes post lists and Basic free limits by authenticated user', async () => {
     const app = createApp();
 
-    for (let index = 0; index < 3; index += 1) {
+    // Basic's welcome grant: 5 units (2026-12-07).
+    for (let index = 0; index < 5; index += 1) {
       await request(app)
         .post('/posts')
         .set('x-postdee-user-id', 'seller-a')
@@ -2311,8 +2313,8 @@ describe('post routes', () => {
       .set('x-postdee-user-id', 'seller-a')
       .set('x-postdee-phone-verified', 'true')
       .send({
-        caption: 'Seller A post 4',
-        videoS3Key: ownedUploadKey('seller-a', 'seller-a-video-4.mp4'),
+        caption: 'Seller A post 6',
+        videoS3Key: ownedUploadKey('seller-a', 'seller-a-video-6.mp4'),
         platforms: ['TIKTOK']
       })
       .expect(402);
@@ -2342,7 +2344,7 @@ describe('post routes', () => {
       .set('x-postdee-user-id', 'seller-b')
       .expect(200);
 
-    expect(sellerAListResponse.body.posts).toHaveLength(3);
+    expect(sellerAListResponse.body.posts).toHaveLength(5);
     expect(
       sellerAListResponse.body.posts.every((post: { userId: string }) => post.userId === 'seller-a')
     ).toBe(true);
@@ -2524,10 +2526,10 @@ describe('post routes', () => {
     });
   });
 
-  it('rejects Basic posts after the monthly free limit', async () => {
+  it('rejects Basic posts after the free welcome units are used', async () => {
     const app = createApp();
 
-    for (let index = 0; index < 3; index += 1) {
+    for (let index = 0; index < 5; index += 1) {
       await request(app)
         .post('/posts')
         .set('x-postdee-phone-verified', 'true')
@@ -2543,8 +2545,8 @@ describe('post routes', () => {
       .post('/posts')
       .set('x-postdee-phone-verified', 'true')
       .send({
-        caption: 'Basic post 4',
-        videoS3Key: ownedUploadKey('local-dev-user', 'basic-video-4.mp4'),
+        caption: 'Basic post 6',
+        videoS3Key: ownedUploadKey('local-dev-user', 'basic-video-6.mp4'),
         platforms: ['TIKTOK']
       })
       .expect(402);
@@ -2552,7 +2554,8 @@ describe('post routes', () => {
     expect(response.body).toEqual({
       status: 'error',
       code: 'POST_LIMIT_REACHED',
-      message: 'Basic plan is limited to 3 post units per month'
+      message: 'The free post credits are used up. Choose a plan to keep posting.',
+      freeWelcomeStatus: 'ACTIVE'
     });
   });
 
@@ -2564,9 +2567,9 @@ describe('post routes', () => {
       .set('x-postdee-user-id', 'seller-basic-units')
       .set('x-postdee-phone-verified', 'true')
       .send({
-        caption: 'Basic two-unit post',
+        caption: 'Basic three-unit post',
         videoS3Key: ownedUploadKey('seller-basic-units', 'basic-two-unit-video.mp4'),
-        platforms: ['TIKTOK', 'YOUTUBE_SHORTS']
+        platforms: ['TIKTOK', 'YOUTUBE_SHORTS', 'INSTAGRAM_REELS']
       })
       .expect(201);
 
@@ -2577,14 +2580,15 @@ describe('post routes', () => {
       .send({
         caption: 'Basic would exceed units',
         videoS3Key: ownedUploadKey('seller-basic-units', 'basic-over-unit-video.mp4'),
-        platforms: ['INSTAGRAM_REELS', 'FACEBOOK_REELS']
+        platforms: ['TIKTOK', 'INSTAGRAM_REELS', 'FACEBOOK_REELS']
       })
       .expect(402);
 
     expect(response.body).toEqual({
       status: 'error',
       code: 'POST_LIMIT_REACHED',
-      message: 'Basic plan is limited to 3 post units per month'
+      message: 'The free post credits are used up. Choose a plan to keep posting.',
+      freeWelcomeStatus: 'ACTIVE'
     });
   });
 
@@ -2683,7 +2687,9 @@ describe('post routes', () => {
     });
   });
 
-  it('allows Basic posts in a new month after the previous month reached the free limit', async () => {
+  // Basic no longer refills monthly (2026-12-07): its welcome grant runs 30
+  // days across the month boundary.
+  it('does not refill Basic in a new month after the free welcome units are used', async () => {
     vi.useFakeTimers({
       toFake: ['Date']
     });
@@ -2693,7 +2699,7 @@ describe('post routes', () => {
 
       vi.setSystemTime(new Date('2026-05-31T12:00:00.000Z'));
 
-      for (let index = 0; index < 3; index += 1) {
+      for (let index = 0; index < 5; index += 1) {
         await request(app)
           .post('/posts')
           .set('x-postdee-user-id', 'seller-monthly-reset')
@@ -2717,12 +2723,9 @@ describe('post routes', () => {
           videoS3Key: ownedUploadKey('seller-monthly-reset', 'june-video-1.mp4'),
           platforms: ['TIKTOK']
         })
-        .expect(201);
+        .expect(402);
 
-      expect(response.body.post).toMatchObject({
-        userId: 'seller-monthly-reset',
-        caption: 'June post 1'
-      });
+      expect(response.body).toMatchObject({ code: 'POST_LIMIT_REACHED', freeWelcomeStatus: 'ACTIVE' });
 
       const subscriptionResponse = await request(app)
         .get('/billing/subscription')
@@ -2731,8 +2734,9 @@ describe('post routes', () => {
         .expect(200);
 
       expect(subscriptionResponse.body.subscription).toMatchObject({
-        usedPostsThisMonth: 1,
-        remainingPostsThisMonth: 2
+        usedPostsThisMonth: 5,
+        remainingPostsThisMonth: 0,
+        freeWelcome: { status: 'ACTIVE', startedAt: '2026-05-31T12:00:00.000Z', remainingPostUnits: 0 }
       });
     } finally {
       vi.useRealTimers();

@@ -220,6 +220,7 @@ class RealClipCaptionQuota {
     this.availableGenerations,
     this.requestedCredits,
     this.chargedCredits,
+    this.expiresAt,
   });
 
   final int limit;
@@ -234,6 +235,10 @@ class RealClipCaptionQuota {
   final int? requestedCredits;
   final int? chargedCredits;
 
+  /// When a Basic member's welcome caption credits end (2026-12-07+); null
+  /// for paid plans and older servers.
+  final DateTime? expiresAt;
+
   factory RealClipCaptionQuota.fromJson(Map<String, Object?> json) =>
       RealClipCaptionQuota(
         limit: json['limit'] as int,
@@ -245,6 +250,9 @@ class RealClipCaptionQuota {
         availableGenerations: json['availableGenerations'] as int?,
         requestedCredits: _readOptionalNonNegativeInt(json['requestedCredits']),
         chargedCredits: _readOptionalNonNegativeInt(json['chargedCredits']),
+        expiresAt: json['expiresAt'] is String
+            ? DateTime.tryParse(json['expiresAt'] as String)?.toUtc()
+            : null,
       );
 }
 
@@ -257,10 +265,15 @@ class CaptionQuotaResult {
     required this.quota,
     this.smartTierEnabled = false,
     this.perGenerationPricing = true,
+    this.freeWelcome,
   });
 
   final String plan;
   final RealClipCaptionQuota quota;
+
+  /// The Basic member's welcome credits (2026-12-07+); null for paid plans
+  /// and older servers.
+  final FreeWelcome? freeWelcome;
 
   /// Only a server that advertises an enabled Smart tier gets the mode picker;
   /// older servers and a disabled switch keep Standard only.
@@ -272,7 +285,16 @@ class CaptionQuotaResult {
 
   bool get isPaid => plan == 'STARTER' || plan == 'PRO' || plan == 'BUSINESS';
 
-  int get availableCount => !isPaid
+  /// Whether the AI caption flow is open: every paid plan, and a Basic
+  /// member while the welcome grant runs (the server decides it; Basic
+  /// without an active grant stays paid-only, as before).
+  bool get canUseCaptions =>
+      isPaid || (plan == 'BASIC' && freeWelcome?.isActive == true);
+
+  /// A Basic member using the welcome caption credits.
+  bool get usesFreeWelcome => !isPaid && canUseCaptions;
+
+  int get availableCount => !canUseCaptions
       ? 0
       : quota.availableGenerations ??
           quota.remainingThisMonth + quota.addonRemaining;
@@ -312,6 +334,7 @@ class CaptionQuotaResult {
       smartTierEnabled: _readSmartTierEnabled(json['captionTiers'],
           perGenerationPricing: perGenerationPricing),
       perGenerationPricing: perGenerationPricing,
+      freeWelcome: plan == 'BASIC' ? FreeWelcome.read(json['freeWelcome']) : null,
     );
   }
 }

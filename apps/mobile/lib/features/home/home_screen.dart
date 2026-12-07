@@ -10,6 +10,7 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/network/api_error_message.dart';
 import '../../core/theme/app_theme.dart';
+import '../billing/free_welcome_copy.dart';
 import '../billing/paywall_screen.dart';
 import '../link_in_bio/link_in_bio_publication_status.dart';
 import '../link_in_bio/link_in_bio_screen.dart';
@@ -1226,6 +1227,12 @@ class _PlanSummaryCard extends StatelessWidget {
     if (subscription?.unlimitedPosts == true) {
       return localizeText('โพสต์ไม่จำกัด', 'Unlimited posts');
     }
+    // Basic's one-time welcome credits: the offer, what is left with its
+    // end date, or why posting stopped. Never a monthly allowance.
+    final welcome = subscription?.basicFreeWelcome;
+    if (welcome != null) {
+      return freeWelcomeSummaryText(l10n.locale.languageCode, welcome);
+    }
     final remainingPosts = subscription?.remainingPostsThisMonth;
     if (remainingPosts == null) {
       return localizeText('ยังไม่ทราบเครดิตคงเหลือ', 'Post credits not known yet');
@@ -1242,6 +1249,12 @@ class _PlanSummaryCard extends StatelessWidget {
   int? _planBalance() {
     if (isLoading || errorMessage != null) return null;
     if (subscription?.unlimitedPosts == true) return null;
+    final welcome = subscription?.basicFreeWelcome;
+    if (welcome != null) {
+      return welcome.isActive && welcome.remainingPostUnits > 0
+          ? welcome.remainingPostUnits
+          : null;
+    }
     final remainingPosts = subscription?.remainingPostsThisMonth;
     if (remainingPosts == null ||
         subscription?.requiresPhoneVerification == true) {
@@ -1254,9 +1267,15 @@ class _PlanSummaryCard extends StatelessWidget {
         : remainingPosts;
   }
 
-  String _balanceText(PostDeeLocalizations l10n, int available) =>
-      postDeeTextForLocale(l10n.locale.languageCode,
-          'เหลือ $available เครดิตโพสต์', '$available post credits left');
+  String _balanceText(PostDeeLocalizations l10n, int available) {
+    final welcome = subscription?.basicFreeWelcome;
+    if (welcome != null) {
+      return freeWelcomePostsLeftText(
+          l10n.locale.languageCode, available, welcome.expiresAt);
+    }
+    return postDeeTextForLocale(l10n.locale.languageCode,
+        'เหลือ $available เครดิตโพสต์', '$available post credits left');
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -626,7 +626,7 @@ API were rolled back to code without this choice, an extra key would make the
 sales switches read as the starting values (every plan on sale). Older code
 never reads the `alertPush` row. No row, or a row that does not validate, means
 every level is pushed. The table's check on the row id accepts this second row
-from migration `20261207100000_admin_capacity_alert_push_row`, which changes no
+from migration `20261207110000_admin_capacity_alert_push_row`, which changes no
 data and runs before the API starts like the two above; until it has run, the
 choice cannot be saved and every level is pushed.
 

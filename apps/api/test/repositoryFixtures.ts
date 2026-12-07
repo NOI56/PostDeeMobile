@@ -5,6 +5,7 @@ import type { PrismaPostClient } from '../src/modules/posts/prismaPostRepository
 import type { PrismaSubscriptionClient } from '../src/modules/subscriptions/prismaSubscriptionRepository.js';
 import { withOwnerLifecycleFixture } from './ownerLifecycleFixture.js';
 import type { PrismaMonthlyAddonReadTransaction } from '../src/modules/billing/prismaMonthlyAddonRepository.js';
+import type { PrismaFreeWelcomeGrantClient } from '../src/modules/freeWelcome/prismaFreeWelcomeGrantRepository.js';
 
 const unexpectedDelegateCall = async (method: string): Promise<never> => {
   throw new Error(`Unexpected repository fixture call: ${method}`);
@@ -51,6 +52,7 @@ export const withAppPrismaFixture = <T extends {
   user: Partial<AppPrismaClient['user']>;
   template: Partial<AppPrismaClient['template']>;
   monthlyAddonPurchase?: Partial<PrismaMonthlyAddonReadTransaction['monthlyAddonPurchase']>;
+  freeWelcomeGrant?: Partial<PrismaFreeWelcomeGrantClient['freeWelcomeGrant']>;
 }>(prisma: T) => {
   const fail = () => unexpectedDelegateCall('unarranged app delegate');
   return withOwnerLifecycleFixture({
@@ -98,6 +100,13 @@ export const withAppPrismaFixture = <T extends {
       // own ledger. All other unarranged repository operations stay strict.
       findMany: vi.fn().mockResolvedValue([]),
       ...prisma.monthlyAddonPurchase
+    },
+    freeWelcomeGrant: {
+      // No grant yet: a verified Basic member's first request claims one
+      // (free-plan welcome credits, 2026-12-07).
+      findUnique: vi.fn().mockResolvedValue(null),
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => data),
+      ...prisma.freeWelcomeGrant
     },
     aiEditUsage: {
       aggregate: vi.fn<AppPrismaClient['aiEditUsage']['aggregate']>(fail),

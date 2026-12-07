@@ -188,6 +188,14 @@ String webSidebarPlanLine(
   if (subscription.unlimitedPosts) {
     return '$plan · ${postDeeText(context, 'โพสต์ไม่จำกัด', 'Unlimited posts')}';
   }
+  // Basic's one-time welcome credits: the balance while some are left,
+  // otherwise only the plan name (Home's plan line says the rest).
+  final welcome = subscription.basicFreeWelcome;
+  if (welcome != null) {
+    if (!welcome.isActive || welcome.remainingPostUnits == 0) return plan;
+    final left = welcome.remainingPostUnits;
+    return '$plan · ${postDeeText(context, 'เหลือ $left เครดิตโพสต์', '$left post credits left')}';
+  }
   final remaining = subscription.remainingPostsThisMonth;
   if (remaining == null || subscription.requiresPhoneVerification) {
     return plan;

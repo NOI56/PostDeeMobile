@@ -41,6 +41,17 @@ import type { RealClipCaptionUsageStore } from '../captions/captionUsageStore.js
 import type { AuthUser } from '../auth/authTypes.js';
 import type { MemberExtraAccountSets } from './extraAccountSetRoutes.js';
 import {
+  buildFreeWelcomeSummary,
+  createFreeWelcomeService,
+  createInMemoryFreeWelcomeGrantStore,
+  freeWelcomeCaptionMonthKey,
+  readFreeWelcomePostAllowance,
+  type FreeWelcomeService,
+  type FreeWelcomeState,
+  type FreeWelcomeSummary
+} from '../freeWelcome/freeWelcomeGrant.js';
+import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
+import {
   planSalesMessages,
   readMemberPlanSalesOrOpen,
   readPurchasePlan,
@@ -53,25 +64,33 @@ const buildSubscriptionStatus = ({
   plan,
   phoneVerified,
   usedPostsThisMonth,
-  addonCredits
+  addonCredits,
+  freeWelcome
 }: {
   userId: string;
   plan: SubscriptionPlan;
   phoneVerified: boolean;
   usedPostsThisMonth: number;
   addonCredits: { postUnits: number; aiCaptions: number };
+  freeWelcome: FreeWelcomeSummary;
 }) => {
+  // Basic (2026-12-07): the legacy fields keep meaning "what you can use
+  // now", from the welcome grant while it is active and 0 otherwise;
+  // usedPostsThisMonth counts the grant's window.
+  const freeWelcomeActive = plan === 'BASIC' && freeWelcome.status === 'ACTIVE';
   // Business: unlimited posts (2026-11-24). The four counts are null then;
   // posts are still counted in usedPostsThisMonth.
-  const baseMonthlyPostLimit = monthlyPostUnitLimits[plan];
+  const baseMonthlyPostLimit = plan === 'BASIC'
+    ? (freeWelcomeActive ? freeWelcome.postUnits : 0)
+    : monthlyPostUnitLimits[plan];
   const monthlyPostLimit = baseMonthlyPostLimit;
   const requiresPhoneVerification = plan === 'BASIC' && !phoneVerified;
-  const canUseFreePostQuota = plan === 'BASIC' && phoneVerified;
+  const canUseFreePostQuota = freeWelcomeActive;
   const remainingPostsThisMonth =
     monthlyPostLimit === null
       ? null
-      : requiresPhoneVerification
-        ? 0
+      : plan === 'BASIC'
+        ? (freeWelcomeActive ? freeWelcome.remainingPostUnits : 0)
         : Math.max(monthlyPostLimit - usedPostsThisMonth, 0);
 
   return {
@@ -82,7 +101,9 @@ const buildSubscriptionStatus = ({
     unlimitedPosts: monthlyPostLimit === null,
     monthlyPostLimit,
     baseMonthlyPostLimit,
-    monthlyAiCaptionLimit: monthlyAiCaptionGenerationLimits[plan],
+    monthlyAiCaptionLimit: plan === 'BASIC'
+      ? (freeWelcomeActive ? freeWelcome.aiCaptions : 0)
+      : monthlyAiCaptionGenerationLimits[plan],
     addonPostUnits: addonCredits.postUnits,
     addonAiCaptions: addonCredits.aiCaptions,
     addonExpiresAt: null,
@@ -96,10 +117,12 @@ const buildSubscriptionStatus = ({
     requiresPhoneVerification,
     canUseFreePostQuota,
     canSchedule: canSchedulePosts(plan),
-    canUseAiCaptions: plan !== 'BASIC',
+    canUseAiCaptions: plan !== 'BASIC' || freeWelcomeActive,
     canUseAnalytics: false,
     canUseAiAudioReview: false,
-    canUseAiVideoReview: false
+    canUseAiVideoReview: false,
+    // Every plan, so the app can show the offer; NOT_APPLICABLE for paid.
+    freeWelcome
   };
 };
 
@@ -287,7 +310,11 @@ export const registerBillingRoutes = (
     storePurchaseVerifier?: StorePurchaseVerifier;
     appleSignedNotificationDecoder?: AppleSignedNotificationDecoder;
     monthlyAddonStore?: Pick<MonthlyAddonStore, 'readCredits'>;
-    realClipCaptionUsageStore?: Pick<RealClipCaptionUsageStore, 'countAddonUsages'>;
+    realClipCaptionUsageStore?: Pick<RealClipCaptionUsageStore, 'countAddonUsages'> &
+      Partial<Pick<RealClipCaptionUsageStore, 'countForMonth'>>;
+    // Basic's one-time welcome grant. Missing: an in-memory grant store
+    // (tests and local runs); the app passes the shared service.
+    freeWelcome?: FreeWelcomeService;
     billingAddonsEnabled?: boolean;
     // Paid extra account sets (extraAccountSetRoutes.ts). While they are on,
     // the subscription answer counts bought sets.
@@ -303,6 +330,19 @@ export const registerBillingRoutes = (
   } = {}
 ) => {
   const config = options.config ?? defaultBillingRoutesConfig;
+  const freeWelcome = options.freeWelcome ??
+    createFreeWelcomeService({ store: createInMemoryFreeWelcomeGrantStore() });
+  // The status answer never fails on the grant: a failed read is reported
+  // and answered as no usable grant (0 everywhere) until the next refresh.
+  const readFreeWelcomeState = async (authUser: AuthUser, plan: SubscriptionPlan, now: Date): Promise<FreeWelcomeState> => {
+    try {
+      return await freeWelcome.read({ authUser, plan, now });
+    } catch (error) {
+      reportMonitoringError(error, { operation: 'billing.freeWelcome' });
+      console.error('Free welcome grant read failed:', error instanceof Error ? error.message : error);
+      return { status: 'NOT_APPLICABLE' };
+    }
+  };
   // The environment gate for new Business sales; businessPlanAvailable also
   // needs Business open for the member (planSales).
   const businessPlanOffered = config.billingBusinessEnabled === true &&
@@ -372,11 +412,20 @@ export const registerBillingRoutes = (
     // repository's final owner fence still prevents a deleted-owner revival.
     await userStore.ensure(authUser);
     const plan = await subscriptionStore.getPlan(authUser);
-    const now = (options.now?.() ?? new Date()).toISOString();
-    const usedPostsThisMonth = await postStore.countMonthlyPostUnits({
-      userId: authUser.id,
-      now
-    });
+    const nowDate = options.now?.() ?? new Date();
+    const now = nowDate.toISOString();
+    // Basic: the welcome grant is claimed here the first time a verified
+    // member is seen, and its usage counts inside the grant's window.
+    const freeWelcomeState = await readFreeWelcomeState(authUser, plan, nowDate);
+    const welcomeWindow = plan === 'BASIC' ? readFreeWelcomePostAllowance(freeWelcomeState).quotaWindow : undefined;
+    const usedPostsThisMonth = plan !== 'BASIC'
+      ? await postStore.countMonthlyPostUnits({ userId: authUser.id, now })
+      : welcomeWindow
+        ? await postStore.countMonthlyPostUnits({ userId: authUser.id, now, quotaWindow: welcomeWindow })
+        : 0;
+    const usedWelcomeCaptions = welcomeWindow && options.realClipCaptionUsageStore?.countForMonth
+      ? await options.realClipCaptionUsageStore.countForMonth({ userId: authUser.id, monthKey: freeWelcomeCaptionMonthKey })
+      : 0;
     const purchasedPlan = subscriptionStore.getPurchasedPlan ? await subscriptionStore.getPurchasedPlan(authUser) : plan;
     const [addonGrants, usedAddonPostUnits, usedAddonAiCaptions] = await Promise.all([
       options.monthlyAddonStore?.readCredits({ userId: authUser.id, now }),
@@ -397,7 +446,9 @@ export const registerBillingRoutes = (
         addonCredits: {
           postUnits: Math.max(0, (addonGrants?.postUnits ?? 0) - usedAddonPostUnits),
           aiCaptions: Math.max(0, (addonGrants?.aiCaptions ?? 0) - usedAddonAiCaptions)
-        }
+        },
+        freeWelcome: buildFreeWelcomeSummary(freeWelcomeState,
+          { postUnits: usedPostsThisMonth, aiCaptions: usedWelcomeCaptions })
       }), businessPlanAvailable: businessPlanOffered && planSales.BUSINESS.open, businessPlanOffered, planSales,
       ...readSocialAccountEntitlements(plan, config.socialMultiAccountEnabled),
       // Only while extra sets are on: `socialAccountSets` then counts bought

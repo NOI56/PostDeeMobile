@@ -121,9 +121,8 @@ void main() {
       (tester) async {
     final context = await _context(tester, 'en');
     expect(
-        localizeReviewMessage(
-            context, 'ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้'),
-        'Verify your phone number to use your 3 free post credits each month.');
+        localizeReviewMessage(context, 'ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตฟรีได้'),
+        'Verify your phone number to use your free credits.');
   });
   testWidgets('draft readiness accepts only an exact finite platform list',
       (tester) async {

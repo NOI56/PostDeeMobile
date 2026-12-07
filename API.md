@@ -767,12 +767,12 @@ differ slightly from these numbers.
 | Feature | Basic | Starter | Pro |
 | --- | --- | --- | --- |
 | Price | Free | 199 THB/month or 1,990 THB/year | 299 THB/month or 2,990 THB/year |
-| Phone verification | Required for free quota | Not required for quota | Not required for quota |
-| Monthly post units | 3 after phone verification | 120 | 250 |
+| Phone verification | Required for the welcome credits | Not required for quota | Not required for quota |
+| Monthly post units | None; one-time welcome grant of 5 post units for 30 days after phone verification (since 2026-12-07; 3 a month before) | 120 | 250 |
 | Real-time posting | Yes | Yes | Yes |
 | Cloud scheduling | No | Yes | Yes |
 | Calendar for scheduled posts | No | Yes | Yes |
-| AI caption from real clip | No | Audio + still frames, 50 credits/month; Standard costs 1 and Smart 2 per generation, regardless of selected channels; production provider/device verification remains | Audio + still frames, 120 credits/month; same per-generation rule; production provider/device verification remains |
+| AI caption from real clip | Only from the one-time welcome grant: 5 credits for 30 days after phone verification, audio + still frames, same per-generation prices (since 2026-12-07) | Audio + still frames, 50 credits/month; Standard costs 1 and Smart 2 per generation, regardless of selected channels; production provider/device verification remains | Audio + still frames, 120 credits/month; same per-generation rule; production provider/device verification remains |
 | Public profile link page | One page, up to 2 links | One page, up to 7 links | One page, up to 20 links |
 | AI audio review as a separate feature | No | No | No |
 | Social post analytics (retired) | No | No | No |
@@ -782,7 +782,10 @@ differ slightly from these numbers.
 
 Important rules:
 
-- Basic users must verify a phone number before using the 3-post free quota.
+- Basic users get no monthly allowance. After verifying a phone number they get
+  the one-time welcome grant (5 post units and 5 AI caption credits for 30
+  days; one grant per phone number and per account); see "Free plan welcome
+  credits (2026-12-07)".
 - Basic users can only post in real time.
 - Post units count by platform. One video posted to four platforms uses four
   units.
@@ -927,6 +930,8 @@ are not repeated here.
 | `INVALID_PLATFORM_VIDEO_KEYS` | 400 | `POST /posts`: `platformVideoS3Keys` is not an object, names a platform that is not in `platforms`, holds an empty or non-string key, or reuses `videoS3Key` or `coverImageS3Key` (since 2026-11-22) |
 | `SCHEDULE_MUST_BE_FUTURE` | 400 | `POST /posts` and `PATCH /posts/:id`: `scheduledAt` is not later than the server time (checked again after the owner lock) |
 | `PLATFORM_TARGET_LOOKUP_FAILED` | 503 | `POST /posts`: the selected connected accounts could not be read; retryable |
+| `POST_LIMIT_REACHED` | 402 | `POST /posts`: the post needs more units than are left. Basic (since 2026-12-07): the welcome grant is used up, ended or was given to the number before; the body adds `freeWelcomeStatus` (`ACTIVE`, `EXPIRED` or `PHONE_ALREADY_USED`). See `POST /posts` |
+| `FREE_WELCOME_UNAVAILABLE` | 503 | `POST /posts` (Basic, new post) and `POST /captions/generate-from-clip` (Basic): the free plan welcome grant could not be read or claimed; nothing is stored or charged; retryable (since 2026-12-07) |
 | `PLATFORM_TARGET_UNAVAILABLE` | 409 | `POST /posts`: a selected platform has no connected account (in the chosen `accountSet`), or the account changed between the first check and the write |
 | `PLATFORM_DAILY_LIMIT_REACHED` | 409 | `POST /posts`, `PATCH /posts/:id` (reschedule), `POST /posts/:id/publish-now` and the read-only preflight `POST /posts/daily-limit-check`: the post would make one connected account exceed 15 posts on a platform (or 5 TikTok inbox drafts) in a rolling 24 hours; the body adds `platform`, `limit`, `accountSet` and optional `draft`. Nothing is queued or charged |
 | `INVALID_DAILY_LIMIT_CHECK` | 400 | `POST /posts/daily-limit-check`: the body is not `{ posts: [...] }` with 1 to 50 valid items |
@@ -1005,6 +1010,8 @@ These come from `GET /social-connections/TIKTOK/publishing-options` and from
 | Code | HTTP | When it is returned |
 | --- | --- | --- |
 | `MEDIA_KEY_FORBIDDEN` | 403 | `POST /captions/generate-from-clip`: `videoS3Key` or a selected frame key does not belong to the caller |
+| `PAID_PLAN_REQUIRED` | 402 | `POST /captions/generate-from-clip`: Basic without an `ACTIVE` welcome grant; since 2026-12-07 the body adds `freeWelcomeStatus` (`PHONE_REQUIRED`, `EXPIRED` or `PHONE_ALREADY_USED`) |
+| `FREE_WELCOME_UNAVAILABLE` | 503 | `POST /captions/generate-from-clip` (Basic): the welcome grant could not be read; nothing is charged; retryable (since 2026-12-07) |
 | `AI_CAPTION_TRANSCRIPTION_FAILED` | 502 | `POST /captions/generate-from-clip`: the transcription provider failed for a reason other than media download; reserved usage is released |
 
 ### Channel presets (mobile app)
@@ -2136,7 +2143,10 @@ Rules:
   Pro, and the user must have one of those paid plans. The window is a rolling
   number of 24-hour days, inclusive at its upper boundary.
 - Basic users must have a verified phone number before using the free quota.
-- Basic is limited to 3 post units per month after phone verification.
+- Basic has no monthly allowance (since 2026-12-07; 3 a month before): after
+  phone verification it may use the one-time welcome grant, 5 post units over
+  posts created in the grant's 30-day window (see "Free plan welcome
+  credits").
 - Starter is limited to 120 post units per month.
 - Pro is limited to 250 post units per month.
 - Business has unlimited post units (since 2026-11-24) and, like Pro, may
@@ -2421,15 +2431,29 @@ Basic user without phone verification:
 }
 ```
 
-Post limit reached:
+Post limit reached (`402`). For Basic (since 2026-12-07) the allowance is the
+one-time welcome grant (see "Free plan welcome credits"): 5 units counted over
+posts created inside `[startedAt, expiresAt)` (returned platforms come back),
+`0` without an `ACTIVE` grant; Basic never spends add-on units. The Basic
+answer adds `freeWelcomeStatus`: `ACTIVE` (used up inside the 30 days),
+`EXPIRED` or `PHONE_ALREADY_USED`. A replay of an accepted `clientRequestId`
+is answered with its post as before. If the grant cannot be read the answer is
+`503 FREE_WELCOME_UNAVAILABLE` and nothing is stored.
 
 ```json
 {
   "status": "error",
   "code": "POST_LIMIT_REACHED",
-  "message": "Basic plan is limited to 3 post units per month"
+  "message": "The free post credits are used up. Choose a plan to keep posting.",
+  "freeWelcomeStatus": "ACTIVE"
 }
 ```
+
+The message for `EXPIRED` is `The free post credits have expired. Choose a
+plan to keep posting.` and for `PHONE_ALREADY_USED` `This phone number already
+received the free credits. Choose a plan to keep posting.` Paid plans keep
+their message: `<Plan> included monthly post units and available purchased
+credits are exhausted`.
 
 ### `PATCH /posts/:id`
 
@@ -4615,12 +4639,39 @@ no user, plan or month override; missing authentication returns `401`.
 }
 ```
 
-`limit` is the plan's monthly credits (Basic 0, Starter 50, Pro 120, Business
-220) for the current UTC month. `remainingThisMonth` is
+`limit` is the plan's monthly credits (Starter 50, Pro 120, Business 220) for
+the current UTC month. `remainingThisMonth` is
 `max(limit - usedThisMonth, 0)`, so use recorded before a downgrade still
 counts. `addonRemaining` is the unspent non-expiring purchased bank.
-`availableGenerations` adds the two for paid plans and is `0` for Basic, which
-can see a retained bank but not spend it. Smart's `enabled` follows
+`availableGenerations` adds the two for paid plans.
+
+Basic (since 2026-12-07) reads the one-time welcome grant instead (see "Free
+plan welcome credits"; a verified Basic member's grant starts with this read
+if it has not yet): `limit` is the grant's credits (5) while `ACTIVE`, else
+`0`; `usedThisMonth` the welcome credits used; `remainingThisMonth` and
+`availableGenerations` what is left while `ACTIVE`, else `0`;
+`addonRemaining` is always `0` (Basic never spends add-on credits); and
+`quota.expiresAt` (ISO-8601) is added while `ACTIVE`. The body adds the
+top-level `freeWelcome` object, for Basic only:
+
+```json
+{
+  "status": "ok",
+  "plan": "BASIC",
+  "quota": {
+    "limit": 5, "usedThisMonth": 2, "remainingThisMonth": 3, "addonRemaining": 0,
+    "availableGenerations": 3, "expiresAt": "2027-01-06T10:00:00.000Z"
+  },
+  "captionPricingModel": "per_generation",
+  "captionTiers": [ ... ],
+  "freeWelcome": {
+    "postUnits": 5, "aiCaptions": 5, "days": 30, "status": "ACTIVE",
+    "startedAt": "2026-12-07T10:00:00.000Z", "expiresAt": "2027-01-06T10:00:00.000Z",
+    "remainingPostUnits": 5, "remainingAiCaptions": 3
+  }
+}
+```
+ Smart's `enabled` follows
 `AI_CAPTION_SMART_ENABLED`. `creditsPerChannel` is kept for installed clients
 and now holds the same per-generation price.
 
@@ -4685,7 +4736,20 @@ AI_CAPTION_SMART_ENABLED="false"
 
 Generates a mock-safe AI caption package from a selected clip key.
 
-Requires a paid plan (Starter, Pro or Business); Basic gets `402`.
+Requires a paid plan (Starter, Pro or Business), or Basic with an `ACTIVE`
+welcome grant (since 2026-12-07, see "Free plan welcome credits"): the same
+`AUDIO_WITH_FRAMES` mode and prices, charged only from the welcome pool
+(`monthKey` `"free-welcome"`), never from add-on credits; too few credits
+left returns the same `429 AI_CAPTION_QUOTA_REACHED` as paid plans, and the
+answer's `quota` reports the welcome pool (`addonRemaining: 0`). Refunds,
+time-outs and cancels follow the paid rules. Basic without an `ACTIVE` grant
+gets `402 PAID_PLAN_REQUIRED` (message unchanged) plus `freeWelcomeStatus`
+(`PHONE_REQUIRED`, `EXPIRED` or `PHONE_ALREADY_USED`), before validation,
+media work or charging. If the grant cannot be read the answer is
+`503 FREE_WELCOME_UNAVAILABLE` and nothing is charged. The cancel-before-sending
+charge (`POST /captions/generate-from-clip/cancel` with `requestSent: false`)
+charges Basic from the welcome pool only while the grant is `ACTIVE`, and
+charges nothing otherwise or when the grant cannot be read.
 
 #### Request fields and credit price
 
@@ -6692,9 +6756,11 @@ These rules replace the older per-plan numbers in this file where they differ
   `accountSets` in the connections body lists sets 1..limit plus any set that
   still holds an account (locked when over the limit); empty locked placeholder
   sets are no longer listed.
-- **Business posts are unlimited.** Monthly post units: Basic 3, Starter 120,
-  Pro 250, Business unlimited. AI captions are unchanged: Basic 0, Starter 50,
-  Pro 120, Business 220 per month. The billing status adds `unlimitedPosts:
+- **Business posts are unlimited.** Monthly post units: Starter 120, Pro 250,
+  Business unlimited; Basic has none since 2026-12-07 (it had 3) and gets the
+  one-time welcome grant instead (see "Free plan welcome credits"). AI
+  captions are unchanged: Starter 50, Pro 120, Business 220 per month; Basic 0
+  per month plus the welcome grant. The billing status adds `unlimitedPosts:
   boolean` (true only for Business); when it is true, `monthlyPostLimit`,
   `baseMonthlyPostLimit`, `remainingPostsThisMonth` and `availablePostUnits`
   are `null`, and `usedPostsThisMonth` is still counted. Any post response that
@@ -6735,6 +6801,82 @@ These rules replace the older per-plan numbers in this file where they differ
   pending inbox shares, Instagram 50 (reference) to 100 (guide), Facebook 30
   API-published posts per Page, and YouTube a per-channel daily limit with no
   published number. PostDee uses one simple 15 for every platform.
+
+### Free plan welcome credits (2026-12-07, local candidate)
+
+Owner decision 2026-12-07. Basic (the free plan) has no monthly allowance any
+more. After a Basic member verifies a phone number they get, once, 5 post
+units and 5 AI caption credits, usable for 30 days (30 x 24 h). Unused credits
+end with the window; nothing refills.
+
+- **Start (lazy claim).** The grant starts the first time the server sees the
+  member with Basic as the effective plan and a verified phone
+  (`GET /billing/subscription`, `POST /posts`, `GET /captions/quota`,
+  `POST /captions/generate-from-clip` or the cancel-before-sending charge), in
+  practice right after verification because the app reloads the billing
+  status. Members who verified before this change get it the first time they
+  are seen after the deploy. A paid purchase or admin trial never claims one.
+- **One grant per phone number, ever, and one per account.** The server keeps
+  a keyed one-way code of the number, `HMAC-SHA256(key,
+  'postdee-free-welcome:v1:' + E.164)` in hex, where `key` is an HKDF-SHA256
+  subkey (`info = 'postdee-free-welcome-phone-v1'`, 32 bytes) of
+  `REVENUECAT_WEBHOOK_AUTH_TOKEN` (required in production with RevenueCat
+  billing; a fixed development key without it). No new environment variable.
+  A verified token without a usable number (mock auth only) counts as
+  `'user:' + userId`. The number itself is never stored. Deleting the account
+  keeps the row with `userId` null, so signing up again with the same number
+  gets nothing; changing the number on the same account keeps the first grant.
+  Rotating `REVENUECAT_WEBHOOK_AUTH_TOKEN` changes every code, so numbers of
+  deleted accounts could claim again: rotate only with that in mind.
+- **Posts.** Units count like paid units (one per selected platform; a
+  platform the post never reached is returned) over posts created inside
+  `[startedAt, expiresAt)`, across month boundaries. Basic never spends add-on
+  units.
+- **AI captions.** Same mode (`AUDIO_WITH_FRAMES`) and prices as paid plans
+  (Standard 1, Smart 2 per generation), charged from the welcome pool only,
+  never from add-on credits. Usage rows use `RealClipCaptionUsage` with the
+  fixed `monthKey` `"free-welcome"`; refunds and cancels follow the paid rules.
+- **Data.** Table `FreeWelcomeGrant` (migration
+  `20261207100000_free_welcome_grant`, additive): `phoneHash` (primary key),
+  `userId` (unique, nullable, `onDelete: SetNull`), `startedAt`, `expiresAt`,
+  `postUnitsGranted`, `aiCaptionsGranted` (a snapshot, so a later change of
+  the offer never changes a grant already given), `createdAt`.
+- **Fail closed.** If the grant cannot be read, `POST /posts` and
+  `POST /captions/generate-from-clip` answer `503 FREE_WELCOME_UNAVAILABLE`
+  (retryable; nothing stored or charged), the cancel-before-sending charge
+  charges nothing, and `GET /billing/subscription` / `GET /captions/quota`
+  still answer, reporting status `NOT_APPLICABLE` with nothing usable, and
+  report the error to monitoring.
+- **Deploy order.** API first (the migration runs before the new code), then
+  Mobile. Installed builds keep working through the legacy fields: they show 5
+  (then the remaining units) as the free allowance and 0 once it ends.
+
+The `freeWelcome` object (in `GET /billing/subscription` for every plan, and
+in `GET /captions/quota` for Basic):
+
+```json
+"freeWelcome": {
+  "postUnits": 5,
+  "aiCaptions": 5,
+  "days": 30,
+  "status": "ACTIVE",
+  "startedAt": "2026-12-07T10:00:00.000Z",
+  "expiresAt": "2027-01-06T10:00:00.000Z",
+  "remainingPostUnits": 3,
+  "remainingAiCaptions": 5
+}
+```
+
+| `status` | When | Dates | Remaining |
+| --- | --- | --- | --- |
+| `NOT_APPLICABLE` | The effective plan is not Basic (purchase or admin trial); also a Basic answer when the grant could not be read | `null` | `0` |
+| `PHONE_REQUIRED` | Basic without a verified phone; nothing claimed | `null` | `0` |
+| `ACTIVE` | Basic, verified, own grant and `now < expiresAt` | set | real (may be `0` when used up) |
+| `EXPIRED` | Basic, own grant and `now >= expiresAt` | set | `0` |
+| `PHONE_ALREADY_USED` | Basic, verified, the number's code belongs to another or a deleted account and this account has no grant | `null` | `0` |
+
+`postUnits` and `aiCaptions` are the grant's amounts (the offer, 5 and 5,
+before a grant exists); `days` is 30.
 
 ### Subscription products and billing periods
 
@@ -7067,6 +7209,26 @@ preparation so existing buying builds continue to work. That User ensure uses
 the active-owner final-write fence. This delivery stage does not switch GET to
 read-only; retire/disable any incompatible buying builds before a later cutover.
 
+Free plan welcome credits (2026-12-07, local candidate): `subscription.freeWelcome`
+is always present (every plan), see "Free plan welcome credits". For Basic the
+legacy fields keep meaning "what you can use now":
+
+- `monthlyPostLimit` and `baseMonthlyPostLimit`: the grant's units (5) while
+  `ACTIVE`, else `0`.
+- `usedPostsThisMonth`: units used inside the grant's window (`0` without a
+  grant).
+- `remainingPostsThisMonth` and `availablePostUnits`: `max(0, 5 - used)` while
+  `ACTIVE`, else `0`.
+- `monthlyAiCaptionLimit`: the grant's credits (5) while `ACTIVE`, else `0`.
+- `canUseFreePostQuota`: `freeWelcome.status === "ACTIVE"`.
+- `requiresPhoneVerification`: unchanged (Basic without a verified phone).
+- `canUseAiCaptions`: `plan !== "BASIC"` or `freeWelcome.status === "ACTIVE"`.
+- `monthlyQuotaResetsAt`: unchanged (calendar month end); new Mobile does not
+  show it for Basic.
+
+Paid plans keep every field unchanged and get `freeWelcome.status:
+"NOT_APPLICABLE"`.
+
 Basic response example:
 
 ```json
@@ -7077,9 +7239,12 @@ Basic response example:
     "plan": "BASIC",
     "maxProfileLinks": 2,
     "status": "INACTIVE",
-    "monthlyPostLimit": 3,
+    "monthlyPostLimit": 0,
+    "baseMonthlyPostLimit": 0,
+    "monthlyAiCaptionLimit": 0,
     "usedPostsThisMonth": 0,
     "remainingPostsThisMonth": 0,
+    "availablePostUnits": 0,
     "phoneVerified": false,
     "requiresPhoneVerification": true,
     "canUseFreePostQuota": false,
@@ -7087,20 +7252,33 @@ Basic response example:
     "canUseAiCaptions": false,
     "canUseAnalytics": false,
     "canUseAiAudioReview": false,
-    "canUseAiVideoReview": false
+    "canUseAiVideoReview": false,
+    "freeWelcome": {
+      "postUnits": 5, "aiCaptions": 5, "days": 30, "status": "PHONE_REQUIRED",
+      "startedAt": null, "expiresAt": null, "remainingPostUnits": 0, "remainingAiCaptions": 0
+    }
   }
 }
 ```
 
-After Basic phone verification:
+After Basic phone verification (the grant starts with this read):
 
 ```json
 {
   "phoneVerified": true,
   "requiresPhoneVerification": false,
   "canUseFreePostQuota": true,
-  "monthlyPostLimit": 3,
-  "remainingPostsThisMonth": 3
+  "canUseAiCaptions": true,
+  "monthlyPostLimit": 5,
+  "baseMonthlyPostLimit": 5,
+  "monthlyAiCaptionLimit": 5,
+  "remainingPostsThisMonth": 5,
+  "availablePostUnits": 5,
+  "freeWelcome": {
+    "postUnits": 5, "aiCaptions": 5, "days": 30, "status": "ACTIVE",
+    "startedAt": "2026-12-07T10:00:00.000Z", "expiresAt": "2027-01-06T10:00:00.000Z",
+    "remainingPostUnits": 5, "remainingAiCaptions": 5
+  }
 }
 ```
 
@@ -8236,7 +8414,7 @@ Both answer `{ status: "ok", alertPush: { mode, updatedAt } }`. The mode is a
 second `AdminCapacitySetting` row (id `alertPush`, `settings` `{ mode }`), never
 a key of the `global` row, whose strict check would otherwise turn every plan
 back on sale if the API were rolled back to code without this field. Migration
-`20261207100000_admin_capacity_alert_push_row` lets the table's id check accept
+`20261207110000_admin_capacity_alert_push_row` lets the table's id check accept
 that row and changes no data. The alert
 monitor reads it once per check run (every 15 minutes); a level the mode does
 not allow is skipped before it is recorded as pushed, and a run whose mode

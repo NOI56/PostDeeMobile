@@ -22,10 +22,6 @@ const spanishAccountUiTranslations = <String, String>{
       'Publica ahora o programa tu publicación en el calendario.',
   'Frequently asked questions':
       'Preguntas frecuentes',
-  'How do free post credits work?':
-      '¿Cómo funcionan los créditos de publicación gratis?',
-  'The Basic plan includes 3 post credits per month after you verify your phone number. Each channel uses 1 credit. Example: one video sent to 3 channels uses 3 credits.':
-      'El plan Basic incluye 3 créditos de publicación al mes después de verificar tu número de teléfono. Cada canal usa 1 crédito. Ejemplo: un video enviado a 3 canales usa 3 créditos.',
   'Can I schedule posts?':
       '¿Puedo programar publicaciones?',
   'Yes, on a paid plan: Starter up to 14 days ahead, Pro and Business up to 30 days. Basic cannot schedule.':
@@ -1020,8 +1016,6 @@ const spanishAccountUiTranslations = <String, String>{
       'Volver a verificar la compra del paquete de créditos',
   'Purchase canceled':
       'Compra cancelada',
-  'No AI captions or scheduling':
-      'Sin descripciones con IA ni programación',
   'Includes Starter features':
       'Incluye las funciones de Starter',
   'Includes Pro features':
@@ -1042,8 +1036,6 @@ const spanishAccountUiTranslations = <String, String>{
       'Estadísticas de publicaciones: vistas, me gusta, comentarios y compartidos',
   'Store link themes: 3D, Cartoon and Premium':
       'Temas de Store link: 3D, Caricatura y Premium',
-  '3 free post credits/month after phone verification':
-      '3 créditos de publicación gratis/mes tras verificar tu teléfono',
   '1 post credit = 1 post to 1 channel. One video to 3 channels uses 3 credits.':
       '1 crédito de publicación = 1 publicación en 1 canal. Un video en 3 canales usa 3 créditos.',
   'Choose account':

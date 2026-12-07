@@ -56,9 +56,16 @@ extension _UploaderPlanLock on _UploaderScreenState {
 
   /// `403 PLAN_PLATFORM_NOT_INCLUDED`: nothing was created and no credit
   /// was used. The status sheet offers the plans, and the channels are read
-  /// again so the locked ones show as locked.
-  void _setPlanPlatformRefusedStatus() {
-    _setUploadStatus(planPlatformNotIncludedMessage);
+  /// again so the locked ones show as locked. A `402 POST_LIMIT_REACHED`
+  /// that names Basic's welcome credits (used up, expired, or the number
+  /// already had them) offers the plans the same way, with its own reason.
+  void _setPlanPlatformRefusedStatus([ApiException? error]) {
+    _setUploadStatus(error != null && isFreeWelcomeRefusal(error)
+        ? freeWelcomeBlockedMessage(error.freeWelcomeStatus)!
+        : planPlatformNotIncludedMessage);
+    if (error != null && isFreeWelcomeRefusal(error)) {
+      unawaited(_loadPostQuota());
+    }
     final data = _pendingStatusSheet;
     if (data != null) {
       _pendingStatusSheet = PostDeeStatusSheetData(

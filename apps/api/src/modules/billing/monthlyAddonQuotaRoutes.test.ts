@@ -78,8 +78,9 @@ describe('nonexpiring addon quota integration', () => {
   it('retains the bank after subscription expiry and lets paid members spend it with the purchase gate off', async () => {
     const expired = await fixture('BASIC');
     expect((await request(expired.app).get('/billing/subscription').expect(200)).body.subscription)
-      .toMatchObject({ monthlyPostLimit: 3, addonPostUnits: 100, addonAiCaptions: 50,
-        availablePostUnits: 3, canUseAiCaptions: false });
+      // Basic: the welcome grant (2026-12-07), never the retained bank.
+      .toMatchObject({ monthlyPostLimit: 5, addonPostUnits: 100, addonAiCaptions: 50,
+        availablePostUnits: 5, canUseAiCaptions: true, freeWelcome: { status: 'ACTIVE' } });
     await request(expired.app).post('/captions/generate').send({ keywords: ['สินค้า'] }).expect(402);
     const disabled = await fixture('STARTER', false);
     const response = await request(disabled.app).get('/billing/subscription').expect(200);

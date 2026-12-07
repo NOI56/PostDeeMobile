@@ -417,10 +417,20 @@ void main() {
       // The message names the long-clip box's tiles as the way out.
       expect(find.textContaining('เลือก “ตัดคลิปให้พอดี”'), findsOneWidget);
       expect(find.textContaining('ด้านล่าง หรือเลือกคลิปใหม่'), findsOneWidget);
-      // The channels stay too long and are marked on the channels step.
+      // The channels stay chosen and too long: the clip step's card says
+      // so, while their rows on the channels step say nothing about length
+      // (owner decision 2026-12-07).
+      expect(
+          find.descendant(
+              of: await _reveal(tester, 'video-duration-FACEBOOK_REELS'),
+              matching: find.text('ยาวเกินไป 162 วินาที')),
+          findsOneWidget);
       await goToUploaderStep(tester, 2);
-      await _reveal(tester, 'uploader-platform-duration-FACEBOOK_REELS');
+      await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
+      expect(_selected('FACEBOOK_REELS'), isTrue);
+      expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
       expect(_key('uploader-platform-trim-FACEBOOK_REELS'), findsNothing);
+      expect(_key('uploader-platform-trim-hint-FACEBOOK_REELS'), findsNothing);
       expect(harness.segments, isEmpty);
     });
 
@@ -498,6 +508,8 @@ void main() {
           findsOneWidget);
       expect(_plain(tester, 'video-duration-part-YOUTUBE_SHORTS'),
           'ส่งช่วง 0:00.0–2:59.5');
+      expect(_plain(tester, 'video-duration-part-FACEBOOK_REELS'),
+          'ส่งช่วง 0:00.0–1:29.5');
       // Nothing is too long now, so the button is gone.
       expect(_key('video-duration-trim-to-fit'), findsNothing);
       expect(harness.segments, isEmpty);
@@ -506,16 +518,25 @@ void main() {
       await _next(tester);
       expect(_key('video-trim-choice-sheet'), findsNothing);
       expect(_onStep(1), isTrue, reason: _texts(tester));
+      // The channels step shows neither part nor length (owner decision
+      // 2026-12-07); both channels stay chosen.
       await goToUploaderStep(tester, 2);
-      await _reveal(tester, 'uploader-platform-trim-FACEBOOK_REELS');
-      expect(_plain(tester, 'uploader-platform-trim-FACEBOOK_REELS'),
-          'ตัดเหลือ 1:29.5 (0:00.0–1:29.5)');
-      await _reveal(tester, 'uploader-platform-trim-YOUTUBE_SHORTS');
-      expect(_plain(tester, 'uploader-platform-trim-YOUTUBE_SHORTS'),
-          'ตัดเหลือ 2:59.5 (0:00.0–2:59.5)');
-      expect(_selected('FACEBOOK_REELS'), isTrue);
-      expect(_selected('YOUTUBE_SHORTS'), isTrue);
-      expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
+      for (final platform in ['FACEBOOK_REELS', 'YOUTUBE_SHORTS']) {
+        await _reveal(tester, 'uploader-platform-$platform');
+        expect(_selected(platform), isTrue, reason: platform);
+        expect(_key('uploader-platform-trim-$platform'), findsNothing);
+        expect(_key('uploader-platform-trim-edit-$platform'), findsNothing);
+        expect(_key('uploader-platform-duration-$platform'), findsNothing);
+      }
+      // Review shows the part each channel is sent.
+      await goToUploaderStep(tester, 3);
+      expect(_onStep(3), isTrue, reason: _texts(tester));
+      await _reveal(tester, 'publish-review-trim-FACEBOOK_REELS');
+      expect(_plain(tester, 'publish-review-trim-FACEBOOK_REELS'),
+          'ส่งช่วง 0:00.0–1:29.5 (1:29.5)');
+      await _reveal(tester, 'publish-review-trim-YOUTUBE_SHORTS');
+      expect(_plain(tester, 'publish-review-trim-YOUTUBE_SHORTS'),
+          'ส่งช่วง 0:00.0–2:59.5 (2:59.5)');
     });
 
     testWidgets('choose opens the trimmer and its part is kept',
@@ -646,8 +667,9 @@ void main() {
       expect(_onStep(1), isTrue);
     });
 
-    testWidgets('no button and untappable rows once an upload is recorded',
-        (tester) async {
+    testWidgets(
+        'no button once an upload is recorded; rows still tick and the clip '
+        'step still holds', (tester) async {
       final harness = await _harness(tester);
       await harness.seed(receipt: const [
         PublishDraftUploadedVideo(
@@ -666,15 +688,26 @@ void main() {
       await goToUploaderStep(tester, 2);
       final row = await _reveal(tester, 'uploader-platform-INSTAGRAM_REELS');
       expect(tester.widget<InkWell>(row).onTap, isNotNull);
-      // Shorts is too long and selected (the draft chose it): tapping only
-      // removes it; once removed it cannot be selected or trimmed.
+      // Shorts is too long and selected (the draft chose it): a tap removes
+      // it and another chooses it again, with no trim offer (owner decision
+      // 2026-12-07); the clip step keeps holding it.
       final shorts = await _reveal(tester, 'uploader-platform-YOUTUBE_SHORTS');
       await tester.tap(shorts);
       await tester.pumpAndSettle();
       expect(_selected('YOUTUBE_SHORTS'), isFalse);
-      expect(tester.widget<InkWell>(shorts).onTap, isNull);
+      expect(tester.widget<InkWell>(shorts).onTap, isNotNull);
       expect(_key('uploader-platform-trim-hint-YOUTUBE_SHORTS'), findsNothing);
+      await tester.tap(shorts);
+      await tester.pumpAndSettle();
+      expect(_key('video-trim-choice-sheet'), findsNothing);
+      expect(_selected('YOUTUBE_SHORTS'), isTrue);
+      await _next(tester);
+      expect(_onStep(0), isTrue, reason: _texts(tester));
+      await _next(tester);
+      expect(_onStep(0), isTrue, reason: _texts(tester));
+      expect(_key('video-trim-choice-sheet'), findsNothing);
       expect(harness.posts, isEmpty);
+      expect(harness.uploads, isEmpty);
     });
 
     testWidgets('a clip set never shows the trim button or sheet',
@@ -766,19 +799,27 @@ void main() {
   });
 
   group('channel step rows', () {
-    testWidgets('a trimmed channel shows its part and Edit part changes it',
+    testWidgets(
+        "a trimmed channel's row shows no part; the clip step's card edits it",
         (tester) async {
       final harness = await _harness(tester);
       await harness.seed(trims: _plan({_facebook: _fbRange}));
       await harness.mount(tester);
       await goToUploaderStep(tester, 2);
 
-      await _reveal(tester, 'uploader-platform-trim-FACEBOOK_REELS');
-      expect(_plain(tester, 'uploader-platform-trim-FACEBOOK_REELS'),
-          'ตัดเหลือ 1:29.5 (0:00.0–1:29.5)');
+      await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
       expect(_selected('FACEBOOK_REELS'), isTrue);
+      expect(_key('uploader-platform-trim-FACEBOOK_REELS'), findsNothing);
+      expect(_key('uploader-platform-trim-edit-FACEBOOK_REELS'), findsNothing);
+      expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
+
+      // The part and its "Edit part" live on the clip step's length card.
+      await goToUploaderStep(tester, 0);
+      await _reveal(tester, 'video-duration-part-FACEBOOK_REELS');
+      expect(_plain(tester, 'video-duration-part-FACEBOOK_REELS'),
+          'ส่งช่วง 0:00.0–1:29.5');
       final edit =
-          await _reveal(tester, 'uploader-platform-trim-edit-FACEBOOK_REELS');
+          await _reveal(tester, 'video-duration-edit-trim-FACEBOOK_REELS');
       expect(tester.getSize(edit).height, greaterThanOrEqualTo(48));
       await tester.tap(edit);
       await tester.pumpAndSettle();
@@ -789,64 +830,73 @@ void main() {
       await _tapIn(tester, 'video-trim-end-earlier');
       await _tapIn(tester, 'video-trim-confirm');
 
-      await _reveal(tester, 'uploader-platform-trim-FACEBOOK_REELS');
-      expect(_plain(tester, 'uploader-platform-trim-FACEBOOK_REELS'),
-          'ตัดเหลือ 1:29.4 (0:00.0–1:29.4)');
+      await _reveal(tester, 'video-duration-part-FACEBOOK_REELS');
+      expect(_plain(tester, 'video-duration-part-FACEBOOK_REELS'),
+          'ส่งช่วง 0:00.0–1:29.4');
+      await goToUploaderStep(tester, 2);
+      await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
       expect(_selected('FACEBOOK_REELS'), isTrue);
+      expect(_key('uploader-platform-trim-FACEBOOK_REELS'), findsNothing);
     });
 
     testWidgets(
-        'an untrimmed too-long row offers trimming, then becomes selected',
-        (tester) async {
+        'an untrimmed too-long row ticks with no trim offer; the clip step '
+        'trims it', (tester) async {
       final harness = await _harness(tester);
       await harness.seed(platforms: const {'TIKTOK'});
       await harness.mount(tester);
       await goToUploaderStep(tester, 2);
 
-      final facebook =
-          await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
-      expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsOneWidget);
-      expect(_plain(tester, 'uploader-platform-trim-hint-FACEBOOK_REELS'),
-          'แตะเพื่อตัดให้พอดี');
-      expect(_selected('FACEBOOK_REELS'), isFalse);
-      await tester.tap(facebook);
-      await tester.pumpAndSettle();
+      for (final platform in ['FACEBOOK_REELS', 'YOUTUBE_SHORTS']) {
+        final row = await _reveal(tester, 'uploader-platform-$platform');
+        expect(_key('uploader-platform-duration-$platform'), findsNothing);
+        expect(_key('uploader-platform-trim-hint-$platform'), findsNothing);
+        expect(_selected(platform), isFalse);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(_key('video-trim-choice-sheet'), findsNothing);
+        expect(_selected(platform), isTrue, reason: platform);
+        expect(_key('uploader-platform-trim-$platform'), findsNothing);
+      }
 
-      expect(_key('video-trim-choice-sheet'), findsOneWidget);
+      // Next goes to the clip step, which holds them until they fit.
+      await _next(tester);
+      expect(_onStep(0), isTrue, reason: _texts(tester));
+      await _next(tester);
+      expect(_onStep(0), isTrue, reason: _texts(tester));
+      expect(find.textContaining('ด้านล่าง หรือเลือกคลิปใหม่'), findsOneWidget);
+      // Its long-clip box trims both, one with the trimmer.
+      await tester.tap(await _reveal(tester, 'video-duration-trim-to-fit'));
+      await tester.pumpAndSettle();
       expect(_key('video-trim-choice-row-FACEBOOK_REELS'), findsOneWidget);
-      expect(_key('video-trim-choice-split'), findsNothing);
-      await _tapIn(tester, 'video-trim-choice-automatic');
-
-      await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
-      expect(_selected('FACEBOOK_REELS'), isTrue);
-      expect(_plain(tester, 'uploader-platform-trim-FACEBOOK_REELS'),
-          'ตัดเหลือ 1:29.5 (0:00.0–1:29.5)');
-      expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
-      expect(_key('uploader-platform-trim-hint-FACEBOOK_REELS'), findsNothing);
-
-      // Shorts with the trimmer.
-      await tester
-          .tap(await _reveal(tester, 'uploader-platform-YOUTUBE_SHORTS'));
-      await tester.pumpAndSettle();
+      expect(_key('video-trim-choice-row-YOUTUBE_SHORTS'), findsOneWidget);
       await _tapIn(tester, 'video-trim-choice-choose');
       expect(_key('video-trim-screen'), findsOneWidget);
       await _tapIn(tester, 'video-trim-confirm');
-      await _reveal(tester, 'uploader-platform-YOUTUBE_SHORTS');
-      expect(_selected('YOUTUBE_SHORTS'), isTrue);
-      expect(_plain(tester, 'uploader-platform-trim-YOUTUBE_SHORTS'),
-          'ตัดเหลือ 2:59.5 (0:00.0–2:59.5)');
+      expect(_onStep(0), isTrue);
+      await _reveal(tester, 'video-duration-part-FACEBOOK_REELS');
+      expect(_plain(tester, 'video-duration-part-FACEBOOK_REELS'),
+          'ส่งช่วง 0:00.0–1:29.5');
+      expect(_plain(tester, 'video-duration-part-YOUTUBE_SHORTS'),
+          'ส่งช่วง 0:00.0–2:59.5');
+      await _next(tester);
+      expect(_onStep(1), isTrue, reason: _texts(tester));
+      expect(harness.posts, isEmpty);
     });
 
-    testWidgets('closing the sheet on a row leaves the channel unselected',
+    testWidgets('a second tap on a too-long row unselects it with no sheet',
         (tester) async {
       final harness = await _harness(tester);
       await harness.seed(platforms: const {'TIKTOK'});
       await harness.mount(tester);
       await goToUploaderStep(tester, 2);
-      await tester
-          .tap(await _reveal(tester, 'uploader-platform-FACEBOOK_REELS'));
+      final row = await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
+      await tester.tap(row);
       await tester.pumpAndSettle();
-      await _tapIn(tester, 'video-trim-choice-close');
+      expect(_selected('FACEBOOK_REELS'), isTrue);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(_key('video-trim-choice-sheet'), findsNothing);
       expect(_selected('FACEBOOK_REELS'), isFalse);
       expect(_key('uploader-platform-trim-FACEBOOK_REELS'), findsNothing);
     });
@@ -966,7 +1016,8 @@ void main() {
       expect(cleanups, isEmpty);
     });
 
-    testWidgets('a channel row whose edited clip fits becomes selected',
+    testWidgets(
+        'a ticked channel whose clip the editor replaces stays ticked and fits',
         (tester) async {
       final harness = await _harness(tester)
         ..clipEditor = true;
@@ -978,11 +1029,26 @@ void main() {
       await tester
           .tap(await _reveal(tester, 'uploader-platform-FACEBOOK_REELS'));
       await tester.pumpAndSettle();
+      expect(_key('video-trim-choice-sheet'), findsNothing);
+      expect(_selected('FACEBOOK_REELS'), isTrue);
+      expect(harness.editorRequests, isEmpty);
+
+      // The clip step's box opens the editor for the one channel too long.
+      await _next(tester);
+      expect(_onStep(0), isTrue, reason: _texts(tester));
+      await tester.tap(await _reveal(tester, 'video-duration-trim-to-fit'));
+      await tester.pumpAndSettle();
       await _tapIn(tester, 'video-trim-choice-choose');
 
       expect(
           harness.editorRequests.single.section!.channels, ['Facebook Reels']);
-      expect(_onStep(2), isTrue, reason: _texts(tester));
+      expect(_onStep(0), isTrue, reason: _texts(tester));
+      expect(
+          find.descendant(
+              of: await _reveal(tester, 'video-duration-FACEBOOK_REELS'),
+              matching: find.textContaining('ยาวเกินไป')),
+          findsNothing);
+      await goToUploaderStep(tester, 2);
       await _reveal(tester, 'uploader-platform-FACEBOOK_REELS');
       expect(_selected('FACEBOOK_REELS'), isTrue);
       expect(_key('uploader-platform-duration-FACEBOOK_REELS'), findsNothing);
@@ -1031,13 +1097,12 @@ void main() {
     });
   });
 
-  for (final (locale, title, label, edit, hint, sends) in const [
+  for (final (locale, title, label, edit, sends) in const [
     (
       'en',
       'Trim video to fit',
       'Trimmed to 1:29.5 (0:00.0–1:29.5)',
       'Edit trim',
-      'Tap to trim to fit',
       'Sends 0:00.0–1:29.5 (1:29.5)',
     ),
     (
@@ -1045,7 +1110,6 @@ void main() {
       'Cắt video cho vừa',
       'Đã cắt còn 1:29.5 (0:00.0–1:29.5)',
       'Sửa đoạn cắt',
-      'Chạm để cắt cho vừa',
       'Gửi đoạn 0:00.0–1:29.5 (1:29.5)',
     ),
     (
@@ -1053,7 +1117,6 @@ void main() {
       'I-trim ang video para magkasya',
       'Na-trim sa 1:29.5 (0:00.0–1:29.5)',
       'I-edit ang trim',
-      'I-tap para i-trim at magkasya',
       'Ipapadala ang 0:00.0–1:29.5 (1:29.5)',
     ),
   ]) {
@@ -1067,26 +1130,43 @@ void main() {
       await _openClipStep(tester, harness);
       await _reveal(tester, 'uploader-duration-trimmed-FACEBOOK_REELS');
       expect(findDisplayText('Facebook Reels · $label'), findsOneWidget);
+      // "Edit part" on the clip step's length card.
+      final editButton =
+          await _reveal(tester, 'video-duration-edit-trim-FACEBOOK_REELS');
+      expect(find.descendant(of: editButton, matching: findDisplayText(edit)),
+          findsOneWidget);
 
+      // The channels step has no trim line, edit button or hint.
       await goToUploaderStep(tester, 2);
-      await _reveal(tester, 'uploader-platform-trim-FACEBOOK_REELS');
-      expect(_plain(tester, 'uploader-platform-trim-FACEBOOK_REELS'), label);
-      await _reveal(tester, 'uploader-platform-trim-edit-FACEBOOK_REELS');
-      expect(findDisplayText(edit), findsOneWidget);
-      await _reveal(tester, 'uploader-platform-trim-hint-YOUTUBE_SHORTS');
-      expect(
-          _plain(tester, 'uploader-platform-trim-hint-YOUTUBE_SHORTS'), hint);
+      await _reveal(tester, 'uploader-platform-YOUTUBE_SHORTS');
+      for (final key in [
+        'uploader-platform-trim-FACEBOOK_REELS',
+        'uploader-platform-trim-edit-FACEBOOK_REELS',
+        'uploader-platform-trim-hint-YOUTUBE_SHORTS',
+      ]) {
+        expect(_key(key), findsNothing, reason: key);
+      }
 
       await goToUploaderStep(tester, 3);
       await _reveal(tester, 'publish-review-trim-FACEBOOK_REELS');
       expect(_plain(tester, 'publish-review-trim-FACEBOOK_REELS'), sends);
 
-      // The trim sheet for Shorts, which has no part yet.
+      // The trim sheet for Shorts, which has no part yet: ticked on the
+      // channels step, trimmed from the clip step's long-clip box.
       await goToUploaderStep(tester, 2);
       await tester
           .tap(await _reveal(tester, 'uploader-platform-YOUTUBE_SHORTS'));
       await tester.pumpAndSettle();
-      expect(findDisplayText(title), findsOneWidget);
+      expect(_key('video-trim-choice-sheet'), findsNothing);
+      await goToUploaderStep(tester, 0);
+      await tester.tap(await _reveal(tester, 'video-duration-trim-to-fit'));
+      await tester.pumpAndSettle();
+      expect(_key('video-trim-choice-row-YOUTUBE_SHORTS'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: _key('video-trim-choice-sheet'),
+              matching: findDisplayText(title)),
+          findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -1178,16 +1258,26 @@ void main() {
             'video-duration-YOUTUBE_SHORTS',
             'video-duration-edit-trim-FACEBOOK_REELS',
           ],
+        // The channels step has no trim rows (owner decision 2026-12-07):
+        // the trimmed and the too-long channel rows themselves.
         2 => [
-            'uploader-platform-trim-FACEBOOK_REELS',
-            'uploader-platform-trim-edit-FACEBOOK_REELS',
-            'uploader-platform-trim-hint-YOUTUBE_SHORTS',
+            'uploader-platform-FACEBOOK_REELS',
+            'uploader-platform-YOUTUBE_SHORTS',
           ],
         _ => ['publish-review-trim-FACEBOOK_REELS'],
       };
       for (final key in keys) {
         await _reveal(tester, key);
         expect(tester.takeException(), isNull, reason: key);
+      }
+      if (step == 2) {
+        for (final key in [
+          'uploader-platform-trim-FACEBOOK_REELS',
+          'uploader-platform-trim-edit-FACEBOOK_REELS',
+          'uploader-platform-trim-hint-YOUTUBE_SHORTS',
+        ]) {
+          expect(_key(key), findsNothing, reason: key);
+        }
       }
       if (step == 0) {
         // The trim sheet at the same size. The box is above the rows just

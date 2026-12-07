@@ -115,15 +115,15 @@ describe('readServerConfig', () => {
     expect(readServerConfig({})).toMatchObject({ publishMaxConcurrent: 4, aiCaptionMaxConcurrent: undefined });
     expect(readServerConfig({ PUBLISH_MAX_CONCURRENT: '12', AI_CAPTION_MAX_CONCURRENT: '6' }))
       .toMatchObject({ publishMaxConcurrent: 12, aiCaptionMaxConcurrent: 6 });
-    expect(readServerConfig({ PUBLISH_MAX_CONCURRENT: '32', AI_CAPTION_MAX_CONCURRENT: '16' }))
-      .toMatchObject({ publishMaxConcurrent: 32, aiCaptionMaxConcurrent: 16 });
+    expect(readServerConfig({ PUBLISH_MAX_CONCURRENT: '32', AI_CAPTION_MAX_CONCURRENT: '64' }))
+      .toMatchObject({ publishMaxConcurrent: 32, aiCaptionMaxConcurrent: 64 });
   });
   it.each([
     [{ PUBLISH_MAX_CONCURRENT: '0' }, 'PUBLISH_MAX_CONCURRENT must be a positive number'],
     [{ PUBLISH_MAX_CONCURRENT: '2.5' }, 'PUBLISH_MAX_CONCURRENT must be a positive number'],
     [{ PUBLISH_MAX_CONCURRENT: '33' }, 'PUBLISH_MAX_CONCURRENT must be at most 32'],
     [{ AI_CAPTION_MAX_CONCURRENT: 'many' }, 'AI_CAPTION_MAX_CONCURRENT must be a positive number'],
-    [{ AI_CAPTION_MAX_CONCURRENT: '17' }, 'AI_CAPTION_MAX_CONCURRENT must be at most 16']
+    [{ AI_CAPTION_MAX_CONCURRENT: '65' }, 'AI_CAPTION_MAX_CONCURRENT must be at most 64']
   ])('rejects concurrency limit %j', (env, message) => {
     expect(() => readServerConfig(env)).toThrow(message);
   });

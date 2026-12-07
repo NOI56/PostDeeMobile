@@ -240,6 +240,8 @@ Current mobile pieces:
   them as the channel's settings binding, so this device's
   remembered per-channel defaults do not override them; a channel whose saved
   account is gone or locked is left out instead of posting to another account.
+  Since 2026-12-07 (owner decision) a set no longer leaves out a channel the
+  clip is too long for; the clip step's checks handle the length.
 - Failed connection-status reads remain unknown, with connection actions
   disabled until a successful refresh; they do not fabricate zero connected
   accounts or a confirmed disconnect.
@@ -1330,16 +1332,22 @@ the part. The server contract and stores are unchanged. Clip sets never use a
 trim plan. The seller starts a trim from the clip step's long-clip box, which
 sits above the length card beside "split into parts" (2026-12-06; the card
 lists the channels chosen on the channels step before it, or the connected
-ones while none is chosen, and the trim covers those), or from a too-long
-channel row. Next does not prompt (2026-11-23); since the channels come first
+ones while none is chosen, and the trim covers those). Since 2026-12-07
+(owner decision) the channels step shows no length warning and offers no
+trim: a channel row looks and ticks the same whatever the clip's length,
+"select all" and saved channel sets choose every channel, and a trimmed
+channel's part shows on the clip step's length card and on review only.
+Next does not prompt (2026-11-23); since the channels come first
 (2026-12-06) the clip step's Next stays on the step, with the channel's
-message, while a chosen channel is too long and has no part. See
+message, while a chosen channel is too long (or too short) and has no part,
+and the review check and review's length notice ("แก้คลิป") send the seller
+back to the clip step. See
 `docs/superpowers/plans/2026-11-22-trim-to-fit.md`.
 
 Clip editor (2026-11-29, Mobile only). On phones the full-screen editor
 (`clip_editor_screen.dart`) replaces the "เลือกช่วงคลิป" trimmer of trim to
-fit (owner decision 2026-11-30): "Choose" in the trim sheet, a channel row's
-trim and "Edit part" open it with a `ClipEditorSection` (the channels, their
+fit (owner decision 2026-11-30): "Choose" in the trim sheet and the length
+card's "Edit part" open it with a `ClipEditorSection` (the channels, their
 strictest minimum and maximum, and the part to start from), and picking a
 clip no longer opens it. Opened from the clip step's box for several channels it
 chooses one part for all of them under the strictest limit; each channel's

@@ -1640,8 +1640,6 @@ const japaneseUiTranslations = <String, String>{
       '未連携：{platforms}',
   'Saved account no longer available: {platforms}':
       '保存したアカウントが利用できなくなりました：{platforms}',
-  'Video too long: {platforms}':
-      '動画が長すぎます：{platforms}',
   'Loading saved channel sets':
       '保存したチャンネルセットを読み込み中',
   'Name this set':
@@ -1688,8 +1686,6 @@ const japaneseUiTranslations = <String, String>{
       '投稿の準備と送信が終わるまで、この画面を開いたままにしてください。この手順が終わるまでキャンセルできません。',
   'Edit caption':
       'キャプションを編集',
-  'Edit channels':
-      'チャンネルを編集',
   'No video selected':
       '動画が選択されていません',
   'Your video':
@@ -3444,8 +3440,6 @@ const japaneseUiTranslations = <String, String>{
       '{length}にトリミング済み',
   'Trimmed to {length} ({start}–{end})':
       '{length}にトリミング済み（{start}–{end}）',
-  'Tap to trim to fit':
-      'タップして長さに合わせてトリミング',
   'Sends {start}–{end}':
       '{start}–{end}を送信',
   'Sends {start}–{end} ({length})':

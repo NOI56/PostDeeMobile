@@ -1081,10 +1081,6 @@ const _channelPresetCopy = <String, (String, String)>{
     'Tài khoản đã lưu không còn dùng được: {platforms}',
     'Hindi na magagamit ang naka-save na account: {platforms}'
   ),
-  'Video too long: {platforms}': (
-    'Video quá dài: {platforms}',
-    'Masyadong mahaba ang video: {platforms}'
-  ),
   'Loading saved channel sets': (
     'Đang tải các bộ kênh đã lưu',
     'Nilo-load ang mga naka-save na set ng channel'
@@ -3208,7 +3204,6 @@ const _reviewAndPreviewCopy = <String, (String, String)>{
     'Panatilihing bukas ang screen habang inihahanda at ipinapadala ang post. Hindi pa maaaring kanselahin hanggang matapos ang hakbang.'
   ),
   'Edit caption': ('Sửa chú thích', 'I-edit ang caption'),
-  'Edit channels': ('Sửa kênh', 'I-edit ang mga channel'),
   'No video selected': ('Chưa chọn video', 'Walang napiling video'),
   'Your video': ('Video của bạn', 'Video mo'),
   'There is no time left to schedule a post today. Choose Post now or another day.': (

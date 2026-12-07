@@ -1,6 +1,5 @@
 # PostDee Staging
 
-<<<<<<< HEAD
 ## API Staging: เลือกระดับแจ้งเตือนความจุเข้ามือถือทีมงานได้ และสติกเกอร์/รูปในแชตไม่เป็นกล่องเปล่าในแอปรุ่นเก่า (PR #529) — 7 ธันวาคม 2026
 
 - **ที่มา:** ผลข้างเคียงสองจุดของการ deploy Production `e725e2ea` เมื่อ 5 ธ.ค. เจ้าของสั่ง "เริ่มไล่แก้ไขเลย" เมื่อ 7 ธ.ค. (1) แจ้งเตือนความจุ (`team_capacity_alert`) เด้งเข้ามือถือเจ้าของระบบและผู้ดูแลทุกระดับ ปิดหรือลดไม่ได้ (2) สมาชิกที่ส่งสติกเกอร์หรือรูปจากแอปรุ่นใหม่หรือเว็บ แล้วเปิดแชตเดียวกันในแอปรุ่นก่อน PR #470 (Play build ถึง 2014) เห็นเป็นกล่องข้อความเปล่า
@@ -21,7 +20,6 @@
 - **Deploy:** [`dep-dcb71de8bjmc73ceabog`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dcb71de8bjmc73ceabog) commit `6d552c67` (Merge PR #534) Live 7 ธ.ค. 15:40:51 น. (08:40:51 UTC) ก่อนหน้าคือ `ad4e270f` (`dep-dcb4is0jo6nc73dddic0`) โค้ด API ระหว่างสองรุ่นต่างกันเฉพาะ PR #534 (PR #532 และ #535 ที่อยู่ระหว่างทางแก้แต่แอปและเอกสาร)
 - **ตรวจหลัง deploy:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), `GET /posts` และ `GET /billing/subscription` ที่ไม่ได้ล็อกอินได้ 401, log: migration 61 รายการ ใช้ `20261207100000_free_welcome_grant` สำเร็จ ขึ้น `Social publishing startup: mode=enabled; publisher=postproxy`, "Free plan publisher: postpeer", "PostDee API listening on port 10000" และ "In-process publish scheduler started" ไม่มี error, `Proxy chain shape` มี `resolved` 2 ตรงกับ `cf-connecting-ip` 2, หน้า `/terms` และ `/privacy` ของ Staging แสดงข้อความเครดิตฟรีต้อนรับแล้ว
 - **ยังไม่ได้ทำ / ยังไม่พิสูจน์:** ยังไม่ได้ลองกับบัญชีที่ยืนยันเบอร์จริงบนเครื่อง (รับสิทธิ์, โพสต์ครบ 5, แคปชั่น AI, ลบบัญชีแล้วสมัครใหม่ด้วยเบอร์เดิม) ยังไม่ได้ build แอปหรือติดตั้ง APK ไม่ได้อัปโหลดเว็บ ไม่แตะ Production, environment, Firebase หรือ Google Play Production ยังเป็นแพ็กเกจฟรีแบบ 3 โพสต์ต่อเดือน
->>>>>>> origin/main
 
 ## API Staging: จำนวนแคปชั่น AI พร้อมกันขยายได้ถึง 64 ตามหน่วยความจำของเครื่อง (PR #530) — 7 ธันวาคม 2026
 
@@ -31,7 +29,7 @@
 - **Deploy:** [`dep-dcb4is0jo6nc73dddic0`](https://dashboard.render.com/web/srv-d9bb72ojs32c739osa5g/deploys/dep-dcb4is0jo6nc73dddic0) commit `ad4e270f` (Merge PR #530) Live 7 ธ.ค. 12:53:14 น. (05:53:14 UTC) ก่อนหน้าคือ `cd5d0c70` (`dep-dcaio1dg1s2s73b930eg`) โค้ด API ระหว่างสองรุ่นต่างกันเฉพาะ PR #530 (PR อื่นที่อยู่ระหว่างทางแก้แต่แอปหรือเอกสาร)
 - **ตรวจหลัง deploy:** `/health` 200, `/ready` 200 (database และ queue `ok`, `Cache-Control: no-store`), `GET /posts` ที่ไม่ได้ล็อกอินได้ 401, log: migration 60 รายการ ไม่มีรายการค้าง และขึ้น `AI caption slots {"slots":3,"source":"memory","memoryLimitMb":512}` คือเครื่อง Staging 512 MB ยังได้ 3 ตามที่ควร
 - **ยังไม่ได้ทำ / ยังไม่พิสูจน์:** ยังไม่เคยรันบนเครื่องที่ใหญ่กว่า 512 MB จึงยังไม่เห็นตัวเลข 22 หรือ 48 จริง และยังไม่เคยวัดว่าแคปชั่น 48 งานพร้อมกันใช้หน่วยความจำตามที่คาด (80 MB ต่องาน) ยืนยันไม่ได้ 100% ว่าคีย์ที่ Production ใช้อยู่ในโปรเจกต์ Gemini ที่ตรวจโควตา (ไม่ได้เปิดค่าลับใน Render) ไม่ได้ build แอป ไม่ได้อัปโหลดเว็บ ไม่แตะ Production, environment, Firebase หรือ Google Play (ภายหลังในวันเดียวกัน Production อัปเดตเป็น main `0ddd740f` ซึ่งรวม PR #530 แล้ว และยังได้ 3 งานพร้อมกันบนเครื่อง 512 MB ดู `docs/PRODUCTION.md`)
-=======
+
 ## API Staging: log บอกว่าระบบเชื่อมต่อตอบอะไรตอนเชื่อมช่องทางไม่สำเร็จ (PR #524) — 6 ธันวาคม 2026
 
 - **ที่มา:** เจ้าของแจ้งว่าลูกค้าที่บัญชี Google ยังไม่มีช่อง YouTube กดเชื่อม YouTube แล้วไม่มีอะไรเกิดขึ้น แอปเตือนให้สร้างช่องแล้วใน PR #513 แต่ PostProxy ไม่ได้บอกในเอกสารว่าจะตอบกรณีนี้ด้วยรหัสอะไร เจ้าของตอบคำถาม "ให้ผมเพิ่มการบันทึกรหัสข้อผิดพลาดนี้ไหม?" ว่า "เพิ่มเลย"

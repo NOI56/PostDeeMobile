@@ -3,6 +3,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:postdee_mobile/core/localization/postdee_localizations.dart';
 import 'package:postdee_mobile/core/models/caption_writing_style.dart';
+import 'package:postdee_mobile/core/network/api_error_message.dart';
+import 'package:postdee_mobile/core/network/postdee_api_client.dart';
+import 'package:postdee_mobile/features/uploader/caption_credit_shortage.dart';
 import 'package:postdee_mobile/features/uploader/caption_localizations.dart';
 
 Future<BuildContext> _context(WidgetTester tester, String language) async {
@@ -388,17 +391,59 @@ void main() {
       final credits = '$count ${count == '1' ? 'credit' : 'credits'}';
       expect(localizeCaptionMessage(context, 'สร้างแคปชั่น · $count เครดิต'),
           'Generate captions · $credits');
-      expect(
-          localizeCaptionMessage(context,
-              'เครดิตไม่พอ ต้องใช้ $count เครดิต ลดช่องทางหรือเติมเครดิตแล้วลองใหม่'),
-          'Not enough credits. $credits required. Add credits and try again.');
     }
-    expect(
-        localizeCaptionMessage(context,
-            'เครดิตไม่พอ ต้องใช้ 6 เครดิต ลองโหมดมาตรฐาน ลดช่องทาง หรือเติมเครดิต'),
-        'Not enough credits. 6 credits required. Try Standard mode or add credits.');
     expect(localizeCaptionMessage(context, 'สร้างแคปชั่น · 9 เครดิต'),
         'สร้างแคปชั่น · 9 เครดิต');
+  });
+
+  testWidgets(
+      'credit shortages point to Standard mode or a plan, never a top-up',
+      (tester) async {
+    // Credit packs are no longer sold (2026-11-24).
+    final smart = captionCreditShortageMessage(
+        tier: captionTierSmart, availableCredits: 1, freeWelcome: false);
+    expect(smart,
+        'เครดิต AI ไม่พอ ต้องใช้ 2 เครดิต ใช้โหมดมาตรฐาน หรืออัปเกรดแพ็กเกจ');
+    // Basic's welcome credits never refill, so Basic is not told to wait.
+    expect(
+        captionCreditShortageMessage(
+            tier: captionTierSmart, availableCredits: 1, freeWelcome: true),
+        smart);
+    expect(
+        captionCreditShortageMessage(
+            tier: captionTierStandard, availableCredits: 0, freeWelcome: false),
+        captionMonthlyCreditsUsedUpMessage);
+    expect(
+        captionCreditShortageMessage(
+            tier: captionTierSmart, availableCredits: 0, freeWelcome: false),
+        captionMonthlyCreditsUsedUpMessage);
+    expect(
+        captionCreditShortageMessage(
+            tier: captionTierStandard, availableCredits: 0, freeWelcome: true),
+        freeWelcomeUsedUpMessage);
+    for (final message in [
+      smart,
+      captionMonthlyCreditsUsedUpMessage,
+      freeWelcomeUsedUpMessage,
+    ]) {
+      expect(isCaptionCreditShortageMessage(message), isTrue);
+      expect(message, isNot(contains('เติมเครดิต')));
+    }
+    expect(isCaptionCreditShortageMessage('เลือกช่องทางให้ AI เขียนก่อน'),
+        isFalse);
+
+    final english = await _context(tester, 'en');
+    expect(localizeCaptionMessage(english, smart),
+        'Not enough AI credits. 2 credits required. Use Standard mode or upgrade your plan.');
+    expect(localizeCaptionMessage(english, captionMonthlyCreditsUsedUpMessage),
+        "This month's AI credits are used up. Upgrade your plan or wait for the next monthly reset.");
+    expect(localizeCaptionMessage(english, 'ดูแพ็กเกจ'), 'See plans');
+    for (final language in ['vi', 'tl', 'ja']) {
+      final context = await _context(tester, language);
+      final shown = localizeCaptionMessage(context, smart);
+      expect(shown, isNot(contains('Not enough')), reason: language);
+      expect(shown, contains('2'), reason: language);
+    }
   });
 
   testWidgets('generation prices and current credit advice translate exactly',
@@ -411,12 +456,8 @@ void main() {
       'สร้างแคปชั่น · 2 เครดิต': 'Generate captions · 2 credits',
       'คิดเครดิตต่อครั้ง ไม่ว่ากี่ช่องทาง':
           'Credits are counted per use, however many channels you pick.',
-      'เครดิตไม่พอ ต้องใช้ 1 เครดิต เติมเครดิตแล้วลองใหม่':
-          'Not enough credits. 1 credit required. Add credits and try again.',
-      'เครดิตไม่พอ ต้องใช้ 2 เครดิต เติมเครดิตแล้วลองใหม่':
-          'Not enough credits. 2 credits required. Add credits and try again.',
-      'เครดิตไม่พอ ต้องใช้ 2 เครดิต ลองโหมดมาตรฐาน หรือเติมเครดิต':
-          'Not enough credits. 2 credits required. Try Standard mode or add credits.',
+      'เครดิต AI ไม่พอ ต้องใช้ 2 เครดิต ใช้โหมดมาตรฐาน หรืออัปเกรดแพ็กเกจ':
+          'Not enough AI credits. 2 credits required. Use Standard mode or upgrade your plan.',
     }.entries) {
       expect(localizeCaptionMessage(context, entry.key), entry.value);
     }

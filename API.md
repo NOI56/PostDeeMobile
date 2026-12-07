@@ -1131,7 +1131,7 @@ Caller is RevenueCat (`POST /billing/revenuecat/webhooks`), Google Pub/Sub
 | `REVENUECAT_WEBHOOK_UNAUTHORIZED` | 401 | RevenueCat webhook: the bearer token does not match |
 | `REVENUECAT_WEBHOOK_INVALID` | 400 | RevenueCat webhook: missing type, user id or ordering metadata (for `TRANSFER`: id, timestamp or both user arrays) |
 | `REVENUECAT_PRODUCT_NOT_MAPPED` | 202 `ignored` | RevenueCat webhook: product/entitlement maps to no PostDee plan |
-| `REVENUECAT_EVENT_NOT_ACTIONABLE` | 202 `ignored` | RevenueCat webhook: the event changes no entitlement (for example `BILLING_ISSUE`, a `CANCELLATION` when no subscriber lookup is configured, or an add-on event that is neither purchase nor revocation) |
+| `REVENUECAT_EVENT_NOT_ACTIONABLE` | 202 `ignored` | RevenueCat webhook: the event changes no entitlement (for example `SUBSCRIPTION_PAUSED`, a `BILLING_ISSUE` without a `grace_period_expiration_at_ms` still in the future, a `CANCELLATION` when no subscriber lookup is configured, or an add-on event that is neither purchase nor revocation) |
 | `REVENUECAT_SUBSCRIPTION_ENVIRONMENT_MISMATCH` | 202 `ignored` | RevenueCat webhook: subscription event from another environment than `REVENUECAT_SUBSCRIPTION_ENVIRONMENT` |
 | `REVENUECAT_SUBSCRIPTION_STORE_UNSUPPORTED` | 202 `ignored` | RevenueCat webhook: subscription event from a store not allowed in that environment |
 | `REVENUECAT_ADDON_ENVIRONMENT_MISMATCH` | 202 `ignored` | RevenueCat webhook: add-on event from another environment than the configured add-on environment |
@@ -7445,9 +7445,35 @@ Actionable events must include a non-empty event `id` and positive integer
 `event_timestamp_ms`. The subscription update and per-user ordering cursor are
 committed atomically. A retried event id or a timestamp that is not newer is
 acknowledged with `ignored: true` and cannot overwrite newer entitlement state.
-`SUBSCRIPTION_PAUSED` and `BILLING_ISSUE` are acknowledged without revoking
-access because the subscription can still be active until the paid period
-expires. `CANCELLATION` is sent both when a member turns off renewal and when a
+`SUBSCRIPTION_PAUSED` is acknowledged without revoking access because the
+subscription can still be active until the paid period expires.
+
+`BILLING_ISSUE` (a renewal payment failed; since 2026-12-08) keeps the paid
+plan through the store's grace period. Google Play keeps the subscription
+active for the grace period of the base plan (7 days on every PostDee base
+plan) and RevenueCat sends the end as `grace_period_expiration_at_ms`. When that
+value is a number still in the future the event is actionable (it then needs
+the event `id` and `event_timestamp_ms` like other actionable events, or it is
+answered `400 REVENUECAT_WEBHOOK_INVALID`, and the same environment, store and
+member checks): with a subscriber client configured the row follows a fresh
+subscriber snapshot, whose access end already includes the grace period, as
+for the other reconciled events (a failed or older lookup answers `502`);
+without one, or when the lookup is not configured, the event may only move the
+`currentPeriodEnd` of the plan the member already holds out to the grace end.
+That fallback applies only when the stored row is `ACTIVE`, on the event's
+plan, bound to `revenuecat:<app_user_id>`, and has a known period end earlier
+than the grace end, and only when the event is newer than the last applied
+RevenueCat event; it never creates, upgrades, relabels or revives a plan,
+never shortens access, and a refused fallback is answered `200` with
+`ignored: true, subscription: null` and does not move the event order. A
+`BILLING_ISSUE` with no grace end, a `null` one, or one that has passed is
+answered `202 REVENUECAT_EVENT_NOT_ACTIONABLE` and changes nothing. When the
+grace period ends without payment, `EXPIRATION` ends the plan as usual; a
+recovered payment arrives as `RENEWAL`. Extra account set `BILLING_ISSUE`
+events are routed to their own handler as before (see "Paid extra account
+sets").
+
+`CANCELLATION` is sent both when a member turns off renewal and when a
 store refunds the purchase, and `REFUND_REVERSED` when a refund is undone;
 neither says whether paid access remains. When a subscriber client is
 configured (`REVENUECAT_REST_API_V1_KEY`) the handler settles them from a fresh
@@ -7466,7 +7492,7 @@ a subscriber client is configured (`REVENUECAT_REST_API_V1_KEY`), the handler
 therefore resolves the member's strongest remaining eligible entitlement from
 a fresh subscriber snapshot, instead of trusting the event's product, for
 `PRODUCT_CHANGE`, `EXPIRATION`, `CANCELLATION`, `REFUND`, `REFUND_REVERSED`,
-and any event whose plan differs from the
+`BILLING_ISSUE` with a future grace end, and any event whose plan differs from the
 member's current purchased paid plan. The snapshot write uses the same per-user
 cursor; a failed lookup, or a snapshot older than the event, returns
 `502 REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED` so RevenueCat retries.

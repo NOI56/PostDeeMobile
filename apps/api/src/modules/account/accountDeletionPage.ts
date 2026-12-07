@@ -78,7 +78,7 @@ a { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
 <li>บัญชีและการเข้าสู่ระบบ PostDee (ระบบเข้าสู่ระบบซึ่งเป็นบริการของ Google)</li>
 <li>โพสต์ โพสต์ที่ตั้งเวลาไว้ ผลการโพสต์ เทมเพลตแคปชั่น และชุดช่องทางที่บันทึกไว้</li>
 <li>วิดีโอและรูปหน้าปกที่อัปโหลดไว้บนเซิร์ฟเวอร์ของ PostDee</li>
-<li>หน้าเว็บร้านค้า (Link in Bio) และรูปภาพของหน้านั้น</li>
+<li>หน้าลิงก์ร้าน (Store link) และรูปภาพของหน้านั้น</li>
 <li>การเชื่อมต่อบัญชีโซเชียล ระบบจะยกเลิกการเชื่อมต่อทุกบัญชีและลบโปรไฟล์ของคุณที่ผู้ให้บริการเชื่อมต่อและส่งโพสต์ไปยังแพลตฟอร์มโซเชียล</li>
 <li>สถานะแพ็กเกจ โควตา และเครดิตคงเหลือในระบบ PostDee</li>
 <li>ข้อมูลอุปกรณ์สำหรับส่งการแจ้งเตือน</li>
@@ -93,11 +93,15 @@ a { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
 เก็บไว้ต่อไปเพื่อยืนยันว่าลบครบและกันการทำรายการซ้ำ ไม่มีอีเมล ชื่อ หรือเนื้อหาของคุณ</li>
 <li><strong>เลขรายการซื้อเครดิตเพิ่ม:</strong> เก็บไว้โดยไม่ผูกกับบัญชี
 เพื่อกันไม่ให้นำใบเสร็จเดิมมาใช้ซ้ำ</li>
+<li><strong>รหัสทางเดียวของเบอร์โทรที่ยืนยันแล้ว:</strong> ถ้าคุณใช้แพ็กเกจฟรีและยืนยันเบอร์โทร
+ระบบเก็บรหัสที่คำนวณจากเบอร์นั้น (ไม่ใช่ตัวเบอร์) พร้อมวันที่และจำนวนเครดิตฟรีต้อนรับ
+โดยไม่ผูกกับบัญชีที่ลบแล้ว เพื่อให้เบอร์หนึ่งรับเครดิตฟรีได้ครั้งเดียว
+เก็บไว้ตราบเท่าที่ PostDee ยังให้เครดิตฟรีต้อนรับ</li>
 <li><strong>ชื่อลิงก์ร้านค้าเดิม:</strong> ถูกกันไว้ 30 วันหลังลบ เพื่อไม่ให้ผู้อื่นนำลิงก์ที่คุณเคยแชร์ไปใช้</li>
 <li><strong>การซื้อแพ็กเกจ:</strong> Google Play, App Store และผู้ให้บริการจัดการสถานะสมาชิกและการซื้อ
 เก็บประวัติการซื้อตามนโยบายของตน การลบบัญชี <strong>ไม่ยกเลิกสมาชิก</strong>
 กรุณายกเลิกในร้านค้าของอุปกรณ์ก่อน</li>
-<li><strong>โพสต์ที่เผยแพร่แล้ว</strong> บน TikTok, YouTube, Instagram หรือ Facebook
+<li><strong>โพสต์ที่เผยแพร่แล้ว</strong> บน TikTok, YouTube, Instagram, Facebook หรือ Threads
 ไม่ถูกลบ ลบได้ที่แพลตฟอร์มนั้นโดยตรง</li>
 <li><strong>ข้อมูลในเครื่อง:</strong> ฉบับร่างและไฟล์ในมือถือไม่ถูกลบจากเซิร์ฟเวอร์
 ให้ลบฉบับร่าง ล้างข้อมูลแอป หรือลบแอป</li>
@@ -119,13 +123,16 @@ request” and your sign-in method. We verify ownership and delete the account w
 30 days. Never send a password or OTP code.</p>
 <h3>Deleted</h3>
 <p>Your account and sign-in identity, posts, schedules, publishing results, templates,
-saved channel sets, uploaded videos and covers, Link in Bio page and images, social account connections
+saved channel sets, uploaded videos and covers, Store link page and images, social account connections
 (including your profile at our provider that connects accounts and sends posts to social platforms), plan, quota and credit
-balances, and push notification tokens.</p>
+balances, and the device details used to send you notifications.</p>
 <h3>Kept</h3>
 <p>An internal account ID and deletion timestamp as proof of deletion (for email requests,
 also which team member processed it and why); add-on purchase
-transaction IDs, unlinked from you, to prevent receipt reuse; your old store link name,
+transaction IDs, unlinked from you, to prevent receipt reuse; if you verified a phone number
+on the free plan, a one-way code made from that number (not the number itself) and the dates
+and number of your free welcome credits, unlinked from the deleted account, so each number can claim the
+free credits only once, for as long as PostDee offers them; your old store link name,
 reserved for 30 days; purchase records held by Google Play, the App Store and
 our provider that manages membership status and purchases under their policies (deleting the account does not cancel a subscription);
 posts already published on social platforms; drafts and files on your device; and

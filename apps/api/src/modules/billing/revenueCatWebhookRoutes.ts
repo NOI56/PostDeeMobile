@@ -53,6 +53,8 @@ type RevenueCatEvent = {
   entitlementIds: string[];
   eventTimestampMs?: number;
   expirationAtMs?: number | null;
+  // BILLING_ISSUE: when the store's grace period ends (null without one).
+  gracePeriodExpirationAtMs?: number | null;
   environment?: string;
   store?: string;
 };
@@ -65,9 +67,10 @@ const activeEventTypes = new Set([
   'UNCANCELLATION'
 ]);
 
-// RevenueCat pause and billing issue events can arrive before paid access
-// expires. Cancellations are reviewed against the subscriber snapshot (see
-// accessReviewEventTypes below).
+// RevenueCat pause events can arrive before paid access expires. A billing
+// issue only keeps access through the store's grace period (see
+// isGracePeriodEvent below). Cancellations are reviewed against the
+// subscriber snapshot (see accessReviewEventTypes below).
 const inactiveStatusByEventType: Record<string, SubscriptionStatus | undefined> = {
   EXPIRATION: 'CANCELED'
 };
@@ -104,6 +107,13 @@ const readExpiration = (value: unknown) => {
     ? new Date(value).toISOString()
     : undefined;
 };
+
+const readOptionalEventMs = (value: unknown) =>
+  value === null
+    ? null
+    : typeof value === 'number' && Number.isFinite(value)
+      ? value
+      : undefined;
 
 const readEventTimestamp = (value: unknown) =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0
@@ -143,13 +153,8 @@ const readRevenueCatEvent = (body: unknown): RevenueCatEvent | undefined => {
     environment: readString(event.environment),
     store: readString(event.store)?.toUpperCase(),
     eventTimestampMs,
-    expirationAtMs:
-      event.expiration_at_ms === null
-        ? null
-        : typeof event.expiration_at_ms === 'number' &&
-            Number.isFinite(event.expiration_at_ms)
-          ? event.expiration_at_ms
-          : undefined
+    expirationAtMs: readOptionalEventMs(event.expiration_at_ms),
+    gracePeriodExpirationAtMs: readOptionalEventMs(event.grace_period_expiration_at_ms)
   };
 };
 
@@ -341,8 +346,17 @@ export const registerRevenueCatWebhookRoutes = ({
     const isBusinessRevocation = plan === 'BUSINESS' && ['CANCELLATION', 'REFUND'].includes(event.type);
     const isAccessReview = !isBusinessRevocation && accessReviewEventTypes.has(event.type) &&
       Boolean(event.eventId) && event.eventTimestampMs !== undefined;
+    // A failed renewal payment: Google Play keeps the subscription active until
+    // its grace period ends (grace_period_expiration_at_ms). Only a grace end
+    // still ahead keeps the plan; without one the event changes nothing and
+    // EXPIRATION ends the plan as before.
+    const gracePeriodEndMs = event.type === 'BILLING_ISSUE' && typeof event.gracePeriodExpirationAtMs === 'number' &&
+      event.gracePeriodExpirationAtMs > (now?.() ?? new Date()).getTime()
+      ? event.gracePeriodExpirationAtMs
+      : undefined;
+    const isGracePeriodEvent = gracePeriodEndMs !== undefined;
     const isActionable = activeEventTypes.has(event.type) || Boolean(inactiveStatus) || isBusinessRevocation ||
-      isAccessReview;
+      isAccessReview || isGracePeriodEvent;
 
     if (isActionable && (!event.eventId || event.eventTimestampMs === undefined)) {
       sendInvalidPayload(response);
@@ -432,6 +446,43 @@ export const registerRevenueCatWebhookRoutes = ({
         }
         return true;
       };
+
+      if (gracePeriodEndMs !== undefined && event.eventId && event.eventTimestampMs !== undefined) {
+        if (!(await userStore.exists(event.appUserId))) {
+          response.status(202).json({
+            status: 'ok',
+            ignored: true,
+            code: 'REVENUECAT_USER_NOT_FOUND',
+            message: 'RevenueCat event belongs to a PostDee user that no longer exists'
+          });
+          return;
+        }
+        // With a subscriber lookup the row follows RevenueCat's own read,
+        // whose access end includes the grace period (also for Business, so
+        // the Business rules below are not needed). Without one, the event
+        // may only move the period end of the plan the member already holds
+        // from this billing subscription out to the grace end: never a new,
+        // higher or ended plan, never a shorter period, and never against a
+        // newer event (the store checks all of this with the event order).
+        if (subscriberClient && (await reconcileFromSubscriber(event.eventId, event.eventTimestampMs, true))) return;
+        const eventResult = await subscriptionStore.applyRevenueCatEvent({
+          authUser,
+          billingSubscriptionId,
+          plan,
+          status: 'ACTIVE',
+          eventId: event.eventId,
+          eventTimestampMs: event.eventTimestampMs,
+          currentPeriodEnd: new Date(gracePeriodEndMs).toISOString(),
+          onlyExtendStoredPeriod: true
+        });
+        response.json({
+          status: 'ok',
+          ignored: !eventResult.applied || eventResult.subscription === null,
+          eventType: event.type,
+          subscription: eventResult.subscription
+        });
+        return;
+      }
 
       const currentPlan = await (subscriptionStore.getPurchasedPlan?.(authUser) ?? subscriptionStore.getPlan(authUser));
       const requiresBusinessReconciliation =

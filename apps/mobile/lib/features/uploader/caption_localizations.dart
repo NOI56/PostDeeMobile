@@ -4,6 +4,7 @@ import '../../core/localization/postdee_localizations.dart';
 import '../../core/localization/postdee_text.dart';
 import '../../core/network/api_error_message.dart';
 import '../shared/postdee_line_breaks.dart';
+import 'caption_credit_shortage.dart';
 
 bool captionUsesThai(BuildContext context) =>
     (Localizations.of<PostDeeLocalizations>(context, PostDeeLocalizations)
@@ -62,20 +63,8 @@ String _localizeCaptionMessage(BuildContext context, String message) {
   if (cost != null) {
     return 'Generate captions · ${cost[1]} ${cost[1] == '1' ? 'credit' : 'credits'}';
   }
-  final insufficient = _whole(
-      RegExp(
-          r'^เครดิตไม่พอ ต้องใช้ ([1-8]) เครดิต (?:ลดช่องทางหรือ)?เติมเครดิตแล้วลองใหม่$'),
-      message);
-  if (insufficient != null) {
-    return 'Not enough credits. ${insufficient[1]} ${insufficient[1] == '1' ? 'credit' : 'credits'} required. Add credits and try again.';
-  }
-  final smartInsufficient = _whole(
-      RegExp(
-          r'^เครดิตไม่พอ ต้องใช้ ([1-8]) เครดิต ลองโหมดมาตรฐาน(?: ลดช่องทาง)? หรือเติมเครดิต$'),
-      message);
-  if (smartInsufficient != null) {
-    return 'Not enough credits. ${smartInsufficient[1]} credits required. Try Standard mode or add credits.';
-  }
+  final smartShortage = captionSmartShortageEnglish(message);
+  if (smartShortage != null) return smartShortage;
   // A Cancel while the AI writes keeps the credits of that generation's mode.
   final cancelPrice =
       _whole(RegExp(r'^ยกเลิกตอนนี้จะเสีย ([1-8]) เครดิต$'), message);
@@ -341,10 +330,6 @@ const _englishMessages = <String, String>{
   'กำลังโหลดเครดิต AI...': 'Loading AI credits...',
   'โหลดเครดิต AI ไม่สำเร็จ': 'Could not load AI credits.',
   'โหลดเครดิต AI อีกครั้ง': 'Reload AI credits',
-  'เครดิตไม่พอ ลดช่องทางหรือเติมเครดิต':
-      'Not enough credits. Choose fewer channels or add credits.',
-  'เครดิตไม่พอ เติมเครดิตเพื่อให้ AI ช่วยเขียน':
-      'Not enough credits. Add credits to let AI write.',
   'กำลังเตรียมแคปชั่น...': 'Preparing captions...',
   'เลือกช่องทางให้ AI เขียน': 'Choose channels for AI',
   'เครดิต AI หมดแล้ว': 'No AI credits remaining',
@@ -388,6 +373,7 @@ const _englishMessages = <String, String>{
   'กำลังลองอัปโหลดอีกครั้ง...': 'Retrying the upload...',
   'เชื่อมต่อ PostDee ไม่ได้': 'Could not connect to PostDee.',
   'ดูแพ็กเกจเพื่อใช้ AI': 'See plans to use AI',
+  'ดูแพ็กเกจ': 'See plans',
   // AI caption modes (Standard / Smart) and time limits.
   'โหมด AI': 'AI mode',
   'มาตรฐาน · 1 เครดิต/ช่องทาง': 'Standard · 1 credit/channel',

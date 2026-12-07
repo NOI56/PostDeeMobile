@@ -136,4 +136,71 @@ describe('createSubscriptionStore', () => {
     await expect(store.getPlan(authUser)).resolves.toBe('PRO');
   });
 
+  describe('grace period extension', () => {
+    const authUser = { id: 'seller-grace', provider: 'firebase' as const };
+    const billingSubscriptionId = 'revenuecat:seller-grace';
+    const purchase = (store: ReturnType<typeof createSubscriptionStore>, currentPeriodEnd: string | null,
+      plan: 'STARTER' | 'PRO' = 'PRO') =>
+      store.applyRevenueCatEvent({ authUser, billingSubscriptionId, plan, status: 'ACTIVE',
+        eventId: 'grace-purchase', eventTimestampMs: 10, currentPeriodEnd });
+    const extend = (store: ReturnType<typeof createSubscriptionStore>, currentPeriodEnd: string,
+      overrides: { plan?: 'STARTER' | 'PRO' | 'BUSINESS'; eventTimestampMs?: number; billingSubscriptionId?: string } = {}) =>
+      store.applyRevenueCatEvent({ authUser, billingSubscriptionId: overrides.billingSubscriptionId ?? billingSubscriptionId,
+        plan: overrides.plan ?? 'PRO', status: 'ACTIVE', eventId: `grace-${currentPeriodEnd}`,
+        eventTimestampMs: overrides.eventTimestampMs ?? 20, currentPeriodEnd, onlyExtendStoredPeriod: true });
+    const now = () => '2026-07-10T00:00:00.000Z';
+
+    it('extends a lapsed ACTIVE row of the same plan to the grace end', async () => {
+      const store = createSubscriptionStore({ now });
+      await purchase(store, '2026-07-09T00:00:00.000Z');
+      await expect(store.getPlan(authUser)).resolves.toBe('BASIC');
+
+      await expect(extend(store, '2026-07-16T00:00:00.000Z')).resolves.toMatchObject({
+        applied: true, subscription: { plan: 'PRO', status: 'ACTIVE', currentPeriodEnd: '2026-07-16T00:00:00.000Z' }
+      });
+      await expect(store.getPlan(authUser)).resolves.toBe('PRO');
+    });
+
+    it('changes nothing, not even the event order, when the row does not qualify', async () => {
+      const store = createSubscriptionStore({ now });
+      await expect(extend(store, '2026-07-16T00:00:00.000Z')).resolves.toEqual({ applied: false, subscription: null });
+      await expect(store.getPlan(authUser)).resolves.toBe('BASIC');
+
+      await purchase(store, '2026-07-09T00:00:00.000Z', 'STARTER');
+      await expect(extend(store, '2026-07-16T00:00:00.000Z', { plan: 'PRO' }))
+        .resolves.toEqual({ applied: false, subscription: null });
+      await expect(extend(store, '2026-07-16T00:00:00.000Z', { plan: 'STARTER', billingSubscriptionId: 'other' }))
+        .resolves.toEqual({ applied: false, subscription: null });
+      await expect(extend(store, '2026-07-08T00:00:00.000Z', { plan: 'STARTER' }))
+        .resolves.toEqual({ applied: false, subscription: null });
+      await expect(store.getPlan(authUser)).resolves.toBe('BASIC');
+
+      // None of the refusals moved the event order: an event at the same
+      // timestamp still applies.
+      await expect(extend(store, '2026-07-16T00:00:00.000Z', { plan: 'STARTER' }))
+        .resolves.toMatchObject({ applied: true });
+      await expect(store.getPlan(authUser)).resolves.toBe('STARTER');
+    });
+
+    it('never touches a row without a known period end or a canceled row', async () => {
+      const lifetime = createSubscriptionStore({ now });
+      await purchase(lifetime, null);
+      await expect(extend(lifetime, '2026-07-16T00:00:00.000Z')).resolves.toEqual({ applied: false, subscription: null });
+
+      const canceled = createSubscriptionStore({ now });
+      await purchase(canceled, '2026-07-11T00:00:00.000Z');
+      await canceled.applyRevenueCatEvent({ authUser, billingSubscriptionId, plan: 'PRO', status: 'CANCELED',
+        eventId: 'grace-expired', eventTimestampMs: 15 });
+      await expect(extend(canceled, '2026-07-16T00:00:00.000Z')).resolves.toEqual({ applied: false, subscription: null });
+      await expect(canceled.getPlan(authUser)).resolves.toBe('BASIC');
+    });
+
+    it('ignores an extension older than the last applied event', async () => {
+      const store = createSubscriptionStore({ now });
+      await purchase(store, '2026-07-09T00:00:00.000Z');
+      await expect(extend(store, '2026-07-16T00:00:00.000Z', { eventTimestampMs: 5 }))
+        .resolves.toEqual({ applied: false, subscription: null });
+      await expect(store.getPlan(authUser)).resolves.toBe('BASIC');
+    });
+  });
 });

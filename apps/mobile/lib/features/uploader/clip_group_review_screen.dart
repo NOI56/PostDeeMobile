@@ -2241,7 +2241,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
                     if (_pending.isNotEmpty && _quota?.unlimitedPosts != true)
                       PostDeeBalancedWrap(child: Text(
                           _text('ครั้งนี้ใช้ $_freshUnits เครดิตโพสต์',
-                              'This send uses $_freshUnits post credits'),
+                              'This send uses $_freshUnits post ${_freshUnits == 1 ? 'credit' : 'credits'}'),
                           style: Theme.of(context).textTheme.titleMedium)),
                     if (_hasUnresolved && _quota?.unlimitedPosts != true)
                       PostDeeBalancedWrap(child: Text(

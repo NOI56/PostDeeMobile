@@ -59,6 +59,21 @@ describe('public account deletion page', () => {
     );
   });
 
+  it('discloses the kept phone number code and uses the app name for Store link', async () => {
+    // Privacy Policy 1.1, sections 2 and 8: a one-way code of a verified phone
+    // number outlives the account so free welcome credits are claimed once.
+    const response = await request(createApp()).get('/account-deletion').expect(200);
+    const english = response.text.slice(response.text.indexOf('<section lang="en">'));
+    const thai = response.text.slice(0, response.text.indexOf('<section lang="en">'));
+
+    expect(thai).toContain('รหัสทางเดียวของเบอร์โทรที่ยืนยันแล้ว');
+    expect(thai).toContain('เพื่อให้เบอร์หนึ่งรับเครดิตฟรีได้ครั้งเดียว');
+    expect(english).toContain('a one-way code made from that number (not the number itself)');
+    expect(thai).toContain('หน้าลิงก์ร้าน (Store link)');
+    expect(english).toContain('Store link page and images');
+    expect(response.text).not.toContain('Link in Bio');
+  });
+
   it('locks the page down with a nonce-only style policy and no scripts', async () => {
     const response = await request(createApp()).get('/account-deletion').expect(200);
 

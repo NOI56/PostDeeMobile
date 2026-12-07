@@ -107,7 +107,7 @@ extension _UploaderActionBar on _UploaderScreenState {
                     reviewController != null
                         ? uploaderText(context,
                             'ครั้งนี้ใช้ ${reviewController.freshUnits} เครดิตโพสต์',
-                            'This send uses ${reviewController.freshUnits} post credits')
+                            'This send uses ${reviewController.freshUnits} post ${reviewController.freshUnits == 1 ? 'credit' : 'credits'}')
                         : _formBusy
                         ? 'กำลังดำเนินการ...'
                         : _currentStep == 0

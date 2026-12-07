@@ -1319,7 +1319,7 @@ the shared non-expiring policy does not imply store review approval.
 See `FIREBASE_SETUP.md` for the Firebase Auth and Google Sign-In setup checklist.
 
 The public `GET /account-deletion` page (Play "Account deletion URL",
-`https://postdee-api.onrender.com/account-deletion` in Production) explains the
+`https://postdee.link/account-deletion`, also served on the API host) explains the
 in-app steps and an email request to `postdee.support@gmail.com`, plus the data
 deleted and kept; see `API.md`. Support contact in the app and legal documents is
 `postdee.support@gmail.com`. The published Privacy Policy and Terms of Service

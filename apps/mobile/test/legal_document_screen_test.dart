@@ -187,10 +187,15 @@ void main() {
           contains('Email requests to access or correct your personal data, or other requests about it, to postdee.support@gmail.com'));
     });
 
-    test('deletion is temporarily off and does not cancel store plans (section 8)',
+    test('deletion is available in the app and does not cancel store plans (section 8)',
         () {
-      expect(thai, contains('การลบบัญชีฝั่งบริการปิดอยู่ชั่วคราว'));
-      expect(english, contains('temporarily turned off'));
+      // Version 1.1 (2026-12-08): account deletion is on in Production.
+      expect(thai, contains('คุณลบบัญชีได้เองในแอปที่แท็บ บัญชี แล้วกด ลบบัญชี'));
+      expect(thai, contains('https://postdee.link/account-deletion'));
+      expect(english, contains('delete your account in the app on the Account tab'));
+      expect(english, contains('https://postdee.link/account-deletion'));
+      expect(thai, isNot(contains('ปิดอยู่ชั่วคราว')));
+      expect(english, isNot(contains('temporarily turned off')));
       expect(thai, contains('การลบบัญชีไม่ยกเลิกสมาชิกใน App Store หรือ Google Play'));
       expect(english,
           contains('Deleting your account does not cancel your App Store or Google Play subscription'));
@@ -295,9 +300,20 @@ void main() {
           contains('Deleting your PostDee account does not cancel your store subscription'));
     });
 
-    test('does not promise what the draft leaves open', () {
-      expect(thai, contains('การลบบัญชีมีในแอป แต่ปิดอยู่ชั่วคราว'));
-      expect(english, contains('temporarily turned off'));
+    test('points members to in-app deletion and the public request page', () {
+      // Version 1.1 (2026-12-08): account deletion is on in Production.
+      expect(thai, contains('คุณลบบัญชีได้ในแอปที่แท็บ บัญชี แล้วกด ลบบัญชี'));
+      expect(thai, contains('https://postdee.link/account-deletion'));
+      expect(english, contains('delete your account in the app on the Account tab'));
+      expect(english, contains('https://postdee.link/account-deletion'));
+      expect(english, isNot(contains('temporarily turned off')));
+      for (final code in ['vi', 'tl', 'ja', 'es', 'pt']) {
+        for (final title in ['Privacy policy', 'Terms of service']) {
+          expect(postDeeLegalBody(title, code),
+              contains('https://postdee.link/account-deletion'),
+              reason: '$code $title');
+        }
+      }
     });
 
     test('states monthly-only billing and when plan changes start (section 8)',

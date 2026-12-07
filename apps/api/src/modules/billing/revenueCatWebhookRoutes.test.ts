@@ -1150,3 +1150,294 @@ describe('RevenueCat subscription change hook', () => {
     }).expect(200);
   });
 });
+
+// Google Play keeps a subscription active through a grace period after a
+// renewal payment fails. RevenueCat reports it as BILLING_ISSUE with
+// grace_period_expiration_at_ms; the paid plan stays until that time.
+describe('RevenueCat billing issue grace period', () => {
+  const hour = 60 * 60 * 1000;
+  const day = 24 * hour;
+  const isoAt = (ms: number) => new Date(ms).toISOString();
+  const buy = (app: ReturnType<typeof createRevenueCatApp>, userId: string, entitlementId: string, productId: string,
+    expirationAtMs: number) =>
+    postRevenueCatWebhook(app, { event: {
+      type: 'INITIAL_PURCHASE', app_user_id: userId, entitlement_ids: [entitlementId], product_id: productId,
+      expiration_at_ms: expirationAtMs
+    } }).expect(200);
+  const billingIssue = (app: ReturnType<typeof createRevenueCatApp>, userId: string, entitlementId: string,
+    productId: string, extra: Record<string, unknown>) =>
+    postRevenueCatWebhook(app, { event: {
+      type: 'BILLING_ISSUE', app_user_id: userId, entitlement_ids: [entitlementId], product_id: productId, ...extra
+    } });
+
+  describe('without a configured subscriber lookup', () => {
+    it('keeps the paid plan until the grace period ends, even after the stored period end passed', async () => {
+      const app = createRevenueCatApp();
+      const userId = 'seller-grace-after-period-end';
+      await createKnownUser(app, userId);
+      await buy(app, userId, 'pro', 'postdee_pro_monthly', Date.now() - 2 * hour);
+      expect((await readSubscription(app, userId)).plan).toBe('BASIC');
+
+      const graceEndMs = Date.now() + 6 * day;
+      const response = await billingIssue(app, userId, 'pro', 'postdee_pro_monthly', {
+        expiration_at_ms: Date.now() - 2 * hour, grace_period_expiration_at_ms: graceEndMs
+      }).expect(200);
+
+      expect(response.body).toMatchObject({ status: 'ok', ignored: false, eventType: 'BILLING_ISSUE',
+        subscription: { plan: 'PRO', status: 'ACTIVE', currentPeriodEnd: isoAt(graceEndMs) } });
+      expect(await readSubscription(app, userId)).toMatchObject({ plan: 'PRO', status: 'ACTIVE' });
+    });
+
+    it('moves a period end that has not passed yet out to the grace end', async () => {
+      const app = createRevenueCatApp();
+      const userId = 'seller-grace-before-period-end';
+      await createKnownUser(app, userId);
+      await buy(app, userId, 'starter', 'postdee_starter_monthly', Date.now() + hour);
+      const graceEndMs = Date.now() + 7 * day;
+
+      const response = await billingIssue(app, userId, 'starter', 'postdee_starter_monthly', {
+        grace_period_expiration_at_ms: graceEndMs
+      }).expect(200);
+
+      expect(response.body.subscription).toMatchObject({ plan: 'STARTER', status: 'ACTIVE',
+        currentPeriodEnd: isoAt(graceEndMs) });
+    });
+
+    it('never shortens access that already runs past the grace end', async () => {
+      const app = createRevenueCatApp();
+      const userId = 'seller-grace-never-shortens';
+      await createKnownUser(app, userId);
+      const periodEndMs = Date.now() + 20 * day;
+      await buy(app, userId, 'pro', 'postdee_pro_monthly', periodEndMs);
+
+      const response = await billingIssue(app, userId, 'pro', 'postdee_pro_monthly', {
+        grace_period_expiration_at_ms: Date.now() + 3 * day
+      }).expect(200);
+
+      expect(response.body).toMatchObject({ ignored: true, subscription: null });
+      expect(await readSubscription(app, userId)).toMatchObject({ plan: 'PRO', status: 'ACTIVE' });
+    });
+
+    it('never gives a plan to a Basic member or upgrades a lower plan', async () => {
+      const app = createRevenueCatApp();
+      const basicUserId = 'seller-grace-basic';
+      await createKnownUser(app, basicUserId);
+      const graceEndMs = Date.now() + 6 * day;
+
+      const basicResponse = await billingIssue(app, basicUserId, 'pro', 'postdee_pro_monthly', {
+        grace_period_expiration_at_ms: graceEndMs
+      }).expect(200);
+      expect(basicResponse.body).toMatchObject({ ignored: true, subscription: null });
+      expect((await readSubscription(app, basicUserId)).plan).toBe('BASIC');
+
+      const starterUserId = 'seller-grace-starter-not-upgraded';
+      await createKnownUser(app, starterUserId);
+      // The Starter period already ended: a Pro billing issue neither
+      // upgrades the member nor stretches the Starter period.
+      await buy(app, starterUserId, 'starter', 'postdee_starter_monthly', Date.now() - 2 * hour);
+      const starterResponse = await billingIssue(app, starterUserId, 'pro', 'postdee_pro_monthly', {
+        grace_period_expiration_at_ms: graceEndMs
+      }).expect(200);
+      expect(starterResponse.body).toMatchObject({ ignored: true, subscription: null });
+      expect((await readSubscription(app, starterUserId)).plan).toBe('BASIC');
+    });
+
+    it('ignores a billing issue older than an applied expiration, and never revives an ended plan', async () => {
+      const app = createRevenueCatApp();
+      const userId = 'seller-grace-after-expiration';
+      await createKnownUser(app, userId);
+      await buy(app, userId, 'pro', 'postdee_pro_monthly', Date.now() + hour);
+      await postRevenueCatWebhook(app, { event: {
+        id: 'grace-expiration', type: 'EXPIRATION', app_user_id: userId, entitlement_ids: ['pro'],
+        product_id: 'postdee_pro_monthly', event_timestamp_ms: 1_784_100_000_000
+      } }).expect(200);
+      expect((await readSubscription(app, userId)).plan).toBe('BASIC');
+
+      const late = await billingIssue(app, userId, 'pro', 'postdee_pro_monthly', {
+        id: 'grace-late-billing-issue', event_timestamp_ms: 1_784_099_000_000,
+        grace_period_expiration_at_ms: Date.now() + 6 * day
+      }).expect(200);
+      expect(late.body).toMatchObject({ ignored: true, subscription: null });
+
+      const newer = await billingIssue(app, userId, 'pro', 'postdee_pro_monthly', {
+        id: 'grace-newer-billing-issue', event_timestamp_ms: 1_784_101_000_000,
+        grace_period_expiration_at_ms: Date.now() + 6 * day
+      }).expect(200);
+      expect(newer.body).toMatchObject({ ignored: true, subscription: null });
+      expect(await readSubscription(app, userId)).toMatchObject({ plan: 'BASIC' });
+    });
+
+    it('drops to Basic when the grace period ends with an expiration', async () => {
+      const app = createRevenueCatApp();
+      const userId = 'seller-grace-then-expiration';
+      await createKnownUser(app, userId);
+      await buy(app, userId, 'pro', 'postdee_pro_monthly', Date.now() - 2 * hour);
+      await billingIssue(app, userId, 'pro', 'postdee_pro_monthly', {
+        grace_period_expiration_at_ms: Date.now() + 6 * day
+      }).expect(200);
+      expect((await readSubscription(app, userId)).plan).toBe('PRO');
+
+      const expiration = await postRevenueCatWebhook(app, { event: {
+        type: 'EXPIRATION', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+        expiration_reason: 'BILLING_ERROR'
+      } }).expect(200);
+
+      expect(expiration.body.subscription).toMatchObject({ plan: 'PRO', status: 'CANCELED' });
+      expect((await readSubscription(app, userId)).plan).toBe('BASIC');
+    });
+
+    it('renews normally after the payment is fixed', async () => {
+      const app = createRevenueCatApp();
+      const userId = 'seller-grace-then-renewal';
+      await createKnownUser(app, userId);
+      await buy(app, userId, 'pro', 'postdee_pro_monthly', Date.now() - 2 * hour);
+      await billingIssue(app, userId, 'pro', 'postdee_pro_monthly', {
+        grace_period_expiration_at_ms: Date.now() + 6 * day
+      }).expect(200);
+      const renewedEndMs = Date.now() + 30 * day;
+
+      const renewal = await postRevenueCatWebhook(app, { event: {
+        type: 'RENEWAL', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+        expiration_at_ms: renewedEndMs
+      } }).expect(200);
+
+      expect(renewal.body.subscription).toMatchObject({ plan: 'PRO', status: 'ACTIVE',
+        currentPeriodEnd: isoAt(renewedEndMs) });
+    });
+
+    it('treats a billing issue without a future grace end as not actionable', async () => {
+      const app = createRevenueCatApp();
+      const userId = 'seller-grace-missing';
+      await createKnownUser(app, userId);
+      await buy(app, userId, 'pro', 'postdee_pro_monthly', Date.now() - 2 * hour);
+
+      for (const grace of [undefined, null, Date.now() - hour, 'soon']) {
+        const response = await billingIssue(app, userId, 'pro', 'postdee_pro_monthly', {
+          grace_period_expiration_at_ms: grace
+        }).expect(202);
+        expect(response.body).toMatchObject({ status: 'ok', ignored: true, code: 'REVENUECAT_EVENT_NOT_ACTIONABLE' });
+      }
+      expect((await readSubscription(app, userId)).plan).toBe('BASIC');
+    });
+
+    it('rejects a billing issue with a grace end but no ordering metadata', async () => {
+      const app = createRevenueCatApp();
+      const userId = 'seller-grace-no-ordering';
+      await createKnownUser(app, userId);
+
+      await postRevenueCatWebhookRaw(app, { event: {
+        type: 'BILLING_ISSUE', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+        grace_period_expiration_at_ms: Date.now() + day, environment: 'PRODUCTION', store: 'PLAY_STORE'
+      } }).expect(400);
+    });
+
+    it('keeps Business through grace and ignores a lower-plan billing issue for a Business member', async () => {
+      const app = createRevenueCatApp();
+      const userId = 'seller-grace-business';
+      await createKnownUser(app, userId);
+      await buy(app, userId, 'business', 'postdee_business_monthly', Date.now() - 2 * hour);
+      expect((await readSubscription(app, userId)).plan).toBe('BASIC');
+      const graceEndMs = Date.now() + 6 * day;
+
+      const response = await billingIssue(app, userId, 'business', 'postdee_business_monthly', {
+        grace_period_expiration_at_ms: graceEndMs
+      }).expect(200);
+      expect(response.body.subscription).toMatchObject({ plan: 'BUSINESS', status: 'ACTIVE',
+        currentPeriodEnd: isoAt(graceEndMs) });
+
+      const lower = await billingIssue(app, userId, 'starter', 'postdee_starter_monthly', {
+        grace_period_expiration_at_ms: Date.now() + 7 * day
+      }).expect(200);
+      expect(lower.body).toMatchObject({ ignored: true, subscription: null });
+      expect(await readSubscription(app, userId)).toMatchObject({ plan: 'BUSINESS', status: 'ACTIVE' });
+    });
+
+    it('uses the event when no subscriber client is passed at all', async () => {
+      const app = express();
+      const router = express.Router();
+      const userStore = createUserStore();
+      const userId = 'seller-grace-no-subscriber-client';
+      await userStore.ensure({ id: userId, provider: 'firebase' });
+      app.use(express.json());
+      registerRevenueCatWebhookRoutes({ router, userStore, subscriptionStore: createSubscriptionStore(),
+        config: readServerConfig({ BILLING_PROVIDER: 'revenuecat', REVENUECAT_WEBHOOK_AUTH_TOKEN: revenueCatToken }) });
+      app.use(router);
+      const typedApp = app as ReturnType<typeof createRevenueCatApp>;
+      await buy(typedApp, userId, 'pro', 'postdee_pro_monthly', Date.now() - 2 * hour);
+      const graceEndMs = Date.now() + 6 * day;
+
+      const response = await billingIssue(typedApp, userId, 'pro', 'postdee_pro_monthly', {
+        grace_period_expiration_at_ms: graceEndMs
+      }).expect(200);
+
+      expect(response.body.subscription).toMatchObject({ plan: 'PRO', status: 'ACTIVE',
+        currentPeriodEnd: isoAt(graceEndMs) });
+    });
+
+    it('ignores a billing issue for an unknown member', async () => {
+      const app = createRevenueCatApp();
+
+      const response = await billingIssue(app, 'seller-grace-unknown', 'pro', 'postdee_pro_monthly', {
+        grace_period_expiration_at_ms: Date.now() + day
+      }).expect(202);
+
+      expect(response.body).toMatchObject({ status: 'ok', ignored: true, code: 'REVENUECAT_USER_NOT_FOUND' });
+    });
+  });
+
+  describe('with a subscriber lookup', () => {
+    it('keeps the paid plan until the grace end the subscriber read reports', async () => {
+      const graceEndMs = Date.now() + 6 * day;
+      const { app, loadSubscriber } = createSnapshotApp(() => ({
+        observedAtMs: freshObservedAtMs,
+        activeEntitlements: [{ ...entitlement('pro', 'postdee_pro_monthly'), expiresAt: isoAt(graceEndMs) }]
+      }));
+      const userId = 'seller-grace-lookup';
+      await createKnownUser(app, userId);
+      await buy(app, userId, 'pro', 'postdee_pro_monthly', Date.now() - 2 * hour);
+      expect((await readSubscription(app, userId)).plan).toBe('BASIC');
+
+      const response = await billingIssue(app, userId, 'pro', 'postdee_pro_monthly', {
+        grace_period_expiration_at_ms: graceEndMs
+      }).expect(200);
+
+      expect(loadSubscriber).toHaveBeenCalledWith(userId);
+      expect(response.body.subscription).toMatchObject({ plan: 'PRO', status: 'ACTIVE',
+        currentPeriodEnd: isoAt(graceEndMs) });
+      expect((await readSubscription(app, userId)).plan).toBe('PRO');
+    });
+
+    it('does not bring back a refunded plan with a late billing issue', async () => {
+      const { app } = createSnapshotApp(() => ({ observedAtMs: freshObservedAtMs, activeEntitlements: [] }));
+      const userId = 'seller-grace-after-refund';
+      await createKnownUser(app, userId);
+      await buy(app, userId, 'pro', 'postdee_pro_monthly', Date.now() + 20 * day);
+      await postRevenueCatWebhook(app, { event: {
+        type: 'CANCELLATION', app_user_id: userId, entitlement_ids: ['pro'], product_id: 'postdee_pro_monthly',
+        cancel_reason: 'CUSTOMER_SUPPORT'
+      } }).expect(200);
+      expect((await readSubscription(app, userId)).plan).toBe('BASIC');
+
+      await billingIssue(app, userId, 'pro', 'postdee_pro_monthly', {
+        event_timestamp_ms: 1_784_044_000_000, grace_period_expiration_at_ms: Date.now() + 6 * day
+      }).expect(200);
+
+      expect((await readSubscription(app, userId)).plan).toBe('BASIC');
+    });
+
+    it('keeps a failed lookup retryable without changing access', async () => {
+      const { app, loadSubscriber } = createSnapshotApp(() => ({ observedAtMs: freshObservedAtMs, activeEntitlements: [] }));
+      const userId = 'seller-grace-lookup-failure';
+      await createKnownUser(app, userId);
+      await buy(app, userId, 'pro', 'postdee_pro_monthly', Date.now() + hour);
+      loadSubscriber.mockRejectedValueOnce(new Error('upstream detail'));
+
+      const response = await billingIssue(app, userId, 'pro', 'postdee_pro_monthly', {
+        grace_period_expiration_at_ms: Date.now() + 6 * day
+      }).expect(502);
+
+      expect(response.body).toMatchObject({ code: 'REVENUECAT_SUBSCRIPTION_RECONCILIATION_FAILED' });
+      expect(await readSubscription(app, userId)).toMatchObject({ plan: 'PRO', status: 'ACTIVE' });
+    });
+  });
+});

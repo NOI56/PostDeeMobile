@@ -4,6 +4,15 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดตเว็บไซต์ `postdee.app` เป็น main `5457045a` (โค้ดแอปเท่ากับ `9d455921` ที่ Production API รัน: ตรวจก่อนเปิดใช้จริงกลุ่ม B) — 8 ธันวาคม 2026
+
+- **การอนุมัติ:** หลังขึ้น Production API ผมถามว่าจะอัปเดตเว็บไซต์ postdee.app เป็นรุ่นใหม่ด้วยไหม เจ้าของตอบ "อัปเดตเว็บเลย"
+- **สิ่งที่ผู้ใช้บนเว็บได้:** ก่อนลบบัญชี สมาชิก Google หรืออีเมลที่ล็อกอินนานกว่า 3 นาทีจะเลือกบัญชี Google เดิม (pop-up) หรือใส่รหัสผ่านอีกครั้งแทนข้อความให้ออกจากระบบแล้วล็อกอินใหม่ และข้อผิดพลาดตอนลบแสดงเป็นการ์ดที่ไม่หายเอง หน้าโพสต์ทั้งหมด ปฏิทิน และรายละเอียดโพสต์อ่านข้อมูลใหม่เองเมื่อผลโพสต์เข้า (หน้าแรกของเว็บไม่เปลี่ยน) ข้อความใหม่มีครบห้าภาษาที่เลือกได้บน Production
+- **build:** จาก main `5457045a5bc57dfcbb772bc4c291484aca069aa5` (Merge PR #549) ซึ่งต่างจาก `9d455921` ที่ Production API รันเฉพาะเอกสาร ด้วย `flutter build web --release --no-pub --dart-define-from-file=<root>/apps/mobile/production.local.json --dart-define=SENTRY_DSN=` (ไม่มี `POSTDEE_STAGING_BUILD`) `main.dart.js` อ้าง `postdee-api.onrender.com` เท่านั้น ไม่มีที่อยู่ Staging และไม่มีข้อความ `STAGING` แล้วเพิ่มไฟล์ `_headers` ชุดเดิม
+- **อัปโหลด:** Cloudflare Pages `postdee-web` deployment `3e3997dd` ด้วย wrangler `pages deploy --branch main --commit-hash 5457045a…`; จุดย้อนกลับคือ deployment `01f77022` (build จาก `fdfb9b71`, `main.dart.js` ขึ้นต้น `e4043a3d`)
+- **ตรวจหลังอัปโหลด:** `postdee.app`, `app.postdee.link` และ `postdee-web.pages.dev` เสิร์ฟ `main.dart.js` SHA-256 ขึ้นต้น `b171cc248c9462f3` ตรงกับที่ build ทั้ง `/` และ `main.dart.js` มี `cache-control: no-cache`, `x-robots-tag: noindex, nofollow` และ `/` มี `x-frame-options: DENY`; ในเบราว์เซอร์ หน้าแรกแสดงตัวเลือกห้าภาษา (ไม่มีสเปนและโปรตุเกส) และ `/app/` แสดงหน้าเข้าสู่ระบบไม่มีแถบ STAGING ไม่มี error ใน console
+- **ไม่ได้ทำ / ยังไม่พิสูจน์:** ยังไม่ได้ล็อกอินด้วยบัญชีจริงบนเว็บ จึงยังไม่ได้ลองการยืนยันตัวตนก่อนลบบัญชีด้วยบัญชีจริง (เป็นของเจ้าของ) ไม่แตะ Firebase, R2, DNS หรือการตั้งค่า Cloudflare
+
 ## อัปเดต Production API เป็น main `9d455921` (ตรวจก่อนเปิดใช้จริงกลุ่ม B: โพสต์ของแพ็กเกจฟรีไม่ค้าง "กำลังส่ง" หรือถูกตัดสินว่าไม่สำเร็จผิด ๆ) — 8 ธันวาคม 2026
 
 - **การอนุมัติ:** หลังขึ้น Staging ผมถามเจ้าของว่าจะเอาการแก้ฝั่งเซิร์ฟเวอร์ของกลุ่ม B ขึ้นเซิร์ฟเวอร์จริงไหม เจ้าของตอบ "ขึ้นได้เลย" อนุมัติเฉพาะ Production API ไม่รวมเว็บไซต์ `postdee.app`

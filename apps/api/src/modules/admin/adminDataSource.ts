@@ -73,7 +73,9 @@ export const createPrismaAdminDataSource = (prisma: PrismaClient, config: AdminC
     const monthStart = new Date(`${monthKey}-01T00:00:00Z`);
     const monthEnd = new Date(Date.UTC(time.getUTCFullYear(), time.getUTCMonth() + 1, 1));
     const [captions, edits, posts, cleanupEvents] = await Promise.all([
-      prisma.realClipCaptionUsage.count({ where: { userId: id, monthKey } }),
+      // By time, not monthKey, so free-plan welcome credits (monthKey
+      // 'free-welcome') used this month count too.
+      prisma.realClipCaptionUsage.count({ where: { userId: id, createdAt: { gte: monthStart, lt: monthEnd } } }),
       prisma.aiEditUsage.aggregate({ where: { userId: id, monthKey }, _sum: { minutes: true } }),
       prisma.post.findMany({ where: { userId: id, createdAt: { gte: monthStart, lt: monthEnd } },
         select: { selectedPlatforms: true, refundedPlatforms: true } }),

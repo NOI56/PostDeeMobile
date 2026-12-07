@@ -35,7 +35,8 @@ class ApiException implements Exception {
       this.facebookPages = const [],
       this.retryAfterSeconds,
       this.platformDailyLimit,
-      this.alreadyLinkedPlace});
+      this.alreadyLinkedPlace,
+      this.freeWelcomeStatus});
 
   final String message;
   final int? statusCode;
@@ -62,6 +63,12 @@ class ApiException implements Exception {
   /// is (API 2026-11-25+); null for every other answer and for older APIs,
   /// which meant another PostDee account.
   final SocialAccountLinkedPlace? alreadyLinkedPlace;
+
+  /// The free plan's welcome grant as a `402 POST_LIMIT_REACHED` or
+  /// `402 PAID_PLAN_REQUIRED` answer names it (API 2026-12-07+): used up
+  /// (`ACTIVE`), expired, or the phone number already had one. Null for
+  /// every other answer and for older APIs.
+  final FreeWelcomeStatus? freeWelcomeStatus;
 
   @override
   String toString() => 'ApiException($statusCode): $message';

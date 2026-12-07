@@ -22,6 +22,7 @@ import '../shared/postdee_success_mark.dart';
 import '../shared/postdee_toast.dart';
 import '../web/web_page_header.dart';
 import '../web/web_shell_scope.dart';
+import 'free_welcome_copy.dart';
 import 'paid_plan_platforms.dart';
 import 'paywall_plan_sales.dart';
 import 'plan_change_reconnect.dart';
@@ -930,14 +931,17 @@ class _PaywallScreenState extends State<PaywallScreen> {
         price: _paywallText(context, 'ฟรี', 'Free'),
         isCurrent: _isCurrentOffer('basic', period),
         features: [
-          const _PlanFeature('โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์'),
+          // One-time welcome credits (2026-12-07); the server's offer, or
+          // the default one from an older server.
+          _PlanFeature(freeWelcomePlanFeatureText(
+              postDeeLanguageCode(context), _subscription?.freeWelcome)),
           // Only while the free plan posts through its own service.
           if (freePlanPlatformsList(_subscription, _platformLabel)
               case final platforms?)
             _PlanFeature(_paywallText(context, 'โพสต์ได้เฉพาะ $platforms',
                 'Posts to $platforms only')),
           const _PlanFeature('หน้าลิงก์ร้าน: ใส่ได้ 2 ลิงก์'),
-          const _PlanFeature('ไม่มี AI แคปชั่นและการตั้งเวลา', included: false),
+          const _PlanFeature('ไม่มีการตั้งเวลา', included: false),
         ],
       ),
       paid(
@@ -2461,10 +2465,8 @@ const _englishPaywallMessages = <String, String>{
       'You are already on this plan.',
   'ยังโหลดราคาแพ็กเกจนี้ไม่ได้ กรุณาลองใหม่':
       'Could not load the price of this plan. Please try again.',
-  'โพสต์ฟรี 3 เครดิต/เดือนหลังยืนยันเบอร์':
-      '3 free post credits/month after phone verification',
   'หน้าลิงก์ร้าน: ใส่ได้ 2 ลิงก์': 'Store link page: up to 2 links',
-  'ไม่มี AI แคปชั่นและการตั้งเวลา': 'No AI captions or scheduling',
+  'ไม่มีการตั้งเวลา': 'No scheduling',
   'โพสต์ 120 เครดิต/เดือน': '120 post credits/month',
   'หน้าลิงก์ร้าน: ใส่ได้ 7 ลิงก์': 'Store link page: up to 7 links',
   'ตั้งเวลาล่วงหน้า 14 วัน': 'Schedule up to 14 days ahead',

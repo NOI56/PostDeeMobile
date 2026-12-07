@@ -8,6 +8,7 @@
 // copy lives with the other languages in postdee_copy_plan_sales.dart).
 import 'postdee_copy_es_account.dart';
 import 'postdee_copy_es_create.dart';
+import 'postdee_copy_free_welcome.dart';
 import 'postdee_copy_plan_sales.dart';
 import 'postdee_copy_youtube_channel.dart';
 
@@ -15,6 +16,7 @@ const spanishUiTranslations = <String, String>{
   ...spanishCreatePostUiTranslations,
   ...spanishAccountUiTranslations,
   ...planSalesSpanishUiTranslations,
+  ...freeWelcomeSpanishUiTranslations,
   ...youTubeChannelSpanishUiTranslations,
   'Privacy Policy':
       'Política de privacidad',
@@ -246,8 +248,6 @@ const spanishUiTranslations = <String, String>{
       'Número de teléfono',
   'OTP code':
       'Código OTP',
-  'Verify your phone to get 3 free post credits a month':
-      'Verifica tu teléfono para recibir 3 créditos de publicación gratis al mes',
   'Sending code...':
       'Enviando código...',
   'Send OTP':
@@ -262,8 +262,6 @@ const spanishUiTranslations = <String, String>{
       'Cambiar número',
   'Phone number verified':
       'Número de teléfono verificado',
-  'You can now use your Basic plan\'s free posting allowance.':
-      'Ya puedes usar las publicaciones gratis de tu plan Basic.',
   'Check the mobile number and the selected country, then try again.':
       'Revisa el número de celular y el país elegido, e intenta de nuevo.',
   'Numbers from this country are not supported yet. Choose a country from the list.':

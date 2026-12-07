@@ -33,6 +33,33 @@ describe('createPrismaRealClipCaptionUsageRepository', () => {
       includeMonthlyAddons: true, now: '2026-10-21T00:00:00.000Z' })).rejects.toThrow('transaction support');
   });
 
+  // Basic's welcome pool (2026-12-07): no add-on credits, but the same
+  // active-owner fence as add-on reservations.
+  it('locks the active owner for a welcome-pool reservation without reading add-on credits', async () => {
+    const transactionUsage = { count: vi.fn(async () => 1), create: vi.fn(async ({ data }) => ({
+      id: `row-${transactionUsage.create.mock.calls.length}`, ...data, createdAt: new Date('2026-12-07T10:00:00.000Z') })) };
+    const grants = { findMany: vi.fn() };
+    const prisma = withOwnerLifecycleFixture({ monthlyAddonPurchase: grants,
+      realClipCaptionUsage: { count: vi.fn(), create: vi.fn() },
+      $transaction: vi.fn(async callback => callback({ realClipCaptionUsage: transactionUsage, monthlyAddonPurchase: grants })) });
+    const repository = createPrismaRealClipCaptionUsageRepository({ prisma });
+    expect(await repository.reserve({ userId: 'welcome-owner', monthKey: 'free-welcome', limit: 5, units: 2,
+      lockActiveOwner: true, now: '2026-12-07T10:00:00.000Z' })).toMatchObject({ ok: true, usedThisMonth: 3 });
+    expect(prisma.managedUploadOwner.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { ownerId: 'welcome-owner' } }));
+    expect(grants.findMany).not.toHaveBeenCalled();
+    expect(transactionUsage.create).toHaveBeenCalledTimes(2);
+    expect(transactionUsage.create.mock.calls.every(([args]) => args.data.monthKey === 'free-welcome' &&
+      args.data.usesAddonCredit === undefined)).toBe(true);
+  });
+
+  it('refuses an owner lock without transaction support', async () => {
+    const repository = createPrismaRealClipCaptionUsageRepository({ prisma: {
+      realClipCaptionUsage: { count: vi.fn(), create: vi.fn() }
+    } });
+    await expect(repository.reserve({ userId: 'owner', monthKey: 'free-welcome', limit: 5, lockActiveOwner: true }))
+      .rejects.toThrow('transaction support');
+  });
+
   it('releases only the exact reserved row owned by the caller', async () => {
     const prisma = { realClipCaptionUsage: {
       count: vi.fn(), create: vi.fn(), deleteMany: vi.fn().mockResolvedValue({ count: 1 })

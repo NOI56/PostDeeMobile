@@ -698,9 +698,15 @@ on `BASIC` by then is not sent: it becomes `FAILED` with platform reason
 `PAID_PLAN_REQUIRED`, its units stay used, and the usual failure push is sent
 (see
 [`2026-10-24-scheduled-post-plan-check.md`](docs/superpowers/plans/2026-10-24-scheduled-post-plan-check.md)).
-The `BASIC` scaffold path supports
-real-time posting only after phone verification and is limited to 3 post units
-per month. Starter is limited to 120 post units per month, and Pro is limited
+The `BASIC` path supports
+real-time posting only after phone verification, and only from its one-time
+free welcome credits: 5 post units and 5 AI caption credits, usable for 30
+days from the first time the server sees the member on Basic with a verified
+phone, once per phone number and once per account, never refilled (owner
+decision 2026-12-07; it was 3 post units every month). The server keeps a keyed
+one-way code of the phone number (`FreeWelcomeGrant`), not the number, after
+account deletion so the same number cannot claim again; the contract is in
+`API.md`. Starter is limited to 120 post units per month, and Pro is limited
 to 250 post units per month. A post unit is counted per selected platform, so
 one video posted to four platforms uses four units. Repeated platform values
 are collapsed, and the quota check plus post insert is atomic. `scheduledAt`
@@ -805,7 +811,7 @@ Basic response example:
     "plan": "BASIC",
     "maxProfileLinks": 2,
     "status": "INACTIVE",
-    "monthlyPostLimit": 3,
+    "monthlyPostLimit": 0,
     "usedPostsThisMonth": 0,
     "remainingPostsThisMonth": 0,
     "phoneVerified": false,
@@ -815,12 +821,22 @@ Basic response example:
     "canUseAiCaptions": false,
     "canUseAnalytics": false,
     "canUseAiAudioReview": false,
-    "canUseAiVideoReview": false
+    "canUseAiVideoReview": false,
+    "freeWelcome": {
+      "postUnits": 5,
+      "aiCaptions": 5,
+      "days": 30,
+      "status": "PHONE_REQUIRED",
+      "startedAt": null,
+      "expiresAt": null,
+      "remainingPostUnits": 0,
+      "remainingAiCaptions": 0
+    }
   }
 }
 ```
 
-After phone verification, Basic keeps `monthlyPostLimit` at `3`, sets `remainingPostsThisMonth` from current-month usage, and sets `canUseFreePostQuota` to `true`.
+Since 2026-12-07 `freeWelcome` is present for every plan (`NOT_APPLICABLE` on a paid plan or trial). After phone verification the first request starts the one-time grant: status `ACTIVE` for 30 days, `monthlyPostLimit` and `monthlyAiCaptionLimit` `5`, `remainingPostsThisMonth` the welcome post units left, `canUseFreePostQuota` and `canUseAiCaptions` `true`. When the grant ends the status is `EXPIRED` (or `PHONE_ALREADY_USED` when the number already had a grant on another or a deleted account) and those limits are `0`. `API.md` holds the full contract.
 Starter response sets `plan` to `STARTER`, `status` to `ACTIVE`,
 `monthlyPostLimit` to `120`, `maxProfileLinks` to `7`, enables AI captions and
 scheduling.

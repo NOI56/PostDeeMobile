@@ -17,8 +17,21 @@ import {
   readPlanLabel,
   readRealClipCaptionMode
 } from '../subscriptions/subscriptionEntitlements.js';
-import type { SubscriptionStore } from '../subscriptions/subscriptionStore.js';
+import type { SubscriptionPlan, SubscriptionStore } from '../subscriptions/subscriptionStore.js';
 import type { UserStore } from '../users/userStore.js';
+import type { PostStore } from '../posts/postStore.js';
+import type { AuthUser } from '../auth/authTypes.js';
+import {
+  buildFreeWelcomeSummary,
+  createFreeWelcomeService,
+  createInMemoryFreeWelcomeGrantStore,
+  freeWelcomeCaptionMonthKey,
+  freeWelcomeUnavailableResponse,
+  readFreeWelcomeCaptionLimit,
+  readFreeWelcomePostAllowance,
+  type FreeWelcomeService,
+  type FreeWelcomeState
+} from '../freeWelcome/freeWelcomeGrant.js';
 import type { CaptionGenerator } from './captionGeneratorFactory.js';
 import {
   generateLocalAffiliateCaption,
@@ -380,8 +393,27 @@ export const registerCaptionRoutes = (
     // Given only with AI_CAPTION_MEDIA_INPUT=url: the clip goes to Gemini as
     // a signed link instead of downloaded bytes. Frames stay inline.
     linkClipMedia?: (videoS3Key: string, options?: AiMediaFetchOptions) => Promise<RealClipMediaLink>;
+    // Basic's one-time welcome grant: its AI caption credits (Standard 1,
+    // Smart 2, never add-on credits). Missing: an in-memory grant store
+    // (tests and local runs); the app passes the shared service.
+    freeWelcome?: FreeWelcomeService;
+    // Post units used inside the grant's window, for the `freeWelcome`
+    // object of GET /captions/quota. Missing: 0.
+    postStore?: Pick<PostStore, 'countMonthlyPostUnits'>;
   } = {}
 ) => {
+  const freeWelcome = options.freeWelcome ??
+    createFreeWelcomeService({ store: createInMemoryFreeWelcomeGrantStore() });
+  // The grant row points at the User row, so a verified member's account
+  // exists before a claim; a deleted owner is refused by ensure as before.
+  const readBasicFreeWelcome = async (authUser: AuthUser, now: Date) => {
+    if (authUser.phoneVerified === true) await userStore?.ensure(authUser);
+    return freeWelcome.read({ authUser, plan: 'BASIC', now });
+  };
+  const reportFreeWelcomeFailure = (error: unknown) => {
+    reportMonitoringError(error, { operation: 'captions.freeWelcome' });
+    console.error('Free welcome grant read failed:', error instanceof Error ? error.message : error);
+  };
   const smartCaptionsEnabled = options.smartCaptionsEnabled ?? false;
   const readCaptionTiers = () => [
     { id: 'standard' as const, creditsPerGeneration: realClipCaptionCreditsPerGeneration.standard,
@@ -436,15 +468,24 @@ export const registerCaptionRoutes = (
   };
   const captionCancels = createCaptionCancelRegistry(() => (options.now?.() ?? new Date()).getTime());
   // One generation's price, monthly credits first and then purchased credits.
-  const reserveGenerationCredits = (input: { userId: string; monthKey: string; limit: number; credits: number; now: string }) =>
+  // Basic's welcome pool (`includeAddons: false`) never takes add-on credits.
+  const reserveGenerationCredits = (input: {
+    userId: string; monthKey: string; limit: number; credits: number; now: string; includeAddons: boolean;
+  }) =>
     realClipCaptionUsageStore.reserve({
       userId: input.userId,
       monthKey: input.monthKey,
       limit: input.limit,
       ...(input.credits > 1 ? { units: input.credits } : {}),
-      includeMonthlyAddons: true,
+      ...(input.includeAddons ? { includeMonthlyAddons: true } : { lockActiveOwner: true }),
       now: input.now
     });
+  // Where one generation is charged: the plan's month and add-on credits, or
+  // Basic's welcome grant.
+  const readChargePool = (plan: SubscriptionPlan, now: string, welcome: FreeWelcomeState | undefined) => welcome
+    ? { monthKey: freeWelcomeCaptionMonthKey, limit: readFreeWelcomeCaptionLimit(welcome), includeAddons: false }
+    : { monthKey: readCurrentRealClipCaptionMonthKey(new Date(now)), limit: monthlyAiCaptionGenerationLimits[plan],
+        includeAddons: true };
   // The seller confirmed the shown price before the paid request left the
   // phone. Charge it only when that price is the current one for an available
   // tier on a plan with AI captions, and the account has the credits.
@@ -459,12 +500,22 @@ export const registerCaptionRoutes = (
       if (!tier || (tier === 'smart' && !smartCaptionsEnabled)) return false;
       if (body.pricingModel !== 'per_generation' || body.expectedCredits !== price) return false;
       const plan = await subscriptionStore.getPlan(authUser);
-      if (!readRealClipCaptionMode(plan)) return false;
-      const now = (options.now?.() ?? new Date()).toISOString();
+      const nowDate = options.now?.() ?? new Date();
+      let welcome: FreeWelcomeState | undefined;
+      if (plan === 'BASIC') {
+        try {
+          welcome = await readBasicFreeWelcome(authUser, nowDate);
+        } catch (error) {
+          // Unconfirmed grant: nothing is charged.
+          reportFreeWelcomeFailure(error);
+          return false;
+        }
+      }
+      if (!readRealClipCaptionMode(plan, welcome?.status === 'ACTIVE')) return false;
+      const now = nowDate.toISOString();
       await userStore?.ensure(authUser);
       const reservation = await reserveGenerationCredits({ userId: authUser.id,
-        monthKey: readCurrentRealClipCaptionMonthKey(new Date(now)),
-        limit: monthlyAiCaptionGenerationLimits[plan], credits: price, now });
+        ...readChargePool(plan, now, welcome), credits: price, now });
       return reservation.ok;
     };
     const charged = await reserveConfirmedPrice();
@@ -496,7 +547,40 @@ export const registerCaptionRoutes = (
     }
 
     const plan = await subscriptionStore.getPlan(authUser);
-    const now = (options.now?.() ?? new Date()).toISOString();
+    const nowDate = options.now?.() ?? new Date();
+    const now = nowDate.toISOString();
+    if (plan === 'BASIC') {
+      // Basic: the welcome grant's credits only, never add-on credits.
+      let welcome: FreeWelcomeState;
+      try {
+        welcome = await readBasicFreeWelcome(authUser, nowDate);
+      } catch (error) {
+        reportFreeWelcomeFailure(error);
+        welcome = { status: 'NOT_APPLICABLE' };
+      }
+      const window = readFreeWelcomePostAllowance(welcome).quotaWindow;
+      const [usedWelcome, usedPostUnits] = window ? await Promise.all([
+        realClipCaptionUsageStore.countForMonth({ userId: authUser.id, monthKey: freeWelcomeCaptionMonthKey }),
+        options.postStore?.countMonthlyPostUnits({ userId: authUser.id, now, quotaWindow: window }) ?? 0
+      ]) : [0, 0];
+      const summary = buildFreeWelcomeSummary(welcome, { postUnits: usedPostUnits, aiCaptions: usedWelcome });
+      response.set('Cache-Control', 'no-store').json({
+        status: 'ok',
+        plan,
+        quota: {
+          limit: readFreeWelcomeCaptionLimit(welcome),
+          usedThisMonth: usedWelcome,
+          remainingThisMonth: summary.remainingAiCaptions,
+          addonRemaining: 0,
+          availableGenerations: summary.remainingAiCaptions,
+          ...(welcome.status === 'ACTIVE' ? { expiresAt: welcome.grant.expiresAt } : {})
+        },
+        captionPricingModel: 'per_generation',
+        captionTiers: readCaptionTiers(),
+        freeWelcome: summary
+      });
+      return;
+    }
     const monthKey = readCurrentRealClipCaptionMonthKey(new Date(now));
     const limit = monthlyAiCaptionGenerationLimits[plan];
     const [usedThisMonth, addonRemaining] = await Promise.all([
@@ -513,7 +597,7 @@ export const registerCaptionRoutes = (
         usedThisMonth,
         remainingThisMonth,
         addonRemaining,
-        availableGenerations: plan === 'BASIC' ? 0 : remainingThisMonth + addonRemaining
+        availableGenerations: remainingThisMonth + addonRemaining
       },
       captionPricingModel: 'per_generation',
       captionTiers: readCaptionTiers()
@@ -634,13 +718,26 @@ export const registerCaptionRoutes = (
     // Recorded before any await, so a cancel can never charge this id as unsent.
     const cancelledBeforeSending = clientRequestId ? captionCancels.markSeen(authUser.id, clientRequestId) : false;
     const plan = await subscriptionStore.getPlan(authUser);
-    const mode = readRealClipCaptionMode(plan);
+    // Basic: allowed only while its welcome grant is active.
+    let welcome: FreeWelcomeState | undefined;
+    if (plan === 'BASIC') {
+      try {
+        welcome = await readBasicFreeWelcome(authUser, options.now?.() ?? new Date());
+      } catch (error) {
+        // Fail closed: no AI work or charge without a confirmed grant.
+        reportFreeWelcomeFailure(error);
+        response.status(503).json(freeWelcomeUnavailableResponse);
+        return;
+      }
+    }
+    const mode = readRealClipCaptionMode(plan, welcome?.status === 'ACTIVE');
 
     if (!mode) {
       response.status(402).json({
         status: 'error',
         code: 'PAID_PLAN_REQUIRED',
-        message: 'AI caption from a real clip requires Starter or Pro'
+        message: 'AI caption from a real clip requires Starter or Pro',
+        ...(welcome ? { freeWelcomeStatus: welcome.status } : {})
       });
       return;
     }
@@ -755,9 +852,13 @@ export const registerCaptionRoutes = (
     }
 
     const now = (options.now?.() ?? new Date()).toISOString();
-    const monthKey = readCurrentRealClipCaptionMonthKey(new Date(now));
-    const baseLimit = monthlyAiCaptionGenerationLimits[plan];
-    const addonRemaining = await readAddonRemaining(authUser.id, now);
+    // Basic's welcome pool, or the plan's month plus add-on credits.
+    const chargePool = readChargePool(plan, now, welcome);
+    const monthKey = chargePool.monthKey;
+    const baseLimit = chargePool.limit;
+    const readGenerationAddonRemaining = (fallback: number) => chargePool.includeAddons
+      ? readFinalAddonRemaining(authUser.id, now, fallback) : Promise.resolve(0);
+    const addonRemaining = chargePool.includeAddons ? await readAddonRemaining(authUser.id, now) : 0;
     const limit = baseLimit;
     const usedThisMonth = await realClipCaptionUsageStore.countForMonth({
       userId: authUser.id,
@@ -793,7 +894,8 @@ export const registerCaptionRoutes = (
       tierTimeoutMs, Math.floor(clientTimeoutMs - captionClientResponseMarginMs - (Date.now() - receivedAt))));
     const deadline = createCaptionRequestDeadline(response, generationTimeoutMs);
     const reserveThisGeneration = () => reserveGenerationCredits({
-      userId: authUser.id, monthKey, limit: baseLimit, credits: requiredCredits, now
+      userId: authUser.id, monthKey, limit: baseLimit, credits: requiredCredits, now,
+      includeAddons: chargePool.includeAddons
     });
     const cancelEntry = clientRequestId
       ? captionCancels.register(authUser.id, clientRequestId, deadline.cancelBySeller) : undefined;
@@ -879,7 +981,7 @@ export const registerCaptionRoutes = (
           plan,
           limit,
           usedThisMonth: nextReservation.usedThisMonth,
-          addonRemaining: await deadline.run(() => readFinalAddonRemaining(authUser.id, now, 0)),
+          addonRemaining: await deadline.run(() => readGenerationAddonRemaining(0)),
           requiredCredits
         });
         return undefined;
@@ -1077,7 +1179,7 @@ export const registerCaptionRoutes = (
         reservation?.usedThisMonth ?? usedThisMonth));
       const chargedAddonCredits = reservation?.ok && !releasedFallbackUsage
         ? (reservation.records ?? [reservation.record]).filter(record => record.usesAddonCredit).length : 0;
-      const finalAddonRemaining = await deadline.run(() => readFinalAddonRemaining(authUser.id, now,
+      const finalAddonRemaining = await deadline.run(() => readGenerationAddonRemaining(
         addonRemaining - chargedAddonCredits));
       if (isFallback) {
         trace.setOutcome(fallbackReason === 'INSUFFICIENT_EVIDENCE'

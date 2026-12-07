@@ -6,6 +6,7 @@ import '../../core/localization/postdee_text.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../core/auth/auth_session.dart';
+import '../../core/network/api_error_message.dart';
 import '../../core/network/postdee_api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../shared/calendar_days.dart';
@@ -264,6 +265,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
           'ยืนยันเบอร์โทรก่อนส่งจริง เก็บร่างและตรวจคลิปต่อได้โดยยังไม่ใช้เครดิตโพสต์',
           'Verify your phone before sending. You can prepare and save drafts without using post credits.');
     }
+    if (_welcomeStop(quota) case final stop?) return stop;
     if (!_hasEnough(quota)) {
       return _text(
           'เครดิตโพสต์ยังไม่พอ ยังเก็บร่างและตรวจคลิปต่อได้ฟรี',
@@ -387,6 +389,16 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
     } finally {
       if (mounted) setState(() => _checking = false);
     }
+  }
+
+  /// Why Basic's one-time welcome credits cannot pay (used up, expired, or
+  /// the number already had them), in the interface language; null while
+  /// they can, for paid plans and for older servers.
+  String? _welcomeStop(SubscriptionStatusResult value) {
+    final stop = freeWelcomePostBlockedMessage(value);
+    return stop == null
+        ? null
+        : localizeApiErrorMessage(stop, postDeeLanguageCode(context));
   }
 
   /// Business has no monthly post limit: never short of post units.
@@ -925,6 +937,7 @@ class _ClipGroupReviewScreenState extends State<ClipGroupReviewScreen> {
         return _text('ยืนยันเบอร์โทรก่อนใช้เครดิตโพสต์ฟรี',
             'Verify your phone before using free post credits.');
       }
+      if (_welcomeStop(_quota!) case final stop?) return stop;
       if (!_hasEnough(_quota!)) {
         return _text('เครดิตโพสต์ไม่พอสำหรับคลิปที่เหลือ',
             'Not enough post credits for the remaining clips.');

@@ -905,6 +905,8 @@ class _PostDeeShellState extends State<PostDeeShell> {
           onVerified: (verified) {
             if (sameAccount(verified)) sessions.updateCredentials(verified);
           },
+          loadSubscription: widget.loadSubscription ??
+              PostDeeApiClient().loadCurrentSubscription,
         ),
       ),
     );

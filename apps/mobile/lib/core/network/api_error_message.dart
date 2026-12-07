@@ -56,6 +56,62 @@ const planPlatformNotIncludedMessage =
 const planPlatformNotIncludedEnglishMessage =
     'A selected channel needs a paid plan. Upgrade to post there, or remove that channel.';
 
+/// The free plan's one-time welcome credits (2026-12-07+) cannot pay for a
+/// post or an AI caption any more: they ran out inside their days, their
+/// days ended, or the verified number already had them on another account.
+/// Each way out is a plan, and nothing was sent or charged.
+const freeWelcomeUsedUpMessage =
+    'ใช้เครดิตฟรีครบแล้ว สมัครแพ็กเกจเพื่อโพสต์ต่อ';
+const freeWelcomeUsedUpEnglishMessage =
+    'You have used all your free credits. Subscribe to a plan to keep posting.';
+const freeWelcomeExpiredMessage =
+    'เครดิตฟรีหมดอายุแล้ว สมัครแพ็กเกจเพื่อโพสต์ต่อ';
+const freeWelcomeExpiredEnglishMessage =
+    'Your free credits have expired. Subscribe to a plan to keep posting.';
+const freeWelcomePhoneAlreadyUsedMessage =
+    'เบอร์นี้เคยรับเครดิตฟรีไปแล้ว สมัครแพ็กเกจเพื่อโพสต์ต่อ';
+const freeWelcomePhoneAlreadyUsedEnglishMessage =
+    'This phone number already received free credits. Subscribe to a plan to keep posting.';
+
+/// Basic must verify a phone number before the welcome credits start.
+const freeWelcomePhoneRequiredMessage =
+    'ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตฟรีได้';
+const freeWelcomePhoneRequiredEnglishMessage =
+    'Verify your phone number to use your free credits.';
+
+/// The Thai message for a welcome grant that cannot pay, or null when
+/// [status] does not block (unknown, not applicable, or an older API).
+/// An active grant that was refused has run out.
+String? freeWelcomeBlockedMessage(FreeWelcomeStatus? status) =>
+    switch (status) {
+      FreeWelcomeStatus.active => freeWelcomeUsedUpMessage,
+      FreeWelcomeStatus.expired => freeWelcomeExpiredMessage,
+      FreeWelcomeStatus.phoneAlreadyUsed => freeWelcomePhoneAlreadyUsedMessage,
+      FreeWelcomeStatus.phoneRequired => freeWelcomePhoneRequiredMessage,
+      _ => null,
+    };
+
+/// What stops a Basic member's next post before anything is sent, from the
+/// welcome grant the subscription reports: the phone, an ended grant, or
+/// none left. Null while credits are left (a shortage for the chosen
+/// channels keeps the usual message), for paid plans, and for servers
+/// without the grant.
+String? freeWelcomePostBlockedMessage(SubscriptionStatusResult subscription) {
+  final welcome = subscription.basicFreeWelcome;
+  if (welcome == null) return null;
+  if (welcome.isActive) {
+    return welcome.remainingPostUnits == 0 ? freeWelcomeUsedUpMessage : null;
+  }
+  return freeWelcomeBlockedMessage(welcome.status);
+}
+
+/// Whether [error] is a `402 POST_LIMIT_REACHED` about Basic's welcome
+/// credits (2026-12-07+), whose way out is the plans screen.
+bool isFreeWelcomeRefusal(Object error) =>
+    error is ApiException &&
+    error.code == postLimitReachedCode &&
+    freeWelcomeBlockedMessage(error.freeWelcomeStatus) != null;
+
 /// Whether [error] is the API's [planPlatformNotIncludedCode] answer, whose
 /// way out is the plans screen.
 bool isPlanPlatformNotIncluded(Object error) =>
@@ -229,6 +285,10 @@ const _apiErrorTranslations = <String, String>{
   appNotVerifiedMessage: appNotVerifiedEnglishMessage,
   threadsNotAvailableMessage: threadsNotAvailableEnglishMessage,
   planPlatformNotIncludedMessage: planPlatformNotIncludedEnglishMessage,
+  freeWelcomeUsedUpMessage: freeWelcomeUsedUpEnglishMessage,
+  freeWelcomeExpiredMessage: freeWelcomeExpiredEnglishMessage,
+  freeWelcomePhoneAlreadyUsedMessage: freeWelcomePhoneAlreadyUsedEnglishMessage,
+  freeWelcomePhoneRequiredMessage: freeWelcomePhoneRequiredEnglishMessage,
 };
 
 /// Shared app-owned API copy. Unknown text is left intact so this translator
@@ -294,6 +354,13 @@ String _apiErrorMessage(
   if (error is! ApiException) return fallback;
   if (error.code == appNotVerifiedCode) {
     return isThai ? appNotVerifiedMessage : appNotVerifiedEnglishMessage;
+  }
+  if (error.code == postLimitReachedCode ||
+      error.code == 'PAID_PLAN_REQUIRED') {
+    final welcome = freeWelcomeBlockedMessage(error.freeWelcomeStatus);
+    if (welcome != null) {
+      return isThai ? welcome : _apiErrorTranslations[welcome]!;
+    }
   }
   if (error.code == postLimitReachedCode) {
     return isThai

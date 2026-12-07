@@ -554,8 +554,6 @@ const spanishCreatePostUiTranslations = <String, String>{
       'La hora programada no es válida. Elige otra hora.',
   'The previous time has passed. Choose a new time or Post now.':
       'La hora anterior ya pasó. Elige una nueva hora o Publicar ahora.',
-  'Verify your phone number to use your 3 free post credits each month.':
-      'Verifica tu número de teléfono para usar tus 3 créditos de publicación gratis cada mes.',
   'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
       'Starter permite programar hasta con 14 días de anticipación y Pro hasta con 30 días. Elige otra hora.',
   'No channels selected':

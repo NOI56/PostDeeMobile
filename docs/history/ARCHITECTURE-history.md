@@ -14,6 +14,18 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Free plan welcome grant (2026-12-07, local candidate)
+
+- New table `FreeWelcomeGrant`: one row per phone number (`phoneHash`, an
+  HMAC-SHA256 of the normalized E.164 number under an HKDF subkey of
+  `REVENUECAT_WEBHOOK_AUTH_TOKEN`) and per account (`userId` unique, set to null
+  on account deletion so the row outlives the account).
+- The Basic allowance is the grant window `[startedAt, expiresAt)` instead of
+  the UTC calendar month; welcome AI caption usage sits in
+  `RealClipCaptionUsage` under `monthKey` `free-welcome`.
+- The Privacy Policy discloses the code kept after deletion (sections 2, 4
+  and 8).
+
 ## Plan sales limits and capacity alerts (2026-12-04, local candidate)
 
 - New module `apps/api/src/modules/capacity/`:

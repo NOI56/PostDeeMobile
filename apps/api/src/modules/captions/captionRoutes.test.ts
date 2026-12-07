@@ -872,7 +872,7 @@ describe('caption routes', () => {
     expect(response.body.quota).toMatchObject({ charged: false, chargedCredits: 0 });
   });
 
-  it('requires a paid plan for real-clip captions', async () => {
+  it('requires a paid plan or active free credits for real-clip captions', async () => {
     const userId = 'seller-basic-real-clip';
 
     const response = await request(app)
@@ -881,10 +881,12 @@ describe('caption routes', () => {
       .send({ videoS3Key: ownedUploadKey(userId, 'basic-real-clip.mp4') })
       .expect(402);
 
+    // Basic without a verified phone has no welcome grant (2026-12-07).
     expect(response.body).toEqual({
       status: 'error',
       code: 'PAID_PLAN_REQUIRED',
-      message: 'AI caption from a real clip requires Starter or Pro'
+      message: 'AI caption from a real clip requires Starter or Pro',
+      freeWelcomeStatus: 'PHONE_REQUIRED'
     });
   });
 

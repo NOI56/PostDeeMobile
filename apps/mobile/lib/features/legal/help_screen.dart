@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/network/postdee_api_client.dart' show FreeWelcome;
 import '../../core/theme/app_theme.dart';
 import '../shared/postdee_line_breaks.dart';
 import 'support_page_parts.dart';
@@ -10,6 +11,10 @@ class HelpQuestion {
   final SupportText question;
   final SupportText answer;
 }
+
+const _welcomePosts = FreeWelcome.defaultPostUnits;
+const _welcomeCaptions = FreeWelcome.defaultAiCaptions;
+const _welcomeDays = FreeWelcome.defaultDays;
 
 /// The Help page copy. This is the single source for the text the page shows.
 class HelpContent {
@@ -30,15 +35,22 @@ class HelpContent {
 
   static const faqTitle = SupportText('คำถามที่พบบ่อย', 'Frequently asked questions');
   static const faq = [
+    // The free plan's one-time welcome credits (owner decision 2026-12-07).
     HelpQuestion(
-      question: SupportText('เครดิตโพสต์ฟรีคิดอย่างไร?',
-          'How do free post credits work?'),
+      question: SupportText('เครดิตฟรีคิดอย่างไร?',
+          'How do the free credits work?'),
       answer: SupportText(
-        'แพ็กเกจ Basic ได้ 3 เครดิตโพสต์ต่อเดือน (หลังยืนยันเบอร์โทร) · '
-            'ส่ง 1 ช่องทางใช้ 1 เครดิต เช่น 1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต',
-        'The Basic plan includes 3 post credits per month after you verify '
-            'your phone number. Each channel uses 1 credit. Example: one '
-            'video sent to 3 channels uses 3 credits.',
+        'ยืนยันเบอร์โทรแล้วรับ $_welcomePosts เครดิตโพสต์และ '
+            '$_welcomeCaptions เครดิตแคปชั่น AI ครั้งเดียว ใช้ได้ '
+            '$_welcomeDays วันนับจากวันที่รับ ที่เหลือจะหมดอายุและไม่เติมใหม่ทุกเดือน '
+            'หนึ่งเบอร์รับได้ครั้งเดียว อยากโพสต์ต่อให้สมัครแพ็กเกจ '
+            'ส่ง 1 ช่องทางใช้ 1 เครดิตโพสต์',
+        'Verify your phone number to get $_welcomePosts post credits and '
+            '$_welcomeCaptions AI caption credits, once. They last '
+            '$_welcomeDays days from the day you get them. Whatever is left '
+            'then expires, and nothing refills each month. Each phone number '
+            'gets them only once. To keep posting, subscribe to a plan. Each '
+            'channel uses 1 post credit.',
       ),
     ),
     HelpQuestion(

@@ -178,8 +178,6 @@ const _messages = <String, String>{
       'The previous time has passed. Choose a new time or Post now before confirming.',
   'เวลาเดิมผ่านไปแล้ว เลือกเวลาใหม่หรือเลือกโพสต์เลย':
       'The previous time has passed. Choose a new time or Post now.',
-  'ยืนยันเบอร์โทรก่อน จึงจะใช้เครดิตโพสต์ฟรี 3 เครดิตต่อเดือนได้':
-      'Verify your phone number to use your 3 free post credits each month.',
   'Starter ตั้งเวลาล่วงหน้าได้ 14 วัน และ Pro 30 วัน กรุณาเลือกเวลาใหม่':
       'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.',
   'ตรวจสอบช่องทางไม่ได้': 'Could not check channels',

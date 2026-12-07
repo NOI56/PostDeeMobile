@@ -34,7 +34,11 @@ describe('Dot data protection', () => {
   });
   it('states plan facts from the enforced limits and never the retired editor', () => {
     const faq = supportBotFaq.join('\n');
-    expect(faq).toContain('Basic 3, Starter 120, Pro 250');
+    expect(faq).toContain('Monthly post units on paid plans: Starter 120, Pro 250');
+    // Basic: the one-time welcome grant, never a monthly allowance (2026-12-07).
+    expect(faq).toContain('5 post units and 5 AI caption credits once, usable for 30 days');
+    expect(faq).toContain('Each phone number can receive them only once');
+    expect(faq).not.toMatch(/(post units|AI captions)[^.]*Basic \d/);
     expect(faq).toContain('Business unlimited');
     expect(faq).toContain('at most 15 posts per platform in any 24 hours');
     expect(faq).toContain('at most 5 inbox drafts');

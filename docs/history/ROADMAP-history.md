@@ -14,6 +14,16 @@ Dated delivery records that used to sit at the top of the root
 - Add each new dated delivery record at the top, directly under this note, in
   the existing style: `## <Feature> (<YYYY-MM-DD>, <status>)`.
 
+## Free plan welcome credits (2026-12-07, owner decision, local candidate)
+
+The owner replaced the free plan's 3 post units a month with a one-time free
+welcome grant after phone verification: 5 post units and 5 AI caption
+credits, valid 30 days, one grant per phone number and per account, no
+monthly refill. After it ends or is used up, a Basic member needs a paid plan
+to post or use AI captions. Paid plans are unchanged. Open: lawyer questions
+E7 and H13 in `docs/LEGAL_REVIEW_QUESTIONS.md`, and whether existing free
+members need advance notice before this reaches Production.
+
 ## "ปรับ" on a split part opens the clip editor (2026-12-04, Mobile code)
 
 The owner found the split screen's "ปรับตอน" (a still, a short strip and

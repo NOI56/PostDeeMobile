@@ -741,7 +741,16 @@ Important models:
   `providerPostId`.
 - `Subscription`: Basic/Starter/Pro entitlement state.
 - `RealClipCaptionUsage`: monthly usage ledger for paid AI caption generations
-  from selected clips.
+  from selected clips. Free plan welcome caption credits are recorded in the
+  same table under the fixed `monthKey` `free-welcome` (one grant per account).
+- `FreeWelcomeGrant` (2026-12-07): one free plan welcome grant per phone number
+  and per account. Keyed by `phoneHash`, an HMAC-SHA256 of the normalized E.164
+  number under an HKDF subkey of `REVENUECAT_WEBHOOK_AUTH_TOKEN` (never the
+  number itself), with `startedAt`, `expiresAt` and the post units and AI
+  caption credits granted. `userId` is unique and set to null when the account
+  is deleted, so the row outlives the account and the same number never claims
+  again; the Privacy Policy (sections 2, 4 and 8) discloses this. Rotating the
+  webhook token lets every number claim once more.
 - `AiEditUsage`: monthly minute ledger for the retired Pro AI editing feature;
   kept so account deletion can clear historical rows.
 - `DeviceToken`: per-user FCM registration token.
@@ -1622,8 +1631,15 @@ Rules:
   is not deleted by the post route and must be covered by temporary-object
   cleanup.
 - Basic users can create real-time posts only.
-- Basic users must verify a phone number before using the free quota.
-- Basic users are limited to 3 post units per month after phone verification.
+- Basic users must verify a phone number before using the free welcome credits.
+- Basic users get one free welcome grant after phone verification (owner
+  decision 2026-12-07; it was 3 post units every month): 5 post units and 5 AI
+  caption credits, valid for 30 days from the first time the server sees the
+  member on Basic with a verified phone, once per phone number and once per
+  account, never refilled. Posts count only inside `[startedAt, expiresAt)`;
+  without an active grant Basic cannot post or use AI captions
+  (`402 POST_LIMIT_REACHED` or `402 PAID_PLAN_REQUIRED` with
+  `freeWelcomeStatus`). Existing free members get the grant lazily the same way.
 - Starter can schedule posts up to 14 days in advance; Pro can schedule up to
   30 days. The mobile date picker and post API enforce the current plan's limit
   for new schedules and reschedules. Previously accepted queue entries retain
@@ -1662,7 +1678,8 @@ Rules:
 - Pro is limited to 250 post units per month.
 - Business posting is unlimited since 2026-11-24 (billing status
   `unlimitedPosts: true`, monthly limit/remaining fields `null`; it never uses
-  add-on credits). AI captions stay Basic 0 / Starter 50 / Pro 120 / Business 220.
+  add-on credits). AI captions stay Starter 50 / Pro 120 / Business 220 a month;
+  Basic has only the 5 one-time welcome caption credits above.
 - Every plan is limited to 15 posts per connected account (user, account set,
   platform) per platform in any rolling 24 hours, and 5 TikTok inbox drafts
   within those, from one table in `modules/posts/platformDailyPostLimits.ts`;
@@ -2182,8 +2199,11 @@ sequenceDiagram
   else User is Pro
     A->>AI: Generate from MP4 or M4A + up to 3 selected frames
     A-->>M: caption + hashtags + SEO + hooks
-  else User is Basic
-    A-->>M: 402 PRO_REQUIRED
+  else User is Basic with active free welcome credits (since 2026-12-07)
+    A->>AI: Generate from clip audio + still frames (welcome pool)
+    A-->>M: caption + hashtags + SEO + hooks
+  else User is Basic without them
+    A-->>M: 402 PAID_PLAN_REQUIRED + freeWelcomeStatus
   end
   A->>S: Best-effort delete AI-only media when requested
 ```
@@ -2755,7 +2775,7 @@ Local development:
 - `AUTH_PROVIDER=mock`
 - User is read from development headers.
 - If no header is sent, `MOCK_USER_ID` is used.
-- Use `x-postdee-phone-verified: true` to simulate phone verification for Basic free-post testing.
+- Use `x-postdee-phone-verified: true` to simulate phone verification for Basic free welcome credit testing (without a phone number in the token, the grant is keyed to the account).
 - Request-body subscription plan overrides and mock billing activation are
   development-only shortcuts and are rejected when `NODE_ENV=production`.
 - `AUTH_PROVIDER=mock` and `BILLING_PROVIDER=mock` are rejected at startup in
@@ -2767,7 +2787,7 @@ Firebase path:
 
 - `AUTH_PROVIDER=firebase`
 - Mobile signs in with Google/Firebase.
-- Home lets Basic users send an SMS OTP and link/verify a phone number through Firebase Phone Auth before the Basic free quota is unlocked.
+- Home lets Basic users send an SMS OTP and link/verify a phone number through Firebase Phone Auth before the Basic free welcome credits are unlocked.
 - Mobile binds `Authorization: Bearer <Firebase ID token>` to the live Firebase
   UID observed in the same refresh. Upload separately checks the captured draft
   owner/session generation before and after remote boundaries; an account switch
@@ -2790,7 +2810,8 @@ Firebase path:
 - Require authentication before issuing signed upload URLs or returning template
   and queue data.
 - Verify Firebase ID tokens before trusting user identity.
-- Require phone verification before granting the Basic free post quota.
+- Require phone verification before granting the Basic free welcome credits, and
+  keep only a keyed one-way code of the phone number (`FreeWelcomeGrant`).
 - Verify RevenueCat webhook authorization before changing subscription state.
 - Verify Google Play notification bearer authorization before changing subscription state.
 - Keep legacy store receipt and notification verification enabled only for the legacy direct-store path.

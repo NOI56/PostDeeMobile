@@ -554,8 +554,6 @@ const portugueseCreatePostUiTranslations = <String, String>{
       'O horário agendado é inválido. Escolha outro horário.',
   'The previous time has passed. Choose a new time or Post now.':
       'O horário anterior já passou. Escolha um novo horário ou Postar agora.',
-  'Verify your phone number to use your 3 free post credits each month.':
-      'Verifique seu número de telefone para usar seus 3 créditos de post grátis todo mês.',
   'Starter allows scheduling up to 14 days ahead and Pro up to 30 days. Choose another time.':
       'O Starter permite agendar com até 14 dias de antecedência e o Pro com até 30 dias. Escolha outro horário.',
   'No channels selected':

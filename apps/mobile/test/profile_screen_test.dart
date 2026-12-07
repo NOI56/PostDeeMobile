@@ -53,7 +53,8 @@ void main() {
     });
   }
 
-  testWidgets('help explains free quota in platform units', (tester) async {
+  testWidgets('help explains the one-time free credits in platform units',
+      (tester) async {
     await tester.pumpWidget(_hostProfile());
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('ช่วยเหลือ'), 350);
@@ -64,8 +65,13 @@ void main() {
     // The answer sits behind its collapsed question on the Help page.
     await tester.tap(find.byKey(const ValueKey('help-faq-0')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('3 เครดิตโพสต์ต่อเดือน'), findsOneWidget);
-    expect(find.textContaining('1 คลิปลง 3 ช่องทาง ใช้ 3 เครดิต'), findsOneWidget);
+    // The free plan's welcome credits (2026-12-07): once, for 30 days,
+    // never a monthly allowance.
+    expect(find.textContaining('รับ 5 เครดิตโพสต์และ 5 เครดิตแคปชั่น AI ครั้งเดียว'),
+        findsOneWidget);
+    expect(find.textContaining('ใช้ได้ 30 วันนับจากวันที่รับ'), findsOneWidget);
+    expect(find.textContaining('ส่ง 1 ช่องทางใช้ 1 เครดิตโพสต์'), findsOneWidget);
+    expect(find.textContaining('เครดิตโพสต์ต่อเดือน'), findsNothing);
     expect(find.textContaining('3 ครั้งต่อเดือน'), findsNothing);
   });
 

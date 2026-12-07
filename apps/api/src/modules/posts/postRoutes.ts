@@ -45,6 +45,16 @@ import {
   type ReadMemberPostPublishing
 } from '../socialConnections/memberPostingProvider.js';
 import { maxSocialAccountSetsWithExtras } from '../billing/extraAccountSetCatalog.js';
+import {
+  createFreeWelcomeService,
+  createInMemoryFreeWelcomeGrantStore,
+  freeWelcomePostLimitMessage,
+  freeWelcomeUnavailableResponse,
+  readFreeWelcomePostAllowance,
+  type FreeWelcomeService,
+  type FreeWelcomeState
+} from '../freeWelcome/freeWelcomeGrant.js';
+import { reportMonitoringError } from '../../monitoring/sentryMonitoring.js';
 import type { UserStore } from '../users/userStore.js';
 import { ManagedUploadServiceError } from '../uploads/managedUploadService.js';
 import { UploadSessionConflictError } from '../uploads/uploadSessionStore.js';
@@ -642,10 +652,16 @@ export const registerPostRoutes = (
     // the set of older posts in answers. Missing: such posts answer without
     // `accountSet`.
     readAccountSetNumbers?: (userId: string) => Promise<AccountSetNumberLookup>;
+    // Basic's one-time welcome grant (freeWelcome/freeWelcomeGrant.ts), the
+    // only post allowance of the free plan. Missing: an in-memory grant store
+    // (tests and local runs); the app passes the shared service.
+    freeWelcome?: FreeWelcomeService;
     now?: () => Date;
   } = {}
 ) => {
   const allowSubscriptionPlanOverride = options.allowSubscriptionPlanOverride ?? true;
+  const freeWelcome = options.freeWelcome ??
+    createFreeWelcomeService({ store: createInMemoryFreeWelcomeGrantStore() });
   const socialPublishingEnabled = options.socialPublishingEnabled ?? true;
   const tikTokDirectPostEnabled = options.tikTokDirectPostEnabled ?? false;
   const now = options.now ?? (() => new Date());
@@ -1955,6 +1971,25 @@ export const registerPostRoutes = (
         }
 
         const user = await userStore.ensure(authUser);
+        // Basic: the welcome grant is the whole allowance, counted inside its
+        // window (claimed now if this is the first time). A replay of an
+        // accepted post skips it; the store answers with that post.
+        let freeWelcomeState: FreeWelcomeState | undefined;
+        if (subscriptionPlan === 'BASIC' && !alreadyAccepted) {
+          try {
+            freeWelcomeState = await freeWelcome.read({ authUser, plan: subscriptionPlan, now: now() });
+          } catch (error) {
+            // Fail closed: nothing is posted without a confirmed allowance.
+            reportMonitoringError(error, { operation: 'posts.freeWelcome' });
+            console.error('Free welcome grant read failed:', error instanceof Error ? error.message : error);
+            response.status(503).json(freeWelcomeUnavailableResponse);
+            return;
+          }
+          const allowance = readFreeWelcomePostAllowance(freeWelcomeState);
+          idempotentInput.monthlyPostUnitLimit = allowance.limit;
+          if (allowance.quotaWindow) idempotentInput.quotaWindow = allowance.quotaWindow;
+          delete idempotentInput.includeMonthlyAddons;
+        }
         let createResult;
         try {
           createResult = await store.createWithinMonthlyLimit({
@@ -1980,8 +2015,10 @@ export const registerPostRoutes = (
             status: 'error',
             code: 'POST_LIMIT_REACHED',
             message: subscriptionPlan === 'BASIC'
-              ? `${readPlanLabel(subscriptionPlan)} plan is limited to ${monthlyPostLimit} post units per month`
-              : `${readPlanLabel(subscriptionPlan)} included monthly post units and available purchased credits are exhausted`
+              ? freeWelcomePostLimitMessage(freeWelcomeState?.status)
+              : `${readPlanLabel(subscriptionPlan)} included monthly post units and available purchased credits are exhausted`,
+            // ACTIVE: used up inside the 30 days; EXPIRED; PHONE_ALREADY_USED.
+            ...(subscriptionPlan === 'BASIC' && freeWelcomeState ? { freeWelcomeStatus: freeWelcomeState.status } : {})
           });
           return;
         }

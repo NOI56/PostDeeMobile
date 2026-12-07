@@ -2,6 +2,12 @@
 
 > Status: planning source of truth for package positioning. Do not treat this as fully implemented behavior until the matching backend and mobile gates are updated.
 
+> Free plan change (2026-12-07, owner decision; contract in `API.md`): Basic no
+> longer gets 3 post units a month. After phone verification it gets one free
+> welcome grant of 5 post units and 5 AI caption credits, valid for 30 days, once
+> per phone number and per account, never refilled. The Basic figures below
+> (3 posts a month, 0 AI captions) are history.
+
 > Package rules change (2026-11-24, owner decisions; details in `API.md`,
 > "Package rules (2026-11-24)"): every plan includes 1 account set and more
 > sets are bought monthly (2nd 99 THB, 3rd 89 THB, 4th-10th 79 THB each, up to

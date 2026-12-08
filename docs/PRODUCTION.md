@@ -4,6 +4,25 @@
 แผนการตั้งค่าสำหรับการทดสอบแบบปิดบน Google Play อยู่ที่
 `docs/superpowers/plans/2026-11-24-production-for-play-closed-test.md`
 
+## อัปเดต Production API และเว็บไซต์ `postdee.app` เป็น main `b0ff0b31` (ตรวจก่อนเปิดใช้จริงกลุ่ม B ข้อ B6–B24, มี migration) — 8 ธันวาคม 2026
+
+- **ที่มา:** หลังขึ้น Staging งานแก้กลุ่ม B ข้อ B6–B24 (PR #556, `docs/STAGING.md` 8 ธ.ค., PR #557) เจ้าของตอบคำถาม "ให้ขึ้น Production (เซิร์ฟเวอร์ + เว็บ postdee.app) เลยไหม?" ว่า "ขึ้นเลย" ไม่รวมการสร้างแอปหรือส่ง Google Play
+- **Production API:**
+  - จุดย้อนกลับ: `dep-dcbro96tlv9c738ef1lg` (`10e416d7`, กลุ่ม C)
+  - deploy [`dep-dcbu844ipgvc738aqrqg`](https://dashboard.render.com/web/srv-d8uf2sbtqb8s73b6ptmg/deploys/dep-dcbu844ipgvc738aqrqg) จาก main `b0ff0b3192cb85e12e66809c2bf80ac3963ddf63` (Merge PR #557) ด้วย `trigger_deploy` หลังยืนยันด้วย `git fetch origin main` ว่าปลาย `main` คือ commit นี้ Live 8 ธ.ค. 18:05:47 น. (11:05:47 UTC) commit ที่ Live ตรงกับที่อนุมัติ
+  - โค้ด API ที่ต่างจาก `10e416d7` มาจาก PR #556 อย่างเดียว (PR #555 และ #557 แก้แต่เอกสาร): PostPeer ไม่รับคีย์ (`401`) เป็นการปฏิเสธที่ให้โพสต์รอคิวและหยุดเฉพาะทาง PostPeer 10 นาที (`PUBLISH_PROVIDER_UNAUTHORIZED`) พร้อม push ผู้ดูแล `team_publishing_paused`, ลิงก์ไฟล์ของโพสต์ตั้งเวลาใช้ได้ถึงเวลาโพสต์ + 24 ชม. (ไม่เกิน 7 วัน), แจ้งเตือนร่าง TikTok, หน้าลิงก์ร้าน (ชื่อตัวพิมพ์ใหญ่ `301`, หน้า 404 แบบมีหน้าตา, แท็ก Open Graph/Twitter), ประกาศสถานะบริการภาษาอังกฤษ (`titleEn`/`messageEn` และฟอร์มแอดมิน)
+  - migration: `20261208103000_service_incident_english` (เพิ่มคอลัมน์ว่างได้ `titleEn`, `messageEn` ในตาราง `ServiceIncident` และ CHECK ทั้งคู่หรือไม่มีเลย ไม่แตะข้อมูลเดิม) รันโดย `preDeployCommand`; ถ้าย้อนกลับไปรุ่นก่อน คอลัมน์จะค้างอยู่แต่ไม่มีผล environment: `render.yaml` และ package ไม่เปลี่ยน ไม่ได้แก้ environment
+  - CI: GitHub Actions ยังเริ่มไม่ได้ หลักฐานคือทุกขั้นของ `ci.yml` ในเครื่องบน head `05ff5518` ของ PR #556 (มี main `23e8a88c`, API 6,697 ข้อ, Flutter 9,932 ข้อ, หน้าลิงก์ร้าน 910 ข้อ) และบน head `3ca9194c` ของ PR #557 ผ่านครบ ความเห็นใน PR ทั้งสอง
+  - Staging รันโค้ดเดียวกันก่อน (`dep-dcbsohs9v7es73cet870`, Live 16:24 น., migration เดียวกันผ่าน)
+- **ผลตรวจหลัง deploy:** log "63 migrations found", "Applying migration `20261208103000_service_incident_english`", "All migrations have been successfully applied.", `Social publishing startup: mode=enabled; publisher=postproxy; emptyBacklogGuard=not-enforced`, `Free plan publisher: postpeer`, `PostDee API listening on port 10000`; ไม่มี log ระดับ error หรือ warn ตั้งแต่เริ่ม deploy; `/ready` 200; `/support/status` 200 (ไม่มีประกาศ); `postdee.link/p/<ร้านที่ไม่มี>` ตอบ 404 หน้า "Store link not found | PostDee" พร้อม `noindex`
+- **เว็บไซต์ Production:**
+  - จุดย้อนกลับ: Cloudflare Pages `postdee-web` deployment `21d0ae68` (`main.dart.js` `a16079379dccaab2…`, build จาก main `10e416d7`)
+  - build จาก main `b0ff0b31` (โค้ดแอปเท่ากับ `d73f0e3d`) ใน `E:/PostDeeWork/launch-audit-b` ด้วย `production.local.json`, `SENTRY_DSN` ว่าง ไม่ใส่ `POSTDEE_STAGING_BUILD` ใน `main.dart.js` มี API แค่ `postdee-api.onrender.com` ไม่มีคำว่า STAGING
+  - upload deployment `b8f7f34b` ราว 18:08 น. พร้อม `_headers` ชุดเดิม ติดป้าย commit `b0ff0b31`
+  - `postdee.app`, `app.postdee.link` และ `postdee-web.pages.dev` เสิร์ฟ `main.dart.js` SHA-256 ขึ้นต้น `87705a8d3fc87dc6` ตรงกับที่ build; `/` มี `cache-control: no-cache`, `x-robots-tag: noindex, nofollow`, `x-frame-options: DENY`
+  - เบราว์เซอร์: หน้าแรกมีลิงก์ Google Play 3 จุด ซ่อนอยู่ทั้งหมด (`PLAY_STORE_URL` ยังว่าง), `/app/` แสดงหน้าเข้าสู่ระบบ ไม่มี error ใน console
+- **ยังไม่ได้ทำ / ยังไม่พิสูจน์:** ยังไม่ได้เปิดหน้าลิงก์ร้านที่เผยแพร่จริงบน Production ด้วยชื่อตัวพิมพ์ใหญ่ (ตรวจบน Staging แล้ว) ยังไม่ได้สร้างประกาศภาษาอังกฤษจริง ยังไม่ได้ทดสอบโพสต์ตั้งเวลาล่วงหน้าหลายวันกับบัญชีจริง (B19 รอเจ้าของ) ส่วนแอปมือถือของกลุ่ม C และ B6–B24 ยังไม่อยู่ใน build ร้านค้าใด (2018 ที่รอตรวจมีกลุ่ม A และ B1–B5) ไม่ได้แตะ Firebase, R2, DNS, Cloudflare zone หรือ Google Play
+
 ## อัปเดต Production API และเว็บไซต์ `postdee.app` เป็น main `10e416d7` (ตรวจก่อนเปิดใช้จริงกลุ่ม C: ความเรียบร้อย ให้ดูเป็นมืออาชีพ) — 8 ธันวาคม 2026
 
 - **ที่มา:** หลังขึ้น Staging งานแก้กลุ่ม C ข้อ C1–C22 (PR #553, `docs/STAGING.md` 8 ธ.ค.) เจ้าของตอบคำถาม "ให้ขึ้นกลุ่ม C บน Production (เซิร์ฟเวอร์ + postdee.app) เลยไหม?" ว่า "ขึ้นเลย" ไม่รวมการสร้างแอปหรือส่ง Google Play

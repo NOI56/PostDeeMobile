@@ -66,6 +66,9 @@ export type QueuedPost = {
   // Absent for posts without connected accounts and for posts stored before
   // the set was kept (the routes then work it out from current connections).
   accountSet?: number;
+  // Shared by the posts of one send that went as one post per channel, so
+  // lists can show them as one row. Display only, fixed when accepted.
+  sendGroupId?: string;
   scheduledAt?: string;
   status: PostStatus;
   publishedAt?: string;
@@ -202,6 +205,9 @@ export type CreatePostInput = {
   platformTargets?: PlatformTargets;
   // Not part of the publishing intent (a replay keeps the accepted post's set).
   accountSet?: number;
+  // Not part of the publishing intent (a replay keeps the accepted post's
+  // group): only groups the posts of one send for display.
+  sendGroupId?: string;
   scheduledAt?: string;
   // Not part of the publishing intent: set by the server's publishing mode.
   publishProvider?: PostPublishProvider;
@@ -585,6 +591,7 @@ export const createPostStore = ({
           }
         : {}),
       ...(input.accountSet !== undefined ? { accountSet: input.accountSet } : {}),
+      ...(input.sendGroupId ? { sendGroupId: input.sendGroupId } : {}),
       scheduledAt: input.scheduledAt,
       status: 'QUEUED' as const,
       createdAt,

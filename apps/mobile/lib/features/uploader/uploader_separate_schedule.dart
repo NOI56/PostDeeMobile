@@ -395,6 +395,7 @@ extension _UploaderSeparateSchedule on _UploaderScreenState {
       coverImageS3Key: coverImageS3Key,
       coverFrameTimeMs: coverFrameTimeMs,
       accountSet: _accountSetForRequest,
+      sendGroupId: separateSendGroupId(baseRequestId),
     );
   }
 

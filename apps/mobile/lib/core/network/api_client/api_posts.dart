@@ -14,6 +14,7 @@ class CreatePostRequest {
     this.accountSet,
     this.thumbnailS3Key,
     this.platformVideoS3Keys = const {},
+    this.sendGroupId,
   });
 
   final String clientRequestId;
@@ -41,6 +42,11 @@ class CreatePostRequest {
   /// publishing intent, so a retry may carry another one or none.
   final String? thumbnailS3Key;
 
+  /// Shared by the posts of one send that goes as one post per channel, so
+  /// post lists can show them as one row (API 2026-12-08+). Display only and
+  /// not part of the publishing intent. Null for a send that is one post.
+  final String? sendGroupId;
+
   /// The same request with [key] as its thumbnail (null removes it).
   CreatePostRequest withThumbnail(String? key) => CreatePostRequest(
         clientRequestId: clientRequestId,
@@ -55,6 +61,7 @@ class CreatePostRequest {
         accountSet: accountSet,
         thumbnailS3Key: key,
         platformVideoS3Keys: platformVideoS3Keys,
+        sendGroupId: sendGroupId,
       );
 
   /// [platformVideoS3Keys] limited to this request's platforms.
@@ -79,6 +86,7 @@ class CreatePostRequest {
         if (coverImageS3Key != null) 'coverImageS3Key': coverImageS3Key,
         if (coverFrameTimeMs != null) 'coverFrameTimeMs': coverFrameTimeMs,
         if (thumbnailS3Key != null) 'thumbnailS3Key': thumbnailS3Key,
+        if (sendGroupId != null) 'sendGroupId': sendGroupId,
       };
   }
 }
@@ -289,6 +297,7 @@ class ScheduledPostResult {
     this.publishedAt,
     this.platformResults = const [],
     this.changeRules,
+    this.sendGroupId,
   });
 
   final String id;
@@ -306,6 +315,9 @@ class ScheduledPostResult {
 
   /// The server's change windows for this post; null from older servers.
   final PostChangeRules? changeRules;
+
+  /// See [PostSummaryResult.sendGroupId].
+  final String? sendGroupId;
 
   factory ScheduledPostResult.fromJson(Map<String, Object?> json) {
     String? optionalString(Object? value) {
@@ -350,6 +362,8 @@ class ScheduledPostResult {
           .map(PostPlatformResult.fromJson)
           .toList(),
       changeRules: PostChangeRules.tryFromJson(json['changeRules']),
+      sendGroupId:
+          PostSummaryResult._readSendGroupId(json['sendGroupId']),
     );
   }
 }
@@ -437,6 +451,7 @@ class PostSummaryResult {
     this.mediaDeletedAt,
     this.changeRules,
     this.accountSet,
+    this.sendGroupId,
   });
 
   final String id;
@@ -450,6 +465,11 @@ class PostSummaryResult {
   final DateTime? scheduledAt;
   final DateTime? publishedAt;
   final List<PostPlatformResult> platformResults;
+
+  /// Shared by the posts of one send that went as one post per channel
+  /// (`post_send_groups.dart` shows those sent at the same time as one row).
+  /// Null for a post sent on its own, and from older APIs.
+  final String? sendGroupId;
 
   /// The account set (1..10) this post goes to, when the server knows it.
   /// Null from older APIs and for posts made without a connected account;
@@ -577,7 +597,14 @@ class PostSummaryResult {
       mediaDeletedAt: parseDate(json['mediaDeletedAt']),
       changeRules: PostChangeRules.tryFromJson(json['changeRules']),
       accountSet: _readSocialAccountSetNumber(json['accountSet']),
+      sendGroupId: _readSendGroupId(json['sendGroupId']),
     );
+  }
+
+  static String? _readSendGroupId(Object? value) {
+    if (value is! String) return null;
+    final trimmed = value.trim();
+    return trimmed.isEmpty || trimmed.length > 128 ? null : trimmed;
   }
 }
 
@@ -627,6 +654,7 @@ class CalendarPostResult extends PostSummaryResult {
     super.mediaDeletedAt,
     super.changeRules,
     super.accountSet,
+    super.sendGroupId,
     this.userId,
   }) : _scheduledPost = null;
 
@@ -646,6 +674,7 @@ class CalendarPostResult extends PostSummaryResult {
           publishedAt: post.publishedAt,
           platformResults: post.platformResults,
           changeRules: post.changeRules,
+          sendGroupId: post.sendGroupId,
         );
 
   final String? userId;
@@ -675,6 +704,7 @@ class CalendarPostResult extends PostSummaryResult {
       mediaDeletedAt: post.mediaDeletedAt,
       changeRules: post.changeRules,
       accountSet: post.accountSet,
+      sendGroupId: post.sendGroupId,
       userId: rawUserId is String && rawUserId.trim().isNotEmpty
           ? rawUserId.trim()
           : null,
@@ -701,6 +731,7 @@ class CalendarPostResult extends PostSummaryResult {
           publishedAt: publishedAt,
           platformResults: platformResults,
           changeRules: changeRules,
+          sendGroupId: sendGroupId,
         );
   }
 }

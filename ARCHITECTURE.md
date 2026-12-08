@@ -1537,8 +1537,22 @@ post request" act only on channels not yet accepted. The switch is locked once
 `started` is set, a channel is accepted, or an upload receipt exists, because
 the combined post and the per-channel posts use different request ids and a
 mode change could let a retry create a duplicate the server cannot match. The
-API is unchanged; it already lets several posts of one user share a completed
-upload.
+API already lets several posts of one user share a completed upload.
+
+Every per-channel post of one send (separate times, or channels trimmed to
+fit) carries `sendGroupId` = the draft's `submissionRequestId` (2026-12-08,
+`separateSendGroupId` in `platform_schedule_plan.dart`). The server stores it
+in the nullable `Post.sendGroupId` column, outside the publishing intent.
+Lists join posts that share the group and the same `scheduledAt` into one row
+(`groupPostsBySend` and `combinePostsForDisplay` in
+`features/shared/post_send_groups.dart`): Home (which reads 15 posts for its
+three rows), All posts and its website table, the website Home, and Calendar
+through `CalendarSendRows` (counts, day list and the website calendar's
+`CalendarLayoutView.rowFor`). A joined row shows every channel, all channel
+results and one combined status; a tap opens `pickPostFromSendGroup`
+(`post_send_group_sheet.dart`), and the chosen channel's own post opens as
+before. Filters apply to the posts first, so a channel filter shows that
+channel's own post.
 
 Clip-set review (embedded `ClipGroupReviewScreen`): the fourth step lists
 the set's parts as compact rows (`ClipGroupReviewPartRows` in

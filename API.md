@@ -953,6 +953,7 @@ are not repeated here.
 | `POST_THUMBNAIL_INVALID` | 400/403/409 | `POST /posts`: the optional display-only `thumbnailS3Key` is malformed or the same as the video/cover (400), belongs to another owner (403), or is not a finished `image/jpeg` upload of at most 256 KiB (409), or (since 2026-11-22, 409) belonged to a deleted post whose files are being deleted; send the post again without it (since 2026-11-18) |
 | `INVALID_PLATFORM_SETTINGS` | 400 | `POST /posts`: `platformSettings` is not exactly one valid object per selected platform |
 | `INVALID_CLIENT_REQUEST_ID` | 400 | `POST /posts`: `clientRequestId` is not 1-128 ASCII letters, digits, `.`, `_`, `:` or `-` |
+| `INVALID_SEND_GROUP_ID` | 400 | `POST /posts`: `sendGroupId` is present (not `null`) but not 1-128 ASCII letters, digits, `.`, `_`, `:` or `-`; nothing is created |
 | `INVALID_MEDIA_CONTENT_FINGERPRINT` | 400 | `POST /posts`: `mediaContentFingerprint` is present but not a lowercase SHA-256 hex digest |
 | `INVALID_PLATFORM_VIDEO_KEYS` | 400 | `POST /posts`: `platformVideoS3Keys` is not an object, names a platform that is not in `platforms`, holds an empty or non-string key, or reuses `videoS3Key` or `coverImageS3Key` (since 2026-11-22) |
 | `SCHEDULE_MUST_BE_FUTURE` | 400 | `POST /posts` and `PATCH /posts/:id`: `scheduledAt` is not later than the server time (checked again after the owner lock) |
@@ -1787,7 +1788,10 @@ parameters and returns no `nextCursor`), which the app treats as the last
 page.
 
 Media opt-in without a limit defaults to 50 posts. Home requests
-`includeMedia=true&limit=3`. A valid owned cover produces optional
+`includeMedia=true&limit=15` (`limit=3` before 2026-12-08): it shows three
+rows, and posts sent together share one row (see "Post send groups" under
+`POST /posts`), so it reads up to five posts per row. The website's Home reads
+`limit=30` for its six rows. A valid owned cover produces optional
 `coverImageUrl`; otherwise an available owned clip produces optional `videoUrl`.
 Since 2026-11-17 a post whose files were deleted by media retention (see "Post
 media retention" under `POST /posts`) carries optional `mediaDeletedAt` (ISO
@@ -1801,6 +1805,10 @@ clients ignore the field.
 Since 2026-11-27 each post carries optional `accountSet` (1..10), the account
 set it goes to, so Calendar can keep each set's posts apart (see "Post account
 set" under "Account sets"). Older clients ignore it.
+Since 2026-12-08 a post created with `sendGroupId` (see "Post send groups"
+under `POST /posts`) carries it on every read (`GET /posts`, `GET /posts/:id`,
+the create response and replays); posts without one leave the field out.
+Older clients ignore it.
 The API uses the existing storage adapter's signed download access, accepts
 safe HTTP(S) URLs, and bounds each signing attempt to 1.5 seconds. A missing,
 unsafe or failed URL is omitted while retaining the post. A successful cover
@@ -1995,6 +2003,20 @@ Rules:
   `platformAccountNames` in the response. Since 2026-11-27 the post keeps the
   set it goes to and the response names it as optional `accountSet` (see "Post
   account set" under "Account sets").
+- **Post send groups (2026-12-08).** Optional `sendGroupId` (1-128 ASCII
+  letters, digits, `.`, `_`, `:` or `-`, the `clientRequestId` characters)
+  ties together the posts that one tap of Send creates as one post per
+  channel: a clip trimmed for some channels, or channels with their own
+  times. The app sends the draft's own request id, and each channel's
+  `clientRequestId` is that id plus `:<PLATFORM>`. The post keeps it and every
+  read returns it, so post lists show the channels of one send that go at the
+  same time as one row. It is display only: not part of the publishing
+  intent, so a replay with another or no `sendGroupId` answers with the
+  accepted post and its own group, and it never changes what is posted,
+  charged or counted. A non-string, empty, too long or otherwise malformed
+  value returns `400 INVALID_SEND_GROUP_ID` and creates nothing; `null` or a
+  missing field means no group. Read-only submission recovery ignores it.
+  Older apps never send it, so their posts have none.
 - When `SOCIAL_PUBLISHER=disabled`, the route returns `503` with
   `SOCIAL_PUBLISHING_UNAVAILABLE` before managed-upload readiness checks,
   subscription/quota reads, user/post persistence, or queue enqueue.

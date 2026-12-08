@@ -20,6 +20,7 @@ import '../shared/postdee_screen_header.dart';
 import '../shared/post_schedule_policy.dart';
 import '../shared/post_delivery_outcome.dart';
 import '../shared/post_status.dart';
+import '../shared/post_send_group_sheet.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/postdee_date_format.dart';
 import '../shared/postdee_notice.dart';
@@ -33,6 +34,7 @@ import '../shared/postdee_toast.dart';
 import '../shared/publishing_availability.dart';
 import 'calendar_cover_preview_cache.dart';
 import 'calendar_layout_view.dart';
+import 'calendar_send_rows.dart';
 
 export 'calendar_layout_view.dart';
 
@@ -743,16 +745,20 @@ class _CalendarScreenState extends State<CalendarScreen>
           _platformFilter == 'all' || p.platforms.contains(_platformFilter))
       .toList();
 
+  /// [_visiblePosts] as rows: posts sent together at the same time share
+  /// one row, and every count counts rows.
+  CalendarSendRows get _visibleRows => CalendarSendRows(_visiblePosts);
+
   Map<String, int> get _dayCounts {
     final counts = <String, int>{};
-    for (final post in _visiblePosts) {
+    for (final post in _visibleRows.shown) {
       final key = _dayKey(_calendarTimeFor(post));
       counts[key] = (counts[key] ?? 0) + 1;
     }
     return counts;
   }
 
-  List<CalendarPostResult> get _dayPosts => _visiblePosts
+  List<CalendarPostResult> _dayPostsOf(CalendarSendRows rows) => rows.shown
       .where((p) => _isSameDay(_calendarTimeFor(p), _activeDay))
       .toList();
 
@@ -816,6 +822,23 @@ class _CalendarScreenState extends State<CalendarScreen>
     } else {
       widget.onAddPost?.call();
     }
+  }
+
+  /// A row of posts sent together asks which channel first, then acts like
+  /// a tap on that channel's own post.
+  VoidCallback? _rowTapHandler(CalendarSendRows rows, CalendarPostResult shown) {
+    final row = rows.rowOf(shown);
+    if (!row.isGroup) return _postTapHandler(row.lead);
+    if (_pendingActionPostId != null) return null;
+    return () async {
+      final generation = _ownerGeneration;
+      final owner = PostDeeAuthSessionStore.instance.session.stableUserId;
+      final post = await pickPostFromSendGroup(context, row);
+      if (post == null || !mounted || !_loadStillOwned(generation, owner)) {
+        return;
+      }
+      _postTapHandler(post)?.call();
+    };
   }
 
   VoidCallback? _postTapHandler(CalendarPostResult post) {
@@ -1694,8 +1717,9 @@ class _CalendarScreenState extends State<CalendarScreen>
   /// selected day only, as the phone keeps them for its day list.
   CalendarLayoutView _layoutView() {
     final covered = _periodCovered;
+    final rows = _visibleRows;
     final dayPosts =
-        _hasLoaded && covered ? _dayPosts : const <CalendarPostResult>[];
+        _hasLoaded && covered ? _dayPostsOf(rows) : const <CalendarPostResult>[];
     _coverPreviews.retain(dayPosts.map((post) => post.id));
     final now = _now().toLocal();
     final busy = _isLoading || _isRefreshing;
@@ -1714,7 +1738,8 @@ class _CalendarScreenState extends State<CalendarScreen>
       isBusy: busy,
       hasLoaded: _hasLoaded,
       periodCovered: covered,
-      posts: _visiblePosts,
+      posts: rows.shown,
+      rowOf: rows.rowOf,
       displayTimeOf: _calendarTimeFor,
       dayLabel: (day) => _dayLabel(day, counts[_dayKey(day)] ?? 0),
       periodSummary: _periodSummaryText,
@@ -1830,7 +1855,7 @@ class _CalendarScreenState extends State<CalendarScreen>
   /// "เดือนนี้ 3 โพสต์, รอส่ง 1", or null while the period is not covered.
   String? get _periodSummaryText {
     if (!_periodCovered) return null;
-    final period = _visiblePosts.where((post) {
+    final period = _visibleRows.shown.where((post) {
       final date = _calendarTimeFor(post);
       return !date.isBefore(_periodStart) &&
           date.isBefore(
@@ -1942,7 +1967,8 @@ class _CalendarScreenState extends State<CalendarScreen>
       ];
     }
     if (_hasLoaded && !_periodCovered) return _buildPeriodLoading();
-    final dayPosts = _dayPosts;
+    final rows = _visibleRows;
+    final dayPosts = _dayPostsOf(rows);
     final nextPostDay = dayPosts.isEmpty ? _nextPostDay : null;
     _coverPreviews.retain(dayPosts.map((post) => post.id));
     return [
@@ -1993,8 +2019,11 @@ class _CalendarScreenState extends State<CalendarScreen>
                 coverPreviews: _coverPreviews,
                 animate: _motionEnabled,
                 displayAt: _calendarTimeFor(post),
-                onTap: _postTapHandler(post),
-                busyLabel: _pendingActionPostId == post.id
+                onTap: _rowTapHandler(rows, post),
+                busyLabel: rows
+                        .rowOf(post)
+                        .posts
+                        .any((member) => member.id == _pendingActionPostId)
                     ? _pendingActionLabel
                     : null),
           ],

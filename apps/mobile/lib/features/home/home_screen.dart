@@ -22,6 +22,8 @@ import '../platforms/social_platform_logo.dart';
 import '../posts/post_detail_screen.dart';
 import '../posts/posts_screen.dart';
 import '../shared/post_delivery_outcome.dart';
+import '../shared/post_send_group_sheet.dart';
+import '../shared/post_send_groups.dart';
 import '../shared/post_status.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/post_status_recheck.dart';
@@ -334,12 +336,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
 
     try {
-      final loader = widget.loadRecentPosts ?? _apiClient.listRecentPosts;
+      final loader = widget.loadRecentPosts ??
+          () => _apiClient.listRecentPosts(limit: homeLatestPostsReadLimit);
       final posts = await loader();
 
       if (mounted && ownerGeneration == _ownerGeneration) {
         setState(() {
-          _recentPosts = posts;
+          // Only the posts of the rows shown, so the refresh timers follow
+          // what the seller sees.
+          _recentPosts = [
+            for (final row
+                in groupPostsBySend(posts).take(homeLatestPostRows))
+              ...row.posts,
+          ];
           _hasLoadedPosts = true;
           _postsLoadFailed = false;
         });
@@ -526,6 +535,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         post.status.toUpperCase() == 'PUBLISHING') {
       await _loadRecentPosts(preserveContent: true);
     }
+  }
+
+  /// A row of posts sent together asks which channel to open first.
+  Future<void> _openLatestRow(PostSendGroup<PostSummaryResult> row) async {
+    final post = await pickPostFromSendGroup(context, row);
+    if (post == null || !mounted) return;
+    await _openPostDetail(post);
   }
 
   Future<void> _openAllPosts() async {
@@ -742,11 +758,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                       const SizedBox(height: 10),
                       _LatestPostList(
-                        posts: _recentPosts,
+                        rows: groupPostsBySend(_recentPosts),
                         isLoading: _isLoadingPosts,
                         errorMessage: failedTogether ? null : postsErrorMessage,
                         onRetry: _loadRecentPosts,
-                        onOpenPost: _openPostDetail,
+                        onOpenRow: _openLatestRow,
                         isActive: widget.isActive,
                         createVideoThumbnailController:
                             widget.createVideoThumbnailController,
@@ -1551,22 +1567,23 @@ class _PlanSummaryCard extends StatelessWidget {
 
 class _LatestPostList extends StatelessWidget {
   const _LatestPostList({
-    required this.posts,
+    required this.rows,
     required this.isLoading,
     required this.errorMessage,
     required this.onRetry,
-    required this.onOpenPost,
+    required this.onOpenRow,
     required this.isActive,
     required this.createVideoThumbnailController,
     required this.onCreatePost,
     this.now,
   });
 
-  final List<PostSummaryResult> posts;
+  /// One row per post, or per group of posts sent together.
+  final List<PostSendGroup<PostSummaryResult>> rows;
   final bool isLoading;
   final String? errorMessage;
   final VoidCallback onRetry;
-  final ValueChanged<PostSummaryResult> onOpenPost;
+  final ValueChanged<PostSendGroup<PostSummaryResult>> onOpenRow;
   final bool isActive;
   final HomeVideoThumbnailControllerFactory? createVideoThumbnailController;
   final VoidCallback? onCreatePost;
@@ -1574,7 +1591,7 @@ class _LatestPostList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading && posts.isEmpty) {
+    if (isLoading && rows.isEmpty) {
       // Same white group card as the loaded list, so the skeleton reads as
       // a card on the tinted page.
       return DecoratedBox(
@@ -1609,14 +1626,14 @@ class _LatestPostList extends StatelessWidget {
       );
     }
 
-    if (errorMessage != null && posts.isEmpty) {
+    if (errorMessage != null && rows.isEmpty) {
       return _LatestPostsErrorState(
         message: errorMessage!,
         onRetry: onRetry,
       );
     }
 
-    if (posts.isEmpty) {
+    if (rows.isEmpty) {
       return _LatestPostsEmptyState(onCreatePost: onCreatePost);
     }
 
@@ -1639,17 +1656,17 @@ class _LatestPostList extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (var index = 0; index < posts.length; index += 1) ...[
+                for (var index = 0; index < rows.length; index += 1) ...[
                   _LatestPostRow(
-                    key: ValueKey(posts[index].id),
-                    post: posts[index],
-                    onTap: () => onOpenPost(posts[index]),
+                    key: ValueKey(rows[index].lead.id),
+                    post: rows[index].display,
+                    onTap: () => onOpenRow(rows[index]),
                     isActive: isActive,
                     createVideoThumbnailController:
                         createVideoThumbnailController,
                     now: now,
                   ),
-                  if (index < posts.length - 1)
+                  if (index < rows.length - 1)
                     Divider(
                       height: 1,
                       thickness: 1,
@@ -1844,6 +1861,13 @@ class _DashedRRectBorderPainter extends CustomPainter {
 /// to grow that row's thumbnail into its preview.
 Object homeLatestPostClipTag(String postId) =>
     PostDeeSharedClipTag('home-latest-post', postId);
+
+/// Home lists this many latest rows.
+const homeLatestPostRows = 3;
+
+/// Posts read for those rows: a row may hold one post per channel of one
+/// send (five channels at most), so three rows need at most fifteen posts.
+const homeLatestPostsReadLimit = homeLatestPostRows * 5;
 
 class _LatestPostRow extends StatelessWidget {
   const _LatestPostRow({

@@ -12,6 +12,7 @@ import '../platforms/connections_screen.dart' show connectablePlatforms;
 import '../platforms/social_platform.dart';
 import '../platforms/social_platform_logo.dart';
 import '../shared/post_delivery_outcome.dart';
+import '../shared/post_send_group_sheet.dart';
 import '../shared/post_status.dart';
 import '../shared/post_status_pill.dart';
 import '../shared/postdee_date_format.dart';
@@ -358,8 +359,17 @@ void _openComposerForSelectedDay(
   ));
 }
 
-void _openPost(BuildContext context, CalendarPostResult post) =>
-    unawaited(WebShellScope.of(context).openPostDetail(post));
+/// A row of posts sent together asks which channel to open first.
+void _openPost(
+    BuildContext context, CalendarLayoutView view, CalendarPostResult post) {
+  final scope = WebShellScope.of(context);
+  unawaited(() async {
+    final chosen = await pickPostFromSendGroup(context, view.rowFor(post));
+    if (chosen != null && context.mounted) {
+      await scope.openPostDetail(chosen);
+    }
+  }());
+}
 
 class _OutlinedIconButton extends StatelessWidget {
   const _OutlinedIconButton({
@@ -964,7 +974,7 @@ class _PostChip extends StatelessWidget {
         color: ink);
     final shape = RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radiusSm));
-    void open() => _openPost(context, post);
+    void open() => _openPost(context, view, post);
     final content = twoLines
         ? Padding(
             padding: const EdgeInsets.symmetric(
@@ -1376,7 +1386,7 @@ class _DayPostRow extends StatelessWidget {
     final shownCaption = caption.isEmpty
         ? postDeeText(context, '(ไม่มีแคปชั่น)', 'No caption')
         : caption;
-    void open() => _openPost(context, post);
+    void open() => _openPost(context, view, post);
     return Semantics(
       key: ValueKey('web-calendar-row-${post.id}'),
       button: true,

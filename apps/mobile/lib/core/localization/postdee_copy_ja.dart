@@ -5266,4 +5266,8 @@ const japaneseUiTranslations = <String, String>{
       '{platforms}のみ投稿できます',
   'Paid plan':
       '有料プラン',
+  'Choose a channel':
+      'チャンネルを選択',
+  'Each channel is its own post. Tap one to see its details.':
+      'チャンネルごとに別の投稿です。タップすると詳細を表示します。',
 };

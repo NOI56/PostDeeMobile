@@ -423,7 +423,10 @@ Reference direction:
   notice sends the seller to the clip step); only the copy
   sent to that channel is cut, other channels keep the whole clip, and channels
   with different files go as one post per channel at the shared time on every
-  plan. Splitting into parts stays available. No API change.
+  plan. Splitting into parts stays available. Since 2026-12-08 (owner
+  decision) such a send shows as one row in Home, All posts and Calendar:
+  every per-channel post carries the send's `sendGroupId`, and lists join the
+  ones that go at the same time.
   A clip set's review shows one short row per part (details in a sheet) and a
   "schedule the whole set" helper that fills every part's time from a start
   time and a spacing.

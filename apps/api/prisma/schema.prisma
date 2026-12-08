@@ -513,6 +513,12 @@ model Post {
   // and for rows written before this column (the API then works it out from
   // the member's current connections).
   accountSet        Int?
+  // Posts the app sent from one tap as one post per channel (a clip trimmed
+  // for some channels, or channels with their own times) share this id, so
+  // post lists can show channels sent at the same time as one row. Display
+  // only: not part of the publishing intent, never changed after creation.
+  // Null for posts sent as one post and for rows written before this column.
+  sendGroupId       String?
   // When the post's video and cover files were given up, a fixed time after
   // the post finished (post media retention). Set before the files are
   // deleted and never cleared, so no new post or preview uses them again.

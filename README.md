@@ -1092,8 +1092,13 @@ Current mobile pieces:
   own row and time (post now or a date and time, chosen in a bottom sheet);
   turning it on needs a plan that can schedule, and the plan's schedule window
   applies to each destination. Sending then uploads the video and cover once
-  and creates one post per destination, so each appears as its own item in
-  Home, All posts and Calendar. Once sending has started or an upload receipt
+  and creates one post per destination. Each post carries the send's group
+  (`sendGroupId`, since 2026-12-08), so Home, All posts and Calendar (phone
+  and website) show the destinations that go at the same time as one row with
+  every channel's logo and one combined status; tapping that row asks which
+  channel to open (`features/shared/post_send_groups.dart`,
+  `post_send_group_sheet.dart`). Destinations with their own times stay
+  separate rows, and posts sent before this change stay separate. Once sending has started or an upload receipt
   exists, the switch is locked for that draft. Clip sets keep their own
   per-clip schedules.
   The single-clip channels step also has saved channel sets

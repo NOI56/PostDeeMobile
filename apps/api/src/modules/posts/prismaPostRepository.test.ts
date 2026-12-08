@@ -45,6 +45,25 @@ describe('createPrismaPostRepository', () => {
     expect('accountSet' in create.mock.calls[1][0].data).toBe(false);
   });
 
+  it('stores the send group of a per-channel post and reads it back, leaving it out when the column is null', async () => {
+    const base = { userId: 'owner', caption: 'Group post', videoS3Key: 'uploads/owner/v.mp4',
+      selectedPlatforms: ['TIKTOK'], scheduledAt: null, status: 'QUEUED',
+      createdAt: new Date('2026-06-01T00:00:00.000Z') };
+    const create = vi.fn().mockResolvedValue({ ...base, id: 'grouped', sendGroupId: 'send-1' });
+    const findMany = vi.fn().mockResolvedValue([{ ...base, id: 'legacy', sendGroupId: null }]);
+    const repository = createPrismaPostRepository({ prisma: withPostRepositoryFixture({ post: { create, findMany } }) });
+    const created = await repository.create({ userId: 'owner', caption: base.caption, videoS3Key: base.videoS3Key,
+      platforms: ['TIKTOK'], sendGroupId: 'send-1' });
+    expect(create.mock.calls[0][0].data.sendGroupId).toBe('send-1');
+    expect(created.sendGroupId).toBe('send-1');
+    const [legacy] = await repository.list({ userId: 'owner' });
+    expect(legacy).toBeDefined();
+    expect('sendGroupId' in legacy!).toBe(false);
+
+    await repository.create({ userId: 'owner', caption: base.caption, videoS3Key: base.videoS3Key, platforms: ['TIKTOK'] });
+    expect('sendGroupId' in create.mock.calls[1][0].data).toBe(false);
+  });
+
   it('reads addon grants inside the quota transaction and rechecks a refunded grant after a conflict', async () => {
     const transactionGrants = { findMany: vi.fn().mockResolvedValueOnce([
       { id: 'grant', postUnitsGranted: 100, aiCaptionsGranted: 50 }

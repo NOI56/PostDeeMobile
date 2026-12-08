@@ -15,6 +15,8 @@ import '../platforms/connections_screen.dart'
 import '../platforms/social_platform.dart';
 import '../shared/postdee_copy_feedback.dart';
 import '../shared/postdee_date_format.dart';
+import '../shared/post_send_group_sheet.dart';
+import '../shared/post_send_groups.dart';
 import '../shared/postdee_line_breaks.dart';
 import '../shared/postdee_notice.dart';
 import '../shared/postdee_press_feedback.dart';
@@ -277,11 +279,17 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
       _recentFailed = false;
     });
     try {
+      // A row may hold one post per channel of one send (five at most).
       final posts = await (scope.loadRecentPosts ??
-          () => _api.listRecentPosts(limit: latestRows))();
+          () => _api.listRecentPosts(limit: latestRows * 5))();
       if (!_current(generation)) return;
       setState(() {
-        _recent = posts.take(latestRows).toList(growable: false);
+        // Only the posts of the rows shown, so the refresh timer follows
+        // what the seller sees.
+        _recent = [
+          for (final row in groupPostsBySend(posts).take(latestRows))
+            ...row.posts,
+        ];
         _recentLoaded = true;
       });
     } catch (_) {
@@ -400,6 +408,13 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
     } finally {
       if (_current(generation)) setState(() => _profileLoading = false);
     }
+  }
+
+  /// A row of posts sent together asks which channel to open first.
+  Future<void> _openRow(PostSendGroup<PostSummaryResult> row) async {
+    final post = await pickPostFromSendGroup(context, row);
+    if (post == null || !mounted) return;
+    await _openPost(post);
   }
 
   Future<void> _openPost(PostSummaryResult post) async {
@@ -615,6 +630,8 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
     final columns = WebPostTableColumns.forWidth(
         width >= _twoColumnMinWidth ? (width - _gap) * 2 / 3 : width);
     final isActive = scope.isActive(WebDestination.home);
+    // Posts sent together at the same time share one row, as on the phone.
+    final rows = groupPostsBySend(_recent);
     final Widget body;
     if (!_recentLoaded && (_recentLoading || !_recentFailed)) {
       body = Semantics(
@@ -679,17 +696,17 @@ class _WebHomeBodyState extends State<_WebHomeBody> {
             ),
           ),
         WebPostTableHeader(columns: columns),
-        for (var index = 0; index < _recent.length; index++)
+        for (var index = 0; index < rows.length; index++)
           WebPostTableRow(
-            key: ValueKey('web-home-post-${_recent[index].id}'),
-            post: _recent[index],
+            key: ValueKey('web-home-post-${rows[index].lead.id}'),
+            post: rows[index].display,
             columns: columns,
             now: clock,
             isActive: isActive,
             loadVideoFrame: true,
-            showDivider: index < _recent.length - 1,
-            roundBottom: index == _recent.length - 1,
-            onTap: () => unawaited(_openPost(_recent[index])),
+            showDivider: index < rows.length - 1,
+            roundBottom: index == rows.length - 1,
+            onTap: () => unawaited(_openRow(rows[index])),
           ),
       ]);
     }

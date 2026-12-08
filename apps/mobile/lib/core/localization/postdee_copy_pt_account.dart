@@ -2206,4 +2206,8 @@ const portugueseAccountUiTranslations = <String, String>{
       'Informações do vendedor (Japão)',
   'Could not open the page. Please try again.':
       'Não foi possível abrir a página. Tente de novo.',
+  'Choose a channel':
+      'Escolha um canal',
+  'Each channel is its own post. Tap one to see its details.':
+      'Cada canal é um post separado. Toque em um para ver os detalhes.',
 };
